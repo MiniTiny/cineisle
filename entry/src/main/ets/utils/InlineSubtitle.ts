@@ -351,7 +351,9 @@ export function inlineSubtitle(value: string): SubtitleContent {
           for (let j = stack.length - 1; j > 0; j--) {
               if (stack[j].tag === name && (qualifiedTag ?
                 stack[j].qualifiedTag === qualifiedTag && !stack[j].qualifiedRoot : !stack[j].qualifiedTag)) {
-                const restart = block ? suspendInline() : anchor ? suspendInline(j + 1) : [];
+                  // TagSoup restartably pops descendants at every matched end tag.
+                  // Reopen supported phrasing elements; span/font/link attributes end here.
+                  const restart = suspendInline(block ? 1 : j + 1);
               closeTo(j); restartInline(restart); break;
             }
           }
