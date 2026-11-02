@@ -6,5 +6,5 @@ for(const [label,env,emptyIsDefault,expected]of cases){
  test('toolchain Python roots '+label,async check=>{f.runtime();const r=f.python(env,!emptyIsDefault);check(()=>{for(const [key,value]of Object.entries(expected))assert.equal(r[key],value);});});
 }
 test('toolchain actual SDK loader honors independent SDK root with spaces',async check=>{const result=f.sdk();check(()=>{assert.equal(result.requests[0],result.expected);assert.equal(result.text,22);});});
-test('toolchain actual build driver preserves environment and argument order',async check=>{f.runtime();const result=f.driver();check(()=>{assert.deepEqual(result.captured,result.expected);assert.deepEqual(result.calls,['scripts/generate-jellyfin.py','--check','scripts/generate-icons.py','--check','scripts/prepare-native-ass.py','scripts/prepare-native-mpv.py']);});});
+test('toolchain actual build driver preserves environment and argument order',async check=>{f.runtime();const result=f.driver();check(()=>{assert.deepEqual(result.captured,result.expected);assert.deepEqual(result.calls,['scripts/generate-jellyfin.py','--check','scripts/generate-icons.py','--check','scripts/generate-subtitle-image.py','--check','scripts/prepare-native-ass.py','scripts/prepare-native-mpv.py']);});});
 if(require.main===module)f.run(tests).catch(e=>{console.error(e);process.exitCode=1});module.exports=tests;

@@ -44,7 +44,7 @@ export struct RichCaption {
   }
 
   build() {
-    if (this.paragraphs.length || this.runs.some((run: SubtitleRun): boolean => !!run.paragraph || !!run.baselines?.length || !!run.background)) {
+    if (this.paragraphs.length || this.runs.some((run: SubtitleRun): boolean => !!run.image || !!run.paragraph || !!run.baselines?.length || !!run.background)) {
       NativeCaption({ runs: this.runs, paragraphs: this.paragraphs, captionStyle: this.captionStyle, fontSize: this.fontSize, limit: this.limit,
         identifier: this.identifier, revision: this.revision, padX: this.padX, padY: this.padY, radius: this.radius, stretch: this.stretch, availableWidth: this.availableWidth })
     } else if (this.runs.some((run: SubtitleRun): boolean => run.underline && !!run.strike)) {

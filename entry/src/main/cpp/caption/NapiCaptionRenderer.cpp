@@ -1,5 +1,6 @@
 #include "SubtitleLimits.h"
 #include "NapiCaptionRenderer.h"
+#include "SubtitleImagePixels.h"
 #include <native_drawing/drawing_text_typography.h>
 #include <native_drawing/drawing_font_collection.h>
 #include <native_drawing/drawing_bitmap.h>
@@ -10,6 +11,7 @@
 #include <native_drawing/drawing_mask_filter.h>
 #include <native_drawing/drawing_point.h>
 #include <native_drawing/drawing_rect.h>
+#include <native_drawing/drawing_sampling_options.h>
 #include <fribidi/fribidi.h>
 #include <algorithm>
 #include <cmath>
@@ -33,7 +35,7 @@ struct Run {
     size_t units = 0;
     double size = 20, baseline = 0;
     uint32_t color = 0xFFFFFFFF, background = 0;
-    bool bold = false, italic = false, underline = false, strike = false;
+    bool bold = false, italic = false, underline = false, strike = false, image = false;
 };
 struct Shadow { uint32_t color; double x, y, radius; };
 enum class ParagraphKind { Start, Center, End, Bullet, Quote };
@@ -43,6 +45,7 @@ struct Request {
     std::vector<Run> runs; std::vector<Shadow> shadows;
     std::vector<ParagraphDirective> paragraphs; std::u16string paragraphText;
     double paragraphSize = 0; uint32_t paragraphColor = 0;
+    double imageSizePx = 0;
     // Internal layout choices; absent paragraph metadata keeps the original centered path.
     int alignment = TEXT_ALIGN_CENTER, direction = -1;
 };
@@ -117,7 +120,7 @@ Request Read(napi_env env, napi_value value) {
     auto array = Field(env, value, "runs"); bool isArray; Check(napi_is_array(env, array, &isArray));
     uint32_t count; Check(napi_get_array_length(env, array, &count));
     if (!isArray || !count || count > limits::kMaxCaptionRuns) { throw std::invalid_argument("caption_runs_invalid"); }
-    size_t bytes = 0;
+    size_t bytes = 0, images = 0;
     for (uint32_t i = 0; i < count; ++i) {
         napi_value entry; Check(napi_get_element(env, array, i, &entry)); Run run;
         const auto text = Field(env, entry, "text");
@@ -136,9 +139,27 @@ Request Read(napi_env env, napi_value value) {
         if (hasBackground) { run.background = Integer(env, Field(env, entry, "background"), 0, UINT32_MAX); }
         run.bold = Boolean(env, Field(env, entry, "bold")); run.italic = Boolean(env, Field(env, entry, "italic"));
         run.underline = Boolean(env, Field(env, entry, "underline")); run.strike = Boolean(env, Field(env, entry, "strike"));
+        const auto image = Field(env, entry, "image"); napi_valuetype imageType;
+        Check(napi_typeof(env, image, &imageType));
+        if (imageType != napi_undefined) { run.image = Boolean(env, image); }
+        if (run.image) {
+            images += run.units;
+            if (!run.units || images > limits::kMaxCaptionImageSpans || run.text.size() != run.units * 3) {
+                throw std::invalid_argument("caption_images_invalid");
+            }
+            for (size_t j = 0; j < run.text.size(); j += 3) {
+                if (run.text.compare(j, 3, "\xEF\xBF\xBC") != 0) { throw std::invalid_argument("caption_images_invalid"); }
+            }
+        }
         out.runs.push_back(std::move(run));
     }
     if (!bytes) { throw std::invalid_argument("caption_text_empty"); }
+    const auto imageSize = Field(env, value, "imageSizePx"); napi_valuetype imageSizeType;
+    Check(napi_typeof(env, imageSize, &imageSizeType));
+    if (imageSizeType != napi_undefined) {
+        out.imageSizePx = Number(env, imageSize, kMinCaptionFontSizePx, limits::kMaxCaptionLayoutWidthPx);
+    }
+    if (images && !out.imageSizePx) { throw std::invalid_argument("caption_images_invalid"); }
     if (paragraphCount) {
         const auto style = Field(env, value, "paragraphStyle");
         RequireObject(env, style);
@@ -197,16 +218,23 @@ struct Paragraph {
     std::vector<Own<OH_Drawing_Brush, OH_Drawing_BrushDestroy>> backgrounds;
     Own<OH_Drawing_TypographyCreate, OH_Drawing_DestroyTypographyHandler> builder{nullptr, OH_Drawing_DestroyTypographyHandler};
     Own<OH_Drawing_Typography, OH_Drawing_DestroyTypography> text{nullptr, OH_Drawing_DestroyTypography};
-    std::vector<size_t> starts, ends;
+    std::vector<size_t> starts, ends, images;
     Paragraph(const Request &request, int orientation, bool ellipsis = true) {
         if (!fonts || !style) { throw std::bad_alloc(); }
         OH_Drawing_SetTypographyTextAlign(style.get(), request.alignment);
         OH_Drawing_SetTypographyTextDirection(style.get(), request.direction < 0 ? Direction(request) : request.direction);
         OH_Drawing_SetTypographyTextMaxLines(style.get(), request.lines);
         OH_Drawing_SetTypographyTextEllipsis(style.get(), ellipsis ? "\xE2\x80\xA6" : "");
+        if (std::any_of(request.runs.begin(), request.runs.end(), [](const Run &run) { return run.image; })) {
+            // Replacement spans supply their own metrics. Use the supported positive
+            // minimum to avoid fallback descent; the API12 contract forbids zero.
+            // Glyph runs and overflow ellipses retain their explicit font sizes.
+            OH_Drawing_SetTypographyTextFontSize(style.get(), kMinCaptionFontSizePx);
+        }
         builder.reset(OH_Drawing_CreateTypographyHandler(style.get(), fonts.get())); if (!builder) { throw std::bad_alloc(); }
         size_t index = 0;
         for (const auto &run : request.runs) {
+            starts.push_back(index); index += run.units; ends.push_back(index);
             Own<OH_Drawing_TextStyle, OH_Drawing_DestroyTextStyle> s(OH_Drawing_CreateTextStyle(), OH_Drawing_DestroyTextStyle);
             if (!s) { throw std::bad_alloc(); }
             auto names = Families(run.family); std::vector<const char *> pointers;
@@ -216,6 +244,18 @@ struct Paragraph {
             OH_Drawing_SetTextStyleFontWeight(s.get(), run.bold ? FONT_WEIGHT_700 : FONT_WEIGHT_400);
             OH_Drawing_SetTextStyleFontStyle(s.get(), run.italic ? FONT_STYLE_ITALIC : FONT_STYLE_NORMAL);
             OH_Drawing_SetTextStyleColor(s.get(), run.color);
+            if (run.image) {
+                OH_Drawing_PlaceholderSpan image{request.imageSizePx, request.imageSizePx,
+                    ALIGNMENT_OFFSET_AT_BASELINE, TEXT_BASELINE_ALPHABETIC, run.baseline};
+                // The style supplies the ellipsis font when a replacement is truncated;
+                // placeholder metrics remain independent of text size (API26 probe).
+                OH_Drawing_TypographyHandlerPushTextStyle(builder.get(), s.get());
+                for (size_t i = starts.back(); i < index; ++i) {
+                    images.push_back(i); OH_Drawing_TypographyHandlerAddPlaceholder(builder.get(), &image);
+                }
+                OH_Drawing_TypographyHandlerPopTextStyle(builder.get());
+                continue; // ImageSpan artwork ignores text fill/background/decorations/shadows.
+            }
             if ((run.background >> 24) != 0) {
                 Own<OH_Drawing_Brush, OH_Drawing_BrushDestroy> brush(OH_Drawing_BrushCreate(), OH_Drawing_BrushDestroy);
                 if (!brush) { throw std::bad_alloc(); }
@@ -231,7 +271,6 @@ struct Paragraph {
                 if (!sh || !pt) { throw std::bad_alloc(); }
                 OH_Drawing_SetTextShadow(sh.get(), shadow.color, pt.get(), shadow.radius); OH_Drawing_TextStyleAddShadow(s.get(), sh.get());
             }
-            starts.push_back(index); index += run.units; ends.push_back(index);
             OH_Drawing_TypographyHandlerPushTextStyle(builder.get(), s.get());
             OH_Drawing_TypographyHandlerAddText(builder.get(), run.text.c_str()); OH_Drawing_TypographyHandlerPopTextStyle(builder.get());
         }
@@ -327,12 +366,14 @@ size_t Utf16Units(const std::string &text, size_t start, size_t end) {
 }
 Request Fragment(const Request &source) {
     Request out; out.width = source.width; out.lines = source.lines; out.shadows = source.shadows;
+    out.imageSizePx = source.imageSizePx;
     return out;
 }
 Run RunStyle(const Run &source) {
     Run out; out.family = source.family; out.size = source.size; out.baseline = source.baseline;
     out.color = source.color; out.background = source.background;
     out.bold = source.bold; out.italic = source.italic; out.underline = source.underline; out.strike = source.strike;
+    out.image = source.image;
     return out;
 }
 struct ParagraphPart {
@@ -446,6 +487,49 @@ void PaintMarker(OH_Drawing_Canvas *canvas, const ParagraphMarker &marker, const
     }
     OH_Drawing_CanvasDetachBrush(canvas);
 }
+struct ImageBox { double left, top, size; };
+void CollectImages(Paragraph &paragraph, const Request &request, double x, double y,
+    std::vector<ImageBox> &images, size_t decorations) {
+    if (paragraph.images.empty()) { return; }
+    Own<OH_Drawing_TextBox, OH_Drawing_TypographyDestroyTextBox> boxes(
+        OH_Drawing_TypographyGetRectsForPlaceholders(paragraph.text.get()), OH_Drawing_TypographyDestroyTextBox);
+    if (!boxes) { throw std::runtime_error("caption_layout_failed"); }
+    const size_t count = OH_Drawing_GetSizeOfTextBox(boxes.get());
+    const size_t lineCount = OH_Drawing_TypographyGetLineCount(paragraph.text.get());
+    if (count > paragraph.images.size() || !lineCount) { throw std::runtime_error("caption_layout_failed"); }
+    size_t lineIndex = 0; auto line = ParagraphLine(paragraph, lineIndex);
+    for (size_t i = 0; i < count; ++i) {
+        const double left = OH_Drawing_GetLeftFromTextBox(boxes.get(), int(i));
+        const double right = OH_Drawing_GetRightFromTextBox(boxes.get(), int(i));
+        if (!std::isfinite(left) || !std::isfinite(right)) { throw std::runtime_error("caption_layout_failed"); }
+        if (right <= left) { continue; } // Ellipsized/clipped placeholders have no drawable box.
+        const size_t position = paragraph.images[i];
+        while (lineIndex + 1 < lineCount && position >= line.endIndex) { line = ParagraphLine(paragraph, ++lineIndex); }
+        if (position < line.startIndex || position >= line.endIndex) { continue; }
+        if (images.size() + decorations >= limits::kMaxCaptionLineBoxes) { throw std::runtime_error("caption_frame_too_complex"); }
+        // Android ImageSpan.draw uses the owning line's bottom, even for sup/sub.
+        // Placeholder rect.top instead describes baseline metrics and can be fractional.
+        images.push_back({x + left, y + line.y + line.height - request.imageSizePx, request.imageSizePx});
+    }
+}
+void PaintImages(OH_Drawing_Canvas *canvas, const std::vector<ImageBox> &images) {
+    if (images.empty()) { return; }
+    namespace sprite = cineisle::subtitle_image;
+    // Each worker owns its mutable SDK bitmap and backing buffer; only source bytes are shared.
+    auto pixels = sprite::kPremultipliedRgba;
+    OH_Drawing_Image_Info info{sprite::kSide, sprite::kSide, COLOR_FORMAT_RGBA_8888, ALPHA_FORMAT_PREMUL};
+    Own<OH_Drawing_Bitmap, OH_Drawing_BitmapDestroy> bitmap(
+        OH_Drawing_BitmapCreateFromPixels(&info, pixels.data(), sprite::kSide * 4), OH_Drawing_BitmapDestroy);
+    Own<OH_Drawing_SamplingOptions, OH_Drawing_SamplingOptionsDestroy> sampling(
+        OH_Drawing_SamplingOptionsCreate(FILTER_MODE_LINEAR, MIPMAP_MODE_NONE), OH_Drawing_SamplingOptionsDestroy);
+    if (!bitmap || !sampling) { throw std::bad_alloc(); }
+    for (const auto &box : images) {
+        Own<OH_Drawing_Rect, OH_Drawing_RectDestroy> target(
+            OH_Drawing_RectCreate(box.left, box.top, box.left + box.size, box.top + box.size), OH_Drawing_RectDestroy);
+        if (!target) { throw std::bad_alloc(); }
+        OH_Drawing_CanvasDrawBitmapRect(canvas, bitmap.get(), nullptr, target.get(), sampling.get());
+    }
+}
 Frame RasterizeParagraphs(const Request &request, int orientation) {
     auto parts = SplitParagraphs(request);
     const double padding = std::floor(request.paragraphSize * kCuePaddingFraction + 0.5);
@@ -494,17 +578,17 @@ Frame RasterizeParagraphs(const Request &request, int orientation) {
     Frame out; out.layoutWidth = uint32_t(std::ceil(width)); out.layoutHeight = uint32_t(height); out.halo = uint32_t(halo);
     out.width = out.layoutWidth + out.halo * 2; out.height = out.layoutHeight + out.halo * 2;
     if (uint64_t(out.width) * out.height > MAX_PIXELS) { throw std::runtime_error("caption_frame_too_large"); }
-    std::vector<Underline> lines; std::vector<ParagraphMarker> markers;
+    std::vector<Underline> lines; std::vector<ParagraphMarker> markers; std::vector<ImageBox> images;
     std::map<std::tuple<std::string, double, bool, bool>, OH_Drawing_Font_Metrics> metrics;
     for (auto &part : parts) {
         auto &paragraph = *part.owner;
         for (size_t i = 0; i < part.request.runs.size(); ++i) {
-            const auto &run = part.request.runs[i]; if (!run.underline || !run.units) { continue; }
+            const auto &run = part.request.runs[i]; if (!run.underline || !run.units || run.image) { continue; }
             const auto key = std::make_tuple(run.family, run.size, run.bold, run.italic);
             auto found = metrics.find(key); if (found == metrics.end()) { found = metrics.emplace(key, FontMetrics(run)).first; }
             const auto &font = found->second; auto boxes = Boxes(paragraph, paragraph.starts[i], paragraph.ends[i]);
             const auto count = OH_Drawing_GetSizeOfTextBox(boxes.get());
-            if (lines.size() + markers.size() + count > limits::kMaxCaptionLineBoxes) { throw std::runtime_error("caption_frame_too_complex"); }
+            if (lines.size() + markers.size() + images.size() + count > limits::kMaxCaptionLineBoxes) { throw std::runtime_error("caption_frame_too_complex"); }
             for (size_t j = 0; j < count; ++j) {
                 const float left = OH_Drawing_GetLeftFromTextBox(boxes.get(), int(j)), right = OH_Drawing_GetRightFromTextBox(boxes.get(), int(j));
                 if (right <= left) { continue; }
@@ -520,7 +604,7 @@ Frame RasterizeParagraphs(const Request &request, int orientation) {
             const auto count = OH_Drawing_TypographyGetLineCount(paragraph.text.get());
             for (size_t i = 0; i < count; ++i) {
                 if (bullet && (i || span.start != part.start)) { continue; }
-                if (lines.size() + markers.size() >= limits::kMaxCaptionLineBoxes) { throw std::runtime_error("caption_frame_too_complex"); }
+                if (lines.size() + markers.size() + images.size() >= limits::kMaxCaptionLineBoxes) { throw std::runtime_error("caption_frame_too_complex"); }
                 const auto line = ParagraphLine(paragraph, i);
                 double x = rtl ? blockLeft + blockWidth - margin : blockLeft + margin;
                 x += bullet ? (rtl ? -kBulletRadiusPx : kBulletRadiusPx) : (rtl ? -kQuoteStripePx : 0);
@@ -529,6 +613,7 @@ Frame RasterizeParagraphs(const Request &request, int orientation) {
             }
             margin += extent;
         }
+        CollectImages(paragraph, part.request, part.x + out.halo, part.y + out.halo, images, lines.size() + markers.size());
     }
     Own<OH_Drawing_Bitmap, OH_Drawing_BitmapDestroy> bitmap(OH_Drawing_BitmapCreate(), OH_Drawing_BitmapDestroy);
     Own<OH_Drawing_Canvas, OH_Drawing_CanvasDestroy> canvas(OH_Drawing_CanvasCreate(), OH_Drawing_CanvasDestroy);
@@ -544,6 +629,7 @@ Frame RasterizeParagraphs(const Request &request, int orientation) {
     }
     for (const auto &part : parts) { OH_Drawing_TypographyPaint(part.owner->text.get(), canvas.get(), part.x + out.halo, part.y + out.halo); }
     for (const auto &line : lines) { Line(canvas.get(), line, {line.color, 0, 0, 0}); }
+    PaintImages(canvas.get(), images);
     OH_Drawing_Image_Info info{}; OH_Drawing_BitmapGetImageInfo(bitmap.get(), &info);
     out.rgba.resize(size_t(out.width) * out.height * 4);
     if (!OH_Drawing_BitmapReadPixels(bitmap.get(), &info, out.rgba.data(), size_t(out.width) * 4, 0, 0)) { throw std::runtime_error("caption_pixels_unavailable"); }
@@ -570,7 +656,7 @@ Frame Rasterize(const Request &request) {
     std::vector<Underline> lines;
     std::map<std::tuple<std::string, double, bool, bool>, OH_Drawing_Font_Metrics> metrics;
     for (size_t i = 0; i < request.runs.size(); ++i) {
-        const auto &run = request.runs[i]; if (!run.underline || !run.units) { continue; }
+        const auto &run = request.runs[i]; if (!run.underline || !run.units || run.image) { continue; }
         const auto key = std::make_tuple(run.family, run.size, run.bold, run.italic);
         auto found = metrics.find(key); if (found == metrics.end()) { found = metrics.emplace(key, FontMetrics(run)).first; }
         const auto &font = found->second; auto boxes = Boxes(paragraph, paragraph.starts[i], paragraph.ends[i]);
@@ -583,6 +669,8 @@ Frame Rasterize(const Request &request) {
             lines.push_back({left + out.halo, right + out.halo, y + out.halo, font.underlineThickness, run.color});
         }
     }
+    std::vector<ImageBox> images;
+    CollectImages(paragraph, request, out.halo, out.halo, images, lines.size());
     Own<OH_Drawing_Bitmap, OH_Drawing_BitmapDestroy> bitmap(OH_Drawing_BitmapCreate(), OH_Drawing_BitmapDestroy);
     Own<OH_Drawing_Canvas, OH_Drawing_CanvasDestroy> canvas(OH_Drawing_CanvasCreate(), OH_Drawing_CanvasDestroy);
     if (!bitmap || !canvas) { throw std::bad_alloc(); }
@@ -593,6 +681,7 @@ Frame Rasterize(const Request &request) {
     for (const auto &line : lines) { for (const auto &shadow : request.shadows) { Line(canvas.get(), line, shadow); } }
     OH_Drawing_TypographyPaint(paragraph.text.get(), canvas.get(), out.halo, out.halo);
     for (const auto &line : lines) { Line(canvas.get(), line, {line.color, 0, 0, 0}); }
+    PaintImages(canvas.get(), images);
     OH_Drawing_Image_Info info{}; OH_Drawing_BitmapGetImageInfo(bitmap.get(), &info);
     out.rgba.resize(size_t(out.width) * out.height * 4);
     if (!OH_Drawing_BitmapReadPixels(bitmap.get(), &info, out.rgba.data(), size_t(out.width) * 4, 0, 0)) { throw std::runtime_error("caption_pixels_unavailable"); }

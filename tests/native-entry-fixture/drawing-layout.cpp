@@ -7,6 +7,7 @@
 #include <fribidi/fribidi.h>
 #include <cstdlib>
 #include <atomic>
+#include <cmath>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -64,6 +65,12 @@ void OH_Drawing_SetTypographyTextAlign(OH_Drawing_TypographyStyle *, int) {}
 void OH_Drawing_SetTypographyTextDirection(OH_Drawing_TypographyStyle *, int) {}
 void OH_Drawing_SetTypographyTextMaxLines(OH_Drawing_TypographyStyle *, int) {}
 void OH_Drawing_SetTypographyTextEllipsis(OH_Drawing_TypographyStyle *, const char *) {}
+void OH_Drawing_SetTypographyTextFontSize(OH_Drawing_TypographyStyle *, double size) {
+    // API12's public declaration requires a positive font size. Stop at this
+    // boundary; this fixture does not simulate image shaping or produce pixels.
+    if (!std::isfinite(size) || size <= 0) { throw std::runtime_error("caption_fixture_invalid_default_font"); }
+    throw std::runtime_error("caption_fixture_positive_default_font");
+}
 OH_Drawing_TypographyCreate *OH_Drawing_CreateTypographyHandler(OH_Drawing_TypographyStyle *, OH_Drawing_FontCollection *) { return new OH_Drawing_TypographyCreate; }
 void OH_Drawing_DestroyTypographyHandler(OH_Drawing_TypographyCreate *value) { delete value; }
 OH_Drawing_TextStyle *OH_Drawing_CreateTextStyle(void) { return new OH_Drawing_TextStyle; }

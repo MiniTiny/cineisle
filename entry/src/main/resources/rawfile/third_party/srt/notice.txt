@@ -1,4 +1,15 @@
-CineIsle SRT character and scanner compatibility references
+CineIsle SRT character, scanner and inline image compatibility references
+
+Missing-image artwork: unknown_image.png from AOSP frameworks/base,
+android-14.0.0_r1, core/res/res/drawable-xhdpi/unknown_image.png.
+Copyright 2005-2008 The Android Open Source Project.
+This product includes software developed as part of
+The Android Open Source Project (http://source.android.com).
+Licensed under the Apache License, Version 2.0, reproduced below.
+The original 40x40 PNG is expanded to premultiplied RGBA for native drawing;
+its logical Android drawable size is 20dp. Image sources are not fetched.
+Source: https://android.googlesource.com/platform/frameworks/base/+/android-14.0.0_r1/core/res/res/drawable-xhdpi/unknown_image.png
+Source SHA-256: 9916c2ad59393098bf53dfd13eab5920668852dae77bef7f0e19bb1fc84e2be5
 
 Adapted entity data from TagSoup HTMLSchema.java.
 Copyright 2002-2008 by John Cowan.
