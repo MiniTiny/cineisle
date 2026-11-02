@@ -23,7 +23,7 @@ function reset() {
 const read = p => JSON.parse(fs.readFileSync(p)).string;
 const disk = () => JSON.parse(fs.readFileSync(path.join(h.directory, 'ui_language.fixture.json')));
 test('Hebrew appends a single canonical choice without replacing the legacy Android locale identity', () => {
-  assert.deepEqual(Array.from(UI_LANGUAGES), ['system', 'zh-CN', 'zh-TW', 'en-US', 'fr-FR', 'es-ES', 'de-DE', 'it-IT', 'pt-PT', 'pt-BR', 'ko-KR', 'ru-RU', 'pl-PL', 'he-IL']);
+  assert.deepEqual(Array.from(UI_LANGUAGES), ['system', 'zh-CN', 'zh-TW', 'en-US', 'fr-FR', 'es-ES', 'de-DE', 'it-IT', 'pt-PT', 'pt-BR', 'ko-KR', 'ru-RU', 'pl-PL', 'he-IL', 'nl-NL']);
   assert.equal(validUiLanguage('he-IL'), true); assert.equal(uiLanguageCaption('he-IL', 'System'), 'עברית');
   for (const value of ['he', 'iw', 'iw-IL', 'he_IL', 'HE-IL', 'he-Hebr-IL', ' he-IL', '../he-IL']) assert.equal(validUiLanguage(value), false, value);
 });
@@ -56,7 +56,7 @@ test('Hebrew preserves deletion ownership, retained data and unconfirmed system-
   assert.match(he.change_queued_blocked, /לא אושרו בשרת/); assert.match(he.change_queued_blocked, /האוטומטיות הושהו/);
   assert.match(he.caption_scope, /יישומים אחרים/); assert.match(he.caption_scope, /משליכה את הטיוטה/);
   assert.match(he.caption_color_hint, /#RRGGBB/); assert.match(he.caption_color_hint, /#AARRGGBB/);
-  assert.match(he.ui_language_hint, /ועברית/); assert.match(he.ui_language_hint, /רק את הממשק/);
+  assert.match(he.ui_language_hint, /עברית/); assert.match(he.ui_language_hint, /רק את הממשק/);
 });
 test('explicit Hebrew persists its canonical token and survives cold reconstruction with another system locale', async () => {
   await L.attach(context); await L.save('he-IL', () => true);
