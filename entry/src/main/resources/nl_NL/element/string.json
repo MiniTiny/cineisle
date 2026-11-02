@@ -1978,7 +1978,7 @@
     },
     {
       "name": "ui_language_hint",
-      "value": "Ondersteunt vereenvoudigd Chinees, traditioneel Chinees, Engels, Frans, Spaans, Duits, Italiaans, Europees Portugees, Braziliaans Portugees, Koreaans, Russisch, Pools, Hebreeuws en Nederlands. Andere systeemtalen gebruiken Engels. Deze appbrede instelling wijzigt alleen de interface; mediametadata en audio- en ondertitelvoorkeuren blijven apart."
+      "value": "Ondersteunt vereenvoudigd Chinees, traditioneel Chinees, Engels, Frans, Spaans, Duits, Italiaans, Europees Portugees, Braziliaans Portugees, Koreaans, Russisch, Pools, Hebreeuws, Nederlands en Zweeds. Andere systeemtalen gebruiken Engels. Deze appbrede instelling wijzigt alleen de interface; mediametadata en audio- en ondertitelvoorkeuren blijven apart."
     },
     {
       "name": "ui_language_system",
