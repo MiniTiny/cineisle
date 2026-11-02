@@ -23,7 +23,8 @@ export struct BrandButton {
     Column() {
     Button({ type: ButtonType.Normal }) {
       Row({ space: this.compact ? 8 : 10 }) {
-        Image(this.icon).colorFilter(this.palette.filter(this.iconTint())).width(this.compact ? 20 : 22).height(this.compact ? 20 : 22).flexShrink(0).accessibilityLevel('no')
+        Image(this.icon).matchTextDirection(this.icon?.id === $r('app.media.menu_back').id || this.icon?.id === $r('app.media.menu_chevron').id)
+            .colorFilter(this.palette.filter(this.iconTint())).width(this.compact ? 20 : 22).height(this.compact ? 20 : 22).flexShrink(0).accessibilityLevel('no')
         Text(this.label).fontSize(14).fontWeight(FontWeight.Medium).layoutWeight(1).maxLines(2)
           .textAlign(TextAlign.Start).textOverflow({ overflow: TextOverflow.Ellipsis })
           .fontColor(this.destructive ? this.palette.danger : this.primary ? this.palette.onAction : this.palette.foreground)
