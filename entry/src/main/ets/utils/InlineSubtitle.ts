@@ -2,6 +2,12 @@ import { CaptionRenderLimits } from './SubtitleLimits';
 import { subtitleEntities, subtitlePhysicalText, subtitleTextEntities } from './SubtitleEntities';
 import { EMPTY_SUBTITLE_PARAGRAPHS, SubtitleParagraphKind, SubtitleParagraphLimits, SubtitleParagraphSpan } from './SubtitleParagraph';
 
+// Html's default missing-image drawable is 20dp, independent of text size.
+export class InlineSubtitleImage {
+  static readonly marker: string = '\uFFFC';
+  static readonly sizeVp: number = 20;
+}
+
 // Both plain-track converters produce the same relative size in SubtitleRun.
 // Format-specific callers retain their own error or native-renderer fallback.
 export class SubtitleRunScale {
@@ -47,10 +53,11 @@ export class SubtitleRun {
   family: string = '';
   sizeScale: number = 1;
   strike: boolean = false;
+  image: boolean | undefined = undefined;
   baselines: SubtitleBaseline[] = [];
   constructor(text: string = '', style?: SubtitleRun) {
     this.text = text;
-    if (style) { this.bold = style.bold; this.italic = style.italic; this.underline = style.underline; this.color = style.color; this.background = style.background ?? ''; this.paragraph = style.paragraph ?? false; this.family = style.family; this.sizeScale = style.sizeScale ?? 1; this.strike = style.strike ?? false; this.baselines = style.baselines ?? []; }
+    if (style) { this.bold = style.bold; this.italic = style.italic; this.underline = style.underline; this.color = style.color; this.background = style.background ?? ''; this.paragraph = style.paragraph ?? false; this.family = style.family; this.sizeScale = style.sizeScale ?? 1; this.strike = style.strike ?? false; this.baselines = style.baselines ?? []; this.image = style.image === true ? true : undefined; }
   }
 }
 export const EMPTY_SUBTITLE_RUNS: SubtitleRun[] = [];
@@ -141,9 +148,9 @@ function fontAttributes(tag: string, start: number): FontAttributes {
   return result;
 }
 function sameStyle(a: SubtitleRun, b: SubtitleRun): boolean {
-  return a.bold === b.bold && a.italic === b.italic && a.underline === b.underline && a.color === b.color && (a.background ?? '') === (b.background ?? '') && !!a.paragraph === !!b.paragraph && a.family === b.family && (a.sizeScale ?? 1) === (b.sizeScale ?? 1) && !!a.strike === !!b.strike && JSON.stringify(a.baselines ?? []) === JSON.stringify(b.baselines ?? []);
+  return a.bold === b.bold && a.italic === b.italic && a.underline === b.underline && a.color === b.color && (a.background ?? '') === (b.background ?? '') && !!a.paragraph === !!b.paragraph && a.family === b.family && (a.sizeScale ?? 1) === (b.sizeScale ?? 1) && !!a.strike === !!b.strike && !!a.image === !!b.image && JSON.stringify(a.baselines ?? []) === JSON.stringify(b.baselines ?? []);
 }
-function hasStyle(run: SubtitleRun): boolean { return run.bold || run.italic || run.underline || !!run.color || !!run.background || !!run.paragraph || !!run.family || (run.sizeScale ?? 1) !== 1 || !!run.strike || !!run.baselines?.length; }
+function hasStyle(run: SubtitleRun): boolean { return run.bold || run.italic || run.underline || !!run.color || !!run.background || !!run.paragraph || !!run.family || (run.sizeScale ?? 1) !== 1 || !!run.strike || !!run.image || !!run.baselines?.length; }
 
 // Html inserts metric spans on closing tags: inner spans affect the paint before outer spans.
 // Keep the font state at each script operation, rather than using the final glyph size for every shift.
@@ -210,10 +217,13 @@ export function inlineSubtitle(value: string): SubtitleContent {
   };
   let plainStart = 0; let tagStart = -1; let tagMarkupStart = -1; let quote = ''; let expectValue = false;
   let rawElement = ''; let rawSelfClosing = false; let rawLess = false; let trailingBreaks = 0; let paragraph = false; let contentStarted = false;
-  const append = (raw: string): void => {
+  const append = (raw: string, image: boolean = false): void => {
     if (!raw) { return; }
     textUnits += raw.length;
-    const style = stack[stack.length - 1].style; const previous = pieces[pieces.length - 1];
+    const current = stack[stack.length - 1].style;
+    const style = image ? new SubtitleRun('', current) : current;
+    if (image) { style.image = true; }
+    const previous = pieces[pieces.length - 1];
     if (previous && appendedRevision === styleRevision && sameStyle(previous, style)) { previous.text += raw; }
     else { if (pieces.length >= CaptionRenderLimits.maxRunsPerCue) { throw new Error('subtitle_failed'); } pieces.push(new SubtitleRun(raw, style)); appendedRevision = styleRevision; }
     trailingBreaks = raw === '\n' || raw === '\n\n' ? Math.min(2, trailingBreaks + raw.length) : 0;
@@ -344,7 +354,8 @@ export function inlineSubtitle(value: string): SubtitleContent {
           rawSelfClosing = !!fontAttributes(tag, match[0].length).selfClosing && tag.endsWith('/>');
           rawLess = false;
         }
-      if (name === 'br' && !closing) { append('\n'); }
+      if (name === 'img' && !closing) { append(InlineSubtitleImage.marker, true); }
+      else if (name === 'br' && !closing) { append('\n'); }
         else if (heading || anchor || ['b', 'strong', 'i', 'em', 'cite', 'dfn', 'tt', 'u', 'font', 'span', 'p', 'div', 'ul', 'li', 'blockquote', 'big', 'small', 's', 'del', 'strike', 'sup', 'sub'].includes(name)) {
         const block = isSubtitleBlock(name);
         if (closing) {

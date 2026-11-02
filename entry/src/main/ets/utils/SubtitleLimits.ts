@@ -9,6 +9,8 @@ export class CaptionRenderLimits {
   static readonly maxLines: number = 1000;
   static readonly maximumExplicitFontScale: number = 3;
   static readonly maxRasterPixels: number = 1920 * 1080;
+  // Replacement spans allocate native layout objects even when outside visible lines.
+  static readonly maxImageSpans: number = 16384;
 }
 
 export class AssRenderLimits {

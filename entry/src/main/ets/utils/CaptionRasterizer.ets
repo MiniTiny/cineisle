@@ -2,7 +2,7 @@ import { CaptionRenderLimits } from './SubtitleLimits';
 import * as native from 'libcineisle_ass.so';
 import image from '@ohos.multimedia.image';
 import { UIContext } from '@ohos.arkui.UIContext';
-import { SubtitleRun } from './InlineSubtitle';
+import { InlineSubtitleImage, SubtitleRun } from './InlineSubtitle';
 import { EMPTY_SUBTITLE_PARAGRAPHS, SubtitleParagraphSpan, SubtitleParagraphLimits } from './SubtitleParagraph';
 import { SubtitleMetrics } from './SubtitleMetrics';
 import { CaptionColor, CaptionRenderStyle, captionColor } from './CaptionStyle';
@@ -24,6 +24,17 @@ export function captionRequest(runs: SubtitleRun[], style: CaptionRenderStyle, s
   if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(size) || size <= 0 ||
     !Number.isInteger(maxLines) || maxLines < 1 || maxLines > CaptionRenderLimits.maxLines || (fontScale !== undefined && (!Number.isFinite(fontScale) || fontScale <= 0 || fontScale > CaptionRenderLimits.maximumExplicitFontScale))) { throw new Error('subtitle_failed'); }
   const content = runs.map((run: SubtitleRun): string => run.text).join('');
+  let images = 0;
+  for (const run of runs) {
+    if (run.image !== undefined && typeof run.image !== 'boolean') { throw new Error('subtitle_failed'); }
+    if (run.image) {
+      images += run.text.length;
+      if (!run.text.length || images > CaptionRenderLimits.maxImageSpans) { throw new Error('subtitle_failed'); }
+      for (let i = 0; i < run.text.length; i++) {
+        if (run.text[i] !== InlineSubtitleImage.marker) { throw new Error('subtitle_failed'); }
+      }
+    }
+  }
   if (paragraphs.length > SubtitleParagraphLimits.maximumActiveSpans || paragraphs.some((span: SubtitleParagraphSpan): boolean =>
     !span || !Number.isInteger(span.start) || !Number.isInteger(span.end) || span.start < 0 || span.end <= span.start || span.end > content.length ||
     !['start', 'center', 'end', 'bullet', 'quote'].includes(span.kind) ||
@@ -32,10 +43,11 @@ export function captionRequest(runs: SubtitleRun[], style: CaptionRenderStyle, s
     runs: runs.map((run: SubtitleRun): native.NativeCaptionRun => ({ text: run.text,
       family: run.family || style.family, size: style.system ? context.vp2px(size * (run.sizeScale ?? 1)) : fontScale === undefined ? context.fp2px(size * (run.sizeScale ?? 1)) : context.vp2px(size * (run.sizeScale ?? 1) * fontScale),
       baseline: metrics.offset(run, style, size, context, fontScale), color: captionArgb(run.color || style.foreground), background: run.background ? captionArgb(run.background) : 0,
-      bold: !!run.bold, italic: !!run.italic, underline: !!run.underline, strike: !!run.strike })),
+      bold: !!run.bold, italic: !!run.italic, underline: !!run.underline, strike: !!run.strike, image: run.image })),
     shadows: captionShadows(style.edge).map((shadow: ShadowOptions): native.NativeCaptionShadow => ({ color: captionArgb(shadow.color as CaptionColor),
       x: context.vp2px(Number(shadow.offsetX ?? 0)), y: context.vp2px(Number(shadow.offsetY ?? 0)),
       radius: context.vp2px(Number(shadow.radius ?? 0)) })).filter((shadow: native.NativeCaptionShadow): boolean => (shadow.color >>> 24) !== 0) };
+  if (images) { request.imageSizePx = context.vp2px(InlineSubtitleImage.sizeVp); }
   if (paragraphs.length) {
     request.paragraphs = paragraphs.map((span: SubtitleParagraphSpan): native.NativeCaptionParagraphSpan => ({ start: span.start, end: span.end, kind: span.kind }));
     // Paragraph padding/markers use the caption defaults, independent of authored font/color spans.

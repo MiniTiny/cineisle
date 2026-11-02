@@ -24,6 +24,7 @@ inline constexpr uint32_t kMaxCaptionLayoutWidthPx = 8192;
 inline constexpr uint32_t kMaxCaptionFontSizePx = 8192;
 inline constexpr uint32_t kMaxCaptionFrameHeightPx = 32768;
 inline constexpr std::size_t kMaxCaptionLineBoxes = 16384;
+inline constexpr std::size_t kMaxCaptionImageSpans = 16384;
 inline constexpr std::size_t kMaxCaptionFamilyBytes = 128;
 inline constexpr uint32_t kMaxCaptionShadows = 4;
 inline constexpr double kMaxCaptionBaselineOffsetPx = 1000000;

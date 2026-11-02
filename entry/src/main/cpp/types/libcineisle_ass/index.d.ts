@@ -19,6 +19,7 @@ export const close: (handle: NativeAssHandle) => void;
 export interface NativeCaptionRun {
   text: string; family: string; size: number; baseline: number; color: number; background?: number;
   bold: boolean; italic: boolean; underline: boolean; strike: boolean;
+  image?: boolean;
 }
 export interface NativeCaptionShadow { color: number; x: number; y: number; radius: number; }
 export interface NativeCaptionParagraphSpan { start: number; end: number; kind: 'start' | 'center' | 'end' | 'bullet' | 'quote'; }
@@ -27,6 +28,7 @@ export interface NativeCaptionRequest {
   revision?: string;
   paragraphs?: NativeCaptionParagraphSpan[];
   paragraphStyle?: NativeCaptionParagraphStyle;
+  imageSizePx?: number;
   width: number; maxLines: number; intrinsic: boolean; runs: NativeCaptionRun[]; shadows: NativeCaptionShadow[];
 }
 export interface NativeCaptionFrame {
