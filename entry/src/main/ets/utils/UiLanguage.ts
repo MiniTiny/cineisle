@@ -1,5 +1,8 @@
-export type UiLanguage = 'system' | 'zh-CN' | 'zh-TW' | 'en-US' | 'fr-FR' | 'es-ES' | 'de-DE' | 'it-IT' | 'pt-PT' | 'pt-BR' | 'ko-KR' | 'ru-RU' | 'pl-PL' | 'he-IL' | 'nl-NL' | 'sv-SE';
-export const UI_LANGUAGES: UiLanguage[] = ['system', 'zh-CN', 'zh-TW', 'en-US', 'fr-FR', 'es-ES', 'de-DE', 'it-IT', 'pt-PT', 'pt-BR', 'ko-KR', 'ru-RU', 'pl-PL', 'he-IL', 'nl-NL', 'sv-SE'];
+export type UiLanguage = 'system' | 'zh-CN' | 'zh-TW' | 'en-US' | 'fr-FR' | 'es-ES' | 'de-DE' | 'it-IT' | 'pt-PT' | 'pt-BR' | 'ko-KR' | 'ru-RU' | 'pl-PL' | 'he-IL' | 'nl-NL' | 'sv-SE' | 'es-419' | 'es-MX';
+export const UI_LANGUAGES: UiLanguage[] = ['system', 'zh-CN', 'zh-TW', 'en-US', 'fr-FR', 'es-ES', 'de-DE', 'it-IT', 'pt-PT', 'pt-BR', 'ko-KR', 'ru-RU', 'pl-PL', 'he-IL', 'nl-NL', 'sv-SE', 'es-419', 'es-MX'];
+// Independently observed Android resource fallback with separate es/419/MX packs.
+// Normalize before Harmony matching, which otherwise picks MX for e.g. AR/CL/US.
+const LATIN_AMERICAN_SPANISH_REGIONS: string[] = ['ar', 'bo', 'br', 'bz', 'cl', 'co', 'cr', 'cu', 'do', 'ec', 'gt', 'hn', 'ni', 'pa', 'pe', 'pr', 'py', 'sv', 'us', 'uy', 've', '419'];
 export function validUiLanguage(value: string): boolean { return UI_LANGUAGES.includes(value as UiLanguage); }
 export function uiLanguageCaption(choice: UiLanguage, systemLabel: string): string {
   if (choice === 'system') { return systemLabel; }
@@ -14,7 +17,9 @@ export function uiLanguageCaption(choice: UiLanguage, systemLabel: string): stri
   if (choice === 'sv-SE') { return 'Svenska'; }
   if (choice === 'it-IT') { return 'Italiano'; }
   if (choice === 'de-DE') { return 'Deutsch'; }
-  if (choice === 'es-ES') { return 'Español'; }
+  if (choice === 'es-ES') { return 'Español (España)'; }
+  if (choice === 'es-419') { return 'Español (Latinoamérica)'; }
+  if (choice === 'es-MX') { return 'Español (México)'; }
   if (choice === 'fr-FR') { return 'Français'; }
   return choice === 'zh-TW' ? '繁體中文' : 'English';
 }
@@ -109,7 +114,19 @@ export function effectiveUiLanguage(choice: UiLanguage, system: string): string 
   }
   if (parts[0] === 'it') { return 'it-IT'; }
   if (parts[0] === 'de') { return 'de-DE'; }
-  if (parts[0] === 'es') { return 'es-ES'; }
+  if (parts[0] === 'es') {
+    if (parts.some(part => !/^[a-z0-9]{1,8}$/.test(part))) { return 'en-US'; }
+    let regionIndex = 1;
+    if (parts[1]?.length === 4) {
+      if (parts[1] !== 'latn') { return 'en-US'; }
+      regionIndex = 2;
+    }
+    const region = parts[regionIndex] ?? '';
+    if (region === 'mx') { return 'es-MX'; }
+    if (LATIN_AMERICAN_SPANISH_REGIONS.includes(region)) { return 'es-419'; }
+    if (region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1) { return 'es-ES'; }
+    return 'en-US';
+  }
   if (parts[0] === 'fr') { return 'fr-FR'; }
   if (parts[0] !== 'zh') { return 'en-US'; }
   // Explicit script takes precedence over region; HK/MO share the shipped Traditional pack.

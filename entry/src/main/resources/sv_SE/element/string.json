@@ -1978,7 +1978,7 @@
     },
     {
       "name": "ui_language_hint",
-      "value": "Stöder förenklad kinesiska, traditionell kinesiska, engelska, franska, spanska, tyska, italienska, europeisk portugisiska, brasiliansk portugisiska, koreanska, ryska, polska, hebreiska, nederländska och svenska. Andra systemspråk använder engelska. Inställningen gäller hela appen och ändrar endast gränssnittet; mediemetadata samt språkval för ljud och undertexter är separata."
+      "value": "Stöder förenklad kinesiska, traditionell kinesiska, engelska, franska, spanska (Spanien, Latinamerika, Mexiko), tyska, italienska, europeisk portugisiska, brasiliansk portugisiska, koreanska, ryska, polska, hebreiska, nederländska och svenska. Andra systemspråk använder engelska. Inställningen gäller hela appen och ändrar endast gränssnittet; mediemetadata samt språkval för ljud och undertexter är separata."
     },
     {
       "name": "ui_language_system",
