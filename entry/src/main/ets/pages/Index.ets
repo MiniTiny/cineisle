@@ -508,7 +508,7 @@ struct Index {
                 Text(library.Name).fontSize(18).fontWeight(FontWeight.Medium).fontColor(this.palette.foreground).width('100%')
                 Text(library.CollectionType === 'movies' ? $r('app.string.media_movie') : library.CollectionType === 'tvshows' ? $r('app.string.media_series') : library.CollectionType === 'boxsets' ? $r('app.string.media_collection') : $r('app.string.tab_library')).fontSize(12).fontColor(this.palette.muted).width('100%')
               }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-              Image($r('app.media.menu_chevron')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(16).height(16).flexShrink(0).accessibilityLevel('no')
+              Image($r('app.media.menu_chevron')).matchTextDirection(true).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(16).height(16).flexShrink(0).accessibilityLevel('no')
             }.width('100%').padding({ left: 16, right: 16, top: this.landscape && this.viewportHeight < 440 ? 8 : 16, bottom: this.landscape && this.viewportHeight < 440 ? 8 : 16 }).hitTestBehavior(HitTestMode.None)
           }.padding(0).width('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20)
             .accessibilityText(library.Name).onClick(() => { this.collectionType = library.CollectionType ?? ''; this.parentId = library.Id; this.sectionTitle = library.Name; this.mode = 'library'; this.load(); })
@@ -590,7 +590,7 @@ struct Index {
               Column({ space: 6 }) {
                 Text(actor.person.Name).fontColor(this.palette.foreground).fontSize(16).width('100%')
               }.alignItems(HorizontalAlign.Start).layoutWeight(1)
-              Image($r('app.media.menu_chevron')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(16).height(16).flexShrink(0).accessibilityLevel('no')
+              Image($r('app.media.menu_chevron')).matchTextDirection(true).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(16).height(16).flexShrink(0).accessibilityLevel('no')
             }.width('100%').hitTestBehavior(HitTestMode.None)
             }.width('100%').padding(0).backgroundColor(Color.Transparent).borderRadius(14).accessibilityText(actor.person.Name).onClick(() => router.pushUrl({ url: AppRoutes.actor, params: { personId: actor.person.Id, personName: actor.person.Name } }))
             Text($r('app.string.actor_counts', actor.works.length, actor.watched, actor.unplayed)).fontColor(this.palette.muted).fontSize(12).width('100%')
@@ -653,7 +653,7 @@ struct Index {
         Text(label).fontSize(16).fontWeight(FontWeight.Medium)
           .fontColor(departure ? this.palette.warm : this.palette.foreground)
           .layoutWeight(1).textAlign(TextAlign.Start).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
-        if (!compact) { Image($r('app.media.menu_chevron')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(16).height(16).flexShrink(0).accessibilityLevel('no') }
+        if (!compact) { Image($r('app.media.menu_chevron')).matchTextDirection(true).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(16).height(16).flexShrink(0).accessibilityLevel('no') }
       }.width('100%').constraintSize({ minHeight: Math.max(36, 32 * this.fontScale) })
         .padding({ left: compact ? 12 : 16, right: compact ? 12 : 16, top: 8, bottom: 8 }).hitTestBehavior(HitTestMode.None)
     }.width('100%').constraintSize({ minHeight: Math.max(36, 32 * this.fontScale) + 16 }).padding(0).borderRadius(18)

@@ -622,7 +622,7 @@ struct Player {
   private playerHeader() {
     Row({ space: 12 }) {
       Button({ type: ButtonType.Normal }) {
-        Image($r('app.media.menu_back')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(24).height(24).accessibilityLevel('no')
+        Image($r('app.media.menu_back')).matchTextDirection(true).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(24).height(24).accessibilityLevel('no')
       }.width(44).height(44).padding(0).borderRadius(14).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface))
         .enabled(!this.controlsLocked).accessibilityText($r('app.string.back')).onClick(() => this.goBack())
       Text(this.route.item.Name).fontColor(this.palette.foreground).fontSize(18).fontWeight(FontWeight.Medium)
@@ -652,7 +652,8 @@ struct Player {
             Row({ space: 8 }) {
               Text(this.clock(this.playbackPosition)).fontColor(this.palette.muted).fontSize(12).flexShrink(0)
               Slider({ value: this.sliderPreview >= 0 ? this.sliderPreview : this.playbackPosition, min: 0, max: Math.max(1, this.duration), step: seekSliderStepMs })
-                .layoutWeight(1).selectedColor(this.palette.accent).trackColor((this.amoled ? this.palette.amoledBackground : this.palette.surface))
+                // Fixed Media3 DefaultTimeBar keeps media time increasing left-to-right in RTL too.
+                .direction(Direction.Ltr).layoutWeight(1).selectedColor(this.palette.accent).trackColor((this.amoled ? this.palette.amoledBackground : this.palette.surface))
                 .blockColor(this.palette.accent).enabled(!this.busy && this.duration > 0)
                 .accessibilityText($r('app.string.player_seek'))
                 .onChange((value: number, mode: SliderChangeMode) => this.sliderSeek(value, mode))
