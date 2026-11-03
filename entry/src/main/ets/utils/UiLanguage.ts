@@ -1,5 +1,5 @@
-export type UiLanguage = 'system' | 'zh-CN' | 'zh-TW' | 'en-US' | 'fr-FR' | 'es-ES' | 'de-DE' | 'it-IT' | 'pt-PT' | 'pt-BR' | 'ko-KR' | 'ru-RU' | 'pl-PL' | 'he-IL' | 'nl-NL' | 'sv-SE' | 'es-419' | 'es-MX' | 'cs-CZ' | 'uk-UA' | 'bg-BG';
-export const UI_LANGUAGES: UiLanguage[] = ['system', 'zh-CN', 'zh-TW', 'en-US', 'fr-FR', 'es-ES', 'de-DE', 'it-IT', 'pt-PT', 'pt-BR', 'ko-KR', 'ru-RU', 'pl-PL', 'he-IL', 'nl-NL', 'sv-SE', 'es-419', 'es-MX', 'cs-CZ', 'uk-UA', 'bg-BG'];
+export type UiLanguage = 'system' | 'zh-CN' | 'zh-TW' | 'en-US' | 'fr-FR' | 'es-ES' | 'de-DE' | 'it-IT' | 'pt-PT' | 'pt-BR' | 'ko-KR' | 'ru-RU' | 'pl-PL' | 'he-IL' | 'nl-NL' | 'sv-SE' | 'es-419' | 'es-MX' | 'cs-CZ' | 'uk-UA' | 'bg-BG' | 'hu-HU';
+export const UI_LANGUAGES: UiLanguage[] = ['system', 'zh-CN', 'zh-TW', 'en-US', 'fr-FR', 'es-ES', 'de-DE', 'it-IT', 'pt-PT', 'pt-BR', 'ko-KR', 'ru-RU', 'pl-PL', 'he-IL', 'nl-NL', 'sv-SE', 'es-419', 'es-MX', 'cs-CZ', 'uk-UA', 'bg-BG', 'hu-HU'];
 // Independently observed Android resource fallback with separate es/419/MX packs.
 // Normalize before Harmony matching, which otherwise picks MX for e.g. AR/CL/US.
 const LATIN_AMERICAN_SPANISH_REGIONS: string[] = ['ar', 'bo', 'br', 'bz', 'cl', 'co', 'cr', 'cu', 'do', 'ec', 'gt', 'hn', 'ni', 'pa', 'pe', 'pr', 'py', 'sv', 'us', 'uy', 've', '419'];
@@ -18,6 +18,7 @@ export function uiLanguageCaption(choice: UiLanguage, systemLabel: string): stri
   if (choice === 'cs-CZ') { return 'Čeština'; }
   if (choice === 'uk-UA') { return 'Українська'; }
   if (choice === 'bg-BG') { return 'Български'; }
+  if (choice === 'hu-HU') { return 'Magyar'; }
   if (choice === 'it-IT') { return 'Italiano'; }
   if (choice === 'de-DE') { return 'Deutsch'; }
   if (choice === 'es-ES') { return 'Español (España)'; }
@@ -41,16 +42,16 @@ export function effectiveUiLanguage(choice: UiLanguage, system: string): string 
     if (region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1) { return parts[0] === 'bg' ? 'bg-BG' : 'uk-UA'; }
     return 'en-US';
   }
-  if (parts[0] === 'cs') {
+  if (parts[0] === 'cs' || parts[0] === 'hu') {
     if (parts.some(part => !/^[a-z0-9]{1,8}$/.test(part))) { return 'en-US'; }
-    // Fixed Android declares cs but ships cs-rCZ; actual Latin-region reads share that pack.
+    // Fixed Android uses one Latin resource pack for each of these languages.
     let regionIndex = 1;
     if (parts[1]?.length === 4) {
       if (parts[1] !== 'latn') { return 'en-US'; }
       regionIndex = 2;
     }
     const region = parts[regionIndex] ?? '';
-    if (region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1) { return 'cs-CZ'; }
+    if (region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1) { return parts[0] === 'hu' ? 'hu-HU' : 'cs-CZ'; }
     return 'en-US';
   }
   if (parts[0] === 'sv') {
