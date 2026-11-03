@@ -1978,7 +1978,7 @@
     },
     {
       "name": "ui_language_hint",
-      "value": "Unterstützt vereinfachtes Chinesisch, traditionelles Chinesisch, Englisch, Französisch, Spanisch (Spanien, Lateinamerika, Mexiko), Deutsch, Italienisch, europäisches Portugiesisch, brasilianisches Portugiesisch, Koreanisch, Russisch, Polnisch, Hebräisch, Niederländisch, Schwedisch, Tschechisch und Ukrainisch. Andere Systemsprachen verwenden Englisch. Diese appweite Einstellung ändert nur die Oberfläche; Medienmetadaten und Audio-/Untertiteleinstellungen bleiben getrennt."
+      "value": "Unterstützt vereinfachtes Chinesisch, traditionelles Chinesisch, Englisch, Französisch, Spanisch (Spanien, Lateinamerika, Mexiko), Deutsch, Italienisch, europäisches Portugiesisch, brasilianisches Portugiesisch, Koreanisch, Russisch, Polnisch, Hebräisch, Niederländisch, Schwedisch, Tschechisch, Ukrainisch und Bulgarisch. Andere Systemsprachen verwenden Englisch. Diese appweite Einstellung ändert nur die Oberfläche; Medienmetadaten und Audio-/Untertiteleinstellungen bleiben getrennt."
     },
     {
       "name": "ui_language_system",
