@@ -1978,7 +1978,7 @@
     },
     {
       "name": "ui_language_hint",
-      "value": "Podporované jazyky: zjednodušená a tradičná čínština, angličtina, francúzština, španielčina (Španielsko, Latinská Amerika, Mexiko), nemčina, taliančina, európska a brazílska portugalčina, kórejčina, ruština, poľština, hebrejčina, holandčina, švédčina, čeština, ukrajinčina, bulharčina, maďarčina a slovenčina. Pri inom jazyku systému sa použije angličtina. Nastavenie mení iba rozhranie celej aplikácie. Jazyk metadát médií, zvuku a titulkov sa nastavuje samostatne."
+      "value": "Podporované jazyky: zjednodušená a tradičná čínština, angličtina, francúzština, španielčina (Španielsko, Latinská Amerika, Mexiko), nemčina, taliančina, európska a brazílska portugalčina, kórejčina, ruština, poľština, hebrejčina, holandčina, švédčina, čeština, ukrajinčina, bulharčina, maďarčina, slovenčina a vietnamčina. Pri inom jazyku systému sa použije angličtina. Nastavenie mení iba rozhranie celej aplikácie. Jazyk metadát médií, zvuku a titulkov sa nastavuje samostatne."
     },
     {
       "name": "ui_language_system",

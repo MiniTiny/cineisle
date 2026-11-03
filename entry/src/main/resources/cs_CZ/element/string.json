@@ -1978,7 +1978,7 @@
     },
     {
       "name": "ui_language_hint",
-      "value": "Podporuje zjednodušenou čínštinu, tradiční čínštinu, angličtinu, francouzštinu, španělštinu (Španělsko, Latinská Amerika, Mexiko), němčinu, italštinu, evropskou portugalštinu, brazilskou portugalštinu, korejštinu, ruštinu, polštinu, hebrejštinu, nizozemštinu, švédštinu, češtinu, ukrajinštinu, bulharštinu, maďarštinu a slovenštinu. Ostatní systémové jazyky používají angličtinu. Toto nastavení platí pro celou aplikaci a mění pouze rozhraní; metadata médií a předvolby zvuku a titulků zůstávají samostatné."
+      "value": "Podporuje zjednodušenou čínštinu, tradiční čínštinu, angličtinu, francouzštinu, španělštinu (Španělsko, Latinská Amerika, Mexiko), němčinu, italštinu, evropskou portugalštinu, brazilskou portugalštinu, korejštinu, ruštinu, polštinu, hebrejštinu, nizozemštinu, švédštinu, češtinu, ukrajinštinu, bulharštinu, maďarštinu, slovenštinu a vietnamštinu. Ostatní systémové jazyky používají angličtinu. Toto nastavení platí pro celou aplikaci a mění pouze rozhraní; metadata médií a předvolby zvuku a titulků zůstávají samostatné."
     },
     {
       "name": "ui_language_system",
