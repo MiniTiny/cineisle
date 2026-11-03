@@ -1978,7 +1978,7 @@
     },
     {
       "name": "ui_language_hint",
-      "value": "Hỗ trợ tiếng Trung giản thể, tiếng Trung phồn thể, tiếng Anh, tiếng Pháp, tiếng Tây Ban Nha (Tây Ban Nha, Mỹ Latinh, Mexico), tiếng Đức, tiếng Ý, tiếng Bồ Đào Nha (Bồ Đào Nha và Brazil), tiếng Hàn, tiếng Nga, tiếng Ba Lan, tiếng Do Thái, tiếng Hà Lan, tiếng Thụy Điển, tiếng Séc, tiếng Ukraina, tiếng Bulgaria, tiếng Hungary, tiếng Slovakia, tiếng Việt và tiếng Slovenia. Nếu ngôn ngữ hệ thống không được hỗ trợ, ứng dụng sẽ dùng tiếng Anh. Cài đặt này chỉ đổi giao diện. Ngôn ngữ siêu dữ liệu, âm thanh và phụ đề được đặt riêng."
+      "value": "Hỗ trợ tiếng Trung giản thể, tiếng Trung phồn thể, tiếng Anh, tiếng Pháp, tiếng Tây Ban Nha (Tây Ban Nha, Mỹ Latinh, Mexico), tiếng Đức, tiếng Ý, tiếng Bồ Đào Nha (Bồ Đào Nha và Brazil), tiếng Hàn, tiếng Nga, tiếng Ba Lan, tiếng Do Thái, tiếng Hà Lan, tiếng Thụy Điển, tiếng Séc, tiếng Ukraina, tiếng Bulgaria, tiếng Hungary, tiếng Slovakia, tiếng Việt, tiếng Slovenia và tiếng Romania. Nếu ngôn ngữ hệ thống không được hỗ trợ, ứng dụng sẽ dùng tiếng Anh. Cài đặt này chỉ đổi giao diện. Ngôn ngữ siêu dữ liệu, âm thanh và phụ đề được đặt riêng."
     },
     {
       "name": "ui_language_system",

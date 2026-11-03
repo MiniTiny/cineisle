@@ -1978,7 +1978,7 @@
     },
     {
       "name": "ui_language_hint",
-      "value": "Obsługiwane języki: chiński uproszczony i tradycyjny, angielski, francuski, hiszpański (Hiszpania, Ameryka Łacińska, Meksyk), niemiecki, włoski, portugalski (Portugalia i Brazylia), koreański, rosyjski, polski, hebrajski, niderlandzki, szwedzki, czeski, ukraiński, bułgarski, węgierski, słowacki, wietnamski i słoweński. Pozostałe języki systemowe używają angielskiego. Ustawienie jest zapisywane dla całej aplikacji i zmienia tylko interfejs; metadane multimediów i preferencje języka dźwięku oraz napisów pozostają osobne."
+      "value": "Obsługiwane języki: chiński uproszczony i tradycyjny, angielski, francuski, hiszpański (Hiszpania, Ameryka Łacińska, Meksyk), niemiecki, włoski, portugalski (Portugalia i Brazylia), koreański, rosyjski, polski, hebrajski, niderlandzki, szwedzki, czeski, ukraiński, bułgarski, węgierski, słowacki, wietnamski, słoweński i rumuński. Pozostałe języki systemowe używają angielskiego. Ustawienie jest zapisywane dla całej aplikacji i zmienia tylko interfejs; metadane multimediów i preferencje języka dźwięku oraz napisów pozostają osobne."
     },
     {
       "name": "ui_language_system",

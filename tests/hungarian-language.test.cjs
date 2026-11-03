@@ -51,8 +51,9 @@ tests.push(['System following resolves Latin Hungarian without changing neighbor
 const android = require('./fixtures/hungarian-android-locales.json');
 for (const { system, expected } of android.cases) {
   tests.push(['fixed Android Hungarian resource routing ' + system, () => {
-    // The isolated reference omits Slovak; the full app now has its own pack.
-    assert.equal(effectiveUiLanguage('system', system), system === 'sk-SK' ? 'sk-SK' : expected);
+    // The isolated reference omits Slovak and Romanian. The full app ships both.
+    const expectedLocale = ['sk-SK', 'ro-RO'].includes(system) ? system : expected;
+    assert.equal(effectiveUiLanguage('system', system), expectedLocale);
   }]);
 }
 
