@@ -9,6 +9,9 @@ export class CaptionRenderLimits {
   static readonly maxLines: number = 1000;
   static readonly maximumExplicitFontScale: number = 3;
   static readonly maxRasterPixels: number = 1920 * 1080;
+  // Native Drawing accepts only positive font sizes; shared with the N-API boundary.
+  static readonly minimumFontSizePx: number = 0.01;
+  static readonly maximumFontSizePx: number = 8192;
   // Replacement spans allocate native layout objects even when outside visible lines.
   static readonly maxImageSpans: number = 16384;
 }

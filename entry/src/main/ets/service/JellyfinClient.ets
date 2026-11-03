@@ -1,3 +1,4 @@
+import { validSubtitleFormat } from '../utils/SubtitleFormat';
 import { DiscoveryRules } from '../utils/DiscoveryRules';
 import { TrickplayTransport } from '../api/TrickplayTransport';
 import { BifTransfer } from '../utils/Bif';
@@ -257,7 +258,7 @@ export class JellyfinClient {
   }
 
   async subtitle(id: string, sourceId: string, index: number, transfer?: ApiTransport, format: string = 'srt'): Promise<string> {
-    if (!Number.isSafeInteger(index) || index < 0 || !['srt', 'ass'].includes(format)) { throw new Error('subtitle_failed'); }
+    if (!Number.isSafeInteger(index) || index < 0 || !validSubtitleFormat(format)) { throw new Error('subtitle_failed'); }
     await this.ready();
     const api = transfer ? new JellyfinApi(transfer) : this.api;
     return api.getSubtitle({ routeItemId: id, routeMediaSourceId: sourceId, routeIndex: index, routeFormat: format, startPositionTicks: 0 });

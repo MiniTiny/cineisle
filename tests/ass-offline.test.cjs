@@ -19,9 +19,10 @@ function fixture(legacy = true) {
   client.subtitle = async (...args) => { requests.push(args); return ass; };
   return { client, record, source, requests };
 }
-test('ASS/SSA preserve styles, other text streams use SRT, malformed documents are rejected', () => {
+test('ASS/SSA and WebVTT retain author formats, other text streams use SRT, malformed ASS is rejected', () => {
   for (const Codec of ['ass', 'SSA', 'ASS']) assert.equal(subtitleFormat({Codec}), 'ass');
-  for (const Codec of ['srt', 'subrip', 'vtt', undefined]) assert.equal(subtitleFormat({Codec}), 'srt');
+  for (const Codec of ['srt', 'subrip', undefined]) assert.equal(subtitleFormat({Codec}), 'srt');
+  for (const Codec of ['vtt', 'webvtt', 'WebVTT']) assert.equal(subtitleFormat({Codec}), 'vtt');
   assert.equal(validAssDocument(ass), true);
   for (const value of [srt, '<html>error</html>', ass.replace('[Script Info]', '[Unknown]'), ass.replace('0:00:03.00', '0:00:00.00'), ass.replace('0:00:01.00', '0:99:01.00'), ass + '\0', 'x'.repeat(1048577)]) assert.equal(validAssDocument(value), false);
   assert.equal(validAssDocument('\uFEFF' + ass.replace(/\n/g, '\r\n')), true);

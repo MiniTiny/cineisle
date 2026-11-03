@@ -46,10 +46,14 @@ struct Request {
     std::vector<ParagraphDirective> paragraphs; std::u16string paragraphText;
     double paragraphSize = 0; uint32_t paragraphColor = 0;
     double imageSizePx = 0;
-    // Internal layout choices; absent paragraph metadata keeps the original centered path.
+    // Absent alignment/paragraph metadata keeps the original centered path.
     int alignment = TEXT_ALIGN_CENTER, direction = -1;
 };
-struct Frame { uint32_t width = 0, height = 0, layoutWidth = 0, layoutHeight = 0, halo = 0; std::vector<uint8_t> rgba; };
+struct Frame {
+    uint32_t width = 0, height = 0, layoutWidth = 0, layoutHeight = 0, halo = 0;
+    double firstLineHeight = 0, longestLineWidth = 0;
+    std::vector<uint8_t> rgba;
+};
 void Check(napi_status status) { if (status != napi_ok) { throw std::invalid_argument("caption_argument_invalid"); } }
 napi_value Field(napi_env env, napi_value object, const char *key) {
     napi_value result; Check(napi_get_named_property(env, object, key, &result)); return result;
@@ -108,6 +112,15 @@ Request Read(napi_env env, napi_value value) {
     Request out; out.width = Number(env, Field(env, value, "width"), 1, limits::kMaxCaptionLayoutWidthPx);
     out.lines = Integer(env, Field(env, value, "maxLines"), 1, limits::kMaxCaptionLines);
     out.intrinsic = Boolean(env, Field(env, value, "intrinsic"));
+    const auto alignment = Field(env, value, "alignment"); napi_valuetype alignmentType;
+    Check(napi_typeof(env, alignment, &alignmentType));
+    if (alignmentType != napi_undefined) {
+        const auto name = String(env, alignment, 6);
+        if (name == "start") { out.alignment = TEXT_ALIGN_START; }
+        else if (name == "center") { out.alignment = TEXT_ALIGN_CENTER; }
+        else if (name == "end") { out.alignment = TEXT_ALIGN_END; }
+        else { throw std::invalid_argument("caption_alignment_invalid"); }
+    }
     bool hasParagraphs; Check(napi_has_named_property(env, value, "paragraphs", &hasParagraphs));
     napi_value paragraphArray = nullptr; uint32_t paragraphCount = 0;
     if (hasParagraphs) {
@@ -431,6 +444,13 @@ OH_Drawing_LineMetrics ParagraphLine(Paragraph &paragraph, size_t index) {
     }
     return line;
 }
+void SetLayoutMetrics(Frame &frame, Paragraph &paragraph) {
+    frame.firstLineHeight = ParagraphLine(paragraph, 0).height;
+    frame.longestLineWidth = OH_Drawing_TypographyGetLongestLine(paragraph.text.get());
+    if (!std::isfinite(frame.longestLineWidth) || frame.longestLineWidth < 0) {
+        throw std::runtime_error("caption_layout_failed");
+    }
+}
 bool TerminalParagraphRow(const OH_Drawing_LineMetrics &line, size_t units) {
     return line.width == 0 && line.endIndex == units && (line.startIndex == units || (units && line.startIndex == units - 1));
 }
@@ -576,6 +596,7 @@ Frame RasterizeParagraphs(const Request &request, int orientation) {
     double halo = 2;
     for (const auto &shadow : request.shadows) { halo = std::max(halo, std::ceil(shadow.radius * 3 + std::max(std::abs(shadow.x), std::abs(shadow.y))) + 2); }
     Frame out; out.layoutWidth = uint32_t(std::ceil(width)); out.layoutHeight = uint32_t(height); out.halo = uint32_t(halo);
+    if (!parts.empty()) { SetLayoutMetrics(out, *parts.front().owner); }
     out.width = out.layoutWidth + out.halo * 2; out.height = out.layoutHeight + out.halo * 2;
     if (uint64_t(out.width) * out.height > MAX_PIXELS) { throw std::runtime_error("caption_frame_too_large"); }
     std::vector<Underline> lines; std::vector<ParagraphMarker> markers; std::vector<ImageBox> images;
@@ -649,10 +670,21 @@ Frame Rasterize(const Request &request) {
     const double height = std::ceil(OH_Drawing_TypographyGetHeight(paragraph.text.get()));
     double halo = 2;
     for (const auto &shadow : request.shadows) { halo = std::max(halo, std::ceil(shadow.radius * 3 + std::max(std::abs(shadow.x), std::abs(shadow.y))) + 2); }
-    if (!std::isfinite(height) || height < 1 || height > limits::kMaxCaptionFrameHeightPx) { throw std::runtime_error("caption_frame_too_large"); }
-    Frame out; out.layoutWidth = uint32_t(std::ceil(width)); out.layoutHeight = uint32_t(height); out.halo = uint32_t(halo);
+    // Drawing can round a paragraph of minimum-size glyphs to zero height.
+    const bool blank = height == 0 && std::all_of(request.runs.begin(), request.runs.end(), [](const Run &run) {
+        return !run.image && run.size == kMinCaptionFontSizePx;
+    });
+    if (!std::isfinite(height) || (height < 1 && !blank) || height > limits::kMaxCaptionFrameHeightPx) {
+        throw std::runtime_error("caption_frame_too_large");
+    }
+    Frame out; out.layoutWidth = uint32_t(std::ceil(width)); out.layoutHeight = blank ? 1 : uint32_t(height); out.halo = uint32_t(halo);
     out.width = out.layoutWidth + out.halo * 2; out.height = out.layoutHeight + out.halo * 2;
     if (uint64_t(out.width) * out.height > MAX_PIXELS) { throw std::runtime_error("caption_frame_too_large"); }
+    if (blank) {
+        out.rgba.resize(size_t(out.width) * out.height * 4);
+        return out;
+    }
+    SetLayoutMetrics(out, paragraph);
     std::vector<Underline> lines;
     std::map<std::tuple<std::string, double, bool, bool>, OH_Drawing_Font_Metrics> metrics;
     for (size_t i = 0; i < request.runs.size(); ++i) {
@@ -711,6 +743,11 @@ void Complete(napi_env env, napi_status status, void *pointer) {
             napi_value object, bytes; void *destination; Check(napi_create_object(env, &object));
             const auto &f = work->frame; SetNumber(env, object, "width", f.width); SetNumber(env, object, "height", f.height);
             SetNumber(env, object, "layoutWidth", f.layoutWidth); SetNumber(env, object, "layoutHeight", f.layoutHeight); SetNumber(env, object, "halo", f.halo);
+            napi_value firstLine, longestLine;
+            Check(napi_create_double(env, f.firstLineHeight, &firstLine));
+            Check(napi_create_double(env, f.longestLineWidth, &longestLine));
+            Check(napi_set_named_property(env, object, "firstLineHeight", firstLine));
+            Check(napi_set_named_property(env, object, "longestLineWidth", longestLine));
             Check(napi_create_arraybuffer(env, f.rgba.size(), &destination, &bytes)); std::memcpy(destination, f.rgba.data(), f.rgba.size());
             Check(napi_set_named_property(env, object, "rgba", bytes)); Check(napi_resolve_deferred(env, work->deferred, object));
         }

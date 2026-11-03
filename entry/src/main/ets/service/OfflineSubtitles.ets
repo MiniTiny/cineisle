@@ -4,12 +4,14 @@ import common from '@ohos.app.ability.common';
 import { downloadNetwork } from '../utils/Downloads';
 import { SubtitleTransfer } from './SubtitleTransfer';
 import { DownloadRecord, DownloadSubtitle, MediaSource } from '../model/Models';
-import { parseSubtitles, SubtitleCue, subtitleFormat, textSubtitle, validAssDocument } from '../utils/Playback';
+import { SubtitleCue, subtitleFormat, textSubtitle, validAssDocument } from '../utils/Playback';
+import { parseTextSubtitle } from '../utils/TextSubtitle';
+import { subtitleFileFormats } from '../utils/SubtitleFormat';
 import { downloadStem } from '../utils/DownloadIdentity';
 import { JellyfinClient } from './JellyfinClient';
 
 // Cache convertible text tracks, including embedded tracks unsupported by the native decoder.
-// Preserve ASS styles in their original document. Authenticated delivery URLs never enter JSON.
+// Preserve ASS and WebVTT authoring in their original documents. Authenticated URLs never enter JSON.
 export class OfflineSubtitles {
   private static readonly maximumTitleCodeUnits: number = 256;
   private static readonly maximumLanguageCodeUnits: number = 63;
@@ -24,16 +26,28 @@ export class OfflineSubtitles {
       path: `${directory}/${downloadStem(record)}.subtitle-${stream.Index}.${subtitleFormat(stream)}`, state: 'pending' }));
   }
 
-  static document(subtitle: DownloadSubtitle): string {
+  private static content(subtitle: DownloadSubtitle): string {
     if (!fs.accessSync(subtitle.path) || fs.statSync(subtitle.path).size > SubtitleTransferLimits.maxBytes) { throw new Error('offline_subtitle_failed'); }
-    const content = fs.readTextSync(subtitle.path);
-    if ((subtitle.format ?? 'srt') === 'ass' ? !validAssDocument(content) : !parseSubtitles(content).length) { throw new Error('offline_subtitle_failed'); }
+    return fs.readTextSync(subtitle.path);
+  }
+
+  private static validate(content: string, format: string): void {
+    try {
+      if (format === 'ass') { if (!validAssDocument(content)) { throw new Error('offline_subtitle_failed'); } }
+      else { parseTextSubtitle(content, format); }
+    } catch (e) { throw new Error('offline_subtitle_failed'); }
+  }
+
+  static document(subtitle: DownloadSubtitle): string {
+    const content = OfflineSubtitles.content(subtitle);
+    OfflineSubtitles.validate(content, subtitle.format ?? 'srt');
     return content;
   }
 
   static read(subtitle: DownloadSubtitle): SubtitleCue[] {
     if (subtitle.format === 'ass') { throw new Error('offline_subtitle_failed'); }
-    return parseSubtitles(OfflineSubtitles.document(subtitle));
+    try { return parseTextSubtitle(OfflineSubtitles.content(subtitle), subtitle.format ?? 'srt'); }
+    catch (e) { throw new Error('offline_subtitle_failed'); }
   }
 
   static async fetch(record: DownloadRecord, client: JellyfinClient, owned: () => boolean, save: () => void, context: common.UIAbilityContext,
@@ -52,7 +66,8 @@ export class OfflineSubtitles {
         const content = await client.subtitle(record.id, record.mediaSourceId ?? '', subtitle.index,
           new SubtitleTransfer(client.subtitleTransport(), context, subtitle.path, record.network ?? downloadNetwork(), owned), subtitle.format ?? 'srt');
         if (!owned()) { return; }
-        if (content.length > SubtitleDocumentLimits.maxCodeUnits || (subtitle.format === 'ass' ? !validAssDocument(content) : !parseSubtitles(content).length)) { throw new Error('offline_subtitle_failed'); }
+        if (content.length > SubtitleDocumentLimits.maxCodeUnits) { throw new Error('offline_subtitle_failed'); }
+        OfflineSubtitles.validate(content, subtitle.format ?? 'srt');
         const file = fs.openSync(subtitle.path + '.tmp', fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNC);
         try { fs.writeSync(file.fd, content); fs.fsyncSync(file.fd); } finally { fs.closeSync(file); }
         fs.renameSync(subtitle.path + '.tmp', subtitle.path); subtitle.state = 'ready'; downloaded = true;
@@ -87,7 +102,7 @@ export class OfflineSubtitles {
   static remove(record: DownloadRecord): void {
     for (const subtitle of record.subtitles ?? []) {
       const stem = subtitle.path.slice(0, subtitle.path.lastIndexOf('.'));
-      for (const extension of ['srt', 'ass']) {
+      for (const extension of subtitleFileFormats()) {
         for (const suffix of ['', '.tmp', '.fetch']) {
           const path = `${stem}.${extension}${suffix}`; if (fs.accessSync(path)) { fs.unlinkSync(path); }
         }

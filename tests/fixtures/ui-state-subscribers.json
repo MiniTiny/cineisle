@@ -177,6 +177,11 @@
       "cineIslePalette"
     ],
     [
+      "entry/src/main/ets/components/WebVttCaption.ets",
+      "fontScale",
+      "cineIsleFontScale"
+    ],
+    [
       "entry/src/main/ets/pages/Accounts.ets",
       "palette",
       "cineIslePalette"

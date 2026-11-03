@@ -1,6 +1,7 @@
 import { CaptionRenderLimits } from './SubtitleLimits';
 import { subtitleEntities, subtitlePhysicalText, subtitleTextEntities } from './SubtitleEntities';
 import { EMPTY_SUBTITLE_PARAGRAPHS, SubtitleParagraphKind, SubtitleParagraphLimits, SubtitleParagraphSpan } from './SubtitleParagraph';
+import { WebVttLayout } from './WebVttLayout';
 
 // Html's default missing-image drawable is 20dp, independent of text size.
 export class InlineSubtitleImage {
@@ -52,17 +53,20 @@ export class SubtitleRun {
   paragraph: boolean = false;
   family: string = '';
   sizeScale: number = 1;
+  // Absolute authored CSS pixels remain independent of system/caption font scaling.
+  sizePx: number | undefined = undefined;
   strike: boolean = false;
   image: boolean | undefined = undefined;
   baselines: SubtitleBaseline[] = [];
   constructor(text: string = '', style?: SubtitleRun) {
     this.text = text;
-    if (style) { this.bold = style.bold; this.italic = style.italic; this.underline = style.underline; this.color = style.color; this.background = style.background ?? ''; this.paragraph = style.paragraph ?? false; this.family = style.family; this.sizeScale = style.sizeScale ?? 1; this.strike = style.strike ?? false; this.baselines = style.baselines ?? []; this.image = style.image === true ? true : undefined; }
+    if (style) { this.bold = style.bold; this.italic = style.italic; this.underline = style.underline; this.color = style.color; this.background = style.background ?? ''; this.paragraph = style.paragraph ?? false; this.family = style.family; this.sizeScale = style.sizeScale ?? 1; this.sizePx = style.sizePx; this.strike = style.strike ?? false; this.baselines = style.baselines ?? []; this.image = style.image === true ? true : undefined; }
   }
 }
 export const EMPTY_SUBTITLE_RUNS: SubtitleRun[] = [];
 export class PositionedSubtitle {
   revision: string = '';
+  webvtt: WebVttLayout | undefined = undefined;
   id: number;
   text: string;
   runs: SubtitleRun[];

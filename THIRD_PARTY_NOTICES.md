@@ -17,3 +17,7 @@
 ## SRT 字幕字符引用
 
 `SubtitleEntities.ts` 的2111项命名字符引用数据改编自 Android API34 源码中的 TagSoup `HTMLSchema.java`，Copyright 2002–2008 John Cowan，采用 Apache-2.0 许可。仅保留字符数据，没有引入 Android 解析器或运行库；CineIsle以单次文本替换处理字符引用。归属说明及完整许可随HAP保存于 `entry/src/main/resources/rawfile/third_party/srt/notice.txt`。
+
+## WebVTT 解析与排版
+
+WebVTT 的对白解析、样式、颜色、时间线和画布定位改编自 AndroidX Media3 1.2.1 的 `WebvttCssParser.java`、`WebvttCssStyle.java`、`WebvttCueParser.java`、`WebvttParser.java`、`WebvttSubtitle.java`、`ColorParser.java`、`SubtitlePainter.java` 与 `CanvasSubtitleOutput.java`，采用 Apache-2.0 许可。CineIsle 使用 ArkTS 解析，并使用 HarmonyOS Drawing 测量和绘制。完整归属与许可随 HAP 保存在 `entry/src/main/resources/rawfile/third_party/webvtt/notice.txt`。

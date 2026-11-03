@@ -26,6 +26,7 @@ export interface NativeCaptionParagraphSpan { start: number; end: number; kind: 
 export interface NativeCaptionParagraphStyle { size: number; color: number; }
 export interface NativeCaptionRequest {
   revision?: string;
+  alignment?: 'start' | 'center' | 'end';
   paragraphs?: NativeCaptionParagraphSpan[];
   paragraphStyle?: NativeCaptionParagraphStyle;
   imageSizePx?: number;
@@ -33,5 +34,6 @@ export interface NativeCaptionRequest {
 }
 export interface NativeCaptionFrame {
   width: number; height: number; layoutWidth: number; layoutHeight: number; halo: number; rgba: ArrayBuffer;
+  firstLineHeight: number; longestLineWidth: number;
 }
 export const renderCaption: (request: NativeCaptionRequest) => Promise<NativeCaptionFrame>;
