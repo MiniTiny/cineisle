@@ -23,7 +23,7 @@ function reset() {
 const read = name => JSON.parse(fs.readFileSync(name)).string;
 const disk = () => JSON.parse(fs.readFileSync(path.join(h.directory, 'ui_language.fixture.json')));
 test('regional choices append canonical identities and explicitly distinguish Spain,Latin America and Mexico', () => {
-  assert.deepEqual(Array.from(UI_LANGUAGES), ['system', 'zh-CN', 'zh-TW', 'en-US', 'fr-FR', 'es-ES', 'de-DE', 'it-IT', 'pt-PT', 'pt-BR', 'ko-KR', 'ru-RU', 'pl-PL', 'he-IL', 'nl-NL', 'sv-SE', 'es-419', 'es-MX','cs-CZ','uk-UA','bg-BG','hu-HU','sk-SK','vi-VN','sl-SI','ro-RO']);
+  assert.deepEqual(Array.from(UI_LANGUAGES), ['system', 'zh-CN', 'zh-TW', 'en-US', 'fr-FR', 'es-ES', 'de-DE', 'it-IT', 'pt-PT', 'pt-BR', 'ko-KR', 'ru-RU', 'pl-PL', 'he-IL', 'nl-NL', 'sv-SE', 'es-419', 'es-MX','cs-CZ','uk-UA','bg-BG','hu-HU','sk-SK','vi-VN','sl-SI','ro-RO','yue']);
   assert.equal(uiLanguageCaption('es-ES', 'System'), 'Español (España)');
   assert.equal(uiLanguageCaption('es-419', 'System'), 'Español (Latinoamérica)');
   assert.equal(uiLanguageCaption('es-MX', 'System'), 'Español (México)');
