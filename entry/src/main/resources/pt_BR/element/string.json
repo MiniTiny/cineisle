@@ -1978,7 +1978,7 @@
     },
     {
       "name": "ui_language_hint",
-      "value": "Compatível com chinês simplificado, chinês tradicional, inglês, francês, espanhol (Espanha, América Latina, México), alemão, italiano, português de Portugal, português do Brasil, coreano, russo, polonês, hebraico, holandês, sueco, tcheco, ucraniano, búlgaro, húngaro, eslovaco, vietnamita, esloveno e romeno. Outros idiomas do sistema usam inglês. Esta configuração vale para todo o app e altera só a interface; metadados de mídia e preferências de áudio e legendas são separados."
+      "value": "Compatível com chinês simplificado, chinês tradicional, inglês, francês, espanhol (Espanha, América Latina, México), alemão, italiano, português de Portugal, português do Brasil, coreano, russo, polonês, hebraico, holandês, sueco, tcheco, ucraniano, búlgaro, húngaro, eslovaco, vietnamita, esloveno e romeno. O cantonês tem tradução parcial. Outros idiomas do sistema usam inglês. Esta configuração vale para todo o app e altera só a interface; metadados de mídia e preferências de áudio e legendas são separados."
     },
     {
       "name": "ui_language_system",

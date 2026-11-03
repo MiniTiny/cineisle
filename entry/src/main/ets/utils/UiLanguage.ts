@@ -1,5 +1,5 @@
-export type UiLanguage = 'system' | 'zh-CN' | 'zh-TW' | 'en-US' | 'fr-FR' | 'es-ES' | 'de-DE' | 'it-IT' | 'pt-PT' | 'pt-BR' | 'ko-KR' | 'ru-RU' | 'pl-PL' | 'he-IL' | 'nl-NL' | 'sv-SE' | 'es-419' | 'es-MX' | 'cs-CZ' | 'uk-UA' | 'bg-BG' | 'hu-HU' | 'sk-SK' | 'vi-VN' | 'sl-SI' | 'ro-RO';
-export const UI_LANGUAGES: UiLanguage[] = ['system', 'zh-CN', 'zh-TW', 'en-US', 'fr-FR', 'es-ES', 'de-DE', 'it-IT', 'pt-PT', 'pt-BR', 'ko-KR', 'ru-RU', 'pl-PL', 'he-IL', 'nl-NL', 'sv-SE', 'es-419', 'es-MX', 'cs-CZ', 'uk-UA', 'bg-BG', 'hu-HU', 'sk-SK', 'vi-VN', 'sl-SI', 'ro-RO'];
+export type UiLanguage = 'system' | 'zh-CN' | 'zh-TW' | 'en-US' | 'fr-FR' | 'es-ES' | 'de-DE' | 'it-IT' | 'pt-PT' | 'pt-BR' | 'ko-KR' | 'ru-RU' | 'pl-PL' | 'he-IL' | 'nl-NL' | 'sv-SE' | 'es-419' | 'es-MX' | 'cs-CZ' | 'uk-UA' | 'bg-BG' | 'hu-HU' | 'sk-SK' | 'vi-VN' | 'sl-SI' | 'ro-RO' | 'yue';
+export const UI_LANGUAGES: UiLanguage[] = ['system', 'zh-CN', 'zh-TW', 'en-US', 'fr-FR', 'es-ES', 'de-DE', 'it-IT', 'pt-PT', 'pt-BR', 'ko-KR', 'ru-RU', 'pl-PL', 'he-IL', 'nl-NL', 'sv-SE', 'es-419', 'es-MX', 'cs-CZ', 'uk-UA', 'bg-BG', 'hu-HU', 'sk-SK', 'vi-VN', 'sl-SI', 'ro-RO', 'yue'];
 // Independently observed Android resource fallback with separate es/419/MX packs.
 // Normalize before Harmony matching, which otherwise picks MX for e.g. AR/CL/US.
 const LATIN_AMERICAN_SPANISH_REGIONS: string[] = ['ar', 'bo', 'br', 'bz', 'cl', 'co', 'cr', 'cu', 'do', 'ec', 'gt', 'hn', 'ni', 'pa', 'pe', 'pr', 'py', 'sv', 'us', 'uy', 've', '419'];
@@ -22,6 +22,7 @@ export function uiLanguageCaption(choice: UiLanguage, systemLabel: string): stri
   if (choice === 'sk-SK') { return 'Slovenčina'; }
   if (choice === 'vi-VN') { return 'Tiếng Việt'; }
   if (choice === 'sl-SI') { return 'Slovenščina'; }
+  if (choice === 'yue') { return '粵語'; }
   if (choice === 'ro-RO') { return 'Română'; }
   if (choice === 'it-IT') { return 'Italiano'; }
   if (choice === 'de-DE') { return 'Deutsch'; }
@@ -34,6 +35,16 @@ export function uiLanguageCaption(choice: UiLanguage, systemLabel: string): stri
 export function effectiveUiLanguage(choice: UiLanguage, system: string): string {
   if (choice !== 'system') { return choice; }
   const parts = system.trim().replace(/_/g, '-').toLowerCase().split('-');
+  const cantoneseStart = parts[0] === 'zh' && parts[1] === 'yue' ? 1 : 0;
+  if (parts[cantoneseStart] === 'yue') {
+    if (parts.some(part => !/^[a-z0-9]{1,8}$/.test(part))) { return 'en-US'; }
+    // Android resolves bare yue-CN as Simplified, while explicit Hant takes precedence.
+    const script = parts[cantoneseStart + 1]?.length === 4 ? parts[cantoneseStart + 1] : '';
+    if (script !== '' && script !== 'hant') { return 'en-US'; }
+    const region = parts[cantoneseStart + (script === '' ? 1 : 2)] ?? '';
+    if (script === '' && region === 'cn') { return 'en-US'; }
+    return region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1 ? 'yue' : 'en-US';
+  }
   if (parts[0] === 'uk' || parts[0] === 'bg') {
     if (parts.some(part => !/^[a-z0-9]{1,8}$/.test(part))) { return 'en-US'; }
     // These packs serve Cyrillic Ukrainian and Bulgarian locales.

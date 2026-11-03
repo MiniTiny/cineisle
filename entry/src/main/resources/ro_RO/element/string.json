@@ -1978,7 +1978,7 @@
     },
     {
       "name": "ui_language_hint",
-      "value": "Sunt acceptate chineza simplificată și tradițională, engleza, franceza, spaniola (Spania, America Latină, Mexic), germana, italiana, portugheza europeană și braziliană, coreeana, rusa, polona, ebraica, neerlandeza, suedeza, ceha, ucraineana, bulgara, maghiara, slovaca, vietnameza, slovena și româna. Pentru alte limbi ale sistemului se folosește engleza. Setarea schimbă doar interfața aplicației. Limbile metadatelor, pistelor audio și subtitrărilor se configurează separat."
+      "value": "Sunt acceptate chineza simplificată și tradițională, engleza, franceza, spaniola (Spania, America Latină, Mexic), germana, italiana, portugheza europeană și braziliană, coreeana, rusa, polona, ebraica, neerlandeza, suedeza, ceha, ucraineana, bulgara, maghiara, slovaca, vietnameza, slovena și româna. Cantoneza este disponibilă parțial. Pentru alte limbi ale sistemului se folosește engleza. Setarea schimbă doar interfața aplicației. Limbile metadatelor, pistelor audio și subtitrărilor se configurează separat."
     },
     {
       "name": "ui_language_system",
