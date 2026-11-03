@@ -1978,7 +1978,7 @@
     },
     {
       "name": "ui_language_hint",
-      "value": "Supporta cinese semplificato, cinese tradizionale, inglese, francese, spagnolo (Spagna, America Latina, Messico), tedesco, italiano, portoghese del Portogallo, portoghese brasiliano, coreano, russo, polacco, ebraico, olandese, svedese, ceco, ucraino, bulgaro, ungherese, slovacco, vietnamita e sloveno. Per le altre lingue di sistema si usa l'inglese. Questa impostazione condivisa cambia solo l'interfaccia; i metadati multimediali e le preferenze di audio e sottotitoli restano separati."
+      "value": "Supporta cinese semplificato, cinese tradizionale, inglese, francese, spagnolo (Spagna, America Latina, Messico), tedesco, italiano, portoghese del Portogallo, portoghese brasiliano, coreano, russo, polacco, ebraico, olandese, svedese, ceco, ucraino, bulgaro, ungherese, slovacco, vietnamita, sloveno e romeno. Per le altre lingue di sistema si usa l'inglese. Questa impostazione condivisa cambia solo l'interfaccia; i metadati multimediali e le preferenze di audio e sottotitoli restano separati."
     },
     {
       "name": "ui_language_system",

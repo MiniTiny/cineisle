@@ -23,7 +23,7 @@ function reset() {
 const read = p => JSON.parse(fs.readFileSync(p)).string;
 const disk = () => JSON.parse(fs.readFileSync(path.join(h.directory, 'ui_language.fixture.json')));
 test('Swedish appends one canonical choice and preserves every previously delivered language position', () => {
-  assert.deepEqual(Array.from(UI_LANGUAGES), ['system', 'zh-CN', 'zh-TW', 'en-US', 'fr-FR', 'es-ES', 'de-DE', 'it-IT', 'pt-PT', 'pt-BR', 'ko-KR', 'ru-RU', 'pl-PL', 'he-IL', 'nl-NL', 'sv-SE','es-419','es-MX','cs-CZ','uk-UA','bg-BG','hu-HU','sk-SK','vi-VN','sl-SI']);
+  assert.deepEqual(Array.from(UI_LANGUAGES), ['system', 'zh-CN', 'zh-TW', 'en-US', 'fr-FR', 'es-ES', 'de-DE', 'it-IT', 'pt-PT', 'pt-BR', 'ko-KR', 'ru-RU', 'pl-PL', 'he-IL', 'nl-NL', 'sv-SE','es-419','es-MX','cs-CZ','uk-UA','bg-BG','hu-HU','sk-SK','vi-VN','sl-SI','ro-RO']);
   assert.equal(validUiLanguage('sv-SE'), true); assert.equal(uiLanguageCaption('sv-SE', 'System'), 'Svenska');
   for (const value of ['sv', 'sv-FI', 'sv_SE', 'SV-SE', 'sv-Latn-SE', ' sv-SE', '../sv-SE']) assert.equal(validUiLanguage(value), false, value);
 });

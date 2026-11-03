@@ -1,0 +1,2392 @@
+{
+  "string": [
+    {
+      "name": "player_retry",
+      "value": "Reîncearcă redarea"
+    },
+    {
+      "name": "player_failure_hint",
+      "value": "Redarea nu poate continua. Încearcă din nou această versiune sau alege alta din opțiunile de redare."
+    },
+    {
+      "name": "player_skip_intro",
+      "value": "Sari peste introducere"
+    },
+    {
+      "name": "player_intro_skipper",
+      "value": "Sugestie pentru a sări peste introducere"
+    },
+    {
+      "name": "player_intro_hint",
+      "value": "Sunt necesare marcajele de timp Intro Skipper de pe server. În timpul unui segment marcat apare un buton. Atinge-l pentru a sări peste segment. Marcajele salvate funcționează și offline."
+    },
+    {
+      "name": "player_intro_save_failed",
+      "value": "Preferința de a sări peste introducere nu a putut fi salvată. Încearcă din nou."
+    },
+    {
+      "name": "download_legacy_version",
+      "value": "Descărcare veche (versiune necunoscută)"
+    },
+    {
+      "name": "offline_versions",
+      "value": "Versiuni descărcate"
+    },
+    {
+      "name": "module_desc",
+      "value": "CineIsle · Biblioteca ta media privată pentru HarmonyOS"
+    },
+    {
+      "name": "login_intro",
+      "value": "Conectează-te la Jellyfin și bucură-te de o poveste bună"
+    },
+    {
+      "name": "server_placeholder",
+      "value": "Adresa serverului, de exemplu https://media.example.com/jellyfin"
+    },
+    {
+      "name": "username",
+      "value": "Nume de utilizator"
+    },
+    {
+      "name": "password",
+      "value": "Parolă"
+    },
+    {
+      "name": "https_hint",
+      "value": "Folosește HTTPS pentru conexiunile publice. Datele de autentificare sunt păstrate în spațiul securizat al sistemului."
+    },
+    {
+      "name": "connecting",
+      "value": "Se conectează…"
+    },
+    {
+      "name": "login",
+      "value": "Conectează-te și autentifică-te"
+    },
+    {
+      "name": "offline_cache",
+      "value": "Se afișează datele offline de la ultima sincronizare"
+    },
+    {
+      "name": "offline_detail_missing",
+      "value": "Acest cont nu are detalii offline pentru acest element. Conectează-te și sincronizează biblioteca."
+    },
+    {
+      "name": "actors_sync_hint",
+      "value": "Sincronizează biblioteca pentru a răsfoi actorii după numărul total de redări"
+    },
+    {
+      "name": "sync_library",
+      "value": "Sincronizează biblioteca"
+    },
+    {
+      "name": "actor_stats",
+      "value": "Titluri: %d · Redări: %d"
+    },
+    {
+      "name": "download_complete",
+      "value": "Descărcat · Disponibil offline"
+    },
+    {
+      "name": "download_progress",
+      "value": "Se descarcă: %d%%"
+    },
+    {
+      "name": "download_interrupted",
+      "value": "Descărcarea nu s-a încheiat. Elimin-o și descarcă din nou."
+    },
+    {
+      "name": "play",
+      "value": "Redă"
+    },
+    {
+      "name": "remove_download",
+      "value": "Elimină descărcarea"
+    },
+    {
+      "name": "remove_download_confirm",
+      "value": "Ștergi fișierul video local și anulezi orice descărcare în curs?"
+    },
+    {
+      "name": "cancel",
+      "value": "Anulează"
+    },
+    {
+      "name": "remove",
+      "value": "Elimină"
+    },
+    {
+      "name": "no_downloads",
+      "value": "Nu există încă descărcări. Descarcă un film sau un episod de pe pagina sa de detalii."
+    },
+    {
+      "name": "favorites",
+      "value": "Favorite"
+    },
+    {
+      "name": "downloads",
+      "value": "Descărcări"
+    },
+    {
+      "name": "syncing",
+      "value": "Se sincronizează…"
+    },
+    {
+      "name": "last_sync",
+      "value": "Ultima sincronizare: %s"
+    },
+    {
+      "name": "not_synced",
+      "value": "Biblioteca nu a fost încă sincronizată"
+    },
+    {
+      "name": "change_account",
+      "value": "Deconectează-te de la acest cont"
+    },
+    {
+      "name": "logout_confirm",
+      "value": "Elimini datele de autentificare ale acestui cont de pe dispozitiv? Celelalte conturi salvate, datele din memoria cache și fișierele descărcate vor fi păstrate."
+    },
+    {
+      "name": "logout",
+      "value": "Deconectează-te"
+    },
+    {
+      "name": "version",
+      "value": "CineIsle · 0.2.0"
+    },
+    {
+      "name": "refresh",
+      "value": "Reîmprospătează"
+    },
+    {
+      "name": "search_hint",
+      "value": "Caută filme, seriale sau episoade"
+    },
+    {
+      "name": "back",
+      "value": "Înapoi"
+    },
+    {
+      "name": "search_results",
+      "value": "Rezultatele căutării"
+    },
+    {
+      "name": "continue_watching",
+      "value": "Continuă vizionarea"
+    },
+    {
+      "name": "recommend_hint",
+      "value": "Redescoperă ceva ce ți-a plăcut"
+    },
+    {
+      "name": "latest",
+      "value": "Adăugate recent"
+    },
+    {
+      "name": "no_items",
+      "value": "Nu există încă fișiere media"
+    },
+    {
+      "name": "load_more",
+      "value": "Încarcă mai multe"
+    },
+    {
+      "name": "tab_recommend",
+      "value": "Idei"
+    },
+    {
+      "name": "tab_home",
+      "value": "Acasă"
+    },
+    {
+      "name": "tab_library",
+      "value": "Bibliotecă"
+    },
+    {
+      "name": "tab_actors",
+      "value": "Actori"
+    },
+    {
+      "name": "tab_more",
+      "value": "Meniu"
+    },
+    {
+      "name": "download_wifi",
+      "value": "Descarcă prin Wi-Fi"
+    },
+    {
+      "name": "download_confirm",
+      "value": "Descarci fișierul video original? Poate ocupa mult spațiu. Vor fi folosite doar rețele fără tarifare în funcție de trafic."
+    },
+    {
+      "name": "download",
+      "value": "Descarcă"
+    },
+    {
+      "name": "unfavorite",
+      "value": "Elimină din favorite"
+    },
+    {
+      "name": "favorite",
+      "value": "Adaugă la favorite"
+    },
+    {
+      "name": "mark_unplayed",
+      "value": "Marchează ca nevizionat"
+    },
+    {
+      "name": "mark_played",
+      "value": "Marchează ca vizionat"
+    },
+    {
+      "name": "cast",
+      "value": "Distribuție și echipă"
+    },
+    {
+      "name": "progress_not_saved",
+      "value": "Progresul redării nu a fost salvat pe server. Verifică conexiunea."
+    },
+    {
+      "name": "play_error",
+      "value": "Redarea a eșuat. Verifică conexiunea și codecurile acceptate de dispozitiv. Această versiune acceptă doar redarea directă."
+    },
+    {
+      "name": "offline_playback",
+      "value": "Se redă un fișier descărcat pe dispozitiv"
+    },
+    {
+      "name": "direct_play_hint",
+      "value": "Redare directă · Codecurile acceptate depind de dispozitiv"
+    },
+    {
+      "name": "invalid_server",
+      "value": "Introdu adresa completă a serverului, începând cu http:// sau https://, fără parolă, parametri de interogare sau fragment"
+    },
+    {
+      "name": "invalid_account",
+      "value": "Serverul a returnat un identificator de cont nevalid"
+    },
+    {
+      "name": "invalid_item",
+      "value": "Identificator media nevalid"
+    },
+    {
+      "name": "session_read_failed",
+      "value": "Datele de autentificare securizate nu au putut fi citite. Deblochează dispozitivul și încearcă din nou."
+    },
+    {
+      "name": "session_clear_failed",
+      "value": "Datele de autentificare securizate nu au putut fi șterse"
+    },
+    {
+      "name": "login_expired",
+      "value": "Sesiunea a expirat sau numele de utilizator ori parola este incorectă. Autentifică-te din nou."
+    },
+    {
+      "name": "permission_denied",
+      "value": "Acest cont nu are permisiunea de a efectua acțiunea"
+    },
+    {
+      "name": "http_failed",
+      "value": "Cererea către server a eșuat (HTTP %d)"
+    },
+    {
+      "name": "html_response",
+      "value": "Adresa serverului a returnat o pagină web. Verifică adresa Jellyfin și calea proxy-ului invers."
+    },
+    {
+      "name": "login_response_invalid",
+      "value": "Serverul a returnat un răspuns de autentificare incomplet"
+    },
+    {
+      "name": "tasks_active",
+      "value": "Așteaptă finalizarea sincronizării sau a descărcărilor ori anulează mai întâi descărcările"
+    },
+    {
+      "name": "login_required",
+      "value": "Autentifică-te mai întâi pe un server"
+    },
+    {
+      "name": "sync_active",
+      "value": "Biblioteca se sincronizează deja"
+    },
+    {
+      "name": "sync_progress",
+      "value": "Elemente sincronizate: %d / %d"
+    },
+    {
+      "name": "sync_complete",
+      "value": "Sincronizate: %d elemente, %d actori"
+    },
+    {
+      "name": "no_media_source",
+      "value": "Serverul nu a returnat nicio sursă media care poate fi redată"
+    },
+    {
+      "name": "download_exists",
+      "value": "Există deja o descărcare. Elimină înregistrarea veche înainte de a încerca din nou."
+    },
+    {
+      "name": "no_download_source",
+      "value": "Nu există nicio sursă media disponibilă pentru descărcare"
+    },
+    {
+      "name": "cancel_download_failed",
+      "value": "Descărcarea nu a putut fi anulată. Încearcă din nou mai târziu."
+    },
+    {
+      "name": "cached_media",
+      "value": "Conținut offline (sincronizează din nou pentru a restabili dosarele bibliotecii)"
+    },
+    {
+      "name": "cache_library_unavailable",
+      "value": "Această memorie cache veche nu conține informații despre apartenența la biblioteci. Revino la lista cu tot conținutul offline și sincronizează când ai conexiune."
+    },
+    {
+      "name": "cache_recovered",
+      "value": "Memoria cache locală a fost reconstruită. Înregistrările deteriorate și fișierele video existente au fost păstrate. Sincronizează din nou biblioteca."
+    },
+    {
+      "name": "cache_recovery_failed",
+      "value": "Memoria cache deteriorată nu a putut fi păstrată. Verifică spațiul liber și permisiunile pentru fișiere, apoi încearcă din nou."
+    },
+    {
+      "name": "sync_incomplete",
+      "value": "Biblioteca s-a schimbat în timpul sincronizării sau nu s-au încărcat toate paginile. Memoria cache anterioară a fost păstrată. Sincronizează din nou."
+    },
+    {
+      "name": "sync_library_progress",
+      "value": "%s: elemente sincronizate %d / %d"
+    },
+    {
+      "name": "pause",
+      "value": "Pauză"
+    },
+    {
+      "name": "playback_options",
+      "value": "Opțiuni de redare"
+    },
+    {
+      "name": "next_episode",
+      "value": "Episodul următor"
+    },
+    {
+      "name": "media_source",
+      "value": "Sursă media"
+    },
+    {
+      "name": "audio_track",
+      "value": "Pistă audio"
+    },
+    {
+      "name": "subtitle_track",
+      "value": "Subtitrări"
+    },
+    {
+      "name": "subtitles_off",
+      "value": "Subtitrări dezactivate"
+    },
+    {
+      "name": "no_audio_tracks",
+      "value": "Dispozitivul nu a găsit nicio pistă audio care poate fi selectată"
+    },
+    {
+      "name": "auto_next",
+      "value": "Redă automat episodul următor"
+    },
+    {
+      "name": "playback_loading",
+      "value": "Se încarcă opțiunile de redare…"
+    },
+    {
+      "name": "audio_track_number",
+      "value": "Pista audio %d"
+    },
+    {
+      "name": "subtitle_track_number",
+      "value": "Pista de subtitrare %d"
+    },
+    {
+      "name": "server_subtitle",
+      "value": "Subtitrări text de pe server · %s"
+    },
+    {
+      "name": "subtitle_format_hint",
+      "value": "Subtitrările ASS/SSA păstrează stilurile și animațiile. SRT acceptă text aldin, cursiv, subliniat și tăiat, exponenți și indici, culori pentru text și fundal în stilurile span, familii de fonturi, dimensiuni relative și aliniere în nouă poziții. La descărcare, pistele text încorporate și externe pot fi salvate în memoria cache, iar datele existente pot fi actualizate online. MPV poate afișa subtitrările grafice încorporate acceptate și poate folosi fonturile atașate la fișierul video. Redarea cu playerul de sistem depinde de dispozitiv. În modul offline sunt disponibile subtitrările salvate și pistele recunoscute de dispozitiv. Etichetele p/div păstrează separarea paragrafelor, cite/dfn apar în cursiv, iar tt folosește un font cu lățime fixă."
+    },
+    {
+      "name": "track_switch_failed",
+      "value": "Pista audio nu a putut fi schimbată. Verifică ce codecuri audio acceptă dispozitivul."
+    },
+    {
+      "name": "subtitle_failed",
+      "value": "Subtitrarea nu a putut fi încărcată sau schimbată. Verifică conexiunea și formatul, apoi încearcă din nou sau dezactivează subtitrările."
+    },
+    {
+      "name": "source_switch_failed",
+      "value": "Sursa media nu a putut fi schimbată. Verifică conexiunea și încearcă din nou."
+    },
+    {
+      "name": "next_episode_failed",
+      "value": "Episodul următor nu a putut fi încărcat. Verifică conexiunea sau descărcările, apoi atinge „Episodul următor” pentru a încerca din nou."
+    },
+    {
+      "name": "queue_finished",
+      "value": "Ai ajuns la finalul listei de redare"
+    },
+    {
+      "name": "episode_order_unknown",
+      "value": "Ordinea episoadelor este incompletă. Redarea automată nu este disponibilă."
+    },
+    {
+      "name": "episode_queue_failed",
+      "value": "Lista episoadelor este incompletă. Încearcă din nou."
+    },
+    {
+      "name": "next_not_downloaded",
+      "value": "Episodul următor nu este descărcat. Redarea automată offline s-a oprit."
+    },
+    {
+      "name": "speed_failed",
+      "value": "Dispozitivul nu a putut aplica această viteză de redare"
+    },
+    {
+      "name": "player_release_failed",
+      "value": "Resursele playerului nu au putut fi eliberate. Ieși din player și încearcă din nou."
+    },
+    {
+      "name": "pip_enter",
+      "value": "Imagine în imagine"
+    },
+    {
+      "name": "pip_exit",
+      "value": "Ieși din modul imagine în imagine"
+    },
+    {
+      "name": "pip_unavailable",
+      "value": "Acest dispozitiv nu acceptă modul imagine în imagine"
+    },
+    {
+      "name": "pip_failed",
+      "value": "Acțiunea în modul imagine în imagine a eșuat. Încearcă din nou."
+    },
+    {
+      "name": "background_playback",
+      "value": "Redare în fundal"
+    },
+    {
+      "name": "background_playback_hint",
+      "value": "Ascultă în fundal și folosește comenzile de pe ecranul blocat. Dacă închizi fereastra imagine în imagine în fundal sau ieși din player, redarea se oprește."
+    },
+    {
+      "name": "background_unavailable",
+      "value": "Permisiunea pentru redarea în fundal nu este disponibilă. Redarea va continua în prim-plan."
+    },
+    {
+      "name": "background_stop_failed",
+      "value": "Sarcina de redare în fundal nu a putut fi oprită. Ieși din aplicație și încearcă din nou."
+    },
+    {
+      "name": "session_unavailable",
+      "value": "Sesiunea media a sistemului nu este disponibilă. Comenzile de pe ecranul blocat, din fundal și din modul imagine în imagine nu sunt disponibile."
+    },
+    {
+      "name": "session_update_failed",
+      "value": "Starea redării în sistem nu a putut fi actualizată. Încearcă din nou."
+    },
+    {
+      "name": "system_playback_cleanup_failed",
+      "value": "Resursele de redare ale sistemului nu au putut fi eliberate. Ieși din aplicație și încearcă din nou."
+    },
+    {
+      "name": "pip_subtitle_failed",
+      "value": "Subtitrările din fereastra imagine în imagine nu au putut fi actualizate. Ieși din acest mod și încearcă din nou."
+    },
+    {
+      "name": "playback_language_preferences",
+      "value": "Limbile pistelor audio și ale subtitrărilor"
+    },
+    {
+      "name": "preferred_audio_language",
+      "value": "Limba audio preferată"
+    },
+    {
+      "name": "preferred_subtitle_language",
+      "value": "Limba preferată pentru subtitrări"
+    },
+    {
+      "name": "playback_language_placeholder",
+      "value": "Lasă câmpul gol pentru valorile implicite. Exemple: zh, en, ja, zh-Hant"
+    },
+    {
+      "name": "preferred_subtitles_off",
+      "value": "Subtitrări dezactivate implicit"
+    },
+    {
+      "name": "save_playback_preferences",
+      "value": "Salvează și aplică"
+    },
+    {
+      "name": "reset_playback_preferences",
+      "value": "Resetează preferințele de limbă"
+    },
+    {
+      "name": "playback_preferences_hint",
+      "value": "Setările se aplică întregii aplicații și se păstrează după deconectare și repornire. Folosește coduri de limbă din două sau trei litere, opțional cu un cod de alfabet sau de regiune. Dacă nu există o potrivire, se păstrează pista implicită. Selectarea manuală se aplică redării curente. La schimbarea sursei sau a episodului, preferințele se aplică din nou. Resetarea nu schimbă pista selectată manual."
+    },
+    {
+      "name": "playback_preferences_saved",
+      "value": "Preferințele de limbă au fost salvate și aplicate redării curente unde a fost posibil"
+    },
+    {
+      "name": "playback_language_invalid",
+      "value": "Introdu un cod de limbă valid, precum zh, eng sau zh-Hant. Lasă câmpul gol pentru valorile implicite."
+    },
+    {
+      "name": "playback_preferences_invalid",
+      "value": "Preferințele de limbă salvate nu sunt valide. Se folosesc valorile implicite. Salvează din nou setările."
+    },
+    {
+      "name": "playback_preferences_load_failed",
+      "value": "Preferințele de limbă nu au putut fi citite. Se folosesc valorile implicite. Citirea va fi reîncercată la salvare."
+    },
+    {
+      "name": "playback_preferences_save_failed",
+      "value": "Preferințele de limbă nu au putut fi salvate. Setările anterioare rămân active. Încearcă din nou."
+    },
+    {
+      "name": "playback_preferences_restore_failed",
+      "value": "Salvarea și restaurarea preferințelor de limbă au eșuat. Scrierea nu este confirmată. Salvează din nou setările."
+    },
+    {
+      "name": "api_response_invalid",
+      "value": "Jellyfin a returnat date incomplete sau nevalide"
+    },
+    {
+      "name": "api_parameter_invalid",
+      "value": "Parametrii cererii nu sunt valizi. Încearcă din nou."
+    },
+    {
+      "name": "api_numeric_range",
+      "value": "Datele media depășesc intervalul de numere întregi acceptat de aplicație"
+    },
+    {
+      "name": "api_session_invalid",
+      "value": "Sesiune nevalidă. Autentifică-te din nou."
+    },
+    {
+      "name": "next_up",
+      "value": "Urmează"
+    },
+    {
+      "name": "latest_library",
+      "value": "Adăugate recent · %s"
+    },
+    {
+      "name": "view_all",
+      "value": "Vezi toate"
+    },
+    {
+      "name": "media_movie",
+      "value": "Film"
+    },
+    {
+      "name": "media_series",
+      "value": "Serial"
+    },
+    {
+      "name": "media_episode",
+      "value": "Episod"
+    },
+    {
+      "name": "media_season",
+      "value": "Sezon"
+    },
+    {
+      "name": "media_video",
+      "value": "Videoclip"
+    },
+    {
+      "name": "episode_label",
+      "value": "Sezonul %d · Episodul %d · %s"
+    },
+    {
+      "name": "poster_unavailable",
+      "value": "Nu există niciun afiș disponibil"
+    },
+    {
+      "name": "watched_indicator",
+      "value": "Vizionat"
+    },
+    {
+      "name": "present_year",
+      "value": "Prezent"
+    },
+    {
+      "name": "channel_count",
+      "value": "%d canale"
+    },
+    {
+      "name": "subtitle_chip",
+      "value": "CC"
+    },
+    {
+      "name": "detail_size",
+      "value": "Dimensiunea fișierului"
+    },
+    {
+      "name": "detail_video",
+      "value": "Video"
+    },
+    {
+      "name": "detail_audio",
+      "value": "Audio"
+    },
+    {
+      "name": "detail_subtitles",
+      "value": "Subtitrări"
+    },
+    {
+      "name": "detail_genres",
+      "value": "Genuri"
+    },
+    {
+      "name": "detail_directors",
+      "value": "Regizori"
+    },
+    {
+      "name": "detail_writers",
+      "value": "Scenariști"
+    },
+    {
+      "name": "bit_depth",
+      "value": "%d biți"
+    },
+    {
+      "name": "runtime_minutes",
+      "value": "%d min"
+    },
+    {
+      "name": "community_score",
+      "value": "Evaluare: %s"
+    },
+    {
+      "name": "play_not_allowed",
+      "value": "Acest cont nu poate reda elementul"
+    },
+    {
+      "name": "download_not_allowed",
+      "value": "Acest cont nu poate descărca elementul"
+    },
+    {
+      "name": "delete_not_allowed",
+      "value": "Acest cont nu poate șterge elementul"
+    },
+    {
+      "name": "media_deleted_cache_failed",
+      "value": "Elementul a fost șters de pe server, dar memoria cache locală nu a putut fi salvată. Revino și sincronizează din nou. Videoclipurile descărcate au fost păstrate."
+    },
+    {
+      "name": "no_playable_episode",
+      "value": "Niciun episod disponibil pentru redare"
+    },
+    {
+      "name": "continue_play",
+      "value": "Continuă redarea"
+    },
+    {
+      "name": "start_over",
+      "value": "Redă de la început"
+    },
+    {
+      "name": "play_next_episode",
+      "value": "Redă episodul următor"
+    },
+    {
+      "name": "media_versions",
+      "value": "Versiuni pentru redare și descărcare"
+    },
+    {
+      "name": "source_number",
+      "value": "Versiunea %d"
+    },
+    {
+      "name": "server_delete",
+      "value": "Șterge de pe server"
+    },
+    {
+      "name": "server_delete_confirm",
+      "value": "Ștergi definitiv acest film și fișierele sale media din Jellyfin? Acțiunea afectează toți utilizatorii. Fișierele descărcate pe dispozitiv vor fi păstrate."
+    },
+    {
+      "name": "trailer",
+      "value": "Trailer"
+    },
+    {
+      "name": "trailer_failed",
+      "value": "Trailerul nu a putut fi deschis. Verifică linkul sau instalează o aplicație care îl poate deschide."
+    },
+    {
+      "name": "seasons",
+      "value": "Sezoane"
+    },
+    {
+      "name": "episodes",
+      "value": "Episoade"
+    },
+    {
+      "name": "actor_search",
+      "value": "Caută după numele actorului"
+    },
+    {
+      "name": "actor_order_play",
+      "value": "Număr de redări"
+    },
+    {
+      "name": "actor_order_watched",
+      "value": "Titluri vizionate"
+    },
+    {
+      "name": "actor_order_unplayed",
+      "value": "Titluri nevizionate"
+    },
+    {
+      "name": "actor_order_works",
+      "value": "Număr de titluri"
+    },
+    {
+      "name": "actor_order_recent",
+      "value": "Vizionate recent"
+    },
+    {
+      "name": "actor_order_name",
+      "value": "Nume"
+    },
+    {
+      "name": "actor_order_recommended",
+      "value": "Actori recomandați"
+    },
+    {
+      "name": "followed_only",
+      "value": "Doar actorii urmăriți"
+    },
+    {
+      "name": "show_actor_tags",
+      "value": "Afișează etichetele de stil"
+    },
+    {
+      "name": "clear_filters",
+      "value": "Șterge filtrele"
+    },
+    {
+      "name": "actor_counts",
+      "value": "Titluri: %d · Vizionate: %d · Nevizionate: %d"
+    },
+    {
+      "name": "actor_new_count",
+      "value": "Urmărit · Titluri noi: %d"
+    },
+    {
+      "name": "no_filter_matches",
+      "value": "Niciun actor nu corespunde acestor filtre"
+    },
+    {
+      "name": "home_section_failed",
+      "value": "Secțiunea nu a putut fi încărcată"
+    },
+    {
+      "name": "retry",
+      "value": "Încearcă din nou"
+    },
+    {
+      "name": "settings",
+      "value": "Setări"
+    },
+    {
+      "name": "cancel_sync",
+      "value": "Anulează sincronizarea"
+    },
+    {
+      "name": "sync_cancelled",
+      "value": "Sincronizarea a fost anulată. Biblioteca anterioară și descărcările au fost păstrate."
+    },
+    {
+      "name": "pending_changes",
+      "value": "Modificări în așteptare: %d"
+    },
+    {
+      "name": "flush_changes",
+      "value": "Trimite modificările făcute offline"
+    },
+    {
+      "name": "network_failed",
+      "value": "Conectarea la rețea a eșuat. Încearcă din nou mai târziu."
+    },
+    {
+      "name": "discover",
+      "value": "Descoperă titluri noi"
+    },
+    {
+      "name": "rewatch",
+      "value": "Merită revăzute"
+    },
+    {
+      "name": "discovery_hint",
+      "value": "Sugestii bazate pe actorii urmăriți și genurile preferate. Apasă lung pentru a vedea motivul."
+    },
+    {
+      "name": "discovery_reason",
+      "value": "De ce a fost recomandat"
+    },
+    {
+      "name": "discovery_recent",
+      "value": "Titluri nevizionate adăugate recent"
+    },
+    {
+      "name": "ok",
+      "value": "OK"
+    },
+    {
+      "name": "all",
+      "value": "Toate"
+    },
+    {
+      "name": "all_genres",
+      "value": "Toate genurile"
+    },
+    {
+      "name": "favorite_search",
+      "value": "Caută după titlu, titlu original sau serial"
+    },
+    {
+      "name": "unwatched_only",
+      "value": "Doar nevizionate"
+    },
+    {
+      "name": "name_ascending",
+      "value": "După nume, crescător"
+    },
+    {
+      "name": "name_descending",
+      "value": "După nume, descrescător"
+    },
+    {
+      "name": "continue_first",
+      "value": "Mai întâi titlurile începute"
+    },
+    {
+      "name": "favorites_loaded",
+      "value": "Încărcate: %d din %d rezultate"
+    },
+    {
+      "name": "favorites_count",
+      "value": "%d rezultate din %d în total"
+    },
+    {
+      "name": "select_items",
+      "value": "Selectează elemente"
+    },
+    {
+      "name": "select_all",
+      "value": "Selectează tot"
+    },
+    {
+      "name": "batch_unfavorite",
+      "value": "Elimină selecția din favorite"
+    },
+    {
+      "name": "batch_unfavorite_confirm",
+      "value": "Elimini cele %d elemente selectate din favorite?"
+    },
+    {
+      "name": "confirm",
+      "value": "Confirmă"
+    },
+    {
+      "name": "batch_result",
+      "value": "Procesate pe dispozitiv: %d, eșuate: %d"
+    },
+    {
+      "name": "undo",
+      "value": "Anulează ultima acțiune"
+    },
+    {
+      "name": "no_matches",
+      "value": "Niciun element favorit nu corespunde acestor filtre"
+    },
+    {
+      "name": "no_favorites",
+      "value": "Nu există încă favorite"
+    },
+    {
+      "name": "download_active",
+      "value": "În curs"
+    },
+    {
+      "name": "download_completed",
+      "value": "Finalizate"
+    },
+    {
+      "name": "download_failed",
+      "value": "Necesită atenție"
+    },
+    {
+      "name": "stop_download",
+      "value": "Oprește descărcarea"
+    },
+    {
+      "name": "download_failure_reason",
+      "value": "Descărcarea prin sistem a eșuat (%d). Poți încerca din nou."
+    },
+    {
+      "name": "download_preferences",
+      "value": "Preferințe de descărcare"
+    },
+    {
+      "name": "remember_source",
+      "value": "Reține versiunea preferată pentru descărcare"
+    },
+    {
+      "name": "source_default",
+      "value": "Descarcă versiunea implicită"
+    },
+    {
+      "name": "clear_source_preference",
+      "value": "Șterge preferința de versiune"
+    },
+    {
+      "name": "download_location_hint",
+      "value": "Fișierele sunt stocate în dosarul privat al aplicației pentru acest cont. Dezinstalarea aplicației le șterge."
+    },
+    {
+      "name": "follow",
+      "value": "Urmărește"
+    },
+    {
+      "name": "unfollow",
+      "value": "Nu mai urmări"
+    },
+    {
+      "name": "biography_loading",
+      "value": "Biografia se încarcă. Poți răsfoi deja titlurile."
+    },
+    {
+      "name": "all_tags",
+      "value": "Toate stilurile"
+    },
+    {
+      "name": "tag_evidence",
+      "value": "Această etichetă se bazează pe %d titluri"
+    },
+    {
+      "name": "actor_tag_boundary",
+      "value": "Etichetele rezumă genurile și temele din bibliotecă. Rolurile actorilor provin din metadatele de pe server."
+    },
+    {
+      "name": "credit_role",
+      "value": "În rolul: %s"
+    },
+    {
+      "name": "theme_investigation",
+      "value": "Investigație"
+    },
+    {
+      "name": "theme_revenge",
+      "value": "Răzbunare"
+    },
+    {
+      "name": "theme_time_travel",
+      "value": "Călătorie în timp"
+    },
+    {
+      "name": "theme_growth",
+      "value": "Maturizare"
+    },
+    {
+      "name": "change_queued",
+      "value": "Modificările au fost salvate pe dispozitiv și așteaptă să fie trimise. Le poți trimite manual din meniul principal."
+    },
+    {
+      "name": "batch_download",
+      "value": "Descarcă acest sezon"
+    },
+    {
+      "name": "batch_download_confirm",
+      "value": "Descarci cele %d episoade selectate prin Wi-Fi? Sarcinile existente vor fi omise."
+    },
+    {
+      "name": "app_lock",
+      "value": "Blocarea aplicației"
+    },
+    {
+      "name": "lock_unlock",
+      "value": "Deblochează CineIsle"
+    },
+    {
+      "name": "lock_pin",
+      "value": "Introdu codul PIN"
+    },
+    {
+      "name": "lock_pin_wrong",
+      "value": "Cod PIN incorect sau prea multe încercări. Încearcă din nou mai târziu."
+    },
+    {
+      "name": "lock_pin_format",
+      "value": "Codul PIN trebuie să aibă între 6 și 12 cifre"
+    },
+    {
+      "name": "lock_storage_failed",
+      "value": "Spațiul de stocare securizat nu este disponibil. Aplicația rămâne blocată. Restabilește spațiul de stocare securizat al sistemului și repornește aplicația."
+    },
+    {
+      "name": "lock_pin_mismatch",
+      "value": "Codurile PIN nu coincid"
+    },
+    {
+      "name": "lock_policy",
+      "value": "Alege un cod PIN de 6–12 cifre. Aplicația se blochează la pornirea din starea închisă sau după mai mult de 15 minute în fundal. La blocare, redarea se întrerupe și conținutul este ascuns."
+    },
+    {
+      "name": "lock_current_pin",
+      "value": "Cod PIN actual"
+    },
+    {
+      "name": "lock_new_pin",
+      "value": "Cod PIN nou (6–12 cifre)"
+    },
+    {
+      "name": "lock_confirm_pin",
+      "value": "Confirmă noul cod PIN"
+    },
+    {
+      "name": "lock_save",
+      "value": "Salvează codul PIN"
+    },
+    {
+      "name": "lock_now",
+      "value": "Blochează acum"
+    },
+    {
+      "name": "lock_disable",
+      "value": "Dezactivează blocarea aplicației"
+    },
+    {
+      "name": "offline_mode",
+      "value": "Mod offline (doar memoria cache și descărcările acestui cont)"
+    },
+    {
+      "name": "offline_mode_enabled",
+      "value": "Dezactivează modul offline înainte de sincronizare"
+    },
+    {
+      "name": "download_create_failed",
+      "value": "Sarcina de descărcare nu a putut fi creată în sistem. Poți încerca din nou."
+    },
+    {
+      "name": "controls_lock",
+      "value": "Blochează comenzile"
+    },
+    {
+      "name": "controls_unlock",
+      "value": "Deblochează comenzile"
+    },
+    {
+      "name": "download_queued",
+      "value": "În așteptare pentru descărcare (cel mult patru sarcini simultane)"
+    },
+    {
+      "name": "accounts_servers",
+      "value": "Conturi și servere"
+    },
+    {
+      "name": "saved_accounts",
+      "value": "Conturi salvate"
+    },
+    {
+      "name": "saved_servers",
+      "value": "Servere salvate"
+    },
+    {
+      "name": "add_account_server",
+      "value": "Adaugă un cont sau un server"
+    },
+    {
+      "name": "no_saved_accounts",
+      "value": "Nu există încă niciun cont salvat"
+    },
+    {
+      "name": "active_account",
+      "value": "Contul curent"
+    },
+    {
+      "name": "switch_account",
+      "value": "Schimbă"
+    },
+    {
+      "name": "remove_saved_account",
+      "value": "Elimină contul"
+    },
+    {
+      "name": "remove_account_confirm",
+      "value": "Elimini doar datele de autentificare salvate pe dispozitiv? Memoria cache, modificările offline și descărcările acestui cont vor fi păstrate. Conținutul de pe server nu va fi șters."
+    },
+    {
+      "name": "remove_saved_server",
+      "value": "Elimină serverul"
+    },
+    {
+      "name": "remove_server_confirm",
+      "value": "Elimini acest server și toate datele sale de autentificare salvate pe dispozitiv? Datele din memoria cache și descărcările vor fi păstrate. Conținutul de pe server nu va fi șters."
+    },
+    {
+      "name": "save_server_only",
+      "value": "Salvează doar serverul"
+    },
+    {
+      "name": "server_display_name",
+      "value": "Numele afișat al serverului"
+    },
+    {
+      "name": "server_addresses",
+      "value": "Numele și adresele serverului"
+    },
+    {
+      "name": "manage_addresses",
+      "value": "Gestionează adresele"
+    },
+    {
+      "name": "addresses_hint",
+      "value": "Introdu câte o adresă completă pe linie, cel mult 8. Păstrează căile precum /jellyfin. Dacă o conexiune eșuează, aplicația verifică dacă adresele aparțin aceluiași server și le încearcă pe rând."
+    },
+    {
+      "name": "quick_connect_login",
+      "value": "Autentifică-te cu Quick Connect"
+    },
+    {
+      "name": "quick_connect_instructions",
+      "value": "Într-un client Jellyfin în care ești deja autentificat, deschide Setări → Quick Connect și introdu acest cod pentru a autoriza conectarea. Aplicația verifică la fiecare 5 secunde. Cere un cod nou după 5 minute."
+    },
+    {
+      "name": "quick_connect_check",
+      "value": "Am autorizat · Verifică autentificarea"
+    },
+    {
+      "name": "quick_connect_disabled",
+      "value": "Quick Connect nu este activat pe acest server. Autentifică-te cu numele de utilizator și parola."
+    },
+    {
+      "name": "quick_connect_expired",
+      "value": "Codul Quick Connect a expirat. Cere un cod nou."
+    },
+    {
+      "name": "quick_connect_cancelled",
+      "value": "Quick Connect a fost anulat"
+    },
+    {
+      "name": "account_switching",
+      "value": "Se schimbă contul. Așteaptă."
+    },
+    {
+      "name": "account_not_found",
+      "value": "Acest cont a fost eliminat. Autentifică-te din nou."
+    },
+    {
+      "name": "server_identity_mismatch",
+      "value": "Această adresă aparține altui server. Jetonul de acces al contului nu a fost trimis."
+    },
+    {
+      "name": "server_address_conflict",
+      "value": "Această adresă aparține deja altui server salvat"
+    },
+    {
+      "name": "server_unavailable",
+      "value": "Nicio adresă salvată nu este accesibilă. Verifică conexiunea sau editează adresele serverului."
+    },
+    {
+      "name": "account_store_full",
+      "value": "Spațiul de stocare pentru conturi este plin. Elimină mai întâi conturile nefolosite."
+    },
+    {
+      "name": "session_save_failed",
+      "value": "Datele de autentificare nu au putut fi salvate. Contul anterior a fost păstrat."
+    },
+    {
+      "name": "save",
+      "value": "Salvează"
+    },
+    {
+      "name": "login_cancelled",
+      "value": "Autentificarea a fost anulată. Conectează-te din nou pentru a reîncerca."
+    },
+    {
+      "name": "account_unnamed",
+      "value": "Cont fără nume"
+    },
+    {
+      "name": "reset_saved_accounts",
+      "value": "Resetează spațiul de stocare pentru conturi"
+    },
+    {
+      "name": "reset_accounts_confirm",
+      "value": "Elimini de pe acest dispozitiv toate serverele și datele de autentificare salvate? Această acțiune poate remedia un spațiu de stocare deteriorat. Datele din memoria cache, modificările offline, descărcările și codul PIN vor fi păstrate. Conținutul de pe server nu va fi șters."
+    },
+    {
+      "name": "menu_collection",
+      "value": "Biblioteca mea"
+    },
+    {
+      "name": "menu_preferences",
+      "value": "Conturi și preferințe"
+    },
+    {
+      "name": "menu_data",
+      "value": "Date și sincronizare"
+    },
+    {
+      "name": "server_address_label",
+      "value": "Adresa serverului"
+    },
+    {
+      "name": "credentials_group",
+      "value": "Date de autentificare locale"
+    },
+    {
+      "name": "credentials_hint",
+      "value": "Aici gestionezi doar datele de autentificare salvate pe dispozitiv. Datele din memoria cache și fișierele descărcate vor fi păstrate."
+    },
+    {
+      "name": "offline_group",
+      "value": "Navigare și mod offline"
+    },
+    {
+      "name": "favorite_filters",
+      "value": "Filtre pentru favorite"
+    },
+    {
+      "name": "download_status",
+      "value": "Starea descărcărilor"
+    },
+    {
+      "name": "selected_count",
+      "value": "Elemente selectate: %d"
+    },
+    {
+      "name": "player_seek",
+      "value": "Poziția de redare"
+    },
+    {
+      "name": "player_locked_hint",
+      "value": "Comenzile sunt blocate. Atinge butonul din dreapta sus pentru a le debloca."
+    },
+    {
+      "name": "player_system_group",
+      "value": "Redare prin sistem"
+    },
+    {
+      "name": "player_media_group",
+      "value": "Conținut media și subtitrări"
+    },
+    {
+      "name": "player_queue_group",
+      "value": "Viteză și listă de redare"
+    },
+    {
+      "name": "player_no_selection",
+      "value": "Niciun element selectat"
+    },
+    {
+      "name": "recommend_group",
+      "value": "Descoperă povești"
+    },
+    {
+      "name": "actor_filters",
+      "value": "Filtre pentru actori"
+    },
+    {
+      "name": "actor_sort",
+      "value": "Sortează după"
+    },
+    {
+      "name": "actor_profile",
+      "value": "Profil și urmărire"
+    },
+    {
+      "name": "actor_credits",
+      "value": "Titluri și etichete"
+    },
+    {
+      "name": "actor_tags",
+      "value": "Etichetele titlurilor"
+    },
+    {
+      "name": "media_detail",
+      "value": "Detalii"
+    },
+    {
+      "name": "detail_actions",
+      "value": "Redare și gestionare"
+    },
+    {
+      "name": "detail_story",
+      "value": "Poveste și informații"
+    },
+    {
+      "name": "detail_technical",
+      "value": "Versiuni și specificații"
+    },
+    {
+      "name": "login_credentials",
+      "value": "Conectează biblioteca"
+    },
+    {
+      "name": "login_connections",
+      "value": "Mai multe opțiuni de conectare"
+    },
+    {
+      "name": "search_group",
+      "value": "Caută în bibliotecă"
+    },
+    {
+      "name": "search_action",
+      "value": "Caută"
+    },
+    {
+      "name": "close_search",
+      "value": "Închide căutarea"
+    },
+    {
+      "name": "search_history",
+      "value": "Căutări recente"
+    },
+    {
+      "name": "quick_connect_start_hint",
+      "value": "Introdu adresa serverului pentru a cere un cod de asociere, apoi confirmă codul într-un client Jellyfin în care ești deja autentificat."
+    },
+    {
+      "name": "quick_connect_title",
+      "value": "Autentificare prin asociere"
+    },
+    {
+      "name": "loading",
+      "value": "Se încarcă…"
+    },
+    {
+      "name": "favorite_type",
+      "value": "Tip media"
+    },
+    {
+      "name": "favorite_genre",
+      "value": "Gen"
+    },
+    {
+      "name": "favorite_order",
+      "value": "Sortare"
+    },
+    {
+      "name": "no_saved_servers",
+      "value": "Nu există încă servere salvate"
+    },
+    {
+      "name": "no_seasons",
+      "value": "Nu există încă sezoane"
+    },
+    {
+      "name": "no_episodes",
+      "value": "Nu există încă episoade"
+    },
+    {
+      "name": "library_sort",
+      "value": "Sortează după"
+    },
+    {
+      "name": "library_order",
+      "value": "Ordinea sortării"
+    },
+    {
+      "name": "sort_name",
+      "value": "Nume"
+    },
+    {
+      "name": "sort_rating",
+      "value": "Evaluarea comunității"
+    },
+    {
+      "name": "sort_critic",
+      "value": "Evaluarea criticilor"
+    },
+    {
+      "name": "sort_added",
+      "value": "Data adăugării"
+    },
+    {
+      "name": "sort_played",
+      "value": "Data redării"
+    },
+    {
+      "name": "sort_premiere",
+      "value": "Data lansării"
+    },
+    {
+      "name": "sort_ascending",
+      "value": "Crescător"
+    },
+    {
+      "name": "sort_descending",
+      "value": "Descrescător"
+    },
+    {
+      "name": "offline_subtitle",
+      "value": "Subtitrări offline · %s"
+    },
+    {
+      "name": "offline_subtitle_failed",
+      "value": "Subtitrările text nu au putut fi salvate în memoria cache. Conectează-te și încearcă din nou."
+    },
+    {
+      "name": "offline_subtitles_pending",
+      "value": "Fișierul video a fost descărcat. Subtitrările text încă se salvează în memoria cache."
+    },
+    {
+      "name": "offline_subtitles_incomplete",
+      "value": "Unele subtitrări text lipsesc sau nu au putut fi salvate. Fișierul video poate fi redat."
+    },
+    {
+      "name": "retry_subtitles",
+      "value": "Salvează subtitrările text sau reîncearcă"
+    },
+    {
+      "name": "auto_next_server",
+      "value": "Redarea automată urmează setarea contului de pe server"
+    },
+    {
+      "name": "auto_next_local",
+      "value": "Preferința de redare automată a acestui cont este salvată pe dispozitiv"
+    },
+    {
+      "name": "auto_next_follow",
+      "value": "Folosește din nou setarea serverului"
+    },
+    {
+      "name": "auto_next_load_failed",
+      "value": "Preferințele de redare automată nu au putut fi citite. Redarea automată este dezactivată temporar. Încearcă să folosești din nou setarea serverului."
+    },
+    {
+      "name": "auto_next_save_failed",
+      "value": "Preferințele de redare automată nu au putut fi salvate. Încearcă din nou."
+    },
+    {
+      "name": "media_collection",
+      "value": "Colecție"
+    },
+    {
+      "name": "collection_empty",
+      "value": "Această colecție nu conține încă titluri"
+    },
+    {
+      "name": "collection_online_required",
+      "value": "Elementele colecției nu sunt salvate pentru acces offline. Conectează-te pentru a le răsfoi."
+    },
+    {
+      "name": "collection_cancelled",
+      "value": "Încărcarea colecției a fost anulată"
+    },
+    {
+      "name": "download_mobile",
+      "value": "Permite descărcări prin rețele mobile și rețele cu trafic contorizat"
+    },
+    {
+      "name": "download_roaming",
+      "value": "Permite descărcări în roaming"
+    },
+    {
+      "name": "download_network_hint",
+      "value": "Implicit, descărcările sunt permise doar prin Wi-Fi. Descărcările prin rețele cu trafic contorizat și în roaming sunt dezactivate. Setarea se aplică fișierelor video noi, descărcărilor în grup și salvării subtitrărilor în memoria cache. Modificările nu afectează sarcinile existente."
+    },
+    {
+      "name": "download_network_restricted",
+      "value": "Rețeaua curentă nu corespunde preferințelor de descărcare. Conectează-te la Wi-Fi sau schimbă setările."
+    },
+    {
+      "name": "download_space_check_failed",
+      "value": "Spațiul liber din dosarul de descărcări nu a putut fi verificat. Încearcă din nou mai târziu."
+    },
+    {
+      "name": "download_space_insufficient",
+      "value": "Descărcările și sarcinile active necesită aproximativ %d MB. Sunt disponibili %d MB. Eliberează mai întâi spațiu."
+    },
+    {
+      "name": "download_size_unknown",
+      "value": "Dimensiunea fișierului media nu este cunoscută. Verificarea nu poate garanta spațiu pentru întreaga descărcare."
+    },
+    {
+      "name": "gesture_seek_preview",
+      "value": "Ridică degetul pentru a sări la %s"
+    },
+    {
+      "name": "gesture_speed_hold",
+      "value": "Temporar 2× · Ridică degetul pentru a reveni"
+    },
+    {
+      "name": "gesture_hint",
+      "value": "Atinge de două ori pentru a sări înapoi sau înainte. Glisează orizontal pentru a schimba poziția de redare, ține apăsat pentru a mări temporar viteza sau apropie ori depărtează două degete pentru a schimba mărirea. Glisează vertical în stânga pentru luminozitate sau în dreapta pentru volumul playerului."
+    },
+    {
+      "name": "public_users_load",
+      "value": "Alege un utilizator public al serverului"
+    },
+    {
+      "name": "public_users_empty",
+      "value": "Serverul nu are utilizatori publici. Poți introduce manual un nume de utilizator."
+    },
+    {
+      "name": "public_users_invalid",
+      "value": "Datele utilizatorilor publici nu sunt valide. Încearcă din nou sau introdu manual un nume de utilizator."
+    },
+    {
+      "name": "player_gesture_preferences",
+      "value": "Gesturi de redare și imagine în imagine"
+    },
+    {
+      "name": "player_gestures_enabled",
+      "value": "Activează gesturile de redare"
+    },
+    {
+      "name": "player_seek_gesture",
+      "value": "Glisează orizontal pentru a schimba poziția de redare"
+    },
+    {
+      "name": "player_zoom_gesture",
+      "value": "Apropie sau depărtează două degete pentru a schimba mărirea"
+    },
+    {
+      "name": "player_start_maximized",
+      "value": "Umple ecranul prin decupare în mod implicit"
+    },
+    {
+      "name": "player_back_seconds",
+      "value": "Atingere dublă înapoi: secunde (1–300)"
+    },
+    {
+      "name": "player_forward_seconds",
+      "value": "Atingere dublă înainte: secunde (1–300)"
+    },
+    {
+      "name": "player_save_steps",
+      "value": "Salvează intervalele de salt"
+    },
+    {
+      "name": "player_steps_invalid",
+      "value": "Introdu un număr întreg de secunde între 1 și 300."
+    },
+    {
+      "name": "player_auto_pip",
+      "value": "Activează automat imaginea în imagine la trecerea în fundal"
+    },
+    {
+      "name": "player_ui_preferences_hint",
+      "value": "Setările sunt salvate pentru contul curent și se aplică la următoarea deschidere a playerului. Imaginea în imagine automată este dezactivată implicit și depinde de suportul sistemului, de redare și de starea de blocare. Butoanele din fereastra imagine în imagine și de pe ecranul blocat păstrează propriile intervale de salt."
+    },
+    {
+      "name": "auto_pip_failed",
+      "value": "Imaginea în imagine automată nu este disponibilă momentan. Poți încerca să o activezi manual."
+    },
+    {
+      "name": "sync_schedule_unavailable",
+      "value": "Programarea în fundal nu este disponibilă. Modificările în așteptare au fost păstrate. Trimite-le manual din fila „Meniu”."
+    },
+    {
+      "name": "sync_retry_waiting",
+      "value": "Trimiterea a eșuat. Modificările au fost păstrate, iar trimiterea va fi reîncercată automat."
+    },
+    {
+      "name": "sync_retry_exhausted",
+      "value": "Reîncercările automate au fost suspendate. Verifică conexiunea și trimite modificările manual."
+    },
+    {
+      "name": "sync_auth_required",
+      "value": "Trimiterea automată a fost suspendată. Verifică permisiunile contului sau autentifică-te din nou, apoi trimite modificările manual."
+    },
+    {
+      "name": "player_fullscreen",
+      "value": "Ecran complet fără barele de sistem"
+    },
+    {
+      "name": "player_exit_fullscreen",
+      "value": "Ieși din modul ecran complet"
+    },
+    {
+      "name": "previous_episode",
+      "value": "Episodul anterior"
+    },
+    {
+      "name": "queue_first_episode",
+      "value": "Acesta este primul episod."
+    },
+    {
+      "name": "previous_episode_failed",
+      "value": "Episodul anterior nu a putut fi redat. Verifică conexiunea sau descărcările."
+    },
+    {
+      "name": "window_unavailable",
+      "value": "Fereastra playerului nu a putut fi ajustată. Ieși din modul ecran complet și încearcă din nou."
+    },
+    {
+      "name": "screen_on_failed",
+      "value": "Ecranul nu a putut fi menținut pornit. Verifică setările sistemului."
+    },
+    {
+      "name": "brightness_failed",
+      "value": "Luminozitatea ferestrei nu a putut fi ajustată."
+    },
+    {
+      "name": "volume_failed",
+      "value": "Volumul playerului nu a putut fi ajustat."
+    },
+    {
+      "name": "player_display_save_failed",
+      "value": "Preferințele de afișare nu au putut fi salvate. Ajustările rămân valabile în această sesiune."
+    },
+    {
+      "name": "player_display_group",
+      "value": "Luminozitate și mod de noapte"
+    },
+    {
+      "name": "player_window_brightness",
+      "value": "Luminozitatea ferestrei"
+    },
+    {
+      "name": "player_brightness_value",
+      "value": "Luminozitatea ferestrei: %d%"
+    },
+    {
+      "name": "player_relative_volume",
+      "value": "Volumul relativ al playerului"
+    },
+    {
+      "name": "player_volume_value",
+      "value": "Volumul playerului: %d%"
+    },
+    {
+      "name": "player_relative_volume_hint",
+      "value": "Schimbă doar volumul relativ al acestui player. Dacă sunetul sistemului este oprit sau volumul media este scăzut, folosește butoanele de volum ale dispozitivului."
+    },
+    {
+      "name": "player_night_mode",
+      "value": "Întunecare nocturnă"
+    },
+    {
+      "name": "player_dim_opacity",
+      "value": "Nivel de întunecare nocturnă"
+    },
+    {
+      "name": "player_dim_value",
+      "value": "Nivel de întunecare: %d%"
+    },
+    {
+      "name": "player_vertical_gesture",
+      "value": "Glisează vertical pentru luminozitate și volumul playerului"
+    },
+    {
+      "name": "player_remember_brightness",
+      "value": "Reține luminozitatea ferestrei pentru acest cont"
+    },
+    {
+      "name": "search_type",
+      "value": "Tip de căutare"
+    },
+    {
+      "name": "search_type_all",
+      "value": "Toate tipurile"
+    },
+    {
+      "name": "search_results_for",
+      "value": "Căutare: %s"
+    },
+    {
+      "name": "search_loaded_count",
+      "value": "Elemente încărcate: %d / %d"
+    },
+    {
+      "name": "search_cached_count",
+      "value": "Au fost găsite %d elemente în memoria cache a acestui cont"
+    },
+    {
+      "name": "search_group_partial",
+      "value": "Grupurile includ doar rezultatele încărcate. Încarcă mai multe sau alege un tip pentru a căuta toate rezultatele de acel tip."
+    },
+    {
+      "name": "search_group_count",
+      "value": "%s · %d elemente încărcate"
+    },
+    {
+      "name": "device_name_group",
+      "value": "Numele dispozitivului pe server"
+    },
+    {
+      "name": "device_name_hint",
+      "value": "Schimbă numele afișat al dispozitivului pe serverul curent, cu cel mult 64 de caractere. Lasă câmpul gol pentru a reveni la numele implicit. Este necesară permisiunea serverului."
+    },
+    {
+      "name": "device_name_current",
+      "value": "Ultimul nume confirmat: %s"
+    },
+    {
+      "name": "device_name_unknown",
+      "value": "Numele de pe server nu a fost încă citit sau trebuie confirmat."
+    },
+    {
+      "name": "device_name_label",
+      "value": "Nume personalizat al dispozitivului"
+    },
+    {
+      "name": "device_name_default",
+      "value": "Numele implicit al dispozitivului"
+    },
+    {
+      "name": "device_name_refresh",
+      "value": "Citește numele de pe server"
+    },
+    {
+      "name": "device_name_save",
+      "value": "Salvează numele dispozitivului"
+    },
+    {
+      "name": "device_name_online_required",
+      "value": "Numele dispozitivului de pe server nu poate fi citit sau schimbat în modul offline."
+    },
+    {
+      "name": "device_name_invalid",
+      "value": "Folosește cel mult 64 de caractere, fără rânduri noi sau caractere de control."
+    },
+    {
+      "name": "device_name_cancelled",
+      "value": "Operațiunea a fost anulată. Citește din nou numele dispozitivului."
+    },
+    {
+      "name": "device_name_not_confirmed",
+      "value": "Serverul a returnat un nume diferit de cel introdus."
+    },
+    {
+      "name": "device_name_saved",
+      "value": "Serverul a confirmat salvarea numelui dispozitivului."
+    },
+    {
+      "name": "device_name_save_failed",
+      "value": "Salvarea a eșuat sau nu este confirmată. Citește din nou numele de pe server înainte de a-l edita."
+    },
+    {
+      "name": "server_discovery_hint",
+      "value": "Caută servere în rețeaua locală timp de aproximativ 8 secunde. Când alegi un server, aplicația îl verifică anonim și îi completează adresa. Va trebui apoi să te autentifici."
+    },
+    {
+      "name": "discovery_scanning",
+      "value": "Se caută servere în rețeaua locală…"
+    },
+    {
+      "name": "discovery_verifying",
+      "value": "Se verifică identitatea serverului…"
+    },
+    {
+      "name": "discovery_start",
+      "value": "Caută din nou în rețeaua locală"
+    },
+    {
+      "name": "discovery_stop",
+      "value": "Oprește căutarea sau verificarea"
+    },
+    {
+      "name": "discovery_empty",
+      "value": "Nu s-a găsit niciun server. Verifică dacă dispozitivele sunt în aceeași rețea sau introdu adresa manual."
+    },
+    {
+      "name": "discovery_stopped",
+      "value": "Oprit. Introdu adresa manual sau caută din nou."
+    },
+    {
+      "name": "discovery_limit_reached",
+      "value": "S-a atins limita căutării. Alege un server sau caută din nou."
+    },
+    {
+      "name": "discovery_failed",
+      "value": "Căutarea în rețeaua locală a eșuat. Verifică rețeaua și încearcă din nou sau introdu adresa manual."
+    },
+    {
+      "name": "discovery_cancelled",
+      "value": "Căutarea sau verificarea a fost anulată."
+    },
+    {
+      "name": "discovery_verify_timeout",
+      "value": "Verificarea a expirat. Verifică dacă serverul este accesibil și încearcă din nou."
+    },
+    {
+      "name": "discovery_verify_failed",
+      "value": "Serverul nu a putut fi verificat. Încearcă din nou sau introdu adresa manual."
+    },
+    {
+      "name": "api_network_group",
+      "value": "Conexiune API și memorie cache"
+    },
+    {
+      "name": "api_network_hint",
+      "value": "Setările se aplică întregii aplicații. Introdu între 1 și 120 de secunde în fiecare câmp. Valorile salvate se aplică cererilor API noi. Limita totală HTTP include conectarea și citirea. Limita de citire urmează regulile HarmonyOS. Videoclipurile, imaginile, descărcările de sistem și căutarea locală folosesc reguli de transfer separate."
+    },
+    {
+      "name": "network_request_seconds",
+      "value": "Limită totală HTTP (secunde)"
+    },
+    {
+      "name": "network_connect_seconds",
+      "value": "Limită de conectare (secunde)"
+    },
+    {
+      "name": "network_read_seconds",
+      "value": "Limită de citire (secunde)"
+    },
+    {
+      "name": "network_auto_cache",
+      "value": "Folosește automat memoria cache a contului la eșecul conexiunii"
+    },
+    {
+      "name": "network_cache_hint",
+      "value": "Când opțiunea este dezactivată, aplicația nu trece automat la memoria cache dacă nu se poate conecta. Modul offline manual, descărcările și modificările în așteptare rămân disponibile. Salvează pentru a aplica."
+    },
+    {
+      "name": "network_options_save",
+      "value": "Salvează setările de rețea"
+    },
+    {
+      "name": "network_options_reset",
+      "value": "Restabilește setările implicite de rețea"
+    },
+    {
+      "name": "network_options_invalid",
+      "value": "Setările de rețea nu sunt valide. Introdu limite de timp între 1 și 120 de secunde, ca numere întregi."
+    },
+    {
+      "name": "network_options_load_failed",
+      "value": "Setările de rețea nu au putut fi citite. Se folosesc valorile implicite sau cele salvate ultima dată."
+    },
+    {
+      "name": "network_options_save_failed",
+      "value": "Setările de rețea nu au putut fi salvate. Setările anterioare și valorile introduse au fost păstrate."
+    },
+    {
+      "name": "network_options_restore_failed",
+      "value": "Setările anterioare de rețea nu au putut fi restaurate. Redeschide pagina și verifică valorile."
+    },
+    {
+      "name": "network_options_cancelled",
+      "value": "Operațiunea pentru setările de rețea a fost anulată."
+    },
+    {
+      "name": "network_options_saved",
+      "value": "Setările de rețea au fost salvate. Cererile noi le vor folosi."
+    },
+    {
+      "name": "poster_cache_group",
+      "value": "Memorie cache pentru afișe și imagini de profil"
+    },
+    {
+      "name": "poster_cache_hint",
+      "value": "Capacitatea implicită este de 20 MB pentru întreaga aplicație, cu maximum 512 fișiere de imagine separate pe conturi. Se salvează doar imaginile afișate. Offline, imaginile care nu sunt în cache sunt înlocuite cu imagini generice. Dezactivarea oprește citirea și scrierea pe disc. Imaginile online rămân disponibile, iar fișierele existente pot fi șterse separat. Sistemul poate elibera spațiul ocupat de memoria cache."
+    },
+    {
+      "name": "poster_cache_enabled",
+      "value": "Folosește memoria cache de imagini pe disc"
+    },
+    {
+      "name": "poster_cache_capacity",
+      "value": "Limită de capacitate (1–200 MB)"
+    },
+    {
+      "name": "poster_cache_usage",
+      "value": "Fișiere de imagine: %s MB · %d fișiere"
+    },
+    {
+      "name": "poster_cache_unknown",
+      "value": "Spațiul folosit de memoria cache de imagini nu este disponibil"
+    },
+    {
+      "name": "poster_options_save",
+      "value": "Salvează setările memoriei cache de imagini"
+    },
+    {
+      "name": "poster_cache_clear",
+      "value": "Golește memoria cache de imagini de pe disc"
+    },
+    {
+      "name": "poster_cache_clear_confirm",
+      "value": "Ștergi afișele și imaginile de profil pentru toate conturile locale? Fișierele video, memoria cache de metadate și modificările în așteptare rămân intacte. Imaginile afișate pot rămâne în memorie, iar în modul offline nu pot fi descărcate din nou."
+    },
+    {
+      "name": "poster_options_invalid",
+      "value": "Introdu capacitatea ca număr întreg între 1 și 200 MB."
+    },
+    {
+      "name": "poster_options_saved",
+      "value": "Preferințele memoriei cache de imagini au fost salvate."
+    },
+    {
+      "name": "poster_options_load_failed",
+      "value": "Preferințele memoriei cache de imagini nu au putut fi citite. Se folosesc valorile implicite."
+    },
+    {
+      "name": "poster_options_save_failed",
+      "value": "Salvarea preferințelor memoriei cache de imagini nu este confirmată. Păstrează valorile introduse și încearcă din nou."
+    },
+    {
+      "name": "poster_options_restore_failed",
+      "value": "Preferințele anterioare ale memoriei cache de imagini nu au putut fi restaurate. Repornește aplicația și verifică-le."
+    },
+    {
+      "name": "poster_cache_unavailable",
+      "value": "Memoria cache de imagini nu a putut fi accesată sau măsurată. Aplicația poate încerca în continuare să încarce imaginile online."
+    },
+    {
+      "name": "poster_cache_trim_failed",
+      "value": "Preferințele au fost salvate, dar reducerea memoriei cache nu s-a încheiat. Încearcă din nou să o golești."
+    },
+    {
+      "name": "poster_cache_cleared",
+      "value": "Memoria cache de imagini de pe disc a fost golită."
+    },
+    {
+      "name": "poster_cache_clear_failed",
+      "value": "Golirea memoriei cache de imagini nu s-a încheiat. Verifică spațiul rămas ocupat și încearcă din nou."
+    },
+    {
+      "name": "player_trickplay",
+      "value": "Miniaturi la derulare"
+    },
+    {
+      "name": "player_trickplay_hint",
+      "value": "Sunt necesare previzualizări Jellyscrub BIF de pe server. Previzualizările salvate funcționează și offline. Memoria cache de 32 MiB și 16 fișiere poate elimina previzualizările vechi."
+    },
+    {
+      "name": "player_trickplay_frame",
+      "value": "Previzualizarea poziției selectate"
+    },
+    {
+      "name": "player_trickplay_save_failed",
+      "value": "Preferința pentru miniaturi la derulare nu a putut fi salvată"
+    },
+    {
+      "name": "ui_language_group",
+      "value": "Limba aplicației"
+    },
+    {
+      "name": "ui_language_hint",
+      "value": "Sunt acceptate chineza simplificată și tradițională, engleza, franceza, spaniola (Spania, America Latină, Mexic), germana, italiana, portugheza europeană și braziliană, coreeana, rusa, polona, ebraica, neerlandeza, suedeza, ceha, ucraineana, bulgara, maghiara, slovaca, vietnameza, slovena și româna. Pentru alte limbi ale sistemului se folosește engleza. Setarea schimbă doar interfața aplicației. Limbile metadatelor, pistelor audio și subtitrărilor se configurează separat."
+    },
+    {
+      "name": "ui_language_system",
+      "value": "Limba sistemului"
+    },
+    {
+      "name": "ui_language_save",
+      "value": "Aplică limba"
+    },
+    {
+      "name": "ui_language_saved",
+      "value": "Limba aplicației a fost salvată și aplicată"
+    },
+    {
+      "name": "ui_language_invalid",
+      "value": "Setarea limbii aplicației nu este validă. Alege o limbă și salvează din nou."
+    },
+    {
+      "name": "ui_language_load_failed",
+      "value": "Setarea limbii aplicației nu a putut fi citită. Redeschide Setări și încearcă din nou."
+    },
+    {
+      "name": "ui_language_save_failed",
+      "value": "Limba aplicației nu a putut fi salvată. Setarea anterioară a fost restaurată. Încearcă din nou."
+    },
+    {
+      "name": "ui_language_restore_failed",
+      "value": "Limba anterioară a aplicației nu a putut fi restaurată. Setarea curentă nu este confirmată. Repornește aplicația și salvează din nou."
+    },
+    {
+      "name": "ui_language_cancelled",
+      "value": "Schimbarea limbii aplicației a fost anulată"
+    },
+    {
+      "name": "ui_language_apply_failed",
+      "value": "Limba aplicației nu a putut fi schimbată. Redeschide Setări și încearcă din nou."
+    },
+    {
+      "name": "appearance_group",
+      "value": "Aspect și detalii"
+    },
+    {
+      "name": "appearance_amoled",
+      "value": "Fundaluri negre AMOLED"
+    },
+    {
+      "name": "appearance_amoled_hint",
+      "value": "Folosește fundaluri negre pentru pagini, carduri, câmpuri și barele sistemului. Dezactivează pentru a reveni la paleta întunecată CineIsle. Setarea se aplică imediat întregii aplicații și se păstrează după repornire."
+    },
+    {
+      "name": "appearance_extra_info",
+      "value": "Afișează informații media suplimentare"
+    },
+    {
+      "name": "appearance_extra_hint",
+      "value": "Afișează dimensiunea fișierului și toate specificațiile video, audio și ale subtitrărilor în detaliile filmelor și episoadelor. Când opțiunea este dezactivată, povestea, etichetele de bază și distribuția rămân vizibile."
+    },
+    {
+      "name": "appearance_saved",
+      "value": "Setările de aspect au fost salvate și aplicate"
+    },
+    {
+      "name": "appearance_invalid",
+      "value": "Setările de aspect salvate nu sunt valide. Alege-le din nou."
+    },
+    {
+      "name": "appearance_load_failed",
+      "value": "Setările de aspect nu au putut fi citite. Redeschide Setări și încearcă din nou."
+    },
+    {
+      "name": "appearance_unavailable",
+      "value": "Aspectul ferestrei nu poate fi configurat. Redeschide Setări și încearcă din nou."
+    },
+    {
+      "name": "appearance_cancelled",
+      "value": "Schimbarea aspectului a fost anulată"
+    },
+    {
+      "name": "appearance_save_failed",
+      "value": "Setările de aspect nu au putut fi salvate. S-a încercat restaurarea lor. Încearcă din nou."
+    },
+    {
+      "name": "appearance_restore_failed",
+      "value": "Restaurarea aspectului nu este confirmată. Redeschide Setări, verifică și încearcă din nou."
+    },
+    {
+      "name": "dynamic_colors",
+      "value": "Culorile imaginii de fundal"
+    },
+    {
+      "name": "dynamic_colors_hint",
+      "value": "Creează o paletă întunecată CineIsle din culorile imaginii de fundal a sistemului. Opțiunea este activată implicit. Dacă nu se pot citi culorile, se folosește paleta inițială și citirea se reîncearcă la revenirea în prim-plan. Fundalurile AMOLED rămân negre."
+    },
+    {
+      "name": "dynamic_colors_loading",
+      "value": "Se verifică culorile imaginii de fundal…"
+    },
+    {
+      "name": "dynamic_colors_active",
+      "value": "Culorile imaginii de fundal curente au fost aplicate"
+    },
+    {
+      "name": "dynamic_colors_off",
+      "value": "Se folosește paleta inițială CineIsle"
+    },
+    {
+      "name": "dynamic_colors_fallback",
+      "value": "Culorile imaginii de fundal nu sunt disponibile. Se folosește paleta inițială CineIsle. Citirea va fi reîncercată la revenirea în prim-plan."
+    },
+    {
+      "name": "dynamic_colors_update_failed",
+      "value": "Culorile ferestrei nu au putut fi actualizate. S-a încercat restaurarea paletei anterioare. Redeschide Setări pentru a verifica."
+    },
+    {
+      "name": "sync_cache_write_failed",
+      "value": "Memoria cache locală nu a putut fi salvată. Modificările au fost păstrate. Eliberează spațiu și încearcă din nou."
+    },
+    {
+      "name": "caption_settings_title",
+      "value": "Stilul subtitrărilor de sistem"
+    },
+    {
+      "name": "caption_scope",
+      "value": "Aceste setări schimbă stilul subtitrărilor de sistem și afectează alte aplicații care îl acceptă. Revenirea la pagina anterioară renunță la modificările nesalvate."
+    },
+    {
+      "name": "caption_unavailable",
+      "value": "Stilurile subtitrărilor de sistem nu sunt disponibile pe acest dispozitiv. La redare se folosește stilul implicit."
+    },
+    {
+      "name": "caption_invalid",
+      "value": "Configurația subtitrărilor nu este validă. Verifică scara fontului și formatul culorii."
+    },
+    {
+      "name": "caption_changed",
+      "value": "Configurația subtitrărilor de sistem s-a schimbat. Reîncarc-o înainte de a aplica modificările."
+    },
+    {
+      "name": "caption_save_failed",
+      "value": "Stilul subtitrărilor de sistem nu a putut fi salvat. Configurația anterioară a fost păstrată sau restaurată."
+    },
+    {
+      "name": "caption_save_unconfirmed",
+      "value": "Rezultatul salvării sau restaurării nu a putut fi confirmat. Reîncarcă configurația sistemului."
+    },
+    {
+      "name": "caption_saved",
+      "value": "Stilul subtitrărilor de sistem a fost aplicat."
+    },
+    {
+      "name": "caption_active",
+      "value": "Se folosește stilul subtitrărilor de sistem"
+    },
+    {
+      "name": "caption_default",
+      "value": "Stilul subtitrărilor de sistem este dezactivat. La redare se folosește stilul implicit."
+    },
+    {
+      "name": "caption_enabled",
+      "value": "Folosește stilul subtitrărilor de sistem"
+    },
+    {
+      "name": "caption_scale",
+      "value": "Scara fontului (1–200%)"
+    },
+    {
+      "name": "caption_family",
+      "value": "Familie de fonturi"
+    },
+    {
+      "name": "caption_edge",
+      "value": "Conturul textului"
+    },
+    {
+      "name": "caption_foreground",
+      "value": "Culoarea textului"
+    },
+    {
+      "name": "caption_background",
+      "value": "Culoarea fundalului textului"
+    },
+    {
+      "name": "caption_window",
+      "value": "Culoarea ferestrei subtitrării"
+    },
+    {
+      "name": "caption_color_hint",
+      "value": "Folosește #RRGGBB sau #AARRGGBB. AA este opacitatea: 00 înseamnă transparent, iar FF opac."
+    },
+    {
+      "name": "caption_preview",
+      "value": "Previzualizarea stilului de subtitrare"
+    },
+    {
+      "name": "caption_preview_text",
+      "value": "Previzualizare subtitrări CineIsle\nAl doilea rând de subtitrare"
+    },
+    {
+      "name": "caption_apply",
+      "value": "Aplică la subtitrările de sistem"
+    },
+    {
+      "name": "caption_reload",
+      "value": "Reîncarcă stilul de sistem"
+    },
+    {
+      "name": "caption_preset_light",
+      "value": "Alb pe fundal întunecat"
+    },
+    {
+      "name": "caption_preset_yellow",
+      "value": "Galben pe fundal întunecat"
+    },
+    {
+      "name": "caption_unsaved",
+      "value": "Previzualizarea nu este salvată. Aplică modificările pentru a folosi stilul."
+    },
+    {
+      "name": "caption_family_default",
+      "value": "Implicit al sistemului"
+    },
+    {
+      "name": "caption_family_mono_serif",
+      "value": "Cu serife, lățime fixă"
+    },
+    {
+      "name": "caption_family_serif",
+      "value": "Cu serife"
+    },
+    {
+      "name": "caption_family_mono_sans",
+      "value": "Fără serife, lățime fixă"
+    },
+    {
+      "name": "caption_family_sans",
+      "value": "Fără serife"
+    },
+    {
+      "name": "caption_family_casual",
+      "value": "Informal"
+    },
+    {
+      "name": "caption_family_cursive",
+      "value": "Cursiv"
+    },
+    {
+      "name": "caption_family_small_caps",
+      "value": "Majuscule mici"
+    },
+    {
+      "name": "caption_edge_none",
+      "value": "Fără contur"
+    },
+    {
+      "name": "caption_edge_raised",
+      "value": "Reliefat"
+    },
+    {
+      "name": "caption_edge_depressed",
+      "value": "Adâncit"
+    },
+    {
+      "name": "caption_edge_uniform",
+      "value": "Contur"
+    },
+    {
+      "name": "caption_edge_shadow",
+      "value": "Umbră"
+    },
+    {
+      "name": "change_queued_blocked",
+      "value": "Modificările au fost salvate pe dispozitiv, dar serverul nu le-a confirmat. Trimiterea automată a fost suspendată. Verifică serverul sau contul, apoi reîncearcă manual."
+    },
+    {
+      "name": "batch_queued",
+      "value": "%d în așteptare pentru trimitere"
+    },
+    {
+      "name": "engine_title",
+      "value": "Motor de redare"
+    },
+    {
+      "name": "engine_current",
+      "value": "Motor curent: %s"
+    },
+    {
+      "name": "engine_unknown",
+      "value": "Motorul salvat nu a fost confirmat"
+    },
+    {
+      "name": "engine_hint",
+      "value": "Fișierele video deschise ulterior vor folosi acest motor. Schimbarea nu afectează fișierul video curent."
+    },
+    {
+      "name": "engine_native",
+      "value": "Player de sistem"
+    },
+    {
+      "name": "engine_mpv",
+      "value": "Player MPV"
+    },
+    {
+      "name": "engine_mpv_requires_api",
+      "value": "MPV necesită HarmonyOS API 15 sau o versiune ulterioară."
+    },
+    {
+      "name": "engine_mpv_unavailable",
+      "value": "MPV nu este disponibil. Verifică dacă dispozitivul îl acceptă sau alege playerul de sistem din Setări."
+    },
+    {
+      "name": "engine_load_failed",
+      "value": "Setarea motorului de redare nu poate fi citită. Încearcă din nou sau alege un motor din Setări."
+    },
+    {
+      "name": "engine_invalid",
+      "value": "Setarea motorului de redare nu este validă. Alege din nou un motor."
+    },
+    {
+      "name": "engine_save_failed",
+      "value": "Motorul nu a putut fi salvat. Alegerea anterioară a fost păstrată."
+    },
+    {
+      "name": "engine_restore_failed",
+      "value": "Setarea motorului nu a putut fi restaurată. Salvează din nou alegerea înainte de redare."
+    },
+    {
+      "name": "engine_cancelled",
+      "value": "Configurarea motorului a fost anulată"
+    },
+    {
+      "name": "engine_saved",
+      "value": "Salvat. Fișierele video deschise ulterior vor folosi acest motor."
+    },
+    {
+      "name": "mpv_options_title",
+      "value": "Opțiuni de redare MPV"
+    },
+    {
+      "name": "mpv_hardware_label",
+      "value": "Mod de decodare"
+    },
+    {
+      "name": "mpv_video_label",
+      "value": "Ieșire video"
+    },
+    {
+      "name": "mpv_hardware_software",
+      "value": "Decodare software"
+    },
+    {
+      "name": "mpv_hardware_ohcodec",
+      "value": "Decodare hardware OpenHarmony"
+    },
+    {
+      "name": "mpv_hardware_copy",
+      "value": "Decodare hardware OpenHarmony cu copiere înapoi"
+    },
+    {
+      "name": "mpv_options_hint",
+      "value": "Setările sunt salvate pentru aplicație și se aplică la următorul fișier video. Dacă decodarea hardware nu este disponibilă, playerul poate folosi decodarea software. Playerul afișează componentele folosite efectiv."
+    },
+    {
+      "name": "mpv_audio_fixed",
+      "value": "Ieșirea audio folosește sistemul audio OpenHarmony."
+    },
+    {
+      "name": "mpv_options_current",
+      "value": "Salvat: decodare %s · video %s"
+    },
+    {
+      "name": "mpv_options_unknown",
+      "value": "Opțiunile MPV nu sunt confirmate. Alege și salvează opțiunile pentru a remedia configurația nevalidă."
+    },
+    {
+      "name": "mpv_options_save",
+      "value": "Salvează opțiunile MPV"
+    },
+    {
+      "name": "mpv_options_saved",
+      "value": "Opțiunile MPV au fost salvate pentru următorul fișier video"
+    },
+    {
+      "name": "mpv_options_invalid",
+      "value": "Opțiunile MPV sunt nevalide sau neacceptate. Alege-le și salvează-le din nou."
+    },
+    {
+      "name": "mpv_options_load_failed",
+      "value": "Opțiunile MPV nu au putut fi citite"
+    },
+    {
+      "name": "mpv_options_save_failed",
+      "value": "Opțiunile MPV nu au fost salvate. Încearcă din nou."
+    },
+    {
+      "name": "mpv_options_restore_failed",
+      "value": "Opțiunile MPV nu au putut fi restaurate. Alege-le și salvează-le din nou înainte de redare."
+    },
+    {
+      "name": "mpv_options_cancelled",
+      "value": "Salvarea opțiunilor MPV a fost anulată"
+    },
+    {
+      "name": "mpv_backend_actual",
+      "value": "Componente folosite: decodare %s · video %s · audio %s"
+    },
+    {
+      "name": "mpv_backend_unknown",
+      "value": "Încă nu există informații"
+    }
+  ]
+}

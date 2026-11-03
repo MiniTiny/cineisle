@@ -1978,7 +1978,7 @@
     },
     {
       "name": "ui_language_hint",
-      "value": "Támogatott az egyszerűsített és a hagyományos kínai, az angol, a francia, a spanyol (Spanyolország, Latin-Amerika, Mexikó), a német, az olasz, az európai és a brazil portugál, a koreai, az orosz, a lengyel, a héber, a holland, a svéd, a cseh, az ukrán, a bolgár, a magyar, a szlovák, a vietnámi és a szlovén. Más rendszernyelv esetén az alkalmazás angolul jelenik meg. Ez a beállítás csak a felület nyelvét módosítja. A média metaadatainak, a hangsávoknak és a feliratoknak a nyelve külön állítható be."
+      "value": "Támogatott az egyszerűsített és a hagyományos kínai, az angol, a francia, a spanyol (Spanyolország, Latin-Amerika, Mexikó), a német, az olasz, az európai és a brazil portugál, a koreai, az orosz, a lengyel, a héber, a holland, a svéd, a cseh, az ukrán, a bolgár, a magyar, a szlovák, a vietnámi, a szlovén és a román. Más rendszernyelv esetén az alkalmazás angolul jelenik meg. Ez a beállítás csak a felület nyelvét módosítja. A média metaadatainak, a hangsávoknak és a feliratoknak a nyelve külön állítható be."
     },
     {
       "name": "ui_language_system",

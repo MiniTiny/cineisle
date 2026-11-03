@@ -1978,7 +1978,7 @@
     },
     {
       "name": "ui_language_hint",
-      "value": "Podprti jeziki so poenostavljena in tradicionalna kitajščina, angleščina, francoščina, španščina (Španija, Latinska Amerika, Mehika), nemščina, italijanščina, evropska in brazilska portugalščina, korejščina, ruščina, poljščina, hebrejščina, nizozemščina, švedščina, češčina, ukrajinščina, bolgarščina, madžarščina, slovaščina, vietnamščina in slovenščina. Pri drugih sistemskih jezikih se uporablja angleščina. Nastavitev spremeni le vmesnik aplikacije. Jeziki metapodatkov, zvoka in podnapisov se nastavijo ločeno."
+      "value": "Podprti jeziki so poenostavljena in tradicionalna kitajščina, angleščina, francoščina, španščina (Španija, Latinska Amerika, Mehika), nemščina, italijanščina, evropska in brazilska portugalščina, korejščina, ruščina, poljščina, hebrejščina, nizozemščina, švedščina, češčina, ukrajinščina, bolgarščina, madžarščina, slovaščina, vietnamščina, slovenščina in romunščina. Pri drugih sistemskih jezikih se uporablja angleščina. Nastavitev spremeni le vmesnik aplikacije. Jeziki metapodatkov, zvoka in podnapisov se nastavijo ločeno."
     },
     {
       "name": "ui_language_system",
