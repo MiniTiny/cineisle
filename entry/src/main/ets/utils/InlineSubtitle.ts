@@ -107,19 +107,58 @@ function fontFamily(value: string): string {
   const family = subtitleEntities(value).trim();
   return family && family.length <= InlineSubtitleLimits.maximumFamilyCodeUnits && !/["'<>\\/\u0000-\u001f]/.test(family) ? family : '';
 }
-// Html's legacy CSS colors use signed integer decoding, not browser #RGB expansion.
+// Android API 34 Character.digit(char, radix) accepts these BMP decimal blocks.
+const htmlColorDecimalZeroes: number[] = [
+  0x0660, 0x06F0, 0x07C0, 0x0966, 0x09E6, 0x0A66, 0x0AE6, 0x0B66,
+  0x0BE6, 0x0C66, 0x0CE6, 0x0D66, 0x0DE6, 0x0E50, 0x0ED0, 0x0F20,
+  0x1040, 0x1090, 0x17E0, 0x1810, 0x1946, 0x19D0, 0x1A80, 0x1A90,
+  0x1B50, 0x1BB0, 0x1C40, 0x1C50, 0xA620, 0xA8D0, 0xA900, 0xA9D0,
+  0xA9F0, 0xAA50, 0xABF0, 0xFF10,
+];
+
+function htmlColorDigit(code: number): number {
+  if (code >= 0x30 && code <= 0x39) { return code - 0x30; }
+  if (code >= 0x41 && code <= 0x46) { return code - 0x41 + 10; }
+  if (code >= 0x61 && code <= 0x66) { return code - 0x61 + 10; }
+  if (code >= 0xFF21 && code <= 0xFF26) { return code - 0xFF21 + 10; }
+  if (code >= 0xFF41 && code <= 0xFF46) { return code - 0xFF41 + 10; }
+  for (const zero of htmlColorDecimalZeroes) {
+    if (code < zero) { break; }
+    if (code < zero + 10) { return code - zero; }
+  }
+  return -1;
+}
+
+// Html uses XmlUtils' ASCII radix prefix and signed Java Integer.parseInt.
 function htmlColor(value: string): string {
   if (/^[a-z]/i.test(value)) { return colors.get(value.toLowerCase()) ?? ''; }
-  let digits = value; let sign = 1; let radix = 10;
-  if (digits.startsWith('-')) { sign = -1; digits = digits.slice(1); }
-  if (digits.startsWith('#')) { radix = 16; digits = digits.slice(1); }
-  else if (digits.startsWith('0x') || digits.startsWith('0X')) { radix = 16; digits = digits.slice(2); }
-  else if (digits.length > 1 && digits.startsWith('0')) { radix = 8; digits = digits.slice(1); }
-  const valid = radix === 16 ? /^[+-]?[0-9a-f]+$/i : radix === 8 ? /^[+-]?[0-7]+$/ : /^[+-]?[0-9]+$/;
-  if (!valid.test(digits)) { return ''; }
-  const number = sign * Number.parseInt(digits, radix);
-  if (!Number.isInteger(number) || number < -2147483648 || number > 2147483647 || number === -1) { return ''; }
-  return '#FF' + ((number >>> 0) & 0xFFFFFF).toString(16).padStart(6, '0').toUpperCase();
+  let index = 0;
+  let outerSign = 1;
+  let radix = 10;
+  if (value[index] === '-') { outerSign = -1; index++; }
+  if (value[index] === '#') { radix = 16; index++; }
+  else if (value[index] === '0' && index + 1 < value.length) {
+    const next = value[index + 1];
+    if (next === 'x' || next === 'X') { radix = 16; index += 2; }
+    else { radix = 8; index++; }
+  }
+  let sign = 1;
+  if (value[index] === '+' || value[index] === '-') {
+    sign = value[index] === '-' ? -1 : 1;
+    index++;
+  }
+  if (index === value.length) { return ''; }
+  const maximum = sign < 0 ? 2147483648 : 2147483647;
+  let number = 0;
+  for (; index < value.length; index++) {
+    const digit = htmlColorDigit(value.charCodeAt(index));
+    if (digit < 0 || digit >= radix) { return ''; }
+    number = number * radix + digit;
+    if (number > maximum) { return ''; }
+  }
+  // XmlUtils applies the outer sign after parsing, using 32-bit Java multiplication.
+  const signed = (number * sign * outerSign) | 0;
+  return signed === -1 ? '' : '#FF' + (signed & 0xFFFFFF).toString(16).padStart(6, '0').toUpperCase();
 }
 // Android's HTML style regexes use Unicode whitespace and word boundaries.
 const htmlCssWord: string = '[\\p{L}\\p{Nl}\\p{Nd}\\p{Pc}]';

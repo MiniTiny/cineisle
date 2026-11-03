@@ -634,3 +634,7 @@ SDK编译UI分别核对普通Span、段落原生请求、定位、Player、PiP�
 ### SRT 内联样式词法边界
 
 运行 `node tests/srt-css-token-boundary.test.cjs`、SRT CSS 和段落样式回归。Android API 34 框架及固定 Media3 1.2.1 的样本覆盖 Unicode 空白、BOM、组合字符、连接符和补充平面字符。检查前景色、背景色、删除线和段落对齐，同时验证实际单行 SRT 入口。用原生播放器复核同文字的合法样式和无效声明切换，分别记录主窗口与画中画结果。
+
+### SRT 本地化数字颜色
+
+运行 `node tests/srt-localized-color.test.cjs`、SRT CSS、样式边界和段落回归。Android API 34 与固定 Media3 1.2.1 提供字体颜色、前景色和背景色的数值参考，包括本地化数字、十六进制字母、进制前缀、符号和溢出。单独检查空负号保留正文，以及显式白色保留样式身份。原生验收检查在线与离线字幕在主窗口和画中画的颜色及失效后的清理。
