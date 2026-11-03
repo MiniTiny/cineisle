@@ -24,13 +24,13 @@ const read = p => JSON.parse(fs.readFileSync(p)).string;
 const values = () => Object.fromEntries(read('entry/src/main/resources/pl_PL/element/string.json').map(r => [r.name, r.value]));
 const disk = () => JSON.parse(fs.readFileSync(path.join(h.directory, 'ui_language.fixture.json')));
 test('Polish is a canonical unique choice and preserves the existing choice order', () => {
-  assert.deepEqual(Array.from(UI_LANGUAGES), ['system', 'zh-CN', 'zh-TW', 'en-US', 'fr-FR', 'es-ES', 'de-DE', 'it-IT', 'pt-PT', 'pt-BR', 'ko-KR', 'ru-RU', 'pl-PL', 'he-IL', 'nl-NL', 'sv-SE','es-419','es-MX','cs-CZ']);
+  assert.deepEqual(Array.from(UI_LANGUAGES), ['system', 'zh-CN', 'zh-TW', 'en-US', 'fr-FR', 'es-ES', 'de-DE', 'it-IT', 'pt-PT', 'pt-BR', 'ko-KR', 'ru-RU', 'pl-PL', 'he-IL', 'nl-NL', 'sv-SE','es-419','es-MX','cs-CZ','uk-UA']);
   assert.equal(validUiLanguage('pl-PL'), true); assert.equal(uiLanguageCaption('pl-PL', 'System'), 'Polski');
   for (const input of ['pl', 'pl_PL', 'PL-PL', 'pl-Latn-PL', 'pl-PL-x-test', ' pl-PL', '../pl-PL']) assert.equal(validUiLanguage(input), false, input);
 });
 test('system Polish uses Latin resources and incompatible explicit scripts use the fallback', () => {
   for (const input of ['pl', 'pl-PL', 'pl_PL', 'PL_pl', ' pl-Latn-PL ', 'pl-Latn', 'pl-US', 'pl-GB', 'pl-001', 'pl-PL-u-nu-latn', 'pl-PL-x-US']) assert.equal(effectiveUiLanguage('system', input), 'pl-PL', input);
-  for (const input of ['pol', 'pl-Cyrl-PL', 'pl-Hans-PL', 'pl--PL', 'pl-', 'pl-POL', 'pl/pl-PL', 'en-PL', 'uk-UA']) assert.equal(effectiveUiLanguage('system', input), 'en-US', input);
+  for (const input of ['pol', 'pl-Cyrl-PL', 'pl-Hans-PL', 'pl--PL', 'pl-', 'pl-POL', 'pl/pl-PL', 'en-PL', 'be-BY']) assert.equal(effectiveUiLanguage('system', input), 'en-US', input);
   assert.equal(effectiveUiLanguage('pl-PL', 'zh-Hans-CN'), 'pl-PL');
 });
 test('all597 Polish resources are authored with complete keys and valid format contracts', () => {
