@@ -670,11 +670,21 @@ Frame Rasterize(const Request &request) {
     const double height = std::ceil(OH_Drawing_TypographyGetHeight(paragraph.text.get()));
     double halo = 2;
     for (const auto &shadow : request.shadows) { halo = std::max(halo, std::ceil(shadow.radius * 3 + std::max(std::abs(shadow.x), std::abs(shadow.y))) + 2); }
-    if (!std::isfinite(height) || height < 1 || height > limits::kMaxCaptionFrameHeightPx) { throw std::runtime_error("caption_frame_too_large"); }
-    Frame out; out.layoutWidth = uint32_t(std::ceil(width)); out.layoutHeight = uint32_t(height); out.halo = uint32_t(halo);
-    SetLayoutMetrics(out, paragraph);
+    // Drawing can round a paragraph of minimum-size glyphs to zero height.
+    const bool blank = height == 0 && std::all_of(request.runs.begin(), request.runs.end(), [](const Run &run) {
+        return !run.image && run.size == kMinCaptionFontSizePx;
+    });
+    if (!std::isfinite(height) || (height < 1 && !blank) || height > limits::kMaxCaptionFrameHeightPx) {
+        throw std::runtime_error("caption_frame_too_large");
+    }
+    Frame out; out.layoutWidth = uint32_t(std::ceil(width)); out.layoutHeight = blank ? 1 : uint32_t(height); out.halo = uint32_t(halo);
     out.width = out.layoutWidth + out.halo * 2; out.height = out.layoutHeight + out.halo * 2;
     if (uint64_t(out.width) * out.height > MAX_PIXELS) { throw std::runtime_error("caption_frame_too_large"); }
+    if (blank) {
+        out.rgba.resize(size_t(out.width) * out.height * 4);
+        return out;
+    }
+    SetLayoutMetrics(out, paragraph);
     std::vector<Underline> lines;
     std::map<std::tuple<std::string, double, bool, bool>, OH_Drawing_Font_Metrics> metrics;
     for (size_t i = 0; i < request.runs.size(); ++i) {

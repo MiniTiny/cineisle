@@ -66,6 +66,11 @@ export function webVttRenderRuns(runs: SubtitleRun[], baseFontPx: number): Subti
     if (!Number.isFinite(size) || size < 0 || size > CaptionRenderLimits.maximumFontSizePx) { throw new Error('subtitle_failed'); }
     const result = new SubtitleRun(run.text, run);
     result.sizePx = Math.max(CaptionRenderLimits.minimumFontSizePx, size);
+    if (size === 0) {
+      result.color = '#00000000';
+      result.background = '#00000000';
+      result.underline = false;
+    }
     return result;
   });
 }
