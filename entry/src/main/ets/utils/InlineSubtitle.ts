@@ -121,6 +121,19 @@ function htmlColor(value: string): string {
   if (!Number.isInteger(number) || number < -2147483648 || number > 2147483647 || number === -1) { return ''; }
   return '#FF' + ((number >>> 0) & 0xFFFFFF).toString(16).padStart(6, '0').toUpperCase();
 }
+// Android's HTML style regexes use Unicode whitespace and word boundaries.
+const htmlCssWord: string = '[\\p{L}\\p{Nl}\\p{Nd}\\p{Pc}]';
+const htmlCssWordContinuation: string = '[\\p{L}\\p{Nl}\\p{Nd}\\p{Pc}\\p{M}\\p{Cf}]';
+function htmlCssProperty(property: string): RegExp {
+  // A single leading whitespace is enough. Searching long whitespace runs remains linear.
+  return new RegExp('(?:^|\\p{White_Space})' + property +
+    '\\p{White_Space}*:\\p{White_Space}*(\\P{White_Space}*' + htmlCssWord +
+    '[\\p{M}\\p{Cf}]*)(?!' + htmlCssWordContinuation + ')', 'u');
+}
+const htmlCssForeground: RegExp = htmlCssProperty('color');
+const htmlCssBackground: RegExp = htmlCssProperty('background(?:-color)?');
+const htmlCssDecoration: RegExp = htmlCssProperty('text-decoration');
+const htmlCssAlignment: RegExp = htmlCssProperty('text-align');
 // A bounded one-pass attribute reader; untrusted tags never become HTML, links or font registrations.
 function fontAttributes(tag: string, start: number): FontAttributes {
   const result: FontAttributes = {}; let i = start;
@@ -293,10 +306,9 @@ export function inlineSubtitle(value: string): SubtitleContent {
     }
     else if (name === 'span' || name === 'p' || name === 'li') {
       const css = subtitleEntities(fontAttributes(tag, start).style ?? '');
-      // One preceding whitespace gives the same capture without quadratic retries over long blank styles.
-      const foreground = /(?:\s|^)color\s*:\s*(\S*)\b/.exec(css);
-      const background = /(?:\s|^)background(?:-color)?\s*:\s*(\S*)\b/.exec(css);
-      const decoration = /(?:\s|^)text-decoration\s*:\s*(\S*)\b/.exec(css);
+      const foreground = htmlCssForeground.exec(css);
+      const background = htmlCssBackground.exec(css);
+      const decoration = htmlCssDecoration.exec(css);
       const foregroundColor = foreground ? htmlColor(foreground[1]) : '';
       const backgroundColor = background ? htmlColor(background[1]) : '';
       if (foregroundColor) { colorMarks.push({ start: pieces.length, property: 'color', value: foregroundColor }); }
@@ -306,7 +318,7 @@ export function inlineSubtitle(value: string): SubtitleContent {
     let alignment: SubtitleParagraphKind | undefined = undefined;
     if (isSubtitleBlock(name)) {
       const css = subtitleEntities(fontAttributes(tag, start).style ?? '');
-      const match = /(?:\s|^)text-align\s*:\s*(\S*)\b/.exec(css);
+      const match = htmlCssAlignment.exec(css);
       const value = match?.[1].toLowerCase();
       if (value === 'start' || value === 'center' || value === 'end') { alignment = value; }
     }
