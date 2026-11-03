@@ -1,5 +1,5 @@
-export type UiLanguage = 'system' | 'zh-CN' | 'zh-TW' | 'en-US' | 'fr-FR' | 'es-ES' | 'de-DE' | 'it-IT' | 'pt-PT' | 'pt-BR' | 'ko-KR' | 'ru-RU' | 'pl-PL' | 'he-IL' | 'nl-NL' | 'sv-SE' | 'es-419' | 'es-MX' | 'cs-CZ';
-export const UI_LANGUAGES: UiLanguage[] = ['system', 'zh-CN', 'zh-TW', 'en-US', 'fr-FR', 'es-ES', 'de-DE', 'it-IT', 'pt-PT', 'pt-BR', 'ko-KR', 'ru-RU', 'pl-PL', 'he-IL', 'nl-NL', 'sv-SE', 'es-419', 'es-MX', 'cs-CZ'];
+export type UiLanguage = 'system' | 'zh-CN' | 'zh-TW' | 'en-US' | 'fr-FR' | 'es-ES' | 'de-DE' | 'it-IT' | 'pt-PT' | 'pt-BR' | 'ko-KR' | 'ru-RU' | 'pl-PL' | 'he-IL' | 'nl-NL' | 'sv-SE' | 'es-419' | 'es-MX' | 'cs-CZ' | 'uk-UA';
+export const UI_LANGUAGES: UiLanguage[] = ['system', 'zh-CN', 'zh-TW', 'en-US', 'fr-FR', 'es-ES', 'de-DE', 'it-IT', 'pt-PT', 'pt-BR', 'ko-KR', 'ru-RU', 'pl-PL', 'he-IL', 'nl-NL', 'sv-SE', 'es-419', 'es-MX', 'cs-CZ', 'uk-UA'];
 // Independently observed Android resource fallback with separate es/419/MX packs.
 // Normalize before Harmony matching, which otherwise picks MX for e.g. AR/CL/US.
 const LATIN_AMERICAN_SPANISH_REGIONS: string[] = ['ar', 'bo', 'br', 'bz', 'cl', 'co', 'cr', 'cu', 'do', 'ec', 'gt', 'hn', 'ni', 'pa', 'pe', 'pr', 'py', 'sv', 'us', 'uy', 've', '419'];
@@ -16,6 +16,7 @@ export function uiLanguageCaption(choice: UiLanguage, systemLabel: string): stri
   if (choice === 'nl-NL') { return 'Nederlands'; }
   if (choice === 'sv-SE') { return 'Svenska'; }
   if (choice === 'cs-CZ') { return 'Čeština'; }
+  if (choice === 'uk-UA') { return 'Українська'; }
   if (choice === 'it-IT') { return 'Italiano'; }
   if (choice === 'de-DE') { return 'Deutsch'; }
   if (choice === 'es-ES') { return 'Español (España)'; }
@@ -27,6 +28,18 @@ export function uiLanguageCaption(choice: UiLanguage, systemLabel: string): stri
 export function effectiveUiLanguage(choice: UiLanguage, system: string): string {
   if (choice !== 'system') { return choice; }
   const parts = system.trim().replace(/_/g, '-').toLowerCase().split('-');
+  if (parts[0] === 'uk') {
+    if (parts.some(part => !/^[a-z0-9]{1,8}$/.test(part))) { return 'en-US'; }
+    // The Ukrainian pack serves Cyrillic Ukrainian locales; keep fallback for incompatible scripts.
+    let regionIndex = 1;
+    if (parts[1]?.length === 4) {
+      if (parts[1] !== 'cyrl') { return 'en-US'; }
+      regionIndex = 2;
+    }
+    const region = parts[regionIndex] ?? '';
+    if (region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1) { return 'uk-UA'; }
+    return 'en-US';
+  }
   if (parts[0] === 'cs') {
     if (parts.some(part => !/^[a-z0-9]{1,8}$/.test(part))) { return 'en-US'; }
     // Fixed Android declares cs but ships cs-rCZ; actual Latin-region reads share that pack.
