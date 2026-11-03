@@ -1,3 +1,4 @@
+import { validSubtitleFormat } from './SubtitleFormat';
 import { DownloadMetadataLimits, downloadStem } from './DownloadIdentity';
 import { ActorSummary, DownloadRecord, DownloadSubtitle, LibrarySnapshot, MediaItem, MediaLink, MediaSource, MediaStream, Person } from '../model/Models';
 
@@ -105,7 +106,7 @@ export function validDownloads(records: DownloadRecord[], directory: string): bo
       if (!record.subtitles.every((subtitle: DownloadSubtitle) => {
         if (!subtitle || !Number.isSafeInteger(subtitle.index) || subtitle.index < 0 || seen.has(subtitle.index) ||
           typeof subtitle.title !== 'string' || typeof subtitle.language !== 'string' || !['pending', 'ready', 'failed'].includes(subtitle.state) ||
-          (subtitle.format !== undefined && !['srt', 'ass'].includes(subtitle.format)) ||
+          (subtitle.format !== undefined && !validSubtitleFormat(subtitle.format)) ||
           subtitle.path !== `${directory}/${downloadStem(record)}.subtitle-${subtitle.index}.${subtitle.format ?? 'srt'}`) { return false; }
         seen.add(subtitle.index); return true;
       })) { return false; }

@@ -6,7 +6,8 @@ import media from '@ohos.multimedia.media';
 import audio from '@ohos.multimedia.audio';
 import fs from '@ohos.file.fs';
 import { PlaybackRoute } from '../model/Models';
-import { parseSubtitles, subtitleContentAt, SubtitleCue, subtitleFormat, textSubtitle, TrackChoice, validAssDocument } from '../utils/Playback';
+import { subtitleContentAt, SubtitleCue, subtitleFormat, textSubtitle, TrackChoice, validAssDocument } from '../utils/Playback';
+import { parseTextSubtitle } from '../utils/TextSubtitle';
 import { SubtitleContent, PositionedSubtitle } from '../utils/InlineSubtitle';
 import { displaySubtitleContent } from '../utils/SubtitlePresentation';
 import { StyledSubtitleFrame, StyledSubtitleSession } from '../utils/StyledSubtitle';
@@ -400,7 +401,7 @@ export class PlaybackController {
         if (!this.client) { throw new Error('login_required'); }
         const content = await this.client.subtitle(this.route.item.Id, this.route.mediaSourceId, track.index, undefined, track.format ?? 'srt');
         if (track.format === 'ass') { if (!validAssDocument(content)) { throw new Error('subtitle_failed'); } document = content; }
-        else { cues = parseSubtitles(content); if (!cues.length) { throw new Error('subtitle_failed'); } }
+        else { cues = parseTextSubtitle(content, track.format ?? 'srt'); }
       }
       if (!this.active(player, generation) || revision !== this.selection) { return; }
       if (document) {

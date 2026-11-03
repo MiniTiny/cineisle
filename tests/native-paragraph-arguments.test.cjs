@@ -49,6 +49,12 @@ test('legacy calls and explicit empty paragraph lists retain native admission', 
   value.paragraphs = []; await admitted(value);
   value.paragraphs = [{ start: 0, end: 3, kind: 'quote' }]; denied(value);
 });
+for (const alignment of [undefined, 'start', 'center', 'end']) test('native cue alignment admits ' + String(alignment), async () => {
+  const value = request(); value.alignment = alignment; await admitted(value);
+});
+for (const alignment of ['', 'START', 'left', null, 0, true, {}, []]) test('native cue alignment rejects ' + JSON.stringify(alignment), () => {
+  const value = request(); value.alignment = alignment; denied(value);
+});
 (async () => {
   for (const [name, run] of tests) { await run(); console.log('PASS ' + name); }
   console.log(`${tests.length} native paragraph argument tests passed. Production validation executed;host drawing is blocked and does not prove geometry/paint/ABI.`);

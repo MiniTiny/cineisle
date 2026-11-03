@@ -117,11 +117,24 @@ for (const version of ['10.8.13', '10.10.0']) {
     const value = await subtitles.subtitle('movie', 'source', 7, transfer);
     assert.ok(value.includes('text')); assert.equal(calls.length, 1); assert.ok(calls[0].path.endsWith('/Stream.srt')); assert.equal(calls[0].method, 'GET'); assert.equal(calls[0].body, '');
   });
+  test(version + ' preserves original VTT document and authenticated delivery identity', async () => {
+    const subtitles = new JellyfinClient(session, version);
+    const raw = 'WEBVTT\n\nSTYLE\n::cue {color:red;}\n\n00:00:01.000 --> 00:00:03.000 line:20%\n<c.red>原文</c>\n\n';
+    queue.push(response(raw));
+    assert.equal(await subtitles.subtitle('movie / &', 'source / &', 7, undefined, 'vtt'), raw);
+    const call = requests.at(-1), url = new URL(call.url);
+    assert.equal(decodeURIComponent(url.pathname), '/jellyfin/Videos/movie / &/source / &/Subtitles/7/Stream.vtt');
+    assert.equal(url.searchParams.get('startPositionTicks'), '0');
+    assert.ok(!call.url.includes('secret')); assert.ok(call.options.header.Authorization.includes('Token="secret"'));
+    const transfers = [], transfer = { async text(...args) { transfers.push(args); return raw; } };
+    assert.equal(await subtitles.subtitle('movie', 'source', 7, transfer, 'vtt'), raw);
+    assert.ok(transfers[0][0].endsWith('/Stream.vtt'));
+  });
 }
 test('invalid subtitle formats and indices fail before any request or transport', async () => {
   const count = requests.length; let sent = 0;
   const transfer = { async text() { sent++; throw new Error('must not send'); } };
-  for (const format of ['', 'ssa', 'ASS', 'ass?api_key=x', '../ass']) {
+  for (const format of ['', 'ssa', 'ASS', 'ass?api_key=x', '../ass', 'webvtt', 'VTT', '../vtt', 'vtt?api_key=x']) {
     await assert.rejects(client.subtitle('movie', 'source', 7, transfer, format), /subtitle_failed/);
   }
   for (const index of [-1, 0.5, NaN, Infinity]) {

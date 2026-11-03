@@ -36,7 +36,9 @@ export function textSubtitle(stream: MediaStream): boolean {
 }
 
 export function subtitleFormat(stream: MediaStream): string {
-  return ['ass', 'ssa'].includes((stream.Codec ?? '').toLowerCase()) ? 'ass' : 'srt';
+  const codec = (stream.Codec ?? '').toLowerCase();
+  if (['ass', 'ssa'].includes(codec)) { return 'ass'; }
+  return ['webvtt', 'vtt'].includes(codec) ? 'vtt' : 'srt';
 }
 
 // Check the stored document before committing its cache entry. Full ASS interpretation belongs to libass.
@@ -108,7 +110,7 @@ function processSubripLine(raw: string): SubripLine {
   return { text: parts.join(''), alignment: alignment };
 }
 
-// Jellyfin converts non-ASS text tracks to SRT. Decode text; never execute HTML.
+// Decode SubRip text; never execute HTML. WebVTT has its own parser.
 export function parseSubtitles(source: string): SubtitleCue[] {
   const cues: SubtitleCue[] = [];
   // SubRip ends a cue at an empty physical line, not a line containing whitespace.
@@ -138,6 +140,11 @@ export function parseSubtitles(source: string): SubtitleCue[] {
       cues.push(cue);
     }
   }
+  return prepareSubtitleCues(cues);
+}
+
+// Shared time-index and simultaneous rendering protection for SRT and WebVTT.
+export function prepareSubtitleCues(cues: SubtitleCue[]): SubtitleCue[] {
   cues.sort((a: SubtitleCue, b: SubtitleCue) => a.start - b.start);
   let maxEnd = 0;
   cues.forEach((cue: SubtitleCue) => { maxEnd = Math.max(maxEnd, cue.end); cue.maxEnd = maxEnd; });
@@ -170,11 +177,25 @@ export function subtitleContentAt(cues: SubtitleCue[], position: number): Subtit
   while (low < high) { const mid = Math.floor((low + high) / 2); if (cues[mid].start <= position) { low = mid + 1; } else { high = mid; } }
   const active: SubtitleCue[] = [];
   for (let i = low - 1; i >= 0 && cues[i].maxEnd > position; i--) { if (position < cues[i].end) { active.unshift(cues[i]); } }
+  if (active.some((cue: SubtitleCue): boolean => !!cue.placement?.webvtt)) {
+    const explicit = active.filter((cue: SubtitleCue): boolean => !cue.placement?.webvtt || cue.placement.webvtt.line !== undefined)
+      .sort((a: SubtitleCue, b: SubtitleCue): number => (a.placement?.id ?? 0) - (b.placement?.id ?? 0));
+    const automatic = active.filter((cue: SubtitleCue): boolean => !!cue.placement?.webvtt && cue.placement.webvtt.line === undefined)
+      .sort((a: SubtitleCue, b: SubtitleCue): number => a.start - b.start || a.placement!.id - b.placement!.id);
+    active.splice(0, active.length, ...explicit, ...automatic);
+  }
   const result = cueContent(active);
   if (active.some((cue: SubtitleCue) => !!cue.placement)) {
     const flow = cueContent(active.filter((cue: SubtitleCue) => !cue.placement));
     result.flowText = flow.text; result.flowRuns = flow.runs; result.flowParagraphs = flow.paragraphs;
-    result.positioned = active.filter((cue: SubtitleCue) => !!cue.placement).map((cue: SubtitleCue) => cue.placement!);
+    let automaticLine = -1;
+    result.positioned = active.filter((cue: SubtitleCue) => !!cue.placement).map((cue: SubtitleCue): PositionedSubtitle => {
+      const placement = cue.placement!;
+      if (!placement.webvtt || placement.webvtt.line !== undefined) { return placement; }
+      const resolved = new PositionedSubtitle(placement.id, placement.text, placement.runs, placement.alignment, placement.paragraphs);
+      resolved.revision = placement.revision; resolved.webvtt = placement.webvtt.copy();
+      resolved.webvtt.line = automaticLine--; return resolved;
+    });
   }
   return result;
 }

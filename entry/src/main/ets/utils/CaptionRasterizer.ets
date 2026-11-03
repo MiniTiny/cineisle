@@ -11,6 +11,7 @@ import { captionShadows } from './CaptionUI';
 export interface CaptionPicture {
   bitmap: image.PixelMap;
   width: number; height: number; layoutWidth: number; layoutHeight: number; halo: number;
+  firstLineHeight?: number; longestLineWidth?: number;
 }
 export function captionArgb(value: CaptionColor): number {
   let hex = (captionColor(value) ?? '#FFFFFFFF').slice(1);
@@ -20,12 +21,15 @@ export function captionArgb(value: CaptionColor): number {
 }
 export function captionRequest(runs: SubtitleRun[], style: CaptionRenderStyle, size: number, width: number,
   maxLines: number, intrinsic: boolean, context: UIContext, metrics: SubtitleMetrics, fontScale?: number, revision: string = '',
-  paragraphs: SubtitleParagraphSpan[] = EMPTY_SUBTITLE_PARAGRAPHS): native.NativeCaptionRequest {
+    paragraphs: SubtitleParagraphSpan[] = EMPTY_SUBTITLE_PARAGRAPHS,
+    alignment?: 'start' | 'center' | 'end'): native.NativeCaptionRequest {
   if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(size) || size <= 0 ||
     !Number.isInteger(maxLines) || maxLines < 1 || maxLines > CaptionRenderLimits.maxLines || (fontScale !== undefined && (!Number.isFinite(fontScale) || fontScale <= 0 || fontScale > CaptionRenderLimits.maximumExplicitFontScale))) { throw new Error('subtitle_failed'); }
   const content = runs.map((run: SubtitleRun): string => run.text).join('');
   let images = 0;
   for (const run of runs) {
+      if (run.sizePx !== undefined && (!Number.isFinite(run.sizePx) || run.sizePx < CaptionRenderLimits.minimumFontSizePx ||
+        run.sizePx > CaptionRenderLimits.maximumFontSizePx)) { throw new Error('subtitle_failed'); }
     if (run.image !== undefined && typeof run.image !== 'boolean') { throw new Error('subtitle_failed'); }
     if (run.image) {
       images += run.text.length;
@@ -41,13 +45,17 @@ export function captionRequest(runs: SubtitleRun[], style: CaptionRenderStyle, s
     (span.start > 0 && content[span.start - 1] !== '\n') || (span.end < content.length && content[span.end - 1] !== '\n'))) { throw new Error('subtitle_failed'); }
   const request: native.NativeCaptionRequest = { revision: revision, width: context.vp2px(width), maxLines: maxLines, intrinsic: intrinsic,
     runs: runs.map((run: SubtitleRun): native.NativeCaptionRun => ({ text: run.text,
-      family: run.family || style.family, size: style.system ? context.vp2px(size * (run.sizeScale ?? 1)) : fontScale === undefined ? context.fp2px(size * (run.sizeScale ?? 1)) : context.vp2px(size * (run.sizeScale ?? 1) * fontScale),
+        family: run.family || style.family, size: run.sizePx ?? (style.system ? context.vp2px(size * (run.sizeScale ?? 1)) : fontScale === undefined ? context.fp2px(size * (run.sizeScale ?? 1)) : context.vp2px(size * (run.sizeScale ?? 1) * fontScale)),
       baseline: metrics.offset(run, style, size, context, fontScale), color: captionArgb(run.color || style.foreground), background: run.background ? captionArgb(run.background) : 0,
       bold: !!run.bold, italic: !!run.italic, underline: !!run.underline, strike: !!run.strike, image: run.image })),
     shadows: captionShadows(style.edge).map((shadow: ShadowOptions): native.NativeCaptionShadow => ({ color: captionArgb(shadow.color as CaptionColor),
       x: context.vp2px(Number(shadow.offsetX ?? 0)), y: context.vp2px(Number(shadow.offsetY ?? 0)),
       radius: context.vp2px(Number(shadow.radius ?? 0)) })).filter((shadow: native.NativeCaptionShadow): boolean => (shadow.color >>> 24) !== 0) };
   if (images) { request.imageSizePx = context.vp2px(InlineSubtitleImage.sizeVp); }
+    if (alignment !== undefined) {
+      if (!['start', 'center', 'end'].includes(alignment)) { throw new Error('subtitle_failed'); }
+      request.alignment = alignment;
+    }
   if (paragraphs.length) {
     request.paragraphs = paragraphs.map((span: SubtitleParagraphSpan): native.NativeCaptionParagraphSpan => ({ start: span.start, end: span.end, kind: span.kind }));
     // Paragraph padding/markers use the caption defaults, independent of authored font/color spans.
@@ -86,12 +94,15 @@ export class CaptionRasterizer {
           if (![frame.width, frame.height, frame.layoutWidth, frame.layoutHeight, frame.halo].every((n: number): boolean => Number.isInteger(n) && n >= 0) ||
             !frame.layoutWidth || !frame.layoutHeight || frame.width !== frame.layoutWidth + frame.halo * 2 ||
             frame.height !== frame.layoutHeight + frame.halo * 2 || frame.width * frame.height > CaptionRenderLimits.maxRasterPixels || frame.rgba.byteLength !== frame.width * frame.height * 4) { throw new Error('subtitle_failed'); }
+            if ((frame.firstLineHeight !== undefined && (!Number.isFinite(frame.firstLineHeight) || frame.firstLineHeight < 0)) ||
+              (frame.longestLineWidth !== undefined && (!Number.isFinite(frame.longestLineWidth) || frame.longestLineWidth < 0))) { throw new Error('subtitle_failed'); }
           const bitmap = await image.createPixelMap(frame.rgba, { size: { width: frame.width, height: frame.height },
             srcPixelFormat: image.PixelMapFormat.RGBA_8888, pixelFormat: image.PixelMapFormat.RGBA_8888,
             alphaType: image.AlphaType.PREMUL, editable: false });
           if (!this.current(job)) { await bitmap.release(); continue; }
           this.publish({ bitmap: bitmap, width: frame.width, height: frame.height,
-            layoutWidth: frame.layoutWidth, layoutHeight: frame.layoutHeight, halo: frame.halo });
+              layoutWidth: frame.layoutWidth, layoutHeight: frame.layoutHeight, halo: frame.halo,
+              firstLineHeight: frame.firstLineHeight, longestLineWidth: frame.longestLineWidth });
         } catch (e) {
           if (this.current(job)) { this.publish(undefined); this.failure(); }
         }

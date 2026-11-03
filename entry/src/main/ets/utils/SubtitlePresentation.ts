@@ -34,7 +34,7 @@ export function displaySubtitleContent(value: SubtitleContent): SubtitleContent 
     if (text === cue.text && runs === cue.runs) { return cue; }
     positionedChanged = true;
     const displayed = new PositionedSubtitle(cue.id, text, runs, cue.alignment, cue.paragraphs);
-    displayed.revision = cue.revision; return displayed;
+    displayed.revision = cue.revision; displayed.webvtt = cue.webvtt; return displayed;
   });
   if (text === value.text && flowText === value.flowText && runs === value.runs &&
     flowRuns === value.flowRuns && !positionedChanged) { return value; }
