@@ -25,7 +25,7 @@ function reset() {
 const read = p => JSON.parse(fs.readFileSync(p)).string;
 const disk = () => JSON.parse(fs.readFileSync(path.join(h.directory, 'ui_language.fixture.json')));
 test('Czech retains its canonical identity and picker order', () => {
-  assert.deepEqual(Array.from(UI_LANGUAGES), ['system','zh-CN','zh-TW','en-US','fr-FR','es-ES','de-DE','it-IT','pt-PT','pt-BR','ko-KR','ru-RU','pl-PL','he-IL','nl-NL','sv-SE','es-419','es-MX','cs-CZ','uk-UA','bg-BG','hu-HU','sk-SK','vi-VN']);
+  assert.deepEqual(Array.from(UI_LANGUAGES), ['system','zh-CN','zh-TW','en-US','fr-FR','es-ES','de-DE','it-IT','pt-PT','pt-BR','ko-KR','ru-RU','pl-PL','he-IL','nl-NL','sv-SE','es-419','es-MX','cs-CZ','uk-UA','bg-BG','hu-HU','sk-SK','vi-VN','sl-SI']);
   assert.equal(validUiLanguage('cs-CZ'), true); assert.equal(uiLanguageCaption('cs-CZ', 'System'), 'Čeština');
   for (const value of ['cs','cs-SK','cs_CZ','CS-CZ','cs-Latn-CZ',' cs-CZ','../cs-CZ','cz-CZ']) assert.equal(validUiLanguage(value), false, value);
 });

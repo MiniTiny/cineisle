@@ -23,7 +23,7 @@ function reset() {
 const read = p => JSON.parse(fs.readFileSync(p)).string;
 const disk = () => JSON.parse(fs.readFileSync(path.join(h.directory, 'ui_language.fixture.json')));
 test('Hebrew appends a single canonical choice without replacing the legacy Android locale identity', () => {
-  assert.deepEqual(Array.from(UI_LANGUAGES), ['system', 'zh-CN', 'zh-TW', 'en-US', 'fr-FR', 'es-ES', 'de-DE', 'it-IT', 'pt-PT', 'pt-BR', 'ko-KR', 'ru-RU', 'pl-PL', 'he-IL', 'nl-NL', 'sv-SE','es-419','es-MX','cs-CZ','uk-UA','bg-BG','hu-HU','sk-SK','vi-VN']);
+  assert.deepEqual(Array.from(UI_LANGUAGES), ['system', 'zh-CN', 'zh-TW', 'en-US', 'fr-FR', 'es-ES', 'de-DE', 'it-IT', 'pt-PT', 'pt-BR', 'ko-KR', 'ru-RU', 'pl-PL', 'he-IL', 'nl-NL', 'sv-SE','es-419','es-MX','cs-CZ','uk-UA','bg-BG','hu-HU','sk-SK','vi-VN','sl-SI']);
   assert.equal(validUiLanguage('he-IL'), true); assert.equal(uiLanguageCaption('he-IL', 'System'), 'עברית');
   for (const value of ['he', 'iw', 'iw-IL', 'he_IL', 'HE-IL', 'he-Hebr-IL', ' he-IL', '../he-IL']) assert.equal(validUiLanguage(value), false, value);
 });
