@@ -93,7 +93,7 @@ export class SubtitleContent {
     this.paragraphs = paragraphs; this.flowParagraphs = paragraphs;
   }
 }
-interface FormatFrame { tag: string; style: SubtitleRun; metricFamily?: string; paragraphStart?: number; linkStart?: number; qualifiedTag?: string; qualifiedRoot?: boolean }
+interface FormatFrame { tag: string; style: SubtitleRun; paragraphStart?: number; linkStart?: number; qualifiedTag?: string; qualifiedRoot?: boolean }
 interface FontAttributes { color?: string; face?: string; style?: string; hasHref?: boolean; selfClosing?: boolean }
 interface StyleMark { start: number; property: string; value: string }
 interface StyleSpan extends StyleMark { end: number }
@@ -198,7 +198,7 @@ function fontAttributes(tag: string, start: number): FontAttributes {
     while (i < tag.length && (quote ? tag[i] !== quote : !/[\s>]/.test(tag[i]))) { i++; }
     const value = tag.slice(valueStart, i); if (quote) { i++; }
     if (name === 'color') { result.color = value; }
-    if (name === 'face' && result.face === undefined) { result.face = value; }
+    if (name === 'face') { result.face = value; }
     if (name === 'style') { result.style = value; }
   }
   return result;
@@ -212,7 +212,7 @@ function hasStyle(run: SubtitleRun): boolean { return run.bold || run.italic || 
 // Keep the font state at each script operation, rather than using the final glyph size for every shift.
 function scriptBaselines(stack: FormatFrame[]): SubtitleBaseline[] {
   const result: SubtitleBaseline[] = [];
-  let scale = 1; let family = ''; let bold = false; let italic = false;
+  let scale = 1; let bold = false; let italic = false;
   for (let i = stack.length - 1; i > 0; i--) {
     const frame = stack[i]; const heading = headingScale(frame.tag);
     if (heading > 0) { scale *= heading; bold = true; }
@@ -220,9 +220,8 @@ function scriptBaselines(stack: FormatFrame[]): SubtitleBaseline[] {
     else if (frame.tag === 'small') { scale *= InlineSubtitleLimits.smallMultiplier; }
     else if (frame.tag === 'b' || frame.tag === 'strong') { bold = true; }
     else if (frame.tag === 'i' || frame.tag === 'em') { italic = true; }
-    else if (frame.tag === 'font' && frame.metricFamily) { family = frame.metricFamily; }
     else if (frame.tag === 'sup' || frame.tag === 'sub') {
-      result.push(new SubtitleBaseline(frame.tag === 'sup' ? 1 : -1, scale, family, bold, italic));
+      result.push(new SubtitleBaseline(frame.tag === 'sup' ? 1 : -1, scale, '', bold, italic));
     }
   }
   return result;
@@ -252,6 +251,8 @@ export function inlineSubtitle(value: string): SubtitleContent {
   const pieces: SubtitleRun[] = []; const root = new SubtitleRun();
   const stack: FormatFrame[] = [{ tag: '', style: root }];
   const colorMarks: StyleMark[] = []; const backgroundMarks: StyleMark[] = []; const strikeMarks: StyleMark[] = [];
+  const familyMarks: StyleMark[] = []; const monospaceMarks: StyleMark[] = [];
+  const baselineMarks: StyleMark[] = [];
   const spans: StyleSpan[] = []; let styleRevision = 0; let appendedRevision = -1;
   const endMark = (marks: StyleMark[]): void => {
     const mark = marks.pop();
@@ -260,7 +261,9 @@ export function inlineSubtitle(value: string): SubtitleContent {
   const endStyle = (name: string): void => {
     // Html closes the last property mark, even when a nested span did not open it.
     if (name === 'span' || name === 'p' || name === 'li') { endMark(strikeMarks); endMark(backgroundMarks); endMark(colorMarks); }
-    else if (name === 'font') { endMark(colorMarks); }
+    else if (name === 'font') { endMark(colorMarks); endMark(familyMarks); }
+    else if (name === 'tt') { endMark(monospaceMarks); }
+    else if (name === 'sup' || name === 'sub') { endMark(baselineMarks); }
     else if (['s', 'del', 'strike'].includes(name)) { endMark(strikeMarks); }
   };
   const paragraphs: SubtitleParagraphSpan[] = [];
@@ -324,10 +327,13 @@ export function inlineSubtitle(value: string): SubtitleContent {
     ++styleRevision;
     if (stack.length > InlineSubtitleLimits.maximumMarkupDepth) { throw new Error('subtitle_failed'); }
     const style = new SubtitleRun('', stack[stack.length - 1].style);
-    let metricFamily = ''; const heading = headingScale(name);
+    const heading = headingScale(name);
     if (name === 'b' || name === 'strong') { style.bold = true; }
     else if (['i', 'em', 'cite', 'dfn'].includes(name)) { style.italic = true; }
-    else if (name === 'tt') { metricFamily = 'monospace'; style.family = metricFamily; }
+    else if (name === 'tt') {
+      monospaceMarks.push({ start: pieces.length, property: 'family', value: 'monospace' });
+    }
+    else if (name === 'sup' || name === 'sub') { baselineMarks.push({ start: pieces.length, property: 'baseline', value: '' }); }
     else if (name === 'u') { style.underline = true; }
     else if (name === 's' || name === 'del' || name === 'strike') { strikeMarks.push({ start: pieces.length, property: 'strike', value: 'true' }); }
     else if (name === 'big' || name === 'small' || heading > 0) {
@@ -340,8 +346,9 @@ export function inlineSubtitle(value: string): SubtitleContent {
       const attributes = fontAttributes(tag, start);
       const color = fontColor(attributes.color ?? '');
       if (color) { colorMarks.push({ start: pieces.length, property: 'color', value: color }); }
-      metricFamily = fontFamily(attributes.face ?? '');
-      style.family = metricFamily || style.family;
+      const family = fontFamily(attributes.face ?? '');
+      // A nonempty authored face consumes its own mark even if the renderer rejects the name.
+      if (attributes.face) { familyMarks.push({ start: pieces.length, property: 'family', value: family }); }
     }
     else if (name === 'span' || name === 'p' || name === 'li') {
       const css = subtitleEntities(fontAttributes(tag, start).style ?? '');
@@ -363,7 +370,7 @@ export function inlineSubtitle(value: string): SubtitleContent {
     }
     if (alignment) { paragraphAlignments.push(new SubtitleParagraphSpan(textUnits, textUnits, alignment)); }
     const linkStart = name === 'a' && fontAttributes(tag, start).hasHref ? pieces.length : undefined;
-    stack.push({ tag: name, style: style, metricFamily: metricFamily, paragraphStart: textUnits, linkStart: linkStart, qualifiedTag: qualifiedTag, qualifiedRoot: qualifiedRoot });
+    stack.push({ tag: name, style: style, paragraphStart: textUnits, linkStart: linkStart, qualifiedTag: qualifiedTag, qualifiedRoot: qualifiedRoot });
     style.baselines = scriptBaselines(stack);
   };
   // Restart phrasing styles around blocks; span/font attributes end at that boundary.
@@ -528,12 +535,22 @@ export function inlineSubtitle(value: string): SubtitleContent {
   while (strikeMarks.length) { endMark(strikeMarks); }
   while (backgroundMarks.length) { endMark(backgroundMarks); }
   while (colorMarks.length) { endMark(colorMarks); }
-  // Span insertion order is observable: an outer color closes later and overrides an inner color.
+  // Replay typeface and script spans in closing order. Each script operation uses
+  // the font already applied at that point, even if a nested font ended it early.
+  const baselineIndices: number[] = pieces.map((): number => 0);
   for (const span of spans) {
     for (let i = span.start; i < span.end; i++) {
       if (span.property === 'color') { pieces[i].color = span.value; }
         else if (span.property === 'link') { pieces[i].color = span.value; pieces[i].underline = true; }
       else if (span.property === 'background') { pieces[i].background = span.value; }
+      else if (span.property === 'family') { if (span.value) { pieces[i].family = span.value; } }
+      else if (span.property === 'baseline') {
+        const run = pieces[i];
+        const index = baselineIndices[i]++;
+        const step = run.baselines[index];
+        if (index === 0) { run.baselines = run.baselines.slice(); }
+        run.baselines[index] = new SubtitleBaseline(step.direction, step.sizeScale, run.family, step.bold, step.italic);
+      }
       else { pieces[i].strike = true; }
     }
   }
