@@ -2,6 +2,7 @@ import { CaptionRenderLimits } from './SubtitleLimits';
 import { subtitleEntities, subtitlePhysicalText, subtitleTextEntities } from './SubtitleEntities';
 import { EMPTY_SUBTITLE_PARAGRAPHS, SubtitleParagraphKind, SubtitleParagraphLimits, SubtitleParagraphSpan } from './SubtitleParagraph';
 import { WebVttLayout } from './WebVttLayout';
+import { subtitleHtmlStructure, subtitleHtmlCanContain, subtitleHtmlOwnsItems } from './SubtitleHtmlStructure';
 
 // Html's default missing-image drawable is 20dp, independent of text size.
 export class InlineSubtitleImage {
@@ -21,7 +22,8 @@ export class SubtitleRunScale {
 
 class InlineSubtitleLimits {
   static readonly maximumFamilyCodeUnits: number = 128;
-  // The stack includes its root; checking before push admits 64 authored frames.
+  // The root is not authored; inferred containers and deferred styles share
+  // the same64-frame budget as explicit markup.
   static readonly maximumMarkupDepth: number = 64;
   static readonly bigMultiplier: number = 1.25;
   static readonly smallMultiplier: number = 0.8;
@@ -37,6 +39,9 @@ function headingScale(tag: string): number {
 }
 function isSubtitleBlock(tag: string): boolean {
   return ['p', 'div', 'ul', 'li', 'blockquote'].includes(tag) || headingScale(tag) > 0;
+}
+function markupWhitespace(value: string): boolean {
+  return /^[\u0009-\u000D\u001C-\u0020\u1680\u2000-\u2006\u2008-\u200A\u2028\u2029\u205F\u3000]*$/.test(value);
 }
 
 export class SubtitleBaseline {
@@ -93,7 +98,7 @@ export class SubtitleContent {
     this.paragraphs = paragraphs; this.flowParagraphs = paragraphs;
   }
 }
-interface FormatFrame { tag: string; style: SubtitleRun; paragraphStart?: number; linkStart?: number; qualifiedTag?: string; qualifiedRoot?: boolean }
+interface FormatFrame { tag: string; style: SubtitleRun; paragraphStart?: number; linkStart?: number; qualifiedTag?: string; qualifiedRoot?: boolean; preclosed?: boolean }
 interface FontAttributes { color?: string; face?: string; style?: string; hasHref?: boolean; selfClosing?: boolean }
 interface StyleMark { start: number; property: string; value: string }
 interface StyleSpan extends StyleMark { end: number }
@@ -250,6 +255,7 @@ export function inlineSubtitle(value: string): SubtitleContent {
   value = subtitlePhysicalText(value.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'));
   const pieces: SubtitleRun[] = []; const root = new SubtitleRun();
   const stack: FormatFrame[] = [{ tag: '', style: root }];
+  const structuralRestarts: string[] = [];
   const colorMarks: StyleMark[] = []; const backgroundMarks: StyleMark[] = []; const strikeMarks: StyleMark[] = [];
   const familyMarks: StyleMark[] = []; const monospaceMarks: StyleMark[] = [];
   const baselineMarks: StyleMark[] = [];
@@ -293,10 +299,14 @@ export function inlineSubtitle(value: string): SubtitleContent {
     let text = (decodeReferences ? subtitleTextEntities(raw) : raw).replace(/[ \n]+/g, ' ');
       // Before the first element/text, TagSoup ignores an all-Java-whitespace
       // chunk. Nonbreaking spaces (NBSP/figure/narrow) are not in that set.
-      if (!contentStarted && /^[\u0009-\u000D\u001C-\u0020\u1680\u2000-\u2006\u2008-\u200A\u2028\u2029\u205F\u3000]*$/.test(text)) { return; }
+      if (!contentStarted && markupWhitespace(text)) { return; }
       if (text) { contentStarted = true; }
     // TagSoup closes an ul before direct non-whitespace character content;
     // only list items belong to that container's content model.
+    if (structuralContext() && !rawElement) {
+      if (markupWhitespace(text) && !containsStructural(stack[stack.length - 1], '#text')) { return; }
+      rectifyStructure('#text'); restoreStructural();
+    }
     if (stack[stack.length - 1].tag === 'ul' && /[^ \t\n\r\f]/.test(text)) { closeTo(stack.length - 1); }
     const previous = pieces[pieces.length - 1]?.text;
     const last = previous ? previous[previous.length - 1] : '\n';
@@ -325,7 +335,7 @@ export function inlineSubtitle(value: string): SubtitleContent {
   };
   const openFrame = (name: string, tag: string = '', start: number = 0, qualifiedTag?: string, qualifiedRoot: boolean = false): void => {
     ++styleRevision;
-    if (stack.length > InlineSubtitleLimits.maximumMarkupDepth) { throw new Error('subtitle_failed'); }
+    if (stack.length + structuralRestarts.length > InlineSubtitleLimits.maximumMarkupDepth) { throw new Error('subtitle_failed'); }
     const style = new SubtitleRun('', stack[stack.length - 1].style);
     const heading = headingScale(name);
     if (name === 'b' || name === 'strong') { style.bold = true; }
@@ -377,7 +387,7 @@ export function inlineSubtitle(value: string): SubtitleContent {
   const restartable = ['b', 'strong', 'i', 'em', 'cite', 'dfn', 'tt', 'u', 'big', 'small', 's', 'del', 'strike', 'sup', 'sub'];
   const suspendInline = (floor: number = 1): string[] => {
     const restart: string[] = [];
-    while (stack.length > floor && !isSubtitleBlock(stack[stack.length - 1].tag)) {
+    while (stack.length > floor && !isSubtitleBlock(stack[stack.length - 1].tag) && !subtitleHtmlStructure(stack[stack.length - 1].tag)) {
       const name = stack[stack.length - 1].tag;
       if (!stack[stack.length - 1].qualifiedTag && restartable.includes(name)) { restart.unshift(name); }
       closeTo(stack.length - 1);
@@ -385,6 +395,45 @@ export function inlineSubtitle(value: string): SubtitleContent {
     return restart;
   };
   const restartInline = (names: string[]): void => { names.forEach((name: string): void => openFrame(name)); };
+  const structuralContext = (): boolean => stack.some((frame: FormatFrame) => !frame.qualifiedTag && !!subtitleHtmlStructure(frame.tag));
+  const containsStructural = (frame: FormatFrame, name: string): boolean => !!frame.qualifiedTag || subtitleHtmlCanContain(frame.tag, name);
+  const popStructural = (floor: number): void => {
+    const saved: string[] = [];
+    while (stack.length > floor) {
+      const frame = stack[stack.length - 1];
+      if (!frame.qualifiedTag && restartable.includes(frame.tag)) { saved.unshift(frame.tag); }
+      closeTo(stack.length - 1);
+    }
+    if (saved.length + structuralRestarts.length > InlineSubtitleLimits.maximumMarkupDepth) { throw new Error('subtitle_failed'); }
+    structuralRestarts.unshift(...saved);
+  };
+  const restoreStructural = (next: string = ''): void => {
+    while (structuralRestarts.length && containsStructural(stack[stack.length - 1], structuralRestarts[0]) &&
+      (!next || subtitleHtmlCanContain(structuralRestarts[0], next))) { openFrame(structuralRestarts.shift()!); }
+  };
+  const rectifyStructure = (name: string): void => {
+    const chain: string[] = [name]; let ancestor = name; let owner = -1;
+    while (owner < 0) {
+      for (let i = stack.length - 1; i >= 0; --i) { if (containsStructural(stack[i], ancestor)) { owner = i; break; } }
+      if (owner >= 0) { break; }
+      const parent = subtitleHtmlStructure(ancestor)?.parent;
+      if (!parent || chain.length > InlineSubtitleLimits.maximumMarkupDepth) { return; }
+      ancestor = parent; chain.unshift(parent);
+    }
+    popStructural(owner + 1);
+    for (let i = 0; i < chain.length - 1; ++i) { openFrame(chain[i]); restoreStructural(chain[i + 1]); }
+  };
+  const closeStructural = (name: string, qualifiedTag?: string): void => {
+    for (let i = stack.length - 1; i > 0; --i) {
+      if (stack[i].tag !== name || stack[i].qualifiedTag !== qualifiedTag) { continue; }
+      if (stack.slice(i + 1).some((frame: FormatFrame) => !frame.qualifiedTag && subtitleHtmlStructure(frame.tag)?.noForce)) {
+        stack[i].preclosed = true; return;
+      }
+      popStructural(i + 1); closeTo(i);
+      while (stack.length > 1 && stack[stack.length - 1].preclosed) { closeTo(stack.length - 1); }
+      restoreStructural(); return;
+    }
+  };
   // Lexical behavior follows Android API34 TagSoup HTMLScanner and independent runtime captures.
   // Copyright 2002-2008 John Cowan; Apache-2.0, see rawfile/third_party/srt/notice.txt.
   // States are reimplemented separately from the existing style/paragraph stack; input is consumed once.
@@ -416,9 +465,32 @@ export function inlineSubtitle(value: string): SubtitleContent {
           rawSelfClosing = !!fontAttributes(tag, match[0].length).selfClosing && tag.endsWith('/>');
           rawLess = false;
         }
+      const structural = !qualifiedTag ? subtitleHtmlStructure(name) : undefined;
+      if (structural) {
+        if (closing) { closeStructural(name); }
+        else {
+          rectifyStructure(name);
+          if (!structural.empty) { openFrame(name); }
+          restoreStructural();
+          if (!structural.empty && /\/\s*>$/.test(tag)) {
+            // stage() closes the current top, which can be a restored style.
+            const top = stack[stack.length - 1]; closeStructural(top.tag, top.qualifiedTag);
+          }
+        }
+        return;
+      }
+      const inStructure = structuralContext();
+      if (inStructure && closing) { closeStructural(name, qualifiedTag); return; }
+      if (inStructure) { rectifyStructure(name); }
+      const formatting = heading || anchor || ['b', 'strong', 'i', 'em', 'cite', 'dfn', 'tt', 'u', 'font', 'span', 'p', 'div', 'ul', 'li', 'blockquote', 'big', 'small', 's', 'del', 'strike', 'sup', 'sub'].includes(name);
+      if (inStructure && !formatting && name !== 'img' && name !== 'br' && !rawElement) {
+        openFrame(name, tag, match[0].length, qualifiedTag, qualifiedRoot); restoreStructural();
+        if (/\/\s*>$/.test(tag)) { const top = stack[stack.length - 1]; closeStructural(top.tag, top.qualifiedTag); }
+        return;
+      }
       if (name === 'img' && !closing) { append(InlineSubtitleImage.marker, true); }
       else if (name === 'br' && !closing) { append('\n'); }
-        else if (heading || anchor || ['b', 'strong', 'i', 'em', 'cite', 'dfn', 'tt', 'u', 'font', 'span', 'p', 'div', 'ul', 'li', 'blockquote', 'big', 'small', 's', 'del', 'strike', 'sup', 'sub'].includes(name)) {
+        else if (formatting) {
         const block = isSubtitleBlock(name);
         if (closing) {
           for (let j = stack.length - 1; j > 0; j--) {
@@ -441,7 +513,7 @@ export function inlineSubtitle(value: string): SubtitleContent {
             if (name === 'li') {
               // A sibling li closes the previous item; a nested ul owns its own items.
               for (let j = stack.length - 1; j > 0; j--) {
-                if (stack[j].tag === 'ul') { break; }
+                if (subtitleHtmlOwnsItems(stack[j].tag)) { break; }
                 if (stack[j].tag === 'li') { closeTo(j); break; }
               }
             }
@@ -452,8 +524,10 @@ export function inlineSubtitle(value: string): SubtitleContent {
             const selfClosing = anchor ? !!fontAttributes(tag, match[0].length).selfClosing : /\/\s*>$/.test(tag);
             if (!selfClosing) { openFrame(name, tag, match[0].length, qualifiedTag, qualifiedRoot); }
           restartInline(restart);
+          restoreStructural();
         }
       }
+      if (name === 'img' || name === 'br') { restoreStructural(); }
     }
   };
   for (let i = 0; i < value.length; i++) {

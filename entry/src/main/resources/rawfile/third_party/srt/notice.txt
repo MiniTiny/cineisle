@@ -11,13 +11,13 @@ its logical Android drawable size is 20dp. Image sources are not fetched.
 Source: https://android.googlesource.com/platform/frameworks/base/+/android-14.0.0_r1/core/res/res/drawable-xhdpi/unknown_image.png
 Source SHA-256: 9916c2ad59393098bf53dfd13eab5920668852dae77bef7f0e19bb1fc84e2be5
 
-Adapted entity data from TagSoup HTMLSchema.java.
+Adapted entity data and body content categories from TagSoup HTMLSchema.java.
 Copyright 2002-2008 by John Cowan.
 Licensed under the Apache License, Version 2.0.
 Lexical behavior is reimplemented against Android API34 TagSoup HTMLScanner
 and Parser entity/name handling, with independent framework/Media3 runtime
-captures. Entity declarations and semantics are adapted; no TagSoup runtime
-dependency is included.
+captures. Entity declarations, content categories and legacy structural restoration
+semantics are adapted; no TagSoup runtime dependency is included.
 
 Source: https://android.googlesource.com/platform/external/tagsoup/
 
