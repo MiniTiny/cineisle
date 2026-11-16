@@ -219,7 +219,7 @@ function scriptBaselines(stack: FormatFrame[]): SubtitleBaseline[] {
     else if (frame.tag === 'big') { scale *= InlineSubtitleLimits.bigMultiplier; }
     else if (frame.tag === 'small') { scale *= InlineSubtitleLimits.smallMultiplier; }
     else if (frame.tag === 'b' || frame.tag === 'strong') { bold = true; }
-    else if (frame.tag === 'i' || frame.tag === 'em') { italic = true; }
+    else if (['i', 'em', 'cite', 'dfn'].includes(frame.tag)) { italic = true; }
     else if (frame.tag === 'sup' || frame.tag === 'sub') {
       result.push(new SubtitleBaseline(frame.tag === 'sup' ? 1 : -1, scale, '', bold, italic));
     }

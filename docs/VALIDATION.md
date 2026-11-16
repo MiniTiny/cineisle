@@ -642,3 +642,7 @@ SDK编译UI分别核对普通Span、段落原生请求、定位、Player、PiP�
 ### SRT 字体覆盖顺序
 
 运行 `node tests/srt-font-face-order.test.cjs`，结合内联样式、上下标和完整回归。固定 Media3 1.2.1 的 Android API 34 原生绘制参考逐 UTF-16 单元记录最终字体及每次上下标操作采用的字体。覆盖重复属性、交叉闭合、内层缺失或空 `face`、`tt` 与 `font` 互相嵌套，以及字体提前结束后的上下标。Harmony 继续裁剪字体名首尾空白并过滤不安全名称。原生验收检查同文字、不同字体顺序的字幕在在线、离线、主窗口和画中画中的实际输出。
+
+### SRT 斜体别名与上下标
+
+运行 `node tests/srt-metric-alias.test.cjs`，核对固定 Media3 1.2.1 在 Android API 34 上记录的 24 组上下标操作前度量状态。覆盖 i、em、cite、dfn、b、strong 位于 sup 或 sub 内外的顺序。保留既有字号、字重、字体及嵌套方向。原生验收对照 cite、dfn 与 i 的渲染请求和 RGBA，另验证在线、离线、主窗口、画中画及关闭清理。
