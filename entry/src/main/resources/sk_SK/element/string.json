@@ -1,5 +1,8 @@
 {
   "string": [
+    {"name": "actor_filter_tag", "value": "Filtrovať podľa tohto štítka"},
+    {"name": "actor_genre_evidence", "value": "Na základe žánrov %d z %d diel v tejto knižnici. Opisuje štýl diel."},
+    {"name": "actor_theme_evidence", "value": "Téma podľa kľúčových slov v opisoch %d z %d diel v tejto knižnici. Bez vyvodzovania roly alebo osobnosti herca."},
     {"name": "actor_clear_cache", "value": "Vymazať miestny register hercov"},
     {"name": "actor_remove_confirm", "value": "Odstrániť „%s“ z miestneho registra hercov tohto účtu? Médiá, sledovaní herci a stiahnuté súbory zostanú zachované. Úplná synchronizácia knižnice môže register obnoviť."},
     {"name": "actor_clear_confirm", "value": "Vymazať miestny register hercov tohto účtu? Médiá, sledovaní herci a stiahnuté súbory zostanú zachované. Úplná synchronizácia knižnice môže register obnoviť."},

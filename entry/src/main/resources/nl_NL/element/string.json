@@ -1,5 +1,8 @@
 {
   "string": [
+    {"name": "actor_filter_tag", "value": "Filter op dit label"},
+    {"name": "actor_genre_evidence", "value": "Gebaseerd op de genres van %d van de %d werken in deze bibliotheek. Beschrijft de stijl van de werken."},
+    {"name": "actor_theme_evidence", "value": "Thema op basis van trefwoorden in de beschrijvingen van %d van de %d werken in deze bibliotheek. Geen afleiding over de rol of persoonlijkheid van de acteur."},
     {"name": "actor_clear_cache", "value": "Lokale acteursindex wissen"},
     {"name": "actor_remove_confirm", "value": "‘%s’ uit de lokale acteursindex van dit account verwijderen? Media, gevolgde acteurs en downloads blijven behouden. Een volledige bibliotheeksynchronisatie kan de index herstellen."},
     {"name": "actor_clear_confirm", "value": "De lokale acteursindex van dit account wissen? Media, gevolgde acteurs en downloads blijven behouden. Een volledige bibliotheeksynchronisatie kan de index herstellen."},

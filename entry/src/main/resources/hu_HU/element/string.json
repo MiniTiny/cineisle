@@ -1,5 +1,8 @@
 {
   "string": [
+    {"name": "actor_filter_tag", "value": "Szűrés ezzel a címkével"},
+    {"name": "actor_genre_evidence", "value": "A könyvtár %d alkotásának műfajai alapján, összesen %d alkotásból. Az alkotások stílusát írja le."},
+    {"name": "actor_theme_evidence", "value": "Kulcsszavakon alapuló téma a könyvtár %d alkotásának leírásában, összesen %d alkotásból. Nem következtet a színész szerepére vagy személyiségére."},
     {"name": "actor_clear_cache", "value": "Helyi színészindex törlése"},
     {"name": "actor_remove_confirm", "value": "Eltávolítja „%s” bejegyzését a fiók helyi színészindexéből? A média, a követések és a letöltések megmaradnak. A médiatár teljes szinkronizálása visszaállíthatja az indexet."},
     {"name": "actor_clear_confirm", "value": "Törli a fiók helyi színészindexét? A média, a követések és a letöltések megmaradnak. A médiatár teljes szinkronizálása visszaállíthatja az indexet."},

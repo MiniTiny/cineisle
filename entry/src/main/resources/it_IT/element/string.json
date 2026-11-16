@@ -1,5 +1,8 @@
 {
   "string": [
+    {"name": "actor_filter_tag", "value": "Filtra per questa etichetta"},
+    {"name": "actor_genre_evidence", "value": "Basato sui generi di %d opere su %d in questa raccolta. Descrive lo stile delle opere."},
+    {"name": "actor_theme_evidence", "value": "Tema basato su parole chiave nelle trame di %d opere su %d in questa raccolta. Nessuna deduzione sul ruolo o sulla personalità dell’attore."},
     {"name": "actor_clear_cache", "value": "Svuota l’indice locale degli attori"},
     {"name": "actor_remove_confirm", "value": "Rimuovere «%s» dall’indice locale degli attori di questo account? Contenuti, attori seguiti e download vengono conservati. Una sincronizzazione completa della raccolta può ripristinare l’indice."},
     {"name": "actor_clear_confirm", "value": "Svuotare l’indice locale degli attori di questo account? Contenuti, attori seguiti e download vengono conservati. Una sincronizzazione completa della raccolta può ripristinare l’indice."},

@@ -1,5 +1,8 @@
 {
   "string": [
+    {"name": "actor_filter_tag", "value": "Filtrer avec cette étiquette"},
+    {"name": "actor_genre_evidence", "value": "Fondé sur les genres de %d œuvres sur %d dans cette médiathèque. Décrit le style des œuvres."},
+    {"name": "actor_theme_evidence", "value": "Thème fondé sur les mots-clés des résumés de %d œuvres sur %d dans cette médiathèque. Aucune déduction sur le rôle ou la personnalité de l’acteur."},
     {"name": "actor_clear_cache", "value": "Vider l’index local des acteurs"},
     {"name": "actor_remove_confirm", "value": "Retirer « %s » de l’index local des acteurs de ce compte ? Les médias, les suivis et les téléchargements sont conservés. Une synchronisation complète de la médiathèque peut restaurer l’index."},
     {"name": "actor_clear_confirm", "value": "Vider l’index local des acteurs de ce compte ? Les médias, les suivis et les téléchargements sont conservés. Une synchronisation complète de la médiathèque peut restaurer l’index."},

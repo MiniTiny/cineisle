@@ -38,11 +38,11 @@ test('Czech handles normalized separators and rejects malformed or incompatible 
   for (const value of ['ces','cs-Arab','cs-Cyrl-SK','cs--CZ','cs-','cs-CZE','cs/cs-CZ','cs-CZ-abcdefghi']) assert.equal(effectiveUiLanguage('system', value), 'en-US', value);
   assert.equal(effectiveUiLanguage('cs-CZ', 'en-US'), 'cs-CZ');
 });
-test('all600 Czech strings preserve resource keys, formatting and technical identities', () => {
+test('all603 Czech strings preserve resource keys, formatting and technical identities', () => {
   const cs = read('entry/src/main/resources/cs_CZ/element/string.json');
   const base = read('entry/src/main/resources/base/element/string.json');
   const en = new Map(read('entry/src/main/resources/en_US/element/string.json').map(r => [r.name,r.value]));
-  assert.equal(cs.length, 600); assert.equal(new Set(cs.map(r=>r.name)).size, 600);
+  assert.equal(cs.length, 603); assert.equal(new Set(cs.map(r=>r.name)).size, 603);
   assert.deepEqual(cs.map(r=>r.name).sort(),base.map(r=>r.name).sort());
   const tokens = value => (value.match(/\b(?:Jellyfin|CineIsle|HarmonyOS|OpenHarmony|Intro Skipper|Quick Connect|Jellyscrub|SRT|ASS|SSA|BIF|HTTP|HTTPS|API|AMOLED|MB|MiB|Wi-Fi|PiP|MPV)\b/g)||[]).sort();
   const conventional = ['version','media_video','subtitle_chip','detail_video','runtime_minutes','source_number','trailer','ok'];
