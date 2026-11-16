@@ -1,5 +1,8 @@
 {
   "string": [
+    {"name": "actor_clear_cache", "value": "清空本机演员索引"},
+    {"name": "actor_remove_confirm", "value": "从当前账户的本机演员索引移除“%s”？媒体、关注记录和下载会保留，下次完整同步可恢复此索引。"},
+    {"name": "actor_clear_confirm", "value": "清空当前账户的本机演员索引？媒体、关注记录和下载会保留，下次完整同步可恢复索引。"},
     {"name": "player_retry", "value": "重试播放"},
     {"name": "player_failure_hint", "value": "播放未能继续。可重试当前版本，或在播放选项中选择其他版本。"},
     { "name": "player_skip_intro", "value": "跳过片头" },

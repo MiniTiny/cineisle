@@ -708,6 +708,46 @@ export class AppService {
     AppService.snapshot.actors = rankActors(AppService.snapshot.items); local.saveSnapshot(AppService.snapshot);
     AppService.downloads.forEach((r: DownloadRecord) => { if (r.id === item.Id) { r.item = copy; } }); local.saveDownloads(AppService.downloads);
   }
+  static async removeActorCache(personId?: string, allowed: () => boolean = (): boolean => true): Promise<void> {
+    // Only an omitted ID means all actors. Invalid single selections must never clear the index.
+    if (personId !== undefined && (typeof personId !== 'string' || !personId.trim())) { return; }
+    const client = AppService.requireClient(); const local = AppService.local;
+    if (!local || !allowed()) { return; }
+    await AppService.mutation('actors/' + sessionKey(client.session), async () => {
+      await local.transfer(async () => {
+        if (AppService.client !== client || AppService.local !== local || !allowed()) { return; }
+        if (AppService.accountBusy) { throw new Error('account_switching'); }
+        if (!AppLock.permit()) { throw new Error('lock_pin_wrong'); }
+        if (AppService.syncing) { throw new Error('sync_active'); }
+        // A background extension may have acknowledged changes since the page last loaded.
+        const previous = local.snapshot();
+        const state = AppService.experience?.snapshot();
+        const pending = state?.pending ?? []; const positions = state?.positions ?? [];
+        // Cold recovery also exposes durable intent seeds that have not reached the catalog mirror yet.
+        const extra = [...pending.map((p: PendingEdit) => p.item), ...positions.map((p: PendingPosition) => p.item)]
+          .filter((i: MediaItem | undefined) => !!i && validMediaItem(i) && !previous.items.some((value: MediaItem) => value.Id === i.Id)) as MediaItem[];
+        let changed = false;
+        const snapshot = new LibrarySnapshot();
+        snapshot.items = [...previous.items, ...uniqueWorks(extra)].map((item: MediaItem): MediaItem => {
+          if ((item.Type !== 'Movie' && item.Type !== 'Series') || !item.People) { return item; }
+          const people = item.People.filter((person) => person.Type !== 'Actor' || (personId !== undefined && person.Id !== personId));
+          if (people.length === item.People.length) { return item; }
+          changed = true;
+          const copy = JSON.parse(JSON.stringify(item)) as MediaItem;
+          copy.People = people;
+          return copy;
+        });
+        if (!changed) { return; }
+        snapshot.items = applyPending(snapshot.items, pending, positions);
+        snapshot.actors = rankActors(snapshot.items); snapshot.syncedAt = previous.syncedAt;
+        snapshot.libraries = previous.libraries; snapshot.memberships = previous.memberships;
+        // Do not mutate the published snapshot until its replacement has been atomically persisted.
+        try { local.saveSnapshot(snapshot); } catch (e) { throw new Error('sync_cache_write_failed'); }
+        AppService.snapshot = snapshot;
+      });
+    });
+  }
+
   static async flushPending(): Promise<void> {
     const client = AppService.requireClient(); const store = AppService.experience; const local = AppService.local;
     if (!store || !local) { return; }

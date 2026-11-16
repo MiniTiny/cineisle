@@ -32,11 +32,11 @@ test('system Swedish regions use the Latin pack while incompatible scripts and m
   for (const value of ['swe', 'sv-Arab-SE', 'sv-Cyrl-FI', 'sv--SE', 'sv-', 'sv-SWE', 'sv/sv-SE', 'en-SE', 'sv-SE-abcdefghi']) assert.equal(effectiveUiLanguage('system', value), 'en-US', value);
   assert.equal(effectiveUiLanguage('sv-SE', 'he-IL'), 'sv-SE');
 });
-test('all597 Swedish strings preserve keys, placeholders, newlines and proper technical names', () => {
+test('all600 Swedish strings preserve keys, placeholders, newlines and proper technical names', () => {
   const sv = read('entry/src/main/resources/sv_SE/element/string.json');
   const base = read('entry/src/main/resources/base/element/string.json');
   const en = new Map(read('entry/src/main/resources/en_US/element/string.json').map(r => [r.name, r.value]));
-  assert.equal(sv.length, 597); assert.equal(new Set(sv.map(r => r.name)).size, 597);
+  assert.equal(sv.length, 600); assert.equal(new Set(sv.map(r => r.name)).size, 600);
   assert.deepEqual(sv.map(r => r.name).sort(), base.map(r => r.name).sort());
   const technical = /\b(?:Jellyfin|CineIsle|HarmonyOS|OpenHarmony|Intro Skipper|Quick Connect|Jellyscrub|SRT|ASS|SSA|BIF|HTTP|HTTPS|API|AMOLED|MB|MiB|Wi-Fi|PiP|MPV)\b/g;
   const tokens = value => (value.match(technical) || []).sort();

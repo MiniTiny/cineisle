@@ -1,5 +1,8 @@
 {
   "string": [
+    {"name": "actor_clear_cache", "value": "Vider l’index local des acteurs"},
+    {"name": "actor_remove_confirm", "value": "Retirer « %s » de l’index local des acteurs de ce compte ? Les médias, les suivis et les téléchargements sont conservés. Une synchronisation complète de la médiathèque peut restaurer l’index."},
+    {"name": "actor_clear_confirm", "value": "Vider l’index local des acteurs de ce compte ? Les médias, les suivis et les téléchargements sont conservés. Une synchronisation complète de la médiathèque peut restaurer l’index."},
     {
       "name": "player_retry",
       "value": "Réessayer la lecture"

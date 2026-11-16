@@ -1,5 +1,8 @@
 {
   "string": [
+    {"name": "actor_clear_cache", "value": "Wyczyść lokalny indeks aktorów"},
+    {"name": "actor_remove_confirm", "value": "Usunąć „%s” z lokalnego indeksu aktorów tego konta? Multimedia, obserwowani aktorzy i pobrane pliki zostaną zachowane. Pełna synchronizacja biblioteki może przywrócić indeks."},
+    {"name": "actor_clear_confirm", "value": "Wyczyścić lokalny indeks aktorów tego konta? Multimedia, obserwowani aktorzy i pobrane pliki zostaną zachowane. Pełna synchronizacja biblioteki może przywrócić indeks."},
     {
       "name": "player_retry",
       "value": "Ponów odtwarzanie"

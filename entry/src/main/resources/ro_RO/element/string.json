@@ -1,5 +1,8 @@
 {
   "string": [
+    {"name": "actor_clear_cache", "value": "Golește indexul local al actorilor"},
+    {"name": "actor_remove_confirm", "value": "Eliminați „%s” din indexul local al actorilor acestui cont? Conținutul media, urmăririle și descărcările sunt păstrate. O sincronizare completă a bibliotecii poate restabili indexul."},
+    {"name": "actor_clear_confirm", "value": "Goliți indexul local al actorilor acestui cont? Conținutul media, urmăririle și descărcările sunt păstrate. O sincronizare completă a bibliotecii poate restabili indexul."},
     {
       "name": "player_retry",
       "value": "Reîncearcă redarea"

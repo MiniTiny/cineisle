@@ -78,6 +78,9 @@ struct Index {
   @State actorTag: string = '';
   @State actorOrder: string = defaultActorOrder;
   @State followedOnly: boolean = false;
+  @State actorRemoving: boolean = false;
+  @State actorIndexPresent: boolean = false;
+  private actorRemovalRevision: number = 0;
   @State showTags: boolean = true;
   @State homeFailures: HomeFailure[] = [];
   @State discover: boolean = true;
@@ -113,7 +116,7 @@ struct Index {
     } catch (e) { this.message = errorText(e as Error); this.ready = true; }
   }
 
-  onPageHide(): void { this.discoveryVisible = false; ++this.loginRevision; if (this.mode === 'search') { ++this.generation; this.busy = false; } this.homeLoader?.cancel(); AppService.unsubscribeDownloads(this.downloadChanged); AppService.unsubscribeAccount(this.accountChanged); }
+  onPageHide(): void { this.discoveryVisible = false; ++this.actorRemovalRevision; this.actorRemoving = false; ++this.loginRevision; if (this.mode === 'search') { ++this.generation; this.busy = false; } this.homeLoader?.cancel(); AppService.unsubscribeDownloads(this.downloadChanged); AppService.unsubscribeAccount(this.accountChanged); }
 
   onPageShow(): void {
     this.discoveryVisible = true;
@@ -169,6 +172,7 @@ struct Index {
   }
 
   private resetAccountState(): void {
+    ++this.actorRemovalRevision; this.actorRemoving = false; this.actorIndexPresent = false;
     this.discoveredId = ''; ++this.loginRevision;
     this.homeLoader?.cancel(); this.homeLoader = undefined;
     this.profiles = []; this.discoveries = []; this.homeFailures = []; this.actorQuery = ''; this.actorTag = ''; this.password = '';
@@ -520,8 +524,38 @@ struct Index {
     }.layoutWeight(1).width('100%')
   }
 
+  private confirmActorRemoval(personId?: string, name: string = ''): void {
+    const client = AppService.client;
+    if (!client || this.actorRemoving || this.syncing || AppService.syncing || this.busy || this.locked || !this.discoveryVisible || this.tab !== MainTab.Actors || this.mode) { return; }
+    const revision = ++this.actorRemovalRevision; const version = this.generation;
+    const allowed = (): boolean => this.discoveryVisible && !this.locked && this.tab === MainTab.Actors && !this.mode &&
+      revision === this.actorRemovalRevision && this.current(version, client);
+    showBrandDialog(() => this.getUIContext(), {
+      width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined,
+      height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined,
+      backgroundColor: this.amoled ? this.palette.amoledBackground : this.palette.raised,
+      backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20,
+      title: personId === undefined ? $r('app.string.actor_clear_cache') : $r('app.string.remove'),
+      message: personId === undefined ? $r('app.string.actor_clear_confirm') : $r('app.string.actor_remove_confirm', name),
+      buttons: [
+        { value: $r('app.string.cancel'), fontColor: this.palette.muted, action: () => {} },
+        { value: $r('app.string.remove'), fontColor: this.palette.danger, action: async () => {
+          if (!allowed() || this.actorRemoving) { return; }
+          this.actorRemoving = true; this.message = '';
+          try {
+            await AppService.removeActorCache(personId, allowed);
+            if (allowed()) { this.refreshActors(); }
+          } catch (e) { if (allowed()) { this.message = errorText(e as Error); } }
+          finally { if (revision === this.actorRemovalRevision) { this.actorRemoving = false; } }
+        } }
+      ]
+    }, this.viewportWidth, this.viewportHeight);
+  }
+
   private refreshActors(): void {
-    this.profiles = sortActors(actorProfiles(AppService.snapshot.items, AppService.experience?.snapshot().follows ?? []), this.actorOrder, this.actorQuery, this.actorTag, this.followedOnly);
+    const profiles = actorProfiles(AppService.snapshot.items, AppService.experience?.snapshot().follows ?? []);
+    this.actorIndexPresent = profiles.length > 0;
+    this.profiles = sortActors(profiles, this.actorOrder, this.actorQuery, this.actorTag, this.followedOnly);
   }
   private actorSettings(): void {
     try { AppService.experience?.update((state: ExperienceState) => { state.actorOrder = this.actorOrder; state.followedOnly = this.followedOnly; state.showTags = this.showTags; }); }
@@ -568,9 +602,13 @@ struct Index {
       if (this.actorTag || this.actorQuery || this.followedOnly) {
         BrandButton({ label: $r('app.string.clear_filters'), icon: $r('app.media.menu_cancel'), onSelect: () => { this.actorTag = ''; this.actorQuery = ''; this.followedOnly = false; this.actorSettings(); } })
       }
-      if (!AppService.snapshot.syncedAt) {
+      if (this.actorIndexPresent) {
+        BrandButton({ label: $r('app.string.actor_clear_cache'), icon: $r('app.media.detail_remove'), destructive: true, available: !this.syncing && !this.actorRemoving,
+          onSelect: () => this.confirmActorRemoval() })
+      }
+      if (!AppService.snapshot.syncedAt || !this.actorIndexPresent) {
         Text($r('app.string.actors_sync_hint')).fontColor(this.palette.muted).fontSize(12).width('100%')
-        BrandButton({ label: $r('app.string.sync_library'), icon: $r('app.media.menu_sync'), primary: true, available: !this.syncing, onSelect: () => this.sync() })
+        BrandButton({ label: $r('app.string.sync_library'), icon: $r('app.media.menu_sync'), primary: true, available: !this.syncing && !this.actorRemoving, onSelect: () => this.sync() })
       }
     }.width('100%').padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
   }
@@ -594,6 +632,8 @@ struct Index {
             }.width('100%').hitTestBehavior(HitTestMode.None)
             }.width('100%').padding(0).backgroundColor(Color.Transparent).borderRadius(14).accessibilityText(actor.person.Name).onClick(() => router.pushUrl({ url: AppRoutes.actor, params: { personId: actor.person.Id, personName: actor.person.Name } }))
             Text($r('app.string.actor_counts', actor.works.length, actor.watched, actor.unplayed)).fontColor(this.palette.muted).fontSize(12).width('100%')
+            BrandButton({ label: $r('app.string.remove'), icon: $r('app.media.detail_remove'), destructive: true, compact: true, available: !this.syncing && !this.actorRemoving,
+              onSelect: () => this.confirmActorRemoval(actor.person.Id, actor.person.Name) })
             if (actor.followed) { Text($r('app.string.actor_new_count', actor.newCount)).fontColor(this.palette.accent).fontSize(12).width('100%') }
             if (this.showTags) {
               Flex({ wrap: FlexWrap.Wrap }) {
