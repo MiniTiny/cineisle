@@ -1,5 +1,8 @@
 {
   "string": [
+    {"name": "actor_clear_cache", "value": "清空本機演員索引"},
+    {"name": "actor_remove_confirm", "value": "從目前帳號的本機演員索引移除「%s」？媒體、追蹤紀錄與下載會保留，下次完整同步可恢復此索引。"},
+    {"name": "actor_clear_confirm", "value": "清空目前帳號的本機演員索引？媒體、追蹤紀錄與下載會保留，下次完整同步可恢復索引。"},
     {"name": "player_retry", "value": "重試播放"},
     {"name": "player_failure_hint", "value": "播放未能繼續。可重試目前版本，或在播放選項中選擇其他版本。"},
     {

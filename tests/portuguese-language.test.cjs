@@ -40,11 +40,11 @@ test('system-follow distinguishes region from script, extensions and private-use
   for (const input of ['pt-Cyrl-BR', 'pt-Cyrl-PT', 'pt-BRA', 'pt--BR', 'pt-', 'por-PT', 'en-PT']) assert.equal(effectiveUiLanguage('system', input), 'en-US', input);
   assert.equal(effectiveUiLanguage('pt-PT', 'pt-BR'), 'pt-PT');
 });
-test('all597 independent Portugal values retain complete keys, placeholders, newlines and technical names', () => {
+test('all600 independent Portugal values retain complete keys, placeholders, newlines and technical names', () => {
   const pt = read('entry/src/main/resources/pt_PT/element/string.json');
   const base = read('entry/src/main/resources/base/element/string.json');
   const en = new Map(read('entry/src/main/resources/en_US/element/string.json').map(x => [x.name, x.value]));
-  assert.equal(pt.length, 597); assert.equal(new Set(pt.map(x => x.name)).size, 597);
+  assert.equal(pt.length, 600); assert.equal(new Set(pt.map(x => x.name)).size, 600);
   assert.deepEqual(pt.map(x => x.name).sort(), base.map(x => x.name).sort());
   const unchanged = new Set(['version', 'subtitle_chip', 'runtime_minutes', 'trailer', 'ok']);
   const technical = /\b(?:Jellyfin|CineIsle|HarmonyOS|OpenHarmony|Intro Skipper|Quick Connect|Jellyscrub|SRT|ASS|SSA|BIF|HTTP|HTTPS|API|AMOLED|PINs?|MB|MiB|Wi-Fi|PiP|MPV)\b/g;

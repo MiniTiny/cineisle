@@ -1,5 +1,8 @@
 {
   "string": [
+    {"name": "actor_clear_cache", "value": "Svuota l’indice locale degli attori"},
+    {"name": "actor_remove_confirm", "value": "Rimuovere «%s» dall’indice locale degli attori di questo account? Contenuti, attori seguiti e download vengono conservati. Una sincronizzazione completa della raccolta può ripristinare l’indice."},
+    {"name": "actor_clear_confirm", "value": "Svuotare l’indice locale degli attori di questo account? Contenuti, attori seguiti e download vengono conservati. Una sincronizzazione completa della raccolta può ripristinare l’indice."},
     {
       "name": "player_retry",
       "value": "Riprova la riproduzione"

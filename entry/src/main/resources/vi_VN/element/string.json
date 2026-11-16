@@ -1,5 +1,8 @@
 {
   "string": [
+    {"name": "actor_clear_cache", "value": "Xóa chỉ mục diễn viên cục bộ"},
+    {"name": "actor_remove_confirm", "value": "Xóa “%s” khỏi chỉ mục diễn viên cục bộ của tài khoản này? Nội dung, lượt theo dõi và tệp đã tải vẫn được giữ lại. Đồng bộ toàn bộ thư viện có thể khôi phục chỉ mục."},
+    {"name": "actor_clear_confirm", "value": "Xóa chỉ mục diễn viên cục bộ của tài khoản này? Nội dung, lượt theo dõi và tệp đã tải vẫn được giữ lại. Đồng bộ toàn bộ thư viện có thể khôi phục chỉ mục."},
     {
       "name": "player_retry",
       "value": "Thử phát lại"

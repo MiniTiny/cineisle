@@ -1,5 +1,8 @@
 {
   "string": [
+    {"name": "actor_clear_cache", "value": "Vymazať miestny register hercov"},
+    {"name": "actor_remove_confirm", "value": "Odstrániť „%s“ z miestneho registra hercov tohto účtu? Médiá, sledovaní herci a stiahnuté súbory zostanú zachované. Úplná synchronizácia knižnice môže register obnoviť."},
+    {"name": "actor_clear_confirm", "value": "Vymazať miestny register hercov tohto účtu? Médiá, sledovaní herci a stiahnuté súbory zostanú zachované. Úplná synchronizácia knižnice môže register obnoviť."},
     {
       "name": "player_retry",
       "value": "Skúsiť prehrať znova"

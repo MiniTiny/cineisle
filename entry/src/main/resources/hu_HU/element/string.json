@@ -1,5 +1,8 @@
 {
   "string": [
+    {"name": "actor_clear_cache", "value": "Helyi színészindex törlése"},
+    {"name": "actor_remove_confirm", "value": "Eltávolítja „%s” bejegyzését a fiók helyi színészindexéből? A média, a követések és a letöltések megmaradnak. A médiatár teljes szinkronizálása visszaállíthatja az indexet."},
+    {"name": "actor_clear_confirm", "value": "Törli a fiók helyi színészindexét? A média, a követések és a letöltések megmaradnak. A médiatár teljes szinkronizálása visszaállíthatja az indexet."},
     {
       "name": "player_retry",
       "value": "Lejátszás újrapróbálása"

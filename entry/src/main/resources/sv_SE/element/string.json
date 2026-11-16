@@ -1,5 +1,8 @@
 {
   "string": [
+    {"name": "actor_clear_cache", "value": "Rensa lokalt skådespelarindex"},
+    {"name": "actor_remove_confirm", "value": "Ta bort ”%s” från det här kontots lokala skådespelarindex? Medier, följda skådespelare och hämtningar behålls. En fullständig bibliotekssynkronisering kan återställa indexet."},
+    {"name": "actor_clear_confirm", "value": "Rensa det här kontots lokala skådespelarindex? Medier, följda skådespelare och hämtningar behålls. En fullständig bibliotekssynkronisering kan återställa indexet."},
     {
       "name": "player_retry",
       "value": "Försök spela igen"

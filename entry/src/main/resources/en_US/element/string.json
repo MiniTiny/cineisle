@@ -1,5 +1,8 @@
 {
   "string": [
+    {"name": "actor_clear_cache", "value": "Clear local actor index"},
+    {"name": "actor_remove_confirm", "value": "Remove “%s” from this account’s local actor index? Media, follows and downloads are kept. A full library sync can restore the index."},
+    {"name": "actor_clear_confirm", "value": "Clear this account’s local actor index? Media, follows and downloads are kept. A full library sync can restore the index."},
     {"name": "player_retry", "value": "Retry playback"},
     {"name": "player_failure_hint", "value": "Playback could not continue. Retry this version or choose another version in playback options."},
     {

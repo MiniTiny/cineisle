@@ -1,5 +1,8 @@
 {
   "string": [
+    {"name": "actor_clear_cache", "value": "Vaciar el índice local de actores"},
+    {"name": "actor_remove_confirm", "value": "¿Quitar a «%s» del índice local de actores de esta cuenta? Se conservan el contenido, los seguimientos y las descargas. Una sincronización completa de la biblioteca puede restaurar el índice."},
+    {"name": "actor_clear_confirm", "value": "¿Vaciar el índice local de actores de esta cuenta? Se conservan el contenido, los seguimientos y las descargas. Una sincronización completa de la biblioteca puede restaurar el índice."},
     {
       "name": "player_retry",
       "value": "Reintentar reproducción"
