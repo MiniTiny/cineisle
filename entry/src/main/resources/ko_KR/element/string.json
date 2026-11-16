@@ -1,5 +1,8 @@
 {
   "string": [
+    {"name": "actor_filter_tag", "value": "이 태그로 필터링"},
+    {"name": "actor_genre_evidence", "value": "이 라이브러리의 %d개 작품(전체 %d개)의 장르를 근거로 합니다. 작품의 스타일을 설명합니다."},
+    {"name": "actor_theme_evidence", "value": "이 라이브러리의 %d개 작품(전체 %d개) 소개에서 찾은 키워드 기반 주제입니다. 배우의 배역이나 성격을 추론하지 않습니다."},
     {"name": "actor_clear_cache", "value": "로컬 배우 색인 비우기"},
     {"name": "actor_remove_confirm", "value": "이 계정의 로컬 배우 색인에서 “%s” 항목을 삭제할까요? 미디어, 팔로우 및 다운로드는 유지됩니다. 라이브러리를 전체 동기화하면 색인을 복원할 수 있습니다."},
     {"name": "actor_clear_confirm", "value": "이 계정의 로컬 배우 색인을 비울까요? 미디어, 팔로우 및 다운로드는 유지됩니다. 라이브러리를 전체 동기화하면 색인을 복원할 수 있습니다."},

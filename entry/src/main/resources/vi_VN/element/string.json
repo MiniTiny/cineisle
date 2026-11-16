@@ -1,5 +1,8 @@
 {
   "string": [
+    {"name": "actor_filter_tag", "value": "Lọc theo thẻ này"},
+    {"name": "actor_genre_evidence", "value": "Dựa trên thể loại của %d trong số %d tác phẩm trong thư viện này. Mô tả phong cách tác phẩm."},
+    {"name": "actor_theme_evidence", "value": "Chủ đề dựa trên từ khóa trong phần giới thiệu của %d trong số %d tác phẩm trong thư viện này. Không suy luận về vai diễn hay tính cách của diễn viên."},
     {"name": "actor_clear_cache", "value": "Xóa chỉ mục diễn viên cục bộ"},
     {"name": "actor_remove_confirm", "value": "Xóa “%s” khỏi chỉ mục diễn viên cục bộ của tài khoản này? Nội dung, lượt theo dõi và tệp đã tải vẫn được giữ lại. Đồng bộ toàn bộ thư viện có thể khôi phục chỉ mục."},
     {"name": "actor_clear_confirm", "value": "Xóa chỉ mục diễn viên cục bộ của tài khoản này? Nội dung, lượt theo dõi và tệp đã tải vẫn được giữ lại. Đồng bộ toàn bộ thư viện có thể khôi phục chỉ mục."},

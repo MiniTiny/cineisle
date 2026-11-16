@@ -1,5 +1,8 @@
 {
   "string": [
+    {"name": "actor_filter_tag", "value": "按呢個標籤篩選"},
+    {"name": "actor_genre_evidence", "value": "根據呢個媒體庫 %d/%d 部作品嘅類型資料，只概括作品類型。"},
+    {"name": "actor_theme_evidence", "value": "根據呢個媒體庫 %d/%d 部作品簡介嘅題材關鍵字，唔會推斷演員嘅角色同性格。"},
     {"name": "actor_clear_cache", "value": "清空本機演員索引"},
     {"name": "actor_remove_confirm", "value": "要喺目前帳戶嘅本機演員索引移除「%s」？媒體、追蹤記錄同下載都會保留，下次完整同步可以還原呢個索引。"},
     {"name": "actor_clear_confirm", "value": "要清空目前帳戶嘅本機演員索引？媒體、追蹤記錄同下載都會保留，下次完整同步可以還原索引。"},

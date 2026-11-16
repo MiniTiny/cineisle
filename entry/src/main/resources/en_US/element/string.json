@@ -1,5 +1,8 @@
 {
   "string": [
+    {"name": "actor_filter_tag", "value": "Filter by this tag"},
+    {"name": "actor_genre_evidence", "value": "Based on genres of %d of %d works in this library. Describes work styles."},
+    {"name": "actor_theme_evidence", "value": "Keyword-based theme in %d of %d work overviews in this library. No inference about the actor’s role or personality."},
     {"name": "actor_clear_cache", "value": "Clear local actor index"},
     {"name": "actor_remove_confirm", "value": "Remove “%s” from this account’s local actor index? Media, follows and downloads are kept. A full library sync can restore the index."},
     {"name": "actor_clear_confirm", "value": "Clear this account’s local actor index? Media, follows and downloads are kept. A full library sync can restore the index."},

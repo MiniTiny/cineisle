@@ -1,5 +1,8 @@
 {
   "string": [
+    {"name": "actor_filter_tag", "value": "Filtrera på den här taggen"},
+    {"name": "actor_genre_evidence", "value": "Baserat på genrerna i %d av %d verk i det här biblioteket. Beskriver verkens stil."},
+    {"name": "actor_theme_evidence", "value": "Tema baserat på nyckelord i beskrivningarna för %d av %d verk i det här biblioteket. Inga slutsatser om skådespelarens roll eller personlighet."},
     {"name": "actor_clear_cache", "value": "Rensa lokalt skådespelarindex"},
     {"name": "actor_remove_confirm", "value": "Ta bort ”%s” från det här kontots lokala skådespelarindex? Medier, följda skådespelare och hämtningar behålls. En fullständig bibliotekssynkronisering kan återställa indexet."},
     {"name": "actor_clear_confirm", "value": "Rensa det här kontots lokala skådespelarindex? Medier, följda skådespelare och hämtningar behålls. En fullständig bibliotekssynkronisering kan återställa indexet."},

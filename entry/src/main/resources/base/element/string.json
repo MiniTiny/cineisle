@@ -1,5 +1,8 @@
 {
   "string": [
+    {"name": "actor_filter_tag", "value": "按此标签筛选"},
+    {"name": "actor_genre_evidence", "value": "来自本媒体库 %d/%d 部作品的类型信息，仅概括作品类型。"},
+    {"name": "actor_theme_evidence", "value": "来自本媒体库 %d/%d 部作品简介的题材关键词，不推断演员的角色或性格。"},
     {"name": "actor_clear_cache", "value": "清空本机演员索引"},
     {"name": "actor_remove_confirm", "value": "从当前账户的本机演员索引移除“%s”？媒体、关注记录和下载会保留，下次完整同步可恢复此索引。"},
     {"name": "actor_clear_confirm", "value": "清空当前账户的本机演员索引？媒体、关注记录和下载会保留，下次完整同步可恢复索引。"},

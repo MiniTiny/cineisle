@@ -4,7 +4,8 @@ import { BrandState } from '../components/BrandState';
 import { BrandHeader } from '../components/BrandHeader';
 import { BrandHeading } from '../components/BrandHeading';
 import { BrandButton } from '../components/BrandButton';
-import { BrandChoice } from '../components/BrandChoice';
+import { showBrandDialog } from '../components/CompactDialog';
+import { actorTagTitle, actorTagEvidence } from '../utils/ActorTagEvidence';
 import { UiLayout } from '../utils/UiLayout';
 import { PinGate } from '../components/PinGate';
 import router from '@ohos.router';
@@ -38,13 +39,15 @@ struct Actor {
   @State biographyLoading: boolean = false;
   @State message: string = '';
   private revision: number = 0;
+  private visible: boolean = false;
+  private tagEvidenceRevision: number = 0;
   private client: JellyfinClient | undefined = undefined;
   aboutToAppear(): void {
     const route = router.getParams() as ActorRoute; if (!route?.personId) { router.back(); return; }
     this.person = { Id: route.personId, Name: route.personName ?? '' }; this.client = AppService.client; this.refresh();
   }
-  onPageShow(): void { if (this.client && this.client !== AppService.client) { this.clear(); router.back(); return; } if (!this.busy) { this.works = applyPending(this.works.map((i: MediaItem) => NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false) ? AppService.snapshot.items.find((v: MediaItem) => v.Id === i.Id) ?? i : i), AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []); this.describe(); } }
-  onPageHide(): void { ++this.revision; this.busy = false; this.biographyLoading = false; }
+  onPageShow(): void { this.visible = true; if (this.client && this.client !== AppService.client) { this.clear(); router.back(); return; } if (!this.busy) { this.works = applyPending(this.works.map((i: MediaItem) => NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false) ? AppService.snapshot.items.find((v: MediaItem) => v.Id === i.Id) ?? i : i), AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []); this.describe(); } }
+  onPageHide(): void { this.visible = false; ++this.tagEvidenceRevision; ++this.revision; this.busy = false; this.biographyLoading = false; }
   private clear(): void { ++this.revision; this.works = []; this.profile = undefined; this.overview = ''; this.biographyLoading = false; this.busy = false; }
   private current(revision: number): boolean { return revision === this.revision && this.client === AppService.client; }
   private describe(): void { this.followed = AppService.experience?.snapshot().follows.some((f) => f.id === this.person.Id) ?? false; this.profile = actorProfiles(this.works, AppService.experience?.snapshot().follows ?? []).find((a: ActorProfile) => a.person.Id === this.person.Id); }
@@ -89,7 +92,33 @@ struct Actor {
       .sort((a: MediaItem, b: MediaItem) => Number(!!a.UserData?.Played) - Number(!!b.UserData?.Played) || (b.UserData?.PlaybackPositionTicks ?? 0) - (a.UserData?.PlaybackPositionTicks ?? 0) || a.Id.localeCompare(b.Id));
   }
   private currentTagLabel(): string { const tag = this.profile?.tags.find((t: ActorTag) => t.key === this.tag); return tag ? this.tagName(tag) : text('all_tags'); }
-  private tagName(tag: ActorTag): string { return tag.theme ? text('theme_' + tag.title) : tag.title; }
+  private tagName(tag: ActorTag): string { return actorTagTitle(tag); }
+  private clearTag(): void {
+    if (!this.visible || this.locked || !this.client || !this.current(this.revision)) { return; }
+    ++this.tagEvidenceRevision; this.tag = '';
+  }
+  private explainTag(selected: ActorTag): void {
+    const profile = this.profile;
+    const tag = profile?.tags.find((t: ActorTag) => t.key === selected.key);
+    if (!profile || !tag || !this.visible || this.locked || !this.client || !this.current(this.revision)) { return; }
+    const revision = this.revision; const evidenceRevision = ++this.tagEvidenceRevision;
+    const works = this.works;
+    showBrandDialog(() => this.getUIContext(), {
+      width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined,
+      height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined,
+      backgroundColor: this.amoled ? this.palette.amoledBackground : this.palette.raised,
+      backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20,
+      title: actorTagTitle(tag), message: actorTagEvidence(profile, tag),
+      buttons: [
+        { value: $r('app.string.cancel'), fontColor: this.palette.muted, action: () => {} },
+        { value: $r('app.string.actor_filter_tag'), fontColor: this.palette.accent, action: () => {
+          if (!this.visible || this.locked || !this.current(revision) || evidenceRevision !== this.tagEvidenceRevision ||
+            profile !== this.profile || works !== this.works) { return; }
+          this.tag = tag.key;
+        } }
+      ]
+    }, this.viewportWidth, this.viewportHeight);
+  }
   private role(item: MediaItem): string {
     const roles = (item.People ?? []).filter((p: Person) => p.Id === this.person.Id && p.Role).map((p: Person) => p.Role ?? '');
     return Array.from(new Set(roles)).join('、');
@@ -106,10 +135,13 @@ struct Actor {
         Checkbox().select(this.unwatched).selectedColor(this.palette.action).onChange((v: boolean) => { this.unwatched = v; })
         Text($r('app.string.unwatched_only')).fontColor(this.palette.foreground).layoutWeight(1)
       }.width('100%')
-      BrandChoice({ label: $r('app.string.actor_tags'), icon: $r('app.media.nav_star_active'),
-        choices: [{ value: text('all_tags') }, ...(this.profile?.tags ?? []).map((t: ActorTag): SelectOption => ({ value: this.tagName(t) }))],
-        selected: (this.profile?.tags ?? []).findIndex((t: ActorTag) => t.key === this.tag) + 1,
-        onSelect: (i: number) => { this.tag = i ? this.profile!.tags[i - 1].key : ''; } })
+        BrandHeading({ label: $r('app.string.actor_tags'), icon: $r('app.media.nav_star_active') })
+        Text(this.currentTagLabel()).fontColor(this.palette.accent).fontSize(14).width('100%')
+        BrandButton({ label: $r('app.string.all_tags'), icon: $r('app.media.menu_cancel'), primary: !this.tag, onSelect: () => this.clearTag() })
+        ForEach(this.profile?.tags ?? [], (evidence: ActorTag) => {
+          BrandButton({ label: this.tagName(evidence), icon: $r('app.media.nav_star_active'), compact: true,
+            primary: this.tag === evidence.key, onSelect: () => this.explainTag(evidence) })
+        }, (evidence: ActorTag) => JSON.stringify([evidence.key, evidence.title]))
       if (this.tag) {
         Text($r('app.string.tag_evidence', this.profile?.tags.find((t: ActorTag) => t.key === this.tag)?.works.length ?? 0)).fontColor(this.palette.muted).fontSize(12)
       }

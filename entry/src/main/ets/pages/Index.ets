@@ -2,6 +2,7 @@ import { PosterImagePolicy } from '../utils/PosterOptions';
 import { AppRoutes, MainTab, storedTab, tabSelected } from '../utils/Navigation';
 import { BrowseChoice, librarySortChoices, searchTypeChoices } from '../utils/Browse';
 import { actorOrders, ActorOrderChoice, defaultActorOrder } from '../utils/ActorOrder';
+import { actorTagTitle, actorTagEvidence } from '../utils/ActorTagEvidence';
 import { DiscoveryRules } from '../utils/DiscoveryRules';
 import { UiPalette } from '../utils/UiPalette';
 import { downloadVersion } from '../utils/DownloadIdentity';
@@ -81,6 +82,7 @@ struct Index {
   @State actorRemoving: boolean = false;
   @State actorIndexPresent: boolean = false;
   private actorRemovalRevision: number = 0;
+  private actorTagRevision: number = 0;
   @State showTags: boolean = true;
   @State homeFailures: HomeFailure[] = [];
   @State discover: boolean = true;
@@ -116,7 +118,7 @@ struct Index {
     } catch (e) { this.message = errorText(e as Error); this.ready = true; }
   }
 
-  onPageHide(): void { this.discoveryVisible = false; ++this.actorRemovalRevision; this.actorRemoving = false; ++this.loginRevision; if (this.mode === 'search') { ++this.generation; this.busy = false; } this.homeLoader?.cancel(); AppService.unsubscribeDownloads(this.downloadChanged); AppService.unsubscribeAccount(this.accountChanged); }
+  onPageHide(): void { this.discoveryVisible = false; ++this.actorTagRevision; ++this.actorRemovalRevision; this.actorRemoving = false; ++this.loginRevision; if (this.mode === 'search') { ++this.generation; this.busy = false; } this.homeLoader?.cancel(); AppService.unsubscribeDownloads(this.downloadChanged); AppService.unsubscribeAccount(this.accountChanged); }
 
   onPageShow(): void {
     this.discoveryVisible = true;
@@ -172,6 +174,7 @@ struct Index {
   }
 
   private resetAccountState(): void {
+    ++this.actorTagRevision;
     ++this.actorRemovalRevision; this.actorRemoving = false; this.actorIndexPresent = false;
     this.discoveredId = ''; ++this.loginRevision;
     this.homeLoader?.cancel(); this.homeLoader = undefined;
@@ -552,6 +555,31 @@ struct Index {
     }, this.viewportWidth, this.viewportHeight);
   }
 
+  private explainActorTag(owner: ActorProfile, selected: ActorTag): void {
+    const client = AppService.client;
+    const actor = this.profiles.find((p: ActorProfile) => p.person.Id === owner.person.Id);
+    const tag = actor?.tags.find((t: ActorTag) => t.key === selected.key);
+    if (!actor || !tag || !client || !this.discoveryVisible || this.locked || this.tab !== MainTab.Actors || this.mode || !this.current(this.generation, client)) { return; }
+    const revision = ++this.actorTagRevision; const version = this.generation;
+    const snapshot = AppService.snapshot; const items = snapshot.items;
+    showBrandDialog(() => this.getUIContext(), {
+      width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined,
+      height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined,
+      backgroundColor: this.amoled ? this.palette.amoledBackground : this.palette.raised,
+      backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20,
+      title: actorTagTitle(tag), message: actorTagEvidence(actor, tag),
+      buttons: [
+        { value: $r('app.string.cancel'), fontColor: this.palette.muted, action: () => {} },
+        { value: $r('app.string.actor_filter_tag'), fontColor: this.palette.accent, action: () => {
+          if (!this.discoveryVisible || this.locked || this.tab !== MainTab.Actors || this.mode || revision !== this.actorTagRevision ||
+            !this.current(version, client) || snapshot !== AppService.snapshot || items !== snapshot.items ||
+            !this.profiles.some((p: ActorProfile) => p.person.Id === actor.person.Id && p.tags.some((t: ActorTag) => t.key === tag.key))) { return; }
+          this.actorTag = tag.key; this.refreshActors();
+        } }
+      ]
+    }, this.viewportWidth, this.viewportHeight);
+  }
+
   private refreshActors(): void {
     const profiles = actorProfiles(AppService.snapshot.items, AppService.experience?.snapshot().follows ?? []);
     this.actorIndexPresent = profiles.length > 0;
@@ -638,7 +666,7 @@ struct Index {
             if (this.showTags) {
               Flex({ wrap: FlexWrap.Wrap }) {
                 ForEach(actor.tags.slice(0, actorSummaryTagLimit), (tag: ActorTag) => {
-                  Column() { BrandButton({ label: tag.theme ? $r('app.string.theme_' + tag.title) : tag.title, icon: $r('app.media.nav_star_active'), compact: true, primary: this.actorTag === tag.key, onSelect: () => { this.actorTag = tag.key; this.refreshActors(); } }) }
+                    Column() { BrandButton({ label: actorTagTitle(tag), icon: $r('app.media.nav_star_active'), compact: true, primary: this.actorTag === tag.key, onSelect: () => this.explainActorTag(actor, tag) }) }
                     .width(this.fontScale > 1 || this.viewportWidth < 360 ? '100%' : '48%').margin({ right: 4, bottom: 8 })
                 }, (tag: ActorTag) => tag.key)
               }

@@ -1,5 +1,8 @@
 {
   "string": [
+    {"name": "actor_filter_tag", "value": "Nach diesem Schlagwort filtern"},
+    {"name": "actor_genre_evidence", "value": "Basiert auf den Genres von %d der %d Werke in dieser Mediathek und beschreibt den Stil der Werke."},
+    {"name": "actor_theme_evidence", "value": "Thema anhand von Schlüsselwörtern in den Beschreibungen von %d der %d Werke dieser Mediathek. Keine Rückschlüsse auf die Rolle oder Persönlichkeit des Schauspielers."},
     {"name": "actor_clear_cache", "value": "Lokalen Schauspielerindex leeren"},
     {"name": "actor_remove_confirm", "value": "„%s“ aus dem lokalen Schauspielerindex dieses Kontos entfernen? Medien, gefolgte Personen und Downloads bleiben erhalten. Eine vollständige Mediathek-Synchronisierung kann den Index wiederherstellen."},
     {"name": "actor_clear_confirm", "value": "Den lokalen Schauspielerindex dieses Kontos leeren? Medien, gefolgte Personen und Downloads bleiben erhalten. Eine vollständige Mediathek-Synchronisierung kann den Index wiederherstellen."},

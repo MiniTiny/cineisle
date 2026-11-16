@@ -1,5 +1,8 @@
 {
   "string": [
+    {"name": "actor_filter_tag", "value": "Filtrovat podle tohoto štítku"},
+    {"name": "actor_genre_evidence", "value": "Na základě žánrů %d z %d děl v této knihovně. Popisuje styl děl."},
+    {"name": "actor_theme_evidence", "value": "Téma podle klíčových slov v popisech %d z %d děl v této knihovně. Bez vyvozování role nebo osobnosti herce."},
     {"name": "actor_clear_cache", "value": "Vymazat místní rejstřík herců"},
     {"name": "actor_remove_confirm", "value": "Odebrat „%s“ z místního rejstříku herců tohoto účtu? Média, sledovaní herci a stažené soubory zůstanou zachovány. Úplná synchronizace knihovny může rejstřík obnovit."},
     {"name": "actor_clear_confirm", "value": "Vymazat místní rejstřík herců tohoto účtu? Média, sledovaní herci a stažené soubory zůstanou zachovány. Úplná synchronizace knihovny může rejstřík obnovit."},
