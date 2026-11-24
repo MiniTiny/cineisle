@@ -41,7 +41,9 @@ class Window {
 state.install = platform => {
   platform.set('@ohos.arkui.node', { NodeController: class {}, BuilderNode });
   platform.set('@ohos.arkui.UIContext', {});
-  platform.set('@ohos.multimedia.audio', { StreamUsage: { STREAM_USAGE_MOVIE: 10 }, InterruptHint: { INTERRUPT_HINT_PAUSE: 2, INTERRUPT_HINT_STOP: 3, INTERRUPT_HINT_RESUME: 1 } });
+  platform.set('@ohos.multimedia.audio', { StreamUsage: { STREAM_USAGE_MOVIE: 10 },
+    InterruptType: { INTERRUPT_TYPE_BEGIN: 1, INTERRUPT_TYPE_END: 2 }, InterruptForceType: { INTERRUPT_FORCE: 0, INTERRUPT_SHARE: 1 },
+    InterruptHint: { INTERRUPT_HINT_PAUSE: 2, INTERRUPT_HINT_STOP: 3, INTERRUPT_HINT_RESUME: 1 } });
   platform.set('@ohos.multimedia.avsession', { PlaybackState: { PLAYBACK_STATE_BUFFERING: 11, PLAYBACK_STATE_PLAY: 2,
     PLAYBACK_STATE_PAUSE: 3, PLAYBACK_STATE_PREPARE: 1, PLAYBACK_STATE_COMPLETED: 7, PLAYBACK_STATE_STOP: 6, PLAYBACK_STATE_ERROR: 9 },
     async createAVSession(context, tag, type) { state.calls.push(['session', type]); if (state.sessionWait) await state.sessionWait; const session = new Session(); session.tag = tag; session.context = context; state.sessions.push(session); return session; } });

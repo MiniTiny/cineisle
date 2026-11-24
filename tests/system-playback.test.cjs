@@ -15,7 +15,7 @@ async function rig(item = route()) {
   const controller = new PlaybackController({ report: async () => {} }, {
     state: value => { values.state = value; system?.sync(true); },
     time: () => system?.sync(), tracks() {}, subtitle() {}, error: e => values.errors.push(e), reportError() {}, complete() {},
-    beforePlay: () => system.permitPlay(), interrupted: () => system.pause()
+    beforePlay: () => system.permitPlay(), interrupted: () => system.interrupted()
   });
   system = new SystemPlayback(sdk.context, controller, surface, item, {
     changed: value => { values.states.push(value); values.flags = value; }, error: e => values.errors.push(e),
@@ -147,13 +147,69 @@ test('turning background off while PiP active retains required task', async () =
   assert.equal(n.state, 'playing'); assert.equal(s.canContinue, true); assert.equal(sdk.taskActive, true);
 });
 test('audio interruption pauses and cancels task; RESUME hint cannot undo user pause', async () => {
-  const { s, n } = await rig(); await s.setBackground(true); s.background(); n.emit('audioInterrupt', { hintType: 2 }); await settle();
-  assert.equal(n.state, 'paused'); assert.equal(sdk.taskActive, false); n.emit('audioInterrupt', { hintType: 1 }); await settle(); assert.equal(n.state, 'paused');
+  const { s, n } = await rig(); await s.setBackground(true); s.background(); n.change('paused');
+  n.emit('audioInterrupt', { eventType: 1, forceType: 0, hintType: 2 }); await settle();
+  assert.equal(n.state, 'paused'); assert.equal(sdk.taskActive, false); await s.pause();
+  n.emit('audioInterrupt', { eventType: 2, forceType: 1, hintType: 1 }); await settle(); assert.equal(n.state, 'paused');
   assert.equal(n.audioRendererInfo.usage, 10);
 });
 test('STOP interruption also cancels background audio without automatic resume', async () => {
-  const { s, n } = await rig(); await s.setBackground(true); s.background(); n.emit('audioInterrupt', { hintType: 3 }); await settle();
+  const { s, n } = await rig(); await s.setBackground(true); s.background(); n.change('paused');
+  n.emit('audioInterrupt', { eventType: 1, forceType: 0, hintType: 3 }); await settle();
+  n.emit('audioInterrupt', { eventType: 2, forceType: 1, hintType: 1 }); await settle();
   assert.equal(n.state, 'paused'); assert.equal(sdk.taskActive, false); assert.equal(s.canAutoAdvance, false);
+});
+test('matching transient resume reacquires permitted background work before playing', async () => {
+  const { s, n } = await rig(); await s.setBackground(true); s.background(); await settle();
+  n.change('paused'); n.emit('audioInterrupt', { eventType: 1, forceType: 0, hintType: 2 }); await settle();
+  assert.equal(sdk.taskActive, false);
+  n.emit('audioInterrupt', { eventType: 2, forceType: 1, hintType: 1 }); await settle();
+  assert.equal(n.state, 'playing'); assert.equal(sdk.taskActive, true);
+});
+test('disabling background during automatic resume permission prevents late playback', async () => {
+  const { s, n } = await rig(); await s.setBackground(true); s.background(); await settle();
+  n.change('paused'); n.emit('audioInterrupt', { eventType: 1, forceType: 0, hintType: 2 }); await settle();
+  const wait = deferred(); sdk.taskWait = wait.promise;
+  n.emit('audioInterrupt', { eventType: 2, forceType: 1, hintType: 1 }); await settle();
+  const disabling = s.setBackground(false); wait.resolve(); await disabling; await settle();
+  assert.equal(n.state, 'paused'); assert.equal(sdk.taskActive, false);
+});
+test('explicit play after pending shared-pause manual cancellation retains the newer background task', async () => {
+  const { s, n } = await rig(); await s.setBackground(true); s.background(); await settle();
+  const gate=deferred();n.pause=async()=>{n.calls.push(['pause']);await gate.promise;n.change('paused');};
+  n.emit('audioInterrupt',{eventType:1,forceType:1,hintType:2});await settle();
+  const pausing=s.pause();await settle();const playing=s.play();await settle();
+  gate.resolve();await Promise.all([pausing,playing]);await settle();
+  assert.equal(n.state,'playing');assert.equal(sdk.taskActive,true);assert.equal(s.canContinue,true);assert.equal(s.isClosed,false);
+});
+test('shared PAUSE and early RESUME reacquire background permission only after native pause acknowledgement', async () => {
+  const { s, n }=await rig();await s.setBackground(true);s.background();await settle();
+  const gate=deferred();n.pause=async()=>{n.calls.push(['pause']);await gate.promise;n.change('paused');};
+  n.emit('audioInterrupt',{eventType:1,forceType:1,hintType:2});n.emit('audioInterrupt',{eventType:2,forceType:1,hintType:1});
+  await settle();assert.equal(n.calls.filter(c=>c[0]==='play').length,1);gate.resolve();await settle();
+  assert.equal(n.state,'playing');assert.equal(sdk.taskActive,true);assert.equal(s.canContinue,true);
+});
+test('manual pause wins over early shared RESUME while native pause is awaiting', async () => {
+  const { s, n }=await rig();await s.setBackground(true);s.background();await settle();
+  const gate=deferred();n.pause=async()=>{n.calls.push(['pause']);await gate.promise;n.change('paused');};
+  n.emit('audioInterrupt',{eventType:1,forceType:1,hintType:2});n.emit('audioInterrupt',{eventType:2,forceType:1,hintType:1});
+  const manual=s.pause();await settle();gate.resolve();await manual;await settle();
+  assert.equal(n.state,'paused');assert.equal(sdk.taskActive,false);assert.equal(n.calls.filter(c=>c[0]==='play').length,1);
+});
+test('new explicit play cannot reuse the pre-pause background grant after reactivation fails', async () => {
+  const { s, n }=await rig();await s.setBackground(true);s.background();await settle();
+  const gate=deferred();n.pause=async()=>{n.calls.push(['pause']);await gate.promise;n.change('paused');};
+  n.emit('audioInterrupt',{eventType:1,forceType:1,hintType:2});await settle();
+  const pausing=s.pause();await settle();const playing=s.play();await settle();
+  sdk.failTask=true;gate.resolve();await Promise.all([pausing,playing]);await settle();
+  assert.equal(n.state,'paused');assert.equal(sdk.taskActive,false);assert.equal(n.calls.filter(c=>c[0]==='play').length,1);
+});
+for (const hintType of [2,3]) test('new interruption cancels an older explicit play awaiting permission: '+hintType, async()=>{
+  const {s,n}=await rig();await s.setBackground(true);s.background();await settle();await s.pause();
+  const gate=deferred();sdk.taskWait=gate.promise;const play=s.play();await settle();
+  n.emit('audioInterrupt',{eventType:1,forceType:0,hintType});gate.resolve();await play;await settle();
+  assert.equal(n.state,'paused');assert.equal(sdk.taskActive,false);assert.equal(s.canContinue,false);
+  delete sdk.taskWait;await s.play();await settle();assert.equal(n.state,'playing');assert.equal(sdk.taskActive,true);
 });
 test('pause during delayed background resume prevents late playback', async () => {
   const { s, n } = await rig(); await s.setBackground(true); s.background(); await s.pause(); const wait = deferred(); sdk.taskWait = wait.promise;

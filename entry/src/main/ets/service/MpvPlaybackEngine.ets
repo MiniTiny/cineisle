@@ -36,6 +36,8 @@ export class MpvPlaybackEngine implements PlaybackEngine {
   private released: boolean = false;
   private failed: boolean = false;
   private wantedPause: boolean = true;
+  private transientPause: boolean = false;
+  private resumeNotified: boolean = false;
   private intentRevision: number = 0;
   private polling: boolean = false;
   private pollWork: Promise<void> | undefined;
@@ -56,7 +58,7 @@ export class MpvPlaybackEngine implements PlaybackEngine {
   private value: native.MpvState = { loaded: false, rendered: false, paused: true, ended: false, seeking: false,
     error: 0, duration: 0, position: 0, width: 0, height: 0, speed: 1, volume: 1, seekRevision: 0, seekDone: 0, tracks: [],
     subtitleText: '', subtitleAss: '', subtitleStart: -1, subtitleEnd: -1, subtitleEvents: '', subtitleFontSize: MpvPlaybackEngine.initialSubtitleFontSize, subtitleOverflow: false, surfaceWidth: 0, surfaceHeight: 0,
-    hardwareDecoder: '', videoOutput: '', audioOutput: '' };
+    hardwareDecoder: '', videoOutput: '', audioOutput: '', audioInterrupts: [] };
 
   static async available(): Promise<boolean> {
     if (deviceInfo.sdkApiVersion < MpvBridgeLimits.minPlatformApi) { return false; }
@@ -132,7 +134,8 @@ export class MpvPlaybackEngine implements PlaybackEngine {
         const intent = this.intentRevision;
         const state = await native.snapshot(handle);
         if (this.released || this.failed || handle !== this.handle) { return; }
-        if (state.error || ![state.duration, state.position, state.width, state.height, state.speed, state.volume].every((value: number): boolean => Number.isFinite(value) && value >= 0)) { this.fail(); return; }
+          if (state.error || !this.validInterruptions(state.audioInterrupts) ||
+            ![state.duration, state.position, state.width, state.height, state.speed, state.volume].every((value: number): boolean => Number.isFinite(value) && value >= 0)) { this.fail(); return; }
         // The public controller clock uses milliseconds. Native seconds may produce
         // 20.999999999999996ms for a cue whose formatted start is exactly 21ms.
         state.position = Math.round(state.position); state.duration = Math.round(state.duration);
@@ -170,10 +173,13 @@ export class MpvPlaybackEngine implements PlaybackEngine {
         }
         if (!waitingSeek || state.seekDone >= this.wantedSeek) { this.events?.time(state.position); }
         this.publishSubtitle(state, waitingSeek && state.seekDone < this.wantedSeek);
-        // Native renderers can lose focus without deactivating the application
-        // audio session. A core pause after confirmed playback must also revoke
-        // the controller's play intent and release our session ownership.
-        if (state.loaded && state.paused && !state.ended && this.phase === 'playing' && !this.wantedPause) {
+          // A snapshot queued before an explicit request cannot revoke that newer
+          // intent. Known renderer PAUSE retains focus until RESUME or cancellation.
+          if (intent === this.intentRevision && !state.ended) {
+            for (const event of state.audioInterrupts) { this.rendererInterrupted(event); }
+          }
+          // Unclassified core/session loss still requires an explicit new play.
+          if (intent === this.intentRevision && state.loaded && state.paused && !state.ended && this.phase === 'playing' && !this.wantedPause) {
           this.interrupted();
         }
         if (state.loaded && state.ended) {
@@ -218,10 +224,37 @@ export class MpvPlaybackEngine implements PlaybackEngine {
     await this.refresh();
   }
   private dispatch(type: string, value: number): void { this.send(type, value).catch(() => { this.fail(); }); }
-  private interrupted(): void {
-    if (this.released || this.failed || this.wantedPause) { return; }
-    const intent = ++this.intentRevision; this.wantedPause = true;
-    this.send('pause', 1).then((): Promise<void> => {
+  private validInterruptions(events: native.MpvAudioInterruption[]): boolean {
+    return Array.isArray(events) && events.length <= MpvBridgeLimits.maxEventsPerSnapshot &&
+      events.every((event: native.MpvAudioInterruption): boolean => event !== null && event !== undefined &&
+        ['pause', 'stop', 'resume'].includes(event.hint) && typeof event.forced === 'boolean' &&
+        (event.hint !== 'resume' || !event.forced));
+  }
+  private rendererInterrupted(event: native.MpvAudioInterruption): void {
+    if (this.released || this.failed) { return; }
+    if (event.hint === 'resume') {
+      if (!this.transientPause || this.resumeNotified) { return; }
+      this.resumeNotified = true;
+      this.events?.interrupt({ eventType: audio.InterruptType.INTERRUPT_TYPE_END,
+        forceType: audio.InterruptForceType.INTERRUPT_SHARE, hintType: audio.InterruptHint.INTERRUPT_HINT_RESUME, handled: true });
+      return;
+    }
+    if (event.hint === 'stop' || (!this.transientPause && this.phase !== 'playing')) {
+      this.interrupted(true); return;
+    }
+    if (this.wantedPause && !this.transientPause) { return; }
+    ++this.intentRevision; this.wantedPause = true; this.transientPause = true; this.resumeNotified = false;
+    this.change('paused');
+    this.events?.interrupt({ eventType: audio.InterruptType.INTERRUPT_TYPE_BEGIN,
+      forceType: event.forced ? audio.InterruptForceType.INTERRUPT_FORCE : audio.InterruptForceType.INTERRUPT_SHARE,
+      hintType: audio.InterruptHint.INTERRUPT_HINT_PAUSE, handled: true });
+  }
+  private interrupted(handled: boolean = false): void {
+    if (this.released || this.failed || (this.wantedPause && !this.transientPause)) { return; }
+    const intent = ++this.intentRevision; this.wantedPause = true; this.transientPause = false; this.resumeNotified = false;
+    this.change('paused');
+    const paused = handled ? Promise.resolve() : this.send('pause', 1);
+    paused.then((): Promise<void> => {
       // A newer explicit play/pause owns its focus transition. A late native
       // acknowledgement must not deactivate focus acquired by that request.
       if (intent === this.intentRevision && this.wantedPause && !this.released && !this.failed) {
@@ -230,11 +263,11 @@ export class MpvPlaybackEngine implements PlaybackEngine {
       return Promise.resolve();
     }).catch(() => { this.fail(); });
     this.events?.interrupt({ eventType: audio.InterruptType.INTERRUPT_TYPE_BEGIN,
-      forceType: audio.InterruptForceType.INTERRUPT_FORCE, hintType: audio.InterruptHint.INTERRUPT_HINT_PAUSE });
+      forceType: audio.InterruptForceType.INTERRUPT_FORCE, hintType: audio.InterruptHint.INTERRUPT_HINT_STOP, handled: true });
   }
   async play(): Promise<void> {
     if (!this.handle || this.released || this.failed) { throw new Error('mpv_closed'); }
-    const intent = ++this.intentRevision; this.wantedPause = false;
+    const intent = ++this.intentRevision; this.wantedPause = false; this.transientPause = false; this.resumeNotified = false;
     await this.focus.activate();
     if (this.released || this.failed) { throw new Error('mpv_closed'); }
     if (intent !== this.intentRevision || this.wantedPause) { return; }
@@ -242,7 +275,8 @@ export class MpvPlaybackEngine implements PlaybackEngine {
     await this.send('pause', 0); await this.synchronize();
   }
   async pause(): Promise<void> {
-    const intent = ++this.intentRevision; this.wantedPause = true; await this.send('pause', 1); await this.synchronize();
+    const intent = ++this.intentRevision; this.wantedPause = true; this.transientPause = false; this.resumeNotified = false;
+    await this.send('pause', 1); await this.synchronize();
     if (intent === this.intentRevision) { await this.focus.deactivate(); }
   }
   seek(position: number, _mode: media.SeekMode): void {
@@ -279,7 +313,8 @@ export class MpvPlaybackEngine implements PlaybackEngine {
   }
   release(): Promise<void> {
     if (this.closing) { return this.closing; }
-    ++this.intentRevision; this.released = true; this.phase = 'released'; this.events = undefined; clearInterval(this.timer); clearTimeout(this.timeout);
+    ++this.intentRevision; this.transientPause = false; this.resumeNotified = false;
+    this.released = true; this.phase = 'released'; this.events = undefined; clearInterval(this.timer); clearTimeout(this.timeout);
     this.rejectReady?.(new Error('mpv_closed')); this.ready = undefined; this.rejectReady = undefined;
     const focusClosing = this.focus.release(); focusClosing.catch(() => {});
     this.closing = (async () => {

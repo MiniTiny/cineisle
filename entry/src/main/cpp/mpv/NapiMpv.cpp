@@ -57,6 +57,7 @@ Api &Load(int level) {
     return *api;
 }
 struct Track { int index = 0; int64_t id = 0; std::string kind, language, title, codec; bool selected = false; };
+struct AudioInterruption { std::string hint; bool forced = false; };
 struct State {
     bool loaded = false, rendered = false, paused = true, ended = false, seeking = false;
     int error = 0;
@@ -69,6 +70,7 @@ struct State {
     double surfaceWidth = 0, surfaceHeight = 0;
     bool subtitleOverflow = false;
     std::vector<Track> tracks;
+    std::vector<AudioInterruption> audioInterrupts;
 };
 struct Node {
     Api &api; mpv_node value{};
@@ -196,8 +198,27 @@ struct Session : std::enable_shared_from_this<Session> {
     }
     State Snapshot() {
         Require(handle != nullptr, "mpv_closed");
+        // Read pause before draining its notifications. An interruption arriving
+        // just after an empty drain belongs to the next snapshot, rather than
+        // appearing as a core pause with no renderer identity in this one.
+        state.paused = Flag("pause", true);
+        state.audioInterrupts.clear();
         for (int i = 0; i < limits::kMaxEventsPerSnapshot; ++i) {
             auto *event = api.wait_event(handle, 0); if (event->event_id == MPV_EVENT_NONE) break;
+            // Lost STOP/PAUSE identity must never authorize a later RESUME.
+            Require(event->event_id != MPV_EVENT_QUEUE_OVERFLOW, "mpv_events_overflow");
+            if (event->event_id == MPV_EVENT_CLIENT_MESSAGE) {
+                const auto *message = static_cast<mpv_event_client_message *>(event->data);
+                Require(message && message->num_args > 0 && message->args && message->args[0], "mpv_interrupt_invalid");
+                if (std::strcmp(message->args[0], "cineisle-audio-interrupt") == 0) {
+                    Require(message->num_args == 3 && message->args[1] && message->args[2], "mpv_interrupt_invalid");
+                    const std::string hint = message->args[1], force = message->args[2];
+                    Require(hint == "pause" || hint == "stop" || hint == "resume", "mpv_interrupt_invalid");
+                    Require(force == "force" || force == "share", "mpv_interrupt_invalid");
+                    Require(hint != "resume" || force == "share", "mpv_interrupt_invalid");
+                    state.audioInterrupts.push_back({hint, force == "force"});
+                }
+            }
             if (event->event_id == MPV_EVENT_FILE_LOADED) state.loaded = true;
             if (event->event_id == MPV_EVENT_SEEK) { state.seeking = true; seekObserved = true; }
             if (event->event_id == MPV_EVENT_PLAYBACK_RESTART) {
@@ -213,7 +234,7 @@ struct Session : std::enable_shared_from_this<Session> {
         }
         state.duration = std::max(0.0, Number("duration") * 1000); state.position = std::max(0.0, Number("time-pos") * 1000);
         state.width = Number("width"); state.height = Number("height"); state.speed = Number("speed", 1);
-        state.volume = Number("volume", 100) / 100; state.paused = Flag("pause", true);
+        state.volume = Number("volume", 100) / 100;
         state.surfaceWidth = std::max(0.0, Number("osd-width")); state.surfaceHeight = std::max(0.0, Number("osd-height"));
         state.ended = Flag("eof-reached", state.ended);
         state.hardwareDecoder = PropertyText("hwdec-current");
@@ -358,6 +379,13 @@ napi_value Encode(napi_env e, const State &s) {
     Set(e, object, "subtitleEvents", s.subtitleEvents); Set(e, object, "subtitleFontSize", s.subtitleFontSize); Set(e, object, "subtitleOverflow", s.subtitleOverflow);
     Set(e, object, "surfaceWidth", s.surfaceWidth); Set(e, object, "surfaceHeight", s.surfaceHeight);
     Set(e, object, "hardwareDecoder", s.hardwareDecoder); Set(e, object, "videoOutput", s.videoOutput); Set(e, object, "audioOutput", s.audioOutput);
+    napi_value interruptions; Check(napi_create_array_with_length(e, s.audioInterrupts.size(), &interruptions));
+    for (size_t i = 0; i < s.audioInterrupts.size(); ++i) {
+        napi_value item; Check(napi_create_object(e, &item));
+        Set(e, item, "hint", s.audioInterrupts[i].hint); Set(e, item, "forced", s.audioInterrupts[i].forced);
+        Check(napi_set_element(e, interruptions, i, item));
+    }
+    Check(napi_set_named_property(e, object, "audioInterrupts", interruptions));
     napi_value tracks; Check(napi_create_array_with_length(e, s.tracks.size(), &tracks));
     for (size_t i = 0; i < s.tracks.size(); ++i) {
         const auto &track = s.tracks[i]; napi_value item; Check(napi_create_object(e, &item));

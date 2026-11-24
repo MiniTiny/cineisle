@@ -13,6 +13,10 @@ struct Configuration {
     double subtitleFontSize = 55, subtitleStartSeconds = -1, subtitleEndSeconds = -1;
     bool subtitleFontAvailable = true, subtitleTracks = false;
     std::vector<int> eventIds;
+    std::vector<std::vector<std::string>> clientMessages;
+    bool nullMessageData = false, nullMessageArgs = false;
+    int nullMessageArgument = -1;
+    bool pauseAfterEventDrain = false;
     bool failInitialize = false, failInitializeOnce = false, failProperty = false, repeatTrackId = false, failSeekCommand = false;
     std::string block, plain, styled, full, language, title, codec;
 };

@@ -15,7 +15,7 @@ import { text } from '../utils/Strings';
 import { JellyfinClient } from './JellyfinClient';
 import { OfflineSubtitles } from './OfflineSubtitles';
 import { PlaybackPreferences, preferredTrack } from '../utils/PlaybackPreferences';
-import { PlaybackEngine, PlaybackEngineFactory, NativePlaybackEngine, EngineSubtitle, PlaybackBackendInfo } from './PlaybackEngine';
+import { PlaybackEngine, PlaybackEngineFactory, NativePlaybackEngine, EngineSubtitle, PlaybackBackendInfo, PlaybackInterruption } from './PlaybackEngine';
 
 export interface PlayerView {
   state: (state: string) => void;
@@ -83,6 +83,10 @@ export class PlaybackController {
   private position: number = 0;
   private started: boolean = false;
   private paused: boolean = false;
+  private playRequested: boolean = false;
+  private intentRevision: number = 0;
+  private resumePending: boolean = false;
+  private interruptionPause: Promise<void> | undefined;
   private hidden: boolean = false;
   private lastReport: number = 0;
   private speed: media.PlaybackSpeed = media.PlaybackSpeed.SPEED_FORWARD_1_00_X;
@@ -125,6 +129,8 @@ export class PlaybackController {
   }
 
   async close(finalize: boolean = true): Promise<void> {
+    this.requestPlayback(false);
+    this.interruptionPause = undefined;
     const status = this.snapshot();
     if (status.checkpoint === undefined && this.finalCheckpoint !== undefined) { status.checkpoint = this.finalCheckpoint; status.duration = this.finalDuration; }
     this.closed = true;
@@ -154,6 +160,8 @@ export class PlaybackController {
 
   private fail(generation: number, message: string = 'play_error'): void {
     if (generation !== this.generation || this.closed || this.failed) { return; }
+    this.requestPlayback(false);
+    this.interruptionPause = undefined;
     this.failed = true; this.paused = true; this.subtitleEnded = true; this.position = this.retryPosition;
     this.releasePlayer();
     this.view.state('error'); this.view.error(text(message));
@@ -176,6 +184,7 @@ export class PlaybackController {
     this.closed = false; this.failed = false;
     this.route = route; this.position = 0;
     this.paused = paused; this.started = false; this.subtitleEnded = false;
+    this.requestPlayback(!paused);
     this.audio = []; this.subtitles = []; this.audioKey = ''; this.subtitleKey = ''; this.lastReport = 0;
     this.view.tracks([], [], '', ''); this.view.time(0, 0); this.view.state('loading');
     const resume = position >= 0 ? position : (route.item.UserData?.PlaybackPositionTicks ?? 0) / JellyfinTime.ticksPerMillisecond;
@@ -206,6 +215,7 @@ export class PlaybackController {
           this.paused = true; if (this.started) { this.send('Progress'); }
           this.syncStyled();
         } else if (state === 'completed') {
+          this.requestPlayback(false);
           this.subtitleEnded = true; this.nativeSubtitle = ''; this.nativeContent = undefined; this.publishCaption(new SubtitleContent());
           this.syncStyled();
           this.confirmPosition(player.duration, player.duration, true); this.seeking = false;
@@ -231,13 +241,8 @@ export class PlaybackController {
         this.subtitleStart = info.startTime ?? this.position;
         this.subtitleEnd = this.subtitleStart + (info.duration ?? 0);
         this.renderSubtitle();
-      }, frame: () => { if (this.active(player, generation)) { this.view.frame?.(true); } }, error: () => { if (this.active(player, generation)) { this.fail(generation); } }, interrupt: (event: audio.InterruptEvent) => {
-          if (!this.active(player, generation)) { return; }
-          if (event.hintType === audio.InterruptHint.INTERRUPT_HINT_PAUSE || event.hintType === audio.InterruptHint.INTERRUPT_HINT_STOP) {
-            this.paused = true; this.pausePlayback(); this.view.interrupted?.();
-          }
-          // Resume requires an explicit play command, so an interruption cannot undo a user's pause.
-      }});
+        }, frame: () => { if (this.active(player, generation)) { this.view.frame?.(true); } }, error: () => { if (this.active(player, generation)) { this.fail(generation); } },
+        interrupt: (event: PlaybackInterruption) => { this.interrupted(player, generation, event); }});
       if (route.offline && route.filePath) {
         this.file = fs.openSync(route.filePath, fs.OpenMode.READ_ONLY);
         player.fdSrc = { fd: this.file.fd, offset: 0, length: fs.statSync(route.filePath).size };
@@ -246,6 +251,62 @@ export class PlaybackController {
       const code = (e as Error).message;
         this.fail(generation, ['engine_load_failed', 'engine_invalid', 'engine_restore_failed', 'engine_mpv_unavailable',
           'mpv_options_load_failed', 'mpv_options_invalid', 'mpv_options_restore_failed'].includes(code) ? code : 'play_error');
+    }
+  }
+
+  private requestPlayback(playing: boolean): number {
+    this.playRequested = playing; this.resumePending = false;
+    return ++this.intentRevision;
+  }
+
+  private interrupted(player: PlaybackEngine, generation: number, event: PlaybackInterruption): void {
+    if (!this.active(player, generation)) { return; }
+    if (event.forceType !== audio.InterruptForceType.INTERRUPT_FORCE && event.forceType !== audio.InterruptForceType.INTERRUPT_SHARE) { return; }
+    if (event.eventType === audio.InterruptType.INTERRUPT_TYPE_BEGIN &&
+      (event.hintType === audio.InterruptHint.INTERRUPT_HINT_PAUSE || event.hintType === audio.InterruptHint.INTERRUPT_HINT_STOP)) {
+      if (event.hintType === audio.InterruptHint.INTERRUPT_HINT_STOP) { this.requestPlayback(false); }
+      else {
+        // Native stateChange('paused') can precede audioInterrupt. Keep the
+        // requested play intent separately from that observed platform state.
+        this.resumePending = this.resumePending || (this.playRequested && this.started);
+        ++this.intentRevision;
+      }
+      this.paused = true; this.syncStyled();
+      if (!event.handled && event.forceType !== audio.InterruptForceType.INTERRUPT_FORCE && player.state === 'playing' && !this.interruptionPause) {
+        // Shared hints ask the application to apply pause. A very short
+        // interruption can end before that asynchronous operation completes.
+        const operation = Promise.resolve().then((): Promise<void> => player.pause());
+        this.interruptionPause = operation;
+        operation.then(() => {
+          if (this.interruptionPause === operation) { this.interruptionPause = undefined; }
+        }, () => {
+          if (this.interruptionPause === operation) { this.interruptionPause = undefined; }
+          if (this.active(player, generation)) { this.fail(generation); }
+        });
+      }
+      this.view.interrupted?.();
+    } else if (event.eventType === audio.InterruptType.INTERRUPT_TYPE_END &&
+      event.forceType === audio.InterruptForceType.INTERRUPT_SHARE && event.hintType === audio.InterruptHint.INTERRUPT_HINT_RESUME &&
+      this.resumePending && this.playRequested) {
+      this.resumePending = false;
+      this.resumeInterrupted(player, generation, this.intentRevision);
+    }
+  }
+
+  private async resumeInterrupted(player: PlaybackEngine, generation: number, revision: number): Promise<void> {
+    try {
+      const pausing = this.interruptionPause;
+      if (pausing) { await pausing; }
+      if (!this.active(player, generation) || revision !== this.intentRevision || !this.playRequested) { return; }
+      const permitted = this.view.beforePlay ? await this.view.beforePlay() : true;
+      if (!this.active(player, generation) || revision !== this.intentRevision || !this.playRequested) { return; }
+      if (!permitted || this.hidden || player.state !== 'paused') { this.requestPlayback(false); return; }
+      this.paused = false; this.subtitleEnded = false;
+      await player.play();
+    } catch (e) {
+      if (this.active(player, generation) && revision === this.intentRevision) {
+        this.requestPlayback(false); this.paused = true; this.syncStyled(); this.view.error(text('play_error'));
+      }
     }
   }
 
@@ -438,16 +499,37 @@ export class PlaybackController {
   async play(): Promise<boolean> {
     const player = this.player;
     if (!player || this.hidden) { return false; }
-    if (player.state === 'playing') { return true; }
-    if (!['prepared', 'paused', 'completed'].includes(player.state)) { return false; }
-    try { if (player.state === 'completed') { this.checkpoint = undefined; this.seeking = false; this.checkpointCompleted = false; } this.paused = false; this.subtitleEnded = false; await player.play(); return this.player === player && !this.paused && this.snapshot().state === 'playing'; }
-    catch (e) { this.view.error(text('play_error')); return false; }
+    if (!['playing', 'prepared', 'paused', 'completed'].includes(player.state)) { return false; }
+    const revision = this.requestPlayback(true);
+    try {
+      const pausing = this.interruptionPause;
+      if (pausing) {
+        await pausing;
+        if (this.player !== player || revision !== this.intentRevision || this.hidden || this.closed || this.failed) { return false; }
+        // Publishing the pause acknowledgement can release the old background
+        // lease. Recheck permission before the new request unpauses native media.
+        const permitted = this.view.beforePlay ? await this.view.beforePlay() : true;
+        if (this.player !== player || revision !== this.intentRevision || this.hidden || this.closed || this.failed) { return false; }
+        if (!permitted) { this.requestPlayback(false); return false; }
+      }
+      if (player.state === 'playing') { this.paused = false; return true; }
+      if (!['prepared', 'paused', 'completed'].includes(player.state)) { return false; }
+      if (player.state === 'completed') { this.checkpoint = undefined; this.seeking = false; this.checkpointCompleted = false; }
+      this.paused = false; this.subtitleEnded = false;
+      await player.play(); return this.player === player && !this.paused && this.snapshot().state === 'playing';
+    }
+    catch (e) { if (this.player === player && revision === this.intentRevision) { this.requestPlayback(false); this.paused = true; this.view.error(text('play_error')); } return false; }
   }
 
   async pausePlayback(): Promise<boolean> {
+    this.requestPlayback(false);
     this.paused = true;
     this.syncStyled();
     const player = this.player;
+    const pausing = this.interruptionPause;
+    if (pausing) {
+      try { await pausing; return true; } catch (e) { return false; }
+    }
     if (!player || player.state !== 'playing') { return true; }
     try { await player.pause(); return true; }
     catch (e) { this.view.error(text('play_error')); return false; }

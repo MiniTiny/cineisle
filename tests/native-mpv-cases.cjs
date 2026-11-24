@@ -53,6 +53,46 @@ if (mode.startsWith('api-')) {
     assert.throws(() => n.capability(api), { message: 'mpv_argument_invalid' });
     assert.throws(() => n.create({ ...request(), api }), { message: 'mpv_argument_invalid' });
   });
+  test('native pause arriving after an empty event drain cannot appear without its identity', async () => opened(async handle => {
+    await n.command(handle, { type: 'pause', value: 0 });
+    n.configure({ pauseAfterEventDrain: true });
+    const before = await n.snapshot(handle); assert.equal(before.paused, false); assert.deepEqual(before.audioInterrupts, []);
+    const after = await n.snapshot(handle); assert.equal(after.paused, true);
+    assert.deepEqual(after.audioInterrupts, [{ hint: 'pause', forced: true }]);
+  }));
+  test('native interruption messages preserve identity and are consumed once per snapshot', async () => opened(async handle => {
+    n.configure({ eventIds: [16, 16, 16], clientMessages: [
+      ['cineisle-audio-interrupt', 'pause', 'force'], ['cineisle-audio-interrupt', 'resume', 'share'],
+      ['cineisle-audio-interrupt', 'stop', 'share']] });
+    assert.deepEqual((await n.snapshot(handle)).audioInterrupts,
+      [{ hint: 'pause', forced: true }, { hint: 'resume', forced: false }, { hint: 'stop', forced: false }]);
+    assert.deepEqual((await n.snapshot(handle)).audioInterrupts, []);
+  }));
+  test('native unrelated client messages do not become audio interruptions', async () => opened(async handle => {
+    n.configure({ eventIds: [16], clientMessages: [['other-channel', 'resume', 'force']] });
+    assert.deepEqual((await n.snapshot(handle)).audioInterrupts, []);
+  }));
+  for (const configuration of [
+    { clientMessages: [[]] }, { nullMessageData: true }, { nullMessageArgs: true },
+    ...[0, 1, 2].map(nullMessageArgument => ({ nullMessageArgument })),
+    ...[['cineisle-audio-interrupt'], ['cineisle-audio-interrupt', 'pause'],
+      ['cineisle-audio-interrupt', 'pause', 'force', 'extra'], ['cineisle-audio-interrupt', 'duck', 'force'],
+      ['cineisle-audio-interrupt', 'pause', 'other'], ['cineisle-audio-interrupt', 'resume', 'force']]
+      .map(message => ({ clientMessages: [message] }))
+  ]) test('native malformed interruption message rejects: ' + JSON.stringify(configuration), async () => opened(async handle => {
+    n.configure({ eventIds: [16], clientMessages: [['cineisle-audio-interrupt', 'pause', 'force']], ...configuration });
+    await assert.rejects(n.snapshot(handle), { message: 'mpv_interrupt_invalid' });
+  }));
+  test('native event queue overflow rejects rather than losing interruption intent', async () => opened(async handle => {
+    n.configure({ eventIds: [24] }); await assert.rejects(n.snapshot(handle), { message: 'mpv_events_overflow' });
+  }));
+  for (const count of [127, 128, 129]) test('native interruption drain retains the existing 128-event budget: ' + count, async () => opened(async handle => {
+    n.configure({ eventIds: Array(count).fill(16),
+      clientMessages: Array.from({ length: count }, () => ['cineisle-audio-interrupt', 'pause', 'force']) });
+    const first = await n.snapshot(handle); assert.equal(first.audioInterrupts.length, Math.min(count, 128));
+    assert.equal(n.inspect().eventCalls, count < 128 ? count + 1 : 128);
+    assert.equal((await n.snapshot(handle)).audioInterrupts.length, count === 129 ? 1 : 0);
+  }));
   test('native missing options retain software defaults and actual engine budgets', async () => opened(async handle => {
     assert.equal(n.inspect().options.hwdec, 'no'); assert.equal(n.inspect().options.vo, 'gpu-next');
     assert.equal(n.inspect().options.ao, 'ohaudio'); assert.equal(n.inspect().options['network-timeout'], '15');
