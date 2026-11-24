@@ -42,6 +42,8 @@ class NativePlayer {
   set url(value) { this.source = value; queueMicrotask(() => this.change('initialized')); }
   set fdSrc(value) { this.fd = value; queueMicrotask(() => this.change('initialized')); }
   async prepare() { this.calls.push(['prepare', this.surfaceId]); this.change('prepared'); }
+  async setPlaybackStrategy(value) { this.calls.push(['strategy', value]); if (this.strategyWait) await this.strategyWait; }
+  async setMediaMuted(type, muted) { this.calls.push(['muted', type, muted]); if (this.muteWait) await this.muteWait; if (this.failMute) throw new Error('unmute failed'); }
   async getTrackDescription() { return this.tracks; }
   async getSelectedTracks() { return this.selected; }
   async selectTrack(index) { this.calls.push(['select', index]); if (this.failSelect) throw new Error('unsupported'); this.selected = this.selected.filter(i => this.tracks.find(t => t.track_index === i)?.track_type !== this.tracks.find(t => t.track_index === index)?.track_type).concat(index); }

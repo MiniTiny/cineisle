@@ -27,6 +27,7 @@ export interface PlayerView {
   reportError: (failed: boolean) => void;
   complete: () => void;
   beforePlay?: () => Promise<boolean>;
+  beforeFrame?: () => boolean;
   interrupted?: () => void;
   frame?: (ready: boolean) => void;
   closed?: (status: PlaybackStatus) => void;
@@ -87,6 +88,7 @@ export class PlaybackController {
   private intentRevision: number = 0;
   private resumePending: boolean = false;
   private interruptionPause: Promise<void> | undefined;
+  private preparation: Promise<void> | undefined;
   private hidden: boolean = false;
   private lastReport: number = 0;
   private speed: media.PlaybackSpeed = media.PlaybackSpeed.SPEED_FORWARD_1_00_X;
@@ -145,7 +147,7 @@ export class PlaybackController {
     this.stopReport(); ++this.generation; ++this.selection; ++this.audioSelection; ++this.preferenceRevision;
     this.audioOperations = Promise.resolve(); this.pendingAudio = 0;
     const player = this.player; const file = this.file;
-    this.player = undefined; this.file = undefined;
+    this.player = undefined; this.file = undefined; this.preparation = undefined;
     this.closeStyled();
     this.cues = []; this.nativeSubtitle = ''; this.nativeContent = undefined; this.publishCaption(new SubtitleContent()); this.view.frame?.(false);
     if (!player && !file) { return; }
@@ -203,7 +205,16 @@ export class PlaybackController {
           try {
             player.surfaceId = surface;
             player.audioRendererInfo = { usage: audio.StreamUsage.STREAM_USAGE_MOVIE, rendererFlags: 0 };
-            player.prepare().catch(() => { if (this.active(player, generation)) { this.fail(generation); } });
+            const preparing = Promise.resolve().then(async () => {
+              if (this.active(player, generation)) { await player.prepare(this.paused && this.view.beforeFrame?.() === true); }
+            });
+            this.preparation = preparing;
+            preparing.then(() => {
+              if (this.preparation === preparing) { this.preparation = undefined; }
+            }, () => {
+              if (this.preparation === preparing) { this.preparation = undefined; }
+              if (this.active(player, generation)) { this.fail(generation); }
+            });
           } catch (e) { this.fail(generation); }
         } else if (state === 'prepared') {
           this.prepared(player, generation, resume);
@@ -241,7 +252,7 @@ export class PlaybackController {
         this.subtitleStart = info.startTime ?? this.position;
         this.subtitleEnd = this.subtitleStart + (info.duration ?? 0);
         this.renderSubtitle();
-        }, frame: () => { if (this.active(player, generation)) { this.view.frame?.(true); } }, error: () => { if (this.active(player, generation)) { this.fail(generation); } },
+        }, frame: () => { if (this.active(player, generation) && (!this.paused || this.view.beforeFrame?.() !== false)) { this.view.frame?.(true); } }, error: () => { if (this.active(player, generation)) { this.fail(generation); } },
         interrupt: (event: PlaybackInterruption) => { this.interrupted(player, generation, event); }});
       if (route.offline && route.filePath) {
         this.file = fs.openSync(route.filePath, fs.OpenMode.READ_ONLY);
@@ -311,8 +322,11 @@ export class PlaybackController {
   }
 
   private async prepared(player: PlaybackEngine, generation: number, resume: number): Promise<void> {
-    this.duration = Number.isFinite(player.duration) && player.duration > 0 ? player.duration : 0;
     try {
+      const preparing = this.preparation;
+      if (preparing) { await preparing; }
+      if (!this.active(player, generation)) { return; }
+      this.duration = Number.isFinite(player.duration) && player.duration > 0 ? player.duration : 0;
       const descriptions = await player.getTrackDescription();
       const selected = await player.getSelectedTracks();
       if (!this.active(player, generation)) { return; }
@@ -502,9 +516,14 @@ export class PlaybackController {
     if (!['playing', 'prepared', 'paused', 'completed'].includes(player.state)) { return false; }
     const revision = this.requestPlayback(true);
     try {
+      const preparing = this.preparation;
+      if (preparing) {
+        await preparing;
+        if (this.player !== player || revision !== this.intentRevision || this.hidden || this.closed || this.failed) { return false; }
+      }
       const pausing = this.interruptionPause;
-      if (pausing) {
-        await pausing;
+      if (pausing) { await pausing; }
+      if (preparing || pausing) {
         if (this.player !== player || revision !== this.intentRevision || this.hidden || this.closed || this.failed) { return false; }
         // Publishing the pause acknowledgement can release the old background
         // lease. Recheck permission before the new request unpauses native media.
