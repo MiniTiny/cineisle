@@ -1,0 +1,136 @@
+{
+  "basis": {
+    "fixedAndroid": "225fba7cb5ad68865986a96e4b62d883c1d987a0",
+    "media3": "1.2.1",
+    "androidApi": 34,
+    "method": "Util.getStringForTime",
+    "commonJarSha256": "d059044f7a5128140b83b9390a90081d496f4a85e33e7f682699733c102ae1d8",
+    "matrixSha256": "e26f9f16ced284d950d2bf5a2c786b7082d7516b72c70bcc64bcfdcff9352df1",
+    "rawResultSha256": "74941bbaa5d086e6249a0fc4f49f250b4ed7059d547d696dd6eddf21b48652ff",
+    "capturedCases": 728,
+    "positiveCapturedCases": 598,
+    "locales": [
+      "en-US",
+      "zh-CN",
+      "zh-TW",
+      "fr-FR",
+      "es-ES",
+      "es-419",
+      "es-MX",
+      "de-DE",
+      "it-IT",
+      "pt-PT",
+      "pt-BR",
+      "ko-KR",
+      "ru-RU",
+      "pl-PL",
+      "he-IL",
+      "nl-NL",
+      "sv-SE",
+      "cs-CZ",
+      "uk-UA",
+      "bg-BG",
+      "hu-HU",
+      "sk-SK",
+      "vi-VN",
+      "sl-SI",
+      "ro-RO",
+      "yue"
+    ],
+    "scope": "Nonnegative millisecond display values. Actual outputs identical across 26 locale identities. Negative/overflow Java long behavior is not adopted."
+  },
+  "cases": [
+    {
+      "millis": 0,
+      "expected": "00:00"
+    },
+    {
+      "millis": 1,
+      "expected": "00:00"
+    },
+    {
+      "millis": 499,
+      "expected": "00:00"
+    },
+    {
+      "millis": 500,
+      "expected": "00:01"
+    },
+    {
+      "millis": 999,
+      "expected": "00:01"
+    },
+    {
+      "millis": 1000,
+      "expected": "00:01"
+    },
+    {
+      "millis": 1499,
+      "expected": "00:01"
+    },
+    {
+      "millis": 1500,
+      "expected": "00:02"
+    },
+    {
+      "millis": 59000,
+      "expected": "00:59"
+    },
+    {
+      "millis": 59499,
+      "expected": "00:59"
+    },
+    {
+      "millis": 59500,
+      "expected": "01:00"
+    },
+    {
+      "millis": 59999,
+      "expected": "01:00"
+    },
+    {
+      "millis": 60000,
+      "expected": "01:00"
+    },
+    {
+      "millis": 3599000,
+      "expected": "59:59"
+    },
+    {
+      "millis": 3599499,
+      "expected": "59:59"
+    },
+    {
+      "millis": 3599500,
+      "expected": "1:00:00"
+    },
+    {
+      "millis": 3599999,
+      "expected": "1:00:00"
+    },
+    {
+      "millis": 3600000,
+      "expected": "1:00:00"
+    },
+    {
+      "millis": 3661000,
+      "expected": "1:01:01"
+    },
+    {
+      "millis": 5415000,
+      "expected": "1:30:15"
+    },
+    {
+      "millis": 6600000,
+      "expected": "1:50:00"
+    },
+    {
+      "millis": 86400000,
+      "expected": "24:00:00"
+    },
+    {
+      "millis": 359999999,
+      "expected": "100:00:00"
+    }
+  ]
+}

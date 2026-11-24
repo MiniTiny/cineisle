@@ -184,6 +184,8 @@ export class SystemPlayback {
     // Keep the requested media identity used to initialize this system session.
     if (!status.route.item.Id) { return; }
     const changed = status.state !== this.latest.state || status.route.item.Id !== this.latest.route.item.Id || status.route.mediaSourceId !== this.latest.route.mediaSourceId;
+    // Paused/completed playback may have no later tick to publish a confirmed seek.
+    const positionChangedWithoutPlayback = status.state !== 'playing' && status.position !== this.latest.position;
     this.latest = status;
     if (changed && status.state === 'playing') { this.playIntent = true; }
     if (changed && (status.state === 'paused' || status.state === 'error' || status.state === 'released')) {
@@ -201,7 +203,7 @@ export class SystemPlayback {
       } catch (e) { this.view.error(text('pip_failed')); }
     }
     this.refreshAutoPiP();
-    if (!this.ready || (!force && !changed && Date.now() - this.lastPublication < SystemPlayback.publicationIntervalMs)) { return; }
+    if (!this.ready || (!force && !changed && !positionChangedWithoutPlayback && Date.now() - this.lastPublication < SystemPlayback.publicationIntervalMs)) { return; }
     this.lastPublication = Date.now(); this.pending = status;
     if (!this.publication) { this.publication = this.publish().finally(() => {
       this.publication = undefined;
