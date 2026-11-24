@@ -355,11 +355,12 @@ struct Player {
   }
 
   private async next(automatic: boolean = false, previous: boolean = false): Promise<void> {
-    if (this.busy || !this.alive || this.controlsLocked || this.locked || !AppLock.permit()) { return; }
+    // Control lock blocks manual input; automatic queue playback keeps its own intent and privacy guards.
+    if (this.busy || !this.alive || (this.controlsLocked && !automatic) || this.locked || !AppLock.permit()) { return; }
     this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.saveOffline(); this.busy = true; this.message = ''; this.showControls(); const transition = ++this.loadRevision; const client = AppService.client;
     try {
       const route = previous ? await AppService.previousPlayback(this.route) : await AppService.nextPlayback(this.route);
-      if (!this.alive || this.locked || !AppLock.permit() || this.controlsLocked || client !== AppService.client || transition !== this.loadRevision || !this.system?.canAutoAdvance || (!this.visible && !this.system?.canContinue) || (automatic && (!this.autoNextReady || !this.autoNext))) {
+      if (!this.alive || this.locked || !AppLock.permit() || (this.controlsLocked && !automatic) || client !== AppService.client || transition !== this.loadRevision || !this.system?.canAutoAdvance || (!this.visible && !this.system?.canContinue) || (automatic && (!this.autoNextReady || !this.autoNext))) {
         if (automatic) { await this.system?.queueEnded(); } return;
       }
       if (!route) { this.message = text(previous ? 'queue_first_episode' : 'queue_finished'); if (automatic) { await this.system?.queueEnded(); } return; }
