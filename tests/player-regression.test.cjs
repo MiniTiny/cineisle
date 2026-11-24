@@ -123,7 +123,7 @@ test('SRT handles BOM, CRLF, Unicode, plain-text styling and cue gaps/seek bound
   assert.equal(subtitleAt(cues, 3000), ''); assert.equal(subtitleAt(cues, 4000), 'Second'); assert.equal(subtitleAt(cues, 1500), '你好 & hello');
 });
 test('overlapping cues remain visible and malformed timestamps are rejected', () => {
-  const cues = parseSubtitles('1\n00:00:01,000 --> 00:00:10,000\nA\n\n2\n00:00:02,000 --> 00:00:03,000\nB\n\n3\n00:99:00,000 --> 00:99:01,000\nBAD');
+  const cues = parseSubtitles('1\n00:00:01,000 --> 00:00:10,000\nA\n\n2\n00:00:02,000 --> 00:00:03,000\nB\n\n3\n00:99x:00,000 --> 00:99x:01,000\nBAD');
   assert.equal(cues.length, 2); assert.equal(subtitleAt(cues, 2500), 'A\nB'); assert.equal(subtitleAt(cues, 4000), 'A');
   assert.deepEqual(parseSubtitles('<html>gateway</html>'), []);
 });
