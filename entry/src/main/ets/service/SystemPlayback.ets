@@ -17,12 +17,13 @@ import { PiPSubtitleController } from '../components/PiPSubtitle';
 import { StyledSubtitleFrame } from '../utils/StyledSubtitle';
 
 export interface SystemPlayerState { ready: boolean; backgroundEnabled: boolean; pipSupported: boolean; pipActive: boolean }
+export interface SystemQueueRequest { readonly paused: boolean; readonly revision: number }
 export interface SystemPlayerView {
   changed: (state: SystemPlayerState) => void;
   error: (message: string) => void;
-  next: () => Promise<void>;
-  previous?: () => Promise<void>;
-  canNavigate?: () => boolean;
+  next: (request?: SystemQueueRequest) => Promise<void>;
+  previous?: (request?: SystemQueueRequest) => Promise<void>;
+  canNavigate?: (fromSession?: boolean) => boolean;
   stopped: () => void;
 }
 
@@ -66,6 +67,7 @@ export class SystemPlayback {
   private restoring: boolean = false;
   private preferenceRevision: number = 0;
   private commandRevision: number = 0;
+  private queueRequest: SystemQueueRequest | undefined = undefined;
   private playIntent: boolean = true;
   private initialization: Promise<void> | undefined = undefined;
   private closing: Promise<void> | undefined = undefined;
@@ -142,8 +144,8 @@ export class SystemPlayback {
         this.controller.setSpeed(speed); this.sync(true);
       });
       if (this.latest.route.item.Type === 'Episode') {
-        session.on('playNext', () => { this.next(); });
-        if (this.view.previous) { session.on('playPrevious', () => { this.previous(); }); }
+        session.on('playNext', () => { this.navigate(false, true); });
+        if (this.view.previous) { session.on('playPrevious', () => { this.navigate(true, true); }); }
       }
       await session.setLaunchAbility(this.agent);
       await session.setAVMetadata(this.metadata(this.latest));
@@ -170,7 +172,7 @@ export class SystemPlayback {
     let state = avSession.PlaybackState.PLAYBACK_STATE_BUFFERING;
     if (status.state === 'playing') { state = avSession.PlaybackState.PLAYBACK_STATE_PLAY; }
     else if (status.state === 'paused') { state = avSession.PlaybackState.PLAYBACK_STATE_PAUSE; }
-    else if (status.state === 'prepared') { state = avSession.PlaybackState.PLAYBACK_STATE_PREPARE; }
+    else if (status.state === 'prepared') { state = this.playIntent ? avSession.PlaybackState.PLAYBACK_STATE_PREPARE : avSession.PlaybackState.PLAYBACK_STATE_PAUSE; }
     else if (status.state === 'completed') { state = avSession.PlaybackState.PLAYBACK_STATE_COMPLETED; }
     else if (status.state === 'released' || status.state === 'stopped') { state = avSession.PlaybackState.PLAYBACK_STATE_STOP; }
     else if (status.state === 'error') { state = avSession.PlaybackState.PLAYBACK_STATE_ERROR; }
@@ -318,17 +320,32 @@ export class SystemPlayback {
 
   async next(): Promise<void> { await this.navigate(false); }
   async previous(): Promise<void> { await this.navigate(true); }
-  private async navigate(previous: boolean): Promise<void> {
-    if (this.disposed || !AppLock.permit() || this.view.canNavigate?.() === false || (previous && !this.view.previous)) { return; }
+  ownsQueueRequest(request: SystemQueueRequest): boolean {
+    return !this.disposed && this.queueRequest === request && request.revision === this.commandRevision && request.paused === !this.playIntent;
+  }
+  private async navigate(previous: boolean, fromSession: boolean = false): Promise<void> {
+    if (this.disposed || !AppLock.permit() || this.view.canNavigate?.(fromSession) === false || (previous && !this.view.previous)) { return; }
     const revision = this.commandRevision;
-    await this.initialize();
-    if (this.disposed || revision !== this.commandRevision) { return; }
-    if (this.hidden && !this.canContinue) {
-      if ((!this.backgroundEnabled && !this.pipActive) || !await this.setTask(true)) { return; }
-    }
-    if (this.hidden && !await this.controller.hide(this.canContinue)) { return; }
-    if (!this.disposed && revision === this.commandRevision && AppLock.permit() && this.view.canNavigate?.() !== false) {
-      this.playIntent = true; if (previous) { await this.view.previous?.(); } else { await this.view.next(); }
+    // Only registered session commands carry an owned intent; touch navigation keeps its existing policy.
+    const request: SystemQueueRequest | undefined = fromSession ? { paused: !this.playIntent, revision: revision } : undefined;
+    if (request) { this.queueRequest = request; }
+    try {
+      await this.initialize();
+      if (this.disposed || revision !== this.commandRevision || !AppLock.permit() || this.view.canNavigate?.(fromSession) === false || (request && !this.ownsQueueRequest(request))) { return; }
+      if (this.hidden && !this.canContinue) {
+        if ((!this.backgroundEnabled && !this.pipActive) || !await this.setTask(true)) { return; }
+      }
+      if (this.hidden && !await this.controller.hide(this.canContinue)) { return; }
+      if (!this.disposed && revision === this.commandRevision && AppLock.permit() && this.view.canNavigate?.(fromSession) !== false && (!request || this.ownsQueueRequest(request))) {
+        if (!request) { this.playIntent = true; }
+        if (previous) { await this.view.previous?.(request); } else { await this.view.next(request); }
+      }
+    } finally {
+      if (request && this.queueRequest === request) {
+        // A later explicit play owns its lease; stale paused work must not revoke it.
+        if (request.paused && this.ownsQueueRequest(request)) { await this.setTask(false); }
+        if (this.queueRequest === request) { this.queueRequest = undefined; }
+      }
     }
   }
 

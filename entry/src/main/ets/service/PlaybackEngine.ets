@@ -1,5 +1,6 @@
 import media from '@ohos.multimedia.media';
 import audio from '@ohos.multimedia.audio';
+import deviceInfo from '@ohos.deviceInfo';
 import { SubtitleContent } from '../utils/InlineSubtitle';
 
 export interface EngineSubtitle extends media.SubtitleInfo { content?: SubtitleContent }
@@ -32,7 +33,7 @@ export interface PlaybackEngine {
   surfaceId: string | undefined;
   audioRendererInfo: audio.AudioRendererInfo | undefined;
   bind(events: PlaybackEvents): void;
-  prepare(): Promise<void>;
+  prepare(showFirstFrame?: boolean): Promise<void>;
   play(): Promise<void>;
   pause(): Promise<void>;
   release(): Promise<void>;
@@ -48,9 +49,13 @@ export interface PlaybackEngine {
 export type PlaybackEngineFactory = () => Promise<PlaybackEngine>;
 
 export class NativePlaybackEngine implements PlaybackEngine {
+  // PlaybackStrategy.showFirstFrameOnPrepare was added in API 17.
+  private static readonly pausedFirstFrameMinApi: number = 17;
   readonly nativeSubtitles: boolean = false;
   get backend(): PlaybackBackendInfo | undefined { return undefined; }
   private player: media.AVPlayer;
+  private released: boolean = false;
+  private preparedFrame: (() => void) | undefined;
   private constructor(player: media.AVPlayer) { this.player = player; }
   static async create(): Promise<PlaybackEngine> { return new NativePlaybackEngine(await media.createAVPlayer()); }
   get state(): string { return this.player.state; }
@@ -67,15 +72,31 @@ export class NativePlaybackEngine implements PlaybackEngine {
   get audioRendererInfo(): audio.AudioRendererInfo | undefined { return this.player.audioRendererInfo; }
   set audioRendererInfo(value: audio.AudioRendererInfo | undefined) { this.player.audioRendererInfo = value; }
   bind(events: PlaybackEvents): void {
+    this.preparedFrame = events.frame;
     this.player.on('stateChange', events.state); this.player.on('timeUpdate', events.time);
     this.player.on('seekDone', events.seek); this.player.on('subtitleUpdate', events.subtitle);
     this.player.on('startRenderFrame', events.frame); this.player.on('error', events.error);
     this.player.on('audioInterrupt', events.interrupt);
   }
-  prepare(): Promise<void> { return this.player.prepare(); }
+  async prepare(showFirstFrame: boolean = false): Promise<void> {
+    if (this.released) { return; }
+    const firstFrame = showFirstFrame && deviceInfo.sdkApiVersion >= NativePlaybackEngine.pausedFirstFrameMinApi;
+    if (firstFrame) {
+      // API12-target compatibility requires an audio media type. Restore audio
+      // before preparation resolves so a later play cannot retain that mute.
+      await this.player.setPlaybackStrategy({ showFirstFrameOnPrepare: true, mutedMediaType: media.MediaType.MEDIA_TYPE_AUD });
+    }
+    if (this.released) { return; }
+    await this.player.prepare();
+    if (firstFrame && !this.released) {
+      await this.player.setMediaMuted(media.MediaType.MEDIA_TYPE_AUD, false);
+      // Prepared first frames do not emit the playback startRenderFrame event.
+      if (!this.released) { this.preparedFrame?.(); }
+    }
+  }
   play(): Promise<void> { return this.player.play(); }
   pause(): Promise<void> { return this.player.pause(); }
-  release(): Promise<void> { return this.player.release(); }
+  release(): Promise<void> { this.released = true; this.preparedFrame = undefined; return this.player.release(); }
   seek(position: number, mode: media.SeekMode): void { this.player.seek(position, mode); }
   setSpeed(speed: media.PlaybackSpeed): void { this.player.setSpeed(speed); }
   setVolume(volume: number): void { this.player.setVolume(volume); }
