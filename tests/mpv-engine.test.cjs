@@ -20,7 +20,7 @@ const deferred = () => { let resolve, reject; const promise = new Promise((r, j)
 const settle = async () => { for (let i = 0; i < 5; ++i) await new Promise(setImmediate); };
 const initial = () => ({ loaded: true, rendered: true, paused: true, ended: false, seeking: false, error: 0,
   duration: 9000, position: 0, width: 640, height: 360, speed: 1, volume: 1, seekRevision: 0, seekDone: 0, surfaceWidth: 0, surfaceHeight: 0, hardwareDecoder: 'no', videoOutput: 'gpu-next', audioOutput: 'ohaudio',
-  tracks: [{ index: 0, id: 1, kind: 'audio', language: 'eng', title: 'English', selected: true },
+  audioInterrupts: [], tracks: [{ index: 0, id: 1, kind: 'audio', language: 'eng', title: 'English', selected: true },
     { index: 1, id: 1, kind: 'sub', language: 'zho', title: 'Chinese', selected: true }] });
 function rig(api = 26, speedValues = {}, timing) {
   const timers = new Map(), calls = [], events = [], pending = [], device = { sdkApiVersion: api };
@@ -28,7 +28,8 @@ function rig(api = 26, speedValues = {}, timing) {
   const bridge = {
     async capability(level) { calls.push(['capability', level]); return { supported: level >= 15, loaded: level >= 15 }; },
     async create(request) { calls.push(['create', request]); return handle; },
-    async snapshot(h) { assert.equal(h, handle); calls.push(['snapshot']); if (pending.length) return pending.shift(); return structuredClone(value); },
+    async snapshot(h) { assert.equal(h, handle); calls.push(['snapshot']); if (pending.length) return pending.shift();
+      const snapshot = structuredClone(value); value.audioInterrupts = []; return snapshot; },
     async command(h, command) { assert.equal(h, handle); calls.push(command.type === 'surface-size' ? [command.type, command.value, command.height] : [command.type, command.value]);
       if (command.type === 'pause') value.paused = !!command.value;
       if (command.type === 'seek') { value.seekRevision++; value.seeking = true; value.ended = false; value.position = command.value; }
@@ -50,7 +51,8 @@ function rig(api = 26, speedValues = {}, timing) {
     interrupt(reason = 0) { this.active = false; for (const listener of [...listeners]) listener({ reason }); }
   };
   const audio = { getAudioManager: () => ({ getSessionManager: () => session }), AudioConcurrencyMode: { CONCURRENCY_DEFAULT: 0 },
-    InterruptType: { INTERRUPT_TYPE_BEGIN: 1 }, InterruptForceType: { INTERRUPT_FORCE: 0 }, InterruptHint: { INTERRUPT_HINT_PAUSE: 2 } };
+    InterruptType: { INTERRUPT_TYPE_BEGIN: 1, INTERRUPT_TYPE_END: 2 }, InterruptForceType: { INTERRUPT_FORCE: 0, INTERRUPT_SHARE: 1 },
+    InterruptHint: { INTERRUPT_HINT_PAUSE: 2, INTERRUPT_HINT_STOP: 3, INTERRUPT_HINT_RESUME: 1 } };
   const fonts = { prepare(directory) { calls.push(['font-prepare', directory]); return { configuration: directory + '/ass-fonts/fonts.conf' }; } };
   const platform = { './AssFonts': { AssFonts: fonts }, 'libcineisle_mpv.so': bridge, '@ohos.deviceInfo': device, '@ohos.multimedia.media': media, '@ohos.multimedia.audio': audio };
   const focusModule = { exports: {} };

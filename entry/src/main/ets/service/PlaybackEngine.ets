@@ -4,6 +4,9 @@ import { SubtitleContent } from '../utils/InlineSubtitle';
 
 export interface EngineSubtitle extends media.SubtitleInfo { content?: SubtitleContent }
 export interface PlaybackBackendInfo { hardwareDecoder: string; videoOutput: string; audioOutput: string }
+// The adapter can own applying a native pause. Treating that notification as a
+// new user pause would discard the temporary interruption's resume ownership.
+export interface PlaybackInterruption extends audio.InterruptEvent { handled?: boolean }
 
 export interface PlaybackEvents {
   state: (state: string) => void;
@@ -12,7 +15,7 @@ export interface PlaybackEvents {
   subtitle: (info: EngineSubtitle) => void;
   frame: () => void;
   error: () => void;
-  interrupt: (event: audio.InterruptEvent) => void;
+  interrupt: (event: PlaybackInterruption) => void;
 }
 
 // The controller retains queue, reports, subtitle caches and progress ownership across engines.

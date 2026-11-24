@@ -31,6 +31,7 @@ napi_value Configure(napi_env e, napi_callback_info info) {
     mpv_fixture::Configuration value;
     auto number = [&](const char *key, int &target) { if (Has(e, object, key)) { int32_t n; Check(napi_get_value_int32(e, Field(e, object, key), &n)); target = n; } };
     number("trackCount", value.trackCount); number("firstTrackId", value.firstTrackId); number("events", value.events);
+    number("nullMessageArgument", value.nullMessageArgument);
     if (Has(e, object, "positionSeconds")) Check(napi_get_value_double(e, Field(e, object, "positionSeconds"), &value.positionSeconds));
     if (Has(e, object, "subtitleFontSize")) Check(napi_get_value_double(e, Field(e, object, "subtitleFontSize"), &value.subtitleFontSize));
     if (Has(e, object, "subtitleStartSeconds")) Check(napi_get_value_double(e, Field(e, object, "subtitleStartSeconds"), &value.subtitleStartSeconds));
@@ -39,12 +40,28 @@ napi_value Configure(napi_env e, napi_callback_info info) {
         auto array = Field(e, object, "eventIds"); uint32_t length; Check(napi_get_array_length(e, array, &length));
         for (uint32_t i = 0; i < length; ++i) { napi_value item; int32_t id; Check(napi_get_element(e, array, i, &item)); Check(napi_get_value_int32(e, item, &id)); value.eventIds.push_back(id); }
     }
+    if (Has(e, object, "clientMessages")) {
+        auto array = Field(e, object, "clientMessages"); uint32_t length; Check(napi_get_array_length(e, array, &length));
+        for (uint32_t i = 0; i < length; ++i) {
+            napi_value row; uint32_t width; Check(napi_get_element(e, array, i, &row)); Check(napi_get_array_length(e, row, &width));
+            std::vector<std::string> message;
+            for (uint32_t j = 0; j < width; ++j) {
+                napi_value item; size_t size; Check(napi_get_element(e, row, j, &item));
+                Check(napi_get_value_string_utf8(e, item, nullptr, 0, &size));
+                std::string text(size + 1, '\0'); Check(napi_get_value_string_utf8(e, item, text.data(), text.size(), &size));
+                text.resize(size); message.push_back(std::move(text));
+            }
+            value.clientMessages.push_back(std::move(message));
+        }
+    }
     if (Has(e, object, "version")) Check(napi_get_value_uint32(e, Field(e, object, "version"), &value.version));
     auto flag = [&](const char *key, bool &target) { if (Has(e, object, key)) Check(napi_get_value_bool(e, Field(e, object, key), &target)); };
     flag("failInitialize", value.failInitialize); flag("failInitializeOnce", value.failInitializeOnce);
     flag("failProperty", value.failProperty); flag("repeatTrackId", value.repeatTrackId);
     flag("failSeekCommand", value.failSeekCommand);
     flag("subtitleFontAvailable", value.subtitleFontAvailable); flag("subtitleTracks", value.subtitleTracks);
+    flag("nullMessageData", value.nullMessageData); flag("nullMessageArgs", value.nullMessageArgs);
+    flag("pauseAfterEventDrain", value.pauseAfterEventDrain);
     auto text = [&](const char *key, std::string &target) {
         if (!Has(e, object, key)) return;
         size_t length; auto field = Field(e, object, key); Check(napi_get_value_string_utf8(e, field, nullptr, 0, &length));

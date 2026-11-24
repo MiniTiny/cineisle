@@ -132,7 +132,7 @@ int mpv_get_property(mpv_handle *handle, const char *name, mpv_format format, vo
     } else std::abort();
     return 0;
 }
-mpv_event *mpv_wait_event(mpv_handle *, double) {
+mpv_event *mpv_wait_event(mpv_handle *handle, double) {
     std::lock_guard<std::mutex> lock(mutex); ++inspection.eventCalls;
     static thread_local mpv_event event; event = {};
     if (!config.eventIds.empty()) { event.event_id = mpv_event_id(config.eventIds.front()); config.eventIds.erase(config.eventIds.begin()); }
@@ -140,7 +140,25 @@ mpv_event *mpv_wait_event(mpv_handle *, double) {
         event.event_id = config.events > 0 ? MPV_EVENT_FILE_LOADED : MPV_EVENT_NONE;
         if (config.events > 0) --config.events;
     }
+    if (event.event_id == MPV_EVENT_CLIENT_MESSAGE && !config.nullMessageData) {
+        static thread_local std::vector<std::string> strings;
+        static thread_local std::vector<const char *> pointers;
+        static thread_local mpv_event_client_message message;
+        strings = config.clientMessages.empty() ? std::vector<std::string>{} : config.clientMessages.front();
+        if (!config.clientMessages.empty()) config.clientMessages.erase(config.clientMessages.begin());
+        pointers.clear();
+        for (size_t i = 0; i < strings.size(); ++i) pointers.push_back(int(i) == config.nullMessageArgument ? nullptr : strings[i].c_str());
+        message.num_args = int(strings.size()); message.args = config.nullMessageArgs ? nullptr : pointers.data();
+        event.data = &message;
+    }
     inspection.deliveredEvents.push_back(int(event.event_id));
+    if (event.event_id == MPV_EVENT_NONE && config.pauseAfterEventDrain) {
+        // The renderer pauses immediately after this drain returned no event.
+        // Its private identity is available only to the next drain.
+        config.pauseAfterEventDrain = false; handle->paused = true;
+        config.eventIds.push_back(MPV_EVENT_CLIENT_MESSAGE);
+        config.clientMessages.push_back({"cineisle-audio-interrupt", "pause", "force"});
+    }
     return &event;
 }
 void mpv_free_node_contents(mpv_node *node) { Free(*node); }

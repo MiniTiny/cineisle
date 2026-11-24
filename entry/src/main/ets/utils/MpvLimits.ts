@@ -3,4 +3,6 @@
 export class MpvBridgeLimits {
   static readonly minPlatformApi: number = 15;
   static readonly maxSurfaceDimensionPx: number = 8192;
+  // Mirrors the native event-drain budget in MpvLimits.h.
+  static readonly maxEventsPerSnapshot: number = 128;
 }

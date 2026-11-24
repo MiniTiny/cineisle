@@ -181,7 +181,7 @@ struct Player {
       reportError: (failed: boolean) => { if (this.alive) { this.reportMessage = failed ? text('progress_not_saved') : ''; } },
       complete: () => { this.completed(); },
       beforePlay: async () => { if (!this.alive || this.ownerClient !== AppService.client || !AppLock.permit()) { return false; } return this.system ? this.system.permitPlay() : this.visible; },
-      interrupted: () => { this.cancelGesture(); this.system?.pause(); }
+          interrupted: () => { this.cancelGesture(); this.system?.interrupted(); }
     }, () => AppService.playbackPreferences.snapshot(), () => PlaybackEngines.create(EnginePreferences.requireChoice(), getContext(this) as common.UIAbilityContext));
     this.connectSystem(); this.restoreIntro(); this.restoreTrickplay();
   }

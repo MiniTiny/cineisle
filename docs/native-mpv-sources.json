@@ -318,7 +318,7 @@
     {
       "component": "mpv",
       "path": "native/mpv/ohaudio-focus-loss.patch",
-      "sha256": "ede1dca7006d9acdfd7300a2873106ce8819743109e2b4cf6ea774024c8f65a7"
+      "sha256": "7c5a42e015b65523440ee8e894e11f55105f235d4f5d2f2668223e73bef010fa"
     },
     {
       "component": "mpv",

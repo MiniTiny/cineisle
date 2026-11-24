@@ -187,7 +187,11 @@ export class SystemPlayback {
     this.latest = status;
     if (changed && status.state === 'playing') { this.playIntent = true; }
     if (changed && (status.state === 'paused' || status.state === 'error' || status.state === 'released')) {
-      this.playIntent = false; ++this.commandRevision; this.setTask(false);
+      this.playIntent = false;
+      // A paused observation can acknowledge an older shared PAUSE while a
+      // newer explicit play is waiting. Only commands revoke command ownership.
+      if (status.state !== 'paused') { ++this.commandRevision; }
+      this.setTask(false);
     }
     if (this.pip && this.pipActive) {
       try {
@@ -272,19 +276,38 @@ export class SystemPlayback {
   }
 
   async play(): Promise<void> {
-    if (!await this.permitPlay()) { return; }
+    const request = this.commandRevision;
+    if (!await this.permitPlay() || request !== this.commandRevision) { return; }
+    const revision = ++this.commandRevision;
     this.playIntent = true;
-    if (!await this.controller.play()) { await this.setTask(false); }
-    this.sync(true);
+    const playing = await this.controller.play();
+    if (this.disposed || revision !== this.commandRevision) { return; }
+    if (!playing) { await this.setTask(false); }
+    if (!this.disposed && revision === this.commandRevision) { this.sync(true); }
+  }
+
+  interrupted(): void {
+    if (this.disposed) { return; }
+    // The real BEGIN notification revokes older commands awaiting permission.
+    // A later paused-state acknowledgement alone cannot revoke a newer play.
+    ++this.commandRevision;
+    this.sync(true); this.playIntent = false;
+    this.setAutoStart(false); this.autoWait?.();
+    if (this.controller.snapshot().state !== 'playing' && this.taskWanted) { this.setTask(false); }
   }
 
   async pause(): Promise<void> {
     if (this.disposed) { return; }
-    ++this.commandRevision; this.playIntent = false;
+    const revision = ++this.commandRevision; this.playIntent = false;
     this.setAutoStart(false);
     this.autoWait?.();
-    if (!await this.controller.pausePlayback()) { await this.stop(); return; }
-    await this.setTask(false); this.sync(true);
+    const paused = await this.controller.pausePlayback();
+    // A newer approved play owns its background lease. An old pause finishing
+    // later must neither stop that player nor revoke the newly acquired task.
+    if (this.disposed || revision !== this.commandRevision) { return; }
+    if (!paused) { await this.stop(); return; }
+    await this.setTask(false);
+    if (!this.disposed && revision === this.commandRevision) { this.sync(true); }
   }
 
   private skip(amount: number): void {
