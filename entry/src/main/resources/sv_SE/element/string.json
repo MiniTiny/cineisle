@@ -936,7 +936,7 @@
     },
     {
       "name": "download_failed",
-      "value": "Behöver åtgärdas"
+      "value": "Åtgärd"
     },
     {
       "name": "stop_download",
