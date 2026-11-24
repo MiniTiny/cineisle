@@ -391,8 +391,13 @@ struct Player {
   }
 
   private clock(ms: number): string {
-    const seconds = Math.max(0, Math.floor(ms / 1000));
-    return `${Math.floor(seconds / 60)}:${(seconds % 60).toString().padStart(2, '0')}`;
+    // Fixed Media3 1.2.1 rounds the displayed second; playback/seek values stay in milliseconds.
+    const seconds = Math.round(Math.max(0, ms) / 1000);
+    if (!Number.isSafeInteger(seconds)) { return '00:00'; }
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor(seconds / 60) % 60;
+    const minuteSecond = `${minutes.toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}`;
+    return hours > 0 ? `${hours}:${minuteSecond}` : minuteSecond;
   }
 
   private canGesture(): boolean {
