@@ -569,6 +569,15 @@ export class PlaybackController {
     this.hide(false);
   }
   show(): void { this.hidden = false; this.syncStyled(); }
+  currentPosition(): number {
+    // A pending seek owns its requested position until the native acknowledgement.
+    if (this.seeking || !this.player) { return this.position; }
+    try {
+      const position = this.player.currentTime;
+      return Number.isFinite(position) && position >= 0 ? position : this.position;
+    } catch (e) { return this.position; }
+  }
+
   seek(position: number): void {
     if (!Number.isFinite(position) || !this.player || !['prepared', 'playing', 'paused', 'completed'].includes(this.player.state)) { return; }
     const priorSeeking = this.seeking;

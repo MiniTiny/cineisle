@@ -359,18 +359,42 @@ struct Player {
     const system = this.system;
     if (request && (!system || !system.ownsQueueRequest(request))) { return; }
     // Touch lock does not block automation or an owned media-session request.
-    if (this.busy || !this.alive || (this.controlsLocked && !automatic && !request) || this.locked || !AppLock.permit()) { return; }
+    if (this.busy || !this.alive || (this.controlsLocked && !automatic && !request?.fromSession) || this.locked || !AppLock.permit()) { return; }
     this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.saveOffline(); this.busy = true; this.message = ''; this.showControls(); const transition = ++this.loadRevision; const client = AppService.client;
+    const permitted = (): boolean => {
+      const owned = request ? system === this.system && system?.ownsQueueRequest(request) === true : this.system?.canAutoAdvance === true;
+      return this.alive && !this.locked && AppLock.permit() && (!this.controlsLocked || automatic || request?.fromSession === true) &&
+        client === AppService.client && transition === this.loadRevision && owned && (this.visible || this.system?.canContinue === true) &&
+        (!automatic || (this.autoNextReady && this.autoNext));
+    };
     try {
+      if (previous && request?.restartCurrent) {
+        if (permitted()) {
+          system?.restartPrevious(request);
+        }
+        return;
+      }
       const route = previous ? await AppService.previousPlayback(this.route) : await AppService.nextPlayback(this.route);
-      const permitted = request ? system === this.system && system?.ownsQueueRequest(request) === true : this.system?.canAutoAdvance === true;
-      if (!this.alive || this.locked || !AppLock.permit() || (this.controlsLocked && !automatic && !request) || client !== AppService.client || transition !== this.loadRevision || !permitted || (!this.visible && !this.system?.canContinue) || (automatic && (!this.autoNextReady || !this.autoNext))) {
+      if (!permitted()) {
         if (automatic) { await this.system?.queueEnded(); } return;
       }
-      if (!route) { this.message = text(previous ? 'queue_first_episode' : 'queue_finished'); if (automatic) { await this.system?.queueEnded(); } return; }
+      if (!route) {
+        if (previous && request) {
+          system?.restartPrevious(request);
+        } else {
+          this.message = text(previous ? 'queue_first_episode' : 'queue_finished');
+        }
+        if (automatic) { await this.system?.queueEnded(); }
+        return;
+      }
       this.route = route; this.finished = false; this.reportMessage = '';
       await this.controller?.open(route, this.surfaceId, 0, request?.paused ?? false);
-    } catch (e) { if (this.alive && client === AppService.client && transition === this.loadRevision) { this.message = text(previous ? 'previous_episode_failed' : 'next_episode_failed'); if (automatic) { await this.system?.queueEnded(); } } }
+    } catch (e) {
+      if (this.alive && client === AppService.client && transition === this.loadRevision && (!request || permitted())) {
+        this.message = text(previous ? 'previous_episode_failed' : 'next_episode_failed');
+        if (automatic) { await this.system?.queueEnded(); }
+      }
+    }
     finally { if (this.alive && transition === this.loadRevision) { this.busy = false; this.showControls(); this.restoreIntro(); this.restoreTrickplay(); } }
   }
 

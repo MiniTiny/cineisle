@@ -17,7 +17,7 @@ import { PiPSubtitleController } from '../components/PiPSubtitle';
 import { StyledSubtitleFrame } from '../utils/StyledSubtitle';
 
 export interface SystemPlayerState { ready: boolean; backgroundEnabled: boolean; pipSupported: boolean; pipActive: boolean }
-export interface SystemQueueRequest { readonly paused: boolean; readonly revision: number }
+export interface SystemQueueRequest { readonly paused: boolean; readonly revision: number; readonly fromSession: boolean; readonly restartCurrent: boolean }
 export interface SystemPlayerView {
   changed: (state: SystemPlayerState) => void;
   error: (message: string) => void;
@@ -34,6 +34,8 @@ export class SystemPlayback {
   private static readonly autoPiPRetryMs: number = 30000;
   private static readonly pipStopConfirmationMs: number = 3000;
   private static readonly defaultSkipMs: number = 15000;
+  // Fixed Media3 1.2.1 generic previous command restarts after three seconds.
+  private static readonly previousRestartThresholdMs: number = 3000;
   static current: SystemPlayback | undefined = undefined;
   private static sessionHandoff: Promise<void> = Promise.resolve();
   private autoPiP: () => boolean;
@@ -323,11 +325,20 @@ export class SystemPlayback {
   ownsQueueRequest(request: SystemQueueRequest): boolean {
     return !this.disposed && this.queueRequest === request && request.revision === this.commandRevision && request.paused === !this.playIntent;
   }
+  restartPrevious(request: SystemQueueRequest): void {
+    // The page has checked its route ownership and still owns the busy transition.
+    if (!this.ownsQueueRequest(request) || !AppLock.permit()) { return; }
+    this.controller.seek(0);
+    this.sync(true);
+  }
   private async navigate(previous: boolean, fromSession: boolean = false): Promise<void> {
     if (this.disposed || !AppLock.permit() || this.view.canNavigate?.(fromSession) === false || (previous && !this.view.previous)) { return; }
     const revision = this.commandRevision;
-    // Only registered session commands carry an owned intent; touch navigation keeps its existing policy.
-    const request: SystemQueueRequest | undefined = fromSession ? { paused: !this.playIntent, revision: revision } : undefined;
+    // Previous commands capture both entry-point permission and playhead policy at dispatch.
+    const request: SystemQueueRequest | undefined = fromSession || previous ? {
+      paused: !this.playIntent, revision: revision, fromSession: fromSession,
+      restartCurrent: previous && this.controller.currentPosition() > SystemPlayback.previousRestartThresholdMs
+    } : undefined;
     if (request) { this.queueRequest = request; }
     try {
       await this.initialize();
