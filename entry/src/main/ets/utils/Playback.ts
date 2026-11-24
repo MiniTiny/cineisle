@@ -67,9 +67,9 @@ function assTime(value: string): number {
 }
 
 function cueTime(value: string): number {
-  const match = /^(?:(\d+):)?(\d{1,2}):(\d{1,2})(?:,(\d{1,3})|\.(\d{3}))?$/.exec(value.trim());
-  if (!match || Number(match[2]) > 59 || Number(match[3]) > 59) { return -1; }
-  // SubRip's optional comma field is a millisecond count, not a decimal fraction.
+  const match = /^(?:(\d+):)?(\d+):(\d+)(?:,(\d+)|\.(\d{3}))?$/.exec(value.trim());
+  if (!match) { return -1; }
+  // SubRip fields accumulate; its comma field counts milliseconds, not decimal fractions.
   const time = ((Number(match[1] ?? '0') * 60 + Number(match[2])) * 60 + Number(match[3])) * 1000 + Number(match[4] ?? match[5] ?? '0');
   return Number.isSafeInteger(time) ? time : -1;
 }

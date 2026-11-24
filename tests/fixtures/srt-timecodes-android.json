@@ -1,0 +1,175 @@
+{
+  "schema": 1,
+  "basis": {
+    "fixedAndroid": "225fba7cb5ad68865986a96e4b62d883c1d987a0",
+    "media3": "1.2.1",
+    "androidApi": 34,
+    "matrixSha256": "450a9dfd938345d4577c9f0eecf53ef4c05af9b1140bfbac6a28eb1523e02a56",
+    "extractorJarSha256": "8e53752d6bc8e3f282bb233ff3aedccf0c877772d5f99e3cb711b73980300785",
+    "scope": "Actual fixed-version SubripParser binary on Android; two explicit existing-Harmony policy boundaries are labelled separately"
+  },
+  "cases": [
+    {
+      "id": "normal",
+      "srt": "1\n01:30:02,003 --> 01:30:03,004\nTIMECODE normal\n\n",
+      "expected": [
+        {
+          "start": 5402003,
+          "end": 5403004,
+          "text": "TIMECODE normal"
+        }
+      ],
+      "policy": "fixed Media3 safe timestamp result"
+    },
+    {
+      "id": "cumulative-minutes",
+      "srt": "1\n90:02,003 --> 90:03,004\nTIMECODE cumulative-minutes\n\n",
+      "expected": [
+        {
+          "start": 5402003,
+          "end": 5403004,
+          "text": "TIMECODE cumulative-minutes"
+        }
+      ],
+      "policy": "fixed Media3 safe timestamp result"
+    },
+    {
+      "id": "hours-and-overflow-minutes",
+      "srt": "1\n01:90:02,003 --> 01:90:03,004\nTIMECODE hours-and-overflow-minutes\n\n",
+      "expected": [
+        {
+          "start": 9002003,
+          "end": 9003004,
+          "text": "TIMECODE hours-and-overflow-minutes"
+        }
+      ],
+      "policy": "fixed Media3 safe timestamp result"
+    },
+    {
+      "id": "overflow-seconds",
+      "srt": "1\n00:01:90,003 --> 00:01:91,004\nTIMECODE overflow-seconds\n\n",
+      "expected": [
+        {
+          "start": 150003,
+          "end": 151004,
+          "text": "TIMECODE overflow-seconds"
+        }
+      ],
+      "policy": "fixed Media3 safe timestamp result"
+    },
+    {
+      "id": "three-digit-minutes",
+      "srt": "1\n123:00,000 --> 123:01,000\nTIMECODE three-digit-minutes\n\n",
+      "expected": [
+        {
+          "start": 7380000,
+          "end": 7381000,
+          "text": "TIMECODE three-digit-minutes"
+        }
+      ],
+      "policy": "fixed Media3 safe timestamp result"
+    },
+    {
+      "id": "three-digit-seconds",
+      "srt": "1\n00:00:123,456 --> 00:00:124,456\nTIMECODE three-digit-seconds\n\n",
+      "expected": [
+        {
+          "start": 123456,
+          "end": 124456,
+          "text": "TIMECODE three-digit-seconds"
+        }
+      ],
+      "policy": "fixed Media3 safe timestamp result"
+    },
+    {
+      "id": "four-digit-millis",
+      "srt": "1\n00:00:01,1234 --> 00:00:02,1234\nTIMECODE four-digit-millis\n\n",
+      "expected": [
+        {
+          "start": 2234,
+          "end": 3234,
+          "text": "TIMECODE four-digit-millis"
+        }
+      ],
+      "policy": "fixed Media3 safe timestamp result"
+    },
+    {
+      "id": "padded-millis",
+      "srt": "1\n00:00:01,00001 --> 00:00:02,00001\nTIMECODE padded-millis\n\n",
+      "expected": [
+        {
+          "start": 1001,
+          "end": 2001,
+          "text": "TIMECODE padded-millis"
+        }
+      ],
+      "policy": "fixed Media3 safe timestamp result"
+    },
+    {
+      "id": "padded-components",
+      "srt": "1\n000:000:001,000 --> 000:000:002,000\nTIMECODE padded-components\n\n",
+      "expected": [
+        {
+          "start": 1000,
+          "end": 2000,
+          "text": "TIMECODE padded-components"
+        }
+      ],
+      "policy": "fixed Media3 safe timestamp result"
+    },
+    {
+      "id": "no-millis",
+      "srt": "1\n00:00:01 --> 00:00:02\nTIMECODE no-millis\n\n",
+      "expected": [
+        {
+          "start": 1000,
+          "end": 2000,
+          "text": "TIMECODE no-millis"
+        }
+      ],
+      "policy": "fixed Media3 safe timestamp result"
+    },
+    {
+      "id": "single-millis",
+      "srt": "1\n00:70:00,1 --> 00:70:01,2\nTIMECODE single-millis\n\n",
+      "expected": [
+        {
+          "start": 4200001,
+          "end": 4201002,
+          "text": "TIMECODE single-millis"
+        }
+      ],
+      "policy": "fixed Media3 safe timestamp result"
+    },
+    {
+      "id": "comma-empty",
+      "srt": "1\n00:00:01, --> 00:00:02,\nTIMECODE comma-empty\n\n",
+      "expected": [],
+      "policy": "fixed Media3 safe timestamp result"
+    },
+    {
+      "id": "dot-existing-extension",
+      "srt": "1\n00:00:01.123 --> 00:00:02.123\nTIMECODE dot-existing-extension\n\n",
+      "expected": [
+        {
+          "start": 1123,
+          "end": 2123,
+          "text": "TIMECODE dot-existing-extension"
+        }
+      ],
+      "policy": "retain existing Harmony three-digit dot extension"
+    },
+    {
+      "id": "negative-rejected",
+      "srt": "1\n-01:00:00,000 --> 01:00:02,000\nTIMECODE negative-rejected\n\n",
+      "expected": [],
+      "policy": "fixed Media3 safe timestamp result"
+    },
+    {
+      "id": "unsafe-number",
+      "srt": "1\n999999999999999999:00:00,000 --> 999999999999999999:00:01,000\nTIMECODE unsafe-number\n\n",
+      "expected": [],
+      "policy": "retain Harmony safe integer rejection; Android long overflow is not adopted"
+    }
+  ]
+}
