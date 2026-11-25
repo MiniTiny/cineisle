@@ -780,6 +780,7 @@ struct Player {
         PlayerChoice({ label: $r('app.string.audio_track'), icon: $r('app.media.player_audio'),
             choices: [{ value: text('audio_off') }, ...this.audio.map((track: TrackChoice): SelectOption => ({ value: track.label }))],
             selected: this.audio.findIndex((track: TrackChoice) => track.key === this.audioKey) + 1,
+            detail: this.audio.find((track: TrackChoice) => track.key === this.audioKey)?.label ?? '',
             available: !this.busy && !this.settingsBusy, onSelect: (index: number) => { this.track(index === 0 ? '' : this.audio[index - 1].key, true); } })
       } else {
         BrandHeading({ label: $r('app.string.audio_track'), icon: $r('app.media.player_audio') })
@@ -788,6 +789,7 @@ struct Player {
       PlayerChoice({ label: $r('app.string.subtitle_track'), icon: $r('app.media.player_subtitle'),
         choices: [{ value: text('subtitles_off') }, ...this.subtitles.map((track: TrackChoice): SelectOption => ({ value: track.label }))],
         selected: this.subtitles.findIndex((track: TrackChoice) => track.key === this.subtitleKey) + 1,
+        detail: this.subtitles.find((track: TrackChoice) => track.key === this.subtitleKey)?.label ?? '',
         available: !this.busy && !this.settingsBusy, onSelect: (index: number) => { this.track(index === 0 ? '' : this.subtitles[index - 1].key, false); } })
       Text($r('app.string.subtitle_format_hint')).fontColor(this.palette.muted).fontSize(12).width('100%')
     }.padding(16).width('100%').borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).alignItems(HorizontalAlign.Start)

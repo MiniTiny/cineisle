@@ -12,6 +12,7 @@ import { SubtitleContent, PositionedSubtitle } from '../utils/InlineSubtitle';
 import { displaySubtitleContent } from '../utils/SubtitlePresentation';
 import { StyledSubtitleFrame, StyledSubtitleSession } from '../utils/StyledSubtitle';
 import { text } from '../utils/Strings';
+import { nativeTrackLabel } from './MediaTrackLabels';
 import { JellyfinClient } from './JellyfinClient';
 import { OfflineSubtitles } from './OfflineSubtitles';
 import { PlaybackPreferences, preferredTrack } from '../utils/PlaybackPreferences';
@@ -350,8 +351,7 @@ export class PlaybackController {
         const index = info[media.MediaDescriptionKey.MD_KEY_TRACK_INDEX] as number;
         const type = info[media.MediaDescriptionKey.MD_KEY_TRACK_TYPE] as number;
         if (!Number.isSafeInteger(index) || (type !== media.MediaType.MEDIA_TYPE_AUD && type !== media.MediaType.MEDIA_TYPE_SUBTITLE)) { continue; }
-        const description = (info[media.MediaDescriptionKey.MD_KEY_LANGUAGE] as string) || (info[media.MediaDescriptionKey.MD_KEY_TRACK_NAME] as string) || '';
-        const label = text(type === media.MediaType.MEDIA_TYPE_AUD ? 'audio_track_number' : 'subtitle_track_number', index + 1) + (description ? ` · ${description}` : '');
+        const label = nativeTrackLabel(info, type, index, player.getTrackCodecName?.(index) ?? '');
         const language = info[media.MediaDescriptionKey.MD_KEY_LANGUAGE];
         const track: TrackChoice = { key: `native:${index}`, index: index, type: type, label: label, remote: false,
           language: typeof language === 'string' ? language : '' };

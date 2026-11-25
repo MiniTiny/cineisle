@@ -84,6 +84,13 @@ function rig(api = 26, speedValues = {}, timing) {
 }
 const cases = [];
 function test(name, fn) { cases.push([name, fn]); }
+test('track descriptions preserve native titles,language and codec names without inventing MIME types', async () => {
+  const r = rig();r.value.tracks[0].title='Director commentary';r.value.tracks[0].codec='aac';r.value.tracks[1].codec='hdmv_pgs_subtitle';
+  const p=await r.open(),tracks=await p.getTrackDescription();
+  assert.equal(tracks[0].track_name,'Director commentary');assert.equal(tracks[0].language,'eng');assert.equal(p.getTrackCodecName(0),'aac');
+  assert.equal(p.getTrackCodecName(1),'hdmv_pgs_subtitle');assert.equal(p.getTrackCodecName(99),'');assert.equal(tracks[0].codec_mime,undefined);
+  assert.deepEqual(Array.from(await p.getSelectedTracks()),[0,1]);await p.release();
+});
 test('subtitle-off intent seeds native creation before the first snapshot or frame', async () => {
   const r = rig(), p = await r.Engine.create('/cache');
   await p.setNativeSubtitleVisible(false);
