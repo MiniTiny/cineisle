@@ -12,6 +12,11 @@ export function playbackPercent(item: MediaItem): number {
   return Number.isFinite(duration) && duration > 0 && Number.isFinite(position) ? Math.max(0, Math.min(100, position / duration * 100)) : 0;
 }
 
+export function unplayedCount(item: MediaItem): number {
+  const count = item.UserData?.UnplayedItemCount;
+  return (item.Type === 'Series' || item.Type === 'Season') && Number.isSafeInteger(count) && (count ?? 0) > 0 ? count! : 0;
+}
+
 // Numbered episode names are presentation only; ordering and media identity
 // continue to use the existing series, season, starting index and item ID.
 export function episodeTitle(item: MediaItem, format: (key: string, ...args: Array<string | number>) => string): string {

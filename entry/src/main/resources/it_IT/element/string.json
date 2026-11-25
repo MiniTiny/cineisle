@@ -631,6 +631,7 @@
       "name": "watched_indicator",
       "value": "Visto"
     },
+    {"name": "unplayed_episode_count", "value": "Episodi non visti: %d"},
     {
       "name": "present_year",
       "value": "In corso"

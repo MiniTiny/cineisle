@@ -631,6 +631,7 @@
       "name": "watched_indicator",
       "value": "Гледано"
     },
+    {"name": "unplayed_episode_count", "value": "Негледани епизоди: %d"},
     {
       "name": "present_year",
       "value": "Досега"

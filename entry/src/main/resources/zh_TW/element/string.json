@@ -625,6 +625,7 @@
       "name": "watched_indicator",
       "value": "已觀看"
     },
+    {"name": "unplayed_episode_count", "value": "未觀看集數：%d"},
     {
       "name": "present_year",
       "value": "至今"

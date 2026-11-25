@@ -3,7 +3,7 @@ import { UiPalette } from '../utils/UiPalette';
 import { UiLayout } from '../utils/UiLayout';
 import { MediaItem } from '../model/Models';
 import { CachedImage } from './CachedImage';
-import { episodeTitle, playbackPercent, posterTarget } from '../utils/MediaPresentation';
+import { episodeTitle, playbackPercent, posterTarget, unplayedCount } from '../utils/MediaPresentation';
 import { text } from '../utils/Strings';
 
 @Component
@@ -33,12 +33,21 @@ export struct MediaCard {
         CachedImage({ imageId: posterTarget(this.item, this.wide).id, tag: posterTarget(this.item, this.wide).tag ?? '',
           backdrop: posterTarget(this.item, this.wide).backdrop, pixelWidth: this.wide ? PosterImagePolicy.largeWidthPx : PosterImagePolicy.mediumWidthPx, label: this.item.Name })
           .width('100%').aspectRatio(this.wide ? 16 / 9 : 2 / 3)
-        if (this.item.UserData?.Played) {
+        if (this.item.UserData?.Played || unplayedCount(this.item) > 0) {
           Row() {
+            if (unplayedCount(this.item) > 0) {
+              Text(unplayedCount(this.item).toString()).fontSize(12).fontWeight(FontWeight.Medium)
+                .fontColor(this.palette.onAction).padding({ left: 6, right: 6, top: 3, bottom: 3 })
+                .backgroundColor(this.palette.action).borderRadius(12).maxLines(1)
+                .constraintSize({ maxWidth: '70%' }).textOverflow({ overflow: TextOverflow.Ellipsis })
+                .accessibilityText($r('app.string.unplayed_episode_count', unplayedCount(this.item)))
+            }
             Blank()
-            Image($r('app.media.nav_check_active')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(22).height(22).padding(3).backgroundColor(this.palette.selected).borderRadius(11)
-              .accessibilityText($r('app.string.watched_indicator'))
-          }.width('100%').padding(8).position({ x: 0, y: 0 })
+            if (this.item.UserData?.Played) {
+              Image($r('app.media.nav_check_active')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(22).height(22).padding(3).backgroundColor(this.palette.selected).borderRadius(11)
+                .accessibilityText($r('app.string.watched_indicator'))
+            }
+          }.width('100%').padding(8).position({ x: 0, y: 0 }).hitTestBehavior(HitTestMode.None)
         }
         if (this.wide && playbackPercent(this.item) > 0) {
           Column() {

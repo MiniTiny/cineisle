@@ -631,6 +631,7 @@
       "name": "watched_indicator",
       "value": "Megnézve"
     },
+    {"name": "unplayed_episode_count", "value": "Meg nem nézett epizódok: %d"},
     {
       "name": "present_year",
       "value": "Napjainkig"

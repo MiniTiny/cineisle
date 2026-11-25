@@ -631,6 +631,7 @@
       "name": "watched_indicator",
       "value": "Vu"
     },
+    {"name": "unplayed_episode_count", "value": "Épisodes non vus : %d"},
     {
       "name": "present_year",
       "value": "Aujourd’hui"

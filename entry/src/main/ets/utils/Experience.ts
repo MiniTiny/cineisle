@@ -71,11 +71,24 @@ export function uniqueWorks(items: MediaItem[]): MediaItem[] {
 }
 export function applyPending(items: MediaItem[], pending: PendingEdit[], positions: PendingPosition[] = []): MediaItem[] {
   const edits = new Map<string, PendingEdit[]>();
+  const changedCounts = new Set<string>(), playedSeries = new Set<string>();
   pending.forEach((edit: PendingEdit) => { const values = edits.get(edit.id) ?? []; values.push(edit); edits.set(edit.id, values); });
+  pending.filter((edit: PendingEdit) => edit.field === 'played').forEach((edit: PendingEdit) => {
+    const edited = edit.item ?? items.find((item: MediaItem) => item.Id === edit.id);
+    changedCounts.add(edit.id);
+    if (edited?.SeriesId) { changedCounts.add(edited.SeriesId); }
+    if (edited?.SeasonId) { changedCounts.add(edited.SeasonId); }
+    if (edited?.Type === 'Series') { playedSeries.add(edit.id); }
+  });
   return items.map((item: MediaItem) => {
     const position = positions.find((p: PendingPosition) => p.id === item.Id);
-    if (!edits.has(item.Id) && !position) { return item; }
+    // A partial cache cannot recompute a server aggregate after a played edit.
+    const countUnknown = item.UserData?.UnplayedItemCount != undefined &&
+      (item.Type === 'Series' || item.Type === 'Season') &&
+      (changedCounts.has(item.Id) || (item.Type === 'Season' && playedSeries.has(item.SeriesId ?? '')));
+    if (!edits.has(item.Id) && !position && !countUnknown) { return item; }
     const copy = JSON.parse(JSON.stringify(item)) as MediaItem; copy.UserData = copy.UserData ?? {};
+    if (countUnknown) { copy.UserData.UnplayedItemCount = undefined; }
     if (position) { copy.UserData.PlaybackPositionTicks = position.ticks; copy.UserData.LastPlayedDate = position.item.UserData?.LastPlayedDate; }
     (edits.get(item.Id) ?? []).forEach((edit: PendingEdit) => {
       if (edit.field === 'favorite') { copy.UserData!.IsFavorite = edit.value; } else { copy.UserData!.Played = edit.value; }

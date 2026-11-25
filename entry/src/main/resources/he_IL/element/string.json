@@ -631,6 +631,7 @@
       "name": "watched_indicator",
       "value": "נצפה"
     },
+    {"name": "unplayed_episode_count", "value": "פרקים שלא נצפו: %d"},
     {
       "name": "present_year",
       "value": "כיום"

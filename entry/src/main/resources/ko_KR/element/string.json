@@ -631,6 +631,7 @@
       "name": "watched_indicator",
       "value": "시청함"
     },
+    {"name": "unplayed_episode_count", "value": "시청하지 않은 에피소드: %d"},
     {
       "name": "present_year",
       "value": "현재"
