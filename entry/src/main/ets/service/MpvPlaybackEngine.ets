@@ -119,7 +119,7 @@ export class MpvPlaybackEngine implements PlaybackEngine {
     this.timeout = setTimeout(() => { this.fail(); }, MpvPlaybackEngine.startupTimeoutMs);
     try {
       const handle = await native.create({ api: deviceInfo.sdkApiVersion, source: this.source, surface: this.surface!, fontConfiguration: this.fontConfiguration,
-        hardwareDecoder: this.options.hwdec, videoOutput: this.options.vo });
+          hardwareDecoder: this.options.hwdec, videoOutput: this.options.vo, subtitleVisible: this.wantedSubtitle });
       if (this.released || this.failed) { await native.release(handle); return; }
       this.handle = handle; this.timer = setInterval(() => { this.refresh(); }, MpvPlaybackEngine.snapshotIntervalMs);
       await this.refresh(); await pending;
@@ -318,8 +318,9 @@ export class MpvPlaybackEngine implements PlaybackEngine {
     }
   }
   async setNativeSubtitleVisible(visible: boolean): Promise<void> {
-    if (!this.handle || this.released || this.failed) { throw new Error('mpv_closed'); }
-    this.wantedSubtitle = visible; await this.synchronize();
+    if (this.released || this.failed) { throw new Error('mpv_closed'); }
+    this.wantedSubtitle = visible;
+    if (this.handle) { await this.synchronize(); }
     if (this.released || this.failed) { throw new Error('mpv_closed'); }
   }
   release(): Promise<void> {

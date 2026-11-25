@@ -44,6 +44,16 @@ if (mode.startsWith('api-')) {
     await assert.rejects(n.create({ ...request(), api: 14 }), { message: 'mpv_unavailable' });
     assert.equal(n.inspect().versionCalls, 0); assert.equal(n.inspect().created, 0);
   });
+  for (const subtitleVisible of [false, true]) test('native initial subtitle visibility is applied before initialization: ' + subtitleVisible, async () => {
+    n.configure({ block: 'initialize' }); const opening = observe(n.create({ ...request(), subtitleVisible }));
+    await until(() => n.inspect().options['sub-visibility'] === (subtitleVisible ? 'yes' : 'no'));
+    assert.deepEqual(n.inspect().commands, []); n.unblock(); const result = await opening; assert.equal(result.error, undefined);
+    try { assert.equal(n.inspect().commands[0].name, 'loadfile'); }
+    finally { await n.release(result.value); }
+  });
+  for (const subtitleVisible of [0, 1, 'false', null, undefined, {}, []]) test('native initial subtitle visibility rejects non-boolean ' + JSON.stringify(subtitleVisible), () => {
+    assert.throws(() => n.create({ ...request(), subtitleVisible }), { message: 'mpv_argument_invalid' }); assert.equal(n.inspect().created, 0);
+  });
   test('native audio off sets aid=no and restoring an actual track preserves pause and volume', async () => opened(async handle => {
     n.configure({ trackCount: 2, firstTrackId: 17 });
     await n.command(handle, { type: 'volume', value: .37 });
@@ -121,6 +131,7 @@ if (mode.startsWith('api-')) {
     assert.equal((await n.snapshot(handle)).audioInterrupts.length, count === 129 ? 1 : 0);
   }));
   test('native missing options retain software defaults and actual engine budgets', async () => opened(async handle => {
+    assert.equal(n.inspect().options['sub-visibility'], 'yes');
     assert.equal(n.inspect().options.hwdec, 'no'); assert.equal(n.inspect().options.vo, 'gpu-next');
     assert.equal(n.inspect().options.ao, 'ohaudio'); assert.equal(n.inspect().options['network-timeout'], '15');
     assert.equal(n.inspect().options['demuxer-max-bytes'], '32MiB');

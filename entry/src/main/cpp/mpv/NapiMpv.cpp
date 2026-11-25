@@ -95,7 +95,7 @@ const mpv_node *Field(const mpv_node &value, const char *name) {
     }
     return nullptr;
 }
-struct Request { int api = 0; std::string source, surface, fontConfiguration; std::string hardwareDecoder = "no", videoOutput = "gpu-next"; };
+struct Request { int api = 0; std::string source, surface, fontConfiguration; std::string hardwareDecoder = "no", videoOutput = "gpu-next"; bool subtitleVisible = true; };
 struct Command { std::string type; double value = 0, height = 0; };
 struct Session : std::enable_shared_from_this<Session> {
     Api &api;
@@ -163,6 +163,7 @@ struct Session : std::enable_shared_from_this<Session> {
         Option("ao", "ohaudio"); Option("hwdec", request.hardwareDecoder.c_str());
         Option("hwdec-codecs", "h264,hevc,mpeg4,mpeg2video,vp8,vp9,av1");
         Option("sub-auto", "no"); Option("audio-file-auto", "no");
+        Option("sub-visibility", request.subtitleVisible ? "yes" : "no");
         Option("network-timeout", limits::kNetworkTimeoutSeconds);
         if (!request.fontConfiguration.empty()) {
             Option("sub-fonts-config", request.fontConfiguration.c_str());
@@ -445,6 +446,9 @@ napi_value Create(napi_env e, napi_callback_info info) {
             Require(!work->request.fontConfiguration.empty() && work->request.fontConfiguration.front() == '/', "mpv_argument_invalid");
         }
         bool hasHardware = false, hasVideo = false;
+        bool hasSubtitle = false;
+        Check(napi_has_named_property(e, value, "subtitleVisible", &hasSubtitle));
+        if (hasSubtitle) { Check(napi_get_value_bool(e, Field(e, value, "subtitleVisible"), &work->request.subtitleVisible)); }
         Check(napi_has_named_property(e, value, "hardwareDecoder", &hasHardware));
         Check(napi_has_named_property(e, value, "videoOutput", &hasVideo));
         if (hasHardware) {
