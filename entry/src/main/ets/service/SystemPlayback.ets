@@ -334,25 +334,24 @@ export class SystemPlayback {
   private async navigate(previous: boolean, fromSession: boolean = false): Promise<void> {
     if (this.disposed || !AppLock.permit() || this.view.canNavigate?.(fromSession) === false || (previous && !this.view.previous)) { return; }
     const revision = this.commandRevision;
-    // Previous commands capture both entry-point permission and playhead policy at dispatch.
-    const request: SystemQueueRequest | undefined = fromSession || previous ? {
+    // Explicit navigation keeps its dispatch intent and is revoked by newer commands.
+    const request: SystemQueueRequest = {
       paused: !this.playIntent, revision: revision, fromSession: fromSession,
       restartCurrent: previous && this.controller.currentPosition() > SystemPlayback.previousRestartThresholdMs
-    } : undefined;
-    if (request) { this.queueRequest = request; }
+    };
+    this.queueRequest = request;
     try {
       await this.initialize();
-      if (this.disposed || revision !== this.commandRevision || !AppLock.permit() || this.view.canNavigate?.(fromSession) === false || (request && !this.ownsQueueRequest(request))) { return; }
+      if (this.disposed || revision !== this.commandRevision || !AppLock.permit() || this.view.canNavigate?.(fromSession) === false || !this.ownsQueueRequest(request)) { return; }
       if (this.hidden && !this.canContinue) {
         if ((!this.backgroundEnabled && !this.pipActive) || !await this.setTask(true)) { return; }
       }
       if (this.hidden && !await this.controller.hide(this.canContinue)) { return; }
-      if (!this.disposed && revision === this.commandRevision && AppLock.permit() && this.view.canNavigate?.(fromSession) !== false && (!request || this.ownsQueueRequest(request))) {
-        if (!request) { this.playIntent = true; }
+      if (!this.disposed && revision === this.commandRevision && AppLock.permit() && this.view.canNavigate?.(fromSession) !== false && this.ownsQueueRequest(request)) {
         if (previous) { await this.view.previous?.(request); } else { await this.view.next(request); }
       }
     } finally {
-      if (request && this.queueRequest === request) {
+      if (this.queueRequest === request) {
         // A later explicit play owns its lease; stale paused work must not revoke it.
         if (request.paused && this.ownsQueueRequest(request)) { await this.setTask(false); }
         if (this.queueRequest === request) { this.queueRequest = undefined; }
