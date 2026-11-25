@@ -7,6 +7,7 @@ import UIAbility from '@ohos.app.ability.UIAbility';
 import ConfigurationConstant from '@ohos.app.ability.ConfigurationConstant';
 import window from '@ohos.window';
 import { AppService } from '../service/AppService';
+import { DownloadedMedia } from '../service/DownloadedMedia';
 import { AppLock } from '../service/AppLock';
 import { PendingSync } from '../service/PendingSync';
 import { SystemPlayback } from '../service/SystemPlayback';
@@ -15,6 +16,8 @@ export default class EntryAbility extends UIAbility {
   // Literal StorageLink subscribers are checked against this publisher contract.
   private static readonly fontScaleStateKey: string = 'cineIsleFontScale';
   private static readonly landscapeStateKey: string = 'cineIsleLandscape';
+  private static readonly downloadedIdsStateKey: string = 'cineIsleDownloadedIds';
+  private readonly downloadsChanged: (ids: string[]) => void = (ids: string[]): void => { AppStorage.setOrCreate(EntryAbility.downloadedIdsStateKey, ids); };
 
   private main: window.Window | undefined = undefined;
   onConfigurationUpdated(configuration: Configuration): void {
@@ -23,6 +26,8 @@ export default class EntryAbility extends UIAbility {
     if (configuration?.direction !== undefined) { AppStorage.setOrCreate(EntryAbility.landscapeStateKey, configuration.direction === ConfigurationConstant.Direction.DIRECTION_HORIZONTAL); }
   }
   onWindowStageCreate(stage: window.WindowStage): void {
+    DownloadedMedia.bind(this.downloadsChanged);
+    AppService.refreshDownloadedMedia();
     this.onConfigurationUpdated(this.context.config);
     AppService.closePlayback = async () => { await SystemPlayback.current?.dispose(); await PlaybackWindow.current?.dispose(); };
     stage.loadContent(AppRoutes.index, (error) => {
@@ -48,6 +53,6 @@ export default class EntryAbility extends UIAbility {
     } catch (e) { console.warn('CineIsle window theme unavailable'); }
   }
   onBackground(): void { AppearancePreferences.background(); AppLock.background(); PendingSync.background(); PlaybackWindow.current?.background(); if (AppLock.enabled) { this.main?.setWindowPrivacyMode(true).catch(() => {}); } SystemPlayback.current?.background(); }
-  onForeground(): void { AppearancePreferences.foreground(); LanguagePreferences.systemChanged(); AppLock.foreground(); PendingSync.foreground(); PlaybackWindow.current?.foreground(); this.main?.setWindowPrivacyMode(AppLock.enabled && AppLock.locked).catch(() => {}); SystemPlayback.current?.foreground(); }
-  onDestroy(): void { AppearancePreferences.detach(this.main); PendingSync.background(); AppLock.changed = undefined; PlaybackWindow.current?.dispose(); SystemPlayback.current?.dispose(); }
+  onForeground(): void { AppService.refreshDownloadedMedia(); AppearancePreferences.foreground(); LanguagePreferences.systemChanged(); AppLock.foreground(); PendingSync.foreground(); PlaybackWindow.current?.foreground(); this.main?.setWindowPrivacyMode(AppLock.enabled && AppLock.locked).catch(() => {}); SystemPlayback.current?.foreground(); }
+  onDestroy(): void { DownloadedMedia.unbind(this.downloadsChanged); AppearancePreferences.detach(this.main); PendingSync.background(); AppLock.changed = undefined; PlaybackWindow.current?.dispose(); SystemPlayback.current?.dispose(); }
 }

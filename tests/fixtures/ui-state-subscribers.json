@@ -410,6 +410,11 @@
       "entry/src/main/ets/pages/Settings.ets",
       "paletteStatus",
       "cineIslePaletteStatus"
+    ],
+    [
+      "entry/src/main/ets/components/MediaCard.ets",
+      "downloadedIds",
+      "cineIsleDownloadedIds"
     ]
   ]
 }
