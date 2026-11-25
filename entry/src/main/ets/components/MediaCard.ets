@@ -10,11 +10,16 @@ import { text } from '../utils/Strings';
 export struct MediaCard {
   @StorageLink('cineIslePalette') palette: UiPalette = new UiPalette();
   @StorageLink('cineIsleFontScale') fontScale: number = 1;
+  @StorageLink('cineIsleDownloadedIds') downloadedIds: string[] = [];
   @Prop item: MediaItem;
   @Prop wide: boolean = false;
   onSelect: (item: MediaItem) => void = () => {};
   onPlay: ((item: MediaItem) => void) | undefined = undefined;
   onReason: ((item: MediaItem) => void) | undefined = undefined;
+
+  private downloaded(): boolean {
+    return (this.item.Type === 'Movie' || this.item.Type === 'Episode') && this.downloadedIds.includes(this.item.Id);
+  }
 
   private typeLabel(): Resource {
     switch (this.item.Type) {
@@ -33,8 +38,13 @@ export struct MediaCard {
         CachedImage({ imageId: posterTarget(this.item, this.wide).id, tag: posterTarget(this.item, this.wide).tag ?? '',
           backdrop: posterTarget(this.item, this.wide).backdrop, pixelWidth: this.wide ? PosterImagePolicy.largeWidthPx : PosterImagePolicy.mediumWidthPx, label: this.item.Name })
           .width('100%').aspectRatio(this.wide ? 16 / 9 : 2 / 3)
-        if (this.item.UserData?.Played || unplayedCount(this.item) > 0) {
+        if (this.item.UserData?.Played || unplayedCount(this.item) > 0 || this.downloaded()) {
           Row() {
+            if (this.downloaded()) {
+              Image($r('app.media.detail_download')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined))
+                .width(22).height(22).padding(3).backgroundColor(this.palette.selected).borderRadius(11)
+                .accessibilityText($r('app.string.download_complete'))
+            }
             if (unplayedCount(this.item) > 0) {
               Text(unplayedCount(this.item).toString()).fontSize(12).fontWeight(FontWeight.Medium)
                 .fontColor(this.palette.onAction).padding({ left: 6, right: 6, top: 3, bottom: 3 })
