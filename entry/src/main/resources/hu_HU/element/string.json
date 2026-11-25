@@ -387,6 +387,10 @@
       "value": "Hangsáv"
     },
     {
+      "name": "audio_off",
+      "value": "Hang kikapcsolva"
+    },
+    {
       "name": "subtitle_track",
       "value": "Feliratok"
     },

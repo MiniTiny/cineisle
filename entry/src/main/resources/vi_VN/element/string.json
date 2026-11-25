@@ -387,6 +387,10 @@
       "value": "Rãnh âm thanh"
     },
     {
+      "name": "audio_off",
+      "value": "Tắt âm thanh"
+    },
+    {
       "name": "subtitle_track",
       "value": "Phụ đề"
     },

@@ -72,6 +72,9 @@ export class PlaybackController {
   private audio: TrackChoice[] = [];
   private subtitles: TrackChoice[] = [];
   private audioKey: string = '';
+  private audioDisabled: boolean = false;
+  private audioOffRequested: boolean = false;
+  private audioOutputMayBeOff: boolean = false;
   private subtitleKey: string = '';
   private cues: SubtitleCue[] = [];
   private styled: StyledSubtitleSession | undefined;
@@ -133,6 +136,7 @@ export class PlaybackController {
   async close(finalize: boolean = true): Promise<void> {
     this.requestPlayback(false);
     this.interruptionPause = undefined;
+    if (finalize) { this.audioDisabled = false; this.audioOffRequested = false; }
     const status = this.snapshot();
     if (status.checkpoint === undefined && this.finalCheckpoint !== undefined) { status.checkpoint = this.finalCheckpoint; status.duration = this.finalDuration; }
     this.closed = true;
@@ -146,6 +150,7 @@ export class PlaybackController {
   private async releasePlayer(): Promise<void> {
     this.stopReport(); ++this.generation; ++this.selection; ++this.audioSelection; ++this.preferenceRevision;
     this.audioOperations = Promise.resolve(); this.pendingAudio = 0;
+    this.audioOutputMayBeOff = false;
     const player = this.player; const file = this.file;
     this.player = undefined; this.file = undefined; this.preparation = undefined;
     this.closeStyled();
@@ -360,6 +365,17 @@ export class PlaybackController {
           }
         }
       }
+      if (this.audioOffRequested && this.audio.length > 0) {
+        // A replacement engine confirms the latest session intent itself; an
+        // obsolete engine's pending result is never its confirmation.
+        // In particular, first-frame preparation may have restored native mute.
+        this.audioOutputMayBeOff = true;
+        await player.selectAudioTrack(undefined);
+        if (!this.active(player, generation)) { return; }
+        this.audioDisabled = true; this.audioKey = '';
+      } else if (!this.audioOffRequested) {
+        this.audioDisabled = false;
+      }
       this.emitTracks(); this.view.time(0, player.duration);
       await this.applyPreferences(this.preferences(), false);
       if (!this.active(player, generation)) { return; }
@@ -429,15 +445,41 @@ export class PlaybackController {
   setStyledSubtitleVisible(visible: boolean): void { this.styledVisible = visible; this.syncStyled(); }
 
   async selectAudio(key: string): Promise<void> {
-    const player = this.player; const generation = this.generation; const revision = ++this.audioSelection;
+    const player = this.player; const generation = this.generation;
     const track = this.audio.find((track: TrackChoice) => track.key === key);
-    if (!player || !track) { return; }
+    if (!player || (key !== '' && !track) || (key === '' && this.audio.length === 0)) { return; }
+    const revision = ++this.audioSelection;
+    this.audioOffRequested = key === '';
     ++this.pendingAudio;
     const selecting = this.audioOperations.then(async () => {
       if (!this.active(player, generation) || revision !== this.audioSelection) { return; }
-      try { await player.selectTrack(track.index);
-        if (this.active(player, generation) && revision === this.audioSelection) { this.audioKey = key; this.emitTracks(); }
-      } catch (e) { if (this.active(player, generation) && revision === this.audioSelection) { this.view.error(text('track_switch_failed')); } }
+      try {
+        if (!track) { this.audioOutputMayBeOff = true; }
+        await player.selectAudioTrack(track?.index);
+        if (!this.active(player, generation)) { return; }
+        this.audioOutputMayBeOff = key === '';
+        if (revision === this.audioSelection) {
+          this.audioDisabled = key === ''; this.audioKey = key; this.emitTracks();
+        }
+      } catch (e) {
+        if (!this.active(player, generation) || revision !== this.audioSelection) { return; }
+        // Preserve ordinary track-switch failure behavior. Compensation is
+        // required when an off operation could have changed output ownership.
+        if (this.audioOutputMayBeOff || this.audioDisabled) {
+          try {
+            const previous = this.audio.find((choice: TrackChoice) => choice.key === this.audioKey);
+            if (!this.audioDisabled && !previous) { throw new Error('audio_track_invalid'); }
+            await player.selectAudioTrack(this.audioDisabled ? undefined : previous?.index);
+            if (this.active(player, generation)) { this.audioOutputMayBeOff = this.audioDisabled; }
+          } catch (restore) {
+            if (this.active(player, generation) && revision === this.audioSelection) { this.fail(generation, 'track_switch_failed'); }
+            return;
+          }
+        }
+        if (this.active(player, generation) && revision === this.audioSelection) {
+          this.audioOffRequested = this.audioDisabled; this.view.error(text('track_switch_failed'));
+        }
+      }
     });
     this.audioOperations = selecting;
     try { await selecting; } finally { if (generation === this.generation) { --this.pendingAudio; } }
@@ -449,7 +491,9 @@ export class PlaybackController {
     const subtitleRevision = ++this.selection;
     if (!player) { return; }
     const audioKey = preferredTrack(this.audio, preferences.audioLanguage, this.audioKey);
-    if ((audioKey && audioKey !== this.audioKey) || this.pendingAudio > 0) { await this.selectAudio(audioKey ?? this.audioKey); }
+    if (!this.audioDisabled && !this.audioOffRequested && ((audioKey && audioKey !== this.audioKey) || this.pendingAudio > 0)) {
+      await this.selectAudio(audioKey ?? this.audioKey);
+    }
     if (!this.active(player, generation) || revision !== this.preferenceRevision || subtitleRevision !== this.selection) { return; }
     const subtitleKey = preferences.subtitlesOff ? '' : preferredTrack(this.subtitles, preferences.subtitleLanguage, this.subtitleKey);
     if (subtitleKey !== undefined && subtitleKey !== this.subtitleKey) {

@@ -387,6 +387,10 @@
       "value": "오디오 트랙"
     },
     {
+      "name": "audio_off",
+      "value": "오디오 끄기"
+    },
+    {
       "name": "subtitle_track",
       "value": "자막"
     },

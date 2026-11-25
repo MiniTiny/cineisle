@@ -35,6 +35,7 @@ function rig(api = 26, speedValues = {}, timing) {
       if (command.type === 'seek') { value.seekRevision++; value.seeking = true; value.ended = false; value.position = command.value; }
       if (command.type === 'surface-size') { value.surfaceWidth = command.value; value.surfaceHeight = command.height; }
       if (command.type === 'audio' || command.type === 'subtitle') value.tracks.forEach(t => { if (t.kind === (command.type === 'audio' ? 'audio' : 'sub')) t.selected = t.index === command.value; });
+      if (command.type === 'audio-off') value.tracks.forEach(t => { if (t.kind === 'audio') t.selected = false; });
     },
     async release(h) { assert.equal(h, handle); calls.push(['release']); }
   };
@@ -83,6 +84,23 @@ function rig(api = 26, speedValues = {}, timing) {
 }
 const cases = [];
 function test(name, fn) { cases.push([name, fn]); }
+test('audio off requests real track disable and restores only a valid audio track', async () => {
+  const r = rig(), p = await r.open(); const before = p.state;
+  p.setVolume(.37); await p.selectAudioTrack(undefined);
+  assert.ok(r.calls.some(c => c[0] === 'audio-off' && c[1] === 1));
+  assert.deepEqual(Array.from(await p.getSelectedTracks()), [1]); assert.equal(p.state, before);
+  await p.selectAudioTrack(0); assert.deepEqual(Array.from(await p.getSelectedTracks()), [0, 1]);
+  assert.ok(!r.calls.some(c => c[0] === 'volume' && c[1] === 0)); await p.release();
+});
+for (const index of [-1, .5, NaN, Infinity, null, '0', 1, 999]) test('audio selection rejects invalid/non-audio index ' + index, async () => {
+  const r = rig(), p = await r.open(), before = r.calls.length;
+  await assert.rejects(p.selectAudioTrack(index), /audio_track_invalid/);
+  assert.ok(!r.calls.slice(before).some(c => c[0] === 'audio' || c[0] === 'audio-off')); await p.release();
+});
+test('released audio off cannot reach the MPV bridge', async () => {
+  const r = rig(), p = await r.open(); await p.release(); const before = r.calls.length;
+  await assert.rejects(p.selectAudioTrack(undefined), /mpv_closed/); assert.equal(r.calls.length, before);
+});
 test('API12 rejects the optional engine without touching native capability or create', async () => {
   const r = rig(12); assert.equal(await r.Engine.available(), false); await assert.rejects(r.Engine.create('/cache'), /mpv_unavailable/); assert.deepEqual(r.calls, []);
 });

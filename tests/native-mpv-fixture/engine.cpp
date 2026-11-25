@@ -7,7 +7,7 @@
 #include <mutex>
 #include <stdexcept>
 
-struct mpv_handle { bool paused = true; double speed = 1, volume = 100; };
+struct mpv_handle { bool paused = true, audioOff = false; int64_t audioId = -1; double speed = 1, volume = 100; };
 namespace {
 std::mutex mutex;
 std::condition_variable wake;
@@ -24,7 +24,7 @@ char *Copy(const std::string &s) {
     auto *out = new char[s.size() + 1]; std::memcpy(out, s.c_str(), s.size() + 1); return out;
 }
 void Text(mpv_node &out, const std::string &s) { out.format = MPV_FORMAT_STRING; out.u.string = Copy(s); }
-void Tracks(mpv_node &out) {
+void Tracks(mpv_handle *handle, mpv_node &out) {
     out.format = MPV_FORMAT_NODE_ARRAY;
     out.u.list = new mpv_node_list{config.trackCount, new mpv_node[config.trackCount > 0 ? config.trackCount : 0]{}, nullptr};
     for (int i = 0; i < config.trackCount; ++i) {
@@ -34,7 +34,9 @@ void Tracks(mpv_node &out) {
         for (int k = 0; k < 6; ++k) list->keys[k] = Copy(keys[k]);
         Text(list->values[0], config.subtitleTracks ? "sub" : "audio"); list->values[1].format = MPV_FORMAT_INT64; list->values[1].u.int64 = config.firstTrackId + (config.repeatTrackId ? 0 : i);
         Text(list->values[2], config.language); Text(list->values[3], config.title); Text(list->values[4], config.codec);
-        list->values[5].format = MPV_FORMAT_FLAG; list->values[5].u.flag = i == 0;
+        list->values[5].format = MPV_FORMAT_FLAG;
+        list->values[5].u.flag = config.subtitleTracks ? i == 0 : !handle->audioOff &&
+            (handle->audioId < 0 ? i == 0 : list->values[1].u.int64 == handle->audioId);
     }
 }
 void Free(mpv_node &value) {
@@ -93,6 +95,11 @@ int mpv_set_property(mpv_handle *handle, const char *name, mpv_format format, vo
     } else if (format == MPV_FORMAT_FLAG) { auto flag = *static_cast<int *>(data); value = std::to_string(flag); if (std::strcmp(name, "pause") == 0) handle->paused = flag; }
     else if (format == MPV_FORMAT_INT64) value = std::to_string(*static_cast<int64_t *>(data));
     else std::abort();
+    if (std::strcmp(name, "aid") == 0) {
+        if (format == MPV_FORMAT_STRING && value == "no") handle->audioOff = true;
+        else if (format == MPV_FORMAT_INT64) { handle->audioOff = false; handle->audioId = *static_cast<int64_t *>(data); }
+        else return MPV_ERROR_INVALID_PARAMETER;
+    }
     inspection.properties.emplace_back(name, value); return 0;
 }
 int mpv_get_property(mpv_handle *handle, const char *name, mpv_format format, void *data) {
@@ -121,7 +128,7 @@ int mpv_get_property(mpv_handle *handle, const char *name, mpv_format format, vo
     } else if (format == MPV_FORMAT_FLAG) *static_cast<int *>(data) = key == "pause" ? handle->paused : 0;
     else if (format == MPV_FORMAT_NODE) {
         auto &out = *static_cast<mpv_node *>(data);
-        if (key == "track-list") Tracks(out);
+        if (key == "track-list") Tracks(handle, out);
         else if (key == "sub-text") Text(out, config.plain);
         else if (key == "sub-text/ass") Text(out, config.styled);
         else if (key == "sub-text/ass-full") Text(out, config.full);

@@ -381,6 +381,10 @@
       "value": "Audio track"
     },
     {
+      "name": "audio_off",
+      "value": "Audio off"
+    },
+    {
       "name": "subtitle_track",
       "value": "Subtitles"
     },

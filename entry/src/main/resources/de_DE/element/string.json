@@ -387,6 +387,10 @@
       "value": "Tonspur"
     },
     {
+      "name": "audio_off",
+      "value": "Audio aus"
+    },
+    {
       "name": "subtitle_track",
       "value": "Untertitel"
     },

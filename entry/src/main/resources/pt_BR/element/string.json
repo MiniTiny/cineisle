@@ -387,6 +387,10 @@
       "value": "Faixa de áudio"
     },
     {
+      "name": "audio_off",
+      "value": "Áudio desativado"
+    },
+    {
       "name": "subtitle_track",
       "value": "Legendas"
     },

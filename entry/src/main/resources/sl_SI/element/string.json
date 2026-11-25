@@ -387,6 +387,10 @@
       "value": "Zvočni zapis"
     },
     {
+      "name": "audio_off",
+      "value": "Zvok je izklopljen"
+    },
+    {
       "name": "subtitle_track",
       "value": "Podnapisi"
     },

@@ -381,6 +381,10 @@
       "value": "音軌"
     },
     {
+      "name": "audio_off",
+      "value": "關閉音訊"
+    },
+    {
       "name": "subtitle_track",
       "value": "字幕"
     },

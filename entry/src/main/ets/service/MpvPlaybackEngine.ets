@@ -306,6 +306,17 @@ export class MpvPlaybackEngine implements PlaybackEngine {
     const track = this.value.tracks.find((track: native.MpvTrack): boolean => track.index === index);
     if (!track) { throw new Error('mpv_track_invalid'); } await this.send(track.kind === 'audio' ? 'audio' : 'subtitle', index); await this.synchronize();
   }
+  async selectAudioTrack(index: number | undefined): Promise<void> {
+    if (index === undefined) {
+      await this.send('audio-off', 1); await this.synchronize();
+    } else {
+      if (!Number.isSafeInteger(index) || index < 0 ||
+        !this.value.tracks.some((track: native.MpvTrack): boolean => track.index === index && track.kind === 'audio')) {
+        throw new Error('audio_track_invalid');
+      }
+      await this.selectTrack(index);
+    }
+  }
   async setNativeSubtitleVisible(visible: boolean): Promise<void> {
     if (!this.handle || this.released || this.failed) { throw new Error('mpv_closed'); }
     this.wantedSubtitle = visible; await this.synchronize();
