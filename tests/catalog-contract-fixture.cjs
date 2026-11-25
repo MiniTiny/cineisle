@@ -4,7 +4,7 @@ global.Scroller ??= class { scrollTo() {} };
 const h=require('./feature-regression.test.cjs'),common=require('./contract-external.cjs');
 const {AppService:A}=h.load('service/AppService.ets'),{JellyfinClient}=h.load('service/JellyfinClient.ets'),strings=h.load('utils/Strings.ets');
 const http=h.platform.get('@ohos.net.http'),originalCreate=http.createHttp,io=h.platform.get('@ohos.file.fs');
-const originalIO=Object.fromEntries(['openSync','writeSync','renameSync','readTextSync','fsyncSync','closeSync','accessSync','statSync','mkdirSync','unlinkSync'].filter(key=>typeof io[key]==='function').map(key=>[key,io[key]]));
+const originalIO=Object.fromEntries(['openSync','writeSync','renameSync','readTextSync','readSync','fsyncSync','closeSync','accessSync','statSync','mkdirSync','unlinkSync'].filter(key=>typeof io[key]==='function').map(key=>[key,io[key]]));
 function make(scope){
  let trace,requests,provider,stage,targets,opened,requestPhase,nativeCreateCount;
  async function before(){
@@ -25,6 +25,7 @@ function make(scope){
   io.writeSync=(...args)=>file('file-write',opened.get(args[0]),()=>originalIO.writeSync(...args));
   io.renameSync=(...args)=>file('file-rename',path.basename(args[1]),()=>originalIO.renameSync(...args));
   io.readTextSync=(...args)=>file('file-read',path.basename(args[0]),()=>originalIO.readTextSync(...args));
+  io.readSync=(...args)=>file('file-read',opened.get(args[0]),()=>originalIO.readSync(...args));
   io.closeSync=handle=>{const value=file('file-close',opened.get(handle.fd),()=>originalIO.closeSync(handle));opened.delete(handle.fd);return value;};
   for(const [key,phase]of [['fsyncSync','file-sync'],['accessSync','file-access'],['statSync','file-stat'],['mkdirSync','file-mkdir'],['unlinkSync','file-unlink']])if(originalIO[key])io[key]=(...args)=>file(phase,typeof args[0]==='string'?path.basename(args[0]):opened.get(args[0]),()=>originalIO[key](...args));
  }

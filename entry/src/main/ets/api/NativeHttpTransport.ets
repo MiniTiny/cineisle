@@ -9,6 +9,7 @@ import { addresses } from '../utils/Accounts';
 import { ProductIdentity } from '../utils/ProductIdentity';
 import { NetworkOptions, NetworkPolicy } from '../utils/NetworkOptions';
 import { AppFailure, endpointRecoveryFailure } from '../utils/Failures';
+import { decodeSubtitleBytes, subtitleByteResponse } from './SubtitleText';
 
 // Shared by response decoding, outgoing JSON validation, and recovery identity checks.
 class NativeJsonLimits {
@@ -105,7 +106,7 @@ export class NativeHttpTransport implements ApiTransport {
       const options: http.HttpRequestOptions = {
         method: nativeMethod,
         header: { 'Authorization': authorization, 'Content-Type': 'application/json', 'Accept': accept },
-        expectDataType: http.HttpDataType.STRING,
+        expectDataType: accept === 'text/plain' && subtitleByteResponse(path) ? http.HttpDataType.ARRAY_BUFFER : http.HttpDataType.STRING,
         connectTimeout: policy.connectMs,
         readTimeout: policy.readMs,
         usingCache: false
@@ -117,9 +118,16 @@ export class NativeHttpTransport implements ApiTransport {
       if (response.responseCode === 403) { throw new AppFailure('permission_denied', 'authorization'); }
       if (response.responseCode < 200 || response.responseCode >= 300) { throw new HttpFailure(response.responseCode); }
       if (response.responseCode === 204) { return ''; }
-      if (typeof response.result !== 'string') { throw new Error('api_response_invalid'); }
-      if (response.result.trim().startsWith('<')) { throw new Error('html_response'); }
-      return response.result;
+      let content: string;
+      if (accept === 'text/plain' && subtitleByteResponse(path)) {
+        if (!(response.result instanceof ArrayBuffer)) { throw new Error('api_response_invalid'); }
+        content = decodeSubtitleBytes(response.result);
+      } else {
+        if (typeof response.result !== 'string') { throw new Error('api_response_invalid'); }
+        content = response.result;
+      }
+      if (content.trim().startsWith('<')) { throw new Error('html_response'); }
+      return content;
     } catch (e) {
       const code = (e as BusinessError).code;
       if (code !== undefined && code >= minimumNativeNetworkErrorCode && code < exclusiveNativeNetworkErrorCodeLimit) { throw new AppFailure('network_failed', 'network'); }

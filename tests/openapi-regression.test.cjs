@@ -12,13 +12,14 @@ const ts = require(path.join(require('./deveco-runtime.cjs').contents, 'tools/hv
 const cache = new Map(), queue = [], requests = [];
 let destroyed = 0;
 const platform = new Map([
-  ['@ohos.util', { generateRandomUUID: () => 'probe-device' }],
+  ['@ohos.util', { generateRandomUUID: () => 'probe-device', TextDecoder: { create: (encoding, options) => ({ decodeToString: data => new TextDecoder(encoding, options).decode(data) }) } }],
   ['@ohos.resourceManager', {}],
-  ['@ohos.net.http', { RequestMethod: { GET: 'GET', POST: 'POST', DELETE: 'DELETE' }, HttpDataType: { STRING: 'STRING' }, createHttp() {
+  ['@ohos.net.http', { RequestMethod: { GET: 'GET', POST: 'POST', DELETE: 'DELETE' }, HttpDataType: { STRING: 'STRING', ARRAY_BUFFER: 'ARRAY_BUFFER' }, createHttp() {
     return { async request(url, options) {
       requests.push({ url, options });
       assert.ok(queue.length, 'An explicit HTTP fixture is required');
-      const result = queue.shift(); if (result instanceof Error) throw result; return result;
+      const result = queue.shift(); if (result instanceof Error) throw result;
+      return options.expectDataType === 'ARRAY_BUFFER' && typeof result.result === 'string' ? { ...result, result: new TextEncoder().encode(result.result).buffer } : result;
     }, destroy() { destroyed++; } };
   } }]
 ]);
@@ -210,7 +211,7 @@ test('subtitle text stays text, retains zero and sends header authorization', as
   const srt = '1\n00:00:01,000 --> 00:00:02,000\n字幕\n'; queue.push(response(srt));
   assert.equal(await new JellyfinClient(session(), '10.10.0').subtitle('movie', 'source/ &', 20), srt);
   route('GetSubtitle', '/Videos/movie/source%2F%20%26/Subtitles/20/Stream.srt');
-  assert.equal(param('startPositionTicks'), '0'); assert.equal(last().options.header.Accept, 'text/plain');
+  assert.equal(param('startPositionTicks'), '0'); assert.equal(last().options.header.Accept, 'text/plain'); assert.equal(last().options.expectDataType, 'ARRAY_BUFFER');
 });
 for (const [operation, event, expected] of [
   ['ReportPlaybackStart', '', '/Sessions/Playing'],

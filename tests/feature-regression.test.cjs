@@ -22,8 +22,9 @@ const assets = new Map(), capabilities = new Set();
 let assetValue, routeParams = {}, replacedRoute;
 const fileApi = { accessSync: fs.existsSync, mkdirSync: fs.mkdirSync, readTextSync: p => fs.readFileSync(p, 'utf8'), statSync: fs.statSync,
   openSync: (p, flags) => ({ fd: fs.openSync(p, flags) }), writeSync: fs.writeSync, fsyncSync: fs.fsyncSync,
+  readSync: (fd, buffer, options = {}) => fs.readSync(fd, new Uint8Array(buffer), 0, options.length ?? buffer.byteLength, options.offset ?? null),
   closeSync: file => fs.closeSync(file.fd), renameSync: fs.renameSync, unlinkSync: fs.unlinkSync,
-  OpenMode: { CREATE: fs.constants.O_CREAT, WRITE_ONLY: fs.constants.O_WRONLY, TRUNC: fs.constants.O_TRUNC } };
+  OpenMode: { CREATE: fs.constants.O_CREAT, WRITE_ONLY: fs.constants.O_WRONLY, READ_ONLY: fs.constants.O_RDONLY, TRUNC: fs.constants.O_TRUNC } };
 const context = { filesDir: directory, resourceManager: {
   getStringSync: name => name, getStringByNameSync: (name, ...args) => name + ':' + args.join(',')
 } };
@@ -36,16 +37,24 @@ platform.set('@ohos.resourceManager', {});
 require('./preferences-platform.cjs').install(platform, directory);
 platform.set('@ohos.util', { generateRandomUUID: () => require('node:crypto').randomUUID(),
   TextEncoder: class { encodeInto(s) { return new TextEncoder().encode(s); } },
-  TextDecoder: class { decodeToString(s) { return new TextDecoder().decode(s); } } });
+  TextDecoder: class {
+    constructor(encoding, options) { this.decoder = new TextDecoder(encoding, options); }
+    static create(encoding, options) { return new this(encoding, options); }
+    decodeToString(s) { return this.decoder.decode(s); }
+  } });
 platform.set('@ohos.security.asset', { Tag: { ALIAS: 'alias', SECRET: 'secret', RETURN_TYPE: 'return', ACCESSIBILITY: 'access', CONFLICT_RESOLUTION: 'conflict' },
   ErrorCode: { NOT_FOUND: 24000002 }, ReturnType: { ALL: 1 }, Accessibility: { DEVICE_UNLOCKED: 1 }, ConflictResolution: { OVERWRITE: 1 },
   query: async attrs => { const value = assets.get(new TextDecoder().decode(attrs.get('alias'))); return value ? [new Map([['secret', value]])] : []; },
   add: async attrs => { const bytes = attrs.get('secret'); assert.ok(bytes.length <= 1024); assets.set(new TextDecoder().decode(attrs.get('alias')), bytes); }, remove: async attrs => { assets.delete(new TextDecoder().decode(attrs.get('alias'))); } });
-platform.set('@ohos.net.http', { RequestMethod: { GET: 'GET', POST: 'POST', DELETE: 'DELETE' }, HttpDataType: { STRING: 'STRING' },
+platform.set('@ohos.net.http', { RequestMethod: { GET: 'GET', POST: 'POST', DELETE: 'DELETE' }, HttpDataType: { STRING: 'STRING', ARRAY_BUFFER: 'ARRAY_BUFFER' },
   createHttp: () => ({ async request(url, options) {
     requests.push({ url, options }); const value = queue.shift();
     if (value instanceof Error) throw value;
-    assert.ok(value, 'Each platform request must have an explicit fixture'); return value;
+            assert.ok(value, 'Each platform request must have an explicit fixture');
+            if (options.expectDataType === 'ARRAY_BUFFER' && typeof value.result === 'string') {
+              return { ...value, result: new TextEncoder().encode(value.result).buffer };
+            }
+            return value;
   }, destroy() {} }) });
 platform.set('@ohos.router', { getParams: () => routeParams, back() {}, pushUrl() {}, clear() {}, replaceUrl(value) { replacedRoute = value; } });
 
