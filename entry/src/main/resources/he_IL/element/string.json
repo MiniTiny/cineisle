@@ -387,6 +387,10 @@
       "value": "רצועת שמע"
     },
     {
+      "name": "audio_off",
+      "value": "ללא שמע"
+    },
+    {
       "name": "subtitle_track",
       "value": "כתוביות"
     },

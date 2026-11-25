@@ -778,9 +778,9 @@ struct Player {
       }
       if (this.audio.length) {
         PlayerChoice({ label: $r('app.string.audio_track'), icon: $r('app.media.player_audio'),
-          choices: this.audio.map((track: TrackChoice): SelectOption => ({ value: track.label })),
-          selected: this.audio.findIndex((track: TrackChoice) => track.key === this.audioKey),
-          available: !this.busy && !this.settingsBusy, onSelect: (index: number) => { this.track(this.audio[index].key, true); } })
+            choices: [{ value: text('audio_off') }, ...this.audio.map((track: TrackChoice): SelectOption => ({ value: track.label }))],
+            selected: this.audio.findIndex((track: TrackChoice) => track.key === this.audioKey) + 1,
+            available: !this.busy && !this.settingsBusy, onSelect: (index: number) => { this.track(index === 0 ? '' : this.audio[index - 1].key, true); } })
       } else {
         BrandHeading({ label: $r('app.string.audio_track'), icon: $r('app.media.player_audio') })
         BrandState({ label: $r('app.string.no_audio_tracks'), icon: $r('app.media.player_audio') })

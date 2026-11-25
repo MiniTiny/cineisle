@@ -387,6 +387,10 @@
       "value": "Аудиодорожка"
     },
     {
+      "name": "audio_off",
+      "value": "Звук выключен"
+    },
+    {
       "name": "subtitle_track",
       "value": "Субтитры"
     },

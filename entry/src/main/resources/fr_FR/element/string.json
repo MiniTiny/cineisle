@@ -387,6 +387,10 @@
       "value": "Piste audio"
     },
     {
+      "name": "audio_off",
+      "value": "Désactiver le son"
+    },
+    {
       "name": "subtitle_track",
       "value": "Sous-titres"
     },

@@ -44,6 +44,33 @@ if (mode.startsWith('api-')) {
     await assert.rejects(n.create({ ...request(), api: 14 }), { message: 'mpv_unavailable' });
     assert.equal(n.inspect().versionCalls, 0); assert.equal(n.inspect().created, 0);
   });
+  test('native audio off sets aid=no and restoring an actual track preserves pause and volume', async () => opened(async handle => {
+    n.configure({ trackCount: 2, firstTrackId: 17 });
+    await n.command(handle, { type: 'volume', value: .37 });
+    await n.command(handle, { type: 'pause', value: 0 });
+    await n.command(handle, { type: 'audio-off', value: 1 });
+    assert.deepEqual(n.inspect().properties.at(-1), { name: 'aid', value: 'no' });
+    const off = await n.snapshot(handle); assert.equal(off.paused, false); assert.equal(off.volume, .37);
+    assert.ok(off.tracks.every(track => !track.selected));
+    await n.command(handle, { type: 'audio', value: 1 });
+    assert.deepEqual(n.inspect().properties.at(-1), { name: 'aid', value: '18' });
+    assert.deepEqual((await n.snapshot(handle)).tracks.filter(track => track.selected).map(track => track.index), [1]);
+    assert.ok(!n.inspect().properties.some(p => p.name === 'volume' && Number(p.value) === 0));
+  }));
+  for (const value of [-1, 0, .5, 2]) test('native audio-off action rejects invalid flag ' + value, async () => opened(async handle => {
+    await assert.rejects(n.command(handle, { type: 'audio-off', value }), { message: 'mpv_argument_invalid' });
+    assert.deepEqual(n.inspect().properties, []);
+  }));
+  test('native audio-off failure is propagated and never reported as applied', async () => opened(async handle => {
+    n.configure({ failProperty: true });
+    await assert.rejects(n.command(handle, { type: 'audio-off', value: 1 }), { message: 'mpv_command_failed' });
+    assert.deepEqual(n.inspect().properties, []);
+  }));
+  test('native negative generic audio index does not become the off action', async () => opened(async handle => {
+    n.configure({ trackCount: 2 });
+    await assert.rejects(n.command(handle, { type: 'audio', value: -1 }), { message: 'mpv_command_failed' });
+    assert.deepEqual(n.inspect().properties, []);
+  }));
   for (const api of [15, 16, 999, 1000]) test('native supported API ' + api, async () => {
     const capability = await n.capability(api); assert.equal(capability.supported, true); assert.equal(capability.apiVersion, (2 << 16) | 5);
     const handle = await n.create({ ...request(), api }); await n.release(handle);

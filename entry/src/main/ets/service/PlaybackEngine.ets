@@ -44,6 +44,8 @@ export interface PlaybackEngine {
   getTrackDescription(): Promise<media.MediaDescription[]>;
   getSelectedTracks(): Promise<number[]>;
   selectTrack(index: number): Promise<void>;
+  // Undefined closes audio output; selected-track readback remains backend data.
+  selectAudioTrack(index: number | undefined): Promise<void>;
   setNativeSubtitleVisible(visible: boolean): Promise<void>;
 }
 export type PlaybackEngineFactory = () => Promise<PlaybackEngine>;
@@ -104,5 +106,23 @@ export class NativePlaybackEngine implements PlaybackEngine {
   getTrackDescription(): Promise<media.MediaDescription[]> { return this.player.getTrackDescription(); }
   getSelectedTracks(): Promise<number[]> { return this.player.getSelectedTracks(); }
   selectTrack(index: number): Promise<void> { return this.player.selectTrack(index); }
+  async selectAudioTrack(index: number | undefined): Promise<void> {
+    if (this.released) { throw new Error('player_closed'); }
+    if (index !== undefined) {
+      if (!Number.isSafeInteger(index) || index < 0) { throw new Error('audio_track_invalid'); }
+      const tracks = await this.player.getTrackDescription();
+      if (this.released) { throw new Error('player_closed'); }
+      if (!tracks.some((track: media.MediaDescription): boolean =>
+        track[media.MediaDescriptionKey.MD_KEY_TRACK_INDEX] === index &&
+        track[media.MediaDescriptionKey.MD_KEY_TRACK_TYPE] === media.MediaType.MEDIA_TYPE_AUD)) {
+        throw new Error('audio_track_invalid');
+      }
+      await this.player.selectTrack(index);
+      if (this.released) { throw new Error('player_closed'); }
+    }
+    // AVPlayer deselectTrack restores the default audio. Media mute suppresses
+    // output without changing volume or claiming that the decoder was disabled.
+    await this.player.setMediaMuted(media.MediaType.MEDIA_TYPE_AUD, index === undefined);
+  }
   async setNativeSubtitleVisible(_visible: boolean): Promise<void> { /* Native subtitle cues are drawn by the view. */ }
 }

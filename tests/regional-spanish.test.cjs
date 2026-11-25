@@ -51,10 +51,10 @@ test('only real region subtags select a regional pack;incompatible scripts and m
   for (const [source, target] of [['sv-FI','sv-SE'],['nl-BE','nl-NL'],['he-IL','he-IL'],['pt-BR','pt-BR'],['pt-PT','pt-PT'],['zh-Hant','zh-TW']]) assert.equal(effectiveUiLanguage('system', source), target);
 });
 for (const [choice, folder] of [['es-419','es_419'],['es-MX','es_MX']]) {
-  test(`all603 ${choice} resources preserve placeholders,newlines and technical names`, () => {
+  test(`all604 ${choice} resources preserve placeholders,newlines and technical names`, () => {
     const rows = read(`entry/src/main/resources/${folder}/element/string.json`);
     const en = new Map(read('entry/src/main/resources/en_US/element/string.json').map(r => [r.name, r.value]));
-    assert.equal(rows.length, 603); assert.equal(new Set(rows.map(r => r.name)).size, 603);
+    assert.equal(rows.length, 604); assert.equal(new Set(rows.map(r => r.name)).size, 604);
     assert.deepEqual(rows.map(r => r.name).sort(), Array.from(en.keys()).sort());
     const technical = /\b(?:Jellyfin|CineIsle|HarmonyOS|OpenHarmony|Intro Skipper|Quick Connect|Jellyscrub|SRT|ASS|SSA|BIF|HTTP|HTTPS|API|AMOLED|MB|MiB|Wi-Fi|PiP|MPV)\b/g;
     for (const row of rows) {

@@ -297,6 +297,10 @@ struct Session : std::enable_shared_from_this<Session> {
             Snapshot(); const auto seconds = std::to_string(value / 1000);
             const char *args[] = {"seek", seconds.c_str(), "absolute+exact", nullptr}; code = api.command(handle, args);
             if (code >= 0) { ++state.seekRevision; state.seeking = true; state.ended = false; seekObserved = false; restartedAfterSeek = false; seekTarget = value; }
+        } else if (op == "audio-off") {
+            Require(value == 1, "mpv_argument_invalid");
+            const char *none = "no";
+            code = api.set_property(handle, "aid", MPV_FORMAT_STRING, &none);
         } else if (op == "audio" || op == "subtitle") {
             Require(std::floor(value) == value, "mpv_argument_invalid"); Snapshot();
             for (const auto &track : state.tracks) {

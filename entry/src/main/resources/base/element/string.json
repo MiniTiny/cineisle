@@ -363,6 +363,10 @@
       "value": "音轨"
     },
     {
+      "name": "audio_off",
+      "value": "关闭音频"
+    },
+    {
       "name": "subtitle_track",
       "value": "字幕"
     },

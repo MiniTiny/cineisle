@@ -387,6 +387,10 @@
       "value": "Pistă audio"
     },
     {
+      "name": "audio_off",
+      "value": "Sunet dezactivat"
+    },
+    {
       "name": "subtitle_track",
       "value": "Subtitrări"
     },

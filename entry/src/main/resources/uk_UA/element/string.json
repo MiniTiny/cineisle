@@ -387,6 +387,10 @@
       "value": "Звукова доріжка"
     },
     {
+      "name": "audio_off",
+      "value": "Вимкнути звук"
+    },
+    {
       "name": "subtitle_track",
       "value": "Субтитри"
     },
