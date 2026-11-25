@@ -10,6 +10,7 @@ export struct PlayerChoice {
   @Prop choices: SelectOption[] = [];
   @Prop selected: number = -1;
   @Prop available: boolean = true;
+  @Prop detail: string = '';
   onSelect: (index: number) => void = () => {};
   build() {
     Column({ space: 8 }) {
@@ -25,6 +26,9 @@ export struct PlayerChoice {
         .enabled(this.available).accessibilityText(this.label).onSelect((index: number) => {
           if (this.available && Number.isInteger(index) && index >= 0 && index < this.choices.length) { this.onSelect(index); }
         })
+      if (this.detail) {
+        Text(this.detail).fontSize(12).fontColor(this.palette.muted).width('100%').wordBreak(WordBreak.BREAK_ALL)
+      }
     }.width('100%').alignItems(HorizontalAlign.Start)
   }
 }

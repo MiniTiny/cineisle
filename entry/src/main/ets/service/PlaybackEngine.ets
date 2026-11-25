@@ -42,6 +42,8 @@ export interface PlaybackEngine {
   setVolume(volume: number): void;
   setSurfaceSize(width: number, height: number): void;
   getTrackDescription(): Promise<media.MediaDescription[]>;
+  // Optional codec names supplement the last track snapshot,not SDK MIME types.
+  getTrackCodecName?(index: number): string;
   getSelectedTracks(): Promise<number[]>;
   selectTrack(index: number): Promise<void>;
   // Undefined closes audio output; selected-track readback remains backend data.

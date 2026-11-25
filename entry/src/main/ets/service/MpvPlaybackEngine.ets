@@ -301,6 +301,7 @@ export class MpvPlaybackEngine implements PlaybackEngine {
       track_type: track.kind === 'audio' ? media.MediaType.MEDIA_TYPE_AUD : media.MediaType.MEDIA_TYPE_SUBTITLE,
       language: track.language, track_name: track.title }));
   }
+  getTrackCodecName(index: number): string { return this.value.tracks.find((track: native.MpvTrack): boolean => track.index === index)?.codec ?? ''; }
   async getSelectedTracks(): Promise<number[]> { await this.synchronize(); return this.value.tracks.filter((track: native.MpvTrack): boolean => track.selected).map((track: native.MpvTrack): number => track.index); }
   async selectTrack(index: number): Promise<void> {
     const track = this.value.tracks.find((track: native.MpvTrack): boolean => track.index === index);

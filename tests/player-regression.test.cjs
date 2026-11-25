@@ -57,7 +57,7 @@ class NativePlayer {
 platform.set('@ohos.multimedia.media', {
   PlaybackSpeed: { SPEED_FORWARD_0_50_X: -1, SPEED_FORWARD_1_50_X: 3, SPEED_FORWARD_1_75_X: 5, SPEED_FORWARD_0_75_X: 0, SPEED_FORWARD_1_00_X: 1, SPEED_FORWARD_1_25_X: 2, SPEED_FORWARD_2_00_X: 4 },
   MediaType: { MEDIA_TYPE_AUD: 0, MEDIA_TYPE_SUBTITLE: 2 },
-  MediaDescriptionKey: { MD_KEY_TRACK_INDEX: 'track_index', MD_KEY_TRACK_TYPE: 'track_type', MD_KEY_TRACK_NAME: 'track_name', MD_KEY_LANGUAGE: 'language' },
+  MediaDescriptionKey: { MD_KEY_TRACK_INDEX: 'track_index', MD_KEY_TRACK_TYPE: 'track_type', MD_KEY_TRACK_NAME: 'track_name', MD_KEY_LANGUAGE: 'language', MD_KEY_CODEC_MIME: 'codec_mime' },
   SeekMode: { SEEK_CLOSEST: 3 }, async createAVPlayer() {
     const entry = nativeQueue.shift(); const player = entry ? await entry : new NativePlayer(); nativePlayers.push(player); return player;
   }
