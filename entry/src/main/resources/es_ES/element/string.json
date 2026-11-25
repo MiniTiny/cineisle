@@ -622,6 +622,7 @@
       "name": "episode_label",
       "value": "Temporada %d · Episodio %d · %s"
     },
+    {"name": "episode_range_label", "value": "Temporada %d · Episodio %d-%d · %s"},
     {
       "name": "poster_unavailable",
       "value": "No hay póster disponible"

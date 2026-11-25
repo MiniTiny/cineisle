@@ -622,6 +622,7 @@
       "name": "episode_label",
       "value": "Mùa %d · Tập %d · %s"
     },
+    {"name": "episode_range_label", "value": "Mùa %d · Tập %d-%d · %s"},
     {
       "name": "poster_unavailable",
       "value": "Không có áp phích"

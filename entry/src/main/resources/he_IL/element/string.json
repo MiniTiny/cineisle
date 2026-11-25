@@ -622,6 +622,7 @@
       "name": "episode_label",
       "value": "עונה %d · פרק %d · %s"
     },
+    {"name": "episode_range_label", "value": "עונה %d · פרק %d-%d · %s"},
     {
       "name": "poster_unavailable",
       "value": "אין כרזה זמינה"

@@ -622,6 +622,7 @@
       "name": "episode_label",
       "value": "시즌 %d · 에피소드 %d · %s"
     },
+    {"name": "episode_range_label", "value": "시즌 %d · 에피소드 %d-%d · %s"},
     {
       "name": "poster_unavailable",
       "value": "포스터가 없습니다"

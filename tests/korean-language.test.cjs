@@ -33,11 +33,11 @@ test('system Korean uses the Korean pack and incompatible explicit scripts use t
   for (const input of ['kor', 'ko-Cyrl-KR', 'ko-Hans-KR', 'ko--KR', 'ko-', 'ko-KOR', 'ko/ko-KR', 'en-KR', 'ja-KR']) assert.equal(effectiveUiLanguage('system', input), 'en-US', input);
   assert.equal(effectiveUiLanguage('ko-KR', 'zh-Hans-CN'), 'ko-KR');
 });
-test('all604 Korean resources are authored with complete keys and valid format contracts', () => {
+test('all605 Korean resources are authored with complete keys and valid format contracts', () => {
   const ko = read('entry/src/main/resources/ko_KR/element/string.json');
   const base = read('entry/src/main/resources/base/element/string.json');
   const en = new Map(read('entry/src/main/resources/en_US/element/string.json').map(r => [r.name, r.value]));
-  assert.equal(ko.length, 604); assert.equal(new Set(ko.map(r => r.name)).size, 604);
+  assert.equal(ko.length, 605); assert.equal(new Set(ko.map(r => r.name)).size, 605);
   assert.deepEqual(ko.map(r => r.name).sort(), base.map(r => r.name).sort());
   const technical = /\b(?:Jellyfin|CineIsle|HarmonyOS|OpenHarmony|Intro Skipper|Quick Connect|Jellyscrub|SRT|ASS|SSA|BIF|HTTP|HTTPS|API|AMOLED|PINs?|MB|MiB|Wi-Fi|PiP|MPV)\b/g;
   const tokens = s => (s.match(technical) || []).map(s => s === 'PINs' ? 'PIN' : s).sort();

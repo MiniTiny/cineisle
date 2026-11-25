@@ -17,7 +17,8 @@ export function mediaItem(dto: BaseItemDto): MediaItem {
     Overview: dto.Overview ?? undefined, DateCreated: dto.DateCreated ?? undefined, ProductionYear: dto.ProductionYear ?? undefined,
     CommunityRating: dto.CommunityRating ?? undefined, CriticRating: dto.CriticRating ?? undefined, RunTimeTicks: dto.RunTimeTicks ?? undefined,
     SeriesId: dto.SeriesId ?? undefined, SeriesName: dto.SeriesName ?? undefined, SeasonId: dto.SeasonId ?? undefined,
-    IndexNumber: dto.IndexNumber ?? undefined, ParentIndexNumber: dto.ParentIndexNumber ?? undefined,
+    IndexNumber: dto.IndexNumber ?? undefined, IndexNumberEnd: dto.IndexNumberEnd ?? undefined,
+    ParentIndexNumber: dto.ParentIndexNumber ?? undefined,
     ImageTags: dto.ImageTags ? { Primary: dto.ImageTags['Primary'] ?? undefined } : undefined,
     BackdropImageTags: dto.BackdropImageTags ?? undefined,
     UserData: dto.UserData ? {

@@ -598,6 +598,7 @@
       "name": "episode_label",
       "value": "第 %d 季 · 第 %d 集 · %s"
     },
+    {"name": "episode_range_label", "value": "第 %d 季 · 第 %d-%d 集 · %s"},
     {
       "name": "poster_unavailable",
       "value": "暂无海报"

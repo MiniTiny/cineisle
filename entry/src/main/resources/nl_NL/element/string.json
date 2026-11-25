@@ -622,6 +622,7 @@
       "name": "episode_label",
       "value": "Seizoen %d · Aflevering %d · %s"
     },
+    {"name": "episode_range_label", "value": "Seizoen %d · Aflevering %d-%d · %s"},
     {
       "name": "poster_unavailable",
       "value": "Geen poster beschikbaar"

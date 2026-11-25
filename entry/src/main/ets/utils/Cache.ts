@@ -38,6 +38,7 @@ export function validMediaItem(item: MediaItem): boolean {
   if (item.SeriesId != undefined && typeof item.SeriesId !== 'string') { return false; }
   if (item.SeasonId != undefined && typeof item.SeasonId !== 'string') { return false; }
   if (item.IndexNumber != undefined && (!Number.isSafeInteger(item.IndexNumber) || item.IndexNumber < 0)) { return false; }
+  if (item.IndexNumberEnd != undefined && (!Number.isSafeInteger(item.IndexNumberEnd) || item.IndexNumberEnd < 0)) { return false; }
   if (item.ParentIndexNumber != undefined && (!Number.isSafeInteger(item.ParentIndexNumber) || item.ParentIndexNumber < 0)) { return false; }
   if (item.Overview != undefined && typeof item.Overview !== 'string') { return false; }
   if (item.DateCreated != undefined && typeof item.DateCreated !== 'string') { return false; }

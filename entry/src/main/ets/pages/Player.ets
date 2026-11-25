@@ -18,6 +18,7 @@ import common from '@ohos.app.ability.common';
 import { PlaybackRoute, MediaSource } from '../model/Models';
 import { TrackChoice } from '../utils/Playback';
 import { text } from '../utils/Strings';
+import { episodeTitle } from '../utils/MediaPresentation';
 import { AppService } from '../service/AppService';
 import { PlayerOptionRules, PlayerOptions, playerOptions } from '../utils/PlayerOptions';
 import { PlaybackController, PlaybackStatus } from '../service/PlaybackController';
@@ -659,8 +660,8 @@ struct Player {
         Image($r('app.media.menu_back')).matchTextDirection(true).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(24).height(24).accessibilityLevel('no')
       }.width(44).height(44).padding(0).borderRadius(14).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface))
         .enabled(!this.controlsLocked).accessibilityText($r('app.string.back')).onClick(() => this.goBack())
-      Text(this.route.item.Name).fontColor(this.palette.foreground).fontSize(18).fontWeight(FontWeight.Medium)
-        .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
+        Text(episodeTitle(this.route.item, text)).fontColor(this.palette.foreground).fontSize(18).fontWeight(FontWeight.Medium)
+          .maxLines(this.route.item.Type === 'Episode' ? 2 : 1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
       Button({ type: ButtonType.Normal }) {
         Image(this.controlsLocked ? $r('app.media.menu_unlock') : $r('app.media.menu_lock')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined))
           .width(24).height(24).accessibilityLevel('no')
