@@ -622,6 +622,7 @@
       "name": "episode_label",
       "value": "Řada %d · Epizoda %d · %s"
     },
+    {"name": "episode_range_label", "value": "Řada %d · Epizoda %d-%d · %s"},
     {
       "name": "poster_unavailable",
       "value": "Plakát není k dispozici"

@@ -3,7 +3,8 @@ import { UiPalette } from '../utils/UiPalette';
 import { UiLayout } from '../utils/UiLayout';
 import { MediaItem } from '../model/Models';
 import { CachedImage } from './CachedImage';
-import { playbackPercent, posterTarget } from '../utils/MediaPresentation';
+import { episodeTitle, playbackPercent, posterTarget } from '../utils/MediaPresentation';
+import { text } from '../utils/Strings';
 
 @Component
 export struct MediaCard {
@@ -63,8 +64,7 @@ export struct MediaCard {
         .fontSize(14).fontColor(this.palette.foreground).maxLines(2).height(40 * this.fontScale)
         .textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
       if (this.wide && this.item.Type === 'Episode') {
-        Text(this.item.ParentIndexNumber !== undefined && this.item.IndexNumber !== undefined ?
-          $r('app.string.episode_label', this.item.ParentIndexNumber, this.item.IndexNumber, this.item.Name) : this.item.Name)
+        Text(episodeTitle(this.item, text))
           .fontSize(12).fontColor(this.palette.muted).height(32 * this.fontScale).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
       } else if (!this.wide) {
         Row() {

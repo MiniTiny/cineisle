@@ -622,6 +622,7 @@
       "name": "episode_label",
       "value": "Séria %d · Epizóda %d · %s"
     },
+    {"name": "episode_range_label", "value": "Séria %d · Epizóda %d-%d · %s"},
     {
       "name": "poster_unavailable",
       "value": "Plagát nie je dostupný"

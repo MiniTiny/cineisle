@@ -622,6 +622,7 @@
       "name": "episode_label",
       "value": "Saison %d · Épisode %d · %s"
     },
+    {"name": "episode_range_label", "value": "Saison %d · Épisode %d-%d · %s"},
     {
       "name": "poster_unavailable",
       "value": "Aucune affiche disponible"

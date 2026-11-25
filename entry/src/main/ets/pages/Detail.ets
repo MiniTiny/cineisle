@@ -13,6 +13,7 @@ import { PinGate } from '../components/PinGate';
 import router from '@ohos.router';
 import common from '@ohos.app.ability.common';
 import { errorText, text } from '../utils/Strings';
+import { episodeTitle } from '../utils/MediaPresentation';
 import { DownloadRecord, MediaItem, MediaSource, Person } from '../model/Models';
 import { AppService } from '../service/AppService';
 import { applyPending } from '../utils/Experience';
@@ -214,7 +215,7 @@ struct Detail {
           List({ space: 12 }) {
             ForEach(this.children, (child: MediaItem) => {
               ListItem() { MediaCard({ item: child, onSelect: (item: MediaItem) => this.openChild(item) }).width(UiLayout.shelfWidth(this.viewportWidth - 32, false, this.fontScale)) }
-            }, (child: MediaItem) => `${child.Id}:${child.Name}:${child.UserData?.Played}:${child.ImageTags?.Primary}:${child.ProductionYear}:${child.CommunityRating}:${child.SeriesName}:${child.ParentIndexNumber}:${child.IndexNumber}`)
+            }, (child: MediaItem) => `${child.Id}:${child.Name}:${child.UserData?.Played}:${child.ImageTags?.Primary}:${child.ProductionYear}:${child.CommunityRating}:${child.SeriesName}:${child.ParentIndexNumber}:${child.IndexNumber}:${child.IndexNumberEnd}`)
           }.listDirection(Axis.Horizontal).height(UiLayout.shelfHeight(this.viewportWidth - 32, this.fontScale, false)).width('100%')
         } else {
           if (!this.usingCache) {
@@ -231,12 +232,12 @@ struct Detail {
               if (this.selectingEpisodes) {
                 Row({ space: 8 }) {
                   Checkbox().select(this.selectedEpisodes.includes(child.Id)).selectedColor(this.palette.action).enabled(!this.busy && !this.deleted && child.CanDownload === true).onChange((value: boolean) => { if (value && !this.selectedEpisodes.includes(child.Id)) { this.selectedEpisodes = [...this.selectedEpisodes, child.Id]; } else if (!value) { this.selectedEpisodes = this.selectedEpisodes.filter((id: string) => id !== child.Id); } })
-                  Text(child.Name).fontSize(14).fontColor(this.palette.foreground).layoutWeight(1)
+                    Text(episodeTitle(child, text)).fontSize(14).fontColor(this.palette.foreground).layoutWeight(1)
                 }.width('100%')
               }
               MediaCard({ item: child, wide: true, onSelect: (item: MediaItem) => this.openChild(item) }).width('100%')
             }.width('100%')
-          }, (child: MediaItem) => `${child.Id}:${child.Name}:${child.UserData?.Played}:${child.ImageTags?.Primary}:${child.ProductionYear}:${child.CommunityRating}:${child.SeriesName}:${child.ParentIndexNumber}:${child.IndexNumber}`)
+          }, (child: MediaItem) => `${child.Id}:${child.Name}:${child.UserData?.Played}:${child.ImageTags?.Primary}:${child.ProductionYear}:${child.CommunityRating}:${child.SeriesName}:${child.ParentIndexNumber}:${child.IndexNumber}:${child.IndexNumberEnd}`)
         }
       }.width('100%').padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).alignItems(HorizontalAlign.Start)
     } else if (this.loaded && !this.busy && ['Series', 'Season'].includes(this.item.Type)) {
@@ -254,7 +255,7 @@ struct Detail {
           Column({ space: 12 }) {
                   CachedImage({ imageId: this.item.Id, tag: this.item.BackdropImageTags?.[0] ?? '', backdrop: true, pixelWidth: PosterImagePolicy.largeWidthPx, radius: 16 })
                     .width('100%').height(Math.min(260, Math.max(140, (this.viewportWidth - 32) * 9 / 16)))
-            Text(this.item.Name).fontSize(26).fontWeight(FontWeight.Bold).fontColor(this.palette.foreground).width('100%')
+              Text(episodeTitle(this.item, text)).fontSize(26).fontWeight(FontWeight.Bold).fontColor(this.palette.foreground).width('100%')
             if (detailMetadata(this.item, this.sourceId).original) {
               Text(detailMetadata(this.item, this.sourceId).original).fontSize(14).fontColor(this.palette.muted).width('100%')
             }

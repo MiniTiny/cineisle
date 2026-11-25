@@ -622,6 +622,7 @@
       "name": "episode_label",
       "value": "Sezonul %d · Episodul %d · %s"
     },
+    {"name": "episode_range_label", "value": "Sezonul %d · Episodul %d-%d · %s"},
     {
       "name": "poster_unavailable",
       "value": "Nu există niciun afiș disponibil"

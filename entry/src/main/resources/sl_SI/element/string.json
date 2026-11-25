@@ -622,6 +622,7 @@
       "name": "episode_label",
       "value": "Sezona %d · Epizoda %d · %s"
     },
+    {"name": "episode_range_label", "value": "Sezona %d · Epizoda %d-%d · %s"},
     {
       "name": "poster_unavailable",
       "value": "Plakat ni na voljo"

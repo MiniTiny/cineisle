@@ -53,6 +53,7 @@ export interface MediaItem {
   SeriesName?: string;
   SeasonId?: string;
   IndexNumber?: number;
+  IndexNumberEnd?: number;
   ParentIndexNumber?: number;
   ImageTags?: ImageTags;
   BackdropImageTags?: string[];

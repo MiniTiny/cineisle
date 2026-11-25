@@ -622,6 +622,7 @@
       "name": "episode_label",
       "value": "Sezon %d · Odcinek %d · %s"
     },
+    {"name": "episode_range_label", "value": "Sezon %d · Odcinek %d-%d · %s"},
     {
       "name": "poster_unavailable",
       "value": "Brak plakatu"

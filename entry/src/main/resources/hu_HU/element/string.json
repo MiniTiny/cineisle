@@ -622,6 +622,7 @@
       "name": "episode_label",
       "value": "%d. évad · %d. epizód · %s"
     },
+    {"name": "episode_range_label", "value": "%d. évad · %d-%d. epizód · %s"},
     {
       "name": "poster_unavailable",
       "value": "Nincs elérhető poszter"

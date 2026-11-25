@@ -32,11 +32,11 @@ test('modern he and legacy iw system aliases select Hebrew resources across comp
   for (const value of ['heb', 'he-Latn-IL', 'iw-Cyrl', 'he--IL', 'he-', 'he-ISR', 'he/he-IL', 'en-IL', 'ar-IL', 'he-IL-abcdefghi']) assert.equal(effectiveUiLanguage('system', value), 'en-US', value);
   assert.equal(effectiveUiLanguage('he-IL', 'en-US'), 'he-IL');
 });
-test('all604 Hebrew UI strings are complete with independent formatting and newline contracts', () => {
+test('all605 Hebrew UI strings are complete with independent formatting and newline contracts', () => {
   const he = read('entry/src/main/resources/he_IL/element/string.json');
   const base = read('entry/src/main/resources/base/element/string.json');
   const en = new Map(read('entry/src/main/resources/en_US/element/string.json').map(r => [r.name, r.value]));
-  assert.equal(he.length, 604); assert.equal(new Set(he.map(r => r.name)).size, 604);
+  assert.equal(he.length, 605); assert.equal(new Set(he.map(r => r.name)).size, 605);
   assert.deepEqual(he.map(r => r.name).sort(), base.map(r => r.name).sort());
   for (const r of he) {
     const source = en.get(r.name); assert.ok(r.value.trim(), r.name);

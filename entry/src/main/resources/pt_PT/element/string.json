@@ -622,6 +622,7 @@
       "name": "episode_label",
       "value": "Temporada %d · Episódio %d · %s"
     },
+    {"name": "episode_range_label", "value": "Temporada %d · Episódio %d-%d · %s"},
     {
       "name": "poster_unavailable",
       "value": "Nenhum cartaz disponível"
