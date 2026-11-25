@@ -631,6 +631,7 @@
       "name": "watched_indicator",
       "value": "Просмотрено"
     },
+    {"name": "unplayed_episode_count", "value": "Непросмотренные серии: %d"},
     {
       "name": "present_year",
       "value": "По настоящее время"

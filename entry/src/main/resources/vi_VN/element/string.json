@@ -631,6 +631,7 @@
       "name": "watched_indicator",
       "value": "Đã xem"
     },
+    {"name": "unplayed_episode_count", "value": "Tập chưa xem: %d"},
     {
       "name": "present_year",
       "value": "Hiện tại"

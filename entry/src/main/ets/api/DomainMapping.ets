@@ -24,6 +24,7 @@ export function mediaItem(dto: BaseItemDto): MediaItem {
     UserData: dto.UserData ? {
       IsFavorite: dto.UserData.IsFavorite ?? undefined, Played: dto.UserData.Played ?? undefined,
       PlayCount: dto.UserData.PlayCount ?? undefined, PlaybackPositionTicks: dto.UserData.PlaybackPositionTicks ?? undefined,
+      UnplayedItemCount: dto.UserData.UnplayedItemCount ?? undefined,
       LastPlayedDate: dto.UserData.LastPlayedDate ?? undefined
     } : undefined,
     People: dto.People ? people(dto.People) : undefined,

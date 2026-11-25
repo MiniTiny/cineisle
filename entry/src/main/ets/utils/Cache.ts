@@ -53,6 +53,7 @@ export function validMediaItem(item: MediaItem): boolean {
   if (item.UserData != undefined) {
     if (!item.UserData || typeof item.UserData !== 'object') { return false; }
     if (item.UserData.PlayCount != undefined && !Number.isFinite(item.UserData.PlayCount)) { return false; }
+      if (item.UserData.UnplayedItemCount != undefined && (!Number.isSafeInteger(item.UserData.UnplayedItemCount) || item.UserData.UnplayedItemCount < 0)) { return false; }
     if (item.UserData.PlaybackPositionTicks != undefined && !Number.isFinite(item.UserData.PlaybackPositionTicks)) { return false; }
     if (item.UserData.IsFavorite != undefined && typeof item.UserData.IsFavorite !== 'boolean') { return false; }
     if (item.UserData.Played != undefined && typeof item.UserData.Played !== 'boolean') { return false; }

@@ -631,6 +631,7 @@
       "name": "watched_indicator",
       "value": "Gesehen"
     },
+    {"name": "unplayed_episode_count", "value": "Ungesehene Folgen: %d"},
     {
       "name": "present_year",
       "value": "Heute"

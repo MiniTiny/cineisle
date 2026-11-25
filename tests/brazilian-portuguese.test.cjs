@@ -47,7 +47,7 @@ test('all605 keys preserve parameters, literal percentages, newlines and technic
   const base = read('entry/src/main/resources/base/element/string.json');
   const en = new Map(read('entry/src/main/resources/en_US/element/string.json').map(x => [x.name, x.value]));
   const pt = read('entry/src/main/resources/pt_BR/element/string.json');
-  assert.equal(pt.length, 605); assert.equal(new Set(pt.map(x => x.name)).size, 605);
+  assert.equal(pt.length, 606); assert.equal(new Set(pt.map(x => x.name)).size, 606);
   assert.deepEqual(pt.map(x => x.name).sort(), base.map(x => x.name).sort());
   const sameWords = new Set(['downloads', 'version', 'subtitle_chip', 'runtime_minutes', 'trailer', 'ok']);
   const technical = /\b(?:Jellyfin|CineIsle|HarmonyOS|OpenHarmony|Intro Skipper|Quick Connect|Jellyscrub|SRT|ASS|SSA|BIF|HTTP|HTTPS|API|AMOLED|PINs?|MB|MiB|Wi-Fi|PiP|MPV)\b/g;

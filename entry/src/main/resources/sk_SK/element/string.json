@@ -631,6 +631,7 @@
       "name": "watched_indicator",
       "value": "Pozreté"
     },
+    {"name": "unplayed_episode_count", "value": "Nepozreté epizódy: %d"},
     {
       "name": "present_year",
       "value": "Súčasnosť"

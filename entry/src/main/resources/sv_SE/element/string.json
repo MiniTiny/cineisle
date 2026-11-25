@@ -631,6 +631,7 @@
       "name": "watched_indicator",
       "value": "Sedd"
     },
+    {"name": "unplayed_episode_count", "value": "Osedda avsnitt: %d"},
     {
       "name": "present_year",
       "value": "Nu"

@@ -631,6 +631,7 @@
       "name": "watched_indicator",
       "value": "Bekeken"
     },
+    {"name": "unplayed_episode_count", "value": "Niet-bekeken afleveringen: %d"},
     {
       "name": "present_year",
       "value": "Heden"

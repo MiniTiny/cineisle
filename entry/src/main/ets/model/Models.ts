@@ -15,6 +15,7 @@ export interface UserData {
   IsFavorite?: boolean;
   Played?: boolean;
   PlayCount?: number;
+  UnplayedItemCount?: number;
   PlaybackPositionTicks?: number;
   LastPlayedDate?: string;
 }

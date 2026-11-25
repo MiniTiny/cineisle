@@ -631,6 +631,7 @@
       "name": "watched_indicator",
       "value": "Переглянуто"
     },
+    {"name": "unplayed_episode_count", "value": "Непереглянуті серії: %d"},
     {
       "name": "present_year",
       "value": "Дотепер"
