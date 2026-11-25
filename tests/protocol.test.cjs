@@ -66,10 +66,10 @@ test('actor order sums film and show play counts without duplicate roles', () =>
 const requests = [], queue = [];
 let disposed = 0;
 const method = { GET: 'GET', POST: 'POST', DELETE: 'DELETE' };
-platform.set('@ohos.net.http', { RequestMethod: method, HttpDataType: { STRING: 'STRING' }, createHttp() {
-  return { async request(url, options) { requests.push({ url, options }); const value = queue.shift(); if (value instanceof Error) throw value; return value; }, destroy() { disposed++; } };
+platform.set('@ohos.net.http', { RequestMethod: method, HttpDataType: { STRING: 'STRING', ARRAY_BUFFER: 'ARRAY_BUFFER' }, createHttp() {
+  return { async request(url, options) { requests.push({ url, options }); const value = queue.shift(); if (value instanceof Error) throw value; return options.expectDataType === 'ARRAY_BUFFER' && typeof value.result === 'string' ? { ...value, result: new TextEncoder().encode(value.result).buffer } : value; }, destroy() { disposed++; } };
 }});
-platform.set('@ohos.util', { generateRandomUUID: () => 'device-id' });
+platform.set('@ohos.util', { generateRandomUUID: () => 'device-id', TextDecoder: { create: (encoding, options) => ({ decodeToString: data => new TextDecoder(encoding, options).decode(data) }) } });
 const { JellyfinClient } = load('service/JellyfinClient.ets');
 const session = { server: 'https://server/jellyfin', userId: 'user-id', serverId: 'server-id', token: 'secret', deviceId: 'device-id' };
 const client = new JellyfinClient(session, '10.10.0');

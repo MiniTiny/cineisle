@@ -27,11 +27,11 @@ systemPlatform.install(platform);
 systemPlatform.context.filesDir = directory; systemPlatform.context.cacheDir = directory;
 const windowPlatform = require('./window-platform.cjs'); windowPlatform.install(platform);
 const preferencesPlatform = require('./preferences-platform.cjs').install(platform, directory);
-platform.set('@ohos.util', { generateRandomUUID: () => 'device', TextEncoder: class { encodeInto(s) { return new TextEncoder().encode(s); } }, TextDecoder: class { decodeToString(s) { return new TextDecoder().decode(s); } } });
+platform.set('@ohos.util', { generateRandomUUID: () => 'device', TextEncoder: class { encodeInto(s) { return new TextEncoder().encode(s); } }, TextDecoder: class { constructor(encoding, options) { this.decoder = new TextDecoder(encoding, options); } static create(encoding, options) { return new this(encoding, options); } decodeToString(s) { return this.decoder.decode(s); } } });
 Object.assign(platform.get('@ohos.security.asset'), { Tag: { ALIAS: 'alias', SECRET: 'secret', RETURN_TYPE: 'return' }, ErrorCode: { NOT_FOUND: 24000002 }, ReturnType: { ALL: 1 }, query: async () => [] });
 platform.set('@ohos.router', { getParams: () => routeParams, back() {} });
-platform.set('@ohos.net.http', { RequestMethod: { GET: 'GET', POST: 'POST', DELETE: 'DELETE' }, HttpDataType: { STRING: 0 },
-  createHttp: () => ({ async request(url, options) { requests.push({ url, options }); const value = httpQueue.shift(); assert.ok(value, 'explicit HTTP fixture required'); if (value instanceof Error) throw value; return value; }, destroy() {} }) });
+platform.set('@ohos.net.http', { RequestMethod: { GET: 'GET', POST: 'POST', DELETE: 'DELETE' }, HttpDataType: { STRING: 0, ARRAY_BUFFER: 1 },
+  createHttp: () => ({ async request(url, options) { requests.push({ url, options }); const value = httpQueue.shift(); assert.ok(value, 'explicit HTTP fixture required'); if (value instanceof Error) throw value; return options.expectDataType === 1 && typeof value.result === 'string' ? { ...value, result: new TextEncoder().encode(value.result).buffer } : value; }, destroy() {} }) });
 class NativePlayer {
   constructor(tracks = [{ track_index: 5, track_type: 0, language: 'eng' }, { track_index: 8, track_type: 0, language: 'zho' }, { track_index: 12, track_type: 2, language: 'eng' }]) {
     this.tracks = tracks; this.selected = [5]; this.handlers = {}; this.calls = []; this.state = 'idle'; this.duration = 60000; this.width = 1920; this.height = 1080;

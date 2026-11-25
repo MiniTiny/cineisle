@@ -5,11 +5,13 @@ import { DownloadNetworkGuard } from './DownloadNetworkGuard';
 import fs from '@ohos.file.fs';
 import { ApiQuery, ApiTransport } from '../api/generated/JellyfinApi';
 import { DownloadNetwork } from '../utils/Downloads';
+import { decodeSubtitleBytes, subtitleByteResponse } from '../api/SubtitleText';
 
 // The generated client still owns the subtitle route. The OS enforces download network constraints.
 export class SubtitleTransfer implements ApiTransport {
   private static readonly completionTimeoutMs: number = 30000;
   private static readonly ownershipPollIntervalMs: number = 500;
+  private static readonly readBlockBytes: number = 64 * 1024;
   private base: ApiTransport;
   private context: common.UIAbilityContext;
   private path: string;
@@ -20,6 +22,26 @@ export class SubtitleTransfer implements ApiTransport {
   }
   url(path: string, query: ApiQuery[]): string { return this.base.url(path, query); }
   request<T>(path: string, method: string, query: ApiQuery[], body: string): Promise<T> { return this.base.request<T>(path, method, query, body); }
+  private document(route: string): string {
+    const size = fs.statSync(this.path).size;
+    if (!Number.isSafeInteger(size) || size < 0 || size > SubtitleTransferLimits.maxBytes) { throw new Error('offline_subtitle_failed'); }
+    if (!subtitleByteResponse(route)) { return fs.readTextSync(this.path); }
+    const file = fs.openSync(this.path, fs.OpenMode.READ_ONLY);
+    try {
+      const buffer = new ArrayBuffer(size);
+      const bytes = new Uint8Array(buffer);
+      const block = new ArrayBuffer(Math.min(size, SubtitleTransfer.readBlockBytes));
+      let position = 0;
+      while (position < size) {
+        const length = Math.min(block.byteLength, size - position);
+        const read = fs.readSync(file.fd, block, { length });
+        if (!Number.isSafeInteger(read) || read <= 0 || read > length) { throw new Error('offline_subtitle_failed'); }
+        bytes.set(new Uint8Array(block, 0, read), position); position += read;
+      }
+      if (fs.statSync(this.path).size !== size) { throw new Error('offline_subtitle_failed'); }
+      return decodeSubtitleBytes(buffer);
+    } finally { fs.closeSync(file); }
+  }
   async text(path: string, method: string, query: ApiQuery[], body: string): Promise<string> {
     if (method !== 'GET' || body || !this.owned()) { throw new Error('offline_subtitle_failed'); }
     const agent = canIUse('SystemCapability.Request.FileTransferAgent');
@@ -32,8 +54,8 @@ export class SubtitleTransfer implements ApiTransport {
         let content = ''; let error = failed || !this.owned();
         try {
           if (!error) {
-            if (!fs.accessSync(this.path) || fs.statSync(this.path).size > SubtitleTransferLimits.maxBytes) { error = true; }
-            else { content = fs.readTextSync(this.path); }
+            if (!fs.accessSync(this.path)) { error = true; }
+            else { content = this.document(path); }
           }
         } catch (e) { error = true; }
         try { await remove?.(); } catch (e) { error = true; }

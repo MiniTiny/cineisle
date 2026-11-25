@@ -14,7 +14,7 @@ const f={assert,h,inline,doc,attempt,trace:()=>trace,requests:()=>requests,
   return{value:captions.at(-1),errors:[...values.errors],subtitleKey:values.subtitleKey,requests:[...requests]};
  },run:tests=>common.run(tests,'inline-budget',async()=>{h.reset();trace=common.external('inline-budget',(process.argv.find(a=>a.startsWith('--fault='))||'').slice(8));controllers=[];raw=doc('fixture');requests=[];nativeCreates=0;if(process.argv.includes('--fault=setup'))assert.fail('unrelated inline budget setup assertion');
   http.createHttp=()=>trace.call('http-create',()=>{++nativeCreates;if(process.argv.includes('--native-init-failure')||nativeCreates===Number((process.argv.find(a=>a.startsWith('--native-init-failure-at='))||'').split('=')[1]))throw Object.assign(Error('injected native subtitle HTTP initialization failure'),{code:'EIO',contractInjected:true});
-   return{async request(address,options){requests.push({address,options});return trace.call('subtitle-response',()=>({responseCode:200,result:raw}));},destroy(){trace.call('http-destroy',()=>{});}};
+   return{async request(address,options){requests.push({address,options});return trace.call('subtitle-response',()=>({responseCode:200,result:options.expectDataType===1?new TextEncoder().encode(raw).buffer:raw}));},destroy(){trace.call('http-destroy',()=>{});}};
   });
   media.createAVPlayer=()=>trace.call('player-create',()=>{if(process.argv.includes('--native-inline-player-init-failure'))throw Object.assign(Error('injected native player initialization failure'),{code:'EIO',contractInjected:true});return oldPlayer();});
  },async()=>{for(const c of controllers)await c.close();http.createHttp=oldHttp;media.createAVPlayer=oldPlayer;},()=>trace.healthy())};
