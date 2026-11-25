@@ -46,6 +46,7 @@ export interface PlaybackEngine {
   selectTrack(index: number): Promise<void>;
   // Undefined closes audio output; selected-track readback remains backend data.
   selectAudioTrack(index: number | undefined): Promise<void>;
+  // May seed the choice before prepare,including the first paused bitmap frame.
   setNativeSubtitleVisible(visible: boolean): Promise<void>;
 }
 export type PlaybackEngineFactory = () => Promise<PlaybackEngine>;

@@ -84,6 +84,18 @@ function rig(api = 26, speedValues = {}, timing) {
 }
 const cases = [];
 function test(name, fn) { cases.push([name, fn]); }
+test('subtitle-off intent seeds native creation before the first snapshot or frame', async () => {
+  const r = rig(), p = await r.Engine.create('/cache');
+  await p.setNativeSubtitleVisible(false);
+  assert.ok(!r.calls.some(call => ['create', 'subtitle-visible'].includes(call[0])));
+  p.bind(r.eventSink); p.url = 'https://example.invalid/synthetic'; await settle(); p.surfaceId = '123'; await p.prepare();
+  assert.equal(r.calls.find(call => call[0] === 'create')[1].subtitleVisible, false);
+  assert.ok(!r.calls.some(call => call[0] === 'subtitle-visible' && call[1] === 1));
+  await p.setNativeSubtitleVisible(true); assert.ok(r.calls.some(call => call[0] === 'subtitle-visible' && call[1] === 1)); await p.release();
+});
+test('default native subtitle visibility remains enabled when no off was requested', async () => {
+  const r = rig(), p = await r.open(); assert.equal(r.calls.find(call => call[0] === 'create')[1].subtitleVisible, true); await p.release();
+});
 test('audio off requests real track disable and restores only a valid audio track', async () => {
   const r = rig(), p = await r.open(); const before = p.state;
   p.setVolume(.37); await p.selectAudioTrack(undefined);
