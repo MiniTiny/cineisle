@@ -48,10 +48,11 @@ test('usable legacy SRT remains until a successful VTT metadata commit, then onl
   assert.equal(record.subtitles[0], old); assert.equal(O.read(old)[0].text, 'legacy subtitle'); assert.equal(A.local.downloads()[0].subtitles[0].path, old.path);
   wait.resolve(raw); await work; assert.equal(record.subtitles[0].format, 'vtt'); assert.equal(fs.existsSync(old.path), false); assert.equal(O.document(record.subtitles[0]), raw);
 });
-for (const failure of ['network', 'invalid', 'write', 'rename', 'metadata']) test('VTT upgrade failure preserves playable legacy SRT: ' + failure, async () => {
+for (const failure of ['network', 'invalid', 'truncated-tag', 'write', 'rename', 'metadata']) test('VTT upgrade failure preserves playable legacy SRT: ' + failure, async () => {
   const { client, record } = fixture(), old = record.subtitles[0], api = h.platform.get('@ohos.file.fs'), open = api.openSync, rename = api.renameSync;
   if (failure === 'network') client.subtitle = async () => { throw Error('http_403'); };
   if (failure === 'invalid') client.subtitle = async () => legacy;
+  if (failure === 'truncated-tag') client.subtitle = async () => 'WEBVTT\n\n00:00.000 --> 00:10.000\nPartial</b\n';
   if (failure === 'write') api.openSync = (file, ...args) => { if (file.endsWith('.vtt.tmp')) throw Error('disk full'); return open(file, ...args); };
   if (failure === 'rename') api.renameSync = (from, to) => { if (from.endsWith('.vtt.tmp')) throw Error('rename failed'); return rename(from, to); };
   if (failure === 'metadata') { const save = A.local.saveDownloads.bind(A.local); A.local.saveDownloads = values => { if (values[0].subtitles[0].format === 'vtt') throw Error('metadata failed'); save(values); }; }
