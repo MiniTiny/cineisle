@@ -561,7 +561,11 @@ struct Player {
             XComponent({ id: 'playbackSurface', type: XComponentType.SURFACE, controller: this.surface })
               .width(UiLayout.videoFrame(this.surfaceWidth, this.surfaceHeight, this.videoAspect, this.zoomed).width)
               .height(UiLayout.videoFrame(this.surfaceWidth, this.surfaceHeight, this.videoAspect, this.zoomed).height)
-              .onLoad(() => { this.surfaceId = this.surface.getXComponentSurfaceId(); this.surface.publish(); if (this.state !== 'error') { this.controller?.open(this.route, this.surfaceId); } })
+              .onLoad(() => {
+                if (!this.alive || this.ownerClient !== AppService.client) { return; }
+                this.surfaceId = this.surface.getXComponentSurfaceId(); this.surface.publish();
+                if (this.state !== 'error') { this.controller?.openSurface(this.route, this.surfaceId); }
+              })
             if (!this.frameReady) { Column() {}.id('playbackFrameCover').width('100%').height('100%').backgroundColor('#000000').hitTestBehavior(HitTestMode.None) }
             if (this.styledFrame && this.canShowMainSubtitle()) {
               Stack({ alignContent: Alignment.TopStart }) {
