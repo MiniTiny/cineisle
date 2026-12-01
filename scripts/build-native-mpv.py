@@ -286,11 +286,13 @@ class Build:
 
     def meson(self, name, options, shared=False):
         directory = self.build / name
+        # Bundled archives are implementation details, not additional public runtime APIs.
+        link_args = self.links + (['-Wl,--exclude-libs,ALL'] if shared else [])
         reconfigure = ['--reconfigure', '--clearcache'] if (directory / 'build.ninja').exists() else []
         self.run(self.meson_command + ['setup'] + reconfigure + [directory, self.sources / name, '--prefix', self.prefix,
                  '--libdir=lib', '--cross-file', self.cross, '--buildtype=release', '--wrap-mode=nofallback',
                  '--default-library=' + ('shared' if shared else 'static'), '-Dauto_features=disabled',
-                 '-Dc_link_args=' + meson_value(self.links)] + options)
+                 '-Dc_link_args=' + meson_value(link_args)] + options)
         self.run(self.meson_command + ['compile', '-C', directory, '-j', '4'])
         self.run(self.meson_command + ['install', '-C', directory])
 
@@ -388,8 +390,8 @@ class Build:
         self.media_build()
         # libplacebo uses its fixed 1.4 generator registry internally. MPV needs
         # the SDK's OHOS native-buffer extension in addition to standard Vulkan.
-        for name, header, macro, library in [('vulkan', 'vulkan/vulkan_core.h', 'VK_HEADER_VERSION', 'vulkan'),
-                                              ('zlib', 'zlib.h', 'ZLIB_VERSION', 'z')]:
+        # zlib comes from the pinned ASS/PNG prefix, shared by FFmpeg and MPV.
+        for name, header, macro, library in [('vulkan', 'vulkan/vulkan_core.h', 'VK_HEADER_VERSION', 'vulkan')]:
             text = (self.sdk / 'sysroot/usr/include' / header).read_text()
             value = re.search(r'^#define ' + macro + r' "?([^"\s]+)', text, re.M).group(1)
             version = '1.4.' + value if name == 'vulkan' else value

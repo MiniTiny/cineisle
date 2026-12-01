@@ -23,8 +23,17 @@ Bounds Clip(const ASS_Image &image, uint32_t width, uint32_t height)
 }
 bool Visible(const ASS_Image &image, const Bounds &b)
 {
-    return image.bitmap && image.w > 0 && image.h > 0 && image.stride >= image.w &&
-        (image.color & 255) != 255 && b.left < b.right && b.top < b.bottom;
+    if (!image.bitmap || image.w <= 0 || image.h <= 0) { return false; }
+    if (image.pixel_format != ASS_PIXEL_MASK8 && image.pixel_format != ASS_PIXEL_RGBA8) {
+        throw std::runtime_error("ass_frame_invalid");
+    }
+    // libass guarantees only the occupied bytes of the last row, not a padded final stride.
+    const int64_t rowBytes = int64_t(image.w) * (image.pixel_format == ASS_PIXEL_RGBA8 ? 4 : 1);
+    if (image.pixel_format == ASS_PIXEL_RGBA8 && image.stride < rowBytes) {
+        throw std::runtime_error("ass_frame_invalid");
+    }
+    return image.stride >= rowBytes && (image.color & 255) != 255 &&
+        b.left < b.right && b.top < b.bottom;
 }
 }
 
@@ -95,11 +104,18 @@ AssFrame AssRenderer::Render(int64_t milliseconds, uint32_t width, uint32_t heig
         width_ = width; height_ = height; videoWidth_ = videoWidth; videoHeight_ = videoHeight;
     }
     int changed = 0;
+    const bool retry = refreshRequired_;
+    // A failed frame has already advanced libass's internal change detection. Keep a
+    // pending refresh until a complete frame (including an empty one) is published.
+    refreshRequired_ = true;
     ASS_Image *images = ass_render_frame(renderer_, track_, milliseconds, &changed);
+    // The dependency status also covers allocation/geometry failures; it does not
+    // prove that a complexity limit was exceeded. Preserve the generic native identity.
+    if (ass_get_color_status(renderer_) != 0) { throw std::runtime_error("ass_native_failed"); }
     AssFrame frame;
-    frame.changed = resized || changed != 0;
+    frame.changed = resized || changed != 0 || retry;
     frame.canvasWidth = width; frame.canvasHeight = height;
-    if (!images || !frame.changed) { return frame; }
+    if (!images || !frame.changed) { refreshRequired_ = false; return frame; }
     Bounds area{width, height, 0, 0};
     size_t count = 0;
     for (ASS_Image *image = images; image; image = image->next) {
@@ -109,7 +125,7 @@ AssFrame AssRenderer::Render(int64_t milliseconds, uint32_t width, uint32_t heig
         area.left = std::min(area.left, clipped.left); area.top = std::min(area.top, clipped.top);
         area.right = std::max(area.right, clipped.right); area.bottom = std::max(area.bottom, clipped.bottom);
     }
-    if (area.left >= area.right || area.top >= area.bottom) { return frame; }
+    if (area.left >= area.right || area.top >= area.bottom) { refreshRequired_ = false; return frame; }
     frame.left = uint32_t(area.left); frame.top = uint32_t(area.top);
     frame.width = uint32_t(area.right - area.left); frame.height = uint32_t(area.bottom - area.top);
     frame.pixels.resize(size_t(frame.width) * frame.height * 4);
@@ -122,14 +138,26 @@ AssFrame AssRenderer::Render(int64_t milliseconds, uint32_t width, uint32_t heig
             const auto *source = image->bitmap + size_t(y - image->dst_y) * image->stride;
             auto *destination = frame.pixels.data() + (size_t(y - area.top) * frame.width + size_t(clipped.left - area.left)) * 4;
             for (int64_t x = clipped.left; x < clipped.right; ++x, destination += 4) {
-                const uint32_t alpha = (source[x - image->dst_x] * opacity + 127) / 255;
-                const uint32_t inverse = 255 - alpha;
-                for (size_t c = 0; c < 3; ++c) { destination[c] = uint8_t((color[c] * alpha + destination[c] * inverse + 127) / 255); }
-                destination[3] = uint8_t(alpha + (destination[3] * inverse + 127) / 255);
+                if (image->pixel_format == ASS_PIXEL_RGBA8) {
+                    const auto *pixel = source + size_t(x - image->dst_x) * 4;
+                    const uint32_t alpha = (pixel[3] * opacity + 127) / 255;
+                    const uint32_t inverse = 255 - alpha;
+                    for (size_t c = 0; c < 4; ++c) {
+                        const uint32_t premultiplied = (pixel[c] * opacity + 127) / 255;
+                        destination[c] = uint8_t(premultiplied + (destination[c] * inverse + 127) / 255);
+                    }
+                } else {
+                    // Keep the existing MASK8 combined rounding exactly, including overlaps.
+                    const uint32_t alpha = (source[x - image->dst_x] * opacity + 127) / 255;
+                    const uint32_t inverse = 255 - alpha;
+                    for (size_t c = 0; c < 3; ++c) { destination[c] = uint8_t((color[c] * alpha + destination[c] * inverse + 127) / 255); }
+                    destination[3] = uint8_t(alpha + (destination[3] * inverse + 127) / 255);
+                }
             }
         }
     }
     frame.present = true;
+    refreshRequired_ = false;
     return frame;
 }
 }

@@ -130,5 +130,136 @@ class NativeSourceIntegrity(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in destination.iterdir()), ['.source-files.json', 'real'])
 
 
+class NativePatchedSources(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix='cineisle-ass-patch-')
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        root_patch = patch.object(builder, 'ROOT', self.root)
+        root_patch.start()
+        self.addCleanup(root_patch.stop)
+        self.original = self.root / 'extracted/libass'
+        self.original.mkdir(parents=True)
+        (self.original / 'file.c').write_text('before\n')
+        (self.original / '.source-files.json').write_text('immutable extraction metadata')
+        self.original_files = {str(p.relative_to(self.original)): p.read_bytes()
+                               for p in self.original.rglob('*') if p.is_file()}
+        self.sources = {'libass': self.original, 'freetype': self.root / 'unpatched-freetype'}
+        self.workspace = self.root / 'build'
+        self.workspace.mkdir()
+        self.records = [self.patch_record('fix.patch', 'before', 'after')]
+
+    def patch_record(self, name, before, after):
+        location = self.root / name
+        location.write_text('--- a/file.c\n+++ b/file.c\n@@ -1 +1 @@\n-' + before + '\n+' + after + '\n')
+        return {'component': 'libass', 'path': name,
+                'sha256': hashlib.sha256(location.read_bytes()).hexdigest()}
+
+    def prepare(self, records=None):
+        return builder.patched_sources(self.sources, records or self.records, self.workspace, {})
+
+    def assert_original_unchanged(self):
+        self.assertEqual({str(p.relative_to(self.original)): p.read_bytes()
+                          for p in self.original.rglob('*') if p.is_file()}, self.original_files)
+
+    def test_real_patch_changes_only_recipe_copy_and_reuses_unchanged_snapshot(self):
+        prepared = self.prepare()
+        self.assertEqual((prepared['libass'] / 'file.c').read_text(), 'after\n')
+        self.assertEqual(prepared['freetype'], self.sources['freetype'])
+        self.assertNotEqual(prepared['libass'], self.original)
+        self.assertFalse((prepared['libass'] / '.source-files.json').exists())
+        modified = (prepared['libass'] / 'file.c').stat().st_mtime_ns
+        self.assertEqual(self.prepare(), prepared)
+        self.assertEqual((prepared['libass'] / 'file.c').stat().st_mtime_ns, modified)
+        self.assert_original_unchanged()
+
+    def test_modified_patched_source_is_rejected_and_preserved(self):
+        prepared = self.prepare()
+        file = prepared['libass'] / 'file.c'
+        file.write_text('local change')
+        with self.assertRaisesRegex(RuntimeError, 'source tree was modified'):
+            self.prepare()
+        self.assertEqual(file.read_text(), 'local change')
+        self.assert_original_unchanged()
+
+    def test_added_patched_source_is_rejected(self):
+        prepared = self.prepare()
+        (prepared['libass'] / 'extra.c').write_text('unrecorded')
+        with self.assertRaisesRegex(RuntimeError, 'source tree was modified'):
+            self.prepare()
+        self.assert_original_unchanged()
+
+    def test_bad_patch_hash_does_not_publish_source_or_modify_original(self):
+        (self.root / 'fix.patch').write_text('tampered patch')
+        with self.assertRaisesRegex(RuntimeError, 'patch fingerprint mismatch'):
+            self.prepare()
+        self.assertFalse((self.workspace / 'sources').exists())
+        self.assertFalse((self.workspace / 'patched-source-files.json').exists())
+        self.assert_original_unchanged()
+
+    def test_patch_failure_preserves_original_and_does_not_activate_or_publish(self):
+        records = [self.patch_record('bad.patch', 'missing context', 'after')]
+        active = self.root / 'active-prefix.txt'
+        active.write_text('previous complete prefix\n')
+        with self.assertRaises(builder.subprocess.CalledProcessError):
+            self.prepare(records)
+        self.assertEqual(active.read_text(), 'previous complete prefix\n')
+        self.assertFalse((self.workspace / 'sources').exists())
+        self.assertFalse((self.workspace / 'patched-source-files.json').exists())
+        self.assert_original_unchanged()
+
+    def test_valid_sequential_patches_keep_order_and_original(self):
+        records = [self.patch_record('first.patch', 'before', 'middle'),
+                   self.patch_record('second.patch', 'middle', 'after')]
+        prepared = self.prepare(records)
+        self.assertEqual((prepared['libass'] / 'file.c').read_text(), 'after\n')
+        self.assert_original_unchanged()
+
+    def test_changed_patch_is_rejected_even_with_existing_source_snapshot(self):
+        self.prepare()
+        (self.root / 'fix.patch').write_text('changed after validation')
+        with self.assertRaisesRegex(RuntimeError, 'patch fingerprint mismatch'):
+            self.prepare()
+        self.assert_original_unchanged()
+
+    def test_stale_private_staging_is_replaced_before_patching(self):
+        stale = self.workspace / 'sources.preparing'
+        stale.mkdir()
+        (stale / 'incomplete').write_text('old attempt')
+        self.prepare()
+        self.assertFalse(stale.exists())
+        self.assertFalse((self.workspace / 'sources/incomplete').exists())
+        self.assert_original_unchanged()
+
+    def test_declared_patch_inventory_and_modification_flag_agree(self):
+        self.assertEqual(builder.validate_patches({'patches': self.records,
+                         'upstreamSourcesModified': True}), self.records)
+        with self.assertRaisesRegex(RuntimeError, 'declaration mismatch'):
+            builder.validate_patches({'patches': self.records, 'upstreamSourcesModified': False})
+        with self.assertRaisesRegex(RuntimeError, 'duplicate'):
+            builder.validate_patches({'patches': self.records * 2, 'upstreamSourcesModified': True})
+        with self.assertRaisesRegex(RuntimeError, 'inventory'):
+            builder.validate_patches({'patches': {}})
+
+    def test_invalid_component_traversal_absolute_and_symlink_paths_rejected(self):
+        for updates in [{'component': 'unknown'}, {'path': '../outside.patch'},
+                        {'path': str(self.root / 'fix.patch')}, {'path': './fix.patch'}]:
+            with self.assertRaisesRegex(RuntimeError, 'path or component'):
+                builder.patch_file(dict(self.records[0], **updates))
+        link = self.root / 'escape.patch'
+        link.symlink_to(self.root.parent / 'outside.patch')
+        with self.assertRaisesRegex(RuntimeError, 'path or component'):
+            builder.patch_file(dict(self.records[0], path='escape.patch'))
+
+    def test_missing_snapshot_cannot_verify_completed_build(self):
+        with self.assertRaisesRegex(RuntimeError, 'source tree was modified'):
+            builder.verify_patched_sources(self.workspace)
+
+    def test_unmodified_recipe_does_not_create_a_private_tree(self):
+        self.assertEqual(builder.patched_sources(self.sources, [], self.workspace, {}), self.sources)
+        self.assertFalse((self.workspace / 'sources').exists())
+        self.assert_original_unchanged()
+
+
 if __name__ == '__main__':
     unittest.main()

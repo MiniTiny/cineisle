@@ -130,5 +130,37 @@ class NativeMpvSourceIntegrity(unittest.TestCase):
             builder.verify_cargo_archives(directory, self.root / 'cargo-home')
 
 
+class NativeMpvLinkOptions(unittest.TestCase):
+    def capture(self, shared):
+        # Exercise the actual command builder with an explicit recording runner.
+        # Native shared-library symbol behavior is validated separately with the SDK.
+        import ast
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory(prefix='cineisle-mpv-link-') as directory:
+            root = Path(directory)
+            calls = []
+            original = ['--target=aarch64-linux-ohos', '-fPIC']
+            state = SimpleNamespace(build=root / 'build', sources=root / 'sources',
+                prefix=root / 'install', cross=root / 'cross.ini',
+                meson_command=['python-fixture', 'meson-fixture.py'], links=list(original),
+                run=lambda args: calls.append(args))
+            builder.Build.meson(state, 'mpv' if shared else 'dav1d', [], shared=shared)
+            setup = calls[0]
+            link = next(value for value in setup if isinstance(value, str) and value.startswith('-Dc_link_args='))
+            self.assertEqual(state.links, original, 'shared target must not mutate other target link options')
+            self.assertEqual(len(calls), 3)
+            return ast.literal_eval(link.split('=', 1)[1]), setup
+
+    def test_shared_runtime_hides_implementation_archives(self):
+        options, setup = self.capture(True)
+        self.assertEqual(options, ['--target=aarch64-linux-ohos', '-fPIC', '-Wl,--exclude-libs,ALL'])
+        self.assertIn('--default-library=shared', setup)
+
+    def test_static_dependencies_keep_the_original_link_options(self):
+        options, setup = self.capture(False)
+        self.assertEqual(options, ['--target=aarch64-linux-ohos', '-fPIC'])
+        self.assertIn('--default-library=static', setup)
+
+
 if __name__ == '__main__':
     unittest.main()
