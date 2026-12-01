@@ -3,23 +3,9 @@ import ass, { NativeAssFrame, NativeAssHandle } from 'libcineisle_ass.so';
 import image from '@ohos.multimedia.image';
 import { AssFonts } from './AssFonts';
 import { StyledSubtitleFrame, StyledSubtitleSession } from '../utils/StyledSubtitle';
+import { subtitlePixelMapInput } from '../utils/SubtitleBitmapPixels';
 
 interface RenderRequest { time: number; width: number; height: number; epoch: number }
-
-function pixelMapInput(premultiplied: ArrayBuffer): ArrayBuffer {
-  // createPixelMap takes straight RGBA and premultiplies it for the requested output type.
-  // libass/NAPI supplies premultiplied RGBA. Preserve that native buffer and undo its
-  // alpha multiplication once before the platform conversion (including ordinary MASK8).
-  const pixels = new Uint8Array(premultiplied.slice(0));
-  for (let offset = 0; offset < pixels.length; offset += 4) {
-    const alpha = pixels[offset + 3];
-    if (alpha === 255) { continue; }
-    for (let channel = 0; channel < 3; ++channel) {
-      pixels[offset + channel] = alpha === 0 ? 0 : Math.min(255, Math.round(pixels[offset + channel] * 255 / alpha));
-    }
-  }
-  return pixels.buffer;
-}
 
 // One native request at a time; keep the latest requested clock without queuing every video tick.
 export class AssSubtitle implements StyledSubtitleSession {
@@ -51,7 +37,7 @@ export class AssSubtitle implements StyledSubtitleSession {
 
   private async bitmap(frame: NativeAssFrame): Promise<StyledSubtitleFrame | undefined> {
     if (!frame.present) { return undefined; }
-    const bitmap = await image.createPixelMap(pixelMapInput(frame.rgba), { size: { width: frame.width, height: frame.height },
+    const bitmap = await image.createPixelMap(subtitlePixelMapInput(frame.rgba), { size: { width: frame.width, height: frame.height },
       srcPixelFormat: image.PixelMapFormat.RGBA_8888, pixelFormat: image.PixelMapFormat.RGBA_8888,
       alphaType: image.AlphaType.PREMUL, editable: false });
     return { bitmap: bitmap, canvasWidth: frame.canvasWidth, canvasHeight: frame.canvasHeight,

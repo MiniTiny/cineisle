@@ -18,4 +18,16 @@ test('main and PiP jobs keep independent widths,scale and cancellation revisions
 test('observed application font scale works while the window fp converter still reports the old configuration',()=>{const {captionRequest}=rasterFixture(),{SubtitleMetrics}=metricFixture(),ctx={fp2px:v=>v*3.5,vp2px:v=>v*3.5},style=new CaptionRenderStyle();const a=captionRequest(runs('<sup>A</sup>'),style,20,200,2,false,ctx,new SubtitleMetrics(),2);assert.equal(a.runs[0].size,140);assert.equal(a.runs[0].baseline,63);style.system=true;const b=captionRequest(runs('<sup>A</sup>'),style,20,200,2,false,ctx,new SubtitleMetrics(),2);assert.equal(b.runs[0].size,70);assert.equal(b.runs[0].baseline,31)});
 test('absolute pixel runs retain their size under fp/vp scaling and reject native-boundary overflow',()=>{const f=rasterFixture(),{SubtitleMetrics}=metricFixture(),style=new CaptionRenderStyle(),ctx={fp2px:v=>v*4,vp2px:v=>v*2},r=runs('<b>A</b>');r[0].sizePx=24;const q=()=>f.captionRequest(r,style,20,200,2,false,ctx,new SubtitleMetrics(),2,'',[],'start');assert.equal(q().runs[0].size,24);assert.equal(q().alignment,'start');for(const size of [.0099,0,-1,NaN,Infinity,8192.01]){r[0].sizePx=size;assert.throws(q,/subtitle_failed/)}for(const size of [.01,8192]){r[0].sizePx=size;assert.equal(q().runs[0].size,size)}});
 test('malformed optional native layout metrics fail before PixelMap decoding',async()=>{for(const extra of [{firstLineHeight:NaN},{firstLineHeight:-1},{longestLineWidth:Infinity},{longestLineWidth:-1}]){let failed=0,decoded=0;const {CaptionRasterizer}=rasterFixture({render:async()=>({...frame(),...extra}),decode:async()=>{decoded++;return {}}}),r=new CaptionRasterizer(()=>{},()=>failed++);r.request(request());await settle();assert.equal(failed,1);assert.equal(decoded,0);r.close()}});
+test('native premultiplied pixels reach PixelMap as straight RGBA without changing their source', async () => {
+  const original = [100, 50, 25, 128, 7, 11, 19, 255, 0, 0, 0, 0];
+  const source = Uint8Array.from(original), nativeFrame = { ...frame(3, 1, 0), rgba: source.buffer };
+  let received, outputOptions;
+  const { CaptionRasterizer } = rasterFixture({ render: async () => nativeFrame,
+    decode: async (bytes, options) => { received = Array.from(new Uint8Array(bytes)); outputOptions = options; return { release: async () => {} }; } });
+  const values = [], raster = new CaptionRasterizer(value => values.push(value), () => assert.fail());
+  raster.request(request()); await settle();
+  assert.deepEqual(received, [199, 100, 50, 128, 7, 11, 19, 255, 0, 0, 0, 0]);
+  assert.deepEqual(Array.from(source), original); assert.equal(outputOptions.alphaType, 1);
+  assert.equal(values.filter(Boolean).length, 1); raster.close();
+});
 (async()=>{for(const[n,f]of tests){await f();console.log('PASS '+n)}console.log(`${tests.length} caption rasterizer regressions passed. Explicit native fixtures do not prove rendered pixels.`)})().catch(e=>{console.error(e);process.exitCode=1});
