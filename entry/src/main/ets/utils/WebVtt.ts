@@ -85,7 +85,11 @@ class VttTextParser {
       const begin = position; const closing = markup[begin + 1] === '/';
       const close = markup.indexOf('>', begin + 1); position = close < 0 ? markup.length : close + 1;
       const empty = markup[position - 2] === '/';
-      const expression = markup.slice(begin + (closing ? 2 : 1), empty ? position - 2 : position - 1);
+      const expressionStart = begin + (closing ? 2 : 1);
+      const expressionEnd = empty ? position - 2 : position - 1;
+      // Media3 rejects inverted tag bounds; slice would silently accept them as empty markup.
+      if (expressionEnd < expressionStart) { throw new Error('subtitle_failed'); }
+      const expression = markup.slice(expressionStart, expressionEnd);
       const clean = trimLine(expression); if (!clean) { continue; }
       const name = clean.split(/[ .]/)[0]; if (!supportedTag(name)) { continue; }
       if (closing) {
