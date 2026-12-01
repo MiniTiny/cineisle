@@ -45,6 +45,7 @@ private:
     ass_library *library_ = nullptr;
     ass_renderer *renderer_ = nullptr;
     ass_track *track_ = nullptr;
+    bool refreshRequired_ = true;
     uint32_t width_ = 0;
     uint32_t height_ = 0;
     uint32_t videoWidth_ = 0;

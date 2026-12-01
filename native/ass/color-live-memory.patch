@@ -1,0 +1,439 @@
+--- a/libass/ass.h
++++ b/libass/ass.h
+@@ -97,6 +97,11 @@
+ } ASS_ColorCacheStats;
+ int ass_get_color_status(ASS_Renderer *renderer);
+ void ass_get_color_cache_stats(ASS_Renderer *renderer, ASS_ColorCacheStats *stats);
++/* Set live color-buffer byte/allocation limits before color use, or after all
++ * color buffers and observers have been released. Zero denies new buffers.
++ * Returns 0 on success, nonzero if the renderer is active or still referenced.
++ * Like the other renderer settings, callers serialize this with rendering. */
++int ass_set_color_memory_limits(ASS_Renderer *renderer, size_t bytes, size_t allocations);
+ 
+ /*
+  * Hinting type. (see ass_set_hinting below)
+--- a/libass/ass_bitmap.c
++++ b/libass/ass_bitmap.c
+@@ -84,9 +84,7 @@
+     // Apply box blur (multiple passes, if requested)
+     unsigned align = 1 << engine->align_order;
+     size_t size = sizeof(uint16_t) * bm->stride * 2;
+-    if (!ass_color_budget_charge(engine->color_budget, size))
+-        return false;
+-    uint16_t *tmp = ass_aligned_alloc(align, size, false);
++    uint16_t *tmp = ass_alloc_bitmap_buffer(engine, NULL, align, size, false);
+     if (!tmp)
+         return false;
+ 
+@@ -116,8 +114,25 @@
+     return synth_blur_impl(engine,bm,be,x,y,true);
+ }
+ 
+-bool ass_alloc_bitmap(const BitmapEngine *engine, Bitmap *bm,
+-                      int32_t w, int32_t h, bool zero)
++void *ass_alloc_bitmap_buffer(const BitmapEngine *engine, ASS_ColorMemory *owner,
++                              size_t alignment, size_t bytes, bool zero)
++{
++    ASS_ColorBudget *budget = engine->color_budget;
++    if (budget && budget->active) {
++        if (!ass_color_budget_charge(budget, bytes)) return NULL;
++        if (!budget->memory)
++            budget->memory = ass_color_memory_create(budget->live_limit, budget->live_allocation_limit);
++        owner = budget->memory;
++        if (!owner) { budget->failed = true; return NULL; }
++    }
++    void *buffer = owner ? ass_color_aligned_alloc(owner, alignment, bytes, zero) :
++                           ass_aligned_alloc(alignment, bytes, zero);
++    if (!buffer && owner && budget) budget->failed = true;
++    return buffer;
++}
++
++static bool alloc_bitmap(const BitmapEngine *engine, Bitmap *bm,
++                          int32_t w, int32_t h, bool zero, ASS_ColorMemory *owner)
+ {
+     unsigned align = 1 << engine->align_order;
+     size_t s = ass_align(align, w);
+@@ -125,9 +140,7 @@
+     if (s > (INT_MAX - align) / FFMAX(h, 1))
+         return false;
+     size_t bytes = s * h + align;
+-    if (!ass_color_budget_charge(engine->color_budget, bytes))
+-        return false;
+-    uint8_t *buf = ass_aligned_alloc(align, bytes, zero);
++    uint8_t *buf = ass_alloc_bitmap_buffer(engine, owner, align, bytes, zero);
+     if (!buf)
+         return false;
+     bm->w = w;
+@@ -140,11 +153,16 @@
+     return true;
+ }
+ 
++bool ass_alloc_bitmap(const BitmapEngine *engine, Bitmap *bm, int32_t w, int32_t h, bool zero)
++{
++    return alloc_bitmap(engine, bm, w, h, zero, NULL);
++}
++
+ bool ass_realloc_bitmap(const BitmapEngine *engine, Bitmap *bm, int32_t w, int32_t h)
+ {
+     uint8_t *old = bm->buffer;
+     Bitmap *decoration = bm->decoration;
+-    if (!ass_alloc_bitmap(engine, bm, w, h, false)) return false;
++    if (!alloc_bitmap(engine, bm, w, h, false, ass_color_allocation_owner(old))) return false;
+     bm->decoration = decoration;
+     ass_aligned_free(old);
+     return true;
+--- a/libass/ass_bitmap.h
++++ b/libass/ass_bitmap.h
+@@ -38,6 +38,8 @@
+ } Bitmap;
+ 
+ bool ass_alloc_bitmap(const BitmapEngine *engine, Bitmap *bm, int32_t w, int32_t h, bool zero);
++void *ass_alloc_bitmap_buffer(const BitmapEngine *engine, struct ass_color_memory *fallback,
++                              size_t alignment, size_t bytes, bool zero);
+ bool ass_realloc_bitmap(const BitmapEngine *engine, Bitmap *bm, int32_t w, int32_t h);
+ bool ass_copy_bitmap(const BitmapEngine *engine, Bitmap *dst, const Bitmap *src);
+ void ass_free_bitmap(Bitmap *bm);
+--- a/libass/ass_blur.c
++++ b/libass/ass_blur.c
+@@ -193,9 +193,7 @@
+     if (size > INT_MAX / 4)
+         return false;
+ 
+-    if (!ass_color_budget_charge(engine->color_budget, 4 * size))
+-        return false;
+-    int16_t *tmp = ass_aligned_alloc(2 * stripe_width, 4 * size, false);
++    int16_t *tmp = ass_alloc_bitmap_buffer(engine, NULL, 2 * stripe_width, 4 * size, false);
+     if (!tmp)
+         return false;
+ 
+--- a/libass/ass_color_budget.h
++++ b/libass/ass_color_budget.h
+@@ -6,6 +6,7 @@
+ 
+ #include <stdbool.h>
+ #include <stddef.h>
++#include "ass_color_memory.h"
+ 
+ /* Eight times the existing 16 MiB bitmap cache allowance accommodates
+  * intermediate color planes, outlines and filters without making the
+@@ -24,6 +25,8 @@
+     size_t decode_allocation_limit, decode_allocation_bytes;
+     size_t decoded_pixel_limit, decoded_pixels;
+     bool active, failed, in_frame;
++    size_t live_limit, live_allocation_limit;
++    ASS_ColorMemory *memory;
+ } ASS_ColorBudget;
+ 
+ static inline void ass_color_budget_init(ASS_ColorBudget *budget)
+@@ -32,7 +35,9 @@
+         .allocation_limit = ASS_COLOR_FRAME_ALLOCATION_BYTES,
+         .encoded_limit = ASS_COLOR_FRAME_ENCODED_BYTES,
+         .decode_allocation_limit = ASS_COLOR_FRAME_DECODE_ALLOCATION_BYTES,
+-        .decoded_pixel_limit = ASS_COLOR_FRAME_DECODED_PIXELS};
++        .decoded_pixel_limit = ASS_COLOR_FRAME_DECODED_PIXELS,
++        .live_limit = ASS_COLOR_LIVE_BYTES,
++        .live_allocation_limit = ASS_COLOR_LIVE_ALLOCATIONS};
+ }
+ 
+ static inline void ass_color_budget_begin(ASS_ColorBudget *budget)
+--- /dev/null
++++ b/libass/ass_color_memory.c
+@@ -0,0 +1,74 @@
++#include "ass_color_memory.h"
++#include <assert.h>
++#include <stdatomic.h>
++#include <stdlib.h>
++
++struct ass_color_memory {
++    atomic_size_t references, bytes, allocations, peak;
++    size_t byte_limit, allocation_limit;
++};
++
++ASS_ColorMemory *ass_color_memory_create(size_t bytes, size_t allocations)
++{
++    ASS_ColorMemory *memory = malloc(sizeof(*memory));
++    if (!memory) return NULL;
++    atomic_init(&memory->references, 1);
++    atomic_init(&memory->bytes, 0);
++    atomic_init(&memory->allocations, 0);
++    atomic_init(&memory->peak, 0);
++    memory->byte_limit = bytes;
++    memory->allocation_limit = allocations;
++    return memory;
++}
++
++void ass_color_memory_ref(ASS_ColorMemory *memory)
++{
++    if (memory) atomic_fetch_add_explicit(&memory->references, 1, memory_order_relaxed);
++}
++
++void ass_color_memory_unref(ASS_ColorMemory *memory)
++{
++    if (memory && atomic_fetch_sub_explicit(&memory->references, 1, memory_order_acq_rel) == 1)
++        free(memory);
++}
++
++bool ass_color_memory_reserve(ASS_ColorMemory *memory, size_t bytes)
++{
++    if (!memory) return false;
++    size_t count = atomic_load_explicit(&memory->allocations, memory_order_relaxed);
++    do {
++        if (count >= memory->allocation_limit) return false;
++    } while (!atomic_compare_exchange_weak_explicit(&memory->allocations, &count, count + 1,
++                                                    memory_order_relaxed, memory_order_relaxed));
++    size_t used = atomic_load_explicit(&memory->bytes, memory_order_relaxed);
++    do {
++        if (used > memory->byte_limit || bytes > memory->byte_limit - used) {
++            atomic_fetch_sub_explicit(&memory->allocations, 1, memory_order_relaxed);
++            return false;
++        }
++    } while (!atomic_compare_exchange_weak_explicit(&memory->bytes, &used, used + bytes,
++                                                    memory_order_relaxed, memory_order_relaxed));
++    ass_color_memory_ref(memory);
++    size_t peak = atomic_load_explicit(&memory->peak, memory_order_relaxed);
++    while (peak < used + bytes && !atomic_compare_exchange_weak_explicit(
++            &memory->peak, &peak, used + bytes, memory_order_relaxed, memory_order_relaxed)) {}
++    return true;
++}
++
++void ass_color_memory_release(ASS_ColorMemory *memory, size_t bytes)
++{
++    size_t used = atomic_fetch_sub_explicit(&memory->bytes, bytes, memory_order_relaxed);
++    size_t count = atomic_fetch_sub_explicit(&memory->allocations, 1, memory_order_relaxed);
++    assert(used >= bytes && count);
++    (void)used; (void)count;
++    ass_color_memory_unref(memory);
++}
++
++size_t ass_color_memory_bytes(const ASS_ColorMemory *m)
++{ return m ? atomic_load_explicit(&m->bytes, memory_order_relaxed) : 0; }
++size_t ass_color_memory_peak(const ASS_ColorMemory *m)
++{ return m ? atomic_load_explicit(&m->peak, memory_order_relaxed) : 0; }
++size_t ass_color_memory_allocations(const ASS_ColorMemory *m)
++{ return m ? atomic_load_explicit(&m->allocations, memory_order_relaxed) : 0; }
++size_t ass_color_memory_references(const ASS_ColorMemory *m)
++{ return m ? atomic_load_explicit(&m->references, memory_order_relaxed) : 0; }
+--- /dev/null
++++ b/libass/ass_color_memory.h
+@@ -0,0 +1,22 @@
++/* Independent ownership for live color allocations, including held frames. */
++#ifndef LIBASS_COLOR_MEMORY_H
++#define LIBASS_COLOR_MEMORY_H
++#include <stdbool.h>
++#include <stddef.h>
++
++/* Live buffers may span frames and caches. These limits are independent of
++ * frame allocation traffic and of ordinary MASK8 cache settings. */
++#define ASS_COLOR_LIVE_BYTES ((size_t)256 * 1024 * 1024)
++#define ASS_COLOR_LIVE_ALLOCATIONS ((size_t)100000)
++
++typedef struct ass_color_memory ASS_ColorMemory;
++ASS_ColorMemory *ass_color_memory_create(size_t byte_limit, size_t allocation_limit);
++void ass_color_memory_ref(ASS_ColorMemory *memory);
++void ass_color_memory_unref(ASS_ColorMemory *memory);
++bool ass_color_memory_reserve(ASS_ColorMemory *memory, size_t bytes);
++void ass_color_memory_release(ASS_ColorMemory *memory, size_t bytes);
++size_t ass_color_memory_bytes(const ASS_ColorMemory *memory);
++size_t ass_color_memory_peak(const ASS_ColorMemory *memory);
++size_t ass_color_memory_allocations(const ASS_ColorMemory *memory);
++size_t ass_color_memory_references(const ASS_ColorMemory *memory);
++#endif
+--- a/libass/ass_render.c
++++ b/libass/ass_render.c
+@@ -236,6 +236,7 @@
+ 
+     free(render_priv->user_override_style.FontName);
+ 
++    ass_color_memory_unref(render_priv->color_budget.memory);
+     free(render_priv);
+ }
+ 
+@@ -762,6 +763,11 @@
+ 
+     ASS_Renderer *render_priv = state->renderer;
+ 
++    bool color = false, previous = false;
++    for (ASS_Image *img = head; img; img = img->next)
++        if (img->pixel_format == ASS_PIXEL_RGBA8) color = true;
++    if (color) previous = ass_color_budget_enter(&render_priv->color_budget);
++
+     OutlineHashKey ol_key;
+     ol_key.type = OUTLINE_DRAWING;
+     ol_key.u.drawing.text = state->clip_drawing_text;
+@@ -781,11 +787,11 @@
+     key.outline = ass_cache_get(render_priv->cache.outline_cache, &ol_key, render_priv);
+     if (!key.outline || !key.outline->valid ||
+             !quantize_transform(m, &pos, NULL, true, &key))
+-        return;
++        goto done;
+ 
+     Bitmap *clip_bm = ass_cache_get(render_priv->cache.bitmap_cache, &key, state);
+     if (!clip_bm)
+-        return;
++        goto done;
+ 
+     // Iterate through bitmaps and blend/clip them
+     for (ASS_Image *cur = head; cur; cur = cur->next) {
+@@ -830,7 +836,7 @@
+             int out_h = state->clip_drawing_mode ? ah : h;
+             ptrdiff_t ns = ass_align(align, out_w * 4);
+             if ((uint64_t)out_w * out_h > 1920ULL * 1080) { render_priv->color_status = 2; break; }
+-            nbuffer = ass_aligned_alloc(align, ns * out_h + align, true);
++            nbuffer = ass_alloc_bitmap_buffer(&render_priv->engine, NULL, align, ns * out_h + align, true);
+             if (!nbuffer) { render_priv->color_status = 2; break; }
+             if (state->clip_drawing_mode) {
+                 for (int y = 0; y < ah; y++) memcpy(nbuffer + y * ns, abuffer + y * as, aw * 4);
+@@ -858,7 +864,7 @@
+             }
+ 
+             // Allocate new buffer and add to free list
+-            nbuffer = ass_aligned_alloc(align, as * ah + align, false);
++            nbuffer = ass_alloc_bitmap_buffer(&render_priv->engine, NULL, align, as * ah + align, false);
+             if (!nbuffer)
+                 break;
+ 
+@@ -877,7 +883,7 @@
+ 
+             // Allocate new buffer and add to free list
+             unsigned ns = ass_align(align, w);
+-            nbuffer = ass_aligned_alloc(align, ns * h + align, false);
++            nbuffer = ass_alloc_bitmap_buffer(&render_priv->engine, NULL, align, ns * h + align, false);
+             if (!nbuffer)
+                 break;
+ 
+@@ -898,6 +904,8 @@
+         ass_cache_dec_ref(priv->source);
+         priv->source = NULL;
+     }
++done:
++    if (color) ass_color_budget_leave(&render_priv->color_budget, previous);
+ }
+ 
+ /**
+@@ -3029,7 +3037,12 @@
+     int h = bottom - top;
+     if (w < 1 || h < 1)
+         return;
+-    void *nbuffer = ass_aligned_alloc(1, w * h, false);
++    bool color = false, previous = false;
++    for (ASS_Image *img = event_images->imgs; img; img = img->next)
++        if (img->pixel_format == ASS_PIXEL_RGBA8) color = true;
++    if (color) previous = ass_color_budget_enter(&render_priv->color_budget);
++    void *nbuffer = ass_alloc_bitmap_buffer(&render_priv->engine, NULL, 1, w * h, false);
++    if (color) ass_color_budget_leave(&render_priv->color_budget, previous);
+     if (!nbuffer)
+         return;
+     memset(nbuffer, 0xFF, w * h);
+--- a/libass/ass_render_api.c
++++ b/libass/ass_render_api.c
+@@ -26,6 +26,21 @@
+ #include "ass_render.h"
+ #include "ass_utils.h"
+ 
++int ass_set_color_memory_limits(ASS_Renderer *renderer, size_t bytes, size_t allocations)
++{
++    if (!renderer || renderer->color_budget.in_frame) return 1;
++    ASS_ColorBudget *budget = &renderer->color_budget;
++    ASS_ColorMemory *memory = budget->memory;
++    if (memory && (ass_color_memory_references(memory) != 1 ||
++                   ass_color_memory_bytes(memory) || ass_color_memory_allocations(memory)))
++        return 1;
++    budget->memory = NULL;
++    ass_color_memory_unref(memory);
++    budget->live_limit = bytes;
++    budget->live_allocation_limit = allocations;
++    return 0;
++}
++
+ static void ass_reconfigure(ASS_Renderer *priv)
+ {
+     ASS_Settings *settings = &priv->settings;
+--- a/libass/ass_utils.c
++++ b/libass/ass_utils.c
+@@ -29,6 +29,7 @@
+ #include "ass.h"
+ #include "ass_utils.h"
+ #include "ass_string.h"
++#include "ass_color_memory.h"
+ 
+ // Fallbacks
+ #ifndef HAVE_STRDUP
+@@ -73,10 +74,53 @@
+     return ptr;
+ }
+ 
++/* malloc bases are pointer-aligned; the low bit is available in the existing
++ * stored base-address word. Ordinary allocations keep their original layout.
++ * Color headers live with the allocation, never point at an ASS_Renderer. */
++#define COLOR_ALLOCATION_TAG ((uintptr_t)1)
++typedef struct {
++    ASS_ColorMemory *owner;
++    size_t bytes;
++} ColorAllocation;
++
++void *ass_color_aligned_alloc(ASS_ColorMemory *owner, size_t alignment, size_t size, bool zero)
++{
++    if (!owner || !alignment || (alignment & (alignment - 1)) ||
++        alignment - 1 > SIZE_MAX - sizeof(ColorAllocation) - sizeof(void *))
++        return NULL;
++    size_t overhead = sizeof(ColorAllocation) + sizeof(void *) + alignment - 1;
++    if (size > SIZE_MAX - overhead) return NULL;
++    size_t total = size + overhead;
++    if (!ass_color_memory_reserve(owner, total)) return NULL;
++    ColorAllocation *allocation = zero ? calloc(1, total) : malloc(total);
++    if (!allocation) { ass_color_memory_release(owner, total); return NULL; }
++    allocation->owner = owner;
++    allocation->bytes = total;
++    char *ptr = (char *)(allocation + 1) + sizeof(void *);
++    size_t misalign = (uintptr_t)ptr & (alignment - 1);
++    if (misalign) ptr += alignment - misalign;
++    *((void **)ptr - 1) = (void *)((uintptr_t)allocation | COLOR_ALLOCATION_TAG);
++    return ptr;
++}
++
++ASS_ColorMemory *ass_color_allocation_owner(const void *ptr)
++{
++    if (!ptr) return NULL;
++    uintptr_t stored = (uintptr_t)*((void *const *)ptr - 1);
++    if (!(stored & COLOR_ALLOCATION_TAG)) return NULL;
++    return ((ColorAllocation *)(stored & ~COLOR_ALLOCATION_TAG))->owner;
++}
++
+ void ass_aligned_free(void *ptr)
+ {
+-    if (ptr)
+-        free(*((void **)ptr - 1));
++    if (!ptr) return;
++    uintptr_t stored = (uintptr_t)*((void **)ptr - 1);
++    if (!(stored & COLOR_ALLOCATION_TAG)) { free((void *)stored); return; }
++    ColorAllocation *allocation = (ColorAllocation *)(stored & ~COLOR_ALLOCATION_TAG);
++    ASS_ColorMemory *owner = allocation->owner;
++    size_t bytes = allocation->bytes;
++    free(allocation);
++    ass_color_memory_release(owner, bytes);
+ }
+ 
+ /**
+--- a/libass/ass_utils.h
++++ b/libass/ass_utils.h
+@@ -89,6 +89,10 @@
+ 
+ void *ass_aligned_alloc(size_t alignment, size_t size, bool zero);
+ void ass_aligned_free(void *ptr);
++struct ass_color_memory;
++void *ass_color_aligned_alloc(struct ass_color_memory *memory, size_t alignment, size_t size, bool zero);
++/* Only for exact pointers returned by either aligned allocator. */
++struct ass_color_memory *ass_color_allocation_owner(const void *ptr);
+ 
+ void *ass_realloc_array(void *ptr, size_t nmemb, size_t size);
+ void *ass_try_realloc_array(void *ptr, size_t nmemb, size_t size);
+--- a/libass/meson.build
++++ b/libass/meson.build
+@@ -51,6 +51,7 @@
+     'ass_bitmap.c',
+     'ass_rgba.c',
+     'ass_color.c',
++    'ass_color_memory.c',
+     'ass_alpha_outline.c',
+     'ass_color_border.c',
+     'ass_bitmap_engine.c',

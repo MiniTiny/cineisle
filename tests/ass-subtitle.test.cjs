@@ -32,6 +32,41 @@ test('in-flight work is serialized and intermediate clocks are replaced by the n
   assert.equal(images[0].options.srcPixelFormat, 3); assert.equal(images[0].options.pixelFormat, 3); assert.equal(images[0].options.alphaType, 2);
   renderer.close();
 });
+test('PixelMap receives straight RGBA while native premultiplied bytes remain immutable', async () => {
+  const renderer = await fixture();
+  const source = Uint8Array.from([100, 50, 25, 128, 0, 1, 1, 1, 254, 127, 0, 254,
+    23, 45, 67, 255, 0, 0, 0, 0]);
+  const original = Array.from(source);
+  responses.push(frame({ width: 5, rgba: source.buffer }));
+  renderer.render(100, 640, 360); await settle();
+  assert.equal(failures, 0); assert.equal(images.length, 1);
+  assert.deepEqual(Array.from(new Uint8Array(images[0].buffer)),
+    [199, 100, 50, 128, 0, 255, 255, 1, 255, 128, 0, 254, 23, 45, 67, 255, 0, 0, 0, 0]);
+  assert.deepEqual(Array.from(source), original);
+  assert.equal(images[0].options.alphaType, 2); // Output map remains premultiplied.
+  assert.ok(published.at(-1)); renderer.close();
+});
+test('every representable premultiplied channel survives the platform round trip', async () => {
+  const renderer = await fixture(), data = [0, 0, 0, 0];
+  for (let alpha = 1; alpha <= 255; ++alpha) {
+    for (let value = 0; value <= alpha; ++value) {
+      data.push(value, alpha - value, Math.floor(alpha / 2), alpha);
+    }
+  }
+  const source = Uint8Array.from(data);
+  responses.push(frame({ width: 128, height: 257, rgba: source.buffer }));
+  renderer.render(100, 640, 360); await settle();
+  assert.equal(failures, 0); assert.equal(images.length, 1);
+  const straight = new Uint8Array(images[0].buffer);
+  for (let offset = 0; offset < source.length; offset += 4) {
+    const alpha = source[offset + 3]; assert.equal(straight[offset + 3], alpha);
+    for (let channel = 0; channel < 3; ++channel) {
+      assert.equal(Math.round(straight[offset + channel] * alpha / 255), source[offset + channel],
+        `alpha=${alpha}, channel=${channel}, value=${source[offset + channel]}`);
+    }
+  }
+  assert.deepEqual(Array.from(source), data); renderer.close();
+});
 test('unchanged native frames retain the previous image while an ended frame clears it', async () => {
   const renderer = await fixture(); responses.push(frame(), frame({ changed: false, present: false, rgba: new ArrayBuffer(0) }),
     frame({ present: false, width: 0, height: 0, rgba: new ArrayBuffer(0) }));

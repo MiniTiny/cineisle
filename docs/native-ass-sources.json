@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "target": "OHOS arm64-v8a API12",
-  "upstreamSourcesModified": false,
+  "upstreamSourcesModified": true,
   "sources": [
     {
       "name": "meson",
@@ -82,6 +82,65 @@
       "bytes": 8488503,
       "license": "MIT",
       "role": "runtime"
+    },
+    {
+      "name": "libpng",
+      "repo": "pnggroup/libpng",
+      "url": "https://codeload.github.com/pnggroup/libpng/tar.gz/cd952f49f95bb27154ae77dbb103032d95f6e580",
+      "sha256": "ef1bccad2b2a58eb3c09e06ffe3b72b8604abda8b5011e4c4bb5391989040f26",
+      "bytes": 1601579,
+      "ref": "v1.6.59",
+      "commit": "cd952f49f95bb27154ae77dbb103032d95f6e580",
+      "license": "Libpng-2.0",
+      "role": "runtime"
+    },
+    {
+      "name": "zlib",
+      "repo": "madler/zlib",
+      "url": "https://codeload.github.com/madler/zlib/tar.gz/99623ef7097352da7993ba614161fd6a311e046e",
+      "sha256": "f0d590dd90243a12f551ee13359bf6c634249c55b316fa2b7dbecabe7ae9a904",
+      "bytes": 1569285,
+      "ref": "v1.4",
+      "commit": "99623ef7097352da7993ba614161fd6a311e046e",
+      "license": "Zlib",
+      "role": "runtime"
+    }
+  ],
+  "patches": [
+    {
+      "component": "libass",
+      "path": "native/ass/color-glyphs.patch",
+      "sha256": "a0a23a8eefeb98ac6548df1e8aa75d06533b98ea22c627926a5a1bc025d64b3b"
+    },
+    {
+      "component": "freetype",
+      "path": "native/ass/freetype-png-budget.patch",
+      "sha256": "8baba98ffa7698acb3f8aed44115d78a13b05e1ae1a20c3740c7dbba12a51eba"
+    },
+    {
+      "component": "libass",
+      "path": "native/ass/color-frame-budget.patch",
+      "sha256": "3ce40ab7b9dde885e2017a224e006dd4a8c9b2bc65a72ea52e693d7b350296aa"
+    },
+    {
+      "component": "libass",
+      "path": "native/ass/color-decode-budget.patch",
+      "sha256": "a3c2454e0161f7c0f0062c582e13dca3446d93eb37184581381a25667691c1d2"
+    },
+    {
+      "component": "freetype",
+      "path": "native/ass/freetype-color-callback.patch",
+      "sha256": "e251bb265708eee3413c128fb3e1f1cd2df11227e9451f2836ec883c5ccb5b09"
+    },
+    {
+      "component": "libass",
+      "path": "native/ass/color-live-memory.patch",
+      "sha256": "954470912bb7c7bf44ff3d033326eea40d728830bfd52664bcc1e1503a634804"
+    },
+    {
+      "component": "libass",
+      "path": "native/ass/color-work-budget.patch",
+      "sha256": "06cd04045ddaf5d2270561876ee044613ed9060d7ffb79a2a7098f46f518802c"
     }
   ]
 }

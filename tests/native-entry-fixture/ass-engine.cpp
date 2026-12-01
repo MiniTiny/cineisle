@@ -10,6 +10,7 @@ namespace {
 thread_local std::vector<ASS_Image> images;
 thread_local std::vector<ass_fixture::CacheCall> cacheCalls;
 thread_local std::size_t renderCalls = 0;
+thread_local int renderChanged = 1, colorStatus = 0;
 }
 namespace ass_fixture {
 void SetImageCount(std::size_t count)
@@ -17,6 +18,14 @@ void SetImageCount(std::size_t count)
     images.assign(count, ASS_Image{});
     for (std::size_t i = 1; i < images.size(); ++i) { images[i - 1].next = &images[i]; }
 }
+void SetImages(const std::vector<ASS_Image> &values)
+{
+    images = values;
+    for (std::size_t i = 0; i < images.size(); ++i) {
+        images[i].next = i + 1 < images.size() ? &images[i + 1] : nullptr;
+    }
+}
+void SetRenderState(int changed, int status) { renderChanged = changed; colorStatus = status; }
 std::size_t RenderCalls() { return renderCalls; }
 void ResetCacheCalls() { cacheCalls.clear(); }
 const std::vector<CacheCall> &CacheCalls() { return cacheCalls; }
@@ -43,10 +52,11 @@ void ass_set_cache_limits(ASS_Renderer *renderer, int glyphEntries, int bitmapMi
 void ass_set_shaper(ASS_Renderer *, ASS_ShapingLevel) {}
 void ass_set_frame_size(ASS_Renderer *, int, int) {}
 void ass_set_storage_size(ASS_Renderer *, int, int) {}
+int ass_get_color_status(ASS_Renderer *) { return colorStatus; }
 ASS_Image *ass_render_frame(ASS_Renderer *, ASS_Track *, long long, int *changed)
 {
     ++renderCalls;
-    *changed = 1;
+    *changed = renderChanged;
     return images.empty() ? nullptr : images.data();
 }
 }

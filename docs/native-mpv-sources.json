@@ -316,6 +316,11 @@
       "sha256": "6aab3a5cd3253f992876eb11c20b05125e28e0b80e81603d2401ba8bc6e6ad30"
     },
     {
+      "component": "libplacebo",
+      "path": "native/mpv/libplacebo-overlay-alpha.patch",
+      "sha256": "e55a21ffe79e3cb5f7a56643c7fac91b994170e1c81f04d3488a5c02435c9176"
+    },
+    {
       "component": "mpv",
       "path": "native/mpv/ohaudio-focus-loss.patch",
       "sha256": "7c5a42e015b65523440ee8e894e11f55105f235d4f5d2f2668223e73bef010fa"
@@ -334,6 +339,11 @@
       "component": "mpv",
       "path": "native/mpv/egl-buffer-geometry.patch",
       "sha256": "0c83221f6320bd2a5f02f3f2da0ab23ebbe189f62a5cd027dcbe84e2fc117ac6"
+    },
+    {
+      "component": "mpv",
+      "path": "native/mpv/color-glyphs.patch",
+      "sha256": "f2af2e2a9cb0aae07a59729a4968c8d2c22813524b69e3654507f6814c152ec8"
     }
   ],
   "rust": {
@@ -724,11 +734,12 @@
     "integrity": "Original committed Cargo.lock package checksums;no lock updates"
   },
   "nativeAssManifest": "native-ass-sources.json",
-  "nativeAssManifestSha256": "7722d4b1968cbd92bacc2c3ca22dc8f3f4dc066890fb2f042bc8554179fad6c1",
+  "nativeAssManifestSha256": "1abc61927d7ea10e6783dccab980accd87bcad370b13f1095616e066b6e4818b",
   "notes": [
     "OHOS arm64-v8a uses the local SDK;host tools currently require macOS arm64.",
     "Fixed full-feature source recipe;do not replace with the reduced diagnostic build.",
-    "SDK/API declaration checks and native QA are separate;source build is not physical-device or complete media acceptance."
+    "SDK/API declaration checks and native QA are separate;source build is not physical-device or complete media acceptance.",
+    "PNG, FreeType, FFmpeg and MPV share the pinned static zlib from native-ass-sources.json;the build does not inject a second SDK zlib pkg-config provider."
   ],
   "sdkHeaders": {
     "multimedia/player_framework/native_avbuffer.h": "30f19c65a70900311c55e7782842d085bc9bd86dbf43e52b7f2be9cf25423cee",
