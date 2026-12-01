@@ -2,6 +2,7 @@
 // Copyright 2002-2008 John Cowan. Apache-2.0; see rawfile/third_party/srt/notice.txt.
 // Entity table and scanner/attribute semantics adapted without an Android runtime dependency.
 // Case-sensitive names; unknown/malformed references remain literal plain text.
+import { subtitleDecimalDigit } from './SubtitleDecimalDigit';
 const CHARACTER_REFERENCES: string = `AElig=198 Aacgr=902 Aacute=193 Abreve=258 Acirc=194 Acy=1040 Afr=120068
 Agr=913 Agrave=192 Alpha=913 Amacr=256 And=10835 Aogon=260 Aopf=120120
 ApplyFunction=8289 Aring=197 Ascr=119964 Assign=8788 Atilde=195 Auml=196 Backslash=8726
@@ -318,21 +319,13 @@ const LEGACY_C1_CHARACTERS: string = '\u20AC\uFFFD\u201A\u0192\u201E\u2026\u2020
   '\uFFFD\u2018\u2019\u201C\u201D\u2022\u2013\u2014' +
   '\u02DC\u2122\u0161\u203A\u0153\uFFFD\u017E\u0178';
 
-// Android API34 Character.isDigit(char) decimal zeroes, captured independently
-// for every BMP code unit. Java's entity parser accepts these digits in both bases.
-const BMP_DECIMAL_ZEROES: number[] = [48, 1632, 1776, 1984, 2406, 2534, 2662, 2790,
-  2918, 3046, 3174, 3302, 3430, 3558, 3664, 3792, 3872, 4160, 4240, 6112, 6160,
-  6470, 6608, 6784, 6800, 6992, 7088, 7232, 7248, 42528, 43216, 43264, 43472,
-  43504, 43600, 44016, 65296];
 const LEGACY_ENTITY_MAXIMUM: number = 0x7FFFFFFF; // Integer.parseInt, not a Unicode scalar bound.
 const SURROGATE_FIRST: number = 0xD800;
 const SURROGATE_LAST: number = 0xDFFF;
 const ASTRAL_OFFSET: number = 0x10000;
 
 function decimalDigit(character: string): number {
-  const code = character.charCodeAt(0);
-  for (const zero of BMP_DECIMAL_ZEROES) { if (code >= zero && code <= zero + 9) { return code - zero; } }
-  return -1;
+  return subtitleDecimalDigit(character.charCodeAt(0));
 }
 function entityDigit(character: string, hex: boolean): number {
   const digit = decimalDigit(character);

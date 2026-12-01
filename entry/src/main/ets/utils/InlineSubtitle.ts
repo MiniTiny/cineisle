@@ -1,4 +1,5 @@
 import { CaptionRenderLimits } from './SubtitleLimits';
+import { subtitleDecimalDigit } from './SubtitleDecimalDigit';
 import { subtitleEntities, subtitlePhysicalText, subtitleTextEntities } from './SubtitleEntities';
 import { EMPTY_SUBTITLE_PARAGRAPHS, SubtitleParagraphKind, SubtitleParagraphLimits, SubtitleParagraphSpan } from './SubtitleParagraph';
 import { WebVttLayout } from './WebVttLayout';
@@ -120,26 +121,13 @@ function fontFamily(value: string): string {
   const family = subtitleEntities(value).trim();
   return family && family.length <= InlineSubtitleLimits.maximumFamilyCodeUnits && !/["'<>\\/\u0000-\u001f]/.test(family) ? family : '';
 }
-// Android API 34 Character.digit(char, radix) accepts these BMP decimal blocks.
-const htmlColorDecimalZeroes: number[] = [
-  0x0660, 0x06F0, 0x07C0, 0x0966, 0x09E6, 0x0A66, 0x0AE6, 0x0B66,
-  0x0BE6, 0x0C66, 0x0CE6, 0x0D66, 0x0DE6, 0x0E50, 0x0ED0, 0x0F20,
-  0x1040, 0x1090, 0x17E0, 0x1810, 0x1946, 0x19D0, 0x1A80, 0x1A90,
-  0x1B50, 0x1BB0, 0x1C40, 0x1C50, 0xA620, 0xA8D0, 0xA900, 0xA9D0,
-  0xA9F0, 0xAA50, 0xABF0, 0xFF10,
-];
-
 function htmlColorDigit(code: number): number {
   if (code >= 0x30 && code <= 0x39) { return code - 0x30; }
   if (code >= 0x41 && code <= 0x46) { return code - 0x41 + 10; }
   if (code >= 0x61 && code <= 0x66) { return code - 0x61 + 10; }
   if (code >= 0xFF21 && code <= 0xFF26) { return code - 0xFF21 + 10; }
   if (code >= 0xFF41 && code <= 0xFF46) { return code - 0xFF41 + 10; }
-  for (const zero of htmlColorDecimalZeroes) {
-    if (code < zero) { break; }
-    if (code < zero + 10) { return code - zero; }
-  }
-  return -1;
+  return subtitleDecimalDigit(code);
 }
 
 // Html uses XmlUtils' ASCII radix prefix and signed Java Integer.parseInt.
