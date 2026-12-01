@@ -11,9 +11,16 @@ for (const [state, frameReady] of [['loading', false], ['playing', false], ['pla
 }
 const protectedView = render('Player', { locked: true, state: 'error', frameReady: false }); assert.equal(button(protectedView, 'player_retry'), undefined); assert.ok(!flat(protectedView.roots).some(n => n.type === 'XComponent')); count++;
 for (const state of ['error', 'loading']) {
-  let opened = 0; const f = render('Player', { locked: false, state, controller: { open() { opened++; } } });
+  let opened = 0; const f = render('Player', { alive: true, locked: false, state, controller: { openSurface() { opened++; } } });
   f.view.surface.getXComponentSurfaceId = () => 'recreated-surface';
   flat(f.roots).find(n => n.type === 'XComponent').attrs.onLoad[0]();
   assert.equal(f.view.surfaceId, 'recreated-surface'); assert.equal(opened, state === 'error' ? 0 : 1); count++;
+}
+for (const cancelled of ['page', 'account']) {
+  let opened = 0; const f = render('Player', { alive: true, locked: false, state: 'paused', surfaceId: 'old-surface', controller: { openSurface() { opened++; } } });
+  if (cancelled === 'page') { f.view.alive = false; } else { f.AppService.client = { session: { userId: 'other' } }; }
+  f.view.surface.getXComponentSurfaceId = () => 'late-surface';
+  flat(f.roots).find(n => n.type === 'XComponent').attrs.onLoad[0]();
+  assert.equal(opened, 0); assert.equal(f.view.surfaceId, 'old-surface'); count++;
 }
 console.log(`${count} player error UI regressions passed. SDK tree fixtures do not prove native rendering.`);

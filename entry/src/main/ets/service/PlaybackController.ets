@@ -36,6 +36,7 @@ export interface PlayerView {
   createStyledSubtitle?: (document: string, publish: (frame: StyledSubtitleFrame | undefined) => void, failure: () => void) => Promise<StyledSubtitleSession>;
 }
 interface PendingReport { route: PlaybackRoute; position: number; paused: boolean }
+interface PlaybackLoadState { position: number; paused: boolean; completed: boolean }
 export interface PlaybackStatus {
   route: PlaybackRoute; state: string; position: number; duration: number; speed: number; width: number; height: number;
   checkpoint?: number;
@@ -185,23 +186,49 @@ export class PlaybackController {
     await this.open(this.route, surface, this.retryPosition);
   }
 
-  async open(route: PlaybackRoute, surface: string, position: number = -1, paused: boolean = false): Promise<void> {
+  open(route: PlaybackRoute, surface: string, position: number = -1, paused: boolean = false): Promise<void> {
+    return this.load(route, surface, { position, paused, completed: false });
+  }
+
+  openSurface(route: PlaybackRoute, surface: string): Promise<void> {
+    const sameRoute = route === this.route;
+    if (sameRoute && (this.failed || this.finalized)) { return Promise.resolve(); }
+    let position = -1;
+    let paused = false;
+    let completed = false;
+    if (sameRoute) {
+      // A Surface replacement belongs to the live route, not its old server/cache start position.
+      position = this.seeking ? this.position : this.checkpoint ?? this.retryPosition;
+      paused = this.paused || !this.playRequested;
+      completed = this.checkpointCompleted;
+      if (completed) { position = 0; }
+    }
+    return this.load(route, surface, { position, paused, completed });
+  }
+
+  private async load(route: PlaybackRoute, surface: string, state: PlaybackLoadState): Promise<void> {
     const sameSession = !this.finalized && route.offline === this.route.offline && route.item.Id === this.route.item.Id &&
       route.mediaSourceId === this.route.mediaSourceId && route.filePath === this.route.filePath;
+    const resume = state.position >= 0 ? state.position : (route.item.UserData?.PlaybackPositionTicks ?? 0) / JellyfinTime.ticksPerMillisecond;
     const closing = this.close(false); const generation = this.generation;
     this.finalized = false;
-    this.checkpoint = undefined; this.seeking = false; this.duration = 0; this.checkpointCompleted = false;
+    this.route = route;
+    this.position = 0;
+    this.retryPosition = Number.isFinite(resume) && resume >= 0 ? resume : 0;
+    // Publish the pending request before release yields; a newer pause or Surface must own the latest intent.
+    this.paused = state.paused;
+    this.requestPlayback(!state.paused);
+    this.checkpoint = state.completed ? this.finalCheckpoint : undefined;
+    this.seeking = false;
+    this.duration = state.completed ? this.finalDuration : 0;
+    this.checkpointCompleted = state.completed;
     if (!sameSession) { this.finalCheckpoint = undefined; this.finalDuration = 0; }
     await closing; await this.releasing;
     if (generation !== this.generation) { return; }
     this.closed = false; this.failed = false;
-    this.route = route; this.position = 0;
-    this.paused = paused; this.started = false; this.subtitleEnded = false;
-    this.requestPlayback(!paused);
+    this.started = false; this.subtitleEnded = false;
     this.audio = []; this.subtitles = []; this.audioKey = ''; this.subtitleKey = ''; this.lastReport = 0;
     this.view.tracks([], [], '', ''); this.view.time(0, 0); this.view.state('loading');
-    const resume = position >= 0 ? position : (route.item.UserData?.PlaybackPositionTicks ?? 0) / JellyfinTime.ticksPerMillisecond;
-    this.retryPosition = Number.isFinite(resume) && resume >= 0 ? resume : 0;
     try {
       const player = await this.engineFactory();
       if (generation !== this.generation) { await player.release(); return; }
