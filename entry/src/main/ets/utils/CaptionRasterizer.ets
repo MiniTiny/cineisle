@@ -7,6 +7,7 @@ import { EMPTY_SUBTITLE_PARAGRAPHS, SubtitleParagraphSpan, SubtitleParagraphLimi
 import { SubtitleMetrics } from './SubtitleMetrics';
 import { CaptionColor, CaptionRenderStyle, captionColor } from './CaptionStyle';
 import { captionShadows } from './CaptionUI';
+import { subtitlePixelMapInput } from './SubtitleBitmapPixels';
 
 export interface CaptionPicture {
   bitmap: image.PixelMap;
@@ -96,7 +97,7 @@ export class CaptionRasterizer {
             frame.height !== frame.layoutHeight + frame.halo * 2 || frame.width * frame.height > CaptionRenderLimits.maxRasterPixels || frame.rgba.byteLength !== frame.width * frame.height * 4) { throw new Error('subtitle_failed'); }
             if ((frame.firstLineHeight !== undefined && (!Number.isFinite(frame.firstLineHeight) || frame.firstLineHeight < 0)) ||
               (frame.longestLineWidth !== undefined && (!Number.isFinite(frame.longestLineWidth) || frame.longestLineWidth < 0))) { throw new Error('subtitle_failed'); }
-          const bitmap = await image.createPixelMap(frame.rgba, { size: { width: frame.width, height: frame.height },
+          const bitmap = await image.createPixelMap(subtitlePixelMapInput(frame.rgba), { size: { width: frame.width, height: frame.height },
             srcPixelFormat: image.PixelMapFormat.RGBA_8888, pixelFormat: image.PixelMapFormat.RGBA_8888,
             alphaType: image.AlphaType.PREMUL, editable: false });
           if (!this.current(job)) { await bitmap.release(); continue; }

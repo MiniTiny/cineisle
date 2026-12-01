@@ -23,7 +23,7 @@ python3 scripts/prepare-native-ass.py --check
 
 字体来自公开`UIFontConfig`与`getFontByName`，生成仅供本应用使用的Fontconfig配置和缓存，不改系统字幕配置。回退保留平台字体顺序，避免某个数学字体的少量阿拉伯字符错误胜出。可用字形、精确字宽与附件字体仍可能与Android不同。已发布的PixelMap由页面/PiP引用与GC管理，仅对尚未发布且已经过期的新位图主动释放。
 
-libass与NAPI传递预乘RGBA。平台`createPixelMap`的字节输入使用非预乘RGBA，并按输出的PREMUL类型进行预乘；`AssSubtitle`在此边界以独立缓冲反预乘、按最近整数取整，零透明度通道归零，避免透明颜色和抗锯齿边缘被再次变暗。原生帧缓冲、MPV图集及已发布位图的所有权保持各自约定。平台像素回读与独立PNG参考分别验证，不以图像选项声明代替实际像素结果。
+libass与NAPI传递预乘RGBA。平台`createPixelMap`的字节输入使用非预乘RGBA，并按输出的PREMUL类型进行预乘；`AssSubtitle`与普通富文本字幕的`CaptionRasterizer`共用`SubtitleBitmapPixels`，在此边界以独立缓冲反预乘、按最近整数取整，零透明度通道归零，避免透明颜色和抗锯齿边缘被再次变暗。原生帧缓冲、MPV图集及已发布位图的所有权保持各自约定。平台像素回读与独立PNG参考分别验证，不以图像选项声明代替实际像素结果。
 
 ## 当前边界
 
