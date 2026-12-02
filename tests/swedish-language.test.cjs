@@ -36,11 +36,11 @@ test('all605 Swedish strings preserve keys, placeholders, newlines and proper te
   const sv = read('entry/src/main/resources/sv_SE/element/string.json');
   const base = read('entry/src/main/resources/base/element/string.json');
   const en = new Map(read('entry/src/main/resources/en_US/element/string.json').map(r => [r.name, r.value]));
-  assert.equal(sv.length, 606); assert.equal(new Set(sv.map(r => r.name)).size, 606);
+  assert.equal(sv.length, 609); assert.equal(new Set(sv.map(r => r.name)).size, 609);
   assert.deepEqual(sv.map(r => r.name).sort(), base.map(r => r.name).sort());
   const technical = /\b(?:Jellyfin|CineIsle|HarmonyOS|OpenHarmony|Intro Skipper|Quick Connect|Jellyscrub|SRT|ASS|SSA|BIF|HTTP|HTTPS|API|AMOLED|MB|MiB|Wi-Fi|PiP|MPV)\b/g;
   const tokens = value => (value.match(technical) || []).sort();
-  const conventional = ['version', 'media_video', 'subtitle_chip', 'detail_video', 'runtime_minutes', 'source_number', 'trailer', 'ok', 'favorite_genre'];
+  const conventional = ['mpv_audio_ohaudio', 'mpv_audio_opensles', 'version', 'media_video', 'subtitle_chip', 'detail_video', 'runtime_minutes', 'source_number', 'trailer', 'ok', 'favorite_genre'];
   for (const r of sv) {
     const source = en.get(r.name); assert.ok(r.value.trim(), r.name); assert.ok(!/[\u3400-\u9fff\u202a-\u202e]/.test(r.value), r.name);
     assert.deepEqual(r.value.match(/%(?:\d+\$)?[dsf%]/g), source.match(/%(?:\d+\$)?[dsf%]/g), r.name);

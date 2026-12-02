@@ -2350,15 +2350,27 @@
     },
     {
       "name": "mpv_options_hint",
-      "value": "Ustawienia są zapisywane dla aplikacji i dotyczą następnego filmu. Niedostępne dekodowanie sprzętowe może zostać zastąpione programowym; odtwarzacz pokazuje faktycznie używane mechanizmy."
+      "value": "Ustawienia są zapisywane dla aplikacji i dotyczą następnego filmu. Niedostępne dekodowanie sprzętowe może zostać zastąpione programowym; odtwarzacz pokazuje faktycznie używane mechanizmy. Obsługa priorytetu dźwięku OpenSL ES wymaga API 20 lub nowszego; w starszych wersjach wybierz OHAudio."
     },
     {
-      "name": "mpv_audio_fixed",
-      "value": "Wyjście dźwięku używa systemowego dźwięku OpenHarmony."
+      "name": "mpv_audio_label",
+      "value": "Wyjście audio"
+    },
+    {
+      "name": "mpv_audio_ohaudio",
+      "value": "OHAudio"
+    },
+    {
+      "name": "mpv_audio_opensles",
+      "value": "OpenSL ES"
+    },
+    {
+      "name": "mpv_audio_output_unsupported",
+      "value": "Wybrane wyjście dźwięku MPV jest niedostępne w tej wersji systemu. Wybierz OHAudio w ustawieniach."
     },
     {
       "name": "mpv_options_current",
-      "value": "Zapisano: dekodowanie %s · wideo %s"
+      "value": "Zapisano: dekodowanie %s · wideo %s · %s"
     },
     {
       "name": "mpv_options_unknown",

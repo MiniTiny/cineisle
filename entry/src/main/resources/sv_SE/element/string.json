@@ -2350,15 +2350,27 @@
     },
     {
       "name": "mpv_options_hint",
-      "value": "Sparas för appen och tillämpas på nästa video. Om hårdvaruavkodning inte är tillgänglig kan programvara användas i stället; spelaren visar de komponenter som faktiskt används."
+      "value": "Sparas för appen och tillämpas på nästa video. Om hårdvaruavkodning inte är tillgänglig kan programvara användas i stället; spelaren visar de komponenter som faktiskt används. Ljudfokus för OpenSL ES kräver API 20 eller senare; välj OHAudio på äldre versioner."
     },
     {
-      "name": "mpv_audio_fixed",
-      "value": "Ljudutmatningen använder systemljudet i OpenHarmony."
+      "name": "mpv_audio_label",
+      "value": "Ljudutmatning"
+    },
+    {
+      "name": "mpv_audio_ohaudio",
+      "value": "OHAudio"
+    },
+    {
+      "name": "mpv_audio_opensles",
+      "value": "OpenSL ES"
+    },
+    {
+      "name": "mpv_audio_output_unsupported",
+      "value": "Den valda ljudutmatningen i MPV är inte tillgänglig i den här systemversionen. Välj OHAudio i inställningarna."
     },
     {
       "name": "mpv_options_current",
-      "value": "Sparat: avkodning %s · video %s"
+      "value": "Sparat: avkodning %s · video %s · %s"
     },
     {
       "name": "mpv_options_unknown",

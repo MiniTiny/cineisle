@@ -2350,15 +2350,27 @@
     },
     {
       "name": "mpv_options_hint",
-      "value": "Appweit gespeichert und auf das nächste Video angewendet. Nicht verfügbare Hardwaredekodierung kann auf Software zurückfallen; der Player zeigt die tatsächlich verwendeten Backends."
+      "value": "Appweit gespeichert und auf das nächste Video angewendet. Nicht verfügbare Hardwaredekodierung kann auf Software zurückfallen; der Player zeigt die tatsächlich verwendeten Backends. Der Audiofokus von OpenSL ES erfordert API 20 oder neuer; wähle bei älteren Versionen OHAudio."
     },
     {
-      "name": "mpv_audio_fixed",
-      "value": "Die Audioausgabe verwendet OpenHarmony-Systemaudio."
+      "name": "mpv_audio_label",
+      "value": "Audioausgang"
+    },
+    {
+      "name": "mpv_audio_ohaudio",
+      "value": "OHAudio"
+    },
+    {
+      "name": "mpv_audio_opensles",
+      "value": "OpenSL ES"
+    },
+    {
+      "name": "mpv_audio_output_unsupported",
+      "value": "Die gewählte MPV-Audioausgabe ist in dieser Systemversion nicht verfügbar. Wähle in den Einstellungen OHAudio."
     },
     {
       "name": "mpv_options_current",
-      "value": "Gespeichert: Dekodierung %s · Video %s"
+      "value": "Gespeichert: Dekodierung %s · Video %s · %s"
     },
     {
       "name": "mpv_options_unknown",

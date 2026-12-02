@@ -2350,15 +2350,27 @@
     },
     {
       "name": "mpv_options_hint",
-      "value": "נשמר לכל היישום וחל על הסרטון הבא. אם פענוח חומרה אינו זמין, ייתכן מעבר לפענוח תוכנה; הנגן מציג את המימושים הפעילים בפועל."
+      "value": "נשמר לכל היישום וחל על הסרטון הבא. אם פענוח חומרה אינו זמין, ייתכן מעבר לפענוח תוכנה; הנגן מציג את המימושים הפעילים בפועל. מיקוד השמע של OpenSL ES דורש API 20 ואילך; בגרסאות קודמות יש לבחור OHAudio."
     },
     {
-      "name": "mpv_audio_fixed",
-      "value": "פלט השמע משתמש בשמע המערכת של OpenHarmony."
+      "name": "mpv_audio_label",
+      "value": "יציאת שמע"
+    },
+    {
+      "name": "mpv_audio_ohaudio",
+      "value": "OHAudio"
+    },
+    {
+      "name": "mpv_audio_opensles",
+      "value": "OpenSL ES"
+    },
+    {
+      "name": "mpv_audio_output_unsupported",
+      "value": "פלט השמע שנבחר עבור MPV אינו זמין בגרסת מערכת זו. יש לבחור OHAudio בהגדרות."
     },
     {
       "name": "mpv_options_current",
-      "value": "נשמרו: פענוח %s · וידאו %s"
+      "value": "נשמרו: פענוח %s · וידאו %s · %s"
     },
     {
       "name": "mpv_options_unknown",

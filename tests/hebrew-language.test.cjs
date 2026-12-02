@@ -36,14 +36,14 @@ test('all605 Hebrew UI strings are complete with independent formatting and newl
   const he = read('entry/src/main/resources/he_IL/element/string.json');
   const base = read('entry/src/main/resources/base/element/string.json');
   const en = new Map(read('entry/src/main/resources/en_US/element/string.json').map(r => [r.name, r.value]));
-  assert.equal(he.length, 606); assert.equal(new Set(he.map(r => r.name)).size, 606);
+  assert.equal(he.length, 609); assert.equal(new Set(he.map(r => r.name)).size, 609);
   assert.deepEqual(he.map(r => r.name).sort(), base.map(r => r.name).sort());
   for (const r of he) {
     const source = en.get(r.name); assert.ok(r.value.trim(), r.name);
     assert.deepEqual(r.value.match(/%(?:\d+\$)?[dsf%]/g), source.match(/%(?:\d+\$)?[dsf%]/g), r.name);
     assert.equal(r.value.split('\n').length, source.split('\n').length, r.name);
     assert.ok(!/[\u3400-\u9fff\u202a-\u202e\u2066-\u2069]/.test(r.value), r.name);
-    if (!['version', 'subtitle_chip'].includes(r.name)) { assert.match(r.value, /[\u05d0-\u05ea]/, r.name); assert.notEqual(r.value, source, r.name); }
+    if (!['mpv_audio_ohaudio', 'mpv_audio_opensles', 'version', 'subtitle_chip'].includes(r.name)) { assert.match(r.value, /[\u05d0-\u05ea]/, r.name); assert.notEqual(r.value, source, r.name); }
   }
   assert.deepEqual(read('AppScope/resources/he_IL/element/string.json'), [{ name: 'app_name', value: 'CineIsle' }]);
 });

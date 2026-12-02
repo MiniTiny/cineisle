@@ -2350,15 +2350,27 @@
     },
     {
       "name": "mpv_options_hint",
-      "value": "Tùy chọn được lưu cho ứng dụng và áp dụng cho video tiếp theo. Nếu không thể giải mã phần cứng, trình phát có thể chuyển sang giải mã phần mềm. Trình phát hiển thị các thành phần thực tế đang dùng."
+      "value": "Tùy chọn được lưu cho ứng dụng và áp dụng cho video tiếp theo. Nếu không thể giải mã phần cứng, trình phát có thể chuyển sang giải mã phần mềm. Trình phát hiển thị các thành phần thực tế đang dùng. Tiêu điểm âm thanh OpenSL ES yêu cầu API 20 trở lên; hãy chọn OHAudio trên các phiên bản cũ hơn."
     },
     {
-      "name": "mpv_audio_fixed",
-      "value": "Âm thanh được phát qua hệ thống âm thanh OpenHarmony."
+      "name": "mpv_audio_label",
+      "value": "Đầu ra âm thanh"
+    },
+    {
+      "name": "mpv_audio_ohaudio",
+      "value": "OHAudio"
+    },
+    {
+      "name": "mpv_audio_opensles",
+      "value": "OpenSL ES"
+    },
+    {
+      "name": "mpv_audio_output_unsupported",
+      "value": "Đầu ra âm thanh MPV đã chọn không khả dụng trên phiên bản hệ thống này. Hãy chọn OHAudio trong cài đặt."
     },
     {
       "name": "mpv_options_current",
-      "value": "Đã lưu: giải mã %s · video %s"
+      "value": "Đã lưu: giải mã %s · video %s · %s"
     },
     {
       "name": "mpv_options_unknown",

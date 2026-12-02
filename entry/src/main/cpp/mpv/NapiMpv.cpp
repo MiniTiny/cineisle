@@ -95,7 +95,7 @@ const mpv_node *Field(const mpv_node &value, const char *name) {
     }
     return nullptr;
 }
-struct Request { int api = 0; std::string source, surface, fontConfiguration; std::string hardwareDecoder = "no", videoOutput = "gpu-next"; bool subtitleVisible = true; };
+struct Request { int api = 0; std::string source, surface, fontConfiguration; std::string hardwareDecoder = "no", videoOutput = "gpu-next", audioOutput = "ohaudio"; bool subtitleVisible = true; };
 struct Command { std::string type; double value = 0, height = 0; };
 struct Session : std::enable_shared_from_this<Session> {
     Api &api;
@@ -160,7 +160,7 @@ struct Session : std::enable_shared_from_this<Session> {
         Option("config", "no"); Option("load-scripts", "no"); Option("osc", "no"); Option("osd-level", "0");
         Option("terminal", "no"); Option("msg-level", "all=no"); Option("idle", "yes"); Option("keep-open", "yes");
         Option("pause", "yes"); Option("vo", request.videoOutput.c_str()); Option("gpu-context", "ohos"); Option("opengl-es", "yes");
-        Option("ao", "ohaudio"); Option("hwdec", request.hardwareDecoder.c_str());
+        Option("ao", request.audioOutput.c_str()); Option("hwdec", request.hardwareDecoder.c_str());
         Option("hwdec-codecs", "h264,hevc,mpeg4,mpeg2video,vp8,vp9,av1");
         Option("sub-auto", "no"); Option("audio-file-auto", "no");
         Option("sub-visibility", request.subtitleVisible ? "yes" : "no");
@@ -445,12 +445,13 @@ napi_value Create(napi_env e, napi_callback_info info) {
             work->request.fontConfiguration = String(e, Field(e, value, "fontConfiguration"), limits::kMaxFontConfigPathUtf8Bytes);
             Require(!work->request.fontConfiguration.empty() && work->request.fontConfiguration.front() == '/', "mpv_argument_invalid");
         }
-        bool hasHardware = false, hasVideo = false;
+        bool hasHardware = false, hasVideo = false, hasAudio = false;
         bool hasSubtitle = false;
         Check(napi_has_named_property(e, value, "subtitleVisible", &hasSubtitle));
         if (hasSubtitle) { Check(napi_get_value_bool(e, Field(e, value, "subtitleVisible"), &work->request.subtitleVisible)); }
         Check(napi_has_named_property(e, value, "hardwareDecoder", &hasHardware));
         Check(napi_has_named_property(e, value, "videoOutput", &hasVideo));
+        Check(napi_has_named_property(e, value, "audioOutput", &hasAudio));
         if (hasHardware) {
             auto mode = String(e, Field(e, value, "hardwareDecoder"), limits::kMaxBackendOptionUtf8Bytes);
             Require(mode == "no" || mode == "ohcodec" || mode == "ohcodec-copy", "mpv_argument_invalid");
@@ -461,6 +462,12 @@ napi_value Create(napi_env e, napi_callback_info info) {
             Require(output == "gpu" || output == "gpu-next", "mpv_argument_invalid");
             work->request.videoOutput = output;
         }
+        if (hasAudio) {
+            auto output = String(e, Field(e, value, "audioOutput"), limits::kMaxBackendOptionUtf8Bytes);
+            Require(output == "ohaudio" || output == "opensles", "mpv_argument_invalid");
+            work->request.audioOutput = output;
+        }
+        Require(work->request.audioOutput != "opensles" || work->request.api >= limits::kMinOpenSlesFocusApi, "mpv_argument_invalid");
         Require(!work->request.source.empty() && !work->request.surface.empty(), "mpv_argument_invalid"); return Submit(e, std::move(work)); }
     catch (...) { napi_throw_error(e, nullptr, "mpv_argument_invalid"); return nullptr; }
 }

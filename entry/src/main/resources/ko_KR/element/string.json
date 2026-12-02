@@ -2350,15 +2350,27 @@
     },
     {
       "name": "mpv_options_hint",
-      "value": "앱 전체에 저장되며 다음 동영상부터 적용됩니다. 하드웨어 디코딩을 사용할 수 없으면 소프트웨어로 전환될 수 있으며, 플레이어에서 실제 사용 중인 백엔드를 표시합니다."
+      "value": "앱 전체에 저장되며 다음 동영상부터 적용됩니다. 하드웨어 디코딩을 사용할 수 없으면 소프트웨어로 전환될 수 있으며, 플레이어에서 실제 사용 중인 백엔드를 표시합니다. OpenSL ES 오디오 포커스는 API 20 이상이 필요합니다. 이전 버전에서는 OHAudio를 선택하세요."
     },
     {
-      "name": "mpv_audio_fixed",
-      "value": "오디오 출력은 OpenHarmony 시스템 오디오를 사용합니다."
+      "name": "mpv_audio_label",
+      "value": "오디오 출력"
+    },
+    {
+      "name": "mpv_audio_ohaudio",
+      "value": "OHAudio"
+    },
+    {
+      "name": "mpv_audio_opensles",
+      "value": "OpenSL ES"
+    },
+    {
+      "name": "mpv_audio_output_unsupported",
+      "value": "선택한 MPV 오디오 출력은 현재 시스템 버전에서 사용할 수 없습니다. 설정에서 OHAudio를 선택하세요."
     },
     {
       "name": "mpv_options_current",
-      "value": "저장됨: 디코딩 %s · 동영상 %s"
+      "value": "저장됨: 디코딩 %s · 동영상 %s · %s"
     },
     {
       "name": "mpv_options_unknown",

@@ -42,22 +42,26 @@ function rig(api = 26, speedValues = {}, timing) {
   const media = { SeekMode: { SEEK_CLOSEST: 3 }, MediaType: { MEDIA_TYPE_AUD: 0, MEDIA_TYPE_SUBTITLE: 2 },
     PlaybackSpeed: { SPEED_FORWARD_0_50_X: -1, SPEED_FORWARD_0_75_X: 0, SPEED_FORWARD_1_00_X: 1, SPEED_FORWARD_1_25_X: 2, SPEED_FORWARD_1_50_X: 3, SPEED_FORWARD_1_75_X: 5, SPEED_FORWARD_2_00_X: 4 } };
   Object.assign(media.PlaybackSpeed, speedValues);
-  const listeners = new Set();
+  const listeners = new Set(), sessionListeners = new Set();
   const session = { active: false,
-    on(name, fn) { assert.equal(name, 'audioSessionDeactivated'); listeners.add(fn); },
-    off(name, fn) { assert.equal(name, 'audioSessionDeactivated'); listeners.delete(fn); },
+    on(name, fn) { assert.ok(['audioSessionDeactivated', 'audioSessionStateChanged'].includes(name)); (name === 'audioSessionDeactivated' ? listeners : sessionListeners).add(fn); },
+    off(name, fn) { assert.ok(['audioSessionDeactivated', 'audioSessionStateChanged'].includes(name)); (name === 'audioSessionDeactivated' ? listeners : sessionListeners).delete(fn); },
+    setAudioSessionScene(scene) { assert.equal(api >= 20, true); assert.equal(scene, 0); calls.push(['focus-media-scene']); },
+    hint(stateChangeHint) { for (const listener of [...sessionListeners]) listener({ stateChangeHint }); },
     isAudioSessionActivated() { return this.active; },
     async activateAudioSession(strategy) { assert.equal(strategy.concurrencyMode, 0); calls.push(['focus-activate']); this.active = true; },
     async deactivateAudioSession() { calls.push(['focus-deactivate']); this.active = false; },
     interrupt(reason = 0) { this.active = false; for (const listener of [...listeners]) listener({ reason }); }
   };
   const audio = { getAudioManager: () => ({ getSessionManager: () => session }), AudioConcurrencyMode: { CONCURRENCY_DEFAULT: 0 },
+    AudioSessionScene: { AUDIO_SESSION_SCENE_MEDIA: 0 },
+    AudioSessionStateChangeHint: { AUDIO_SESSION_STATE_CHANGE_HINT_RESUME: 0, AUDIO_SESSION_STATE_CHANGE_HINT_PAUSE: 1, AUDIO_SESSION_STATE_CHANGE_HINT_STOP: 2, AUDIO_SESSION_STATE_CHANGE_HINT_TIME_OUT_STOP: 3 },
     InterruptType: { INTERRUPT_TYPE_BEGIN: 1, INTERRUPT_TYPE_END: 2 }, InterruptForceType: { INTERRUPT_FORCE: 0, INTERRUPT_SHARE: 1 },
     InterruptHint: { INTERRUPT_HINT_PAUSE: 2, INTERRUPT_HINT_STOP: 3, INTERRUPT_HINT_RESUME: 1 } };
   const fonts = { prepare(directory) { calls.push(['font-prepare', directory]); return { configuration: directory + '/ass-fonts/fonts.conf' }; } };
   const platform = { './AssFonts': { AssFonts: fonts }, 'libcineisle_mpv.so': bridge, '@ohos.deviceInfo': device, '@ohos.multimedia.media': media, '@ohos.multimedia.audio': audio };
   const focusModule = { exports: {} };
-  vm.runInNewContext(focusJs, { module: focusModule, exports: focusModule.exports, require(id) { assert.equal(id, '@ohos.multimedia.audio'); return audio; } });
+  vm.runInNewContext(focusJs, { module: focusModule, exports: focusModule.exports, require(id) { if (id === '@ohos.multimedia.audio') return audio; if (id === '@ohos.deviceInfo') return device; if (id === '../utils/MpvLimits') return pure(path.join(__dirname, '../entry/src/main/ets/utils/MpvLimits.ts')); throw Error(id); } });
   platform['./MpvAudioFocus'] = focusModule.exports;
   platform['../utils/MpvTextSubtitle'] = pure(path.join(__dirname, '../entry/src/main/ets/utils/MpvTextSubtitle.ts'));
   platform['../utils/MpvOptions'] = pure(path.join(__dirname, '../entry/src/main/ets/utils/MpvOptions.ts'));
@@ -77,13 +81,45 @@ function rig(api = 26, speedValues = {}, timing) {
     setTimeout(fn, ms) { if (timing) return timing.setTimeout(fn, ms); const id = ++next; timers.set(id, fn); return id; }, clearTimeout(id) { if (timing) timing.clearTimeout(id); else timers.delete(id); } });
   const Engine = module.exports.MpvPlaybackEngine;
   const eventSink = Object.fromEntries(['state', 'time', 'seek', 'subtitle', 'frame', 'error', 'interrupt'].map(name => [name, (...args) => events.push([name, ...args])]));
-  async function open(width = 0, height = 0) { const player = await Engine.create('/cache'); if (width) player.setSurfaceSize(width, height); player.bind(eventSink); player.url = 'https://example.invalid/synthetic'; await settle(); player.surfaceId = '123'; await player.prepare(); return player; }
-  return { Engine, bridge, fonts, media, calls, events, pending, timers, device, handle, open, eventSink, session, listeners,
+  async function open(width = 0, height = 0, options) { const player = await Engine.create('/cache', options); if (width) player.setSurfaceSize(width, height); player.bind(eventSink); player.url = 'https://example.invalid/synthetic'; await settle(); player.surfaceId = '123'; await player.prepare(); return player; }
+  return { Engine, bridge, fonts, media, calls, events, pending, timers, device, handle, open, eventSink, session, listeners, sessionListeners,
     subtitleFormatter: platform['../utils/MpvTextSubtitle'], subtitleTypes: pure(path.join(__dirname, '../entry/src/main/ets/utils/InlineSubtitle.ts')),
     get value() { return value; }, set value(v) { value = v; }, async tick() { for (const fn of [...timers.values()]) { await fn(); } await settle(); } };
 }
 const cases = [];
 function test(name, fn) { cases.push([name, fn]); }
+for (const api of [15, 19, 20, 21]) test('OpenSL ES adapter checks API20 before preparing fonts: ' + api, async () => {
+  const r = rig(api), options = { hwdec: 'no', vo: 'gpu', ao: 'opensles' };
+  if (api < 20) {
+    await assert.rejects(r.Engine.create('/cache', options), /mpv_audio_output_unsupported/);
+    assert.ok(!r.calls.some(c => c[0] === 'font-prepare' || c[0] === 'create'));
+  } else { const p = await r.open(0, 0, options); await p.play(); await p.release(); }
+});
+test('OpenSL ES pause while activation is pending prevents a stale unpause', async () => {
+  const r = rig(20), p = await r.open(0, 0, { hwdec: 'no', vo: 'gpu', ao: 'opensles' }), activation = deferred();
+  r.session.activateAudioSession = async () => { await activation.promise; r.session.active = true; };
+  const play = p.play(); await settle(); r.session.hint(1); await settle(); activation.resolve(); await play;
+  assert.equal(p.state, 'paused'); assert.equal(r.value.paused, true); assert.ok(!r.calls.some(c => c[0] === 'pause' && c[1] === 0)); await p.release();
+});
+test('OpenSL ES session focus pauses native commands and requests one guarded resume', async () => {
+  const r = rig(20), p = await r.open(0, 0, { hwdec: 'no', vo: 'gpu', ao: 'opensles' });
+  await p.play(); assert.equal(r.listeners.size, 0); assert.equal(r.sessionListeners.size, 1);
+  assert.ok(r.calls.findIndex(c => c[0] === 'focus-media-scene') < r.calls.findIndex(c => c[0] === 'focus-activate'));
+  r.session.hint(1); await settle(); assert.equal(p.state, 'paused'); assert.equal(r.value.paused, true);
+  assert.equal(r.session.active, true); const begins = r.events.filter(e => e[0] === 'interrupt').length;
+  r.session.hint(1); r.session.hint(4); r.session.hint(5); await settle(); assert.equal(r.events.filter(e => e[0] === 'interrupt').length, begins);
+  r.session.hint(0); r.session.hint(0); assert.equal(r.events.filter(e => e[0] === 'interrupt').length, begins + 1);
+  const late = [...r.sessionListeners][0]; await p.play(); assert.equal(p.state, 'playing');
+  late({ stateChangeHint: 1 }); await settle(); assert.equal(p.state, 'playing');
+  r.session.hint(1); await settle(); await p.pause(); const before = r.events.length;
+  r.session.hint(0); await settle(); assert.equal(r.events.length, before); assert.equal(p.state, 'paused');
+  await p.release(); assert.equal(r.sessionListeners.size, 0); late({ stateChangeHint: 0 }); assert.equal(p.state, 'released');
+});
+for (const hint of [2, 3]) test('OpenSL ES permanent session loss requires new play: ' + hint, async () => {
+  const r = rig(20), p = await r.open(0, 0, { hwdec: 'no', vo: 'gpu-next', ao: 'opensles' }); await p.play();
+  r.session.hint(hint); await settle(); assert.equal(p.state, 'paused'); assert.equal(r.value.paused, true); assert.equal(r.session.active, false);
+  const before = r.events.length; r.session.hint(0); await settle(); assert.equal(r.events.length, before); await p.release();
+});
 test('track descriptions preserve native titles,language and codec names without inventing MIME types', async () => {
   const r = rig();r.value.tracks[0].title='Director commentary';r.value.tracks[0].codec='aac';r.value.tracks[1].codec='hdmv_pgs_subtitle';
   const p=await r.open(),tracks=await p.getTrackDescription();
@@ -141,11 +177,11 @@ test('each MPV source receives its platform font configuration without global co
 });
 test('new MPV instances request platform hardware by default and retain their own option snapshot', async () => {
   const r = rig(), defaults = await r.open(); const request = r.calls.find(c => c[0] === 'create')[1];
-  assert.equal(request.hardwareDecoder, 'ohcodec'); assert.equal(request.videoOutput, 'gpu-next'); await defaults.release();
-  const options = { hwdec: 'no', vo: 'gpu' }; const p = await r.Engine.create('/cache', options);
-  options.hwdec = 'ohcodec-copy'; options.vo = 'gpu-next'; p.bind(r.eventSink); p.url = 'https://example.invalid/second'; await settle(); p.surfaceId = '456';
+  assert.equal(request.hardwareDecoder, 'ohcodec'); assert.equal(request.videoOutput, 'gpu-next'); assert.equal(request.audioOutput, 'ohaudio'); await defaults.release();
+  const options = { hwdec: 'no', vo: 'gpu', ao: 'opensles' }; const p = await r.Engine.create('/cache', options);
+  options.hwdec = 'ohcodec-copy'; options.vo = 'gpu-next'; options.ao = 'ohaudio'; p.bind(r.eventSink); p.url = 'https://example.invalid/second'; await settle(); p.surfaceId = '456';
   await p.prepare(); const second = r.calls.filter(c => c[0] === 'create').at(-1)[1];
-  assert.equal(second.hardwareDecoder, 'no'); assert.equal(second.videoOutput, 'gpu'); await p.release();
+  assert.equal(second.hardwareDecoder, 'no'); assert.equal(second.videoOutput, 'gpu'); assert.equal(second.audioOutput, 'opensles'); await p.release();
 });
 test('actual backend reports software fallback rather than the requested hardware mode', async () => {
   const r = rig(), p = await r.open(); assert.equal(p.backend.hardwareDecoder, 'no'); assert.equal(p.backend.videoOutput, 'gpu-next'); assert.equal(p.backend.audioOutput, 'ohaudio');

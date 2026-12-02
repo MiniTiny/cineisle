@@ -2350,15 +2350,27 @@
     },
     {
       "name": "mpv_options_hint",
-      "value": "Saved for the app and applied to the next video. Unavailable hardware decoding may fall back to software; the player shows the actual backends."
+      "value": "Saved for the app and applied to the next video. Unavailable hardware decoding may fall back to software; the player shows the actual backends. OpenSL ES audio-focus support requires API 20 or later; choose OHAudio on earlier versions."
     },
     {
-      "name": "mpv_audio_fixed",
-      "value": "Audio output uses OpenHarmony system audio."
+      "name": "mpv_audio_label",
+      "value": "Audio output"
+    },
+    {
+      "name": "mpv_audio_ohaudio",
+      "value": "OHAudio"
+    },
+    {
+      "name": "mpv_audio_opensles",
+      "value": "OpenSL ES"
+    },
+    {
+      "name": "mpv_audio_output_unsupported",
+      "value": "The selected MPV audio output is unavailable on this system version. Choose OHAudio in settings."
     },
     {
       "name": "mpv_options_current",
-      "value": "Saved: decoding %s · video %s"
+      "value": "Saved: decoding %s · video %s · %s"
     },
     {
       "name": "mpv_options_unknown",

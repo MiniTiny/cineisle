@@ -404,7 +404,7 @@ class Build:
                    '-Ddemos=false', '-Dtests=false', '-Dprefer_static=true'])
         self.meson('mpv', ['-Dohos=enabled', '-Degl-ohos=enabled', '-Dgl=enabled', '-Dvulkan=enabled', '-Dshaderc=enabled',
                    '-Dcplugins=enabled', '-Diconv=enabled', '-Dlcms2=enabled', '-Dvector=enabled', '-Dzlib=enabled',
-                   '-Dopensles=disabled', '-Dgpl=false', '-Dcplayer=false', '-Dlibmpv=true', '-Dbuild-date=false',
+                   '-Dopensles=enabled', '-Dgpl=false', '-Dcplayer=false', '-Dlibmpv=true', '-Dbuild-date=false',
                    '-Dlua=lua', '-Dmanpage-build=disabled', '-Dprefer_static=true', '-Db_lundef=true'], shared=True)
 
 
@@ -432,7 +432,11 @@ def verify_library(path, metadata, sdk):
     expected = {row['name'] for row in metadata['ohosImports']}
     if imports != expected or max(row['introduced'] for row in metadata['ohosImports']) > metadata['minimumApi']:
         raise RuntimeError('native OH import set or SDK API floor changed')
-    return {'features': sorted(features[0]), 'ohosImportCount': len(imports),
+    open_sles = set(re.findall(r'\bUND\s+(slCreateEngine|SL_IID_[A-Z_]+)', symbols))
+    declared_sles = metadata.get('openSlesImports', [])
+    if open_sles != {row['name'] for row in declared_sles} or any(row['introduced'] > metadata['minimumApi'] for row in declared_sles):
+        raise RuntimeError('native OpenSL ES import set or SDK API floor changed')
+    return {'openSlesImportCount': len(open_sles), 'features': sorted(features[0]), 'ohosImportCount': len(imports),
             'finiteSdkDeclarationMaximumApi': max(row['introduced'] for row in metadata['ohosImports']),
             'physicalDeviceCompatibilityVerified': False}
 
@@ -456,7 +460,7 @@ def build(offline=False, check=False):
     for name, checksum in metadata['sdkHeaders'].items():
         if digest(sdk / 'sysroot/usr/include' / relative(name)) != checksum:
             raise RuntimeError('SDK native declaration interface differs from the pinned source recipe')
-    for row in metadata['ohosImports']:
+    for row in metadata['ohosImports'] + metadata.get('openSlesImports', []):
         if row['name'] not in (sdk / 'sysroot/usr/include' / row['header']).read_text().splitlines()[row['line'] - 1]:
             raise RuntimeError('pinned SDK declaration location changed')
     runtime = sdk_runtime(sdk)

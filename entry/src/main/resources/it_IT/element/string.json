@@ -2350,15 +2350,27 @@
     },
     {
       "name": "mpv_options_hint",
-      "value": "Salvato per l'app e applicato al prossimo video. La decodifica hardware non disponibile può ripiegare su quella software; il lettore mostra i backend effettivi."
+      "value": "Salvato per l'app e applicato al prossimo video. La decodifica hardware non disponibile può ripiegare su quella software; il lettore mostra i backend effettivi. La gestione del focus audio di OpenSL ES richiede API 20 o successiva; scegli OHAudio nelle versioni precedenti."
     },
     {
-      "name": "mpv_audio_fixed",
-      "value": "L'uscita audio usa l'audio di sistema OpenHarmony."
+      "name": "mpv_audio_label",
+      "value": "Uscita audio"
+    },
+    {
+      "name": "mpv_audio_ohaudio",
+      "value": "OHAudio"
+    },
+    {
+      "name": "mpv_audio_opensles",
+      "value": "OpenSL ES"
+    },
+    {
+      "name": "mpv_audio_output_unsupported",
+      "value": "L’uscita audio MPV selezionata non è disponibile in questa versione del sistema. Scegli OHAudio nelle impostazioni."
     },
     {
       "name": "mpv_options_current",
-      "value": "Salvato: decodifica %s · video %s"
+      "value": "Salvato: decodifica %s · video %s · %s"
     },
     {
       "name": "mpv_options_unknown",

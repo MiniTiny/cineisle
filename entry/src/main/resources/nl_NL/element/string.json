@@ -2350,15 +2350,27 @@
     },
     {
       "name": "mpv_options_hint",
-      "value": "Appbreed opgeslagen en toegepast op de volgende video. Niet-beschikbare hardwaredecodering kan terugvallen op software; de speler toont de werkelijk gebruikte backends."
+      "value": "Appbreed opgeslagen en toegepast op de volgende video. Niet-beschikbare hardwaredecodering kan terugvallen op software; de speler toont de werkelijk gebruikte backends. Audiofocus voor OpenSL ES vereist API 20 of nieuwer; kies OHAudio op oudere versies."
     },
     {
-      "name": "mpv_audio_fixed",
-      "value": "Audio-uitvoer gebruikt OpenHarmony-systeemaudio."
+      "name": "mpv_audio_label",
+      "value": "Audio-uitvoer"
+    },
+    {
+      "name": "mpv_audio_ohaudio",
+      "value": "OHAudio"
+    },
+    {
+      "name": "mpv_audio_opensles",
+      "value": "OpenSL ES"
+    },
+    {
+      "name": "mpv_audio_output_unsupported",
+      "value": "De geselecteerde MPV-audio-uitvoer is niet beschikbaar op deze systeemversie. Kies OHAudio in de instellingen."
     },
     {
       "name": "mpv_options_current",
-      "value": "Opgeslagen: decodering %s · video %s"
+      "value": "Opgeslagen: decodering %s · video %s · %s"
     },
     {
       "name": "mpv_options_unknown",

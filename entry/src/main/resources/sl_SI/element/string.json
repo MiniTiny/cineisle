@@ -2350,15 +2350,27 @@
     },
     {
       "name": "mpv_options_hint",
-      "value": "Nastavitve so shranjene za celotno aplikacijo in se uporabijo pri naslednjem videu. Če strojno dekodiranje ni na voljo, lahko predvajalnik preklopi na programsko dekodiranje. Prikazani so dejansko uporabljeni načini."
+      "value": "Nastavitve so shranjene za celotno aplikacijo in se uporabijo pri naslednjem videu. Če strojno dekodiranje ni na voljo, lahko predvajalnik preklopi na programsko dekodiranje. Prikazani so dejansko uporabljeni načini. Zvočna prednost OpenSL ES zahteva API 20 ali novejši; v starejših različicah izberite OHAudio."
     },
     {
-      "name": "mpv_audio_fixed",
-      "value": "Zvočni izhod uporablja sistemski zvok OpenHarmony."
+      "name": "mpv_audio_label",
+      "value": "Zvočni izhod"
+    },
+    {
+      "name": "mpv_audio_ohaudio",
+      "value": "OHAudio"
+    },
+    {
+      "name": "mpv_audio_opensles",
+      "value": "OpenSL ES"
+    },
+    {
+      "name": "mpv_audio_output_unsupported",
+      "value": "Izbrani zvočni izhod MPV ni na voljo v tej različici sistema. V nastavitvah izberite OHAudio."
     },
     {
       "name": "mpv_options_current",
-      "value": "Shranjeno: dekodiranje %s · video %s"
+      "value": "Shranjeno: dekodiranje %s · video %s · %s"
     },
     {
       "name": "mpv_options_unknown",
