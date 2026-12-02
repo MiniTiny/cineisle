@@ -41,7 +41,7 @@ export struct MediaCard {
         if (this.item.UserData?.Played || unplayedCount(this.item) > 0 || this.downloaded()) {
           Row() {
             if (this.downloaded()) {
-              Image($r('app.media.detail_download')).colorFilter(this.palette.filter(this.palette.dynamic || this.palette.light ? this.palette.accent : undefined))
+              Image($r('app.media.detail_download')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined))
                 .width(22).height(22).padding(3).backgroundColor(this.palette.selected).borderRadius(11)
                 .accessibilityText($r('app.string.download_complete'))
             }
@@ -54,7 +54,7 @@ export struct MediaCard {
             }
             Blank()
             if (this.item.UserData?.Played) {
-              Image($r('app.media.nav_check_active')).colorFilter(this.palette.filter(this.palette.dynamic || this.palette.light ? this.palette.accent : undefined)).width(22).height(22).padding(3).backgroundColor(this.palette.selected).borderRadius(11)
+              Image($r('app.media.nav_check_active')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(22).height(22).padding(3).backgroundColor(this.palette.selected).borderRadius(11)
                 .accessibilityText($r('app.string.watched_indicator'))
             }
           }.width('100%').padding(8).position({ x: 0, y: 0 }).hitTestBehavior(HitTestMode.None)
@@ -72,7 +72,7 @@ export struct MediaCard {
             Row() {
               Blank()
               Button({ type: ButtonType.Circle }) {
-                Image($r('app.media.detail_play')).colorFilter(this.palette.filter(this.palette.dynamic || this.palette.light ? this.palette.onAction : undefined)).width(22).height(22)
+                Image($r('app.media.detail_play')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.onAction : undefined)).width(22).height(22)
               }.width(40).height(UiLayout.buttonHeight(this.fontScale)).padding(8).backgroundColor(this.palette.action)
                 .accessibilityText($r('app.string.play')).onClick(() => this.onPlay?.(this.item))
             }.width('100%').padding(12)

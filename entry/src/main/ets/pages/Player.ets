@@ -550,7 +550,6 @@ struct Player {
   private changeDim(value: number): void { if (!this.locked && !this.controlsLocked && Number.isFinite(value)) { this.dimOpacity = Math.max(PlayerOptionRules.minDimOpacity, Math.min(PlayerOptionRules.maxDimOpacity, value)); this.saveDisplay(false, this.dimOpacity); } }
 
   build() {
-    WithTheme({ colorMode: this.palette.light ? ThemeColorMode.LIGHT : ThemeColorMode.DARK }) {
     Column() {
       if (this.locked) { PinGate() }
       else {
@@ -641,7 +640,6 @@ struct Player {
     }.width('100%').height('100%').onAreaChange((_old: Area, area: Area) => {
       this.viewportWidth = Number.parseFloat(String(area.width)); this.viewportHeight = Number.parseFloat(String(area.height));
     })
-    }
   }
 
   @Builder
@@ -663,23 +661,23 @@ struct Player {
   private playerHeader() {
     Row({ space: 12 }) {
       Button({ type: ButtonType.Normal }) {
-        Image($r('app.media.menu_back')).matchTextDirection(true).colorFilter(this.palette.filter(this.palette.dynamic || this.palette.light ? this.palette.accent : undefined)).width(24).height(24).accessibilityLevel('no')
+        Image($r('app.media.menu_back')).matchTextDirection(true).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(24).height(24).accessibilityLevel('no')
       }.width(44).height(44).padding(0).borderRadius(14).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface))
         .enabled(!this.controlsLocked).accessibilityText($r('app.string.back')).onClick(() => this.goBack())
         Text(episodeTitle(this.route.item, text)).fontColor(this.palette.foreground).fontSize(18).fontWeight(FontWeight.Medium)
           .maxLines(this.route.item.Type === 'Episode' ? 2 : 1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
       Button({ type: ButtonType.Normal }) {
-        Image(this.controlsLocked ? $r('app.media.menu_unlock') : $r('app.media.menu_lock')).colorFilter(this.palette.filter(this.palette.dynamic || this.palette.light ? this.palette.accent : undefined))
+        Image(this.controlsLocked ? $r('app.media.menu_unlock') : $r('app.media.menu_lock')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined))
           .width(24).height(24).accessibilityLevel('no')
       }.width(44).height(44).padding(0).borderRadius(14)
         .backgroundColor(this.controlsLocked ? this.palette.action : (this.amoled ? this.palette.amoledBackground : this.palette.surface))
         .accessibilityText(this.controlsLocked ? $r('app.string.controls_unlock') : $r('app.string.controls_lock'))
         .onClick(() => this.lockControls())
       Button({ type: ButtonType.Normal }) {
-        Image(this.immersive ? $r('app.media.player_exit_fullscreen') : $r('app.media.player_fullscreen')).colorFilter(this.palette.filter(this.palette.dynamic || this.palette.light ? this.palette.accent : undefined)).width(24).height(24).accessibilityLevel('no')
+        Image(this.immersive ? $r('app.media.player_exit_fullscreen') : $r('app.media.player_fullscreen')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(24).height(24).accessibilityLevel('no')
       }.width(44).height(44).padding(0).borderRadius(14).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).enabled(!this.controlsLocked)
         .accessibilityText(this.immersive ? $r('app.string.player_exit_fullscreen') : $r('app.string.player_fullscreen')).onClick(() => this.toggleImmersive())
-    }.padding(12).width('100%').backgroundColor(this.immersive ? (this.palette.light ? this.palette.background : '#B30D1924') : (this.amoled ? this.palette.amoledBackground : this.palette.background))
+    }.padding(12).width('100%').backgroundColor(this.immersive ? '#B30D1924' : (this.amoled ? this.palette.amoledBackground : this.palette.background))
   }
 
   @Builder
@@ -767,13 +765,13 @@ struct Player {
       BrandHeading({ label: $r('app.string.player_media_group'), icon: $r('app.media.nav_library_active') })
       Row({ space: 12 }) {
         Text($r('app.string.player_intro_skipper')).fontColor(this.palette.foreground).fontSize(14).layoutWeight(1)
-        Checkbox().select(this.introEnabled).enabled(!this.busy && !this.settingsBusy).selectedColor(this.palette.action).mark({ strokeColor: this.palette.indicator })
+        Checkbox().select(this.introEnabled).enabled(!this.busy && !this.settingsBusy).selectedColor(this.palette.action)
           .accessibilityText($r('app.string.player_intro_skipper')).onChange((enabled: boolean) => this.changeIntro(enabled))
       }.width('100%')
       Text($r('app.string.player_intro_hint')).fontColor(this.palette.muted).fontSize(12).width('100%')
       Row({ space: 8 }) {
         Text($r('app.string.player_trickplay')).fontColor(this.palette.foreground).fontSize(14).layoutWeight(1)
-        Checkbox().select(this.trickplayEnabled).selectedColor(this.palette.action).mark({ strokeColor: this.palette.indicator })
+        Checkbox().select(this.trickplayEnabled).selectedColor(this.palette.action)
           .accessibilityText($r('app.string.player_trickplay')).onChange((enabled: boolean) => this.changeTrickplay(enabled))
       }.width('100%')
       Text($r('app.string.player_trickplay_hint')).fontColor(this.palette.muted).fontSize(12).width('100%')
@@ -851,7 +849,7 @@ struct Player {
       Text($r('app.string.player_relative_volume_hint')).fontColor(this.palette.muted).fontSize(12).width('100%')
       Row({ space: 12 }) {
         Text($r('app.string.player_night_mode')).fontColor(this.palette.foreground).fontSize(14).layoutWeight(1)
-        Toggle({ type: ToggleType.Switch, isOn: this.night }).selectedColor(this.palette.action).switchPointColor(this.palette.indicator).accessibilityText($r('app.string.player_night_mode'))
+        Toggle({ type: ToggleType.Switch, isOn: this.night }).selectedColor(this.palette.action).accessibilityText($r('app.string.player_night_mode'))
           .onChange((value: boolean) => { this.night = value; this.showControls(); })
       }.width('100%')
       Text($r('app.string.player_dim_value', Math.round(this.dimOpacity * 100))).fontColor(this.palette.muted).fontSize(12).width('100%')

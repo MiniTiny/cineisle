@@ -2038,7 +2038,7 @@
     },
     {
       "name": "appearance_amoled_hint",
-      "value": "Chỉ áp dụng ở chế độ tối. Dùng nền đen cho trang, thẻ, ô nhập và thanh hệ thống. Tắt để khôi phục bảng màu tối của CineIsle. Cài đặt áp dụng ngay cho toàn bộ ứng dụng và được giữ lại sau khi khởi động lại."
+      "value": "Dùng nền đen cho trang, thẻ, ô nhập và thanh hệ thống. Tắt để khôi phục bảng màu tối của CineIsle. Cài đặt áp dụng ngay cho toàn bộ ứng dụng và được giữ lại sau khi khởi động lại."
     },
     {
       "name": "appearance_extra_info",
@@ -2082,7 +2082,7 @@
     },
     {
       "name": "dynamic_colors_hint",
-      "value": "Tạo bảng màu của CineIsle từ màu hình nền hệ thống. Tính năng mặc định bật. Nếu không đọc được màu, ứng dụng dùng bảng màu gốc và thử lại khi trở về tiền cảnh. Trong chế độ tối, các vùng nền AMOLED vẫn có màu đen."
+      "value": "Tạo bảng màu tối của CineIsle từ màu hình nền hệ thống. Tính năng mặc định bật. Nếu không đọc được màu, ứng dụng dùng bảng màu gốc và thử lại khi trở về tiền cảnh. Các vùng nền AMOLED vẫn có màu đen."
     },
     {
       "name": "dynamic_colors_loading",
@@ -2399,11 +2399,6 @@
     {
       "name": "mpv_backend_unknown",
       "value": "Chưa có thông tin"
-    },
-    {"name": "appearance_theme", "value": "Giao diện"},
-    {"name": "appearance_theme_system", "value": "Theo hệ thống"},
-    {"name": "appearance_theme_light", "value": "Sáng"},
-    {"name": "appearance_theme_dark", "value": "Tối"},
-    {"name": "appearance_theme_hint", "value": "Áp dụng cho toàn bộ ứng dụng. Màu đen AMOLED chỉ được dùng ở chế độ tối."}
+    }
   ]
 }

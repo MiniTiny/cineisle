@@ -2038,7 +2038,7 @@
     },
     {
       "name": "appearance_amoled_hint",
-      "value": "Gäller bara i mörkt läge. Använd svart bakgrund för sidor, kort, inmatningsfält och systemfält. Stäng av för att återställa CineIsle-mörkerpaletten. Gäller hela appen, tillämpas direkt och behålls efter omstart."
+      "value": "Använd svart bakgrund för sidor, kort, inmatningsfält och systemfält. Stäng av för att återställa CineIsle-mörkerpaletten. Gäller hela appen, tillämpas direkt och behålls efter omstart."
     },
     {
       "name": "appearance_extra_info",
@@ -2082,7 +2082,7 @@
     },
     {
       "name": "dynamic_colors_hint",
-      "value": "Skapa en CineIsle-palett från systemets bakgrundsbildsfärger; påslaget som standard. Om färgerna inte kan läsas används originalpaletten och ett nytt försök görs när appen återgår till förgrunden. AMOLED-ytor förblir svarta i mörkt läge."
+      "value": "Skapa en mörk CineIsle-palett från systemets bakgrundsbildsfärger; påslaget som standard. Om färgerna inte kan läsas används originalpaletten och ett nytt försök görs när appen återgår till förgrunden. AMOLED-ytor förblir svarta."
     },
     {
       "name": "dynamic_colors_loading",
@@ -2399,11 +2399,6 @@
     {
       "name": "mpv_backend_unknown",
       "value": "Har inte rapporterats än"
-    },
-    {"name": "appearance_theme", "value": "Tema"},
-    {"name": "appearance_theme_system", "value": "Följ systemet"},
-    {"name": "appearance_theme_light", "value": "Ljust"},
-    {"name": "appearance_theme_dark", "value": "Mörkt"},
-    {"name": "appearance_theme_hint", "value": "Gäller hela appen. AMOLED-svart används bara i mörkt läge."}
+    }
   ]
 }

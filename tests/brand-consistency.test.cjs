@@ -57,14 +57,14 @@ const cases = [
  ['download confirmation',()=>{const f=render('Detail',{busy:false,loaded:true,usingCache:false,item:{Id:'a',Name:'A',Type:'Movie',CanDownload:true,MediaSources:[{Id:'s'}]}});f.view.download();return f;}],
  ['batch download',()=>{const f=render('Detail',{busy:false,item:{Id:'s',Name:'S',Type:'Season'},children:[{Id:'a',Name:'A'}],selectedEpisodes:['a']});f.view.batchEpisodes();return f;}],
 ];
-for (const [name,create] of cases) test(name+' retains branded confirmation, palette and cancellation without writes',async()=>{
+for (const [name,create] of cases) test(name+' retains native confirmation, palette and cancellation without writes',async()=>{
   const f=create(),d=f.events.find(e=>e[0]==='dialog')?.[1];assert.ok(d);assert.equal(d.nativeOptions.buttons.length,2);assert.equal(d.nativeOptions.primaryButton,undefined);assert.equal(d.nativeOptions.buttons[0].defaultFocus,true);
   assert.equal(f.normalize(d.backgroundColor),'app.color.brand_surface_raised');assert.equal(d.backgroundBlurStyle,0);assert.equal(d.cornerRadius,20);assert.equal(d.buttonDirection,1);
   assert.equal(f.normalize(d.primaryButton.fontColor),'app.color.brand_accent');
   assert.equal(f.normalize(d.secondaryButton.fontColor),['download confirmation','batch download'].includes(name)?'app.color.brand_accent':'app.color.brand_danger');
   await d.primaryButton.action();assert.ok(!f.events.some(e=>['edit','remove','removeServer','reset','removeDownload','deleteMedia','download','batchDownload','login'].includes(e[0])));
 });
-test('recommendation explanation keeps its actual reason and a scoped branded acknowledgment',()=>{
+test('recommendation explanation keeps its actual reason and a themed native acknowledgment',()=>{
   const f=index({tab:0,discoveries:[{item:{Id:'a'},actors:['Actor'],genres:['Crime']}]});f.view.reason({Id:'a'});const d=f.events.at(-1)[1];assert.equal(d.message,'Actor · Crime');assert.equal(f.normalize(d.confirm.fontColor),'app.color.brand_accent');assert.equal(f.normalize(d.backgroundColor),'app.color.brand_surface_raised');
 });
 test('PIN gate uses original icon, persistent masked caption, scalable full action and guarded keyboard submit',async()=>{
@@ -100,7 +100,7 @@ test('short-window prompts use the actual API12 ComponentContent and safe close-
   const f=index({tab:4,viewportHeight:280,viewportWidth:760});button(f,'change_account').attrs.onClick[0]();
   const e=f.events.find(e=>e[0]==='customDialog');assert.ok(e);assert.equal(e[1].data.width,760);assert.equal(e[1].data.height,280);assert.equal(e[2].autoCancel,true);
   let calls=0;e[1].data.actions[1].action=()=>calls++;e[1].data.choose(1);e[1].data.choose(1);await Promise.resolve();assert.equal(calls,1);assert.equal(f.events.filter(e=>e[0]==='closeCustomDialog').length,1);
-  const normal=index({tab:4,viewportHeight:640});button(normal,'change_account').attrs.onClick[0]();assert.ok(normal.events.find(e=>e[0]==='dialog'));const themed=normal.events.find(e=>e[0]==='customDialog');assert.ok(themed);assert.equal(themed[1].data.height,440);assert.equal(themed[2].autoCancel,true);
+  const normal=index({tab:4,viewportHeight:640});button(normal,'change_account').attrs.onClick[0]();assert.ok(normal.events.find(e=>e[0]==='dialog'));assert.equal(normal.events.find(e=>e[0]==='customDialog'),undefined);
 });
 test('short popup keeps heading and actions fixed with a separate readable native body scroll',()=>{
   const f=render('CompactDialog',{data:{title:'Full title',message:'Long body',width:760,height:280,actions:[{value:'Cancel'},{value:'Confirm'}],choose:()=>{},release:()=>{}}},2),ns=flat(f.roots),scroll=ns.find(n=>n.type==='Scroll');

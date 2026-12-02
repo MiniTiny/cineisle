@@ -20,14 +20,7 @@ export default class EntryAbility extends UIAbility {
   private readonly downloadsChanged: (ids: string[]) => void = (ids: string[]): void => { AppStorage.setOrCreate(EntryAbility.downloadedIdsStateKey, ids); };
 
   private main: window.Window | undefined = undefined;
-  private updateTheme(configuration?: Configuration): void {
-    const mode = configuration?.colorMode;
-    if (mode !== undefined && (mode === ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT || mode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK)) {
-      AppearancePreferences.systemChanged(mode === ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT);
-    }
-  }
   onConfigurationUpdated(configuration: Configuration): void {
-    this.updateTheme(configuration);
     if (!configuration || configuration.fontSizeScale !== undefined) { AppStorage.setOrCreate(EntryAbility.fontScaleStateKey, UiLayout.scale(configuration?.fontSizeScale)); }
     LanguagePreferences.systemChanged();
     if (configuration?.direction !== undefined) { AppStorage.setOrCreate(EntryAbility.landscapeStateKey, configuration.direction === ConfigurationConstant.Direction.DIRECTION_HORIZONTAL); }
@@ -52,8 +45,7 @@ export default class EntryAbility extends UIAbility {
         if (!AppLock.locked) { PendingSync.wake(); }
         this.main?.setWindowPrivacyMode(AppLock.enabled && AppLock.locked).catch(() => {});
       };
-      // Keep real OS configuration updates; explicit widget modes are scoped with WithTheme.
-      this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
+      this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_DARK);
       main.setWindowBackgroundColor('#13232E');
       await main.setWindowSystemBarProperties({ statusBarColor: '#0D1924', navigationBarColor: '#13232E',
         statusBarContentColor: '#F2F3FA', navigationBarContentColor: '#F2F3FA' });
@@ -61,6 +53,6 @@ export default class EntryAbility extends UIAbility {
     } catch (e) { console.warn('CineIsle window theme unavailable'); }
   }
   onBackground(): void { AppearancePreferences.background(); AppLock.background(); PendingSync.background(); PlaybackWindow.current?.background(); if (AppLock.enabled) { this.main?.setWindowPrivacyMode(true).catch(() => {}); } SystemPlayback.current?.background(); }
-  onForeground(): void { this.updateTheme(this.context.config); AppService.refreshDownloadedMedia(); AppearancePreferences.foreground(); LanguagePreferences.systemChanged(); AppLock.foreground(); PendingSync.foreground(); PlaybackWindow.current?.foreground(); this.main?.setWindowPrivacyMode(AppLock.enabled && AppLock.locked).catch(() => {}); SystemPlayback.current?.foreground(); }
+  onForeground(): void { AppService.refreshDownloadedMedia(); AppearancePreferences.foreground(); LanguagePreferences.systemChanged(); AppLock.foreground(); PendingSync.foreground(); PlaybackWindow.current?.foreground(); this.main?.setWindowPrivacyMode(AppLock.enabled && AppLock.locked).catch(() => {}); SystemPlayback.current?.foreground(); }
   onDestroy(): void { DownloadedMedia.unbind(this.downloadsChanged); AppearancePreferences.detach(this.main); PendingSync.background(); AppLock.changed = undefined; PlaybackWindow.current?.dispose(); SystemPlayback.current?.dispose(); }
 }
