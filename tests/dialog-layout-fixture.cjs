@@ -98,7 +98,7 @@ function bottom(width, height, actions, options = {}) {
   const native = platform(options), data = { title: 'Title', message: 'Message', width, height, actions: [], choose() {}, release() {} };
   const f = trace.call('page-render', () => ui.render('CompactDialog', { data, errorText, dialogPlatform: native }));
   return { ...f, native, trigger() { return trace.call('dialog-entry', () => f.showBrandDialog(() => native.context,
-    { title: 'Title', message: 'Message', buttons: actions }, width, height)); } };
+    { title: 'Title', message: 'Message', buttons: actions, ...(options.themed ? {backgroundColor:'app.color.brand_surface_raised'} : {}) }, width, height)); } };
 }
 function clickDialog(r, index) {
   const outer = ui.flat(r.roots).findLast(n=>n.attrs.id?.[0]==='CineIsleCompactDialog');

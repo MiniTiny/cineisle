@@ -1,10 +1,10 @@
 import { WallpaperColors, PaletteTicket } from './WallpaperColors';
 import { DynamicPalette } from '../utils/DynamicPalette';
-import { uiPalette } from '../utils/UiPalette';
+import { UiPalette, uiPalette } from '../utils/UiPalette';
 import common from '@ohos.app.ability.common';
 import preferences from '@ohos.data.preferences';
 import window from '@ohos.window';
-import { AppearanceOptions, copyAppearance, validAppearance } from '../utils/Appearance';
+import { AppearanceOptions, copyAppearance, validAppearance, appearanceIsLight } from '../utils/Appearance';
 
 // Global visual settings; window effects and durable preferences commit before reactive publication.
 export class AppearancePreferences {
@@ -33,8 +33,35 @@ export class AppearancePreferences {
   private static pendingColors: DynamicPalette | undefined;
   private static pendingMain: window.Window | undefined;
   private static pendingEpoch: number = 0;
+  private static systemIsLight: boolean = false;
+  private static systemKnown: boolean = false;
+  private static themeQueued: boolean = false;
+  private static appliedPalette: UiPalette | undefined;
   static issue: string = '';
   static snapshot(): AppearanceOptions { return copyAppearance(AppearancePreferences.value); }
+  // The ability maps its actual Configuration color mode at the platform boundary.
+  // Application mode stays system-following; WithTheme scopes explicit native widget modes.
+  static systemChanged(light: boolean): void {
+    if (typeof light !== 'boolean') { return; }
+    const changed = !AppearancePreferences.systemKnown || AppearancePreferences.systemIsLight !== light;
+    AppearancePreferences.systemKnown = true;
+    AppearancePreferences.systemIsLight = light;
+    if (!changed) { return; }
+    if (!AppearancePreferences.main || !AppearancePreferences.visible || AppearancePreferences.themeQueued) { return; }
+    const main = AppearancePreferences.main; const epoch = AppearancePreferences.epoch;
+    AppearancePreferences.themeQueued = true;
+    const updating = AppearancePreferences.writes.then(async () => {
+      AppearancePreferences.themeQueued = false;
+      if (main !== AppearancePreferences.main || epoch !== AppearancePreferences.epoch || !AppearancePreferences.visible) { return; }
+      const value = AppearancePreferences.value;
+      if (AppearancePreferences.appliedPalette?.light === appearanceIsLight(value, AppearancePreferences.systemIsLight)) { return; }
+      try {
+        const palette = await AppearancePreferences.native(value, main, epoch, () => true, AppearancePreferences.colors);
+        AppearancePreferences.publish(value, AppearancePreferences.colors, palette); AppearancePreferences.issue = '';
+      } catch (e) { await AppearancePreferences.restoreColors(main, epoch, 'appearance_unavailable'); }
+    });
+    AppearancePreferences.writes = updating.catch(() => {});
+  }
   static async attach(context: common.UIAbilityContext, main: window.Window): Promise<void> {
     if (!context?.filesDir) { throw new Error('appearance_unavailable'); }
     AppearancePreferences.context = context; AppearancePreferences.main = main; ++AppearancePreferences.epoch;
@@ -58,7 +85,7 @@ export class AppearancePreferences {
         AppearancePreferences.updateQueued = false;
         const main = AppearancePreferences.pendingMain; const epoch = AppearancePreferences.pendingEpoch; const colors = AppearancePreferences.pendingColors;
         if (!main || main !== AppearancePreferences.main || epoch !== AppearancePreferences.epoch || !AppearancePreferences.visible || !(AppearancePreferences.value.dynamicColors ?? true)) { return; }
-        try { await AppearancePreferences.native(AppearancePreferences.value, main, epoch, () => true, colors); AppearancePreferences.colors = colors; AppearancePreferences.publish(AppearancePreferences.value, colors); AppearancePreferences.issue = ''; }
+          try { const palette = await AppearancePreferences.native(AppearancePreferences.value, main, epoch, () => true, colors); AppearancePreferences.colors = colors; AppearancePreferences.publish(AppearancePreferences.value, colors, palette); AppearancePreferences.issue = ''; }
         catch (e) { await AppearancePreferences.restoreColors(main, epoch); }
       });
       AppearancePreferences.writes = update.catch(() => {});
@@ -71,14 +98,14 @@ export class AppearancePreferences {
     const ticket = AppearancePreferences.source.read(() => main === AppearancePreferences.main && epoch === AppearancePreferences.epoch && AppearancePreferences.visible && allowed()); AppearancePreferences.ticket = ticket;
     try { return await ticket.result; } finally { if (AppearancePreferences.ticket === ticket) { AppearancePreferences.ticket = undefined; } }
   }
-  private static async restoreColors(main: window.Window, epoch: number): Promise<void> {
+    private static async restoreColors(main: window.Window, epoch: number, status: string = 'dynamic_colors_update_failed'): Promise<void> {
     if (main !== AppearancePreferences.main || epoch !== AppearancePreferences.epoch) { return; }
     let issue = 'appearance_unavailable';
-    try { await AppearancePreferences.native(AppearancePreferences.value, main, epoch, () => true, AppearancePreferences.colors); }
+      try { await AppearancePreferences.native(AppearancePreferences.value, main, epoch, () => true, AppearancePreferences.colors, AppearancePreferences.appliedPalette?.light); }
     catch (e) { issue = 'appearance_restore_failed'; }
     if (main !== AppearancePreferences.main || epoch !== AppearancePreferences.epoch) { return; }
     AppearancePreferences.issue = issue;
-    AppStorage.setOrCreate(AppearancePreferences.paletteStatusStateKey, 'dynamic_colors_update_failed');
+      AppStorage.setOrCreate(AppearancePreferences.paletteStatusStateKey, status);
   }
 
   private static async read(context: common.UIAbilityContext): Promise<void> {
@@ -97,22 +124,31 @@ export class AppearancePreferences {
       AppearancePreferences.context = context;
       if (!AppearancePreferences.store) { await AppearancePreferences.read(context); }
       const colors = await AppearancePreferences.resolve(AppearancePreferences.value, main, epoch, () => true);
-      try { await AppearancePreferences.native(AppearancePreferences.value, main, epoch, () => true, colors); }
+        let palette: UiPalette;
+        try { palette = await AppearancePreferences.native(AppearancePreferences.value, main, epoch, () => true, colors); }
       catch (e) { if ((e as Error).message === 'appearance_cancelled') { throw new Error('appearance_cancelled'); } await AppearancePreferences.restoreColors(main, epoch); throw new Error(AppearancePreferences.issue); }
-      AppearancePreferences.colors = colors; AppearancePreferences.publish(AppearancePreferences.value, colors); AppearancePreferences.issue = '';
+        AppearancePreferences.colors = colors; AppearancePreferences.publish(AppearancePreferences.value, colors, palette); AppearancePreferences.issue = '';
     });
     AppearancePreferences.writes = loading.catch(() => {}); await loading;
   }
-  private static publish(value: AppearanceOptions, colors?: DynamicPalette): void {
-    AppStorage.setOrCreate(AppearancePreferences.paletteStateKey, uiPalette(colors)); AppStorage.setOrCreate(AppearancePreferences.paletteStatusStateKey, !(value.dynamicColors ?? true) ? 'dynamic_colors_off' : colors ? 'dynamic_colors_active' : 'dynamic_colors_fallback');
-    AppStorage.setOrCreate(AppearancePreferences.amoledStateKey, value.amoled); AppStorage.setOrCreate(AppearancePreferences.extraInfoStateKey, value.extraInfo);
+    private static publish(value: AppearanceOptions, colors: DynamicPalette | undefined, palette: UiPalette): void {
+      AppearancePreferences.appliedPalette = palette;
+      AppStorage.setOrCreate(AppearancePreferences.paletteStateKey, palette); AppStorage.setOrCreate(AppearancePreferences.paletteStatusStateKey, !(value.dynamicColors ?? true) ? 'dynamic_colors_off' : colors ? 'dynamic_colors_active' : 'dynamic_colors_fallback');
+      AppStorage.setOrCreate(AppearancePreferences.amoledStateKey, value.amoled && !palette.light); AppStorage.setOrCreate(AppearancePreferences.extraInfoStateKey, value.extraInfo);
   }
-  private static async native(value: AppearanceOptions, main: window.Window, epoch: number, allowed: () => boolean, colors?: DynamicPalette): Promise<void> {
+    private static async native(value: AppearanceOptions, main: window.Window, epoch: number, allowed: () => boolean, colors?: DynamicPalette, light?: boolean): Promise<UiPalette> {
     const current = (): boolean => main === AppearancePreferences.main && epoch === AppearancePreferences.epoch && allowed();
     if (!current()) { throw new Error('appearance_cancelled'); }
-    main.setWindowBackgroundColor(value.amoled ? '#000000' : colors?.raised ?? '#13232E');
-    await main.setWindowSystemBarProperties({ statusBarColor: value.amoled ? '#000000' : colors?.background ?? '#0D1924', navigationBarColor: value.amoled ? '#000000' : colors?.raised ?? '#13232E', statusBarContentColor: '#F2F3FA', navigationBarContentColor: '#F2F3FA' });
+      if (value.theme === 'system' && !AppearancePreferences.systemKnown && light === undefined) { throw new Error('appearance_unavailable'); }
+      const palette = uiPalette(colors, light ?? appearanceIsLight(value, AppearancePreferences.systemIsLight));
+      const black = value.amoled && !palette.light;
+      const raised = black ? '#000000' : typeof palette.raised === 'string' ? palette.raised : '#13232E';
+      const background = black ? '#000000' : typeof palette.background === 'string' ? palette.background : '#0D1924';
+      const foreground = typeof palette.foreground === 'string' ? palette.foreground : '#F2F3FA';
+      main.setWindowBackgroundColor(raised);
+      await main.setWindowSystemBarProperties({ statusBarColor: background, navigationBarColor: raised, statusBarContentColor: foreground, navigationBarContentColor: foreground });
     if (!current()) { throw new Error('appearance_cancelled'); }
+      return palette;
   }
   static async save(value: AppearanceOptions, allowed: () => boolean): Promise<AppearanceOptions> {
     if (!validAppearance(value)) { throw new Error('appearance_invalid'); } const next = copyAppearance(value);
@@ -121,18 +157,18 @@ export class AppearancePreferences {
       if (!context || !main) { throw new Error('appearance_unavailable'); }
       if (!allowed()) { throw new Error('appearance_cancelled'); }
       if (!AppearancePreferences.store) { AppearancePreferences.store = await preferences.getPreferences(context, { name: AppearancePreferences.storeName }); }
-      const store = AppearancePreferences.store!; const previous = AppearancePreferences.raw; const old = AppearancePreferences.snapshot(); const oldColors = AppearancePreferences.colors; let colors: DynamicPalette | undefined;
+        const store = AppearancePreferences.store!; const previous = AppearancePreferences.raw; const old = AppearancePreferences.snapshot(); const oldColors = AppearancePreferences.colors; const oldLight = AppearancePreferences.appliedPalette?.light; let colors: DynamicPalette | undefined; let palette: UiPalette | undefined;
       if (!allowed()) { throw new Error('appearance_cancelled'); }
       try {
         await store.put(AppearancePreferences.valueKey, JSON.stringify(next)); await store.flush();
         colors = await AppearancePreferences.resolve(next, main, epoch, allowed);
-        await AppearancePreferences.native(next, main, epoch, allowed, colors);
+          palette = await AppearancePreferences.native(next, main, epoch, allowed, colors);
       } catch (e) {
-        try { await store.put(AppearancePreferences.valueKey, previous); await store.flush(); if (main === AppearancePreferences.main && epoch === AppearancePreferences.epoch) { await AppearancePreferences.native(old, main, epoch, () => true, oldColors); } AppearancePreferences.store = undefined; }
+          try { await store.put(AppearancePreferences.valueKey, previous); await store.flush(); if (main === AppearancePreferences.main && epoch === AppearancePreferences.epoch) { await AppearancePreferences.native(old, main, epoch, () => true, oldColors, oldLight); } AppearancePreferences.store = undefined; }
         catch (restore) { AppearancePreferences.store = undefined; AppearancePreferences.issue = 'appearance_restore_failed'; throw new Error(AppearancePreferences.issue); }
         AppearancePreferences.watch(old); AppearancePreferences.issue = (e as Error).message === 'appearance_cancelled' ? 'appearance_cancelled' : 'appearance_save_failed'; throw new Error(AppearancePreferences.issue);
       }
-      AppearancePreferences.value = next; AppearancePreferences.raw = JSON.stringify(next); AppearancePreferences.colors = colors; AppearancePreferences.publish(next, colors); AppearancePreferences.issue = '';
+        AppearancePreferences.value = next; AppearancePreferences.raw = JSON.stringify(next); AppearancePreferences.colors = colors; AppearancePreferences.publish(next, colors, palette!); AppearancePreferences.issue = '';
     });
     AppearancePreferences.writes = writing.catch(() => {}); await writing; return AppearancePreferences.snapshot();
   }

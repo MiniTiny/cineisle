@@ -61,6 +61,7 @@ struct Collection {
   private open(item: MediaItem): void { router.pushUrl({ url: AppRoutes.detail, params: { item: item } }); }
   private label(type: string): Resource { return type === 'Movie' ? $r('app.string.media_movie') : type === 'Series' ? $r('app.string.media_series') : $r('app.string.media_episode'); }
   build() {
+    WithTheme({ colorMode: this.palette.light ? ThemeColorMode.LIGHT : ThemeColorMode.DARK }) {
     Column({ space: 12 }) {
       if (this.locked) { PinGate() }
       else {
@@ -91,5 +92,6 @@ struct Collection {
       }
     }.padding(16).width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
       .onAreaChange((_old: Area, area: Area) => { this.viewportWidth = Number.parseFloat(String(area.width)); })
+    }
   }
 }

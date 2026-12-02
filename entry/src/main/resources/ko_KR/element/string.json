@@ -2038,7 +2038,7 @@
     },
     {
       "name": "appearance_amoled_hint",
-      "value": "화면, 카드, 입력란과 시스템 바의 배경을 검은색으로 표시합니다. 끄면 CineIsle의 기본 어두운 팔레트로 복원됩니다. 모든 계정에 즉시 적용되며 다시 시작해도 유지됩니다."
+      "value": "어두운 모드에서만 적용됩니다. 화면, 카드, 입력란과 시스템 바의 배경을 검은색으로 표시합니다. 끄면 CineIsle의 기본 어두운 팔레트로 복원됩니다. 모든 계정에 즉시 적용되며 다시 시작해도 유지됩니다."
     },
     {
       "name": "appearance_extra_info",
@@ -2082,7 +2082,7 @@
     },
     {
       "name": "dynamic_colors_hint",
-      "value": "시스템 배경화면 색상을 바탕으로 CineIsle의 어두운 팔레트를 만듭니다. 기본적으로 켜져 있습니다. 색상을 읽지 못하면 기본 팔레트를 사용하고 포그라운드로 돌아올 때 다시 시도합니다. AMOLED 영역은 검은색을 유지합니다."
+      "value": "시스템 배경화면 색상을 바탕으로 CineIsle의 팔레트를 만듭니다. 기본적으로 켜져 있습니다. 색상을 읽지 못하면 기본 팔레트를 사용하고 포그라운드로 돌아올 때 다시 시도합니다. 어두운 모드에서는 AMOLED 영역이 검은색을 유지합니다."
     },
     {
       "name": "dynamic_colors_loading",
@@ -2399,6 +2399,11 @@
     {
       "name": "mpv_backend_unknown",
       "value": "아직 정보가 없습니다"
-    }
+    },
+    {"name": "appearance_theme", "value": "테마"},
+    {"name": "appearance_theme_system", "value": "시스템 설정 따르기"},
+    {"name": "appearance_theme_light", "value": "밝게"},
+    {"name": "appearance_theme_dark", "value": "어둡게"},
+    {"name": "appearance_theme_hint", "value": "앱 전체에 적용됩니다. AMOLED 검은색은 어두운 모드에서만 사용됩니다."}
   ]
 }

@@ -13,7 +13,7 @@ export struct BrandButton {
   @Prop destructive: boolean = false;
   onSelect: () => void = () => {};
   private iconTint(): ResourceColor | undefined {
-    if (!this.palette.dynamic) { return undefined; }
+      if (!this.palette.dynamic && !this.palette.light) { return undefined; }
     if (this.destructive) { return this.palette.danger; }
     if (this.primary) { return this.palette.onAction; }
     if (this.icon?.id === $r('app.media.detail_heart').id || this.icon?.id === $r('app.media.detail_heart_filled').id) { return this.palette.warm; }

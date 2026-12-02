@@ -2038,7 +2038,7 @@
     },
     {
       "name": "appearance_amoled_hint",
-      "value": "Używaj czarnych teł stron, kart, pól i pasków systemowych. Wyłącz, aby przywrócić ciemną paletę CineIsle. Ustawienie jest wspólne dla całej aplikacji, działa natychmiast i pozostaje po ponownym uruchomieniu."
+      "value": "Działa tylko w trybie ciemnym. Używaj czarnych teł stron, kart, pól i pasków systemowych. Wyłącz, aby przywrócić ciemną paletę CineIsle. Ustawienie jest wspólne dla całej aplikacji, działa natychmiast i pozostaje po ponownym uruchomieniu."
     },
     {
       "name": "appearance_extra_info",
@@ -2082,7 +2082,7 @@
     },
     {
       "name": "dynamic_colors_hint",
-      "value": "Twórz ciemną paletę CineIsle na podstawie kolorów tapety systemowej; domyślnie włączone. Jeśli kolorów nie można odczytać, używana jest pierwotna paleta, a próba zostaje ponowiona po powrocie na pierwszy plan. Obszary AMOLED pozostają czarne."
+      "value": "Twórz paletę CineIsle na podstawie kolorów tapety systemowej; domyślnie włączone. Jeśli kolorów nie można odczytać, używana jest pierwotna paleta, a próba zostaje ponowiona po powrocie na pierwszy plan. W trybie ciemnym obszary AMOLED pozostają czarne."
     },
     {
       "name": "dynamic_colors_loading",
@@ -2399,6 +2399,11 @@
     {
       "name": "mpv_backend_unknown",
       "value": "Jeszcze nie zgłoszono"
-    }
+    },
+    {"name": "appearance_theme", "value": "Motyw"},
+    {"name": "appearance_theme_system", "value": "Zgodnie z systemem"},
+    {"name": "appearance_theme_light", "value": "Jasny"},
+    {"name": "appearance_theme_dark", "value": "Ciemny"},
+    {"name": "appearance_theme_hint", "value": "Dotyczy całej aplikacji. Czerń AMOLED jest używana tylko w trybie ciemnym."}
   ]
 }

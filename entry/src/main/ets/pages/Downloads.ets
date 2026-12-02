@@ -80,6 +80,7 @@ struct Downloads {
       }.padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).width('100%')
   }
   build() {
+    WithTheme({ colorMode: this.palette.light ? ThemeColorMode.LIGHT : ThemeColorMode.DARK }) {
     Column() {
       if (this.locked) { PinGate() }
       else {
@@ -129,5 +130,6 @@ struct Downloads {
     }.padding(16).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background)).width('100%').height('100%')
       }
     }.width('100%').height('100%').onAreaChange((_old: Area, area: Area) => { this.viewportWidth = Number.parseFloat(String(area.width)); this.viewportHeight = Number.parseFloat(String(area.height)); })
+    }
   }
 }

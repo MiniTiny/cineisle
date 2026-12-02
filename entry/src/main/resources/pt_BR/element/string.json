@@ -2038,7 +2038,7 @@
     },
     {
       "name": "appearance_amoled_hint",
-      "value": "Use fundo preto em páginas, cartões, campos e barras do sistema. Desative para restaurar a paleta escura do CineIsle. Vale para todo o app, é aplicado imediatamente e mantido após reiniciar."
+      "value": "Aplica-se apenas no modo escuro. Use fundo preto em páginas, cartões, campos e barras do sistema. Desative para restaurar a paleta escura do CineIsle. Vale para todo o app, é aplicado imediatamente e mantido após reiniciar."
     },
     {
       "name": "appearance_extra_info",
@@ -2082,7 +2082,7 @@
     },
     {
       "name": "dynamic_colors_hint",
-      "value": "Gera uma paleta escura do CineIsle com as cores do papel de parede do sistema; ativado por padrão. Se as cores não puderem ser lidas, usa a paleta original e tenta novamente ao voltar ao primeiro plano. Os fundos AMOLED permanecem pretos."
+      "value": "Gera uma paleta do CineIsle com as cores do papel de parede do sistema; ativado por padrão. Se as cores não puderem ser lidas, usa a paleta original e tenta novamente ao voltar ao primeiro plano. No modo escuro, os fundos AMOLED permanecem pretos."
     },
     {
       "name": "dynamic_colors_loading",
@@ -2399,6 +2399,11 @@
     {
       "name": "mpv_backend_unknown",
       "value": "Ainda não informado"
-    }
+    },
+    {"name": "appearance_theme", "value": "Tema"},
+    {"name": "appearance_theme_system", "value": "Seguir o sistema"},
+    {"name": "appearance_theme_light", "value": "Claro"},
+    {"name": "appearance_theme_dark", "value": "Escuro"},
+    {"name": "appearance_theme_hint", "value": "Aplica-se a todo o aplicativo. O preto AMOLED só é usado no modo escuro."}
   ]
 }

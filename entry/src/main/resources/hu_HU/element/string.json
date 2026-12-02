@@ -2038,7 +2038,7 @@
     },
     {
       "name": "appearance_amoled_hint",
-      "value": "Az oldalak, kártyák, beviteli mezők és rendszersávok háttere fekete lesz. Kikapcsoláskor visszatér a CineIsle sötét színvilága. Az egész alkalmazásra érvényes, azonnal alkalmazható és újraindítás után is megmarad."
+      "value": "Csak sötét módban érvényes. Az oldalak, kártyák, beviteli mezők és rendszersávok háttere fekete lesz. Kikapcsoláskor visszatér a CineIsle sötét színvilága. Az egész alkalmazásra érvényes, azonnal alkalmazható és újraindítás után is megmarad."
     },
     {
       "name": "appearance_extra_info",
@@ -2082,7 +2082,7 @@
     },
     {
       "name": "dynamic_colors_hint",
-      "value": "A CineIsle sötét színvilága a rendszer háttérképének színeiből készül. Alapértelmezés szerint be van kapcsolva. Ha a színek nem olvashatók, az eredeti színvilág marad, és az alkalmazás előtérbe kerülve újra próbálkozik. Az AMOLED-hátterek feketék maradnak."
+      "value": "A CineIsle színvilága a rendszer háttérképének színeiből készül. Alapértelmezés szerint be van kapcsolva. Ha a színek nem olvashatók, az eredeti színvilág marad, és az alkalmazás előtérbe kerülve újra próbálkozik. Sötét módban az AMOLED-hátterek feketék maradnak."
     },
     {
       "name": "dynamic_colors_loading",
@@ -2399,6 +2399,11 @@
     {
       "name": "mpv_backend_unknown",
       "value": "Még nincs adat"
-    }
+    },
+    {"name": "appearance_theme", "value": "Téma"},
+    {"name": "appearance_theme_system", "value": "Rendszerbeállítás követése"},
+    {"name": "appearance_theme_light", "value": "Világos"},
+    {"name": "appearance_theme_dark", "value": "Sötét"},
+    {"name": "appearance_theme_hint", "value": "Az egész alkalmazásra érvényes. Az AMOLED-fekete csak sötét módban használatos."}
   ]
 }

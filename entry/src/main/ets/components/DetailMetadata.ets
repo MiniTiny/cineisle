@@ -62,7 +62,7 @@ export struct DetailMetadataPanel {
                   Text(person.Name).fontColor(this.palette.foreground).fontSize(14).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
                   if (person.Role) { Text(person.Role).fontColor(this.palette.muted).fontSize(12).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%') }
                 }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-                Image($r('app.media.menu_chevron')).matchTextDirection(true).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(20).height(20).flexShrink(0).accessibilityLevel('no')
+                Image($r('app.media.menu_chevron')).matchTextDirection(true).colorFilter(this.palette.filter(this.palette.dynamic || this.palette.light ? this.palette.accent : undefined)).width(20).height(20).flexShrink(0).accessibilityLevel('no')
               }.width('100%').constraintSize({ minHeight: Math.max(64, 56 * this.fontScale) + 16 }).padding(12).hitTestBehavior(HitTestMode.None)
             }.width('100%').constraintSize({ minHeight: Math.max(64, 56 * this.fontScale) + 16 }).padding(0).borderRadius(16).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface))
               .accessibilityText(person.Name).onClick(() => this.onPerson(person))

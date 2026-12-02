@@ -2038,7 +2038,7 @@
     },
     {
       "name": "appearance_amoled_hint",
-      "value": "Folosește fundaluri negre pentru pagini, carduri, câmpuri și barele sistemului. Dezactivează pentru a reveni la paleta întunecată CineIsle. Setarea se aplică imediat întregii aplicații și se păstrează după repornire."
+      "value": "Se aplică doar în modul întunecat. Folosește fundaluri negre pentru pagini, carduri, câmpuri și barele sistemului. Dezactivează pentru a reveni la paleta întunecată CineIsle. Setarea se aplică imediat întregii aplicații și se păstrează după repornire."
     },
     {
       "name": "appearance_extra_info",
@@ -2082,7 +2082,7 @@
     },
     {
       "name": "dynamic_colors_hint",
-      "value": "Creează o paletă întunecată CineIsle din culorile imaginii de fundal a sistemului. Opțiunea este activată implicit. Dacă nu se pot citi culorile, se folosește paleta inițială și citirea se reîncearcă la revenirea în prim-plan. Fundalurile AMOLED rămân negre."
+      "value": "Creează o paletă CineIsle din culorile imaginii de fundal a sistemului. Opțiunea este activată implicit. Dacă nu se pot citi culorile, se folosește paleta inițială și citirea se reîncearcă la revenirea în prim-plan. În modul întunecat, fundalurile AMOLED rămân negre."
     },
     {
       "name": "dynamic_colors_loading",
@@ -2399,6 +2399,11 @@
     {
       "name": "mpv_backend_unknown",
       "value": "Încă nu există informații"
-    }
+    },
+    {"name": "appearance_theme", "value": "Temă"},
+    {"name": "appearance_theme_system", "value": "Urmează sistemul"},
+    {"name": "appearance_theme_light", "value": "Luminoasă"},
+    {"name": "appearance_theme_dark", "value": "Întunecată"},
+    {"name": "appearance_theme_hint", "value": "Se aplică în întreaga aplicație. Negrul AMOLED este folosit doar în modul întunecat."}
   ]
 }

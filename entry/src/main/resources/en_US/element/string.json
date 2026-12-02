@@ -2024,7 +2024,7 @@
     },
     {"name": "appearance_group", "value": "Appearance and details"},
     {"name": "appearance_amoled", "value": "AMOLED black backgrounds"},
-    {"name": "appearance_amoled_hint", "value": "Use black page, card, input and system bar backgrounds. Turn off to restore the CineIsle dark palette. Shared app-wide, applied immediately and kept after restart."},
+    {"name": "appearance_amoled_hint", "value": "Applies only in dark mode. Use black page, card, input and system bar backgrounds. Turn off to restore the CineIsle dark palette. Shared app-wide, applied immediately and kept after restart."},
     {"name": "appearance_extra_info", "value": "Show extra media information"},
     {"name": "appearance_extra_hint", "value": "Show file size and full video, audio and subtitle specifications in movie and episode details. When off, the story, basic tags and cast remain visible."},
     {"name": "appearance_saved", "value": "Appearance settings saved and applied"},
@@ -2035,7 +2035,7 @@
     {"name": "appearance_save_failed", "value": "Could not save appearance settings. Restoration was attempted. Please retry."},
     {"name": "appearance_restore_failed", "value": "Appearance restoration is unconfirmed. Reopen Settings to verify and retry."},
     {"name": "dynamic_colors", "value": "Wallpaper colors"},
-    {"name": "dynamic_colors_hint", "value": "Generate a CineIsle dark palette from system wallpaper colors; enabled by default. If colors cannot be read, use the original palette and retry on returning to the foreground. AMOLED containers stay black."},
+    {"name": "dynamic_colors_hint", "value": "Generate a CineIsle palette from system wallpaper colors; enabled by default. If colors cannot be read, use the original palette and retry on returning to the foreground. AMOLED containers stay black in dark mode."},
     {"name": "dynamic_colors_loading", "value": "Checking wallpaper colors…"},
     {"name": "dynamic_colors_active", "value": "Current wallpaper colors applied"},
     {"name": "dynamic_colors_off", "value": "Using the original CineIsle palette"},
@@ -2117,6 +2117,11 @@
     {"name": "mpv_options_restore_failed", "value": "MPV options could not be restored; select and save them again before playback"},
     {"name": "mpv_options_cancelled", "value": "Saving MPV options was cancelled"},
     {"name": "mpv_backend_actual", "value": "Actual decoding: %s · video: %s · audio: %s"},
-    {"name": "mpv_backend_unknown", "value": "Not reported yet"}
+    {"name": "mpv_backend_unknown", "value": "Not reported yet"},
+    {"name": "appearance_theme", "value": "Theme"},
+    {"name": "appearance_theme_system", "value": "Follow system"},
+    {"name": "appearance_theme_light", "value": "Light"},
+    {"name": "appearance_theme_dark", "value": "Dark"},
+    {"name": "appearance_theme_hint", "value": "Applies across the app. AMOLED black is used only in dark mode."}
   ]
 }

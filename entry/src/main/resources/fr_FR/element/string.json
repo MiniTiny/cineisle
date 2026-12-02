@@ -2038,7 +2038,7 @@
     },
     {
       "name": "appearance_amoled_hint",
-      "value": "Utiliser le noir pour les pages, cartes, champs et barres système. Désactivez pour rétablir la palette sombre CineIsle. Commun à l’application, appliqué immédiatement et conservé après redémarrage."
+      "value": "S’applique uniquement en mode sombre. Utiliser le noir pour les pages, cartes, champs et barres système. Désactivez pour rétablir la palette sombre CineIsle. Commun à l’application, appliqué immédiatement et conservé après redémarrage."
     },
     {
       "name": "appearance_extra_info",
@@ -2082,7 +2082,7 @@
     },
     {
       "name": "dynamic_colors_hint",
-      "value": "Générer une palette sombre CineIsle à partir du fond d’écran système ; activé par défaut. Si les couleurs sont illisibles, la palette d’origine est utilisée et un nouvel essai aura lieu au retour au premier plan. Les conteneurs AMOLED restent noirs."
+      "value": "Générer une palette CineIsle à partir du fond d’écran système ; activé par défaut. Si les couleurs sont illisibles, la palette d’origine est utilisée et un nouvel essai aura lieu au retour au premier plan. En mode sombre, les conteneurs AMOLED restent noirs."
     },
     {
       "name": "dynamic_colors_loading",
@@ -2300,6 +2300,11 @@
     {"name": "mpv_options_restore_failed", "value": "Impossible de restaurer les options MPV ; sélectionnez-les et enregistrez-les avant la lecture"},
     {"name": "mpv_options_cancelled", "value": "Enregistrement des options MPV annulé"},
     {"name": "mpv_backend_actual", "value": "Décodage réel : %s · vidéo : %s · audio : %s"},
-    {"name": "mpv_backend_unknown", "value": "Pas encore indiqué"}
+    {"name": "mpv_backend_unknown", "value": "Pas encore indiqué"},
+    {"name": "appearance_theme", "value": "Thème"},
+    {"name": "appearance_theme_system", "value": "Suivre le système"},
+    {"name": "appearance_theme_light", "value": "Clair"},
+    {"name": "appearance_theme_dark", "value": "Sombre"},
+    {"name": "appearance_theme_hint", "value": "S’applique à toute l’application. Le noir AMOLED est utilisé uniquement en mode sombre."}
   ]
 }

@@ -2038,7 +2038,7 @@
     },
     {
       "name": "appearance_amoled_hint",
-      "value": "Verwendet Schwarz für Seiten, Karten, Eingabefelder und Systemleisten. Zum Wiederherstellen der dunklen CineIsle-Palette ausschalten. Appweit geteilt, sofort angewendet und nach Neustart beibehalten."
+      "value": "Gilt nur im dunklen Modus. Verwendet Schwarz für Seiten, Karten, Eingabefelder und Systemleisten. Zum Wiederherstellen der dunklen CineIsle-Palette ausschalten. Appweit geteilt, sofort angewendet und nach Neustart beibehalten."
     },
     {
       "name": "appearance_extra_info",
@@ -2082,7 +2082,7 @@
     },
     {
       "name": "dynamic_colors_hint",
-      "value": "Erzeugt eine dunkle CineIsle-Palette aus den System-Hintergrundbildfarben; standardmäßig aktiviert. Können die Farben nicht gelesen werden, wird die Originalpalette verwendet und beim Zurückkehren in den Vordergrund erneut geprüft. AMOLED-Flächen bleiben schwarz."
+      "value": "Erzeugt eine CineIsle-Palette aus den System-Hintergrundbildfarben; standardmäßig aktiviert. Können die Farben nicht gelesen werden, wird die Originalpalette verwendet und beim Zurückkehren in den Vordergrund erneut geprüft. Im dunklen Modus bleiben AMOLED-Flächen schwarz."
     },
     {
       "name": "dynamic_colors_loading",
@@ -2399,6 +2399,11 @@
     {
       "name": "mpv_backend_unknown",
       "value": "Noch nicht gemeldet"
-    }
+    },
+    {"name": "appearance_theme", "value": "Design"},
+    {"name": "appearance_theme_system", "value": "Systemeinstellung"},
+    {"name": "appearance_theme_light", "value": "Hell"},
+    {"name": "appearance_theme_dark", "value": "Dunkel"},
+    {"name": "appearance_theme_hint", "value": "Gilt für die gesamte App. AMOLED-Schwarz wird nur im dunklen Modus verwendet."}
   ]
 }
