@@ -2421,6 +2421,8 @@
     {"name": "third_party_page", "value": "Pagina %d / %d"},
     {"name": "third_party_back", "value": "Terug naar de bestandenlijst"},
     {"name": "previous_page", "value": "Vorige pagina"},
-    {"name": "next_page", "value": "Volgende pagina"}
+    {"name": "next_page", "value": "Volgende pagina"},
+    {"name": "current_server_address", "value": "Huidig serveradres"},
+    {"name": "server_address_cancelled", "value": "Wijziging van serveradres geannuleerd"}
 ]
 }

@@ -33,11 +33,11 @@ test('system Polish uses Latin resources and incompatible explicit scripts use t
   for (const input of ['pol', 'pl-Cyrl-PL', 'pl-Hans-PL', 'pl--PL', 'pl-', 'pl-POL', 'pl/pl-PL', 'en-PL', 'be-BY']) assert.equal(effectiveUiLanguage('system', input), 'en-US', input);
   assert.equal(effectiveUiLanguage('pl-PL', 'zh-Hans-CN'), 'pl-PL');
 });
-test('all605 Polish resources are authored with complete keys and valid format contracts', () => {
+test('all621 Polish resources are authored with complete keys and valid format contracts', () => {
   const pl = read('entry/src/main/resources/pl_PL/element/string.json');
   const base = read('entry/src/main/resources/base/element/string.json');
   const en = new Map(read('entry/src/main/resources/en_US/element/string.json').map(r => [r.name, r.value]));
-  assert.equal(pl.length, 619); assert.equal(new Set(pl.map(r => r.name)).size, 619);
+  assert.equal(pl.length, 621); assert.equal(new Set(pl.map(r => r.name)).size, 621);
   assert.deepEqual(pl.map(r => r.name).sort(), base.map(r => r.name).sort());
   const technical = /\b(?:Jellyfin|CineIsle|HarmonyOS|OpenHarmony|Intro Skipper|Quick Connect|Jellyscrub|SRT|ASS|SSA|BIF|HTTP|HTTPS|API|AMOLED|PINs?|MB|MiB|Wi-Fi|PiP|MPV)\b/g;
   const tokens = s => (s.match(technical) || []).map(s => s === 'PINs' ? 'PIN' : s).sort();

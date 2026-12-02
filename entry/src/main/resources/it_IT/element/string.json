@@ -2421,6 +2421,8 @@
     {"name": "third_party_page", "value": "Pagina %d / %d"},
     {"name": "third_party_back", "value": "Torna all’elenco dei file"},
     {"name": "previous_page", "value": "Pagina precedente"},
-    {"name": "next_page", "value": "Pagina successiva"}
+    {"name": "next_page", "value": "Pagina successiva"},
+    {"name": "current_server_address", "value": "Indirizzo attuale del server"},
+    {"name": "server_address_cancelled", "value": "Modifica dell’indirizzo del server annullata"}
 ]
 }

@@ -2421,6 +2421,8 @@
     {"name": "third_party_page", "value": "Trang %d / %d"},
     {"name": "third_party_back", "value": "Về danh sách tệp"},
     {"name": "previous_page", "value": "Trang trước"},
-    {"name": "next_page", "value": "Trang sau"}
+    {"name": "next_page", "value": "Trang sau"},
+    {"name": "current_server_address", "value": "Địa chỉ máy chủ hiện tại"},
+    {"name": "server_address_cancelled", "value": "Đã hủy thay đổi địa chỉ máy chủ"}
 ]
 }

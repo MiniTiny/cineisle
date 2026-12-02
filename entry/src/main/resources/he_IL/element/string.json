@@ -2421,6 +2421,8 @@
     {"name": "third_party_page", "value": "עמוד %d מתוך %d"},
     {"name": "third_party_back", "value": "חזרה לרשימת הקבצים"},
     {"name": "previous_page", "value": "העמוד הקודם"},
-    {"name": "next_page", "value": "העמוד הבא"}
+    {"name": "next_page", "value": "העמוד הבא"},
+    {"name": "current_server_address", "value": "כתובת השרת הנוכחית"},
+    {"name": "server_address_cancelled", "value": "שינוי כתובת השרת בוטל"}
 ]
 }

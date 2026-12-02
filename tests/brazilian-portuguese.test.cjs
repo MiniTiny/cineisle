@@ -43,11 +43,11 @@ test('Brazilian regions remain distinct from the independent Portugal pack', () 
   assert.equal(effectiveUiLanguage('system', 'it-CH'), 'it-IT');
   assert.equal(effectiveUiLanguage('system', 'zh-Hant-CN'), 'zh-TW');
 });
-test('all605 keys preserve parameters, literal percentages, newlines and technical identities', () => {
+test('all621 keys preserve parameters, literal percentages, newlines and technical identities', () => {
   const base = read('entry/src/main/resources/base/element/string.json');
   const en = new Map(read('entry/src/main/resources/en_US/element/string.json').map(x => [x.name, x.value]));
   const pt = read('entry/src/main/resources/pt_BR/element/string.json');
-  assert.equal(pt.length, 619); assert.equal(new Set(pt.map(x => x.name)).size, 619);
+  assert.equal(pt.length, 621); assert.equal(new Set(pt.map(x => x.name)).size, 621);
   assert.deepEqual(pt.map(x => x.name).sort(), base.map(x => x.name).sort());
   const sameWords = new Set(['downloads', 'mpv_audio_ohaudio', 'mpv_audio_opensles', 'version', 'subtitle_chip', 'runtime_minutes', 'trailer', 'ok']);
   const technical = /\b(?:Jellyfin|CineIsle|HarmonyOS|OpenHarmony|Intro Skipper|Quick Connect|Jellyscrub|SRT|ASS|SSA|BIF|HTTP|HTTPS|API|AMOLED|PINs?|MB|MiB|Wi-Fi|PiP|MPV)\b/g;
