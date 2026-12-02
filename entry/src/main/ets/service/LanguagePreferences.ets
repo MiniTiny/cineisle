@@ -14,6 +14,9 @@ export class LanguagePreferences {
   private static value: UiLanguage = 'system';
   private static persisted: preferences.ValueType = '';
   private static applied: string = '';
+  // Only guards synchronous native setters, not asynchronous preference ownership.
+  private static updatingNative: boolean = false;
+  private static refreshQueued: boolean = false;
   static issue: string = '';
   static snapshot(): UiLanguage { return LanguagePreferences.value; }
   static async attach(context: common.UIAbilityContext): Promise<void> {
@@ -41,10 +44,35 @@ export class LanguagePreferences {
     // A regional pack needs the full locale. This API is available since API 9 and
     // remains compatible with API 12; getSystemLocaleInstance requires API 20.
     const target = effectiveUiLanguage(choice, i18n.System.getSystemLocale());
-    if (target !== LanguagePreferences.applied) { context.getApplicationContext().setLanguage(target); LanguagePreferences.applied = target; }
+    if (target !== LanguagePreferences.applied) {
+      const updating = LanguagePreferences.updatingNative; LanguagePreferences.updatingNative = true;
+      try { context.getApplicationContext().setLanguage(target); LanguagePreferences.applied = target; }
+      finally { LanguagePreferences.updatingNative = updating; }
+    }
+  }
+  private static setNativeChoice(choice: UiLanguage): void {
+    const updating = LanguagePreferences.updatingNative; LanguagePreferences.updatingNative = true;
+    try {
+      i18n.System.setAppPreferredLanguage(choice === 'system' ? 'default' : choice);
+      LanguagePreferences.apply(choice);
+    } finally { LanguagePreferences.updatingNative = updating; }
   }
   static systemChanged(): void {
-    if (LanguagePreferences.value !== 'system' || !LanguagePreferences.store) { return; }
+    if (!LanguagePreferences.store) { return; }
+    if (LanguagePreferences.updatingNative) {
+      // A native setter may synchronously notify configuration changes before its ACK.
+      // Reconcile after the current transaction, so an explicit save cannot be replaced
+      // by the previous system choice and a genuine OS update is not lost.
+      if (!LanguagePreferences.refreshQueued) {
+        LanguagePreferences.refreshQueued = true;
+        const refreshing = LanguagePreferences.writes.then(() => {
+          LanguagePreferences.refreshQueued = false; LanguagePreferences.systemChanged();
+        });
+        LanguagePreferences.writes = refreshing.catch(() => {});
+      }
+      return;
+    }
+    if (LanguagePreferences.value !== 'system') { return; }
     try { LanguagePreferences.apply('system'); if (LanguagePreferences.issue === 'ui_language_apply_failed') { LanguagePreferences.issue = ''; } } catch (e) { LanguagePreferences.issue = 'ui_language_apply_failed'; }
   }
   static async save(value: UiLanguage, allowed: () => boolean): Promise<UiLanguage> {
@@ -59,10 +87,9 @@ export class LanguagePreferences {
         await store.put(LanguagePreferences.valueKey, value); await store.flush();
         if (!allowed()) { throw new Error('ui_language_cancelled'); }
         // Native preferred language controls cold-start resources; setLanguage refreshes the current UI.
-        i18n.System.setAppPreferredLanguage(value === 'system' ? 'default' : value);
-        LanguagePreferences.apply(value);
+        LanguagePreferences.setNativeChoice(value);
       } catch (e) {
-        try { await store.put(LanguagePreferences.valueKey, previous); await store.flush(); i18n.System.setAppPreferredLanguage(old === 'system' ? 'default' : old); LanguagePreferences.applied = ''; LanguagePreferences.apply(old); if (typeof previous !== 'string' || (previous !== '' && !validUiLanguage(previous))) { LanguagePreferences.store = undefined; } }
+        try { await store.put(LanguagePreferences.valueKey, previous); await store.flush(); LanguagePreferences.applied = ''; LanguagePreferences.setNativeChoice(old); if (typeof previous !== 'string' || (previous !== '' && !validUiLanguage(previous))) { LanguagePreferences.store = undefined; } }
         catch (restore) { LanguagePreferences.issue = 'ui_language_restore_failed'; throw new Error(LanguagePreferences.issue); }
         LanguagePreferences.issue = (e as Error).message === 'ui_language_cancelled' ? 'ui_language_cancelled' : 'ui_language_save_failed'; throw new Error(LanguagePreferences.issue);
       }
