@@ -16,10 +16,11 @@ import { errorText, text } from '../utils/Strings';
 import { episodeTitle } from '../utils/MediaPresentation';
 import { DownloadRecord, MediaItem, MediaSource, Person } from '../model/Models';
 import { AppService } from '../service/AppService';
+import { AppLock } from '../service/AppLock';
 import { applyPending } from '../utils/Experience';
 import { JellyfinClient } from '../service/JellyfinClient';
 import { loadDetail } from '../service/DetailData';
-import { detailMetadata, trailerUrl } from '../utils/DetailPresentation';
+import { detailMetadata, trailerUrl, episodeSeriesTarget } from '../utils/DetailPresentation';
 import { MediaCard } from '../components/MediaCard';
 import { DetailAction } from '../components/DetailAction';
 import { DetailMetadataPanel } from '../components/DetailMetadata';
@@ -189,6 +190,18 @@ struct Detail {
   private openChild(item: MediaItem): void {
     if (this.visible && this.pageClient === AppService.client) { router.pushUrl({ url: AppRoutes.detail, params: { item: item } }); }
   }
+  private async openSeries(): Promise<void> {
+    const target = episodeSeriesTarget(this.item);
+    const client = this.pageClient;
+    if (!target || !client || client !== AppService.client || !this.visible || !this.loaded ||
+      this.busy || this.deleted || this.locked || !AppLock.permit()) { return; }
+    if (!target.Name) { target.Name = text('media_series'); }
+    const token = this.generation;
+    this.busy = true; this.message = '';
+    try { await router.pushUrl({ url: AppRoutes.detail, params: { item: target } }); }
+    catch (e) { if (this.current(token, client) && !this.locked && AppLock.permit()) { this.message = errorText(e as Error); } }
+    finally { if (this.current(token, client)) { this.busy = false; } }
+  }
   private openPerson(person: Person): void {
     if (this.visible && this.pageClient === AppService.client) { router.pushUrl({ url: AppRoutes.actor, params: { personId: person.Id, personName: person.Name } }); }
   }
@@ -256,6 +269,10 @@ struct Detail {
                   CachedImage({ imageId: this.item.Id, tag: this.item.BackdropImageTags?.[0] ?? '', backdrop: true, pixelWidth: PosterImagePolicy.largeWidthPx, radius: 16 })
                     .width('100%').height(Math.min(260, Math.max(140, (this.viewportWidth - 32) * 9 / 16)))
               Text(episodeTitle(this.item, text)).fontSize(26).fontWeight(FontWeight.Bold).fontColor(this.palette.foreground).width('100%')
+            if (episodeSeriesTarget(this.item)) {
+              BrandButton({ label: episodeSeriesTarget(this.item)?.Name || $r('app.string.media_series'), icon: $r('app.media.nav_library_active'),
+                available: this.loaded && !this.busy && !this.deleted, onSelect: () => this.openSeries() }).id('episodeSeries')
+            }
             if (detailMetadata(this.item, this.sourceId).original) {
               Text(detailMetadata(this.item, this.sourceId).original).fontSize(14).fontColor(this.palette.muted).width('100%')
             }

@@ -80,6 +80,14 @@ export function detailMetadata(item: MediaItem, sourceId: string = ''): DetailMe
     chips: Array.from(new Set(chips)), rows: rows, actors: people.filter((person: Person) => person.Type === 'Actor') };
 }
 
+export function episodeSeriesTarget(item: MediaItem): MediaItem | undefined {
+  const id = item?.SeriesId;
+  if (!item || item.Type !== 'Episode' || typeof id !== 'string' || !id ||
+    /[^a-zA-Z0-9-]/.test(id) || id === item.Id) { return undefined; }
+  // A parent route carries only its identity, never the episode's playback or permission state.
+  return { Id: id, Name: typeof item.SeriesName === 'string' && item.SeriesName.trim() ? item.SeriesName : '', Type: 'Series' };
+}
+
 export function trailerUrl(item: MediaItem): string {
   // External navigation accepts web URLs only. Never forward embedded credentials or API tokens.
   return item.RemoteTrailers?.map((value: MediaLink) => value.Url ?? '').find((value: string) => /^https?:\/\/[^\s/?#@]+(?:[/?#]|$)/i.test(value) &&
