@@ -12,6 +12,7 @@ import router from '@ohos.router';
 import { MediaItem, Person } from '../model/Models';
 import { ActorProfile, ActorTag, ExperienceState, actorProfiles, applyPending, authorizationFailure } from '../utils/Experience';
 import { AppService } from '../service/AppService';
+import { AppLock } from '../service/AppLock';
 import { JellyfinClient } from '../service/JellyfinClient';
 import { errorText, text } from '../utils/Strings';
 import { NetworkPolicy } from '../utils/NetworkOptions';
@@ -50,6 +51,11 @@ struct Actor {
   onPageHide(): void { this.visible = false; ++this.tagEvidenceRevision; ++this.revision; this.busy = false; this.biographyLoading = false; }
   private clear(): void { ++this.revision; this.works = []; this.profile = undefined; this.overview = ''; this.biographyLoading = false; this.busy = false; }
   private current(revision: number): boolean { return revision === this.revision && this.client === AppService.client; }
+  private async retry(): Promise<void> {
+    if (!this.visible || this.locked || !this.client || !this.current(this.revision) || !AppLock.permit() ||
+      this.busy || this.biographyLoading || !this.message) { return; }
+    await this.refresh();
+  }
   private describe(): void { this.followed = AppService.experience?.snapshot().follows.some((f) => f.id === this.person.Id) ?? false; this.profile = actorProfiles(this.works, AppService.experience?.snapshot().follows ?? []).find((a: ActorProfile) => a.person.Id === this.person.Id); }
   private async refresh(): Promise<void> {
     const revision = ++this.revision; const client = AppService.requireClient(); this.busy = true; this.biographyLoading = true; this.message = '';
@@ -146,7 +152,11 @@ struct Actor {
         Text($r('app.string.tag_evidence', this.profile?.tags.find((t: ActorTag) => t.key === this.tag)?.works.length ?? 0)).fontColor(this.palette.muted).fontSize(12)
       }
       Text($r('app.string.actor_tag_boundary')).fontColor(this.palette.muted).fontSize(11)
-      if (this.message) { Text(this.message).fontColor(this.palette.danger).fontSize(12) }
+      if (this.message) {
+        Text(this.message).fontColor(this.palette.danger).fontSize(12)
+        BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'),
+          available: !this.busy && !this.biographyLoading, onSelect: () => this.retry() }).id('actorRetry')
+      }
       if (this.busy && !this.biographyLoading) { BrandState({ label: $r('app.string.loading'), loading: true }) }
       }.width('100%').alignItems(HorizontalAlign.Start).padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
   }

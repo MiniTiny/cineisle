@@ -1,0 +1,117 @@
+// Actual SDK callbacks plus the real actor page, client, pagination and account store.
+const f = require('./catalog-contract-fixture.cjs').make('actor-detail-retry');
+const { assert, h, A, client, response, page } = f;
+const { Actor } = h.load('pages/Actor.ets');
+const tests = [], test = (name, action) => tests.push({ name, action });
+const person = { Id: 'person-1', Name: 'Actor' };
+const work = { Id: 'movie-1', Name: 'Movie', Type: 'Movie', People: [{ ...person, Type: 'Actor' }] };
+const plain = value => JSON.parse(JSON.stringify(value));
+function actor(c, extra = {}) {
+  return Object.assign(new Actor(), { person: { ...person }, client: c, visible: true, locked: false,
+    busy: false, biographyLoading: false, message: 'previous failure', ...extra });
+}
+function render(extra = {}, scale = 1) {
+  return f.trace().call('ui-render', () => require('./brand-forms.test.cjs').render('Actor', {
+    person, message: 'previous failure', ...extra
+  }, scale));
+}
+const button = value => require('./brand-forms.test.cjs').flat(value.roots)
+  .find(node => node.type === 'Button' && node.attrs.accessibilityText?.[0] === 'app.string.retry');
+function success(url) {
+  if (url.pathname === '/jellyfin/Items/person-1') return response({ ...person, Type: 'Person', Overview: 'Recovered biography' });
+  if (url.pathname === '/jellyfin/Items') {
+    assert.equal(url.searchParams.get('personIds'), 'person-1');
+    assert.deepEqual(url.searchParams.getAll('includeItemTypes'), ['Movie', 'Series']);
+    assert.equal(url.searchParams.get('userId'), 'a');
+    return response(page([work]));
+  }
+  throw Error('Unexpected actor request: ' + url.pathname);
+}
+for (const scale of [1, 2]) test('SDK error contains an accessible, full-width retry action at ' + scale + 'x', async check => {
+  let calls = 0; const value = render({ refresh: async () => { ++calls; } }, scale), b = button(value);
+  await b.attrs.onClick[0]();
+  check(() => { assert.ok(b); assert.equal(b.attrs.enabled[0], true); assert.equal(b.attrs.width[0], '100%'); assert.equal(calls, 1); });
+});
+test('SDK normal actor has no stale retry action', async check => {
+  const value = render({ message: '' }); check(() => assert.equal(button(value), undefined));
+});
+test('SDK PIN gate hides private actor error and retry', async check => {
+  const value = render({ locked: true }); check(() => assert.equal(button(value), undefined));
+});
+for (const flag of ['busy', 'biographyLoading']) test('SDK retry waits for both independent loaders: ' + flag, async check => {
+  const value = render({ [flag]: true }); check(() => assert.equal(button(value).attrs.enabled[0], false));
+});
+for (const change of ['hide', 'PIN', 'permit', 'account', 'owner', 'busy', 'biographyLoading', 'resolved']) {
+  test('captured SDK retry refuses a stale or unavailable action after ' + change, async check => {
+    let calls = 0; const value = render({ refresh: async () => { ++calls; } }), click = button(value).attrs.onClick[0];
+    if (change === 'hide') value.view.onPageHide();
+    if (change === 'PIN') value.view.locked = true;
+    if (change === 'permit') value.AppLock.permit = () => false;
+    if (change === 'account') value.AppService.client = { session: { userId: 'b' } };
+    if (change === 'owner') value.view.client = undefined;
+    if (change === 'busy') value.view.busy = true;
+    if (change === 'biographyLoading') value.view.biographyLoading = true;
+    if (change === 'resolved') value.view.message = '';
+    await click(); check(() => assert.equal(calls, 0));
+  });
+}
+test('actual retry recovers biography and person-scoped credits with read-only HTTP', async check => {
+  const c = client(); f.provider(success); const value = actor(c); await value.retry();
+  check(() => { assert.equal(value.message, ''); assert.equal(value.overview, 'Recovered biography');
+    assert.deepEqual(Array.from(value.works, item => item.Id), ['movie-1']); assert.equal(value.busy, false);
+    assert.equal(value.biographyLoading, false); assert.equal(f.requests().length, 2);
+    assert.ok(f.requests().every(r => r.options.method === 'GET')); });
+});
+test('actual failed loads can be retried after the network recovers', async check => {
+  const c = client(); f.provider(() => response({}, 503)); const value = actor(c);
+  await value.retry(); const failure = value.message, firstCount = f.requests().length;
+  f.provider(success); await value.retry();
+  check(() => { assert.ok(failure); assert.equal(firstCount, 2); assert.equal(value.message, '');
+    assert.equal(value.overview, 'Recovered biography'); assert.equal(value.works.length, 1); assert.equal(f.requests().length, 4); });
+});
+test('retry retains cached works while a failed biography is fetched again', async check => {
+  const c = client(); A.snapshot = h.snapshot([work]); let fail = true;
+  f.provider(url => fail ? response({}, 503) : success(url)); const value = actor(c);
+  await value.retry(); const before = value.works.map(item => item.Id); fail = false; await value.retry();
+  check(() => { assert.deepEqual(Array.from(before), ['movie-1']); assert.equal(value.works.length, 1);
+    assert.equal(value.overview, 'Recovered biography'); assert.equal(f.requests().length, 2); });
+});
+test('retry of failed credits preserves a successful biography and recovers the complete credits', async check => {
+  const c = client(); let fail = true;
+  f.provider(url => fail && url.pathname === '/jellyfin/Items' ? response({}, 503) : success(url));
+  const value = actor(c); await value.retry(); const biography = value.overview, failure = value.message;
+  fail = false; await value.retry();
+  check(() => { assert.equal(biography, 'Recovered biography'); assert.ok(failure); assert.equal(value.works.length, 1); assert.equal(value.message, ''); });
+});
+for (const status of [401, 403]) test('authorization failure ' + status + ' clears private actor data and explicit retry still requires current ownership', async check => {
+  const c = client(); A.snapshot = h.snapshot([work]); f.provider(() => response({}, status));
+  const value = actor(c, { overview: 'private biography', works: [work] }); await value.retry();
+  const failure = value.message; f.provider(success); await value.retry();
+  check(() => { assert.ok(failure); assert.equal(value.overview, 'Recovered biography');
+    assert.equal(value.works.length, 1); assert.equal(value.message, ''); });
+});
+test('manual offline retry reads current-account works and sends zero HTTP', async check => {
+  const c = client(); A.local.saveSnapshot(h.snapshot([work])); A.snapshot = A.local.snapshot();
+  A.experience.update(state => { state.offline = true; }); const value = actor(c); await value.retry();
+  check(() => { assert.deepEqual(Array.from(value.works, item => item.Id), ['movie-1']);
+    assert.equal(value.busy, false); assert.equal(value.biographyLoading, false); assert.equal(f.requests().length, 0); });
+});
+test('duplicate retries are blocked until biography and credits have both settled', async check => {
+  const c = client(), pending = h.deferred(); f.provider(url => url.pathname.endsWith('/person-1') ? pending.promise : success(url));
+  const value = actor(c), first = value.retry(); await f.settle(); await value.retry();
+  const during = { requests: f.requests().length, busy: value.busy, biographyLoading: value.biographyLoading };
+  pending.resolve(response({ ...person, Type: 'Person', Overview: 'Recovered biography' })); await first;
+  check(() => { assert.equal(during.requests, 2); assert.equal(during.busy, false); assert.equal(during.biographyLoading, true);
+    assert.equal(value.overview, 'Recovered biography'); assert.equal(value.biographyLoading, false); });
+});
+for (const change of ['hide', 'account', 'newer-request']) test('late retry data cannot overwrite a new owner after ' + change, async check => {
+  const c = client(), pending = h.deferred(); f.provider(() => pending.promise); const value = actor(c), first = value.retry();
+  await f.settle();
+  if (change === 'hide') value.onPageHide();
+  if (change === 'account') h.activate('b');
+  if (change === 'newer-request') ++value.revision;
+  value.message = 'new owner feedback'; value.overview = 'new owner biography'; value.works = [];
+  pending.resolve(response({ ...person, Type: 'Person', Overview: 'late private data', Items: [work], TotalRecordCount: 1 })); await first;
+  check(() => { assert.equal(value.message, 'new owner feedback'); assert.equal(value.overview, 'new owner biography'); assert.equal(value.works.length, 0); });
+});
+f.run(tests).catch(error => { console.error(error); process.exitCode = 1; });
