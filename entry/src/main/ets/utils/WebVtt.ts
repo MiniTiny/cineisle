@@ -9,6 +9,7 @@ import { SubtitleCue, prepareSubtitleCues } from './Playback';
 import { SubtitleContent, SubtitleRun, PositionedSubtitle } from './InlineSubtitle';
 import { SubtitleDocumentLimits, CaptionRenderLimits } from './SubtitleLimits';
 import { WebVttLayout } from './WebVttLayout';
+import { subtitleDecimalDigit } from './SubtitleDecimalDigit';
 import { parseWebVttCss, webVttMatchingStyles, WebVttCssLimits, WebVttCssRule, WebVttElement, WebVttWorkBudget } from './WebVttCss';
 
 export class WebVttParseLimits {
@@ -191,14 +192,71 @@ class VttTextParser {
   }
 }
 
+// Android's ICU Pattern whitespace differs from JavaScript \s (notably NEL/BOM).
+const VTT_WHITESPACE: string = '\\x09-\\x0D \\x85\\xA0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000';
+// IEEE754 binary32: 24 significant bits, lowest subnormal bit at 2^-149.
+const FLOAT_SIGNIFICAND_BITS: number = 24;
+const FLOAT_MINIMUM_BIT_EXPONENT: number = -149;
+const FLOAT_MAXIMUM_EXPONENT: number = 127;
+
+function hexadecimalFloat(sign: string, coefficient: string, exponent: string): number | undefined {
+  const dot = coefficient.indexOf('.');
+  const fractionDigits = dot < 0 ? 0 : coefficient.length - dot - 1;
+  const digits = coefficient.replace('.', '').replace(/^0+/, '');
+  if (!digits) { return sign === '-' ? -0 : 0; }
+  const first = Number.parseInt(digits[0], 16);
+  const firstBit = first >= 8 ? 3 : first >= 4 ? 2 : first >= 2 ? 1 : 0;
+  const highest = Number(exponent) - fractionDigits * 4 + (digits.length - 1) * 4 + firstBit;
+  if (highest > FLOAT_MAXIMUM_EXPONENT) { return undefined; }
+  if (highest < FLOAT_MINIMUM_BIT_EXPONENT - 1) { return sign === '-' ? -0 : 0; }
+  const keep = Math.min(FLOAT_SIGNIFICAND_BITS, highest - FLOAT_MINIMUM_BIT_EXPONENT + 1);
+  let significant = 0; let count = 0; let begun = false; let guard = 0; let sticky = false;
+  // Guard/sticky bits avoid double rounding through a binary64 intermediate.
+  for (const character of digits) {
+    const nibble = Number.parseInt(character, 16);
+    for (let shift = 3; shift >= 0; --shift) {
+      const bit = (nibble >> shift) & 1;
+      if (!begun && bit === 0) { continue; }
+      begun = true;
+      if (count < keep) { significant = significant * 2 + bit; }
+      else if (count === keep) { guard = bit; }
+      else if (bit !== 0) { sticky = true; }
+      ++count;
+    }
+  }
+  if (count < keep) { significant *= Math.pow(2, keep - count); }
+  if (guard !== 0 && (sticky || significant % 2 !== 0)) { ++significant; }
+  const parsed = Math.fround(significant * Math.pow(2, highest - keep + 1));
+  return Number.isFinite(parsed) ? (sign === '-' ? -parsed : parsed) : undefined;
+}
+function percentageNumber(source: string): number | undefined {
+  const value = trimLine(source);
+  if (/^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?[fFdD]?$/.test(value)) {
+    const parsed = Math.fround(Number(value.replace(/[fFdD]$/, '')));
+    return Number.isFinite(parsed) ? parsed : undefined;
+  }
+  const hex = /^([+-]?)0[xX]([0-9a-fA-F]+(?:\.[0-9a-fA-F]*)?|\.[0-9a-fA-F]+)[pP]([+-]?[0-9]+)[fFdD]?$/.exec(value);
+  return hex ? hexadecimalFloat(hex[1], hex[2], hex[3]) : undefined;
+}
 function percentage(value: string): number | undefined {
-  if (!value.endsWith('%') || !value.slice(0, -1).trim()) { return undefined; }
-  const parsed = Math.fround(Math.fround(Number(value.slice(0, -1))) / 100);
+  if (!value.endsWith('%')) { return undefined; }
+  const number = percentageNumber(value.slice(0, -1));
+  if (number === undefined) { return undefined; }
+  const parsed = Math.fround(number / 100);
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 function integer(value: string): number | undefined {
-  if (!/^[+-]?\d+$/.test(value)) { return undefined; }
-  const number = Number(value); return Number.isSafeInteger(number) ? number : undefined;
+  const signed = value[0] === '+' || value[0] === '-';
+  const start = signed ? 1 : 0;
+  if (start === value.length) { return undefined; }
+  let number = 0;
+  for (let i = start; i < value.length; ++i) {
+    const digit = subtitleDecimalDigit(value.charCodeAt(i));
+    if (digit < 0) { return undefined; }
+    number = number * 10 + digit;
+    if (!Number.isSafeInteger(number)) { return undefined; }
+  }
+  return value[0] === '-' ? -number : number;
 }
 function anchor(value: string, position: boolean): number {
   if (value === 'start' || (position && value === 'line-left')) { return 0; }
@@ -209,7 +267,7 @@ function anchor(value: string, position: boolean): number {
 function parseSettings(source: string): WebVttLayout {
   const result = new WebVttLayout(); let alignment = 'center'; let position: number | undefined;
   let positionAnchor = WebVttLayout.unset; let size = 1;
-  const settings = /([^ \t\r\n\x0B\f]+?):([^ \t\r\n\x0B\f]+)/g; let match: RegExpExecArray | null;
+  const settings = new RegExp('([^' + VTT_WHITESPACE + ']+?):([^' + VTT_WHITESPACE + ']+)', 'g'); let match: RegExpExecArray | null;
   while ((match = settings.exec(source)) !== null) {
     const key = match[1]; const value = match[2]; const parts = value.split(',');
     if (key === 'line') {
@@ -248,7 +306,8 @@ function timestamp(source: string): number | undefined {
   if (dot >= 0) { const fraction = integer(source.slice(dot + 1)); if (fraction === undefined) { return undefined; } time += fraction; }
   return Number.isSafeInteger(time) ? time : undefined;
 }
-const CUE_HEADER: RegExp = /^([^ \t\r\n\x0B\f]+)[ \t\r\n\x0B\f]+-->[ \t\r\n\x0B\f]+([^ \t\r\n\x0B\f]+)([^\r\n\u0085\u2028\u2029]*)$/;
+const CUE_HEADER: RegExp = new RegExp('^([^' + VTT_WHITESPACE + ']+)[' + VTT_WHITESPACE + ']+-->[' +
+  VTT_WHITESPACE + ']+([^' + VTT_WHITESPACE + ']+)([^\\r\\n\\x0B\\f\\u0085\\u2028\\u2029]*)$');
 export function parseWebVtt(source: string): SubtitleCue[] {
   if (source.length > SubtitleDocumentLimits.maxCodeUnits) { throw new Error('subtitle_failed'); }
   const budget = new WebVttWorkBudget(); budget.spend(source.length);
