@@ -509,13 +509,13 @@ struct Index {
           Button({ type: ButtonType.Normal }) {
             Row({ space: 14 }) {
               Row() {
-                Image(library.CollectionType === 'movies' ? $r('app.media.detail_film') : $r('app.media.nav_library_active')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(28).height(28).accessibilityLevel('no')
+                Image(library.CollectionType === 'movies' ? $r('app.media.detail_film') : $r('app.media.nav_library_active')).colorFilter(this.palette.filter(this.palette.dynamic || this.palette.light ? this.palette.accent : undefined)).width(28).height(28).accessibilityLevel('no')
               }.width(52).height(52).flexShrink(0).borderRadius(16).justifyContent(FlexAlign.Center).backgroundColor(this.palette.selected)
               Column({ space: 4 }) {
                 Text(library.Name).fontSize(18).fontWeight(FontWeight.Medium).fontColor(this.palette.foreground).width('100%')
                 Text(library.CollectionType === 'movies' ? $r('app.string.media_movie') : library.CollectionType === 'tvshows' ? $r('app.string.media_series') : library.CollectionType === 'boxsets' ? $r('app.string.media_collection') : $r('app.string.tab_library')).fontSize(12).fontColor(this.palette.muted).width('100%')
               }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-              Image($r('app.media.menu_chevron')).matchTextDirection(true).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(16).height(16).flexShrink(0).accessibilityLevel('no')
+              Image($r('app.media.menu_chevron')).matchTextDirection(true).colorFilter(this.palette.filter(this.palette.dynamic || this.palette.light ? this.palette.accent : undefined)).width(16).height(16).flexShrink(0).accessibilityLevel('no')
             }.width('100%').padding({ left: 16, right: 16, top: this.landscape && this.viewportHeight < 440 ? 8 : 16, bottom: this.landscape && this.viewportHeight < 440 ? 8 : 16 }).hitTestBehavior(HitTestMode.None)
           }.padding(0).width('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20)
             .accessibilityText(library.Name).onClick(() => { this.collectionType = library.CollectionType ?? ''; this.parentId = library.Id; this.sectionTitle = library.Name; this.mode = 'library'; this.load(); })
@@ -620,11 +620,11 @@ struct Index {
         selected: Math.max(0, actorOrders.findIndex((choice: ActorOrderChoice) => choice.value === this.actorOrder)),
         onSelect: (index: number) => { this.actorOrder = actorOrders[index]?.value; this.actorSettings(); } })
       Row({ space: 8 }) {
-        Checkbox().select(this.followedOnly).selectedColor(this.palette.action).onChange((value: boolean) => { this.followedOnly = value; this.actorSettings(); })
+        Checkbox().select(this.followedOnly).selectedColor(this.palette.action).mark({ strokeColor: this.palette.indicator }).onChange((value: boolean) => { this.followedOnly = value; this.actorSettings(); })
         Text($r('app.string.followed_only')).fontColor(this.palette.foreground).fontSize(14).layoutWeight(1)
       }.width('100%')
       Row({ space: 8 }) {
-        Checkbox().select(this.showTags).selectedColor(this.palette.action).onChange((value: boolean) => { this.showTags = value; this.actorSettings(); })
+        Checkbox().select(this.showTags).selectedColor(this.palette.action).mark({ strokeColor: this.palette.indicator }).onChange((value: boolean) => { this.showTags = value; this.actorSettings(); })
         Text($r('app.string.show_actor_tags')).fontColor(this.palette.foreground).fontSize(14).layoutWeight(1)
       }.width('100%')
       if (this.actorTag || this.actorQuery || this.followedOnly) {
@@ -656,7 +656,7 @@ struct Index {
               Column({ space: 6 }) {
                 Text(actor.person.Name).fontColor(this.palette.foreground).fontSize(16).width('100%')
               }.alignItems(HorizontalAlign.Start).layoutWeight(1)
-              Image($r('app.media.menu_chevron')).matchTextDirection(true).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(16).height(16).flexShrink(0).accessibilityLevel('no')
+              Image($r('app.media.menu_chevron')).matchTextDirection(true).colorFilter(this.palette.filter(this.palette.dynamic || this.palette.light ? this.palette.accent : undefined)).width(16).height(16).flexShrink(0).accessibilityLevel('no')
             }.width('100%').hitTestBehavior(HitTestMode.None)
             }.width('100%').padding(0).backgroundColor(Color.Transparent).borderRadius(14).accessibilityText(actor.person.Name).onClick(() => router.pushUrl({ url: AppRoutes.actor, params: { personId: actor.person.Id, personName: actor.person.Name } }))
             Text($r('app.string.actor_counts', actor.works.length, actor.watched, actor.unplayed)).fontColor(this.palette.muted).fontSize(12).width('100%')
@@ -715,13 +715,13 @@ struct Index {
     Button({ type: ButtonType.Normal }) {
       Row({ space: 10 }) {
         Row() {
-          Image(icon).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(22).height(22).accessibilityLevel('no')
+          Image(icon).colorFilter(this.palette.filter(this.palette.dynamic || this.palette.light ? this.palette.accent : undefined)).width(22).height(22).accessibilityLevel('no')
         }.width(compact ? 32 : 36).height(compact ? 32 : 36).justifyContent(FlexAlign.Center).borderRadius(12)
           .backgroundColor(this.palette.selected).flexShrink(0)
         Text(label).fontSize(16).fontWeight(FontWeight.Medium)
           .fontColor(departure ? this.palette.warm : this.palette.foreground)
           .layoutWeight(1).textAlign(TextAlign.Start).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
-        if (!compact) { Image($r('app.media.menu_chevron')).matchTextDirection(true).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(16).height(16).flexShrink(0).accessibilityLevel('no') }
+        if (!compact) { Image($r('app.media.menu_chevron')).matchTextDirection(true).colorFilter(this.palette.filter(this.palette.dynamic || this.palette.light ? this.palette.accent : undefined)).width(16).height(16).flexShrink(0).accessibilityLevel('no') }
       }.width('100%').constraintSize({ minHeight: Math.max(36, 32 * this.fontScale) })
         .padding({ left: compact ? 12 : 16, right: compact ? 12 : 16, top: 8, bottom: 8 }).hitTestBehavior(HitTestMode.None)
     }.width('100%').constraintSize({ minHeight: Math.max(36, 32 * this.fontScale) + 16 }).padding(0).borderRadius(18)
@@ -821,7 +821,7 @@ struct Index {
     Button({ type: ButtonType.Normal }) {
       Column({ space: 4 }) {
         Stack() {
-          Image(tabSelected(this.tab, index) ? active : muted).colorFilter(this.palette.filter(this.palette.dynamic ? (tabSelected(this.tab, index) ? this.palette.accent : this.palette.muted) : undefined)).width(24).height(24)
+          Image(tabSelected(this.tab, index) ? active : muted).colorFilter(this.palette.filter(this.palette.dynamic || this.palette.light ? (tabSelected(this.tab, index) ? this.palette.accent : this.palette.muted) : undefined)).width(24).height(24)
         }.width(56).height(30).borderRadius(15).backgroundColor(tabSelected(this.tab, index) ? this.palette.selected : Color.Transparent)
         Text(label).fontSize(12).fontWeight(tabSelected(this.tab, index) ? FontWeight.Medium : FontWeight.Regular)
           .fontColor(tabSelected(this.tab, index) ? this.palette.accent : this.palette.muted).maxLines(1)
@@ -831,6 +831,7 @@ struct Index {
   }
 
   build() {
+    WithTheme({ colorMode: this.palette.light ? ThemeColorMode.LIGHT : ThemeColorMode.DARK }) {
     Column() {
       if (this.locked) { PinGate() }
       else {
@@ -847,11 +848,11 @@ struct Index {
           Text(this.tabTitle()).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).fontSize(22).fontWeight(FontWeight.Medium).fontColor(this.palette.foreground).layoutWeight(1)
           if (this.tab !== 4 && this.mode !== 'downloads') {
             Button({ type: ButtonType.Normal }) {
-              Image(this.searchExpanded ? $r('app.media.nav_search_active') : $r('app.media.nav_search_muted')).colorFilter(this.palette.filter(this.palette.dynamic ? (this.searchExpanded ? this.palette.accent : this.palette.muted) : undefined)).width(24).height(24).accessibilityLevel('no')
+              Image(this.searchExpanded ? $r('app.media.nav_search_active') : $r('app.media.nav_search_muted')).colorFilter(this.palette.filter(this.palette.dynamic || this.palette.light ? (this.searchExpanded ? this.palette.accent : this.palette.muted) : undefined)).width(24).height(24).accessibilityLevel('no')
             }.width(44).height(44).padding(0).borderRadius(14).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).accessibilityText($r('app.string.search_hint'))
               .onClick(() => { this.searchExpanded = !this.searchExpanded; })
           }
-          Button({ type: ButtonType.Normal }) { Image($r('app.media.menu_sync')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(24).height(24).accessibilityLevel('no') }
+          Button({ type: ButtonType.Normal }) { Image($r('app.media.menu_sync')).colorFilter(this.palette.filter(this.palette.dynamic || this.palette.light ? this.palette.accent : undefined)).width(24).height(24).accessibilityLevel('no') }
             .width(44).height(44).padding(0).borderRadius(14).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).enabled(!this.busy).accessibilityText($r('app.string.refresh')).onClick(() => this.load())
         }.height(UiLayout.primaryHeaderHeight(this.viewportHeight, this.fontScale, this.landscape)).width('100%').padding({ left: 20, right: 12 })
           }
@@ -887,5 +888,6 @@ struct Index {
     }.width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
       }
     }.width('100%').height('100%').onAreaChange((_old: Area, area: Area) => { this.viewportWidth = Number.parseFloat(String(area.width)); this.viewportHeight = Number.parseFloat(String(area.height)); })
+    }
   }
 }

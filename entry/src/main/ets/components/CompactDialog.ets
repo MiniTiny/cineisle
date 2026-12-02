@@ -24,6 +24,8 @@ export struct CompactDialog {
   @StorageLink('cineIslePalette') palette: UiPalette = new UiPalette();
   @StorageLink('cineIsleAmoled') amoled: boolean = false;
   @Prop data: CompactDialogData;
+  // Preserve action intent when the palette changes while this modal is open.
+  private initialDanger: ResourceColor = this.palette.danger;
   aboutToDisappear(): void { this.data.release(); }
   @Builder
   private actions() {
@@ -31,13 +33,14 @@ export struct CompactDialog {
       ForEach(this.data.actions, (action: AlertDialogButtonBaseOptions, index: number) => {
         Column() {
           BrandButton({ label: action.value, icon: index === 0 && this.data.actions.length > 1 ? $r('app.media.menu_cancel') : $r('app.media.nav_check_active'),
-            focus: index === 0, destructive: (typeof action.fontColor === 'string' && action.fontColor === this.palette.danger) || (action.fontColor as Resource)?.id === $r('app.color.brand_danger').id,
+            focus: index === 0, destructive: (typeof action.fontColor === 'string' && action.fontColor === this.initialDanger) || (action.fontColor as Resource)?.id === $r('app.color.brand_danger').id,
             onSelect: () => this.data.choose(index) })
         }.width(UiLayout.wideDialog(this.data.width) && this.data.actions.length > 1 ? '48%' : '100%')
       })
     }.width('100%')
   }
   build() {
+    WithTheme({ colorMode: this.palette.light ? ThemeColorMode.LIGHT : ThemeColorMode.DARK }) {
     Column({ space: 12 }) {
       if (UiLayout.wideDialog(this.data.width)) {
         Text(this.data.title).fontSize(16).fontWeight(FontWeight.Bold).fontColor(this.palette.foreground).width('100%')
@@ -55,14 +58,18 @@ export struct CompactDialog {
       }
     }.width(UiLayout.dialogWidth(this.data.width)).height(UiLayout.dialogHeight(this.data.height)).padding(16)
       .backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20).id('CineIsleCompactDialog')
+      .constraintSize({ maxWidth: '100%', maxHeight: UiLayout.dialogHeightPercent() })
+    }
   }
 }
 @Builder
 function compactDialogBuilder(data: CompactDialogData) { CompactDialog({ data: data }) }
 
 export function showBrandDialog(context: () => UIContext, options: BrandDialogOptions, width: number, height: number): void {
-  // Keep the original >= test: NaN follows the custom-dialog path.
-  if (height >= UiLayout.compactDialogHeightVp) {
+  // Native dialog body colors follow the application mode, not WithTheme.
+  // Branded dialogs use the existing scoped component, including on tall screens.
+  // Unstyled callers retain the native fallback; NaN still follows the custom path.
+  if (height >= UiLayout.compactDialogHeightVp && options.backgroundColor === undefined) {
     if (options.buttons) { AlertDialog.show(options as AlertDialogParamWithOptions); }
     else { AlertDialog.show(options as AlertDialogParamWithConfirm); }
     return;
@@ -71,7 +78,7 @@ export function showBrandDialog(context: () => UIContext, options: BrandDialogOp
   const actions: AlertDialogButtonBaseOptions[] = options.buttons ?? (options.confirm ? [options.confirm] : []);
   let closing = false; let released = false;
   const release = (): void => { if (!released) { released = true; setTimeout(() => content.dispose(), 0); } };
-  const data: CompactDialogData = { title: options.title ?? '', message: options.message, width: width, height: height, actions: actions, release: release,
+  const data: CompactDialogData = { title: options.title ?? '', message: options.message, width: width, height: Math.min(height, UiLayout.compactDialogHeightVp), actions: actions, release: release,
     choose: (index: number) => {
       if (closing || released || !Number.isInteger(index) || index < 0 || index >= actions.length) { return; }
       closing = true;

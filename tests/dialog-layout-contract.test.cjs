@@ -7,7 +7,7 @@ function geometry(r, width, height, check) {
   check(() => {
     assert.ok(node); assert.ok(outer);
     assert.equal(outer.attrs.width[0], Math.min(720, width - 32));
-    assert.equal(outer.attrs.height[0], height * 0.9);
+    assert.equal(outer.attrs.height[0], Math.min(height, 440) * 0.9);
     const flex = f.flat(outer.children).find(n => n.type === 'Flex');
     const actionColumns = flex.children.flatMap(n => n.type === 'ForEach' ? n.children : [n]).filter(n => n.type === 'Column');
     assert.equal(actionColumns.length, node.data.actions.length);
@@ -21,18 +21,14 @@ for (const entry of f.entries) {
     for (const [width, height] of [[599, 439], [600, 439], [601, 439], [800, 440], [800, 441]]) {
       const r = f.makePage(entry, width, height); await r.trigger(); await f.settle();
       check(() => {
-        assert.equal(r.native.alerts.length, height >= 440 ? 1 : 0);
-        assert.equal(r.native.contents.length, height < 440 ? 1 : 0);
+        assert.equal(r.native.alerts.length, 0);
+        assert.equal(r.native.contents.length, 1);
         assert.equal(r.native.options.length, 1); const options = r.native.options[0];
         assert.equal(options.width, height < 440 ? Math.min(720, width - 32) : undefined);
         assert.equal(options.height, height < 440 ? '90%' : undefined);
         assert.equal(options.buttonDirection, ['posters-clear','index-reason'].includes(entry.id) ? undefined : height < 440 && width >= 600 ? 2 : 1);
       });
-      if (height < 440) geometry(r, width, height, check);
-      else check(() => {
-        const options = r.native.alerts[0]; assert.equal(options.width, undefined); assert.equal(options.height, undefined);
-        assert.equal(options.buttonDirection, ['posters-clear', 'index-reason'].includes(entry.id) ? undefined : 1);
-      });
+      geometry(r, width, height, check);
     }
   });
   if (entry.action) test('action ' + entry.id, async check => {
@@ -84,10 +80,10 @@ test('custom button cancellation closes without running the page action',async c
  const r=f.makePage(f.entries[0],600,439);await r.trigger();f.clickDialog(r,0);await f.settle();r.native.flush();
  check(()=>{assert.equal(r.events.filter(e=>e[0]==='remove').length,0);assert.equal(r.native.calls['dialog-close'],1);assert.equal(r.native.contents[0].disposed,1);});
 });
-for (const entry of f.entries.filter(e=>e.action)) test('native action '+entry.id,async check=>{
+for (const entry of f.entries.filter(e=>e.action)) test('themed tall action '+entry.id,async check=>{
  const r=f.makePage(entry,600,440);await r.trigger();await f.settle();
- const before=r.events.filter(e=>e[0]===entry.action).length;await r.native.alerts[0].buttons[1].action();await f.settle();
- check(()=>{assert.equal(r.events.filter(e=>e[0]===entry.action).length,before+1);assert.equal(r.native.contents.length,0);assert.equal(r.native.calls['dialog-close'],undefined);});
+ const before=r.events.filter(e=>e[0]===entry.action).length;f.clickDialog(r,1);await f.settle();
+ check(()=>{assert.equal(r.events.filter(e=>e[0]===entry.action).length,before+1);assert.equal(r.native.contents.length,1);assert.equal(r.native.alerts.length,0);assert.equal(r.native.calls['dialog-close'],1);});
 });
 for (const [width, height, count] of [[599,439,2],[600,439,2],[601,439,2],[751,439,2],[752,439,2],[753,439,2],[600,439,1],[600,439,0],[32,439,2],[31,439,2],[NaN,439,2],[600,NaN,2],[600,-1,2],[Infinity,439,2],[600,440,2],[600,441,2]]) {
   test(`bottom ${width} ${height} ${count}`, async check => {
@@ -96,6 +92,17 @@ for (const [width, height, count] of [[599,439,2],[600,439,2],[601,439,2],[751,4
     if (!(height >= 440)) geometry(r, width, height, check);
   });
 }
+test('bottom dispatch coexistence', async check => {
+ for (const themed of [false,true]) for (const height of [439,440,800]) {
+  const r=f.bottom(600,height,[{value:'Action',action(){}}],{themed});r.trigger();await f.settle();
+  const custom=themed||height<440;
+  check(()=>{assert.equal(r.native.alerts.length,custom?0:1);assert.equal(r.native.contents.length,custom?1:0);});
+  if(custom)geometry(r,600,height,check);
+ }
+});
+test('bottom malformed height dispatch', async check => {
+ for(const height of [NaN,439]){const r=f.bottom(600,height,[]);r.trigger();await f.settle();check(()=>{assert.equal(r.native.alerts.length,0);assert.equal(r.native.contents.length,1);});geometry(r,600,height,check);}
+});
 test('entry malformed height dispatch', async check => {
  for (const height of [NaN,439]) {
   const r=f.makePage(f.entries[0],600,height);await r.trigger();await f.settle();

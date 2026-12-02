@@ -13,7 +13,7 @@ export struct BrandChoice {
   build() {
     Column({ space: 8 }) {
       Row({ space: 8 }) {
-        Image(this.icon).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(20).height(20).flexShrink(0).accessibilityLevel('no')
+        Image(this.icon).colorFilter(this.palette.filter(this.palette.dynamic || this.palette.light ? this.palette.accent : undefined)).width(20).height(20).flexShrink(0).accessibilityLevel('no')
         Text(this.label).fontSize(14).fontColor(this.palette.muted).layoutWeight(1)
       }.width('100%')
       Select(this.choices).selected(this.selected).value(this.choices[this.selected]?.value ?? '')

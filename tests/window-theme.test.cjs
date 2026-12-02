@@ -23,7 +23,7 @@ test('theme waits for content completion and paints gesture background before sy
   assert.deepEqual(s.calls, [['load', 'pages/Index']]);
   s.complete({ code: 0 }); await h.settle();
   assert.deepEqual(s.calls.map(c => c[0]), ['load', 'window', 'mode', 'background', 'bars']);
-  assert.equal(s.calls[2][1], h.platform.get('@ohos.app.ability.ConfigurationConstant').ColorMode.COLOR_MODE_DARK);
+  assert.equal(s.calls[2][1], h.platform.get('@ohos.app.ability.ConfigurationConstant').ColorMode.COLOR_MODE_NOT_SET);
   assert.equal(s.calls[3][1], color('brand_surface_raised'));
   const props = s.calls[4][1];
   assert.equal(props.statusBarColor, color('brand_background'));

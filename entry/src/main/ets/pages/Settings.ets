@@ -3,7 +3,8 @@ import { AppRoutes } from '../utils/Navigation';
 import { SettingsToggle } from '../components/SettingsToggle';
 import { UiPalette } from '../utils/UiPalette';
 import { AppearancePreferences } from '../service/AppearancePreferences';
-import { AppearanceOptions } from '../utils/Appearance';
+import { AppearanceOptions, AppearanceTheme, appearanceTheme, copyAppearance } from '../utils/Appearance';
+import { BrandChoice } from '../components/BrandChoice';
 import { LanguagePreferences } from '../service/LanguagePreferences';
 import { UiLanguage, UI_LANGUAGES, uiLanguageCaption } from '../utils/UiLanguage';
 import common from '@ohos.app.ability.common';
@@ -124,10 +125,13 @@ struct Settings {
     catch (e) { if (this.appearancePermit(revision)) { this.appearanceMessage = errorText(e as Error); } }
     finally { if (revision === this.appearanceRevision) { this.appearanceBusy = false; } }
   }
-  private async saveAppearance(amoled: boolean, extra: boolean, dynamic?: boolean): Promise<void> {
+  private readonly appearanceThemes: AppearanceTheme[] = ['system', 'light', 'dark'];
+  private async saveAppearance(amoled: boolean, extra: boolean, dynamic?: boolean, theme?: AppearanceTheme): Promise<void> {
     if (this.appearanceBusy || !this.appearancePermit(this.appearanceRevision)) { return; }
     const revision = ++this.appearanceRevision; this.appearanceBusy = true; this.appearanceMessage = '';
-    try { const result = await AppearancePreferences.save({ amoled: amoled, extraInfo: extra, dynamicColors: dynamic ?? this.appearance.dynamicColors ?? true }, () => this.appearancePermit(revision)); if (this.appearancePermit(revision)) { this.appearance = result; this.appearanceMessage = text('appearance_saved'); } }
+    const next = copyAppearance(this.appearance); next.amoled = amoled; next.extraInfo = extra; next.dynamicColors = dynamic ?? next.dynamicColors ?? true;
+    if (theme !== undefined) { next.theme = theme; }
+    try { const result = await AppearancePreferences.save(next, () => this.appearancePermit(revision)); if (this.appearancePermit(revision)) { this.appearance = result; this.appearanceMessage = text('appearance_saved'); } }
     catch (e) { if (this.appearancePermit(revision)) { this.appearanceMessage = errorText(e as Error); } }
     finally { if (revision === this.appearanceRevision) { this.appearanceBusy = false; } }
   }
@@ -340,6 +344,13 @@ struct Settings {
   private appearanceSettings() {
     Column({ space: 12 }) {
       BrandHeading({ label: $r('app.string.appearance_group'), icon: $r('app.media.menu_settings') })
+        Column({ space: 8 }) {
+        BrandChoice({ label: $r('app.string.appearance_theme'), icon: $r('app.media.menu_settings'),
+          choices: [{ value: text('appearance_theme_system') }, { value: text('appearance_theme_light') }, { value: text('appearance_theme_dark') }],
+          selected: this.appearanceThemes.indexOf(appearanceTheme(this.appearance)), available: !this.appearanceBusy,
+          onSelect: (index: number) => { const theme = this.appearanceThemes[index]; if (theme) { this.saveAppearance(this.appearance.amoled, this.appearance.extraInfo, undefined, theme); } } })
+        Text($r('app.string.appearance_theme_hint')).fontSize(12).fontColor(this.palette.muted).width('100%')
+        }.width('100%').id('appearanceThemeSetting')
       SettingsToggle({ label: $r('app.string.dynamic_colors'), selected: this.appearance.dynamicColors ?? true, available: !this.appearanceBusy,
         onChange: (value: boolean) => this.saveAppearance(this.appearance.amoled, this.appearance.extraInfo, value) })
       Text($r('app.string.dynamic_colors_hint')).fontSize(12).fontColor(this.palette.muted).width('100%')
@@ -505,7 +516,7 @@ struct Settings {
       Text($r('app.string.player_intro_hint')).fontColor(this.palette.muted).fontSize(12).width('100%')
       Row({ space: 8 }) {
         Text($r('app.string.player_trickplay')).fontColor(this.palette.foreground).fontSize(14).layoutWeight(1)
-        Checkbox().select(this.playerUi.trickplay ?? true).selectedColor(this.palette.action)
+        Checkbox().select(this.playerUi.trickplay ?? true).selectedColor(this.palette.action).mark({ strokeColor: this.palette.indicator })
           .accessibilityText($r('app.string.player_trickplay')).onChange((enabled: boolean) => this.savePlayer('trickplay', enabled))
       }.width('100%')
       Text($r('app.string.player_trickplay_hint')).fontColor(this.palette.muted).fontSize(12).width('100%')
@@ -514,6 +525,7 @@ struct Settings {
   }
 
   build() {
+    WithTheme({ colorMode: this.palette.light ? ThemeColorMode.LIGHT : ThemeColorMode.DARK }) {
     Column() {
       if (this.locked) { PinGate() }
       else {
@@ -532,7 +544,7 @@ struct Settings {
                 BrandHeading({ label: $r('app.string.offline_group'), icon: $r('app.media.menu_offline') })
                 Row({ space: 12 }) {
                   Text($r('app.string.offline_mode')).fontColor(this.palette.foreground).fontSize(14).layoutWeight(1)
-                  Checkbox().select(this.offline).selectedColor(this.palette.action).flexShrink(0)
+                  Checkbox().select(this.offline).selectedColor(this.palette.action).mark({ strokeColor: this.palette.indicator }).flexShrink(0)
                       .accessibilityText($r('app.string.offline_mode')).onChange((value: boolean) => { this.offline = value; this.save(); if (value) { this.invalidateDevice(); } })
                 }.width('100%')
               }.width('100%').padding(16).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20)
@@ -540,18 +552,18 @@ struct Settings {
                 BrandHeading({ label: $r('app.string.download_preferences'), icon: $r('app.media.detail_download') })
                 Row({ space: 12 }) {
                   Text($r('app.string.download_mobile')).fontColor(this.palette.foreground).fontSize(14).layoutWeight(1)
-                  Checkbox().select(this.downloadMobile).selectedColor(this.palette.action).flexShrink(0)
+                  Checkbox().select(this.downloadMobile).selectedColor(this.palette.action).mark({ strokeColor: this.palette.indicator }).flexShrink(0)
                     .accessibilityText($r('app.string.download_mobile')).onChange((value: boolean) => this.saveNetwork(value, this.downloadRoaming))
                 }.width('100%')
                 Row({ space: 12 }) {
                   Text($r('app.string.download_roaming')).fontColor(this.palette.foreground).fontSize(14).layoutWeight(1)
-                  Checkbox().select(this.downloadRoaming).enabled(this.downloadMobile).selectedColor(this.palette.action).flexShrink(0)
+                  Checkbox().select(this.downloadRoaming).enabled(this.downloadMobile).selectedColor(this.palette.action).mark({ strokeColor: this.palette.indicator }).flexShrink(0)
                     .accessibilityText($r('app.string.download_roaming')).onChange((value: boolean) => this.saveNetwork(this.downloadMobile, value))
                 }.width('100%')
                 Text($r('app.string.download_network_hint')).fontColor(this.palette.muted).fontSize(12).width('100%')
                 Row({ space: 12 }) {
                   Text($r('app.string.remember_source')).fontColor(this.palette.foreground).fontSize(14).layoutWeight(1)
-                  Checkbox().select(this.remember).selectedColor(this.palette.action).flexShrink(0)
+                  Checkbox().select(this.remember).selectedColor(this.palette.action).mark({ strokeColor: this.palette.indicator }).flexShrink(0)
                     .accessibilityText($r('app.string.remember_source')).onChange((value: boolean) => { this.remember = value; this.save(); })
                 }.width('100%')
                 Text(this.preference || $r('app.string.source_default')).fontColor(this.palette.muted).fontSize(12).width('100%')
@@ -582,5 +594,6 @@ struct Settings {
         }.padding(20).width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
       }
     }.width('100%').height('100%').onAreaChange((_old: Area, area: Area) => { this.viewportWidth = Number.parseFloat(String(area.width)); this.viewportHeight = Number.parseFloat(String(area.height)); })
+    }
   }
 }

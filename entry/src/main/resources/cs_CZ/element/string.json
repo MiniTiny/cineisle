@@ -2038,7 +2038,7 @@
     },
     {
       "name": "appearance_amoled_hint",
-      "value": "Použít černé pozadí stránek, karet, vstupních polí a systémových lišt. Vypnutím obnovíte tmavou paletu CineIsle. Platí pro celou aplikaci, použije se ihned a zachová se po restartu."
+      "value": "Platí pouze v tmavém režimu. Použít černé pozadí stránek, karet, vstupních polí a systémových lišt. Vypnutím obnovíte tmavou paletu CineIsle. Platí pro celou aplikaci, použije se ihned a zachová se po restartu."
     },
     {
       "name": "appearance_extra_info",
@@ -2082,7 +2082,7 @@
     },
     {
       "name": "dynamic_colors_hint",
-      "value": "Vytvořit tmavou paletu CineIsle ze systémových barev tapety; ve výchozím stavu zapnuto. Pokud barvy nelze přečíst, použije se původní paleta a při návratu do popředí proběhne nový pokus. Plochy AMOLED zůstávají černé."
+      "value": "Vytvořit paletu CineIsle ze systémových barev tapety; ve výchozím stavu zapnuto. Pokud barvy nelze přečíst, použije se původní paleta a při návratu do popředí proběhne nový pokus. V tmavém režimu zůstávají plochy AMOLED černé."
     },
     {
       "name": "dynamic_colors_loading",
@@ -2399,6 +2399,11 @@
     {
       "name": "mpv_backend_unknown",
       "value": "Dosud nenahlášeno"
-    }
+    },
+    {"name": "appearance_theme", "value": "Motiv"},
+    {"name": "appearance_theme_system", "value": "Podle systému"},
+    {"name": "appearance_theme_light", "value": "Světlý"},
+    {"name": "appearance_theme_dark", "value": "Tmavý"},
+    {"name": "appearance_theme_hint", "value": "Platí pro celou aplikaci. Černá AMOLED se používá pouze v tmavém režimu."}
   ]
 }

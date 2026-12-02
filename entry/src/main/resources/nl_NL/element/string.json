@@ -2038,7 +2038,7 @@
     },
     {
       "name": "appearance_amoled_hint",
-      "value": "Gebruik zwarte achtergronden voor pagina's, kaarten, invoervelden en systeembalken. Schakel uit om het donkere CineIsle-palet te herstellen. Appbreed, direct toegepast en behouden na opnieuw starten."
+      "value": "Geldt alleen in de donkere modus. Gebruik zwarte achtergronden voor pagina's, kaarten, invoervelden en systeembalken. Schakel uit om het donkere CineIsle-palet te herstellen. Appbreed, direct toegepast en behouden na opnieuw starten."
     },
     {
       "name": "appearance_extra_info",
@@ -2082,7 +2082,7 @@
     },
     {
       "name": "dynamic_colors_hint",
-      "value": "Genereer een donker CineIsle-palet op basis van kleuren van de systeemachtergrond; standaard ingeschakeld. Als kleuren niet kunnen worden gelezen, wordt het oorspronkelijke palet gebruikt en opnieuw geprobeerd bij terugkeer naar de voorgrond. AMOLED-vlakken blijven zwart."
+      "value": "Genereer een CineIsle-palet op basis van kleuren van de systeemachtergrond; standaard ingeschakeld. Als kleuren niet kunnen worden gelezen, wordt het oorspronkelijke palet gebruikt en opnieuw geprobeerd bij terugkeer naar de voorgrond. In de donkere modus blijven AMOLED-vlakken zwart."
     },
     {
       "name": "dynamic_colors_loading",
@@ -2399,6 +2399,11 @@
     {
       "name": "mpv_backend_unknown",
       "value": "Nog niet gemeld"
-    }
+    },
+    {"name": "appearance_theme", "value": "Thema"},
+    {"name": "appearance_theme_system", "value": "Systeem volgen"},
+    {"name": "appearance_theme_light", "value": "Licht"},
+    {"name": "appearance_theme_dark", "value": "Donker"},
+    {"name": "appearance_theme_hint", "value": "Geldt voor de hele app. AMOLED-zwart wordt alleen in de donkere modus gebruikt."}
   ]
 }
