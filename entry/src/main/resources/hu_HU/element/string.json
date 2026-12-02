@@ -2421,6 +2421,8 @@
     {"name": "third_party_page", "value": "%d / %d. oldal"},
     {"name": "third_party_back", "value": "Vissza a fájllistához"},
     {"name": "previous_page", "value": "Előző oldal"},
-    {"name": "next_page", "value": "Következő oldal"}
+    {"name": "next_page", "value": "Következő oldal"},
+    {"name": "current_server_address", "value": "Jelenlegi kiszolgálócím"},
+    {"name": "server_address_cancelled", "value": "A kiszolgáló címének módosítása megszakítva"}
 ]
 }

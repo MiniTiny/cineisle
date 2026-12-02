@@ -50,7 +50,7 @@ export class SessionStore {
       const vault = JSON.parse(new util.TextDecoder().decodeToString(joined)) as AccountVault; validateVault(vault); vault.accounts = vault.accounts.map(SessionStore.credential); return vault;
     } catch (e) { if ((e as Error).message === 'session_save_failed') { throw e as Error; } throw new Error('session_read_failed'); }
   }
-  private static async writeVault(vault: AccountVault): Promise<void> {
+  private static async writeVault(vault: AccountVault, beforeWrite: () => void = () => {}): Promise<void> {
     if (vault.servers.length > AccountLimits.maxServers || vault.accounts.length > AccountLimits.maxAccounts) { throw new Error('account_store_full'); }
     validateVault(vault); const bytes = new util.TextEncoder().encodeInto(JSON.stringify(vault)); if (bytes.length > AccountVaultFormat.maxBytes) { throw new Error('account_store_full'); }
     const oldRoot = await SessionStore.read(ProductIdentity.SESSION_ALIAS);
@@ -58,7 +58,8 @@ export class SessionStore {
     if (oldRoot) { try { const value = JSON.parse(new util.TextDecoder().decodeToString(oldRoot)) as VaultIndex; if (SessionStore.index(value)) { old = value; } } catch (e) {} }
     const index: VaultIndex = { version: AccountVaultFormat.version, generation: util.generateRandomUUID(), parts: Math.ceil(bytes.length / AccountVaultFormat.maxPartBytes) }; let written = 0;
     try {
-      for (let n = 0; n < index.parts; n++) { await SessionStore.put(SessionStore.part(index, n), bytes.slice(n * AccountVaultFormat.maxPartBytes, (n + 1) * AccountVaultFormat.maxPartBytes)); written++; }
+      for (let n = 0; n < index.parts; n++) { beforeWrite(); await SessionStore.put(SessionStore.part(index, n), bytes.slice(n * AccountVaultFormat.maxPartBytes, (n + 1) * AccountVaultFormat.maxPartBytes)); written++; }
+      beforeWrite();
       await SessionStore.put(ProductIdentity.SESSION_ALIAS, new util.TextEncoder().encodeInto(JSON.stringify(index)));
     } catch (e) { for (let n = 0; n < written; n++) { try { await SessionStore.removeAsset(SessionStore.part(index, n)); } catch (ignored) {} } throw e as Error; }
     if (old && old.generation !== index.generation) { for (let n = 0; n < old.parts; n++) { try { await SessionStore.removeAsset(SessionStore.part(old, n)); } catch (ignored) {} } }
@@ -80,6 +81,24 @@ export class SessionStore {
   static select(key: string): Promise<void> { return SessionStore.run(async () => { const vault = await SessionStore.readVault(); if (!vault.accounts.some((s: Session) => sessionKey(s) === key)) { throw new Error('account_not_found'); } vault.active = key; await SessionStore.writeVault(vault); }); }
   static updateServer(server: ServerProfile): Promise<void> { return SessionStore.run(async () => { const vault = await SessionStore.readVault(); const normalized: ServerProfile = { id: server.id, name: server.name.trim().slice(0, AccountLimits.maxServerNameCodeUnits), addresses: addresses(server.addresses), preferred: server.preferred }; vault.servers = [...vault.servers.filter((s: ServerProfile) => s.id !== server.id), normalized]; await SessionStore.writeVault(vault); }); }
   static rememberAddress(serverId: string, address: string): Promise<void> { return SessionStore.run(async () => { const vault = await SessionStore.readVault(); const server = vault.servers.find((s: ServerProfile) => s.id === serverId); if (!server || !server.addresses.includes(address)) { return; } server.preferred = address; vault.accounts.forEach((s: Session) => { if (s.serverId === serverId) { s.server = address; } }); await SessionStore.writeVault(vault); }); }
+  static selectAddress(serverId: string, address: string, account: string, allowed: () => boolean): Promise<void> {
+    return SessionStore.run(async () => {
+      const check = (): void => { if (!allowed()) { throw new Error('server_address_cancelled'); } };
+      check();
+      const vault = await SessionStore.readVault(); check();
+      const target = addresses([address])[0];
+      const server = vault.servers.find((value: ServerProfile) => value.id === serverId);
+      if (vault.active !== account || !vault.accounts.some((value: Session) => sessionKey(value) === account && value.serverId === serverId)) { throw new Error('account_not_found'); }
+      if (!server || !server.addresses.includes(target)) { throw new Error('invalid_server'); }
+      const previous = JSON.parse(JSON.stringify(vault)) as AccountVault;
+      server.preferred = target;
+      vault.accounts.forEach((value: Session) => { if (value.serverId === serverId) { value.server = target; } });
+      await SessionStore.writeVault(vault, check);
+      // A native Asset ACK may arrive after the page or PIN has invalidated the intent.
+      // Restore within the same store queue, before another credential operation can run.
+      if (!allowed()) { await SessionStore.writeVault(previous); throw new Error('server_address_cancelled'); }
+    });
+  }
   static remove(key: string): Promise<void> { return SessionStore.run(async () => { const vault = await SessionStore.readVault(); vault.accounts = vault.accounts.filter((s: Session) => sessionKey(s) !== key); if (vault.active === key) { vault.active = ''; } await SessionStore.writeVault(vault); }); }
   static removeServer(id: string): Promise<void> { return SessionStore.run(async () => { const vault = await SessionStore.readVault(); vault.servers = vault.servers.filter((s: ServerProfile) => s.id !== id); vault.accounts = vault.accounts.filter((s: Session) => s.serverId !== id); if (!vault.accounts.some((s: Session) => sessionKey(s) === vault.active)) { vault.active = ''; } await SessionStore.writeVault(vault); }); }
   static clear(): Promise<void> { return SessionStore.run(async () => { const vault = await SessionStore.readVault(); vault.accounts = vault.accounts.filter((s: Session) => sessionKey(s) !== vault.active); vault.active = ''; await SessionStore.writeVault(vault); }); }

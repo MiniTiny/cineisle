@@ -154,7 +154,7 @@ export class AppService {
       AppService.downloads.forEach((record: DownloadRecord) => { record.item = applyPending([record.item], pending, positions)[0]; });
       AppService.notifyDownloads();
     };
-    client.onEndpointChange((address: string) => { if (AppService.client === client) { SessionStore.rememberAddress(client.session.serverId, address).catch(() => {}); } });
+    client.onEndpointChange((address: string) => { if (AppService.client === client && !AppService.accountBusy) { SessionStore.rememberAddress(client.session.serverId, address).catch(() => {}); } });
     AppService.notifyAccount();
     PendingSync.wake();
   }
@@ -214,6 +214,39 @@ export class AppService {
       if (replacement && prepared) { AppService.useClient(replacement, prepared); }
       else if (client?.session.serverId === id) { client.session.addresses = list; client.session.serverName = name; }
     });
+  }
+  static async switchServerAddress(serverId: string, address: string, allowed: () => boolean = () => true): Promise<JellyfinClient> {
+    const client = AppService.requireClient();
+    let selected = client;
+    await AppService.accountOperation(async () => {
+      const current = (): boolean => AppService.client === client && AppLock.permit() && allowed();
+      const check = (): void => { if (!current()) { throw new Error('server_address_cancelled'); } };
+      check();
+      if (client.session.serverId !== serverId) { throw new Error('account_not_found'); }
+      const target = addresses([address])[0];
+      const profile = (await SessionStore.servers()).find((value: ServerProfile) => value.id === serverId); check();
+      if (!profile || !profile.addresses.includes(target)) { throw new Error('invalid_server'); }
+      if (target === client.session.server && profile.preferred === target) { return; }
+      const info = await JellyfinClient.inspectServer(target); check();
+      if (info.Id !== serverId) { throw new Error('server_identity_mismatch'); }
+      const session = JSON.parse(JSON.stringify(client.session)) as Session;
+      session.server = target; session.addresses = [target]; session.serverName = profile.name;
+      // Explicit selection verifies only this address, never an automatic fallback.
+      const replacement = new JellyfinClient(session, info.Version ?? '');
+      await replacement.validateAccount(); check();
+      await AppService.closePlayback?.(); check();
+      if (!AppService.local || !AppService.experience) { throw new Error('login_required'); }
+      await SessionStore.selectAddress(serverId, target, sessionKey(client.session), current);
+      if (!current()) {
+        await SessionStore.rememberAddress(serverId, profile.preferred);
+        throw new Error('server_address_cancelled');
+      }
+      session.addresses = [...profile.addresses];
+      AppService.useClient(replacement, { local: AppService.local, experience: AppService.experience,
+        snapshot: AppService.snapshot, records: AppService.downloads });
+      selected = replacement;
+    });
+    return selected;
   }
   static requireClient(): JellyfinClient {
     if (AppService.accountBusy) { throw new Error('account_switching'); }

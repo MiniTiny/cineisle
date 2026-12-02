@@ -2421,6 +2421,8 @@
     {"name": "third_party_page", "value": "Pagina %d / %d"},
     {"name": "third_party_back", "value": "Înapoi la lista de fișiere"},
     {"name": "previous_page", "value": "Pagina anterioară"},
-    {"name": "next_page", "value": "Pagina următoare"}
+    {"name": "next_page", "value": "Pagina următoare"},
+    {"name": "current_server_address", "value": "Adresa curentă a serverului"},
+    {"name": "server_address_cancelled", "value": "Schimbarea adresei serverului a fost anulată"}
 ]
 }

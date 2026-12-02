@@ -2421,6 +2421,8 @@
     {"name": "third_party_page", "value": "Stran %d / %d"},
     {"name": "third_party_back", "value": "Nazaj na seznam datotek"},
     {"name": "previous_page", "value": "Prejšnja stran"},
-    {"name": "next_page", "value": "Naslednja stran"}
+    {"name": "next_page", "value": "Naslednja stran"},
+    {"name": "current_server_address", "value": "Trenutni naslov strežnika"},
+    {"name": "server_address_cancelled", "value": "Sprememba naslova strežnika je preklicana"}
 ]
 }

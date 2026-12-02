@@ -5,6 +5,7 @@ import { BrandState } from '../components/BrandState';
 import { UiLayout } from '../utils/UiLayout';
 import router from '@ohos.router';
 import { BrandButton } from '../components/BrandButton';
+import { BrandChoice } from '../components/BrandChoice';
 import { BrandHeading } from '../components/BrandHeading';
 import { BrandHeader } from '../components/BrandHeader';
 import { PinGate } from '../components/PinGate';
@@ -12,6 +13,7 @@ import { PublicUserPicker } from '../components/PublicUserPicker';
 import { ServerDiscoveryPicker } from '../components/ServerDiscoveryPicker';
 import { DiscoveredServer } from '../utils/ServerDiscovery';
 import { AppService } from '../service/AppService';
+import { AppLock } from '../service/AppLock';
 import { SessionStore } from '../service/SessionStore';
 import { JellyfinClient } from '../service/JellyfinClient';
 import { QuickConnectLogin } from '../service/QuickConnectLogin';
@@ -49,13 +51,15 @@ struct Accounts {
   private timer: number = -1;
   private revision: number = 0;
   @State visible: boolean = false;
+  private addressClient: JellyfinClient | undefined = undefined;
   private discoveredId: string = '';
   aboutToAppear(): void {
+    this.addressClient = AppService.client;
     const route = router.getParams() as AccountsRoute;
     this.server = route?.server ?? ''; this.discoveredId = route?.expectedServerId ?? ''; this.adding = !!route?.quick; this.quickEntry = !!route?.quick; this.reload();
   }
-  onPageShow(): void { this.visible = true; this.reload(); }
-  onPageHide(): void { this.visible = false; this.cancelQuick(); this.password = ''; ++this.revision; }
+  onPageShow(): void { this.addressClient = AppService.client; this.visible = true; this.reload(); }
+  onPageHide(): void { this.addressClient = undefined; this.visible = false; this.cancelQuick(); this.password = ''; ++this.revision; }
   aboutToDisappear(): void { this.onPageHide(); }
   onBackPress(): boolean { if (this.quickCode) { this.cancelQuick(); this.top(); return true; } return false; }
   private async reload(): Promise<void> {
@@ -103,6 +107,27 @@ struct Accounts {
     } }] }, this.viewportWidth, this.viewportHeight);
   }
   private editServer(server: ServerProfile): void { this.editingId = server.id; this.serverName = server.name; this.addressText = server.addresses.join('\n'); this.adding = false; this.message = ''; this.top(); }
+  private async switchAddress(server: ServerProfile, index: number): Promise<void> {
+    const client = AppService.client;
+    const saved = (): boolean => this.servers.some((value: ServerProfile) => value.id === server.id &&
+      value.addresses.length === server.addresses.length && value.addresses.every((address: string, position: number) => address === server.addresses[position]));
+    if (this.busy || !this.visible || this.locked || !AppLock.permit() || !client || client !== this.addressClient || client.session.serverId !== server.id ||
+      this.editingId || this.adding || !saved() || !Number.isInteger(index) || index < 0 || index >= server.addresses.length) { return; }
+    const address = server.addresses[index];
+    if (address === client.session.server) { return; }
+    const revision = this.revision;
+    const current = (): boolean => this.visible && !this.locked && AppLock.permit() && revision === this.revision &&
+      AppService.client === client && saved() && !this.editingId && !this.adding;
+    let selected: JellyfinClient | undefined = undefined;
+    this.busy = true; this.message = '';
+    try {
+      selected = await AppService.switchServerAddress(server.id, address, current);
+      if (this.visible && !this.locked && AppLock.permit() && revision === this.revision && AppService.client === selected) { await this.openHome(); }
+    } catch (e) {
+      if (current() || (selected && this.visible && !this.locked && AppLock.permit() && revision === this.revision && AppService.client === selected)) { this.message = errorText(e as Error); }
+    }
+    finally { if (revision === this.revision) { this.busy = false; } }
+  }
   private async saveServer(): Promise<void> {
     if (this.busy) { return; } this.busy = true; this.message = '';
     try {
@@ -226,6 +251,12 @@ struct Accounts {
           Text(server.name || server.preferred).fontColor(this.palette.foreground).fontSize(16).fontWeight(FontWeight.Medium).layoutWeight(1)
         }.width('100%')
         Text(server.addresses.join('\n')).fontColor(this.palette.muted).fontSize(12).width('100%')
+        if (AppService.client === this.addressClient && AppService.client?.session.serverId === server.id && server.addresses.length > 1) {
+          BrandChoice({ label: $r('app.string.current_server_address'), icon: $r('app.media.menu_server'),
+            choices: server.addresses.map((address: string): SelectOption => ({ value: address })),
+            selected: Math.max(0, server.addresses.indexOf(AppService.client?.session.server ?? server.preferred)),
+            available: !this.busy, onSelect: (index: number) => this.switchAddress(server, index) }).id('serverAddressChoice')
+        }
         Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
           Column() { BrandButton({ label: $r('app.string.login'), icon: $r('app.media.menu_login'), primary: true, available: !this.busy, onSelect: () => { this.changeServer(server.preferred); this.discoveredId = server.id; this.username = ''; this.adding = true; this.top(); } }) }
             .width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })

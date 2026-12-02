@@ -2421,6 +2421,8 @@
     {"name": "third_party_page", "value": "Страница %d / %d"},
     {"name": "third_party_back", "value": "Назад к списку файлов"},
     {"name": "previous_page", "value": "Предыдущая страница"},
-    {"name": "next_page", "value": "Следующая страница"}
+    {"name": "next_page", "value": "Следующая страница"},
+    {"name": "current_server_address", "value": "Текущий адрес сервера"},
+    {"name": "server_address_cancelled", "value": "Изменение адреса сервера отменено"}
 ]
 }
