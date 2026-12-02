@@ -2411,6 +2411,16 @@
     {
       "name": "mpv_backend_unknown",
       "value": "Noch nicht gemeldet"
-    }
-  ]
+    },
+    {"name": "about_title", "value": "Über CineIsle"},
+    {"name": "third_party_title", "value": "Lizenzen und Hinweise Dritter"},
+    {"name": "third_party_hint", "value": "Mit dieser App gebündelte Originaltexte der Lizenzen und Hinweise Dritter, einschließlich Hinweisen zu Laufzeit und Erstellung. Offline lesbar."},
+    {"name": "third_party_count", "value": "%d Hinweisdateien"},
+    {"name": "third_party_unavailable", "value": "Lizenzen oder Hinweise konnten nicht gelesen werden. Bitte erneut versuchen."},
+    {"name": "third_party_empty", "value": "Keine passenden Dateien"},
+    {"name": "third_party_page", "value": "Seite %d / %d"},
+    {"name": "third_party_back", "value": "Zurück zur Dateiliste"},
+    {"name": "previous_page", "value": "Vorherige Seite"},
+    {"name": "next_page", "value": "Nächste Seite"}
+]
 }

@@ -529,6 +529,7 @@ struct Settings {
           BrandHeader({ label: $r('app.string.settings'), onBack: () => router.back() })
           Scroll() {
             Column({ space: 18 }) {
+              BrandButton({ label: $r('app.string.about_title'), icon: $r('app.media.app_icon'), onSelect: () => { if (this.deviceVisible && !this.locked && AppLock.permit()) { router.pushUrl({ url: AppRoutes.about }); } } })
               this.appearanceSettings()
               this.languageSettings()
               this.deviceSettings()

@@ -415,6 +415,26 @@
       "entry/src/main/ets/components/MediaCard.ets",
       "downloadedIds",
       "cineIsleDownloadedIds"
+    ],
+    [
+      "entry/src/main/ets/pages/About.ets",
+      "palette",
+      "cineIslePalette"
+    ],
+    [
+      "entry/src/main/ets/pages/About.ets",
+      "amoled",
+      "cineIsleAmoled"
+    ],
+    [
+      "entry/src/main/ets/pages/About.ets",
+      "fontScale",
+      "cineIsleFontScale"
+    ],
+    [
+      "entry/src/main/ets/pages/About.ets",
+      "locked",
+      "cineIsleLocked"
     ]
   ]
 }

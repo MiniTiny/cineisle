@@ -2411,6 +2411,16 @@
     {
       "name": "mpv_backend_unknown",
       "value": "Chưa có thông tin"
-    }
-  ]
+    },
+    {"name": "about_title", "value": "Giới thiệu CineIsle"},
+    {"name": "third_party_title", "value": "Giấy phép và thông báo của bên thứ ba"},
+    {"name": "third_party_hint", "value": "Văn bản gốc của giấy phép và thông báo bên thứ ba đi kèm ứng dụng, bao gồm thông báo về chạy và biên dịch. Có thể đọc ngoại tuyến."},
+    {"name": "third_party_count", "value": "%d tệp thông báo"},
+    {"name": "third_party_unavailable", "value": "Không thể đọc giấy phép hoặc thông báo. Vui lòng thử lại."},
+    {"name": "third_party_empty", "value": "Không có tệp phù hợp"},
+    {"name": "third_party_page", "value": "Trang %d / %d"},
+    {"name": "third_party_back", "value": "Về danh sách tệp"},
+    {"name": "previous_page", "value": "Trang trước"},
+    {"name": "next_page", "value": "Trang sau"}
+]
 }

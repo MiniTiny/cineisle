@@ -2120,6 +2120,16 @@
     {"name": "mpv_options_restore_failed", "value": "MPV options could not be restored; select and save them again before playback"},
     {"name": "mpv_options_cancelled", "value": "Saving MPV options was cancelled"},
     {"name": "mpv_backend_actual", "value": "Actual decoding: %s · video: %s · audio: %s"},
-    {"name": "mpv_backend_unknown", "value": "Not reported yet"}
-  ]
+    {"name": "mpv_backend_unknown", "value": "Not reported yet"},
+    {"name": "about_title", "value": "About CineIsle"},
+    {"name": "third_party_title", "value": "Third-party licences and notices"},
+    {"name": "third_party_hint", "value": "Original third-party licences and notices bundled with this app, including runtime and build notices. Available offline."},
+    {"name": "third_party_count", "value": "%d notice files"},
+    {"name": "third_party_unavailable", "value": "Unable to read licences or notices. Please retry."},
+    {"name": "third_party_empty", "value": "No matching files"},
+    {"name": "third_party_page", "value": "Page %d / %d"},
+    {"name": "third_party_back", "value": "Back to file list"},
+    {"name": "previous_page", "value": "Previous page"},
+    {"name": "next_page", "value": "Next page"}
+]
 }

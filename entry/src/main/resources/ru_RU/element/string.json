@@ -2411,6 +2411,16 @@
     {
       "name": "mpv_backend_unknown",
       "value": "Ещё не сообщено"
-    }
-  ]
+    },
+    {"name": "about_title", "value": "О CineIsle"},
+    {"name": "third_party_title", "value": "Лицензии и уведомления третьих сторон"},
+    {"name": "third_party_hint", "value": "Исходные тексты лицензий и уведомлений третьих сторон, включённые в приложение, в том числе для выполнения и сборки. Доступны без подключения к сети."},
+    {"name": "third_party_count", "value": "Файлов уведомлений: %d"},
+    {"name": "third_party_unavailable", "value": "Не удалось прочитать лицензии или уведомления. Повторите попытку."},
+    {"name": "third_party_empty", "value": "Подходящих файлов нет"},
+    {"name": "third_party_page", "value": "Страница %d / %d"},
+    {"name": "third_party_back", "value": "Назад к списку файлов"},
+    {"name": "previous_page", "value": "Предыдущая страница"},
+    {"name": "next_page", "value": "Следующая страница"}
+]
 }

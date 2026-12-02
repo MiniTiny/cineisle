@@ -2411,6 +2411,16 @@
     {
       "name": "mpv_backend_unknown",
       "value": "Har inte rapporterats än"
-    }
-  ]
+    },
+    {"name": "about_title", "value": "Om CineIsle"},
+    {"name": "third_party_title", "value": "Licenser och meddelanden från tredje part"},
+    {"name": "third_party_hint", "value": "Ursprungliga tredjepartslicenser och meddelanden som medföljer appen, inklusive meddelanden för körning och bygge. Kan läsas utan nätanslutning."},
+    {"name": "third_party_count", "value": "%d meddelandefiler"},
+    {"name": "third_party_unavailable", "value": "Det gick inte att läsa licenser eller meddelanden. Försök igen."},
+    {"name": "third_party_empty", "value": "Inga matchande filer"},
+    {"name": "third_party_page", "value": "Sida %d / %d"},
+    {"name": "third_party_back", "value": "Tillbaka till fillistan"},
+    {"name": "previous_page", "value": "Föregående sida"},
+    {"name": "next_page", "value": "Nästa sida"}
+]
 }

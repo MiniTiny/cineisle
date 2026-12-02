@@ -36,7 +36,7 @@ test('all605 Hebrew UI strings are complete with independent formatting and newl
   const he = read('entry/src/main/resources/he_IL/element/string.json');
   const base = read('entry/src/main/resources/base/element/string.json');
   const en = new Map(read('entry/src/main/resources/en_US/element/string.json').map(r => [r.name, r.value]));
-  assert.equal(he.length, 609); assert.equal(new Set(he.map(r => r.name)).size, 609);
+  assert.equal(he.length, 619); assert.equal(new Set(he.map(r => r.name)).size, 619);
   assert.deepEqual(he.map(r => r.name).sort(), base.map(r => r.name).sort());
   for (const r of he) {
     const source = en.get(r.name); assert.ok(r.value.trim(), r.name);

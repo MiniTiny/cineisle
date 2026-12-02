@@ -9,6 +9,7 @@
     "pages/Actor",
     "pages/Settings",
     "pages/Accounts",
-    "pages/CaptionSettings"
+    "pages/CaptionSettings",
+    "pages/About"
   ]
 }

@@ -78,7 +78,7 @@ test('all delivered packs declare the audio choices and three saved-option argum
  for (const pack of packs) {
   const rows = JSON.parse(fs.readFileSync(path.join(root, pack, 'element/string.json'))).string;
   const labels = Object.fromEntries(rows.map(r => [r.name, r.value]));
-  assert.equal(rows.length, 609); assert.equal(new Set(rows.map(r => r.name)).size, 609);
+  assert.equal(rows.length, 619); assert.equal(new Set(rows.map(r => r.name)).size, 619);
   assert.ok(labels.mpv_audio_label.trim(), pack); assert.equal(labels.mpv_audio_ohaudio, 'OHAudio', pack); assert.equal(labels.mpv_audio_opensles, 'OpenSL ES', pack);
   assert.equal(labels.mpv_audio_fixed, undefined); assert.deepEqual(labels.mpv_options_current.match(/%s/g), ['%s', '%s', '%s']);
  }
