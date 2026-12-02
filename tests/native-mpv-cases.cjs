@@ -141,13 +141,27 @@ if (mode.startsWith('api-')) {
     assert.equal(n.inspect().options.cache, 'yes'); assert.equal(n.inspect().options['cache-pause-initial'], 'yes');
     assert.equal((await n.snapshot(handle)).hardwareDecoder, 'no');
   }));
-  for (const hardwareDecoder of ['no', 'ohcodec', 'ohcodec-copy']) for (const videoOutput of ['gpu', 'gpu-next']) {
-    test(`native allowed backend ${hardwareDecoder}/${videoOutput}`, async () => {
-      const handle = await n.create({ ...request(), hardwareDecoder, videoOutput, fontConfiguration: '/fixture/fonts.conf' });
-      try { assert.equal(n.inspect().options.hwdec, hardwareDecoder); assert.equal(n.inspect().options.vo, videoOutput); assert.equal(n.inspect().options['sub-fonts-config'], '/fixture/fonts.conf'); }
+  for (const hardwareDecoder of ['no', 'ohcodec', 'ohcodec-copy']) for (const videoOutput of ['gpu', 'gpu-next']) for (const audioOutput of ['ohaudio', 'opensles']) {
+    test(`native allowed backend ${hardwareDecoder}/${videoOutput}${audioOutput === 'ohaudio' ? '' : '/opensles'}`, async () => {
+      const handle = await n.create({ ...request(), api: audioOutput === 'opensles' ? 20 : 15, hardwareDecoder, videoOutput, audioOutput, fontConfiguration: '/fixture/fonts.conf' });
+      try { assert.equal(n.inspect().options.hwdec, hardwareDecoder); assert.equal(n.inspect().options.vo, videoOutput); assert.equal(n.inspect().options.ao, audioOutput); assert.equal(n.inspect().options['sub-fonts-config'], '/fixture/fonts.conf'); }
       finally { await n.release(handle); }
     });
   }
+  for (const api of [15, 19, 20, 21]) test('native OpenSL ES independently requires API20 focus at ' + api, async () => {
+    const created = n.inspect().created;
+    if (api < 20) {
+      assert.throws(() => n.create({ ...request(), api, audioOutput: 'opensles' }), { message: 'mpv_argument_invalid' });
+      assert.equal(n.inspect().created, created);
+    } else {
+      const handle = await n.create({ ...request(), api, audioOutput: 'opensles' });
+      assert.equal(n.inspect().options.ao, 'opensles'); await n.release(handle);
+    }
+  });
+  for (const audioOutput of ['', 'audiotrack', 'null', 'opensles,ohaudio', null, false, 7, '中'.repeat(64)]) test('native audio output rejected before engine allocation: ' + audioOutput, () => {
+    const created = n.inspect().created;
+    assert.throws(() => n.create({ ...request(), audioOutput }), { message: 'mpv_argument_invalid' }); assert.equal(n.inspect().created, created);
+  });
   for (const [field, maximum] of [['source', 16384], ['fontConfiguration', 4096], ['surface', 24]]) for (const delta of [-1, 0, 1]) {
     test(`native create ${field} byte boundary ${maximum + delta}`, async () => {
       const size = maximum + delta;

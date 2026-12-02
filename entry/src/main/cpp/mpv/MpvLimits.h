@@ -5,6 +5,7 @@
 // own guards in MpvLimits.ts; both layers retain independent input validation.
 namespace cineisle::mpv_limits {
 inline constexpr int kMinPlatformApi = 15;
+inline constexpr int kMinOpenSlesFocusApi = 20;
 inline constexpr int kMaxApiArgument = 1000;
 inline constexpr unsigned kClientApiMajor = 2;
 inline constexpr unsigned kMinClientApiMinor = 5;

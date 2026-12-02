@@ -37,7 +37,7 @@ test('all605 Korean resources are authored with complete keys and valid format c
   const ko = read('entry/src/main/resources/ko_KR/element/string.json');
   const base = read('entry/src/main/resources/base/element/string.json');
   const en = new Map(read('entry/src/main/resources/en_US/element/string.json').map(r => [r.name, r.value]));
-  assert.equal(ko.length, 606); assert.equal(new Set(ko.map(r => r.name)).size, 606);
+  assert.equal(ko.length, 609); assert.equal(new Set(ko.map(r => r.name)).size, 609);
   assert.deepEqual(ko.map(r => r.name).sort(), base.map(r => r.name).sort());
   const technical = /\b(?:Jellyfin|CineIsle|HarmonyOS|OpenHarmony|Intro Skipper|Quick Connect|Jellyscrub|SRT|ASS|SSA|BIF|HTTP|HTTPS|API|AMOLED|PINs?|MB|MiB|Wi-Fi|PiP|MPV)\b/g;
   const tokens = s => (s.match(technical) || []).map(s => s === 'PINs' ? 'PIN' : s).sort();
@@ -46,7 +46,7 @@ test('all605 Korean resources are authored with complete keys and valid format c
     assert.deepEqual(r.value.match(/%(?:\d+\$)?[dsf%]/g), source.match(/%(?:\d+\$)?[dsf%]/g), r.name);
     assert.equal(r.value.split('\n').length, source.split('\n').length, r.name);
     assert.deepEqual(tokens(r.value), tokens(source), r.name);
-    if (!['version', 'subtitle_chip'].includes(r.name)) { assert.match(r.value, /[가-힣]/, r.name); assert.notEqual(r.value, source, r.name); }
+    if (!['mpv_audio_ohaudio', 'mpv_audio_opensles', 'version', 'subtitle_chip'].includes(r.name)) { assert.match(r.value, /[가-힣]/, r.name); assert.notEqual(r.value, source, r.name); }
   }
   assert.deepEqual(read('AppScope/resources/ko_KR/element/string.json'), [{ name: 'app_name', value: 'CineIsle' }]);
 });

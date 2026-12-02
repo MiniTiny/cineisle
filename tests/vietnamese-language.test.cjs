@@ -22,7 +22,7 @@ tests.push(['Vietnamese resource pack covers all keys and preserves parameter co
     assert.equal(value.split('\n').length, source.split('\n').length, name);
     if (value === source) shared.push(name);
   }
-  assert.deepEqual(shared.sort(), ['detail_video', 'media_video', 'subtitle_chip', 'version']);
+  assert.deepEqual(shared.sort(), ['detail_video', 'media_video', 'mpv_audio_ohaudio', 'mpv_audio_opensles', 'subtitle_chip', 'version']);
   assert.deepEqual(read('AppScope/resources/vi_VN/element/string.json'), [
     { name: 'app_name', value: 'CineIsle' },
   ]);

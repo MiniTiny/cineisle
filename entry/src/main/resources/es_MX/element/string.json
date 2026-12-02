@@ -2350,15 +2350,27 @@
     },
     {
       "name": "mpv_options_hint",
-      "value": "Se guardan para la aplicación y se aplican al siguiente video. Si el hardware no está disponible, se puede usar software; el reproductor muestra los sistemas utilizados realmente."
+      "value": "Se guardan para la aplicación y se aplican al siguiente video. Si el hardware no está disponible, se puede usar software; el reproductor muestra los sistemas utilizados realmente. El enfoque de audio de OpenSL ES requiere API 20 o posterior; elige OHAudio en versiones anteriores."
     },
     {
-      "name": "mpv_audio_fixed",
-      "value": "La salida de audio utiliza el sistema de audio OpenHarmony."
+      "name": "mpv_audio_label",
+      "value": "Salida de audio"
+    },
+    {
+      "name": "mpv_audio_ohaudio",
+      "value": "OHAudio"
+    },
+    {
+      "name": "mpv_audio_opensles",
+      "value": "OpenSL ES"
+    },
+    {
+      "name": "mpv_audio_output_unsupported",
+      "value": "La salida de audio de MPV seleccionada no está disponible en esta versión del sistema. Elige OHAudio en la configuración."
     },
     {
       "name": "mpv_options_current",
-      "value": "Guardado: decodificación %s · video %s"
+      "value": "Guardado: decodificación %s · video %s · %s"
     },
     {
       "name": "mpv_options_unknown",

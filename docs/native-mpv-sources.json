@@ -21,6 +21,7 @@
     "lua",
     "memrchr",
     "ohos",
+    "opensles",
     "posix",
     "posix-shm",
     "ppoll",
@@ -344,6 +345,11 @@
       "component": "mpv",
       "path": "native/mpv/color-glyphs.patch",
       "sha256": "f2af2e2a9cb0aae07a59729a4968c8d2c22813524b69e3654507f6814c152ec8"
+    },
+    {
+      "component": "mpv",
+      "path": "native/mpv/opensles-ohos.patch",
+      "sha256": "a2d85a95d86e42eda35fb1c7f9dcbac2b0fa382b0591ac4616f43731cb181d1b"
     }
   ],
   "rust": {
@@ -752,7 +758,10 @@
     "native_image/native_image.h": "948099d563db6d663e59a37556ad7a1a33436ba77a62c4e65814224dbed1fc6d",
     "native_buffer/native_buffer.h": "a48479e0e3e10d629e5819ff6843d0945bfa7780df46483fb79920294e525292",
     "native_window/external_window.h": "9a88d967d26ba641ace0fe41239d455ab0e21d1cf45301a202d3ff1c465b4840",
-    "multimedia/player_framework/native_avcodec_videodecoder.h": "55081d3aee5605ec7421a4ec373d6e63522e6083df6723cfd34b07538bc68c73"
+    "multimedia/player_framework/native_avcodec_videodecoder.h": "55081d3aee5605ec7421a4ec373d6e63522e6083df6723cfd34b07538bc68c73",
+    "SLES/OpenSLES.h": "1201ad179f47c3f60b11a05a3ba78ee48cde449ed825e0f79fd3dd6db80e61b5",
+    "SLES/OpenSLES_Platform.h": "ce213153f5782bc929aca6aaeed246c7ba96d451114c14d3bad9358957cd368a",
+    "SLES/OpenSLES_OpenHarmony.h": "c2e5b0ff39cdbb147dcc0a5c1a83335df08f9bc9b43b8f15b9edf688b72964df"
   },
   "ohosImports": [
     {
@@ -1342,6 +1351,32 @@
       "header": "multimedia/player_framework/native_avcodec_videodecoder.h",
       "line": 233,
       "introduced": 9
+    }
+  ],
+  "openSlesImports": [
+    {
+      "name": "slCreateEngine",
+      "header": "SLES/OpenSLES.h",
+      "line": 2752,
+      "introduced": 8
+    },
+    {
+      "name": "SL_IID_ENGINE",
+      "header": "SLES/OpenSLES.h",
+      "line": 2547,
+      "introduced": 8
+    },
+    {
+      "name": "SL_IID_PLAY",
+      "header": "SLES/OpenSLES.h",
+      "line": 924,
+      "introduced": 8
+    },
+    {
+      "name": "SL_IID_OH_BUFFERQUEUE",
+      "header": "SLES/OpenSLES_OpenHarmony.h",
+      "line": 30,
+      "introduced": 8
     }
   ]
 }

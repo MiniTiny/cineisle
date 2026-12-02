@@ -30,7 +30,7 @@ import { EngineChoice, engineChoiceCaption } from '../utils/EngineChoice';
 import { EnginePreferences } from '../service/EnginePreferences';
 import { PlaybackEngines } from '../service/PlaybackEngines';
 import { MpvPreferences } from '../service/MpvPreferences';
-import { MpvHardware, MpvVideo, MPV_HARDWARE_MODES, MPV_VIDEO_OUTPUTS, defaultMpvOptions, mpvHardwareCaption } from '../utils/MpvOptions';
+import { MpvHardware, MpvVideo, MpvAudio, MPV_HARDWARE_MODES, MPV_VIDEO_OUTPUTS, MPV_AUDIO_OUTPUTS, defaultMpvOptions, mpvHardwareCaption, mpvAudioCaption } from '../utils/MpvOptions';
 @Entry
 @Component
 struct Settings {
@@ -64,6 +64,8 @@ struct Settings {
   private engineRevision: number = 0;
   @State mpvHardware: MpvHardware = defaultMpvOptions().hwdec;
   @State mpvVideo: MpvVideo = defaultMpvOptions().vo;
+  @State mpvAudio: MpvAudio = defaultMpvOptions().ao;
+  @State mpvSavedAudio: MpvAudio = defaultMpvOptions().ao;
   @State mpvSavedHardware: MpvHardware = defaultMpvOptions().hwdec;
   @State mpvSavedVideo: MpvVideo = defaultMpvOptions().vo;
   @State mpvOptionsKnown: boolean = false;
@@ -185,19 +187,20 @@ struct Settings {
     try {
       await MpvPreferences.load(getContext(this) as common.UIAbilityContext);
       if (this.mpvOptionsPermit(revision)) {
-        const value = MpvPreferences.requireOptions(); this.mpvHardware = value.hwdec; this.mpvVideo = value.vo;
-        this.mpvSavedHardware = value.hwdec; this.mpvSavedVideo = value.vo; this.mpvOptionsKnown = true; this.mpvOptionsMessage = '';
+        const value = MpvPreferences.requireOptions(); this.mpvHardware = value.hwdec; this.mpvVideo = value.vo; this.mpvAudio = value.ao;
+        this.mpvSavedHardware = value.hwdec; this.mpvSavedVideo = value.vo; this.mpvSavedAudio = value.ao; this.mpvOptionsKnown = true; this.mpvOptionsMessage = '';
       }
     } catch (e) { if (this.mpvOptionsPermit(revision)) { this.mpvOptionsKnown = false; this.mpvOptionsMessage = errorText(e as Error); } }
     finally { if (revision === this.mpvOptionsRevision) { this.mpvOptionsBusy = false; } }
   }
   private async saveMpvOptions(): Promise<void> {
     if (this.mpvOptionsBusy || this.engineBusy || !this.mpvOptionsPermit(this.mpvOptionsRevision)) { return; }
+    if (!PlaybackEngines.canUseMpvAudio(this.mpvAudio)) { this.mpvOptionsMessage = text('mpv_audio_output_unsupported'); return; }
     const revision = ++this.mpvOptionsRevision; this.mpvOptionsBusy = true; this.mpvOptionsMessage = '';
     try {
-      const saved = await MpvPreferences.save({ hwdec: this.mpvHardware, vo: this.mpvVideo }, () => this.mpvOptionsPermit(revision));
+      const saved = await MpvPreferences.save({ hwdec: this.mpvHardware, vo: this.mpvVideo, ao: this.mpvAudio }, () => this.mpvOptionsPermit(revision));
       if (this.mpvOptionsPermit(revision)) {
-        this.mpvSavedHardware = saved.hwdec; this.mpvSavedVideo = saved.vo; this.mpvOptionsKnown = true; this.mpvOptionsMessage = text('mpv_options_saved');
+        this.mpvSavedHardware = saved.hwdec; this.mpvSavedVideo = saved.vo; this.mpvSavedAudio = saved.ao; this.mpvOptionsKnown = true; this.mpvOptionsMessage = text('mpv_options_saved');
       }
     } catch (e) { if (this.mpvOptionsPermit(revision)) { this.mpvOptionsKnown = MpvPreferences.known(); this.mpvOptionsMessage = errorText(e as Error); } }
     finally { if (revision === this.mpvOptionsRevision) { this.mpvOptionsBusy = false; } }
@@ -444,7 +447,7 @@ struct Settings {
   private mpvSettings() {
     Column({ space: 12 }) {
       BrandHeading({ label: $r('app.string.mpv_options_title'), icon: $r('app.media.detail_play') })
-      Text(this.mpvOptionsKnown ? text('mpv_options_current', text(mpvHardwareCaption(this.mpvSavedHardware)), this.mpvSavedVideo) : text('mpv_options_unknown')).fontSize(14).fontColor(this.palette.foreground).width('100%')
+      Text(this.mpvOptionsKnown ? text('mpv_options_current', text(mpvHardwareCaption(this.mpvSavedHardware)), this.mpvSavedVideo, text(mpvAudioCaption(this.mpvSavedAudio))) : text('mpv_options_unknown')).fontSize(14).fontColor(this.palette.foreground).width('100%')
       Text($r('app.string.mpv_hardware_label')).fontSize(14).fontColor(this.palette.foreground).width('100%')
       Select(MPV_HARDWARE_MODES.map((mode: MpvHardware): SelectOption => ({ value: text(mpvHardwareCaption(mode)) })))
         .selected(MPV_HARDWARE_MODES.indexOf(this.mpvHardware)).value(text(mpvHardwareCaption(this.mpvHardware)))
@@ -456,10 +459,15 @@ struct Settings {
         .fontColor(this.palette.foreground).backgroundColor(this.amoled ? this.palette.amoledBackground : this.palette.surface).width('100%')
         .enabled(!this.mpvOptionsBusy && !this.engineBusy && !this.locked).accessibilityText($r('app.string.mpv_video_label'))
         .onSelect((index: number) => { if (Number.isInteger(index) && index >= 0 && index < MPV_VIDEO_OUTPUTS.length) { this.mpvVideo = MPV_VIDEO_OUTPUTS[index]; } })
+      Text($r('app.string.mpv_audio_label')).fontSize(14).fontColor(this.palette.foreground).width('100%')
+      Select(MPV_AUDIO_OUTPUTS.map((output: MpvAudio): SelectOption => ({ value: text(mpvAudioCaption(output)) })))
+        .selected(MPV_AUDIO_OUTPUTS.indexOf(this.mpvAudio)).value(text(mpvAudioCaption(this.mpvAudio)))
+        .fontColor(this.palette.foreground).backgroundColor(this.amoled ? this.palette.amoledBackground : this.palette.surface).width('100%')
+        .enabled(!this.mpvOptionsBusy && !this.engineBusy && !this.locked).accessibilityText($r('app.string.mpv_audio_label'))
+        .onSelect((index: number) => { if (Number.isInteger(index) && index >= 0 && index < MPV_AUDIO_OUTPUTS.length) { this.mpvAudio = MPV_AUDIO_OUTPUTS[index]; } })
       Text($r('app.string.mpv_options_hint')).fontSize(12).fontColor(this.palette.muted).width('100%')
-      Text($r('app.string.mpv_audio_fixed')).fontSize(12).fontColor(this.palette.muted).width('100%')
       BrandButton({ label: $r('app.string.mpv_options_save'), icon: $r('app.media.menu_save'),
-        available: !this.mpvOptionsBusy && !this.engineBusy && !this.locked, onSelect: () => this.saveMpvOptions() })
+        available: !this.mpvOptionsBusy && !this.engineBusy && !this.locked && PlaybackEngines.canUseMpvAudio(this.mpvAudio), onSelect: () => this.saveMpvOptions() })
       if (this.mpvOptionsBusy) { BrandState({ label: $r('app.string.loading'), loading: true }) }
       if (this.mpvOptionsMessage) { Text(this.mpvOptionsMessage).fontSize(12).fontColor(this.palette.warm).width('100%') }
     }.width('100%')

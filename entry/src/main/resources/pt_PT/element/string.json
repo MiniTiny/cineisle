@@ -2350,15 +2350,27 @@
     },
     {
       "name": "mpv_options_hint",
-      "value": "Guardado para toda a aplicação e aplicado ao próximo vídeo. Se a descodificação por hardware não estiver disponível, pode haver regresso à descodificação por software; o leitor mostra os motores efetivos."
+      "value": "Guardado para toda a aplicação e aplicado ao próximo vídeo. Se a descodificação por hardware não estiver disponível, pode haver regresso à descodificação por software; o leitor mostra os motores efetivos. O foco de áudio do OpenSL ES requer API 20 ou posterior; escolhe OHAudio em versões anteriores."
     },
     {
-      "name": "mpv_audio_fixed",
-      "value": "A saída de áudio usa o áudio do sistema OpenHarmony."
+      "name": "mpv_audio_label",
+      "value": "Saída de áudio"
+    },
+    {
+      "name": "mpv_audio_ohaudio",
+      "value": "OHAudio"
+    },
+    {
+      "name": "mpv_audio_opensles",
+      "value": "OpenSL ES"
+    },
+    {
+      "name": "mpv_audio_output_unsupported",
+      "value": "A saída de áudio do MPV selecionada não está disponível nesta versão do sistema. Escolhe OHAudio nas definições."
     },
     {
       "name": "mpv_options_current",
-      "value": "Guardado: descodificação %s · vídeo %s"
+      "value": "Guardado: descodificação %s · vídeo %s · %s"
     },
     {
       "name": "mpv_options_unknown",

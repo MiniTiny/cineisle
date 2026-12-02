@@ -2350,15 +2350,27 @@
     },
     {
       "name": "mpv_options_hint",
-      "value": "Az alkalmazás menti a beállításokat, és a következő videónál alkalmazza őket. Ha a hardveres dekódolás nem érhető el, a lejátszó szoftveres dekódolásra válthat. A ténylegesen használt módok a lejátszóban láthatók."
+      "value": "Az alkalmazás menti a beállításokat, és a következő videónál alkalmazza őket. Ha a hardveres dekódolás nem érhető el, a lejátszó szoftveres dekódolásra válthat. A ténylegesen használt módok a lejátszóban láthatók. Az OpenSL ES hangfókuszához API 20 vagy újabb szükséges; korábbi verziókon válaszd az OHAudio lehetőséget."
     },
     {
-      "name": "mpv_audio_fixed",
-      "value": "A hang az OpenHarmony rendszerhang-kimenetét használja."
+      "name": "mpv_audio_label",
+      "value": "Hangkimenet"
+    },
+    {
+      "name": "mpv_audio_ohaudio",
+      "value": "OHAudio"
+    },
+    {
+      "name": "mpv_audio_opensles",
+      "value": "OpenSL ES"
+    },
+    {
+      "name": "mpv_audio_output_unsupported",
+      "value": "A kiválasztott MPV-hangkimenet nem érhető el ebben a rendszerverzióban. Válaszd az OHAudio lehetőséget a beállításokban."
     },
     {
       "name": "mpv_options_current",
-      "value": "Mentve: dekódolás %s · videó %s"
+      "value": "Mentve: dekódolás %s · videó %s · %s"
     },
     {
       "name": "mpv_options_unknown",

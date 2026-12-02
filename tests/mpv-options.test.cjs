@@ -7,7 +7,7 @@ const { PlaybackEngines } = h.load('service/PlaybackEngines.ets');
 const { MpvPlaybackEngine } = h.load('service/MpvPlaybackEngine.ets');
 const fixture = h.preferencesPlatform, context = { filesDir: h.directory, cacheDir: h.directory };
 const filename = path.join(h.directory, 'mpv_playback_options.fixture.json');
-const normal = { hwdec: 'ohcodec', vo: 'gpu-next' }, software = { hwdec: 'no', vo: 'gpu' };
+const normal = { hwdec: 'ohcodec', vo: 'gpu-next', ao: 'ohaudio' }, software = { hwdec: 'no', vo: 'gpu', ao: 'opensles' };
 function fresh(clear = true) {
   store.context = undefined; store.store = undefined; store.loading = undefined; store.writes = Promise.resolve(); store.raw = ''; store.value = options.defaultMpvOptions(); store.ready = false; store.issue = '';
   fixture.state.instances.clear(); fixture.state.calls.length = 0; fixture.state.failOpen = fixture.state.failGet = false;
@@ -15,20 +15,38 @@ function fresh(clear = true) {
   if (clear) fs.rmSync(filename, { force: true });
 }
 const cases = [], test = (name, fn) => cases.push([name, fn]);
+test('audio admission keeps readable preferences separate from API20 eligibility', () => {
+ for (const api of [12, 15, 19, 20, 21, NaN, Infinity, 20.5]) {
+  assert.equal(options.mpvAudioSupported('ohaudio', api), true);
+  assert.equal(options.mpvAudioSupported('opensles', api), [20, 21].includes(api));
+ }
+ assert.equal(options.mpvAudioSupported('audiotrack', 26), false);
+ assert.equal(JSON.stringify(options.decodeMpvOptions(JSON.stringify(software))), JSON.stringify(software));
+});
 test('defaults map to platform hardware and gpu-next without writing or probing the native library', async () => {
   fresh(); let probes = 0; const available = MpvPlaybackEngine.available; MpvPlaybackEngine.available = async () => { probes++; return true; };
   try { await store.load(context); assert.equal(JSON.stringify(store.requireOptions()), JSON.stringify(normal)); assert.equal(probes, 0); assert.equal(fixture.state.calls.filter(c => c[0] === 'put').length, 0); }
   finally { MpvPlaybackEngine.available = available; }
 });
-for (const hwdec of ['no', 'ohcodec', 'ohcodec-copy']) for (const vo of ['gpu', 'gpu-next']) test(`durable cold round trip ${hwdec}/${vo}`, async () => {
-  fresh(); await store.load(context); await store.save({ hwdec, vo }, () => true); const raw = JSON.parse(fs.readFileSync(filename));
-  assert.deepEqual(raw, { options_v1: JSON.stringify({ hwdec, vo }) }); fresh(false); await store.load(context);
-  assert.equal(store.requireOptions().hwdec, hwdec); assert.equal(store.requireOptions().vo, vo);
+for (const hwdec of ['no', 'ohcodec', 'ohcodec-copy']) for (const vo of ['gpu', 'gpu-next']) for (const ao of ['ohaudio', 'opensles']) test(`durable cold round trip ${hwdec}/${vo}/${ao}`, async () => {
+  fresh(); await store.load(context); await store.save({ hwdec, vo, ao }, () => true); const raw = JSON.parse(fs.readFileSync(filename));
+  assert.deepEqual(raw, { options_v1: JSON.stringify({ hwdec, vo, ao }) }); fresh(false); await store.load(context);
+  assert.equal(store.requireOptions().hwdec, hwdec); assert.equal(store.requireOptions().vo, vo); assert.equal(store.requireOptions().ao, ao);
 });
 for (const raw of [false, 3, '{bad', 'null', '[]', '{"hwdec":"mediacodec","vo":"gpu"}', '{"hwdec":"no","vo":"null"}', '{"hwdec":"no","vo":"gpu","profile":"fast"}']) test('invalid stored options remain untouched until explicit repair: ' + raw, async () => {
   fresh(); fs.writeFileSync(filename, JSON.stringify({ options_v1: raw })); await assert.rejects(store.load(context), /mpv_options_invalid/);
   assert.equal(store.known(), false); assert.throws(() => store.requireOptions(), /mpv_options_invalid/); assert.deepEqual(JSON.parse(fs.readFileSync(filename)).options_v1, raw);
   await store.save(software, () => true); assert.equal(store.requireOptions().hwdec, 'no');
+});
+for (const hwdec of ['no', 'ohcodec', 'ohcodec-copy']) for (const vo of ['gpu', 'gpu-next']) test(`legacy two-field read preserves disk ${hwdec}/${vo}`, async () => {
+  fresh(); const raw = JSON.stringify({ hwdec, vo }); fs.writeFileSync(filename, JSON.stringify({ options_v1: raw }));
+  await store.load(context); assert.equal(store.requireOptions().ao, 'ohaudio'); assert.equal(store.requireOptions().hwdec, hwdec); assert.equal(store.requireOptions().vo, vo);
+  assert.equal(JSON.parse(fs.readFileSync(filename)).options_v1, raw); assert.equal(fixture.state.calls.filter(c => c[0] === 'put').length, 0);
+  await store.save({ hwdec, vo, ao: 'opensles' }, () => true); fresh(false); await store.load(context); assert.equal(store.requireOptions().ao, 'opensles');
+});
+for (const ao of ['', 'audiotrack', 'null', false, null, 'opensles,ohaudio']) test('invalid audio output cannot be persisted: ' + ao, async () => {
+  fresh(); await store.load(context); await assert.rejects(store.save({ hwdec: 'no', vo: 'gpu', ao }, () => true), /mpv_options_invalid/);
+  assert.equal(store.requireOptions().ao, 'ohaudio'); assert.equal(fixture.state.calls.filter(c => c[0] === 'put').length, 0);
 });
 test('unreadable options recover on a later read without writing defaults', async () => {
   fresh(); fixture.state.failGet = true; await assert.rejects(store.load(context), /mpv_options_load_failed/); fixture.state.failGet = false;
@@ -51,7 +69,7 @@ test('failed rollback blocks MPV options until explicit repair but default AVPla
 });
 test('serialized saves retain each invocation result and snapshot caller data at invocation', async () => {
   fresh(); await store.load(context); const gate = h.deferred(); fixture.state.flushWait = gate.promise;
-  const requested = { hwdec: 'no', vo: 'gpu' }; const first = store.save(requested, () => true); const second = store.save(normal, () => true); requested.hwdec = 'ohcodec-copy';
+  const requested = { hwdec: 'no', vo: 'gpu', ao: 'opensles' }; const first = store.save(requested, () => true); const second = store.save(normal, () => true); requested.hwdec = 'ohcodec-copy';
   await h.settle(); gate.resolve(); assert.equal((await first).hwdec, 'no'); assert.equal((await second).hwdec, 'ohcodec'); fixture.state.flushWait = undefined;
   const snapshot = store.snapshot(); snapshot.hwdec = 'no'; assert.equal(store.requireOptions().hwdec, 'ohcodec');
 });
@@ -69,6 +87,18 @@ test('corrupt MPV options are a visible configuration failure rather than an eng
   fresh(); fs.writeFileSync(filename, JSON.stringify({ options_v1: false })); const available = MpvPlaybackEngine.available; MpvPlaybackEngine.available = async () => true;
   try { await assert.rejects(PlaybackEngines.create('mpv', context), /mpv_options_invalid/); assert.equal(store.known(), false); }
   finally { MpvPlaybackEngine.available = available; }
+});
+test('factory and actual Player preserve an unsupported audio error without switching engine', async () => {
+  fresh(); await store.load(context); await store.save(software, () => true);
+  const { EnginePreferences } = h.load('service/EnginePreferences.ets'); await EnginePreferences.load(context); await EnginePreferences.save('mpv', () => true);
+  const available = MpvPlaybackEngine.available, create = MpvPlaybackEngine.create;
+  MpvPlaybackEngine.available = async () => true; MpvPlaybackEngine.create = async () => { throw Error('mpv_audio_output_unsupported'); };
+  h.setRoute(h.route()); const p = new h.Player(); p.aboutToAppear();
+  try {
+    await assert.rejects(PlaybackEngines.create('mpv', context), /mpv_audio_output_unsupported/);
+    await p.controller.open(p.route, 'surface'); await h.settle(); assert.equal(p.state, 'error'); assert.equal(p.message, 'mpv_audio_output_unsupported'); assert.equal(h.nativePlayers.length, 0);
+    assert.equal(store.requireOptions().ao, 'opensles');
+  } finally { p.aboutToDisappear(); MpvPlaybackEngine.available = available; MpvPlaybackEngine.create = create; }
 });
 test('actual Player preserves a corrupt MPV configuration error without opening another engine', async () => {
   fresh(); fs.writeFileSync(filename, JSON.stringify({ options_v1: false }));

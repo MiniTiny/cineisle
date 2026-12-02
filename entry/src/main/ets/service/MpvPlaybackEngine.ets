@@ -8,7 +8,7 @@ import { MpvAudioFocus } from './MpvAudioFocus';
 import { SubtitleContent } from '../utils/InlineSubtitle';
 import { mpvTextSubtitle } from '../utils/MpvTextSubtitle';
 import { AssFonts } from './AssFonts';
-import { MpvOptions, defaultMpvOptions, copyMpvOptions, validMpvOptions } from '../utils/MpvOptions';
+import { MpvOptions, defaultMpvOptions, copyMpvOptions, validMpvOptions, mpvAudioSupported } from '../utils/MpvOptions';
 import { MpvBridgeLimits } from '../utils/MpvLimits';
 
 // The shim is safe to import on API12; the optional library is loaded only inside capability/create.
@@ -54,7 +54,7 @@ export class MpvPlaybackEngine implements PlaybackEngine {
   private descriptor: media.AVFileDescriptor | undefined;
   private surface: string | undefined;
   private renderer: audio.AudioRendererInfo | undefined;
-  private focus: MpvAudioFocus = new MpvAudioFocus(() => this.interrupted());
+  private focus: MpvAudioFocus;
   private value: native.MpvState = { loaded: false, rendered: false, paused: true, ended: false, seeking: false,
     error: 0, duration: 0, position: 0, width: 0, height: 0, speed: 1, volume: 1, seekRevision: 0, seekDone: 0, tracks: [],
     subtitleText: '', subtitleAss: '', subtitleStart: -1, subtitleEnd: -1, subtitleEvents: '', subtitleFontSize: MpvPlaybackEngine.initialSubtitleFontSize, subtitleOverflow: false, surfaceWidth: 0, surfaceHeight: 0,
@@ -64,11 +64,16 @@ export class MpvPlaybackEngine implements PlaybackEngine {
     if (deviceInfo.sdkApiVersion < MpvBridgeLimits.minPlatformApi) { return false; }
     return (await native.capability(deviceInfo.sdkApiVersion)).supported;
   }
-  private constructor(fontConfiguration: string, options: MpvOptions) { this.fontConfiguration = fontConfiguration; this.options = copyMpvOptions(options); }
+  private constructor(fontConfiguration: string, options: MpvOptions) {
+    this.fontConfiguration = fontConfiguration; this.options = copyMpvOptions(options);
+    this.focus = new MpvAudioFocus(() => this.interrupted(), this.options.ao === 'opensles' ?
+      (hint): void => this.audioInterrupted(hint, true, false) : undefined);
+  }
   static async create(cacheDirectory: string, options: MpvOptions = defaultMpvOptions()): Promise<PlaybackEngine> {
     if (!await MpvPlaybackEngine.available()) { throw new Error('mpv_unavailable'); }
     if (!cacheDirectory || !cacheDirectory.startsWith('/')) { throw new Error('mpv_font_unavailable'); }
     if (!validMpvOptions(options)) { throw new Error('mpv_options_invalid'); }
+    if (!mpvAudioSupported(options.ao, deviceInfo.sdkApiVersion)) { throw new Error('mpv_audio_output_unsupported'); }
     return new MpvPlaybackEngine(AssFonts.prepare(cacheDirectory).configuration, options);
   }
   get backend(): PlaybackBackendInfo | undefined {
@@ -119,7 +124,7 @@ export class MpvPlaybackEngine implements PlaybackEngine {
     this.timeout = setTimeout(() => { this.fail(); }, MpvPlaybackEngine.startupTimeoutMs);
     try {
       const handle = await native.create({ api: deviceInfo.sdkApiVersion, source: this.source, surface: this.surface!, fontConfiguration: this.fontConfiguration,
-          hardwareDecoder: this.options.hwdec, videoOutput: this.options.vo, subtitleVisible: this.wantedSubtitle });
+          hardwareDecoder: this.options.hwdec, videoOutput: this.options.vo, audioOutput: this.options.ao, subtitleVisible: this.wantedSubtitle });
       if (this.released || this.failed) { await native.release(handle); return; }
       this.handle = handle; this.timer = setInterval(() => { this.refresh(); }, MpvPlaybackEngine.snapshotIntervalMs);
       await this.refresh(); await pending;
@@ -230,23 +235,26 @@ export class MpvPlaybackEngine implements PlaybackEngine {
         ['pause', 'stop', 'resume'].includes(event.hint) && typeof event.forced === 'boolean' &&
         (event.hint !== 'resume' || !event.forced));
   }
-  private rendererInterrupted(event: native.MpvAudioInterruption): void {
+  private rendererInterrupted(event: native.MpvAudioInterruption): void { this.audioInterrupted(event.hint, event.forced, true); }
+  private audioInterrupted(hint: string, forced: boolean, handled: boolean): void {
     if (this.released || this.failed) { return; }
-    if (event.hint === 'resume') {
+    if (hint === 'resume') {
       if (!this.transientPause || this.resumeNotified) { return; }
       this.resumeNotified = true;
       this.events?.interrupt({ eventType: audio.InterruptType.INTERRUPT_TYPE_END,
         forceType: audio.InterruptForceType.INTERRUPT_SHARE, hintType: audio.InterruptHint.INTERRUPT_HINT_RESUME, handled: true });
       return;
     }
-    if (event.hint === 'stop' || (!this.transientPause && this.phase !== 'playing')) {
+    if (hint === 'stop' || (handled && !this.transientPause && this.phase !== 'playing')) {
       this.interrupted(true); return;
     }
     if (this.wantedPause && !this.transientPause) { return; }
+    if (!handled && this.transientPause) { return; }
     ++this.intentRevision; this.wantedPause = true; this.transientPause = true; this.resumeNotified = false;
     this.change('paused');
+    if (!handled) { this.dispatch('pause', 1); }
     this.events?.interrupt({ eventType: audio.InterruptType.INTERRUPT_TYPE_BEGIN,
-      forceType: event.forced ? audio.InterruptForceType.INTERRUPT_FORCE : audio.InterruptForceType.INTERRUPT_SHARE,
+      forceType: forced ? audio.InterruptForceType.INTERRUPT_FORCE : audio.InterruptForceType.INTERRUPT_SHARE,
       hintType: audio.InterruptHint.INTERRUPT_HINT_PAUSE, handled: true });
   }
   private interrupted(handled: boolean = false): void {

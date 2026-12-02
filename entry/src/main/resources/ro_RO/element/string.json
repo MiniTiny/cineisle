@@ -2350,15 +2350,27 @@
     },
     {
       "name": "mpv_options_hint",
-      "value": "Setările sunt salvate pentru aplicație și se aplică la următorul fișier video. Dacă decodarea hardware nu este disponibilă, playerul poate folosi decodarea software. Playerul afișează componentele folosite efectiv."
+      "value": "Setările sunt salvate pentru aplicație și se aplică la următorul fișier video. Dacă decodarea hardware nu este disponibilă, playerul poate folosi decodarea software. Playerul afișează componentele folosite efectiv. Gestionarea priorității audio OpenSL ES necesită API 20 sau o versiune ulterioară; alege OHAudio în versiunile mai vechi."
     },
     {
-      "name": "mpv_audio_fixed",
-      "value": "Ieșirea audio folosește sistemul audio OpenHarmony."
+      "name": "mpv_audio_label",
+      "value": "Ieșire audio"
+    },
+    {
+      "name": "mpv_audio_ohaudio",
+      "value": "OHAudio"
+    },
+    {
+      "name": "mpv_audio_opensles",
+      "value": "OpenSL ES"
+    },
+    {
+      "name": "mpv_audio_output_unsupported",
+      "value": "Ieșirea audio MPV selectată nu este disponibilă în această versiune a sistemului. Alege OHAudio în setări."
     },
     {
       "name": "mpv_options_current",
-      "value": "Salvat: decodare %s · video %s"
+      "value": "Salvat: decodare %s · video %s · %s"
     },
     {
       "name": "mpv_options_unknown",

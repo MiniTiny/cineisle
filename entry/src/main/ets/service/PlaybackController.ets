@@ -305,7 +305,7 @@ export class PlaybackController {
     } catch (e) {
       const code = (e as Error).message;
         this.fail(generation, ['engine_load_failed', 'engine_invalid', 'engine_restore_failed', 'engine_mpv_unavailable',
-          'mpv_options_load_failed', 'mpv_options_invalid', 'mpv_options_restore_failed'].includes(code) ? code : 'play_error');
+          'mpv_options_load_failed', 'mpv_options_invalid', 'mpv_options_restore_failed', 'mpv_audio_output_unsupported'].includes(code) ? code : 'play_error');
     }
   }
 

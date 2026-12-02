@@ -2350,15 +2350,27 @@
     },
     {
       "name": "mpv_options_hint",
-      "value": "Ukládá se pro celou aplikaci a použije se pro další video. Nedostupné hardwarové dekódování může přejít na softwarové; přehrávač zobrazuje skutečné backendy."
+      "value": "Ukládá se pro celou aplikaci a použije se pro další video. Nedostupné hardwarové dekódování může přejít na softwarové; přehrávač zobrazuje skutečné backendy. Zvukový fokus OpenSL ES vyžaduje API 20 nebo novější; ve starších verzích zvolte OHAudio."
     },
     {
-      "name": "mpv_audio_fixed",
-      "value": "Zvukový výstup používá systémový zvuk OpenHarmony."
+      "name": "mpv_audio_label",
+      "value": "Zvukový výstup"
+    },
+    {
+      "name": "mpv_audio_ohaudio",
+      "value": "OHAudio"
+    },
+    {
+      "name": "mpv_audio_opensles",
+      "value": "OpenSL ES"
+    },
+    {
+      "name": "mpv_audio_output_unsupported",
+      "value": "Vybraný zvukový výstup MPV není v této verzi systému dostupný. V nastavení zvolte OHAudio."
     },
     {
       "name": "mpv_options_current",
-      "value": "Uloženo: dekódování %s · video %s"
+      "value": "Uloženo: dekódování %s · video %s · %s"
     },
     {
       "name": "mpv_options_unknown",
