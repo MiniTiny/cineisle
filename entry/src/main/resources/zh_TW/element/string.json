@@ -2177,6 +2177,16 @@
     {"name": "mpv_options_restore_failed", "value": "MPV 設定回復失敗，請重新選擇並儲存後再播放"},
     {"name": "mpv_options_cancelled", "value": "本次 MPV 設定儲存已取消"},
     {"name": "mpv_backend_actual", "value": "實際解碼：%s · 影像：%s · 音訊：%s"},
-    {"name": "mpv_backend_unknown", "value": "尚未回報"}
-  ]
+    {"name": "mpv_backend_unknown", "value": "尚未回報"},
+    {"name": "about_title", "value": "關於映嶼"},
+    {"name": "third_party_title", "value": "第三方授權與通知"},
+    {"name": "third_party_hint", "value": "隨安裝套件提供的第三方授權原文與通知，包含執行與建置相關通知。無需連線即可閱讀。"},
+    {"name": "third_party_count", "value": "%d 個通知檔案"},
+    {"name": "third_party_unavailable", "value": "無法讀取授權或通知，請重試。"},
+    {"name": "third_party_empty", "value": "沒有相符的檔案"},
+    {"name": "third_party_page", "value": "第 %d / %d 頁"},
+    {"name": "third_party_back", "value": "返回檔案清單"},
+    {"name": "previous_page", "value": "上一頁"},
+    {"name": "next_page", "value": "下一頁"}
+]
 }

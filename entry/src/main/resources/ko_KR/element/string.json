@@ -2411,6 +2411,16 @@
     {
       "name": "mpv_backend_unknown",
       "value": "아직 정보가 없습니다"
-    }
-  ]
+    },
+    {"name": "about_title", "value": "CineIsle 정보"},
+    {"name": "third_party_title", "value": "타사 라이선스 및 고지"},
+    {"name": "third_party_hint", "value": "실행 및 빌드 관련 고지를 포함하여 앱과 함께 제공되는 타사 라이선스 및 고지의 원문입니다. 오프라인으로 읽을 수 있습니다."},
+    {"name": "third_party_count", "value": "고지 파일 %d개"},
+    {"name": "third_party_unavailable", "value": "라이선스 또는 고지를 읽을 수 없습니다. 다시 시도하세요."},
+    {"name": "third_party_empty", "value": "일치하는 파일이 없습니다"},
+    {"name": "third_party_page", "value": "%d / %d 페이지"},
+    {"name": "third_party_back", "value": "파일 목록으로 돌아가기"},
+    {"name": "previous_page", "value": "이전 페이지"},
+    {"name": "next_page", "value": "다음 페이지"}
+]
 }

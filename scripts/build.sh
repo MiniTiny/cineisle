@@ -16,4 +16,5 @@ python3 "$PROJECT_DIR/scripts/generate-icons.py" --check
 python3 "$PROJECT_DIR/scripts/generate-subtitle-image.py" --check
 python3 "$PROJECT_DIR/scripts/prepare-native-ass.py"
 python3 "$PROJECT_DIR/scripts/prepare-native-mpv.py"
+python3 "$PROJECT_DIR/scripts/prepare-third-party-notices.py"
 exec "$DEVECO_CONTENTS/tools/hvigor/bin/hvigorw" --mode module -p product=default -p module=entry@default -p buildMode=debug assembleHap --no-daemon "$@"

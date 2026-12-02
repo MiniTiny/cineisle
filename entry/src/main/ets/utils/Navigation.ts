@@ -10,6 +10,7 @@ export class AppRoutes {
   static readonly settings: string = 'pages/Settings';
   static readonly accounts: string = 'pages/Accounts';
   static readonly captionSettings: string = 'pages/CaptionSettings';
+  static readonly about: string = 'pages/About';
 }
 
 export enum MainTab { Discover = 0, Home = 1, Library = 2, Actors = 3, More = 4 }
