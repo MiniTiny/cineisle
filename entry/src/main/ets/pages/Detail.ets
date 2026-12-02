@@ -231,7 +231,7 @@ struct Detail {
             Column({ space: 8 }) {
               if (this.selectingEpisodes) {
                 Row({ space: 8 }) {
-                  Checkbox().select(this.selectedEpisodes.includes(child.Id)).selectedColor(this.palette.action).mark({ strokeColor: this.palette.indicator }).enabled(!this.busy && !this.deleted && child.CanDownload === true).onChange((value: boolean) => { if (value && !this.selectedEpisodes.includes(child.Id)) { this.selectedEpisodes = [...this.selectedEpisodes, child.Id]; } else if (!value) { this.selectedEpisodes = this.selectedEpisodes.filter((id: string) => id !== child.Id); } })
+                  Checkbox().select(this.selectedEpisodes.includes(child.Id)).selectedColor(this.palette.action).enabled(!this.busy && !this.deleted && child.CanDownload === true).onChange((value: boolean) => { if (value && !this.selectedEpisodes.includes(child.Id)) { this.selectedEpisodes = [...this.selectedEpisodes, child.Id]; } else if (!value) { this.selectedEpisodes = this.selectedEpisodes.filter((id: string) => id !== child.Id); } })
                     Text(episodeTitle(child, text)).fontSize(14).fontColor(this.palette.foreground).layoutWeight(1)
                 }.width('100%')
               }
@@ -245,7 +245,6 @@ struct Detail {
     }
   }
   build() {
-    WithTheme({ colorMode: this.palette.light ? ThemeColorMode.LIGHT : ThemeColorMode.DARK }) {
     Column() {
       if (this.locked) { PinGate() }
       else {
@@ -332,6 +331,5 @@ struct Detail {
     }.width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
       }
     }.width('100%').height('100%').onAreaChange((_old: Area, area: Area) => { this.viewportWidth = Number.parseFloat(String(area.width)); this.viewportHeight = Number.parseFloat(String(area.height)); })
-    }
   }
 }

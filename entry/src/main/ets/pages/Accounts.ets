@@ -194,7 +194,7 @@ struct Accounts {
     ForEach(this.accounts, (account: AccountSummary) => {
       Column({ space: 12 }) {
         Row({ space: 12 }) {
-          Row() { Image($r('app.media.nav_user_active')).colorFilter(this.palette.filter(this.palette.dynamic || this.palette.light ? this.palette.accent : undefined)).width(22).height(22).accessibilityLevel('no') }
+          Row() { Image($r('app.media.nav_user_active')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(22).height(22).accessibilityLevel('no') }
             .width(36).height(36).justifyContent(FlexAlign.Center).flexShrink(0).backgroundColor(this.palette.selected).borderRadius(12)
           Column({ space: 4 }) {
             Text(account.userName || $r('app.string.account_unnamed')).fontColor(this.palette.foreground).fontSize(18).fontWeight(FontWeight.Medium).width('100%')
@@ -202,7 +202,7 @@ struct Accounts {
           }.layoutWeight(1)
         }.width('100%')
         if (account.active) {
-          Row({ space: 6 }) { Image($r('app.media.nav_check_active')).colorFilter(this.palette.filter(this.palette.dynamic || this.palette.light ? this.palette.accent : undefined)).width(16).height(16).accessibilityLevel('no'); Text($r('app.string.active_account')).fontColor(this.palette.accent).fontSize(12) }.width('100%')
+          Row({ space: 6 }) { Image($r('app.media.nav_check_active')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(16).height(16).accessibilityLevel('no'); Text($r('app.string.active_account')).fontColor(this.palette.accent).fontSize(12) }.width('100%')
         }
         Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
           Column() { BrandButton({ label: $r('app.string.switch_account'), icon: $r('app.media.menu_login'), primary: true, available: !this.busy && !account.active, onSelect: () => this.select(account) }) }
@@ -221,7 +221,7 @@ struct Accounts {
     ForEach(this.servers, (server: ServerProfile) => {
       Column({ space: 12 }) {
         Row({ space: 12 }) {
-          Row() { Image($r('app.media.menu_server')).colorFilter(this.palette.filter(this.palette.dynamic || this.palette.light ? this.palette.accent : undefined)).width(22).height(22).accessibilityLevel('no') }
+          Row() { Image($r('app.media.menu_server')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(22).height(22).accessibilityLevel('no') }
             .width(36).height(36).justifyContent(FlexAlign.Center).flexShrink(0).backgroundColor(this.palette.selected).borderRadius(12)
           Text(server.name || server.preferred).fontColor(this.palette.foreground).fontSize(16).fontWeight(FontWeight.Medium).layoutWeight(1)
         }.width('100%')
@@ -237,7 +237,6 @@ struct Accounts {
   }
 
   build() {
-    WithTheme({ colorMode: this.palette.light ? ThemeColorMode.LIGHT : ThemeColorMode.DARK }) {
     Column() {
       if (this.locked) { PinGate() }
       else {
@@ -274,6 +273,5 @@ struct Accounts {
         }.padding(20).height('100%').width('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
       }
     }.width('100%').height('100%').onAreaChange((_old: Area, area: Area) => { this.viewportWidth = Number.parseFloat(String(area.width)); this.viewportHeight = Number.parseFloat(String(area.height)); })
-    }
   }
 }

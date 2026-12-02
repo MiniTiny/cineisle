@@ -1,7 +1,7 @@
 // Explicit platform fixtures shared by playback tests. No native window/session claim.
 const assert = require('node:assert/strict');
 const state = { sessions: [], windows: [], nodes: [], calls: [], capabilities: {}, enabled: true,
-  context: { abilityInfo: { bundleName: 'com.cineisle.app', name: 'EntryAbility' }, config: {} } };
+  context: { abilityInfo: { bundleName: 'com.cineisle.app', name: 'EntryAbility' } } };
 class Session {
   constructor() { this.handlers = {}; this.metadata = []; this.states = []; this.destroyed = 0; this.activations = 0; }
   on(event, fn) { this.handlers[event] = fn; }
@@ -57,9 +57,8 @@ state.install = platform => {
     PiPControlType: { VIDEO_PLAY_PAUSE: 0, VIDEO_PREVIOUS: 1, VIDEO_NEXT: 2 }, PiPControlStatus: { PLAY: 1, PAUSE: 0 },
     PiPState: { STARTED: 2, STOPPED: 4, ABOUT_TO_RESTORE: 5, ERROR: 6 },
     async create(config) { state.calls.push(['pipCreate']); assert.ok(!(config.controlGroups?.includes(101)&&config.controlGroups?.includes(102)), 'SDK PiP groups are mutually exclusive'); if(state.failCreatePiP)throw Object.assign(Error('invalid PiP configuration'),{code:401}); if (state.createPiPWait) await state.createPiPWait; const window = new Window(config); state.windows.push(window); return window; } });
-  // The SDK supplies a context before lifecycle callbacks; an empty config keeps OS mode unknown.
-  platform.set('@ohos.app.ability.UIAbility', class { context = state.context; });
-  platform.set('@ohos.app.ability.ConfigurationConstant', { ColorMode: { COLOR_MODE_NOT_SET: -1, COLOR_MODE_DARK: 0, COLOR_MODE_LIGHT: 1 }, Direction: { DIRECTION_VERTICAL:0,DIRECTION_HORIZONTAL:1,DIRECTION_NOT_SET:-1 } });
+  platform.set('@ohos.app.ability.UIAbility', class {});
+  platform.set('@ohos.app.ability.ConfigurationConstant', { ColorMode: { COLOR_MODE_DARK: 0 }, Direction: { DIRECTION_VERTICAL:0,DIRECTION_HORIZONTAL:1,DIRECTION_NOT_SET:-1 } });
   platform.set('@ohos.window', {});
 };
 state.reset = () => {

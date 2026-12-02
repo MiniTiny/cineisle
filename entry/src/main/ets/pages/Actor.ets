@@ -132,7 +132,7 @@ struct Actor {
       if (this.overview) { Text(this.overview).fontColor(this.palette.foreground).fontSize(14).width('100%') }
       BrandHeading({ label: $r('app.string.actor_credits'), icon: $r('app.media.nav_library_active') })
       Row({ space: 8 }) {
-        Checkbox().select(this.unwatched).selectedColor(this.palette.action).mark({ strokeColor: this.palette.indicator }).onChange((v: boolean) => { this.unwatched = v; })
+        Checkbox().select(this.unwatched).selectedColor(this.palette.action).onChange((v: boolean) => { this.unwatched = v; })
         Text($r('app.string.unwatched_only')).fontColor(this.palette.foreground).layoutWeight(1)
       }.width('100%')
         BrandHeading({ label: $r('app.string.actor_tags'), icon: $r('app.media.nav_star_active') })
@@ -167,7 +167,6 @@ struct Actor {
     }.layoutWeight(1).width('100%')
   }
   build() {
-    WithTheme({ colorMode: this.palette.light ? ThemeColorMode.LIGHT : ThemeColorMode.DARK }) {
     Column() {
       if (this.locked) { PinGate() }
       else {
@@ -177,6 +176,5 @@ struct Actor {
     }.padding(16).width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
       }
     }.width('100%').height('100%').onAreaChange((_old: Area, area: Area) => { this.viewportWidth = Number.parseFloat(String(area.width)); this.viewportHeight = Number.parseFloat(String(area.height)); })
-    }
   }
 }

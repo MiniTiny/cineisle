@@ -2038,7 +2038,7 @@
     },
     {
       "name": "appearance_amoled_hint",
-      "value": "Velja samo v temnem načinu. Uporabi črno ozadje strani, kartic, vnosnih polj in sistemskih vrstic. Z izklopom obnovite temno paleto CineIsle. Nastavitev velja za celotno aplikacijo, začne veljati takoj in se ohrani po ponovnem zagonu."
+      "value": "Uporabi črno ozadje strani, kartic, vnosnih polj in sistemskih vrstic. Z izklopom obnovite temno paleto CineIsle. Nastavitev velja za celotno aplikacijo, začne veljati takoj in se ohrani po ponovnem zagonu."
     },
     {
       "name": "appearance_extra_info",
@@ -2082,7 +2082,7 @@
     },
     {
       "name": "dynamic_colors_hint",
-      "value": "Ustvari paleto CineIsle iz barv sistemskega ozadja. Privzeto je omogočeno. Če barv ni mogoče prebrati, se uporabi izvirna paleta in branje se ponovi ob vrnitvi v ospredje. V temnem načinu ozadja AMOLED ostanejo črna."
+      "value": "Ustvari temno paleto CineIsle iz barv sistemskega ozadja. Privzeto je omogočeno. Če barv ni mogoče prebrati, se uporabi izvirna paleta in branje se ponovi ob vrnitvi v ospredje. Ozadja AMOLED ostanejo črna."
     },
     {
       "name": "dynamic_colors_loading",
@@ -2399,11 +2399,6 @@
     {
       "name": "mpv_backend_unknown",
       "value": "Podatek še ni na voljo"
-    },
-    {"name": "appearance_theme", "value": "Tema"},
-    {"name": "appearance_theme_system", "value": "Sledi sistemu"},
-    {"name": "appearance_theme_light", "value": "Svetla"},
-    {"name": "appearance_theme_dark", "value": "Temna"},
-    {"name": "appearance_theme_hint", "value": "Velja za celotno aplikacijo. Črna AMOLED se uporablja samo v temnem načinu."}
+    }
   ]
 }

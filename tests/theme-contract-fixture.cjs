@@ -4,7 +4,4 @@ function palette(dynamic){global.ColorFilter=class{constructor(matrix){this.matr
 function tree(name,amoled,dynamic,scale=1,extra={}){const ui=f.trace().call('ui-compile',()=>require('./brand-forms.test.cjs'));const value=palette(dynamic),r=f.trace().call('ui-render',()=>ui.render(name,{...props[name],palette:value,amoled,...extra},scale));return{...r,nodes:ui.flat(r.roots),palette:value};}
 const colorKeys=['backgroundColor','fontColor','optionBgColor','optionFontColor','selectedOptionBgColor','selectedOptionFontColor','selectedColor','colorFilter'];
 function colors(nodes){return JSON.parse(JSON.stringify(nodes.map(n=>({type:n.type,colors:Object.fromEntries(colorKeys.filter(k=>n.attrs[k]).map(k=>[k,n.attrs[k][0]]))})),(_,value)=>value&&typeof value.id==='string'&&value.id.startsWith('app.')?value.id:value));}
-// Keep the shipped color contract byte-for-byte. The nonvisual theme scope and
-// new setting are checked independently by app-theme-ui.test.cjs.
-function legacyColors(nodes){const excluded=new Set();function mark(node){excluded.add(node);node.children.forEach(mark);}for(const node of nodes)if(node.attrs.id?.[0]==='appearanceThemeSetting')mark(node);return colors(nodes.filter(node=>node.type!=='WithTheme'&&!excluded.has(node)));}
-module.exports={...f,props,palette,tree,colors,legacyColors,run:tests=>f.run(tests.map(t=>({...t,async action(check){await t.action(check);}})))};
+module.exports={...f,props,palette,tree,colors,run:tests=>f.run(tests.map(t=>({...t,async action(check){await t.action(check);}})))};

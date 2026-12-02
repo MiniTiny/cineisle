@@ -142,7 +142,7 @@ struct Favorites {
       Flex({ wrap: FlexWrap.Wrap }) {
         Row({ space: 12 }) {
           Text($r('app.string.unwatched_only')).fontSize(14).fontColor(this.palette.foreground).layoutWeight(1)
-          Checkbox().select(this.unwatched).selectedColor(this.palette.action).mark({ strokeColor: this.palette.indicator }).onChange((v: boolean) => { this.unwatched = v; this.filter(); })
+          Checkbox().select(this.unwatched).selectedColor(this.palette.action).onChange((v: boolean) => { this.unwatched = v; this.filter(); })
         }.width('100%').margin({ bottom: 8 })
         BrandChoice({ label: $r('app.string.favorite_order'), icon: $r('app.media.menu_settings'),
           choices: favoriteOrders.map((choice: FavoriteChoice): SelectOption => ({ value: text(choice.caption) })),
@@ -176,7 +176,7 @@ struct Favorites {
       ForEach(this.visibleItems, (item: MediaItem) => {
         GridItem() {
           Column() {
-            if (this.selection) { Checkbox().select(this.selected.includes(item.Id)).selectedColor(this.palette.action).mark({ strokeColor: this.palette.indicator }).enabled(!this.busy).onChange((value: boolean) => this.select(item.Id, value)) }
+            if (this.selection) { Checkbox().select(this.selected.includes(item.Id)).selectedColor(this.palette.action).enabled(!this.busy).onChange((value: boolean) => this.select(item.Id, value)) }
             MediaCard({ item: item, onSelect: (selected: MediaItem) => this.choose(selected) })
           }.gesture(LongPressGesture().onAction(() => { if (!this.busy) { this.selection = true; this.selected = [item.Id]; } }))
         }
@@ -184,7 +184,6 @@ struct Favorites {
     }.columnsTemplate(UiLayout.columns(this.viewportWidth, this.fontScale)).columnsGap(12).rowsGap(16).layoutWeight(1).width('100%')
   }
   build() {
-    WithTheme({ colorMode: this.palette.light ? ThemeColorMode.LIGHT : ThemeColorMode.DARK }) {
     Column() {
       if (this.locked) { PinGate() }
       else {
@@ -197,6 +196,5 @@ struct Favorites {
     }.padding(16).width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
       }
     }.width('100%').height('100%').onAreaChange((_old: Area, area: Area) => { this.viewportWidth = Number.parseFloat(String(area.width)); this.viewportHeight = Number.parseFloat(String(area.height)); })
-    }
   }
 }

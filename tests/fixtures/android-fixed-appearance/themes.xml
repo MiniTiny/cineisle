@@ -1,0 +1,74 @@
+<resources>
+    <!-- Player theme -->
+    <style name="Theme.Findroid.Player" parent="Theme.Findroid">
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+    </style>
+
+    <!-- Base application theme. -->
+    <style name="Theme.Findroid" parent="Base.Theme.Findroid" />
+
+    <!-- 科技感深色主题 - Tech Dark Theme -->
+    <style name="Base.Theme.Findroid" parent="Theme.Material3.Dark.NoActionBar">
+        <!-- Primary: 电光青 -->
+        <item name="colorPrimary">@color/primary_dark</item>
+        <item name="colorOnPrimary">@color/on_primary_dark</item>
+        <item name="colorPrimaryContainer">@color/primary_container_dark</item>
+        <item name="colorOnPrimaryContainer">@color/on_primary_container_dark</item>
+
+        <!-- Secondary: 霓虹紫 -->
+        <item name="colorSecondary">@color/secondary_dark</item>
+        <item name="colorOnSecondary">@color/on_secondary_dark</item>
+        <item name="colorSecondaryContainer">@color/secondary_container_dark</item>
+        <item name="colorOnSecondaryContainer">@color/on_secondary_container_dark</item>
+
+        <!-- Surface: OLED 深色系统 -->
+        <item name="android:colorBackground">@color/neutral_1000</item>
+        <item name="colorSurface">@color/neutral_900</item>
+        <item name="colorSurfaceVariant">@color/neutral_800</item>
+
+        <!-- Error: 霓虹红 -->
+        <item name="colorError">@color/red</item>
+        <item name="colorOnError">@android:color/white</item>
+
+        <!-- Status bar - 透明适配 -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+
+        <!-- Navigation bar - 透明适配 -->
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightNavigationBar">false</item>
+
+        <!-- Shapes -->
+        <item name="shapeAppearanceCornerExtraSmall">@style/ShapeAppearance.Findroid.Corner.ExtraSmall</item>
+        <item name="shapeAppearanceCornerSmall">@style/ShapeAppearance.Findroid.Corner.Small</item>
+
+        <!-- Toolbar -->
+        <item name="toolbarStyle">@style/Widget.Material3.Toolbar.Surface</item>
+
+        <!-- Extra -->
+        <item name="elevationOverlayEnabled">false</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.Material3.MaterialAlertDialog</item>
+        <item name="dialogCornerRadius">16dp</item>
+        <item name="preferenceTheme">@style/ThemeOverlay.Findroid.Preference</item>
+
+        <!-- 科技感额外属性 -->
+        <item name="android:windowBackground">@color/neutral_1000</item>
+    </style>
+
+    <!-- AMOLED 纯黑主题 -->
+    <style name="Theme.FindroidAMOLED" parent="Theme.Findroid">
+        <item name="android:colorBackground">@android:color/black</item>
+        <item name="colorSurface">@android:color/black</item>
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+
+    <!-- 主题选项（仅保留深色选项） -->
+    <string-array name="themes">
+        <item>@string/theme_dark</item>
+    </string-array>
+
+    <string-array name="themes_value">
+        <item>dark</item>
+    </string-array>
+</resources>

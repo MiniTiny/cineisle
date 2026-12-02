@@ -2038,7 +2038,7 @@
     },
     {
       "name": "appearance_amoled_hint",
-      "value": "Si applica solo in modalità scura. Usa sfondi neri per pagine, schede, campi e barre di sistema. Disattiva per ripristinare la palette scura di CineIsle. Condiviso dall'app, applicato subito e mantenuto dopo il riavvio."
+      "value": "Usa sfondi neri per pagine, schede, campi e barre di sistema. Disattiva per ripristinare la palette scura di CineIsle. Condiviso dall'app, applicato subito e mantenuto dopo il riavvio."
     },
     {
       "name": "appearance_extra_info",
@@ -2082,7 +2082,7 @@
     },
     {
       "name": "dynamic_colors_hint",
-      "value": "Genera una palette di CineIsle dai colori dello sfondo di sistema; attivo per impostazione predefinita. Se non è possibile leggere i colori, usa la palette originale e riprova al ritorno in primo piano. In modalità scura, i contenitori AMOLED restano neri."
+      "value": "Genera una palette scura di CineIsle dai colori dello sfondo di sistema; attivo per impostazione predefinita. Se non è possibile leggere i colori, usa la palette originale e riprova al ritorno in primo piano. I contenitori AMOLED restano neri."
     },
     {
       "name": "dynamic_colors_loading",
@@ -2399,11 +2399,6 @@
     {
       "name": "mpv_backend_unknown",
       "value": "Non ancora segnalato"
-    },
-    {"name": "appearance_theme", "value": "Tema"},
-    {"name": "appearance_theme_system", "value": "Segui il sistema"},
-    {"name": "appearance_theme_light", "value": "Chiaro"},
-    {"name": "appearance_theme_dark", "value": "Scuro"},
-    {"name": "appearance_theme_hint", "value": "Si applica a tutta l’app. Il nero AMOLED viene usato solo in modalità scura."}
+    }
   ]
 }

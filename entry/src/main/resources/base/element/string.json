@@ -1973,7 +1973,7 @@
     {"name": "ui_language_apply_failed", "value": "未能更新界面语言，请重开设置页后重试"},
     {"name": "appearance_group", "value": "外观与详情"},
     {"name": "appearance_amoled", "value": "AMOLED 纯黑背景"},
-    {"name": "appearance_amoled_hint", "value": "仅在深色模式下生效。将页面、卡片、输入框和系统栏背景改为纯黑；关闭后恢复映屿深色配色。全应用共用，立即生效并保留到重启。"},
+    {"name": "appearance_amoled_hint", "value": "将页面、卡片、输入框和系统栏背景改为纯黑；关闭后恢复映屿深色配色。全应用共用，立即生效并保留到重启。"},
     {"name": "appearance_extra_info", "value": "显示额外媒体信息"},
     {"name": "appearance_extra_hint", "value": "在电影和单集详情中显示文件大小及完整视频、音频、字幕规格；关闭后仍保留简介、基本标签与演职人员。"},
     {"name": "appearance_saved", "value": "外观设置已保存并应用"},
@@ -1984,7 +1984,7 @@
     {"name": "appearance_save_failed", "value": "外观设置未能保存，已尝试恢复原设置，请重试"},
     {"name": "appearance_restore_failed", "value": "外观设置恢复未确认，请重开设置页确认后重试"},
     {"name": "dynamic_colors", "value": "跟随壁纸配色"},
-    {"name": "dynamic_colors_hint", "value": "使用系统壁纸颜色生成映屿配色，默认开启。读取失败时使用原映屿配色，返回前台会重试；深色模式下，AMOLED 设置仍保留纯黑容器。"},
+    {"name": "dynamic_colors_hint", "value": "使用系统壁纸颜色生成映屿深色配色，默认开启。读取失败时使用原映屿配色，返回前台会重试；AMOLED 模式仍保留纯黑容器。"},
     {"name": "dynamic_colors_loading", "value": "正在确认壁纸配色…"},
     {"name": "dynamic_colors_active", "value": "已应用当前系统壁纸配色"},
     {"name": "dynamic_colors_off", "value": "使用原映屿配色"},
@@ -2066,11 +2066,6 @@
     {"name": "mpv_options_restore_failed", "value": "MPV 配置回滚失败，请重新选择并保存后再播放"},
     {"name": "mpv_options_cancelled", "value": "本次 MPV 配置保存已取消"},
     {"name": "mpv_backend_actual", "value": "实际解码：%s · 视频：%s · 音频：%s"},
-    {"name": "mpv_backend_unknown", "value": "尚未报告"},
-    {"name": "appearance_theme", "value": "主题"},
-    {"name": "appearance_theme_system", "value": "跟随系统"},
-    {"name": "appearance_theme_light", "value": "浅色"},
-    {"name": "appearance_theme_dark", "value": "深色"},
-    {"name": "appearance_theme_hint", "value": "主题应用于整个应用；AMOLED 纯黑仅在深色模式下生效。"}
+    {"name": "mpv_backend_unknown", "value": "尚未报告"}
   ]
 }

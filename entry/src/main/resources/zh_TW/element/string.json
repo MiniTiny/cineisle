@@ -2032,7 +2032,7 @@
     },
     {
       "name": "appearance_amoled_hint",
-      "value": "僅在深色模式下生效。將頁面、卡片、輸入框和系統列背景改為純黑；關閉後還原映嶼目前的深色配色。整個應用程式共用，立即生效並保留到重新啟動。"
+      "value": "將頁面、卡片、輸入框和系統列背景改為純黑；關閉後還原映嶼目前的深色配色。整個應用程式共用，立即生效並保留到重新啟動。"
     },
     {
       "name": "appearance_extra_info",
@@ -2076,7 +2076,7 @@
     },
     {
       "name": "dynamic_colors_hint",
-      "value": "使用系統壁紙顏色生成映嶼配色，預設開啟。讀取失敗時使用原映嶼配色，返回前景會重試；深色模式下，AMOLED 設定仍保留純黑容器。"
+      "value": "使用系統壁紙顏色生成映嶼深色配色，預設開啟。讀取失敗時使用原映嶼配色，返回前景會重試；AMOLED 模式仍保留純黑容器。"
     },
     {
       "name": "dynamic_colors_loading",
@@ -2174,11 +2174,6 @@
     {"name": "mpv_options_restore_failed", "value": "MPV 設定回復失敗，請重新選擇並儲存後再播放"},
     {"name": "mpv_options_cancelled", "value": "本次 MPV 設定儲存已取消"},
     {"name": "mpv_backend_actual", "value": "實際解碼：%s · 影像：%s · 音訊：%s"},
-    {"name": "mpv_backend_unknown", "value": "尚未回報"},
-    {"name": "appearance_theme", "value": "主題"},
-    {"name": "appearance_theme_system", "value": "跟隨系統"},
-    {"name": "appearance_theme_light", "value": "淺色"},
-    {"name": "appearance_theme_dark", "value": "深色"},
-    {"name": "appearance_theme_hint", "value": "主題套用至整個應用程式；AMOLED 純黑僅在深色模式下生效。"}
+    {"name": "mpv_backend_unknown", "value": "尚未回報"}
   ]
 }

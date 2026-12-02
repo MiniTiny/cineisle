@@ -92,7 +92,6 @@ struct CaptionSettings {
   @Builder
   private label(value: ResourceStr) { Text(value).fontSize(14).fontColor(this.palette.foreground).width('100%') }
   build() {
-    WithTheme({ colorMode: this.palette.light ? ThemeColorMode.LIGHT : ThemeColorMode.DARK }) {
     Stack() {
       if (this.locked) { PinGate() }
       else {
@@ -104,7 +103,7 @@ struct CaptionSettings {
               BrandHeading({ label: $r('app.string.caption_preview'), icon: $r('app.media.player_subtitle') })
               Row({ space: 12 }) {
                 Text($r('app.string.caption_enabled')).fontColor(this.palette.foreground).fontSize(14).layoutWeight(1)
-                Checkbox().select(this.captionEnabled).selectedColor(this.palette.action).mark({ strokeColor: this.palette.indicator }).enabled(this.state.available && !this.busy)
+                Checkbox().select(this.captionEnabled).selectedColor(this.palette.action).enabled(this.state.available && !this.busy)
                   .accessibilityText($r('app.string.caption_enabled')).onChange((value: boolean) => this.edit('enabled', value))
               }.width('100%')
               Text(this.state.available ? (this.state.config.enabled ? $r('app.string.caption_active') : $r('app.string.caption_default')) : text(this.state.issue)).fontColor(this.palette.muted).fontSize(12).width('100%')
@@ -147,6 +146,5 @@ struct CaptionSettings {
         }.width('100%').height('100%')
       }
     }.width('100%').height('100%').backgroundColor(this.amoled ? this.palette.amoledBackground : this.palette.background)
-    }
   }
 }
