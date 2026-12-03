@@ -65,6 +65,8 @@ struct Settings {
   @State downloadMobile: boolean = false;
   @State downloadRoaming: boolean = false;
   @State playerUi: PlayerOptions = new PlayerOptions();
+  @State dimDraft: number = PlayerOptionRules.defaultDimOpacity;
+  @State dimMessage: string = '';
   @State engineChoice: EngineChoice = 'native';
   @State engineKnown: boolean = false;
   @State engineBusy: boolean = false;
@@ -124,11 +126,32 @@ struct Settings {
     this.loadPosters();
     this.loadEngine();
     this.playerUi = playerOptions(AppService.experience?.snapshot().playerUi);
+    this.resetDimDraft();
     this.seekBack = (this.playerUi.back / 1000).toString(); this.seekForward = (this.playerUi.forward / 1000).toString();
     this.loadDeviceName();
   }
-  onPageHide(): void { this.deviceVisible = false; ++this.engineRevision; this.engineBusy = false; ++this.mpvOptionsRevision; this.mpvOptionsBusy = false; ++this.appearanceRevision; this.appearanceBusy = false; ++this.languageRevision; this.languageBusy = false; this.invalidateMediaLanguages(); ++this.networkRevision; this.invalidatePosters(); this.invalidateDevice(); }
+  onPageHide(): void { this.resetDimDraft(); this.deviceVisible = false; ++this.engineRevision; this.engineBusy = false; ++this.mpvOptionsRevision; this.mpvOptionsBusy = false; ++this.appearanceRevision; this.appearanceBusy = false; ++this.languageRevision; this.languageBusy = false; this.invalidateMediaLanguages(); ++this.networkRevision; this.invalidatePosters(); this.invalidateDevice(); }
   aboutToDisappear(): void { this.onPageHide(); }
+  private resetDimDraft(): void {
+    this.dimDraft = this.playerUi.dimOpacity ?? PlayerOptionRules.defaultDimOpacity;
+    this.dimMessage = '';
+  }
+  private dimPermit(): boolean {
+    return this.deviceVisible && !this.locked && AppLock.permit() && this.ownerClient === AppService.client;
+  }
+  private changeDimDraft(value: number): void {
+    if (this.dimPermit() && PlayerOptionRules.validDimOpacity(value)) { this.dimDraft = value; this.dimMessage = ''; }
+  }
+  private saveDim(): void {
+    if (!this.dimPermit() || !AppService.experience || !PlayerOptionRules.validDimOpacity(this.dimDraft)) { return; }
+    const next = playerOptions(AppService.experience.snapshot().playerUi);
+    next.dimOpacity = this.dimDraft;
+    try {
+      AppService.experience.update((state: ExperienceState) => { state.playerUi = next; });
+      this.playerUi = next;
+      this.dimMessage = '';
+    } catch (e) { this.dimMessage = errorText(e as Error); }
+  }
   private appearancePermit(revision: number): boolean { return revision === this.appearanceRevision && this.deviceVisible && !this.locked && AppLock.permit() && this.ownerClient === AppService.client; }
   private async loadAppearance(): Promise<void> {
     const revision = ++this.appearanceRevision; this.appearanceBusy = true;
@@ -200,7 +223,7 @@ struct Settings {
   }
 
   private invalidateDevice(): void { ++this.deviceRevision; this.deviceLoaded = false; this.deviceBusy = false; }
-  private deviceLockChanged(): void { if (this.locked) { ++this.engineRevision; this.engineBusy = false; ++this.mpvOptionsRevision; this.mpvOptionsBusy = false; ++this.appearanceRevision; this.appearanceBusy = false; ++this.languageRevision; this.languageBusy = false; this.invalidateMediaLanguages(); ++this.networkRevision; this.invalidatePosters(); this.invalidateDevice(); } }
+  private deviceLockChanged(): void { if (this.locked) { this.resetDimDraft(); ++this.engineRevision; this.engineBusy = false; ++this.mpvOptionsRevision; this.mpvOptionsBusy = false; ++this.appearanceRevision; this.appearanceBusy = false; ++this.languageRevision; this.languageBusy = false; this.invalidateMediaLanguages(); ++this.networkRevision; this.invalidatePosters(); this.invalidateDevice(); } }
   private enginePermit(revision: number): boolean {
     return revision === this.engineRevision && this.deviceVisible && !this.locked && AppLock.permit() && this.ownerClient === AppService.client;
   }
@@ -565,6 +588,18 @@ struct Settings {
         onChange: (value: boolean) => this.savePlayer('vertical', value) })
       SettingsToggle({ label: $r('app.string.player_remember_brightness'), selected: this.playerUi.rememberBrightness ?? false,
         onChange: (value: boolean) => this.savePlayer('brightness', value) })
+      Column({ space: 8 }) {
+        this.fieldCaption($r('app.string.player_dim_opacity'))
+        Text($r('app.string.player_dim_value', Math.round(this.dimDraft * 100))).fontSize(12).fontColor(this.palette.muted).width('100%')
+        Slider({ value: this.dimDraft * 100, min: PlayerOptionRules.minDimOpacity * 100, max: PlayerOptionRules.maxDimOpacity * 100,
+          step: PlayerOptionRules.settingsDimStep * 100 }).width('100%').selectedColor(this.palette.accent)
+          .enabled(!this.locked).accessibilityText($r('app.string.player_dim_opacity'))
+          .onChange((value: number) => this.changeDimDraft(value / 100))
+        BrandButton({ label: $r('app.string.save'), icon: $r('app.media.menu_save'),
+          available: this.dimDraft !== (this.playerUi.dimOpacity ?? PlayerOptionRules.defaultDimOpacity) && !this.locked,
+          onSelect: () => this.saveDim() })
+        if (this.dimMessage) { Text(this.dimMessage).fontSize(12).fontColor(this.palette.warm).width('100%') }
+      }.width('100%').alignItems(HorizontalAlign.Start)
       this.fieldCaption($r('app.string.player_back_seconds'))
       TextInput({ text: this.seekBack }).type(InputType.Number).maxLength(PlayerOptionRules.maximumSeekDraftCodeUnits).height(UiLayout.buttonHeight(this.fontScale)).fontColor(this.palette.foreground)
         .backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).accessibilityText($r('app.string.player_back_seconds')).onChange((value: string) => { this.seekBack = value; })

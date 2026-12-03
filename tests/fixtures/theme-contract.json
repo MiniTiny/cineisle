@@ -26542,6 +26542,56 @@
           }
         },
         {
+          "type": "Column",
+          "colors": {}
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "app.color.brand_muted"
+          }
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "app.color.brand_muted"
+          }
+        },
+        {
+          "type": "Slider",
+          "colors": {
+            "selectedColor": "app.color.brand_accent"
+          }
+        },
+        {
+          "type": "Column",
+          "colors": {}
+        },
+        {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "app.color.brand_surface"
+          }
+        },
+        {
+          "type": "Row",
+          "colors": {}
+        },
+        {
+          "type": "Image",
+          "colors": {}
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "#F2F3FA"
+          }
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
           "type": "Text",
           "colors": {
             "fontColor": "app.color.brand_muted"
@@ -27998,6 +28048,56 @@
           }
         },
         {
+          "type": "Column",
+          "colors": {}
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "app.color.brand_muted"
+          }
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "app.color.brand_muted"
+          }
+        },
+        {
+          "type": "Slider",
+          "colors": {
+            "selectedColor": "app.color.brand_accent"
+          }
+        },
+        {
+          "type": "Column",
+          "colors": {}
+        },
+        {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "app.color.brand_surface"
+          }
+        },
+        {
+          "type": "Row",
+          "colors": {}
+        },
+        {
+          "type": "Image",
+          "colors": {}
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "#F2F3FA"
+          }
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
           "type": "Text",
           "colors": {
             "fontColor": "app.color.brand_muted"
@@ -29986,6 +30086,81 @@
           }
         },
         {
+          "type": "Column",
+          "colors": {}
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "#CDB3BD"
+          }
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "#CDB3BD"
+          }
+        },
+        {
+          "type": "Slider",
+          "colors": {
+            "selectedColor": "#F5C8D4"
+          }
+        },
+        {
+          "type": "Column",
+          "colors": {}
+        },
+        {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#24171F"
+          }
+        },
+        {
+          "type": "Row",
+          "colors": {}
+        },
+        {
+          "type": "Image",
+          "colors": {
+            "colorFilter": {
+              "matrix": [
+                0,
+                0,
+                0,
+                0,
+                0.9607843137254902,
+                0,
+                0,
+                0,
+                0,
+                0.7843137254901961,
+                0,
+                0,
+                0,
+                0,
+                0.8313725490196079,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            }
+          }
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "#F2F3FA"
+          }
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
           "type": "Text",
           "colors": {
             "fontColor": "#CDB3BD"
@@ -32142,6 +32317,81 @@
           }
         },
         {
+          "type": "Column",
+          "colors": {}
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "#CDB3BD"
+          }
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "#CDB3BD"
+          }
+        },
+        {
+          "type": "Slider",
+          "colors": {
+            "selectedColor": "#F5C8D4"
+          }
+        },
+        {
+          "type": "Column",
+          "colors": {}
+        },
+        {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#24171F"
+          }
+        },
+        {
+          "type": "Row",
+          "colors": {}
+        },
+        {
+          "type": "Image",
+          "colors": {
+            "colorFilter": {
+              "matrix": [
+                0,
+                0,
+                0,
+                0,
+                0.9607843137254902,
+                0,
+                0,
+                0,
+                0,
+                0.7843137254901961,
+                0,
+                0,
+                0,
+                0,
+                0.8313725490196079,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            }
+          }
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "#F2F3FA"
+          }
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
           "type": "Text",
           "colors": {
             "fontColor": "#CDB3BD"
@@ -33730,6 +33980,56 @@
           }
         },
         {
+          "type": "Column",
+          "colors": {}
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "app.color.brand_muted"
+          }
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "app.color.brand_muted"
+          }
+        },
+        {
+          "type": "Slider",
+          "colors": {
+            "selectedColor": "app.color.brand_accent"
+          }
+        },
+        {
+          "type": "Column",
+          "colors": {}
+        },
+        {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "type": "Row",
+          "colors": {}
+        },
+        {
+          "type": "Image",
+          "colors": {}
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "#F2F3FA"
+          }
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
           "type": "Text",
           "colors": {
             "fontColor": "app.color.brand_muted"
@@ -35184,6 +35484,56 @@
           "colors": {
             "selectedColor": "app.color.brand_action"
           }
+        },
+        {
+          "type": "Column",
+          "colors": {}
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "app.color.brand_muted"
+          }
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "app.color.brand_muted"
+          }
+        },
+        {
+          "type": "Slider",
+          "colors": {
+            "selectedColor": "app.color.brand_accent"
+          }
+        },
+        {
+          "type": "Column",
+          "colors": {}
+        },
+        {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "type": "Row",
+          "colors": {}
+        },
+        {
+          "type": "Image",
+          "colors": {}
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "#F2F3FA"
+          }
+        },
+        {
+          "type": "If",
+          "colors": {}
         },
         {
           "type": "Text",
@@ -37174,6 +37524,81 @@
           }
         },
         {
+          "type": "Column",
+          "colors": {}
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "#CDB3BD"
+          }
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "#CDB3BD"
+          }
+        },
+        {
+          "type": "Slider",
+          "colors": {
+            "selectedColor": "#F5C8D4"
+          }
+        },
+        {
+          "type": "Column",
+          "colors": {}
+        },
+        {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "type": "Row",
+          "colors": {}
+        },
+        {
+          "type": "Image",
+          "colors": {
+            "colorFilter": {
+              "matrix": [
+                0,
+                0,
+                0,
+                0,
+                0.9607843137254902,
+                0,
+                0,
+                0,
+                0,
+                0.7843137254901961,
+                0,
+                0,
+                0,
+                0,
+                0.8313725490196079,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            }
+          }
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "#F2F3FA"
+          }
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
           "type": "Text",
           "colors": {
             "fontColor": "#CDB3BD"
@@ -39328,6 +39753,81 @@
           "colors": {
             "selectedColor": "#4A1E2C"
           }
+        },
+        {
+          "type": "Column",
+          "colors": {}
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "#CDB3BD"
+          }
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "#CDB3BD"
+          }
+        },
+        {
+          "type": "Slider",
+          "colors": {
+            "selectedColor": "#F5C8D4"
+          }
+        },
+        {
+          "type": "Column",
+          "colors": {}
+        },
+        {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "type": "Row",
+          "colors": {}
+        },
+        {
+          "type": "Image",
+          "colors": {
+            "colorFilter": {
+              "matrix": [
+                0,
+                0,
+                0,
+                0,
+                0.9607843137254902,
+                0,
+                0,
+                0,
+                0,
+                0.7843137254901961,
+                0,
+                0,
+                0,
+                0,
+                0.8313725490196079,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            }
+          }
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "#F2F3FA"
+          }
+        },
+        {
+          "type": "If",
+          "colors": {}
         },
         {
           "type": "Text",
