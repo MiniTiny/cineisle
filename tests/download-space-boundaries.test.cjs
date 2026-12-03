@@ -102,7 +102,7 @@ test('space display keeps ceil floor and captured language through the real Down
   b.client.playbackInfo = async () => ({ MediaSources: [{ Id: 'source', MediaStreams: [{ Type: 'Subtitle', Index: 1, Codec: 'srt' }] }] });
   let language = 'zh'; strings.initializeStrings({ getStringByNameSync: (key, ...args) => language + ':' + key + ':' + args.join(',') });
   f.env().free = 12582911;
-  const { Downloads } = h.load('pages/Downloads.ets'), page = new Downloads(); page.client = b.client;
+  const { Downloads } = h.load('pages/Downloads.ets'), page = new Downloads(); page.client = b.client; page.visible = true; page.locked = false;
   await page.retrySubtitles(r);
   const direct = await observe(D.check(h.directory, record({ expectedSize: 1 }), []));
   // Separately force the required-MiB ceil at 8MiB+1, with available below one MiB.

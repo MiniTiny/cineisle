@@ -51,7 +51,7 @@ const cases = [
  ['server removal',()=>{const f=render('Accounts',{editingId:'server'});button(f,'remove_saved_server').attrs.onClick[0]();return f;}],
  ['credential reset',()=>{const f=render('Accounts');button(f,'reset_saved_accounts').attrs.onClick[0]();return f;}],
  ['favorite removal',()=>{const f=render('Favorites',{all:[{Id:'a'}],selection:true,selected:['a']});button(f,'batch_unfavorite').attrs.onClick[0]();return f;}],
- ['download removal',()=>{const f=render('Downloads',{category:'complete',records:[{id:'a',item:{Id:'a',Name:'A'},state:'complete'}]});button(f,'remove_download').attrs.onClick[0]();return f;}],
+ ['download removal',()=>{const f=render('Downloads',{visible:true,category:'complete',records:[{id:'a',path:'/fixture/a.mp4',item:{Id:'a',Name:'A',Type:'Movie'},state:'complete'}]});f.view.client=f.AppService.client;button(f,'remove_download').attrs.onClick[0]();return f;}],
  ['logout',()=>{const f=index({tab:4});button(f,'change_account').attrs.onClick[0]();return f;}],
  ['server delete',()=>{const f=render('Detail',{busy:false,loaded:true,usingCache:false,item:{Id:'a',Name:'A',Type:'Movie',CanDelete:true}});f.view.deleteMedia();return f;}],
  ['download confirmation',()=>{const f=render('Detail',{busy:false,loaded:true,usingCache:false,item:{Id:'a',Name:'A',Type:'Movie',CanDownload:true,MediaSources:[{Id:'s'}]}});f.view.download();return f;}],

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict'), fs = require('node:fs');
 const { render, flat } = require('./brand-forms.test.cjs');
 const tests = [], test = (name, run) => tests.push([name, run]);
 const item = { Id: 'film', Name: 'Fixture film', Type: 'Movie' };
-const record = (state, sourceId = state) => ({ id: sourceId, sourceId, path: '/fixture/' + sourceId, item, state, progress: .4 });
+const record = (state, sourceId = state) => ({ id: item.Id, mediaSourceId: sourceId, path: '/fixture/' + sourceId, item, state, progress: .4 });
 const captions = { active: 'download_active', complete: 'download_completed', failed: 'download_failed' };
 function page(records = [], extra = {}, scale = 1) {
   let subscription; const timers = [], cleared = [];
@@ -20,10 +20,10 @@ const categoryButton = (f, category) => flat(f.roots).find(x => x.type === 'Butt
 for (const [states, expected] of [[[], 'complete'], [['complete'], 'complete'], [['failed'], 'failed'], [['interrupted', 'complete'], 'failed'], [['missing', 'complete'], 'failed'], [['queued', 'failed'], 'active'], [['downloading', 'complete'], 'active'], [['complete', 'failed', 'queued'], 'active']]) test('initial category ' + states.join(',') + ' -> ' + expected, () => {
   const f = page(states.map(s => record(s))); assert.equal(f.view.category, expected);
 });
-test('category counts cover all current rows including separate sources of one item', () => {
+test('category counts group completed Movie sources and retain active and failed task counts', () => {
   const f = page(['queued', 'downloading', 'complete', 'complete', 'failed', 'interrupted', 'missing'].map((s, i) => record(s, String(i))));
-  assert.equal(f.view.categoryCount('active'), 2); assert.equal(f.view.categoryCount('complete'), 2); assert.equal(f.view.categoryCount('failed'), 3);
-  for (const category of ['active', 'complete', 'failed']) { f.view.selectCategory(category); assert.equal(f.view.visibleRecords().length, f.view.categoryCount(category)); }
+  assert.equal(f.view.categoryCount('active'), 2); assert.equal(f.view.categoryCount('complete'), 1); assert.equal(f.view.categoryCount('failed'), 3);
+  for (const category of ['active', 'complete', 'failed']) { f.view.selectCategory(category); assert.equal(f.view.visibleRows().length, f.view.categoryCount(category)); }
 });
 for (const scale of [1, 2]) test('actual SDK category captions include current counts at ' + scale + 'x', () => {
   const f = page([record('queued'), record('complete'), record('failed')], {}, scale); f.redraw();
@@ -52,7 +52,7 @@ for (const change of ['hidden', 'PIN', 'permit', 'account', 'same-server-user'])
 test('a visible PIN-covered page keeps receiving current account counts for unlock', () => {
   const f = page([record('complete')]); f.view.locked = true; f.AppLock.permit = () => false;
   f.update([record('complete'), record('complete', 'second-source')]);
-  assert.equal(f.view.categoryCount('complete'), 2); assert.equal(f.view.category, 'complete');
+  assert.equal(f.view.categoryCount('complete'), 1); assert.equal(f.view.category, 'complete');
   f.view.locked = false; f.redraw(); assert.ok(categoryButton(f, 'complete'));
 });
 test('late captured download notification after hide cannot update rows', () => {

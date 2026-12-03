@@ -64,7 +64,7 @@ const entries = [
   ['detail-download', 'Detail', 'download', { item: movie, loaded: true }, 'download'],
   ['detail-delete', 'Detail', 'server_delete', { item: movie, loaded: true }, 'deleteMedia'],
   ['detail-batch', 'Detail', 'download', { item: { Id: 'season', Name: 'Season', Type: 'Season' }, children: [episode], loaded: true, selectingEpisodes: true, selectedEpisodes: ['episode'] }, 'batchDownload'],
-  ['downloads-remove', 'Downloads', 'remove_download', { category: 'complete', records: [record] }, 'removeDownload'],
+  ['downloads-remove', 'Downloads', 'remove_download', { visible: true, category: 'complete', records: [record] }, 'removeDownload'],
   ['favorites-remove', 'Favorites', 'batch_unfavorite', { all: [movie], visibleItems: [movie], selected: ['movie'], selection: true }, 'edit'],
   ['posters-clear', 'Settings', 'poster_cache_clear', { deviceVisible: true, posterKnown: true }, 'posterClear'],
   ['index-reason', 'Index', null, { signedIn: true, tab: 0, items: [movie], discoveries: [{ item: movie, actors: ['Actor'], genres: ['Genre'] }] }, null],
