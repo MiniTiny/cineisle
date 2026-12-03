@@ -38,7 +38,7 @@ function startTag(expression: string, start: number): VttTag {
   expression = trimLine(expression); const space = expression.indexOf(' ');
   const voice = space < 0 ? '' : trimLine(expression.slice(space));
   const parts = (space < 0 ? expression : expression.slice(0, space)).split('.');
-  while (parts.length > 1 && parts[parts.length - 1] === '') { parts.pop(); }
+  // Media3's Util.split retains trailing fields; the empty class participates in matching and hash order.
   return { name: parts[0], classes: Array.from(new Set<string>(parts.slice(1))), voice: voice, start: start };
 }
 // Android's default HashSet iterates the hash buckets, not source class order.
