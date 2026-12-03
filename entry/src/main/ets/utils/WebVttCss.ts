@@ -190,7 +190,7 @@ function applySelector(rule: WebVttCssRule, source: string): void {
     source = source.slice(0, bracket);
   }
   const parts = source.split('.');
-  while (parts.length > 1 && parts[parts.length - 1] === '') { parts.pop(); }
+  // A trailing dot requires the empty class; it does not turn into a whole-cue selector.
   const tag = parts[0]; const hash = tag.indexOf('#');
   if (hash >= 0) { rule.tag = tag.slice(0, hash); rule.id = tag.slice(hash + 1); }
   else { rule.tag = tag; }
