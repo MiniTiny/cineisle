@@ -1,11 +1,29 @@
 {
   "string": [
-    {"name": "actor_filter_tag", "value": "Filtrar por esta etiqueta"},
-    {"name": "actor_genre_evidence", "value": "Baseado nos géneros de %d das %d obras desta biblioteca. Descreve o estilo das obras."},
-    {"name": "actor_theme_evidence", "value": "Tema baseado em palavras-chave das sinopses de %d das %d obras desta biblioteca. Não se deduz o papel nem a personalidade do ator."},
-    {"name": "actor_clear_cache", "value": "Limpar o índice local de atores"},
-    {"name": "actor_remove_confirm", "value": "Remover «%s» do índice local de atores desta conta? Os conteúdos, os atores seguidos e as transferências são mantidos. Uma sincronização completa da biblioteca pode restaurar o índice."},
-    {"name": "actor_clear_confirm", "value": "Limpar o índice local de atores desta conta? Os conteúdos, os atores seguidos e as transferências são mantidos. Uma sincronização completa da biblioteca pode restaurar o índice."},
+    {
+      "name": "actor_filter_tag",
+      "value": "Filtrar por esta etiqueta"
+    },
+    {
+      "name": "actor_genre_evidence",
+      "value": "Baseado nos géneros de %d das %d obras desta biblioteca. Descreve o estilo das obras."
+    },
+    {
+      "name": "actor_theme_evidence",
+      "value": "Tema baseado em palavras-chave das sinopses de %d das %d obras desta biblioteca. Não se deduz o papel nem a personalidade do ator."
+    },
+    {
+      "name": "actor_clear_cache",
+      "value": "Limpar o índice local de atores"
+    },
+    {
+      "name": "actor_remove_confirm",
+      "value": "Remover «%s» do índice local de atores desta conta? Os conteúdos, os atores seguidos e as transferências são mantidos. Uma sincronização completa da biblioteca pode restaurar o índice."
+    },
+    {
+      "name": "actor_clear_confirm",
+      "value": "Limpar o índice local de atores desta conta? Os conteúdos, os atores seguidos e as transferências são mantidos. Uma sincronização completa da biblioteca pode restaurar o índice."
+    },
     {
       "name": "player_retry",
       "value": "Tentar reproduzir novamente"
@@ -622,7 +640,10 @@
       "name": "episode_label",
       "value": "Temporada %d · Episódio %d · %s"
     },
-    {"name": "episode_range_label", "value": "Temporada %d · Episódio %d-%d · %s"},
+    {
+      "name": "episode_range_label",
+      "value": "Temporada %d · Episódio %d-%d · %s"
+    },
     {
       "name": "poster_unavailable",
       "value": "Nenhum cartaz disponível"
@@ -631,7 +652,10 @@
       "name": "watched_indicator",
       "value": "Visto"
     },
-    {"name": "unplayed_episode_count", "value": "Episódios por ver: %d"},
+    {
+      "name": "unplayed_episode_count",
+      "value": "Episódios por ver: %d"
+    },
     {
       "name": "present_year",
       "value": "Atual"
@@ -2412,18 +2436,69 @@
       "name": "mpv_backend_unknown",
       "value": "Ainda não informado"
     },
-    {"name": "about_title", "value": "Sobre o CineIsle"},
-    {"name": "third_party_title", "value": "Licenças e avisos de terceiros"},
-    {"name": "third_party_hint", "value": "Textos originais das licenças e dos avisos de terceiros incluídos na aplicação, incluindo os relativos à execução e à compilação. Disponíveis sem ligação."},
-    {"name": "third_party_count", "value": "%d ficheiros de avisos"},
-    {"name": "third_party_unavailable", "value": "Não foi possível ler as licenças ou os avisos. Tenta novamente."},
-    {"name": "third_party_empty", "value": "Nenhum ficheiro correspondente"},
-    {"name": "third_party_page", "value": "Página %d / %d"},
-    {"name": "third_party_back", "value": "Voltar à lista de ficheiros"},
-    {"name": "previous_page", "value": "Página anterior"},
-    {"name": "next_page", "value": "Página seguinte"},
-    {"name": "current_server_address", "value": "Endereço atual do servidor"},
-    {"name": "server_address_cancelled", "value": "Alteração do endereço do servidor cancelada"},
-    {"name": "download_tab_count", "value": "%s (%d)"}
-]
+    {
+      "name": "about_title",
+      "value": "Sobre o CineIsle"
+    },
+    {
+      "name": "third_party_title",
+      "value": "Licenças e avisos de terceiros"
+    },
+    {
+      "name": "third_party_hint",
+      "value": "Textos originais das licenças e dos avisos de terceiros incluídos na aplicação, incluindo os relativos à execução e à compilação. Disponíveis sem ligação."
+    },
+    {
+      "name": "third_party_count",
+      "value": "%d ficheiros de avisos"
+    },
+    {
+      "name": "third_party_unavailable",
+      "value": "Não foi possível ler as licenças ou os avisos. Tenta novamente."
+    },
+    {
+      "name": "third_party_empty",
+      "value": "Nenhum ficheiro correspondente"
+    },
+    {
+      "name": "third_party_page",
+      "value": "Página %d / %d"
+    },
+    {
+      "name": "third_party_back",
+      "value": "Voltar à lista de ficheiros"
+    },
+    {
+      "name": "previous_page",
+      "value": "Página anterior"
+    },
+    {
+      "name": "next_page",
+      "value": "Página seguinte"
+    },
+    {
+      "name": "current_server_address",
+      "value": "Endereço atual do servidor"
+    },
+    {
+      "name": "server_address_cancelled",
+      "value": "Alteração do endereço do servidor cancelada"
+    },
+    {
+      "name": "download_tab_count",
+      "value": "%s (%d)"
+    },
+    {
+      "name": "playback_language_default",
+      "value": "Predefinição do conteúdo"
+    },
+    {
+      "name": "playback_language_custom",
+      "value": "Etiqueta de idioma personalizada"
+    },
+    {
+      "name": "playback_language_settings_saved",
+      "value": "Preferências de idioma guardadas para a próxima reprodução"
+    }
+  ]
 }

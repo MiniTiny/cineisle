@@ -1,11 +1,29 @@
 {
   "string": [
-    {"name": "actor_filter_tag", "value": "Filter op dit label"},
-    {"name": "actor_genre_evidence", "value": "Gebaseerd op de genres van %d van de %d werken in deze bibliotheek. Beschrijft de stijl van de werken."},
-    {"name": "actor_theme_evidence", "value": "Thema op basis van trefwoorden in de beschrijvingen van %d van de %d werken in deze bibliotheek. Geen afleiding over de rol of persoonlijkheid van de acteur."},
-    {"name": "actor_clear_cache", "value": "Lokale acteursindex wissen"},
-    {"name": "actor_remove_confirm", "value": "‘%s’ uit de lokale acteursindex van dit account verwijderen? Media, gevolgde acteurs en downloads blijven behouden. Een volledige bibliotheeksynchronisatie kan de index herstellen."},
-    {"name": "actor_clear_confirm", "value": "De lokale acteursindex van dit account wissen? Media, gevolgde acteurs en downloads blijven behouden. Een volledige bibliotheeksynchronisatie kan de index herstellen."},
+    {
+      "name": "actor_filter_tag",
+      "value": "Filter op dit label"
+    },
+    {
+      "name": "actor_genre_evidence",
+      "value": "Gebaseerd op de genres van %d van de %d werken in deze bibliotheek. Beschrijft de stijl van de werken."
+    },
+    {
+      "name": "actor_theme_evidence",
+      "value": "Thema op basis van trefwoorden in de beschrijvingen van %d van de %d werken in deze bibliotheek. Geen afleiding over de rol of persoonlijkheid van de acteur."
+    },
+    {
+      "name": "actor_clear_cache",
+      "value": "Lokale acteursindex wissen"
+    },
+    {
+      "name": "actor_remove_confirm",
+      "value": "‘%s’ uit de lokale acteursindex van dit account verwijderen? Media, gevolgde acteurs en downloads blijven behouden. Een volledige bibliotheeksynchronisatie kan de index herstellen."
+    },
+    {
+      "name": "actor_clear_confirm",
+      "value": "De lokale acteursindex van dit account wissen? Media, gevolgde acteurs en downloads blijven behouden. Een volledige bibliotheeksynchronisatie kan de index herstellen."
+    },
     {
       "name": "player_retry",
       "value": "Opnieuw afspelen"
@@ -622,7 +640,10 @@
       "name": "episode_label",
       "value": "Seizoen %d · Aflevering %d · %s"
     },
-    {"name": "episode_range_label", "value": "Seizoen %d · Aflevering %d-%d · %s"},
+    {
+      "name": "episode_range_label",
+      "value": "Seizoen %d · Aflevering %d-%d · %s"
+    },
     {
       "name": "poster_unavailable",
       "value": "Geen poster beschikbaar"
@@ -631,7 +652,10 @@
       "name": "watched_indicator",
       "value": "Bekeken"
     },
-    {"name": "unplayed_episode_count", "value": "Niet-bekeken afleveringen: %d"},
+    {
+      "name": "unplayed_episode_count",
+      "value": "Niet-bekeken afleveringen: %d"
+    },
     {
       "name": "present_year",
       "value": "Heden"
@@ -2412,18 +2436,69 @@
       "name": "mpv_backend_unknown",
       "value": "Nog niet gemeld"
     },
-    {"name": "about_title", "value": "Over CineIsle"},
-    {"name": "third_party_title", "value": "Licenties en meldingen van derden"},
-    {"name": "third_party_hint", "value": "Oorspronkelijke licenties en meldingen van derden die bij deze app zijn gebundeld, inclusief meldingen voor uitvoering en bouw. Offline te lezen."},
-    {"name": "third_party_count", "value": "%d meldingsbestanden"},
-    {"name": "third_party_unavailable", "value": "Licenties of meldingen konden niet worden gelezen. Probeer het opnieuw."},
-    {"name": "third_party_empty", "value": "Geen overeenkomende bestanden"},
-    {"name": "third_party_page", "value": "Pagina %d / %d"},
-    {"name": "third_party_back", "value": "Terug naar de bestandenlijst"},
-    {"name": "previous_page", "value": "Vorige pagina"},
-    {"name": "next_page", "value": "Volgende pagina"},
-    {"name": "current_server_address", "value": "Huidig serveradres"},
-    {"name": "server_address_cancelled", "value": "Wijziging van serveradres geannuleerd"},
-    {"name": "download_tab_count", "value": "%s (%d)"}
-]
+    {
+      "name": "about_title",
+      "value": "Over CineIsle"
+    },
+    {
+      "name": "third_party_title",
+      "value": "Licenties en meldingen van derden"
+    },
+    {
+      "name": "third_party_hint",
+      "value": "Oorspronkelijke licenties en meldingen van derden die bij deze app zijn gebundeld, inclusief meldingen voor uitvoering en bouw. Offline te lezen."
+    },
+    {
+      "name": "third_party_count",
+      "value": "%d meldingsbestanden"
+    },
+    {
+      "name": "third_party_unavailable",
+      "value": "Licenties of meldingen konden niet worden gelezen. Probeer het opnieuw."
+    },
+    {
+      "name": "third_party_empty",
+      "value": "Geen overeenkomende bestanden"
+    },
+    {
+      "name": "third_party_page",
+      "value": "Pagina %d / %d"
+    },
+    {
+      "name": "third_party_back",
+      "value": "Terug naar de bestandenlijst"
+    },
+    {
+      "name": "previous_page",
+      "value": "Vorige pagina"
+    },
+    {
+      "name": "next_page",
+      "value": "Volgende pagina"
+    },
+    {
+      "name": "current_server_address",
+      "value": "Huidig serveradres"
+    },
+    {
+      "name": "server_address_cancelled",
+      "value": "Wijziging van serveradres geannuleerd"
+    },
+    {
+      "name": "download_tab_count",
+      "value": "%s (%d)"
+    },
+    {
+      "name": "playback_language_default",
+      "value": "Mediastandaard"
+    },
+    {
+      "name": "playback_language_custom",
+      "value": "Aangepaste taaltag"
+    },
+    {
+      "name": "playback_language_settings_saved",
+      "value": "Taalvoorkeuren opgeslagen voor de volgende keer afspelen"
+    }
+  ]
 }

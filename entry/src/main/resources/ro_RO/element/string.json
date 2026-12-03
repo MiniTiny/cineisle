@@ -1,11 +1,29 @@
 {
   "string": [
-    {"name": "actor_filter_tag", "value": "Filtrează după această etichetă"},
-    {"name": "actor_genre_evidence", "value": "Pe baza genurilor a %d din %d opere din această bibliotecă. Descrie stilul operelor."},
-    {"name": "actor_theme_evidence", "value": "Temă bazată pe cuvinte-cheie din descrierile a %d din %d opere din această bibliotecă. Fără deducții despre rolul sau personalitatea actorului."},
-    {"name": "actor_clear_cache", "value": "Golește indexul local al actorilor"},
-    {"name": "actor_remove_confirm", "value": "Eliminați „%s” din indexul local al actorilor acestui cont? Conținutul media, urmăririle și descărcările sunt păstrate. O sincronizare completă a bibliotecii poate restabili indexul."},
-    {"name": "actor_clear_confirm", "value": "Goliți indexul local al actorilor acestui cont? Conținutul media, urmăririle și descărcările sunt păstrate. O sincronizare completă a bibliotecii poate restabili indexul."},
+    {
+      "name": "actor_filter_tag",
+      "value": "Filtrează după această etichetă"
+    },
+    {
+      "name": "actor_genre_evidence",
+      "value": "Pe baza genurilor a %d din %d opere din această bibliotecă. Descrie stilul operelor."
+    },
+    {
+      "name": "actor_theme_evidence",
+      "value": "Temă bazată pe cuvinte-cheie din descrierile a %d din %d opere din această bibliotecă. Fără deducții despre rolul sau personalitatea actorului."
+    },
+    {
+      "name": "actor_clear_cache",
+      "value": "Golește indexul local al actorilor"
+    },
+    {
+      "name": "actor_remove_confirm",
+      "value": "Eliminați „%s” din indexul local al actorilor acestui cont? Conținutul media, urmăririle și descărcările sunt păstrate. O sincronizare completă a bibliotecii poate restabili indexul."
+    },
+    {
+      "name": "actor_clear_confirm",
+      "value": "Goliți indexul local al actorilor acestui cont? Conținutul media, urmăririle și descărcările sunt păstrate. O sincronizare completă a bibliotecii poate restabili indexul."
+    },
     {
       "name": "player_retry",
       "value": "Reîncearcă redarea"
@@ -622,7 +640,10 @@
       "name": "episode_label",
       "value": "Sezonul %d · Episodul %d · %s"
     },
-    {"name": "episode_range_label", "value": "Sezonul %d · Episodul %d-%d · %s"},
+    {
+      "name": "episode_range_label",
+      "value": "Sezonul %d · Episodul %d-%d · %s"
+    },
     {
       "name": "poster_unavailable",
       "value": "Nu există niciun afiș disponibil"
@@ -631,7 +652,10 @@
       "name": "watched_indicator",
       "value": "Vizionat"
     },
-    {"name": "unplayed_episode_count", "value": "Episoade nevizionate: %d"},
+    {
+      "name": "unplayed_episode_count",
+      "value": "Episoade nevizionate: %d"
+    },
     {
       "name": "present_year",
       "value": "Prezent"
@@ -2412,18 +2436,69 @@
       "name": "mpv_backend_unknown",
       "value": "Încă nu există informații"
     },
-    {"name": "about_title", "value": "Despre CineIsle"},
-    {"name": "third_party_title", "value": "Licențe și notificări de la terți"},
-    {"name": "third_party_hint", "value": "Textele originale ale licențelor și notificărilor terților incluse în aplicație, inclusiv cele pentru execuție și compilare. Disponibile fără conexiune."},
-    {"name": "third_party_count", "value": "%d fișiere de notificări"},
-    {"name": "third_party_unavailable", "value": "Licențele sau notificările nu au putut fi citite. Încearcă din nou."},
-    {"name": "third_party_empty", "value": "Niciun fișier corespunzător"},
-    {"name": "third_party_page", "value": "Pagina %d / %d"},
-    {"name": "third_party_back", "value": "Înapoi la lista de fișiere"},
-    {"name": "previous_page", "value": "Pagina anterioară"},
-    {"name": "next_page", "value": "Pagina următoare"},
-    {"name": "current_server_address", "value": "Adresa curentă a serverului"},
-    {"name": "server_address_cancelled", "value": "Schimbarea adresei serverului a fost anulată"},
-    {"name": "download_tab_count", "value": "%s (%d)"}
-]
+    {
+      "name": "about_title",
+      "value": "Despre CineIsle"
+    },
+    {
+      "name": "third_party_title",
+      "value": "Licențe și notificări de la terți"
+    },
+    {
+      "name": "third_party_hint",
+      "value": "Textele originale ale licențelor și notificărilor terților incluse în aplicație, inclusiv cele pentru execuție și compilare. Disponibile fără conexiune."
+    },
+    {
+      "name": "third_party_count",
+      "value": "%d fișiere de notificări"
+    },
+    {
+      "name": "third_party_unavailable",
+      "value": "Licențele sau notificările nu au putut fi citite. Încearcă din nou."
+    },
+    {
+      "name": "third_party_empty",
+      "value": "Niciun fișier corespunzător"
+    },
+    {
+      "name": "third_party_page",
+      "value": "Pagina %d / %d"
+    },
+    {
+      "name": "third_party_back",
+      "value": "Înapoi la lista de fișiere"
+    },
+    {
+      "name": "previous_page",
+      "value": "Pagina anterioară"
+    },
+    {
+      "name": "next_page",
+      "value": "Pagina următoare"
+    },
+    {
+      "name": "current_server_address",
+      "value": "Adresa curentă a serverului"
+    },
+    {
+      "name": "server_address_cancelled",
+      "value": "Schimbarea adresei serverului a fost anulată"
+    },
+    {
+      "name": "download_tab_count",
+      "value": "%s (%d)"
+    },
+    {
+      "name": "playback_language_default",
+      "value": "Implicit pentru conținut"
+    },
+    {
+      "name": "playback_language_custom",
+      "value": "Etichetă de limbă personalizată"
+    },
+    {
+      "name": "playback_language_settings_saved",
+      "value": "Preferințele de limbă au fost salvate pentru următoarea redare"
+    }
+  ]
 }

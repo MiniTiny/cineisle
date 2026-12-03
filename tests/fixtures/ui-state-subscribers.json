@@ -435,6 +435,21 @@
       "entry/src/main/ets/pages/About.ets",
       "locked",
       "cineIsleLocked"
+    ],
+    [
+      "entry/src/main/ets/components/PlaybackLanguageFields.ets",
+      "amoled",
+      "cineIsleAmoled"
+    ],
+    [
+      "entry/src/main/ets/components/PlaybackLanguageFields.ets",
+      "fontScale",
+      "cineIsleFontScale"
+    ],
+    [
+      "entry/src/main/ets/components/PlaybackLanguageFields.ets",
+      "palette",
+      "cineIslePalette"
     ]
   ]
 }
