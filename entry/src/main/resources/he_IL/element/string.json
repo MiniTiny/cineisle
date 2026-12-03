@@ -2423,6 +2423,7 @@
     {"name": "previous_page", "value": "העמוד הקודם"},
     {"name": "next_page", "value": "העמוד הבא"},
     {"name": "current_server_address", "value": "כתובת השרת הנוכחית"},
-    {"name": "server_address_cancelled", "value": "שינוי כתובת השרת בוטל"}
+    {"name": "server_address_cancelled", "value": "שינוי כתובת השרת בוטל"},
+    {"name": "download_tab_count", "value": "%s (%d)"}
 ]
 }

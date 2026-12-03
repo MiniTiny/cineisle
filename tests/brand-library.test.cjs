@@ -1,6 +1,9 @@
 // Product ArkUI builders and actual callbacks, compiled using the local SDK.
 const assert=require('node:assert/strict');
-const {render,flat,button}=require('./brand-forms.test.cjs');
+const {render:sdkRender,flat,button:sdkButton}=require('./brand-forms.test.cjs');
+const render=(name,props={},scale=1)=>{const f=sdkRender(name,{...(name==='Downloads'?{visible:true,strings:{text:(key,...args)=>[key,...args].join(':'),errorText:e=>e.message}}:{}),...props},scale);if(name==='Downloads'){f.view.client=f.AppService.client;f.view.categoryChosen=true;}return f;};
+const button=(f,key)=>sdkButton(f,key)||flat(f.roots).find(n=>n.type==='Button'&&n.attrs.accessibilityText?.[0]?.startsWith('download_tab_count:'+key+':'));
+
 const tests=[],test=(name,fn)=>tests.push([name,fn]);
 const items=[{Id:'a',Name:'Island',Type:'Movie',Genres:['Drama'],UserData:{IsFavorite:true,Played:false}},{Id:'b',Name:'Tides',Type:'Series',Genres:['Crime'],UserData:{IsFavorite:true,Played:true}}];
 const favorite=(props={},scale=1)=>{const f=render('Favorites',{all:structuredClone(items),visibleItems:structuredClone(items),preview:false,...props},scale);f.view.client=f.view.client||null;return f};

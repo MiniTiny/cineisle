@@ -32,15 +32,15 @@ test('system Dutch regions use the Latin pack while incompatible scripts and mal
   for (const value of ['nld', 'nl-Arab-NL', 'nl-Cyrl-BE', 'nl--NL', 'nl-', 'nl-NLD', 'nl/nl-NL', 'en-NL', 'nl-NL-abcdefghi']) assert.equal(effectiveUiLanguage('system', value), 'en-US', value);
   assert.equal(effectiveUiLanguage('nl-NL', 'he-IL'), 'nl-NL');
 });
-test('all621 Dutch strings preserve keys, placeholders, newlines and proper technical names', () => {
+test('all622 Dutch strings preserve keys, placeholders, newlines and proper technical names', () => {
   const nl = read('entry/src/main/resources/nl_NL/element/string.json');
   const base = read('entry/src/main/resources/base/element/string.json');
   const en = new Map(read('entry/src/main/resources/en_US/element/string.json').map(r => [r.name, r.value]));
-  assert.equal(nl.length, 621); assert.equal(new Set(nl.map(r => r.name)).size, 621);
+  assert.equal(nl.length, 622); assert.equal(new Set(nl.map(r => r.name)).size, 622);
   assert.deepEqual(nl.map(r => r.name).sort(), base.map(r => r.name).sort());
   const technical = /\b(?:Jellyfin|CineIsle|HarmonyOS|OpenHarmony|Intro Skipper|Quick Connect|Jellyscrub|SRT|ASS|SSA|BIF|HTTP|HTTPS|API|AMOLED|MB|MiB|Wi-Fi|PiP|MPV)\b/g;
   const tokens = value => (value.match(technical) || []).sort();
-  const conventional = ['downloads', 'mpv_audio_ohaudio', 'mpv_audio_opensles', 'version', 'media_video', 'subtitle_chip', 'detail_video', 'detail_audio', 'detail_genres', 'runtime_minutes', 'trailer', 'ok', 'favorite_genre'];
+  const conventional = ['downloads', 'download_tab_count', 'mpv_audio_ohaudio', 'mpv_audio_opensles', 'version', 'media_video', 'subtitle_chip', 'detail_video', 'detail_audio', 'detail_genres', 'runtime_minutes', 'trailer', 'ok', 'favorite_genre'];
   for (const r of nl) {
     const source = en.get(r.name); assert.ok(r.value.trim(), r.name); assert.ok(!/[\u3400-\u9fff\u202a-\u202e]/.test(r.value), r.name);
     assert.deepEqual(r.value.match(/%(?:\d+\$)?[dsf%]/g), source.match(/%(?:\d+\$)?[dsf%]/g), r.name);

@@ -2423,6 +2423,7 @@
     {"name": "previous_page", "value": "Vorige pagina"},
     {"name": "next_page", "value": "Volgende pagina"},
     {"name": "current_server_address", "value": "Huidig serveradres"},
-    {"name": "server_address_cancelled", "value": "Wijziging van serveradres geannuleerd"}
+    {"name": "server_address_cancelled", "value": "Wijziging van serveradres geannuleerd"},
+    {"name": "download_tab_count", "value": "%s (%d)"}
 ]
 }

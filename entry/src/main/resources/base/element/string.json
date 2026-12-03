@@ -2081,6 +2081,7 @@
     {"name": "previous_page", "value": "上一页"},
     {"name": "next_page", "value": "下一页"},
     {"name": "current_server_address", "value": "当前服务器地址"},
-    {"name": "server_address_cancelled", "value": "服务器地址切换已取消"}
+    {"name": "server_address_cancelled", "value": "服务器地址切换已取消"},
+    {"name": "download_tab_count", "value": "%s (%d)"}
 ]
 }

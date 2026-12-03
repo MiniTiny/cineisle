@@ -22,7 +22,7 @@ tests.push(['Hungarian resource pack covers all keys and preserves parameter con
     assert.equal(value.split('\n').length, source.split('\n').length, name);
     if (value === source) shared.push(name);
   }
-  assert.deepEqual(shared.sort(), ['mpv_audio_ohaudio', 'mpv_audio_opensles', 'subtitle_chip', 'version']);
+  assert.deepEqual(shared.sort(), ['download_tab_count', 'mpv_audio_ohaudio', 'mpv_audio_opensles', 'subtitle_chip', 'version']);
   assert.deepEqual(read('AppScope/resources/hu_HU/element/string.json'), [
     { name: 'app_name', value: 'CineIsle' },
   ]);

@@ -22,7 +22,7 @@ tests.push(['Slovenian resource pack covers all keys and preserves parameter con
     assert.equal(value.split('\n').length, source.split('\n').length, name);
     if (value === source) shared.push(name);
   }
-  assert.deepEqual(shared.sort(), ['detail_video', 'media_video', 'mpv_audio_ohaudio', 'mpv_audio_opensles', 'runtime_minutes', 'subtitle_chip', 'version']);
+  assert.deepEqual(shared.sort(), ['detail_video', 'download_tab_count', 'media_video', 'mpv_audio_ohaudio', 'mpv_audio_opensles', 'runtime_minutes', 'subtitle_chip', 'version']);
   assert.deepEqual(read('AppScope/resources/sl_SI/element/string.json'), [
     { name: 'app_name', value: 'CineIsle' },
   ]);

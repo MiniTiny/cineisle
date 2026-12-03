@@ -11,8 +11,11 @@ import { PinGate } from '../components/PinGate';
 import router from '@ohos.router';
 import { DownloadRecord } from '../model/Models';
 import { AppService } from '../service/AppService';
+import { AppLock } from '../service/AppLock';
 import { JellyfinClient } from '../service/JellyfinClient';
 import { errorText, text } from '../utils/Strings';
+
+type DownloadCategory = 'active' | 'complete' | 'failed';
 
 const pagePollIntervalMs: number = 1000;
 
@@ -27,25 +30,49 @@ struct Downloads {
   @State viewportHeight: number = 800;
   @StorageLink('cineIsleLocked') locked: boolean = true;
   @State records: DownloadRecord[] = [];
-  @State category: string = 'active';
+  @State category: DownloadCategory = 'active';
   @State message: string = '';
   @State busy: boolean = false;
   private client: JellyfinClient | undefined = undefined;
-  private changed: () => void = () => { this.records = [...AppService.downloads]; };
+  private visible: boolean = false;
+  private categoryChosen: boolean = false;
+  private changed: () => void = () => {
+    if (this.visible) { this.updateRecords(); }
+  };
   private timer: number = -1;
-  aboutToAppear(): void { this.client = AppService.client; this.records = [...AppService.downloads]; }
+  aboutToAppear(): void { this.client = AppService.client; this.updateRecords(); }
   onPageShow(): void {
-    if (this.client && this.client !== AppService.client) { this.records = []; router.back(); return; }
+    if (this.client && this.client !== AppService.client) { this.visible = false; this.records = []; router.back(); return; }
+    this.visible = true;
     AppService.subscribeDownloads(this.changed); this.changed();
     if (this.timer >= 0) { clearInterval(this.timer); }
     this.timer = setInterval(() => { AppService.pollDownloads(); }, pagePollIntervalMs);
   }
-  onPageHide(): void { AppService.unsubscribeDownloads(this.changed); if (this.timer >= 0) { clearInterval(this.timer); this.timer = -1; } }
+  onPageHide(): void { this.visible = false; AppService.unsubscribeDownloads(this.changed); if (this.timer >= 0) { clearInterval(this.timer); this.timer = -1; } }
   aboutToDisappear(): void { this.onPageHide(); }
-  private visibleRecords(): DownloadRecord[] {
-    return this.records.filter((r: DownloadRecord) => this.category === 'active' ? ['queued', 'downloading'].includes(r.state) :
-      this.category === 'complete' ? r.state === 'complete' : ['failed', 'interrupted', 'missing'].includes(r.state));
+  private inCategory(record: DownloadRecord, category: DownloadCategory): boolean {
+    return category === 'active' ? ['queued', 'downloading'].includes(record.state) :
+      category === 'complete' ? record.state === 'complete' : ['failed', 'interrupted', 'missing'].includes(record.state);
   }
+  private categoryCount(category: DownloadCategory): number { return this.records.filter((record: DownloadRecord) => this.inCategory(record, category)).length; }
+  private updateRecords(): void {
+    if (this.client !== AppService.client) { return; }
+    this.records = [...AppService.downloads];
+    if (!this.categoryChosen) {
+      this.category = this.categoryCount('active') > 0 ? 'active' : this.categoryCount('failed') > 0 ? 'failed' : 'complete';
+      this.categoryChosen = true;
+    }
+  }
+  private selectCategory(category: DownloadCategory): void {
+    if (!this.visible || this.locked || !AppLock.permit() || this.client !== AppService.client) { return; }
+    this.category = category;
+    this.categoryChosen = true;
+  }
+  private categoryLabel(category: DownloadCategory): string {
+    const key = category === 'active' ? 'download_active' : category === 'complete' ? 'download_completed' : 'download_failed';
+    return text('download_tab_count', text(key), this.categoryCount(category));
+  }
+  private visibleRecords(): DownloadRecord[] { return this.records.filter((record: DownloadRecord) => this.inCategory(record, this.category)); }
   private async retry(record: DownloadRecord): Promise<void> {
     this.busy = true; this.message = '';
     try { await AppService.retryDownload(record); this.category = 'active'; }
@@ -71,9 +98,9 @@ struct Downloads {
       Column({ space: 12 }) {
         BrandHeading({ label: $r('app.string.download_status'), icon: $r('app.media.detail_download') })
         Flex({ wrap: FlexWrap.Wrap }) {
-          Column() { BrandButton({ label: $r('app.string.download_active'), icon: $r('app.media.detail_download'), compact: true, primary: this.category === 'active', onSelect: () => { this.category = 'active'; } }) }.width(this.fontScale > 1 || this.viewportWidth < 360 ? '100%' : '31%').margin({ right: '2%', bottom: 8 })
-          Column() { BrandButton({ label: $r('app.string.download_completed'), icon: $r('app.media.nav_check_active'), compact: true, primary: this.category === 'complete', onSelect: () => { this.category = 'complete'; } }) }.width(this.fontScale > 1 || this.viewportWidth < 360 ? '100%' : '31%').margin({ right: '2%', bottom: 8 })
-          Column() { BrandButton({ label: $r('app.string.download_failed'), icon: $r('app.media.menu_reset'), compact: true, primary: this.category === 'failed', onSelect: () => { this.category = 'failed'; } }) }.width(this.fontScale > 1 || this.viewportWidth < 360 ? '100%' : '32%').margin({ bottom: 8 })
+          Column() { BrandButton({ label: this.categoryLabel('active'), icon: $r('app.media.detail_download'), compact: true, primary: this.category === 'active', onSelect: () => this.selectCategory('active') }) }.width(this.fontScale > 1 || this.viewportWidth < 360 ? '100%' : '31%').margin({ right: '2%', bottom: 8 })
+          Column() { BrandButton({ label: this.categoryLabel('complete'), icon: $r('app.media.nav_check_active'), compact: true, primary: this.category === 'complete', onSelect: () => this.selectCategory('complete') }) }.width(this.fontScale > 1 || this.viewportWidth < 360 ? '100%' : '31%').margin({ right: '2%', bottom: 8 })
+          Column() { BrandButton({ label: this.categoryLabel('failed'), icon: $r('app.media.menu_reset'), compact: true, primary: this.category === 'failed', onSelect: () => this.selectCategory('failed') }) }.width(this.fontScale > 1 || this.viewportWidth < 360 ? '100%' : '32%').margin({ bottom: 8 })
         }.width('100%')
         if (this.busy) { BrandState({ label: $r('app.string.loading'), loading: true }) }
         if (this.message) { Text(this.message).fontColor(this.palette.danger) }

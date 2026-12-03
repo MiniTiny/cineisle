@@ -2423,6 +2423,7 @@
     {"name": "previous_page", "value": "Predchádzajúca strana"},
     {"name": "next_page", "value": "Nasledujúca strana"},
     {"name": "current_server_address", "value": "Aktuálna adresa servera"},
-    {"name": "server_address_cancelled", "value": "Zmena adresy servera bola zrušená"}
+    {"name": "server_address_cancelled", "value": "Zmena adresy servera bola zrušená"},
+    {"name": "download_tab_count", "value": "%s (%d)"}
 ]
 }

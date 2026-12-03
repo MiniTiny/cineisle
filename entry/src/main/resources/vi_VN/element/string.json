@@ -2423,6 +2423,7 @@
     {"name": "previous_page", "value": "Trang trước"},
     {"name": "next_page", "value": "Trang sau"},
     {"name": "current_server_address", "value": "Địa chỉ máy chủ hiện tại"},
-    {"name": "server_address_cancelled", "value": "Đã hủy thay đổi địa chỉ máy chủ"}
+    {"name": "server_address_cancelled", "value": "Đã hủy thay đổi địa chỉ máy chủ"},
+    {"name": "download_tab_count", "value": "%s (%d)"}
 ]
 }

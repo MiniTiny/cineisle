@@ -2423,6 +2423,7 @@
     {"name": "previous_page", "value": "이전 페이지"},
     {"name": "next_page", "value": "다음 페이지"},
     {"name": "current_server_address", "value": "현재 서버 주소"},
-    {"name": "server_address_cancelled", "value": "서버 주소 변경이 취소되었습니다"}
+    {"name": "server_address_cancelled", "value": "서버 주소 변경이 취소되었습니다"},
+    {"name": "download_tab_count", "value": "%s (%d)"}
 ]
 }

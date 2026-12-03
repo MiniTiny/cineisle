@@ -2315,6 +2315,7 @@
     {"name": "previous_page", "value": "Página anterior"},
     {"name": "next_page", "value": "Página siguiente"},
     {"name": "current_server_address", "value": "Dirección actual del servidor"},
-    {"name": "server_address_cancelled", "value": "Cambio de dirección del servidor cancelado"}
+    {"name": "server_address_cancelled", "value": "Cambio de dirección del servidor cancelado"},
+    {"name": "download_tab_count", "value": "%s (%d)"}
 ]
 }

@@ -2423,6 +2423,7 @@
     {"name": "previous_page", "value": "Előző oldal"},
     {"name": "next_page", "value": "Következő oldal"},
     {"name": "current_server_address", "value": "Jelenlegi kiszolgálócím"},
-    {"name": "server_address_cancelled", "value": "A kiszolgáló címének módosítása megszakítva"}
+    {"name": "server_address_cancelled", "value": "A kiszolgáló címének módosítása megszakítva"},
+    {"name": "download_tab_count", "value": "%s (%d)"}
 ]
 }

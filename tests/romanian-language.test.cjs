@@ -22,7 +22,7 @@ tests.push(['Romanian resource pack covers all keys and preserves parameter cont
     assert.equal(value.split('\n').length, source.split('\n').length, name);
     if (value === source) shared.push(name);
   }
-  assert.deepEqual(shared.sort(), ['detail_audio', 'detail_video', 'mpv_audio_ohaudio', 'mpv_audio_opensles', 'ok', 'runtime_minutes', 'subtitle_chip', 'trailer', 'version']);
+  assert.deepEqual(shared.sort(), ['detail_audio', 'detail_video', 'download_tab_count', 'mpv_audio_ohaudio', 'mpv_audio_opensles', 'ok', 'runtime_minutes', 'subtitle_chip', 'trailer', 'version']);
   assert.deepEqual(read('AppScope/resources/ro_RO/element/string.json'), [
     { name: 'app_name', value: 'CineIsle' },
   ]);
