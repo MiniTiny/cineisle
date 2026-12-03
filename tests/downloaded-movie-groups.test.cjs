@@ -26,10 +26,10 @@ function page(records, extra = {}, scale = 1) {
 const buttons = (f, label) => flat(f.roots).filter(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === 'app.string.' + label);
 const click = button => button.attrs.onClick[0]();
 const ids = rows => Array.from(rows, row => Array.from(row.records, r => r.mediaSourceId));
-test('grouping preserves first appearance, first title, version order and record identity', () => {
+test('grouping sorts Movie titles and preserves first title, version order and record identity', () => {
   const a = record('one'), b = record('other', { id: 'other', item: { Id: 'other', Name: 'Earlier alphabetically', Type: 'Movie' } }), c = record('two', { item: { ...a.item, Name: 'Older version title' } });
   const input = [a, b, c], before = JSON.stringify(input), rows = downloadRows(input, 'complete');
-  assert.deepEqual(ids(rows), [['one', 'two'], ['other']]); assert.equal(rows[0].records[0], a); assert.equal(rows[0].records[1], c); assert.equal(rows[0].records[0].item.Name, 'One movie'); assert.equal(JSON.stringify(input), before);
+  assert.deepEqual(ids(rows), [['other'], ['one', 'two']]); assert.equal(rows[0].records[0], b); assert.equal(rows[1].records[0], a); assert.equal(rows[1].records[1], c); assert.equal(rows[1].records[0].item.Name, 'One movie'); assert.equal(JSON.stringify(input), before);
 });
 test('same title with different Movie ids never coalesces', () => {
   const a = record('one'), b = record('two', { id: 'other', item: { ...a.item, Id: 'other' } });

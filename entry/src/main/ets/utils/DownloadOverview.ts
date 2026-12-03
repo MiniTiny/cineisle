@@ -26,5 +26,37 @@ export function downloadRows(records: DownloadRecord[], category: DownloadCatego
     rows.push(row);
     if (movie) { movies.set(record.id, row); }
   }
-  return rows;
+  if (movies.size < 2) { return rows; }
+  const ordered = rows.filter((row: DownloadRow) => movies.get(row.records[0].id) === row)
+    .map((row: DownloadRow, index: number): OrderedMovie => ({ row: row, key: sqliteNameKey(row.records[0].item.Name), index: index }));
+  ordered.sort((left: OrderedMovie, right: OrderedMovie): number => {
+    for (let index = 0; index < Math.min(left.key.length, right.key.length); index++) {
+      if (left.key[index] !== right.key[index]) { return left.key[index] - right.key[index]; }
+    }
+    return left.key.length - right.key.length || left.index - right.index;
+  });
+  let next = 0;
+  return rows.map((row: DownloadRow): DownloadRow => movies.get(row.records[0].id) === row ? ordered[next++].row : row);
+}
+
+interface OrderedMovie { row: DownloadRow; key: number[]; index: number }
+
+// Fixed Android orders its SQLite TEXT Name column with BINARY collation, not a locale collator.
+// SQLite's UTF-16 binder consumes a following code unit after either surrogate, even a malformed pair.
+// A final unmatched surrogate remains unchanged. The key preserves that behavior without changing titles.
+function sqliteNameKey(value: string): number[] {
+  const surrogateFirst: number = 0xd800;
+  const surrogateLast: number = 0xdfff;
+  const surrogatePayloadMask: number = 0x3ff;
+  const surrogatePayloadBits: number = 10;
+  const supplementaryBase: number = 0x10000;
+  const result: number[] = [];
+  for (let index = 0; index < value.length; index++) {
+    let point = value.charCodeAt(index);
+    if (point >= surrogateFirst && point <= surrogateLast && index + 1 < value.length) {
+      point = supplementaryBase + ((point & surrogatePayloadMask) << surrogatePayloadBits) + (value.charCodeAt(++index) & surrogatePayloadMask);
+    }
+    result.push(point);
+  }
+  return result;
 }
