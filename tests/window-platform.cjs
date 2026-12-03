@@ -17,6 +17,6 @@ class NativeWindow {
 }
 state.reset = () => { state.calls.length = 0; state.failures.clear(); state.waits.clear(); state.main = new NativeWindow(); delete state.getWait; delete state.failGet; };
 state.reset();
-state.install = platform => platform.set('@ohos.window', { Orientation: { UNSPECIFIED: 0, AUTO_ROTATION_LANDSCAPE: 7 },
+state.install = platform => platform.set('@ohos.window', { Orientation: { UNSPECIFIED: 0, AUTO_ROTATION_LANDSCAPE: 7, LOCKED: 11 },
   async getLastWindow() { if (state.getWait) await state.getWait; if (state.failGet) throw new Error('window unavailable'); return state.main; } });
 module.exports = state;
