@@ -65,7 +65,7 @@ for (const [name,create] of cases) test(name+' retains native confirmation, pale
   await d.primaryButton.action();assert.ok(!f.events.some(e=>['edit','remove','removeServer','reset','removeDownload','deleteMedia','download','batchDownload','login'].includes(e[0])));
 });
 test('recommendation explanation keeps its actual reason and a themed native acknowledgment',()=>{
-  const f=index({tab:0,discoveries:[{item:{Id:'a'},actors:['Actor'],genres:['Crime']}]});f.view.reason({Id:'a'});const d=f.events.at(-1)[1];assert.equal(d.message,'Actor · Crime');assert.equal(f.normalize(d.confirm.fontColor),'app.color.brand_accent');assert.equal(f.normalize(d.backgroundColor),'app.color.brand_surface_raised');
+  const item={Id:'a',Name:'A',Type:'Movie'};const f=index({tab:0,discover:true,discoveryVisible:true,items:[item],discoveries:[{item,actors:['Actor'],genres:['Crime']}]});f.view.sessionClient=f.AppService.client;f.view.reason(item);const d=f.events.at(-1)[1];assert.equal(d.message,'Actor · Crime');assert.equal(f.normalize(d.confirm.fontColor),'app.color.brand_accent');assert.equal(f.normalize(d.backgroundColor),'app.color.brand_surface_raised');
 });
 test('PIN gate uses original icon, persistent masked caption, scalable full action and guarded keyboard submit',async()=>{
   const f=render('PinGate',{pin:'12'},2);assert.ok(image(f,'menu_unlock'));assert.ok(text(f,'lock_pin'));assert.equal(button(f,'lock_unlock').attrs.enabled[0],false);

@@ -47,7 +47,7 @@ for (const version of ['10.8.13', '10.10.0']) test(version + ' recommendation qu
 });
 test('actual recommendation page still removes local pending watched items and rejects a late old-account response', async () => {
   const client = h.activate(); AppService.experience.update(s => { s.pending = [{ id: 'a', field: 'played', value: true, revision: 1 }]; });
-  client.discoveryCandidates = async () => [film('a'), film('b')]; const page = h.page({ tab: 0 }); await page.load(); assert.deepEqual(ids(page.items), ['b']);
+  client.discoveryCandidates = async () => [film('a'), film('b')]; const page = h.page({ tab: 0, discover: true }); await page.load(); assert.deepEqual(ids(page.items), ['b']);
   const gate = h.deferred(); client.discoveryCandidates = () => gate.promise; const waiting = page.load(); h.activate('b'); gate.resolve([film('old')]); await waiting;
   assert.ok(!ids(page.items).includes('old'));
 });
