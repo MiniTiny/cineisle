@@ -3,6 +3,11 @@ import { DownloadRecord } from '../model/Models';
 export type DownloadCategory = 'active' | 'complete' | 'failed';
 export interface DownloadRow { key: string; records: DownloadRecord[] }
 
+// A missing file belonged to a successful task; subtitle retries are separate from video tasks.
+export function unfinishedDownloadCount(records: DownloadRecord[]): number {
+  return records.filter((record: DownloadRecord) => ['queued', 'downloading', 'failed', 'interrupted'].includes(record.state)).length;
+}
+
 function inCategory(record: DownloadRecord, category: DownloadCategory): boolean {
   return category === 'active' ? ['queued', 'downloading'].includes(record.state) :
     category === 'complete' ? record.state === 'complete' : ['failed', 'interrupted', 'missing'].includes(record.state);
