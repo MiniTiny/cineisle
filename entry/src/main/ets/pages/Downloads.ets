@@ -11,6 +11,7 @@ import { PinGate } from '../components/PinGate';
 import router from '@ohos.router';
 import { DownloadRecord } from '../model/Models';
 import { AppService } from '../service/AppService';
+import { downloadDetailRoute } from '../service/DetailData';
 import { AppLock } from '../service/AppLock';
 import { JellyfinClient } from '../service/JellyfinClient';
 import { errorText, text } from '../utils/Strings';
@@ -73,6 +74,15 @@ struct Downloads {
     return text('download_tab_count', text(key), this.categoryCount(category));
   }
   private visibleRecords(): DownloadRecord[] { return this.records.filter((record: DownloadRecord) => this.inCategory(record, this.category)); }
+  private async details(record: DownloadRecord): Promise<void> {
+    if (this.busy || !this.visible || this.locked || !AppLock.permit() || this.client !== AppService.client) { return; }
+    this.busy = true; this.message = '';
+    try { await router.pushUrl({ url: AppRoutes.detail, params: downloadDetailRoute(record) }); }
+    catch (e) {
+      if (this.visible && !this.locked && AppLock.permit() && this.client === AppService.client) { this.message = errorText(e as Error); }
+    }
+    finally { this.busy = false; }
+  }
   private async retry(record: DownloadRecord): Promise<void> {
     this.busy = true; this.message = '';
     try { await AppService.retryDownload(record); this.category = 'active'; }
@@ -129,6 +139,9 @@ struct Downloads {
               if (record.state === 'downloading') { Progress({ value: record.progress * 100, total: 100 }).color(this.palette.accent).width('100%') }
                 Column({ space: 8 }) {
                   if (record.state === 'complete') {
+                    if (record.item.Type === 'Movie') {
+                      BrandButton({ label: $r('app.string.media_detail'), icon: $r('app.media.detail_film'), available: !this.busy, onSelect: () => this.details(record) })
+                    }
                     BrandButton({ label: $r('app.string.play'), icon: $r('app.media.detail_play'), primary: true, available: !this.busy, onSelect: async () => {
                       try { await router.pushUrl({ url: AppRoutes.player, params: AppService.downloadPlayback(record) }); } catch (e) { this.message = errorText(e as Error); }
                     } })
