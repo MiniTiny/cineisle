@@ -33,11 +33,11 @@ test('system Polish uses Latin resources and incompatible explicit scripts use t
   for (const input of ['pol', 'pl-Cyrl-PL', 'pl-Hans-PL', 'pl--PL', 'pl-', 'pl-POL', 'pl/pl-PL', 'en-PL', 'be-BY']) assert.equal(effectiveUiLanguage('system', input), 'en-US', input);
   assert.equal(effectiveUiLanguage('pl-PL', 'zh-Hans-CN'), 'pl-PL');
 });
-test('all621 Polish resources are authored with complete keys and valid format contracts', () => {
+test('all622 Polish resources are authored with complete keys and valid format contracts', () => {
   const pl = read('entry/src/main/resources/pl_PL/element/string.json');
   const base = read('entry/src/main/resources/base/element/string.json');
   const en = new Map(read('entry/src/main/resources/en_US/element/string.json').map(r => [r.name, r.value]));
-  assert.equal(pl.length, 621); assert.equal(new Set(pl.map(r => r.name)).size, 621);
+  assert.equal(pl.length, 622); assert.equal(new Set(pl.map(r => r.name)).size, 622);
   assert.deepEqual(pl.map(r => r.name).sort(), base.map(r => r.name).sort());
   const technical = /\b(?:Jellyfin|CineIsle|HarmonyOS|OpenHarmony|Intro Skipper|Quick Connect|Jellyscrub|SRT|ASS|SSA|BIF|HTTP|HTTPS|API|AMOLED|PINs?|MB|MiB|Wi-Fi|PiP|MPV)\b/g;
   const tokens = s => (s.match(technical) || []).map(s => s === 'PINs' ? 'PIN' : s).sort();
@@ -46,7 +46,7 @@ test('all621 Polish resources are authored with complete keys and valid format c
     assert.deepEqual(r.value.match(/%(?:\d+\$)?[dsf%]/g), source.match(/%(?:\d+\$)?[dsf%]/g), r.name);
     assert.equal(r.value.split('\n').length, source.split('\n').length, r.name);
     assert.deepEqual(tokens(r.value), tokens(source), r.name);
-    if (!['mpv_audio_ohaudio', 'mpv_audio_opensles', 'version', 'subtitle_chip', 'runtime_minutes'].includes(r.name)) { assert.match(r.value, /[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]/, r.name); assert.notEqual(r.value, source, r.name); }
+    if (!['download_tab_count', 'mpv_audio_ohaudio', 'mpv_audio_opensles', 'version', 'subtitle_chip', 'runtime_minutes'].includes(r.name)) { assert.match(r.value, /[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]/, r.name); assert.notEqual(r.value, source, r.name); }
   }
   assert.deepEqual(read('AppScope/resources/pl_PL/element/string.json'), [{ name: 'app_name', value: 'CineIsle' }]);
 });

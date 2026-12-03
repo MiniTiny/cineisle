@@ -2423,6 +2423,7 @@
     {"name": "previous_page", "value": "Pagina anterioară"},
     {"name": "next_page", "value": "Pagina următoare"},
     {"name": "current_server_address", "value": "Adresa curentă a serverului"},
-    {"name": "server_address_cancelled", "value": "Schimbarea adresei serverului a fost anulată"}
+    {"name": "server_address_cancelled", "value": "Schimbarea adresei serverului a fost anulată"},
+    {"name": "download_tab_count", "value": "%s (%d)"}
 ]
 }

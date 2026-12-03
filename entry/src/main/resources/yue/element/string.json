@@ -2423,6 +2423,7 @@
     {"name": "previous_page", "value": "Previous page"},
     {"name": "next_page", "value": "Next page"},
     {"name": "current_server_address", "value": "而家嘅伺服器地址"},
-    {"name": "server_address_cancelled", "value": "已取消切換伺服器地址"}
+    {"name": "server_address_cancelled", "value": "已取消切換伺服器地址"},
+    {"name": "download_tab_count", "value": "%s (%d)"}
 ]
 }

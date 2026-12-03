@@ -2423,6 +2423,7 @@
     {"name": "previous_page", "value": "Poprzednia strona"},
     {"name": "next_page", "value": "Następna strona"},
     {"name": "current_server_address", "value": "Bieżący adres serwera"},
-    {"name": "server_address_cancelled", "value": "Zmiana adresu serwera anulowana"}
+    {"name": "server_address_cancelled", "value": "Zmiana adresu serwera anulowana"},
+    {"name": "download_tab_count", "value": "%s (%d)"}
 ]
 }

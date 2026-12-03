@@ -2423,6 +2423,7 @@
     {"name": "previous_page", "value": "Попередня сторінка"},
     {"name": "next_page", "value": "Наступна сторінка"},
     {"name": "current_server_address", "value": "Поточна адреса сервера"},
-    {"name": "server_address_cancelled", "value": "Зміну адреси сервера скасовано"}
+    {"name": "server_address_cancelled", "value": "Зміну адреси сервера скасовано"},
+    {"name": "download_tab_count", "value": "%s (%d)"}
 ]
 }

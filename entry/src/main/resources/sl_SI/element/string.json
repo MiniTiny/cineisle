@@ -2423,6 +2423,7 @@
     {"name": "previous_page", "value": "Prejšnja stran"},
     {"name": "next_page", "value": "Naslednja stran"},
     {"name": "current_server_address", "value": "Trenutni naslov strežnika"},
-    {"name": "server_address_cancelled", "value": "Sprememba naslova strežnika je preklicana"}
+    {"name": "server_address_cancelled", "value": "Sprememba naslova strežnika je preklicana"},
+    {"name": "download_tab_count", "value": "%s (%d)"}
 ]
 }

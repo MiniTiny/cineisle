@@ -2423,6 +2423,7 @@
     {"name": "previous_page", "value": "Föregående sida"},
     {"name": "next_page", "value": "Nästa sida"},
     {"name": "current_server_address", "value": "Aktuell serveradress"},
-    {"name": "server_address_cancelled", "value": "Byte av serveradress avbröts"}
+    {"name": "server_address_cancelled", "value": "Byte av serveradress avbröts"},
+    {"name": "download_tab_count", "value": "%s (%d)"}
 ]
 }
