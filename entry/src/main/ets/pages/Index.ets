@@ -87,7 +87,8 @@ struct Index {
   private actorTagRevision: number = 0;
   @State showTags: boolean = true;
   @State homeFailures: HomeFailure[] = [];
-  @State discover: boolean = true;
+  // The fixed phone starts in rewatch; explicit mode switches remain page-local.
+  @State discover: boolean = false;
   @State discoveries: Discovery[] = [];
   @State recentSearches: string[] = [];
   private homeLoader: ProgressiveHome | undefined = undefined;
@@ -525,7 +526,7 @@ struct Index {
       }
 
         ForEach(this.items, (item: MediaItem) => {
-        GridItem() { MediaCard({ item: item, onReason: this.tab === MainTab.Discover && this.discover ? (selected: MediaItem) => this.reason(selected) : undefined, onSelect: (selected: MediaItem) => this.open(selected) }) }
+        GridItem() { MediaCard({ item: item, onReason: this.tab === MainTab.Discover && !this.mode ? (selected: MediaItem) => this.reason(selected) : undefined, onSelect: (selected: MediaItem) => this.open(selected) }) }
       }, (item: MediaItem) => `${item.Id}|${JSON.stringify(item)}`)
       if (this.mode && this.items.length < this.total) {
         GridItem() { BrandButton({ label: $r('app.string.load_more'), icon: $r('app.media.menu_add'), available: !this.busy, onSelect: () => this.load(true) }) }
@@ -637,9 +638,20 @@ struct Index {
     this.mode = 'search'; this.sectionTitle = ''; this.parentId = ''; this.personId = ''; this.searchExpanded = true; this.load();
   }
   private reason(item: MediaItem): void {
-    const value = this.discoveries.find((d: Discovery) => d.item.Id === item.Id);
-    if (!value) { return; }
-    showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: $r('app.string.discovery_reason'), message: value.actors.concat(value.genres).join(' · ') || $r('app.string.discovery_recent'), confirm: { value: $r('app.string.ok'), fontColor: this.palette.accent, action: () => {} } }, this.viewportWidth, this.viewportHeight);
+    const client = this.sessionClient;
+    if (!this.discoveryVisible || this.locked || this.tab !== MainTab.Discover || this.mode ||
+      !client || !this.current(this.generation, client) || !AppLock.permit()) { return; }
+    const selected = this.items.find((current: MediaItem) => current.Id === item.Id);
+    if (!selected) { return; }
+    let title: ResourceStr = selected.Name;
+    let message: ResourceStr = $r('app.string.rewatch');
+    if (this.discover) {
+      const value = this.discoveries.find((d: Discovery) => d.item.Id === selected.Id);
+      if (!value) { return; }
+      title = $r('app.string.discovery_reason');
+      message = value.actors.concat(value.genres).join(' · ') || $r('app.string.discovery_recent');
+    }
+    showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: title, message: message, confirm: { value: $r('app.string.ok'), fontColor: this.palette.accent, action: () => {} } }, this.viewportWidth, this.viewportHeight);
   }
 
   @Builder

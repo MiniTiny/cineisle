@@ -1,0 +1,91 @@
+const contract = require('./catalog-contract-fixture.cjs').make('rewatch-experience');
+const { assert, h, A, client, response, page, movie } = contract;
+const { render, flat, button } = require('./brand-forms.test.cjs');
+const tests = [], test = (name, fn) => tests.push({ name, action: async check => check(fn) });
+const film = { Id: 'movie', Name: 'Selected movie', Type: 'Movie', UserData: { Played: true } };
+function index(props = {}, scale = 1) {
+  const ui = render('Index', { ready: true, signedIn: true, tab: 0, discoveryVisible: true,
+    realMediaCard: true, items: [{ ...film }], load: () => {}, ...props }, scale);
+  ui.view.sessionClient = ui.AppService.client; return ui;
+}
+const dialogs = ui => ui.events.flatMap(value => value[0] === 'dialog' ? [{ kind: 'native', ...value[1] }]
+  : value[0] === 'customDialog' ? [{ kind: 'compact', data: value[1].data, title: value[1].data.title, message: value[1].data.message, confirm: value[1].data.actions[0] }] : []);
+function longPress(ui) {
+  const gestures = ui.gestures.filter(value => value.type === 'LongPressGesture');
+  assert.equal(gestures.length, 1); gestures[0].callbacks.onAction(); return dialogs(ui).at(-1);
+}
+for (const [width, height, scale, landscape] of [[320, 640, 1, false], [360, 740, 2, false], [760, 280, 1, true], [760, 280, 2, true]]) {
+  test('rewatch real card long press explains current movie ' + width + '/' + scale, () => {
+    const ui = index({ discover: false, viewportWidth: width, viewportHeight: height, landscape }, scale), dialog = longPress(ui);
+    assert.ok(dialog, 'Actual MediaCard long press must open rewatch explanation');
+    assert.equal(dialog.title, 'Selected movie'); assert.equal(ui.normalize(dialog.message), 'app.string.rewatch');
+    assert.equal(ui.normalize(dialog.confirm.value), 'app.string.ok');
+    if (dialog.kind === 'native') { assert.equal(ui.normalize(dialog.backgroundColor), 'app.color.brand_surface_raised'); }
+    else { const compact = render('CompactDialog', { data: dialog.data }, scale); assert.equal(compact.roots[0].attrs.backgroundColor[0], 'app.color.brand_surface_raised'); }
+    assert.equal(ui.events.filter(value => ['route', 'playback', 'edit', 'save'].includes(value[0])).length, 0);
+  });
+}
+test('new recommendation page defaults to rewatch with its existing mode hint', () => {
+  const ui = index(); assert.equal(ui.view.discover, false);
+  assert.equal(button(ui, 'rewatch').attrs.backgroundColor[0], 'app.color.brand_action');
+  assert.notEqual(button(ui, 'discover').attrs.backgroundColor[0], 'app.color.brand_action');
+  assert.ok(flat(ui.roots).some(value => value.type === 'Text' && value.args[0] === 'app.string.recommend_hint'));
+});
+test('explicit mode switches and tab navigation retain page-local choice without a new preference', () => {
+  let loads = 0; const ui = index({ load: () => ++loads });
+  button(ui, 'discover').attrs.onClick[0](); assert.equal(ui.view.discover, true);
+  ui.view.switchTab(1); ui.view.switchTab(0); assert.equal(ui.view.discover, true);
+  button(ui, 'rewatch').attrs.onClick[0](); assert.equal(ui.view.discover, false); assert.equal(loads, 4);
+  assert.equal('discover' in ui.settings, false); assert.equal('rewatch' in ui.settings, false);
+});
+test('rewatch explanation uses the currently listed title rather than a stale card object', () => {
+  const ui = index({ discover: false }); ui.view.items = [{ ...film, Name: 'Fresh current title' }];
+  assert.equal(longPress(ui).title, 'Fresh current title');
+});
+test('discovery explanation preserves actor and genre evidence', () => {
+  const ui = index({ discover: true, discoveries: [{ item: film, actors: ['Followed actor'], genres: ['Crime'] }] });
+  const dialog = longPress(ui); assert.equal(ui.normalize(dialog.title), 'app.string.discovery_reason');
+  assert.equal(dialog.message, 'Followed actor · Crime');
+});
+test('discovery explanation preserves its existing empty-evidence caption', () => {
+  const ui = index({ discover: true, discoveries: [{ item: film, actors: [], genres: [] }] });
+  assert.equal(ui.normalize(longPress(ui).message), 'app.string.discovery_recent');
+});
+test('discovery card without matching current explanation does not invent a reason', () => {
+  const ui = index({ discover: true, discoveries: [] }); longPress(ui); assert.deepEqual(dialogs(ui), []);
+});
+for (const [name, change] of [
+  ['page hidden', ui => { ui.view.discoveryVisible = false; }],
+  ['PIN locked', ui => { ui.view.locked = true; }],
+  ['search opened', ui => { ui.view.mode = 'search'; }],
+  ['different tab', ui => { ui.view.tab = 1; }],
+  ['account replaced', ui => { ui.AppService.client = { session: { userId: 'b' } }; }],
+  ['card removed', ui => { ui.view.items = []; }],
+  ['privacy permit revoked', ui => { ui.AppLock.permit = () => false; }],
+  ['client detached', ui => { ui.view.sessionClient = undefined; }]
+]) test('retained card callback cannot open explanation after ' + name, () => {
+  const ui = index({ discover: false }); change(ui); longPress(ui); assert.deepEqual(dialogs(ui), []);
+});
+for (const props of [{ tab: 2, mode: 'library' }, { tab: 0, mode: 'search', discover: false }, { tab: 0, mode: 'search', discover: true }]) {
+  test('non-recommendation cards have no reason action ' + JSON.stringify(props), () => {
+    const ui = index(props); longPress(ui); assert.deepEqual(dialogs(ui), []);
+  });
+}
+for (const version of ['10.8.9', '10.10.0']) for (const fallback of [false, true]) {
+  tests.push({ name: 'cold recommendation default uses actual rewatch REST ' + version + '/' + fallback,
+    action: async check => {
+      client(version); const watched = movie('watched', { UserData: { Played: true } });
+      contract.provider(url => url.pathname.endsWith('/Movies/Recommendations')
+        ? response(fallback ? [] : [{ Items: [watched] }]) : response(page([watched])));
+      const current = h.page({ tab: 0 }); await current.load();
+      check(() => {
+        assert.equal(current.discover, false); assert.deepEqual(current.items.map(value => value.Id), ['watched']);
+        assert.ok(contract.requests()[0].url.pathname.endsWith('/Movies/Recommendations'));
+        assert.equal(contract.requests().length, fallback ? 2 : 1);
+        if (fallback) { const query = contract.requests()[1].url.searchParams; assert.equal(query.get('isPlayed'), 'true'); assert.equal(query.get('sortBy'), 'DatePlayed'); }
+        assert.equal(current.message, ''); assert.equal(current.busy, false);
+      });
+    } });
+}
+if (require.main === module) contract.run(tests).catch(error => { console.error(error); process.exitCode = 1; });
+module.exports = tests;

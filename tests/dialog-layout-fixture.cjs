@@ -67,7 +67,7 @@ const entries = [
   ['downloads-remove', 'Downloads', 'remove_download', { visible: true, category: 'complete', records: [record] }, 'removeDownload'],
   ['favorites-remove', 'Favorites', 'batch_unfavorite', { all: [movie], visibleItems: [movie], selected: ['movie'], selection: true }, 'edit'],
   ['posters-clear', 'Settings', 'poster_cache_clear', { deviceVisible: true, posterKnown: true }, 'posterClear'],
-  ['index-reason', 'Index', null, { signedIn: true, tab: 0, items: [movie], discoveries: [{ item: movie, actors: ['Actor'], genres: ['Genre'] }] }, null],
+  ['index-reason', 'Index', null, { signedIn: true, tab: 0, discover: true, discoveryVisible: true, items: [movie], discoveries: [{ item: movie, actors: ['Actor'], genres: ['Genre'] }] }, null],
   ['index-remove', 'Index', 'remove_download', { signedIn: true, mode: 'downloads', downloads: [record] }, 'removeDownload'],
   ['index-logout', 'Index', 'change_account', { signedIn: true, tab: 4 }, 'logout']
 ].map(([id, page, label, props, action]) => ({ id, page, label, props, action }));
@@ -76,6 +76,7 @@ function makePage(entry, width, height, options = {}) {
   const f = trace.call('page-render', () => ui.render(entry.page, { ...entry.props, viewportWidth: width, viewportHeight: height,
     busy: false, locked: false, errorText, dialogPlatform: native }, options.scale || 1));
   f.view.ownerClient = f.AppService.client; f.view.client = f.AppService.client;
+  if (entry.id === 'index-reason') f.view.sessionClient = f.AppService.client;
   // Terminal I/O remains a business fixture; every page guard/action closure stays real.
   f.AppService.logout = async () => f.events.push(['logout']);
   if (options.businessFailure) {

@@ -39,7 +39,7 @@ const consumers = [
  ['downloads-remove','Downloads',"title: $r('app.string.remove_download')"],
  ['favorites-remove','Favorites',"title: $r('app.string.batch_unfavorite')"],
  ['posters-clear','Settings','showBrandDialog(() => this.getUIContext(), { width:'],
- ['index-reason','Index',"title: $r('app.string.discovery_reason')"],
+ ['index-reason','Index','title: title, message: message'],
  ['index-remove','Index',"title: $r('app.string.remove_download')"],
  ['index-logout','Index',"title: $r('app.string.change_account')"]
 ];
