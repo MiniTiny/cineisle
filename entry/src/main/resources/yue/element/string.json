@@ -1,11 +1,29 @@
 {
   "string": [
-    {"name": "actor_filter_tag", "value": "按呢個標籤篩選"},
-    {"name": "actor_genre_evidence", "value": "根據呢個媒體庫 %d/%d 部作品嘅類型資料，只概括作品類型。"},
-    {"name": "actor_theme_evidence", "value": "根據呢個媒體庫 %d/%d 部作品簡介嘅題材關鍵字，唔會推斷演員嘅角色同性格。"},
-    {"name": "actor_clear_cache", "value": "清空本機演員索引"},
-    {"name": "actor_remove_confirm", "value": "要喺目前帳戶嘅本機演員索引移除「%s」？媒體、追蹤記錄同下載都會保留，下次完整同步可以還原呢個索引。"},
-    {"name": "actor_clear_confirm", "value": "要清空目前帳戶嘅本機演員索引？媒體、追蹤記錄同下載都會保留，下次完整同步可以還原索引。"},
+    {
+      "name": "actor_filter_tag",
+      "value": "按呢個標籤篩選"
+    },
+    {
+      "name": "actor_genre_evidence",
+      "value": "根據呢個媒體庫 %d/%d 部作品嘅類型資料，只概括作品類型。"
+    },
+    {
+      "name": "actor_theme_evidence",
+      "value": "根據呢個媒體庫 %d/%d 部作品簡介嘅題材關鍵字，唔會推斷演員嘅角色同性格。"
+    },
+    {
+      "name": "actor_clear_cache",
+      "value": "清空本機演員索引"
+    },
+    {
+      "name": "actor_remove_confirm",
+      "value": "要喺目前帳戶嘅本機演員索引移除「%s」？媒體、追蹤記錄同下載都會保留，下次完整同步可以還原呢個索引。"
+    },
+    {
+      "name": "actor_clear_confirm",
+      "value": "要清空目前帳戶嘅本機演員索引？媒體、追蹤記錄同下載都會保留，下次完整同步可以還原索引。"
+    },
     {
       "name": "player_retry",
       "value": "Retry playback"
@@ -622,7 +640,10 @@
       "name": "episode_label",
       "value": "Season %d · Episode %d · %s"
     },
-    {"name": "episode_range_label", "value": "Season %d · Episode %d-%d · %s"},
+    {
+      "name": "episode_range_label",
+      "value": "Season %d · Episode %d-%d · %s"
+    },
     {
       "name": "poster_unavailable",
       "value": "No poster available"
@@ -631,7 +652,10 @@
       "name": "watched_indicator",
       "value": "Watched"
     },
-    {"name": "unplayed_episode_count", "value": "未睇集數：%d"},
+    {
+      "name": "unplayed_episode_count",
+      "value": "未睇集數：%d"
+    },
     {
       "name": "present_year",
       "value": "Present"
@@ -2412,18 +2436,69 @@
       "name": "mpv_backend_unknown",
       "value": "Not reported yet"
     },
-    {"name": "about_title", "value": "About CineIsle"},
-    {"name": "third_party_title", "value": "Third-party licences and notices"},
-    {"name": "third_party_hint", "value": "Original third-party licences and notices bundled with this app, including runtime and build notices. Available offline."},
-    {"name": "third_party_count", "value": "%d notice files"},
-    {"name": "third_party_unavailable", "value": "Unable to read licences or notices. Please retry."},
-    {"name": "third_party_empty", "value": "No matching files"},
-    {"name": "third_party_page", "value": "Page %d / %d"},
-    {"name": "third_party_back", "value": "Back to file list"},
-    {"name": "previous_page", "value": "Previous page"},
-    {"name": "next_page", "value": "Next page"},
-    {"name": "current_server_address", "value": "而家嘅伺服器地址"},
-    {"name": "server_address_cancelled", "value": "已取消切換伺服器地址"},
-    {"name": "download_tab_count", "value": "%s (%d)"}
-]
+    {
+      "name": "about_title",
+      "value": "About CineIsle"
+    },
+    {
+      "name": "third_party_title",
+      "value": "Third-party licences and notices"
+    },
+    {
+      "name": "third_party_hint",
+      "value": "Original third-party licences and notices bundled with this app, including runtime and build notices. Available offline."
+    },
+    {
+      "name": "third_party_count",
+      "value": "%d notice files"
+    },
+    {
+      "name": "third_party_unavailable",
+      "value": "Unable to read licences or notices. Please retry."
+    },
+    {
+      "name": "third_party_empty",
+      "value": "No matching files"
+    },
+    {
+      "name": "third_party_page",
+      "value": "Page %d / %d"
+    },
+    {
+      "name": "third_party_back",
+      "value": "Back to file list"
+    },
+    {
+      "name": "previous_page",
+      "value": "Previous page"
+    },
+    {
+      "name": "next_page",
+      "value": "Next page"
+    },
+    {
+      "name": "current_server_address",
+      "value": "而家嘅伺服器地址"
+    },
+    {
+      "name": "server_address_cancelled",
+      "value": "已取消切換伺服器地址"
+    },
+    {
+      "name": "download_tab_count",
+      "value": "%s (%d)"
+    },
+    {
+      "name": "playback_language_default",
+      "value": "媒體預設"
+    },
+    {
+      "name": "playback_language_custom",
+      "value": "自訂語言標籤"
+    },
+    {
+      "name": "playback_language_settings_saved",
+      "value": "語言偏好已儲存，下次播放生效"
+    }
+  ]
 }

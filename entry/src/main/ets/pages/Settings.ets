@@ -1,3 +1,5 @@
+import { PlaybackLanguageFields } from '../components/PlaybackLanguageFields';
+import { PlaybackPreferences } from '../utils/PlaybackPreferences';
 import { AppLockPolicy } from '../utils/LockPolicy';
 import { AppRoutes } from '../utils/Navigation';
 import { SettingsToggle } from '../components/SettingsToggle';
@@ -50,6 +52,13 @@ struct Settings {
   @State languageBusy: boolean = false;
   @State languageMessage: string = '';
   private languageRevision: number = 0;
+  @State mediaAudio: string = '';
+  @State mediaSubtitle: string = '';
+  @State mediaOff: boolean = false;
+  @State mediaKnown: boolean = false;
+  @State mediaBusy: boolean = false;
+  @State mediaMessage: string = '';
+  private mediaRevision: number = 0;
   @State offline: boolean = false;
   @State remember: boolean = true;
   @State preference: string = '';
@@ -110,6 +119,7 @@ struct Settings {
     this.deviceVisible = true;
     this.loadAppearance();
     this.loadLanguage();
+    this.loadMediaLanguages();
     this.loadNetworkDraft();
     this.loadPosters();
     this.loadEngine();
@@ -117,7 +127,7 @@ struct Settings {
     this.seekBack = (this.playerUi.back / 1000).toString(); this.seekForward = (this.playerUi.forward / 1000).toString();
     this.loadDeviceName();
   }
-  onPageHide(): void { this.deviceVisible = false; ++this.engineRevision; this.engineBusy = false; ++this.mpvOptionsRevision; this.mpvOptionsBusy = false; ++this.appearanceRevision; this.appearanceBusy = false; ++this.languageRevision; this.languageBusy = false; ++this.networkRevision; this.invalidatePosters(); this.invalidateDevice(); }
+  onPageHide(): void { this.deviceVisible = false; ++this.engineRevision; this.engineBusy = false; ++this.mpvOptionsRevision; this.mpvOptionsBusy = false; ++this.appearanceRevision; this.appearanceBusy = false; ++this.languageRevision; this.languageBusy = false; this.invalidateMediaLanguages(); ++this.networkRevision; this.invalidatePosters(); this.invalidateDevice(); }
   aboutToDisappear(): void { this.onPageHide(); }
   private appearancePermit(revision: number): boolean { return revision === this.appearanceRevision && this.deviceVisible && !this.locked && AppLock.permit() && this.ownerClient === AppService.client; }
   private async loadAppearance(): Promise<void> {
@@ -152,8 +162,45 @@ struct Settings {
     finally { if (revision === this.languageRevision) { this.languageBusy = false; } }
   }
 
+  private invalidateMediaLanguages(): void { ++this.mediaRevision; this.mediaKnown = false; this.mediaBusy = false; }
+  private mediaPermit(revision: number): boolean {
+    return revision === this.mediaRevision && this.deviceVisible && !this.locked && AppLock.permit() && this.ownerClient === AppService.client;
+  }
+  private showMediaLanguages(value: PlaybackPreferences): void {
+    this.mediaAudio = value.audioLanguage; this.mediaSubtitle = value.subtitleLanguage; this.mediaOff = value.subtitlesOff;
+  }
+  private async loadMediaLanguages(): Promise<void> {
+    const revision = ++this.mediaRevision; this.mediaBusy = true; this.mediaKnown = false; this.mediaMessage = '';
+    try {
+      await AppService.playbackPreferences.load(getContext(this) as common.UIAbilityContext);
+      if (this.mediaPermit(revision)) {
+        this.showMediaLanguages(AppService.playbackPreferences.snapshot()); this.mediaKnown = true;
+        this.mediaMessage = AppService.playbackPreferences.issue ? text(AppService.playbackPreferences.issue) : '';
+      }
+    } catch (e) { if (this.mediaPermit(revision)) { this.mediaMessage = errorText(e as Error); } }
+    finally { if (revision === this.mediaRevision) { this.mediaBusy = false; } }
+  }
+  private mediaEditable(): boolean { return this.mediaKnown && !this.mediaBusy && this.mediaPermit(this.mediaRevision); }
+  private async saveMediaLanguages(reset: boolean = false): Promise<void> {
+    if (!this.mediaEditable()) { return; }
+    const revision = ++this.mediaRevision; this.mediaBusy = true; this.mediaMessage = '';
+    const value: PlaybackPreferences = reset ? new PlaybackPreferences() : {
+      version: 1, audioLanguage: this.mediaAudio, subtitleLanguage: this.mediaSubtitle, subtitlesOff: this.mediaOff
+    };
+    try {
+      const saved = await AppService.playbackPreferences.save(value, () => this.mediaPermit(revision));
+      if (this.mediaPermit(revision)) { this.showMediaLanguages(saved); this.mediaMessage = text('playback_language_settings_saved'); }
+    } catch (e) {
+      if (this.mediaPermit(revision)) {
+        const code = (e as Error).message;
+        this.mediaMessage = text(['playback_language_invalid', 'playback_preferences_load_failed', 'playback_preferences_save_failed',
+          'playback_preferences_restore_failed'].includes(code) ? code : 'playback_preferences_save_failed');
+      }
+    } finally { if (revision === this.mediaRevision) { this.mediaBusy = false; } }
+  }
+
   private invalidateDevice(): void { ++this.deviceRevision; this.deviceLoaded = false; this.deviceBusy = false; }
-  private deviceLockChanged(): void { if (this.locked) { ++this.engineRevision; this.engineBusy = false; ++this.mpvOptionsRevision; this.mpvOptionsBusy = false; ++this.appearanceRevision; this.appearanceBusy = false; ++this.languageRevision; this.languageBusy = false; ++this.networkRevision; this.invalidatePosters(); this.invalidateDevice(); } }
+  private deviceLockChanged(): void { if (this.locked) { ++this.engineRevision; this.engineBusy = false; ++this.mpvOptionsRevision; this.mpvOptionsBusy = false; ++this.appearanceRevision; this.appearanceBusy = false; ++this.languageRevision; this.languageBusy = false; this.invalidateMediaLanguages(); ++this.networkRevision; this.invalidatePosters(); this.invalidateDevice(); } }
   private enginePermit(revision: number): boolean {
     return revision === this.engineRevision && this.deviceVisible && !this.locked && AppLock.permit() && this.ownerClient === AppService.client;
   }
@@ -359,6 +406,25 @@ struct Settings {
   }
 
   @Builder
+  private mediaLanguageSettings() {
+    Column({ space: 12 }) {
+      BrandHeading({ label: $r('app.string.playback_language_preferences'), icon: $r('app.media.player_subtitle') })
+      PlaybackLanguageFields({ audio: this.mediaAudio, subtitle: this.mediaSubtitle, subtitlesOff: this.mediaOff,
+        available: this.mediaEditable(), offerChoices: true,
+        onAudio: (value: string) => { if (this.mediaEditable()) { this.mediaAudio = value; } },
+        onSubtitle: (value: string) => { if (this.mediaEditable() && !this.mediaOff) { this.mediaSubtitle = value; } },
+        onOff: (value: boolean) => { if (this.mediaEditable()) { this.mediaOff = value; } } })
+      BrandButton({ label: $r('app.string.save'), icon: $r('app.media.menu_save'), primary: true,
+        available: this.mediaEditable(), onSelect: () => this.saveMediaLanguages() })
+      BrandButton({ label: $r('app.string.reset_playback_preferences'), icon: $r('app.media.menu_reset'),
+        available: this.mediaEditable(), onSelect: () => this.saveMediaLanguages(true) })
+      Text($r('app.string.playback_preferences_hint')).fontSize(12).fontColor(this.palette.muted).width('100%')
+      if (this.mediaBusy) { BrandState({ label: $r('app.string.loading'), loading: true }) }
+      if (this.mediaMessage) { Text(this.mediaMessage).fontSize(12).fontColor(this.palette.warm).width('100%') }
+    }.width('100%').padding(16).backgroundColor(this.amoled ? this.palette.amoledBackground : this.palette.raised).borderRadius(20)
+  }
+
+  @Builder
   private languageSettings() {
     Column({ space: 12 }) {
       BrandHeading({ label: $r('app.string.ui_language_group'), icon: $r('app.media.menu_settings') })
@@ -532,6 +598,7 @@ struct Settings {
               BrandButton({ label: $r('app.string.about_title'), icon: $r('app.media.app_icon'), onSelect: () => { if (this.deviceVisible && !this.locked && AppLock.permit()) { router.pushUrl({ url: AppRoutes.about }); } } })
               this.appearanceSettings()
               this.languageSettings()
+              this.mediaLanguageSettings()
               this.deviceSettings()
               this.apiNetworkSettings()
               this.posterSettings()

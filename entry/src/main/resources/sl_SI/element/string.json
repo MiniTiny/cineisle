@@ -1,11 +1,29 @@
 {
   "string": [
-    {"name": "actor_filter_tag", "value": "Filtriraj po tej oznaki"},
-    {"name": "actor_genre_evidence", "value": "Na podlagi žanrov %d od %d del v tej knjižnici. Opisuje slog del."},
-    {"name": "actor_theme_evidence", "value": "Tema na podlagi ključnih besed v opisih %d od %d del v tej knjižnici. Brez sklepanja o igralčevi vlogi ali osebnosti."},
-    {"name": "actor_clear_cache", "value": "Počisti lokalni indeks igralcev"},
-    {"name": "actor_remove_confirm", "value": "Želite odstraniti »%s« iz lokalnega indeksa igralcev tega računa? Predstavnost, sledenja in prenosi se ohranijo. Popolna sinhronizacija knjižnice lahko obnovi indeks."},
-    {"name": "actor_clear_confirm", "value": "Želite počistiti lokalni indeks igralcev tega računa? Predstavnost, sledenja in prenosi se ohranijo. Popolna sinhronizacija knjižnice lahko obnovi indeks."},
+    {
+      "name": "actor_filter_tag",
+      "value": "Filtriraj po tej oznaki"
+    },
+    {
+      "name": "actor_genre_evidence",
+      "value": "Na podlagi žanrov %d od %d del v tej knjižnici. Opisuje slog del."
+    },
+    {
+      "name": "actor_theme_evidence",
+      "value": "Tema na podlagi ključnih besed v opisih %d od %d del v tej knjižnici. Brez sklepanja o igralčevi vlogi ali osebnosti."
+    },
+    {
+      "name": "actor_clear_cache",
+      "value": "Počisti lokalni indeks igralcev"
+    },
+    {
+      "name": "actor_remove_confirm",
+      "value": "Želite odstraniti »%s« iz lokalnega indeksa igralcev tega računa? Predstavnost, sledenja in prenosi se ohranijo. Popolna sinhronizacija knjižnice lahko obnovi indeks."
+    },
+    {
+      "name": "actor_clear_confirm",
+      "value": "Želite počistiti lokalni indeks igralcev tega računa? Predstavnost, sledenja in prenosi se ohranijo. Popolna sinhronizacija knjižnice lahko obnovi indeks."
+    },
     {
       "name": "player_retry",
       "value": "Poskusi znova predvajati"
@@ -622,7 +640,10 @@
       "name": "episode_label",
       "value": "Sezona %d · Epizoda %d · %s"
     },
-    {"name": "episode_range_label", "value": "Sezona %d · Epizoda %d-%d · %s"},
+    {
+      "name": "episode_range_label",
+      "value": "Sezona %d · Epizoda %d-%d · %s"
+    },
     {
       "name": "poster_unavailable",
       "value": "Plakat ni na voljo"
@@ -631,7 +652,10 @@
       "name": "watched_indicator",
       "value": "Ogledano"
     },
-    {"name": "unplayed_episode_count", "value": "Neogledane epizode: %d"},
+    {
+      "name": "unplayed_episode_count",
+      "value": "Neogledane epizode: %d"
+    },
     {
       "name": "present_year",
       "value": "Do danes"
@@ -2412,18 +2436,69 @@
       "name": "mpv_backend_unknown",
       "value": "Podatek še ni na voljo"
     },
-    {"name": "about_title", "value": "O aplikaciji CineIsle"},
-    {"name": "third_party_title", "value": "Licence in obvestila tretjih oseb"},
-    {"name": "third_party_hint", "value": "Izvirna besedila licenc in obvestil tretjih oseb, priložena aplikaciji, vključno z obvestili za izvajanje in gradnjo. Na voljo brez povezave."},
-    {"name": "third_party_count", "value": "%d datotek z obvestili"},
-    {"name": "third_party_unavailable", "value": "Licenc ali obvestil ni mogoče prebrati. Poskusite znova."},
-    {"name": "third_party_empty", "value": "Ni ustreznih datotek"},
-    {"name": "third_party_page", "value": "Stran %d / %d"},
-    {"name": "third_party_back", "value": "Nazaj na seznam datotek"},
-    {"name": "previous_page", "value": "Prejšnja stran"},
-    {"name": "next_page", "value": "Naslednja stran"},
-    {"name": "current_server_address", "value": "Trenutni naslov strežnika"},
-    {"name": "server_address_cancelled", "value": "Sprememba naslova strežnika je preklicana"},
-    {"name": "download_tab_count", "value": "%s (%d)"}
-]
+    {
+      "name": "about_title",
+      "value": "O aplikaciji CineIsle"
+    },
+    {
+      "name": "third_party_title",
+      "value": "Licence in obvestila tretjih oseb"
+    },
+    {
+      "name": "third_party_hint",
+      "value": "Izvirna besedila licenc in obvestil tretjih oseb, priložena aplikaciji, vključno z obvestili za izvajanje in gradnjo. Na voljo brez povezave."
+    },
+    {
+      "name": "third_party_count",
+      "value": "%d datotek z obvestili"
+    },
+    {
+      "name": "third_party_unavailable",
+      "value": "Licenc ali obvestil ni mogoče prebrati. Poskusite znova."
+    },
+    {
+      "name": "third_party_empty",
+      "value": "Ni ustreznih datotek"
+    },
+    {
+      "name": "third_party_page",
+      "value": "Stran %d / %d"
+    },
+    {
+      "name": "third_party_back",
+      "value": "Nazaj na seznam datotek"
+    },
+    {
+      "name": "previous_page",
+      "value": "Prejšnja stran"
+    },
+    {
+      "name": "next_page",
+      "value": "Naslednja stran"
+    },
+    {
+      "name": "current_server_address",
+      "value": "Trenutni naslov strežnika"
+    },
+    {
+      "name": "server_address_cancelled",
+      "value": "Sprememba naslova strežnika je preklicana"
+    },
+    {
+      "name": "download_tab_count",
+      "value": "%s (%d)"
+    },
+    {
+      "name": "playback_language_default",
+      "value": "Privzeto za predstavnost"
+    },
+    {
+      "name": "playback_language_custom",
+      "value": "Jezikovna oznaka po meri"
+    },
+    {
+      "name": "playback_language_settings_saved",
+      "value": "Jezikovne nastavitve so shranjene za naslednje predvajanje"
+    }
+  ]
 }

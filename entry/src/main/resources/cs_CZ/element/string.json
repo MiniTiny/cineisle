@@ -1,11 +1,29 @@
 {
   "string": [
-    {"name": "actor_filter_tag", "value": "Filtrovat podle tohoto štítku"},
-    {"name": "actor_genre_evidence", "value": "Na základě žánrů %d z %d děl v této knihovně. Popisuje styl děl."},
-    {"name": "actor_theme_evidence", "value": "Téma podle klíčových slov v popisech %d z %d děl v této knihovně. Bez vyvozování role nebo osobnosti herce."},
-    {"name": "actor_clear_cache", "value": "Vymazat místní rejstřík herců"},
-    {"name": "actor_remove_confirm", "value": "Odebrat „%s“ z místního rejstříku herců tohoto účtu? Média, sledovaní herci a stažené soubory zůstanou zachovány. Úplná synchronizace knihovny může rejstřík obnovit."},
-    {"name": "actor_clear_confirm", "value": "Vymazat místní rejstřík herců tohoto účtu? Média, sledovaní herci a stažené soubory zůstanou zachovány. Úplná synchronizace knihovny může rejstřík obnovit."},
+    {
+      "name": "actor_filter_tag",
+      "value": "Filtrovat podle tohoto štítku"
+    },
+    {
+      "name": "actor_genre_evidence",
+      "value": "Na základě žánrů %d z %d děl v této knihovně. Popisuje styl děl."
+    },
+    {
+      "name": "actor_theme_evidence",
+      "value": "Téma podle klíčových slov v popisech %d z %d děl v této knihovně. Bez vyvozování role nebo osobnosti herce."
+    },
+    {
+      "name": "actor_clear_cache",
+      "value": "Vymazat místní rejstřík herců"
+    },
+    {
+      "name": "actor_remove_confirm",
+      "value": "Odebrat „%s“ z místního rejstříku herců tohoto účtu? Média, sledovaní herci a stažené soubory zůstanou zachovány. Úplná synchronizace knihovny může rejstřík obnovit."
+    },
+    {
+      "name": "actor_clear_confirm",
+      "value": "Vymazat místní rejstřík herců tohoto účtu? Média, sledovaní herci a stažené soubory zůstanou zachovány. Úplná synchronizace knihovny může rejstřík obnovit."
+    },
     {
       "name": "player_retry",
       "value": "Zkusit přehrávání znovu"
@@ -622,7 +640,10 @@
       "name": "episode_label",
       "value": "Řada %d · Epizoda %d · %s"
     },
-    {"name": "episode_range_label", "value": "Řada %d · Epizoda %d-%d · %s"},
+    {
+      "name": "episode_range_label",
+      "value": "Řada %d · Epizoda %d-%d · %s"
+    },
     {
       "name": "poster_unavailable",
       "value": "Plakát není k dispozici"
@@ -631,7 +652,10 @@
       "name": "watched_indicator",
       "value": "Zhlédnuto"
     },
-    {"name": "unplayed_episode_count", "value": "Nezhlédnuté epizody: %d"},
+    {
+      "name": "unplayed_episode_count",
+      "value": "Nezhlédnuté epizody: %d"
+    },
     {
       "name": "present_year",
       "value": "Současnost"
@@ -2412,18 +2436,69 @@
       "name": "mpv_backend_unknown",
       "value": "Dosud nenahlášeno"
     },
-    {"name": "about_title", "value": "O CineIsle"},
-    {"name": "third_party_title", "value": "Licence a oznámení třetích stran"},
-    {"name": "third_party_hint", "value": "Původní texty licencí a oznámení třetích stran dodané s aplikací, včetně oznámení pro běh a sestavení. Dostupné bez připojení."},
-    {"name": "third_party_count", "value": "%d souborů oznámení"},
-    {"name": "third_party_unavailable", "value": "Licence nebo oznámení se nepodařilo přečíst. Zkuste to znovu."},
-    {"name": "third_party_empty", "value": "Žádné odpovídající soubory"},
-    {"name": "third_party_page", "value": "Strana %d / %d"},
-    {"name": "third_party_back", "value": "Zpět na seznam souborů"},
-    {"name": "previous_page", "value": "Předchozí strana"},
-    {"name": "next_page", "value": "Další strana"},
-    {"name": "current_server_address", "value": "Aktuální adresa serveru"},
-    {"name": "server_address_cancelled", "value": "Změna adresy serveru zrušena"},
-    {"name": "download_tab_count", "value": "%s (%d)"}
-]
+    {
+      "name": "about_title",
+      "value": "O CineIsle"
+    },
+    {
+      "name": "third_party_title",
+      "value": "Licence a oznámení třetích stran"
+    },
+    {
+      "name": "third_party_hint",
+      "value": "Původní texty licencí a oznámení třetích stran dodané s aplikací, včetně oznámení pro běh a sestavení. Dostupné bez připojení."
+    },
+    {
+      "name": "third_party_count",
+      "value": "%d souborů oznámení"
+    },
+    {
+      "name": "third_party_unavailable",
+      "value": "Licence nebo oznámení se nepodařilo přečíst. Zkuste to znovu."
+    },
+    {
+      "name": "third_party_empty",
+      "value": "Žádné odpovídající soubory"
+    },
+    {
+      "name": "third_party_page",
+      "value": "Strana %d / %d"
+    },
+    {
+      "name": "third_party_back",
+      "value": "Zpět na seznam souborů"
+    },
+    {
+      "name": "previous_page",
+      "value": "Předchozí strana"
+    },
+    {
+      "name": "next_page",
+      "value": "Další strana"
+    },
+    {
+      "name": "current_server_address",
+      "value": "Aktuální adresa serveru"
+    },
+    {
+      "name": "server_address_cancelled",
+      "value": "Změna adresy serveru zrušena"
+    },
+    {
+      "name": "download_tab_count",
+      "value": "%s (%d)"
+    },
+    {
+      "name": "playback_language_default",
+      "value": "Výchozí nastavení média"
+    },
+    {
+      "name": "playback_language_custom",
+      "value": "Vlastní jazyková značka"
+    },
+    {
+      "name": "playback_language_settings_saved",
+      "value": "Jazykové předvolby byly uloženy pro příští přehrávání"
+    }
+  ]
 }

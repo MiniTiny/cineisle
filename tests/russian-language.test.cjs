@@ -37,7 +37,7 @@ test('all622 Russian resources are authored with complete keys and valid format 
   const ru = read('entry/src/main/resources/ru_RU/element/string.json');
   const base = read('entry/src/main/resources/base/element/string.json');
   const en = new Map(read('entry/src/main/resources/en_US/element/string.json').map(r => [r.name, r.value]));
-  assert.equal(ru.length, 622); assert.equal(new Set(ru.map(r => r.name)).size, 622);
+  assert.equal(ru.length, 625); assert.equal(new Set(ru.map(r => r.name)).size, 625);
   assert.deepEqual(ru.map(r => r.name).sort(), base.map(r => r.name).sort());
   const technical = /\b(?:Jellyfin|CineIsle|HarmonyOS|OpenHarmony|Intro Skipper|Quick Connect|Jellyscrub|SRT|ASS|SSA|BIF|HTTP|HTTPS|API|AMOLED|PINs?|MB|MiB|Wi-Fi|PiP|MPV)\b/g;
   const tokens = s => (s.match(technical) || []).map(s => s === 'PINs' ? 'PIN' : s).sort();

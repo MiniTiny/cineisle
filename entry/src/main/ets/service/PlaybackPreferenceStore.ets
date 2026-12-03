@@ -41,22 +41,30 @@ export class PlaybackPreferenceStore {
     } catch (e) { this.issue = 'playback_preferences_load_failed'; throw new Error(this.issue); }
   }
 
-  async save(value: PlaybackPreferences): Promise<PlaybackPreferences> {
+  async save(value: PlaybackPreferences, allowed: () => boolean = () => true): Promise<PlaybackPreferences> {
     const next = canonicalPreferences(value);
     const writing = this.writes.then(async () => {
+      if (!allowed()) { throw new Error('playback_preferences_cancelled'); }
       if (!this.store) {
         if (!this.context) { throw new Error('playback_preferences_load_failed'); }
         await this.load(this.context);
       }
-      const store = this.store!; const previous = this.persisted;
+      if (!allowed()) { throw new Error('playback_preferences_cancelled'); }
+      const store = this.store!; const previous = this.persisted; const previousIssue = this.issue;
       try {
         const encoded = JSON.stringify(next);
-        await store.put(PlaybackPreferenceStore.valueKey, encoded); await store.flush();
+        await store.put(PlaybackPreferenceStore.valueKey, encoded);
+        if (!allowed()) { throw new Error('playback_preferences_cancelled'); }
+        await store.flush();
+        if (!allowed()) { throw new Error('playback_preferences_cancelled'); }
         this.persisted = encoded; this.value = copyPreferences(next); this.issue = '';
       } catch (e) {
         // A failed flush can leave the platform instance dirty; restore its previous value before retrying.
         try { await store.put(PlaybackPreferenceStore.valueKey, previous); await store.flush(); } catch (restoreError) {
           this.issue = 'playback_preferences_restore_failed'; throw new Error(this.issue);
+        }
+        if ((e as Error).message === 'playback_preferences_cancelled') {
+          this.issue = previousIssue; throw e as Error;
         }
         this.issue = 'playback_preferences_save_failed'; throw new Error(this.issue);
       }

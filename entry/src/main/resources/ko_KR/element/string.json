@@ -1,11 +1,29 @@
 {
   "string": [
-    {"name": "actor_filter_tag", "value": "이 태그로 필터링"},
-    {"name": "actor_genre_evidence", "value": "이 라이브러리의 %d개 작품(전체 %d개)의 장르를 근거로 합니다. 작품의 스타일을 설명합니다."},
-    {"name": "actor_theme_evidence", "value": "이 라이브러리의 %d개 작품(전체 %d개) 소개에서 찾은 키워드 기반 주제입니다. 배우의 배역이나 성격을 추론하지 않습니다."},
-    {"name": "actor_clear_cache", "value": "로컬 배우 색인 비우기"},
-    {"name": "actor_remove_confirm", "value": "이 계정의 로컬 배우 색인에서 “%s” 항목을 삭제할까요? 미디어, 팔로우 및 다운로드는 유지됩니다. 라이브러리를 전체 동기화하면 색인을 복원할 수 있습니다."},
-    {"name": "actor_clear_confirm", "value": "이 계정의 로컬 배우 색인을 비울까요? 미디어, 팔로우 및 다운로드는 유지됩니다. 라이브러리를 전체 동기화하면 색인을 복원할 수 있습니다."},
+    {
+      "name": "actor_filter_tag",
+      "value": "이 태그로 필터링"
+    },
+    {
+      "name": "actor_genre_evidence",
+      "value": "이 라이브러리의 %d개 작품(전체 %d개)의 장르를 근거로 합니다. 작품의 스타일을 설명합니다."
+    },
+    {
+      "name": "actor_theme_evidence",
+      "value": "이 라이브러리의 %d개 작품(전체 %d개) 소개에서 찾은 키워드 기반 주제입니다. 배우의 배역이나 성격을 추론하지 않습니다."
+    },
+    {
+      "name": "actor_clear_cache",
+      "value": "로컬 배우 색인 비우기"
+    },
+    {
+      "name": "actor_remove_confirm",
+      "value": "이 계정의 로컬 배우 색인에서 “%s” 항목을 삭제할까요? 미디어, 팔로우 및 다운로드는 유지됩니다. 라이브러리를 전체 동기화하면 색인을 복원할 수 있습니다."
+    },
+    {
+      "name": "actor_clear_confirm",
+      "value": "이 계정의 로컬 배우 색인을 비울까요? 미디어, 팔로우 및 다운로드는 유지됩니다. 라이브러리를 전체 동기화하면 색인을 복원할 수 있습니다."
+    },
     {
       "name": "player_retry",
       "value": "재생 다시 시도"
@@ -622,7 +640,10 @@
       "name": "episode_label",
       "value": "시즌 %d · 에피소드 %d · %s"
     },
-    {"name": "episode_range_label", "value": "시즌 %d · 에피소드 %d-%d · %s"},
+    {
+      "name": "episode_range_label",
+      "value": "시즌 %d · 에피소드 %d-%d · %s"
+    },
     {
       "name": "poster_unavailable",
       "value": "포스터가 없습니다"
@@ -631,7 +652,10 @@
       "name": "watched_indicator",
       "value": "시청함"
     },
-    {"name": "unplayed_episode_count", "value": "시청하지 않은 에피소드: %d"},
+    {
+      "name": "unplayed_episode_count",
+      "value": "시청하지 않은 에피소드: %d"
+    },
     {
       "name": "present_year",
       "value": "현재"
@@ -2412,18 +2436,69 @@
       "name": "mpv_backend_unknown",
       "value": "아직 정보가 없습니다"
     },
-    {"name": "about_title", "value": "CineIsle 정보"},
-    {"name": "third_party_title", "value": "타사 라이선스 및 고지"},
-    {"name": "third_party_hint", "value": "실행 및 빌드 관련 고지를 포함하여 앱과 함께 제공되는 타사 라이선스 및 고지의 원문입니다. 오프라인으로 읽을 수 있습니다."},
-    {"name": "third_party_count", "value": "고지 파일 %d개"},
-    {"name": "third_party_unavailable", "value": "라이선스 또는 고지를 읽을 수 없습니다. 다시 시도하세요."},
-    {"name": "third_party_empty", "value": "일치하는 파일이 없습니다"},
-    {"name": "third_party_page", "value": "%d / %d 페이지"},
-    {"name": "third_party_back", "value": "파일 목록으로 돌아가기"},
-    {"name": "previous_page", "value": "이전 페이지"},
-    {"name": "next_page", "value": "다음 페이지"},
-    {"name": "current_server_address", "value": "현재 서버 주소"},
-    {"name": "server_address_cancelled", "value": "서버 주소 변경이 취소되었습니다"},
-    {"name": "download_tab_count", "value": "%s (%d)"}
-]
+    {
+      "name": "about_title",
+      "value": "CineIsle 정보"
+    },
+    {
+      "name": "third_party_title",
+      "value": "타사 라이선스 및 고지"
+    },
+    {
+      "name": "third_party_hint",
+      "value": "실행 및 빌드 관련 고지를 포함하여 앱과 함께 제공되는 타사 라이선스 및 고지의 원문입니다. 오프라인으로 읽을 수 있습니다."
+    },
+    {
+      "name": "third_party_count",
+      "value": "고지 파일 %d개"
+    },
+    {
+      "name": "third_party_unavailable",
+      "value": "라이선스 또는 고지를 읽을 수 없습니다. 다시 시도하세요."
+    },
+    {
+      "name": "third_party_empty",
+      "value": "일치하는 파일이 없습니다"
+    },
+    {
+      "name": "third_party_page",
+      "value": "%d / %d 페이지"
+    },
+    {
+      "name": "third_party_back",
+      "value": "파일 목록으로 돌아가기"
+    },
+    {
+      "name": "previous_page",
+      "value": "이전 페이지"
+    },
+    {
+      "name": "next_page",
+      "value": "다음 페이지"
+    },
+    {
+      "name": "current_server_address",
+      "value": "현재 서버 주소"
+    },
+    {
+      "name": "server_address_cancelled",
+      "value": "서버 주소 변경이 취소되었습니다"
+    },
+    {
+      "name": "download_tab_count",
+      "value": "%s (%d)"
+    },
+    {
+      "name": "playback_language_default",
+      "value": "미디어 기본값"
+    },
+    {
+      "name": "playback_language_custom",
+      "value": "사용자 지정 언어 태그"
+    },
+    {
+      "name": "playback_language_settings_saved",
+      "value": "언어 설정을 저장했습니다. 다음 재생부터 적용됩니다"
+    }
+  ]
 }

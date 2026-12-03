@@ -1,11 +1,29 @@
 {
   "string": [
-    {"name": "actor_filter_tag", "value": "Filtrovať podľa tohto štítka"},
-    {"name": "actor_genre_evidence", "value": "Na základe žánrov %d z %d diel v tejto knižnici. Opisuje štýl diel."},
-    {"name": "actor_theme_evidence", "value": "Téma podľa kľúčových slov v opisoch %d z %d diel v tejto knižnici. Bez vyvodzovania roly alebo osobnosti herca."},
-    {"name": "actor_clear_cache", "value": "Vymazať miestny register hercov"},
-    {"name": "actor_remove_confirm", "value": "Odstrániť „%s“ z miestneho registra hercov tohto účtu? Médiá, sledovaní herci a stiahnuté súbory zostanú zachované. Úplná synchronizácia knižnice môže register obnoviť."},
-    {"name": "actor_clear_confirm", "value": "Vymazať miestny register hercov tohto účtu? Médiá, sledovaní herci a stiahnuté súbory zostanú zachované. Úplná synchronizácia knižnice môže register obnoviť."},
+    {
+      "name": "actor_filter_tag",
+      "value": "Filtrovať podľa tohto štítka"
+    },
+    {
+      "name": "actor_genre_evidence",
+      "value": "Na základe žánrov %d z %d diel v tejto knižnici. Opisuje štýl diel."
+    },
+    {
+      "name": "actor_theme_evidence",
+      "value": "Téma podľa kľúčových slov v opisoch %d z %d diel v tejto knižnici. Bez vyvodzovania roly alebo osobnosti herca."
+    },
+    {
+      "name": "actor_clear_cache",
+      "value": "Vymazať miestny register hercov"
+    },
+    {
+      "name": "actor_remove_confirm",
+      "value": "Odstrániť „%s“ z miestneho registra hercov tohto účtu? Médiá, sledovaní herci a stiahnuté súbory zostanú zachované. Úplná synchronizácia knižnice môže register obnoviť."
+    },
+    {
+      "name": "actor_clear_confirm",
+      "value": "Vymazať miestny register hercov tohto účtu? Médiá, sledovaní herci a stiahnuté súbory zostanú zachované. Úplná synchronizácia knižnice môže register obnoviť."
+    },
     {
       "name": "player_retry",
       "value": "Skúsiť prehrať znova"
@@ -622,7 +640,10 @@
       "name": "episode_label",
       "value": "Séria %d · Epizóda %d · %s"
     },
-    {"name": "episode_range_label", "value": "Séria %d · Epizóda %d-%d · %s"},
+    {
+      "name": "episode_range_label",
+      "value": "Séria %d · Epizóda %d-%d · %s"
+    },
     {
       "name": "poster_unavailable",
       "value": "Plagát nie je dostupný"
@@ -631,7 +652,10 @@
       "name": "watched_indicator",
       "value": "Pozreté"
     },
-    {"name": "unplayed_episode_count", "value": "Nepozreté epizódy: %d"},
+    {
+      "name": "unplayed_episode_count",
+      "value": "Nepozreté epizódy: %d"
+    },
     {
       "name": "present_year",
       "value": "Súčasnosť"
@@ -2412,18 +2436,69 @@
       "name": "mpv_backend_unknown",
       "value": "Zatiaľ bez údajov"
     },
-    {"name": "about_title", "value": "O aplikácii CineIsle"},
-    {"name": "third_party_title", "value": "Licencie a oznámenia tretích strán"},
-    {"name": "third_party_hint", "value": "Pôvodné texty licencií a oznámení tretích strán dodané s aplikáciou vrátane oznámení pre beh a zostavenie. Dostupné bez pripojenia."},
-    {"name": "third_party_count", "value": "%d súborov oznámení"},
-    {"name": "third_party_unavailable", "value": "Licencie alebo oznámenia sa nepodarilo prečítať. Skúste to znova."},
-    {"name": "third_party_empty", "value": "Žiadne zodpovedajúce súbory"},
-    {"name": "third_party_page", "value": "Strana %d / %d"},
-    {"name": "third_party_back", "value": "Späť na zoznam súborov"},
-    {"name": "previous_page", "value": "Predchádzajúca strana"},
-    {"name": "next_page", "value": "Nasledujúca strana"},
-    {"name": "current_server_address", "value": "Aktuálna adresa servera"},
-    {"name": "server_address_cancelled", "value": "Zmena adresy servera bola zrušená"},
-    {"name": "download_tab_count", "value": "%s (%d)"}
-]
+    {
+      "name": "about_title",
+      "value": "O aplikácii CineIsle"
+    },
+    {
+      "name": "third_party_title",
+      "value": "Licencie a oznámenia tretích strán"
+    },
+    {
+      "name": "third_party_hint",
+      "value": "Pôvodné texty licencií a oznámení tretích strán dodané s aplikáciou vrátane oznámení pre beh a zostavenie. Dostupné bez pripojenia."
+    },
+    {
+      "name": "third_party_count",
+      "value": "%d súborov oznámení"
+    },
+    {
+      "name": "third_party_unavailable",
+      "value": "Licencie alebo oznámenia sa nepodarilo prečítať. Skúste to znova."
+    },
+    {
+      "name": "third_party_empty",
+      "value": "Žiadne zodpovedajúce súbory"
+    },
+    {
+      "name": "third_party_page",
+      "value": "Strana %d / %d"
+    },
+    {
+      "name": "third_party_back",
+      "value": "Späť na zoznam súborov"
+    },
+    {
+      "name": "previous_page",
+      "value": "Predchádzajúca strana"
+    },
+    {
+      "name": "next_page",
+      "value": "Nasledujúca strana"
+    },
+    {
+      "name": "current_server_address",
+      "value": "Aktuálna adresa servera"
+    },
+    {
+      "name": "server_address_cancelled",
+      "value": "Zmena adresy servera bola zrušená"
+    },
+    {
+      "name": "download_tab_count",
+      "value": "%s (%d)"
+    },
+    {
+      "name": "playback_language_default",
+      "value": "Predvolené nastavenie média"
+    },
+    {
+      "name": "playback_language_custom",
+      "value": "Vlastná jazyková značka"
+    },
+    {
+      "name": "playback_language_settings_saved",
+      "value": "Jazykové predvoľby boli uložené pre ďalšie prehrávanie"
+    }
+  ]
 }

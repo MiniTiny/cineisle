@@ -1,11 +1,29 @@
 {
   "string": [
-    {"name": "actor_filter_tag", "value": "Filtruj według tej etykiety"},
-    {"name": "actor_genre_evidence", "value": "Na podstawie gatunków %d z %d dzieł w tej bibliotece. Opisuje styl dzieł."},
-    {"name": "actor_theme_evidence", "value": "Temat na podstawie słów kluczowych w opisach %d z %d dzieł w tej bibliotece. Bez wnioskowania o roli lub osobowości aktora."},
-    {"name": "actor_clear_cache", "value": "Wyczyść lokalny indeks aktorów"},
-    {"name": "actor_remove_confirm", "value": "Usunąć „%s” z lokalnego indeksu aktorów tego konta? Multimedia, obserwowani aktorzy i pobrane pliki zostaną zachowane. Pełna synchronizacja biblioteki może przywrócić indeks."},
-    {"name": "actor_clear_confirm", "value": "Wyczyścić lokalny indeks aktorów tego konta? Multimedia, obserwowani aktorzy i pobrane pliki zostaną zachowane. Pełna synchronizacja biblioteki może przywrócić indeks."},
+    {
+      "name": "actor_filter_tag",
+      "value": "Filtruj według tej etykiety"
+    },
+    {
+      "name": "actor_genre_evidence",
+      "value": "Na podstawie gatunków %d z %d dzieł w tej bibliotece. Opisuje styl dzieł."
+    },
+    {
+      "name": "actor_theme_evidence",
+      "value": "Temat na podstawie słów kluczowych w opisach %d z %d dzieł w tej bibliotece. Bez wnioskowania o roli lub osobowości aktora."
+    },
+    {
+      "name": "actor_clear_cache",
+      "value": "Wyczyść lokalny indeks aktorów"
+    },
+    {
+      "name": "actor_remove_confirm",
+      "value": "Usunąć „%s” z lokalnego indeksu aktorów tego konta? Multimedia, obserwowani aktorzy i pobrane pliki zostaną zachowane. Pełna synchronizacja biblioteki może przywrócić indeks."
+    },
+    {
+      "name": "actor_clear_confirm",
+      "value": "Wyczyścić lokalny indeks aktorów tego konta? Multimedia, obserwowani aktorzy i pobrane pliki zostaną zachowane. Pełna synchronizacja biblioteki może przywrócić indeks."
+    },
     {
       "name": "player_retry",
       "value": "Ponów odtwarzanie"
@@ -622,7 +640,10 @@
       "name": "episode_label",
       "value": "Sezon %d · Odcinek %d · %s"
     },
-    {"name": "episode_range_label", "value": "Sezon %d · Odcinek %d-%d · %s"},
+    {
+      "name": "episode_range_label",
+      "value": "Sezon %d · Odcinek %d-%d · %s"
+    },
     {
       "name": "poster_unavailable",
       "value": "Brak plakatu"
@@ -631,7 +652,10 @@
       "name": "watched_indicator",
       "value": "Obejrzane"
     },
-    {"name": "unplayed_episode_count", "value": "Nieobejrzane odcinki: %d"},
+    {
+      "name": "unplayed_episode_count",
+      "value": "Nieobejrzane odcinki: %d"
+    },
     {
       "name": "present_year",
       "value": "Obecnie"
@@ -2412,18 +2436,69 @@
       "name": "mpv_backend_unknown",
       "value": "Jeszcze nie zgłoszono"
     },
-    {"name": "about_title", "value": "O CineIsle"},
-    {"name": "third_party_title", "value": "Licencje i informacje podmiotów trzecich"},
-    {"name": "third_party_hint", "value": "Oryginalne teksty licencji i informacji podmiotów trzecich dołączone do aplikacji, w tym informacje dotyczące działania i kompilacji. Dostępne bez połączenia."},
-    {"name": "third_party_count", "value": "Pliki z informacjami: %d"},
-    {"name": "third_party_unavailable", "value": "Nie udało się odczytać licencji lub informacji. Spróbuj ponownie."},
-    {"name": "third_party_empty", "value": "Brak pasujących plików"},
-    {"name": "third_party_page", "value": "Strona %d / %d"},
-    {"name": "third_party_back", "value": "Powrót do listy plików"},
-    {"name": "previous_page", "value": "Poprzednia strona"},
-    {"name": "next_page", "value": "Następna strona"},
-    {"name": "current_server_address", "value": "Bieżący adres serwera"},
-    {"name": "server_address_cancelled", "value": "Zmiana adresu serwera anulowana"},
-    {"name": "download_tab_count", "value": "%s (%d)"}
-]
+    {
+      "name": "about_title",
+      "value": "O CineIsle"
+    },
+    {
+      "name": "third_party_title",
+      "value": "Licencje i informacje podmiotów trzecich"
+    },
+    {
+      "name": "third_party_hint",
+      "value": "Oryginalne teksty licencji i informacji podmiotów trzecich dołączone do aplikacji, w tym informacje dotyczące działania i kompilacji. Dostępne bez połączenia."
+    },
+    {
+      "name": "third_party_count",
+      "value": "Pliki z informacjami: %d"
+    },
+    {
+      "name": "third_party_unavailable",
+      "value": "Nie udało się odczytać licencji lub informacji. Spróbuj ponownie."
+    },
+    {
+      "name": "third_party_empty",
+      "value": "Brak pasujących plików"
+    },
+    {
+      "name": "third_party_page",
+      "value": "Strona %d / %d"
+    },
+    {
+      "name": "third_party_back",
+      "value": "Powrót do listy plików"
+    },
+    {
+      "name": "previous_page",
+      "value": "Poprzednia strona"
+    },
+    {
+      "name": "next_page",
+      "value": "Następna strona"
+    },
+    {
+      "name": "current_server_address",
+      "value": "Bieżący adres serwera"
+    },
+    {
+      "name": "server_address_cancelled",
+      "value": "Zmiana adresu serwera anulowana"
+    },
+    {
+      "name": "download_tab_count",
+      "value": "%s (%d)"
+    },
+    {
+      "name": "playback_language_default",
+      "value": "Domyślny język multimediów"
+    },
+    {
+      "name": "playback_language_custom",
+      "value": "Niestandardowy znacznik języka"
+    },
+    {
+      "name": "playback_language_settings_saved",
+      "value": "Preferencje języka zapisano dla następnego odtwarzania"
+    }
+  ]
 }

@@ -1,11 +1,29 @@
 {
   "string": [
-    {"name": "actor_filter_tag", "value": "Фільтрувати за цією міткою"},
-    {"name": "actor_genre_evidence", "value": "На основі жанрів %d із %d творів у цій медіатеці. Описує стиль творів."},
-    {"name": "actor_theme_evidence", "value": "Тема на основі ключових слів в описах %d із %d творів цієї медіатеки. Без висновків про роль чи особистість актора."},
-    {"name": "actor_clear_cache", "value": "Очистити локальний індекс акторів"},
-    {"name": "actor_remove_confirm", "value": "Видалити «%s» з локального індексу акторів цього облікового запису? Медіа, підписки та завантаження буде збережено. Повна синхронізація медіатеки може відновити індекс."},
-    {"name": "actor_clear_confirm", "value": "Очистити локальний індекс акторів цього облікового запису? Медіа, підписки та завантаження буде збережено. Повна синхронізація медіатеки може відновити індекс."},
+    {
+      "name": "actor_filter_tag",
+      "value": "Фільтрувати за цією міткою"
+    },
+    {
+      "name": "actor_genre_evidence",
+      "value": "На основі жанрів %d із %d творів у цій медіатеці. Описує стиль творів."
+    },
+    {
+      "name": "actor_theme_evidence",
+      "value": "Тема на основі ключових слів в описах %d із %d творів цієї медіатеки. Без висновків про роль чи особистість актора."
+    },
+    {
+      "name": "actor_clear_cache",
+      "value": "Очистити локальний індекс акторів"
+    },
+    {
+      "name": "actor_remove_confirm",
+      "value": "Видалити «%s» з локального індексу акторів цього облікового запису? Медіа, підписки та завантаження буде збережено. Повна синхронізація медіатеки може відновити індекс."
+    },
+    {
+      "name": "actor_clear_confirm",
+      "value": "Очистити локальний індекс акторів цього облікового запису? Медіа, підписки та завантаження буде збережено. Повна синхронізація медіатеки може відновити індекс."
+    },
     {
       "name": "player_retry",
       "value": "Повторити відтворення"
@@ -622,7 +640,10 @@
       "name": "episode_label",
       "value": "Сезон %d · Епізод %d · %s"
     },
-    {"name": "episode_range_label", "value": "Сезон %d · Епізод %d-%d · %s"},
+    {
+      "name": "episode_range_label",
+      "value": "Сезон %d · Епізод %d-%d · %s"
+    },
     {
       "name": "poster_unavailable",
       "value": "Постер недоступний"
@@ -631,7 +652,10 @@
       "name": "watched_indicator",
       "value": "Переглянуто"
     },
-    {"name": "unplayed_episode_count", "value": "Непереглянуті серії: %d"},
+    {
+      "name": "unplayed_episode_count",
+      "value": "Непереглянуті серії: %d"
+    },
     {
       "name": "present_year",
       "value": "Дотепер"
@@ -2412,18 +2436,69 @@
       "name": "mpv_backend_unknown",
       "value": "Даних ще немає"
     },
-    {"name": "about_title", "value": "Про CineIsle"},
-    {"name": "third_party_title", "value": "Ліцензії та повідомлення третіх сторін"},
-    {"name": "third_party_hint", "value": "Оригінальні тексти ліцензій і повідомлень третіх сторін, включені в застосунок, зокрема для виконання та збирання. Доступні без підключення до мережі."},
-    {"name": "third_party_count", "value": "Файлів повідомлень: %d"},
-    {"name": "third_party_unavailable", "value": "Не вдалося прочитати ліцензії або повідомлення. Спробуйте ще раз."},
-    {"name": "third_party_empty", "value": "Немає відповідних файлів"},
-    {"name": "third_party_page", "value": "Сторінка %d / %d"},
-    {"name": "third_party_back", "value": "Назад до списку файлів"},
-    {"name": "previous_page", "value": "Попередня сторінка"},
-    {"name": "next_page", "value": "Наступна сторінка"},
-    {"name": "current_server_address", "value": "Поточна адреса сервера"},
-    {"name": "server_address_cancelled", "value": "Зміну адреси сервера скасовано"},
-    {"name": "download_tab_count", "value": "%s (%d)"}
-]
+    {
+      "name": "about_title",
+      "value": "Про CineIsle"
+    },
+    {
+      "name": "third_party_title",
+      "value": "Ліцензії та повідомлення третіх сторін"
+    },
+    {
+      "name": "third_party_hint",
+      "value": "Оригінальні тексти ліцензій і повідомлень третіх сторін, включені в застосунок, зокрема для виконання та збирання. Доступні без підключення до мережі."
+    },
+    {
+      "name": "third_party_count",
+      "value": "Файлів повідомлень: %d"
+    },
+    {
+      "name": "third_party_unavailable",
+      "value": "Не вдалося прочитати ліцензії або повідомлення. Спробуйте ще раз."
+    },
+    {
+      "name": "third_party_empty",
+      "value": "Немає відповідних файлів"
+    },
+    {
+      "name": "third_party_page",
+      "value": "Сторінка %d / %d"
+    },
+    {
+      "name": "third_party_back",
+      "value": "Назад до списку файлів"
+    },
+    {
+      "name": "previous_page",
+      "value": "Попередня сторінка"
+    },
+    {
+      "name": "next_page",
+      "value": "Наступна сторінка"
+    },
+    {
+      "name": "current_server_address",
+      "value": "Поточна адреса сервера"
+    },
+    {
+      "name": "server_address_cancelled",
+      "value": "Зміну адреси сервера скасовано"
+    },
+    {
+      "name": "download_tab_count",
+      "value": "%s (%d)"
+    },
+    {
+      "name": "playback_language_default",
+      "value": "Типове налаштування медіа"
+    },
+    {
+      "name": "playback_language_custom",
+      "value": "Власний мовний тег"
+    },
+    {
+      "name": "playback_language_settings_saved",
+      "value": "Мовні налаштування збережено для наступного відтворення"
+    }
+  ]
 }

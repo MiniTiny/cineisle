@@ -1,11 +1,29 @@
 {
   "string": [
-    {"name": "actor_filter_tag", "value": "סינון לפי תגית זו"},
-    {"name": "actor_genre_evidence", "value": "מבוסס על הז’אנרים של %d מתוך %d יצירות בספרייה זו. מתאר את סגנון היצירות."},
-    {"name": "actor_theme_evidence", "value": "נושא המבוסס על מילות מפתח בתקצירים של %d מתוך %d יצירות בספרייה זו. ללא הסקת מסקנות על תפקיד השחקן או אישיותו."},
-    {"name": "actor_clear_cache", "value": "ניקוי אינדקס השחקנים המקומי"},
-    {"name": "actor_remove_confirm", "value": "להסיר את „%s” מאינדקס השחקנים המקומי של חשבון זה? המדיה, המעקבים וההורדות יישמרו. סנכרון מלא של הספרייה יכול לשחזר את האינדקס."},
-    {"name": "actor_clear_confirm", "value": "לנקות את אינדקס השחקנים המקומי של חשבון זה? המדיה, המעקבים וההורדות יישמרו. סנכרון מלא של הספרייה יכול לשחזר את האינדקס."},
+    {
+      "name": "actor_filter_tag",
+      "value": "סינון לפי תגית זו"
+    },
+    {
+      "name": "actor_genre_evidence",
+      "value": "מבוסס על הז’אנרים של %d מתוך %d יצירות בספרייה זו. מתאר את סגנון היצירות."
+    },
+    {
+      "name": "actor_theme_evidence",
+      "value": "נושא המבוסס על מילות מפתח בתקצירים של %d מתוך %d יצירות בספרייה זו. ללא הסקת מסקנות על תפקיד השחקן או אישיותו."
+    },
+    {
+      "name": "actor_clear_cache",
+      "value": "ניקוי אינדקס השחקנים המקומי"
+    },
+    {
+      "name": "actor_remove_confirm",
+      "value": "להסיר את „%s” מאינדקס השחקנים המקומי של חשבון זה? המדיה, המעקבים וההורדות יישמרו. סנכרון מלא של הספרייה יכול לשחזר את האינדקס."
+    },
+    {
+      "name": "actor_clear_confirm",
+      "value": "לנקות את אינדקס השחקנים המקומי של חשבון זה? המדיה, המעקבים וההורדות יישמרו. סנכרון מלא של הספרייה יכול לשחזר את האינדקס."
+    },
     {
       "name": "player_retry",
       "value": "ניסיון נוסף להפעלה"
@@ -622,7 +640,10 @@
       "name": "episode_label",
       "value": "עונה %d · פרק %d · %s"
     },
-    {"name": "episode_range_label", "value": "עונה %d · פרק %d-%d · %s"},
+    {
+      "name": "episode_range_label",
+      "value": "עונה %d · פרק %d-%d · %s"
+    },
     {
       "name": "poster_unavailable",
       "value": "אין כרזה זמינה"
@@ -631,7 +652,10 @@
       "name": "watched_indicator",
       "value": "נצפה"
     },
-    {"name": "unplayed_episode_count", "value": "פרקים שלא נצפו: %d"},
+    {
+      "name": "unplayed_episode_count",
+      "value": "פרקים שלא נצפו: %d"
+    },
     {
       "name": "present_year",
       "value": "כיום"
@@ -2412,18 +2436,69 @@
       "name": "mpv_backend_unknown",
       "value": "טרם דווח"
     },
-    {"name": "about_title", "value": "אודות CineIsle"},
-    {"name": "third_party_title", "value": "רישיונות והודעות של צד שלישי"},
-    {"name": "third_party_hint", "value": "הנוסח המקורי של רישיונות והודעות צד שלישי הכלולים באפליקציה, לרבות הודעות הקשורות להרצה ולבנייה. ניתן לקרוא ללא חיבור לרשת."},
-    {"name": "third_party_count", "value": "%d קובצי הודעות"},
-    {"name": "third_party_unavailable", "value": "לא ניתן לקרוא רישיונות או הודעות. יש לנסות שוב."},
-    {"name": "third_party_empty", "value": "לא נמצאו קבצים תואמים"},
-    {"name": "third_party_page", "value": "עמוד %d מתוך %d"},
-    {"name": "third_party_back", "value": "חזרה לרשימת הקבצים"},
-    {"name": "previous_page", "value": "העמוד הקודם"},
-    {"name": "next_page", "value": "העמוד הבא"},
-    {"name": "current_server_address", "value": "כתובת השרת הנוכחית"},
-    {"name": "server_address_cancelled", "value": "שינוי כתובת השרת בוטל"},
-    {"name": "download_tab_count", "value": "%s (%d)"}
-]
+    {
+      "name": "about_title",
+      "value": "אודות CineIsle"
+    },
+    {
+      "name": "third_party_title",
+      "value": "רישיונות והודעות של צד שלישי"
+    },
+    {
+      "name": "third_party_hint",
+      "value": "הנוסח המקורי של רישיונות והודעות צד שלישי הכלולים באפליקציה, לרבות הודעות הקשורות להרצה ולבנייה. ניתן לקרוא ללא חיבור לרשת."
+    },
+    {
+      "name": "third_party_count",
+      "value": "%d קובצי הודעות"
+    },
+    {
+      "name": "third_party_unavailable",
+      "value": "לא ניתן לקרוא רישיונות או הודעות. יש לנסות שוב."
+    },
+    {
+      "name": "third_party_empty",
+      "value": "לא נמצאו קבצים תואמים"
+    },
+    {
+      "name": "third_party_page",
+      "value": "עמוד %d מתוך %d"
+    },
+    {
+      "name": "third_party_back",
+      "value": "חזרה לרשימת הקבצים"
+    },
+    {
+      "name": "previous_page",
+      "value": "העמוד הקודם"
+    },
+    {
+      "name": "next_page",
+      "value": "העמוד הבא"
+    },
+    {
+      "name": "current_server_address",
+      "value": "כתובת השרת הנוכחית"
+    },
+    {
+      "name": "server_address_cancelled",
+      "value": "שינוי כתובת השרת בוטל"
+    },
+    {
+      "name": "download_tab_count",
+      "value": "%s (%d)"
+    },
+    {
+      "name": "playback_language_default",
+      "value": "ברירת המחדל של המדיה"
+    },
+    {
+      "name": "playback_language_custom",
+      "value": "תג שפה מותאם אישית"
+    },
+    {
+      "name": "playback_language_settings_saved",
+      "value": "העדפות השפה נשמרו להפעלה הבאה"
+    }
+  ]
 }

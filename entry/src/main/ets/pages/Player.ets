@@ -1,3 +1,4 @@
+import { PlaybackLanguageFields } from '../components/PlaybackLanguageFields';
 import { PlaybackRate, playbackRates } from '../utils/PlaybackRate';
 import { UiPalette } from '../utils/UiPalette';
 import image from '@ohos.multimedia.image';
@@ -30,7 +31,7 @@ import { EMPTY_SUBTITLE_RUNS, SubtitleContent, SubtitleRun, EMPTY_POSITIONED_SUB
 import { EMPTY_SUBTITLE_PARAGRAPHS, SubtitleParagraphSpan } from '../utils/SubtitleParagraph';
 import { PositionedCaption } from '../components/PositionedCaption';
 import { RichCaption } from '../components/RichCaption';
-import { PlaybackLanguageInput, PlaybackPreferences } from '../utils/PlaybackPreferences';
+import { PlaybackPreferences } from '../utils/PlaybackPreferences';
 import { SystemPlayback, SystemPlayerState, SystemQueueRequest } from '../service/SystemPlayback';
 import { PlaybackWindow } from '../service/PlaybackWindow';
 import { JellyfinClient } from '../service/JellyfinClient';
@@ -808,22 +809,11 @@ struct Player {
   languageOptions() {
     Column({ space: 12 }) {
       BrandHeading({ label: $r('app.string.playback_language_preferences'), icon: $r('app.media.menu_settings') })
-      Text($r('app.string.preferred_audio_language')).fontColor(this.palette.muted).fontSize(14)
-      TextInput({ text: this.audioLanguage, placeholder: text('playback_language_placeholder') })
-        .height(UiLayout.buttonHeight(this.fontScale)).maxLength(PlaybackLanguageInput.maximumRawCodeUnits).fontSize(14).fontColor(this.palette.foreground)
-        .placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface))
-        .enabled(!this.settingsBusy && !this.busy).onChange((value: string) => { this.audioLanguage = value; })
-      Text($r('app.string.preferred_subtitle_language')).fontColor(this.palette.muted).fontSize(14)
-      TextInput({ text: this.subtitleLanguage, placeholder: text('playback_language_placeholder') })
-        .height(UiLayout.buttonHeight(this.fontScale)).maxLength(PlaybackLanguageInput.maximumRawCodeUnits).fontSize(14).fontColor(this.palette.foreground)
-        .placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface))
-        .enabled(!this.settingsBusy && !this.busy && !this.subtitlesOff).onChange((value: string) => { this.subtitleLanguage = value; })
-      Row({ space: 12 }) {
-        Text($r('app.string.preferred_subtitles_off')).fontColor(this.palette.foreground).fontSize(14).layoutWeight(1)
-        Toggle({ type: ToggleType.Switch, isOn: this.subtitlesOff }).enabled(!this.settingsBusy && !this.busy)
-          .selectedColor(this.palette.action).switchPointColor(this.palette.accent)
-          .accessibilityText($r('app.string.preferred_subtitles_off')).onChange((value: boolean) => { this.subtitlesOff = value; })
-      }.width('100%')
+      PlaybackLanguageFields({ audio: this.audioLanguage, subtitle: this.subtitleLanguage, subtitlesOff: this.subtitlesOff,
+        available: !this.settingsBusy && !this.busy,
+        onAudio: (value: string) => { this.audioLanguage = value; },
+        onSubtitle: (value: string) => { this.subtitleLanguage = value; },
+        onOff: (value: boolean) => { this.subtitlesOff = value; } })
       Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
         Column() {
           BrandButton({ label: $r('app.string.save_playback_preferences'), icon: $r('app.media.menu_save'), primary: true,
