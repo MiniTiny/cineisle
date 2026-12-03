@@ -1,4 +1,4 @@
-import { MediaItem } from '../model/Models';
+import { DownloadRecord, MediaItem } from '../model/Models';
 import { AppService } from './AppService';
 import { JellyfinClient } from './JellyfinClient';
 import { errorText } from '../utils/Strings';
@@ -8,18 +8,31 @@ import { NetworkPolicy } from '../utils/NetworkOptions';
 import { NextUpRequests } from '../utils/FeedRequests';
 
 export interface DetailContent { item: MediaItem; children: MediaItem[]; nextUp?: MediaItem; offline: boolean; warning: string }
+export interface DetailRoute { item: MediaItem; downloadPath?: string }
+function movieDownload(id: string, path: string): DownloadRecord | undefined {
+  return path ? AppService.downloads.find((record: DownloadRecord) => record.id === id && record.item.Id === id &&
+    record.path === path && record.state === 'complete' && record.item.Type === 'Movie') : undefined;
+}
+export function downloadDetailRoute(record: DownloadRecord): DetailRoute {
+  AppService.requireClient();
+  if (!AppService.downloads.includes(record)) { throw new Error('login_required'); }
+  if (movieDownload(record.id, record.path) !== record) { throw new Error('offline_detail_missing'); }
+  return { item: JSON.parse(JSON.stringify(record.item)) as MediaItem, downloadPath: record.path };
+}
 function cachedChildren(item: MediaItem): MediaItem[] {
   return orderedChildren(AppService.snapshot.items.filter((value: MediaItem) => item.Type === 'Series' ?
     value.Type === 'Season' && value.SeriesId === item.Id : item.Type === 'Season' ? value.Type === 'Episode' && value.SeasonId === item.Id : false));
 }
-function cachedDetail(id: string, warning: string): DetailContent | undefined {
+function cachedDetail(id: string, warning: string, downloadPath: string): DetailContent | undefined {
   const cached = applyPending(AppService.snapshot.items, AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []).find((value: MediaItem) => value.Id === id);
-  return cached ? { item: cached, children: cachedChildren(cached), offline: true, warning: warning } : undefined;
+  const download = !cached ? movieDownload(id, downloadPath) : undefined;
+  const item = cached ?? (download ? applyPending([JSON.parse(JSON.stringify(download.item)) as MediaItem], AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? [])[0] : undefined);
+  return item ? { item: item, children: cachedChildren(item), offline: true, warning: warning } : undefined;
 }
-export async function loadDetail(client: JellyfinClient, id: string): Promise<DetailContent> {
+export async function loadDetail(client: JellyfinClient, id: string, downloadPath: string = ''): Promise<DetailContent> {
   if (client !== AppService.client) { throw new Error('login_required'); }
   if (AppService.experience?.snapshot().offline) {
-    const cached = cachedDetail(id, '');
+    const cached = cachedDetail(id, '', downloadPath);
     if (!cached) { throw new Error('offline_detail_missing'); }
     return cached;
   }
@@ -30,7 +43,7 @@ export async function loadDetail(client: JellyfinClient, id: string): Promise<De
   } catch (e) {
     if (client !== AppService.client) { throw new Error('login_required'); }
     if (!NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false) || !connectionFailure(e as Error)) { throw e as Error; }
-    const cached = cachedDetail(id, errorText(e as Error));
+    const cached = cachedDetail(id, errorText(e as Error), downloadPath);
     if (!cached) { throw e as Error; }
     return cached;
   }

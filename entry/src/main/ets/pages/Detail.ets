@@ -19,13 +19,11 @@ import { AppService } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
 import { applyPending } from '../utils/Experience';
 import { JellyfinClient } from '../service/JellyfinClient';
-import { loadDetail } from '../service/DetailData';
+import { DetailRoute, loadDetail } from '../service/DetailData';
 import { detailMetadata, trailerUrl, episodeSeriesTarget } from '../utils/DetailPresentation';
 import { MediaCard } from '../components/MediaCard';
 import { DetailAction } from '../components/DetailAction';
 import { DetailMetadataPanel } from '../components/DetailMetadata';
-
-interface DetailRoute { item: MediaItem }
 
 @Entry
 @Component
@@ -52,6 +50,7 @@ struct Detail {
   private visible: boolean = true;
   private generation: number = 0;
   private pageClient: JellyfinClient | undefined = undefined;
+  private downloadPath: string = '';
   private downloadChanged: () => void = () => this.updateDownload();
 
   onPageShow(): void {
@@ -65,13 +64,18 @@ struct Detail {
 
   async aboutToAppear(): Promise<void> {
     const params = router.getParams() as DetailRoute;
-    if (!params?.item?.Id) { router.back(); return; }
+    if (!params?.item?.Id || (params.downloadPath !== undefined && typeof params.downloadPath !== 'string')) { router.back(); return; }
     this.item = params.item; this.pageClient = AppService.client; this.visible = true;
+    this.downloadPath = params.downloadPath ?? '';
+    if (this.downloadPath) {
+      this.offlinePath = this.downloadPath;
+      this.sourceId = AppService.downloads.find((record: DownloadRecord) => record.id === this.item.Id && record.path === this.downloadPath)?.mediaSourceId ?? '';
+    }
     await this.refresh();
   }
   private clearPage(): void {
     this.generation++; this.loaded = false; this.busy = false;
-    this.item = { Id: '', Name: '', Type: '' }; this.children = []; this.nextUp = undefined; this.downloadState = ''; this.sourceId = ''; this.offlinePath = '';
+    this.item = { Id: '', Name: '', Type: '' }; this.children = []; this.nextUp = undefined; this.downloadState = ''; this.sourceId = ''; this.offlinePath = ''; this.downloadPath = '';
   }
   private current(token: number, client: JellyfinClient): boolean {
     return this.visible && token === this.generation && client === this.pageClient && client === AppService.client;
@@ -83,7 +87,7 @@ struct Detail {
       const client = AppService.requireClient();
       if (this.pageClient && this.pageClient !== client) { this.clearPage(); router.back(); return; }
       this.pageClient = client;
-      const result = await loadDetail(client, this.item.Id);
+      const result = await loadDetail(client, this.item.Id, this.downloadPath);
       if (!this.current(token, client)) { return; }
       this.item = result.item; this.children = result.children; this.nextUp = result.nextUp;
       this.usingCache = result.offline; this.loaded = true; this.message = result.warning;
@@ -93,6 +97,13 @@ struct Detail {
     finally { if (this.visible && token === this.generation) { this.busy = false; } }
   }
   private localRecords(): DownloadRecord[] { return AppService.downloads.filter((record: DownloadRecord) => record.id === this.item.Id && record.state === 'complete'); }
+  private selectOfflineVersion(record: DownloadRecord): void {
+    if (this.busy || this.deleted || !this.usingCache || !this.visible || this.locked || !AppLock.permit() || this.pageClient !== AppService.client ||
+      !AppService.downloads.includes(record) || record.id !== this.item.Id || record.state !== 'complete') { return; }
+    this.offlinePath = record.path;
+    if (this.downloadPath) { this.downloadPath = record.path; }
+    this.updateDownload();
+  }
   private version(record: DownloadRecord): string { return downloadVersion(record) || text('download_legacy_version'); }
   private metadataItem(): MediaItem {
     const record = this.record();
@@ -329,7 +340,7 @@ struct Detail {
               Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
                 ForEach(this.localRecords(), (record: DownloadRecord) => {
                   BrandButton({ label: this.version(record), icon: $r('app.media.menu_offline'), primary: this.record()?.path === record.path,
-                    available: !this.busy && !this.deleted, onSelect: () => { this.offlinePath = record.path; this.updateDownload(); } }).width(this.actionWidth()).margin({ bottom: 8 })
+                    available: !this.busy && !this.deleted, onSelect: () => this.selectOfflineVersion(record) }).width(this.actionWidth()).margin({ bottom: 8 })
                 }, (record: DownloadRecord) => record.path)
               }.width('100%')
             }.width('100%').padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
