@@ -24,6 +24,7 @@ import { detailMetadata, trailerUrl, episodeSeriesTarget } from '../utils/Detail
 import { MediaCard } from '../components/MediaCard';
 import { DetailAction } from '../components/DetailAction';
 import { DetailMetadataPanel } from '../components/DetailMetadata';
+import { episodePremiereDate } from '../service/MediaDates';
 
 @Entry
 @Component
@@ -287,8 +288,8 @@ struct Detail {
             if (detailMetadata(this.item, this.sourceId).original) {
               Text(detailMetadata(this.item, this.sourceId).original).fontSize(14).fontColor(this.palette.muted).width('100%')
             }
-            if (detailMetadata(this.item, this.sourceId).summary) {
-              Text(detailMetadata(this.item, this.sourceId).summary).fontColor(this.palette.muted).fontSize(14).width('100%')
+            if (detailMetadata(this.item, this.sourceId, episodePremiereDate(this.item)).summary) {
+              Text(detailMetadata(this.item, this.sourceId, episodePremiereDate(this.item)).summary).fontColor(this.palette.muted).fontSize(14).width('100%')
             }
           }.width('100%').alignItems(HorizontalAlign.Start)
           if (this.usingCache) { Text($r('app.string.offline_cache')).fontColor(this.palette.warm).fontSize(13).width('100%') }

@@ -41,7 +41,7 @@ function size(bytes: number | undefined): string {
 function description(stream: MediaStream): string {
   return stream.DisplayTitle?.trim() || [codec(stream), stream.Language?.trim(), stream.Type === 'Audio' ? channels(stream) : ''].filter((value: string | undefined) => !!value).join(' · ');
 }
-export function detailMetadata(item: MediaItem, sourceId: string = ''): DetailMetadata {
+export function detailMetadata(item: MediaItem, sourceId: string = '', premiere: string = ''): DetailMetadata {
   const source: MediaSource | undefined = sourceId ? item.MediaSources?.find((value: MediaSource) => value.Id === sourceId) : item.MediaSources?.[0];
   const streams = source?.MediaStreams ?? (sourceId ? [] : item.MediaStreams ?? []);
   const video = streams.find((value: MediaStream) => value.Type === 'Video');
@@ -76,7 +76,7 @@ export function detailMetadata(item: MediaItem, sourceId: string = ''): DetailMe
   const minutes = Number.isFinite(item.RunTimeTicks) && item.RunTimeTicks! > 0 ? text('runtime_minutes', Math.floor(item.RunTimeTicks! / runtimeTicksPerMinute)) : '';
   const rating = Number.isFinite(item.CommunityRating) ? text('community_score', item.CommunityRating!.toFixed(1)) : '';
   return { original: item.OriginalTitle?.trim() && item.OriginalTitle !== item.Name ? item.OriginalTitle : '',
-    summary: [dateRange(item), minutes, item.OfficialRating?.trim(), rating].filter((value: string | undefined) => !!value).join(' · '),
+    summary: [item.Type === 'Episode' && premiere ? premiere : dateRange(item), minutes, item.OfficialRating?.trim(), rating].filter((value: string | undefined) => !!value).join(' · '),
     chips: Array.from(new Set(chips)), rows: rows, actors: people.filter((person: Person) => person.Type === 'Actor') };
 }
 
