@@ -689,7 +689,7 @@ struct Index {
             Text(record.item.Name).fontColor(this.palette.foreground).fontSize(16).width('100%')
             Text(downloadVersion(record) || $r('app.string.download_legacy_version')).fontColor(this.palette.muted).fontSize(13).width('100%')
             Text(record.state === 'complete' ? $r('app.string.download_complete') : record.state === 'downloading' ?
-              $r('app.string.download_progress', Math.floor(record.progress * 100)) : $r('app.string.download_interrupted'))
+              text('download_progress', Math.floor(record.progress * 100)) : $r('app.string.download_interrupted'))
               .fontSize(12).fontColor(this.palette.muted)
             Flex({ wrap: FlexWrap.Wrap }) {
               Column() { BrandButton({ label: $r('app.string.play'), icon: $r('app.media.detail_play'), primary: true, available: record.state === 'complete' && !this.busy, onSelect: async () => {
