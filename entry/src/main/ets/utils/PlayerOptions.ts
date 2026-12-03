@@ -11,6 +11,8 @@ export class PlayerOptionRules {
   static readonly minDimOpacity: number = 0.1;
   static readonly maxDimOpacity: number = 0.9;
   static readonly defaultDimOpacity: number = 0.6;
+  // Fixed Android settings slider increments; the existing Player editor stays at 1%.
+  static readonly settingsDimStep: number = 0.05;
   static validSeekRange(value: number): boolean {
     return Number.isSafeInteger(value) && value >= PlayerOptionRules.minSeekMs && value <= PlayerOptionRules.maxSeekMs;
   }
