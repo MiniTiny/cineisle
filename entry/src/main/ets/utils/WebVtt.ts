@@ -42,15 +42,42 @@ function startTag(expression: string, start: number): VttTag {
   return { name: parts[0], classes: Array.from(new Set<string>(parts.slice(1))), voice: voice, start: start };
 }
 // Android's default HashSet iterates the hash buckets, not source class order.
+interface VttClassEntry { name: string; hash: number; index: number }
 function classOrder(classes: string[]): string[] {
-  let capacity = 16;
-  while (classes.length > capacity * 0.75) { capacity *= 2; }
-  const bucket = (name: string): number => {
+  // Android's default HashSet grows for collisions as well as its load factor.
+  // Unknown classes must participate: their collisions can change the winning color.
+  const initialCapacity: number = 16;
+  const loadFactor: number = 0.75;
+  const collisionResizeEntries: number = 9;
+  const treeCapacity: number = 64;
+  const stringHashMultiplier: number = 31;
+  const hashSpreadBits: number = 16;
+  const entries = classes.map((name: string, index: number): VttClassEntry => {
     let hash = 0;
-    for (let i = 0; i < name.length; ++i) { hash = (Math.imul(hash, 31) + name.charCodeAt(i)) | 0; }
-    return (hash ^ (hash >>> 16)) & (capacity - 1);
-  };
-  return classes.slice().sort((a: string, b: string): number => bucket(a) - bucket(b));
+    for (let i = 0; i < name.length; ++i) { hash = (Math.imul(hash, stringHashMultiplier) + name.charCodeAt(i)) | 0; }
+    return { name: name, hash: hash ^ (hash >>> hashSpreadBits), index: index };
+  });
+  let capacity = initialCapacity;
+  let buckets = new Map<number, number>();
+  for (let index = 0; index < entries.length; ++index) {
+    const bucket = entries[index].hash & (capacity - 1);
+    const count = (buckets.get(bucket) ?? 0) + 1;
+    buckets.set(bucket, count);
+    if ((capacity < treeCapacity && count >= collisionResizeEntries) || index + 1 > capacity * loadFactor) {
+      capacity *= 2;
+      buckets = new Map<number, number>();
+      for (let previous = 0; previous <= index; ++previous) {
+        const target = entries[previous].hash & (capacity - 1);
+        buckets.set(target, (buckets.get(target) ?? 0) + 1);
+      }
+    }
+  }
+  // At64+ buckets, each supported foreground color has a distinct bucket, as
+  // does each background color. Tree-bin order cannot change either paint field.
+  // Below64, HashSet keeps insertion order within a bucket, including after resize.
+  return entries.sort((a: VttClassEntry, b: VttClassEntry): number =>
+    (a.hash & (capacity - 1)) - (b.hash & (capacity - 1)) || a.index - b.index)
+    .map((entry: VttClassEntry): string => entry.name);
 }
 function sameRun(a: SubtitleRun, b: SubtitleRun): boolean {
   return a.bold === b.bold && a.italic === b.italic && a.underline === b.underline && a.color === b.color &&
