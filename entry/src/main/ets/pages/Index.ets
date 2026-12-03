@@ -6,6 +6,7 @@ import { actorTagTitle, actorTagEvidence } from '../utils/ActorTagEvidence';
 import { DiscoveryRules } from '../utils/DiscoveryRules';
 import { UiPalette } from '../utils/UiPalette';
 import { downloadVersion } from '../utils/DownloadIdentity';
+import { unfinishedDownloadCount } from '../utils/DownloadOverview';
 import { showBrandDialog } from '../components/CompactDialog';
 import { BrandState } from '../components/BrandState';
 import { CachedImage } from '../components/CachedImage';
@@ -24,6 +25,7 @@ import router from '@ohos.router';
 import { errorText, text } from '../utils/Strings';
 import { ActorSummary, DownloadRecord, HomeSection, MediaItem, QueryParam } from '../model/Models';
 import { AppService } from '../service/AppService';
+import { AppLock } from '../service/AppLock';
 import { MediaCard } from '../components/MediaCard';
 import { HomeShelf } from '../components/HomeShelf';
 import { cachedHome } from '../service/HomeFeed';
@@ -90,6 +92,8 @@ struct Index {
   @State recentSearches: string[] = [];
   private homeLoader: ProgressiveHome | undefined = undefined;
   @State downloads: DownloadRecord[] = [];
+  @State homeDownloadCount: number = 0;
+  @State homeDownloadRevision: number = 0;
   @State total: number = 0;
   @State lastSyncedAt: number = 0;
   @State pendingCount: number = 0;
@@ -102,8 +106,34 @@ struct Index {
   @State libraryDescending: boolean = false;
   private generation: number = 0;
   private sessionClient: JellyfinClient | undefined = undefined;
-  private accountChanged: () => void = () => { if (this.ready) { this.resetAccountState(); if (this.signedIn) { this.load(); } } };
-  private downloadChanged: () => void = () => { this.downloads = [...AppService.downloads]; };
+  private accountChanged: () => void = () => { if (this.discoveryVisible && this.ready) { this.resetAccountState(); if (this.signedIn) { this.load(); } } };
+  private downloadChanged: () => void = () => {};
+
+  private observeDownloads(): void {
+    AppService.unsubscribeDownloads(this.downloadChanged);
+    const client = this.sessionClient;
+    const listener = (): void => {
+      if (!this.discoveryVisible || this.downloadChanged !== listener || client !== this.sessionClient || client !== AppService.client) { return; }
+      this.downloads = client ? [...AppService.downloads] : [];
+      this.homeDownloadCount = unfinishedDownloadCount(this.downloads);
+    };
+    this.downloadChanged = listener;
+    AppService.subscribeDownloads(listener);
+    listener();
+  }
+
+  private homeDownloadLabel(): ResourceStr {
+    return this.homeDownloadCount > 0 ? text('download_tab_count', text('downloads'), this.homeDownloadCount) : $r('app.string.downloads');
+  }
+
+  private homeDownloadAction(): () => void {
+    const client = this.sessionClient;
+    const revision = this.homeDownloadRevision;
+    return (): void => {
+      if (revision !== this.homeDownloadRevision || !this.discoveryVisible || this.locked || !AppLock.permit() || !client || client !== this.sessionClient || client !== AppService.client) { return; }
+      router.pushUrl({ url: AppRoutes.downloads });
+    };
+  }
 
   async aboutToAppear(): Promise<void> {
     try {
@@ -122,8 +152,9 @@ struct Index {
 
   onPageShow(): void {
     this.discoveryVisible = true;
-    AppService.subscribeDownloads(this.downloadChanged); AppService.subscribeAccount(this.accountChanged);
+    AppService.subscribeAccount(this.accountChanged);
     if (this.sessionClient !== AppService.client) { this.resetAccountState(); }
+    else { this.observeDownloads(); }
     if (this.ready && this.signedIn && !this.busy) { this.load(); }
   }
 
@@ -174,6 +205,7 @@ struct Index {
   }
 
   private resetAccountState(): void {
+    ++this.homeDownloadRevision;
     ++this.actorTagRevision;
     ++this.actorRemovalRevision; this.actorRemoving = false; this.actorIndexPresent = false;
     this.discoveredId = ''; ++this.loginRevision;
@@ -185,9 +217,10 @@ struct Index {
     this.tab = state?.tab ?? MainTab.Home; this.offline = state?.offline ?? false; if (this.offline && this.tab === MainTab.Discover) { this.tab = MainTab.Home; } this.actorOrder = state?.actorOrder ?? defaultActorOrder; this.followedOnly = state?.followedOnly ?? false; this.showTags = state?.showTags ?? true; this.recentSearches = state?.searches ?? [];
     this.mode = ''; this.search = ''; this.searchQuery = ''; this.searchType = ''; this.searchExpanded = false; this.searchFocused = false; this.parentId = ''; this.personId = ''; this.sectionTitle = '';
     this.collectionType = '';
-    this.items = []; this.resume = []; this.homeSections = []; this.libraries = []; this.actors = []; this.downloads = []; this.total = 0;
+    this.items = []; this.resume = []; this.homeSections = []; this.libraries = []; this.actors = []; this.downloads = []; this.homeDownloadCount = 0; this.total = 0;
     this.message = ''; this.syncMessage = ''; this.syncing = false; this.busy = false; this.usingCache = false;
     this.cacheMessage = AppService.cacheRecovered ? getContext(this).resourceManager.getStringSync($r('app.string.cache_recovered').id) : '';
+    if (this.discoveryVisible) { this.observeDownloads(); }
   }
 
   private async logout(): Promise<void> {
@@ -711,21 +744,23 @@ struct Index {
   }
 
   @Builder
-  private menuAction(label: Resource, icon: Resource, activate: () => void, enabled: boolean = true, departure: boolean = false, compact: boolean = false) {
+  private menuAction(label: Resource, icon: Resource, activate: () => void, enabled: boolean = true, departure: boolean = false, compact: boolean = false, homeDownload: boolean = false) {
     Button({ type: ButtonType.Normal }) {
       Row({ space: 10 }) {
         Row() {
           Image(icon).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(22).height(22).accessibilityLevel('no')
         }.width(compact ? 32 : 36).height(compact ? 32 : 36).justifyContent(FlexAlign.Center).borderRadius(12)
           .backgroundColor(this.palette.selected).flexShrink(0)
-        Text(label).fontSize(16).fontWeight(FontWeight.Medium)
+        // Resolve Home state inside native observers; @Builder value arguments are captured once.
+        Text(homeDownload ? this.homeDownloadLabel() : label).fontSize(16).fontWeight(FontWeight.Medium)
           .fontColor(departure ? this.palette.warm : this.palette.foreground)
           .layoutWeight(1).textAlign(TextAlign.Start).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
         if (!compact) { Image($r('app.media.menu_chevron')).matchTextDirection(true).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(16).height(16).flexShrink(0).accessibilityLevel('no') }
       }.width('100%').constraintSize({ minHeight: Math.max(36, 32 * this.fontScale) })
         .padding({ left: compact ? 12 : 16, right: compact ? 12 : 16, top: 8, bottom: 8 }).hitTestBehavior(HitTestMode.None)
     }.width('100%').constraintSize({ minHeight: Math.max(36, 32 * this.fontScale) + 16 }).padding(0).borderRadius(18)
-      .backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).enabled(enabled && (!departure || !this.syncing)).accessibilityText(label).onClick(activate)
+      .backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).enabled(enabled && (!departure || !this.syncing))
+      .accessibilityText((homeDownload ? this.homeDownloadLabel() : label) as Resource).onClick(homeDownload ? this.homeDownloadAction() : activate)
   }
 
   @Builder
@@ -792,7 +827,7 @@ struct Index {
     Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
       Column() { this.menuAction($r('app.string.favorites'), $r('app.media.detail_heart'), () => router.pushUrl({ url: AppRoutes.favorites }), true, false, true) }
         .width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
-      Column() { this.menuAction($r('app.string.downloads'), $r('app.media.detail_download'), () => router.pushUrl({ url: AppRoutes.downloads }), true, false, true) }
+      Column() { this.menuAction($r('app.string.downloads'), $r('app.media.detail_download'), () => router.pushUrl({ url: AppRoutes.downloads }), true, false, true, true) }
         .width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
     }.width('100%').padding({ left: 20, right: 20 })
     if (this.usingCache) { Text($r('app.string.offline_cache')).fontSize(12).fontColor(this.palette.muted) }

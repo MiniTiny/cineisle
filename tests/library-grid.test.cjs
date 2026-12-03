@@ -40,7 +40,7 @@ function compile(method, call, home = false, detail = false) {
   validation.componentCollection.customComponents.add('HomeShelf');
   for(const n of ['BrandState','BrandButton','BrandHeading','BrandChoice','DetailAction']) validation.componentCollection.customComponents.add(n);
   const state = detail ? "@State children: MediaItem[] = [];\n@State item: MediaItem = { Id: 'show', Type: 'Series' };" : home ? '@State homeSections: HomeSection[] = []; @State homeFailures: Object[] = []; @State usingCache: boolean = false;\n@State busy: boolean = false;' : '@State items: MediaItem[] = [];';
-  const text = `interface HomeSection { id: string; items: MediaItem[] }\ninterface MediaItem { Id: string; Type?: string; Name?: string; UserData?: Object }\n@Component\nstruct GridProbe {\n@State palette: UiPalette = new UiPalette();\n@State fontScale: number = 1; @State viewportWidth: number = 360; @State viewportHeight: number = 800;\n@State message: string = ''; @State cacheMessage: string = ''; @State total: number = 0; @State tab: number = 1; @State mode: string = ''; @State landscape: boolean = false; @State discover: boolean = true;\n${state}\n${page.members.filter(n=>['menuAction','menuHeading','statusPanel','libraryFilters'].includes(n.name?.getText(source))).map(n=>n.getText(source)).join('\n')}\n${method}\n${page.members.find(n=>n.name?.getText(source)==='recommendFilters').getText(source)}\nprivate open(item: MediaItem): void {}\nprivate actionWidth(): string { return '100%'; }\nprivate openChild(item: MediaItem): void {}\nprivate openLibrary(section: HomeSection): void {}\nbuild() { ${call} }\n}`;
+  const text = `interface HomeSection { id: string; items: MediaItem[] }\ninterface MediaItem { Id: string; Type?: string; Name?: string; UserData?: Object }\n@Component\nstruct GridProbe {\n@State palette: UiPalette = new UiPalette();\n@State fontScale: number = 1; @State homeDownloadCount: number = 0; @State homeDownloadRevision: number = 0; private sessionClient: Object | undefined = undefined; @State discoveryVisible: boolean = false; @State locked: boolean = true; @State viewportWidth: number = 360; @State viewportHeight: number = 800;\n@State message: string = ''; @State cacheMessage: string = ''; @State total: number = 0; @State tab: number = 1; @State mode: string = ''; @State landscape: boolean = false; @State discover: boolean = true;\n${state}\n${page.members.filter(n=>['menuAction','menuHeading','statusPanel','libraryFilters','homeDownloadLabel','homeDownloadAction'].includes(n.name?.getText(source))).map(n=>n.getText(source)).join('\n')}\n${method}\n${page.members.find(n=>n.name?.getText(source)==='recommendFilters').getText(source)}\nprivate open(item: MediaItem): void {}\nprivate actionWidth(): string { return '100%'; }\nprivate openChild(item: MediaItem): void {}\nprivate openLibrary(section: HomeSection): void {}\nbuild() { ${call} }\n}`;
   const input = ts.createSourceFile(path.join(root, 'GridProbe.ets'), text, ts.ScriptTarget.Latest, true, ts.ScriptKind.ETS, options);
   assert.equal(input.parseDiagnostics.length, 0);
   const transformed = ts.transform(input, [ui.processUISyntax(null, true)], options);
@@ -57,7 +57,10 @@ const control = compile(builder.getText(source).replace('mediaGrid()', 'mediaGri
 const home = compile(page.members.find(node => node.name?.getText(source) === 'homePanel').getText(source), 'this.homePanel()', true);
 function fixture(code) {
   let active;
-  const created = [], spans = [];
+  const created = [], spans = [], captions = new Map(), buttonValues = new Map(), routes = [];
+  const service = { client: { session: { userId: 'a' } } };
+  const button = new Proxy({}, { get: (_, action) => (...args) => { if (!active) return; const value = buttonValues.get(active.id) || {}; if (action === 'accessibilityText' || action === 'onClick') value[action] = args[0]; buttonValues.set(active.id, value); } });
+  const textComponent = new Proxy({}, { get: (_, action) => (...args) => { if (active && action === 'create') captions.set(active.id, args[0]); } });
   const gridItem = new Proxy({}, {get:(_,name)=>(...args)=>{if(name==='create')spans.push({});else if(spans.length)spans.at(-1)[name]=args[0]}});
   class View {
     constructor() { this.callbacks = new Map(); this.dirty = new Set(); this.lists = new Map(); this.nextId = 1; this.branches = new Map(); }
@@ -96,14 +99,14 @@ function fixture(code) {
   const pe={exports:{},require:()=>({}),$r:id=>({id})};vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(root,'entry/src/main/ets/utils/UiPalette.ets'),'utf8'),{compilerOptions:options}).outputText,pe);
   const navigation = { exports: {} };
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(root, 'entry/src/main/ets/utils/Navigation.ts'), 'utf8'), { compilerOptions: options }).outputText, navigation);
-  const context = { ...navigation.exports, UiPalette:pe.exports.UiPalette, UiLayout: require('./ui-layout-fixture.cjs').UiLayout, ViewStackProcessor: component, __Common__: component, ViewPU: View, ObservedPropertyObjectPU: Observed, ObservedObject: { GetRawObject: value => value }, Column:component, Row: component, Flex:component, Button: component, Checkbox: component, Grid: component, GridItem: gridItem, ForEach: component, List: component, ListItem: listItem, Text: component, If: component,
+  const context = { ...navigation.exports, AppService: service, AppLock: { permit: () => true }, router: { pushUrl: value => routes.push(value) }, text: (key, ...args) => key === 'downloads' ? 'Downloads' : args[0] + ' (' + args[1] + ')', UiPalette:pe.exports.UiPalette, UiLayout: require('./ui-layout-fixture.cjs').UiLayout, ViewStackProcessor: component, __Common__: component, ViewPU: View, ObservedPropertyObjectPU: Observed, ObservedObject: { GetRawObject: value => value }, Column:component, Row: component, Flex:component, Button: button, Checkbox: component, Grid: component, GridItem: gridItem, ForEach: component, List: component, ListItem: listItem, Text: textComponent, If: component,
     HorizontalAlign:{Start:1},FlexWrap: { Wrap:1 }, TextOverflow:{Clip:2,Ellipsis:1},ButtonType:{Normal:1},FontWeight:{Medium:500},FlexAlign:{Center:1,SpaceBetween:2},TextAlign:{Start:1},HitTestMode:{None:1},Image:component, Axis: { Horizontal: 0 }, BarState: { Off: 0 }, ObservedPropertySimplePU: Observed, $r: id => ({ id }),
     MediaCard: class { constructor(parent, params) { this.item = params.item; } },
     BrandState: class {constructor(parent,params){}}, DetailAction: class {constructor(parent,params){}}, BrandButton: class { constructor(parent, params) {} }, BrandHeading: class { constructor(parent, params) {} },
     HomeShelf: class { constructor(parent, params) { this.section = params.section; } } };
   vm.createContext(context); vm.runInContext(code + '\nthis.Probe = GridProbe;', context);
-  const view = new context.Probe(undefined, {}); view.initialRender();
-  return { view, created, spans, visible: () => [...view.lists.values()].flat().map(key => key.split('|')[0]), update(items) { if ('children' in view) view.children = items; else if ('homeSections' in view) view.homeSections = items; else view.items = items; view.rerender(); } };
+  const view = new context.Probe(undefined, {}); view.sessionClient = service.client; view.discoveryVisible = true; view.locked = false; view.initialRender();
+  return { view, created, spans, service, routes, captions: () => [...captions.values()], buttons: () => [...buttonValues.values()], visible: () => [...view.lists.values()].flat().map(key => key.split('|')[0]), update(items) { if ('children' in view) view.children = items; else if ('homeSections' in view) view.homeSections = items; else view.items = items; view.rerender(); } };
 }
 const movies = (count, prefix = 'movie') => Array.from({ length: count }, (_, n) => ({ Id: `${prefix}-${n}`, Name: `Movie ${n}`, Type: 'Movie' }));
 const tests = [
@@ -173,6 +176,23 @@ tests.push(['detail refresh with the same identity updates played status and pos
   const f = fixture(detail); const before = seasons(1); f.update(before); const first = f.visible()[0];
   f.update(before.map(item => ({ ...item, UserData: { Played: true }, ImageTags: { Primary: 'new-tag' } })));
   assert.notEqual(f.visible()[0], first); assert.match(f.visible()[0], /true:new-tag/); assert.equal(f.created.length, 2);
+}]);
+tests.push(['Home task caption and accessibility update through SDK dirty observers without rebuilding the page', () => {
+  const f = fixture(home); f.view.homeDownloadCount = 4; f.view.rerender();
+  assert.ok(f.captions().includes('Downloads (4)')); assert.ok(f.buttons().some(b => b.accessibilityText === 'Downloads (4)'));
+  f.view.homeDownloadCount = 3; f.view.rerender();
+  assert.ok(f.captions().includes('Downloads (3)')); assert.ok(!f.captions().includes('Downloads (4)'));
+  assert.ok(f.buttons().some(b => b.accessibilityText === 'Downloads (3)'));
+  f.view.homeDownloadCount = 0; f.view.rerender(); assert.ok(!f.captions().some(v => typeof v === 'string' && v.startsWith('Downloads (')));
+}]);
+tests.push(['Home current-account click is rebound even when two accounts have the same count', () => {
+  const f = fixture(home); f.view.homeDownloadCount = 2; f.view.rerender();
+  const old = f.buttons().find(b => b.accessibilityText === 'Downloads (2)').onClick;
+  old(); assert.equal(f.routes.length, 1);
+  f.service.client = { session: { userId: 'b' } }; f.view.sessionClient = f.service.client; ++f.view.homeDownloadRevision; f.view.rerender();
+  old(); assert.equal(f.routes.length, 1);
+  const current = f.buttons().find(b => b.accessibilityText === 'Downloads (2)').onClick;
+  assert.notEqual(current, old); current(); assert.equal(f.routes.length, 2); assert.equal(f.routes.at(-1).url, 'pages/Downloads');
 }]);
 if (require.main === module) {
   for (const [name, test] of tests) { test(); console.log('PASS ' + name); }
