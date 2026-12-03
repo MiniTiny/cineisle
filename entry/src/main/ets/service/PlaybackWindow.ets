@@ -2,7 +2,7 @@ import window from '@ohos.window';
 import common from '@ohos.app.ability.common';
 import { PlayerOptionRules } from '../utils/PlayerOptions';
 
-export interface PlaybackWindowState { visible: boolean; playing: boolean; immersive: boolean; locked: boolean; pip: boolean }
+export interface PlaybackWindowState { visible: boolean; playing: boolean; immersive: boolean; locked: boolean; pip: boolean; controlsLocked?: boolean }
 
 // Window mutations are serialized. A late native response must be followed by the latest
 // desired state (including restoration), never by an obsolete foreground request.
@@ -84,7 +84,8 @@ export class PlaybackWindow {
       const immersive = visible && this.state.immersive;
       const keep = visible && this.state.playing ? true : this.closed ? original.isKeepScreenOn : false;
       const brightness = visible && this.requestedBrightness >= 0 ? this.requestedBrightness : original.brightness;
-      const orientation = immersive ? window.Orientation.AUTO_ROTATION_LANDSCAPE : this.orientation;
+      const orientation = visible && this.state.controlsLocked ? window.Orientation.LOCKED :
+        immersive ? window.Orientation.AUTO_ROTATION_LANDSCAPE : this.orientation;
       const layout = immersive || original.isLayoutFullScreen;
       // The normal CineIsle window enables both bars. Never overwrite their colors/privacy settings.
       const bars = immersive || original.isFullScreen;

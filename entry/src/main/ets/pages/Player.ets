@@ -476,7 +476,7 @@ struct Player {
 
   private syncWindow(): void {
     this.controller?.setStyledSubtitleVisible(this.alive && !this.locked && AppLock.permit() && this.ownerClient === AppService.client && (this.visible || this.pipActive));
-    this.window?.update({ visible: this.visible && this.alive, playing: this.state === 'playing', immersive: this.immersive, locked: this.locked || !AppLock.permit(), pip: this.pipActive });
+    this.window?.update({ visible: this.visible && this.alive, playing: this.state === 'playing', immersive: this.immersive, locked: this.locked || !AppLock.permit(), pip: this.pipActive, controlsLocked: this.controlsLocked });
   }
   private styledBounds(): StyledSubtitleBounds {
     return this.styledFrame ? styledSubtitleBounds(this.styledFrame, this.surfaceWidth, this.surfaceHeight, this.zoomed) ??
@@ -500,7 +500,11 @@ struct Player {
     else { this.showControls(); }
   }
   private toggleImmersive(): void { if (this.controlsLocked || this.locked) { return; } this.cancelGesture(); this.immersive = !this.immersive; this.options = false; this.syncWindow(); this.showControls(); }
-  private lockControls(): void { this.cancelGesture(); this.controlsLocked = !this.controlsLocked; this.options = false; this.system?.refreshAutoPiP(); this.showControls(); }
+  private lockControls(): void {
+    if (!this.alive || !this.visible || this.locked || !AppLock.permit() || this.ownerClient !== AppService.client || this.pipActive) { return; }
+    this.cancelGesture(); this.controlsLocked = !this.controlsLocked; this.options = false;
+    this.syncWindow(); this.system?.refreshAutoPiP(); this.showControls();
+  }
   private goBack(): void { if (!this.onBackPress()) { router.back(); } }
   private beginPan(x: number, y: number): void { this.cancelGesture(); if (this.canGesture() && this.insideGesture(x, y)) { this.panX = x; this.panY = y; this.clearHide(); } }
   private updatePan(dx: number, dy: number): void {
