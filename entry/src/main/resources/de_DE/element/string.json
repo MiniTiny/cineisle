@@ -2539,6 +2539,14 @@
     {
       "name": "download_paused",
       "value": "Download pausiert"
+    },
+    {
+      "name": "player_system_volume",
+      "value": "Systemlautstärke für Medien"
+    },
+    {
+      "name": "player_system_volume_hint",
+      "value": "Ändert die Medienlautstärke des Geräts. Sie bleibt nach dem Verlassen des Players erhalten."
     }
   ]
 }

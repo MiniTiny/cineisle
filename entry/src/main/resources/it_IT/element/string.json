@@ -2539,6 +2539,14 @@
     {
       "name": "download_paused",
       "value": "Download in pausa"
+    },
+    {
+      "name": "player_system_volume",
+      "value": "Volume multimediale di sistema"
+    },
+    {
+      "name": "player_system_volume_hint",
+      "value": "Modifica il volume multimediale del dispositivo. L’impostazione viene mantenuta dopo aver lasciato il lettore."
     }
   ]
 }

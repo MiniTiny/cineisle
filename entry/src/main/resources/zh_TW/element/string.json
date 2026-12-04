@@ -2539,6 +2539,14 @@
     {
       "name": "download_paused",
       "value": "下載已暫停"
+    },
+    {
+      "name": "player_system_volume",
+      "value": "系統媒體音量"
+    },
+    {
+      "name": "player_system_volume_hint",
+      "value": "調整裝置的媒體音量，離開播放器後仍會保留。"
     }
   ]
 }

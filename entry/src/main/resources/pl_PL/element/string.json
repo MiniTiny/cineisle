@@ -2539,6 +2539,14 @@
     {
       "name": "download_paused",
       "value": "Pobieranie wstrzymane"
+    },
+    {
+      "name": "player_system_volume",
+      "value": "Systemowa głośność multimediów"
+    },
+    {
+      "name": "player_system_volume_hint",
+      "value": "Zmienia głośność multimediów urządzenia. Ustawienie pozostaje po opuszczeniu odtwarzacza."
     }
   ]
 }

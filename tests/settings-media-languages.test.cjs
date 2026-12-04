@@ -27,11 +27,11 @@ test('all fixed phone choices retain their original order and stable ISO values'
 });
 test('all26 locale packs retain the independent622-key baseline plus media-language messages and the subsequent download-target caption', () => {
   const fs = require('node:fs'), path = require('node:path');
-  const expected = [...reference.originalResourceKeys, 'playback_language_default', 'playback_language_custom', 'playback_language_settings_saved', 'download_target_version','download_choose_version','download_defaults_hint','download_choice_save_failed','download_failure_space','download_failure_storage','download_failure_server','download_failure_unknown','download_waiting','download_paused'].sort();
+  const expected = [...reference.originalResourceKeys, 'playback_language_default', 'playback_language_custom', 'playback_language_settings_saved', 'download_target_version','download_choose_version','download_defaults_hint','download_choice_save_failed','download_failure_space','download_failure_storage','download_failure_server','download_failure_unknown','download_waiting','download_paused','player_system_volume','player_system_volume_hint'].sort();
   const root = path.resolve(__dirname, '../entry/src/main/resources'); let count = 0;
   for (const locale of fs.readdirSync(root)) {
     const p = path.join(root, locale, 'element/string.json'); if (!fs.existsSync(p)) continue;
-    const rows = JSON.parse(fs.readFileSync(p, 'utf8')).string; assert.equal(rows.length, 635); assert.equal(new Set(rows.map(x => x.name)).size, 635);
+    const rows = JSON.parse(fs.readFileSync(p, 'utf8')).string; assert.equal(rows.length, 637); assert.equal(new Set(rows.map(x => x.name)).size, 637);
     assert.deepEqual(rows.map(x => x.name).sort(), expected, locale); for (const key of expected.slice().filter(x => x.startsWith('playback_language_'))) assert.ok(rows.find(x => x.name === key).value.trim()); count++;
   }
   assert.equal(count, 26);

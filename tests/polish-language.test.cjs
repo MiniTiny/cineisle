@@ -37,7 +37,7 @@ test('all622 Polish resources are authored with complete keys and valid format c
   const pl = read('entry/src/main/resources/pl_PL/element/string.json');
   const base = read('entry/src/main/resources/base/element/string.json');
   const en = new Map(read('entry/src/main/resources/en_US/element/string.json').map(r => [r.name, r.value]));
-  assert.equal(pl.length, 635); assert.equal(new Set(pl.map(r => r.name)).size, 635);
+  assert.equal(pl.length, 637); assert.equal(new Set(pl.map(r => r.name)).size, 637);
   assert.deepEqual(pl.map(r => r.name).sort(), base.map(r => r.name).sort());
   const technical = /\b(?:Jellyfin|CineIsle|HarmonyOS|OpenHarmony|Intro Skipper|Quick Connect|Jellyscrub|SRT|ASS|SSA|BIF|HTTP|HTTPS|API|AMOLED|PINs?|MB|MiB|Wi-Fi|PiP|MPV)\b/g;
   const tokens = s => (s.match(technical) || []).map(s => s === 'PINs' ? 'PIN' : s).sort();

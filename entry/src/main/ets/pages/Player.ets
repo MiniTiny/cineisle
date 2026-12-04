@@ -38,6 +38,9 @@ import { JellyfinClient } from '../service/JellyfinClient';
 import { ExperienceState } from '../utils/Experience';
 import { EnginePreferences } from '../service/EnginePreferences';
 import { PlaybackEngines } from '../service/PlaybackEngines';
+import { AVVolumePanel } from '@ohos.multimedia.avVolumePanel';
+import { PlaybackVolume } from '../service/PlaybackVolume';
+import { SystemVolumeState, systemVolumeFraction } from '../utils/SystemVolume';
 
 // Persistence, control visibility and interaction parameters remain independent.
 const offlineProgressSaveIntervalMs: number = 10000;
@@ -106,6 +109,12 @@ struct Player {
   @State dimOpacity: number = PlayerOptionRules.defaultDimOpacity;
   @State windowBrightness: number = 0.5;
   @State volume: number = 1;
+  @State systemVolumeSupported: boolean = PlaybackVolume.supported();
+  @State systemVolumeState: SystemVolumeState | undefined = undefined;
+  @State systemVolumeRequest: number | undefined = undefined;
+  @State systemVolumePanelLevel: number | undefined = undefined;
+  @State systemVolumeIssue: boolean = false;
+  private mediaVolume: PlaybackVolume | undefined;
   private window: PlaybackWindow | undefined;
   private ownerClient: JellyfinClient | undefined;
   private hideTimer: number = -1;
@@ -271,7 +280,7 @@ struct Player {
 
   private async savePreferences(reset: boolean = false): Promise<void> {
     if (!this.alive || this.settingsBusy || this.busy) { return; }
-    this.settingsBusy = true; this.settingsMessage = '';
+    this.settingsBusy = true; this.stopMediaVolume(); this.settingsMessage = '';
     const value: PlaybackPreferences = reset ? new PlaybackPreferences() : {
       version: 1, audioLanguage: this.audioLanguage, subtitleLanguage: this.subtitleLanguage, subtitlesOff: this.subtitlesOff
     };
@@ -287,7 +296,7 @@ struct Player {
         this.settingsMessage = text(['playback_language_invalid', 'playback_preferences_load_failed', 'playback_preferences_save_failed',
           'playback_preferences_restore_failed'].includes(code) ? code : 'playback_preferences_save_failed');
       }
-    } finally { if (this.alive) { this.settingsBusy = false; } }
+    } finally { if (this.alive) { this.settingsBusy = false; this.syncMediaVolume(); } }
   }
 
   private connectSystem(): void {
@@ -312,10 +321,11 @@ struct Player {
     if (!this.canRetry()) { return; }
     this.saveOffline(); this.finished = false;
     const revision = ++this.loadRevision; this.busy = true; this.message = ''; this.reportMessage = '';
+    this.stopMediaVolume();
     this.clearIntro(); this.clearTrickplay(); this.cancelGesture();
     if (!this.system || this.system.isClosed) { this.connectSystem(); }
     try { await this.controller?.retry(this.surfaceId); }
-    finally { if (this.alive && revision === this.loadRevision) { this.busy = false; this.showControls(); this.restoreIntro(); this.restoreTrickplay(); } }
+    finally { if (this.alive && revision === this.loadRevision) { this.busy = false; this.syncMediaVolume(); this.showControls(); this.restoreIntro(); this.restoreTrickplay(); } }
   }
 
   private async toggle(): Promise<void> {
@@ -345,7 +355,7 @@ struct Player {
   }
   onBackPress(): boolean { if (this.controlsLocked) { return true; } if (this.immersive) { this.toggleImmersive(); return true; } return false; }
   private watchCaptions(): void { this.stopCaptions?.(); this.stopCaptions = undefined; if (!this.alive || !this.visible) { return; } this.stopCaptions = SystemCaptions.observe((state) => { if (this.alive && this.visible) { this.captionStyle = captionRenderStyle(state.config); } }); }
-  aboutToDisappear(): void { this.stopCaptions?.(); this.stopCaptions = undefined; this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.clearHide(); this.saveOffline(); this.alive = false; this.styledFrame = undefined; this.controller?.setStyledSubtitleVisible(false); ++this.loadRevision; this.window?.dispose(); if (this.system) { this.system.dispose(); } else { this.controller?.close(); } }
+  aboutToDisappear(): void { this.stopCaptions?.(); this.stopCaptions = undefined; this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.clearHide(); this.saveOffline(); this.alive = false; this.stopMediaVolume(); this.styledFrame = undefined; this.controller?.setStyledSubtitleVisible(false); ++this.loadRevision; this.window?.dispose(); if (this.system) { this.system.dispose(); } else { this.controller?.close(); } }
   onPageHide(): void { this.stopCaptions?.(); this.stopCaptions = undefined; this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.clearHide(); this.saveOffline(); this.visible = false; this.syncWindow(); if (this.system) { this.system.background(); } else { this.controller?.pause(); } }
   onPageShow(): void { this.visible = true; this.watchCaptions(); this.introEnabled = playerOptions(AppService.experience?.snapshot().playerUi).introSkipper ?? true; this.trickplayEnabled = playerOptions(AppService.experience?.snapshot().playerUi).trickplay ?? true; if (!this.intro && !this.introTicket) { this.restoreIntro(); this.restoreTrickplay(); } this.syncWindow(); this.showControls(); if (this.system) { this.system.foreground(); } else { this.controller?.show(); } }
 
@@ -363,6 +373,7 @@ struct Player {
     // Touch lock does not block automation or an owned media-session request.
     if (this.busy || !this.alive || (this.controlsLocked && !automatic && !request?.fromSession) || this.locked || !AppLock.permit()) { return; }
     this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.saveOffline(); this.busy = true; this.message = ''; this.showControls(); const transition = ++this.loadRevision; const client = AppService.client;
+    this.stopMediaVolume();
     const permitted = (): boolean => {
       const owned = request ? system === this.system && system?.ownsQueueRequest(request) === true : this.system?.canAutoAdvance === true;
       return this.alive && !this.locked && AppLock.permit() && (!this.controlsLocked || automatic || request?.fromSession === true) &&
@@ -397,13 +408,14 @@ struct Player {
         if (automatic) { await this.system?.queueEnded(); }
       }
     }
-    finally { if (this.alive && transition === this.loadRevision) { this.busy = false; this.showControls(); this.restoreIntro(); this.restoreTrickplay(); } }
+    finally { if (this.alive && transition === this.loadRevision) { this.busy = false; this.syncMediaVolume(); this.showControls(); this.restoreIntro(); this.restoreTrickplay(); } }
   }
 
   private async source(index: number): Promise<void> {
     const source = this.route.sources[index];
     if (!source || this.busy || source.Id === this.route.mediaSourceId) { return; }
     this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.busy = true; this.message = ''; const transition = ++this.loadRevision;
+    this.stopMediaVolume();
     try {
       const route = await AppService.playback(this.route.item, source.Id);
       if (!this.alive || transition !== this.loadRevision || this.system?.isClosed) { return; }
@@ -411,7 +423,7 @@ struct Player {
       this.route = route; this.finished = false; this.reportMessage = '';
       await this.controller?.open(route, this.surfaceId, position, paused);
     } catch (e) { if (this.alive && transition === this.loadRevision) { this.message = text('source_switch_failed'); } }
-    finally { if (this.alive && transition === this.loadRevision) { this.busy = false; this.restoreIntro(); this.restoreTrickplay(); } }
+    finally { if (this.alive && transition === this.loadRevision) { this.busy = false; this.syncMediaVolume(); this.restoreIntro(); this.restoreTrickplay(); } }
   }
 
   private async track(key: string, audio: boolean): Promise<void> {
@@ -476,8 +488,54 @@ struct Player {
   }
 
   private syncWindow(): void {
+    this.syncMediaVolume();
     this.controller?.setStyledSubtitleVisible(this.alive && !this.locked && AppLock.permit() && this.ownerClient === AppService.client && (this.visible || this.pipActive));
     this.window?.update({ visible: this.visible && this.alive, playing: this.state === 'playing', immersive: this.immersive, locked: this.locked || !AppLock.permit(), pip: this.pipActive, controlsLocked: this.controlsLocked });
+  }
+  private volumeScene(): boolean {
+    return this.alive && this.visible && !this.locked && AppLock.permit() && !this.controlsLocked &&
+      !this.pipActive && !this.busy && !this.settingsBusy && this.ownerClient === AppService.client;
+  }
+  private stopMediaVolume(): void {
+    this.mediaVolume?.dispose(); this.mediaVolume = undefined;
+    this.systemVolumeState = undefined; this.systemVolumeRequest = undefined; this.systemVolumePanelLevel = undefined; this.systemVolumeIssue = false;
+  }
+  private syncMediaVolume(): void {
+    if (!this.systemVolumeSupported) { return; }
+    if (!this.volumeScene()) { this.stopMediaVolume(); return; }
+    if (this.mediaVolume?.active || this.systemVolumeIssue) { return; }
+    this.stopMediaVolume();
+    const revision = this.loadRevision; const route = this.route; const client = this.ownerClient;
+    const current = (): boolean => this.volumeScene() && revision === this.loadRevision && route === this.route && client === this.ownerClient;
+    const volume = new PlaybackVolume(current, {
+      state: (value: SystemVolumeState | undefined) => {
+        if (volume !== this.mediaVolume || (value && !current())) { return; }
+        this.systemVolumeState = value;
+        if (value) {
+          this.systemVolumeIssue = false; this.volume = systemVolumeFraction(value);
+          if (this.panMode === 'volume') { this.gestureHint = text('player_volume_value', Math.round(this.volume * 100)); }
+        }
+      },
+      request: (level: number | undefined) => {
+        if (volume === this.mediaVolume && (level === undefined || current())) {
+          this.systemVolumeRequest = level;
+          // Clearing this native component prop writes zero on API26. Keep its last intent
+          // until unmount; hardware observations must not become new write requests either.
+          if (level !== undefined) { this.systemVolumePanelLevel = level; }
+        }
+      },
+      error: () => { if (volume === this.mediaVolume && current()) { this.systemVolumeIssue = true; this.showControls(); } }
+    });
+    this.mediaVolume = volume; volume.initialize();
+  }
+  private retrySystemVolume(): void {
+    if (this.systemVolumeSupported && this.volumeScene()) { this.stopMediaVolume(); this.syncMediaVolume(); }
+  }
+  private systemVolumeChange(): (value: number, mode: SliderChangeMode) => void {
+    const revision = this.loadRevision; const volume = this.mediaVolume;
+    return (value: number, mode: SliderChangeMode): void => {
+      if (mode !== SliderChangeMode.Begin && this.volumeScene() && revision === this.loadRevision && volume === this.mediaVolume && volume?.changeLevel(value)) { this.systemVolumeIssue = false; }
+    };
   }
   private styledBounds(): StyledSubtitleBounds {
     return this.styledFrame ? styledSubtitleBounds(this.styledFrame, this.surfaceWidth, this.surfaceHeight, this.zoomed) ??
@@ -491,8 +549,8 @@ struct Player {
   private clearHide(): void { if (this.hideTimer >= 0) { clearTimeout(this.hideTimer); this.hideTimer = -1; } }
   private showControls(): void {
     this.clearHide(); this.controlsVisible = true;
-    if (this.alive && this.visible && this.immersive && !this.controlsLocked && !this.locked && !this.options && !this.busy && !this.message && this.state === 'playing') {
-      this.hideTimer = setTimeout(() => { this.hideTimer = -1; if (this.alive && this.visible && this.immersive && !this.locked && !this.busy && !this.message && !this.options && !this.controlsLocked && this.state === 'playing') { this.controlsVisible = false; } }, controlsHideDelayMs);
+    if (this.alive && this.visible && this.immersive && !this.controlsLocked && !this.locked && !this.options && !this.busy && !this.message && !this.systemVolumeIssue && this.state === 'playing') {
+      this.hideTimer = setTimeout(() => { this.hideTimer = -1; if (this.alive && this.visible && this.immersive && !this.locked && !this.busy && !this.message && !this.systemVolumeIssue && !this.options && !this.controlsLocked && this.state === 'playing') { this.controlsVisible = false; } }, controlsHideDelayMs);
     }
   }
   private singleTap(): void {
@@ -550,12 +608,21 @@ struct Player {
   private changeVolume(value: number): void {
     if (!this.alive || !this.visible || this.locked || !AppLock.permit() || this.controlsLocked || this.pipActive || !Number.isFinite(value)) { return; }
     value = Math.max(0, Math.min(1, value));
+    if (this.systemVolumeSupported) {
+      this.syncMediaVolume();
+      if (this.volumeScene() && this.mediaVolume?.change(value)) { this.systemVolumeIssue = false; }
+      return;
+    }
     if (this.controller?.setVolume(value)) { this.volume = value; if (this.panMode === 'volume') { this.gestureHint = text('player_volume_value', Math.round(value * 100)); } }
   }
   private changeDim(value: number): void { if (!this.locked && !this.controlsLocked && Number.isFinite(value)) { this.dimOpacity = Math.max(PlayerOptionRules.minDimOpacity, Math.min(PlayerOptionRules.maxDimOpacity, value)); this.saveDisplay(false, this.dimOpacity); } }
 
   build() {
     Column() {
+      if (this.systemVolumeSupported && this.systemVolumeState && this.mediaVolume?.active && this.volumeScene()) {
+        AVVolumePanel({ volumeLevel: this.systemVolumePanelLevel })
+          .width(1).height(1).position({ x: 0, y: 0 }).hitTestBehavior(HitTestMode.None)
+      }
       if (this.locked) { PinGate() }
       else {
         Column({ space: 8 }) {
@@ -729,6 +796,7 @@ struct Player {
         }
         if (this.busy) { BrandState({ label: $r('app.string.playback_loading'), loading: true }) }
         if (this.message) { Text(this.message).fontColor(this.palette.danger).fontSize(12).width('100%') }
+          if (this.systemVolumeIssue) { Text($r('app.string.volume_failed')).fontColor(this.palette.danger).fontSize(12).width('100%') }
         if (this.state === 'error') { Text($r('app.string.player_failure_hint')).fontColor(this.palette.muted).fontSize(12).width('100%') }
         if (this.reportMessage) { Text(this.reportMessage).fontColor(this.palette.danger).fontSize(12).width('100%') }
         Text(this.route.offline ? $r('app.string.offline_playback') : $r('app.string.direct_play_hint'))
@@ -837,10 +905,23 @@ struct Player {
       Text($r('app.string.player_brightness_value', Math.round(this.windowBrightness * 100))).fontColor(this.palette.foreground).fontSize(14).width('100%')
       Slider({ value: this.windowBrightness * 100, min: PlayerOptionRules.minBrightness * 100, max: PlayerOptionRules.maxBrightness * 100, step: 1 }).width('100%').selectedColor(this.palette.accent)
         .accessibilityText($r('app.string.player_window_brightness')).onChange((value: number, mode: SliderChangeMode) => { this.changeBrightness(value / 100, mode === SliderChangeMode.End || mode === SliderChangeMode.Click); })
-      Text($r('app.string.player_volume_value', Math.round(this.volume * 100))).fontColor(this.palette.foreground).fontSize(14).width('100%')
-      Slider({ value: this.volume * 100, min: 0, max: 100, step: 1 }).width('100%').selectedColor(this.palette.accent)
-        .accessibilityText($r('app.string.player_relative_volume')).onChange((value: number) => this.changeVolume(value / 100))
-      Text($r('app.string.player_relative_volume_hint')).fontColor(this.palette.muted).fontSize(12).width('100%')
+      if (this.systemVolumeSupported) {
+        Text($r('app.string.player_system_volume')).fontColor(this.palette.foreground).fontSize(14).width('100%')
+        if (this.systemVolumeState) {
+          Text($r('app.string.player_volume_value', Math.round(this.volume * 100))).fontColor(this.palette.foreground).fontSize(14).width('100%')
+          Slider({ value: this.systemVolumeState.level, min: this.systemVolumeState.minimum, max: this.systemVolumeState.maximum, step: 1 })
+            .width('100%').selectedColor(this.palette.accent).enabled(this.volumeScene() && this.mediaVolume?.ready === true)
+            .accessibilityText($r('app.string.player_system_volume')).onChange(this.systemVolumeChange())
+        } else if (this.systemVolumeIssue) {
+          BrandButton({ label: $r('app.string.player_retry'), icon: $r('app.media.detail_play'), available: this.volumeScene(), onSelect: () => this.retrySystemVolume() })
+        } else { Text($r('app.string.loading')).fontColor(this.palette.muted).fontSize(12).width('100%') }
+        Text($r('app.string.player_system_volume_hint')).fontColor(this.palette.muted).fontSize(12).width('100%')
+      } else {
+        Text($r('app.string.player_volume_value', Math.round(this.volume * 100))).fontColor(this.palette.foreground).fontSize(14).width('100%')
+        Slider({ value: this.volume * 100, min: 0, max: 100, step: 1 }).width('100%').selectedColor(this.palette.accent)
+          .accessibilityText($r('app.string.player_relative_volume')).onChange((value: number) => this.changeVolume(value / 100))
+        Text($r('app.string.player_relative_volume_hint')).fontColor(this.palette.muted).fontSize(12).width('100%')
+      }
       Row({ space: 12 }) {
         Text($r('app.string.player_night_mode')).fontColor(this.palette.foreground).fontSize(14).layoutWeight(1)
         Toggle({ type: ToggleType.Switch, isOn: this.night }).selectedColor(this.palette.action).accessibilityText($r('app.string.player_night_mode'))
