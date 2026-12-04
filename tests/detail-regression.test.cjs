@@ -122,8 +122,9 @@ const episode = (n, s = 1, options = {}) => ({ Id: `episode-${s}-${n}`, Name: 'E
 const row = (value, key) => detailMetadata(value).rows.find(r => r.key === key)?.value;
 async function detail(item = movie()) {
   const client = activate(); client.detail = async () => item; client.children = async () => []; client.nextUp = async () => [];
+  client.playbackInfo = async () => ({ MediaSources: item.MediaSources ?? [] });
   routeParams = { item: { Id: item.Id, Name: 'Old summary', Type: item.Type } };
-  const p = new Detail(); await p.aboutToAppear(); return { p, client };
+  const p = new Detail(); p.locked = false; await p.aboutToAppear(); return { p, client };
 }
 function localDownload(item, state = 'complete') {
   const file = path.join(AppService.local.directory, item.Id + '.mp4'); fs.writeFileSync(file, 'fixture video bytes');

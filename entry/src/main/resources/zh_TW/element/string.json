@@ -2499,6 +2499,10 @@
     {
       "name": "playback_language_settings_saved",
       "value": "語言偏好已儲存，下次播放生效"
+    },
+    {
+      "name": "download_target_version",
+      "value": "下載版本：%s"
     }
   ]
 }

@@ -2499,6 +2499,10 @@
     {
       "name": "playback_language_settings_saved",
       "value": "Языковые настройки сохранены для следующего воспроизведения"
+    },
+    {
+      "name": "download_target_version",
+      "value": "Версия для скачивания: %s"
     }
   ]
 }

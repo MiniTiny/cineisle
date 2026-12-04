@@ -2,6 +2,7 @@ import { PosterImagePolicy } from '../utils/PosterOptions';
 import { AppRoutes } from '../utils/Navigation';
 import { UiPalette } from '../utils/UiPalette';
 import { downloadVersion } from '../utils/DownloadIdentity';
+import { chooseDownloadSource } from '../utils/DownloadSource';
 import { showBrandDialog } from '../components/CompactDialog';
 import { BrandState } from '../components/BrandState';
 import { CachedImage } from '../components/CachedImage';
@@ -17,9 +18,9 @@ import { episodeTitle } from '../utils/MediaPresentation';
 import { DownloadRecord, MediaItem, MediaSource, Person } from '../model/Models';
 import { AppService } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
-import { applyPending } from '../utils/Experience';
+import { applyPending, authorizationFailure } from '../utils/Experience';
 import { JellyfinClient } from '../service/JellyfinClient';
-import { DetailRoute, loadDetail } from '../service/DetailData';
+import { DetailRoute, loadDetail, loadDownloadSources } from '../service/DetailData';
 import { detailMetadata, trailerUrl, episodeSeriesTarget } from '../utils/DetailPresentation';
 import { MediaCard } from '../components/MediaCard';
 import { DetailAction } from '../components/DetailAction';
@@ -48,6 +49,8 @@ struct Detail {
   @State sourceId: string = '';
   @State offlinePath: string = '';
   @State downloadState: string = '';
+  @State preferredDownloadName: string = '';
+  @State downloadSources: MediaSource[] | undefined = undefined;
   private visible: boolean = true;
   private generation: number = 0;
   private pageClient: JellyfinClient | undefined = undefined;
@@ -76,7 +79,7 @@ struct Detail {
   }
   private clearPage(): void {
     this.generation++; this.loaded = false; this.busy = false;
-    this.item = { Id: '', Name: '', Type: '' }; this.children = []; this.nextUp = undefined; this.downloadState = ''; this.sourceId = ''; this.offlinePath = ''; this.downloadPath = '';
+    this.item = { Id: '', Name: '', Type: '' }; this.children = []; this.nextUp = undefined; this.downloadState = ''; this.preferredDownloadName = ''; this.downloadSources = undefined; this.sourceId = ''; this.offlinePath = ''; this.downloadPath = '';
   }
   private current(token: number, client: JellyfinClient): boolean {
     return this.visible && token === this.generation && client === this.pageClient && client === AppService.client;
@@ -90,7 +93,18 @@ struct Detail {
       this.pageClient = client;
       const result = await loadDetail(client, this.item.Id, this.downloadPath);
       if (!this.current(token, client)) { return; }
+      let sources: MediaSource[] | undefined = undefined;
+      if (!result.offline && result.item.CanDownload === true && (result.item.Type === 'Movie' || result.item.Type === 'Episode')) {
+        try { sources = await loadDownloadSources(client, result.item.Id); }
+        catch (e) {
+          if (authorizationFailure(e as Error)) { throw e as Error; }
+          sources = [];
+          result.warning = [result.warning, errorText(e as Error)].filter((value: string) => !!value).join(' · ');
+        }
+        if (!this.current(token, client)) { return; }
+      }
       this.item = result.item; this.children = result.children; this.nextUp = result.nextUp;
+      this.downloadSources = sources;
       this.usingCache = result.offline; this.loaded = true; this.message = result.warning;
       if (this.sourceId && !this.item.MediaSources?.some((source: MediaSource) => source.Id === this.sourceId)) { this.sourceId = ''; }
       this.updateDownload();
@@ -119,10 +133,34 @@ struct Detail {
       records.find((record: DownloadRecord) => !record.mediaSourceId) ?? (!this.item.MediaSources?.length ? records[0] : undefined) : undefined);
   }
   private updateDownload(): void {
-    if (this.pageClient !== AppService.client) { this.downloadState = ''; return; }
-    const record = this.record();
+    if (this.pageClient !== AppService.client) { this.downloadState = ''; this.preferredDownloadName = ''; return; }
+    const preference = AppService.experience?.snapshot();
+    this.preferredDownloadName = preference?.rememberDownloadSource ? preference.sourcePreference : '';
+    const record = this.downloadRecord();
     this.downloadState = !record ? '' : record.state === 'complete' ? text('download_complete') :
       record.state === 'downloading' ? text('download_progress', Math.floor(record.progress * 100)) : text('download_interrupted');
+  }
+  private downloadSource(): MediaSource | undefined {
+    return chooseDownloadSource(this.downloadSources ?? this.item.MediaSources, this.sourceId, this.preferredDownloadName);
+  }
+  private downloadRecord(): DownloadRecord | undefined {
+    if (this.usingCache) { return this.record(); }
+    const records = AppService.downloads.filter((record: DownloadRecord) => record.id === this.item.Id);
+    const source = this.downloadSource();
+    if (!this.sourceId && (!source || this.downloadSources === undefined) && this.preferredDownloadName) {
+      const remembered = records.find((record: DownloadRecord) => record.sourceName === this.preferredDownloadName);
+      if (remembered) { return remembered; }
+    }
+    const selected = source?.Id ?? '';
+    return records.find((record: DownloadRecord) => record.mediaSourceId === selected) ?? (!this.sourceId ?
+      records.find((record: DownloadRecord) => !record.mediaSourceId) ?? (!this.item.MediaSources?.length ? records[0] : undefined) : undefined);
+  }
+  private downloadLabel(): string {
+    const record = this.downloadRecord();
+    if (record) { return this.version(record); }
+    const source = this.downloadSource();
+    if (!source) { return text('no_download_source'); }
+    return source.Name || source.Container || text('source_number', ((this.downloadSources ?? this.item.MediaSources)?.indexOf(source) ?? 0) + 1);
   }
   private canPlay(): boolean {
     return this.loaded && !this.busy && !this.deleted && this.item.PlayAccess !== 'None' &&
@@ -131,7 +169,7 @@ struct Detail {
   }
   private canDownload(): boolean {
     return (this.item.Type === 'Movie' || this.item.Type === 'Episode') &&
-      (!!this.record() || (this.loaded && !this.usingCache && this.item.CanDownload === true && !!this.item.MediaSources?.length));
+      (!!this.downloadRecord() || (this.loaded && !this.usingCache && this.item.CanDownload === true && !!(this.downloadSources ?? this.item.MediaSources)?.length));
   }
   private async play(restart: boolean = false): Promise<void> {
     if (!this.canPlay()) { return; }
@@ -168,13 +206,14 @@ struct Detail {
     finally { if (this.current(token, client)) { this.busy = false; } }
   }
   private download(): void {
-    if (this.busy || !this.canDownload() || this.deleted) { return; }
+    if (!this.visible || this.locked || !AppLock.permit() || this.pageClient !== AppService.client || this.busy || !this.canDownload() || this.deleted) { return; }
     const token = this.generation; const client = AppService.requireClient(); const item = this.item;
-    const record = this.record(); const sourceId = this.sourceId;
+    const record = this.downloadRecord(); const sourceId = this.downloadSource()?.Id ?? '';
+    if (!record && !sourceId) { this.message = text('no_download_source'); return; }
     showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: record ? $r('app.string.remove_download') : $r('app.string.download_wifi'),
       message: record ? $r('app.string.remove_download_confirm') : $r('app.string.download_confirm'),
       buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: $r('app.string.cancel'), fontColor: this.palette.accent, action: () => {} }, { value: record ? $r('app.string.remove') : $r('app.string.download'), fontColor: record ? this.palette.danger : this.palette.accent, action: async () => {
-        if (!this.current(token, client) || this.busy || this.record() !== record) { return; }
+        if (!this.current(token, client) || this.locked || !AppLock.permit() || this.busy || this.downloadRecord() !== record || (this.downloadSource()?.Id ?? '') !== sourceId) { return; }
         this.busy = true; this.message = '';
         try { if (record) { await AppService.removeDownload(record); } else { await AppService.download(item, sourceId); } }
         catch (e) { if (this.current(token, client)) { this.message = errorText(e as Error); } }
@@ -313,8 +352,8 @@ struct Detail {
                 icon: this.item.UserData?.IsFavorite ? $r('app.media.detail_heart_filled') : $r('app.media.detail_heart'), primary: this.item.UserData?.IsFavorite ?? false,
                 available: this.loaded && !this.busy && !this.deleted, onSelect: () => this.setFlag(true) }).width(this.actionWidth()).margin({ bottom: 8 })
               if (this.canDownload()) {
-                DetailAction({ label: this.record() ? $r('app.string.remove_download') : $r('app.string.download'),
-                  icon: this.record() ? $r('app.media.detail_remove') : $r('app.media.detail_download'), destructive: !!this.record(), available: !this.busy && !this.deleted, onSelect: () => this.download() }).width(this.actionWidth()).margin({ bottom: 8 })
+              DetailAction({ label: this.downloadRecord() ? $r('app.string.remove_download') : $r('app.string.download'),
+                  icon: this.downloadRecord() ? $r('app.media.detail_remove') : $r('app.media.detail_download'), destructive: !!this.downloadRecord(), available: !this.busy && !this.deleted, onSelect: () => this.download() }).width(this.actionWidth()).margin({ bottom: 8 })
               }
               if (this.loaded && !this.usingCache && this.item.Type === 'Movie' && this.item.CanDelete === true) {
                 DetailAction({ label: $r('app.string.server_delete'), icon: $r('app.media.detail_trash'), destructive: true,
@@ -323,6 +362,7 @@ struct Detail {
             }.width('100%')
           }.width('100%').alignItems(HorizontalAlign.Start).padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
           if (this.downloadState) { Text(this.downloadState).fontSize(13).fontColor(this.palette.muted).width('100%') }
+          if (this.canDownload()) { Text($r('app.string.download_target_version', this.downloadLabel())).fontSize(13).fontColor(this.palette.muted).width('100%') }
           if (!this.usingCache && (this.item.Type === 'Movie' || this.item.Type === 'Episode') && (this.item.MediaSources?.length ?? 0) > 1) {
             Column({ space: 12 }) {
               BrandHeading({ label: $r('app.string.media_versions'), icon: $r('app.media.nav_library_active') })

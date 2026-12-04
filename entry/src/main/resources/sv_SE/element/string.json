@@ -2499,6 +2499,10 @@
     {
       "name": "playback_language_settings_saved",
       "value": "Språkinställningarna har sparats för nästa uppspelning"
+    },
+    {
+      "name": "download_target_version",
+      "value": "Hämtningsversion: %s"
     }
   ]
 }

@@ -25,13 +25,13 @@ test('all fixed phone choices retain their original order and stable ISO values'
   assert.equal(mediaLanguageIndex(''), 0);
   for (const custom of ['zh-Hant', 'qaa-XX', 'cy-GB']) assert.equal(mediaLanguageIndex(custom), 185);
 });
-test('all26 locale packs retain the independent622-key baseline plus exactly three new localized messages', () => {
+test('all26 locale packs retain the independent622-key baseline plus media-language messages and the subsequent download-target caption', () => {
   const fs = require('node:fs'), path = require('node:path');
-  const expected = [...reference.originalResourceKeys, 'playback_language_default', 'playback_language_custom', 'playback_language_settings_saved'].sort();
+  const expected = [...reference.originalResourceKeys, 'playback_language_default', 'playback_language_custom', 'playback_language_settings_saved', 'download_target_version'].sort();
   const root = path.resolve(__dirname, '../entry/src/main/resources'); let count = 0;
   for (const locale of fs.readdirSync(root)) {
     const p = path.join(root, locale, 'element/string.json'); if (!fs.existsSync(p)) continue;
-    const rows = JSON.parse(fs.readFileSync(p, 'utf8')).string; assert.equal(rows.length, 625); assert.equal(new Set(rows.map(x => x.name)).size, 625);
+    const rows = JSON.parse(fs.readFileSync(p, 'utf8')).string; assert.equal(rows.length, 626); assert.equal(new Set(rows.map(x => x.name)).size, 626);
     assert.deepEqual(rows.map(x => x.name).sort(), expected, locale); for (const key of expected.slice().filter(x => x.startsWith('playback_language_'))) assert.ok(rows.find(x => x.name === key).value.trim()); count++;
   }
   assert.equal(count, 26);

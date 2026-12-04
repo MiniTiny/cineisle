@@ -6870,6 +6870,10 @@
           "colors": {}
         },
         {
+          "type": "If",
+          "colors": {}
+        },
+        {
           "type": "Column",
           "colors": {}
         },
@@ -7224,6 +7228,10 @@
           "colors": {}
         },
         {
+          "type": "If",
+          "colors": {}
+        },
+        {
           "type": "Column",
           "colors": {}
         },
@@ -7728,6 +7736,10 @@
           "colors": {}
         },
         {
+          "type": "If",
+          "colors": {}
+        },
+        {
           "type": "Column",
           "colors": {}
         },
@@ -8257,6 +8269,10 @@
           "colors": {}
         },
         {
+          "type": "If",
+          "colors": {}
+        },
+        {
           "type": "Column",
           "colors": {}
         },
@@ -8636,6 +8652,10 @@
           "colors": {}
         },
         {
+          "type": "If",
+          "colors": {}
+        },
+        {
           "type": "Column",
           "colors": {}
         },
@@ -8968,6 +8988,10 @@
           "colors": {
             "fontColor": "#F2F3FA"
           }
+        },
+        {
+          "type": "If",
+          "colors": {}
         },
         {
           "type": "If",
@@ -9494,6 +9518,10 @@
           "colors": {}
         },
         {
+          "type": "If",
+          "colors": {}
+        },
+        {
           "type": "Column",
           "colors": {}
         },
@@ -10001,6 +10029,10 @@
           "colors": {
             "fontColor": "#F2F3FA"
           }
+        },
+        {
+          "type": "If",
+          "colors": {}
         },
         {
           "type": "If",
