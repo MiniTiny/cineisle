@@ -32,7 +32,7 @@ test('system Swedish regions use the Latin pack while incompatible scripts and m
   for (const value of ['swe', 'sv-Arab-SE', 'sv-Cyrl-FI', 'sv--SE', 'sv-', 'sv-SWE', 'sv/sv-SE', 'en-SE', 'sv-SE-abcdefghi']) assert.equal(effectiveUiLanguage('system', value), 'en-US', value);
   assert.equal(effectiveUiLanguage('sv-SE', 'he-IL'), 'sv-SE');
 });
-test('all622 Swedish strings preserve keys, placeholders, newlines and proper technical names', () => {
+test('all Swedish strings preserve keys, placeholders, newlines and proper technical names', () => {
   const sv = read('entry/src/main/resources/sv_SE/element/string.json');
   const base = read('entry/src/main/resources/base/element/string.json');
   const en = new Map(read('entry/src/main/resources/en_US/element/string.json').map(r => [r.name, r.value]));

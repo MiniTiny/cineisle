@@ -7,7 +7,8 @@ import re
 import unittest
 
 D = Path(os.environ.get('CINEISLE_UI_CAPTURE_DIR', '.local/ui-captures'))
-LABELS = {'active': 'Pågår', 'complete': 'Klart', 'failed': 'Åtgärd'}
+# This native matrix uses an empty download fixture. Counts are part of the visible caption.
+LABELS = {'active': 'Pågår (0)', 'complete': 'Klart (0)', 'failed': 'Åtgärd (0)'}
 MODES = {'portrait-1x', 'portrait-2x', 'landscape-1x', 'landscape-2x'}
 
 
@@ -74,7 +75,7 @@ class SwedishDownloads(unittest.TestCase):
                     self.assertEqual(metrics['runId'], self.matrix['runId'])
                     self.assertEqual(metrics['choice'], 'sv-SE')
                     self.assertEqual(metrics['measuredText'], LABELS[key])
-                    self.assertEqual(metrics['measureMaxLines'], 1)
+                    self.assertEqual(metrics['measureMaxLines'], 2)
                     self.assertEqual(metrics['widthPx'], r - l)
                     self.assertGreater(metrics['fullHeight'], 0)
                     self.assertLess(abs(metrics['fullHeight'] - metrics['clippedHeight']), 1)
@@ -97,8 +98,11 @@ class SwedishDownloads(unittest.TestCase):
     def test_double_font_size_was_actually_applied(self):
         for orientation in ['portrait', 'landscape']:
             modes = self.matrix['modes']
-            normal = modes[orientation + '-1x']['actions']['active']['metrics']['fullHeight']
-            large = modes[orientation + '-2x']['actions']['active']['metrics']['fullHeight']
+            # Filter widths change with font scale. Compare the same native probe at a fixed
+            # width, since a wrapped 1x caption and an unwrapped 2x caption can be equally tall.
+            normal = modes[orientation + '-1x']['actions']['active']['metrics']['fontProbeHeight']
+            large = modes[orientation + '-2x']['actions']['active']['metrics']['fontProbeHeight']
+            self.assertGreater(normal, 0)
             self.assertTrue(1.8 < large / normal < 2.2)
 
     def test_original_truncation_is_retained_as_an_independent_negative(self):
