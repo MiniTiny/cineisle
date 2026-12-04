@@ -54,7 +54,7 @@ for (const [choice, folder] of [['es-419','es_419'],['es-MX','es_MX']]) {
   test(`all622 ${choice} resources preserve placeholders,newlines and technical names`, () => {
     const rows = read(`entry/src/main/resources/${folder}/element/string.json`);
     const en = new Map(read('entry/src/main/resources/en_US/element/string.json').map(r => [r.name, r.value]));
-    assert.equal(rows.length, 629); assert.equal(new Set(rows.map(r => r.name)).size, 629);
+    assert.equal(rows.length, 633); assert.equal(new Set(rows.map(r => r.name)).size, 633);
     assert.deepEqual(rows.map(r => r.name).sort(), Array.from(en.keys()).sort());
     const technical = /\b(?:Jellyfin|CineIsle|HarmonyOS|OpenHarmony|Intro Skipper|Quick Connect|Jellyscrub|SRT|ASS|SSA|BIF|HTTP|HTTPS|API|AMOLED|MB|MiB|Wi-Fi|PiP|MPV)\b/g;
     for (const row of rows) {

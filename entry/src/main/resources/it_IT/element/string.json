@@ -2515,6 +2515,22 @@
     {
       "name": "download_choice_save_failed",
       "value": "L’attività di download è stata creata, ma non è stato possibile salvare l’ultima scelta di versione."
+    },
+    {
+      "name": "download_failure_space",
+      "value": "Download non riuscito: spazio di archiviazione insufficiente. Libera spazio e riprova."
+    },
+    {
+      "name": "download_failure_storage",
+      "value": "Download non riuscito: impossibile accedere alla memoria o al file. Controlla la memoria e riprova."
+    },
+    {
+      "name": "download_failure_server",
+      "value": "Download non riuscito: il server non ha potuto fornire questo video. Controlla i permessi di accesso e riprova."
+    },
+    {
+      "name": "download_failure_unknown",
+      "value": "Download non riuscito. Controlla la rete e la memoria, quindi riprova."
     }
   ]
 }

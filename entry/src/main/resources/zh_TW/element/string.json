@@ -2515,6 +2515,22 @@
     {
       "name": "download_choice_save_failed",
       "value": "下載任務已建立，但未能儲存上次版本選擇。"
+    },
+    {
+      "name": "download_failure_space",
+      "value": "下載失敗：儲存空間不足，清理空間後重試。"
+    },
+    {
+      "name": "download_failure_storage",
+      "value": "下載失敗：無法存取儲存裝置或檔案，請檢查儲存裝置後重試。"
+    },
+    {
+      "name": "download_failure_server",
+      "value": "下載失敗：伺服器無法提供此影片，請檢查存取權限後重試。"
+    },
+    {
+      "name": "download_failure_unknown",
+      "value": "下載失敗，請檢查網路和儲存裝置後重試。"
     }
   ]
 }

@@ -95,6 +95,8 @@ function render(name,overrides={},scale=1){
   if(id.endsWith('/ActorTagEvidence')){const e={exports:{},require:c.require};vm.runInNewContext(ts.transpileModule(fs.readFileSync('entry/src/main/ets/utils/ActorTagEvidence.ets','utf8'),{compilerOptions:options}).outputText,e);return e.exports;}
   if(id.includes('Models'))return {PlaybackRoute:class{constructor(){this.item={Id:'a',Name:'Island',Type:'Episode'};this.sources=[];this.offline=false}}};if(id.includes('PlaybackPreferences'))return require('./player-regression.test.cjs').load('utils/PlaybackPreferences.ts');
   if(id.endsWith('/DownloadSource'))return require('./feature-regression.test.cjs').load('utils/DownloadSource.ts');
+  if(id.endsWith('/DownloadFailure'))return require('./feature-regression.test.cjs').load('utils/DownloadFailure.ts');
+  if(id.endsWith('/DownloadFailureText')){const e={exports:{},require:c.require};vm.runInNewContext(ts.transpileModule(fs.readFileSync('entry/src/main/ets/utils/DownloadFailureText.ets','utf8'),{compilerOptions:options}).outputText,e);return e.exports;}
   if(id.endsWith('/Failures'))return require('./feature-regression.test.cjs').load('utils/Failures.ts');
   if(id.includes('DownloadIdentity')){const e={exports:{},require:()=>({})};vm.runInNewContext(ts.transpileModule(fs.readFileSync('entry/src/main/ets/utils/DownloadIdentity.ts','utf8'),{compilerOptions:options}).outputText,e);return e.exports;}
   if(id.endsWith('/MediaDates'))return require('./feature-regression.test.cjs').load('service/MediaDates.ets');

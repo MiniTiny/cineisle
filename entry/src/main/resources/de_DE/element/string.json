@@ -2515,6 +2515,22 @@
     {
       "name": "download_choice_save_failed",
       "value": "Der Downloadauftrag wurde erstellt, aber die letzte Versionsauswahl konnte nicht gespeichert werden."
+    },
+    {
+      "name": "download_failure_space",
+      "value": "Download fehlgeschlagen: nicht genügend Speicherplatz. Gib Speicherplatz frei und versuche es erneut."
+    },
+    {
+      "name": "download_failure_storage",
+      "value": "Download fehlgeschlagen: Auf Speicher oder Datei konnte nicht zugegriffen werden. Prüfe den Speicher und versuche es erneut."
+    },
+    {
+      "name": "download_failure_server",
+      "value": "Download fehlgeschlagen: Der Server konnte dieses Video nicht bereitstellen. Prüfe den Zugriff und versuche es erneut."
+    },
+    {
+      "name": "download_failure_unknown",
+      "value": "Download fehlgeschlagen. Prüfe Netzwerk und Speicher und versuche es erneut."
     }
   ]
 }

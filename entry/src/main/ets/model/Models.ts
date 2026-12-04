@@ -1,4 +1,5 @@
 import { DownloadNetwork } from '../utils/Downloads';
+import { DownloadFailureKind } from '../utils/DownloadFailure';
 // UI/cache domain models. Jellyfin wire DTOs are generated under api/generated.
 export class Session {
   server: string = '';
@@ -92,6 +93,7 @@ export class DownloadRecord {
   agentId?: string;
   taskId?: number;
   failure?: string;
+  failureKind?: DownloadFailureKind;
   received?: number;
   total?: number;
 }

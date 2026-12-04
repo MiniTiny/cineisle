@@ -2515,6 +2515,22 @@
     {
       "name": "download_choice_save_failed",
       "value": "Úloha sťahovania bola vytvorená, ale posledný výber verzie sa nepodarilo uložiť."
+    },
+    {
+      "name": "download_failure_space",
+      "value": "Sťahovanie zlyhalo: nedostatok miesta v úložisku. Uvoľnite miesto a skúste to znova."
+    },
+    {
+      "name": "download_failure_storage",
+      "value": "Sťahovanie zlyhalo: úložisko alebo súbor nie je prístupný. Skontrolujte úložisko a skúste to znova."
+    },
+    {
+      "name": "download_failure_server",
+      "value": "Sťahovanie zlyhalo: server nemohol poskytnúť toto video. Skontrolujte prístup a skúste to znova."
+    },
+    {
+      "name": "download_failure_unknown",
+      "value": "Sťahovanie zlyhalo. Skontrolujte sieť a úložisko a skúste to znova."
     }
   ]
 }

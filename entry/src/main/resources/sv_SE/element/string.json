@@ -2515,6 +2515,22 @@
     {
       "name": "download_choice_save_failed",
       "value": "Hämtningsuppgiften skapades, men det senaste versionsvalet kunde inte sparas."
+    },
+    {
+      "name": "download_failure_space",
+      "value": "Hämtningen misslyckades: lagringsutrymmet räcker inte. Frigör utrymme och försök igen."
+    },
+    {
+      "name": "download_failure_storage",
+      "value": "Hämtningen misslyckades: lagringen eller filen kunde inte nås. Kontrollera lagringen och försök igen."
+    },
+    {
+      "name": "download_failure_server",
+      "value": "Hämtningen misslyckades: servern kunde inte tillhandahålla videon. Kontrollera åtkomsten och försök igen."
+    },
+    {
+      "name": "download_failure_unknown",
+      "value": "Hämtningen misslyckades. Kontrollera nätverket och lagringen och försök igen."
     }
   ]
 }

@@ -2515,6 +2515,22 @@
     {
       "name": "download_choice_save_failed",
       "value": "Đã tạo tác vụ tải xuống nhưng không thể lưu lựa chọn phiên bản gần nhất."
+    },
+    {
+      "name": "download_failure_space",
+      "value": "Tải xuống thất bại: không đủ dung lượng lưu trữ. Hãy giải phóng dung lượng rồi thử lại."
+    },
+    {
+      "name": "download_failure_storage",
+      "value": "Tải xuống thất bại: không thể truy cập bộ nhớ hoặc tệp. Hãy kiểm tra bộ nhớ rồi thử lại."
+    },
+    {
+      "name": "download_failure_server",
+      "value": "Tải xuống thất bại: máy chủ không thể cung cấp video này. Hãy kiểm tra quyền truy cập rồi thử lại."
+    },
+    {
+      "name": "download_failure_unknown",
+      "value": "Tải xuống thất bại. Hãy kiểm tra mạng và bộ nhớ rồi thử lại."
     }
   ]
 }

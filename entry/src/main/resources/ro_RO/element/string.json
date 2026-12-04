@@ -2515,6 +2515,22 @@
     {
       "name": "download_choice_save_failed",
       "value": "Sarcina de descărcare a fost creată, dar ultima alegere a versiunii nu a putut fi salvată."
+    },
+    {
+      "name": "download_failure_space",
+      "value": "Descărcarea a eșuat: spațiu de stocare insuficient. Eliberați spațiu și încercați din nou."
+    },
+    {
+      "name": "download_failure_storage",
+      "value": "Descărcarea a eșuat: stocarea sau fișierul nu poate fi accesat. Verificați stocarea și încercați din nou."
+    },
+    {
+      "name": "download_failure_server",
+      "value": "Descărcarea a eșuat: serverul nu a putut furniza acest videoclip. Verificați accesul și încercați din nou."
+    },
+    {
+      "name": "download_failure_unknown",
+      "value": "Descărcarea a eșuat. Verificați rețeaua și stocarea, apoi încercați din nou."
     }
   ]
 }

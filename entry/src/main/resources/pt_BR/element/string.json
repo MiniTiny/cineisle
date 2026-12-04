@@ -2515,6 +2515,22 @@
     {
       "name": "download_choice_save_failed",
       "value": "A tarefa de download foi criada, mas não foi possível salvar a última escolha de versão."
+    },
+    {
+      "name": "download_failure_space",
+      "value": "Falha no download: espaço de armazenamento insuficiente. Libere espaço e tente novamente."
+    },
+    {
+      "name": "download_failure_storage",
+      "value": "Falha no download: não foi possível acessar o armazenamento ou o arquivo. Verifique o armazenamento e tente novamente."
+    },
+    {
+      "name": "download_failure_server",
+      "value": "Falha no download: o servidor não conseguiu fornecer este vídeo. Verifique o acesso e tente novamente."
+    },
+    {
+      "name": "download_failure_unknown",
+      "value": "Falha no download. Verifique a rede e o armazenamento e tente novamente."
     }
   ]
 }

@@ -2515,6 +2515,22 @@
     {
       "name": "download_choice_save_failed",
       "value": "A letöltési feladat létrejött, de az utolsó verzióválasztást nem sikerült menteni."
+    },
+    {
+      "name": "download_failure_space",
+      "value": "A letöltés sikertelen: nincs elég tárhely. Szabadítson fel helyet, és próbálja újra."
+    },
+    {
+      "name": "download_failure_storage",
+      "value": "A letöltés sikertelen: a tároló vagy a fájl nem érhető el. Ellenőrizze a tárolót, és próbálja újra."
+    },
+    {
+      "name": "download_failure_server",
+      "value": "A letöltés sikertelen: a kiszolgáló nem tudta biztosítani ezt a videót. Ellenőrizze a hozzáférést, és próbálja újra."
+    },
+    {
+      "name": "download_failure_unknown",
+      "value": "A letöltés sikertelen. Ellenőrizze a hálózatot és a tárolót, majd próbálja újra."
     }
   ]
 }

@@ -2515,6 +2515,22 @@
     {
       "name": "download_choice_save_failed",
       "value": "La tâche de téléchargement a été créée, mais le dernier choix de version n’a pas pu être enregistré."
+    },
+    {
+      "name": "download_failure_space",
+      "value": "Échec du téléchargement : espace de stockage insuffisant. Libérez de l’espace et réessayez."
+    },
+    {
+      "name": "download_failure_storage",
+      "value": "Échec du téléchargement : impossible d’accéder au stockage ou au fichier. Vérifiez le stockage et réessayez."
+    },
+    {
+      "name": "download_failure_server",
+      "value": "Échec du téléchargement : le serveur n’a pas pu fournir cette vidéo. Vérifiez les droits d’accès et réessayez."
+    },
+    {
+      "name": "download_failure_unknown",
+      "value": "Échec du téléchargement. Vérifiez le réseau et le stockage, puis réessayez."
     }
   ]
 }

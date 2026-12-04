@@ -2515,6 +2515,22 @@
     {
       "name": "download_choice_save_failed",
       "value": "The download task was created, but the last version choice could not be saved."
+    },
+    {
+      "name": "download_failure_space",
+      "value": "Download failed: not enough storage space. Free up space and retry."
+    },
+    {
+      "name": "download_failure_storage",
+      "value": "Download failed: the storage device or file could not be accessed. Check storage and retry."
+    },
+    {
+      "name": "download_failure_server",
+      "value": "Download failed: the server could not provide this video. Check access and retry."
+    },
+    {
+      "name": "download_failure_unknown",
+      "value": "Download failed. Check the network and storage, then retry."
     }
   ]
 }
