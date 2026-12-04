@@ -42,11 +42,11 @@ import { AVVolumePanel } from '@ohos.multimedia.avVolumePanel';
 import { PlaybackVolume } from '../service/PlaybackVolume';
 import { SystemVolumeState, systemVolumeFraction } from '../utils/SystemVolume';
 import { VerticalDisplayGesture } from '../utils/VerticalDisplayGesture';
+import { playerPanAxis, playerPanDisplay, playerPanSeekEligible, playerPanSeekDifference } from '../utils/PlayerPan';
 
 // Persistence, control visibility and interaction parameters remain independent.
 const offlineProgressSaveIntervalMs: number = 10000;
 const controlsHideDelayMs: number = 3000;
-const fullWidthSeekSpanMs: number = 90000;
 const speedHoldTriggerMs: number = 500;
 const seekSliderStepMs: number = 1000;
 
@@ -126,6 +126,11 @@ struct Player {
   private displayGesture: VerticalDisplayGesture = new VerticalDisplayGesture();
   private panWidth: number = 0;
   private panHeight: number = 0;
+  private panPixelScale: number = 1;
+  private panPreviousX: number = 0;
+  private panPreviousY: number = 0;
+  private displayOffset: number = 0;
+  private seekPixelScale: number = 1;
   private brightnessTarget: number = 0.5;
   private brightnessRevision: number = 0;
   private ui: PlayerOptions = new PlayerOptions();
@@ -457,6 +462,7 @@ struct Player {
   private cancelGesture(): void {
     this.sliderPreview = -1; this.preview.hide();
     this.displayGesture.clear();
+    this.panPreviousX = 0; this.panPreviousY = 0; this.displayOffset = 0;
     const previous = this.heldSpeed; this.heldSpeed = 0; this.seekAnchor = -1; this.seekPreview = -1; this.gestureHint = ''; this.panMode = ''; this.panX = -1; this.panY = -1; ++this.brightnessRevision;
     if (previous > 0) { this.speed = previous; this.controller?.setSpeed(previous); this.system?.sync(true); }
   }
@@ -470,16 +476,21 @@ struct Player {
   }
   private beginSeek(x: number, y: number): void {
     if (!this.ui.seek || !this.canGesture() || !this.insideGesture(x, y) || !Number.isFinite(this.duration) || this.duration <= 0) { return; }
-    this.cancelGesture(); this.seekAnchor = this.playbackPosition; this.seekPreview = this.playbackPosition;
+    const scale = this.pixelsPerVp();
+    if (scale <= 0) { this.cancelGesture(); return; }
+    this.cancelGesture(); this.seekPixelScale = scale; this.seekAnchor = this.playbackPosition; this.seekPreview = this.playbackPosition;
   }
   private previewSeek(offset: number): void {
     if (!this.canGesture()) { this.cancelGesture(); return; }
     if (this.seekAnchor < 0 || !Number.isFinite(offset)) { return; }
-    this.seekPreview = Math.max(0, Math.min(this.duration, this.seekAnchor + offset * fullWidthSeekSpanMs / Math.max(1, this.surfaceWidth)));
+    if (this.seekPixelScale !== this.pixelsPerVp()) { this.cancelGesture(); return; }
+    const difference = playerPanSeekDifference(offset * this.seekPixelScale);
+    if (difference === undefined || !Number.isFinite(this.playbackPosition)) { return; }
+    this.seekPreview = Math.max(0, Math.min(this.duration, this.playbackPosition + difference));
     this.gestureHint = text('gesture_seek_preview', this.clock(this.seekPreview)); this.clearHide(); this.showThumbnail(this.seekPreview);
   }
   private endSeek(): void {
-    const position = this.seekPreview; const allowed = this.canGesture(); this.cancelGesture();
+    const position = this.seekPreview; const allowed = this.canGesture() && this.seekPixelScale === this.pixelsPerVp(); this.cancelGesture();
     if (allowed && position >= 0) { this.controller?.seek(position); } this.showControls();
   }
   private holdSpeed(x: number, y: number): void {
@@ -570,41 +581,57 @@ struct Player {
     this.syncWindow(); this.system?.refreshAutoPiP(); this.showControls();
   }
   private goBack(): void { if (!this.onBackPress()) { router.back(); } }
+  private pixelsPerVp(): number {
+    try {
+      const scale = this.getUIContext().vp2px(1);
+      return Number.isFinite(scale) && scale > 0 ? scale : 0;
+    } catch (_) { return 0; }
+  }
+  private panGeometryCurrent(): boolean {
+    return this.panWidth === this.surfaceWidth && this.panHeight === this.surfaceHeight && this.panPixelScale === this.pixelsPerVp();
+  }
   private measureSurface(width: number, height: number): void {
-    if (this.panX >= 0 && this.panMode !== 'seek' && (width !== this.surfaceWidth || height !== this.surfaceHeight)) { this.cancelGesture(); }
+    if (this.panX >= 0 && (width !== this.surfaceWidth || height !== this.surfaceHeight)) { this.cancelGesture(); }
     this.surfaceWidth = width; this.surfaceHeight = height;
   }
   private beginPan(x: number, y: number): void {
     this.cancelGesture();
     if (this.canGesture() && this.insideGesture(x, y)) {
-      this.panX = x; this.panY = y; this.panWidth = this.surfaceWidth; this.panHeight = this.surfaceHeight; this.clearHide();
+      const scale = this.pixelsPerVp(); if (scale <= 0) { return; }
+      this.panX = x; this.panY = y; this.panWidth = this.surfaceWidth; this.panHeight = this.surfaceHeight; this.panPixelScale = scale; this.clearHide();
     }
   }
   private updatePan(dx: number, dy: number): void {
     if (!this.canGesture()) { this.cancelGesture(); return; }
     if (this.panX < 0 || !Number.isFinite(dx) || !Number.isFinite(dy)) { return; }
-    if (this.panMode !== 'seek' && (this.panWidth !== this.surfaceWidth || this.panHeight !== this.surfaceHeight ||
-      !Number.isFinite(this.surfaceHeight) || this.surfaceHeight <= 0)) { this.cancelGesture(); return; }
+    if (!this.panGeometryCurrent() || !Number.isFinite(this.surfaceHeight) || this.surfaceHeight <= 0) { this.cancelGesture(); return; }
+    if (!this.panMode && Math.max(Math.abs(dx), Math.abs(dy)) < 12) { return; }
+    const changeX = dx - this.panPreviousX; const changeY = dy - this.panPreviousY;
+    const axis = playerPanAxis(changeX * this.panPixelScale, changeY * this.panPixelScale);
+    this.panPreviousX = dx; this.panPreviousY = dy;
+    if (!axis) { return; }
     if (!this.panMode) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 12) { return; }
       const x = this.panX; const y = this.panY;
-      if (Math.abs(dy) > Math.abs(dx)) {
-        this.panMode = this.ui.vertical === false ? 'ignored' : x < this.surfaceWidth * 0.4 ? 'brightness' : x > this.surfaceWidth * 0.6 ? 'volume' : 'ignored';
-        if (this.panMode === 'brightness' || this.panMode === 'volume') {
-          if (this.panMode === 'volume' && this.systemVolumeSupported && !this.systemVolumeState) { this.cancelGesture(); return; }
-          this.displayAnchor = this.panMode === 'brightness' ? this.window?.brightness ?? this.windowBrightness :
-            this.systemVolumeState ? systemVolumeFraction(this.systemVolumeState) : this.volume;
-          if (!this.displayGesture.begin(this.displayAnchor, this.surfaceHeight,
-            this.panMode === 'brightness' ? PlayerOptionRules.minBrightness : 0,
-            this.panMode === 'brightness' ? PlayerOptionRules.maxBrightness : 1)) { this.cancelGesture(); return; }
-        }
-      } else {
-        this.beginSeek(x, y); this.panMode = 'seek'; this.panX = x; this.panY = y;
+      if (axis === 'vertical' && this.ui.vertical !== false) {
+        const display = playerPanDisplay(x * this.panPixelScale, Math.round(this.surfaceWidth * this.panPixelScale));
+        if (!display) { this.cancelGesture(); return; }
+        this.panMode = display;
+        if (this.panMode === 'volume' && this.systemVolumeSupported && !this.systemVolumeState) { this.cancelGesture(); return; }
+        this.displayAnchor = this.panMode === 'brightness' ? this.window?.brightness ?? this.windowBrightness :
+          this.systemVolumeState ? systemVolumeFraction(this.systemVolumeState) : this.volume;
+        if (!this.displayGesture.begin(this.displayAnchor, this.surfaceHeight,
+          this.panMode === 'brightness' ? PlayerOptionRules.minBrightness : 0,
+          this.panMode === 'brightness' ? PlayerOptionRules.maxBrightness : 1)) { this.cancelGesture(); return; }
+      } else if (axis === 'horizontal' && this.ui.seek && playerPanSeekEligible(dx * this.panPixelScale)) {
+        this.beginSeek(x, y);
+        if (this.seekAnchor < 0) { return; }
+        this.panMode = 'seek'; this.panX = x; this.panY = y; this.panPreviousX = dx; this.panPreviousY = dy;
       }
     }
-    if (this.panMode === 'seek') { this.previewSeek(dx); }
-    else if (this.panMode === 'brightness' || this.panMode === 'volume') {
-      const value = this.displayGesture.update(dy);
+    if (this.panMode === 'seek' && axis === 'horizontal') { this.previewSeek(dx); }
+    else if ((this.panMode === 'brightness' || this.panMode === 'volume') && axis === 'vertical') {
+      this.displayOffset += changeY;
+      const value = this.displayGesture.update(this.displayOffset);
       if (value !== undefined) {
         if (this.panMode === 'brightness') { this.changeBrightness(value); }
         else { this.changeVolume(value); }
@@ -612,6 +639,7 @@ struct Player {
     }
   }
   private endPan(): void {
+    if (this.panX >= 0 && !this.panGeometryCurrent()) { this.cancelGesture(); this.showControls(); return; }
     const mode = this.panMode; const value = this.brightnessTarget;
     if (mode === 'seek') { this.endSeek(); }
     else { this.cancelGesture(); if (mode === 'brightness' && this.canGesture()) { this.changeBrightness(value, true); } }

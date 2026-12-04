@@ -1,18 +1,18 @@
 module.exports = {
   "recipes": [
     {
-      "id": "fullWidthSeekSpanMs-1",
-      "file": "entry/src/main/ets/pages/Player.ets",
-      "old": "fullWidthSeekSpanMs: number = 90000",
-      "replacement": "fullWidthSeekSpanMs: number = 89999",
+      "id": "seek-ms-per-pixel-89",
+      "file": "entry/src/main/ets/utils/PlayerPan.ts",
+      "old": "seekMillisecondsPerPixel: number = 90",
+      "replacement": "seekMillisecondsPerPixel: number = 89",
       "name": "sdk pan forward",
       "suite": "player-interaction-contract.test.cjs"
     },
     {
-      "id": "fullWidthSeekSpanMs1",
-      "file": "entry/src/main/ets/pages/Player.ets",
-      "old": "fullWidthSeekSpanMs: number = 90000",
-      "replacement": "fullWidthSeekSpanMs: number = 90001",
+      "id": "seek-ms-per-pixel-91",
+      "file": "entry/src/main/ets/utils/PlayerPan.ts",
+      "old": "seekMillisecondsPerPixel: number = 90",
+      "replacement": "seekMillisecondsPerPixel: number = 91",
       "name": "sdk pan forward",
       "suite": "player-interaction-contract.test.cjs"
     },
@@ -51,8 +51,8 @@ module.exports = {
     {
       "id": "pan-consumer",
       "file": "entry/src/main/ets/pages/Player.ets",
-      "old": "offset * fullWidthSeekSpanMs /",
-      "replacement": "offset * (fullWidthSeekSpanMs + 1) /",
+      "old": "playerPanSeekDifference(offset * this.seekPixelScale)",
+      "replacement": "playerPanSeekDifference(offset * this.seekPixelScale + 1)",
       "name": "lower pan forward",
       "suite": "player-interaction-contract.test.cjs"
     },
@@ -75,41 +75,41 @@ module.exports = {
     {
       "id": "pan-lower-clamp-remove",
       "file": "entry/src/main/ets/pages/Player.ets",
-      "old": "Math.max(0, Math.min(this.duration, this.seekAnchor + offset * fullWidthSeekSpanMs / Math.max(1, this.surfaceWidth)))",
-      "replacement": "Math.min(this.duration, this.seekAnchor + offset * fullWidthSeekSpanMs / Math.max(1, this.surfaceWidth))",
+      "old": "Math.max(0, Math.min(this.duration, this.playbackPosition + difference))",
+      "replacement": "Math.min(this.duration, this.playbackPosition + difference)",
       "name": "lower pan low-clamp",
       "suite": "player-interaction-contract.test.cjs"
     },
     {
       "id": "pan-upper-clamp-remove",
       "file": "entry/src/main/ets/pages/Player.ets",
-      "old": "Math.max(0, Math.min(this.duration, this.seekAnchor + offset * fullWidthSeekSpanMs / Math.max(1, this.surfaceWidth)))",
-      "replacement": "Math.max(0, this.seekAnchor + offset * fullWidthSeekSpanMs / Math.max(1, this.surfaceWidth))",
+      "old": "Math.max(0, Math.min(this.duration, this.playbackPosition + difference))",
+      "replacement": "Math.max(0, this.playbackPosition + difference)",
       "name": "sdk pan high-clamp",
       "suite": "player-interaction-contract.test.cjs"
     },
     {
-      "id": "pan-minimum-denominator-remove",
+      "id": "pan-frame-width-guard-remove",
       "file": "entry/src/main/ets/pages/Player.ets",
-      "old": "offset * fullWidthSeekSpanMs / Math.max(1, this.surfaceWidth)",
-      "replacement": "offset * fullWidthSeekSpanMs / this.surfaceWidth",
-      "name": "sdk active pan resized width 0",
+      "old": "this.panWidth === this.surfaceWidth && this.panHeight === this.surfaceHeight",
+      "replacement": "this.panHeight === this.surfaceHeight",
+      "name": "sdk active pan cancelled by resized width 0",
       "suite": "player-interaction-contract.test.cjs"
     },
     {
-      "id": "pan-minimum-denominator-zero",
+      "id": "pan-physical-scale-consumer-remove",
       "file": "entry/src/main/ets/pages/Player.ets",
-      "old": "offset * fullWidthSeekSpanMs / Math.max(1, this.surfaceWidth)",
-      "replacement": "offset * fullWidthSeekSpanMs / Math.max(0, this.surfaceWidth)",
-      "name": "lower active pan resized width 0",
+      "old": "offset * this.seekPixelScale",
+      "replacement": "offset",
+      "name": "sdk pan physical pixel density maps seek",
       "suite": "player-interaction-contract.test.cjs"
     },
     {
-      "id": "pan-finite-offset-remove",
+      "id": "pan-current-clock-consumer",
       "file": "entry/src/main/ets/pages/Player.ets",
-      "old": "this.seekAnchor < 0 || !Number.isFinite(offset)",
-      "replacement": "this.seekAnchor < 0",
-      "name": "lower preview rejects nonfinite offsets without replacing the anchor",
+      "old": "this.playbackPosition + difference",
+      "replacement": "this.seekAnchor + difference",
+      "name": "sdk pan per-sample ownership and current clock",
       "suite": "player-interaction-contract.test.cjs"
     },
     {
@@ -142,6 +142,70 @@ module.exports = {
       "old": "if (previous > 0) { this.speed = previous;",
       "replacement": "if (false) { this.speed = previous;",
       "name": "sdk hold end restores original speed",
+      "suite": "player-interaction-contract.test.cjs"
+    },
+    {
+      "id": "pan-axis-ratio-1.99",
+      "file": "entry/src/main/ets/utils/PlayerPan.ts",
+      "old": "verticalDirectionRatio: number = 2",
+      "replacement": "verticalDirectionRatio: number = 1.99",
+      "name": "sdk pan diagonal below2",
+      "suite": "player-interaction-contract.test.cjs"
+    },
+    {
+      "id": "pan-axis-ratio-2.01",
+      "file": "entry/src/main/ets/utils/PlayerPan.ts",
+      "old": "verticalDirectionRatio: number = 2",
+      "replacement": "verticalDirectionRatio: number = 2.01",
+      "name": "sdk pan vertical boundary2",
+      "suite": "player-interaction-contract.test.cjs"
+    },
+    {
+      "id": "pan-seek-start-49",
+      "file": "entry/src/main/ets/utils/PlayerPan.ts",
+      "old": "seekStartDistancePx: number = 50",
+      "replacement": "seekStartDistancePx: number = 49",
+      "name": "sdk pan physical50 strict threshold",
+      "suite": "player-interaction-contract.test.cjs"
+    },
+    {
+      "id": "pan-seek-start-51",
+      "file": "entry/src/main/ets/utils/PlayerPan.ts",
+      "old": "seekStartDistancePx: number = 50",
+      "replacement": "seekStartDistancePx: number = 51",
+      "name": "sdk pan physical50 strict threshold",
+      "suite": "player-interaction-contract.test.cjs"
+    },
+    {
+      "id": "pan-center-to-volume",
+      "file": "entry/src/main/ets/utils/PlayerPan.ts",
+      "old": "Math.trunc(x) > Math.trunc(width / 2)",
+      "replacement": "Math.trunc(x) >= Math.trunc(width / 2)",
+      "name": "sdk pan physical center is brightness",
+      "suite": "player-interaction-contract.test.cjs"
+    },
+    {
+      "id": "pan-cumulative-axis",
+      "file": "entry/src/main/ets/pages/Player.ets",
+      "old": "playerPanAxis(changeX * this.panPixelScale, changeY * this.panPixelScale)",
+      "replacement": "playerPanAxis(dx * this.panPixelScale, dy * this.panPixelScale)",
+      "name": "sdk pan per-sample ownership and current clock",
+      "suite": "player-interaction-contract.test.cjs"
+    },
+    {
+      "id": "pan-ignore-disabled-vertical",
+      "file": "entry/src/main/ets/pages/Player.ets",
+      "old": "axis === 'vertical' && this.ui.vertical !== false",
+      "replacement": "axis === 'vertical'",
+      "name": "sdk pan disabled vertical allows later seek",
+      "suite": "player-interaction-contract.test.cjs"
+    },
+    {
+      "id": "pan-premature-owner",
+      "file": "entry/src/main/ets/pages/Player.ets",
+      "old": "this.panMode = 'seek'; this.panX = x; this.panY = y; this.panPreviousX = dx; this.panPreviousY = dy;\n      }\n    }",
+      "replacement": "this.panMode = 'seek'; this.panX = x; this.panY = y; this.panPreviousX = dx; this.panPreviousY = dy;\n      } else { this.panMode = 'ignored'; }\n    }",
+      "name": "sdk pan disabled seek allows later vertical",
       "suite": "player-interaction-contract.test.cjs"
     }
   ],
@@ -227,4 +291,4 @@ module.exports = {
   "extraScopes": [
     "entry/src/main/resources"
   ]
-}
+};

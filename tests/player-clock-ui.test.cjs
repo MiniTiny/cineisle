@@ -41,11 +41,11 @@ test('surface gesture preview formats hours but commits the exact millisecond ta
   const f = player({ surfaceWidth: 360, surfaceHeight: 300, trickplayEnabled: false });
   try {
     f.view.beginSeek(150, 100); f.view.previewSeek(120);
-    assert.equal(f.view.seekPreview, 5445000);
-    assert.equal(f.view.gestureHint, 'gesture_seek_preview:1:30:45');
+    assert.equal(f.view.seekPreview, 5425800);
+    assert.equal(f.view.gestureHint, 'gesture_seek_preview:1:30:26');
     assert.deepEqual(f.seeks, []);
     f.view.endSeek();
-    assert.deepEqual(f.seeks, [5445000]);
+    assert.deepEqual(f.seeks, [5425800]);
   } finally { f.view.clearHide(); f.view.cancelGesture(); }
 });
 test('slider display rounding never rounds the actual committed seek target', () => {

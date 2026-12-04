@@ -2,13 +2,13 @@ const f = require('./player-interaction-fixture.cjs'), { assert } = f;
 const tests = [], test = (name, action) => tests.push({ name, action });
 const verify = (check, result, action) => check(() => { assert.ifError(result.unexpected); action(result.value); });
 for (const layer of ['lower', 'sdk']) {
-  for (const [label, width, anchor, offset, expected] of [['forward', 400, 10000, 400, 100000], ['backward', 400, 110000, -400, 20000], ['half', 400, 10000, 200, 55000], ['wide', 800, 10000, 400, 55000], ['low-clamp', 400, 10000, -400, 0], ['high-clamp', 400, 110000, 400, 120000], ['recognition-edge', 400, 10000, 12, 12700]]) test(`${layer} pan ${label}`, async check => {
+  for (const [label, width, anchor, offset, expected] of [['forward', 400, 10000, 400, 46000], ['backward', 400, 110000, -400, 74000], ['half', 400, 10000, 200, 28000], ['wide', 800, 10000, 400, 46000], ['low-clamp', 400, 10000, -400, 0], ['high-clamp', 400, 110000, 400, 120000], ['recognition-edge', 400, 10000, 51, 14590]]) test(`${layer} pan ${label}`, async check => {
     const result = await f.invoke(layer, r => { r.beginPan(); r.preview(offset); const preview = r.snapshot(); r.endPan(); return { preview, end: r.snapshot() }; }, { width, anchor });
     verify(check, result, ({ preview, end }) => { assert.equal(preview.preview, expected); assert.deepEqual(preview.attempts, []); assert.deepEqual(end.attempts, [expected]); assert.deepEqual(end.seeks, [expected]); assert.equal(end.preview, -1); assert.deepEqual(end.errors, []); });
   });
-  for (const width of [0, -1, 1]) test(`${layer} active pan resized width ${width}`, async check => {
-    const result = await f.invoke(layer, r => { r.beginPan(); r.preview(12); r.p.surfaceWidth = width; r.preview(1); const preview = r.snapshot(); r.endPan(); return { preview, end: r.snapshot() }; });
-    verify(check, result, ({ preview, end }) => { assert.equal(preview.preview, 100000); assert.deepEqual(end.attempts, [100000]); assert.deepEqual(end.seeks, [100000]); assert.deepEqual(end.errors, []); });
+  for (const width of [0, -1, 1]) test(`${layer} active pan cancelled by resized width ${width}`, async check => {
+    const result = await f.invoke(layer, r => { r.beginPan(); r.preview(60); r.p.surfaceWidth = width; r.preview(61); const preview = r.snapshot(); r.endPan(); return { preview, end: r.snapshot() }; });
+    verify(check, result, ({ preview, end }) => { assert.equal(preview.preview, -1); assert.deepEqual(end.attempts, []); assert.deepEqual(end.seeks, []); assert.deepEqual(end.errors, []); });
   });
   for (const reason of ['PIN', 'hidden', 'controls', 'cancel']) test(`${layer} pending pan cancelled by ${reason}`, async check => {
     const result = await f.invoke(layer, r => { r.beginPan(); r.preview(200); if (reason === 'PIN') f.AppLock.locked = true; else if (reason === 'hidden') r.p.visible = false; else if (reason === 'controls') r.p.controlsLocked = true; else r.p.cancelGesture(); r.endPan(); return r.snapshot(); });
@@ -47,12 +47,40 @@ test('sdk hold without a finger does not start a boost', async check => {
   const result = await f.invoke('sdk', r => { r.gesture('LongPressGesture').callbacks.onAction({ fingerList: [] }); return r.snapshot(); });
   verify(check, result, value => { assert.deepEqual(value.speeds, []); assert.equal(value.held, 0); assert.deepEqual(value.errors, []); });
 });
-test('lower preview rejects nonfinite offsets without replacing the anchor', async check => {
+test('lower pan rejects nonfinite offsets without inventing seek intent', async check => {
   const result = await f.invoke('lower', r => { r.beginPan(); r.preview(NaN); r.preview(Infinity); const preview = r.snapshot(); r.endPan(); return { preview, end: r.snapshot() }; });
-  verify(check, result, ({ preview, end }) => { assert.equal(preview.preview, 10000); assert.deepEqual(end.attempts, [10000]); assert.deepEqual(end.seeks, [10000]); assert.deepEqual(end.errors, []); });
+  verify(check, result, ({ preview, end }) => { assert.equal(preview.preview, -1); assert.deepEqual(end.attempts, []); assert.deepEqual(end.seeks, []); assert.deepEqual(end.errors, []); });
 });
 for (const dx of [-11, 0, 11]) test('sdk pan below recognition distance ' + dx, async check => {
   const result = await f.invoke('sdk', r => { r.beginPan(); r.preview(dx); r.endPan(); return { state: r.snapshot(), configuration: r.gesture('PanGesture').args[0] }; });
   verify(check, result, ({ state, configuration }) => { assert.deepEqual(state.attempts, []); assert.deepEqual(state.seeks, []); assert.equal(configuration.distance, 12); assert.deepEqual(state.errors, []); });
+});
+test('sdk pan physical pixel density maps seek', async check => {
+  const result = await f.invoke('sdk', r => { r.beginPan(); r.preview(100); const preview = r.snapshot(); r.endPan(); return { preview, end: r.snapshot() }; }, { density: 3.5 });
+  verify(check, result, ({ preview, end }) => { assert.equal(preview.preview, 41500); assert.deepEqual(end.seeks, [41500]); });
+});
+test('sdk pan per-sample ownership and current clock', async check => {
+  const result = await f.invoke('sdk', r => { r.beginPan(); r.preview(60); const first = r.snapshot(); r.preview(61, 120); const crossed = r.snapshot(); r.p.playbackPosition = 11000; r.preview(80, 120); r.endPan(); return { first, crossed, end: r.snapshot() }; });
+  verify(check, result, ({ first, crossed, end }) => { assert.equal(first.preview, 15400); assert.equal(crossed.preview, 15400); assert.deepEqual(end.seeks, [18200]); });
+});
+for (const [name, dy, mode] of [['diagonal below2', 199.99, 'seek'], ['vertical boundary2', 200, 'brightness']]) test('sdk pan ' + name, async check => {
+  const result = await f.invoke('sdk', r => { r.beginPan(); r.preview(100, dy); return { mode: r.p.panMode, preview: r.p.seekPreview }; });
+  verify(check, result, value => { assert.equal(value.mode, mode); assert.equal(value.preview, mode === 'seek' ? 19000 : -1); });
+});
+test('sdk pan physical center is brightness', async check => {
+  const result = await f.invoke('sdk', r => { const pan = r.gesture('PanGesture'); pan.callbacks.onActionStart({ offsetX: 0, offsetY: 0, fingerList: [{ localX: 200, localY: 100 }] }); pan.callbacks.onActionUpdate({ offsetX: 0, offsetY: -80, fingerList: [{ localX: 200, localY: 20 }] }); return r.p.panMode; });
+  verify(check, result, value => assert.equal(value, 'brightness'));
+});
+test('sdk pan physical50 strict threshold', async check => {
+  const result = await f.invoke('sdk', r => { r.beginPan(); r.preview(50); const first = r.snapshot(); r.preview(51); r.endPan(); return { first, end: r.snapshot() }; });
+  verify(check, result, ({ first, end }) => { assert.equal(first.preview, -1); assert.deepEqual(end.seeks, [14590]); });
+});
+test('sdk pan disabled seek allows later vertical', async check => {
+  const result = await f.invoke('sdk', r => { r.p.ui.seek = false; r.beginPan(); r.preview(80); const first = r.p.panMode; r.preview(81, 80); return { first, last: r.p.panMode }; });
+  verify(check, result, value => { assert.equal(value.first, ''); assert.equal(value.last, 'brightness'); });
+});
+test('sdk pan disabled vertical allows later seek', async check => {
+  const result = await f.invoke('sdk', r => { r.p.ui.vertical = false; r.beginPan(); r.preview(0, 80); const first = r.p.panMode; r.preview(60, 10); r.endPan(); return { first, end: r.snapshot() }; });
+  verify(check, result, value => { assert.equal(value.first, ''); assert.deepEqual(value.end.seeks, [15400]); });
 });
 f.run(tests).catch(error => { console.error(error); process.exitCode = 1; });
