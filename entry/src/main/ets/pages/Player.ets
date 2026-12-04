@@ -43,6 +43,8 @@ import { PlaybackVolume } from '../service/PlaybackVolume';
 import { SystemVolumeState, systemVolumeFraction } from '../utils/SystemVolume';
 import { VerticalDisplayGesture } from '../utils/VerticalDisplayGesture';
 import { playerPanAxis, playerPanDisplay, playerPanSeekEligible, playerPanSeekDifference } from '../utils/PlayerPan';
+import { PlayerPinchSeek } from '../utils/PlayerPinchSeek';
+import systemDateTime from '@ohos.systemDateTime';
 
 // Persistence, control visibility and interaction parameters remain independent.
 const offlineProgressSaveIntervalMs: number = 10000;
@@ -131,6 +133,7 @@ struct Player {
   private panPreviousY: number = 0;
   private displayOffset: number = 0;
   private seekPixelScale: number = 1;
+  private pinchSeek: PlayerPinchSeek = new PlayerPinchSeek();
   private brightnessTarget: number = 0.5;
   private brightnessRevision: number = 0;
   private ui: PlayerOptions = new PlayerOptions();
@@ -476,12 +479,14 @@ struct Player {
   }
   private beginSeek(x: number, y: number): void {
     if (!this.ui.seek || !this.canGesture() || !this.insideGesture(x, y) || !Number.isFinite(this.duration) || this.duration <= 0) { return; }
+    // Leave an ineligible contact unclaimed; a later sample or vertical action may qualify.
+    if (!this.pinchSeek.canSeek(this.gestureUptime())) { return; }
     const scale = this.pixelsPerVp();
     if (scale <= 0) { this.cancelGesture(); return; }
     this.cancelGesture(); this.seekPixelScale = scale; this.seekAnchor = this.playbackPosition; this.seekPreview = this.playbackPosition;
   }
   private previewSeek(offset: number): void {
-    if (!this.canGesture()) { this.cancelGesture(); return; }
+    if (!this.canGesture() || !this.pinchSeek.canSeek(this.gestureUptime())) { this.cancelGesture(); return; }
     if (this.seekAnchor < 0 || !Number.isFinite(offset)) { return; }
     if (this.seekPixelScale !== this.pixelsPerVp()) { this.cancelGesture(); return; }
     const difference = playerPanSeekDifference(offset * this.seekPixelScale);
@@ -490,7 +495,7 @@ struct Player {
     this.gestureHint = text('gesture_seek_preview', this.clock(this.seekPreview)); this.clearHide(); this.showThumbnail(this.seekPreview);
   }
   private endSeek(): void {
-    const position = this.seekPreview; const allowed = this.canGesture() && this.seekPixelScale === this.pixelsPerVp(); this.cancelGesture();
+    const position = this.seekPreview; const allowed = this.canGesture() && this.pinchSeek.canSeek(this.gestureUptime()) && this.seekPixelScale === this.pixelsPerVp(); this.cancelGesture();
     if (allowed && position >= 0) { this.controller?.seek(position); } this.showControls();
   }
   private holdSpeed(x: number, y: number): void {
@@ -500,7 +505,12 @@ struct Player {
   private pinch(scale: number): void {
     if (!this.ui.zoom) { return; }
     if (!this.canGesture() || !Number.isFinite(scale) || scale <= 0) { return; }
+    this.pinchSeek.scaled(this.gestureUptime());
     this.cancelGesture(); if (Math.abs(scale - 1) > 0.1) { this.zoomed = scale > 1; }
+  }
+  private gestureUptime(): number {
+    try { return systemDateTime.getUptime(systemDateTime.TimeType.STARTUP); }
+    catch (_) { return Number.NaN; }
   }
 
   private syncWindow(): void {

@@ -14,6 +14,7 @@ platform.set('libcineisle_ass.so', { async create() { throw new Error('ASS requi
 platform.set('@ohos.font', {});
 platform.set('libcineisle_mpv.so', { async capability() { return { supported: false, loaded: false }; }, async create() { throw new Error('MPV requires an explicit native fixture'); } });
 platform.set('@ohos.deviceInfo', { sdkApiVersion: 26 });
+platform.set('@ohos.systemDateTime', { TimeType: { STARTUP: 0, ACTIVE: 1 }, getUptime: () => Math.floor(performance.now()) });
 require('./download-platform.cjs').install(platform);
 let routeParams = {}, closes = 0;
 const fileApi = { accessSync: fs.existsSync, openSync: p => ({ fd: fs.openSync(p, 'r') }),
