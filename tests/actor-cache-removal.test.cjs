@@ -162,13 +162,13 @@ test('overlapping removals serialize without reviving either actor', async () =>
   seed(); await Promise.all([A.removeActorCache('a'), A.removeActorCache('b')]); assert.deepEqual(actorIds(), []);
   assert.equal(A.local.snapshot().actors.length, 0); assert.equal(A.mutations.size, 0);
 });
-test('every delivered locale supplies all626 keys and the same actor removal argument contract', () => {
+test('every delivered locale supplies all629 keys and the same actor removal argument contract', () => {
   const root = path.resolve('entry/src/main/resources'); const packs = fs.readdirSync(root).filter(n => fs.existsSync(path.join(root, n, 'element/string.json')));
   assert.equal(packs.length, 26);
   const keys = ['actor_clear_cache', 'actor_remove_confirm', 'actor_clear_confirm'];
   for (const pack of packs) {
     const rows = JSON.parse(fs.readFileSync(path.join(root, pack, 'element/string.json'))).string;
-    assert.equal(rows.length, 626); assert.equal(new Set(rows.map(r => r.name)).size, 626);
+    assert.equal(rows.length, 629); assert.equal(new Set(rows.map(r => r.name)).size, 629);
     for (const key of keys) { const value = rows.find(r => r.name === key)?.value; assert.ok(value?.trim(), pack + '/' + key); assert.deepEqual(value.match(/%[dsf]/g), key === 'actor_remove_confirm' ? ['%s'] : null); }
   }
 });

@@ -982,15 +982,15 @@
     },
     {
       "name": "remember_source",
-      "value": "שמירת העדפת גרסה להורדה"
+      "value": "שימוש חוזר בגרסת ההורדה האחרונה"
     },
     {
       "name": "source_default",
-      "value": "הורדת גרסת ברירת המחדל של המדיה"
+      "value": "אין בחירת הורדה קודמת"
     },
     {
       "name": "clear_source_preference",
-      "value": "ניקוי העדפת הגרסה"
+      "value": "ניקוי בחירת הגרסה האחרונה"
     },
     {
       "name": "download_location_hint",
@@ -2503,6 +2503,18 @@
     {
       "name": "download_target_version",
       "value": "גרסה להורדה: %s"
+    },
+    {
+      "name": "download_choose_version",
+      "value": "בחירת גרסה להורדה"
+    },
+    {
+      "name": "download_defaults_hint",
+      "value": "כאשר האפשרות פעילה, הגרסה האחרונה משמשת אוטומטית. אחרת מוצגת בחירה במדיה עם כמה גרסאות. הבחירה האחרונה נשמרת גם כשהאפשרות כבויה."
+    },
+    {
+      "name": "download_choice_save_failed",
+      "value": "משימת ההורדה נוצרה, אך לא ניתן לשמור את בחירת הגרסה האחרונה."
     }
   ]
 }

@@ -386,8 +386,29 @@ struct Settings {
     } catch (e) { this.message = errorText(e as Error); }
   }
   private save(): void {
-    try { AppService.experience?.update((state: ExperienceState) => { state.offline = this.offline; state.rememberDownloadSource = this.remember; state.sourcePreference = this.preference; }); }
+    if (!this.downloadSettingsOwned()) { return; }
+    try { AppService.experience?.update((state: ExperienceState) => { state.offline = this.offline; }); }
     catch (e) { this.message = errorText(e as Error); }
+  }
+  private downloadSettingsOwned(): boolean {
+    return this.deviceVisible && !this.locked && AppLock.permit() && this.ownerClient === AppService.client && !!AppService.experience;
+  }
+  private setDownloadDefaults(value: boolean): void {
+    if (!this.downloadSettingsOwned()) { return; }
+    const previous = this.remember; this.remember = value; this.message = '';
+    try {
+      AppService.experience!.update((state: ExperienceState) => { state.rememberDownloadSource = value; });
+      this.preference = AppService.experience!.snapshot().sourcePreference;
+    } catch (e) { this.remember = previous; this.message = errorText(e as Error); }
+  }
+  private clearDownloadChoice(): void {
+    if (!this.downloadSettingsOwned()) { return; }
+    this.message = '';
+    try {
+      AppService.experience!.update((state: ExperienceState) => { state.sourcePreference = ''; });
+      const confirmed = AppService.experience!.snapshot();
+      this.preference = confirmed.sourcePreference; this.remember = confirmed.rememberDownloadSource;
+    } catch (e) { this.message = errorText(e as Error); }
   }
   private saveNetwork(mobile: boolean, roaming: boolean): void {
     if (this.ownerClient !== AppService.client || !AppService.experience) { return; }
@@ -663,10 +684,11 @@ struct Settings {
                 Row({ space: 12 }) {
                   Text($r('app.string.remember_source')).fontColor(this.palette.foreground).fontSize(14).layoutWeight(1)
                   Checkbox().select(this.remember).selectedColor(this.palette.action).flexShrink(0)
-                    .accessibilityText($r('app.string.remember_source')).onChange((value: boolean) => { this.remember = value; this.save(); })
+                      .accessibilityText($r('app.string.remember_source')).onChange((value: boolean) => this.setDownloadDefaults(value))
                 }.width('100%')
+                  Text($r('app.string.download_defaults_hint')).fontColor(this.palette.muted).fontSize(12).width('100%')
                 Text(this.preference || $r('app.string.source_default')).fontColor(this.palette.muted).fontSize(12).width('100%')
-                BrandButton({ label: $r('app.string.clear_source_preference'), icon: $r('app.media.menu_reset'), onSelect: () => { this.preference = ''; this.save(); } })
+                  BrandButton({ label: $r('app.string.clear_source_preference'), icon: $r('app.media.menu_reset'), onSelect: () => this.clearDownloadChoice() })
                 Text($r('app.string.download_location_hint')).fontColor(this.palette.muted).fontSize(12).width('100%')
               }.width('100%').padding(16).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20)
               Column({ space: 12 }) {

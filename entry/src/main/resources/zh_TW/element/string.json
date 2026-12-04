@@ -982,15 +982,15 @@
     },
     {
       "name": "remember_source",
-      "value": "記住下載版本偏好"
+      "value": "使用上次下載版本"
     },
     {
       "name": "source_default",
-      "value": "按媒體預設版本下載"
+      "value": "尚無上次下載選擇"
     },
     {
       "name": "clear_source_preference",
-      "value": "清除版本偏好"
+      "value": "清除上次版本選擇"
     },
     {
       "name": "download_location_hint",
@@ -2503,6 +2503,18 @@
     {
       "name": "download_target_version",
       "value": "下載版本：%s"
+    },
+    {
+      "name": "download_choose_version",
+      "value": "選擇下載版本"
+    },
+    {
+      "name": "download_defaults_hint",
+      "value": "啟用後自動沿用上次版本；關閉後，多版本媒體會先詢問。關閉時也會儲存最近選擇。"
+    },
+    {
+      "name": "download_choice_save_failed",
+      "value": "下載任務已建立，但未能儲存上次版本選擇。"
     }
   ]
 }

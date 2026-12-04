@@ -982,15 +982,15 @@
     },
     {
       "name": "remember_source",
-      "value": "Ghi nhớ phiên bản ưu tiên khi tải xuống"
+      "value": "Dùng lại phiên bản tải xuống gần nhất"
     },
     {
       "name": "source_default",
-      "value": "Tải phiên bản mặc định"
+      "value": "Chưa có lựa chọn tải xuống trước đó"
     },
     {
       "name": "clear_source_preference",
-      "value": "Xóa tùy chọn phiên bản"
+      "value": "Xóa lựa chọn phiên bản gần nhất"
     },
     {
       "name": "download_location_hint",
@@ -2503,6 +2503,18 @@
     {
       "name": "download_target_version",
       "value": "Phiên bản tải xuống: %s"
+    },
+    {
+      "name": "download_choose_version",
+      "value": "Chọn phiên bản để tải xuống"
+    },
+    {
+      "name": "download_defaults_hint",
+      "value": "Khi bật, tự động dùng lại phiên bản gần nhất. Nếu tắt, sẽ hỏi đối với nội dung có nhiều phiên bản. Lựa chọn gần nhất vẫn được lưu khi tắt tùy chọn này."
+    },
+    {
+      "name": "download_choice_save_failed",
+      "value": "Đã tạo tác vụ tải xuống nhưng không thể lưu lựa chọn phiên bản gần nhất."
     }
   ]
 }

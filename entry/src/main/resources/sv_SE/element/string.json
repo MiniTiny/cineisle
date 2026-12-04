@@ -982,15 +982,15 @@
     },
     {
       "name": "remember_source",
-      "value": "Kom ihåg önskad hämtningsversion"
+      "value": "Återanvänd senaste hämtningsversionen"
     },
     {
       "name": "source_default",
-      "value": "Hämta standardversionen av mediet"
+      "value": "Inget tidigare hämtningsval"
     },
     {
       "name": "clear_source_preference",
-      "value": "Rensa versionsval"
+      "value": "Rensa senaste versionsvalet"
     },
     {
       "name": "download_location_hint",
@@ -2503,6 +2503,18 @@
     {
       "name": "download_target_version",
       "value": "Hämtningsversion: %s"
+    },
+    {
+      "name": "download_choose_version",
+      "value": "Välj version att hämta"
+    },
+    {
+      "name": "download_defaults_hint",
+      "value": "När detta är aktiverat återanvänds den senaste versionen automatiskt. Annars visas ett val för medier med flera versioner. Det senaste valet sparas även när detta är avstängt."
+    },
+    {
+      "name": "download_choice_save_failed",
+      "value": "Hämtningsuppgiften skapades, men det senaste versionsvalet kunde inte sparas."
     }
   ]
 }

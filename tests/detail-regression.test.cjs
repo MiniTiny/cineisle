@@ -66,6 +66,7 @@ function load(relative) {
   } }).outputText;
   const module = { exports: {} }; modules.set(file, module);
   const localRequire = id => {
+    if(id.endsWith('/DownloadVersionDialog'))return {showDownloadVersionDialog:(_context,options)=>{ dialog=options; }};
     if(id.endsWith('/CompactDialog'))return {showBrandDialog:(_context,options)=>{ dialog=require('./dialog-fixture.cjs').dialogFixture(options); }};
     if (platform.has(id)) return platform.get(id);
     if (!id.startsWith('.')) throw new Error('Unexpected dependency ' + id);

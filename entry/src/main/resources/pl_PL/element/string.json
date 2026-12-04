@@ -982,15 +982,15 @@
     },
     {
       "name": "remember_source",
-      "value": "Zapamiętaj preferowaną wersję do pobrania"
+      "value": "Używaj ostatniej wersji pobierania"
     },
     {
       "name": "source_default",
-      "value": "Pobierz domyślną wersję multimediów"
+      "value": "Brak poprzedniego wyboru pobierania"
     },
     {
       "name": "clear_source_preference",
-      "value": "Wyczyść preferowaną wersję"
+      "value": "Wyczyść ostatni wybór wersji"
     },
     {
       "name": "download_location_hint",
@@ -2503,6 +2503,18 @@
     {
       "name": "download_target_version",
       "value": "Wersja do pobrania: %s"
+    },
+    {
+      "name": "download_choose_version",
+      "value": "Wybierz wersję do pobrania"
+    },
+    {
+      "name": "download_defaults_hint",
+      "value": "Po włączeniu ostatnia wersja jest używana automatycznie. W przeciwnym razie przy materiałach z wieloma wersjami pojawi się wybór. Ostatni wybór jest zapisywany także po wyłączeniu tej opcji."
+    },
+    {
+      "name": "download_choice_save_failed",
+      "value": "Zadanie pobierania zostało utworzone, ale nie udało się zapisać ostatniego wyboru wersji."
     }
   ]
 }

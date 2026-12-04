@@ -982,15 +982,15 @@
     },
     {
       "name": "remember_source",
-      "value": "Zapamätať si preferovanú verziu na stiahnutie"
+      "value": "Použiť poslednú verziu na stiahnutie"
     },
     {
       "name": "source_default",
-      "value": "Stiahnuť predvolenú verziu média"
+      "value": "Žiadny predchádzajúci výber na stiahnutie"
     },
     {
       "name": "clear_source_preference",
-      "value": "Zrušiť predvoľbu verzie"
+      "value": "Vymazať posledný výber verzie"
     },
     {
       "name": "download_location_hint",
@@ -2503,6 +2503,18 @@
     {
       "name": "download_target_version",
       "value": "Verzia na stiahnutie: %s"
+    },
+    {
+      "name": "download_choose_version",
+      "value": "Vyberte verziu na stiahnutie"
+    },
+    {
+      "name": "download_defaults_hint",
+      "value": "Pri zapnutí sa automaticky použije posledná verzia. Inak sa pri médiách s viacerými verziami zobrazí výber. Posledný výber sa ukladá aj pri vypnutej voľbe."
+    },
+    {
+      "name": "download_choice_save_failed",
+      "value": "Úloha sťahovania bola vytvorená, ale posledný výber verzie sa nepodarilo uložiť."
     }
   ]
 }

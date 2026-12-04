@@ -982,15 +982,15 @@
     },
     {
       "name": "remember_source",
-      "value": "Pamatovat předvolbu verze ke stažení"
+      "value": "Použít poslední verzi ke stažení"
     },
     {
       "name": "source_default",
-      "value": "Stáhnout výchozí verzi média"
+      "value": "Žádný předchozí výběr ke stažení"
     },
     {
       "name": "clear_source_preference",
-      "value": "Vymazat předvolbu verze"
+      "value": "Vymazat poslední výběr verze"
     },
     {
       "name": "download_location_hint",
@@ -2503,6 +2503,18 @@
     {
       "name": "download_target_version",
       "value": "Verze ke stažení: %s"
+    },
+    {
+      "name": "download_choose_version",
+      "value": "Vyberte verzi ke stažení"
+    },
+    {
+      "name": "download_defaults_hint",
+      "value": "Při zapnutí se automaticky použije poslední verze. Jinak se u médií s více verzemi zobrazí výběr. Poslední výběr se ukládá i při vypnuté volbě."
+    },
+    {
+      "name": "download_choice_save_failed",
+      "value": "Úloha stahování byla vytvořena, ale poslední výběr verze se nepodařilo uložit."
     }
   ]
 }

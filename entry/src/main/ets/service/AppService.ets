@@ -44,6 +44,7 @@ import { PendingSync, SyncOwner } from './PendingSync';
 import { ExperienceState, PendingEdit, PendingPosition, applyPending, connectionFailure, uniqueWorks } from '../utils/Experience';
 
 interface PreparedAccount { local: LocalStore; snapshot: LibrarySnapshot; records: DownloadRecord[]; experience: ExperienceStore }
+export interface DownloadOutcome { preferenceSaved: boolean }
 export class AppService {
   // Applies to queue pumping only; direct single downloads retain their own admission path.
   private static readonly maxQueuedActiveDownloads: number = 4;
@@ -441,11 +442,26 @@ export class AppService {
     }));
   }
 
-  static async download(item: MediaItem, sourceId: string = '', network?: DownloadNetwork): Promise<void> {
+  static async download(item: MediaItem, sourceId: string = '', network?: DownloadNetwork): Promise<DownloadOutcome> {
     const client = AppService.requireClient(); const local = AppService.local!; let record: DownloadRecord | undefined;
+    const experience = AppService.experience;
+    const outcome: DownloadOutcome = { preferenceSaved: false };
     await AppService.mutation('download-admission', async () => {
       if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
       record = await AppService.startDownload(item, sourceId, network);
+      if (client !== AppService.client || local !== AppService.local || experience !== AppService.experience || !AppService.downloads.includes(record)) {
+        throw new Error('login_required');
+      }
+      const source = record.item.MediaSources?.find((value: MediaSource) => value.Id === record!.mediaSourceId);
+      if (experience && source) {
+        // Remember the last successful admission even when automatic reuse is disabled.
+        // Task handlers are already registered; a preference failure cannot orphan the task.
+        try {
+          experience.update((next: ExperienceState) => { next.sourcePreference = source.Name || source.Container || ''; });
+          outcome.preferenceSaved = true;
+        } catch (_) { outcome.preferenceSaved = false; }
+      }
+      AppService.notifyDownloads();
     });
     if (record) {
       const owned = (): boolean => client === AppService.client && local === AppService.local && AppService.downloads.includes(record!);
@@ -454,6 +470,7 @@ export class AppService {
       const preview = ['Episode', 'Movie'].includes(item.Type) ? AppService.trickplay(item.Id, AppService.experience?.snapshot().offline ?? false, previewOwner) : undefined;
       await Promise.all([AppService.cacheSubtitles(record, client, local), intro?.result ?? Promise.resolve(undefined), preview?.result.then(() => {}) ?? Promise.resolve()]);
     }
+    return outcome;
   }
 
   private static async startDownload(item: MediaItem, sourceId: string, network?: DownloadNetwork): Promise<DownloadRecord> {
@@ -484,7 +501,6 @@ export class AppService {
       const save = (): void => { if (owned()) { local.saveDownloads(AppService.downloads); AppService.notifyDownloads(); if (record.state !== 'downloading') { AppService.pumpDownloads(); } } };
       try { await PersistentDownload.create(AppService.context, record, client.stream(item.Id, source.Id), owned, save); }
       catch (e) { AppService.downloads = AppService.downloads.filter((r: DownloadRecord) => r !== record); if (client === AppService.client) { local.saveDownloads(AppService.downloads); } throw e as Error; }
-      if (preference?.rememberDownloadSource) { AppService.experience?.update((next: ExperienceState) => { next.sourcePreference = source.Name || source.Container || ''; }); }
       return record;
     }
     await DownloadNetworkGuard.legacy(record.network);
@@ -498,9 +514,6 @@ export class AppService {
     const records = [...AppService.downloads, record];
     try { local.saveDownloads(records); } catch (e) { await task.delete(); throw new Error('download_create_failed'); }
     AppService.tasks.set(downloadKey(record), task); AppService.downloads = records;
-    if (preference?.rememberDownloadSource) {
-      AppService.experience?.update((next: ExperienceState) => { next.sourcePreference = source.Name || source.Container || ''; });
-    }
     const owned = (): boolean => client === AppService.client && local === AppService.local && AppService.tasks.get(downloadKey(record)) === task;
     task.on('progress', (received: number, total: number) => {
       if (!owned()) { return; }
@@ -518,7 +531,6 @@ export class AppService {
       record.state = 'failed'; record.failure = text('download_failure_reason', Number.isFinite(reason) ? reason : 0); AppService.tasks.delete(downloadKey(record));
       local.saveDownloads(AppService.downloads); AppService.notifyDownloads(); AppService.pumpDownloads();
     });
-    AppService.notifyDownloads();
     return record;
   }
 

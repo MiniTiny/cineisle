@@ -26868,6 +26868,12 @@
           }
         },
         {
+          "type": "Text",
+          "colors": {
+            "fontColor": "app.color.brand_muted"
+          }
+        },
+        {
           "type": "Column",
           "colors": {}
         },
@@ -28374,6 +28380,12 @@
           }
         },
         {
+          "type": "Text",
+          "colors": {
+            "fontColor": "app.color.brand_muted"
+          }
+        },
+        {
           "type": "Column",
           "colors": {}
         },
@@ -30512,6 +30524,12 @@
           }
         },
         {
+          "type": "Text",
+          "colors": {
+            "fontColor": "#CDB3BD"
+          }
+        },
+        {
           "type": "Column",
           "colors": {}
         },
@@ -32743,6 +32761,12 @@
           }
         },
         {
+          "type": "Text",
+          "colors": {
+            "fontColor": "#CDB3BD"
+          }
+        },
+        {
           "type": "Column",
           "colors": {}
         },
@@ -34306,6 +34330,12 @@
           }
         },
         {
+          "type": "Text",
+          "colors": {
+            "fontColor": "app.color.brand_muted"
+          }
+        },
+        {
           "type": "Column",
           "colors": {}
         },
@@ -35803,6 +35833,12 @@
           "type": "Checkbox",
           "colors": {
             "selectedColor": "app.color.brand_action"
+          }
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "app.color.brand_muted"
           }
         },
         {
@@ -37950,6 +37986,12 @@
           }
         },
         {
+          "type": "Text",
+          "colors": {
+            "fontColor": "#CDB3BD"
+          }
+        },
+        {
           "type": "Column",
           "colors": {}
         },
@@ -40172,6 +40214,12 @@
           "type": "Checkbox",
           "colors": {
             "selectedColor": "#4A1E2C"
+          }
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "#CDB3BD"
           }
         },
         {
