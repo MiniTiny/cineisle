@@ -2515,6 +2515,22 @@
     {
       "name": "download_choice_save_failed",
       "value": "다운로드 작업은 생성되었지만 최근 버전 선택을 저장하지 못했습니다."
+    },
+    {
+      "name": "download_failure_space",
+      "value": "다운로드 실패: 저장 공간이 부족합니다. 공간을 확보한 후 다시 시도하세요."
+    },
+    {
+      "name": "download_failure_storage",
+      "value": "다운로드 실패: 저장 장치 또는 파일에 접근할 수 없습니다. 저장 장치를 확인한 후 다시 시도하세요."
+    },
+    {
+      "name": "download_failure_server",
+      "value": "다운로드 실패: 서버에서 이 동영상을 제공하지 못했습니다. 접근 권한을 확인한 후 다시 시도하세요."
+    },
+    {
+      "name": "download_failure_unknown",
+      "value": "다운로드에 실패했습니다. 네트워크와 저장 장치를 확인한 후 다시 시도하세요."
     }
   ]
 }

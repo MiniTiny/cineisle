@@ -2,6 +2,7 @@ import { PosterImagePolicy } from '../utils/PosterOptions';
 import { AppRoutes } from '../utils/Navigation';
 import { UiPalette } from '../utils/UiPalette';
 import { downloadVersion } from '../utils/DownloadIdentity';
+import { downloadFailureText } from '../utils/DownloadFailureText';
 import { chooseDownloadSource, needsDownloadVersionChoice } from '../utils/DownloadSource';
 import { showBrandDialog } from '../components/CompactDialog';
 import { DownloadVersionChoice, showDownloadVersionDialog } from '../components/DownloadVersionDialog';
@@ -144,7 +145,8 @@ struct Detail {
     this.useDownloadDefaults = preference?.rememberDownloadSource ?? true;
     const record = this.downloadRecord();
     this.downloadState = !record ? '' : record.state === 'complete' ? text('download_complete') :
-      record.state === 'downloading' ? text('download_progress', Math.floor(record.progress * 100)) : text('download_interrupted');
+      record.state === 'downloading' ? text('download_progress', Math.floor(record.progress * 100)) :
+      record.state === 'failed' && record.failureKind ? downloadFailureText(record.failureKind) : text('download_interrupted');
   }
   private downloadSource(): MediaSource | undefined {
     return chooseDownloadSource(this.downloadSources ?? this.item.MediaSources, this.sourceId || this.downloadChoiceId, this.preferredDownloadName);

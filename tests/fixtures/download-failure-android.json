@@ -1,0 +1,26 @@
+{
+  "baseline": "225fba7cb5ad68865986a96e4b62d883c1d987a0",
+  "androidSource": "app/phone/src/main/java/dev/jdtech/jellyfin/adapters/DownloadTaskListAdapter.kt:26-35",
+  "kinds": ["space", "storage", "server", "unknown"],
+  "uiKeys": {
+    "space": "download_failure_space",
+    "storage": "download_failure_storage",
+    "server": "download_failure_server",
+    "unknown": "download_failure_unknown"
+  },
+  "legacyExportFixture": {
+    "ERROR_INSUFFICIENT_SPACE": 7101,
+    "ERROR_FILE_ERROR": 7102,
+    "ERROR_DEVICE_NOT_FOUND": 7103,
+    "ERROR_HTTP_DATA_ERROR": 7104,
+    "ERROR_UNHANDLED_HTTP_CODE": 7105
+  },
+  "legacyCases": [[7101, "space"], [7102, "storage"], [7103, "storage"], [7104, "server"], [7105, "server"], [7106, "unknown"], [401, "unknown"], [403, "unknown"], [404, "unknown"], [65, "unknown"], [64, "unknown"]],
+  "legacyContract": "Harmony failedReason/on(fail) use declared Download Error Codes. Deliberately distinct fixture exports prevent assuming Android numbers. Arbitrary BusinessError/HTTP numbers are not this field contract.",
+  "agentExports": {"FSIO": 64, "PROTOCOL": 32},
+  "agentCases": [[64, "storage"], [32, "server"], [255, "unknown"], [0, "unknown"], [16, "unknown"], [48, "unknown"], [80, "unknown"], [96, "unknown"], [112, "unknown"], [128, "unknown"], [144, "unknown"], [65, "unknown"]],
+  "agentContract": "Public Request Faults sinceAPI10;FSIO does not identify disk-full. Native API26 controlled404 observed Progress.state65 and TaskInfo.faults32 independently. Never parse reason text.",
+  "optionalReadBudgetMs": 5000,
+  "oldFormat": "A missing cause retains old failure text and does not rewrite the file on read;new optional cause accepts only four stable string values.",
+  "ordering": "Initial failure is saved before optional lookup;later observation/removal/owner loss or timeout prevents stale enrichment;failed optional detail save rolls back that in-memory detail."
+}

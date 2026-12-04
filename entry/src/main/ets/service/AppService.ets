@@ -22,6 +22,7 @@ import { PosterCache } from './PosterCache';
 import { NetworkPreferences } from './NetworkPreferences';
 import { NetworkPolicy } from '../utils/NetworkOptions';
 import { PersistentDownload } from './PersistentDownload';
+import { DownloadFailureAdapter } from './DownloadFailureAdapter';
 import { OfflineSubtitles } from './OfflineSubtitles';
 import { DownloadSpace } from './DownloadSpace';
 import { DownloadedMedia } from './DownloadedMedia';
@@ -529,6 +530,7 @@ export class AppService {
     task.on('fail', (reason: number) => {
       if (!owned()) { return; }
       record.state = 'failed'; record.failure = text('download_failure_reason', Number.isFinite(reason) ? reason : 0); AppService.tasks.delete(downloadKey(record));
+      record.failureKind = DownloadFailureAdapter.legacy(reason);
       local.saveDownloads(AppService.downloads); AppService.notifyDownloads(); AppService.pumpDownloads();
     });
     return record;
@@ -584,7 +586,7 @@ export class AppService {
         if (client !== AppService.client || !AppService.downloads.includes(record)) { throw new Error('login_required'); }
         if (!info.MediaSources?.some((value: MediaSource) => value.Id === source)) { throw new Error('no_download_source'); }
       } catch (e) {
-        if (client === AppService.client && AppService.downloads.includes(record)) { record.state = 'failed'; record.failure = (e as Error).message; AppService.local?.saveDownloads(AppService.downloads); AppService.notifyDownloads(); }
+        if (client === AppService.client && AppService.downloads.includes(record)) { record.state = 'failed'; record.failure = (e as Error).message; record.failureKind = undefined; AppService.local?.saveDownloads(AppService.downloads); AppService.notifyDownloads(); }
         throw e as Error;
       }
     }
@@ -593,7 +595,8 @@ export class AppService {
     catch (e) {
       // Preserve a retryable record if task creation or a removed source fails.
       if (client === AppService.client && !AppService.downloads.some((r: DownloadRecord) => sameDownload(r, record.id, record.mediaSourceId ?? ''))) {
-        record.state = 'failed'; record.failure = (e as Error).message; AppService.downloads.push(record); AppService.local?.saveDownloads(AppService.downloads); AppService.notifyDownloads();
+        record.state = 'failed'; record.failure = (e as Error).message; record.failureKind = undefined;
+        AppService.downloads.push(record); AppService.local?.saveDownloads(AppService.downloads); AppService.notifyDownloads();
       }
       throw e as Error;
     }
@@ -624,7 +627,7 @@ export class AppService {
         record.taskId = info.downloadId; record.received = info.downloadedBytes; record.total = info.downloadTotalBytes;
         record.progress = info.downloadTotalBytes > 0 ? Math.max(0, Math.min(1, info.downloadedBytes / info.downloadTotalBytes)) : 0;
         if (info.status === request.SESSION_SUCCESSFUL && fs.accessSync(record.path)) { record.state = 'complete'; record.progress = 1; AppService.tasks.delete(downloadKey(record)); }
-        if (info.status === request.SESSION_FAILED) { record.state = 'failed'; record.failure = text('download_failure_reason', info.failedReason); AppService.tasks.delete(downloadKey(record)); }
+        if (info.status === request.SESSION_FAILED) { record.state = 'failed'; record.failure = text('download_failure_reason', info.failedReason); record.failureKind = DownloadFailureAdapter.legacy(info.failedReason); AppService.tasks.delete(downloadKey(record)); }
         local?.saveDownloads(AppService.downloads); AppService.notifyDownloads();
       } catch (e) { /* The event stream remains authoritative when a query is unavailable. */ }
     }
@@ -666,6 +669,7 @@ export class AppService {
           if (client !== AppService.client || local !== AppService.local) { return; }
           if ((e as Error).message === 'download_exists') { local?.saveDownloads(AppService.downloads); AppService.notifyDownloads(); continue; }
           record.state = 'failed'; record.failure = (e as Error).message;
+          record.failureKind = undefined;
           if (!AppService.downloads.some((r: DownloadRecord) => sameDownload(r, record.id, record.mediaSourceId ?? ''))) { AppService.downloads.push(record); }
           local?.saveDownloads(AppService.downloads); AppService.notifyDownloads();
         }

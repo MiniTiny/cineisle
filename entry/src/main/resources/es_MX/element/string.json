@@ -2515,6 +2515,22 @@
     {
       "name": "download_choice_save_failed",
       "value": "Se creó la tarea de descarga, pero no se pudo guardar la última elección de versión."
+    },
+    {
+      "name": "download_failure_space",
+      "value": "Falló la descarga: no hay suficiente espacio de almacenamiento. Libera espacio y vuelve a intentarlo."
+    },
+    {
+      "name": "download_failure_storage",
+      "value": "Falló la descarga: no se pudo acceder al almacenamiento o al archivo. Verifica el almacenamiento y vuelve a intentarlo."
+    },
+    {
+      "name": "download_failure_server",
+      "value": "Falló la descarga: el servidor no pudo proporcionar este video. Verifica el acceso y vuelve a intentarlo."
+    },
+    {
+      "name": "download_failure_unknown",
+      "value": "Falló la descarga. Verifica la red y el almacenamiento y vuelve a intentarlo."
     }
   ]
 }

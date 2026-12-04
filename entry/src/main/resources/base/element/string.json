@@ -2515,6 +2515,22 @@
     {
       "name": "download_choice_save_failed",
       "value": "下载任务已创建，但未能保存上次版本选择。"
+    },
+    {
+      "name": "download_failure_space",
+      "value": "下载失败：存储空间不足，清理空间后重试。"
+    },
+    {
+      "name": "download_failure_storage",
+      "value": "下载失败：无法访问存储或文件，请检查存储后重试。"
+    },
+    {
+      "name": "download_failure_server",
+      "value": "下载失败：服务器无法提供该视频，请检查访问权限后重试。"
+    },
+    {
+      "name": "download_failure_unknown",
+      "value": "下载失败，请检查网络和存储后重试。"
     }
   ]
 }

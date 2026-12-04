@@ -1,6 +1,7 @@
 import { AppRoutes } from '../utils/Navigation';
 import { UiPalette } from '../utils/UiPalette';
 import { downloadVersion } from '../utils/DownloadIdentity';
+import { downloadFailureText } from '../utils/DownloadFailureText';
 import { DownloadCategory, DownloadRow, downloadRows } from '../utils/DownloadOverview';
 import { showBrandDialog } from '../components/CompactDialog';
 import { BrandState } from '../components/BrandState';
@@ -75,7 +76,7 @@ struct Downloads {
   private visibleRows(): DownloadRow[] { return downloadRows(this.records, this.category); }
   private rowKey(row: DownloadRow): string {
     return JSON.stringify([String(this.recordsRevision), row.key, ...row.records.map((record: DownloadRecord) => JSON.stringify([
-      record.path, record.state, String(record.progress), record.failure ?? '', record.subtitleState ?? '',
+      record.path, record.state, String(record.progress), record.failure ?? '', record.failureKind ?? '', record.subtitleState ?? '',
       record.item.Name, downloadVersion(record), String(record.expectedSize)
     ]))]);
   }
@@ -135,7 +136,8 @@ struct Downloads {
       Text(downloadVersion(record) || $r('app.string.download_legacy_version')).fontColor(this.palette.muted).fontSize(13).width('100%')
       if (record.expectedSize === undefined) { Text($r('app.string.download_size_unknown')).fontColor(this.palette.warm).fontSize(12).width('100%') }
       Text(record.state === 'queued' ? $r('app.string.download_queued') : record.state === 'complete' ? $r('app.string.download_complete') : record.state === 'downloading' ?
-        text('download_progress', Math.floor(record.progress * 100)) : record.failure || $r('app.string.download_interrupted')).fontColor(this.palette.muted).width('100%')
+        text('download_progress', Math.floor(record.progress * 100)) : record.state === 'failed' && record.failureKind ?
+          downloadFailureText(record.failureKind) : record.failure || $r('app.string.download_interrupted')).fontColor(this.palette.muted).width('100%')
       if (record.state === 'downloading') { Progress({ value: record.progress * 100, total: 100 }).color(this.palette.accent).width('100%') }
       Column({ space: 8 }) {
         if (record.state === 'complete') {

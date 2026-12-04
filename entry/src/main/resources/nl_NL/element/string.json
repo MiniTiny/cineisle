@@ -2515,6 +2515,22 @@
     {
       "name": "download_choice_save_failed",
       "value": "De downloadtaak is gemaakt, maar de laatste versiekeuze kon niet worden opgeslagen."
+    },
+    {
+      "name": "download_failure_space",
+      "value": "Download mislukt: onvoldoende opslagruimte. Maak ruimte vrij en probeer het opnieuw."
+    },
+    {
+      "name": "download_failure_storage",
+      "value": "Download mislukt: de opslag of het bestand is niet toegankelijk. Controleer de opslag en probeer het opnieuw."
+    },
+    {
+      "name": "download_failure_server",
+      "value": "Download mislukt: de server kon deze video niet leveren. Controleer de toegang en probeer het opnieuw."
+    },
+    {
+      "name": "download_failure_unknown",
+      "value": "Download mislukt. Controleer het netwerk en de opslag en probeer het opnieuw."
     }
   ]
 }

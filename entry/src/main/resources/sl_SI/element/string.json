@@ -2515,6 +2515,22 @@
     {
       "name": "download_choice_save_failed",
       "value": "Opravilo prenosa je bilo ustvarjeno, vendar zadnje izbire različice ni bilo mogoče shraniti."
+    },
+    {
+      "name": "download_failure_space",
+      "value": "Prenos ni uspel: premalo prostora za shranjevanje. Sprostite prostor in poskusite znova."
+    },
+    {
+      "name": "download_failure_storage",
+      "value": "Prenos ni uspel: dostop do pomnilnika ali datoteke ni mogoč. Preverite pomnilnik in poskusite znova."
+    },
+    {
+      "name": "download_failure_server",
+      "value": "Prenos ni uspel: strežnik ni mogel zagotoviti tega videa. Preverite dostop in poskusite znova."
+    },
+    {
+      "name": "download_failure_unknown",
+      "value": "Prenos ni uspel. Preverite omrežje in pomnilnik ter poskusite znova."
     }
   ]
 }
