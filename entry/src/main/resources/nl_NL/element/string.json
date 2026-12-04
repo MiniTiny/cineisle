@@ -2539,6 +2539,14 @@
     {
       "name": "download_paused",
       "value": "Download gepauzeerd"
+    },
+    {
+      "name": "player_system_volume",
+      "value": "Systeemvolume voor media"
+    },
+    {
+      "name": "player_system_volume_hint",
+      "value": "Wijzigt het mediavolume van het apparaat. De instelling blijft behouden nadat je de speler verlaat."
     }
   ]
 }

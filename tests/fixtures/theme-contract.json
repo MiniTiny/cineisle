@@ -22896,6 +22896,10 @@
           "colors": {}
         },
         {
+          "type": "If",
+          "colors": {}
+        },
+        {
           "type": "Column",
           "colors": {
             "backgroundColor": "app.color.brand_background"
@@ -23118,6 +23122,10 @@
           "colors": {
             "fontColor": "#F2F3FA"
           }
+        },
+        {
+          "type": "If",
+          "colors": {}
         },
         {
           "type": "If",
@@ -23162,6 +23170,10 @@
           "colors": {}
         },
         {
+          "type": "If",
+          "colors": {}
+        },
+        {
           "type": "Column",
           "colors": {
             "backgroundColor": "app.color.brand_background"
@@ -23406,6 +23418,10 @@
           "colors": {}
         },
         {
+          "type": "If",
+          "colors": {}
+        },
+        {
           "type": "Text",
           "colors": {
             "fontColor": "app.color.brand_muted"
@@ -23421,6 +23437,10 @@
       "tree": [
         {
           "type": "Column",
+          "colors": {}
+        },
+        {
+          "type": "If",
           "colors": {}
         },
         {
@@ -23797,6 +23817,10 @@
           "colors": {}
         },
         {
+          "type": "If",
+          "colors": {}
+        },
+        {
           "type": "Text",
           "colors": {
             "fontColor": "#CDB3BD"
@@ -23812,6 +23836,10 @@
       "tree": [
         {
           "type": "Column",
+          "colors": {}
+        },
+        {
+          "type": "If",
           "colors": {}
         },
         {
@@ -24188,6 +24216,10 @@
           "colors": {}
         },
         {
+          "type": "If",
+          "colors": {}
+        },
+        {
           "type": "Text",
           "colors": {
             "fontColor": "#CDB3BD"
@@ -24203,6 +24235,10 @@
       "tree": [
         {
           "type": "Column",
+          "colors": {}
+        },
+        {
+          "type": "If",
           "colors": {}
         },
         {
@@ -24432,6 +24468,10 @@
           "colors": {
             "fontColor": "#F2F3FA"
           }
+        },
+        {
+          "type": "If",
+          "colors": {}
         },
         {
           "type": "If",
@@ -24476,6 +24516,10 @@
           "colors": {}
         },
         {
+          "type": "If",
+          "colors": {}
+        },
+        {
           "type": "Column",
           "colors": {
             "backgroundColor": "#000000"
@@ -24720,6 +24764,10 @@
           "colors": {}
         },
         {
+          "type": "If",
+          "colors": {}
+        },
+        {
           "type": "Text",
           "colors": {
             "fontColor": "app.color.brand_muted"
@@ -24735,6 +24783,10 @@
       "tree": [
         {
           "type": "Column",
+          "colors": {}
+        },
+        {
+          "type": "If",
           "colors": {}
         },
         {
@@ -25111,6 +25163,10 @@
           "colors": {}
         },
         {
+          "type": "If",
+          "colors": {}
+        },
+        {
           "type": "Text",
           "colors": {
             "fontColor": "#CDB3BD"
@@ -25126,6 +25182,10 @@
       "tree": [
         {
           "type": "Column",
+          "colors": {}
+        },
+        {
+          "type": "If",
           "colors": {}
         },
         {
@@ -25480,6 +25540,10 @@
           "colors": {
             "fontColor": "#F2F3FA"
           }
+        },
+        {
+          "type": "If",
+          "colors": {}
         },
         {
           "type": "If",

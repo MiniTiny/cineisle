@@ -2539,6 +2539,14 @@
     {
       "name": "download_paused",
       "value": "Descărcare în pauză"
+    },
+    {
+      "name": "player_system_volume",
+      "value": "Volumul media al sistemului"
+    },
+    {
+      "name": "player_system_volume_hint",
+      "value": "Modifică volumul media al dispozitivului. Setarea se păstrează după ieșirea din player."
     }
   ]
 }

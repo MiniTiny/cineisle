@@ -2539,6 +2539,14 @@
     {
       "name": "download_paused",
       "value": "Prenos je začasno ustavljen"
+    },
+    {
+      "name": "player_system_volume",
+      "value": "Sistemska glasnost predstavnosti"
+    },
+    {
+      "name": "player_system_volume_hint",
+      "value": "Spreminja glasnost predstavnosti v napravi. Nastavitev se ohrani po izhodu iz predvajalnika."
     }
   ]
 }

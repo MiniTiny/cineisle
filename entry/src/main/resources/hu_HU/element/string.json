@@ -2539,6 +2539,14 @@
     {
       "name": "download_paused",
       "value": "A letöltés szünetel"
+    },
+    {
+      "name": "player_system_volume",
+      "value": "Rendszer médiahangereje"
+    },
+    {
+      "name": "player_system_volume_hint",
+      "value": "A készülék médiahangerejét állítja. A beállítás a lejátszó elhagyása után is megmarad."
     }
   ]
 }

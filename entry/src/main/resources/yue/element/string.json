@@ -2539,6 +2539,14 @@
     {
       "name": "download_paused",
       "value": "Download paused"
+    },
+    {
+      "name": "player_system_volume",
+      "value": "System media volume"
+    },
+    {
+      "name": "player_system_volume_hint",
+      "value": "Changes the device’s media volume. The setting remains after leaving playback."
     }
   ]
 }

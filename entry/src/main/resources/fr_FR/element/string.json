@@ -2539,6 +2539,14 @@
     {
       "name": "download_paused",
       "value": "Téléchargement en pause"
+    },
+    {
+      "name": "player_system_volume",
+      "value": "Volume multimédia du système"
+    },
+    {
+      "name": "player_system_volume_hint",
+      "value": "Modifie le volume multimédia de l’appareil. Le réglage est conservé après avoir quitté le lecteur."
     }
   ]
 }

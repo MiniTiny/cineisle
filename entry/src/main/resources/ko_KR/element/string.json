@@ -2539,6 +2539,14 @@
     {
       "name": "download_paused",
       "value": "다운로드 일시 중지됨"
+    },
+    {
+      "name": "player_system_volume",
+      "value": "시스템 미디어 음량"
+    },
+    {
+      "name": "player_system_volume_hint",
+      "value": "기기의 미디어 음량을 조절합니다. 플레이어를 나간 후에도 설정이 유지됩니다."
     }
   ]
 }

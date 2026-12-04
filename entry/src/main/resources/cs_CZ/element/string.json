@@ -2539,6 +2539,14 @@
     {
       "name": "download_paused",
       "value": "Stahování pozastaveno"
+    },
+    {
+      "name": "player_system_volume",
+      "value": "Systémová hlasitost médií"
+    },
+    {
+      "name": "player_system_volume_hint",
+      "value": "Mění hlasitost médií zařízení. Nastavení zůstane zachováno po opuštění přehrávače."
     }
   ]
 }

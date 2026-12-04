@@ -2539,6 +2539,14 @@
     {
       "name": "download_paused",
       "value": "Đã tạm dừng tải xuống"
+    },
+    {
+      "name": "player_system_volume",
+      "value": "Âm lượng đa phương tiện của hệ thống"
+    },
+    {
+      "name": "player_system_volume_hint",
+      "value": "Điều chỉnh âm lượng đa phương tiện của thiết bị. Thiết lập được giữ khi rời trình phát."
     }
   ]
 }

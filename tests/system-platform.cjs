@@ -1,6 +1,6 @@
 // Explicit platform fixtures shared by playback tests. No native window/session claim.
 const assert = require('node:assert/strict');
-const state = { sessions: [], windows: [], nodes: [], calls: [], capabilities: {}, enabled: true,
+const state = { sessions: [], windows: [], nodes: [], calls: [], capabilities: { 'SystemCapability.Multimedia.Audio.Volume': false }, enabled: true,
   context: { abilityInfo: { bundleName: 'com.cineisle.app', name: 'EntryAbility' } } };
 class Session {
   constructor() { this.handlers = {}; this.metadata = []; this.states = []; this.destroyed = 0; this.activations = 0; }
@@ -39,6 +39,7 @@ class Window {
   async stopPiP() { if (state.failStopPiP) throw new Error('stop PiP failed'); this.stopped++; this.config.customUIController?.aboutToDisappear(); await this.emit('stateChange', 4); }
 }
 state.install = platform => {
+  platform.set('@ohos.multimedia.avVolumePanel', { AVVolumePanel: class {} });
   platform.set('@ohos.arkui.node', { NodeController: class {}, BuilderNode });
   platform.set('@ohos.arkui.UIContext', {});
   platform.set('@ohos.multimedia.audio', { StreamUsage: { STREAM_USAGE_MOVIE: 10 },
@@ -66,5 +67,6 @@ state.reset = () => {
   state.nodes.length = 0;
   state.sessions.length = 0; state.windows.length = 0; state.calls.length = 0; state.taskActive = false;
   state.enabled = true; for (const key of Object.keys(state.capabilities)) delete state.capabilities[key];
+  state.capabilities['SystemCapability.Multimedia.Audio.Volume'] = false;
 };
 module.exports = state;
