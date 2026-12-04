@@ -81,6 +81,9 @@ const { PlaybackController } = load('service/PlaybackController.ets');
 const { AppService } = load('service/AppService.ets');
 const { JellyfinClient } = load('service/JellyfinClient.ets');
 const { Player } = load('pages/Player.ets');
+// Lower page-method fixtures have an explicit 1px/vp UIContext. Individual
+// geometry tests can supply fixtureDensity; device conversion is tested natively.
+Player.prototype.getUIContext = function () { return { vp2px: value => value * (this.fixtureDensity ?? 1) }; };
 const episode = (id, season, number, extra = {}) => ({ Id: id, Name: id, Type: 'Episode', SeriesId: 'show', SeasonId: 'season-' + season, ParentIndexNumber: season, IndexNumber: number, ...extra });
 const response = value => ({ responseCode: 200, result: typeof value === 'string' ? value : JSON.stringify(value) });
 const srt = '\uFEFF1\r\n00:00:01,000 --> 00:00:03,000\r\n<b>你好</b> &amp; hello\r\n\r\n2\r\n00:00:04,000 --> 00:00:05,000\r\nSecond\r\n';

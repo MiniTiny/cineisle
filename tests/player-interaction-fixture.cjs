@@ -18,7 +18,7 @@ const f = { assert, h, AppLock, trace: () => trace,
     n.seek = (...args) => trace.call('native-seek', () => { nativeFailure('seek'); return seek.apply(n, args); });
     n.setSpeed = (...args) => trace.call('native-speed', () => { nativeFailure('speed'); return speed.apply(n, args); });
     r.c.seek = value => { attempts.push(value); return trace.call('controller-seek', () => controllerSeek(value)); };
-    const overrides = { alive: true, visible: true, locked: false, state: 'playing', busy: false, settingsBusy: false, controlsLocked: false, pipActive: false, duration: 120000, surfaceWidth: options.width ?? 400, surfaceHeight: 300, playbackPosition: options.anchor ?? 10000, speed: options.speed ?? 1, trickplayEnabled: false, route, controller: r.c, appLock: AppLock };
+    const overrides = { alive: true, visible: true, locked: false, state: 'playing', busy: false, settingsBusy: false, controlsLocked: false, pipActive: false, duration: 120000, surfaceWidth: options.width ?? 400, surfaceHeight: 300, deviceDensity: options.density ?? 1, fixtureDensity: options.density ?? 1, playbackPosition: options.anchor ?? 10000, speed: options.speed ?? 1, trickplayEnabled: false, route, controller: r.c, appLock: AppLock };
     let p, form;
     if (layer === 'sdk') { const ui = trace.call('ui-compile', () => require('./brand-forms.test.cjs')); form = ui.render('Player', overrides); p = form.view; }
     else { p = Object.assign(new h.Player(), overrides, { ownerClient: h.AppService.client }); }
@@ -27,9 +27,9 @@ const f = { assert, h, AppLock, trace: () => trace,
     const slider = form && require('./brand-forms.test.cjs').flat(form.roots).find(node => node.type === 'Slider' && node.attrs.accessibilityText?.[0] === 'app.string.player_seek');
     const event = (dx, dy = 0) => ({ offsetX: dx, offsetY: dy, fingerList: [{ localX: 100 + dx, localY: 100 + dy }] });
     return { p, r, n, attempts, form, gesture, slider,
-      beginPan() { if (form) gesture('PanGesture').callbacks.onActionStart(event(0)); else p.beginSeek(100, 100); },
-      preview(dx) { if (form) gesture('PanGesture').callbacks.onActionUpdate(event(dx)); else p.previewSeek(dx); },
-      endPan() { if (form) gesture('PanGesture').callbacks.onActionEnd(); else p.endSeek(); },
+      beginPan() { if (form) gesture('PanGesture').callbacks.onActionStart(event(0)); else p.beginPan(100, 100); },
+      preview(dx, dy = 0) { if (form) gesture('PanGesture').callbacks.onActionUpdate(event(dx, dy)); else p.updatePan(dx, dy); },
+      endPan() { if (form) gesture('PanGesture').callbacks.onActionEnd(); else p.endPan(); },
       hold() { if (form) gesture('LongPressGesture').callbacks.onAction(event(0)); else p.holdSpeed(100, 100); },
       cancelHold() { if (form) gesture('LongPressGesture').callbacks.onActionCancel(); else p.cancelGesture(); },
       sliderChange(value, mode) { if (form) slider.attrs.onChange[0](value, mode); else p.sliderSeek(value, mode); },
