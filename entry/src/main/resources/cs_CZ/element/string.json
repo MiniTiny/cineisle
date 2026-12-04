@@ -2531,6 +2531,14 @@
     {
       "name": "download_failure_unknown",
       "value": "Stahování selhalo. Zkontrolujte síť a úložiště a zkuste to znovu."
+    },
+    {
+      "name": "download_waiting",
+      "value": "Čeká se na stahování"
+    },
+    {
+      "name": "download_paused",
+      "value": "Stahování pozastaveno"
     }
   ]
 }

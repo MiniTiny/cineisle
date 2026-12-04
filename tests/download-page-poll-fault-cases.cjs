@@ -2,33 +2,33 @@ module.exports = {
   "recipes": [
     {
       "id": "interval-1",
-      "file": "entry/src/main/ets/pages/Downloads.ets",
-      "old": "pagePollIntervalMs: number = 1000",
-      "replacement": "pagePollIntervalMs: number = 999",
+      "file": "entry/src/main/ets/utils/DownloadRefresh.ts",
+      "old": "downloadRefreshIntervalMs: number = 1000",
+      "replacement": "downloadRefreshIntervalMs: number = 999",
       "name": "sdk legacy first interval 999 1000 1001",
       "suite": "download-page-poll-contract.test.cjs"
     },
     {
       "id": "interval1",
-      "file": "entry/src/main/ets/pages/Downloads.ets",
-      "old": "pagePollIntervalMs: number = 1000",
-      "replacement": "pagePollIntervalMs: number = 1001",
+      "file": "entry/src/main/ets/utils/DownloadRefresh.ts",
+      "old": "downloadRefreshIntervalMs: number = 1000",
+      "replacement": "downloadRefreshIntervalMs: number = 1001",
       "name": "sdk legacy first interval 999 1000 1001",
       "suite": "download-page-poll-contract.test.cjs"
     },
     {
       "id": "interval-consumer",
       "file": "entry/src/main/ets/pages/Downloads.ets",
-      "old": "}, pagePollIntervalMs);",
-      "replacement": "}, pagePollIntervalMs + 1);",
+      "old": "}, downloadRefreshIntervalMs);",
+      "replacement": "}, downloadRefreshIntervalMs + 1);",
       "name": "sdk legacy first interval 999 1000 1001",
       "suite": "download-page-poll-contract.test.cjs"
     },
     {
       "id": "poll-callback-remove",
       "file": "entry/src/main/ets/pages/Downloads.ets",
-      "old": "setInterval(() => { AppService.pollDownloads(); }, pagePollIntervalMs)",
-      "replacement": "setInterval(() => {}, pagePollIntervalMs)",
+      "old": "setInterval(() => { AppService.pollDownloads(); }, downloadRefreshIntervalMs)",
+      "replacement": "setInterval(() => {}, downloadRefreshIntervalMs)",
       "name": "sdk legacy first interval 999 1000 1001",
       "suite": "download-page-poll-contract.test.cjs"
     },

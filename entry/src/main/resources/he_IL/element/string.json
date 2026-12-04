@@ -2531,6 +2531,14 @@
     {
       "name": "download_failure_unknown",
       "value": "ההורדה נכשלה. יש לבדוק את הרשת ואת האחסון ולנסות שוב."
+    },
+    {
+      "name": "download_waiting",
+      "value": "ממתין להורדה"
+    },
+    {
+      "name": "download_paused",
+      "value": "ההורדה מושהית"
     }
   ]
 }

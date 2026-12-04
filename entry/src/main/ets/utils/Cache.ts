@@ -1,5 +1,6 @@
 import { validSubtitleFormat } from './SubtitleFormat';
 import { validDownloadFailureKind } from './DownloadFailure';
+import { validDownloadActivity } from './DownloadActivity';
 import { DownloadMetadataLimits, downloadStem } from './DownloadIdentity';
 import { ActorSummary, DownloadRecord, DownloadSubtitle, LibrarySnapshot, MediaItem, MediaLink, MediaSource, MediaStream, Person } from '../model/Models';
 
@@ -103,6 +104,7 @@ export function validDownloads(records: DownloadRecord[], directory: string): bo
     if (record.agentId !== undefined && (typeof record.agentId !== 'string' || !/^[0-9]+$/.test(record.agentId))) { return false; }
     if (record.failure !== undefined && typeof record.failure !== 'string') { return false; }
     if (record.failureKind !== undefined && !validDownloadFailureKind(record.failureKind)) { return false; }
+    if (record.activity !== undefined && !validDownloadActivity(record.activity)) { return false; }
     if (record.subtitleState !== undefined && !['pending', 'ready', 'failed'].includes(record.subtitleState)) { return false; }
     if (record.subtitles !== undefined) {
       if (!Array.isArray(record.subtitles)) { return false; }

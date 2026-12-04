@@ -2531,6 +2531,14 @@
     {
       "name": "download_failure_unknown",
       "value": "Pobieranie nie powiodło się. Sprawdź sieć i pamięć, a następnie spróbuj ponownie."
+    },
+    {
+      "name": "download_waiting",
+      "value": "Oczekiwanie na pobieranie"
+    },
+    {
+      "name": "download_paused",
+      "value": "Pobieranie wstrzymane"
     }
   ]
 }

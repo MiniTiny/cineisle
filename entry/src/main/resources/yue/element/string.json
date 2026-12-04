@@ -2531,6 +2531,14 @@
     {
       "name": "download_failure_unknown",
       "value": "Download failed. Check the network and storage, then retry."
+    },
+    {
+      "name": "download_waiting",
+      "value": "Waiting to download"
+    },
+    {
+      "name": "download_paused",
+      "value": "Download paused"
     }
   ]
 }

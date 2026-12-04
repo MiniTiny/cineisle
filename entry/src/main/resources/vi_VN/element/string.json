@@ -2531,6 +2531,14 @@
     {
       "name": "download_failure_unknown",
       "value": "Tải xuống thất bại. Hãy kiểm tra mạng và bộ nhớ rồi thử lại."
+    },
+    {
+      "name": "download_waiting",
+      "value": "Đang chờ tải xuống"
+    },
+    {
+      "name": "download_paused",
+      "value": "Đã tạm dừng tải xuống"
     }
   ]
 }

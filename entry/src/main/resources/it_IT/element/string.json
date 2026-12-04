@@ -2531,6 +2531,14 @@
     {
       "name": "download_failure_unknown",
       "value": "Download non riuscito. Controlla la rete e la memoria, quindi riprova."
+    },
+    {
+      "name": "download_waiting",
+      "value": "In attesa del download"
+    },
+    {
+      "name": "download_paused",
+      "value": "Download in pausa"
     }
   ]
 }

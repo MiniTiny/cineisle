@@ -2531,6 +2531,14 @@
     {
       "name": "download_failure_unknown",
       "value": "Descărcarea a eșuat. Verificați rețeaua și stocarea, apoi încercați din nou."
+    },
+    {
+      "name": "download_waiting",
+      "value": "Se așteaptă descărcarea"
+    },
+    {
+      "name": "download_paused",
+      "value": "Descărcare în pauză"
     }
   ]
 }

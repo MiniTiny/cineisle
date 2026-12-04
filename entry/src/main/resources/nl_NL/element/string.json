@@ -2531,6 +2531,14 @@
     {
       "name": "download_failure_unknown",
       "value": "Download mislukt. Controleer het netwerk en de opslag en probeer het opnieuw."
+    },
+    {
+      "name": "download_waiting",
+      "value": "Wachten op downloaden"
+    },
+    {
+      "name": "download_paused",
+      "value": "Download gepauzeerd"
     }
   ]
 }

@@ -35,6 +35,7 @@ platform.set('@ohos.request', { downloadFile: async (context, options) => {
 } });
 platform.set('@ohos.file.fileuri', { getUriFromPath: p => 'file://' + p });
 platform.set('@ohos.resourceManager', {});
+platform.set('@ohos.deviceInfo', { sdkApiVersion: 12 });
 require('./preferences-platform.cjs').install(platform, directory);
 platform.set('@ohos.util', { generateRandomUUID: () => require('node:crypto').randomUUID(),
   TextEncoder: class { encodeInto(s) { return new TextEncoder().encode(s); } },

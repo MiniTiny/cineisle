@@ -2531,6 +2531,14 @@
     {
       "name": "download_failure_unknown",
       "value": "A letöltés sikertelen. Ellenőrizze a hálózatot és a tárolót, majd próbálja újra."
+    },
+    {
+      "name": "download_waiting",
+      "value": "Várakozás letöltésre"
+    },
+    {
+      "name": "download_paused",
+      "value": "A letöltés szünetel"
     }
   ]
 }

@@ -3,6 +3,8 @@ import { AppRoutes } from '../utils/Navigation';
 import { UiPalette } from '../utils/UiPalette';
 import { downloadVersion } from '../utils/DownloadIdentity';
 import { downloadFailureText } from '../utils/DownloadFailureText';
+import { downloadActivityText } from '../utils/DownloadActivityText';
+import { downloadRefreshIntervalMs } from '../utils/DownloadRefresh';
 import { chooseDownloadSource, needsDownloadVersionChoice } from '../utils/DownloadSource';
 import { showBrandDialog } from '../components/CompactDialog';
 import { DownloadVersionChoice, showDownloadVersionDialog } from '../components/DownloadVersionDialog';
@@ -61,14 +63,18 @@ struct Detail {
   private pageClient: JellyfinClient | undefined = undefined;
   private downloadPath: string = '';
   private downloadChanged: () => void = () => this.updateDownload();
+  private downloadRefreshVisible: boolean = false;
+  private downloadTimer: number = -1;
+  private downloadTimerVersion: number = 0;
 
   onPageShow(): void {
     this.visible = true;
     if (this.pageClient && this.pageClient !== AppService.client) { this.clearPage(); router.back(); return; }
+    this.downloadRefreshVisible = true;
     this.updateDownload(); AppService.subscribeDownloads(this.downloadChanged);
     if (this.loaded && !this.busy && !this.deleted) { this.refresh(); }
   }
-  onPageHide(): void { this.visible = false; this.generation++; this.busy = false; AppService.unsubscribeDownloads(this.downloadChanged); }
+  onPageHide(): void { this.visible = false; this.downloadRefreshVisible = false; this.stopDownloadRefresh(); this.generation++; this.busy = false; AppService.unsubscribeDownloads(this.downloadChanged); }
   aboutToDisappear(): void { this.onPageHide(); }
 
   async aboutToAppear(): Promise<void> {
@@ -83,6 +89,7 @@ struct Detail {
     await this.refresh();
   }
   private clearPage(): void {
+    this.downloadRefreshVisible = false; this.stopDownloadRefresh();
     this.generation++; this.loaded = false; this.busy = false;
     this.item = { Id: '', Name: '', Type: '' }; this.children = []; this.nextUp = undefined; this.downloadState = ''; this.preferredDownloadName = ''; this.useDownloadDefaults = true; this.downloadChoiceId = ''; this.downloadSources = undefined; this.sourceId = ''; this.offlinePath = ''; this.downloadPath = '';
   }
@@ -139,14 +146,29 @@ struct Detail {
       records.find((record: DownloadRecord) => !record.mediaSourceId) ?? (!this.item.MediaSources?.length ? records[0] : undefined) : undefined);
   }
   private updateDownload(): void {
-    if (this.pageClient !== AppService.client) { this.downloadState = ''; this.preferredDownloadName = ''; return; }
+    if (this.pageClient !== AppService.client) { this.stopDownloadRefresh(); this.downloadState = ''; this.preferredDownloadName = ''; return; }
     const preference = AppService.experience?.snapshot();
     this.preferredDownloadName = preference?.sourcePreference ?? '';
     this.useDownloadDefaults = preference?.rememberDownloadSource ?? true;
     const record = this.downloadRecord();
+    this.updateDownloadRefresh(record);
     this.downloadState = !record ? '' : record.state === 'complete' ? text('download_complete') :
-      record.state === 'downloading' ? text('download_progress', Math.floor(record.progress * 100)) :
+      record.state === 'downloading' ? downloadActivityText(record.activity, record.progress) :
       record.state === 'failed' && record.failureKind ? downloadFailureText(record.failureKind) : text('download_interrupted');
+  }
+  private stopDownloadRefresh(): void {
+    this.downloadTimerVersion++;
+    if (this.downloadTimer >= 0) { clearInterval(this.downloadTimer); this.downloadTimer = -1; }
+  }
+  private updateDownloadRefresh(record: DownloadRecord | undefined): void {
+    if (!this.downloadRefreshVisible || !this.visible || record?.state !== 'downloading') { this.stopDownloadRefresh(); return; }
+    if (this.downloadTimer >= 0) { return; }
+    const version = ++this.downloadTimerVersion;
+    this.downloadTimer = setInterval(() => {
+      if (version !== this.downloadTimerVersion || !this.visible || !this.downloadRefreshVisible || this.locked ||
+        !AppLock.permit() || this.pageClient !== AppService.client || this.downloadRecord()?.state !== 'downloading') { return; }
+      AppService.pollDownloads();
+    }, downloadRefreshIntervalMs);
   }
   private downloadSource(): MediaSource | undefined {
     return chooseDownloadSource(this.downloadSources ?? this.item.MediaSources, this.sourceId || this.downloadChoiceId, this.preferredDownloadName);
