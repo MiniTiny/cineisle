@@ -1,0 +1,87 @@
+// Actual service serialization and isolated store; platform/transport alone are fixtures.
+const f = require('./download-contract-fixture.cjs');
+const { A, h, item, backend, settle, assert, observe } = f;
+const tests = [], test = (name, action) => tests.push({ name, action });
+const episode = id => item(id, { Type: 'Episode', SeriesId: 'series', ParentIndexNumber: 1, IndexNumber: Number(id.slice(1)) + 1 });
+const active = () => A.downloads.filter(r => r.state === 'downloading');
+const queued = () => A.downloads.filter(r => r.state === 'queued');
+const info = () => ({ MediaSources: [{ Id: 'a', Name: 'A', Container: 'mp4', Size: 100 }, { Id: 'b', Name: 'B', Container: 'mp4', Size: 100 }] });
+async function pending(agent, hooks = {}, count = 5) {
+  const metadata = h.deferred(); let entered = false;
+  const b = backend(agent, { ...hooks, detail: id => id === 'e4' ? (entered = true, metadata.promise) : episode(id) });
+  assert.deepEqual(await A.batchDownload(Array.from({ length: count }, (_, n) => episode('e' + n)), 'b'), []);
+  await b.emit(b.made[0], agent ? 'completed' : 'complete', 100);
+  assert.equal(entered, true); assert.equal(active().length, 3); assert.equal(b.made.length, 4);
+  return { ...b, metadata, waiting: queued()[0] };
+}
+for (const agent of [true, false]) {
+  const label = agent ? 'persistent' : 'legacy';
+  test(label + ' queued promotion uses the free slot when no direct admission overlaps', async check => {
+    const b = await pending(agent, { playbackInfo: info }); b.metadata.resolve(episode('e4')); await settle();
+    check(() => { assert.equal(active().length, 4); assert.equal(queued().length, 0); assert.equal(b.made.length, 5); assert.equal(active().find(r => r.id === 'e4').mediaSourceId, 'b'); });
+  });
+  test(label + ' direct fourth during metadata wait keeps queued item intact until next completion', async check => {
+    const b = await pending(agent, { playbackInfo: info }); const network = { ...b.waiting.network };
+    await A.download(item('direct'), 'a');
+    A.experience.update(next => { next.downloadMobile = true; next.downloadRoaming = true; next.sourcePreference = 'A'; });
+    b.metadata.resolve(episode('e4')); await settle();
+    const delayed = { active: active().length, made: b.made.length, waiting: queued()[0], disk: b.local.downloads().find(r => r.id === 'e4'), pumping: A.pumping };
+    await b.emit(b.made[1], agent ? 'completed' : 'complete', 100);
+    const admitted = active().find(r => r.id === 'e4');
+    check(() => {
+      assert.equal(delayed.active, 4); assert.equal(delayed.made, 5); assert.equal(delayed.waiting, b.waiting); assert.equal(delayed.disk.state, 'queued'); assert.equal(delayed.pumping, false);
+      assert.equal(active().length, 4); assert.equal(queued().length, 0); assert.equal(b.made.length, 6);
+      assert.equal(admitted.mediaSourceId, 'b'); assert.deepEqual(admitted.network, network);
+      assert.ok(b.made[5].options.url.endsWith('/e4/b'));
+      if (agent) assert.equal(b.made[5].options.network, 41);
+      else { assert.equal(b.made[5].options.enableMetered, false); assert.equal(b.made[5].options.enableRoaming, false); }
+      assert.equal(b.local.downloads().filter(r => r.state === 'downloading').length, 4);
+    });
+  });
+  test(label + ' queued item waits for direct admission lock before checking capacity', async check => {
+    const playback = h.deferred(); let directEntered = false;
+    const b = await pending(agent, { playbackInfo: id => id === 'direct' ? (directEntered = true, playback.promise) : info() });
+    const direct = A.download(item('direct'), 'a'); await settle();
+    b.metadata.resolve(episode('e4')); await settle();
+    const during = { directEntered, waiting: queued()[0], disk: b.local.downloads().find(r => r.id === 'e4'), made: b.made.length };
+    playback.resolve(info()); await direct; await settle();
+    check(() => { assert.equal(during.directEntered, true); assert.equal(during.waiting, b.waiting); assert.equal(during.disk.state, 'queued'); assert.equal(during.made, 4); assert.equal(active().length, 4); assert.equal(queued()[0], b.waiting); assert.equal(b.made.length, 5); });
+  });
+  test(label + ' failed direct admission releases the slot for the queued item', async check => {
+    const playback = h.deferred();
+    const b = await pending(agent, { playbackInfo: id => id === 'direct' ? playback.promise : info() });
+    const direct = observe(A.download(item('direct'), 'a')); await settle(); b.metadata.resolve(episode('e4')); await settle();
+    playback.reject(Error('direct_metadata_failed')); const result = await direct; await settle();
+    check(() => { assert.equal(result.error?.message, 'direct_metadata_failed'); assert.equal(active().length, 4); assert.equal(queued().length, 0); assert.equal(b.made.length, 5); assert.ok(active().some(r => r.id === 'e4')); });
+  });
+  for (const change of ['remove', 'state']) test(label + ' queued ' + change + ' while admission lock waits is rechecked before creating a task', async check => {
+    const playback = h.deferred();
+    const b = await pending(agent, { playbackInfo: id => id === 'direct' ? playback.promise : info() });
+    const direct = observe(A.download(item('direct'), 'a')); await settle(); b.metadata.resolve(episode('e4')); await settle();
+    if (change === 'remove') await A.removeDownload(b.waiting);
+    else { b.waiting.state = 'failed'; b.waiting.failure = 'existing_failure'; b.local.saveDownloads(A.downloads); }
+    playback.reject(Error('direct_metadata_failed')); await direct; await settle();
+    check(() => { assert.equal(active().length, 3); assert.equal(b.made.length, 4); assert.equal(queued().length, 0); if (change === 'remove') { assert.ok(!A.downloads.includes(b.waiting)); assert.ok(!b.local.downloads().some(r => r.id === 'e4')); } else { assert.equal(b.waiting.state, 'failed'); assert.equal(b.waiting.failure, 'existing_failure'); } });
+  });
+  for (const owner of ['client', 'local']) test(label + ' stale ' + owner + ' after metadata wait cannot admit or write another owner', async check => {
+    const b = await pending(agent, { playbackInfo: info }); const saves = b.saves.length; let writes = 0;
+    if (owner === 'client') A.client = {};
+    else A.local = { saveDownloads() { writes++; } };
+    b.metadata.resolve(episode('e4')); await settle();
+    check(() => { assert.equal(active().length, 3); assert.equal(queued()[0], b.waiting); assert.equal(b.made.length, 4); assert.equal(b.saves.length, saves); assert.equal(writes, 0); assert.equal(A.pumping, false); });
+  });
+  test(label + ' later free slots retain queued FIFO after a direct admission wins', async check => {
+    const b = await pending(agent, { playbackInfo: info }, 7);
+    await A.download(item('direct'), 'a'); b.metadata.resolve(episode('e4')); await settle();
+    const before = queued().map(r => r.id);
+    await b.emit(b.made[1], agent ? 'completed' : 'complete', 100);
+    await b.emit(b.made[2], agent ? 'completed' : 'complete', 100);
+    check(() => { assert.deepEqual(before, ['e4', 'e5', 'e6']); assert.equal(active().length, 4); assert.deepEqual(queued().map(r => r.id), ['e6']); assert.deepEqual(b.made.slice(5).map(t => t.options.url.split('/').slice(-2).join('/')), ['e4/b', 'e5/b']); });
+  });
+  test(label + ' explicit direct fifth remains allowed while an automatic queue is waiting', async check => {
+    const b = backend(agent, { detail: episode, playbackInfo: info }); await A.batchDownload(Array.from({ length: 5 }, (_, n) => episode('e' + n)), 'b');
+    await A.download(item('direct'), 'a'); await A.pumpDownloads();
+    check(() => { assert.equal(active().length, 5); assert.equal(queued().length, 1); assert.equal(b.made.length, 5); assert.equal(queued()[0].id, 'e4'); assert.equal(active().find(r => r.id === 'direct').mediaSourceId, 'a'); });
+  });
+}
+f.run(tests, 'download queue admission').catch(error => { console.error(error); process.exitCode = 1; });

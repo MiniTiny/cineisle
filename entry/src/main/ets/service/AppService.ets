@@ -447,11 +447,21 @@ export class AppService {
   }
 
   static async download(item: MediaItem, sourceId: string = '', network?: DownloadNetwork): Promise<DownloadOutcome> {
+    return AppService.downloadItem(item, sourceId, network);
+  }
+  private static async downloadItem(item: MediaItem, sourceId: string, network?: DownloadNetwork, queued?: DownloadRecord): Promise<DownloadOutcome> {
     const client = AppService.requireClient(); const local = AppService.local!; let record: DownloadRecord | undefined;
     const experience = AppService.experience;
     const outcome: DownloadOutcome = { preferenceSaved: false };
     await AppService.mutation('download-admission', async () => {
       if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
+      if (queued) {
+        // Metadata may have waited while a direct admission used the free slot.
+        // Check and consume the queued record under the same lock as task creation.
+        if (!AppService.downloads.includes(queued) || queued.state !== 'queued' ||
+          AppService.downloads.filter((value: DownloadRecord) => value.state === 'downloading').length >= AppService.maxQueuedActiveDownloads) { return; }
+        AppService.downloads = AppService.downloads.filter((value: DownloadRecord) => value !== queued);
+      }
       record = await AppService.startDownload(item, sourceId, network);
       if (client !== AppService.client || local !== AppService.local || experience !== AppService.experience || !AppService.downloads.includes(record)) {
         throw new Error('login_required');
@@ -680,8 +690,7 @@ export class AppService {
           const latest = await client.detail(record.id);
           if (client !== AppService.client || local !== AppService.local) { return; }
           if (!AppService.downloads.includes(record)) { continue; }
-          AppService.downloads = AppService.downloads.filter((r: DownloadRecord) => r !== record);
-          await AppService.download(latest, record.mediaSourceId ?? '', record.network);
+          await AppService.downloadItem(latest, record.mediaSourceId ?? '', record.network, record);
         } catch (e) {
           if (client !== AppService.client || local !== AppService.local) { return; }
           if ((e as Error).message === 'download_exists') { local?.saveDownloads(AppService.downloads); AppService.notifyDownloads(); continue; }
