@@ -74,6 +74,7 @@ function render(name,overrides={},scale=1){
   if(id.endsWith('/PlaybackSurface'))return require('./player-regression.test.cjs').load('service/PlaybackSurface.ets');
   if(id.endsWith('/PlaybackVolume'))return require('./player-regression.test.cjs').load('service/PlaybackVolume.ets');
   if(id.endsWith('/SystemVolume'))return require('./player-regression.test.cjs').load('utils/SystemVolume.ts');
+  if(id.endsWith('/VerticalDisplayGesture'))return require('./player-regression.test.cjs').load('utils/VerticalDisplayGesture.ts');
   if(id==='@ohos.multimedia.avVolumePanel')return {AVVolumePanel:class{constructor(_,props){this.props=props;}initialRender(){events.push(['systemVolumePanel',this.props.volumeLevel]);}updateStateVars(props){this.props=props;events.push(['systemVolumePanel',props.volumeLevel]);}}};
   if(id.endsWith('/EngineChoice')){const e={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync('entry/src/main/ets/utils/EngineChoice.ts','utf8'),{compilerOptions:options}).outputText,e);return e.exports;}
   if(id.endsWith('/TrickplayPreview'))return {TrickplayPreview:overrides.trickplayPreview||class{constructor(publish){this.publish=publish}set(data){this.data=data}request(position,duration){events.push(['preview',position,duration])}hide(){this.publish()}clear(){this.data=undefined;this.hide()}rendered(){events.push(['previewRendered'])}}};
