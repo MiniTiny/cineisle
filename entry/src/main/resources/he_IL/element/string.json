@@ -2499,6 +2499,10 @@
     {
       "name": "playback_language_settings_saved",
       "value": "העדפות השפה נשמרו להפעלה הבאה"
+    },
+    {
+      "name": "download_target_version",
+      "value": "גרסה להורדה: %s"
     }
   ]
 }

@@ -2499,6 +2499,10 @@
     {
       "name": "playback_language_settings_saved",
       "value": "Jazykové předvolby byly uloženy pro příští přehrávání"
+    },
+    {
+      "name": "download_target_version",
+      "value": "Verze ke stažení: %s"
     }
   ]
 }

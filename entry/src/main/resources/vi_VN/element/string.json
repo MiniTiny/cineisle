@@ -2499,6 +2499,10 @@
     {
       "name": "playback_language_settings_saved",
       "value": "Đã lưu tùy chọn ngôn ngữ cho lần phát tiếp theo"
+    },
+    {
+      "name": "download_target_version",
+      "value": "Phiên bản tải xuống: %s"
     }
   ]
 }

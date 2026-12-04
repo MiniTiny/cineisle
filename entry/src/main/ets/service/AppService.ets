@@ -1,4 +1,5 @@
 import { JellyfinTime } from '../utils/JellyfinTime';
+import { chooseDownloadSource } from '../utils/DownloadSource';
 import { TrickplayRepository } from './TrickplayRepository';
 import { NextUpRequests } from '../utils/FeedRequests';
 import { BrowseRequestLimits } from '../utils/Browse';
@@ -462,8 +463,7 @@ export class AppService {
     if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
     const preference = AppService.experience?.snapshot();
     const preferred = !sourceId && preference?.rememberDownloadSource ? preference.sourcePreference : '';
-    const source = sourceId ? info.MediaSources?.find((value: MediaSource) => value.Id === sourceId) :
-      info.MediaSources?.find((value: MediaSource) => preferred && (value.Name || value.Container || '') === preferred) ?? info.MediaSources?.[0];
+    const source = chooseDownloadSource(info.MediaSources, sourceId, preferred);
     if (!source) { throw new Error('no_download_source'); }
     if (AppService.downloads.some((record: DownloadRecord) => sameDownload(record, item.Id, source.Id))) { throw new Error('download_exists'); }
     const record = new DownloadRecord(); record.id = item.Id; record.item = JSON.parse(JSON.stringify(item)) as MediaItem; record.item.MediaSources = info.MediaSources; record.mediaSourceId = source.Id;

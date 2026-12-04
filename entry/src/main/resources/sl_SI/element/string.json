@@ -2499,6 +2499,10 @@
     {
       "name": "playback_language_settings_saved",
       "value": "Jezikovne nastavitve so shranjene za naslednje predvajanje"
+    },
+    {
+      "name": "download_target_version",
+      "value": "Različica za prenos: %s"
     }
   ]
 }

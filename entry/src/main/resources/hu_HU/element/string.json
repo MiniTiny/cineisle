@@ -2499,6 +2499,10 @@
     {
       "name": "playback_language_settings_saved",
       "value": "A nyelvi beállítások mentve a következő lejátszáshoz"
+    },
+    {
+      "name": "download_target_version",
+      "value": "Letöltendő változat: %s"
     }
   ]
 }

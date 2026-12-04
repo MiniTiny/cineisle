@@ -2499,6 +2499,10 @@
     {
       "name": "playback_language_settings_saved",
       "value": "언어 설정을 저장했습니다. 다음 재생부터 적용됩니다"
+    },
+    {
+      "name": "download_target_version",
+      "value": "다운로드 버전: %s"
     }
   ]
 }

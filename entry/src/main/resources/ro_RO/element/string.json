@@ -2499,6 +2499,10 @@
     {
       "name": "playback_language_settings_saved",
       "value": "Preferințele de limbă au fost salvate pentru următoarea redare"
+    },
+    {
+      "name": "download_target_version",
+      "value": "Versiunea de descărcat: %s"
     }
   ]
 }

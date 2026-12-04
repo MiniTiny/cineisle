@@ -1,4 +1,4 @@
-import { DownloadRecord, MediaItem } from '../model/Models';
+import { DownloadRecord, MediaItem, MediaSource } from '../model/Models';
 import { AppService } from './AppService';
 import { JellyfinClient } from './JellyfinClient';
 import { errorText } from '../utils/Strings';
@@ -9,6 +9,13 @@ import { NextUpRequests } from '../utils/FeedRequests';
 
 export interface DetailContent { item: MediaItem; children: MediaItem[]; nextUp?: MediaItem; offline: boolean; warning: string }
 export interface DetailRoute { item: MediaItem; downloadPath?: string }
+// Download admission uses PlaybackInfo; detail metadata can have different names/order.
+export async function loadDownloadSources(client: JellyfinClient, id: string): Promise<MediaSource[]> {
+  if (client !== AppService.client) { throw new Error('login_required'); }
+  const info = await client.playbackInfo(id);
+  if (client !== AppService.client) { throw new Error('login_required'); }
+  return info.MediaSources ?? [];
+}
 function movieDownload(id: string, path: string): DownloadRecord | undefined {
   return path ? AppService.downloads.find((record: DownloadRecord) => record.id === id && record.item.Id === id &&
     record.path === path && record.state === 'complete' && record.item.Type === 'Movie') : undefined;
