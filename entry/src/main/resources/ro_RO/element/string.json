@@ -982,15 +982,15 @@
     },
     {
       "name": "remember_source",
-      "value": "Reține versiunea preferată pentru descărcare"
+      "value": "Reutilizează ultima versiune descărcată"
     },
     {
       "name": "source_default",
-      "value": "Descarcă versiunea implicită"
+      "value": "Nicio alegere anterioară pentru descărcare"
     },
     {
       "name": "clear_source_preference",
-      "value": "Șterge preferința de versiune"
+      "value": "Șterge ultima alegere a versiunii"
     },
     {
       "name": "download_location_hint",
@@ -2503,6 +2503,18 @@
     {
       "name": "download_target_version",
       "value": "Versiunea de descărcat: %s"
+    },
+    {
+      "name": "download_choose_version",
+      "value": "Alege versiunea de descărcat"
+    },
+    {
+      "name": "download_defaults_hint",
+      "value": "Când este activată, ultima versiune este reutilizată automat. Altfel, pentru conținutul cu mai multe versiuni se solicită alegerea. Ultima alegere este salvată și când opțiunea este dezactivată."
+    },
+    {
+      "name": "download_choice_save_failed",
+      "value": "Sarcina de descărcare a fost creată, dar ultima alegere a versiunii nu a putut fi salvată."
     }
   ]
 }

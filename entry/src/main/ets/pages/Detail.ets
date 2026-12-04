@@ -2,8 +2,9 @@ import { PosterImagePolicy } from '../utils/PosterOptions';
 import { AppRoutes } from '../utils/Navigation';
 import { UiPalette } from '../utils/UiPalette';
 import { downloadVersion } from '../utils/DownloadIdentity';
-import { chooseDownloadSource } from '../utils/DownloadSource';
+import { chooseDownloadSource, needsDownloadVersionChoice } from '../utils/DownloadSource';
 import { showBrandDialog } from '../components/CompactDialog';
+import { DownloadVersionChoice, showDownloadVersionDialog } from '../components/DownloadVersionDialog';
 import { BrandState } from '../components/BrandState';
 import { CachedImage } from '../components/CachedImage';
 import { BrandHeader } from '../components/BrandHeader';
@@ -50,7 +51,10 @@ struct Detail {
   @State offlinePath: string = '';
   @State downloadState: string = '';
   @State preferredDownloadName: string = '';
+  @State useDownloadDefaults: boolean = true;
+  @State downloadChoiceId: string = '';
   @State downloadSources: MediaSource[] | undefined = undefined;
+  private downloadPresentation: number = 0;
   private visible: boolean = true;
   private generation: number = 0;
   private pageClient: JellyfinClient | undefined = undefined;
@@ -79,7 +83,7 @@ struct Detail {
   }
   private clearPage(): void {
     this.generation++; this.loaded = false; this.busy = false;
-    this.item = { Id: '', Name: '', Type: '' }; this.children = []; this.nextUp = undefined; this.downloadState = ''; this.preferredDownloadName = ''; this.downloadSources = undefined; this.sourceId = ''; this.offlinePath = ''; this.downloadPath = '';
+    this.item = { Id: '', Name: '', Type: '' }; this.children = []; this.nextUp = undefined; this.downloadState = ''; this.preferredDownloadName = ''; this.useDownloadDefaults = true; this.downloadChoiceId = ''; this.downloadSources = undefined; this.sourceId = ''; this.offlinePath = ''; this.downloadPath = '';
   }
   private current(token: number, client: JellyfinClient): boolean {
     return this.visible && token === this.generation && client === this.pageClient && client === AppService.client;
@@ -107,6 +111,7 @@ struct Detail {
       this.downloadSources = sources;
       this.usingCache = result.offline; this.loaded = true; this.message = result.warning;
       if (this.sourceId && !this.item.MediaSources?.some((source: MediaSource) => source.Id === this.sourceId)) { this.sourceId = ''; }
+      if (this.downloadChoiceId && !chooseDownloadSource(sources ?? this.item.MediaSources, this.downloadChoiceId)) { this.downloadChoiceId = ''; }
       this.updateDownload();
     } catch (e) { if (this.visible && token === this.generation && this.pageClient === AppService.client) { this.message = errorText(e as Error); } }
     finally { if (this.visible && token === this.generation) { this.busy = false; } }
@@ -135,24 +140,26 @@ struct Detail {
   private updateDownload(): void {
     if (this.pageClient !== AppService.client) { this.downloadState = ''; this.preferredDownloadName = ''; return; }
     const preference = AppService.experience?.snapshot();
-    this.preferredDownloadName = preference?.rememberDownloadSource ? preference.sourcePreference : '';
+    this.preferredDownloadName = preference?.sourcePreference ?? '';
+    this.useDownloadDefaults = preference?.rememberDownloadSource ?? true;
     const record = this.downloadRecord();
     this.downloadState = !record ? '' : record.state === 'complete' ? text('download_complete') :
       record.state === 'downloading' ? text('download_progress', Math.floor(record.progress * 100)) : text('download_interrupted');
   }
   private downloadSource(): MediaSource | undefined {
-    return chooseDownloadSource(this.downloadSources ?? this.item.MediaSources, this.sourceId, this.preferredDownloadName);
+    return chooseDownloadSource(this.downloadSources ?? this.item.MediaSources, this.sourceId || this.downloadChoiceId, this.preferredDownloadName);
   }
   private downloadRecord(): DownloadRecord | undefined {
     if (this.usingCache) { return this.record(); }
     const records = AppService.downloads.filter((record: DownloadRecord) => record.id === this.item.Id);
     const source = this.downloadSource();
-    if (!this.sourceId && (!source || this.downloadSources === undefined) && this.preferredDownloadName) {
+    const explicitId = this.sourceId || this.downloadChoiceId;
+    if (!explicitId && (!source || this.downloadSources === undefined) && this.preferredDownloadName) {
       const remembered = records.find((record: DownloadRecord) => record.sourceName === this.preferredDownloadName);
       if (remembered) { return remembered; }
     }
-    const selected = source?.Id ?? '';
-    return records.find((record: DownloadRecord) => record.mediaSourceId === selected) ?? (!this.sourceId ?
+    const selected = source?.Id || explicitId;
+    return records.find((record: DownloadRecord) => record.mediaSourceId === selected) ?? (!explicitId ?
       records.find((record: DownloadRecord) => !record.mediaSourceId) ?? (!this.item.MediaSources?.length ? records[0] : undefined) : undefined);
   }
   private downloadLabel(): string {
@@ -161,6 +168,11 @@ struct Detail {
     const source = this.downloadSource();
     if (!source) { return text('no_download_source'); }
     return source.Name || source.Container || text('source_number', ((this.downloadSources ?? this.item.MediaSources)?.indexOf(source) ?? 0) + 1);
+  }
+  private downloadNeedsChoice(): boolean {
+    const explicitId = this.sourceId || (this.useDownloadDefaults ? this.downloadChoiceId : '');
+    return !this.usingCache && !this.downloadRecord() && needsDownloadVersionChoice(
+      this.downloadSources ?? this.item.MediaSources, explicitId, this.useDownloadDefaults, this.preferredDownloadName);
   }
   private canPlay(): boolean {
     return this.loaded && !this.busy && !this.deleted && this.item.PlayAccess !== 'None' &&
@@ -208,18 +220,52 @@ struct Detail {
   private download(): void {
     if (!this.visible || this.locked || !AppLock.permit() || this.pageClient !== AppService.client || this.busy || !this.canDownload() || this.deleted) { return; }
     const token = this.generation; const client = AppService.requireClient(); const item = this.item;
+    const presentation = ++this.downloadPresentation;
     const record = this.downloadRecord(); const sourceId = this.downloadSource()?.Id ?? '';
+    const sources = this.downloadSources ?? this.item.MediaSources;
+    if (this.downloadNeedsChoice()) {
+      const requestedSource = this.sourceId; const requestedChoice = this.downloadChoiceId;
+      const choices: DownloadVersionChoice[] = (sources ?? []).map((source: MediaSource, index: number) => {
+        const choice: DownloadVersionChoice = { id: source.Id, label: source.Name || source.Container || text('source_number', index + 1),
+          ordinal: text('source_number', index + 1) };
+        return choice;
+      });
+      showDownloadVersionDialog(() => this.getUIContext(), { choices: choices,
+        onCancel: () => { if (presentation === this.downloadPresentation) { this.downloadPresentation++; } },
+        onSelect: async (id: string) => {
+          if (presentation !== this.downloadPresentation || !this.current(token, client) || this.locked || !AppLock.permit() ||
+            this.busy || this.deleted || this.sourceId !== requestedSource || this.downloadChoiceId !== requestedChoice ||
+            !chooseDownloadSource(this.downloadSources ?? this.item.MediaSources, id)) { return; }
+          this.downloadPresentation++;
+          this.downloadChoiceId = id; this.updateDownload();
+          if (this.downloadRecord()) { this.message = text('download_exists'); return; }
+          await this.performDownload(item, undefined, id, token, client);
+        } }, this.viewportWidth, this.viewportHeight);
+      return;
+    }
     if (!record && !sourceId) { this.message = text('no_download_source'); return; }
     showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: record ? $r('app.string.remove_download') : $r('app.string.download_wifi'),
       message: record ? $r('app.string.remove_download_confirm') : $r('app.string.download_confirm'),
       buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: $r('app.string.cancel'), fontColor: this.palette.accent, action: () => {} }, { value: record ? $r('app.string.remove') : $r('app.string.download'), fontColor: record ? this.palette.danger : this.palette.accent, action: async () => {
-        if (!this.current(token, client) || this.locked || !AppLock.permit() || this.busy || this.downloadRecord() !== record || (this.downloadSource()?.Id ?? '') !== sourceId) { return; }
-        this.busy = true; this.message = '';
-        try { if (record) { await AppService.removeDownload(record); } else { await AppService.download(item, sourceId); } }
-        catch (e) { if (this.current(token, client)) { this.message = errorText(e as Error); } }
-        finally { if (this.current(token, client)) { this.busy = false; this.updateDownload(); } }
+        if (presentation !== this.downloadPresentation) { return; }
+        this.downloadPresentation++;
+        await this.performDownload(item, record, sourceId, token, client);
       } }]
     }, this.viewportWidth, this.viewportHeight);
+  }
+  private async performDownload(item: MediaItem, record: DownloadRecord | undefined, sourceId: string,
+    token: number, client: JellyfinClient): Promise<void> {
+    if (!this.current(token, client) || this.locked || !AppLock.permit() || this.busy || this.deleted || !this.canDownload() ||
+      this.downloadRecord() !== record || (this.downloadSource()?.Id ?? '') !== sourceId) { return; }
+    this.busy = true; this.message = '';
+    try {
+      if (record) { await AppService.removeDownload(record); }
+      else {
+        const outcome = await AppService.download(item, sourceId);
+        if (outcome && !outcome.preferenceSaved && this.current(token, client)) { this.message = text('download_choice_save_failed'); }
+      }
+    } catch (e) { if (this.current(token, client)) { this.message = errorText(e as Error); } }
+    finally { if (this.current(token, client)) { this.busy = false; this.updateDownload(); } }
   }
   private deleteMedia(): void {
     if (!this.loaded || this.busy || this.usingCache || this.deleted || this.item.Type !== 'Movie' || this.item.CanDelete !== true) { return; }
@@ -362,7 +408,7 @@ struct Detail {
             }.width('100%')
           }.width('100%').alignItems(HorizontalAlign.Start).padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
           if (this.downloadState) { Text(this.downloadState).fontSize(13).fontColor(this.palette.muted).width('100%') }
-          if (this.canDownload()) { Text($r('app.string.download_target_version', this.downloadLabel())).fontSize(13).fontColor(this.palette.muted).width('100%') }
+          if (this.canDownload()) { Text(this.downloadNeedsChoice() ? $r('app.string.download_choose_version') : $r('app.string.download_target_version', this.downloadLabel())).fontSize(13).fontColor(this.palette.muted).width('100%') }
           if (!this.usingCache && (this.item.Type === 'Movie' || this.item.Type === 'Episode') && (this.item.MediaSources?.length ?? 0) > 1) {
             Column({ space: 12 }) {
               BrandHeading({ label: $r('app.string.media_versions'), icon: $r('app.media.nav_library_active') })
@@ -370,7 +416,7 @@ struct Detail {
                 ForEach(this.item.MediaSources ?? [], (source: MediaSource, index: number) => {
                   BrandButton({ label: source.Name || $r('app.string.source_number', index + 1), icon: $r('app.media.nav_library_active'),
                     primary: (this.sourceId || this.item.MediaSources?.[0]?.Id) === source.Id, available: !this.busy && !this.deleted,
-                    onSelect: () => { this.sourceId = source.Id; this.updateDownload(); } }).width(this.actionWidth()).margin({ bottom: 8 })
+                    onSelect: () => { this.sourceId = source.Id; this.downloadChoiceId = ''; this.updateDownload(); } }).width(this.actionWidth()).margin({ bottom: 8 })
                 }, (source: MediaSource) => `${source.Id}:${source.Name}`)
               }.width('100%')
             }.width('100%').alignItems(HorizontalAlign.Start).padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))

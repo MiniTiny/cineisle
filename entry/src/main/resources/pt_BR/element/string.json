@@ -982,15 +982,15 @@
     },
     {
       "name": "remember_source",
-      "value": "Lembrar a versão preferida para download"
+      "value": "Reutilizar a última versão de download"
     },
     {
       "name": "source_default",
-      "value": "Baixar a versão padrão da mídia"
+      "value": "Nenhuma escolha de download anterior"
     },
     {
       "name": "clear_source_preference",
-      "value": "Limpar preferência de versão"
+      "value": "Limpar a última escolha de versão"
     },
     {
       "name": "download_location_hint",
@@ -2503,6 +2503,18 @@
     {
       "name": "download_target_version",
       "value": "Versão para download: %s"
+    },
+    {
+      "name": "download_choose_version",
+      "value": "Escolher a versão para baixar"
+    },
+    {
+      "name": "download_defaults_hint",
+      "value": "Quando ativado, reutiliza automaticamente a última versão. Caso contrário, pergunta nos conteúdos com várias versões. A última escolha é salva mesmo quando esta opção está desativada."
+    },
+    {
+      "name": "download_choice_save_failed",
+      "value": "A tarefa de download foi criada, mas não foi possível salvar a última escolha de versão."
     }
   ]
 }

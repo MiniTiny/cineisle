@@ -982,15 +982,15 @@
     },
     {
       "name": "remember_source",
-      "value": "Memorizar a versão preferida para transferência"
+      "value": "Reutilizar a última versão de transferência"
     },
     {
       "name": "source_default",
-      "value": "Transferir a versão multimédia predefinida"
+      "value": "Sem escolha de transferência anterior"
     },
     {
       "name": "clear_source_preference",
-      "value": "Limpar preferência de versão"
+      "value": "Limpar a última escolha de versão"
     },
     {
       "name": "download_location_hint",
@@ -2503,6 +2503,18 @@
     {
       "name": "download_target_version",
       "value": "Versão a transferir: %s"
+    },
+    {
+      "name": "download_choose_version",
+      "value": "Escolher a versão a transferir"
+    },
+    {
+      "name": "download_defaults_hint",
+      "value": "Quando ativado, reutiliza automaticamente a última versão. Caso contrário, pergunta nos conteúdos com várias versões. A última escolha é guardada mesmo quando esta opção está desativada."
+    },
+    {
+      "name": "download_choice_save_failed",
+      "value": "A tarefa de transferência foi criada, mas não foi possível guardar a última escolha de versão."
     }
   ]
 }

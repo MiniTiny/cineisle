@@ -982,15 +982,15 @@
     },
     {
       "name": "remember_source",
-      "value": "다운로드 버전 설정 기억"
+      "value": "최근 다운로드 버전 다시 사용"
     },
     {
       "name": "source_default",
-      "value": "기본 미디어 버전 다운로드"
+      "value": "이전 다운로드 선택 없음"
     },
     {
       "name": "clear_source_preference",
-      "value": "버전 설정 지우기"
+      "value": "최근 버전 선택 지우기"
     },
     {
       "name": "download_location_hint",
@@ -2503,6 +2503,18 @@
     {
       "name": "download_target_version",
       "value": "다운로드 버전: %s"
+    },
+    {
+      "name": "download_choose_version",
+      "value": "다운로드할 버전 선택"
+    },
+    {
+      "name": "download_defaults_hint",
+      "value": "켜면 최근 버전을 자동으로 다시 사용합니다. 끄면 버전이 여러 개인 미디어에서 선택을 요청합니다. 이 옵션을 꺼도 최근 선택은 저장됩니다."
+    },
+    {
+      "name": "download_choice_save_failed",
+      "value": "다운로드 작업은 생성되었지만 최근 버전 선택을 저장하지 못했습니다."
     }
   ]
 }

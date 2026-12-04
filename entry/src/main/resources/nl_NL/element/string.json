@@ -982,15 +982,15 @@
     },
     {
       "name": "remember_source",
-      "value": "Voorkeur voor downloadversie onthouden"
+      "value": "Laatste downloadversie opnieuw gebruiken"
     },
     {
       "name": "source_default",
-      "value": "De standaardmediaversie downloaden"
+      "value": "Geen eerdere downloadkeuze"
     },
     {
       "name": "clear_source_preference",
-      "value": "Versievoorkeur wissen"
+      "value": "Laatste versiekeuze wissen"
     },
     {
       "name": "download_location_hint",
@@ -2503,6 +2503,18 @@
     {
       "name": "download_target_version",
       "value": "Downloadversie: %s"
+    },
+    {
+      "name": "download_choose_version",
+      "value": "Kies een versie om te downloaden"
+    },
+    {
+      "name": "download_defaults_hint",
+      "value": "Als dit is ingeschakeld, wordt de laatste versie automatisch opnieuw gebruikt. Anders wordt bij media met meerdere versies om een keuze gevraagd. De laatste keuze wordt ook opgeslagen als dit is uitgeschakeld."
+    },
+    {
+      "name": "download_choice_save_failed",
+      "value": "De downloadtaak is gemaakt, maar de laatste versiekeuze kon niet worden opgeslagen."
     }
   ]
 }

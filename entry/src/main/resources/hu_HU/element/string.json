@@ -982,15 +982,15 @@
     },
     {
       "name": "remember_source",
-      "value": "A letöltési verzió megjegyzése"
+      "value": "Az utolsó letöltési verzió használata"
     },
     {
       "name": "source_default",
-      "value": "Az alapértelmezett médiaverzió letöltése"
+      "value": "Nincs korábbi letöltési választás"
     },
     {
       "name": "clear_source_preference",
-      "value": "Verzióbeállítás törlése"
+      "value": "Az utolsó verzióválasztás törlése"
     },
     {
       "name": "download_location_hint",
@@ -2503,6 +2503,18 @@
     {
       "name": "download_target_version",
       "value": "Letöltendő változat: %s"
+    },
+    {
+      "name": "download_choose_version",
+      "value": "Letöltendő verzió kiválasztása"
+    },
+    {
+      "name": "download_defaults_hint",
+      "value": "Bekapcsolva automatikusan az utolsó verziót használja. Egyébként többverziós tartalomnál választást kér. Az utolsó választást kikapcsolt állapotban is elmenti."
+    },
+    {
+      "name": "download_choice_save_failed",
+      "value": "A letöltési feladat létrejött, de az utolsó verzióválasztást nem sikerült menteni."
     }
   ]
 }

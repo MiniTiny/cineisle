@@ -982,15 +982,15 @@
     },
     {
       "name": "remember_source",
-      "value": "Remember download version preference"
+      "value": "Reuse the last download version"
     },
     {
       "name": "source_default",
-      "value": "Download the default media version"
+      "value": "No previous download choice"
     },
     {
       "name": "clear_source_preference",
-      "value": "Clear version preference"
+      "value": "Clear last version choice"
     },
     {
       "name": "download_location_hint",
@@ -2503,6 +2503,18 @@
     {
       "name": "download_target_version",
       "value": "Download version: %s"
+    },
+    {
+      "name": "download_choose_version",
+      "value": "Choose a version to download"
+    },
+    {
+      "name": "download_defaults_hint",
+      "value": "When enabled, reuse the last version automatically. Otherwise, ask for media with multiple versions. The latest choice is saved even when this is off."
+    },
+    {
+      "name": "download_choice_save_failed",
+      "value": "The download task was created, but the last version choice could not be saved."
     }
   ]
 }

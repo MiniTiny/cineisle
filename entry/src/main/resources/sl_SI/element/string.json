@@ -982,15 +982,15 @@
     },
     {
       "name": "remember_source",
-      "value": "Zapomni si prednostno različico za prenos"
+      "value": "Znova uporabi zadnjo različico za prenos"
     },
     {
       "name": "source_default",
-      "value": "Prenesi privzeto različico"
+      "value": "Ni prejšnje izbire za prenos"
     },
     {
       "name": "clear_source_preference",
-      "value": "Počisti izbiro različice"
+      "value": "Počisti zadnjo izbiro različice"
     },
     {
       "name": "download_location_hint",
@@ -2503,6 +2503,18 @@
     {
       "name": "download_target_version",
       "value": "Različica za prenos: %s"
+    },
+    {
+      "name": "download_choose_version",
+      "value": "Izberite različico za prenos"
+    },
+    {
+      "name": "download_defaults_hint",
+      "value": "Ko je vklopljeno, se zadnja različica uporabi samodejno. Sicer se pri vsebinah z več različicami prikaže izbira. Zadnja izbira se shrani tudi, ko je možnost izklopljena."
+    },
+    {
+      "name": "download_choice_save_failed",
+      "value": "Opravilo prenosa je bilo ustvarjeno, vendar zadnje izbire različice ni bilo mogoče shraniti."
     }
   ]
 }

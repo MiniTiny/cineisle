@@ -982,15 +982,15 @@
     },
     {
       "name": "remember_source",
-      "value": "Einstellung zur Downloadversion merken"
+      "value": "Letzte Downloadversion wiederverwenden"
     },
     {
       "name": "source_default",
-      "value": "Standard-Medienversion herunterladen"
+      "value": "Keine vorherige Downloadauswahl"
     },
     {
       "name": "clear_source_preference",
-      "value": "Versionseinstellung zurücksetzen"
+      "value": "Letzte Versionsauswahl löschen"
     },
     {
       "name": "download_location_hint",
@@ -2503,6 +2503,18 @@
     {
       "name": "download_target_version",
       "value": "Downloadversion: %s"
+    },
+    {
+      "name": "download_choose_version",
+      "value": "Version zum Herunterladen wählen"
+    },
+    {
+      "name": "download_defaults_hint",
+      "value": "Wenn aktiviert, wird die letzte Version automatisch wiederverwendet. Andernfalls wird bei Medien mit mehreren Versionen nachgefragt. Die letzte Auswahl wird auch bei deaktivierter Option gespeichert."
+    },
+    {
+      "name": "download_choice_save_failed",
+      "value": "Der Downloadauftrag wurde erstellt, aber die letzte Versionsauswahl konnte nicht gespeichert werden."
     }
   ]
 }
