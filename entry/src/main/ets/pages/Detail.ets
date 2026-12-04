@@ -153,6 +153,7 @@ struct Detail {
     const record = this.downloadRecord();
     this.updateDownloadRefresh(record);
     this.downloadState = !record ? '' : record.state === 'complete' ? text('download_complete') :
+      record.state === 'queued' ? text('download_queued') :
       record.state === 'downloading' ? downloadActivityText(record.activity, record.progress) :
       record.state === 'failed' && record.failureKind ? downloadFailureText(record.failureKind) : text('download_interrupted');
   }
