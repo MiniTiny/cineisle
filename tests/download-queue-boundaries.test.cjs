@@ -65,13 +65,13 @@ for (const agent of [false, true]) {
     const next = h.activate('other'); await b.emit(b.made[0], agent ? 'completed' : 'complete');
     check(() => { assert.equal(old.state, 'downloading'); assert.equal(b.saves.length, saves); assert.strictEqual(A.client, next); assert.equal(A.downloads.length, 0); });
   });
-  test(`queue ${label} removal ignores late events and retains original pump timing`, async check => {
+  test(`queue ${label} removal ignores late events and fills the freed slot once`, async check => {
     const b = backend(agent); await A.batchDownload(Array.from({ length: 5 }, (_, n) => item('m' + n)));
     const r = A.downloads.find(r => r.id === 'm0'), task = b.made[0]; await A.removeDownload(r);
     if (agent) task.handlers.completed({ state: 64, processed: 100, sizes: [100] }); else task.handlers.complete();
     await settle(); const beforePump = b.made.length, queued = A.downloads.filter(r => r.state === 'queued').length;
     await A.pumpDownloads();
-    check(() => { assert.equal(beforePump, 4); assert.equal(queued, 1); assert.equal(b.removed.length, 1); assert.equal(b.made.length, 5); assert.equal(A.downloads.some(value => value === r), false); assert.equal(b.local.downloads().some(value => value.id === 'm0'), false); });
+    check(() => { assert.equal(beforePump, 5); assert.equal(queued, 0); assert.equal(r.state, 'downloading'); assert.equal(b.removed.length, 1); assert.equal(b.made.length, 5); assert.equal(A.downloads.some(value => value === r), false); assert.equal(b.local.downloads().some(value => value.id === 'm0'), false); });
   });
   test(`queue ${label} cold active records retain backend recovery semantics`, async check => {
     const b = backend(agent, { show: async id => ({ progress: { state: id === '1' ? 64 : 32, processed: 50, sizes: [100] } }) });

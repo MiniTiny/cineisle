@@ -869,6 +869,7 @@ export class AppService {
   static async removeDownload(record: DownloadRecord): Promise<void> {
     const client = AppService.requireClient(); const local = AppService.local;
     if (!AppService.downloads.includes(record)) { throw new Error('login_required'); }
+    const wasActive = record.state === 'downloading';
     DownloadObservations.invalidate(record);
     if (record.agentId && !['complete', 'missing'].includes(record.state)) { await PersistentDownload.remove(record); }
     const task = AppService.tasks.get(downloadKey(record));
@@ -882,5 +883,14 @@ export class AppService {
     if (fs.accessSync(record.path)) { fs.unlinkSync(record.path); }
     AppService.local?.saveDownloads(AppService.downloads);
     AppService.notifyDownloads();
+    if (wasActive && local && client === AppService.client && local === AppService.local) {
+      // Removal is committed; independent admission must not turn it into a failed cancellation.
+      AppService.pumpDownloads().catch(() => {
+        if (client !== AppService.client || local !== AppService.local) { return; }
+        console.warn('download_queue_refresh_failed');
+        try { AppService.notifyDownloads(); }
+        catch (_) { console.warn('download_queue_notification_failed'); }
+      });
+    }
   }
 }
