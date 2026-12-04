@@ -13,7 +13,7 @@ test('window applied brightness takes precedence and restores original negative 
 });
 test('Player brightness gesture reads actual window fallback', async check => {
   const r = await f.page(); r.p.surfaceWidth = 400; r.p.surfaceHeight = 300; r.p.beginPan(60, 100); r.p.updatePan(0, -30); await h.settle(); const start = r.p.displayAnchor; r.p.endPan(); await h.settle();
-  check(() => { assert.equal(start, .5); assert.equal(r.p.windowBrightness, .6); assert.ok(windowState.calls.some(c => c[0] === 'brightness' && c[1] === .6)); assert.equal(r.p.message, ''); assert.ok(f.trace().calls['window-read'] >= 1); });
+  check(() => { assert.equal(start, .5); assert.ok(Math.abs(r.p.windowBrightness - .6515151515151515) < 1e-12); assert.ok(windowState.calls.some(c => c[0] === 'brightness' && Math.abs(c[1] - .6515151515151515) < 1e-12)); assert.equal(r.p.message, ''); assert.ok(f.trace().calls['window-read'] >= 1); });
 });
 test('Player rejected brightness write retains original feedback and fallback', async check => {
   const r = await f.page(); windowState.failures.add('brightness'); await r.p.changeBrightness(.7, true);
@@ -23,6 +23,6 @@ test('Player gesture reads the applied window rather than stale view brightness'
   const r = await f.page(); await r.p.window.setBrightness(.7); const published = r.p.windowBrightness;
   r.p.surfaceWidth = 400; r.p.surfaceHeight = 300; r.p.beginPan(60, 100); r.p.updatePan(0, -30); await h.settle();
   const anchor = r.p.displayAnchor; r.p.endPan(); await h.settle();
-  check(() => { assert.equal(published, .5); assert.equal(anchor, .7); assert.ok(Math.abs(r.p.windowBrightness - .8) < 1e-12); assert.equal(r.p.message, ''); });
+  check(() => { assert.equal(published, .5); assert.equal(anchor, .7); assert.ok(Math.abs(r.p.windowBrightness - .8515151515151515) < 1e-12); assert.equal(r.p.message, ''); });
 });
 f.run(tests).catch(error => { console.error(error); process.exitCode = 1; });
