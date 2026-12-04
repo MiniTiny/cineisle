@@ -6,6 +6,9 @@ import { text } from '../utils/Strings';
 import { downloadNetwork } from '../utils/Downloads';
 import { DownloadFailureKind } from '../utils/DownloadFailure';
 import { DownloadFailureAdapter } from './DownloadFailureAdapter';
+import { DownloadActivityAdapter } from './DownloadActivityAdapter';
+import { DownloadActivity } from '../utils/DownloadActivity';
+import { DownloadObservations } from './DownloadObservations';
 
 // The OS owns background file transfer. Only the task ID and safe status enter application JSON.
 export class PersistentDownload {
@@ -20,6 +23,7 @@ export class PersistentDownload {
   private static apply(record: DownloadRecord, progress: request.agent.Progress,
     kind: DownloadFailureKind = DownloadFailureKind.Unknown): void {
     PersistentDownload.failureReads.delete(record);
+    record.activity = DownloadActivityAdapter.persistent(progress.state);
     const total = progress.sizes[0] ?? 0; record.received = Math.max(0, progress.processed); record.total = Math.max(0, total);
     record.progress = total > 0 ? Math.max(0, Math.min(1, progress.processed / total)) : 0;
     if (progress.state === request.agent.State.COMPLETED) {
@@ -32,10 +36,12 @@ export class PersistentDownload {
   private static bind(task: request.agent.Task, record: DownloadRecord, owned: () => boolean, save: () => void): void {
     let finished = false; let lastSave = 0;
     const update = (progress: request.agent.Progress): void => {
-      if (!owned() || finished) { return; }
+      if (!owned() || finished || record.agentId !== task.tid) { return; }
+      DownloadObservations.invalidate(record);
+      const activity = record.activity;
       PersistentDownload.apply(record, progress);
       finished = record.state !== 'downloading';
-      if (finished || Date.now() - lastSave >= PersistentDownload.progressSaveIntervalMs) {
+      if (finished || activity !== record.activity || Date.now() - lastSave >= PersistentDownload.progressSaveIntervalMs) {
         lastSave = Date.now();
         save();
       }
@@ -44,6 +50,16 @@ export class PersistentDownload {
       }
     };
     task.on('progress', update); task.on('completed', update); task.on('failed', update);
+    task.on('pause', (progress: request.agent.Progress): void => { if (record.state === 'downloading') { update(progress); } });
+    task.on('resume', (progress: request.agent.Progress): void => { if (record.state === 'downloading') { update(progress); } });
+    if (DownloadActivityAdapter.canObserveWaiting()) {
+      task.on('wait', (_: request.agent.WaitingReason): void => {
+        if (!owned() || finished || record.agentId !== task.tid || record.state !== 'downloading') { return; }
+        DownloadObservations.invalidate(record);
+        if (record.activity === DownloadActivity.Waiting) { return; }
+        record.activity = DownloadActivity.Waiting; lastSave = Date.now(); save();
+      });
+    }
   }
   private static async refineFailure(record: DownloadRecord, agentId: string, owned: () => boolean, save: () => void): Promise<void> {
     const version = ++PersistentDownload.failureReadVersion;
@@ -77,21 +93,39 @@ export class PersistentDownload {
     const task = await request.agent.create(context, { action: request.agent.Action.DOWNLOAD, url: url, title: record.item.Name.slice(0, PersistentDownload.maxTitleCodeUnits),
       mode: request.agent.Mode.BACKGROUND, saveas: record.path, overwrite: true, network: policy.mobile ? request.agent.Network.ANY : request.agent.Network.WIFI, metered: policy.mobile, roaming: policy.mobile && policy.roaming, retry: true, redirect: false });
     if (!owned()) { await request.agent.remove(task.tid); throw new Error('login_required'); }
-    record.agentId = task.tid;
+    DownloadObservations.invalidate(record);
+    record.agentId = task.tid; record.activity = undefined;
     try { save(); PersistentDownload.bind(task, record, owned, save); await task.start(); }
     catch (e) { try { await request.agent.remove(task.tid); } catch (ignored) {} throw new Error('download_create_failed'); }
   }
   static async restore(context: common.UIAbilityContext, record: DownloadRecord, owned: () => boolean, save: () => void): Promise<void> {
-    const info = await request.agent.show(record.agentId!); if (!owned()) { return; }
-    PersistentDownload.apply(record, info.progress, DownloadFailureAdapter.persistent(info.faults)); save();
-    if (record.state === 'downloading') { const task = await request.agent.getTask(context, record.agentId!); if (owned()) { PersistentDownload.bind(task, record, owned, save); } }
+    const agentId = record.agentId!;
+    const observation = DownloadObservations.begin(record);
+    try {
+      const info = await request.agent.show(agentId);
+      if (!owned() || record.agentId !== agentId) { return; }
+      if (DownloadObservations.current(record, observation)) {
+        PersistentDownload.apply(record, info.progress, DownloadFailureAdapter.persistent(info.faults)); save();
+      }
+      // A newer poll may supply status while restore is pending; the current live task still needs its event stream.
+      if (record.state === 'downloading') {
+        const task = await request.agent.getTask(context, agentId);
+        if (owned() && record.agentId === agentId && record.state === 'downloading') { PersistentDownload.bind(task, record, owned, save); }
+      }
+    } finally { DownloadObservations.end(record, observation); }
   }
   static async poll(record: DownloadRecord, owned: () => boolean, save: () => void): Promise<void> {
-    const info = await request.agent.show(record.agentId!); if (owned()) {
-      PersistentDownload.apply(record, info.progress, DownloadFailureAdapter.persistent(info.faults)); save();
-    }
+    const agentId = record.agentId!;
+    const observation = DownloadObservations.begin(record);
+    try {
+      const info = await request.agent.show(agentId);
+      if (owned() && record.agentId === agentId && DownloadObservations.current(record, observation)) {
+        PersistentDownload.apply(record, info.progress, DownloadFailureAdapter.persistent(info.faults)); save();
+      }
+    } finally { DownloadObservations.end(record, observation); }
   }
   static async remove(record: DownloadRecord): Promise<void> {
+    DownloadObservations.invalidate(record);
     PersistentDownload.failureReads.delete(record);
     if (record.agentId) { await request.agent.remove(record.agentId); }
   }

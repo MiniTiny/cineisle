@@ -2531,6 +2531,14 @@
     {
       "name": "download_failure_unknown",
       "value": "다운로드에 실패했습니다. 네트워크와 저장 장치를 확인한 후 다시 시도하세요."
+    },
+    {
+      "name": "download_waiting",
+      "value": "다운로드 대기 중"
+    },
+    {
+      "name": "download_paused",
+      "value": "다운로드 일시 중지됨"
     }
   ]
 }

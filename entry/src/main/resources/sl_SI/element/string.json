@@ -2531,6 +2531,14 @@
     {
       "name": "download_failure_unknown",
       "value": "Prenos ni uspel. Preverite omrežje in pomnilnik ter poskusite znova."
+    },
+    {
+      "name": "download_waiting",
+      "value": "Čakanje na prenos"
+    },
+    {
+      "name": "download_paused",
+      "value": "Prenos je začasno ustavljen"
     }
   ]
 }

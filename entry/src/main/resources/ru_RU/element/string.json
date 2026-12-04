@@ -2531,6 +2531,14 @@
     {
       "name": "download_failure_unknown",
       "value": "Не удалось скачать. Проверьте сеть и хранилище и повторите попытку."
+    },
+    {
+      "name": "download_waiting",
+      "value": "Ожидание загрузки"
+    },
+    {
+      "name": "download_paused",
+      "value": "Загрузка приостановлена"
     }
   ]
 }

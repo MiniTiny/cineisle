@@ -2,6 +2,9 @@ import { AppRoutes } from '../utils/Navigation';
 import { UiPalette } from '../utils/UiPalette';
 import { downloadVersion } from '../utils/DownloadIdentity';
 import { downloadFailureText } from '../utils/DownloadFailureText';
+import { DownloadActivity } from '../utils/DownloadActivity';
+import { downloadActivityText } from '../utils/DownloadActivityText';
+import { downloadRefreshIntervalMs } from '../utils/DownloadRefresh';
 import { DownloadCategory, DownloadRow, downloadRows } from '../utils/DownloadOverview';
 import { showBrandDialog } from '../components/CompactDialog';
 import { BrandState } from '../components/BrandState';
@@ -17,8 +20,6 @@ import { downloadDetailRoute } from '../service/DetailData';
 import { AppLock } from '../service/AppLock';
 import { JellyfinClient } from '../service/JellyfinClient';
 import { errorText, text } from '../utils/Strings';
-
-const pagePollIntervalMs: number = 1000;
 
 @Entry
 @Component
@@ -49,7 +50,7 @@ struct Downloads {
     this.visible = true;
     AppService.subscribeDownloads(this.changed); this.changed();
     if (this.timer >= 0) { clearInterval(this.timer); }
-    this.timer = setInterval(() => { AppService.pollDownloads(); }, pagePollIntervalMs);
+    this.timer = setInterval(() => { AppService.pollDownloads(); }, downloadRefreshIntervalMs);
   }
   onPageHide(): void { this.visible = false; this.generation++; AppService.unsubscribeDownloads(this.changed); if (this.timer >= 0) { clearInterval(this.timer); this.timer = -1; } }
   aboutToDisappear(): void { this.onPageHide(); }
@@ -76,7 +77,7 @@ struct Downloads {
   private visibleRows(): DownloadRow[] { return downloadRows(this.records, this.category); }
   private rowKey(row: DownloadRow): string {
     return JSON.stringify([String(this.recordsRevision), row.key, ...row.records.map((record: DownloadRecord) => JSON.stringify([
-      record.path, record.state, String(record.progress), record.failure ?? '', record.failureKind ?? '', record.subtitleState ?? '',
+      record.path, record.state, String(record.progress), record.failure ?? '', record.failureKind ?? '', record.activity ?? '', record.subtitleState ?? '',
       record.item.Name, downloadVersion(record), String(record.expectedSize)
     ]))]);
   }
@@ -136,9 +137,11 @@ struct Downloads {
       Text(downloadVersion(record) || $r('app.string.download_legacy_version')).fontColor(this.palette.muted).fontSize(13).width('100%')
       if (record.expectedSize === undefined) { Text($r('app.string.download_size_unknown')).fontColor(this.palette.warm).fontSize(12).width('100%') }
       Text(record.state === 'queued' ? $r('app.string.download_queued') : record.state === 'complete' ? $r('app.string.download_complete') : record.state === 'downloading' ?
-        text('download_progress', Math.floor(record.progress * 100)) : record.state === 'failed' && record.failureKind ?
+        downloadActivityText(record.activity, record.progress) : record.state === 'failed' && record.failureKind ?
           downloadFailureText(record.failureKind) : record.failure || $r('app.string.download_interrupted')).fontColor(this.palette.muted).width('100%')
-      if (record.state === 'downloading') { Progress({ value: record.progress * 100, total: 100 }).color(this.palette.accent).width('100%') }
+      if (record.state === 'downloading' && record.activity === DownloadActivity.Waiting) {
+        LoadingProgress().color(this.palette.accent).width(24).height(24).accessibilityText($r('app.string.download_waiting'))
+      } else if (record.state === 'downloading') { Progress({ value: record.progress * 100, total: 100 }).color(this.palette.accent).width('100%') }
       Column({ space: 8 }) {
         if (record.state === 'complete') {
           if (record.item.Type === 'Movie') {

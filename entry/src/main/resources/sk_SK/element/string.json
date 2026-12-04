@@ -2531,6 +2531,14 @@
     {
       "name": "download_failure_unknown",
       "value": "Sťahovanie zlyhalo. Skontrolujte sieť a úložisko a skúste to znova."
+    },
+    {
+      "name": "download_waiting",
+      "value": "Čaká sa na sťahovanie"
+    },
+    {
+      "name": "download_paused",
+      "value": "Sťahovanie pozastavené"
     }
   ]
 }

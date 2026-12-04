@@ -36,7 +36,7 @@ test('all622 Swedish strings preserve keys, placeholders, newlines and proper te
   const sv = read('entry/src/main/resources/sv_SE/element/string.json');
   const base = read('entry/src/main/resources/base/element/string.json');
   const en = new Map(read('entry/src/main/resources/en_US/element/string.json').map(r => [r.name, r.value]));
-  assert.equal(sv.length, 633); assert.equal(new Set(sv.map(r => r.name)).size, 633);
+  assert.equal(sv.length, 635); assert.equal(new Set(sv.map(r => r.name)).size, 635);
   assert.deepEqual(sv.map(r => r.name).sort(), base.map(r => r.name).sort());
   const technical = /\b(?:Jellyfin|CineIsle|HarmonyOS|OpenHarmony|Intro Skipper|Quick Connect|Jellyscrub|SRT|ASS|SSA|BIF|HTTP|HTTPS|API|AMOLED|MB|MiB|Wi-Fi|PiP|MPV)\b/g;
   const tokens = value => (value.match(technical) || []).sort();

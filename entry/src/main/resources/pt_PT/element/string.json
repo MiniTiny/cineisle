@@ -2531,6 +2531,14 @@
     {
       "name": "download_failure_unknown",
       "value": "Falha na transferência. Verifique a rede e o armazenamento e tente novamente."
+    },
+    {
+      "name": "download_waiting",
+      "value": "A aguardar transferência"
+    },
+    {
+      "name": "download_paused",
+      "value": "Transferência em pausa"
     }
   ]
 }

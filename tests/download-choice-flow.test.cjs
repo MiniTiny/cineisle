@@ -129,7 +129,7 @@ for (const agent of [false, true]) test('real preference rename failure keeps ad
   let outcome; io.renameSync = (a, dest) => { if (dest.endsWith('/experience.json')) throw Error('preference disk unavailable'); return rename(a, dest); };
   try { outcome = await A.download(item(), 'B'); } finally { io.renameSync = rename; }
   assert.equal(outcome.preferenceSaved, false); assert.equal(A.experience.snapshot().sourcePreference, 'Original 4K');
-  assert.equal(b.made.length, 1); assert.deepEqual(Object.keys(b.made[0].handlers), agent ? ['progress', 'completed', 'failed'] : ['progress', 'complete', 'fail']);
+  assert.equal(b.made.length, 1); assert.deepEqual(Object.keys(b.made[0].handlers), agent ? ['progress', 'completed', 'failed', 'pause', 'resume', 'wait'] : ['progress', 'complete', 'pause', 'fail']);
   await b.emit(b.made[0], agent ? 'completed' : 'complete', 100);
   assert.equal(A.downloads[0].state, 'complete'); assert.equal(A.local.downloads()[0].state, 'complete'); assert.ok(fs.existsSync(A.downloads[0].path));
 });

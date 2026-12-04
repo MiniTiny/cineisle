@@ -31,7 +31,7 @@ test('evidence presentation preserves existing support thresholds, series dedupl
 });
 test('all26 packs have605 unique keys and two ordered integer arguments for provenance',()=>{
  const root=path.resolve('entry/src/main/resources'),packs=fs.readdirSync(root).filter(n=>fs.existsSync(path.join(root,n,'element/string.json')));assert.equal(packs.length,26);
- for(const pack of packs){const rows=JSON.parse(fs.readFileSync(path.join(root,pack,'element/string.json'))).string;assert.equal(rows.length,633);assert.equal(new Set(rows.map(r=>r.name)).size,633);const m=new Map(rows.map(r=>[r.name,r.value]));
+ for(const pack of packs){const rows=JSON.parse(fs.readFileSync(path.join(root,pack,'element/string.json'))).string;assert.equal(rows.length,635);assert.equal(new Set(rows.map(r=>r.name)).size,635);const m=new Map(rows.map(r=>[r.name,r.value]));
   for(const key of['actor_genre_evidence','actor_theme_evidence']){const value=m.get(key);assert.ok(value?.trim());assert.deepEqual(value.match(/%[dsf]/g),['%d','%d'],pack+'/'+key)}assert.ok(m.get('actor_filter_tag')?.trim());
  }
 });

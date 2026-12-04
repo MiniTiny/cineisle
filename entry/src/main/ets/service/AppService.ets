@@ -23,6 +23,9 @@ import { NetworkPreferences } from './NetworkPreferences';
 import { NetworkPolicy } from '../utils/NetworkOptions';
 import { PersistentDownload } from './PersistentDownload';
 import { DownloadFailureAdapter } from './DownloadFailureAdapter';
+import { DownloadActivityAdapter } from './DownloadActivityAdapter';
+import { DownloadActivity } from '../utils/DownloadActivity';
+import { DownloadObservations } from './DownloadObservations';
 import { OfflineSubtitles } from './OfflineSubtitles';
 import { DownloadSpace } from './DownloadSpace';
 import { DownloadedMedia } from './DownloadedMedia';
@@ -515,20 +518,30 @@ export class AppService {
     const records = [...AppService.downloads, record];
     try { local.saveDownloads(records); } catch (e) { await task.delete(); throw new Error('download_create_failed'); }
     AppService.tasks.set(downloadKey(record), task); AppService.downloads = records;
-    const owned = (): boolean => client === AppService.client && local === AppService.local && AppService.tasks.get(downloadKey(record)) === task;
+    const owned = (): boolean => client === AppService.client && local === AppService.local && AppService.downloads.includes(record) && AppService.tasks.get(downloadKey(record)) === task;
     task.on('progress', (received: number, total: number) => {
       if (!owned()) { return; }
+      DownloadObservations.invalidate(record); record.activity = undefined;
       record.progress = Number.isFinite(received) && Number.isFinite(total) && total > 0 ? Math.max(0, Math.min(1, received / total)) : 0;
       record.received = Number.isSafeInteger(received) ? Math.max(0, received) : 0; record.total = Number.isSafeInteger(total) ? Math.max(0, total) : 0;
       AppService.notifyDownloads();
     });
     task.on('complete', () => {
       if (!owned()) { return; }
+      DownloadObservations.invalidate(record); record.activity = undefined;
       record.state = 'complete'; record.progress = 1; AppService.tasks.delete(downloadKey(record));
       local.saveDownloads(AppService.downloads); AppService.notifyDownloads(); AppService.pumpDownloads();
     });
+    task.on('pause', () => {
+      if (!owned() || record.state !== 'downloading') { return; }
+      DownloadObservations.invalidate(record);
+      if (record.activity === DownloadActivity.Paused) { return; }
+      record.activity = DownloadActivity.Paused;
+      local.saveDownloads(AppService.downloads); AppService.notifyDownloads();
+    });
     task.on('fail', (reason: number) => {
       if (!owned()) { return; }
+      DownloadObservations.invalidate(record); record.activity = undefined;
       record.state = 'failed'; record.failure = text('download_failure_reason', Number.isFinite(reason) ? reason : 0); AppService.tasks.delete(downloadKey(record));
       record.failureKind = DownloadFailureAdapter.legacy(reason);
       local.saveDownloads(AppService.downloads); AppService.notifyDownloads(); AppService.pumpDownloads();
@@ -586,7 +599,7 @@ export class AppService {
         if (client !== AppService.client || !AppService.downloads.includes(record)) { throw new Error('login_required'); }
         if (!info.MediaSources?.some((value: MediaSource) => value.Id === source)) { throw new Error('no_download_source'); }
       } catch (e) {
-        if (client === AppService.client && AppService.downloads.includes(record)) { record.state = 'failed'; record.failure = (e as Error).message; record.failureKind = undefined; AppService.local?.saveDownloads(AppService.downloads); AppService.notifyDownloads(); }
+        if (client === AppService.client && AppService.downloads.includes(record)) { record.state = 'failed'; record.failure = (e as Error).message; record.failureKind = undefined; record.activity = undefined; AppService.local?.saveDownloads(AppService.downloads); AppService.notifyDownloads(); }
         throw e as Error;
       }
     }
@@ -595,7 +608,7 @@ export class AppService {
     catch (e) {
       // Preserve a retryable record if task creation or a removed source fails.
       if (client === AppService.client && !AppService.downloads.some((r: DownloadRecord) => sameDownload(r, record.id, record.mediaSourceId ?? ''))) {
-        record.state = 'failed'; record.failure = (e as Error).message; record.failureKind = undefined;
+        record.state = 'failed'; record.failure = (e as Error).message; record.failureKind = undefined; record.activity = undefined;
         AppService.downloads.push(record); AppService.local?.saveDownloads(AppService.downloads); AppService.notifyDownloads();
       }
       throw e as Error;
@@ -621,15 +634,19 @@ export class AppService {
         continue;
       }
       const task = AppService.tasks.get(downloadKey(record)); if (!task) { continue; }
+      const observation = DownloadObservations.begin(record);
       try {
         const info = await task.getTaskInfo();
-        if (client !== AppService.client || local !== AppService.local || AppService.tasks.get(downloadKey(record)) !== task) { return; }
+        if (client !== AppService.client || local !== AppService.local || !AppService.downloads.includes(record) || AppService.tasks.get(downloadKey(record)) !== task) { return; }
+        if (!DownloadObservations.current(record, observation)) { continue; }
+        record.activity = DownloadActivityAdapter.legacy(info.status);
         record.taskId = info.downloadId; record.received = info.downloadedBytes; record.total = info.downloadTotalBytes;
         record.progress = info.downloadTotalBytes > 0 ? Math.max(0, Math.min(1, info.downloadedBytes / info.downloadTotalBytes)) : 0;
         if (info.status === request.SESSION_SUCCESSFUL && fs.accessSync(record.path)) { record.state = 'complete'; record.progress = 1; AppService.tasks.delete(downloadKey(record)); }
         if (info.status === request.SESSION_FAILED) { record.state = 'failed'; record.failure = text('download_failure_reason', info.failedReason); record.failureKind = DownloadFailureAdapter.legacy(info.failedReason); AppService.tasks.delete(downloadKey(record)); }
         local?.saveDownloads(AppService.downloads); AppService.notifyDownloads();
       } catch (e) { /* The event stream remains authoritative when a query is unavailable. */ }
+      finally { DownloadObservations.end(record, observation); }
     }
     } finally { AppService.polling = false; }
   }
@@ -669,7 +686,7 @@ export class AppService {
           if (client !== AppService.client || local !== AppService.local) { return; }
           if ((e as Error).message === 'download_exists') { local?.saveDownloads(AppService.downloads); AppService.notifyDownloads(); continue; }
           record.state = 'failed'; record.failure = (e as Error).message;
-          record.failureKind = undefined;
+          record.failureKind = undefined; record.activity = undefined;
           if (!AppService.downloads.some((r: DownloadRecord) => sameDownload(r, record.id, record.mediaSourceId ?? ''))) { AppService.downloads.push(record); }
           local?.saveDownloads(AppService.downloads); AppService.notifyDownloads();
         }
@@ -852,6 +869,7 @@ export class AppService {
   static async removeDownload(record: DownloadRecord): Promise<void> {
     const client = AppService.requireClient(); const local = AppService.local;
     if (!AppService.downloads.includes(record)) { throw new Error('login_required'); }
+    DownloadObservations.invalidate(record);
     if (record.agentId && !['complete', 'missing'].includes(record.state)) { await PersistentDownload.remove(record); }
     const task = AppService.tasks.get(downloadKey(record));
     if (task) {

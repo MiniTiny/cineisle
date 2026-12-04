@@ -37,7 +37,7 @@ test('all622 Korean resources are authored with complete keys and valid format c
   const ko = read('entry/src/main/resources/ko_KR/element/string.json');
   const base = read('entry/src/main/resources/base/element/string.json');
   const en = new Map(read('entry/src/main/resources/en_US/element/string.json').map(r => [r.name, r.value]));
-  assert.equal(ko.length, 633); assert.equal(new Set(ko.map(r => r.name)).size, 633);
+  assert.equal(ko.length, 635); assert.equal(new Set(ko.map(r => r.name)).size, 635);
   assert.deepEqual(ko.map(r => r.name).sort(), base.map(r => r.name).sort());
   const technical = /\b(?:Jellyfin|CineIsle|HarmonyOS|OpenHarmony|Intro Skipper|Quick Connect|Jellyscrub|SRT|ASS|SSA|BIF|HTTP|HTTPS|API|AMOLED|PINs?|MB|MiB|Wi-Fi|PiP|MPV)\b/g;
   const tokens = s => (s.match(technical) || []).map(s => s === 'PINs' ? 'PIN' : s).sort();

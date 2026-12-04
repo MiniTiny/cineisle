@@ -68,7 +68,7 @@ for (const network of [undefined, { mobile: false, roaming: false }, { mobile: f
 test('persistent create binds after durable ID and before start', async check => {
   const b = backend(true), r = record(); A.downloads = [r];
   const result = await observe(P.create(h.context, r, 'https://example.invalid/video', () => true, () => { b.events.push('save:' + r.agentId); b.local.saveDownloads([r]); }));
-  check(() => { assert.equal(result.error, undefined); assert.deepEqual(b.events, ['create', 'save:1', 'bind:progress', 'bind:completed', 'bind:failed', 'start']); assert.equal(b.local.downloads()[0].agentId, '1'); });
+  check(() => { assert.equal(result.error, undefined); assert.deepEqual(b.events, ['create', 'save:1', 'bind:progress', 'bind:completed', 'bind:failed', 'bind:pause', 'bind:resume', 'bind:wait', 'start']); assert.equal(b.local.downloads()[0].agentId, '1'); });
 });
 for (const entry of ['restore', 'poll']) test(`persistent ${entry} saves without event throttle`, async check => {
   Date.now = () => 100; const b = await binding();
@@ -81,7 +81,7 @@ test('persistent restore binds progress path but terminal restore does not bind'
   const binds = Object.keys(b.made[0].handlers); for (const key of binds) delete b.made[0].handlers[key];
   fs.writeFileSync(b.r.path, 'video'); f.api.agent.show = async () => ({ progress: { state: 64, processed: 100, sizes: [100] } });
   const complete = await observe(P.restore(h.context, b.r, () => true, b.save));
-  check(() => { assert.equal(restored.error, undefined); assert.equal(complete.error, undefined); assert.deepEqual(binds, ['progress', 'completed', 'failed']); assert.deepEqual(Object.keys(b.made[0].handlers), []); assert.equal(b.r.state, 'complete'); });
+  check(() => { assert.equal(restored.error, undefined); assert.equal(complete.error, undefined); assert.deepEqual(binds, ['progress', 'completed', 'failed', 'pause', 'resume', 'wait']); assert.deepEqual(Object.keys(b.made[0].handlers), []); assert.equal(b.r.state, 'complete'); });
 });
 test('persistent lost owner event cannot mutate or save', async check => {
   const b = await binding(); const before = JSON.stringify(b.r), saves = b.saves.length; b.owned(false);
@@ -101,7 +101,7 @@ for (const entry of ['restore', 'poll']) test(`persistent ${entry} owner lost du
 });
 test('persistent owner lost during getTask does not bind after initial restore save', async check => {
   const gate = h.deferred(), b = backend(true, { getTask: () => gate.promise }), r = record({ agentId: '1' }); let owned = true, saves = 0, binds = 0;
-  const pending = observe(P.restore(h.context, r, () => owned, () => saves++)); await settle(); owned = false; gate.resolve({ on() { binds++; } }); const result = await pending;
+  const pending = observe(P.restore(h.context, r, () => owned, () => saves++)); await settle(); owned = false; gate.resolve({ tid: '1', on() { binds++; } }); const result = await pending;
   check(() => { assert.equal(result.error, undefined); assert.equal(saves, 1); assert.equal(r.received, 50); assert.equal(binds, 0); });
 });
 for (const phase of ['create', 'start', 'save', 'remove', 'show', 'getTask']) test(`persistent original ${phase} failure identity`, async check => {

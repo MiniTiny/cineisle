@@ -182,7 +182,7 @@ test('native HTTP connection error is classified and permission remains distinct
 });
 test('persistent download restores OS running/complete state and ignores old-account event', async () => {
   const record = { id: 'a', item: film('a'), path: h.directory + '/a.mp4', state: 'downloading', progress: 0, agentId: '42' }, handlers = {}; let owned = true, saves = 0;
-  h.platform.get('@ohos.request').agent = { State: { COMPLETED: 64, FAILED: 65, STOPPED: 49, REMOVED: 80 }, show: async () => ({ progress: { state: 32, processed: 50, sizes: [100] } }), getTask: async () => ({ on: (name, fn) => { handlers[name] = fn; } }) };
+  h.platform.get('@ohos.request').agent = { State: { COMPLETED: 64, FAILED: 65, STOPPED: 49, REMOVED: 80 }, show: async () => ({ progress: { state: 32, processed: 50, sizes: [100] } }), getTask: async () => ({ tid: '42', on: (name, fn) => { handlers[name] = fn; } }) };
   await PersistentDownload.restore(h.context, record, () => owned, () => saves++); assert.equal(record.progress, .5); assert.ok(handlers.completed);
   owned = false; handlers.completed({ state: 64, processed: 100, sizes: [100] }); assert.equal(record.state, 'downloading'); owned = true; fs.writeFileSync(record.path, 'fixture'); handlers.completed({ state: 64, processed: 100, sizes: [100] }); assert.equal(record.state, 'complete'); assert.equal(saves, 2);
 });
@@ -231,7 +231,7 @@ test('all seven speeds reach native enums and survive reopening a source', async
 test('control lock blocks back until explicitly unlocked', () => { const p = require('./player-regression.test.cjs'); p.reset(); const page = new p.Player(); page.controlsLocked = true; assert.equal(page.onBackPress(), true); page.controlsLocked = false; assert.equal(page.onBackPress(), false); });
 test('persistent terminal completion ignores a late native failure', async () => {
   const api = h.platform.get('@ohos.request'), handlers = {}; const record = { id: 'a', item: film('a'), path: h.directory + '/complete.mp4', agentId: '42', state: 'downloading', progress: 0 };
-  api.agent = { State: { COMPLETED: 64, FAILED: 65 }, show: async () => ({ progress: { state: 32, processed: 0, sizes: [100] } }), getTask: async () => ({ on: (name, fn) => { handlers[name] = fn; } }) };
+  api.agent = { State: { COMPLETED: 64, FAILED: 65 }, show: async () => ({ progress: { state: 32, processed: 0, sizes: [100] } }), getTask: async () => ({ tid: '42', on: (name, fn) => { handlers[name] = fn; } }) };
   await PersistentDownload.restore(h.context, record, () => true, () => {}); fs.writeFileSync(record.path, 'fixture'); handlers.completed({ state: 64, processed: 100, sizes: [100] }); handlers.failed({ state: 65, processed: 0, sizes: [100] }); assert.equal(record.state, 'complete'); assert.equal(record.progress, 1);
 });
 test('checkbox state callbacks are idempotent after select-all publication', () => { const p = new Favorites(); p.selected = ['a', 'b']; p.select('a', true); p.select('b', true); assert.deepEqual(p.selected, ['a', 'b']); p.select('a', false); p.select('a', false); assert.deepEqual(p.selected, ['b']); });

@@ -2531,6 +2531,14 @@
     {
       "name": "download_failure_unknown",
       "value": "Hämtningen misslyckades. Kontrollera nätverket och lagringen och försök igen."
+    },
+    {
+      "name": "download_waiting",
+      "value": "Väntar på hämtning"
+    },
+    {
+      "name": "download_paused",
+      "value": "Hämtningen är pausad"
     }
   ]
 }

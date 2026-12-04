@@ -1,11 +1,11 @@
 const file = 'entry/src/main/ets/service/PersistentDownload.ets';
 const recipes = [], add = (id, old, replacement, name) => recipes.push({ id: 'persistent-' + id, file, old, replacement, name, suite: 'persistent-download-boundaries.test.cjs' });
-add('throttle-removed', 'finished || Date.now() - lastSave >= PersistentDownload.progressSaveIntervalMs', 'true', 'persistent first event 0');
+add('throttle-removed', 'finished || activity !== record.activity || Date.now() - lastSave >= PersistentDownload.progressSaveIntervalMs', 'true', 'persistent first event 0');
 add('throttle-comparison', 'lastSave >= PersistentDownload.progressSaveIntervalMs', 'lastSave > PersistentDownload.progressSaveIntervalMs', 'persistent interval 1000');
 for (const [value, name] of [[999, 'persistent interval 999'], [1001, 'persistent interval 1000']]) add('interval-' + value, 'progressSaveIntervalMs: number = 1000', 'progressSaveIntervalMs: number = ' + value, name);
-add('terminal-immediacy', 'finished || Date.now() - lastSave', 'Date.now() - lastSave', 'persistent terminal 64 at 0');
-add('finished-guard', 'if (!owned() || finished)', 'if (!owned())', 'persistent terminal 64 at 0');
-add('owner-guard', 'if (!owned() || finished)', 'if (finished)', 'persistent lost owner event cannot mutate or save');
+add('terminal-immediacy', 'finished || activity !== record.activity || Date.now() - lastSave', 'activity !== record.activity || Date.now() - lastSave', 'persistent terminal 64 at 0');
+add('finished-guard', 'if (!owned() || finished || record.agentId !== task.tid)', 'if (!owned() || record.agentId !== task.tid)', 'persistent terminal 64 at 0');
+add('owner-guard', 'if (!owned() || finished || record.agentId !== task.tid)', 'if (finished || record.agentId !== task.tid)', 'persistent lost owner event cannot mutate or save');
 add('restore-save', "PersistentDownload.apply(record, info.progress); save();\n    if (record.state", "PersistentDownload.apply(record, info.progress);\n    if (record.state", 'persistent restore saves without event throttle');
 add('poll-save', 'if (owned()) { PersistentDownload.apply(record, info.progress); save(); }', 'if (owned()) { PersistentDownload.apply(record, info.progress); }', 'persistent poll saves without event throttle');
 for (const [value, count] of [[255, 256], [257, 257]]) add('title-' + value, 'maxTitleCodeUnits: number = 256', 'maxTitleCodeUnits: number = ' + value, 'persistent title x ' + count);

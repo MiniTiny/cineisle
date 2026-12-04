@@ -2531,6 +2531,14 @@
     {
       "name": "download_failure_unknown",
       "value": "Error de descarga. Revisa la red y el almacenamiento e inténtalo de nuevo."
+    },
+    {
+      "name": "download_waiting",
+      "value": "Esperando para descargar"
+    },
+    {
+      "name": "download_paused",
+      "value": "Descarga en pausa"
     }
   ]
 }

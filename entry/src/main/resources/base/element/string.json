@@ -2531,6 +2531,14 @@
     {
       "name": "download_failure_unknown",
       "value": "下载失败，请检查网络和存储后重试。"
+    },
+    {
+      "name": "download_waiting",
+      "value": "等待下载"
+    },
+    {
+      "name": "download_paused",
+      "value": "下载已暂停"
     }
   ]
 }

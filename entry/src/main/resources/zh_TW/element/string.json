@@ -2531,6 +2531,14 @@
     {
       "name": "download_failure_unknown",
       "value": "下載失敗，請檢查網路和儲存裝置後重試。"
+    },
+    {
+      "name": "download_waiting",
+      "value": "等待下載"
+    },
+    {
+      "name": "download_paused",
+      "value": "下載已暫停"
     }
   ]
 }
