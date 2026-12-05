@@ -165,7 +165,8 @@ export function effectiveUiLanguage(choice: UiLanguage, system: string): string 
   }
   if (parts[0] === 'fr' || parts[0] === 'de' || parts[0] === 'it') {
     // Fixed Android's Latin packs do not match an incompatible explicit script.
-    if (parts[1]?.length === 4 && parts[1] !== 'latn') { return 'en-US'; }
+    // A four-digit variant is not a four-letter script.
+    if (/^[a-z]{4}$/.test(parts[1] ?? '') && parts[1] !== 'latn') { return 'en-US'; }
     if (parts[0] === 'fr') { return 'fr-FR'; }
     return parts[0] === 'de' ? 'de-DE' : 'it-IT';
   }
