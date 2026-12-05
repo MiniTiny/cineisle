@@ -111,6 +111,91 @@ test('pending explicit enable prevents an older off from being reapplied on repl
   const selecting = c.selectSubtitle('server:20'); await h.settle(); await c.open(h.route(h.episode('e2', 1, 2)), 'surface'); await h.settle(); assert.equal(values.subtitleKey, 'native:12');
   gate.resolve('1\n00:00:00,000 --> 00:00:59,000\nOLD RESTORE\n'); await selecting; assert.equal(values.subtitleKey, 'native:12');
 });
+async function mpvAutomatic(prefs, paused = false, configure = () => {}) {
+  const native = require('./mpv-engine.test.cjs').rig(); configure(native);
+  const r = h.rig(), c = new PlaybackController(r.c.client, r.c.view, () => prefs, () => native.Engine.create('/cache'));
+  owners.push(c, r.c); await c.open(h.route(), '123', 0, paused); await h.settle();
+  return { c, native, values: r.values, prefs };
+}
+async function automatic(r, off) { r.prefs.subtitlesOff = off; await r.c.applyPreferences(r.prefs); await h.settle(); }
+const alternate = native => native.value.tracks.push({ index: 7, id: 2, kind: 'sub', language: 'eng', title: 'Second track', selected: false });
+for (const paused of [false, true]) for (const language of ['', 'fr', 'zh']) test('automatic off restores the native default after prepare: ' + JSON.stringify([paused, language]), async () => {
+  const prefs = { version: 1, audioLanguage: '', subtitleLanguage: language, subtitlesOff: true };
+  const r = await mpvAutomatic(prefs, paused); assert.equal(r.values.subtitleKey, '');
+  await automatic(r, false); assert.equal(r.values.subtitleKey, 'native:1');
+  assert.deepEqual(r.native.calls.filter(call => call[0] === 'subtitle-visible').at(-1), ['subtitle-visible', 1]);
+  assert.equal(r.native.calls.some(call => call[0] === 'pause' && call[1] === 0), !paused);
+});
+test('automatic off remembers a non-first confirmed track across repeated off updates', async () => {
+  const r = await mpvAutomatic({ version: 1, audioLanguage: '', subtitleLanguage: '', subtitlesOff: false }, false, alternate);
+  await r.c.selectSubtitle('native:7');
+  for (let i = 0; i < 3; i++) await automatic(r, true);
+  await automatic(r, false); assert.equal(r.values.subtitleKey, 'native:7');
+  assert.deepEqual(Array.from(await r.c.player.getSelectedTracks()), [0, 7]);
+});
+test('a matching current language wins over the remembered automatic-off track', async () => {
+  const r = await mpvAutomatic({ version: 1, audioLanguage: '', subtitleLanguage: '', subtitlesOff: false }, false, alternate);
+  await r.c.selectSubtitle('native:7'); await automatic(r, true); r.prefs.subtitleLanguage = 'zh';
+  await automatic(r, false); assert.equal(r.values.subtitleKey, 'native:1');
+});
+test('automatic restore memory cannot select a reused index that the new source left unselected', async () => {
+  const first = require('./mpv-engine.test.cjs').rig(), next = require('./mpv-engine.test.cjs').rig(); alternate(first);
+  next.value.tracks[1].index = 7; next.value.tracks[1].selected = false; const r = h.rig(), prefs = { version: 1, audioLanguage: '', subtitleLanguage: '', subtitlesOff: false }; let factories = 0;
+  const c = new PlaybackController(r.c.client, r.c.view, () => prefs, () => (++factories === 1 ? first : next).Engine.create('/cache')); owners.push(c, r.c);
+  await c.open(h.route(), '123'); await h.settle(); await c.selectSubtitle('native:7'); prefs.subtitlesOff = true; await c.applyPreferences(prefs);
+  await c.open(h.route(h.episode('e2', 1, 2)), '124'); await h.settle(); prefs.subtitlesOff = false; await c.applyPreferences(prefs);
+  assert.equal(r.values.subtitleKey, ''); assert.deepEqual(Array.from(await c.player.getSelectedTracks()), [0]);
+});
+test('default enabling never invents a first subtitle when the engine selected none', async () => {
+  const r = await mpvAutomatic({ version: 1, audioLanguage: '', subtitleLanguage: '', subtitlesOff: true }, false, native => { native.value.tracks[1].selected = false; });
+  await automatic(r, false); assert.equal(r.values.subtitleKey, '');
+  assert.ok(!r.native.calls.some(call => call[0] === 'subtitle')); assert.deepEqual(Array.from(await r.c.player.getSelectedTracks()), [0]);
+});
+test('manual session off outranks the remembered automatic choice', async () => {
+  const r = await mpvAutomatic({ version: 1, audioLanguage: '', subtitleLanguage: '', subtitlesOff: false });
+  await automatic(r, true); await r.c.selectSubtitle(''); await automatic(r, false);
+  assert.equal(r.values.subtitleKey, ''); assert.deepEqual(r.native.calls.filter(call => call[0] === 'subtitle-visible').at(-1), ['subtitle-visible', 0]);
+});
+test('a rejected automatic restore preserves the fallback for an explicit retry', async () => {
+  const r = await mpvAutomatic({ version: 1, audioLanguage: '', subtitleLanguage: '', subtitlesOff: true });
+  const engine = r.c.player, visible = engine.setNativeSubtitleVisible.bind(engine); let attempts = 0;
+  // A recoverable call rejection before writing; fatal MPV bridge faults still retire the engine.
+  engine.setNativeSubtitleVisible = async value => { if (value && ++attempts === 1) throw Error('controlled rejection'); return visible(value); };
+  await automatic(r, false); assert.equal(r.values.subtitleKey, ''); assert.equal(r.values.errors.length, 1);
+  await automatic(r, false); assert.equal(r.values.subtitleKey, 'native:1'); assert.equal(attempts, 2);
+});
+test('overlapping automatic hide and enable finish with the latest native visibility', async () => {
+  const r = await mpvAutomatic({ version: 1, audioLanguage: '', subtitleLanguage: '', subtitlesOff: false }), gate = h.deferred();
+  const command = r.native.bridge.command; let blocked = false;
+  r.native.bridge.command = async (handle, value) => { if (value.type === 'subtitle-visible' && value.value === 0 && !blocked) { blocked = true; await gate.promise; } return command(handle, value); };
+  r.prefs.subtitlesOff = true; const hiding = r.c.applyPreferences({ ...r.prefs }); await h.settle(); assert.equal(blocked, true);
+  r.prefs.subtitlesOff = false; const enabling = r.c.applyPreferences({ ...r.prefs }); await h.settle(); gate.resolve(); await Promise.all([hiding, enabling]); await h.settle();
+  assert.equal(r.values.subtitleKey, 'native:1'); assert.deepEqual(r.native.calls.filter(call => call[0] === 'subtitle-visible').at(-1), ['subtitle-visible', 1]);
+});
+test('a delayed server subtitle restore cannot undo a newer automatic off and remains retryable', async () => {
+  const document = '1\n00:00:00,000 --> 00:00:59,000\nRESTORED\n', gate = h.deferred(); let delayed = false;
+  const prefs = preferences(); prefs.subtitleLanguage = '';
+  const r = await open({ prefs, client: { subtitle: () => delayed ? gate.promise : Promise.resolve(document) } });
+  await r.c.selectSubtitle('server:20'); await automatic(r, true); delayed = true; prefs.subtitlesOff = false;
+  const restoring = r.c.applyPreferences({ ...prefs }); await h.settle(); await automatic(r, true); gate.resolve(document); await restoring;
+  assert.equal(r.values.subtitleKey, ''); assert.equal(r.values.subtitle, ''); delayed = false; await automatic(r, false);
+  assert.equal(r.values.subtitleKey, 'server:20'); r.p.emit('timeUpdate', 1500); assert.equal(r.values.subtitle, 'RESTORED');
+});
+test('a confirmed restore cannot later override a newer explicit selection', async () => {
+  const r = await mpvAutomatic({ version: 1, audioLanguage: '', subtitleLanguage: '', subtitlesOff: false }, false, alternate);
+  await automatic(r, true); await automatic(r, false); await r.c.selectSubtitle('native:7');
+  await automatic(r, false); assert.equal(r.values.subtitleKey, 'native:7');
+});
+test('a retired restore completion cannot clear the replacement source fallback', async () => {
+  const first = require('./mpv-engine.test.cjs').rig(), next = require('./mpv-engine.test.cjs').rig(), gate = h.deferred(); next.value.tracks[1].index = 8;
+  const r = h.rig(), prefs = { version: 1, audioLanguage: '', subtitleLanguage: '', subtitlesOff: false }; let factories = 0;
+  const c = new PlaybackController(r.c.client, r.c.view, () => prefs, () => (++factories === 1 ? first : next).Engine.create('/cache')); owners.push(c, r.c);
+  await c.open(h.route(), '123'); await h.settle(); prefs.subtitlesOff = true; await c.applyPreferences(prefs);
+  const old = c.player, visible = old.setNativeSubtitleVisible.bind(old); old.setNativeSubtitleVisible = async value => { if (value) await gate.promise; return visible(value); };
+  prefs.subtitlesOff = false; const restoring = c.applyPreferences({ ...prefs }); await h.settle();
+  prefs.subtitlesOff = true; await c.open(h.route(h.episode('e2', 1, 2)), '124'); await h.settle(); gate.resolve(); await restoring;
+  prefs.subtitlesOff = false; await c.applyPreferences(prefs); assert.equal(r.values.subtitleKey, 'native:8'); assert.deepEqual(r.values.errors, []);
+});
 (async () => {
   for (const [name, run] of cases) { h.reset(); try { await run(); console.log('PASS ' + name); } finally { for (const c of owners.splice(0)) await c.close(); } }
   console.log(`${cases.length} subtitle-off-retention regressions passed. SDK fixtures do not prove native subtitle pixels.`);
