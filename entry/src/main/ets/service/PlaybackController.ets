@@ -80,6 +80,7 @@ export class PlaybackController {
   private subtitleKey: string = '';
   private subtitleOffRequested: boolean = false;
   private subtitleOffConfirmed: boolean = false;
+  private initialSubtitlesHidden: boolean = false;
   private cues: SubtitleCue[] = [];
   private styled: StyledSubtitleSession | undefined;
   private styledTimer: number = -1;
@@ -158,6 +159,7 @@ export class PlaybackController {
     this.stopReport(); ++this.generation; ++this.selection; ++this.audioSelection; ++this.preferenceRevision;
     this.audioOperations = Promise.resolve(); this.pendingAudio = 0;
     this.audioOutputMayBeOff = false;
+    this.initialSubtitlesHidden = false;
     const player = this.player; const file = this.file;
     this.player = undefined; this.file = undefined; this.preparation = undefined;
     this.closeStyled();
@@ -235,12 +237,12 @@ export class PlaybackController {
       this.player = player;
       const preferences = this.preferences();
       player.setInitialTrackLanguages?.(preferences.audioLanguage, preferences.subtitleLanguage);
-        if (this.subtitleOffRequested) {
-          // MPV can draw bitmap captions while preparing its first paused frame.
-          // Seed the session choice before any source is loaded.
-          await player.setNativeSubtitleVisible(false);
-          if (!this.active(player, generation)) { return; }
-        }
+      if (this.subtitleOffRequested || preferences.subtitlesOff) {
+        // Persisted off and a manual session choice both precede MPV's first paused frame.
+        this.initialSubtitlesHidden = true;
+        await player.setNativeSubtitleVisible(false);
+        if (!this.active(player, generation)) { return; }
+      }
       if (this.surfacePixelWidth > 0 && this.surfacePixelHeight > 0) { player.setSurfaceSize(this.surfacePixelWidth, this.surfacePixelHeight); }
       player.bind({ state: (state: string) => {
         if (!this.active(player, generation)) { return; }
@@ -544,8 +546,12 @@ export class PlaybackController {
       await this.selectAudio(audioKey ?? this.audioKey);
     }
     if (!this.active(player, generation) || revision !== this.preferenceRevision || subtitleRevision !== this.selection) { return; }
-    const subtitleKey = this.subtitleOffRequested || preferences.subtitlesOff ? '' : preferredTrack(this.subtitles, preferences.subtitleLanguage, this.subtitleKey);
-    if (subtitleKey !== undefined && (subtitleKey !== this.subtitleKey || (this.subtitleOffRequested && !this.subtitleOffConfirmed))) {
+    // Native track readback still names its selected track while initial visibility is off.
+    // If the preference changed during prepare, confirm visibility even for that same/default track.
+    const restoreNative = this.initialSubtitlesHidden && !this.subtitleOffRequested && !preferences.subtitlesOff && this.subtitleKey.startsWith('native:');
+    const subtitleKey = this.subtitleOffRequested || preferences.subtitlesOff ? '' :
+      (preferredTrack(this.subtitles, preferences.subtitleLanguage, this.subtitleKey) ?? (restoreNative ? this.subtitleKey : undefined));
+    if (subtitleKey !== undefined && (subtitleKey !== this.subtitleKey || (this.subtitleOffRequested && !this.subtitleOffConfirmed) || restoreNative)) {
       const selecting = this.selectSubtitleCandidate(subtitleKey, false);
       // Online subtitle extraction can be slow. Audio is ready before playback; subtitle loading never blocks it.
       if (waitForSubtitles) { await selecting; }
@@ -597,6 +603,7 @@ export class PlaybackController {
       if (!this.active(player, generation) || revision !== this.selection) { return false; }
       await player.setNativeSubtitleVisible(!!track?.key.startsWith('native:'));
       if (!this.active(player, generation) || revision !== this.selection) { return false; }
+      this.initialSubtitlesHidden = false;
       // External captions use the shared view. The engine chooses shared text or native authoring for embedded tracks.
       clearInterval(this.styledTimer); this.styledTimer = -1;
       const old = this.styled; this.styled = candidate; old?.close(); this.view.styledSubtitle?.(undefined);
