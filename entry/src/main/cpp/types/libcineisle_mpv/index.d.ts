@@ -1,7 +1,9 @@
 export interface MpvHandle { readonly mpv: boolean }
 export interface MpvCapability { supported: boolean; loaded: boolean; apiVersion: number; active: number }
 // OpenSL ES requires API20 media-session focus; omitted audioOutput keeps OHAudio (API15).
-export interface MpvOpen { api: number; source: string; surface: string; fontConfiguration?: string; hardwareDecoder?: string; videoOutput?: string; audioOutput?: string; subtitleVisible?: boolean }
+// Language hints are canonical ASCII tags (2-3 letter language,2-8 alphanumeric subtags,max63 bytes).
+// Omitted or empty hints preserve libmpv's default selection.
+export interface MpvOpen { api: number; source: string; surface: string; fontConfiguration?: string; hardwareDecoder?: string; videoOutput?: string; audioOutput?: string; subtitleVisible?: boolean; audioLanguage?: string; subtitleLanguage?: string }
 export interface MpvTrack { index: number; id: number; kind: string; language: string; title: string; codec: string; selected: boolean }
 export interface MpvAudioInterruption { hint: string; forced: boolean }
 export interface MpvState {

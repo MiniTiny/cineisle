@@ -33,6 +33,8 @@ export interface PlaybackEngine {
   surfaceId: string | undefined;
   audioRendererInfo: audio.AudioRendererInfo | undefined;
   bind(events: PlaybackEvents): void;
+  // MPV loads its first paused frame during prepare; seed language hints before the source.
+  setInitialTrackLanguages?(audioLanguage: string, subtitleLanguage: string): void;
   prepare(showFirstFrame?: boolean): Promise<void>;
   play(): Promise<void>;
   pause(): Promise<void>;

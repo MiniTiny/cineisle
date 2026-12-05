@@ -109,6 +109,31 @@ function reset() {
   AppService.intros = undefined; AppService.trickplays = undefined; AppService.loadAutoNext = async () => true;
   const { AppLock } = load('service/AppLock.ets'); AppLock.initialized = true; AppLock.locked = false; AppLock.enabled = false; AppLock.fault = false; systemPlatform.reset(); nativePlayers.length = 0; nativeQueue.length = 0; httpQueue.length = 0; requests.length = 0; AppService.client = client(); AppService.downloads = []; AppService.snapshot = new LibrarySnapshot(); routeParams = {}; }
 
+test('controller seeds the current language hints before the native source is assigned', async () => {
+  const { c, values } = rig(); const calls = []; let wanted = { audioLanguage: 'en', subtitleLanguage: 'ja', subtitlesOff: false };
+  c.preferences = () => wanted;
+  const Native = load('service/PlaybackEngine.ets').NativePlaybackEngine;
+  c.engineFactory = async () => {
+    const engine = await Native.create();
+    engine.setInitialTrackLanguages = (audio, subtitle) => {
+      assert.equal(nativePlayers.at(-1).source, undefined); assert.equal(nativePlayers.at(-1).fd, undefined);
+      calls.push([audio, subtitle]);
+    };
+    return engine;
+  };
+  await c.openSurface(route(), 's'); await settle();
+  assert.deepEqual(calls, [['en', 'ja']]); assert.equal(values.audioKey, 'native:5');
+  wanted = { audioLanguage: 'zh', subtitleLanguage: '', subtitlesOff: false };
+  await c.openSurface(route(), 's2'); await settle(); assert.deepEqual(calls, [['en', 'ja'], ['zh', '']]);
+  assert.equal(values.audioKey, 'native:8'); await c.close();
+});
+test('a canceled engine creation releases the player without applying language hints or source', async () => {
+  const { c } = rig(); const wait = deferred(); const Native = load('service/PlaybackEngine.ets').NativePlaybackEngine;
+  const engine = await Native.create(); let seeds = 0; engine.setInitialTrackLanguages = () => { seeds++; };
+  c.engineFactory = () => wait.promise;
+  const opening = c.openSurface(route(), 's'); await settle(); await c.close(); wait.resolve(engine); await opening;
+  assert.equal(seeds, 0); assert.equal(nativePlayers[0].source, undefined); assert.equal(nativePlayers[0].state, 'released');
+});
 test('queue sorts numerically, crosses seasons and ignores unrelated series and duplicates of current episode', () => {
   const e = episode('e9', 1, 9);
   assert.equal(followingEpisode(e, [episode('s2', 2, 1), episode('e10', 1, 10), episode('same', 1, 9), episode('other', 1, 10, { SeriesId: 'other' })]).Id, 'e10');

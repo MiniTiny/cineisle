@@ -88,6 +88,23 @@ function rig(api = 26, speedValues = {}, timing) {
 }
 const cases = [];
 function test(name, fn) { cases.push([name, fn]); }
+for (const [audio, subtitle, expectedAudio, expectedSubtitle] of [
+  ['ENG', ' JPN ', 'en', 'ja'], ['sr_Latn', 'zh_Hant_TW', 'sr-latn', 'zh-hant-tw'],
+  ['', '', '', ''], ['en,ja', 'und', '', ''], [null, undefined, '', '']
+]) test('initial native language hints are canonical before create: ' + JSON.stringify([audio, subtitle]), async () => {
+  const r = rig(), p = await r.Engine.create('/cache');
+  p.setInitialTrackLanguages(audio, subtitle); await p.setNativeSubtitleVisible(false);
+  assert.ok(!r.calls.some(c => c[0] === 'create'));
+  p.bind(r.eventSink); p.url = 'https://example.invalid/synthetic'; await settle(); p.surfaceId = '123'; await p.prepare();
+  const request = r.calls.find(c => c[0] === 'create')[1];
+  assert.equal(request.audioLanguage, expectedAudio); assert.equal(request.subtitleLanguage, expectedSubtitle);
+  assert.equal(request.subtitleVisible, false); assert.throws(() => p.setInitialTrackLanguages('fr', 'fr'), /mpv_source_invalid/);
+  await p.release(); assert.throws(() => p.setInitialTrackLanguages('', ''), /mpv_source_invalid/);
+});
+test('omitted initial language hints preserve empty backend defaults', async () => {
+  const r = rig(), p = await r.open(); const request = r.calls.find(c => c[0] === 'create')[1];
+  assert.equal(request.audioLanguage, ''); assert.equal(request.subtitleLanguage, ''); await p.release();
+});
 for (const api of [15, 19, 20, 21]) test('OpenSL ES adapter checks API20 before preparing fonts: ' + api, async () => {
   const r = rig(api), options = { hwdec: 'no', vo: 'gpu', ao: 'opensles' };
   if (api < 20) {
