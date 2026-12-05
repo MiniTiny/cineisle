@@ -1,6 +1,6 @@
 {
-  "basis": "Fixed Android 225fba7cb5ad68865986a96e4b62d883c1d987a0 core/player translated values under real Android API34 Configuration contexts; sampled core_login identifies selected pack. System settings and whole-app UI are separate.",
-  "inputTagCount": 78,
+  "basis": "Fixed Android225fba7 actual API34 Configuration resource contexts: original78 script cases plus6 numeric variants with394-string canonical fingerprints. OS selector reachability and actual configuration notifications remain separate.",
+  "inputTagCount": 84,
   "referenceSources": [
     {
       "path": "core/src/main/res/values/strings.xml",
@@ -39,7 +39,6 @@
       "sha256": "3461cefc87918b0e44b333777510b2ab4aa3db36885b48001369011e04b2c151"
     }
   ],
-  "actualResultSha256": "2c1d1e9409de31dee29ad8a0537abda83a239908287fc412545b3c228c57a6a1",
   "cases": [
     {
       "input": "fr",
@@ -508,6 +507,62 @@
       "normalized": "it-Zxxx-IT",
       "androidLogin": "Login",
       "expected": "en-US"
+    },
+    {
+      "input": "fr-1901",
+      "normalized": "fr-1901",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR"
+    },
+    {
+      "input": "fr-1996",
+      "normalized": "fr-1996",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR"
+    },
+    {
+      "input": "de-1901",
+      "normalized": "de-1901",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE"
+    },
+    {
+      "input": "de-1996",
+      "normalized": "de-1996",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE"
+    },
+    {
+      "input": "it-1901",
+      "normalized": "it-1901",
+      "androidLogin": "Accedi",
+      "expected": "it-IT"
+    },
+    {
+      "input": "it-1996",
+      "normalized": "it-1996",
+      "androidLogin": "Accedi",
+      "expected": "it-IT"
+    }
+  ],
+  "captures": [
+    {
+      "resultSha256": "2c1d1e9409de31dee29ad8a0537abda83a239908287fc412545b3c228c57a6a1",
+      "caseCount": 78,
+      "source": "initial fixed Android script reference"
+    },
+    {
+      "resultSha256": "dbc3c7b21f1debfbece393cd7de42236dfd423d3dc7faf93531a73b4d43d5a0b",
+      "caseCount": 6,
+      "selectedInputs": [
+        "fr-1901",
+        "fr-1996",
+        "de-1901",
+        "de-1996",
+        "it-1901",
+        "it-1996"
+      ],
+      "canonicalResourceFingerprintStringsPerRow": 394
     }
   ]
 }
