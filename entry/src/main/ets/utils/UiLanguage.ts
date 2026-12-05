@@ -3,6 +3,8 @@ export const UI_LANGUAGES: UiLanguage[] = ['system', 'zh-CN', 'zh-TW', 'en-US', 
 // Independently observed Android resource fallback with separate es/419/MX packs.
 // Normalize before Harmony matching, which otherwise picks MX for e.g. AR/CL/US.
 const LATIN_AMERICAN_SPANISH_REGIONS: string[] = ['ar', 'bo', 'br', 'bz', 'cl', 'co', 'cr', 'cu', 'do', 'ec', 'gt', 'hn', 'ni', 'pa', 'pe', 'pr', 'py', 'sv', 'us', 'uy', 've', '419'];
+// Fixed Android API34 resource lookup without an explicit Chinese script.
+const TRADITIONAL_CHINESE_REGIONS: string[] = ['au', 'bn', 'gb', 'gf', 'hk', 'id', 'mo', 'pa', 'pf', 'ph', 'sr', 'th', 'tw', 'us', 'vn'];
 export function validUiLanguage(value: string): boolean { return UI_LANGUAGES.includes(value as UiLanguage); }
 export function uiLanguageCaption(choice: UiLanguage, systemLabel: string): string {
   if (choice === 'system') { return systemLabel; }
@@ -181,8 +183,17 @@ export function effectiveUiLanguage(choice: UiLanguage, system: string): string 
     return 'en-US';
   }
   if (parts[0] !== 'zh') { return 'en-US'; }
-  // Explicit script takes precedence over region; HK/MO share the shipped Traditional pack.
-  if (parts[1] === 'hant' || ['tw', 'hk', 'mo'].includes(parts[1])) { return 'zh-TW'; }
-  if (parts.length === 1 || ['hans', 'cn', 'sg'].includes(parts[1])) { return 'zh-CN'; }
+  if (parts.some(part => !/^[a-z0-9]{1,8}$/.test(part))) { return 'en-US'; }
+  const subtag = parts[1] ?? '';
+  // A script is four letters; a four-digit variant such as 1996 is not a script.
+  if (/^[a-z]{4}$/.test(subtag)) {
+    if (subtag === 'hant') { return 'zh-TW'; }
+    return subtag === 'hans' ? 'zh-CN' : 'en-US';
+  }
+  if (/^[a-z]{2}$|^\d{3}$/.test(subtag)) {
+    return TRADITIONAL_CHINESE_REGIONS.includes(subtag) ? 'zh-TW' : 'zh-CN';
+  }
+  // Variants and extension/private-use payloads do not supply the primary region or script.
+  if (subtag === '' || subtag.length === 1 || /^[a-z0-9]{5,8}$|^\d[a-z0-9]{3}$/.test(subtag)) { return 'zh-CN'; }
   return 'en-US';
 }
