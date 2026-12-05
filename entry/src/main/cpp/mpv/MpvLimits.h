@@ -14,6 +14,8 @@ inline constexpr std::size_t kMaxSourceUtf8Bytes = 16384;
 inline constexpr std::size_t kMaxSurfaceIdUtf8Bytes = 24;
 inline constexpr std::size_t kMaxFontConfigPathUtf8Bytes = 4096;
 inline constexpr std::size_t kMaxBackendOptionUtf8Bytes = 32;
+// Preferred tags use the PlaybackLanguageRules grammar; native validates the wire independently.
+inline constexpr std::size_t kMaxPreferredLanguageUtf8Bytes = 63;
 inline constexpr std::size_t kMaxCommandTypeUtf8Bytes = 32;
 inline constexpr double kMinNativeSpeed = 0.25;
 inline constexpr double kMaxNativeSpeed = 4;

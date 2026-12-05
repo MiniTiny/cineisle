@@ -44,6 +44,27 @@ if (mode.startsWith('api-')) {
     await assert.rejects(n.create({ ...request(), api: 14 }), { message: 'mpv_unavailable' });
     assert.equal(n.inspect().versionCalls, 0); assert.equal(n.inspect().created, 0);
   });
+  for (const hints of [undefined, { audioLanguage: '', subtitleLanguage: '' },
+    { audioLanguage: 'en', subtitleLanguage: 'ja' }, { audioLanguage: 'sr-latn', subtitleLanguage: 'zh-hant-tw' },
+    { audioLanguage: 'en-' + Array(6).fill('abcdefgh').join('-') + '-abcde', subtitleLanguage: 'fr' },
+    { audioLanguage: 'en-' + Array(6).fill('abcdefgh').join('-') + '-abcdef', subtitleLanguage: 'fr' }
+  ]) test('native language hints are optional and precede initialization: ' + JSON.stringify(hints), async () => {
+    n.configure({ block: 'initialize' }); const opening = observe(n.create({ ...request(), ...hints }));
+    await until(() => n.inspect().blocked === 1);
+    try {
+      const state = n.inspect(); assert.deepEqual(state.commands, []);
+      assert.equal(state.options.alang, hints?.audioLanguage || undefined);
+      assert.equal(state.options.slang, hints?.subtitleLanguage || undefined);
+    } finally { n.unblock(); const result = await opening; assert.equal(result.error, undefined); await n.release(result.value); }
+  });
+  for (const key of ['audioLanguage', 'subtitleLanguage']) for (const value of [
+    undefined, null, 1, false, {}, [], 'a', 'english', 'en-', '-en', 'en-x', 'en--us', 'en-abcdefghi',
+    'EN', 'en_US', 'en,ja', 'en\0ja', 'en\n', '中文', 'und', 'zxx', 'mul', 'und-us',
+    'en-' + Array(6).fill('abcdefgh').join('-') + '-abcdefg'
+  ]) test('native language wire rejects malformed ' + key + ': ' + JSON.stringify(value), () => {
+    assert.throws(() => n.create({ ...request(), [key]: value }), { message: 'mpv_argument_invalid' });
+    assert.equal(n.inspect().created, 0);
+  });
   for (const subtitleVisible of [false, true]) test('native initial subtitle visibility is applied before initialization: ' + subtitleVisible, async () => {
     n.configure({ block: 'initialize' }); const opening = observe(n.create({ ...request(), subtitleVisible }));
     await until(() => n.inspect().options['sub-visibility'] === (subtitleVisible ? 'yes' : 'no'));

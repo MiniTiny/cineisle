@@ -95,7 +95,7 @@ const mpv_node *Field(const mpv_node &value, const char *name) {
     }
     return nullptr;
 }
-struct Request { int api = 0; std::string source, surface, fontConfiguration; std::string hardwareDecoder = "no", videoOutput = "gpu-next", audioOutput = "ohaudio"; bool subtitleVisible = true; };
+struct Request { int api = 0; std::string source, surface, fontConfiguration, audioLanguage, subtitleLanguage; std::string hardwareDecoder = "no", videoOutput = "gpu-next", audioOutput = "ohaudio"; bool subtitleVisible = true; };
 struct Command { std::string type; double value = 0, height = 0; };
 struct Session : std::enable_shared_from_this<Session> {
     Api &api;
@@ -164,6 +164,9 @@ struct Session : std::enable_shared_from_this<Session> {
         Option("hwdec-codecs", "h264,hevc,mpeg4,mpeg2video,vp8,vp9,av1");
         Option("sub-auto", "no"); Option("audio-file-auto", "no");
         Option("sub-visibility", request.subtitleVisible ? "yes" : "no");
+        // Like the fixed Android backend, choose native tracks before the first decoded frame.
+        if (!request.audioLanguage.empty()) { Option("alang", request.audioLanguage.c_str()); }
+        if (!request.subtitleLanguage.empty()) { Option("slang", request.subtitleLanguage.c_str()); }
         Option("network-timeout", limits::kNetworkTimeoutSeconds);
         if (!request.fontConfiguration.empty()) {
             Option("sub-fonts-config", request.fontConfiguration.c_str());
@@ -330,6 +333,29 @@ std::string String(napi_env e, napi_value value, size_t maximum) {
     Check(napi_get_value_string_utf8(e, value, result.data(), result.size(), &length)); result.resize(length);
     Require(result.find('\0') == std::string::npos && result.find('\r') == std::string::npos && result.find('\n') == std::string::npos, "mpv_argument_invalid"); return result;
 }
+std::string PreferredLanguage(napi_env e, napi_value options, const char *name) {
+    bool present = false; Check(napi_has_named_property(e, options, name, &present));
+    if (!present) { return {}; }
+    auto language = String(e, Field(e, options, name), limits::kMaxPreferredLanguageUtf8Bytes);
+    if (language.empty()) { return language; }
+    size_t start = 0; bool first = true;
+    while (start < language.size()) {
+        auto end = language.find('-', start); if (end == std::string::npos) { end = language.size(); }
+        const auto length = end - start;
+        Require(length >= 2 && length <= (first ? 3U : 8U), "mpv_argument_invalid");
+        for (size_t i = start; i < end; ++i) {
+            const char c = language[i];
+            Require((c >= 'a' && c <= 'z') || (!first && c >= '0' && c <= '9'), "mpv_argument_invalid");
+        }
+        if (first) {
+            const auto primary = language.substr(start, length);
+            Require(primary != "und" && primary != "zxx" && primary != "mul", "mpv_argument_invalid");
+        }
+        if (end == language.size()) { break; }
+        start = end + 1; Require(start < language.size(), "mpv_argument_invalid"); first = false;
+    }
+    return language;
+}
 double Number(napi_env e, napi_value value) { double out; Check(napi_get_value_double(e, value, &out)); Require(std::isfinite(out), "mpv_argument_invalid"); return out; }
 std::shared_ptr<Session> Handle(napi_env e, napi_value value) {
     void *pointer; Check(napi_get_value_external(e, value, &pointer)); Require(pointer != nullptr, "mpv_argument_invalid");
@@ -446,6 +472,8 @@ napi_value Create(napi_env e, napi_callback_info info) {
             Require(!work->request.fontConfiguration.empty() && work->request.fontConfiguration.front() == '/', "mpv_argument_invalid");
         }
         bool hasHardware = false, hasVideo = false, hasAudio = false;
+          work->request.audioLanguage = PreferredLanguage(e, value, "audioLanguage");
+          work->request.subtitleLanguage = PreferredLanguage(e, value, "subtitleLanguage");
         bool hasSubtitle = false;
         Check(napi_has_named_property(e, value, "subtitleVisible", &hasSubtitle));
         if (hasSubtitle) { Check(napi_get_value_bool(e, Field(e, value, "subtitleVisible"), &work->request.subtitleVisible)); }

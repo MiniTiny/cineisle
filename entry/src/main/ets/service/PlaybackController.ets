@@ -233,6 +233,8 @@ export class PlaybackController {
       const player = await this.engineFactory();
       if (generation !== this.generation) { await player.release(); return; }
       this.player = player;
+      const preferences = this.preferences();
+      player.setInitialTrackLanguages?.(preferences.audioLanguage, preferences.subtitleLanguage);
         if (this.subtitleOffRequested) {
           // MPV can draw bitmap captions while preparing its first paused frame.
           // Seed the session choice before any source is loaded.

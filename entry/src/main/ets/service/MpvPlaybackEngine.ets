@@ -10,6 +10,7 @@ import { mpvTextSubtitle } from '../utils/MpvTextSubtitle';
 import { AssFonts } from './AssFonts';
 import { MpvOptions, defaultMpvOptions, copyMpvOptions, validMpvOptions, mpvAudioSupported } from '../utils/MpvOptions';
 import { MpvBridgeLimits } from '../utils/MpvLimits';
+import { normalizeLanguage } from '../utils/PlaybackPreferences';
 
 // The shim is safe to import on API12; the optional library is loaded only inside capability/create.
 export class MpvPlaybackEngine implements PlaybackEngine {
@@ -20,6 +21,8 @@ export class MpvPlaybackEngine implements PlaybackEngine {
   private nativeCaption: boolean = true;
   get nativeSubtitles(): boolean { return this.nativeCaption; }
   private wantedSubtitle: boolean = true;
+  private initialAudioLanguage: string = '';
+  private initialSubtitleLanguage: string = '';
   private subtitleStrategy: number = -1;
   private subtitleCacheKey: string = '';
   private subtitleContent: SubtitleContent | undefined;
@@ -101,6 +104,11 @@ export class MpvPlaybackEngine implements PlaybackEngine {
   get audioRendererInfo(): audio.AudioRendererInfo | undefined { return this.renderer; }
   set audioRendererInfo(value: audio.AudioRendererInfo | undefined) { this.renderer = value; }
   bind(events: PlaybackEvents): void { this.events = events; }
+  setInitialTrackLanguages(audioLanguage: string, subtitleLanguage: string): void {
+    if (this.phase !== 'idle' || this.source || this.released || this.failed) { throw new Error('mpv_source_invalid'); }
+    this.initialAudioLanguage = normalizeLanguage(audioLanguage);
+    this.initialSubtitleLanguage = normalizeLanguage(subtitleLanguage);
+  }
   private change(state: string): void {
     if (this.released || this.failed || this.phase === state) { return; }
     this.phase = state; this.events?.state(state);
@@ -124,7 +132,8 @@ export class MpvPlaybackEngine implements PlaybackEngine {
     this.timeout = setTimeout(() => { this.fail(); }, MpvPlaybackEngine.startupTimeoutMs);
     try {
       const handle = await native.create({ api: deviceInfo.sdkApiVersion, source: this.source, surface: this.surface!, fontConfiguration: this.fontConfiguration,
-          hardwareDecoder: this.options.hwdec, videoOutput: this.options.vo, audioOutput: this.options.ao, subtitleVisible: this.wantedSubtitle });
+          hardwareDecoder: this.options.hwdec, videoOutput: this.options.vo, audioOutput: this.options.ao, subtitleVisible: this.wantedSubtitle,
+          audioLanguage: this.initialAudioLanguage, subtitleLanguage: this.initialSubtitleLanguage });
       if (this.released || this.failed) { await native.release(handle); return; }
       this.handle = handle; this.timer = setInterval(() => { this.refresh(); }, MpvPlaybackEngine.snapshotIntervalMs);
       await this.refresh(); await pending;
