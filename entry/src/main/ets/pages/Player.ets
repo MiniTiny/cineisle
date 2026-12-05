@@ -44,6 +44,7 @@ import { SystemVolumeState, systemVolumeFraction } from '../utils/SystemVolume';
 import { VerticalDisplayGesture } from '../utils/VerticalDisplayGesture';
 import { playerPanAxis, playerPanDisplay, playerPanSeekEligible, playerPanSeekDifference } from '../utils/PlayerPan';
 import { PlayerPinchSeek } from '../utils/PlayerPinchSeek';
+import { PlayerPinchScale } from '../utils/PlayerPinchScale';
 import systemDateTime from '@ohos.systemDateTime';
 
 // Persistence, control visibility and interaction parameters remain independent.
@@ -134,6 +135,7 @@ struct Player {
   private displayOffset: number = 0;
   private seekPixelScale: number = 1;
   private pinchSeek: PlayerPinchSeek = new PlayerPinchSeek();
+  private pinchScale: PlayerPinchScale = new PlayerPinchScale();
   private brightnessTarget: number = 0.5;
   private brightnessRevision: number = 0;
   private ui: PlayerOptions = new PlayerOptions();
@@ -463,6 +465,10 @@ struct Player {
     return Number.isFinite(x) && Number.isFinite(y) && x >= 24 && x <= this.surfaceWidth - 24 && y >= 24 && y <= this.surfaceHeight - 24;
   }
   private cancelGesture(): void {
+    this.pinchScale.reset();
+    this.cancelSingleFingerGesture();
+  }
+  private cancelSingleFingerGesture(): void {
     this.sliderPreview = -1; this.preview.hide();
     this.displayGesture.clear();
     this.panPreviousX = 0; this.panPreviousY = 0; this.displayOffset = 0;
@@ -502,11 +508,18 @@ struct Player {
     if (!this.canGesture() || !this.insideGesture(x, y) || this.state !== 'playing' || this.heldSpeed > 0) { return; }
     this.cancelGesture(); this.heldSpeed = this.speed; this.speed = PlaybackRate.Double; this.controller?.setSpeed(PlaybackRate.Double); this.gestureHint = text('gesture_speed_hold'); this.system?.sync(true);
   }
+  private beginPinch(scale: number): void {
+    this.cancelGesture();
+    if (this.ui.zoom && this.canGesture()) { this.pinchScale.reset(scale); }
+  }
   private pinch(scale: number): void {
     if (!this.ui.zoom) { return; }
     if (!this.canGesture() || !Number.isFinite(scale) || scale <= 0) { return; }
+    const zoomed = this.pinchScale.update(scale);
     this.pinchSeek.scaled(this.gestureUptime());
-    this.cancelGesture(); if (Math.abs(scale - 1) > 0.1) { this.zoomed = scale > 1; }
+    // An accepted scale sample ends single-finger work without losing its own reference.
+    this.cancelSingleFingerGesture();
+    if (zoomed !== undefined) { this.zoomed = zoomed; }
   }
   private gestureUptime(): number {
     try { return systemDateTime.getUptime(systemDateTime.TimeType.STARTUP); }
@@ -732,7 +745,9 @@ struct Player {
             if (this.gestureHint) { Text(this.gestureHint).fontSize(16).fontColor('#FFFFFF').backgroundColor('#BB0D1924').padding(12).borderRadius(12).hitTestBehavior(HitTestMode.None) }
             Column() {}.width('100%').height('100%')
             .gesture(GestureGroup(GestureMode.Exclusive,
-              PinchGesture({ fingers: 2 }).onActionStart(() => this.cancelGesture()).onActionUpdate((event: GestureEvent) => this.pinch(event.scale)),
+              PinchGesture({ fingers: 2 }).onActionStart((event: GestureEvent) => this.beginPinch(event.scale))
+                  .onActionUpdate((event: GestureEvent) => this.pinch(event.scale))
+                  .onActionEnd(() => this.cancelGesture()).onActionCancel(() => this.cancelGesture()),
               LongPressGesture({ fingers: 1, duration: speedHoldTriggerMs }).onAction((event: GestureEvent) => { const finger = event.fingerList[0]; if (finger) { this.holdSpeed(finger.localX, finger.localY); } })
                 .onActionEnd(() => this.cancelGesture()).onActionCancel(() => this.cancelGesture()),
               PanGesture({ fingers: 1, direction: PanDirection.All, distance: 12 })

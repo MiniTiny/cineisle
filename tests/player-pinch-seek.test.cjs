@@ -98,7 +98,7 @@ for (const layer of ['lower', 'sdk']) {
   });
 }
 test('SDK scale begin alone and scale end do not start a new suppression window', () => {
-  const r = rig('sdk'), pinch = r.ui.gestures.find(g => g.type === 'PinchGesture'); pinch.callbacks.onActionStart(); r.begin(); r.move(); r.end(); assert.deepEqual(r.seeks, [19000]);
+  const r = rig('sdk'), pinch = r.ui.gestures.find(g => g.type === 'PinchGesture'); pinch.callbacks.onActionStart({ scale: 1 }); r.begin(); r.move(); r.end(); assert.deepEqual(r.seeks, [19000]);
   r.scale(); r.clock.now = 1150; pinch.callbacks.onActionEnd?.(); r.clock.now = 1201; r.begin(); r.move(); r.end(); assert.deepEqual(r.seeks, [19000, 19000]);
 });
 (async () => {
