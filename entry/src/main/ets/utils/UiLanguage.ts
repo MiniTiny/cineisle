@@ -161,8 +161,12 @@ export function effectiveUiLanguage(choice: UiLanguage, system: string): string 
     if (region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1) { return 'pt-PT'; }
     return 'en-US';
   }
-  if (parts[0] === 'it') { return 'it-IT'; }
-  if (parts[0] === 'de') { return 'de-DE'; }
+  if (parts[0] === 'fr' || parts[0] === 'de' || parts[0] === 'it') {
+    // Fixed Android's Latin packs do not match an incompatible explicit script.
+    if (parts[1]?.length === 4 && parts[1] !== 'latn') { return 'en-US'; }
+    if (parts[0] === 'fr') { return 'fr-FR'; }
+    return parts[0] === 'de' ? 'de-DE' : 'it-IT';
+  }
   if (parts[0] === 'es') {
     if (parts.some(part => !/^[a-z0-9]{1,8}$/.test(part))) { return 'en-US'; }
     let regionIndex = 1;
@@ -176,7 +180,6 @@ export function effectiveUiLanguage(choice: UiLanguage, system: string): string 
     if (region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1) { return 'es-ES'; }
     return 'en-US';
   }
-  if (parts[0] === 'fr') { return 'fr-FR'; }
   if (parts[0] !== 'zh') { return 'en-US'; }
   // Explicit script takes precedence over region; HK/MO share the shipped Traditional pack.
   if (parts[1] === 'hant' || ['tw', 'hk', 'mo'].includes(parts[1])) { return 'zh-TW'; }
