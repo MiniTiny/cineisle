@@ -41,34 +41,34 @@ export function effectiveUiLanguage(choice: UiLanguage, system: string): string 
   if (parts[cantoneseStart] === 'yue') {
     if (parts.some(part => !/^[a-z0-9]{1,8}$/.test(part))) { return 'en-US'; }
     // Android resolves bare yue-CN as Simplified, while explicit Hant takes precedence.
-    const script = parts[cantoneseStart + 1]?.length === 4 ? parts[cantoneseStart + 1] : '';
+    const script = /^[a-z]{4}$/.test(parts[cantoneseStart + 1] ?? '') ? parts[cantoneseStart + 1] : '';
     if (script !== '' && script !== 'hant') { return 'en-US'; }
     const region = parts[cantoneseStart + (script === '' ? 1 : 2)] ?? '';
     if (script === '' && region === 'cn') { return 'en-US'; }
-    return region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1 ? 'yue' : 'en-US';
+    return region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1 || localeVariant(region) ? 'yue' : 'en-US';
   }
   if (parts[0] === 'uk' || parts[0] === 'bg') {
     if (parts.some(part => !/^[a-z0-9]{1,8}$/.test(part))) { return 'en-US'; }
     // These packs serve Cyrillic Ukrainian and Bulgarian locales.
     let regionIndex = 1;
-    if (parts[1]?.length === 4) {
+    if (/^[a-z]{4}$/.test(parts[1] ?? '')) {
       if (parts[1] !== 'cyrl') { return 'en-US'; }
       regionIndex = 2;
     }
     const region = parts[regionIndex] ?? '';
-    if (region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1) { return parts[0] === 'bg' ? 'bg-BG' : 'uk-UA'; }
+    if (region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1 || localeVariant(region)) { return parts[0] === 'bg' ? 'bg-BG' : 'uk-UA'; }
     return 'en-US';
   }
   if (parts[0] === 'cs' || parts[0] === 'hu' || parts[0] === 'sk' || parts[0] === 'vi' || parts[0] === 'sl' || parts[0] === 'ro') {
     if (parts.some(part => !/^[a-z0-9]{1,8}$/.test(part))) { return 'en-US'; }
     // Fixed Android uses one Latin resource pack for each of these languages.
     let regionIndex = 1;
-    if (parts[1]?.length === 4) {
+    if (/^[a-z]{4}$/.test(parts[1] ?? '')) {
       if (parts[1] !== 'latn') { return 'en-US'; }
       regionIndex = 2;
     }
     const region = parts[regionIndex] ?? '';
-    if (region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1) {
+    if (region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1 || localeVariant(region)) {
       if (parts[0] === 'sk') { return 'sk-SK'; }
       if (parts[0] === 'vi') { return 'vi-VN'; }
       if (parts[0] === 'sl') { return 'sl-SI'; }
@@ -81,72 +81,72 @@ export function effectiveUiLanguage(choice: UiLanguage, system: string): string 
     if (parts.some(part => !/^[a-z0-9]{1,8}$/.test(part))) { return 'en-US'; }
     // One Latin Swedish pack serves Swedish locales; incompatible scripts keep the fallback.
     let regionIndex = 1;
-    if (parts[1]?.length === 4) {
+    if (/^[a-z]{4}$/.test(parts[1] ?? '')) {
       if (parts[1] !== 'latn') { return 'en-US'; }
       regionIndex = 2;
     }
     const region = parts[regionIndex] ?? '';
-    if (region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1) { return 'sv-SE'; }
+    if (region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1 || localeVariant(region)) { return 'sv-SE'; }
     return 'en-US';
   }
   if (parts[0] === 'nl') {
     if (parts.some(part => !/^[a-z0-9]{1,8}$/.test(part))) { return 'en-US'; }
     // One Latin Dutch pack serves Dutch locales; incompatible scripts keep the fallback.
     let regionIndex = 1;
-    if (parts[1]?.length === 4) {
+    if (/^[a-z]{4}$/.test(parts[1] ?? '')) {
       if (parts[1] !== 'latn') { return 'en-US'; }
       regionIndex = 2;
     }
     const region = parts[regionIndex] ?? '';
-    if (region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1) { return 'nl-NL'; }
+    if (region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1 || localeVariant(region)) { return 'nl-NL'; }
     return 'en-US';
   }
   if (parts[0] === 'he' || parts[0] === 'iw') {
     if (parts.some(part => !/^[a-z0-9]{1,8}$/.test(part))) { return 'en-US'; }
     // Android declares the legacy iw identity; both system aliases use the Hebrew pack.
     let regionIndex = 1;
-    if (parts[1]?.length === 4) {
+    if (/^[a-z]{4}$/.test(parts[1] ?? '')) {
       if (parts[1] !== 'hebr') { return 'en-US'; }
       regionIndex = 2;
     }
     const region = parts[regionIndex] ?? '';
-    if (region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1) { return 'he-IL'; }
+    if (region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1 || localeVariant(region)) { return 'he-IL'; }
     return 'en-US';
   }
   if (parts[0] === 'pl') {
     if (parts.some(part => !/^[a-z0-9]{1,8}$/.test(part))) { return 'en-US'; }
     // One Latin Polish pack serves Polish locales; incompatible scripts keep the fallback.
     let regionIndex = 1;
-    if (parts[1]?.length === 4) {
+    if (/^[a-z]{4}$/.test(parts[1] ?? '')) {
       if (parts[1] !== 'latn') { return 'en-US'; }
       regionIndex = 2;
     }
     const region = parts[regionIndex] ?? '';
-    if (region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1) { return 'pl-PL'; }
+    if (region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1 || localeVariant(region)) { return 'pl-PL'; }
     return 'en-US';
   }
   if (parts[0] === 'ru') {
     if (parts.some(part => !/^[a-z0-9]{1,8}$/.test(part))) { return 'en-US'; }
     // One Cyrillic Russian pack serves Russian locales; incompatible scripts keep the fallback.
     let regionIndex = 1;
-    if (parts[1]?.length === 4) {
+    if (/^[a-z]{4}$/.test(parts[1] ?? '')) {
       if (parts[1] !== 'cyrl') { return 'en-US'; }
       regionIndex = 2;
     }
     const region = parts[regionIndex] ?? '';
-    if (region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1) { return 'ru-RU'; }
+    if (region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1 || localeVariant(region)) { return 'ru-RU'; }
     return 'en-US';
   }
   if (parts[0] === 'ko') {
     if (parts.some(part => !/^[a-z0-9]{1,8}$/.test(part))) { return 'en-US'; }
     // The Korean pack serves Korean regions; incompatible explicit scripts keep the fallback.
     let regionIndex = 1;
-    if (parts[1]?.length === 4) {
+    if (/^[a-z]{4}$/.test(parts[1] ?? '')) {
       if (parts[1] !== 'kore' && parts[1] !== 'hang') { return 'en-US'; }
       regionIndex = 2;
     }
     const region = parts[regionIndex] ?? '';
-    if (region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1) { return 'ko-KR'; }
+    if (region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1 || localeVariant(region)) { return 'ko-KR'; }
     return 'en-US';
   }
   if (parts[0] === 'pt') {
@@ -154,13 +154,13 @@ export function effectiveUiLanguage(choice: UiLanguage, system: string): string 
     // Only the region subtag selects Brazil; extension/private-use BR is not a region.
     // The independent Portugal pack also serves generic Latin Portuguese.
     let regionIndex = 1;
-    if (parts[1]?.length === 4) {
+    if (/^[a-z]{4}$/.test(parts[1] ?? '')) {
       if (parts[1] !== 'latn') { return 'en-US'; }
       regionIndex = 2;
     }
     const region = parts[regionIndex] ?? '';
     if (region === 'br') { return 'pt-BR'; }
-    if (region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1) { return 'pt-PT'; }
+    if (region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1 || localeVariant(region)) { return 'pt-PT'; }
     return 'en-US';
   }
   if (parts[0] === 'fr' || parts[0] === 'de' || parts[0] === 'it') {
@@ -173,14 +173,14 @@ export function effectiveUiLanguage(choice: UiLanguage, system: string): string 
   if (parts[0] === 'es') {
     if (parts.some(part => !/^[a-z0-9]{1,8}$/.test(part))) { return 'en-US'; }
     let regionIndex = 1;
-    if (parts[1]?.length === 4) {
+    if (/^[a-z]{4}$/.test(parts[1] ?? '')) {
       if (parts[1] !== 'latn') { return 'en-US'; }
       regionIndex = 2;
     }
     const region = parts[regionIndex] ?? '';
     if (region === 'mx') { return 'es-MX'; }
     if (LATIN_AMERICAN_SPANISH_REGIONS.includes(region)) { return 'es-419'; }
-    if (region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1) { return 'es-ES'; }
+    if (region === '' || /^[a-z]{2}$|^\d{3}$/.test(region) || region.length === 1 || localeVariant(region)) { return 'es-ES'; }
     return 'en-US';
   }
   if (parts[0] !== 'zh') { return 'en-US'; }
@@ -197,4 +197,10 @@ export function effectiveUiLanguage(choice: UiLanguage, system: string): string 
   // Variants and extension/private-use payloads do not supply the primary region or script.
   if (subtag === '' || subtag.length === 1 || /^[a-z0-9]{5,8}$|^\d[a-z0-9]{3}$/.test(subtag)) { return 'zh-CN'; }
   return 'en-US';
+}
+
+// Variants are four alphanumerics starting with a digit, or five to eight alphanumerics.
+// They do not select a different region or an explicit writing system.
+function localeVariant(value: string): boolean {
+  return /^\d[a-z0-9]{3}$|^[a-z0-9]{5,8}$/.test(value);
 }
