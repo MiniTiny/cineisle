@@ -109,6 +109,77 @@ function reset() {
   AppService.intros = undefined; AppService.trickplays = undefined; AppService.loadAutoNext = async () => true;
   const { AppLock } = load('service/AppLock.ets'); AppLock.initialized = true; AppLock.locked = false; AppLock.enabled = false; AppLock.fault = false; systemPlatform.reset(); nativePlayers.length = 0; nativeQueue.length = 0; httpQueue.length = 0; requests.length = 0; AppService.client = client(); AppService.downloads = []; AppService.snapshot = new LibrarySnapshot(); routeParams = {}; }
 
+for (const subtitlesOff of [false, true]) for (const language of ['', 'en', 'fr']) test('persisted subtitle visibility precedes the first MPV frame: ' + JSON.stringify([subtitlesOff, language]), async () => {
+  const native = require('./mpv-engine.test.cjs').rig(), { c, values } = rig(), frames = [];
+  c.preferences = () => ({ version: 1, audioLanguage: 'en', subtitleLanguage: language, subtitlesOff });
+  c.engineFactory = () => native.Engine.create('/cache');
+  c.view.frame = ready => { if (ready) frames.push(native.calls.find(call => call[0] === 'create')[1].subtitleVisible); };
+  await c.openSurface(route(), '123'); await settle();
+  assert.deepEqual(frames, [!subtitlesOff]);
+  assert.equal(values.subtitleKey, subtitlesOff ? '' : 'native:1');
+  if (subtitlesOff) assert.ok(!native.calls.some(call => call[0] === 'subtitle-visible' && call[1] === 1));
+  await c.close();
+});
+for (const language of ['', 'zh', 'fr']) test('enabling subtitles during prepare restores the selected native/default track: ' + language, async () => {
+  const native = require('./mpv-engine.test.cjs').rig(), { c, values } = rig(), wait = deferred();
+  let wanted = { version: 1, audioLanguage: 'en', subtitleLanguage: language, subtitlesOff: true };
+  c.preferences = () => wanted;
+  c.engineFactory = async () => {
+    const engine = await native.Engine.create('/cache'), description = engine.getTrackDescription.bind(engine);
+    engine.getTrackDescription = async () => { await wait.promise; return description(); }; return engine;
+  };
+  await c.openSurface(route(), '123'); await settle();
+  assert.equal(native.calls.find(call => call[0] === 'create')[1].subtitleVisible, false);
+  wanted = { ...wanted, subtitlesOff: false }; wait.resolve(); await settle();
+  assert.equal(values.subtitleKey, 'native:1');
+  assert.deepEqual(native.calls.filter(call => call[0] === 'subtitle-visible').at(-1), ['subtitle-visible', 1]);
+  assert.equal(values.errors.length, 0); await c.close();
+});
+test('failed native visibility restoration stays retryable even when the selected key is unchanged', async () => {
+  const native = require('./mpv-engine.test.cjs').rig(), { c, values } = rig(), wait = deferred();
+  let wanted = { version: 1, audioLanguage: 'en', subtitleLanguage: '', subtitlesOff: true }, attempts = 0;
+  c.preferences = () => wanted;
+  c.engineFactory = async () => {
+    const engine = await native.Engine.create('/cache'), description = engine.getTrackDescription.bind(engine);
+    // Reject the engine call before a write; a bridge command failure instead kills MPV.
+    const visibility = engine.setNativeSubtitleVisible.bind(engine);
+    engine.setNativeSubtitleVisible = async visible => { if (visible && ++attempts === 1) throw Error('visibility failed'); return visibility(visible); };
+    engine.getTrackDescription = async () => { await wait.promise; return description(); }; return engine;
+  };
+  await c.openSurface(route(), '123'); await settle(); wanted = { ...wanted, subtitlesOff: false }; wait.resolve(); await settle();
+  assert.equal(values.errors.length, 1); assert.equal(attempts, 1);
+  await c.applyPreferences(wanted); await settle(); assert.equal(attempts, 2); assert.equal(values.subtitleKey, 'native:1');
+  await c.close();
+});
+test('a source replacement while initial hiding is pending owns its own visibility and source', async () => {
+  const old = require('./mpv-engine.test.cjs').rig(), current = require('./mpv-engine.test.cjs').rig(), { c, values } = rig(), wait = deferred();
+  const retired = await old.Engine.create('/cache'), visible = retired.setNativeSubtitleVisible.bind(retired);
+  retired.setNativeSubtitleVisible = async value => { await wait.promise; return visible(value); };
+  let wanted = { version: 1, audioLanguage: '', subtitleLanguage: '', subtitlesOff: true }, factories = 0;
+  c.preferences = () => wanted; c.engineFactory = () => ++factories === 1 ? Promise.resolve(retired) : current.Engine.create('/cache');
+  const opening = c.openSurface(route(), '123'); await settle(); wanted = { ...wanted, subtitlesOff: false };
+  await c.openSurface(route(episode('e2', 1, 2)), '124'); await settle(); wait.resolve(); await opening; await settle();
+  assert.ok(!old.calls.some(call => call[0] === 'create')); assert.equal(retired.state, 'released');
+  assert.equal(current.calls.find(call => call[0] === 'create')[1].subtitleVisible, true);
+  assert.equal(values.subtitleKey, 'native:1'); assert.equal(values.errors.length, 0); await c.close();
+});
+test('initial visibility failure releases the engine and cannot leak hiding into a later source', async () => {
+  const broken = require('./mpv-engine.test.cjs').rig(), current = require('./mpv-engine.test.cjs').rig(), { c, values } = rig();
+  const retired = await broken.Engine.create('/cache'); retired.setNativeSubtitleVisible = async () => { throw Error('seed failed'); };
+  let wanted = { version: 1, audioLanguage: '', subtitleLanguage: '', subtitlesOff: true }, factories = 0;
+  c.preferences = () => wanted; c.engineFactory = () => ++factories === 1 ? Promise.resolve(retired) : current.Engine.create('/cache');
+  await c.openSurface(route(), '123'); await settle(); assert.equal(values.state, 'error'); assert.equal(retired.state, 'released');
+  assert.ok(!broken.calls.some(call => call[0] === 'create')); wanted = { ...wanted, subtitlesOff: false };
+  await c.openSurface(route(episode('e2', 1, 2)), '124'); await settle();
+  assert.equal(current.calls.find(call => call[0] === 'create')[1].subtitleVisible, true); assert.equal(values.subtitleKey, 'native:1'); await c.close();
+});
+test('manual session off survives surface reconstruction while the stored preference remains on', async () => {
+  const first = require('./mpv-engine.test.cjs').rig(), replacement = require('./mpv-engine.test.cjs').rig(), { c, values } = rig();
+  let factories = 0; c.engineFactory = () => (++factories === 1 ? first : replacement).Engine.create('/cache');
+  const live = route(); await c.openSurface(live, '123'); await settle(); await c.selectSubtitle('');
+  await c.openSurface(live, '124'); await settle();
+  assert.equal(replacement.calls.find(call => call[0] === 'create')[1].subtitleVisible, false); assert.equal(values.subtitleKey, ''); await c.close();
+});
 test('controller seeds the current language hints before the native source is assigned', async () => {
   const { c, values } = rig(); const calls = []; let wanted = { audioLanguage: 'en', subtitleLanguage: 'ja', subtitlesOff: false };
   c.preferences = () => wanted;
