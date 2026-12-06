@@ -96,6 +96,9 @@ struct Detail {
   private current(token: number, client: JellyfinClient): boolean {
     return this.visible && token === this.generation && client === this.pageClient && client === AppService.client;
   }
+  private canAct(): boolean {
+    return this.visible && !this.locked && AppLock.permit() && this.pageClient !== undefined && this.pageClient === AppService.client;
+  }
   private async refresh(): Promise<void> {
     if (!this.visible || this.deleted || !this.item.Id) { return; }
     const token = ++this.generation; this.busy = true; this.message = '';
@@ -140,7 +143,10 @@ struct Detail {
   }
   private record(): DownloadRecord | undefined {
     const records = AppService.downloads.filter((record: DownloadRecord) => record.id === this.item.Id);
-    if (this.usingCache) { return records.find((record: DownloadRecord) => record.path === this.offlinePath) ?? records.find((record: DownloadRecord) => record.state === 'complete') ?? records[0]; }
+    if (this.usingCache) {
+      if (this.offlinePath) { return records.find((record: DownloadRecord) => record.path === this.offlinePath); }
+      return records.find((record: DownloadRecord) => record.state === 'complete') ?? records[0];
+    }
     const selected = this.sourceId || this.item.MediaSources?.[0]?.Id || '';
     return records.find((record: DownloadRecord) => record.mediaSourceId === selected) ?? (!this.sourceId ?
       records.find((record: DownloadRecord) => !record.mediaSourceId) ?? (!this.item.MediaSources?.length ? records[0] : undefined) : undefined);
@@ -209,16 +215,17 @@ struct Detail {
       (!!this.downloadRecord() || (this.loaded && !this.usingCache && this.item.CanDownload === true && !!(this.downloadSources ?? this.item.MediaSources)?.length));
   }
   private async play(restart: boolean = false): Promise<void> {
-    if (!this.canPlay()) { return; }
+    if (!this.canPlay() || !this.canAct()) { return; }
     const client = AppService.requireClient(); const token = this.generation; this.busy = true; this.message = '';
     try {
-      const route = await AppService.detailPlayback(this.item, this.usingCache ? '' : this.sourceId, this.usingCache, restart, this.usingCache ? this.record()?.path ?? '' : '');
-      if (this.current(token, client)) { await router.pushUrl({ url: AppRoutes.player, params: route }); }
+      const route = await AppService.detailPlayback(this.item, this.usingCache ? '' : this.sourceId, this.usingCache, restart, this.usingCache ? this.offlinePath || this.record()?.path || '' : '');
+      if (this.current(token, client) && this.canAct()) { await router.pushUrl({ url: AppRoutes.player, params: route }); }
     } catch (e) { if (this.current(token, client)) { this.message = errorText(e as Error); } }
     finally { if (this.current(token, client)) { this.busy = false; } }
   }
   private async setFlag(favorite: boolean): Promise<void> {
-    if (this.busy || !this.loaded || this.deleted) { return; }
+    if (this.busy || !this.loaded || this.deleted || !this.canAct() ||
+      (this.usingCache && !!this.offlinePath && this.record()?.state !== 'complete')) { return; }
     const client = AppService.requireClient(); const token = this.generation; const original = this.item;
     const enabled = favorite ? !original.UserData?.IsFavorite : !original.UserData?.Played;
     this.busy = true; this.message = '';

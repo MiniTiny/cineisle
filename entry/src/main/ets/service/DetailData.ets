@@ -16,14 +16,14 @@ export async function loadDownloadSources(client: JellyfinClient, id: string): P
   if (client !== AppService.client) { throw new Error('login_required'); }
   return info.MediaSources ?? [];
 }
-function movieDownload(id: string, path: string): DownloadRecord | undefined {
+  function detailDownload(id: string, path: string): DownloadRecord | undefined {
   return path ? AppService.downloads.find((record: DownloadRecord) => record.id === id && record.item.Id === id &&
-    record.path === path && record.state === 'complete' && record.item.Type === 'Movie') : undefined;
+      record.path === path && record.state === 'complete' && (record.item.Type === 'Movie' || record.item.Type === 'Episode')) : undefined;
 }
 export function downloadDetailRoute(record: DownloadRecord): DetailRoute {
   AppService.requireClient();
   if (!AppService.downloads.includes(record)) { throw new Error('login_required'); }
-  if (movieDownload(record.id, record.path) !== record) { throw new Error('offline_detail_missing'); }
+    if (detailDownload(record.id, record.path) !== record) { throw new Error('offline_detail_missing'); }
   return { item: JSON.parse(JSON.stringify(record.item)) as MediaItem, downloadPath: record.path };
 }
 function cachedChildren(item: MediaItem): MediaItem[] {
@@ -32,7 +32,7 @@ function cachedChildren(item: MediaItem): MediaItem[] {
 }
 function cachedDetail(id: string, warning: string, downloadPath: string): DetailContent | undefined {
   const cached = applyPending(AppService.snapshot.items, AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []).find((value: MediaItem) => value.Id === id);
-  const download = !cached ? movieDownload(id, downloadPath) : undefined;
+    const download = !cached ? detailDownload(id, downloadPath) : undefined;
   const item = cached ?? (download ? applyPending([JSON.parse(JSON.stringify(download.item)) as MediaItem], AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? [])[0] : undefined);
   return item ? { item: item, children: cachedChildren(item), offline: true, warning: warning } : undefined;
 }
