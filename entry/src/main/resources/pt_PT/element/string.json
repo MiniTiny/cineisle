@@ -2547,6 +2547,10 @@
     {
       "name": "player_system_volume_hint",
       "value": "Altera o volume multimédia do dispositivo. A definição mantém-se após sair do leitor."
+    },
+    {
+      "name": "season_number",
+      "value": "Temporada %d"
     }
   ]
 }

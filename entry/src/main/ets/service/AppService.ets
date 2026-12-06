@@ -29,6 +29,7 @@ import { DownloadObservations } from './DownloadObservations';
 import { OfflineSubtitles } from './OfflineSubtitles';
 import { DownloadSpace } from './DownloadSpace';
 import { DownloadedMedia } from './DownloadedMedia';
+import { loadDownloadParents } from './DownloadParents';
 import { DownloadNetworkGuard } from './DownloadNetworkGuard';
 import { DownloadNetwork, downloadNetwork } from '../utils/Downloads';
 import { SessionStore } from './SessionStore';
@@ -509,6 +510,9 @@ export class AppService {
     record.subtitles = OfflineSubtitles.plan(record, source, local.directory); record.subtitleState = record.subtitles.length ? 'pending' : 'ready';
     await DownloadSpace.check(local.directory, record, AppService.downloads);
     if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
+    const parents = await loadDownloadParents(client, record.item, () => client === AppService.client && local === AppService.local);
+    if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
+    if (parents) { record.parents = parents; }
     if (PersistentDownload.available()) {
       const owned = (): boolean => client === AppService.client && local === AppService.local && AppService.downloads.includes(record);
       AppService.downloads.push(record);

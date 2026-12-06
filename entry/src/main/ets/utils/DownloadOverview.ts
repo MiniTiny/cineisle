@@ -1,7 +1,7 @@
 import { DownloadRecord } from '../model/Models';
 
 export type DownloadCategory = 'active' | 'complete' | 'failed';
-export interface DownloadRow { key: string; records: DownloadRecord[] }
+export interface DownloadRow { key: string; records: DownloadRecord[]; seriesId?: string; seasonId?: string }
 
 // A missing file belonged to a successful task; subtitle retries are separate from video tasks.
 export function unfinishedDownloadCount(records: DownloadRecord[]): number {
@@ -13,33 +13,80 @@ function inCategory(record: DownloadRecord, category: DownloadCategory): boolean
     category === 'complete' ? record.state === 'complete' : ['failed', 'interrupted', 'missing'].includes(record.state);
 }
 
-// Group only completed Movies. Record identity and order remain available to per-version actions.
+export function downloadedSeriesId(record: DownloadRecord): string {
+  const item = record.item;
+  return item.Type === 'Episode' && item.Id === record.id && !!item.SeriesId && !!item.SeasonId &&
+    /^[a-zA-Z0-9-]+$/.test(item.SeriesId) && /^[a-zA-Z0-9-]+$/.test(item.SeasonId) &&
+    item.SeriesId !== item.Id && item.SeasonId !== item.Id && item.SeriesId !== item.SeasonId ? item.SeriesId : '';
+}
+
+export function downloadRowName(row: DownloadRow): string {
+  const first = row.records[0];
+  return row.seriesId ? row.seasonId ? first.parents?.season.Name ?? '' :
+    first.parents?.series.Name || first.item.SeriesName || '' : first.item.Name;
+}
+
+// Group completed works only. Every source remains available to the leaf's per-version actions.
 export function downloadRows(records: DownloadRecord[], category: DownloadCategory): DownloadRow[] {
   const rows: DownloadRow[] = [];
   const movies = new Map<string, DownloadRow>();
+  const shows = new Map<string, DownloadRow>();
   for (const record of records) {
     if (!inCategory(record, category)) { continue; }
     const movie = category === 'complete' && record.item.Type === 'Movie' && !!record.id && record.item.Id === record.id;
-    const existing = movie ? movies.get(record.id) : undefined;
+    const seriesId = category === 'complete' ? downloadedSeriesId(record) : '';
+    const existing = movie ? movies.get(record.id) : seriesId ? shows.get(seriesId) : undefined;
     if (existing) { existing.records.push(record); continue; }
-    const row: DownloadRow = { key: movie ? `movie:${record.id}` : `record:${record.path}`, records: [record] };
+    const row: DownloadRow = { key: movie ? `movie:${record.id}` : seriesId ? `series:${seriesId}` : `record:${record.path}`, records: [record] };
+    if (seriesId) { row.seriesId = seriesId; shows.set(seriesId, row); }
     rows.push(row);
     if (movie) { movies.set(record.id, row); }
   }
-  if (movies.size < 2) { return rows; }
-  const ordered = rows.filter((row: DownloadRow) => movies.get(row.records[0].id) === row)
-    .map((row: DownloadRow, index: number): OrderedMovie => ({ row: row, key: sqliteNameKey(row.records[0].item.Name), index: index }));
-  ordered.sort((left: OrderedMovie, right: OrderedMovie): number => {
+  return orderNamedRows(orderNamedRows(rows, 'movie:'), 'series:');
+}
+
+export function downloadedSeasons(records: DownloadRecord[], seriesId: string): DownloadRow[] {
+  const seasons = new Map<string, DownloadRow>();
+  for (const record of records) {
+    if (record.state !== 'complete' || !seriesId || downloadedSeriesId(record) !== seriesId) { continue; }
+    const seasonId = record.item.SeasonId!;
+    const existing = seasons.get(seasonId);
+    if (existing) { existing.records.push(record); }
+    else { seasons.set(seasonId, { key: `season:${seasonId}`, records: [record], seriesId: seriesId, seasonId: seasonId }); }
+  }
+  return Array.from(seasons.values()).sort((left: DownloadRow, right: DownloadRow) => seasonIndex(left) - seasonIndex(right));
+}
+
+export function downloadedEpisodes(records: DownloadRecord[], seriesId: string, seasonId: string): DownloadRow[] {
+  const episodes = new Map<string, DownloadRow>();
+  for (const record of records) {
+    if (record.state !== 'complete' || !seriesId || !seasonId || downloadedSeriesId(record) !== seriesId || record.item.SeasonId !== seasonId) { continue; }
+    const existing = episodes.get(record.id);
+    if (existing) { existing.records.push(record); }
+    else { episodes.set(record.id, { key: `episode:${record.id}`, records: [record] }); }
+  }
+  return Array.from(episodes.values()).sort((left: DownloadRow, right: DownloadRow) =>
+    (left.records[0].item.IndexNumber ?? Number.MAX_SAFE_INTEGER) - (right.records[0].item.IndexNumber ?? Number.MAX_SAFE_INTEGER));
+}
+
+export function seasonIndex(row: DownloadRow): number {
+  return row.records[0].parents?.season.IndexNumber ?? row.records[0].item.ParentIndexNumber ?? Number.MAX_SAFE_INTEGER;
+}
+
+function orderNamedRows(rows: DownloadRow[], prefix: string): DownloadRow[] {
+  const ordered = rows.filter((row: DownloadRow) => row.key.startsWith(prefix))
+    .map((row: DownloadRow, index: number): OrderedDownload => ({ row: row, key: sqliteNameKey(downloadRowName(row)), index: index }));
+  ordered.sort((left: OrderedDownload, right: OrderedDownload): number => {
     for (let index = 0; index < Math.min(left.key.length, right.key.length); index++) {
       if (left.key[index] !== right.key[index]) { return left.key[index] - right.key[index]; }
     }
     return left.key.length - right.key.length || left.index - right.index;
   });
   let next = 0;
-  return rows.map((row: DownloadRow): DownloadRow => movies.get(row.records[0].id) === row ? ordered[next++].row : row);
+  return rows.map((row: DownloadRow): DownloadRow => row.key.startsWith(prefix) ? ordered[next++].row : row);
 }
 
-interface OrderedMovie { row: DownloadRow; key: number[]; index: number }
+interface OrderedDownload { row: DownloadRow; key: number[]; index: number }
 
 // Fixed Android orders its SQLite TEXT Name column with BINARY collation, not a locale collator.
 // SQLite's UTF-16 binder consumes a following code unit after either surrogate, even a malformed pair.

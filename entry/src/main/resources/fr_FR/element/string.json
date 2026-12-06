@@ -2547,6 +2547,10 @@
     {
       "name": "player_system_volume_hint",
       "value": "Modifie le volume multimédia de l’appareil. Le réglage est conservé après avoir quitté le lecteur."
+    },
+    {
+      "name": "season_number",
+      "value": "Saison %d"
     }
   ]
 }

@@ -78,7 +78,9 @@ export class PlaybackRoute {
   subtitles: DownloadSubtitle[] = [];
 }
 export interface DownloadSubtitle { index: number; title: string; language: string; path: string; state: string; format?: string }
+export interface DownloadParents { series: MediaItem; season: MediaItem }
 export class DownloadRecord {
+  parents?: DownloadParents;
   fileId?: string;
   sourceName?: string;
   network?: DownloadNetwork;
