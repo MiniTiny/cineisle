@@ -32,21 +32,21 @@ test('route constructor uses current owned completed Movie and clones metadata',
   assert.equal(route.downloadPath, f.records[1].path); assert.equal(route.item.Id, 'film');
   route.item.Name = 'Route copy'; assert.equal(f.records[1].item.Name, 'Downloaded film');
 });
-for (const change of ['removed', 'old-account', 'queued', 'missing', 'Episode', 'mismatched-id']) test('route rejects ' + change + ' record', () => {
+for (const change of ['removed', 'old-account', 'queued', 'missing', 'Series', 'mismatched-id']) test('route rejects ' + change + ' record', () => {
   const f = setup(), record = f.records[0];
   if (change === 'removed') AppService.downloads = [];
   if (change === 'old-account') h.activate('b');
   if (change === 'queued' || change === 'missing') record.state = change;
-  if (change === 'Episode') record.item.Type = 'Episode';
+  if (change === 'Series') record.item.Type = 'Series';
   if (change === 'mismatched-id') record.item.Id = 'another';
   assert.throws(() => data.downloadDetailRoute(record), /login_required|offline_detail_missing/);
 });
-for (const fault of ['unknown-path', 'other-item', 'queued', 'missing', 'Episode', 'mismatched-id']) test('download metadata fallback rejects ' + fault, async () => {
+for (const fault of ['unknown-path', 'other-item', 'queued', 'missing', 'Series', 'mismatched-id']) test('download metadata fallback rejects ' + fault, async () => {
   const f = setup(); AppService.experience.update(s => { s.offline = true; }); let id = 'film', file = f.records[0].path;
   if (fault === 'unknown-path') file = path.join(AppService.local.directory, 'unknown.mp4');
   if (fault === 'other-item') id = 'other';
   if (fault === 'queued' || fault === 'missing') f.records[0].state = fault;
-  if (fault === 'Episode') f.records[0].item.Type = 'Episode';
+  if (fault === 'Series') f.records[0].item.Type = 'Series';
   if (fault === 'mismatched-id') f.records[0].item.Id = 'other';
   await assert.rejects(data.loadDetail(f.client, id, file), /offline_detail_missing/);
 });
@@ -142,7 +142,7 @@ for (const scale of [1, 2]) test('detail action keeps existing full-width shared
   const f = setup(), ui = list(f, {}, scale);
   for (const b of detailButtons(ui)) { assert.equal(b.attrs.width[0], '100%'); assert.ok(sdk.flat(b.children).some(n => n.type === 'Image')); }
 });
-for (const [state, type, category] of [['complete', 'Episode', 'complete'], ['queued', 'Movie', 'active'], ['failed', 'Movie', 'failed'], ['missing', 'Movie', 'failed']]) test(state + '/' + type + ' does not gain a Movie detail action', () => {
+for (const [state, type, category] of [['complete', 'Series', 'complete'], ['queued', 'Movie', 'active'], ['failed', 'Movie', 'failed'], ['missing', 'Movie', 'failed']]) test(state + '/' + type + ' does not gain a Movie detail action', () => {
   const f = setup(); f.records.forEach(r => { r.state = state; r.item.Type = type; }); const ui = list(f, { category }); assert.equal(detailButtons(ui).length, 0);
 });
 for (const change of ['busy', 'hidden', 'PIN', 'permit', 'account', 'removed']) test('SDK detail callback rejects ' + change + ' state', async () => {

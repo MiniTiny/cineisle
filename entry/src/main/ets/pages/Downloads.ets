@@ -134,7 +134,7 @@ struct Downloads {
   private currentPage(): boolean { return !this.invalidBrowser && this.visible && !this.locked && AppLock.permit() && this.client === AppService.client; }
   private currentRecord(record: DownloadRecord): boolean { return !this.busy && this.currentPage() && AppService.downloads.includes(record); }
   private async details(record: DownloadRecord): Promise<void> {
-    if (!this.currentRecord(record) || record.state !== 'complete' || record.item.Type !== 'Movie') { return; }
+    if (!this.currentRecord(record) || record.state !== 'complete' || !['Movie', 'Episode'].includes(record.item.Type)) { return; }
     const generation = this.generation;
     this.busy = true; this.message = '';
     try { await router.pushUrl({ url: AppRoutes.detail, params: downloadDetailRoute(record) }); }
@@ -194,7 +194,7 @@ struct Downloads {
       } else if (record.state === 'downloading') { Progress({ value: record.progress * 100, total: 100 }).color(this.palette.accent).width('100%') }
       Column({ space: 8 }) {
         if (record.state === 'complete') {
-          if (record.item.Type === 'Movie') {
+            if (record.item.Type === 'Movie' || record.item.Type === 'Episode') {
             BrandButton({ label: $r('app.string.media_detail'), icon: $r('app.media.detail_film'), available: !this.busy, onSelect: () => this.details(record) })
           }
           BrandButton({ label: $r('app.string.play'), icon: $r('app.media.detail_play'), primary: true, available: !this.busy, onSelect: () => this.play(record) })
