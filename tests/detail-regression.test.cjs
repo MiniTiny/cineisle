@@ -364,7 +364,7 @@ test('failed trailer intent is displayed and releases the busy state', async () 
   try { context.startAbility = async () => { throw new Error('native error'); }; await p.trailer(); assert.match(p.message, /无法打开预告片/); assert.equal(p.busy, false); } finally { context.startAbility = before; }
 });
 test('actor and next-up navigation carry correct item/person identifiers', async () => {
-  const { p } = await detail(); p.openPerson({ Id: 'actor', Name: 'Actor' }); p.openChild(episode(2));
+  const { p } = await detail(); const next = episode(2); p.nextUp = next; p.openPerson({ Id: 'actor', Name: 'Actor' }); await p.openChild(next);
   assert.equal(navigation[0].params.personId, 'actor'); assert.equal(navigation[1].params.item.Id, 'episode-1-2'); p.onPageHide(); p.openChild(episode(3)); assert.equal(navigation.length, 2);
 });
 test('new download requires confirmation and uses the selected version', async () => {

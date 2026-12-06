@@ -15,9 +15,10 @@ import { BrandButton } from '../components/BrandButton';
 import { UiLayout } from '../utils/UiLayout';
 import { PinGate } from '../components/PinGate';
 import router from '@ohos.router';
-import { DownloadRecord } from '../model/Models';
+import { DownloadRecord, MediaItem } from '../model/Models';
 import { AppService } from '../service/AppService';
-import { downloadDetailRoute } from '../service/DetailData';
+import { downloadDetailRoute, localDetailRoute } from '../service/DetailData';
+import { offlineDetailItems } from '../utils/OfflineDetails';
 import { AppLock } from '../service/AppLock';
 import { JellyfinClient } from '../service/JellyfinClient';
 import { errorText, text } from '../utils/Strings';
@@ -113,15 +114,33 @@ struct Downloads {
     return (this.seasonId ? first?.parents?.season.Overview : first?.parents?.series.Overview) ?? '';
   }
   private async openGroup(row: DownloadRow): Promise<void> {
-    if (this.busy || !this.currentPage() || this.category !== 'complete' || this.seasonId || !row.seriesId) { return; }
-    const current = this.visibleRows().find((value: DownloadRow) => value.key === row.key);
-    if (!current || current.records.length !== row.records.length || current.records.some((value: DownloadRecord, index: number) =>
-      value !== row.records[index] || !AppService.downloads.includes(value))) { return; }
+    if (!this.currentRow(row) || this.seasonId || !row.seriesId) { return; }
     const generation = this.generation;
     const params: DownloadBrowserRoute = { seriesId: row.seriesId, serverId: this.client!.session.serverId, userId: this.client!.session.userId };
     if (this.seriesId) { params.seasonId = row.seasonId; }
     this.busy = true; this.message = '';
     try { await router.pushUrl({ url: AppRoutes.downloads, params: params }); }
+    catch (e) { if (generation === this.generation && this.currentPage()) { this.message = errorText(e as Error); } }
+    finally { this.busy = false; }
+  }
+  private currentRow(row: DownloadRow): boolean {
+    if (this.busy || !this.currentPage() || this.category !== 'complete') { return false; }
+    const current = this.visibleRows().find((value: DownloadRow) => value.key === row.key);
+    return !!current && current.records.length === row.records.length && current.records.every((value: DownloadRecord, index: number) =>
+      value === row.records[index] && AppService.downloads.includes(value));
+  }
+  private parentItem(row: DownloadRow): MediaItem | undefined {
+    if (!row.seriesId) { return undefined; }
+    return offlineDetailItems([], row.records).find((item: MediaItem) => row.seasonId ?
+      item.Type === 'Season' && item.Id === row.seasonId && item.SeriesId === row.seriesId : item.Type === 'Series' && item.Id === row.seriesId);
+  }
+  private async parentDetails(row: DownloadRow): Promise<void> {
+    if (!this.currentRow(row)) { return; }
+    const item = this.parentItem(row);
+    if (!item) { return; }
+    const generation = this.generation;
+    this.busy = true; this.message = '';
+    try { await router.pushUrl({ url: AppRoutes.detail, params: localDetailRoute(item) }); }
     catch (e) { if (generation === this.generation && this.currentPage()) { this.message = errorText(e as Error); } }
     finally { this.busy = false; }
   }
@@ -194,7 +213,7 @@ struct Downloads {
       } else if (record.state === 'downloading') { Progress({ value: record.progress * 100, total: 100 }).color(this.palette.accent).width('100%') }
       Column({ space: 8 }) {
         if (record.state === 'complete') {
-            if (record.item.Type === 'Movie' || record.item.Type === 'Episode') {
+          if (record.item.Type === 'Movie' || record.item.Type === 'Episode') {
             BrandButton({ label: $r('app.string.media_detail'), icon: $r('app.media.detail_film'), available: !this.busy, onSelect: () => this.details(record) })
           }
           BrandButton({ label: $r('app.string.play'), icon: $r('app.media.detail_play'), primary: true, available: !this.busy, onSelect: () => this.play(record) })
@@ -250,6 +269,9 @@ struct Downloads {
             Column({ space: 10 }) {
               Text(this.rowTitle(row)).fontColor(this.palette.foreground).fontSize(18).width('100%')
               if (row.seriesId) {
+                  if (this.parentItem(row)) {
+                    BrandButton({ label: $r('app.string.media_detail'), icon: $r('app.media.detail_film'), available: !this.busy, onSelect: () => this.parentDetails(row) })
+                  }
                 BrandButton({ label: row.seasonId ? $r('app.string.episodes') : $r('app.string.seasons'), icon: $r('app.media.detail_film'), available: !this.busy, onSelect: () => this.openGroup(row) })
               } else {
                 ForEach(row.records, (record: DownloadRecord) => {

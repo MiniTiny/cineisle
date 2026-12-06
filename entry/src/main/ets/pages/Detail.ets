@@ -24,7 +24,7 @@ import { AppService } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
 import { applyPending, authorizationFailure } from '../utils/Experience';
 import { JellyfinClient } from '../service/JellyfinClient';
-import { DetailRoute, loadDetail, loadDownloadSources } from '../service/DetailData';
+import { DetailRoute, loadDetail, loadDownloadSources, localDetailRoute } from '../service/DetailData';
 import { detailMetadata, trailerUrl, episodeSeriesTarget } from '../utils/DetailPresentation';
 import { MediaCard } from '../components/MediaCard';
 import { DetailAction } from '../components/DetailAction';
@@ -42,6 +42,7 @@ struct Detail {
   @StorageLink('cineIsleLocked') locked: boolean = true;
   @State item: MediaItem = { Id: '', Name: '', Type: '' };
   @State children: MediaItem[] = [];
+  @State childrenRevision: number = 0;
   @State nextUp: MediaItem | undefined = undefined;
   @State message: string = '';
   @State busy: boolean = true;
@@ -118,7 +119,7 @@ struct Detail {
         }
         if (!this.current(token, client)) { return; }
       }
-      this.item = result.item; this.children = result.children; this.nextUp = result.nextUp;
+      this.item = result.item; this.childrenRevision++; this.children = result.children; this.nextUp = result.nextUp;
       this.downloadSources = sources;
       this.usingCache = result.offline; this.loaded = true; this.message = result.warning;
       if (this.sourceId && !this.item.MediaSources?.some((source: MediaSource) => source.Id === this.sourceId)) { this.sourceId = ''; }
@@ -218,6 +219,7 @@ struct Detail {
     if (!this.canPlay() || !this.canAct()) { return; }
     const client = AppService.requireClient(); const token = this.generation; this.busy = true; this.message = '';
     try {
+      if (this.usingCache && (this.item.Type === 'Series' || this.item.Type === 'Season')) { localDetailRoute(this.item); }
       const route = await AppService.detailPlayback(this.item, this.usingCache ? '' : this.sourceId, this.usingCache, restart, this.usingCache ? this.offlinePath || this.record()?.path || '' : '');
       if (this.current(token, client) && this.canAct()) { await router.pushUrl({ url: AppRoutes.player, params: route }); }
     } catch (e) { if (this.current(token, client)) { this.message = errorText(e as Error); } }
@@ -230,6 +232,7 @@ struct Detail {
     const enabled = favorite ? !original.UserData?.IsFavorite : !original.UserData?.Played;
     this.busy = true; this.message = '';
     try {
+      if (this.usingCache && (original.Type === 'Series' || original.Type === 'Season')) { localDetailRoute(original); }
       const queued = await AppService.edit(original, favorite, enabled, this.usingCache);
       if (queued && this.current(token, client)) { this.message = text(AppService.experience?.snapshot().syncBlocked ? 'change_queued_blocked' : 'change_queued'); }
       if (!this.current(token, client)) { return; }
@@ -316,8 +319,24 @@ struct Detail {
       } }]
     }, this.viewportWidth, this.viewportHeight);
   }
-  private openChild(item: MediaItem): void {
-    if (this.visible && this.pageClient === AppService.client) { router.pushUrl({ url: AppRoutes.detail, params: { item: item } }); }
+  private childNavigation(child: MediaItem): (item: MediaItem) => void {
+    const revision = this.childrenRevision; const id = child.Id; const type = child.Type;
+    return (item: MediaItem): void => {
+      if (item.Id === id && item.Type === type) { this.openChild(item, revision); }
+    };
+  }
+  private async openChild(item: MediaItem, revision?: number): Promise<void> {
+    if (!this.canAct() || !this.loaded || this.busy || this.deleted ||
+      (revision !== undefined && revision !== this.childrenRevision) ||
+      (!(this.nextUp?.Id === item.Id && this.nextUp.Type === item.Type) &&
+      !this.children.some((child: MediaItem) => child.Id === item.Id && child.Type === item.Type))) { return; }
+    const client = AppService.requireClient(); const token = this.generation;
+    this.busy = true; this.message = '';
+    try {
+      const params: DetailRoute = this.usingCache ? localDetailRoute(item) : { item: item };
+      await router.pushUrl({ url: AppRoutes.detail, params: params });
+    } catch (e) { if (this.current(token, client)) { this.message = errorText(e as Error); } }
+    finally { if (this.current(token, client)) { this.busy = false; } }
   }
   private async openSeries(): Promise<void> {
     const target = episodeSeriesTarget(this.item);
@@ -327,7 +346,10 @@ struct Detail {
     if (!target.Name) { target.Name = text('media_series'); }
     const token = this.generation;
     this.busy = true; this.message = '';
-    try { await router.pushUrl({ url: AppRoutes.detail, params: { item: target } }); }
+    try {
+      const params: DetailRoute = { item: target };
+      await router.pushUrl({ url: AppRoutes.detail, params: params });
+    }
     catch (e) { if (this.current(token, client) && !this.locked && AppLock.permit()) { this.message = errorText(e as Error); } }
     finally { if (this.current(token, client)) { this.busy = false; } }
   }
@@ -356,8 +378,8 @@ struct Detail {
         if (this.item.Type === 'Series') {
           List({ space: 12 }) {
             ForEach(this.children, (child: MediaItem) => {
-              ListItem() { MediaCard({ item: child, onSelect: (item: MediaItem) => this.openChild(item) }).width(UiLayout.shelfWidth(this.viewportWidth - 32, false, this.fontScale)) }
-            }, (child: MediaItem) => `${child.Id}:${child.Name}:${child.UserData?.Played}:${child.ImageTags?.Primary}:${child.ProductionYear}:${child.CommunityRating}:${child.SeriesName}:${child.ParentIndexNumber}:${child.IndexNumber}:${child.IndexNumberEnd}:${child.UserData?.UnplayedItemCount}`)
+              ListItem() { MediaCard({ item: child, onSelect: this.childNavigation(child) }).width(UiLayout.shelfWidth(this.viewportWidth - 32, false, this.fontScale)) }
+            }, (child: MediaItem) => `${child.Id}:${child.Name}:${child.UserData?.Played}:${child.ImageTags?.Primary}:${child.ProductionYear}:${child.CommunityRating}:${child.SeriesName}:${child.ParentIndexNumber}:${child.IndexNumber}:${child.IndexNumberEnd}:${child.UserData?.UnplayedItemCount}:${this.childrenRevision}`)
           }.listDirection(Axis.Horizontal).height(UiLayout.shelfHeight(this.viewportWidth - 32, this.fontScale, false)).width('100%')
         } else {
           if (!this.usingCache) {
@@ -377,9 +399,9 @@ struct Detail {
                     Text(episodeTitle(child, text)).fontSize(14).fontColor(this.palette.foreground).layoutWeight(1)
                 }.width('100%')
               }
-              MediaCard({ item: child, wide: true, onSelect: (item: MediaItem) => this.openChild(item) }).width('100%')
+              MediaCard({ item: child, wide: true, onSelect: this.childNavigation(child) }).width('100%')
             }.width('100%')
-          }, (child: MediaItem) => `${child.Id}:${child.Name}:${child.UserData?.Played}:${child.ImageTags?.Primary}:${child.ProductionYear}:${child.CommunityRating}:${child.SeriesName}:${child.ParentIndexNumber}:${child.IndexNumber}:${child.IndexNumberEnd}:${child.UserData?.UnplayedItemCount}`)
+          }, (child: MediaItem) => `${child.Id}:${child.Name}:${child.UserData?.Played}:${child.ImageTags?.Primary}:${child.ProductionYear}:${child.CommunityRating}:${child.SeriesName}:${child.ParentIndexNumber}:${child.IndexNumber}:${child.IndexNumberEnd}:${child.UserData?.UnplayedItemCount}:${this.childrenRevision}`)
         }
       }.width('100%').padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).alignItems(HorizontalAlign.Start)
     } else if (this.loaded && !this.busy && ['Series', 'Season'].includes(this.item.Type)) {
