@@ -196,6 +196,37 @@ test('a retired restore completion cannot clear the replacement source fallback'
   prefs.subtitlesOff = true; await c.open(h.route(h.episode('e2', 1, 2)), '124'); await h.settle(); gate.resolve(); await restoring;
   prefs.subtitlesOff = false; await c.applyPreferences(prefs); assert.equal(r.values.subtitleKey, 'native:8'); assert.deepEqual(r.values.errors, []);
 });
+const sameLanguage = native => { native.value.tracks[1].language = 'eng'; alternate(native); };
+for (const paused of [false, true]) for (const language of ['en', 'eng', 'en-US']) test('automatic masking retains a non-first choice when language scores tie: ' + JSON.stringify([paused, language]), async () => {
+  const r = await mpvAutomatic({ version: 1, audioLanguage: '', subtitleLanguage: language, subtitlesOff: false }, paused, sameLanguage);
+  await r.c.selectSubtitle('native:7'); await automatic(r, true); await automatic(r, false);
+  assert.equal(r.values.subtitleKey, 'native:7'); assert.deepEqual(Array.from(await r.c.player.getSelectedTracks()), [0, 7]);
+  assert.equal(r.native.calls.some(call => call[0] === 'pause' && call[1] === 0), !paused);
+});
+test('a better region match still outranks a remembered generic-language choice', async () => {
+  const r = await mpvAutomatic({ version: 1, audioLanguage: '', subtitleLanguage: 'en-US', subtitlesOff: false }, false, native => { sameLanguage(native); native.value.tracks[1].language = 'en-US'; });
+  await r.c.selectSubtitle('native:7'); await automatic(r, true); await automatic(r, false);
+  assert.equal(r.values.subtitleKey, 'native:1');
+});
+test('manual session off prevents a remembered language tie from restoring output', async () => {
+  const r = await mpvAutomatic({ version: 1, audioLanguage: '', subtitleLanguage: 'en', subtitlesOff: false }, false, sameLanguage);
+  await r.c.selectSubtitle('native:7'); await automatic(r, true); await r.c.selectSubtitle(''); await automatic(r, false);
+  assert.equal(r.values.subtitleKey, ''); assert.deepEqual(r.native.calls.filter(call => call[0] === 'subtitle-visible').at(-1), ['subtitle-visible', 0]);
+});
+test('a visible current choice remains the language tie winner without automatic masking', async () => {
+  const r = await mpvAutomatic({ version: 1, audioLanguage: '', subtitleLanguage: 'en', subtitlesOff: false }, false, sameLanguage);
+  await r.c.selectSubtitle('native:7'); await r.c.applyPreferences({ ...r.prefs, audioLanguage: 'fr' });
+  assert.equal(r.values.subtitleKey, 'native:7');
+});
+test('overlapping hide and enable preserve the selected same-language alternate', async () => {
+  const r = await mpvAutomatic({ version: 1, audioLanguage: '', subtitleLanguage: 'en', subtitlesOff: false }, false, sameLanguage), gate = h.deferred();
+  await r.c.selectSubtitle('native:7'); const command = r.native.bridge.command; let blocked = false;
+  r.native.bridge.command = async (handle, value) => { if (value.type === 'subtitle-visible' && value.value === 0 && !blocked) { blocked = true; await gate.promise; } return command(handle, value); };
+  r.prefs.subtitlesOff = true; const hiding = r.c.applyPreferences({ ...r.prefs }); await h.settle(); assert.equal(blocked, true);
+  r.prefs.subtitlesOff = false; const enabling = r.c.applyPreferences({ ...r.prefs }); await h.settle(); gate.resolve(); await Promise.all([hiding, enabling]); await h.settle();
+  assert.equal(r.values.subtitleKey, 'native:7'); assert.deepEqual(Array.from(await r.c.player.getSelectedTracks()), [0, 7]);
+  assert.deepEqual(r.native.calls.filter(call => call[0] === 'subtitle-visible').at(-1), ['subtitle-visible', 1]);
+});
 (async () => {
   for (const [name, run] of cases) { h.reset(); try { await run(); console.log('PASS ' + name); } finally { for (const c of owners.splice(0)) await c.close(); } }
   console.log(`${cases.length} subtitle-off-retention regressions passed. SDK fixtures do not prove native subtitle pixels.`);

@@ -557,8 +557,10 @@ export class PlaybackController {
     const restoreNative = this.initialSubtitlesHidden && !this.subtitleOffRequested && !preferences.subtitlesOff && this.subtitleKey.startsWith('native:');
     const restoreAutomatic = !this.subtitleOffRequested && !preferences.subtitlesOff && this.automaticSubtitleRestoreKey !== '' &&
       this.subtitles.some((track: TrackChoice) => track.key === this.automaticSubtitleRestoreKey);
+    // Automatic masking must not discard the selected-track tie break in language matching.
+    const selectedSubtitle = this.subtitleKey || (restoreAutomatic ? this.automaticSubtitleRestoreKey : '');
     const subtitleKey = this.subtitleOffRequested || preferences.subtitlesOff ? '' :
-      (preferredTrack(this.subtitles, preferences.subtitleLanguage, this.subtitleKey) ??
+      (preferredTrack(this.subtitles, preferences.subtitleLanguage, selectedSubtitle) ??
         (restoreAutomatic ? this.automaticSubtitleRestoreKey : (restoreNative ? this.subtitleKey : undefined)));
     if (subtitleKey !== undefined && (subtitleKey !== this.subtitleKey || (this.subtitleOffRequested && !this.subtitleOffConfirmed) || restoreNative || restoreAutomatic)) {
       const selecting = this.selectSubtitleCandidate(subtitleKey, false);
