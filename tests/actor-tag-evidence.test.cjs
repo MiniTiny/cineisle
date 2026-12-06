@@ -29,9 +29,9 @@ test('evidence presentation preserves existing support thresholds, series dedupl
  const p=actorProfiles([one,one,two,three,{...h.film('episode',[actor]),Type:'Episode'}])[0];assert.equal(p.works.length,3);assert.equal(p.tags.length,5);
  for(const t of p.tags)assert.equal(t.works.length,3);assert.equal(actorProfiles([one,two])[0].tags.length,0);
 });
-test('all26 packs have605 unique keys and two ordered integer arguments for provenance',()=>{
+test('all26 packs have638 unique keys and two ordered integer arguments for provenance',()=>{
  const root=path.resolve('entry/src/main/resources'),packs=fs.readdirSync(root).filter(n=>fs.existsSync(path.join(root,n,'element/string.json')));assert.equal(packs.length,26);
- for(const pack of packs){const rows=JSON.parse(fs.readFileSync(path.join(root,pack,'element/string.json'))).string;assert.equal(rows.length,637);assert.equal(new Set(rows.map(r=>r.name)).size,637);const m=new Map(rows.map(r=>[r.name,r.value]));
+ for(const pack of packs){const rows=JSON.parse(fs.readFileSync(path.join(root,pack,'element/string.json'))).string;assert.equal(rows.length,638);assert.equal(new Set(rows.map(r=>r.name)).size,638);const m=new Map(rows.map(r=>[r.name,r.value]));
   for(const key of['actor_genre_evidence','actor_theme_evidence']){const value=m.get(key);assert.ok(value?.trim());assert.deepEqual(value.match(/%[dsf]/g),['%d','%d'],pack+'/'+key)}assert.ok(m.get('actor_filter_tag')?.trim());
  }
 });

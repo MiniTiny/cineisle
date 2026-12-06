@@ -2547,6 +2547,10 @@
     {
       "name": "player_system_volume_hint",
       "value": "Wijzigt het mediavolume van het apparaat. De instelling blijft behouden nadat je de speler verlaat."
+    },
+    {
+      "name": "season_number",
+      "value": "Seizoen %d"
     }
   ]
 }

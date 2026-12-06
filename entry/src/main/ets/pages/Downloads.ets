@@ -1,11 +1,12 @@
 import { AppRoutes } from '../utils/Navigation';
 import { UiPalette } from '../utils/UiPalette';
 import { downloadVersion } from '../utils/DownloadIdentity';
+import { episodeTitle } from '../utils/MediaPresentation';
 import { downloadFailureText } from '../utils/DownloadFailureText';
 import { DownloadActivity } from '../utils/DownloadActivity';
 import { downloadActivityText } from '../utils/DownloadActivityText';
 import { downloadRefreshIntervalMs } from '../utils/DownloadRefresh';
-import { DownloadCategory, DownloadRow, downloadRows } from '../utils/DownloadOverview';
+import { DownloadCategory, DownloadRow, downloadRows, downloadedSeasons, downloadedEpisodes, downloadRowName, seasonIndex } from '../utils/DownloadOverview';
 import { showBrandDialog } from '../components/CompactDialog';
 import { BrandState } from '../components/BrandState';
 import { BrandHeader } from '../components/BrandHeader';
@@ -20,6 +21,8 @@ import { downloadDetailRoute } from '../service/DetailData';
 import { AppLock } from '../service/AppLock';
 import { JellyfinClient } from '../service/JellyfinClient';
 import { errorText, text } from '../utils/Strings';
+
+interface DownloadBrowserRoute { seriesId?: string; seasonId?: string; serverId?: string; userId?: string }
 
 @Entry
 @Component
@@ -40,11 +43,25 @@ struct Downloads {
   private categoryChosen: boolean = false;
   private recordsRevision: number = 0;
   private generation: number = 0;
+  private seriesId: string = '';
+  private seasonId: string = '';
+  private invalidBrowser: boolean = false;
   private changed: () => void = () => {
     if (this.visible) { this.updateRecords(); }
   };
   private timer: number = -1;
-  aboutToAppear(): void { this.client = AppService.client; this.updateRecords(); }
+  aboutToAppear(): void {
+    this.client = AppService.client;
+    const route = router.getParams() as DownloadBrowserRoute | undefined;
+    if (route?.seriesId !== undefined || route?.seasonId !== undefined) {
+      this.invalidBrowser = !this.client || typeof route.seriesId !== 'string' || !/^[a-zA-Z0-9-]+$/.test(route.seriesId) ||
+        (route.seasonId !== undefined && (typeof route.seasonId !== 'string' || !/^[a-zA-Z0-9-]+$/.test(route.seasonId))) ||
+        route.serverId !== this.client?.session.serverId || route.userId !== this.client?.session.userId;
+      if (!this.invalidBrowser) { this.seriesId = route.seriesId!; this.seasonId = route.seasonId ?? ''; }
+    }
+    this.updateRecords();
+    if (this.seriesId) { this.category = 'complete'; this.categoryChosen = true; }
+  }
   onPageShow(): void {
     if (this.client && this.client !== AppService.client) { this.visible = false; this.records = []; router.back(); return; }
     this.visible = true;
@@ -74,14 +91,47 @@ struct Downloads {
     const key = category === 'active' ? 'download_active' : category === 'complete' ? 'download_completed' : 'download_failed';
     return text('download_tab_count', text(key), this.categoryCount(category));
   }
-  private visibleRows(): DownloadRow[] { return downloadRows(this.records, this.category); }
+  private visibleRows(): DownloadRow[] {
+    if (this.invalidBrowser) { return []; }
+    return this.seasonId ? downloadedEpisodes(this.records, this.seriesId, this.seasonId) :
+      this.seriesId ? downloadedSeasons(this.records, this.seriesId) : downloadRows(this.records, this.category);
+  }
+  private rowTitle(row: DownloadRow): string {
+    const name = downloadRowName(row);
+    if (this.seasonId && !row.seriesId) { return episodeTitle(row.records[0].item, text); }
+    if (name || !row.seriesId) { return name; }
+    return row.seasonId ? seasonIndex(row) === Number.MAX_SAFE_INTEGER ? text('media_season') : text('season_number', seasonIndex(row)) : text('media_series');
+  }
+  private browserTitle(): string {
+    if (!this.seriesId) { return text('downloads'); }
+    const rows = this.seasonId ? downloadedSeasons(this.records, this.seriesId).filter((row: DownloadRow) => row.seasonId === this.seasonId) :
+      downloadRows(this.records, 'complete').filter((row: DownloadRow) => row.seriesId === this.seriesId);
+    return rows.length ? this.rowTitle(rows[0]) : text(this.seasonId ? 'media_season' : 'media_series');
+  }
+  private browserOverview(): string {
+    const first = this.visibleRows()[0]?.records[0];
+    return (this.seasonId ? first?.parents?.season.Overview : first?.parents?.series.Overview) ?? '';
+  }
+  private async openGroup(row: DownloadRow): Promise<void> {
+    if (this.busy || !this.currentPage() || this.category !== 'complete' || this.seasonId || !row.seriesId) { return; }
+    const current = this.visibleRows().find((value: DownloadRow) => value.key === row.key);
+    if (!current || current.records.length !== row.records.length || current.records.some((value: DownloadRecord, index: number) =>
+      value !== row.records[index] || !AppService.downloads.includes(value))) { return; }
+    const generation = this.generation;
+    const params: DownloadBrowserRoute = { seriesId: row.seriesId, serverId: this.client!.session.serverId, userId: this.client!.session.userId };
+    if (this.seriesId) { params.seasonId = row.seasonId; }
+    this.busy = true; this.message = '';
+    try { await router.pushUrl({ url: AppRoutes.downloads, params: params }); }
+    catch (e) { if (generation === this.generation && this.currentPage()) { this.message = errorText(e as Error); } }
+    finally { this.busy = false; }
+  }
   private rowKey(row: DownloadRow): string {
     return JSON.stringify([String(this.recordsRevision), row.key, ...row.records.map((record: DownloadRecord) => JSON.stringify([
       record.path, record.state, String(record.progress), record.failure ?? '', record.failureKind ?? '', record.activity ?? '', record.subtitleState ?? '',
       record.item.Name, downloadVersion(record), String(record.expectedSize)
     ]))]);
   }
-  private currentPage(): boolean { return this.visible && !this.locked && AppLock.permit() && this.client === AppService.client; }
+  private currentPage(): boolean { return !this.invalidBrowser && this.visible && !this.locked && AppLock.permit() && this.client === AppService.client; }
   private currentRecord(record: DownloadRecord): boolean { return !this.busy && this.currentPage() && AppService.downloads.includes(record); }
   private async details(record: DownloadRecord): Promise<void> {
     if (!this.currentRecord(record) || record.state !== 'complete' || record.item.Type !== 'Movie') { return; }
@@ -181,25 +231,36 @@ struct Downloads {
       if (this.locked) { PinGate() }
       else {
     Column({ space: 12 }) {
-      BrandHeader({ label: $r('app.string.downloads'), onBack: () => router.back() })
-      if (UiLayout.separateFilters(this.viewportHeight, this.landscape)) {
+      BrandHeader({ label: this.seriesId ? this.browserTitle() : $r('app.string.downloads'), onBack: () => router.back() })
+      if (!this.seriesId && !this.invalidBrowser && UiLayout.separateFilters(this.viewportHeight, this.landscape)) {
         Scroll() { this.filtersPanel() }.width('100%').height(UiLayout.filters(this.viewportHeight, this.fontScale)).align(Alignment.TopStart)
       }
       List({ space: 12 }) {
-      if (!UiLayout.separateFilters(this.viewportHeight, this.landscape)) { ListItem() { this.filtersPanel() } }
+      if (!this.seriesId && !this.invalidBrowser && !UiLayout.separateFilters(this.viewportHeight, this.landscape)) { ListItem() { this.filtersPanel() } }
+      if (this.seriesId) { ListItem() {
+        Column({ space: 10 }) {
+          if (this.browserOverview()) { Text(this.browserOverview()).fontColor(this.palette.muted).width('100%') }
+          if (this.busy) { BrandState({ label: $r('app.string.loading'), loading: true }) }
+          if (this.message) { Text(this.message).fontColor(this.palette.danger).width('100%') }
+        }.width('100%')
+      } }
 
         ForEach(this.visibleRows(), (row: DownloadRow) => {
           ListItem() {
             Column({ space: 10 }) {
-              Text(row.records[0].item.Name).fontColor(this.palette.foreground).fontSize(18).width('100%')
-              ForEach(row.records, (record: DownloadRecord) => {
-                this.versionPanel(record)
-              }, (record: DownloadRecord) => record.path)
+              Text(this.rowTitle(row)).fontColor(this.palette.foreground).fontSize(18).width('100%')
+              if (row.seriesId) {
+                BrandButton({ label: row.seasonId ? $r('app.string.episodes') : $r('app.string.seasons'), icon: $r('app.media.detail_film'), available: !this.busy, onSelect: () => this.openGroup(row) })
+              } else {
+                ForEach(row.records, (record: DownloadRecord) => {
+                  this.versionPanel(record)
+                }, (record: DownloadRecord) => record.path)
+              }
             }.padding(16).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20).width('100%')
           }
         }, (row: DownloadRow) => this.rowKey(row))
           if (!this.visibleRows().length) { ListItem() {
-          BrandState({ label: $r('app.string.no_downloads'), icon: $r('app.media.menu_offline') })
+            BrandState({ label: this.seriesId || this.invalidBrowser ? $r('app.string.offline_detail_missing') : $r('app.string.no_downloads'), icon: $r('app.media.menu_offline') })
         } }
       }.layoutWeight(1).width('100%')
 

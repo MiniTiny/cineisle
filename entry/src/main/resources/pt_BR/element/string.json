@@ -2547,6 +2547,10 @@
     {
       "name": "player_system_volume_hint",
       "value": "Altera o volume de mídia do dispositivo. A configuração permanece após sair do reprodutor."
+    },
+    {
+      "name": "season_number",
+      "value": "Temporada %d"
     }
   ]
 }

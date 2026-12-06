@@ -10348,6 +10348,10 @@
           "colors": {}
         },
         {
+          "type": "If",
+          "colors": {}
+        },
+        {
           "type": "ForEach",
           "colors": {}
         },
@@ -10574,6 +10578,10 @@
           "colors": {}
         },
         {
+          "type": "If",
+          "colors": {}
+        },
+        {
           "type": "ForEach",
           "colors": {}
         },
@@ -10925,6 +10933,10 @@
           "colors": {}
         },
         {
+          "type": "If",
+          "colors": {}
+        },
+        {
           "type": "ForEach",
           "colors": {}
         },
@@ -11301,6 +11313,10 @@
           "colors": {}
         },
         {
+          "type": "If",
+          "colors": {}
+        },
+        {
           "type": "ForEach",
           "colors": {}
         },
@@ -11552,6 +11568,10 @@
           "colors": {}
         },
         {
+          "type": "If",
+          "colors": {}
+        },
+        {
           "type": "ForEach",
           "colors": {}
         },
@@ -11771,6 +11791,10 @@
         },
         {
           "type": "List",
+          "colors": {}
+        },
+        {
+          "type": "If",
           "colors": {}
         },
         {
@@ -12122,6 +12146,10 @@
         },
         {
           "type": "List",
+          "colors": {}
+        },
+        {
+          "type": "If",
           "colors": {}
         },
         {
@@ -12498,6 +12526,10 @@
         },
         {
           "type": "List",
+          "colors": {}
+        },
+        {
+          "type": "If",
           "colors": {}
         },
         {
@@ -44959,6 +44991,10 @@
     {
       "scope": "Settings media language editor before playback",
       "contract": "Insert the explicitly specified shared draft editor, two language pickers and Save/Reset card into eight Settings cases. Reuse independent pre-existing golden color roles; all old nodes, every old color, all other pages and exact semantic checks remain unchanged."
+    },
+    {
+      "scope": "Downloaded series browser context",
+      "contract": "Eight Downloads root cases gain one empty conditional before the existing record ForEach for the downloaded show/season context area. Preserve all existing nodes, color values, other cases and exact semantic checks; positive hierarchy/owner/version controls are covered separately."
     }
   ]
 }

@@ -8,6 +8,7 @@ function record(source, extra = {}) {
     mediaSourceId: source, sourceName: source, state: 'complete', progress: 1, expectedSize: 100, subtitleState: 'ready', ...extra };
 }
 function page(records, extra = {}, scale = 1) {
+  if (extra.router) { extra = { ...extra, router: { getParams: () => ({}), ...extra.router } }; }
   const events = []; let subscription;
   const client = { session: { serverId: 'server', userId: 'a' } };
   const service = { client, downloads: records, subscribeDownloads: cb => { subscription = cb; }, unsubscribeDownloads: () => { subscription = undefined; }, pollDownloads: () => {},

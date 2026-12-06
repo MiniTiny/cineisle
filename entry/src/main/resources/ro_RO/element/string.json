@@ -2547,6 +2547,10 @@
     {
       "name": "player_system_volume_hint",
       "value": "Modifică volumul media al dispozitivului. Setarea se păstrează după ieșirea din player."
+    },
+    {
+      "name": "season_number",
+      "value": "Sezonul %d"
     }
   ]
 }

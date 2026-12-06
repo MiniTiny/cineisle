@@ -44,7 +44,7 @@ test('all622 independent Portugal values retain complete keys, placeholders, new
   const pt = read('entry/src/main/resources/pt_PT/element/string.json');
   const base = read('entry/src/main/resources/base/element/string.json');
   const en = new Map(read('entry/src/main/resources/en_US/element/string.json').map(x => [x.name, x.value]));
-  assert.equal(pt.length, 637); assert.equal(new Set(pt.map(x => x.name)).size, 637);
+  assert.equal(pt.length, 638); assert.equal(new Set(pt.map(x => x.name)).size, 638);
   assert.deepEqual(pt.map(x => x.name).sort(), base.map(x => x.name).sort());
   const unchanged = new Set(['download_tab_count', 'mpv_audio_ohaudio', 'mpv_audio_opensles', 'version', 'subtitle_chip', 'runtime_minutes', 'trailer', 'ok']);
   const technical = /\b(?:Jellyfin|CineIsle|HarmonyOS|OpenHarmony|Intro Skipper|Quick Connect|Jellyscrub|SRT|ASS|SSA|BIF|HTTP|HTTPS|API|AMOLED|PINs?|MB|MiB|Wi-Fi|PiP|MPV)\b/g;

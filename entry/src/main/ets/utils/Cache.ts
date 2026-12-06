@@ -2,7 +2,7 @@ import { validSubtitleFormat } from './SubtitleFormat';
 import { validDownloadFailureKind } from './DownloadFailure';
 import { validDownloadActivity } from './DownloadActivity';
 import { DownloadMetadataLimits, downloadStem } from './DownloadIdentity';
-import { ActorSummary, DownloadRecord, DownloadSubtitle, LibrarySnapshot, MediaItem, MediaLink, MediaSource, MediaStream, Person } from '../model/Models';
+import { ActorSummary, DownloadParents, DownloadRecord, DownloadSubtitle, LibrarySnapshot, MediaItem, MediaLink, MediaSource, MediaStream, Person } from '../model/Models';
 
 function validPerson(person: Person): boolean {
   return !!person && typeof person === 'object' && typeof person.Id === 'string' &&
@@ -83,6 +83,13 @@ export function validSnapshot(snapshot: LibrarySnapshot): boolean {
   return seen.size === libraryIds.size;
 }
 
+export function validDownloadParents(item: MediaItem, parents: DownloadParents): boolean {
+  return !!parents && item.Type === 'Episode' && validMediaItem(parents.series) && validMediaItem(parents.season) &&
+    parents.series.Type === 'Series' && parents.series.Id === item.SeriesId && parents.series.Id !== item.Id &&
+    parents.season.Type === 'Season' && parents.season.Id === item.SeasonId && parents.season.Id !== item.Id &&
+    parents.season.Id !== parents.series.Id && parents.season.SeriesId === parents.series.Id;
+}
+
 export function validDownloads(records: DownloadRecord[], directory: string): boolean {
   const paths = new Set<string>(); const sources = new Set<string>(); const files = new Set<string>(); const stems = new Set<string>();
   return Array.isArray(records) && records.every((record: DownloadRecord) => {
@@ -91,6 +98,7 @@ export function validDownloads(records: DownloadRecord[], directory: string): bo
     if ((record?.mediaSourceId != undefined && typeof record.mediaSourceId !== 'string') || !record || !validMediaItem(record.item) || record.id !== record.item.Id || typeof record.path !== 'string' ||
       !['queued', 'downloading', 'complete', 'failed', 'interrupted', 'missing'].includes(record.state) ||
       !Number.isFinite(record.progress) || record.progress < 0 || record.progress > 1) { return false; }
+    if (record.parents !== undefined && !validDownloadParents(record.item, record.parents)) { return false; }
     if (!/^[a-zA-Z0-9-]+$/.test(record.id)) { return false; }
     if (record.fileId !== undefined) {
       if (typeof record.fileId !== 'string' || !/^[a-f0-9]{32}$/.test(record.fileId) || files.has(record.fileId)) { return false; }

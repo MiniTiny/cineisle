@@ -2547,6 +2547,10 @@
     {
       "name": "player_system_volume_hint",
       "value": "調整裝置的媒體音量，離開播放器後仍會保留。"
+    },
+    {
+      "name": "season_number",
+      "value": "第 %d 季"
     }
   ]
 }

@@ -2547,6 +2547,10 @@
     {
       "name": "player_system_volume_hint",
       "value": "Zmienia głośność multimediów urządzenia. Ustawienie pozostaje po opuszczeniu odtwarzacza."
+    },
+    {
+      "name": "season_number",
+      "value": "Sezon %d"
     }
   ]
 }
