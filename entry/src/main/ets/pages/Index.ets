@@ -242,11 +242,12 @@ struct Index {
     return this.pageActionCurrent(version, client) && this.tab === MainTab.Home && !this.mode && !this.searchExpanded;
   }
   private browseContext(): string {
-    return JSON.stringify([this.tab, this.mode, this.parentId, this.searchQuery || this.search, this.searchType, this.librarySort, this.libraryDescending]);
+    return JSON.stringify([this.tab, this.mode, this.parentId, this.personId, this.searchQuery || this.search, this.searchType, this.librarySort, this.libraryDescending]);
   }
   private browseAction(version: number, client: JellyfinClient): () => boolean {
     const context = this.browseContext();
-    const supported = this.mode === 'search' || (this.tab === MainTab.Library && this.mode === 'library');
+    const supported = this.mode === 'search' || (this.tab === MainTab.Library && (this.mode === 'library' ||
+      ((!this.mode || this.mode === 'offline-library') && !this.parentId && !this.personId)));
     return () => supported && this.pageActionCurrent(version, client) && context === this.browseContext() &&
       (!this.searchExpanded || this.mode === 'search');
   }

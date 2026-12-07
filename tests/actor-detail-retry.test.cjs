@@ -85,10 +85,16 @@ test('retry of failed credits preserves a successful biography and recovers the 
 });
 for (const status of [401, 403]) test('authorization failure ' + status + ' clears private actor data and explicit retry still requires current ownership', async check => {
   const c = client(); A.snapshot = h.snapshot([work]); f.provider(() => response({}, status));
-  const value = actor(c, { overview: 'private biography', works: [work] }); await value.retry();
-  const failure = value.message; f.provider(success); await value.retry();
-  check(() => { assert.ok(failure); assert.equal(value.overview, 'Recovered biography');
-    assert.equal(value.works.length, 1); assert.equal(value.message, ''); });
+  const router = h.platform.get('@ohos.router'), originalPush = router.pushUrl, routes = [];
+  router.pushUrl = async route => { routes.push(route); };
+  try {
+    const value = actor(c, { overview: 'private biography', works: [work] }); await value.retry();
+    const failure = value.message; f.provider(success); await value.retry();
+    check(() => { assert.ok(failure); assert.equal(value.overview, 'Recovered biography');
+      assert.equal(value.works.length, 1); assert.equal(value.message, '');
+      assert.equal(routes.length, status === 401 ? 1 : 0);
+      if (status === 401) assert.deepEqual(plain(routes[0]), { url: 'pages/Accounts', params: { expectedServerId: 'server', reauthenticateUserId: 'a' } }); });
+  } finally { router.pushUrl = originalPush; }
 });
 test('manual offline retry reads current-account works and sends zero HTTP', async check => {
   const c = client(); A.local.saveSnapshot(h.snapshot([work])); A.snapshot = A.local.snapshot();

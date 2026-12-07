@@ -38,6 +38,7 @@ struct Actor {
   @State tag: string = '';
   @State busy: boolean = false;
   @State biographyLoading: boolean = false;
+  @State authorizationFailed: boolean = false;
   @State message: string = '';
   @State acknowledgementMessage: string = '';
   // Callback ownership must refresh even when returning with unchanged works and follow state.
@@ -60,9 +61,27 @@ struct Actor {
     }
   }
   onPageHide(): void { this.visible = false; ++this.tagEvidenceRevision; ++this.revision; this.busy = false; this.biographyLoading = false; }
-  private clear(): void { ++this.revision; this.worksReady = false; this.works = []; this.profile = undefined; this.overview = ''; this.acknowledgementMessage = ''; this.biographyLoading = false; this.busy = false; }
+  private clear(): void { ++this.revision; this.authorizationFailed = false; this.worksReady = false; this.works = []; this.profile = undefined; this.overview = ''; this.acknowledgementMessage = ''; this.biographyLoading = false; this.busy = false; }
   private current(revision: number): boolean { return revision === this.revision && this.client === AppService.client; }
-  private canAct(): boolean { return this.visible && !this.locked && this.client !== undefined && AppLock.permit() && this.client === AppService.client; }
+  private canAct(): boolean { return this.visible && !this.authorizationFailed && !this.locked && this.client !== undefined && AppLock.permit() && this.client === AppService.client; }
+  private canRecover(revision: number, client: JellyfinClient): boolean {
+    return this.visible && !this.locked && AppLock.permit() && this.current(revision) && this.client === client;
+  }
+  private authorizationRetry(): () => void {
+    const revision = this.revision; const client = this.client; const id = this.person.Id;
+    return () => {
+      if (client && this.canRecover(revision, client) && this.person.Id === id && this.authorizationFailed && !this.busy && !this.biographyLoading) { this.retry(); }
+    };
+  }
+  private authorizationError(error: Error): void {
+    this.clear();
+    this.authorizationFailed = true;
+    this.message = errorText(error);
+    const client = this.client; const revision = this.revision;
+    if (error.message !== 'login_expired' || !client || !this.canRecover(revision, client)) { return; }
+    router.pushUrl({ url: AppRoutes.accounts, params: { expectedServerId: client.session.serverId, reauthenticateUserId: client.session.userId } })
+      .catch((failure: Error) => { if (this.canRecover(revision, client)) { this.message = errorText(failure); } });
+  }
   private lockChanged(): void {
     if (this.locked) { ++this.actionRevision; ++this.tagEvidenceRevision; }
     else { this.acknowledgeWorks(); }
@@ -94,13 +113,16 @@ struct Actor {
   }
   private describe(): void { this.followed = AppService.experience?.snapshot().follows.some((f) => f.id === this.person.Id) ?? false; this.profile = actorProfiles(this.works, AppService.experience?.snapshot().follows ?? []).find((a: ActorProfile) => a.person.Id === this.person.Id); }
   private async refresh(): Promise<void> {
-    const revision = ++this.revision; const client = AppService.requireClient(); this.busy = true; this.biographyLoading = true; this.message = ''; this.acknowledgementMessage = ''; this.worksReady = false;
+    const revision = ++this.revision; const client = AppService.requireClient();
+    this.busy = true; this.biographyLoading = true; this.acknowledgementMessage = ''; this.worksReady = false;
+    const recovering = this.authorizationFailed; let failed = false;
+    if (!recovering) { this.message = ''; }
     this.works = NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false) ? applyPending(AppService.snapshot.items, AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? [])
       .filter((i: MediaItem) => ['Movie', 'Series'].includes(i.Type) && (i.People ?? []).some((p: Person) => p.Id === this.person.Id)) : []; this.describe();
-    if (AppService.experience?.snapshot().offline) { this.worksReady = true; this.busy = false; this.biographyLoading = false; this.acknowledgeWorks(); return; }
+    if (AppService.experience?.snapshot().offline) { this.authorizationFailed = false; this.message = ''; this.worksReady = true; this.busy = false; this.biographyLoading = false; this.acknowledgeWorks(); return; }
     const biography = async (): Promise<void> => {
       try { const item = await client.detail(this.person.Id); if (this.current(revision)) { this.person = { Id: item.Id, Name: item.Name }; this.overview = item.Overview ?? ''; } }
-      catch (e) { if (this.current(revision)) { if (authorizationFailure(e as Error)) { this.clear(); } this.message = errorText(e as Error); } }
+      catch (e) { if (this.current(revision)) { failed = true; if (authorizationFailure(e as Error)) { this.authorizationError(e as Error); } else { this.message = errorText(e as Error); } } }
       finally { if (this.current(revision)) { this.biographyLoading = false; } }
     };
     const credits = async (): Promise<void> => {
@@ -113,10 +135,14 @@ struct Actor {
         if (this.current(revision)) {
           this.worksReady = true; this.acknowledgeWorks();
         }
-      } catch (e) { if (this.current(revision)) { if (authorizationFailure(e as Error)) { this.clear(); } this.message = errorText(e as Error); } }
+      } catch (e) { if (this.current(revision)) { failed = true; if (authorizationFailure(e as Error)) { this.authorizationError(e as Error); } else { this.message = errorText(e as Error); } } }
       finally { if (this.current(revision)) { this.busy = false; } }
     };
     await Promise.all([biography(), credits()]);
+    if (this.current(revision) && !failed) {
+      this.authorizationFailed = false; this.message = '';
+      if (recovering) { this.acknowledgeWorks(); }
+    }
   }
   private follow(): void {
     if (!this.canAct()) { return; }
@@ -147,13 +173,13 @@ struct Actor {
   private currentTagLabel(): string { const tag = this.profile?.tags.find((t: ActorTag) => t.key === this.tag); return tag ? this.tagName(tag) : text('all_tags'); }
   private tagName(tag: ActorTag): string { return actorTagTitle(tag); }
   private clearTag(): void {
-    if (!this.visible || this.locked || !this.client || !this.current(this.revision)) { return; }
+    if (!this.visible || this.authorizationFailed || this.locked || !this.client || !this.current(this.revision)) { return; }
     ++this.tagEvidenceRevision; this.tag = '';
   }
   private explainTag(selected: ActorTag): void {
     const profile = this.profile;
     const tag = profile?.tags.find((t: ActorTag) => t.key === selected.key);
-    if (!profile || !tag || !this.visible || this.locked || !this.client || !this.current(this.revision)) { return; }
+    if (!profile || !tag || !this.visible || this.authorizationFailed || this.locked || !this.client || !this.current(this.revision)) { return; }
     const revision = this.revision; const evidenceRevision = ++this.tagEvidenceRevision;
     const works = this.works;
     showBrandDialog(() => this.getUIContext(), {
@@ -210,6 +236,16 @@ struct Actor {
       }.width('100%').alignItems(HorizontalAlign.Start).padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
   }
   @Builder
+  private authorizationPanel() {
+    Scroll() {
+      Column({ space: 16 }) {
+        if (this.busy || this.biographyLoading) { BrandState({ label: $r('app.string.loading'), loading: true }) }
+        Text(this.message).fontColor(this.palette.danger).fontSize(14).width('100%')
+        BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), available: !this.busy && !this.biographyLoading, onSelect: this.authorizationRetry() })
+      }.width('100%').padding(20)
+    }.width('100%').layoutWeight(1)
+  }
+  @Builder
   credits() {
     List({ space: 14 }) {
       ListItem() { this.filtersPanel() }
@@ -228,6 +264,12 @@ struct Actor {
   build() {
     Column() {
       if (this.locked) { PinGate() }
+      else if (this.authorizationFailed) {
+        Column({ space: 10 }) {
+          BrandHeader({ label: this.person.Name, onBack: () => router.back() })
+          this.authorizationPanel()
+        }.padding(16).width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
+      }
       else {
     Column({ space: 10 }) {
       BrandHeader({ label: this.person.Name, onBack: () => router.back() })

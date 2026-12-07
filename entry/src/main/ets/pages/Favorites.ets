@@ -15,7 +15,7 @@ import { AppService } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
 import { NetworkPolicy } from '../utils/NetworkOptions';
 import { JellyfinClient } from '../service/JellyfinClient';
-import { ExperienceState, FavoriteFilter, filterFavorites, favoriteGenres, applyPending, connectionFailure } from '../utils/Experience';
+import { ExperienceState, FavoriteFilter, filterFavorites, favoriteGenres, applyPending, connectionFailure, authorizationFailure } from '../utils/Experience';
 import { errorText, text } from '../utils/Strings';
 import { MediaCard } from '../components/MediaCard';
 
@@ -43,6 +43,7 @@ struct Favorites {
   @State undoItems: MediaItem[] = [];
   @State message: string = '';
   @State preview: boolean = true;
+  @State authorizationFailed: boolean = false;
   private client: JellyfinClient | undefined = undefined;
   private revision: number = 0;
   private visible: boolean = false;
@@ -57,7 +58,22 @@ struct Favorites {
   onPageShow(): void { this.visible = true; if (this.client && this.client !== AppService.client) { this.all = []; this.visibleItems = []; router.back(); return; } if (!this.busy) { this.refresh(); } }
   onPageHide(): void { this.visible = false; ++this.revision; this.busy = false; }
   private current(revision: number): boolean { return revision === this.revision && this.client === AppService.client; }
-  private canAct(): boolean { return this.visible && !this.locked && this.client !== undefined && this.client === AppService.client && AppLock.permit(); }
+  private canAct(): boolean { return this.visible && !this.authorizationFailed && !this.locked && this.client !== undefined && this.client === AppService.client && AppLock.permit(); }
+  private canRecover(revision: number, client: JellyfinClient): boolean {
+    return this.visible && !this.locked && AppLock.permit() && this.current(revision) && this.client === client;
+  }
+  private authorizationRetry(): () => void {
+    const revision = this.revision; const client = this.client;
+    return () => {
+      if (client && this.canRecover(revision, client) && this.authorizationFailed && !this.busy) { this.refresh(); }
+    };
+  }
+  private reauthenticate(revision: number): void {
+    const client = this.client;
+    if (!client || !this.canRecover(revision, client)) { return; }
+    router.pushUrl({ url: AppRoutes.accounts, params: { expectedServerId: client.session.serverId, reauthenticateUserId: client.session.userId } })
+      .catch((error: Error) => { if (this.canRecover(revision, client)) { this.message = errorText(error); } });
+  }
   private filter(save: boolean = true): void {
     if (save && !this.canAct()) { return; }
     this.genres = favoriteGenres(this.all, this.category);
@@ -80,13 +96,15 @@ struct Favorites {
     }
   }
   private async refresh(): Promise<void> {
-    const revision = ++this.revision; this.busy = true; this.message = ''; this.preview = true;
-    this.all = NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false) ? AppService.snapshot.items.filter((i: MediaItem) => i.UserData?.IsFavorite === true) : []; this.filter(false);
-    if (AppService.experience?.snapshot().offline) { this.preview = false; this.busy = false; return; }
+    const revision = ++this.revision; this.busy = true; this.preview = true;
+    if (!this.authorizationFailed) { this.message = ''; }
+    const offline = AppService.experience?.snapshot().offline ?? false;
+    this.all = (!this.authorizationFailed || offline) && NetworkPolicy.cacheAllowed(offline) ? AppService.snapshot.items.filter((i: MediaItem) => i.UserData?.IsFavorite === true) : []; this.filter(false);
+    if (offline) { this.authorizationFailed = false; this.message = ''; this.preview = false; this.busy = false; return; }
     try {
       const online = await AppService.allItems([{ key: 'IncludeItemTypes', value: 'Movie,Series,Episode' }, { key: 'Filters', value: 'IsFavorite' },
         { key: 'SortBy', value: 'SortName' }, { key: 'SortOrder', value: 'Ascending' }], (items: MediaItem[]) => {
-          if (this.current(revision)) { this.all = applyPending(items, AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []).filter((i: MediaItem) => i.UserData?.IsFavorite); this.filter(false); }
+            if (this.current(revision) && !this.authorizationFailed) { this.all = applyPending(items, AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []).filter((i: MediaItem) => i.UserData?.IsFavorite); this.filter(false); }
         });
       if (!this.current(revision)) { return; }
       this.all = applyPending(online, AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []).filter((i: MediaItem) => i.UserData?.IsFavorite === true);
@@ -97,11 +115,17 @@ struct Favorites {
       const ids = new Set(this.all.map((i: MediaItem) => i.Id));
       AppService.snapshot.items.forEach((i: MediaItem) => { if (i.UserData) { i.UserData.IsFavorite = ids.has(i.Id); } });
       this.all.forEach((i: MediaItem) => { if (!AppService.snapshot.items.some((v: MediaItem) => v.Id === i.Id)) { AppService.snapshot.items.push(i); } });
-      AppService.local?.saveSnapshot(AppService.snapshot); this.preview = false; this.filter(false);
+        AppService.local?.saveSnapshot(AppService.snapshot); this.preview = false; this.filter(false);
+        this.authorizationFailed = false; this.message = '';
     } catch (e) {
       if (!this.current(revision)) { return; }
       if (!connectionFailure(e as Error)) { this.all = []; this.visibleItems = []; }
       this.message = errorText(e as Error);
+        if (authorizationFailure(e as Error)) {
+          this.authorizationFailed = true;
+          this.genres = []; this.selected = []; this.selection = false;
+          if ((e as Error).message === 'login_expired') { this.reauthenticate(revision); }
+        }
     } finally { if (this.current(revision)) { this.busy = false; } }
   }
   private choose(item: MediaItem): void {
@@ -207,6 +231,16 @@ struct Favorites {
       }.padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).width('100%').alignItems(HorizontalAlign.Start)
   }
   @Builder
+  private authorizationPanel() {
+    Scroll() {
+      Column({ space: 16 }) {
+        if (this.busy) { BrandState({ label: $r('app.string.loading'), loading: true }) }
+        Text(this.message).fontColor(this.palette.danger).fontSize(14).width('100%')
+        BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), available: !this.busy, onSelect: this.authorizationRetry() })
+      }.width('100%').padding(20)
+    }.width('100%').layoutWeight(1)
+  }
+  @Builder
   grid() {
     Grid(this.scroller) {
       if (!UiLayout.separateFilters(this.viewportHeight, this.landscape)) { GridItem() { this.filtersPanel() }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1) }
@@ -224,6 +258,12 @@ struct Favorites {
   build() {
     Column() {
       if (this.locked) { PinGate() }
+      else if (this.authorizationFailed) {
+        Column({ space: 10 }) {
+          BrandHeader({ label: $r('app.string.favorites'), refreshable: true, available: !this.busy, onBack: () => router.back(), onRefresh: this.authorizationRetry() })
+          this.authorizationPanel()
+        }.padding(16).width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
+      }
       else {
     Column({ space: 10 }) {
       BrandHeader({ label: $r('app.string.favorites'), refreshable: true, available: !this.busy, onBack: () => router.back(), onRefresh: () => { if (this.canAct()) { this.refresh(); } } })
