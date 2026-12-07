@@ -1,0 +1,192 @@
+// Original SDK builders/callbacks and isolated real account files. Native gesture arbitration and scrolling are separate acceptance.
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
+const h = require('./feature-regression.test.cjs');
+const { AppService: A } = h.load('service/AppService.ets');
+const { AppLock } = h.load('service/AppLock.ets');
+const { render, flat, button } = require('./brand-forms.test.cjs');
+const tests = [], test = (name, run) => tests.push([name, run]);
+const plain = value => JSON.parse(JSON.stringify(value));
+const accountBytes = local => { const file = path.join(local.directory, 'experience.json'); return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : undefined; };
+function form(extra = {}, scale = 1) {
+  h.reset(); h.activate();
+  const all = [
+    { ...h.film('a'), Name: 'Harbor A', Genres: ['Crime'], UserData: { IsFavorite: true, Played: false } },
+    { ...h.film('b'), Name: 'Harbor B', Genres: ['Drama'], UserData: { IsFavorite: true, Played: true } },
+    { ...h.film('c'), Name: 'Harbor C', Type: 'Episode', SeriesName: 'Harbor Series', UserData: { IsFavorite: true, Played: false } }
+  ];
+  A.snapshot = h.snapshot(all); A.local.saveSnapshot(A.snapshot);
+  const filter = { category: '', genre: '', query: '', unwatched: false, order: 'name', ...extra };
+  A.experience.update(s => {
+    s.offline = true; s.favoriteCategory = filter.category; s.favoriteGenre = filter.genre;
+    s.favoriteQuery = filter.query; s.favoriteUnwatched = filter.unwatched; s.favoriteOrder = filter.order;
+  });
+  const f = render('Favorites', { appService: A, appLock: AppLock, experienceStore: A.experience, realMediaCard: true,
+    all, visibleItems: all, selection: true, selected: ['a'], genres: ['Crime', 'Drama'], preview: false,
+    category: filter.category, genre: filter.genre, query: filter.query, unwatched: filter.unwatched, order: filter.order, ...extra }, scale);
+  f.view.filter(false); f.events.length = 0; return f;
+}
+function card(f, id) { const view = f.childViews.find(v => v.constructor.name === 'MediaCard' && v.item.Id === id); assert.ok(view, id); return view; }
+function press(f, id) {
+  const gestures = f.childGestures.get(card(f, id)).filter(g => g.type === 'LongPressGesture');
+  assert.equal(gestures.length, 1); return gestures[0].callbacks.onAction;
+}
+function click(f, name = 'Harbor A') {
+  const node = flat(f.roots).find(n => n.type === 'Column' && n.attrs.onClick && flat(n.children).some(t => t.type === 'Text' && t.args[0] === name));
+  assert.ok(node); return node.attrs.onClick[0];
+}
+const selected = f => plain(f.view.selected);
+const selects = f => flat(f.roots).filter(n => n.type === 'Select');
+const searches = f => flat(f.roots).find(n => n.type === 'TextInput');
+const unwatched = f => flat(f.roots).find(n => n.type === 'Checkbox');
+const scrolls = f => f.events.filter(e => e[0] === 'scroll');
+
+test('a second select-all clears the full visible selection while retaining manage mode', () => {
+  const f = form({ selected: ['a', 'b', 'c'] }); button(f, 'select_all').attrs.onClick[0]();
+  assert.deepEqual(selected(f), []); assert.equal(f.view.selection, true);
+});
+for (const scale of [1, 2]) test('partial select-all selects all visible IDs and repeats to empty at ' + scale + 'x', () => {
+  const f = form({}, scale), action = button(f, 'select_all').attrs.onClick[0];
+  action(); assert.deepEqual(selected(f), ['a', 'b', 'c']); action(); assert.deepEqual(selected(f), []);
+});
+test('empty visible selection remains empty', () => {
+  const f = form({ query: 'not in library', selected: [] }); button(f, 'select_all').attrs.onClick[0](); assert.deepEqual(selected(f), []);
+});
+for (const [initial, id, expected] of [[[], 'a', ['a']], [['a'], 'b', ['a', 'b']], [['a', 'b'], 'a', ['b']], [['a'], 'a', []]]) {
+  test('actual MediaCard long press toggles ' + id + ' from ' + initial.join(','), () => {
+    const f = form({ selected: initial }); const before = accountBytes(A.local); press(f, id)();
+    assert.deepEqual(selected(f), expected); assert.equal(f.view.selection, true); assert.equal(accountBytes(A.local), before);
+  });
+}
+test('actual MediaCard long press enters manage mode and does not navigate', () => {
+  const f = form({ selection: false, selected: [] }); press(f, 'b')();
+  assert.equal(f.view.selection, true); assert.deepEqual(selected(f), ['b']); assert.equal(f.events.some(e => e[0] === 'route'), false);
+});
+test('ordinary click toggles one selected item without losing other selections', () => {
+  const f = form({ selected: ['a', 'b'] }); click(f)(); assert.deepEqual(selected(f), ['b']);
+});
+test('ordinary navigation uses current visible metadata from an updated wrapper', async () => {
+  const f = form({ selection: false }); f.view.visibleItems = [{ ...f.view.all[0], Name: 'Current title' }]; click(f)();
+  await Promise.resolve(); const route = f.events.find(e => e[0] === 'route'); assert.ok(route); assert.equal(route[2].item.Name, 'Current title');
+});
+test('MediaCard retains existing recommendation reason long press', () => {
+  let reason = ''; const f = render('MediaCard', { item: { Id: 'media', Name: 'Media', Type: 'Movie' }, onReason: item => { reason = item.Id; } });
+  f.gestures.find(g => g.type === 'LongPressGesture').callbacks.onAction(); assert.equal(reason, 'media');
+});
+test('explicit MediaCard long press uses its own handler once and preserves reason as fallback', () => {
+  const calls = []; const f = render('MediaCard', { item: { Id: 'media', Name: 'Media', Type: 'Movie' },
+    onLongPress: item => calls.push(['selection', item.Id]), onReason: item => calls.push(['reason', item.Id]) });
+  f.gestures.find(g => g.type === 'LongPressGesture').callbacks.onAction(); assert.deepEqual(calls, [['selection', 'media']]);
+});
+const changes = [
+  ['category', f => selects(f)[0].attrs.onSelect[0](1)],
+  ['genre', f => selects(f)[1].attrs.onSelect[0](1)],
+  ['sort', f => selects(f)[2].attrs.onSelect[0](1)],
+  ['search', f => searches(f).attrs.onChange[0]('Harbor A')],
+  ['unwatched', f => unwatched(f).attrs.onChange[0](true)],
+  ['raw search whitespace', f => searches(f).attrs.onChange[0](' Harbor ')]
+];
+for (const [name, change] of changes) test('changed ' + name + ' clears overlapping selection and scrolls once', () => {
+  const f = form(); change(f); assert.deepEqual(selected(f), []); assert.equal(f.view.selection, true); assert.equal(scrolls(f).length, 1);
+  assert.equal(f.view.message, '');
+});
+for (const [name, extra, change] of [
+  ['category with valid genre', { category: 'Movie', genre: 'Crime' }, f => selects(f)[0].attrs.onSelect[0](1)],
+  ['genre', { genre: 'Crime' }, f => selects(f)[1].attrs.onSelect[0](1)],
+  ['sort', {}, f => selects(f)[2].attrs.onSelect[0](0)],
+  ['search', {}, f => searches(f).attrs.onChange[0]('')],
+  ['unwatched', {}, f => unwatched(f).attrs.onChange[0](false)]
+]) test('unchanged ' + name + ' keeps selection, preferences and scroll', () => {
+  const f = form(extra), before = accountBytes(A.local); change(f);
+  assert.deepEqual(selected(f), ['a']); assert.equal(scrolls(f).length, 0); assert.equal(accountBytes(A.local), before);
+  if (extra.genre) assert.equal(f.view.genre, 'Crime');
+});
+for (const extra of [{}, { query: 'Harbor', order: 'continue' }]) test('clear filters clears selection even when already default: ' + !!extra.query, () => {
+  const f = form(extra); button(f, 'clear_filters').attrs.onClick[0](); assert.deepEqual(selected(f), []);
+  assert.equal(f.view.category, ''); assert.equal(f.view.genre, ''); assert.equal(f.view.query, ''); assert.equal(f.view.order, 'name');
+});
+test('same-filter manual offline refresh keeps scroll and does not save preferences', async () => {
+  const f = form(), before = accountBytes(A.local); await f.view.refresh();
+  assert.equal(scrolls(f).length, 0); assert.deepEqual(selected(f), ['a']); assert.equal(accountBytes(A.local), before);
+});
+test('same-filter data replacement prunes removed IDs without scrolling to top', async () => {
+  const f = form({ selected: ['a', 'b'] }); A.snapshot.items = [A.snapshot.items[0]]; await f.view.refresh();
+  assert.deepEqual(selected(f), ['a']); assert.equal(scrolls(f).length, 0);
+});
+test('returning from details retains same-filter scroll and live selection callbacks', async () => {
+  const f = form(); f.view.onPageHide(); f.view.onPageShow(); for (let i = 0; i < 4; ++i) await new Promise(setImmediate);
+  assert.equal(scrolls(f).length, 0); press(f, 'b')(); assert.deepEqual(selected(f), ['a', 'b']);
+});
+for (const kind of ['select-all', 'long press', 'selected card']) for (const reason of ['busy', 'hidden', 'PIN', 'permit', 'account', 'owner']) {
+  test(kind + ' ignores ' + reason + ' without editing account files', () => {
+    const f = form(), local = A.local, before = accountBytes(local);
+    if (reason === 'busy') f.view.busy = true;
+    if (reason === 'hidden') f.view.onPageHide();
+    if (reason === 'PIN') f.view.locked = true;
+    if (reason === 'permit') AppLock.locked = true;
+    if (reason === 'account') h.activate('other');
+    if (reason === 'owner') f.view.client = undefined;
+    if (kind === 'select-all') button(f, 'select_all').attrs.onClick[0]();
+    else if (kind === 'long press') press(f, 'b')(); else click(f)();
+    assert.deepEqual(selected(f), ['a']); assert.equal(accountBytes(local), before);
+    if (reason === 'account') assert.equal(accountBytes(A.local), undefined);
+  });
+}
+for (const reason of ['hidden', 'PIN', 'permit', 'account']) test('captured preference callback ignores ' + reason, () => {
+  const f = form(), local = A.local, before = accountBytes(local), callback = searches(f).attrs.onChange[0];
+  if (reason === 'hidden') f.view.onPageHide(); if (reason === 'PIN') f.view.locked = true;
+  if (reason === 'permit') AppLock.locked = true; if (reason === 'account') h.activate('other');
+  callback('new query'); assert.equal(accountBytes(local), before); assert.equal(f.view.query, '');
+  if (reason === 'account') assert.equal(accountBytes(A.local), undefined);
+});
+test('stale MediaCard no longer visible cannot select or navigate', () => {
+  const f = form(); f.view.visibleItems = []; press(f, 'b')(); click(f)(); assert.deepEqual(selected(f), ['a']);
+  f.view.selection = false; click(f)(); assert.equal(f.events.some(e => e[0] === 'route'), false);
+});
+for (const reason of ['PIN', 'account']) test('preference write checks ' + reason + ' again inside the account lock', () => {
+  const f = form(), local = A.local, before = accountBytes(local), api = h.platform.get('@ohos.file.fs'), original = api.openSync; let injected = false;
+  api.openSync = (file, mode) => {
+    if (!injected && file.endsWith('/experience.lock')) { injected = true; if (reason === 'PIN') AppLock.locked = true; else h.activate('other'); }
+    return original(file, mode);
+  };
+  try { searches(f).attrs.onChange[0]('Harbor A'); } finally { api.openSync = original; }
+  assert.equal(injected, true); assert.equal(accountBytes(local), before); if (reason === 'account') assert.equal(accountBytes(A.local), undefined);
+});
+test('preference rename failure preserves prior file and displays failure without a success write', () => {
+  const f = form(), before = accountBytes(A.local), api = h.platform.get('@ohos.file.fs'), original = api.renameSync;
+  api.renameSync = () => { throw Error('controlled preference failure'); };
+  try { searches(f).attrs.onChange[0]('Harbor A'); } finally { api.renameSync = original; }
+  assert.equal(accountBytes(A.local), before); assert.equal(f.view.message, 'controlled preference failure'); assert.deepEqual(selected(f), []);
+});
+test('overlapping batch starts accept only the first original durable edit', async () => {
+  const f = form(), original = A.edit; let calls = 0;
+  A.edit = (...args) => { ++calls; return original.apply(A, args); };
+  try { await Promise.all([f.view.batch([f.view.all[0]], false), f.view.batch([f.view.all[1]], false)]); }
+  finally { A.edit = original; }
+  assert.equal(calls, 1); assert.deepEqual(plain(A.experience.snapshot().pending.map(p => p.id)), ['a']);
+  assert.deepEqual(plain(f.view.undoItems.map(i => i.Id)), ['a']); assert.equal(f.view.busy, false);
+});
+for (const reason of ['hidden', 'return', 'PIN', 'account', 'refresh']) test('captured removal confirmation ignores ' + reason, async () => {
+  const f = form(), local = A.local, before = accountBytes(local); button(f, 'batch_unfavorite').attrs.onClick[0]();
+  const confirm = f.events.find(e => e[0] === 'dialog')[1].secondaryButton.action;
+  if (reason === 'hidden' || reason === 'return') f.view.onPageHide();
+  if (reason === 'return') { f.view.onPageShow(); for (let i = 0; i < 4; ++i) await new Promise(setImmediate); }
+  if (reason === 'PIN') f.view.locked = true; if (reason === 'account') h.activate('other');
+  if (reason === 'refresh') await f.view.refresh(); confirm(); for (let i = 0; i < 4; ++i) await new Promise(setImmediate);
+  assert.equal(accountBytes(local), before); if (reason === 'account') assert.equal(accountBytes(A.local), undefined);
+});
+test('current confirmation removes only accepted selection and original undo restores it durably', async () => {
+  const f = form(); button(f, 'batch_unfavorite').attrs.onClick[0](); f.events.find(e => e[0] === 'dialog')[1].secondaryButton.action();
+  for (let i = 0; i < 6; ++i) await new Promise(setImmediate);
+  assert.deepEqual(plain(f.view.undoItems.map(i => i.Id)), ['a']); assert.deepEqual(plain(A.experience.snapshot().pending.map(p => [p.id, p.value])), [['a', false]]);
+  await f.view.batch(f.view.undoItems, true); assert.equal(f.view.undoItems.length, 0); assert.equal(f.view.all.length, 3);
+  h.activate(); assert.deepEqual(plain(A.experience.snapshot().pending.map(p => [p.id, p.value])), [['a', true]]);
+});
+for (const reason of ['current', 'hidden', 'account']) test('navigation rejection feedback belongs to ' + reason, async () => {
+  const pending = h.deferred(), f = form({ selection: false, router: { pushUrl: () => pending.promise } }); click(f)(); f.view.message = 'keep';
+  if (reason === 'hidden') f.view.onPageHide(); if (reason === 'account') h.activate('other');
+  pending.reject(Error('navigation unavailable')); for (let i = 0; i < 4; ++i) await new Promise(setImmediate);
+  assert.equal(f.view.message, reason === 'current' ? 'navigation unavailable' : 'keep');
+});
+(async () => { for (const [name, run] of tests) { await run(); console.log('PASS ' + name); }
+  console.log(`${tests.length} favorite selection regressions passed. SDK gestures and file fixtures do not prove native arbitration, geometry or real Jellyfin.`);
+})().catch(error => { console.error(error); process.exitCode = 1; });
