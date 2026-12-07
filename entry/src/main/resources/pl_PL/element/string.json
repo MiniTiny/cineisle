@@ -2551,6 +2551,10 @@
     {
       "name": "season_number",
       "value": "Sezon %d"
+    },
+    {
+      "name": "download_status_refresh_failed",
+      "value": "Nie udało się odświeżyć stanu pobierania. Zachowano ostatni znany stan zadań."
     }
   ]
 }

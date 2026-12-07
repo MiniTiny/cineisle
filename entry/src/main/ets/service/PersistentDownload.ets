@@ -9,6 +9,7 @@ import { DownloadFailureAdapter } from './DownloadFailureAdapter';
 import { DownloadActivityAdapter } from './DownloadActivityAdapter';
 import { DownloadActivity } from '../utils/DownloadActivity';
 import { DownloadObservations } from './DownloadObservations';
+import { DownloadTaskErrors } from './DownloadTaskErrors';
 
 // The OS owns background file transfer. Only the task ID and safe status enter application JSON.
 export class PersistentDownload {
@@ -20,6 +21,14 @@ export class PersistentDownload {
   private static failureReadVersion: number = 0;
   private static failureReads: Map<DownloadRecord, number> = new Map();
   static available(): boolean { return canIUse('SystemCapability.Request.FileTransferAgent'); }
+  private static retireMissing(record: DownloadRecord, save: () => void): void {
+    record.agentId = undefined;
+    record.state = 'interrupted';
+    record.activity = undefined;
+    record.failure = undefined;
+    record.failureKind = undefined;
+    save();
+  }
   private static apply(record: DownloadRecord, progress: request.agent.Progress,
     kind: DownloadFailureKind = DownloadFailureKind.Unknown): void {
     PersistentDownload.failureReads.delete(record);
@@ -112,9 +121,13 @@ export class PersistentDownload {
         const task = await request.agent.getTask(context, agentId);
         if (owned() && record.agentId === agentId && record.state === 'downloading') { PersistentDownload.bind(task, record, owned, save); }
       }
+    } catch (e) {
+      if (!owned() || record.agentId !== agentId || !DownloadObservations.current(record, observation)) { return; }
+      if (!DownloadTaskErrors.missing(e as Error)) { throw e as Error; }
+      PersistentDownload.retireMissing(record, save);
     } finally { DownloadObservations.end(record, observation); }
   }
-  static async poll(record: DownloadRecord, owned: () => boolean, save: () => void): Promise<void> {
+  static async poll(record: DownloadRecord, owned: () => boolean, save: () => void, unavailable?: (version: number) => void): Promise<void> {
     const agentId = record.agentId!;
     const observation = DownloadObservations.begin(record);
     try {
@@ -122,11 +135,23 @@ export class PersistentDownload {
       if (owned() && record.agentId === agentId && DownloadObservations.current(record, observation)) {
         PersistentDownload.apply(record, info.progress, DownloadFailureAdapter.persistent(info.faults)); save();
       }
+    } catch (e) {
+      if (!owned() || record.agentId !== agentId || !DownloadObservations.current(record, observation)) { return; }
+      if (DownloadTaskErrors.missing(e as Error)) {
+        try { PersistentDownload.retireMissing(record, save); }
+        catch (failure) { unavailable?.(observation); throw failure as Error; }
+        return;
+      }
+      unavailable?.(observation);
+      throw e as Error;
     } finally { DownloadObservations.end(record, observation); }
   }
   static async remove(record: DownloadRecord): Promise<void> {
     DownloadObservations.invalidate(record);
     PersistentDownload.failureReads.delete(record);
-    if (record.agentId) { await request.agent.remove(record.agentId); }
+    if (record.agentId) {
+      try { await request.agent.remove(record.agentId); }
+      catch (e) { if (!DownloadTaskErrors.missing(e as Error)) { throw e as Error; } }
+    }
   }
 }

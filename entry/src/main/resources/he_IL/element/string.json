@@ -2551,6 +2551,10 @@
     {
       "name": "season_number",
       "value": "עונה %d"
+    },
+    {
+      "name": "download_status_refresh_failed",
+      "value": "לא ניתן לרענן את מצב ההורדות. מצב המשימות האחרון שנודע נשמר."
     }
   ]
 }

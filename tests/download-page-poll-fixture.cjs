@@ -45,7 +45,7 @@ const f = { assert, h, A, trace: () => trace, clock: () => clock, env: () => env
     const actualChanged = p.changed; let changes = 0; p.changed = () => { ++changes; return actualChanged(); }; p.aboutToAppear();
     const client = A.client, local = A.local, record = A.downloads[0];
     const r = { p, form, client, local, record, show: () => p.onPageShow(), hide: () => p.onPageHide(), disappear: () => p.aboutToDisappear(),
-      snapshot: () => ({ calls: { ...trace.calls }, periods: [...clock.periods], timers: [...clock.jobs.keys()], timer: p.timer, changes, listener: A.downloadListener === p.changed, listenerAbsent: A.downloadListener === undefined, progress: record?.progress, state: record?.state, cold: new LocalStore(h.context, client.session).downloads(), records: p.records.length, message: p.message, backs: form ? form.events.filter(e => e[0] === 'back').length : trace.calls['router-back'] || 0 })
+      snapshot: () => ({ calls: { ...trace.calls }, periods: [...clock.periods], timers: [...clock.jobs.keys()], timer: p.timer, changes, listener: A.downloadListener === p.changed, listenerAbsent: A.downloadListener === undefined, progress: record?.progress, state: record?.state, cold: new LocalStore(h.context, client.session).downloads(), records: p.records.length, message: p.message, refreshFailed: p.refreshFailed, refreshBusy: p.refreshBusy, backs: form ? form.events.filter(e => e[0] === 'back').length : trace.calls['router-back'] || 0 })
     }; pages.push(r); return r;
   },
   async invoke(action) { try { return { value: await action() }; } catch (unexpected) { if (unexpected?.code === 'ERR_RESOURCE_FIXTURE') throw unexpected; return { unexpected }; } },

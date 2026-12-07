@@ -2551,6 +2551,10 @@
     {
       "name": "season_number",
       "value": "Mùa %d"
+    },
+    {
+      "name": "download_status_refresh_failed",
+      "value": "Không thể làm mới trạng thái tải xuống. Trạng thái tác vụ được biết gần nhất vẫn được giữ lại."
     }
   ]
 }

@@ -2551,6 +2551,10 @@
     {
       "name": "season_number",
       "value": "Sezona %d"
+    },
+    {
+      "name": "download_status_refresh_failed",
+      "value": "Stanja prenosov ni bilo mogoče osvežiti. Ohranjeno je zadnje znano stanje opravil."
     }
   ]
 }

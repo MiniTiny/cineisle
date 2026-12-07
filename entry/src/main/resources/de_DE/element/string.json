@@ -2551,6 +2551,10 @@
     {
       "name": "season_number",
       "value": "Staffel %d"
+    },
+    {
+      "name": "download_status_refresh_failed",
+      "value": "Der Downloadstatus konnte nicht aktualisiert werden. Der zuletzt bekannte Aufgabenstatus bleibt erhalten."
     }
   ]
 }

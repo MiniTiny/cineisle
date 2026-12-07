@@ -2551,6 +2551,10 @@
     {
       "name": "season_number",
       "value": "Řada %d"
+    },
+    {
+      "name": "download_status_refresh_failed",
+      "value": "Stav stahování se nepodařilo obnovit. Poslední známý stav úloh byl zachován."
     }
   ]
 }

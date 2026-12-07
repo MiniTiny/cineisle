@@ -2551,6 +2551,10 @@
     {
       "name": "season_number",
       "value": "Temporada %d"
+    },
+    {
+      "name": "download_status_refresh_failed",
+      "value": "Não foi possível atualizar o estado das transferências. O último estado conhecido das tarefas é mantido."
     }
   ]
 }

@@ -2551,6 +2551,10 @@
     {
       "name": "season_number",
       "value": "Season %d"
+    },
+    {
+      "name": "download_status_refresh_failed",
+      "value": "Could not refresh download status. The last known task status is retained."
     }
   ]
 }

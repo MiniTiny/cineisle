@@ -80,6 +80,22 @@ export class AppService {
   private static mutations: Map<string, Promise<void>> = new Map();
   private static latestEdits: Map<string, number> = new Map();
   private static polling: boolean = false;
+  private static downloadRefreshClient: JellyfinClient | undefined = undefined;
+  private static downloadRefreshLocal: LocalStore | undefined = undefined;
+  private static downloadRefreshUnavailable: boolean = false;
+  static get downloadRefreshFailed(): boolean {
+    return AppService.client !== undefined && AppService.client === AppService.downloadRefreshClient &&
+      AppService.local === AppService.downloadRefreshLocal && AppService.downloadRefreshUnavailable;
+  }
+  static get downloadRefreshBusy(): boolean {
+    return AppService.polling && AppService.client !== undefined && AppService.client === AppService.downloadRefreshClient &&
+      AppService.local === AppService.downloadRefreshLocal;
+  }
+  private static notifyDownloadRefresh(): void {
+    const listener = AppService.downloadListener;
+    try { listener?.(); }
+    catch (_) { if (AppService.downloadListener === listener) { AppService.downloadListener = undefined; } }
+  }
   private static pumping: boolean = false;
   static playbackPreferences: PlaybackPreferenceStore = new PlaybackPreferenceStore();
   static client: JellyfinClient | undefined = undefined;
@@ -642,11 +658,22 @@ export class AppService {
   static async pollDownloads(): Promise<void> {
     if (AppService.polling) { return; } AppService.polling = true;
     const client = AppService.client; const local = AppService.local;
+    const previousFailure = AppService.downloadRefreshFailed;
+    AppService.downloadRefreshClient = client; AppService.downloadRefreshLocal = local;
+    AppService.downloadRefreshUnavailable = previousFailure;
+    const unavailable: Map<DownloadRecord, number> = new Map();
     try {
+    if (previousFailure) { AppService.notifyDownloadRefresh(); }
     for (const record of AppService.downloads.filter((r: DownloadRecord) => r.state === 'downloading')) {
+      if (client !== AppService.client || local !== AppService.local) { return; }
+      if (!AppService.downloads.includes(record)) { continue; }
       if (record.agentId) {
         const owned = (): boolean => client === AppService.client && local === AppService.local && AppService.downloads.includes(record);
-        try { await PersistentDownload.poll(record, owned, () => { if (owned()) { local?.saveDownloads(AppService.downloads); AppService.notifyDownloads(); } }); } catch (e) {}
+        try {
+          await PersistentDownload.poll(record, owned,
+            () => { if (owned()) { local?.saveDownloads(AppService.downloads); AppService.notifyDownloads(); } },
+            (version: number) => { unavailable.set(record, version); });
+        } catch (_) { /* Current read failures are reported without overriding transfer events. */ }
         continue;
       }
       const task = AppService.tasks.get(downloadKey(record)); if (!task) { continue; }
@@ -661,10 +688,22 @@ export class AppService {
         if (info.status === request.SESSION_SUCCESSFUL && fs.accessSync(record.path)) { record.state = 'complete'; record.progress = 1; AppService.tasks.delete(downloadKey(record)); }
         if (info.status === request.SESSION_FAILED) { record.state = 'failed'; record.failure = text('download_failure_reason', info.failedReason); record.failureKind = DownloadFailureAdapter.legacy(info.failedReason); AppService.tasks.delete(downloadKey(record)); }
         local?.saveDownloads(AppService.downloads); AppService.notifyDownloads();
-      } catch (e) { /* The event stream remains authoritative when a query is unavailable. */ }
+      } catch (_) {
+        if (client === AppService.client && local === AppService.local && AppService.downloads.includes(record) &&
+          AppService.tasks.get(downloadKey(record)) === task && DownloadObservations.current(record, observation)) { unavailable.set(record, observation); }
+      }
       finally { DownloadObservations.end(record, observation); }
     }
-    } finally { AppService.polling = false; }
+    } finally {
+      AppService.polling = false;
+      if (client === AppService.client && local === AppService.local) {
+        const failed = AppService.downloads.some((record: DownloadRecord) => unavailable.has(record) &&
+          unavailable.get(record) === DownloadObservations.revision(record));
+        const changed = AppService.downloadRefreshUnavailable !== failed;
+        AppService.downloadRefreshUnavailable = failed;
+        if (previousFailure || changed) { AppService.notifyDownloadRefresh(); }
+      }
+    }
   }
 
   static async batchDownload(items: MediaItem[], sourceId: string = ''): Promise<string[]> {

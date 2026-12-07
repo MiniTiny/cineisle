@@ -2551,6 +2551,10 @@
     {
       "name": "season_number",
       "value": "Сезон %d"
+    },
+    {
+      "name": "download_status_refresh_failed",
+      "value": "Не вдалося оновити стан завантажень. Останній відомий стан завдань збережено."
     }
   ]
 }
