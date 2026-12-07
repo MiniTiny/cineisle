@@ -42,7 +42,7 @@
     },
     {
       "name": "player_intro_hint",
-      "value": "Kräver tidsstämplar från Intro Skipper på servern. Ett förslag visas under giltiga avsnitt; tryck för att hoppa över dem. Cachade tidsstämplar fungerar även offline."
+      "value": "Kräver tidsstämplar från Intro Skipper på servern. En uppmaning visas under de angivna tidsintervallen; tryck för att hoppa över dem. Cachade tidsstämplar fungerar även offline."
     },
     {
       "name": "player_intro_save_failed",
@@ -1566,7 +1566,7 @@
     },
     {
       "name": "gesture_hint",
-      "value": "Dubbeltryck för att hoppa bakåt eller framåt, svep vågrätt för att söka, håll in för tillfällig hastighet eller nyp för att zooma. Svep lodrätt till vänster för ljusstyrka eller till höger för spelarvolym."
+      "value": "Dubbeltryck för att hoppa bakåt eller framåt, svep vågrätt för att spola, håll in för tillfällig hastighet eller nyp för att zooma. Svep lodrätt till vänster för ljusstyrka eller till höger för spelarvolym."
     },
     {
       "name": "public_users_load",
@@ -1590,7 +1590,7 @@
     },
     {
       "name": "player_seek_gesture",
-      "value": "Svep vågrätt för att söka"
+      "value": "Svep vågrätt för att spola"
     },
     {
       "name": "player_zoom_gesture",
@@ -1994,7 +1994,7 @@
     },
     {
       "name": "player_trickplay",
-      "value": "Miniatyrbilder vid sökning"
+      "value": "Miniatyrbilder vid spolning"
     },
     {
       "name": "player_trickplay_hint",
@@ -2006,7 +2006,7 @@
     },
     {
       "name": "player_trickplay_save_failed",
-      "value": "Det gick inte att spara inställningen för sökminiatyrer"
+      "value": "Det gick inte att spara inställningen för miniatyrbilder vid spolning"
     },
     {
       "name": "ui_language_group",

@@ -60,6 +60,19 @@ test('Swedish copy preserves destructive scope, local retention and unconfirmed 
   assert.match(sv.caption_scope, /andra appar/); assert.match(sv.caption_scope, /kastas utkastet/);
   assert.match(sv.ui_language_hint, /svenska/); assert.match(sv.ui_language_hint, /endast gränssnittet/); assert.match(sv.ui_language_hint, /är separata/);
 });
+test('Swedish playback copy distinguishes seeking, library search and intro time intervals', () => {
+  const sv = Object.fromEntries(read('entry/src/main/resources/sv_SE/element/string.json').map(r => [r.name, r.value]));
+  for (const key of ['gesture_hint', 'player_seek_gesture']) {
+    assert.match(sv[key], /spola/); assert.doesNotMatch(sv[key], /sök/);
+  }
+  for (const key of ['player_trickplay', 'player_trickplay_save_failed']) {
+    assert.match(sv[key], /miniatyrbilder vid spolning/i); assert.doesNotMatch(sv[key], /sök/);
+  }
+  assert.match(sv.player_intro_hint, /tidsintervallen/);
+  assert.match(sv.player_intro_hint, /Intro Skipper/); assert.doesNotMatch(sv.player_intro_hint, /avsnitt/);
+  assert.equal(sv.next_episode, 'Nästa avsnitt'); assert.equal(sv.search_action, 'Sök');
+  assert.equal(sv.search_hint, 'Sök efter filmer, serier eller avsnitt');
+});
 test('explicit Swedish persists globally and survives cold reconstruction and later system changes', async () => {
   await L.attach(context); await L.save('sv-SE', () => true);
   assert.deepEqual(disk(), { choice_v1: 'sv-SE' }); assert.equal(preferred, 'sv-SE'); assert.equal(calls.at(-1), 'sv-SE');
