@@ -108,9 +108,9 @@ for (const mode of ['library', 'search']) test(mode + ' successful empty result 
   check(() => { assert.equal(r.p.browseError, ''); assert.equal(r.p.message, ''); assert.equal(r.routes.length, 0);
     assert.ok(flat(r.ui.roots).some(n => n.type === 'Text' && n.args[0] === 'app.string.no_items')); assert.equal(button(r.ui, 'retry'), undefined); }); r.p.onPageHide();
 });
-for (const mode of ['', 'favorites', 'offline-library']) test('other browse mode retains its existing authorization policy: ' + mode, async check => {
+for (const mode of ['', 'favorites', 'offline-library']) test('root views recover401 while legacy favorites mode remains scoped: ' + mode, async check => {
   const r = browse('library'); r.p.mode = mode; r.p.parentId = ''; f.provider(() => response({}, 401)); await r.p.load();
-  check(() => { assert.equal(r.p.browseError, ''); assert.equal(r.routes.length, 0); }); r.p.onPageHide();
+  check(() => { const root = mode !== 'favorites'; assert.equal(r.p.browseError, root ? 'login_expired' : ''); assert.equal(r.routes.length, root ? 1 : 0); }); r.p.onPageHide();
 });
 if (require.main === module) f.run(tests).catch(error => { console.error(error); process.exitCode = 1; });
 module.exports = tests;
