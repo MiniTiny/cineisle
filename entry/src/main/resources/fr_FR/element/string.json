@@ -474,7 +474,7 @@
     },
     {
       "name": "next_not_downloaded",
-      "value": "L’épisode suivant n’est pas téléchargé. La lecture automatique hors ligne s’est arrêtée."
+      "value": "Le fichier multimédia local est indisponible. Vérifiez vos téléchargements et réessayez."
     },
     {
       "name": "speed_failed",

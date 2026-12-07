@@ -474,7 +474,7 @@
     },
     {
       "name": "next_not_downloaded",
-      "value": "Episodul următor nu este descărcat. Redarea automată offline s-a oprit."
+      "value": "Fișierul media local nu este disponibil. Verifică descărcările și încearcă din nou."
     },
     {
       "name": "speed_failed",

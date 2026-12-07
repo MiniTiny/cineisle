@@ -474,7 +474,7 @@
     },
     {
       "name": "next_not_downloaded",
-      "value": "A következő epizód nincs letöltve. Az offline automatikus lejátszás leállt."
+      "value": "A helyi médiafájl nem érhető el. Ellenőrizd a letöltéseket, és próbáld újra."
     },
     {
       "name": "speed_failed",

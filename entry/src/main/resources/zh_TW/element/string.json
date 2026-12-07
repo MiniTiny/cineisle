@@ -474,7 +474,7 @@
     },
     {
       "name": "next_not_downloaded",
-      "value": "下一集尚未下載，離線連播已停止"
+      "value": "本機媒體檔案無法使用，請檢查下載後再試"
     },
     {
       "name": "speed_failed",

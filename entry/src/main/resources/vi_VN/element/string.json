@@ -474,7 +474,7 @@
     },
     {
       "name": "next_not_downloaded",
-      "value": "Tập tiếp theo chưa được tải xuống. Đã dừng tự động phát ngoại tuyến."
+      "value": "Tệp phương tiện cục bộ không khả dụng. Kiểm tra nội dung tải xuống và thử lại."
     },
     {
       "name": "speed_failed",

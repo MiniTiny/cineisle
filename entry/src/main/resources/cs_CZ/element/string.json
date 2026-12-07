@@ -474,7 +474,7 @@
     },
     {
       "name": "next_not_downloaded",
-      "value": "Další epizoda není stažena. Automatické offline přehrávání bylo zastaveno."
+      "value": "Místní mediální soubor není dostupný. Zkontrolujte stažené soubory a zkuste to znovu."
     },
     {
       "name": "speed_failed",

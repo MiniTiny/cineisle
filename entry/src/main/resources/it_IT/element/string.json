@@ -474,7 +474,7 @@
     },
     {
       "name": "next_not_downloaded",
-      "value": "L'episodio successivo non è stato scaricato. La riproduzione automatica offline si è interrotta."
+      "value": "Il file multimediale locale non è disponibile. Controlla i download e riprova."
     },
     {
       "name": "speed_failed",

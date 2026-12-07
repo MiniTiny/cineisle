@@ -474,7 +474,7 @@
     },
     {
       "name": "next_not_downloaded",
-      "value": "Nästa avsnitt har inte hämtats. Automatisk offlineuppspelning har stoppats."
+      "value": "Den lokala mediefilen är inte tillgänglig. Kontrollera dina hämtningar och försök igen."
     },
     {
       "name": "speed_failed",

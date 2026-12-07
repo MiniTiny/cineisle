@@ -474,7 +474,7 @@
     },
     {
       "name": "next_not_downloaded",
-      "value": "Naslednja epizoda ni prenesena. Samodejno predvajanje brez povezave se je ustavilo."
+      "value": "Lokalna predstavnostna datoteka ni na voljo. Preverite prenose in poskusite znova."
     },
     {
       "name": "speed_failed",

@@ -474,7 +474,7 @@
     },
     {
       "name": "next_not_downloaded",
-      "value": "De volgende aflevering is niet gedownload. Offline automatisch afspelen is gestopt."
+      "value": "Het lokale mediabestand is niet beschikbaar. Controleer je downloads en probeer het opnieuw."
     },
     {
       "name": "speed_failed",
