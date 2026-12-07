@@ -47,6 +47,7 @@ struct Detail {
   @State message: string = '';
   @State busy: boolean = true;
   @State loaded: boolean = false;
+  @State authorizationFailed: boolean = false;
   @State usingCache: boolean = false;
   @State deleted: boolean = false;
   @State selectedEpisodes: string[] = [];
@@ -91,18 +92,34 @@ struct Detail {
   }
   private clearPage(): void {
     this.downloadRefreshVisible = false; this.stopDownloadRefresh();
-    this.generation++; this.loaded = false; this.busy = false;
+    this.generation++; this.loaded = false; this.authorizationFailed = false; this.busy = false;
     this.item = { Id: '', Name: '', Type: '' }; this.children = []; this.nextUp = undefined; this.downloadState = ''; this.preferredDownloadName = ''; this.useDownloadDefaults = true; this.downloadChoiceId = ''; this.downloadSources = undefined; this.sourceId = ''; this.offlinePath = ''; this.downloadPath = '';
   }
   private current(token: number, client: JellyfinClient): boolean {
     return this.visible && token === this.generation && client === this.pageClient && client === AppService.client;
   }
   private canAct(): boolean {
-    return this.visible && !this.locked && AppLock.permit() && this.pageClient !== undefined && this.pageClient === AppService.client;
+    return this.visible && !this.authorizationFailed && !this.locked && AppLock.permit() && this.pageClient !== undefined && this.pageClient === AppService.client;
+  }
+  private canRecover(token: number, client: JellyfinClient): boolean {
+    return this.current(token, client) && !this.deleted && !this.locked && AppLock.permit();
+  }
+  private retryAuthorization(): () => void {
+    const token = this.generation; const client = this.pageClient; const id = this.item.Id;
+    return () => {
+      if (client && this.canRecover(token, client) && this.item.Id === id && this.authorizationFailed && !this.busy) { this.refresh(); }
+    };
+  }
+  private reauthenticate(token: number, client: JellyfinClient): void {
+    if (!this.canRecover(token, client)) { return; }
+    router.pushUrl({ url: AppRoutes.accounts, params: { expectedServerId: client.session.serverId, reauthenticateUserId: client.session.userId } })
+      .catch((error: Error) => { if (this.canRecover(token, client)) { this.message = errorText(error); } });
   }
   private async refresh(): Promise<void> {
     if (!this.visible || this.deleted || !this.item.Id) { return; }
-    const token = ++this.generation; this.busy = true; this.message = '';
+    const token = ++this.generation; this.busy = true;
+    // Keep the private content hidden until a new read succeeds.
+    if (!this.authorizationFailed) { this.message = ''; }
     try {
       const client = AppService.requireClient();
       if (this.pageClient && this.pageClient !== client) { this.clearPage(); router.back(); return; }
@@ -122,10 +139,30 @@ struct Detail {
       this.item = result.item; this.childrenRevision++; this.children = result.children; this.nextUp = result.nextUp;
       this.downloadSources = sources;
       this.usingCache = result.offline; this.loaded = true; this.message = result.warning;
+      this.authorizationFailed = false;
       if (this.sourceId && !this.item.MediaSources?.some((source: MediaSource) => source.Id === this.sourceId)) { this.sourceId = ''; }
       if (this.downloadChoiceId && !chooseDownloadSource(sources ?? this.item.MediaSources, this.downloadChoiceId)) { this.downloadChoiceId = ''; }
       this.updateDownload();
-    } catch (e) { if (this.visible && token === this.generation && this.pageClient === AppService.client) { this.message = errorText(e as Error); } }
+    } catch (e) {
+      const client = this.pageClient;
+      if (this.visible && token === this.generation && client === AppService.client) {
+        this.message = errorText(e as Error);
+        if (authorizationFailure(e as Error)) {
+          this.authorizationFailed = true;
+          this.loaded = false;
+          this.usingCache = false;
+          this.childrenRevision++;
+          this.children = [];
+          this.nextUp = undefined;
+          this.selectedEpisodes = [];
+          this.selectingEpisodes = false;
+          this.downloadSources = undefined;
+          this.downloadState = '';
+          this.stopDownloadRefresh();
+          if (client && (e as Error).message === 'login_expired') { this.reauthenticate(token, client); }
+        }
+      }
+    }
     finally { if (this.visible && token === this.generation) { this.busy = false; } }
   }
   private localRecords(): DownloadRecord[] { return AppService.downloads.filter((record: DownloadRecord) => record.id === this.item.Id && record.state === 'complete'); }
@@ -354,10 +391,11 @@ struct Detail {
     finally { if (this.current(token, client)) { this.busy = false; } }
   }
   private openPerson(person: Person): void {
-    if (this.visible && this.pageClient === AppService.client) { router.pushUrl({ url: AppRoutes.actor, params: { personId: person.Id, personName: person.Name } }); }
+    if (this.visible && !this.authorizationFailed && this.pageClient === AppService.client) { router.pushUrl({ url: AppRoutes.actor, params: { personId: person.Id, personName: person.Name } }); }
   }
 
   private batchEpisodes(): void {
+    if (this.authorizationFailed) { return; }
     const chosen = this.children.filter((item: MediaItem) => this.selectedEpisodes.includes(item.Id));
     const client = this.pageClient; const token = this.generation;
     showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: $r('app.string.batch_download'), message: text('batch_download_confirm', chosen.length),
@@ -370,6 +408,17 @@ struct Detail {
       } }] }, this.viewportWidth, this.viewportHeight);
   }
   private actionWidth(): string { return this.viewportWidth < 400 || this.fontScale > 1.2 ? '100%' : '48%'; }
+  @Builder
+  private authorizationPanel() {
+    Scroll() {
+      Column({ space: 16 }) {
+        if (this.busy) { BrandState({ label: $r('app.string.loading'), loading: true }) }
+        Text(this.message).fontColor(this.palette.danger).fontSize(13).width('100%')
+        BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), available: !this.busy, onSelect: this.retryAuthorization() })
+      }.width('100%').padding(20)
+    }.layoutWeight(1).width('100%')
+  }
+
   @Builder
   private childrenPanel() {
     if (this.children.length > 0) {
@@ -411,6 +460,12 @@ struct Detail {
   build() {
     Column() {
       if (this.locked) { PinGate() }
+        else if (this.authorizationFailed) {
+          Column() {
+            BrandHeader({ label: $r('app.string.media_detail'), refreshable: true, available: !this.busy && !this.deleted, onRefresh: () => this.refresh(), onBack: () => router.back() }).padding({ left: 16, right: 16, top: 8, bottom: 8 })
+            this.authorizationPanel()
+          }.width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
+        }
       else {
     Column() {
       BrandHeader({ label: $r('app.string.media_detail'), refreshable: true, available: !this.busy && !this.deleted, onRefresh: () => this.refresh(), onBack: () => router.back() }).padding({ left: 16, right: 16, top: 8, bottom: 8 })

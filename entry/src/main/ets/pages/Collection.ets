@@ -2,15 +2,17 @@ import { AppRoutes } from '../utils/Navigation';
 import { UiPalette } from '../utils/UiPalette';
 import router from '@ohos.router';
 import { AppService } from '../service/AppService';
+import { AppLock } from '../service/AppLock';
 import { JellyfinClient } from '../service/JellyfinClient';
 import { MediaItem } from '../model/Models';
-import { applyPending } from '../utils/Experience';
+import { applyPending, authorizationFailure } from '../utils/Experience';
 import { errorText } from '../utils/Strings';
 import { UiLayout } from '../utils/UiLayout';
 import { MediaCard } from '../components/MediaCard';
 import { BrandHeader } from '../components/BrandHeader';
 import { BrandHeading } from '../components/BrandHeading';
 import { BrandState } from '../components/BrandState';
+import { BrandButton } from '../components/BrandButton';
 import { PinGate } from '../components/PinGate';
 
 interface CollectionRoute { item: MediaItem }
@@ -26,22 +28,41 @@ struct Collection {
   @State items: MediaItem[] = [];
   @State busy: boolean = false;
   @State loaded: boolean = false;
+  @State authorizationFailed: boolean = false;
   @State message: string = '';
   private owner: JellyfinClient | undefined;
   private alive: boolean = false;
+  private visible: boolean = true;
   private revision: number = 0;
   private categories: string[] = ['Movie', 'Series', 'Episode'];
 
   aboutToAppear(): void {
     const route = router.getParams() as CollectionRoute;
     if (route?.item?.Type !== 'BoxSet' || !route.item.Id) { router.back(); return; }
-    this.item = route.item; this.owner = AppService.client; this.alive = true; this.load();
+    this.item = route.item; this.owner = AppService.client; this.alive = true; this.visible = true; this.load();
   }
-  onPageShow(): void { if (this.owner !== AppService.client) { this.items = []; this.alive = false; router.back(); } }
-  aboutToDisappear(): void { this.alive = false; ++this.revision; this.items = []; }
+  onPageShow(): void { this.visible = true; if (this.owner !== AppService.client) { this.items = []; this.alive = false; router.back(); } }
+  onPageHide(): void { this.visible = false; }
+  aboutToDisappear(): void { this.visible = false; this.alive = false; ++this.revision; this.items = []; }
+  private canRecover(revision: number, client: JellyfinClient): boolean {
+    return this.alive && this.visible && revision === this.revision && client === this.owner && client === AppService.client && !this.locked && AppLock.permit();
+  }
+  private retryAuthorization(): () => void {
+    const client = this.owner; const revision = this.revision; const id = this.item.Id;
+    return () => {
+      if (client && this.canRecover(revision, client) && this.item.Id === id && this.authorizationFailed && !this.busy) { this.load(); }
+    };
+  }
+  private reauthenticate(revision: number, client: JellyfinClient): void {
+    if (!this.canRecover(revision, client)) { return; }
+    router.pushUrl({ url: AppRoutes.accounts, params: { expectedServerId: client.session.serverId, reauthenticateUserId: client.session.userId } })
+      .catch((error: Error) => { if (this.canRecover(revision, client)) { this.message = errorText(error); } });
+  }
   private async load(): Promise<void> {
     const client = this.owner; const revision = ++this.revision;
-    this.busy = true; this.loaded = false; this.message = ''; this.items = [];
+    this.busy = true; this.loaded = false; this.items = [];
+    // A retry must not reveal a partial collection while authorization is unresolved.
+    if (!this.authorizationFailed) { this.message = ''; }
     try {
       if (!client || client !== AppService.client) { throw new Error('login_required'); }
       if (AppService.experience?.snapshot().offline) { throw new Error('collection_online_required'); }
@@ -53,16 +74,39 @@ struct Collection {
       });
       if (!this.alive || revision !== this.revision || client !== AppService.client) { return; }
       if (values.some((value: MediaItem) => !this.categories.includes(value.Type))) { throw new Error('api_response_invalid'); }
-      this.items = applyPending(values, AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []); this.loaded = true;
+      this.items = applyPending(values, AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []);
+      this.loaded = true;
+      this.authorizationFailed = false;
+      this.message = '';
     } catch (e) {
-      if (this.alive && revision === this.revision && client === AppService.client) { this.items = []; this.message = errorText(e as Error); }
+      if (this.alive && revision === this.revision && client === AppService.client) {
+        this.items = []; this.message = errorText(e as Error);
+        if (authorizationFailure(e as Error)) {
+          this.authorizationFailed = true;
+          if (client && (e as Error).message === 'login_expired') { this.reauthenticate(revision, client); }
+        }
+      }
     } finally { if (this.alive && revision === this.revision) { this.busy = false; } }
   }
-  private open(item: MediaItem): void { router.pushUrl({ url: AppRoutes.detail, params: { item: item } }); }
+  private open(item: MediaItem): void { if (!this.authorizationFailed) { router.pushUrl({ url: AppRoutes.detail, params: { item: item } }); } }
   private label(type: string): Resource { return type === 'Movie' ? $r('app.string.media_movie') : type === 'Series' ? $r('app.string.media_series') : $r('app.string.media_episode'); }
+  @Builder
+  private authorizationPanel() {
+    Scroll() {
+      Column({ space: 16 }) {
+        if (this.busy) { BrandState({ label: $r('app.string.loading'), loading: true }) }
+        Text(this.message).fontColor(this.palette.danger).fontSize(14).width('100%')
+        BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), available: !this.busy, onSelect: this.retryAuthorization() })
+      }.width('100%').padding(20)
+    }.width('100%').layoutWeight(1)
+  }
   build() {
     Column({ space: 12 }) {
       if (this.locked) { PinGate() }
+      else if (this.authorizationFailed) {
+        BrandHeader({ label: this.item.Name, refreshable: true, available: !this.busy, onRefresh: () => this.load(), onBack: () => router.back() })
+        this.authorizationPanel()
+      }
       else {
         BrandHeader({ label: this.item.Name, refreshable: true, available: !this.busy, onRefresh: () => this.load(), onBack: () => router.back() })
         Grid() {
