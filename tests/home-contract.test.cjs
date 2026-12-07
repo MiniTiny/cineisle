@@ -59,7 +59,7 @@ test('home authorization clears cache and cancels late results',async check=>{
   f.provider(phase=>phase==='resume'?response({},401):phase==='nextup'?gate.promise:response(page([])));
   const op=new ProgressiveHome(c,u=>updates.push(u)).start([{id:'resume',kind:'resume',name:'',libraryId:'',items:[media('private')]}]);
   await settle();const count=updates.length,last=updates.at(-1);gate.resolve(response(page([media('late')])));await op;await settle();
-  check(()=>{assert.deepEqual(last.sections,[]);assert.equal(last.cached,false);assert.equal(last.failures[0].message,'login_expired');assert.equal(updates.length,count);});
+  check(()=>{assert.deepEqual(last.sections,[]);assert.equal(last.cached,false);assert.deepEqual(last.failures,[]);assert.equal(last.error.message,'login_expired');assert.equal(updates.length,count);});
 });
 test('home partial HTTP error preserves independent shelves',async check=>{
   const c=client();f.provider((phase,url)=>phase==='views'?response(page([view('fail','movies')])):phase==='latest'?response({},500):response(page([media(phase)])));

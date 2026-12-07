@@ -20,7 +20,7 @@ import { QuickConnectLogin } from '../service/QuickConnectLogin';
 import { connectionFailure } from '../utils/Experience';
 import { AccountSummary, ServerProfile } from '../utils/Accounts';
 import { text, errorText } from '../utils/Strings';
-interface AccountsRoute { server?: string; quick?: boolean; expectedServerId?: string }
+interface AccountsRoute { server?: string; quick?: boolean; expectedServerId?: string; reauthenticateUserId?: string }
 @Entry
 @Component
 struct Accounts {
@@ -33,6 +33,7 @@ struct Accounts {
   @State accounts: AccountSummary[] = [];
   @State servers: ServerProfile[] = [];
   @State adding: boolean = false;
+  @State reauthenticating: boolean = false;
   @State quickEntry: boolean = false;
   @State server: string = '';
   @State username: string = '';
@@ -56,7 +57,16 @@ struct Accounts {
   aboutToAppear(): void {
     this.addressClient = AppService.client;
     const route = router.getParams() as AccountsRoute;
-    this.server = route?.server ?? ''; this.discoveredId = route?.expectedServerId ?? ''; this.adding = !!route?.quick; this.quickEntry = !!route?.quick; this.reload();
+    this.server = route?.server ?? ''; this.discoveredId = route?.expectedServerId ?? ''; this.adding = !!route?.quick; this.quickEntry = !!route?.quick;
+    if (route?.reauthenticateUserId !== undefined) {
+      const client = AppService.client;
+      this.server = ''; this.discoveredId = ''; this.adding = false; this.quickEntry = false; this.username = ''; this.password = '';
+      if (client && AppLock.permit() && !this.locked && route.reauthenticateUserId === client.session.userId && route.expectedServerId === client.session.serverId) {
+        this.server = client.session.server; this.discoveredId = client.session.serverId; this.username = client.session.userName;
+        this.adding = true; this.reauthenticating = true; this.message = errorText(new Error('login_expired'));
+      }
+    }
+    this.reload();
   }
   onPageShow(): void { this.addressClient = AppService.client; this.visible = true; this.reload(); }
   onPageHide(): void { this.addressClient = undefined; this.visible = false; this.cancelQuick(); this.password = ''; ++this.revision; }
@@ -168,7 +178,7 @@ struct Accounts {
   @Builder
   loginForm() {
     Column({ space: 12 }) {
-      BrandHeading({ label: this.quickEntry || !!this.quickCode ? $r('app.string.quick_connect_login') : $r('app.string.add_account_server'), icon: this.quickEntry || !!this.quickCode ? $r('app.media.menu_quick') : $r('app.media.menu_add') })
+      BrandHeading({ label: this.quickEntry || !!this.quickCode ? $r('app.string.quick_connect_login') : this.reauthenticating ? $r('app.string.login') : $r('app.string.add_account_server'), icon: this.quickEntry || !!this.quickCode ? $r('app.media.menu_quick') : $r('app.media.menu_add') })
       this.fieldCaption($r('app.string.server_address_label'))
       TextInput({ text: this.server, placeholder: $r('app.string.server_placeholder') }).height(UiLayout.buttonHeight(this.fontScale)).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).enabled(!this.busy && !this.quickCode).onChange((v: string) => this.changeServer(v))
       ServerDiscoveryPicker({ address: this.server, active: this.visible && this.adding && !this.quickCode,
