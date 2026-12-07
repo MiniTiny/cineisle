@@ -121,7 +121,9 @@ test('full library synchronization restores cast and original follow acknowledge
   const { client, before } = seed(); await A.removeActorCache();
   A.experience.update(s => { s.offline = false; });
   client.libraries = async () => before.libraries;
-  client.items = async () => ({ Items: before.items, TotalRecordCount: before.items.length });
+  // Keep the legacy cache fixture; a fresh catalog response includes episode parent identities.
+  client.items = async () => ({ Items: before.items.map(item => item.Type === 'Episode' ?
+    { ...item, SeriesId: 'series', SeasonId: 'season' } : item), TotalRecordCount: before.items.length });
   await A.sync(() => {}); assert.deepEqual(actorIds(), ['a', 'b']);
   const profile = actorProfiles(A.snapshot.items, A.experience.snapshot().follows).find(p => p.person.Id === 'a');
   assert.equal(profile.followed, true); assert.equal(profile.newCount, 1); assert.equal(h.requests.length, 0);
