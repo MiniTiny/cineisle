@@ -88,6 +88,7 @@ struct Index {
   @State showTags: boolean = true;
   @State homeFailures: HomeFailure[] = [];
   @State homeError: string = '';
+  @State browseError: string = '';
   // The fixed phone starts in rewatch; explicit mode switches remain page-local.
   @State discover: boolean = false;
   @State discoveries: Discovery[] = [];
@@ -213,7 +214,7 @@ struct Index {
     ++this.actorRemovalRevision; this.actorRemoving = false; this.actorIndexPresent = false;
     this.discoveredId = ''; ++this.loginRevision;
     this.homeLoader?.cancel(); this.homeLoader = undefined;
-    this.profiles = []; this.discoveries = []; this.homeFailures = []; this.homeError = ''; this.actorQuery = ''; this.actorTag = ''; this.password = '';
+    this.profiles = []; this.discoveries = []; this.homeFailures = []; this.homeError = ''; this.browseError = ''; this.actorQuery = ''; this.actorTag = ''; this.password = '';
     this.generation++; this.sessionClient = AppService.client; this.signedIn = this.sessionClient !== undefined;
     const state = AppService.experience?.snapshot();
     this.librarySort = state?.librarySort ?? 'SortName'; this.libraryDescending = state?.libraryDescending ?? false;
@@ -234,9 +235,25 @@ struct Index {
   private current(version: number, client: JellyfinClient): boolean {
     return version === this.generation && AppService.client === client && this.sessionClient === client;
   }
+  private pageActionCurrent(version: number, client: JellyfinClient): boolean {
+    return this.current(version, client) && this.discoveryVisible && !this.locked && AppLock.permit();
+  }
   private homeActionCurrent(version: number, client: JellyfinClient): boolean {
-    return this.current(version, client) && this.discoveryVisible && !this.locked && AppLock.permit() &&
-      this.tab === MainTab.Home && !this.mode && !this.searchExpanded;
+    return this.pageActionCurrent(version, client) && this.tab === MainTab.Home && !this.mode && !this.searchExpanded;
+  }
+  private browseContext(): string {
+    return JSON.stringify([this.tab, this.mode, this.parentId, this.searchQuery || this.search, this.searchType, this.librarySort, this.libraryDescending]);
+  }
+  private browseAction(version: number, client: JellyfinClient): () => boolean {
+    const context = this.browseContext();
+    const supported = this.mode === 'search' || (this.tab === MainTab.Library && this.mode === 'library');
+    return () => supported && this.pageActionCurrent(version, client) && context === this.browseContext() &&
+      (!this.searchExpanded || this.mode === 'search');
+  }
+  private browseRetry(): () => void {
+    const client = AppService.client;
+    const allowed = client ? this.browseAction(this.generation, client) : () => false;
+    return () => { if (allowed() && this.browseError && !this.busy) { this.load(); } };
   }
   private homeRetry(failure?: HomeFailure): () => void {
     const version = this.generation;
@@ -250,9 +267,12 @@ struct Index {
     };
   }
   private reauthenticateHome(version: number, client: JellyfinClient): void {
-    if (!this.homeActionCurrent(version, client)) { return; }
+    this.reauthenticateCurrent(client, () => this.homeActionCurrent(version, client));
+  }
+  private reauthenticateCurrent(client: JellyfinClient, allowed: () => boolean): void {
+    if (!allowed()) { return; }
     router.pushUrl({ url: AppRoutes.accounts, params: { expectedServerId: client.session.serverId, reauthenticateUserId: client.session.userId } })
-      .catch((error: Error) => { if (this.homeActionCurrent(version, client)) { this.message = errorText(error); } });
+      .catch((error: Error) => { if (allowed()) { this.message = errorText(error); } });
   }
 
   private useCache(): void {
@@ -280,9 +300,10 @@ struct Index {
     this.homeLoader?.cancel();
     const version = ++this.generation;
     const client = AppService.client;
+    const browseAllowed = client ? this.browseAction(version, client) : () => false;
     this.busy = true; this.message = '';
     this.lastSyncedAt = AppService.snapshot.syncedAt; this.pendingCount = (AppService.experience?.snapshot().pending.length ?? 0) + (AppService.experience?.snapshot().positions.length ?? 0);
-    if (!more) { this.items = []; this.resume = []; this.homeSections = []; this.homeError = ''; this.total = 0; this.usingCache = false; }
+    if (!more) { this.items = []; this.resume = []; this.homeSections = []; this.homeError = ''; this.browseError = ''; this.total = 0; this.usingCache = false; }
     try {
       if (!client) { throw new Error('login_required'); }
       if (this.tab === MainTab.Actors && !this.mode) { this.refreshActors(); return; }
@@ -332,6 +353,11 @@ struct Index {
       this.message = errorText(e as Error);
       // A failed append must retain its list and offset so the same page can be retried.
       if (more) { return; }
+      if (client && authorizationFailure(e as Error) && browseAllowed()) {
+        this.browseError = (e as Error).message;
+        if (this.browseError === 'login_expired') { this.reauthenticateCurrent(client, browseAllowed); }
+        return;
+      }
       if (!NetworkPolicy.cacheAllowed(this.offline) || !connectionFailure(e as Error)) { this.homeSections = []; return; }
       try { this.useCache(); }
       catch (cacheError) { this.message += ' · ' + errorText(cacheError as Error); this.items = []; this.total = 0; }
@@ -508,6 +534,16 @@ struct Index {
       }
     }.columnsTemplate(UiLayout.columns(this.viewportWidth, this.fontScale)).columnsGap(12).rowsGap(16).width('100%').layoutWeight(1)
       .padding({ left: 16, right: 16, top: 8, bottom: 16 })
+  }
+
+  @Builder
+  private browseFailurePanel() {
+    Scroll() {
+      Column({ space: 16 }) {
+        this.statusPanel()
+        BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), available: !this.busy, onSelect: this.browseRetry() })
+      }.width('100%').padding(20)
+    }.width('100%').layoutWeight(1)
   }
 
   @Builder
@@ -939,7 +975,8 @@ struct Index {
             BrandHeader({ label: this.sectionTitle || (this.mode === 'favorites' ? $r('app.string.favorites') : this.mode === 'downloads' ? $r('app.string.downloads') : $r('app.string.search_results')), searchable: this.mode !== 'downloads' && this.mode !== 'search', onSearch: () => { this.searchExpanded = !this.searchExpanded; }, refreshable: true, available: !this.busy, onRefresh: () => this.load(), onBack: () => this.switchTab(this.tab) })
           }.width('100%').padding({ left: 16, right: 16, bottom: 8 })
         }
-        if (this.searchExpanded || this.mode === 'search') { this.searchPanel() }
+        if (this.browseError && (!this.searchExpanded || this.mode === 'search')) { this.browseFailurePanel() }
+        else if (this.searchExpanded || this.mode === 'search') { this.searchPanel() }
         else {
         if (this.tab === MainTab.Home && !this.mode) { this.homePanel() }
         else {
