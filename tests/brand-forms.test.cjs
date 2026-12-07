@@ -120,6 +120,8 @@ function render(name,overrides={},scale=1){
   if(id.endsWith('/OfflineDetails'))return require('./feature-regression.test.cjs').load('utils/OfflineDetails.ts');
   if(id.endsWith('/DetailData'))return overrides.detailData||{};
   if(id==='@ohos.router')return {__esModule:true,default:overrides.router||{getParams:()=>({}),back:()=>events.push(['back']),pushUrl:async v=>events.push(['route',v.url,v.params]),replaceUrl:async v=>events.push(['route',v.url]),clear:()=>events.push(['clear'])}};
+  if(id.endsWith('/ProgressiveHome'))return require('./feature-regression.test.cjs').load('service/ProgressiveHome.ets');
+  if(id.endsWith('/HomeFeed'))return require('./feature-regression.test.cjs').load('service/HomeFeed.ets');
   if(id.includes('AppService'))return {AppService:overrides.appService||AppService};if(id.includes('AppLock'))return {AppLock};if(id.includes('SessionStore'))return {SessionStore:{list:async()=>[],servers:async()=>[]}};
   if(id.includes('QuickConnectLogin'))return {QuickConnectLogin:overrides.quickConnect||class{cancel(){events.push(['cancelQuick'])}}};if(id.includes('Strings'))return overrides.strings||{text:x=>x,errorText:overrides.errorText||((e)=>e.message)};if(id.includes('Experience')){ const e={exports:{},require:c.require};vm.runInNewContext(ts.transpileModule(fs.readFileSync('entry/src/main/ets/utils/Experience.ts','utf8'),{compilerOptions:options}).outputText,e);return e.exports; }return {};
  };

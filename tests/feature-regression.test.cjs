@@ -1,4 +1,6 @@
 global.BlurStyle={NONE:0};global.DialogButtonDirection={VERTICAL:1,HORIZONTAL:2};
+// Lightweight page-method fixture only; SDK builder/native suites verify actual scroll behavior.
+global.Scroller = class { scrollTo() {} };
 // Real services and page lifecycle/query methods. ArkUI builders are compiled by the SDK,
 // not rendered here; HTTP/Asset are mocks and file APIs adapt to isolated real temp files.
 const assert = require('node:assert/strict');

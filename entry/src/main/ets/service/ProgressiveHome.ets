@@ -6,7 +6,7 @@ import { supportsHomeLibrary } from './HomeFeed';
 import { HomeFeedRequests, NextUpRequests } from '../utils/FeedRequests';
 
 export interface HomeFailure { id: string; name: string; message: string }
-export interface HomeUpdate { sections: HomeSection[]; failures: HomeFailure[]; busy: boolean; cached: boolean }
+export interface HomeUpdate { sections: HomeSection[]; failures: HomeFailure[]; busy: boolean; cached: boolean; error?: Error }
 interface HomeRequest { collectionType?: string; id: string; kind: string; name: string; libraryId: string; fetch: () => Promise<MediaItem[]> }
 
 // One account/page owns this loader. Four shared slots include independent retries.
@@ -82,7 +82,10 @@ export class ProgressiveHome {
       const error = e as Error;
       if (authorizationFailure(error)) {
         this.sections.clear(); this.errors.clear(); this.pending.clear(); this.cached = false;
-        this.errors.set(request.id, { id: request.id, name: request.name, message: error.message }); this.emit(); this.cancel(); return;
+          this.cancel();
+          // Authorization ends this loader; a section retry cannot revive it.
+          this.publish({ sections: [], failures: [], busy: false, cached: false, error: error });
+          return;
       }
       this.errors.set(request.id, { id: request.id, name: request.name, message: error.message });
     } finally {

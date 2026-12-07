@@ -87,11 +87,13 @@ struct Index {
   private actorTagRevision: number = 0;
   @State showTags: boolean = true;
   @State homeFailures: HomeFailure[] = [];
+  @State homeError: string = '';
   // The fixed phone starts in rewatch; explicit mode switches remain page-local.
   @State discover: boolean = false;
   @State discoveries: Discovery[] = [];
   @State recentSearches: string[] = [];
   private homeLoader: ProgressiveHome | undefined = undefined;
+  private homeScroller: Scroller = new Scroller();
   @State downloads: DownloadRecord[] = [];
   @State homeDownloadCount: number = 0;
   @State homeDownloadRevision: number = 0;
@@ -211,7 +213,7 @@ struct Index {
     ++this.actorRemovalRevision; this.actorRemoving = false; this.actorIndexPresent = false;
     this.discoveredId = ''; ++this.loginRevision;
     this.homeLoader?.cancel(); this.homeLoader = undefined;
-    this.profiles = []; this.discoveries = []; this.homeFailures = []; this.actorQuery = ''; this.actorTag = ''; this.password = '';
+    this.profiles = []; this.discoveries = []; this.homeFailures = []; this.homeError = ''; this.actorQuery = ''; this.actorTag = ''; this.password = '';
     this.generation++; this.sessionClient = AppService.client; this.signedIn = this.sessionClient !== undefined;
     const state = AppService.experience?.snapshot();
     this.librarySort = state?.librarySort ?? 'SortName'; this.libraryDescending = state?.libraryDescending ?? false;
@@ -231,6 +233,26 @@ struct Index {
 
   private current(version: number, client: JellyfinClient): boolean {
     return version === this.generation && AppService.client === client && this.sessionClient === client;
+  }
+  private homeActionCurrent(version: number, client: JellyfinClient): boolean {
+    return this.current(version, client) && this.discoveryVisible && !this.locked && AppLock.permit() &&
+      this.tab === MainTab.Home && !this.mode && !this.searchExpanded;
+  }
+  private homeRetry(failure?: HomeFailure): () => void {
+    const version = this.generation;
+    const client = AppService.client;
+    const loader = this.homeLoader;
+    return () => {
+      if (!client || !this.homeActionCurrent(version, client) || loader !== this.homeLoader) { return; }
+      if (failure) {
+        if (this.homeFailures.includes(failure)) { loader?.retry(failure.id); }
+      } else if (this.homeError && !this.busy) { this.load(); }
+    };
+  }
+  private reauthenticateHome(version: number, client: JellyfinClient): void {
+    if (!this.homeActionCurrent(version, client)) { return; }
+    router.pushUrl({ url: AppRoutes.accounts, params: { expectedServerId: client.session.serverId, reauthenticateUserId: client.session.userId } })
+      .catch((error: Error) => { if (this.homeActionCurrent(version, client)) { this.message = errorText(error); } });
   }
 
   private useCache(): void {
@@ -260,7 +282,7 @@ struct Index {
     const client = AppService.client;
     this.busy = true; this.message = '';
     this.lastSyncedAt = AppService.snapshot.syncedAt; this.pendingCount = (AppService.experience?.snapshot().pending.length ?? 0) + (AppService.experience?.snapshot().positions.length ?? 0);
-    if (!more) { this.items = []; this.resume = []; this.homeSections = []; this.total = 0; this.usingCache = false; }
+    if (!more) { this.items = []; this.resume = []; this.homeSections = []; this.homeError = ''; this.total = 0; this.usingCache = false; }
     try {
       if (!client) { throw new Error('login_required'); }
       if (this.tab === MainTab.Actors && !this.mode) { this.refreshActors(); return; }
@@ -296,7 +318,12 @@ struct Index {
           this.resume = this.homeSections.find((section: HomeSection) => section.kind === 'resume')?.items ?? [];
           this.items = this.homeSections.filter((section: HomeSection) => section.kind === 'latest').flatMap((section: HomeSection) => section.items);
           this.total = this.items.length;
-          if (!value.busy) { try { AppService.local?.saveHome(this.homeSections); } catch (e) { this.cacheMessage = errorText(e as Error); } }
+            if (value.error) {
+              this.homeError = value.error.message;
+              this.message = errorText(value.error);
+              if (this.homeActionCurrent(version, client)) { this.homeScroller.scrollTo({ xOffset: 0, yOffset: 0 }); }
+              if (this.homeError === 'login_expired') { this.reauthenticateHome(version, client); }
+            } else if (!value.busy) { try { AppService.local?.saveHome(this.homeSections); } catch (e) { this.cacheMessage = errorText(e as Error); } }
         });
         await this.homeLoader.start(preview);
       }
@@ -834,7 +861,7 @@ struct Index {
 
   @Builder
   homePanel() {
-    List({ space: 24 }) {
+    List({ space: 24, scroller: this.homeScroller }) {
       if (this.busy || this.message || this.cacheMessage) { ListItem() { this.statusPanel() } }
       ListItem() { Column({ space: 8 }) {
     Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
@@ -844,10 +871,13 @@ struct Index {
         .width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
     }.width('100%').padding({ left: 20, right: 20 })
     if (this.usingCache) { Text($r('app.string.offline_cache')).fontSize(12).fontColor(this.palette.muted) }
+      if (this.homeError) {
+        BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), available: !this.busy, onSelect: this.homeRetry() })
+      }
     ForEach(this.homeFailures, (failure: HomeFailure) => {
       Column({ space: 8 }) {
         Text(failure.name || $r('app.string.home_section_failed')).width('100%').fontSize(12).fontColor(this.palette.danger)
-        BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), onSelect: () => this.homeLoader?.retry(failure.id) })
+          BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), onSelect: this.homeRetry(failure) })
       }.width('100%').padding({ left: 20, right: 20 })
     }, (failure: HomeFailure) => failure.id)
       }.width('100%') }
@@ -858,7 +888,7 @@ struct Index {
             onLibrary: (selected: HomeSection) => this.openLibrary(selected) })
         }
       }, (section: HomeSection) => `${section.id}|${JSON.stringify(section)}`)
-      if (!this.busy && this.homeSections.length === 0) { ListItem() {
+        if (!this.busy && !this.homeError && this.homeSections.length === 0) { ListItem() {
         BrandState({ label: $r('app.string.no_items'), icon: $r('app.media.nav_home_active') })
       } }
     }.width('100%').layoutWeight(1).padding({ top: 8, bottom: 16 }).scrollBar(BarState.Off)
