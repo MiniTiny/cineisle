@@ -28,7 +28,7 @@ struct Actor {
   @StorageLink('cineIsleFontScale') fontScale: number = 1;
   @State viewportWidth: number = 360;
   @State viewportHeight: number = 800;
-  @StorageLink('cineIsleLocked') locked: boolean = true;
+  @StorageLink('cineIsleLocked') @Watch('lockChanged') locked: boolean = true;
   @State person: Person = { Id: '', Name: '' };
   @State overview: string = '';
   @State works: MediaItem[] = [];
@@ -39,29 +39,65 @@ struct Actor {
   @State busy: boolean = false;
   @State biographyLoading: boolean = false;
   @State message: string = '';
-  private revision: number = 0;
+  @State acknowledgementMessage: string = '';
+  // Callback ownership must refresh even when returning with unchanged works and follow state.
+  @State revision: number = 0;
   private visible: boolean = false;
+  private worksReady: boolean = false;
+  private actionRevision: number = 0;
   private tagEvidenceRevision: number = 0;
   private client: JellyfinClient | undefined = undefined;
   aboutToAppear(): void {
     const route = router.getParams() as ActorRoute; if (!route?.personId) { router.back(); return; }
     this.person = { Id: route.personId, Name: route.personName ?? '' }; this.client = AppService.client; this.refresh();
   }
-  onPageShow(): void { this.visible = true; if (this.client && this.client !== AppService.client) { this.clear(); router.back(); return; } if (!this.busy) { this.works = applyPending(this.works.map((i: MediaItem) => NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false) ? AppService.snapshot.items.find((v: MediaItem) => v.Id === i.Id) ?? i : i), AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []); this.describe(); } }
+  onPageShow(): void {
+    this.visible = true;
+    if (this.client && this.client !== AppService.client) { this.clear(); router.back(); return; }
+    if (!this.busy) {
+      this.works = applyPending(this.works.map((i: MediaItem) => NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false) ? AppService.snapshot.items.find((v: MediaItem) => v.Id === i.Id) ?? i : i), AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []);
+      this.describe(); this.acknowledgeWorks();
+    }
+  }
   onPageHide(): void { this.visible = false; ++this.tagEvidenceRevision; ++this.revision; this.busy = false; this.biographyLoading = false; }
-  private clear(): void { ++this.revision; this.works = []; this.profile = undefined; this.overview = ''; this.biographyLoading = false; this.busy = false; }
+  private clear(): void { ++this.revision; this.worksReady = false; this.works = []; this.profile = undefined; this.overview = ''; this.acknowledgementMessage = ''; this.biographyLoading = false; this.busy = false; }
   private current(revision: number): boolean { return revision === this.revision && this.client === AppService.client; }
+  private canAct(): boolean { return this.visible && !this.locked && this.client !== undefined && AppLock.permit() && this.client === AppService.client; }
+  private lockChanged(): void {
+    if (this.locked) { ++this.actionRevision; ++this.tagEvidenceRevision; }
+    else { this.acknowledgeWorks(); }
+  }
+  private ownedAction(action: () => void): () => void {
+    const revision = this.revision; const actionRevision = this.actionRevision;
+    return (): void => {
+      if (!this.canAct() || !this.current(revision) || actionRevision !== this.actionRevision) { return; }
+      action();
+    };
+  }
+  private acknowledgeWorks(): void {
+    if (!this.worksReady || !this.canAct()) { return; }
+    const revision = this.revision; const store = AppService.experience;
+    if (!store) { return; }
+    try {
+      const changed = store.acknowledgeActorWorks(this.person.Id, this.works.map((item: MediaItem) => item.Id),
+        () => this.current(revision) && this.canAct() && store === AppService.experience);
+      if (!this.current(revision) || !this.canAct()) { return; }
+      if (changed || this.acknowledgementMessage) { this.describe(); }
+      this.acknowledgementMessage = '';
+    } catch (e) { if (this.current(revision) && this.canAct()) { this.acknowledgementMessage = errorText(e as Error); } }
+  }
+  private feedback(): string { return [this.message, this.acknowledgementMessage].filter((value: string) => !!value).join('\n'); }
   private async retry(): Promise<void> {
     if (!this.visible || this.locked || !this.client || !this.current(this.revision) || !AppLock.permit() ||
-      this.busy || this.biographyLoading || !this.message) { return; }
+      this.busy || this.biographyLoading || (!this.message && !this.acknowledgementMessage)) { return; }
     await this.refresh();
   }
   private describe(): void { this.followed = AppService.experience?.snapshot().follows.some((f) => f.id === this.person.Id) ?? false; this.profile = actorProfiles(this.works, AppService.experience?.snapshot().follows ?? []).find((a: ActorProfile) => a.person.Id === this.person.Id); }
   private async refresh(): Promise<void> {
-    const revision = ++this.revision; const client = AppService.requireClient(); this.busy = true; this.biographyLoading = true; this.message = '';
+    const revision = ++this.revision; const client = AppService.requireClient(); this.busy = true; this.biographyLoading = true; this.message = ''; this.acknowledgementMessage = ''; this.worksReady = false;
     this.works = NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false) ? applyPending(AppService.snapshot.items, AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? [])
       .filter((i: MediaItem) => ['Movie', 'Series'].includes(i.Type) && (i.People ?? []).some((p: Person) => p.Id === this.person.Id)) : []; this.describe();
-    if (AppService.experience?.snapshot().offline) { this.busy = false; this.biographyLoading = false; return; }
+    if (AppService.experience?.snapshot().offline) { this.worksReady = true; this.busy = false; this.biographyLoading = false; this.acknowledgeWorks(); return; }
     const biography = async (): Promise<void> => {
       try { const item = await client.detail(this.person.Id); if (this.current(revision)) { this.person = { Id: item.Id, Name: item.Name }; this.overview = item.Overview ?? ''; } }
       catch (e) { if (this.current(revision)) { if (authorizationFailure(e as Error)) { this.clear(); } this.message = errorText(e as Error); } }
@@ -75,9 +111,7 @@ struct Actor {
           this.works = applyPending(works, AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []); this.describe();
         }
         if (this.current(revision)) {
-          AppService.experience?.update((next: ExperienceState) => {
-            const follow = next.follows.find((f) => f.id === this.person.Id); if (follow) { follow.acknowledged = this.works.map((i: MediaItem) => i.Id); }
-          }); this.describe();
+          this.worksReady = true; this.acknowledgeWorks();
         }
       } catch (e) { if (this.current(revision)) { if (authorizationFailure(e as Error)) { this.clear(); } this.message = errorText(e as Error); } }
       finally { if (this.current(revision)) { this.busy = false; } }
@@ -85,12 +119,25 @@ struct Actor {
     await Promise.all([biography(), credits()]);
   }
   private follow(): void {
+    if (!this.canAct()) { return; }
+    const store = AppService.experience; const revision = this.revision; const actionRevision = this.actionRevision;
+    const personId = this.person.Id; const workIds = this.works.map((item: MediaItem) => item.Id);
+    const allowed = (): boolean => this.current(revision) && actionRevision === this.actionRevision && this.canAct() && store === AppService.experience;
     try {
-      AppService.experience?.update((next: ExperienceState) => {
-        if (next.follows.some((f) => f.id === this.person.Id)) { next.follows = next.follows.filter((f) => f.id !== this.person.Id); }
-        else { next.follows.push({ id: this.person.Id, acknowledged: this.works.map((i: MediaItem) => i.Id) }); }
-      }); this.describe();
-    } catch (e) { this.message = errorText(e as Error); }
+      store?.update((next: ExperienceState) => {
+        if (next.follows.some((f) => f.id === personId)) { next.follows = next.follows.filter((f) => f.id !== personId); }
+        else { next.follows.push({ id: personId, acknowledged: workIds }); }
+      }, allowed);
+      if (allowed()) { this.describe(); }
+    } catch (e) { if (allowed()) { this.message = errorText(e as Error); } }
+  }
+  private async openWork(item: MediaItem): Promise<void> {
+    if (!this.canAct()) { return; }
+    const current = this.shown().find((value: MediaItem) => value.Id === item.Id);
+    if (!current) { return; }
+    const revision = this.revision;
+    try { await router.pushUrl({ url: AppRoutes.detail, params: { item: current } }); }
+    catch (e) { if (this.current(revision) && this.canAct()) { this.message = errorText(e as Error); } }
   }
   private shown(): MediaItem[] {
     const ids = this.tag ? new Set(this.profile?.tags.find((t: ActorTag) => t.key === this.tag)?.works.map((i: MediaItem) => i.Id) ?? []) : undefined;
@@ -133,7 +180,9 @@ struct Actor {
   private filtersPanel() {
       Column({ space: 12 }) {
       BrandHeading({ label: $r('app.string.actor_profile'), icon: $r('app.media.nav_user_active') })
-      BrandButton({ label: this.followed ? $r('app.string.unfollow') : $r('app.string.follow'), icon: this.followed ? $r('app.media.detail_heart_filled') : $r('app.media.detail_heart'), primary: this.followed, onSelect: () => this.follow() })
+      ForEach([this.revision], (_revision: number) => {
+        BrandButton({ label: this.followed ? $r('app.string.unfollow') : $r('app.string.follow'), icon: this.followed ? $r('app.media.detail_heart_filled') : $r('app.media.detail_heart'), primary: this.followed, onSelect: this.ownedAction(() => this.follow()) })
+      }, (revision: number) => revision.toString())
       if (this.biographyLoading) { BrandState({ label: $r('app.string.biography_loading'), loading: true }) }
       if (this.overview) { Text(this.overview).fontColor(this.palette.foreground).fontSize(14).width('100%') }
       BrandHeading({ label: $r('app.string.actor_credits'), icon: $r('app.media.nav_library_active') })
@@ -152,8 +201,8 @@ struct Actor {
         Text($r('app.string.tag_evidence', this.profile?.tags.find((t: ActorTag) => t.key === this.tag)?.works.length ?? 0)).fontColor(this.palette.muted).fontSize(12)
       }
       Text($r('app.string.actor_tag_boundary')).fontColor(this.palette.muted).fontSize(11)
-      if (this.message) {
-        Text(this.message).fontColor(this.palette.danger).fontSize(12)
+      if (this.message || this.acknowledgementMessage) {
+        Text(this.feedback()).fontColor(this.palette.danger).fontSize(12)
         BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'),
           available: !this.busy && !this.biographyLoading, onSelect: () => this.retry() }).id('actorRetry')
       }
@@ -169,11 +218,11 @@ struct Actor {
       ForEach(this.shown(), (item: MediaItem) => {
         ListItem() {
           Column({ space: 8 }) {
-            MediaCard({ item: item, wide: true, onSelect: (selected: MediaItem) => router.pushUrl({ url: AppRoutes.detail, params: { item: selected } }) })
+            MediaCard({ item: item, wide: true, onSelect: this.ownedAction(() => this.openWork(item)) })
             if (this.role(item)) { Text($r('app.string.credit_role', this.role(item))).fontColor(this.palette.muted).fontSize(13) }
           }
         }
-      }, (item: MediaItem) => `${item.Id}|${JSON.stringify(item)}`)
+      }, (item: MediaItem) => `${this.revision}|${item.Id}|${JSON.stringify(item)}`)
     }.layoutWeight(1).width('100%')
   }
   build() {

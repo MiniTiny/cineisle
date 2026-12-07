@@ -1,5 +1,5 @@
 import { SearchHistoryRules } from '../utils/SearchHistory';
-import { ExperienceState, PendingEdit, PendingPosition, applyPending } from '../utils/Experience';
+import { ExperienceState, Follow, PendingEdit, PendingPosition, applyPending } from '../utils/Experience';
 import { MediaItem } from '../model/Models';
 import { rankActors } from '../utils/Protocol';
 import { validMediaItem } from '../utils/Cache';
@@ -13,10 +13,42 @@ export class ExperienceStore {
   acknowledged: ((pending: PendingEdit[], positions: PendingPosition[]) => void) | undefined = undefined;
   constructor(local: LocalStore) { this.local = local; }
   snapshot(): ExperienceState { return this.local.experience(); }
-  update(change: (next: ExperienceState) => void): ExperienceState {
-    const next = this.local.changeExperience(change);
-    try { this.changed?.(); } catch (e) { /* A scheduling failure cannot roll back an already durable edit. */ }
-    return next;
+  update(change: (next: ExperienceState) => void, allowed?: (next: ExperienceState) => boolean): ExperienceState {
+    let unchanged: ExperienceState | undefined = undefined;
+    let skipped: Error | undefined = undefined;
+    try {
+      const next = this.local.changeExperience((state: ExperienceState) => {
+        if (allowed && !allowed(state)) {
+          unchanged = state; skipped = new Error('Experience change cancelled'); throw skipped;
+        }
+        change(state);
+      });
+      try { this.changed?.(); } catch (e) { /* A scheduling failure cannot roll back an already durable edit. */ }
+      return next;
+    } catch (e) {
+      // Abort before LocalStore saves; the latest locked snapshot stays unchanged and no change is published.
+      if (skipped && e === skipped && unchanged) { return unchanged; }
+      throw e as Error;
+    }
+  }
+  acknowledgeActorWorks(personId: string, workIds: string[], allowed: () => boolean = () => true): boolean {
+    if (!allowed() || !personId.trim() || !workIds.length || workIds.some((id: string) => !id.trim())) { return false; }
+    const ids = Array.from(new Set(workIds));
+    const needsUpdate = (follow: Follow | undefined): boolean => {
+      if (!follow) { return false; }
+      const previous = new Set(follow.acknowledged);
+      return previous.size !== ids.length || ids.some((id: string) => !previous.has(id));
+    };
+    if (!needsUpdate(this.snapshot().follows.find((follow: Follow) => follow.id === personId))) { return false; }
+    let changed = false;
+    try {
+      this.update((next: ExperienceState) => {
+        // Recheck the latest follow under LocalStore's account file lock; never recreate an unfollowed actor.
+        const follow = next.follows.find((value: Follow) => value.id === personId);
+        if (follow && needsUpdate(follow)) { follow.acknowledged = ids; changed = true; }
+      }, (next: ExperienceState): boolean => allowed() && needsUpdate(next.follows.find((follow: Follow) => follow.id === personId)));
+    } catch (e) { throw new AppFailure('sync_cache_write_failed', 'storage'); }
+    return changed;
   }
   acknowledge(id: string, matches: (state: ExperienceState) => boolean, field?: string): void {
     this.commitMirrors(id, matches, true, field);

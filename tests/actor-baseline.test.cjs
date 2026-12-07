@@ -122,7 +122,7 @@ test('actor works render before biography and scoped online fallback excludes ep
 });
 test('actor cached works avoid catalog request; opening acknowledges followed new works', async () => {
   const client = h.activate(); AppService.snapshot.items = [film('a'), film('b')]; configure(s => s.follows = [{ id: 'person', acknowledged: ['a'] }]); client.detail = async () => film('person'); client.items = async () => { throw Error('must use scoped cache'); };
-  const p = new Actor(); p.person = actor; p.client = client; await p.refresh(); assert.equal(p.works.length, 2); assert.deepEqual(state().follows[0].acknowledged, ['a', 'b']);
+  const p = new Actor(); p.person = actor; p.client = client; p.locked = false; const loading = p.refresh(); p.onPageShow(); await loading; assert.equal(p.works.length, 2); assert.deepEqual(state().follows[0].acknowledged, ['a', 'b']);
 });
 test('actor permission rejection clears cached works and late biography', async () => {
   const client = h.activate(); AppService.snapshot.items = [film('a')]; client.detail = async () => { throw Error('permission_denied'); };
