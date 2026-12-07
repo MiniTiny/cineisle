@@ -3012,6 +3012,10 @@
           }
         },
         {
+          "type": "ForEach",
+          "colors": {}
+        },
+        {
           "type": "Column",
           "colors": {}
         },
@@ -3274,6 +3278,10 @@
           }
         },
         {
+          "type": "ForEach",
+          "colors": {}
+        },
+        {
           "type": "Column",
           "colors": {}
         },
@@ -3586,6 +3594,10 @@
           }
         },
         {
+          "type": "ForEach",
+          "colors": {}
+        },
+        {
           "type": "Column",
           "colors": {}
         },
@@ -4023,6 +4035,10 @@
           }
         },
         {
+          "type": "ForEach",
+          "colors": {}
+        },
+        {
           "type": "Column",
           "colors": {}
         },
@@ -4410,6 +4426,10 @@
           }
         },
         {
+          "type": "ForEach",
+          "colors": {}
+        },
+        {
           "type": "Column",
           "colors": {}
         },
@@ -4670,6 +4690,10 @@
           "colors": {
             "fontColor": "#F2F3FA"
           }
+        },
+        {
+          "type": "ForEach",
+          "colors": {}
         },
         {
           "type": "Column",
@@ -4982,6 +5006,10 @@
           "colors": {
             "fontColor": "#F2F3FA"
           }
+        },
+        {
+          "type": "ForEach",
+          "colors": {}
         },
         {
           "type": "Column",
@@ -5419,6 +5447,10 @@
           "colors": {
             "fontColor": "#F2F3FA"
           }
+        },
+        {
+          "type": "ForEach",
+          "colors": {}
         },
         {
           "type": "Column",
@@ -44995,6 +45027,10 @@
     {
       "scope": "Downloaded series browser context",
       "contract": "Eight Downloads root cases gain one empty conditional before the existing record ForEach for the downloaded show/season context area. Preserve all existing nodes, color values, other cases and exact semantic checks; positive hierarchy/owner/version controls are covered separately."
+    },
+    {
+      "scope": "Actor callback generation",
+      "contract": "Eight Actor cases gain one colorless ForEach before the existing follow button. Preserve every old node and every color, all other cases, original baseline and exact semantic checks. The generation key recreates initialization-only callbacks after native page return."
     }
   ]
 }
