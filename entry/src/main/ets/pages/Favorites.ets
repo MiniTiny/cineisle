@@ -12,6 +12,7 @@ import { PinGate } from '../components/PinGate';
 import router from '@ohos.router';
 import { MediaItem } from '../model/Models';
 import { AppService } from '../service/AppService';
+import { AppLock } from '../service/AppLock';
 import { NetworkPolicy } from '../utils/NetworkOptions';
 import { JellyfinClient } from '../service/JellyfinClient';
 import { ExperienceState, FavoriteFilter, filterFavorites, favoriteGenres, applyPending, connectionFailure } from '../utils/Experience';
@@ -44,6 +45,8 @@ struct Favorites {
   @State preview: boolean = true;
   private client: JellyfinClient | undefined = undefined;
   private revision: number = 0;
+  private visible: boolean = false;
+  private appliedFilter: string = '';
   private scroller: Scroller = new Scroller();
   aboutToAppear(): void {
     this.client = AppService.client;
@@ -51,21 +54,29 @@ struct Favorites {
     this.category = prefs.favoriteCategory; this.genre = prefs.favoriteGenre; this.query = prefs.favoriteQuery;
     this.unwatched = prefs.favoriteUnwatched; this.order = prefs.favoriteOrder; this.refresh();
   }
-  onPageShow(): void { if (this.client && this.client !== AppService.client) { this.all = []; this.visibleItems = []; router.back(); return; } if (!this.busy) { this.refresh(); } }
-  onPageHide(): void { ++this.revision; this.busy = false; }
+  onPageShow(): void { this.visible = true; if (this.client && this.client !== AppService.client) { this.all = []; this.visibleItems = []; router.back(); return; } if (!this.busy) { this.refresh(); } }
+  onPageHide(): void { this.visible = false; ++this.revision; this.busy = false; }
   private current(revision: number): boolean { return revision === this.revision && this.client === AppService.client; }
+  private canAct(): boolean { return this.visible && !this.locked && this.client !== undefined && this.client === AppService.client && AppLock.permit(); }
   private filter(save: boolean = true): void {
+    if (save && !this.canAct()) { return; }
     this.genres = favoriteGenres(this.all, this.category);
     if (this.genre && !this.preview && !this.genres.includes(this.genre)) { this.genre = ''; }
     const filter: FavoriteFilter = { category: this.category, genre: this.genre, query: this.query, unwatched: this.unwatched, order: this.order };
+    const key = JSON.stringify(filter); const changed = key !== this.appliedFilter;
+    if (save && changed) { this.selected = []; }
+    this.appliedFilter = key;
     this.visibleItems = filterFavorites(this.all, filter);
     this.selected = this.selected.filter((id: string) => this.visibleItems.some((i: MediaItem) => i.Id === id));
-    this.scroller.scrollTo({ xOffset: 0, yOffset: 0 });
+    // Data refresh and returning from details keep the current viewport; only changed filters reset it.
+    if (changed) { this.scroller.scrollTo({ xOffset: 0, yOffset: 0 }); }
     if (save) {
-      try { AppService.experience?.update((next: ExperienceState) => {
-        next.favoriteCategory = this.category; next.favoriteGenre = this.genre; next.favoriteQuery = this.query;
-        next.favoriteUnwatched = this.unwatched; next.favoriteOrder = this.order;
-      }); } catch (e) { this.message = errorText(e as Error); }
+      const store = AppService.experience; const revision = this.revision;
+      try { store?.update((next: ExperienceState) => {
+        next.favoriteCategory = filter.category; next.favoriteGenre = filter.genre; next.favoriteQuery = filter.query;
+        next.favoriteUnwatched = filter.unwatched; next.favoriteOrder = filter.order;
+      }, (): boolean => this.current(revision) && this.canAct() && store === AppService.experience && this.appliedFilter === key); }
+      catch (e) { if (this.current(revision) && this.canAct()) { this.message = errorText(e as Error); } }
     }
   }
   private async refresh(): Promise<void> {
@@ -94,22 +105,45 @@ struct Favorites {
     } finally { if (this.current(revision)) { this.busy = false; } }
   }
   private choose(item: MediaItem): void {
-    if (!this.selection) { router.pushUrl({ url: AppRoutes.detail, params: { item: item } }); return; }
-    this.selected = this.selected.includes(item.Id) ? this.selected.filter((id: string) => id !== item.Id) : [...this.selected, item.Id];
+    if (!this.canAct()) { return; }
+    const current = this.visibleItems.find((value: MediaItem) => value.Id === item.Id);
+    if (!current) { return; }
+    if (!this.selection) { this.open(current); return; }
+    if (this.busy) { return; }
+    this.selected = this.selected.includes(current.Id) ? this.selected.filter((id: string) => id !== current.Id) : [...this.selected, current.Id];
+  }
+  private async open(item: MediaItem): Promise<void> {
+    const revision = this.revision;
+    try { await router.pushUrl({ url: AppRoutes.detail, params: { item: item } }); }
+    catch (e) { if (this.current(revision) && this.canAct()) { this.message = errorText(e as Error); } }
+  }
+  private hold(item: MediaItem): void {
+    if (!this.canAct() || this.busy || !this.visibleItems.some((value: MediaItem) => value.Id === item.Id)) { return; }
+    this.selection = true; this.choose(item);
+  }
+  private selectVisible(): void {
+    if (!this.canAct() || this.busy || !this.selection) { return; }
+    const ids = this.visibleItems.map((item: MediaItem) => item.Id); const selected = new Set(this.selected);
+    this.selected = selected.size === ids.length && ids.every((id: string) => selected.has(id)) ? [] : ids;
   }
   private select(id: string, value: boolean): void {
-    if (this.busy) { return; }
+    if (!this.canAct() || this.busy || (value && !this.visibleItems.some((item: MediaItem) => item.Id === id))) { return; }
     if (value && !this.selected.includes(id)) { this.selected = [...this.selected, id]; }
     else if (!value && this.selected.includes(id)) { this.selected = this.selected.filter((selected: string) => selected !== id); }
   }
   private remove(): void {
-    const chosen = this.all.filter((i: MediaItem) => this.selected.includes(i.Id)); const client = this.client;
+    if (!this.canAct() || this.busy) { return; }
+    const chosen = this.all.filter((i: MediaItem) => this.selected.includes(i.Id)); const revision = this.revision;
+    if (!chosen.length) { return; }
     showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: $r('app.string.batch_unfavorite'), message: text('batch_unfavorite_confirm', chosen.length),
       buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: text('cancel'), fontColor: this.palette.accent, action: () => {} }, { value: text('confirm'), fontColor: this.palette.danger, action: () => {
-        if (client === AppService.client && !this.busy) { this.batch(chosen, false); }
+        if (this.current(revision) && this.canAct() && !this.busy) {
+          this.batch(this.all.filter((item: MediaItem) => this.selected.includes(item.Id) && chosen.some((value: MediaItem) => value.Id === item.Id)), false);
+        }
       } }] }, this.viewportWidth, this.viewportHeight);
   }
   private async batch(items: MediaItem[], restore: boolean): Promise<void> {
+    if (!this.canAct() || this.busy || !items.length) { return; }
     const revision = this.revision; this.busy = true; this.message = ''; const success: MediaItem[] = []; let failed = 0; let queued = 0; let failure = '';
     for (const item of items) {
       if (!this.current(revision)) { return; }
@@ -132,33 +166,37 @@ struct Favorites {
       BrandChoice({ label: $r('app.string.favorite_type'), icon: $r('app.media.detail_film'),
         choices: favoriteCategories.map((choice: FavoriteChoice): SelectOption => ({ value: text(choice.caption) })),
         selected: favoriteCategories.findIndex((choice: FavoriteChoice) => choice.value === this.category),
-        onSelect: (i: number) => { this.category = favoriteCategories[i]?.value; this.genre = ''; this.filter(); } })
+        onSelect: (i: number) => {
+          const category = favoriteCategories[i]?.value;
+          if (!this.canAct() || category === undefined || category === this.category) { return; }
+          this.category = category; this.genre = ''; this.filter();
+        } })
       BrandChoice({ label: $r('app.string.favorite_genre'), icon: $r('app.media.nav_star_active'),
         choices: [{ value: text('all_genres') }, ...this.genres.map((g: string): SelectOption => ({ value: g }))],
         selected: this.genres.indexOf(this.genre) + 1, available: this.genres.length > 0,
-        onSelect: (i: number) => { this.genre = i ? this.genres[i - 1] : ''; this.filter(); } })
+        onSelect: (i: number) => { if (!this.canAct()) { return; } this.genre = i ? this.genres[i - 1] : ''; this.filter(); } })
       Text($r('app.string.favorite_search')).fontSize(12).fontColor(this.palette.muted)
-      TextInput({ text: this.query, placeholder: text('favorite_search') }).height(UiLayout.buttonHeight(this.fontScale)).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).onChange((v: string) => { this.query = v; this.filter(); })
+      TextInput({ text: this.query, placeholder: text('favorite_search') }).height(UiLayout.buttonHeight(this.fontScale)).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).onChange((v: string) => { if (!this.canAct()) { return; } this.query = v; this.filter(); })
       Flex({ wrap: FlexWrap.Wrap }) {
         Row({ space: 12 }) {
           Text($r('app.string.unwatched_only')).fontSize(14).fontColor(this.palette.foreground).layoutWeight(1)
-          Checkbox().select(this.unwatched).selectedColor(this.palette.action).onChange((v: boolean) => { this.unwatched = v; this.filter(); })
+          Checkbox().select(this.unwatched).selectedColor(this.palette.action).onChange((v: boolean) => { if (!this.canAct()) { return; } this.unwatched = v; this.filter(); })
         }.width('100%').margin({ bottom: 8 })
         BrandChoice({ label: $r('app.string.favorite_order'), icon: $r('app.media.menu_settings'),
           choices: favoriteOrders.map((choice: FavoriteChoice): SelectOption => ({ value: text(choice.caption) })),
           selected: favoriteOrders.findIndex((choice: FavoriteChoice) => choice.value === this.order),
-          onSelect: (i: number) => { this.order = favoriteOrders[i]?.value; this.filter(); } })
+          onSelect: (i: number) => { const order = favoriteOrders[i]?.value; if (!this.canAct() || order === undefined) { return; } this.order = order; this.filter(); } })
       }
       Flex({ wrap: FlexWrap.Wrap }) {
         Text(this.preview ? $r('app.string.favorites_loaded', this.visibleItems.length, this.all.length) : $r('app.string.favorites_count', this.visibleItems.length, this.all.length)).fontColor(this.palette.muted).width('100%')
-        Column() { BrandButton({ label: $r('app.string.clear_filters'), icon: $r('app.media.menu_reset'), onSelect: () => { this.category = defaultFavoriteCategory; this.genre = ''; this.query = ''; this.unwatched = false; this.order = defaultFavoriteOrder; this.filter(); } }) }.width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8, right: '2%' })
+        Column() { BrandButton({ label: $r('app.string.clear_filters'), icon: $r('app.media.menu_reset'), onSelect: () => { if (!this.canAct()) { return; } this.category = defaultFavoriteCategory; this.genre = ''; this.query = ''; this.unwatched = false; this.order = defaultFavoriteOrder; this.selected = []; this.filter(); } }) }.width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8, right: '2%' })
         Column() {
-          if (this.selection) { BrandButton({ label: $r('app.string.cancel'), icon: $r('app.media.menu_cancel'), available: !this.busy, onSelect: () => { this.selection = false; this.selected = []; } }) }
-          else { BrandButton({ label: $r('app.string.select_items'), icon: $r('app.media.nav_check_active'), available: !this.busy, onSelect: () => { this.selection = true; this.selected = []; } }) }
+          if (this.selection) { BrandButton({ label: $r('app.string.cancel'), icon: $r('app.media.menu_cancel'), available: !this.busy, onSelect: () => { if (!this.canAct() || this.busy) { return; } this.selection = false; this.selected = []; } }) }
+          else { BrandButton({ label: $r('app.string.select_items'), icon: $r('app.media.nav_check_active'), available: !this.busy, onSelect: () => { if (!this.canAct() || this.busy) { return; } this.selection = true; this.selected = []; } }) }
         }.width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
       }.width('100%')
       if (this.selection) {
-        BrandButton({ label: $r('app.string.select_all'), icon: $r('app.media.nav_check_active'), available: !this.busy, onSelect: () => { this.selected = this.visibleItems.map((i: MediaItem) => i.Id); } })
+        BrandButton({ label: $r('app.string.select_all'), icon: $r('app.media.nav_check_active'), available: !this.busy, onSelect: () => this.selectVisible() })
         Text($r('app.string.selected_count', this.selected.length)).fontSize(12).fontColor(this.palette.muted)
         BrandButton({ label: $r('app.string.batch_unfavorite'), icon: $r('app.media.detail_remove'), available: this.selected.length > 0 && !this.busy, destructive: true, onSelect: () => this.remove() })
       }
@@ -177,8 +215,8 @@ struct Favorites {
         GridItem() {
           Column() {
             if (this.selection) { Checkbox().select(this.selected.includes(item.Id)).selectedColor(this.palette.action).enabled(!this.busy).onChange((value: boolean) => this.select(item.Id, value)) }
-            MediaCard({ item: item, onSelect: (selected: MediaItem) => this.choose(selected) })
-          }.gesture(LongPressGesture().onAction(() => { if (!this.busy) { this.selection = true; this.selected = [item.Id]; } }))
+            MediaCard({ item: item, onSelect: (selected: MediaItem) => this.choose(selected), onLongPress: (selected: MediaItem) => this.hold(selected) })
+          }
         }
       }, (item: MediaItem) => `${item.Id}|${JSON.stringify(item)}:${this.selection}`)
     }.columnsTemplate(UiLayout.columns(this.viewportWidth, this.fontScale)).columnsGap(12).rowsGap(16).layoutWeight(1).width('100%')
@@ -188,7 +226,7 @@ struct Favorites {
       if (this.locked) { PinGate() }
       else {
     Column({ space: 10 }) {
-      BrandHeader({ label: $r('app.string.favorites'), refreshable: true, available: !this.busy, onBack: () => router.back(), onRefresh: () => this.refresh() })
+      BrandHeader({ label: $r('app.string.favorites'), refreshable: true, available: !this.busy, onBack: () => router.back(), onRefresh: () => { if (this.canAct()) { this.refresh(); } } })
       if (UiLayout.separateFilters(this.viewportHeight, this.landscape)) {
         Scroll() { this.filtersPanel() }.width('100%').height(UiLayout.filters(this.viewportHeight, this.fontScale)).align(Alignment.TopStart)
       }

@@ -16,6 +16,12 @@ export struct MediaCard {
   onSelect: (item: MediaItem) => void = () => {};
   onPlay: ((item: MediaItem) => void) | undefined = undefined;
   onReason: ((item: MediaItem) => void) | undefined = undefined;
+  onLongPress: ((item: MediaItem) => void) | undefined = undefined;
+
+  private hold(): void {
+    if (this.onLongPress) { this.onLongPress(this.item); }
+    else { this.onReason?.(this.item); }
+  }
 
   private downloaded(): boolean {
     return (this.item.Type === 'Movie' || this.item.Type === 'Episode') && this.downloadedIds.includes(this.item.Id);
@@ -93,6 +99,6 @@ export struct MediaCard {
         }.width('100%')
       }
     }.width('100%').alignItems(HorizontalAlign.Start).onClick(() => this.onSelect(this.item))
-      .gesture(LongPressGesture().onAction(() => this.onReason?.(this.item)))
+      .gesture(LongPressGesture().onAction(() => this.hold()))
   }
 }
