@@ -474,7 +474,7 @@
     },
     {
       "name": "next_not_downloaded",
-      "value": "El siguiente episodio no está descargado. Se ha detenido la reproducción automática sin conexión."
+      "value": "El archivo multimedia local no está disponible. Revisa tus descargas y vuelve a intentarlo."
     },
     {
       "name": "speed_failed",

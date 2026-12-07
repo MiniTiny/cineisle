@@ -474,7 +474,7 @@
     },
     {
       "name": "next_not_downloaded",
-      "value": "The next episode is not downloaded. Offline autoplay has stopped."
+      "value": "The local media file is unavailable. Check your downloads and try again."
     },
     {
       "name": "speed_failed",

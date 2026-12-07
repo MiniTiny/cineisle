@@ -474,7 +474,7 @@
     },
     {
       "name": "next_not_downloaded",
-      "value": "Die nächste Folge wurde nicht heruntergeladen. Die automatische Offline-Wiedergabe wurde angehalten."
+      "value": "Die lokale Mediendatei ist nicht verfügbar. Prüfe deine Downloads und versuche es erneut."
     },
     {
       "name": "speed_failed",
