@@ -96,9 +96,11 @@ for (const action of ['play', 'details', 'subtitles', 'retry', 'remove']) for (c
   let pending;
   if (action === 'remove') { f.view.remove(records[0], false); pending = f.events.find(e => e[0] === 'dialog')[1].secondaryButton.action(); }
   else pending = f.view[action === 'subtitles' ? 'retrySubtitles' : action](records[0]);
-  assert.equal(f.view.busy, true);
+  const navigation = action === 'play' || action === 'details';
+  assert.equal(f.view.busy, navigation);
+  assert.equal(f.view.changing.length, navigation ? 0 : 1);
   if (change === 'hide-show') { f.view.onPageHide(); f.view.onPageShow(); } if (change === 'PIN') f.view.locked = true; if (change === 'account') f.service.client = {};
-  request.reject(Error('late operation failure')); await pending; assert.equal(f.view.message, ''); assert.equal(f.view.busy, false);
+  request.reject(Error('late operation failure')); await pending; assert.equal(f.view.message, ''); assert.equal(f.view.busy, false); assert.equal(f.view.changing.length, 0);
 });
 test('pending playback excludes sibling actions and releases its page busy state', async () => {
   const request = deferred(), records = [record('one'), record('two')], f = page(records, { router: { pushUrl: () => request.promise } });
