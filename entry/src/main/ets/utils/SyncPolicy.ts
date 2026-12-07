@@ -1,3 +1,5 @@
+import { MediaItem } from '../model/Models';
+
 // Persisted sync-attempt validation and replay use the same bounded retry contract.
 export class SyncRetryPolicy {
   static readonly maxAttempts: number = 5;
@@ -23,5 +25,19 @@ export class SyncCatalogPolicy {
   static readonly pageItems: number = 200;
   static supportsLibrary(collectionType?: string): boolean {
     return !collectionType || ['movies', 'tvshows'].includes(collectionType);
+  }
+
+  static acceptsItem(item: MediaItem, collectionType?: string): boolean {
+    if (!['Movie', 'Series', 'Season', 'Episode'].includes(item.Type)) { return false; }
+    if (collectionType === 'movies' && item.Type !== 'Movie') { return false; }
+    if (collectionType === 'tvshows' && item.Type === 'Movie') { return false; }
+    // Parents may sort after their children; require usable identities, not same-page membership.
+    if ((item.Type === 'Season' || item.Type === 'Episode') && !SyncCatalogPolicy.validParent(item.SeriesId)) { return false; }
+    if (item.Type === 'Episode' && !SyncCatalogPolicy.validParent(item.SeasonId)) { return false; }
+    return true;
+  }
+
+  private static validParent(id?: string): boolean {
+    return typeof id === 'string' && /^[a-zA-Z0-9-]+$/.test(id);
   }
 }

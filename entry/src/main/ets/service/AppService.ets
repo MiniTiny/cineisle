@@ -322,7 +322,7 @@ export class AppService {
           (current: number, total: number) => {
             if (revision !== AppService.syncRevision || client !== AppService.client) { throw new Error('sync_cancelled'); }
             progress(text('sync_library_progress', library.Name, current, total));
-          });
+          }, library.CollectionType);
         items.push(...members);
         memberships.push({ libraryId: library.Id, itemIds: members.map((item: MediaItem) => item.Id) });
       }
@@ -336,7 +336,7 @@ export class AppService {
   }
   static cancelSync(): void { ++AppService.syncRevision; }
 
-  private static async syncItems(client: JellyfinClient, scope: QueryParam[], progress: (current: number, total: number) => void): Promise<MediaItem[]> {
+  private static async syncItems(client: JellyfinClient, scope: QueryParam[], progress: (current: number, total: number) => void, collectionType?: string): Promise<MediaItem[]> {
     const items: MediaItem[] = [];
     const ids = new Set<string>();
     let total = -1;
@@ -347,9 +347,11 @@ export class AppService {
       if (!page || !Array.isArray(page.Items) || !Number.isSafeInteger(page.TotalRecordCount) || page.TotalRecordCount < 0 ||
         (total >= 0 && total !== page.TotalRecordCount)) { throw new Error('sync_incomplete'); }
       total = page.TotalRecordCount;
+      if (page.Items.length > SyncCatalogPolicy.pageItems) { throw new Error('sync_incomplete'); }
       if ((page.Items.length === 0 && items.length < total) || items.length + page.Items.length > total) { throw new Error('sync_incomplete'); }
       for (const item of page.Items) {
         if (!validMediaItem(item) || ids.has(item.Id)) { throw new Error('sync_incomplete'); }
+        if (!SyncCatalogPolicy.acceptsItem(item, collectionType)) { throw new Error('sync_incomplete'); }
         ids.add(item.Id); items.push(item);
       }
       progress(items.length, total);
