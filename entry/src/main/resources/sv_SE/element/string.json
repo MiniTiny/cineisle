@@ -2551,6 +2551,10 @@
     {
       "name": "season_number",
       "value": "Säsong %d"
+    },
+    {
+      "name": "download_status_refresh_failed",
+      "value": "Det gick inte att uppdatera nedladdningsstatus. Den senast kända uppgiftsstatusen behålls."
     }
   ]
 }

@@ -2551,6 +2551,10 @@
     {
       "name": "season_number",
       "value": "Seizoen %d"
+    },
+    {
+      "name": "download_status_refresh_failed",
+      "value": "De downloadstatus kon niet worden vernieuwd. De laatst bekende taakstatus blijft behouden."
     }
   ]
 }

@@ -35,9 +35,9 @@ for (const layer of ['lower', 'sdk']) for (const backend of ['legacy', 'agent'])
     const result = await f.invoke(async () => { const r = await f.page(layer, backend); r.show(); const callback = f.clock().jobs.get(r.p.timer).callback; r.hide(); callback(); await f.clock().advance(0); return r.snapshot(); });
     checked(check, result, state => { assert.deepEqual(state.timers, []); assert.equal(number(state, query), 1); assert.equal(state.cold[0].progress, .5); assert.equal(state.changes, 1); });
   });
-  test(prefix + ' unavailable query preserves silent event-stream authority', async check => {
+  test(prefix + ' unavailable query preserves event-stream authority and reports refresh failure', async check => {
     const result = await f.invoke(async () => { const r = await f.page(layer, backend); r.p.message = 'existing feedback'; r.show(); f.env().unavailable = true; await f.clock().advance(1000); return r.snapshot(); });
-    checked(check, result, state => { assert.equal(number(state, query), 1); assert.equal(state.progress, 0); assert.equal(state.cold[0].progress, 0); assert.equal(state.message, 'existing feedback'); assert.equal(state.changes, 1); });
+    checked(check, result, state => { assert.equal(number(state, query), 1); assert.equal(state.progress, 0); assert.equal(state.cold[0].progress, 0); assert.equal(state.message, 'existing feedback'); assert.equal(state.changes, 2); assert.equal(state.refreshFailed, true); assert.equal(state.refreshBusy, false); });
   });
   test(prefix + ' old page hide preserves newer listener and interval', async check => {
     const result = await f.invoke(async () => { const first = await f.page(layer, backend); first.show(); const second = await f.page(layer, backend, false); second.show(); first.hide(); await f.clock().advance(1000); return { old: first.snapshot(), next: second.snapshot() }; });

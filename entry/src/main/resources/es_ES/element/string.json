@@ -2551,6 +2551,10 @@
     {
       "name": "season_number",
       "value": "Temporada %d"
+    },
+    {
+      "name": "download_status_refresh_failed",
+      "value": "No se pudo actualizar el estado de las descargas. Se conserva el último estado conocido de las tareas."
     }
   ]
 }

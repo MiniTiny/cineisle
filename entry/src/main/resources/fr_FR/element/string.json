@@ -2551,6 +2551,10 @@
     {
       "name": "season_number",
       "value": "Saison %d"
+    },
+    {
+      "name": "download_status_refresh_failed",
+      "value": "Impossible d’actualiser l’état des téléchargements. Le dernier état connu des tâches est conservé."
     }
   ]
 }

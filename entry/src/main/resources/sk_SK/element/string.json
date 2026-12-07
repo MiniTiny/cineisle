@@ -2551,6 +2551,10 @@
     {
       "name": "season_number",
       "value": "Séria %d"
+    },
+    {
+      "name": "download_status_refresh_failed",
+      "value": "Stav sťahovania sa nepodarilo obnoviť. Posledný známy stav úloh bol zachovaný."
     }
   ]
 }

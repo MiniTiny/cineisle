@@ -2551,6 +2551,10 @@
     {
       "name": "season_number",
       "value": "第 %d 季"
+    },
+    {
+      "name": "download_status_refresh_failed",
+      "value": "无法刷新下载状态，已保留最近的任务状态。"
     }
   ]
 }

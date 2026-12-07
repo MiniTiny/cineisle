@@ -2551,6 +2551,10 @@
     {
       "name": "season_number",
       "value": "Sezonul %d"
+    },
+    {
+      "name": "download_status_refresh_failed",
+      "value": "Starea descărcărilor nu a putut fi actualizată. Se păstrează ultima stare cunoscută a sarcinilor."
     }
   ]
 }

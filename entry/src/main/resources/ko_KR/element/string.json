@@ -2551,6 +2551,10 @@
     {
       "name": "season_number",
       "value": "시즌 %d"
+    },
+    {
+      "name": "download_status_refresh_failed",
+      "value": "다운로드 상태를 새로고침하지 못했습니다. 마지막으로 확인된 작업 상태가 유지됩니다."
     }
   ]
 }

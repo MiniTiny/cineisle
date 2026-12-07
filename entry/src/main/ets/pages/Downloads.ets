@@ -39,6 +39,8 @@ struct Downloads {
   @State category: DownloadCategory = 'active';
   @State message: string = '';
   @State busy: boolean = false;
+  @State refreshFailed: boolean = false;
+  @State refreshBusy: boolean = false;
   @State changing: string[] = [];
   private client: JellyfinClient | undefined = undefined;
   private visible: boolean = false;
@@ -79,6 +81,8 @@ struct Downloads {
   private categoryCount(category: DownloadCategory): number { return downloadRows(this.records, category).length; }
   private updateRecords(): void {
     if (this.client !== AppService.client) { return; }
+    this.refreshFailed = AppService.downloadRefreshFailed === true;
+    this.refreshBusy = AppService.downloadRefreshBusy === true;
     // Restored records can have identical fields and new identity; renew their action callbacks.
     const owners = new Map<string, DownloadRecord>();
     const versions = new Map<string, number>();
@@ -100,6 +104,17 @@ struct Downloads {
     if (!this.visible || this.locked || !AppLock.permit() || this.client !== AppService.client) { return; }
     this.category = category;
     this.categoryChosen = true;
+  }
+  private refreshRetry(): () => Promise<void> {
+    const generation = this.generation; const client = this.client;
+    return async () => {
+      if (!client || generation !== this.generation || client !== this.client || !this.currentPage() || this.busy ||
+        AppService.downloadRefreshBusy || !this.refreshFailed) { return; }
+      try { await AppService.pollDownloads(); }
+      catch (_) {
+        if (generation === this.generation && client === this.client && this.currentPage()) { this.refreshFailed = true; }
+      }
+    };
   }
   private categoryLabel(category: DownloadCategory): string {
     const key = category === 'active' ? 'download_active' : category === 'complete' ? 'download_completed' : 'download_failed';
@@ -261,6 +276,13 @@ struct Downloads {
     }.width('100%')
   }
   @Builder
+  private refreshError() {
+    Column({ space: 10 }) {
+      Text($r('app.string.download_status_refresh_failed')).fontColor(this.palette.danger).fontSize(13).width('100%')
+      BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), available: !this.refreshBusy && !this.busy, onSelect: this.refreshRetry() })
+    }.width('100%')
+  }
+  @Builder
   private filtersPanel() {
       Column({ space: 12 }) {
         BrandHeading({ label: $r('app.string.download_status'), icon: $r('app.media.detail_download') })
@@ -270,7 +292,10 @@ struct Downloads {
           Column() { BrandButton({ label: this.categoryLabel('failed'), icon: $r('app.media.menu_reset'), compact: true, primary: this.category === 'failed', onSelect: () => this.selectCategory('failed') }) }.width(this.fontScale > 1 || this.viewportWidth < 360 ? '100%' : '32%').margin({ bottom: 8 })
         }.width('100%')
         if (this.busy || this.changing.length > 0) { BrandState({ label: $r('app.string.loading'), loading: true }) }
-        if (this.message) { Text(this.message).fontColor(this.palette.danger) }
+        if (this.message || this.refreshFailed) {
+          if (this.message) { Text(this.message).fontColor(this.palette.danger) }
+          if (this.refreshFailed) { this.refreshError() }
+        }
       }.padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).width('100%')
   }
   build() {
@@ -288,7 +313,10 @@ struct Downloads {
         Column({ space: 10 }) {
           if (this.browserOverview()) { Text(this.browserOverview()).fontColor(this.palette.muted).width('100%') }
           if (this.busy || this.changing.length > 0) { BrandState({ label: $r('app.string.loading'), loading: true }) }
-          if (this.message) { Text(this.message).fontColor(this.palette.danger).width('100%') }
+          if (this.message || this.refreshFailed) {
+            if (this.message) { Text(this.message).fontColor(this.palette.danger).width('100%') }
+            if (this.refreshFailed) { this.refreshError() }
+          }
         }.width('100%')
       } }
 
