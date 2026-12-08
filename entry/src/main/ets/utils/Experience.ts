@@ -1,14 +1,34 @@
+import { MainTab, persistedTabs } from './Navigation';
+import { SearchHistoryRules } from './SearchHistory';
+import { favoriteCategories, favoriteOrders, FavoriteChoice, defaultFavoriteCategory, defaultFavoriteOrder } from './FavoriteOptions';
+import { librarySortFields } from './Browse';
+import { actorOrders, ActorOrderChoice, defaultActorOrder } from './ActorOrder';
+import { DiscoveryRules } from './DiscoveryRules';
+import { ActorProfileRules } from './ActorProfileRules';
 import { MediaItem, Person, UserData } from '../model/Models';
+import { PlayerOptions, validPlayerOptions } from './PlayerOptions';
+export { connectionFailure, authorizationFailure } from './Failures';
+import { SyncRetryPolicy } from './SyncPolicy';
 
-export interface PendingEdit { id: string; field: string; value: boolean; revision: number; item?: MediaItem }
+export interface PendingEdit { id: string; field: string; value: boolean; revision: number; item?: MediaItem; localOnly?: boolean }
 export interface PendingPosition { id: string; ticks: number; revision: number; item: MediaItem }
 export interface Follow { id: string; acknowledged: string[] }
 export class ExperienceState {
+  playerUi?: PlayerOptions;
+  syncAttempts?: number;
+  syncNextAt?: number;
+  syncBlocked?: boolean;
+  downloadMobile?: boolean = false;
+  downloadRoaming?: boolean = false;
+  librarySort?: string = 'SortName';
+  libraryDescending?: boolean = false;
+  autoNextMode?: string = 'server';
+  serverAutoNext?: boolean;
   version: number = 1;
   searches: string[] = [];
-  tab: number = 1;
+  tab: number = MainTab.Home;
   offline: boolean = false;
-  actorOrder: string = 'playCount';
+  actorOrder: string = defaultActorOrder;
   showTags: boolean = true;
   followedOnly: boolean = false;
   follows: Follow[] = [];
@@ -16,11 +36,11 @@ export class ExperienceState {
   positions: PendingPosition[] = [];
   sourcePreference: string = '';
   rememberDownloadSource: boolean = true;
-  favoriteCategory: string = '';
+  favoriteCategory: string = defaultFavoriteCategory;
   favoriteGenre: string = '';
   favoriteQuery: string = '';
   favoriteUnwatched: boolean = false;
-  favoriteOrder: string = 'name';
+  favoriteOrder: string = defaultFavoriteOrder;
 }
 export interface ActorTag { key: string; title: string; theme: boolean; works: MediaItem[] }
 export interface ActorProfile {
@@ -51,11 +71,24 @@ export function uniqueWorks(items: MediaItem[]): MediaItem[] {
 }
 export function applyPending(items: MediaItem[], pending: PendingEdit[], positions: PendingPosition[] = []): MediaItem[] {
   const edits = new Map<string, PendingEdit[]>();
+  const changedCounts = new Set<string>(), playedSeries = new Set<string>();
   pending.forEach((edit: PendingEdit) => { const values = edits.get(edit.id) ?? []; values.push(edit); edits.set(edit.id, values); });
+  pending.filter((edit: PendingEdit) => edit.field === 'played').forEach((edit: PendingEdit) => {
+    const edited = edit.item ?? items.find((item: MediaItem) => item.Id === edit.id);
+    changedCounts.add(edit.id);
+    if (edited?.SeriesId) { changedCounts.add(edited.SeriesId); }
+    if (edited?.SeasonId) { changedCounts.add(edited.SeasonId); }
+    if (edited?.Type === 'Series') { playedSeries.add(edit.id); }
+  });
   return items.map((item: MediaItem) => {
     const position = positions.find((p: PendingPosition) => p.id === item.Id);
-    if (!edits.has(item.Id) && !position) { return item; }
+    // A partial cache cannot recompute a server aggregate after a played edit.
+    const countUnknown = item.UserData?.UnplayedItemCount != undefined &&
+      (item.Type === 'Series' || item.Type === 'Season') &&
+      (changedCounts.has(item.Id) || (item.Type === 'Season' && playedSeries.has(item.SeriesId ?? '')));
+    if (!edits.has(item.Id) && !position && !countUnknown) { return item; }
     const copy = JSON.parse(JSON.stringify(item)) as MediaItem; copy.UserData = copy.UserData ?? {};
+    if (countUnknown) { copy.UserData.UnplayedItemCount = undefined; }
     if (position) { copy.UserData.PlaybackPositionTicks = position.ticks; copy.UserData.LastPlayedDate = position.item.UserData?.LastPlayedDate; }
     (edits.get(item.Id) ?? []).forEach((edit: PendingEdit) => {
       if (edit.field === 'favorite') { copy.UserData!.IsFavorite = edit.value; } else { copy.UserData!.Played = edit.value; }
@@ -93,9 +126,9 @@ export function actorProfiles(items: MediaItem[], follows: Follow[] = []): Actor
       });
       themes.forEach((rule: ThemeRule) => { if (rule.expression.test(work.Overview ?? '')) { add('theme:' + rule.key, rule.key, true); } });
     });
-    const minimum = Math.max(3, Math.ceil(actor.works.length * 0.35));
+    const minimum = ActorProfileRules.minimumSupport(actor.works.length);
     actor.tags = Array.from(supporting.values()).filter((tag: ActorTag) => tag.works.length >= minimum)
-      .sort((a: ActorTag, b: ActorTag) => b.works.length - a.works.length || a.key.localeCompare(b.key)).slice(0, 5);
+      .sort((a: ActorTag, b: ActorTag) => b.works.length - a.works.length || a.key.localeCompare(b.key)).slice(0, ActorProfileRules.maximumTags);
     const follow = follows.find((f: Follow) => f.id === actor.person.Id); actor.followed = !!follow;
     actor.newCount = follow ? actor.works.filter((w: MediaItem) => !follow.acknowledged.includes(w.Id)).length : 0;
   });
@@ -108,7 +141,7 @@ export function sortActors(actors: ActorProfile[], order: string, query: string,
       case 'unplayed': return actor.unplayed;
       case 'works': return actor.works.length;
       case 'recent': return actor.lastViewed;
-      case 'recommended': return actor.unplayed ? actor.favorite * 3 + actor.watched * 2 : 0;
+      case 'recommended': return ActorProfileRules.recommendationScore(actor.favorite, actor.watched, actor.unplayed);
       default: return actor.playCount;
     }
   };
@@ -144,25 +177,25 @@ export function discovery(items: MediaItem[], signals: MediaItem[], follows: Fol
     const people = (i.People ?? []).filter((p: Person) => p.Type === 'Actor' && followed.has(p.Id));
     const matching = Array.from(new Set((i.Genres ?? []).filter((g: string) => genres.has(genreKey(g)))));
     const names = Array.from(new Set(people.map((p: Person) => p.Name)));
-    return { item: i, actors: names, genres: matching, score: names.length * 4 + matching.length * 2 };
-  }).sort((a: Discovery, b: Discovery) => b.score - a.score || (Date.parse(b.item.DateCreated ?? '') || 0) - (Date.parse(a.item.DateCreated ?? '') || 0) || a.item.Id.localeCompare(b.item.Id)).slice(0, 30);
+    return { item: i, actors: names, genres: matching, score: DiscoveryRules.score(names.length, matching.length) };
+  }).sort((a: Discovery, b: Discovery) => b.score - a.score || (Date.parse(b.item.DateCreated ?? '') || 0) - (Date.parse(a.item.DateCreated ?? '') || 0) || a.item.Id.localeCompare(b.item.Id)).slice(0, DiscoveryRules.maximumResults);
 }
-interface HttpError extends Error { status?: number }
-export function connectionFailure(error: Error): boolean {
-  const status = (error as HttpError).status;
-  if (status !== undefined) { return status === 408 || (status >= 500 && status <= 599); }
-  const message = error.message;
-  // Authorization, invalid DTO, cancellation and local storage failures must never become offline success.
-  if (/\b(401|403)\b/.test(message)) { return false; }
-  return /network|timeout|connection|offline|ECONN|ENET|EHOST|fetch failed|\b408\b|\b50[0-9]\b|^http_[0-9]{3}$/.test(message) && !/^http_4/.test(message);
-}
-export function authorizationFailure(error: Error): boolean { return /\b(401|403)\b|http_(401|403)|login_expired|permission_denied/.test(error.message); }
 export function validExperience(value: ExperienceState): boolean {
-  return !!value && value.version === 1 && Array.isArray(value.searches) && value.searches.length <= 20 && value.searches.every((s: string) => typeof s === 'string') &&
-    [0, 1, 3, 4].includes(value.tab) && ['playCount', 'watched', 'unplayed', 'works', 'recent', 'name', 'recommended'].includes(value.actorOrder) &&
+  if (value?.playerUi !== undefined && !validPlayerOptions(value.playerUi)) { return false; }
+  if ((value?.syncAttempts !== undefined && (!Number.isSafeInteger(value.syncAttempts) || value.syncAttempts < 0 || value.syncAttempts > SyncRetryPolicy.maxAttempts)) ||
+    (value?.syncNextAt !== undefined && (!Number.isSafeInteger(value.syncNextAt) || value.syncNextAt < 0)) ||
+    (value?.syncBlocked !== undefined && typeof value.syncBlocked !== 'boolean')) { return false; }
+  if ((value?.downloadMobile !== undefined && typeof value.downloadMobile !== 'boolean') ||
+    (value?.downloadRoaming !== undefined && typeof value.downloadRoaming !== 'boolean')) { return false; }
+  return !!value && value.version === 1 && Array.isArray(value.searches) && value.searches.length <= SearchHistoryRules.maxEntries && value.searches.every((s: string) => typeof s === 'string') &&
+    (value.librarySort === undefined || librarySortFields.includes(value.librarySort)) &&
+    (value.libraryDescending === undefined || typeof value.libraryDescending === 'boolean') &&
+    (value.autoNextMode === undefined || ['server', 'on', 'off'].includes(value.autoNextMode)) &&
+    (value.serverAutoNext === undefined || typeof value.serverAutoNext === 'boolean') &&
+    persistedTabs.includes(value.tab) && actorOrders.some((choice: ActorOrderChoice) => choice.value === value.actorOrder) &&
     typeof value.offline === 'boolean' && typeof value.showTags === 'boolean' && typeof value.followedOnly === 'boolean' && typeof value.sourcePreference === 'string' && typeof value.rememberDownloadSource === 'boolean' &&
-    typeof value.favoriteQuery === 'string' && typeof value.favoriteGenre === 'string' && typeof value.favoriteUnwatched === 'boolean' && ['', 'Movie', 'Series', 'Episode'].includes(value.favoriteCategory) && ['name', 'nameDesc', 'continue'].includes(value.favoriteOrder) &&
+    typeof value.favoriteQuery === 'string' && typeof value.favoriteGenre === 'string' && typeof value.favoriteUnwatched === 'boolean' && favoriteCategories.some((choice: FavoriteChoice) => choice.value === value.favoriteCategory) && favoriteOrders.some((choice: FavoriteChoice) => choice.value === value.favoriteOrder) &&
     Array.isArray(value.follows) && value.follows.every((f: Follow) => !!f && typeof f.id === 'string' && Array.isArray(f.acknowledged) && f.acknowledged.every((id: string) => typeof id === 'string')) &&
     Array.isArray(value.positions) && value.positions.every((p: PendingPosition) => !!p && typeof p.id === 'string' && Number.isSafeInteger(p.ticks) && p.ticks >= 0 && Number.isSafeInteger(p.revision) && !!p.item && p.item.Id === p.id) &&
-    Array.isArray(value.pending) && value.pending.every((e: PendingEdit) => !!e && typeof e.id === 'string' && ['favorite', 'played'].includes(e.field) && typeof e.value === 'boolean' && Number.isSafeInteger(e.revision) && (e.item === undefined || (!!e.item && e.item.Id === e.id && typeof e.item.Name === 'string' && typeof e.item.Type === 'string')));
+    Array.isArray(value.pending) && value.pending.every((e: PendingEdit) => !!e && typeof e.id === 'string' && ['favorite', 'played'].includes(e.field) && typeof e.value === 'boolean' && (e.localOnly === undefined || typeof e.localOnly === 'boolean') && Number.isSafeInteger(e.revision) && (e.item === undefined || (!!e.item && e.item.Id === e.id && typeof e.item.Name === 'string' && typeof e.item.Type === 'string')));
 }

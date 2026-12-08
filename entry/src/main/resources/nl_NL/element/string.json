@@ -1,0 +1,2560 @@
+{
+  "string": [
+    {
+      "name": "actor_filter_tag",
+      "value": "Filter op dit label"
+    },
+    {
+      "name": "actor_genre_evidence",
+      "value": "Gebaseerd op de genres van %d van de %d werken in deze bibliotheek. Beschrijft de stijl van de werken."
+    },
+    {
+      "name": "actor_theme_evidence",
+      "value": "Thema op basis van trefwoorden in de beschrijvingen van %d van de %d werken in deze bibliotheek. Geen afleiding over de rol of persoonlijkheid van de acteur."
+    },
+    {
+      "name": "actor_clear_cache",
+      "value": "Lokale acteursindex wissen"
+    },
+    {
+      "name": "actor_remove_confirm",
+      "value": "‘%s’ uit de lokale acteursindex van dit account verwijderen? Media, gevolgde acteurs en downloads blijven behouden. Een volledige bibliotheeksynchronisatie kan de index herstellen."
+    },
+    {
+      "name": "actor_clear_confirm",
+      "value": "De lokale acteursindex van dit account wissen? Media, gevolgde acteurs en downloads blijven behouden. Een volledige bibliotheeksynchronisatie kan de index herstellen."
+    },
+    {
+      "name": "player_retry",
+      "value": "Opnieuw afspelen"
+    },
+    {
+      "name": "player_failure_hint",
+      "value": "Het afspelen kon niet doorgaan. Probeer deze versie opnieuw of kies een andere versie bij de afspeelopties."
+    },
+    {
+      "name": "player_skip_intro",
+      "value": "Intro overslaan"
+    },
+    {
+      "name": "player_intro_skipper",
+      "value": "Melding voor intro overslaan"
+    },
+    {
+      "name": "player_intro_hint",
+      "value": "Vereist Intro Skipper-tijdstippen van de server. Tijdens geldige fragmenten verschijnt een melding; tik erop om over te slaan. Tijdstippen in de cache werken ook offline."
+    },
+    {
+      "name": "player_intro_save_failed",
+      "value": "De voorkeur voor intro overslaan kon niet worden opgeslagen. Probeer het opnieuw."
+    },
+    {
+      "name": "download_legacy_version",
+      "value": "Oude download (versie onbekend)"
+    },
+    {
+      "name": "offline_versions",
+      "value": "Gedownloade versies"
+    },
+    {
+      "name": "module_desc",
+      "value": "CineIsle · Je privémediabibliotheek voor HarmonyOS"
+    },
+    {
+      "name": "login_intro",
+      "value": "Verbind met je Jellyfin en geniet van een goed verhaal"
+    },
+    {
+      "name": "server_placeholder",
+      "value": "Serveradres, bijvoorbeeld https://media.example.com/jellyfin"
+    },
+    {
+      "name": "username",
+      "value": "Gebruikersnaam"
+    },
+    {
+      "name": "password",
+      "value": "Wachtwoord"
+    },
+    {
+      "name": "https_hint",
+      "value": "Gebruik HTTPS voor openbare verbindingen. Aanmeldgegevens worden in de beveiligde systeemopslag bewaard."
+    },
+    {
+      "name": "connecting",
+      "value": "Verbinden…"
+    },
+    {
+      "name": "login",
+      "value": "Verbinden en aanmelden"
+    },
+    {
+      "name": "offline_cache",
+      "value": "De offlinecache van de laatste synchronisatie wordt getoond"
+    },
+    {
+      "name": "offline_detail_missing",
+      "value": "Dit account heeft geen offlinegegevens voor dit item. Maak verbinding en synchroniseer de bibliotheek."
+    },
+    {
+      "name": "actors_sync_hint",
+      "value": "Synchroniseer de bibliotheek om acteurs op totaal aantal afspeelbeurten te bekijken"
+    },
+    {
+      "name": "sync_library",
+      "value": "Bibliotheek synchroniseren"
+    },
+    {
+      "name": "actor_stats",
+      "value": "%d titels · %d keer afgespeeld"
+    },
+    {
+      "name": "download_complete",
+      "value": "Gedownload · Offline beschikbaar"
+    },
+    {
+      "name": "download_progress",
+      "value": "Downloaden: %d%%"
+    },
+    {
+      "name": "download_interrupted",
+      "value": "De download is onvolledig. Verwijder deze en download opnieuw."
+    },
+    {
+      "name": "play",
+      "value": "Afspelen"
+    },
+    {
+      "name": "remove_download",
+      "value": "Download verwijderen"
+    },
+    {
+      "name": "remove_download_confirm",
+      "value": "Het lokale videobestand verwijderen en een eventuele actieve downloadtaak annuleren?"
+    },
+    {
+      "name": "cancel",
+      "value": "Annuleren"
+    },
+    {
+      "name": "remove",
+      "value": "Verwijderen"
+    },
+    {
+      "name": "no_downloads",
+      "value": "Nog geen downloads. Download een film of aflevering via de detailpagina."
+    },
+    {
+      "name": "favorites",
+      "value": "Favorieten"
+    },
+    {
+      "name": "downloads",
+      "value": "Downloads"
+    },
+    {
+      "name": "syncing",
+      "value": "Synchroniseren…"
+    },
+    {
+      "name": "last_sync",
+      "value": "Laatst gesynchroniseerd: %s"
+    },
+    {
+      "name": "not_synced",
+      "value": "De bibliotheek is nog niet gesynchroniseerd"
+    },
+    {
+      "name": "change_account",
+      "value": "Afmelden bij dit account"
+    },
+    {
+      "name": "logout_confirm",
+      "value": "De lokale aanmeldgegevens van dit account verwijderen? Andere opgeslagen accounts, cachegegevens en gedownloade bestanden blijven behouden."
+    },
+    {
+      "name": "logout",
+      "value": "Afmelden"
+    },
+    {
+      "name": "version",
+      "value": "CineIsle · 0.2.0"
+    },
+    {
+      "name": "refresh",
+      "value": "Vernieuwen"
+    },
+    {
+      "name": "search_hint",
+      "value": "Zoek films, series of afleveringen"
+    },
+    {
+      "name": "back",
+      "value": "Terug"
+    },
+    {
+      "name": "search_results",
+      "value": "Zoekresultaten"
+    },
+    {
+      "name": "continue_watching",
+      "value": "Verder kijken"
+    },
+    {
+      "name": "recommend_hint",
+      "value": "Herontdek iets waarvan je hebt genoten"
+    },
+    {
+      "name": "latest",
+      "value": "Onlangs toegevoegd"
+    },
+    {
+      "name": "no_items",
+      "value": "Nog geen media"
+    },
+    {
+      "name": "load_more",
+      "value": "Meer laden"
+    },
+    {
+      "name": "tab_recommend",
+      "value": "Ontdek"
+    },
+    {
+      "name": "tab_home",
+      "value": "Start"
+    },
+    {
+      "name": "tab_library",
+      "value": "Bibliotheek"
+    },
+    {
+      "name": "tab_actors",
+      "value": "Acteurs"
+    },
+    {
+      "name": "tab_more",
+      "value": "Meer"
+    },
+    {
+      "name": "download_wifi",
+      "value": "Downloaden via Wi-Fi"
+    },
+    {
+      "name": "download_confirm",
+      "value": "De oorspronkelijke video downloaden? Dit kan veel opslagruimte gebruiken. Alleen netwerken zonder datalimiet worden gebruikt."
+    },
+    {
+      "name": "download",
+      "value": "Downloaden"
+    },
+    {
+      "name": "unfavorite",
+      "value": "Uit favorieten verwijderen"
+    },
+    {
+      "name": "favorite",
+      "value": "Aan favorieten toevoegen"
+    },
+    {
+      "name": "mark_unplayed",
+      "value": "Als niet bekeken markeren"
+    },
+    {
+      "name": "mark_played",
+      "value": "Als bekeken markeren"
+    },
+    {
+      "name": "cast",
+      "value": "Cast en crew"
+    },
+    {
+      "name": "progress_not_saved",
+      "value": "De afspeelvoortgang is niet op de server opgeslagen. Controleer je verbinding."
+    },
+    {
+      "name": "play_error",
+      "value": "Afspelen mislukt. Controleer je verbinding en de codec-ondersteuning van het apparaat. Deze versie ondersteunt alleen direct afspelen."
+    },
+    {
+      "name": "offline_playback",
+      "value": "Een lokale download wordt afgespeeld"
+    },
+    {
+      "name": "direct_play_hint",
+      "value": "Direct afspelen · Codec-ondersteuning hangt af van je apparaat"
+    },
+    {
+      "name": "invalid_server",
+      "value": "Voer een volledig http://- of https://-serveradres in, zonder wachtwoord, queryreeks of fragment"
+    },
+    {
+      "name": "invalid_account",
+      "value": "De server heeft een ongeldig account-ID teruggestuurd"
+    },
+    {
+      "name": "invalid_item",
+      "value": "Ongeldig media-ID"
+    },
+    {
+      "name": "session_read_failed",
+      "value": "Beveiligde aanmeldgegevens konden niet worden gelezen. Ontgrendel je apparaat en probeer het opnieuw."
+    },
+    {
+      "name": "session_clear_failed",
+      "value": "Beveiligde aanmeldgegevens konden niet worden gewist"
+    },
+    {
+      "name": "login_expired",
+      "value": "Je sessie is verlopen of je gebruikersnaam of wachtwoord is onjuist. Meld je opnieuw aan."
+    },
+    {
+      "name": "permission_denied",
+      "value": "Dit account heeft geen toestemming voor deze actie"
+    },
+    {
+      "name": "http_failed",
+      "value": "Serververzoek mislukt (HTTP %d)"
+    },
+    {
+      "name": "html_response",
+      "value": "Het serveradres gaf een webpagina terug. Controleer het Jellyfin-adres en het pad van de reverse proxy."
+    },
+    {
+      "name": "login_response_invalid",
+      "value": "De server heeft een onvolledig aanmeldantwoord teruggestuurd"
+    },
+    {
+      "name": "tasks_active",
+      "value": "Wacht tot synchronisatie of downloads klaar zijn, of annuleer eerst de downloads"
+    },
+    {
+      "name": "login_required",
+      "value": "Meld je eerst aan bij een server"
+    },
+    {
+      "name": "sync_active",
+      "value": "De bibliotheek wordt al gesynchroniseerd"
+    },
+    {
+      "name": "sync_progress",
+      "value": "%d / %d items gesynchroniseerd"
+    },
+    {
+      "name": "sync_complete",
+      "value": "Gesynchroniseerd: %d items, %d acteurs"
+    },
+    {
+      "name": "no_media_source",
+      "value": "De server heeft geen afspeelbare mediabron teruggestuurd"
+    },
+    {
+      "name": "download_exists",
+      "value": "Er bestaat al een download. Verwijder de oude registratie voordat je het opnieuw probeert."
+    },
+    {
+      "name": "no_download_source",
+      "value": "Geen downloadbare mediabron"
+    },
+    {
+      "name": "cancel_download_failed",
+      "value": "De download kon niet worden geannuleerd. Probeer het later opnieuw."
+    },
+    {
+      "name": "cached_media",
+      "value": "Offlinemedia (synchroniseer opnieuw om bibliotheekmappen te herstellen)"
+    },
+    {
+      "name": "cache_library_unavailable",
+      "value": "Deze oudere cache bevat geen bibliotheekindeling. Ga terug naar alle offlinemedia en synchroniseer zodra je online bent."
+    },
+    {
+      "name": "cache_recovered",
+      "value": "De lokale cache is opnieuw opgebouwd. Beschadigde registraties en bestaande video's zijn behouden. Synchroniseer de bibliotheek opnieuw."
+    },
+    {
+      "name": "cache_recovery_failed",
+      "value": "De beschadigde cache kon niet worden behouden. Controleer vrije opslagruimte en bestandsrechten en probeer het opnieuw."
+    },
+    {
+      "name": "sync_incomplete",
+      "value": "De bibliotheek is tijdens de synchronisatie gewijzigd of niet alle pagina's zijn geladen. De vorige cache is behouden. Synchroniseer opnieuw."
+    },
+    {
+      "name": "sync_library_progress",
+      "value": "%s: %d / %d items gesynchroniseerd"
+    },
+    {
+      "name": "pause",
+      "value": "Pauzeren"
+    },
+    {
+      "name": "playback_options",
+      "value": "Afspeelopties"
+    },
+    {
+      "name": "next_episode",
+      "value": "Volgende aflevering"
+    },
+    {
+      "name": "media_source",
+      "value": "Mediabron"
+    },
+    {
+      "name": "audio_track",
+      "value": "Audiospoor"
+    },
+    {
+      "name": "audio_off",
+      "value": "Audio uit"
+    },
+    {
+      "name": "subtitle_track",
+      "value": "Ondertiteling"
+    },
+    {
+      "name": "subtitles_off",
+      "value": "Ondertiteling uit"
+    },
+    {
+      "name": "no_audio_tracks",
+      "value": "Het apparaat heeft geen selecteerbare audiosporen herkend"
+    },
+    {
+      "name": "auto_next",
+      "value": "Volgende aflevering automatisch afspelen"
+    },
+    {
+      "name": "playback_loading",
+      "value": "Afspeelopties laden…"
+    },
+    {
+      "name": "audio_track_number",
+      "value": "Audiospoor %d"
+    },
+    {
+      "name": "subtitle_track_number",
+      "value": "Ondertitelspoor %d"
+    },
+    {
+      "name": "server_subtitle",
+      "value": "Tekstondertiteling van server · %s"
+    },
+    {
+      "name": "subtitle_format_hint",
+      "value": "ASS/SSA-ondertiteling behoudt opmaak en animatie; SRT ondersteunt vet, cursief, onderstrepen, doorhalen, superscript, subscript, tekst- en achtergrondkleuren in span-opmaak, lettertypefamilies, relatieve groottes en uitlijning op negen posities. Downloads kunnen ingebedde en externe tekstsporen cachen; bestaande caches kunnen online worden bijgewerkt. MPV kan ondersteunde ingebedde beeldondertiteling weergeven en lettertypen uit videobijlagen gebruiken; systeemweergave hangt af van de apparaatmogelijkheden. Offline zijn gecachte ondertiteling en door het apparaat herkende sporen beschikbaar. Alineatags p/div behouden alineaovergangen; cite/dfn zijn cursief en tt heeft een vaste tekenbreedte."
+    },
+    {
+      "name": "track_switch_failed",
+      "value": "Het audiospoor kon niet worden gewijzigd. Controleer de audiocodec-ondersteuning van het apparaat."
+    },
+    {
+      "name": "subtitle_failed",
+      "value": "Ondertiteling kon niet worden geladen of gewijzigd. Controleer verbinding en formaat, probeer opnieuw of schakel ondertiteling uit."
+    },
+    {
+      "name": "source_switch_failed",
+      "value": "De mediabron kon niet worden gewijzigd. Controleer je verbinding en probeer het opnieuw."
+    },
+    {
+      "name": "next_episode_failed",
+      "value": "De volgende aflevering kon niet worden geladen. Controleer je verbinding of downloads en tik op Volgende aflevering om opnieuw te proberen."
+    },
+    {
+      "name": "queue_finished",
+      "value": "Je hebt het einde van de afspeelbare wachtrij bereikt"
+    },
+    {
+      "name": "episode_order_unknown",
+      "value": "De afleveringvolgorde is onvolledig. Automatisch afspelen is niet beschikbaar."
+    },
+    {
+      "name": "episode_queue_failed",
+      "value": "De afleveringenlijst is onvolledig. Probeer het opnieuw."
+    },
+    {
+      "name": "next_not_downloaded",
+      "value": "Het lokale mediabestand is niet beschikbaar. Controleer je downloads en probeer het opnieuw."
+    },
+    {
+      "name": "speed_failed",
+      "value": "Het apparaat kon deze afspeelsnelheid niet toepassen"
+    },
+    {
+      "name": "player_release_failed",
+      "value": "Spelerbronnen konden niet worden vrijgegeven. Verlaat de speler en probeer het opnieuw."
+    },
+    {
+      "name": "pip_enter",
+      "value": "Beeld-in-beeld"
+    },
+    {
+      "name": "pip_exit",
+      "value": "Beeld-in-beeld sluiten"
+    },
+    {
+      "name": "pip_unavailable",
+      "value": "Beeld-in-beeld wordt niet ondersteund op dit apparaat"
+    },
+    {
+      "name": "pip_failed",
+      "value": "De beeld-in-beeldactie is mislukt. Probeer het opnieuw."
+    },
+    {
+      "name": "background_playback",
+      "value": "Afspelen op de achtergrond"
+    },
+    {
+      "name": "background_playback_hint",
+      "value": "Luister op de achtergrond en gebruik de bediening op het vergrendelscherm. Beeld-in-beeld sluiten terwijl de app op de achtergrond staat, of de speler verlaten, stopt het afspelen."
+    },
+    {
+      "name": "background_unavailable",
+      "value": "Toestemming voor afspelen op de achtergrond was niet beschikbaar. Het afspelen blijft op de voorgrond."
+    },
+    {
+      "name": "background_stop_failed",
+      "value": "De achtergrondafspeeltaak kon niet worden beëindigd. Sluit de app en probeer het opnieuw."
+    },
+    {
+      "name": "session_unavailable",
+      "value": "De systeemmediasessie is niet beschikbaar. Bediening via vergrendelscherm, achtergrond en beeld-in-beeld is niet beschikbaar."
+    },
+    {
+      "name": "session_update_failed",
+      "value": "De systeemafspeelstatus kon niet worden bijgewerkt. Probeer het opnieuw."
+    },
+    {
+      "name": "system_playback_cleanup_failed",
+      "value": "Systeemafspeelbronnen konden niet worden vrijgegeven. Sluit de app en probeer het opnieuw."
+    },
+    {
+      "name": "pip_subtitle_failed",
+      "value": "Beeld-in-beeldondertiteling kon niet worden bijgewerkt. Sluit beeld-in-beeld en probeer het opnieuw."
+    },
+    {
+      "name": "playback_language_preferences",
+      "value": "Audio- en ondertiteltalen"
+    },
+    {
+      "name": "preferred_audio_language",
+      "value": "Voorkeurstaal voor audio"
+    },
+    {
+      "name": "preferred_subtitle_language",
+      "value": "Voorkeurstaal voor ondertiteling"
+    },
+    {
+      "name": "playback_language_placeholder",
+      "value": "Leeg voor standaardinstellingen; bijv. zh, en, ja, zh-Hant"
+    },
+    {
+      "name": "preferred_subtitles_off",
+      "value": "Ondertiteling standaard uitlaten"
+    },
+    {
+      "name": "save_playback_preferences",
+      "value": "Opslaan en toepassen"
+    },
+    {
+      "name": "reset_playback_preferences",
+      "value": "Taalvoorkeuren herstellen"
+    },
+    {
+      "name": "playback_preferences_hint",
+      "value": "Deze appbrede instellingen blijven behouden na afmelden en opnieuw starten. Gebruik taalcodes van twee of drie letters, eventueel met een schrift- of regiocode. Zonder overeenkomst blijft het standaardspoor actief. Een handmatige keuze geldt voor de huidige afspeelsessie; bij een andere bron of aflevering worden voorkeuren opnieuw toegepast. Herstellen wijzigt het huidige handmatig gekozen spoor niet."
+    },
+    {
+      "name": "playback_preferences_saved",
+      "value": "Taalvoorkeuren opgeslagen en waar mogelijk toegepast op het huidige afspelen"
+    },
+    {
+      "name": "playback_language_invalid",
+      "value": "Voer een geldige taalcode in, zoals zh, eng of zh-Hant; laat leeg voor de standaardinstellingen"
+    },
+    {
+      "name": "playback_preferences_invalid",
+      "value": "Opgeslagen taalvoorkeuren zijn ongeldig. Standaardinstellingen worden gebruikt; sla de instellingen opnieuw op."
+    },
+    {
+      "name": "playback_preferences_load_failed",
+      "value": "Taalvoorkeuren konden niet worden gelezen. Standaardinstellingen worden gebruikt; opslaan probeert het opnieuw."
+    },
+    {
+      "name": "playback_preferences_save_failed",
+      "value": "Taalvoorkeuren konden niet worden opgeslagen. De vorige instellingen blijven actief. Probeer het opnieuw."
+    },
+    {
+      "name": "playback_preferences_restore_failed",
+      "value": "Opslaan en herstellen van taalvoorkeuren zijn mislukt. De schrijfactie is niet bevestigd; sla de instellingen opnieuw op."
+    },
+    {
+      "name": "api_response_invalid",
+      "value": "Jellyfin heeft onvolledige of ongeldige gegevens teruggestuurd"
+    },
+    {
+      "name": "api_parameter_invalid",
+      "value": "Ongeldige verzoekparameters. Probeer het opnieuw."
+    },
+    {
+      "name": "api_numeric_range",
+      "value": "Mediagegevens overschrijden het bereik van gehele getallen dat deze client ondersteunt"
+    },
+    {
+      "name": "api_session_invalid",
+      "value": "Ongeldige sessie. Meld je opnieuw aan."
+    },
+    {
+      "name": "next_up",
+      "value": "Hierna"
+    },
+    {
+      "name": "latest_library",
+      "value": "Onlangs toegevoegd · %s"
+    },
+    {
+      "name": "view_all",
+      "value": "Alles bekijken"
+    },
+    {
+      "name": "media_movie",
+      "value": "Film"
+    },
+    {
+      "name": "media_series",
+      "value": "Serie"
+    },
+    {
+      "name": "media_episode",
+      "value": "Aflevering"
+    },
+    {
+      "name": "media_season",
+      "value": "Seizoen"
+    },
+    {
+      "name": "media_video",
+      "value": "Video"
+    },
+    {
+      "name": "episode_label",
+      "value": "Seizoen %d · Aflevering %d · %s"
+    },
+    {
+      "name": "episode_range_label",
+      "value": "Seizoen %d · Aflevering %d-%d · %s"
+    },
+    {
+      "name": "poster_unavailable",
+      "value": "Geen poster beschikbaar"
+    },
+    {
+      "name": "watched_indicator",
+      "value": "Bekeken"
+    },
+    {
+      "name": "unplayed_episode_count",
+      "value": "Niet-bekeken afleveringen: %d"
+    },
+    {
+      "name": "present_year",
+      "value": "Heden"
+    },
+    {
+      "name": "channel_count",
+      "value": "%d kanalen"
+    },
+    {
+      "name": "subtitle_chip",
+      "value": "CC"
+    },
+    {
+      "name": "detail_size",
+      "value": "Bestandsgrootte"
+    },
+    {
+      "name": "detail_video",
+      "value": "Video"
+    },
+    {
+      "name": "detail_audio",
+      "value": "Audio"
+    },
+    {
+      "name": "detail_subtitles",
+      "value": "Ondertiteling"
+    },
+    {
+      "name": "detail_genres",
+      "value": "Genres"
+    },
+    {
+      "name": "detail_directors",
+      "value": "Regisseurs"
+    },
+    {
+      "name": "detail_writers",
+      "value": "Schrijvers"
+    },
+    {
+      "name": "bit_depth",
+      "value": "%d-bits"
+    },
+    {
+      "name": "runtime_minutes",
+      "value": "%d min"
+    },
+    {
+      "name": "community_score",
+      "value": "Beoordeling %s"
+    },
+    {
+      "name": "play_not_allowed",
+      "value": "Dit account mag dit item niet afspelen"
+    },
+    {
+      "name": "download_not_allowed",
+      "value": "Dit account mag dit item niet downloaden"
+    },
+    {
+      "name": "delete_not_allowed",
+      "value": "Dit account mag dit item niet verwijderen"
+    },
+    {
+      "name": "media_deleted_cache_failed",
+      "value": "Het serveritem is verwijderd, maar de lokale cache kon niet worden opgeslagen. Ga terug en synchroniseer opnieuw. Gedownloade video's zijn behouden."
+    },
+    {
+      "name": "no_playable_episode",
+      "value": "Geen afspeelbare aflevering beschikbaar"
+    },
+    {
+      "name": "continue_play",
+      "value": "Verder afspelen"
+    },
+    {
+      "name": "start_over",
+      "value": "Vanaf het begin afspelen"
+    },
+    {
+      "name": "play_next_episode",
+      "value": "Volgende aflevering afspelen"
+    },
+    {
+      "name": "media_versions",
+      "value": "Mediaversies voor afspelen en downloaden"
+    },
+    {
+      "name": "source_number",
+      "value": "Versie %d"
+    },
+    {
+      "name": "server_delete",
+      "value": "Van server verwijderen"
+    },
+    {
+      "name": "server_delete_confirm",
+      "value": "Deze film en de bijbehorende mediabestanden definitief uit Jellyfin verwijderen? Dit geldt voor alle gebruikers. Lokale gedownloade bestanden blijven behouden."
+    },
+    {
+      "name": "trailer",
+      "value": "Trailer"
+    },
+    {
+      "name": "trailer_failed",
+      "value": "De trailer kon niet worden geopend. Controleer de link of installeer een app die deze ondersteunt."
+    },
+    {
+      "name": "seasons",
+      "value": "Seizoenen"
+    },
+    {
+      "name": "episodes",
+      "value": "Afleveringen"
+    },
+    {
+      "name": "actor_search",
+      "value": "Zoek op acteursnaam"
+    },
+    {
+      "name": "actor_order_play",
+      "value": "Aantal afspeelbeurten"
+    },
+    {
+      "name": "actor_order_watched",
+      "value": "Bekeken titels"
+    },
+    {
+      "name": "actor_order_unplayed",
+      "value": "Niet bekeken titels"
+    },
+    {
+      "name": "actor_order_works",
+      "value": "Aantal titels"
+    },
+    {
+      "name": "actor_order_recent",
+      "value": "Onlangs bekeken"
+    },
+    {
+      "name": "actor_order_name",
+      "value": "Naam"
+    },
+    {
+      "name": "actor_order_recommended",
+      "value": "Aanbevolen acteurs"
+    },
+    {
+      "name": "followed_only",
+      "value": "Alleen gevolgd"
+    },
+    {
+      "name": "show_actor_tags",
+      "value": "Stijltags tonen"
+    },
+    {
+      "name": "clear_filters",
+      "value": "Filters wissen"
+    },
+    {
+      "name": "actor_counts",
+      "value": "%d titels · %d bekeken · %d niet bekeken"
+    },
+    {
+      "name": "actor_new_count",
+      "value": "Gevolgd · %d nieuwe titels"
+    },
+    {
+      "name": "no_filter_matches",
+      "value": "Geen acteurs voldoen aan deze filters"
+    },
+    {
+      "name": "home_section_failed",
+      "value": "Deze sectie kon niet worden geladen"
+    },
+    {
+      "name": "retry",
+      "value": "Opnieuw proberen"
+    },
+    {
+      "name": "settings",
+      "value": "Instellingen"
+    },
+    {
+      "name": "cancel_sync",
+      "value": "Synchronisatie annuleren"
+    },
+    {
+      "name": "sync_cancelled",
+      "value": "Synchronisatie geannuleerd. De vorige bibliotheek en downloads zijn behouden."
+    },
+    {
+      "name": "pending_changes",
+      "value": "Wachtende wijzigingen: %d"
+    },
+    {
+      "name": "flush_changes",
+      "value": "Offlinewijzigingen uploaden"
+    },
+    {
+      "name": "network_failed",
+      "value": "Netwerkverbinding mislukt. Probeer het later opnieuw."
+    },
+    {
+      "name": "discover",
+      "value": "Nieuwe titels ontdekken"
+    },
+    {
+      "name": "rewatch",
+      "value": "Nog eens het kijken waard"
+    },
+    {
+      "name": "discovery_hint",
+      "value": "Suggesties op basis van gevolgde acteurs en favoriete genres; houd ingedrukt om te zien waarom"
+    },
+    {
+      "name": "discovery_reason",
+      "value": "Waarom dit wordt aanbevolen"
+    },
+    {
+      "name": "discovery_recent",
+      "value": "Onlangs toegevoegde, niet bekeken titels"
+    },
+    {
+      "name": "ok",
+      "value": "OK"
+    },
+    {
+      "name": "all",
+      "value": "Alles"
+    },
+    {
+      "name": "all_genres",
+      "value": "Alle genres"
+    },
+    {
+      "name": "favorite_search",
+      "value": "Zoek op naam, oorspronkelijke titel of serie"
+    },
+    {
+      "name": "unwatched_only",
+      "value": "Alleen niet bekeken"
+    },
+    {
+      "name": "name_ascending",
+      "value": "Naam oplopend"
+    },
+    {
+      "name": "name_descending",
+      "value": "Naam aflopend"
+    },
+    {
+      "name": "continue_first",
+      "value": "Eerst verder kijken"
+    },
+    {
+      "name": "favorites_loaded",
+      "value": "Geladen: %d / %d resultaten"
+    },
+    {
+      "name": "favorites_count",
+      "value": "%d resultaten / %d totaal"
+    },
+    {
+      "name": "select_items",
+      "value": "Items selecteren"
+    },
+    {
+      "name": "select_all",
+      "value": "Alles selecteren"
+    },
+    {
+      "name": "batch_unfavorite",
+      "value": "Geselecteerde favorieten verwijderen"
+    },
+    {
+      "name": "batch_unfavorite_confirm",
+      "value": "Deze %d items uit favorieten verwijderen?"
+    },
+    {
+      "name": "confirm",
+      "value": "Bevestigen"
+    },
+    {
+      "name": "batch_result",
+      "value": "Lokaal verwerkt: %d; mislukt: %d"
+    },
+    {
+      "name": "undo",
+      "value": "Ongedaan maken"
+    },
+    {
+      "name": "no_matches",
+      "value": "Geen favorieten voldoen aan deze filters"
+    },
+    {
+      "name": "no_favorites",
+      "value": "Nog geen favorieten"
+    },
+    {
+      "name": "download_active",
+      "value": "Bezig"
+    },
+    {
+      "name": "download_completed",
+      "value": "Voltooid"
+    },
+    {
+      "name": "download_failed",
+      "value": "Aandacht nodig"
+    },
+    {
+      "name": "stop_download",
+      "value": "Download stoppen"
+    },
+    {
+      "name": "download_failure_reason",
+      "value": "Systeemdownload mislukt (%d). Je kunt het opnieuw proberen."
+    },
+    {
+      "name": "download_preferences",
+      "value": "Downloadvoorkeuren"
+    },
+    {
+      "name": "remember_source",
+      "value": "Laatste downloadversie opnieuw gebruiken"
+    },
+    {
+      "name": "source_default",
+      "value": "Geen eerdere downloadkeuze"
+    },
+    {
+      "name": "clear_source_preference",
+      "value": "Laatste versiekeuze wissen"
+    },
+    {
+      "name": "download_location_hint",
+      "value": "Opgeslagen in de privémap van dit account in de app. Bij het verwijderen van de app worden deze bestanden gewist."
+    },
+    {
+      "name": "follow",
+      "value": "Volgen"
+    },
+    {
+      "name": "unfollow",
+      "value": "Niet meer volgen"
+    },
+    {
+      "name": "biography_loading",
+      "value": "Biografie laden; je kunt de titels al bekijken"
+    },
+    {
+      "name": "all_tags",
+      "value": "Alle stijlen"
+    },
+    {
+      "name": "tag_evidence",
+      "value": "Deze %d titels onderbouwen deze tag"
+    },
+    {
+      "name": "actor_tag_boundary",
+      "value": "Tags vatten genres en thema's in je bibliotheek samen. Acteursrollen komen uit de servermetadata."
+    },
+    {
+      "name": "credit_role",
+      "value": "Als: %s"
+    },
+    {
+      "name": "theme_investigation",
+      "value": "Onderzoek"
+    },
+    {
+      "name": "theme_revenge",
+      "value": "Wraak"
+    },
+    {
+      "name": "theme_time_travel",
+      "value": "Tijdreizen"
+    },
+    {
+      "name": "theme_growth",
+      "value": "Volwassen worden"
+    },
+    {
+      "name": "change_queued",
+      "value": "Wijzigingen zijn lokaal opgeslagen en wachten op uploaden. Upload ze handmatig via het hoofdmenu."
+    },
+    {
+      "name": "batch_download",
+      "value": "Dit seizoen downloaden"
+    },
+    {
+      "name": "batch_download_confirm",
+      "value": "De geselecteerde %d afleveringen via Wi-Fi downloaden? Bestaande taken worden overgeslagen."
+    },
+    {
+      "name": "app_lock",
+      "value": "Appvergrendeling"
+    },
+    {
+      "name": "lock_unlock",
+      "value": "CineIsle ontgrendelen"
+    },
+    {
+      "name": "lock_pin",
+      "value": "Voer je pincode in"
+    },
+    {
+      "name": "lock_pin_wrong",
+      "value": "Onjuiste pincode of te veel pogingen. Probeer het later opnieuw."
+    },
+    {
+      "name": "lock_pin_format",
+      "value": "De pincode moet 6–12 cijfers bevatten"
+    },
+    {
+      "name": "lock_storage_failed",
+      "value": "Beveiligde opslag is niet beschikbaar. De app blijft vergrendeld; herstel de beveiligde systeemopslag en start de app opnieuw."
+    },
+    {
+      "name": "lock_pin_mismatch",
+      "value": "De pincodes komen niet overeen"
+    },
+    {
+      "name": "lock_policy",
+      "value": "Stel een pincode van 6–12 cijfers in. De app wordt vergrendeld na een koude start of na meer dan 15 minuten op de achtergrond. Vergrendelen pauzeert het afspelen en verbergt de inhoud."
+    },
+    {
+      "name": "lock_current_pin",
+      "value": "Huidige pincode"
+    },
+    {
+      "name": "lock_new_pin",
+      "value": "Nieuwe pincode (6–12 cijfers)"
+    },
+    {
+      "name": "lock_confirm_pin",
+      "value": "Nieuwe pincode bevestigen"
+    },
+    {
+      "name": "lock_save",
+      "value": "Pincode opslaan"
+    },
+    {
+      "name": "lock_now",
+      "value": "Nu vergrendelen"
+    },
+    {
+      "name": "lock_disable",
+      "value": "Appvergrendeling uitschakelen"
+    },
+    {
+      "name": "offline_mode",
+      "value": "Offlinemodus (alleen cache en downloads van dit account)"
+    },
+    {
+      "name": "offline_mode_enabled",
+      "value": "Schakel de offlinemodus uit voordat je synchroniseert"
+    },
+    {
+      "name": "download_create_failed",
+      "value": "Er kon geen systeemdownloadtaak worden gemaakt. Je kunt het opnieuw proberen."
+    },
+    {
+      "name": "controls_lock",
+      "value": "Bediening vergrendelen"
+    },
+    {
+      "name": "controls_unlock",
+      "value": "Bediening ontgrendelen"
+    },
+    {
+      "name": "download_queued",
+      "value": "Wachten op downloaden (maximaal vier taken tegelijk)"
+    },
+    {
+      "name": "accounts_servers",
+      "value": "Accounts en servers"
+    },
+    {
+      "name": "saved_accounts",
+      "value": "Opgeslagen accounts"
+    },
+    {
+      "name": "saved_servers",
+      "value": "Opgeslagen servers"
+    },
+    {
+      "name": "add_account_server",
+      "value": "Account of server toevoegen"
+    },
+    {
+      "name": "no_saved_accounts",
+      "value": "Nog geen opgeslagen accounts"
+    },
+    {
+      "name": "active_account",
+      "value": "Huidig account"
+    },
+    {
+      "name": "switch_account",
+      "value": "Wisselen"
+    },
+    {
+      "name": "remove_saved_account",
+      "value": "Account verwijderen"
+    },
+    {
+      "name": "remove_account_confirm",
+      "value": "Alleen de lokaal opgeslagen aanmeldgegevens verwijderen? De cache, offlinewijzigingen en downloads van dit account blijven behouden. Serverinhoud wordt niet verwijderd."
+    },
+    {
+      "name": "remove_saved_server",
+      "value": "Server verwijderen"
+    },
+    {
+      "name": "remove_server_confirm",
+      "value": "Deze server en alle lokaal opgeslagen aanmeldgegevens ervan verwijderen? Cachegegevens en downloads blijven behouden. Serverinhoud wordt niet verwijderd."
+    },
+    {
+      "name": "save_server_only",
+      "value": "Alleen server opslaan"
+    },
+    {
+      "name": "server_display_name",
+      "value": "Weergavenaam van server"
+    },
+    {
+      "name": "server_addresses",
+      "value": "Servernaam en adressen"
+    },
+    {
+      "name": "manage_addresses",
+      "value": "Adressen beheren"
+    },
+    {
+      "name": "addresses_hint",
+      "value": "Eén volledig adres per regel, maximaal 8. Behoud paden zoals /jellyfin. Bij verbindingsproblemen worden adressen als dezelfde server geverifieerd voordat ze op volgorde worden geprobeerd."
+    },
+    {
+      "name": "quick_connect_login",
+      "value": "Aanmelden met Quick Connect"
+    },
+    {
+      "name": "quick_connect_instructions",
+      "value": "Open Instellingen → Quick Connect in een aangemelde Jellyfin-client en voer deze code in om toestemming te geven. Er wordt elke 5 seconden gecontroleerd; vraag na 5 minuten een nieuwe code aan."
+    },
+    {
+      "name": "quick_connect_check",
+      "value": "Toestemming gegeven · Aanmelding controleren"
+    },
+    {
+      "name": "quick_connect_disabled",
+      "value": "Quick Connect is niet ingeschakeld op deze server. Meld je aan met gebruikersnaam en wachtwoord."
+    },
+    {
+      "name": "quick_connect_expired",
+      "value": "De Quick Connect-code is verlopen. Vraag een nieuwe code aan."
+    },
+    {
+      "name": "quick_connect_cancelled",
+      "value": "Quick Connect geannuleerd"
+    },
+    {
+      "name": "account_switching",
+      "value": "Er wordt van account gewisseld. Even geduld."
+    },
+    {
+      "name": "account_not_found",
+      "value": "Dit account is verwijderd. Meld je opnieuw aan."
+    },
+    {
+      "name": "server_identity_mismatch",
+      "value": "Dit adres hoort bij een andere server. Er is geen accounttoken verstuurd."
+    },
+    {
+      "name": "server_address_conflict",
+      "value": "Dit adres hoort al bij een andere opgeslagen server"
+    },
+    {
+      "name": "server_unavailable",
+      "value": "Geen van de opgeslagen adressen is bereikbaar. Controleer je verbinding of beheer de serveradressen."
+    },
+    {
+      "name": "account_store_full",
+      "value": "De accountopslag is vol. Verwijder eerst ongebruikte accounts."
+    },
+    {
+      "name": "session_save_failed",
+      "value": "Aanmeldgegevens konden niet worden opgeslagen. Het vorige account is behouden."
+    },
+    {
+      "name": "save",
+      "value": "Opslaan"
+    },
+    {
+      "name": "login_cancelled",
+      "value": "Aanmelding geannuleerd. Maak opnieuw verbinding om het weer te proberen."
+    },
+    {
+      "name": "account_unnamed",
+      "value": "Naamloos account"
+    },
+    {
+      "name": "reset_saved_accounts",
+      "value": "Accountopslag herstellen"
+    },
+    {
+      "name": "reset_accounts_confirm",
+      "value": "Alle opgeslagen servers en aanmeldgegevens van dit apparaat verwijderen? Dit kan beschadigde accountopslag herstellen. Cachegegevens, offlinewijzigingen, downloads en je pincode blijven behouden. Serverinhoud wordt niet verwijderd."
+    },
+    {
+      "name": "menu_collection",
+      "value": "Mijn bibliotheek"
+    },
+    {
+      "name": "menu_preferences",
+      "value": "Accounts en voorkeuren"
+    },
+    {
+      "name": "menu_data",
+      "value": "Gegevens en synchronisatie"
+    },
+    {
+      "name": "server_address_label",
+      "value": "Serveradres"
+    },
+    {
+      "name": "credentials_group",
+      "value": "Lokale aanmeldgegevens"
+    },
+    {
+      "name": "credentials_hint",
+      "value": "Beheer alleen lokaal opgeslagen aanmeldgegevens. Cachegegevens en gedownloade bestanden blijven behouden."
+    },
+    {
+      "name": "offline_group",
+      "value": "Bladeren en offlinegebruik"
+    },
+    {
+      "name": "favorite_filters",
+      "value": "Favorietenfilters"
+    },
+    {
+      "name": "download_status",
+      "value": "Downloadstatus"
+    },
+    {
+      "name": "selected_count",
+      "value": "%d items geselecteerd"
+    },
+    {
+      "name": "player_seek",
+      "value": "Afspeelpositie"
+    },
+    {
+      "name": "player_locked_hint",
+      "value": "De bediening is vergrendeld. Tik op de knop rechtsboven om te ontgrendelen."
+    },
+    {
+      "name": "player_system_group",
+      "value": "Systeemweergave"
+    },
+    {
+      "name": "player_media_group",
+      "value": "Media en ondertiteling"
+    },
+    {
+      "name": "player_queue_group",
+      "value": "Snelheid en wachtrij"
+    },
+    {
+      "name": "player_no_selection",
+      "value": "Niets geselecteerd"
+    },
+    {
+      "name": "recommend_group",
+      "value": "Verhalen ontdekken"
+    },
+    {
+      "name": "actor_filters",
+      "value": "Acteursfilters"
+    },
+    {
+      "name": "actor_sort",
+      "value": "Sorteren op"
+    },
+    {
+      "name": "actor_profile",
+      "value": "Profiel en volgen"
+    },
+    {
+      "name": "actor_credits",
+      "value": "Titels en tags"
+    },
+    {
+      "name": "actor_tags",
+      "value": "Titeltags"
+    },
+    {
+      "name": "media_detail",
+      "value": "Mediadetails"
+    },
+    {
+      "name": "detail_actions",
+      "value": "Afspelen en beheren"
+    },
+    {
+      "name": "detail_story",
+      "value": "Verhaal en informatie"
+    },
+    {
+      "name": "detail_technical",
+      "value": "Versies en specificaties"
+    },
+    {
+      "name": "login_credentials",
+      "value": "Verbind je bibliotheek"
+    },
+    {
+      "name": "login_connections",
+      "value": "Meer verbindingsopties"
+    },
+    {
+      "name": "search_group",
+      "value": "Bibliotheek doorzoeken"
+    },
+    {
+      "name": "search_action",
+      "value": "Zoeken"
+    },
+    {
+      "name": "close_search",
+      "value": "Zoeken sluiten"
+    },
+    {
+      "name": "search_history",
+      "value": "Recente zoekopdrachten"
+    },
+    {
+      "name": "quick_connect_start_hint",
+      "value": "Voer een serveradres in om een koppelcode aan te vragen en geef toestemming in een aangemelde Jellyfin-client."
+    },
+    {
+      "name": "quick_connect_title",
+      "value": "Aanmelden via koppelen"
+    },
+    {
+      "name": "loading",
+      "value": "Laden…"
+    },
+    {
+      "name": "favorite_type",
+      "value": "Mediatype"
+    },
+    {
+      "name": "favorite_genre",
+      "value": "Genre"
+    },
+    {
+      "name": "favorite_order",
+      "value": "Sortering"
+    },
+    {
+      "name": "no_saved_servers",
+      "value": "Nog geen opgeslagen servers"
+    },
+    {
+      "name": "no_seasons",
+      "value": "Nog geen seizoenen"
+    },
+    {
+      "name": "no_episodes",
+      "value": "Nog geen afleveringen"
+    },
+    {
+      "name": "library_sort",
+      "value": "Sorteren op"
+    },
+    {
+      "name": "library_order",
+      "value": "Sorteervolgorde"
+    },
+    {
+      "name": "sort_name",
+      "value": "Naam"
+    },
+    {
+      "name": "sort_rating",
+      "value": "Gebruikersbeoordeling"
+    },
+    {
+      "name": "sort_critic",
+      "value": "Recensentenbeoordeling"
+    },
+    {
+      "name": "sort_added",
+      "value": "Datum toegevoegd"
+    },
+    {
+      "name": "sort_played",
+      "value": "Datum afgespeeld"
+    },
+    {
+      "name": "sort_premiere",
+      "value": "Verschijningsdatum"
+    },
+    {
+      "name": "sort_ascending",
+      "value": "Oplopend"
+    },
+    {
+      "name": "sort_descending",
+      "value": "Aflopend"
+    },
+    {
+      "name": "offline_subtitle",
+      "value": "Offlineondertiteling · %s"
+    },
+    {
+      "name": "offline_subtitle_failed",
+      "value": "Tekstondertiteling kon niet worden gecachet. Maak verbinding en probeer het opnieuw."
+    },
+    {
+      "name": "offline_subtitles_pending",
+      "value": "Video gedownload; tekstondertiteling wordt nog gecachet"
+    },
+    {
+      "name": "offline_subtitles_incomplete",
+      "value": "Tekstondertiteling ontbreekt of is deels mislukt. De video kan nog worden afgespeeld."
+    },
+    {
+      "name": "retry_subtitles",
+      "value": "Tekstondertiteling cachen of opnieuw proberen"
+    },
+    {
+      "name": "auto_next_server",
+      "value": "Automatisch afspelen volgt de serverinstelling van het account"
+    },
+    {
+      "name": "auto_next_local",
+      "value": "Voor dit account is lokaal een voorkeur voor automatisch afspelen opgeslagen"
+    },
+    {
+      "name": "auto_next_follow",
+      "value": "Serverinstelling opnieuw volgen"
+    },
+    {
+      "name": "auto_next_load_failed",
+      "value": "Voorkeuren voor automatisch afspelen konden niet worden gelezen. Automatisch afspelen staat voorlopig uit; probeer de serverinstelling opnieuw te volgen."
+    },
+    {
+      "name": "auto_next_save_failed",
+      "value": "Voorkeuren voor automatisch afspelen konden niet worden opgeslagen. Probeer het opnieuw."
+    },
+    {
+      "name": "media_collection",
+      "value": "Collectie"
+    },
+    {
+      "name": "collection_empty",
+      "value": "Nog geen titels in deze collectie"
+    },
+    {
+      "name": "collection_online_required",
+      "value": "Items in collecties worden niet offline gecachet. Maak verbinding om ze te bekijken."
+    },
+    {
+      "name": "collection_cancelled",
+      "value": "Laden van collectie geannuleerd"
+    },
+    {
+      "name": "download_mobile",
+      "value": "Downloads via mobiele verbindingen en verbindingen met datalimiet toestaan"
+    },
+    {
+      "name": "download_roaming",
+      "value": "Downloads tijdens roaming toestaan"
+    },
+    {
+      "name": "download_network_hint",
+      "value": "Standaard alleen Wi-Fi, zonder downloads via verbindingen met datalimiet of roaming. Geldt voor nieuwe video's, downloadwachtrijen en ondertitelcaches. Wijzigingen beïnvloeden bestaande taken niet."
+    },
+    {
+      "name": "download_network_restricted",
+      "value": "Het huidige netwerk voldoet niet aan je downloadvoorkeuren. Verbind met Wi-Fi of pas de instellingen aan."
+    },
+    {
+      "name": "download_space_check_failed",
+      "value": "De vrije ruimte in de downloadmap kon niet worden gecontroleerd. Probeer het later opnieuw."
+    },
+    {
+      "name": "download_space_insufficient",
+      "value": "Downloads en actieve taken hebben naar schatting %d MB nodig; er is %d MB beschikbaar. Maak eerst ruimte vrij."
+    },
+    {
+      "name": "download_size_unknown",
+      "value": "De mediagrootte is onbekend. De ruimtecontrole kan geen plaats voor de volledige download garanderen."
+    },
+    {
+      "name": "gesture_seek_preview",
+      "value": "Laat los om naar %s te springen"
+    },
+    {
+      "name": "gesture_speed_hold",
+      "value": "Tijdelijk 2× · Laat los om te herstellen"
+    },
+    {
+      "name": "gesture_hint",
+      "value": "Tik tweemaal om terug of vooruit te springen, veeg horizontaal om te zoeken, houd ingedrukt voor tijdelijke snelheid of knijp om te zoomen. Veeg links verticaal voor helderheid of rechts voor het spelervolume."
+    },
+    {
+      "name": "public_users_load",
+      "value": "Een openbare servergebruiker kiezen"
+    },
+    {
+      "name": "public_users_empty",
+      "value": "Deze server heeft geen openbare gebruikers. Je kunt nog wel een gebruikersnaam invoeren."
+    },
+    {
+      "name": "public_users_invalid",
+      "value": "Ongeldige gegevens van openbare gebruikers. Probeer opnieuw of voer handmatig een gebruikersnaam in."
+    },
+    {
+      "name": "player_gesture_preferences",
+      "value": "Afspeelgebaren en beeld-in-beeld"
+    },
+    {
+      "name": "player_gestures_enabled",
+      "value": "Afspeelgebaren inschakelen"
+    },
+    {
+      "name": "player_seek_gesture",
+      "value": "Horizontaal vegen om te zoeken"
+    },
+    {
+      "name": "player_zoom_gesture",
+      "value": "Knijpen om te zoomen"
+    },
+    {
+      "name": "player_start_maximized",
+      "value": "Standaard bijsnijden om te vullen"
+    },
+    {
+      "name": "player_back_seconds",
+      "value": "Dubbeltik terug: seconden (1–300)"
+    },
+    {
+      "name": "player_forward_seconds",
+      "value": "Dubbeltik vooruit: seconden (1–300)"
+    },
+    {
+      "name": "player_save_steps",
+      "value": "Springintervallen opslaan"
+    },
+    {
+      "name": "player_steps_invalid",
+      "value": "Voer een geheel aantal seconden van 1 tot 300 in."
+    },
+    {
+      "name": "player_auto_pip",
+      "value": "Automatisch beeld-in-beeld op de achtergrond"
+    },
+    {
+      "name": "player_ui_preferences_hint",
+      "value": "Opgeslagen voor het huidige account en toegepast bij de volgende keer dat de speler wordt geopend. Automatisch beeld-in-beeld staat standaard uit en hangt af van systeemondersteuning, afspeelstatus en vergrendeling. PiP- en vergrendelschermknoppen behouden hun eigen springintervallen."
+    },
+    {
+      "name": "auto_pip_failed",
+      "value": "Automatisch beeld-in-beeld is nu niet beschikbaar. Je kunt het nog handmatig proberen."
+    },
+    {
+      "name": "sync_schedule_unavailable",
+      "value": "Achtergrondplanning is niet beschikbaar. Wachtende wijzigingen zijn behouden; upload ze handmatig via Meer."
+    },
+    {
+      "name": "sync_retry_waiting",
+      "value": "Uploaden mislukt. Wijzigingen zijn behouden en worden automatisch opnieuw geprobeerd."
+    },
+    {
+      "name": "sync_retry_exhausted",
+      "value": "Automatische uploadpogingen zijn gepauzeerd. Controleer de verbinding en upload handmatig."
+    },
+    {
+      "name": "sync_auth_required",
+      "value": "Automatische uploads zijn gepauzeerd. Controleer accountrechten of meld je opnieuw aan en upload daarna handmatig."
+    },
+    {
+      "name": "player_fullscreen",
+      "value": "Volledig scherm zonder afleiding"
+    },
+    {
+      "name": "player_exit_fullscreen",
+      "value": "Volledig scherm verlaten"
+    },
+    {
+      "name": "previous_episode",
+      "value": "Vorige aflevering"
+    },
+    {
+      "name": "queue_first_episode",
+      "value": "Dit is de eerste aflevering."
+    },
+    {
+      "name": "previous_episode_failed",
+      "value": "De vorige aflevering kon niet worden afgespeeld. Controleer je verbinding of downloads."
+    },
+    {
+      "name": "window_unavailable",
+      "value": "Het spelervenster kon niet worden aangepast. Verlaat het volledige scherm en probeer het opnieuw."
+    },
+    {
+      "name": "screen_on_failed",
+      "value": "Het scherm kon niet aan blijven. Controleer de systeeminstellingen."
+    },
+    {
+      "name": "brightness_failed",
+      "value": "De vensterhelderheid kon niet worden aangepast."
+    },
+    {
+      "name": "volume_failed",
+      "value": "Het spelervolume kon niet worden aangepast."
+    },
+    {
+      "name": "player_display_save_failed",
+      "value": "Weergavevoorkeuren konden niet worden opgeslagen. Aanpassingen gelden nog voor deze sessie."
+    },
+    {
+      "name": "player_display_group",
+      "value": "Helderheid en nachtmodus"
+    },
+    {
+      "name": "player_window_brightness",
+      "value": "Vensterhelderheid"
+    },
+    {
+      "name": "player_brightness_value",
+      "value": "Vensterhelderheid: %d%"
+    },
+    {
+      "name": "player_relative_volume",
+      "value": "Relatief spelervolume"
+    },
+    {
+      "name": "player_volume_value",
+      "value": "Spelervolume: %d%"
+    },
+    {
+      "name": "player_relative_volume_hint",
+      "value": "Wijzigt alleen het relatieve volume van deze speler. Gebruik de volumeknoppen van het apparaat als het systeem gedempt is of het mediavolume laag staat."
+    },
+    {
+      "name": "player_night_mode",
+      "value": "Nachtfilter"
+    },
+    {
+      "name": "player_dim_opacity",
+      "value": "Sterkte van nachtfilter"
+    },
+    {
+      "name": "player_dim_value",
+      "value": "Filtersterkte: %d%"
+    },
+    {
+      "name": "player_vertical_gesture",
+      "value": "Verticaal vegen voor helderheid en spelervolume"
+    },
+    {
+      "name": "player_remember_brightness",
+      "value": "Vensterhelderheid voor dit account onthouden"
+    },
+    {
+      "name": "search_type",
+      "value": "Zoektype"
+    },
+    {
+      "name": "search_type_all",
+      "value": "Alle typen"
+    },
+    {
+      "name": "search_results_for",
+      "value": "Zoeken: %s"
+    },
+    {
+      "name": "search_loaded_count",
+      "value": "%d / %d items geladen"
+    },
+    {
+      "name": "search_cached_count",
+      "value": "%d items gevonden in de cache van dit account"
+    },
+    {
+      "name": "search_group_partial",
+      "value": "Groepen bevatten alleen geladen resultaten. Laad meer of kies een type om alle resultaten daarvan te doorzoeken."
+    },
+    {
+      "name": "search_group_count",
+      "value": "%s · %d items geladen"
+    },
+    {
+      "name": "device_name_group",
+      "value": "Apparaatnaam op server"
+    },
+    {
+      "name": "device_name_hint",
+      "value": "Wijzig de weergavenaam van dit apparaat op de huidige server, maximaal 64 tekens. Laat leeg om de standaardnaam te herstellen. Servertoestemming is vereist."
+    },
+    {
+      "name": "device_name_current",
+      "value": "Laatst bevestigde naam: %s"
+    },
+    {
+      "name": "device_name_unknown",
+      "value": "De servernaam is nog niet gelezen of moet worden bevestigd."
+    },
+    {
+      "name": "device_name_label",
+      "value": "Aangepaste apparaatnaam"
+    },
+    {
+      "name": "device_name_default",
+      "value": "Standaardapparaatnaam"
+    },
+    {
+      "name": "device_name_refresh",
+      "value": "Naam op server lezen"
+    },
+    {
+      "name": "device_name_save",
+      "value": "Apparaatnaam opslaan"
+    },
+    {
+      "name": "device_name_online_required",
+      "value": "Apparaatnamen op de server kunnen in offlinemodus niet worden gelezen of gewijzigd."
+    },
+    {
+      "name": "device_name_invalid",
+      "value": "Gebruik maximaal 64 tekens zonder regeleinden of besturingstekens."
+    },
+    {
+      "name": "device_name_cancelled",
+      "value": "Actie geannuleerd. Lees de apparaatnaam opnieuw."
+    },
+    {
+      "name": "device_name_not_confirmed",
+      "value": "De server heeft een andere naam teruggestuurd dan deze wijziging."
+    },
+    {
+      "name": "device_name_saved",
+      "value": "Het opslaan van de apparaatnaam op de server is bevestigd."
+    },
+    {
+      "name": "device_name_save_failed",
+      "value": "Opslaan is mislukt of onbevestigd. Lees de servernaam opnieuw voordat je deze wijzigt."
+    },
+    {
+      "name": "server_discovery_hint",
+      "value": "Doorzoek dit lokale netwerk gedurende ongeveer 8 seconden. Een gekozen server wordt anoniem geverifieerd en het adres wordt ingevuld; je moet je nog aanmelden."
+    },
+    {
+      "name": "discovery_scanning",
+      "value": "Lokale servers zoeken…"
+    },
+    {
+      "name": "discovery_verifying",
+      "value": "Serveridentiteit controleren…"
+    },
+    {
+      "name": "discovery_start",
+      "value": "Lokaal netwerk opnieuw doorzoeken"
+    },
+    {
+      "name": "discovery_stop",
+      "value": "Zoeken of verificatie stoppen"
+    },
+    {
+      "name": "discovery_empty",
+      "value": "Geen servers gevonden. Controleer of de apparaten hetzelfde netwerk gebruiken of voer handmatig een adres in."
+    },
+    {
+      "name": "discovery_stopped",
+      "value": "Gestopt. Voer handmatig een adres in of zoek opnieuw."
+    },
+    {
+      "name": "discovery_limit_reached",
+      "value": "De zoeklimiet is bereikt. Kies een server of zoek opnieuw."
+    },
+    {
+      "name": "discovery_failed",
+      "value": "Lokaal zoeken mislukt. Controleer het netwerk en probeer opnieuw of voer handmatig een adres in."
+    },
+    {
+      "name": "discovery_cancelled",
+      "value": "Zoeken of verificatie geannuleerd."
+    },
+    {
+      "name": "discovery_verify_timeout",
+      "value": "Verificatie duurde te lang. Controleer of de server bereikbaar is en probeer het opnieuw."
+    },
+    {
+      "name": "discovery_verify_failed",
+      "value": "De server kon niet worden geverifieerd. Probeer opnieuw of voer handmatig een adres in."
+    },
+    {
+      "name": "api_network_group",
+      "value": "API-verbinding en cache"
+    },
+    {
+      "name": "api_network_hint",
+      "value": "Appbrede instellingen. Voer per veld 1–120 seconden in; opgeslagen waarden gelden voor nieuwe API-verzoeken. De totale HTTP-deadline omvat verbinden en lezen; de leestime-out volgt HarmonyOS. Video, afbeeldingen, systeemdownloads en lokale ontdekking gebruiken apart overdrachtsbeleid."
+    },
+    {
+      "name": "network_request_seconds",
+      "value": "Totale HTTP-deadline (seconden)"
+    },
+    {
+      "name": "network_connect_seconds",
+      "value": "Verbindingstime-out (seconden)"
+    },
+    {
+      "name": "network_read_seconds",
+      "value": "Leestime-out (seconden)"
+    },
+    {
+      "name": "network_auto_cache",
+      "value": "Bij verbindingsfouten automatisch de accountcache gebruiken"
+    },
+    {
+      "name": "network_cache_hint",
+      "value": "Uitgeschakeld wordt bij verbindingsfouten niet automatisch teruggevallen op de cache. Handmatige offlinemodus, downloads en wachtende wijzigingen blijven beschikbaar. Sla op om toe te passen."
+    },
+    {
+      "name": "network_options_save",
+      "value": "Netwerkinstellingen opslaan"
+    },
+    {
+      "name": "network_options_reset",
+      "value": "Standaardnetwerkwaarden herstellen"
+    },
+    {
+      "name": "network_options_invalid",
+      "value": "Ongeldige netwerkinstellingen. Voer gehele time-outs van 1 tot 120 seconden in."
+    },
+    {
+      "name": "network_options_load_failed",
+      "value": "Netwerkinstellingen konden niet worden gelezen. Standaardwaarden of de laatst opgeslagen waarden worden gebruikt."
+    },
+    {
+      "name": "network_options_save_failed",
+      "value": "Netwerkinstellingen konden niet worden opgeslagen. De vorige instellingen en huidige invoer zijn behouden."
+    },
+    {
+      "name": "network_options_restore_failed",
+      "value": "Netwerkinstellingen konden niet worden teruggezet. Open deze pagina opnieuw en bevestig de waarden."
+    },
+    {
+      "name": "network_options_cancelled",
+      "value": "Actie voor netwerkinstellingen geannuleerd."
+    },
+    {
+      "name": "network_options_saved",
+      "value": "Netwerkinstellingen opgeslagen. Nieuwe verzoeken gebruiken deze waarden."
+    },
+    {
+      "name": "poster_cache_group",
+      "value": "Poster- en avatarcache"
+    },
+    {
+      "name": "poster_cache_hint",
+      "value": "Standaard 20 MB, gedeeld door de hele app, met maximaal 512 afbeeldingsbestanden gescheiden per account. Alleen bekeken afbeeldingen worden gecachet; ontbrekende afbeeldingen tonen offline een tijdelijke aanduiding. Uitschakelen stopt lezen en schrijven op schijf; onlineafbeeldingen blijven werken en bestaande bestanden kunnen apart worden gewist. Het systeem kan cachebestanden opruimen."
+    },
+    {
+      "name": "poster_cache_enabled",
+      "value": "Afbeeldingscache op schijf gebruiken"
+    },
+    {
+      "name": "poster_cache_capacity",
+      "value": "Capaciteitslimiet (1–200 MB)"
+    },
+    {
+      "name": "poster_cache_usage",
+      "value": "Afbeeldingen: %s MB · %d bestanden"
+    },
+    {
+      "name": "poster_cache_unknown",
+      "value": "Het gebruik van de afbeeldingscache is niet beschikbaar"
+    },
+    {
+      "name": "poster_options_save",
+      "value": "Afbeeldingscache-instellingen opslaan"
+    },
+    {
+      "name": "poster_cache_clear",
+      "value": "Afbeeldingscache op schijf wissen"
+    },
+    {
+      "name": "poster_cache_clear_confirm",
+      "value": "Posters en avatars van alle lokale accounts wissen? Video's, metadatacaches en wachtende wijzigingen worden niet beïnvloed. Huidige afbeeldingen kunnen in het geheugen blijven; offline kunnen ze niet opnieuw worden gedownload."
+    },
+    {
+      "name": "poster_options_invalid",
+      "value": "Voer een gehele capaciteit van 1 tot 200 MB in."
+    },
+    {
+      "name": "poster_options_saved",
+      "value": "Afbeeldingscachevoorkeuren opgeslagen."
+    },
+    {
+      "name": "poster_options_load_failed",
+      "value": "Afbeeldingscachevoorkeuren konden niet worden gelezen. Standaardwaarden worden gebruikt."
+    },
+    {
+      "name": "poster_options_save_failed",
+      "value": "Het opslaan van afbeeldingscachevoorkeuren is niet bevestigd. Behoud je invoer en probeer het opnieuw."
+    },
+    {
+      "name": "poster_options_restore_failed",
+      "value": "Afbeeldingscachevoorkeuren konden niet worden teruggezet. Start de app opnieuw en bevestig ze."
+    },
+    {
+      "name": "poster_cache_unavailable",
+      "value": "De afbeeldingscache kon niet worden geopend of gemeten. Afbeeldingen kunnen nog online worden geladen."
+    },
+    {
+      "name": "poster_cache_trim_failed",
+      "value": "Voorkeuren zijn opgeslagen, maar het verkleinen van de cache is niet voltooid. Probeer de cache opnieuw te wissen."
+    },
+    {
+      "name": "poster_cache_cleared",
+      "value": "Afbeeldingscache op schijf gewist."
+    },
+    {
+      "name": "poster_cache_clear_failed",
+      "value": "Het wissen van de afbeeldingscache is niet voltooid. Controleer het resterende gebruik en probeer het opnieuw."
+    },
+    {
+      "name": "player_trickplay",
+      "value": "Voorbeelden bij zoeken"
+    },
+    {
+      "name": "player_trickplay_hint",
+      "value": "Vereist Jellyscrub BIF-voorbeelden van de server. Gecachte voorbeelden werken offline. De cache van 32 MiB / 16 bestanden kan oudere voorbeelden verwijderen."
+    },
+    {
+      "name": "player_trickplay_frame",
+      "value": "Voorbeeld van doeltijdstip"
+    },
+    {
+      "name": "player_trickplay_save_failed",
+      "value": "De voorkeur voor zoekvoorbeelden kon niet worden opgeslagen"
+    },
+    {
+      "name": "ui_language_group",
+      "value": "App-taal"
+    },
+    {
+      "name": "ui_language_hint",
+      "value": "Ondersteunt vereenvoudigd Chinees, traditioneel Chinees, Engels, Frans, Spaans (Spanje, Latijns-Amerika, Mexico), Duits, Italiaans, Europees Portugees, Braziliaans Portugees, Koreaans, Russisch, Pools, Hebreeuws, Nederlands, Zweeds, Tsjechisch, Oekraïens, Bulgaars, Hongaars, Slowaaks, Vietnamees, Sloveens en Roemeens, plus gedeeltelijk Kantonees. Andere systeemtalen gebruiken Engels. Deze appbrede instelling wijzigt alleen de interface; mediametadata en audio- en ondertitelvoorkeuren blijven apart."
+    },
+    {
+      "name": "ui_language_system",
+      "value": "Systeem volgen"
+    },
+    {
+      "name": "ui_language_save",
+      "value": "Taal opslaan en toepassen"
+    },
+    {
+      "name": "ui_language_saved",
+      "value": "App-taal opgeslagen en toegepast"
+    },
+    {
+      "name": "ui_language_invalid",
+      "value": "Ongeldige app-taalinstelling. Kies een taal en sla opnieuw op."
+    },
+    {
+      "name": "ui_language_load_failed",
+      "value": "De app-taalinstellingen konden niet worden gelezen. Open Instellingen opnieuw en probeer het weer."
+    },
+    {
+      "name": "ui_language_save_failed",
+      "value": "De app-taal kon niet worden opgeslagen. De vorige instelling is hersteld. Probeer het opnieuw."
+    },
+    {
+      "name": "ui_language_restore_failed",
+      "value": "De app-taal kon niet worden hersteld. De huidige instelling is onbevestigd. Start de app opnieuw en sla nogmaals op."
+    },
+    {
+      "name": "ui_language_cancelled",
+      "value": "Wijzigen van app-taal geannuleerd"
+    },
+    {
+      "name": "ui_language_apply_failed",
+      "value": "De app-taal kon niet worden bijgewerkt. Open Instellingen opnieuw en probeer het weer."
+    },
+    {
+      "name": "appearance_group",
+      "value": "Uiterlijk en details"
+    },
+    {
+      "name": "appearance_amoled",
+      "value": "Zwarte AMOLED-achtergronden"
+    },
+    {
+      "name": "appearance_amoled_hint",
+      "value": "Gebruik zwarte achtergronden voor pagina's, kaarten, invoervelden en systeembalken. Schakel uit om het donkere CineIsle-palet te herstellen. Appbreed, direct toegepast en behouden na opnieuw starten."
+    },
+    {
+      "name": "appearance_extra_info",
+      "value": "Extra media-informatie tonen"
+    },
+    {
+      "name": "appearance_extra_hint",
+      "value": "Toon bestandsgrootte en volledige video-, audio- en ondertitelspecificaties bij films en afleveringen. Uitgeschakeld blijven verhaal, basistags en cast zichtbaar."
+    },
+    {
+      "name": "appearance_saved",
+      "value": "Uiterlijkinstellingen opgeslagen en toegepast"
+    },
+    {
+      "name": "appearance_invalid",
+      "value": "Opgeslagen uiterlijkinstellingen zijn ongeldig. Kies de instellingen opnieuw."
+    },
+    {
+      "name": "appearance_load_failed",
+      "value": "Uiterlijkinstellingen konden niet worden gelezen. Open Instellingen opnieuw en probeer het weer."
+    },
+    {
+      "name": "appearance_unavailable",
+      "value": "Het vensteruiterlijk is niet beschikbaar. Open Instellingen opnieuw en probeer het weer."
+    },
+    {
+      "name": "appearance_cancelled",
+      "value": "Uiterlijkwijziging geannuleerd"
+    },
+    {
+      "name": "appearance_save_failed",
+      "value": "Uiterlijkinstellingen konden niet worden opgeslagen. Herstel is geprobeerd. Probeer het opnieuw."
+    },
+    {
+      "name": "appearance_restore_failed",
+      "value": "Het herstellen van het uiterlijk is niet bevestigd. Open Instellingen opnieuw om dit te controleren en probeer het weer."
+    },
+    {
+      "name": "dynamic_colors",
+      "value": "Achtergrondkleuren"
+    },
+    {
+      "name": "dynamic_colors_hint",
+      "value": "Genereer een donker CineIsle-palet op basis van kleuren van de systeemachtergrond; standaard ingeschakeld. Als kleuren niet kunnen worden gelezen, wordt het oorspronkelijke palet gebruikt en opnieuw geprobeerd bij terugkeer naar de voorgrond. AMOLED-vlakken blijven zwart."
+    },
+    {
+      "name": "dynamic_colors_loading",
+      "value": "Achtergrondkleuren controleren…"
+    },
+    {
+      "name": "dynamic_colors_active",
+      "value": "Huidige achtergrondkleuren toegepast"
+    },
+    {
+      "name": "dynamic_colors_off",
+      "value": "Het oorspronkelijke CineIsle-palet wordt gebruikt"
+    },
+    {
+      "name": "dynamic_colors_fallback",
+      "value": "Achtergrondkleuren zijn niet beschikbaar. Het oorspronkelijke CineIsle-palet wordt gebruikt; bij terugkeer naar de voorgrond volgt een nieuwe poging."
+    },
+    {
+      "name": "dynamic_colors_update_failed",
+      "value": "Vensterkleuren konden niet worden bijgewerkt. Herstel van het vorige palet is geprobeerd; open Instellingen opnieuw om dit te controleren."
+    },
+    {
+      "name": "sync_cache_write_failed",
+      "value": "De lokale cache kon niet worden opgeslagen. Wijzigingen blijven behouden; maak opslagruimte vrij en probeer het opnieuw."
+    },
+    {
+      "name": "caption_settings_title",
+      "value": "Systeemondertitelstijl"
+    },
+    {
+      "name": "caption_scope",
+      "value": "Deze instellingen wijzigen de systeemconfiguratie voor ondertiteling en beïnvloeden andere apps die deze ondersteunen. Teruggaan verwerpt het concept."
+    },
+    {
+      "name": "caption_unavailable",
+      "value": "Systeemondertitelstijlen zijn niet beschikbaar op dit apparaat. Afspelen gebruikt de standaardondertitelstijl."
+    },
+    {
+      "name": "caption_invalid",
+      "value": "Ongeldige ondertitelconfiguratie. Controleer de lettertypeschaal en het kleurformaat."
+    },
+    {
+      "name": "caption_changed",
+      "value": "De systeemondertitelconfiguratie is gewijzigd. Laad deze opnieuw voordat je wijzigingen toepast."
+    },
+    {
+      "name": "caption_save_failed",
+      "value": "De systeemondertitelstijl kon niet worden opgeslagen. De vorige configuratie is behouden of hersteld."
+    },
+    {
+      "name": "caption_save_unconfirmed",
+      "value": "Het resultaat van opslaan of herstellen kon niet worden bevestigd. Laad de systeemconfiguratie opnieuw."
+    },
+    {
+      "name": "caption_saved",
+      "value": "Systeemondertitelstijl toegepast."
+    },
+    {
+      "name": "caption_active",
+      "value": "De systeemondertitelstijl wordt gebruikt"
+    },
+    {
+      "name": "caption_default",
+      "value": "Systeemondertitelopmaak staat uit. Afspelen gebruikt de standaardondertitelstijl."
+    },
+    {
+      "name": "caption_enabled",
+      "value": "Systeemondertitelstijl gebruiken"
+    },
+    {
+      "name": "caption_scale",
+      "value": "Lettertypeschaal (1–200%)"
+    },
+    {
+      "name": "caption_family",
+      "value": "Lettertypefamilie"
+    },
+    {
+      "name": "caption_edge",
+      "value": "Tekstrand"
+    },
+    {
+      "name": "caption_foreground",
+      "value": "Tekstkleur"
+    },
+    {
+      "name": "caption_background",
+      "value": "Tekstachtergrondkleur"
+    },
+    {
+      "name": "caption_window",
+      "value": "Ondertitelvensterkleur"
+    },
+    {
+      "name": "caption_color_hint",
+      "value": "Gebruik #RRGGBB of #AARRGGBB. AA is de dekking: 00 is transparant en FF is ondoorzichtig."
+    },
+    {
+      "name": "caption_preview",
+      "value": "Voorbeeld van ondertitelstijl"
+    },
+    {
+      "name": "caption_preview_text",
+      "value": "CineIsle-ondertitelvoorbeeld\nTweede ondertitelregel"
+    },
+    {
+      "name": "caption_apply",
+      "value": "Op systeemondertiteling toepassen"
+    },
+    {
+      "name": "caption_reload",
+      "value": "Systeemstijl opnieuw laden"
+    },
+    {
+      "name": "caption_preset_light",
+      "value": "Wit op donker"
+    },
+    {
+      "name": "caption_preset_yellow",
+      "value": "Geel op donker"
+    },
+    {
+      "name": "caption_unsaved",
+      "value": "Dit is een niet-opgeslagen voorbeeld. Pas het toe om de stijl te gebruiken."
+    },
+    {
+      "name": "caption_family_default",
+      "value": "Systeemstandaard"
+    },
+    {
+      "name": "caption_family_mono_serif",
+      "value": "Met schreef en vaste tekenbreedte"
+    },
+    {
+      "name": "caption_family_serif",
+      "value": "Met schreef"
+    },
+    {
+      "name": "caption_family_mono_sans",
+      "value": "Schreefloos met vaste tekenbreedte"
+    },
+    {
+      "name": "caption_family_sans",
+      "value": "Schreefloos"
+    },
+    {
+      "name": "caption_family_casual",
+      "value": "Informeel"
+    },
+    {
+      "name": "caption_family_cursive",
+      "value": "Handschrift"
+    },
+    {
+      "name": "caption_family_small_caps",
+      "value": "Kleinkapitalen"
+    },
+    {
+      "name": "caption_edge_none",
+      "value": "Geen"
+    },
+    {
+      "name": "caption_edge_raised",
+      "value": "Verhoogd"
+    },
+    {
+      "name": "caption_edge_depressed",
+      "value": "Verdiept"
+    },
+    {
+      "name": "caption_edge_uniform",
+      "value": "Contour"
+    },
+    {
+      "name": "caption_edge_shadow",
+      "value": "Slagschaduw"
+    },
+    {
+      "name": "change_queued_blocked",
+      "value": "Wijzigingen zijn lokaal opgeslagen, maar niet door de server bevestigd. Automatische uploads zijn gepauzeerd. Controleer de server of het account en probeer het daarna handmatig opnieuw."
+    },
+    {
+      "name": "batch_queued",
+      "value": "%d wachtend op uploaden"
+    },
+    {
+      "name": "engine_title",
+      "value": "Afspeelengine"
+    },
+    {
+      "name": "engine_current",
+      "value": "Huidige engine: %s"
+    },
+    {
+      "name": "engine_unknown",
+      "value": "De opgeslagen engine is niet bevestigd"
+    },
+    {
+      "name": "engine_hint",
+      "value": "Nieuw geopende video's gebruiken deze engine. Wijzigen heeft geen invloed op de huidige video."
+    },
+    {
+      "name": "engine_native",
+      "value": "Systeemspeler"
+    },
+    {
+      "name": "engine_mpv",
+      "value": "MPV-speler"
+    },
+    {
+      "name": "engine_mpv_requires_api",
+      "value": "MPV vereist HarmonyOS API15 of nieuwer."
+    },
+    {
+      "name": "engine_mpv_unavailable",
+      "value": "MPV is niet beschikbaar. Controleer apparaatondersteuning of kies expliciet de systeemspeler in Instellingen."
+    },
+    {
+      "name": "engine_load_failed",
+      "value": "De afspeelengine-instelling kan niet worden gelezen. Probeer opnieuw of kies een engine in Instellingen."
+    },
+    {
+      "name": "engine_invalid",
+      "value": "De afspeelengine-instelling is ongeldig. Kies opnieuw een engine."
+    },
+    {
+      "name": "engine_save_failed",
+      "value": "De engine kon niet worden opgeslagen. De vorige keuze is behouden."
+    },
+    {
+      "name": "engine_restore_failed",
+      "value": "De engine-instelling kon niet worden hersteld. Sla opnieuw een keuze op voordat je afspeelt."
+    },
+    {
+      "name": "engine_cancelled",
+      "value": "Engine-instelling geannuleerd"
+    },
+    {
+      "name": "engine_saved",
+      "value": "Opgeslagen. Nieuw geopende video's gebruiken deze engine."
+    },
+    {
+      "name": "mpv_options_title",
+      "value": "MPV-afspeelopties"
+    },
+    {
+      "name": "mpv_hardware_label",
+      "value": "Decodeermodus"
+    },
+    {
+      "name": "mpv_video_label",
+      "value": "Video-uitvoer"
+    },
+    {
+      "name": "mpv_hardware_software",
+      "value": "Softwaredecodering"
+    },
+    {
+      "name": "mpv_hardware_ohcodec",
+      "value": "OpenHarmony-hardwaredecodering"
+    },
+    {
+      "name": "mpv_hardware_copy",
+      "value": "OpenHarmony-hardwaredecodering met terugkopiëren"
+    },
+    {
+      "name": "mpv_options_hint",
+      "value": "Appbreed opgeslagen en toegepast op de volgende video. Niet-beschikbare hardwaredecodering kan terugvallen op software; de speler toont de werkelijk gebruikte backends. Audiofocus voor OpenSL ES vereist API 20 of nieuwer; kies OHAudio op oudere versies."
+    },
+    {
+      "name": "mpv_audio_label",
+      "value": "Audio-uitvoer"
+    },
+    {
+      "name": "mpv_audio_ohaudio",
+      "value": "OHAudio"
+    },
+    {
+      "name": "mpv_audio_opensles",
+      "value": "OpenSL ES"
+    },
+    {
+      "name": "mpv_audio_output_unsupported",
+      "value": "De geselecteerde MPV-audio-uitvoer is niet beschikbaar op deze systeemversie. Kies OHAudio in de instellingen."
+    },
+    {
+      "name": "mpv_options_current",
+      "value": "Opgeslagen: decodering %s · video %s · %s"
+    },
+    {
+      "name": "mpv_options_unknown",
+      "value": "MPV-opties zijn onbevestigd. Selecteer opties en sla ze op om een ongeldige configuratie te herstellen."
+    },
+    {
+      "name": "mpv_options_save",
+      "value": "MPV-opties opslaan"
+    },
+    {
+      "name": "mpv_options_saved",
+      "value": "MPV-opties opgeslagen voor de volgende video"
+    },
+    {
+      "name": "mpv_options_invalid",
+      "value": "MPV-opties zijn ongeldig of niet ondersteund; selecteer ze en sla opnieuw op"
+    },
+    {
+      "name": "mpv_options_load_failed",
+      "value": "MPV-opties konden niet worden gelezen"
+    },
+    {
+      "name": "mpv_options_save_failed",
+      "value": "MPV-opties zijn niet opgeslagen; probeer het opnieuw"
+    },
+    {
+      "name": "mpv_options_restore_failed",
+      "value": "MPV-opties konden niet worden hersteld; selecteer ze en sla opnieuw op voor het afspelen"
+    },
+    {
+      "name": "mpv_options_cancelled",
+      "value": "Opslaan van MPV-opties geannuleerd"
+    },
+    {
+      "name": "mpv_backend_actual",
+      "value": "Werkelijke decodering: %s · video: %s · audio: %s"
+    },
+    {
+      "name": "mpv_backend_unknown",
+      "value": "Nog niet gemeld"
+    },
+    {
+      "name": "about_title",
+      "value": "Over CineIsle"
+    },
+    {
+      "name": "third_party_title",
+      "value": "Licenties en meldingen van derden"
+    },
+    {
+      "name": "third_party_hint",
+      "value": "Oorspronkelijke licenties en meldingen van derden die bij deze app zijn gebundeld, inclusief meldingen voor uitvoering en bouw. Offline te lezen."
+    },
+    {
+      "name": "third_party_count",
+      "value": "%d meldingsbestanden"
+    },
+    {
+      "name": "third_party_unavailable",
+      "value": "Licenties of meldingen konden niet worden gelezen. Probeer het opnieuw."
+    },
+    {
+      "name": "third_party_empty",
+      "value": "Geen overeenkomende bestanden"
+    },
+    {
+      "name": "third_party_page",
+      "value": "Pagina %d / %d"
+    },
+    {
+      "name": "third_party_back",
+      "value": "Terug naar de bestandenlijst"
+    },
+    {
+      "name": "previous_page",
+      "value": "Vorige pagina"
+    },
+    {
+      "name": "next_page",
+      "value": "Volgende pagina"
+    },
+    {
+      "name": "current_server_address",
+      "value": "Huidig serveradres"
+    },
+    {
+      "name": "server_address_cancelled",
+      "value": "Wijziging van serveradres geannuleerd"
+    },
+    {
+      "name": "download_tab_count",
+      "value": "%s (%d)"
+    },
+    {
+      "name": "playback_language_default",
+      "value": "Mediastandaard"
+    },
+    {
+      "name": "playback_language_custom",
+      "value": "Aangepaste taaltag"
+    },
+    {
+      "name": "playback_language_settings_saved",
+      "value": "Taalvoorkeuren opgeslagen voor de volgende keer afspelen"
+    },
+    {
+      "name": "download_target_version",
+      "value": "Downloadversie: %s"
+    },
+    {
+      "name": "download_choose_version",
+      "value": "Kies een versie om te downloaden"
+    },
+    {
+      "name": "download_defaults_hint",
+      "value": "Als dit is ingeschakeld, wordt de laatste versie automatisch opnieuw gebruikt. Anders wordt bij media met meerdere versies om een keuze gevraagd. De laatste keuze wordt ook opgeslagen als dit is uitgeschakeld."
+    },
+    {
+      "name": "download_choice_save_failed",
+      "value": "De downloadtaak is gemaakt, maar de laatste versiekeuze kon niet worden opgeslagen."
+    },
+    {
+      "name": "download_failure_space",
+      "value": "Download mislukt: onvoldoende opslagruimte. Maak ruimte vrij en probeer het opnieuw."
+    },
+    {
+      "name": "download_failure_storage",
+      "value": "Download mislukt: de opslag of het bestand is niet toegankelijk. Controleer de opslag en probeer het opnieuw."
+    },
+    {
+      "name": "download_failure_server",
+      "value": "Download mislukt: de server kon deze video niet leveren. Controleer de toegang en probeer het opnieuw."
+    },
+    {
+      "name": "download_failure_unknown",
+      "value": "Download mislukt. Controleer het netwerk en de opslag en probeer het opnieuw."
+    },
+    {
+      "name": "download_waiting",
+      "value": "Wachten op downloaden"
+    },
+    {
+      "name": "download_paused",
+      "value": "Download gepauzeerd"
+    },
+    {
+      "name": "player_system_volume",
+      "value": "Systeemvolume voor media"
+    },
+    {
+      "name": "player_system_volume_hint",
+      "value": "Wijzigt het mediavolume van het apparaat. De instelling blijft behouden nadat je de speler verlaat."
+    },
+    {
+      "name": "season_number",
+      "value": "Seizoen %d"
+    },
+    {
+      "name": "download_status_refresh_failed",
+      "value": "De downloadstatus kon niet worden vernieuwd. De laatst bekende taakstatus blijft behouden."
+    }
+  ]
+}

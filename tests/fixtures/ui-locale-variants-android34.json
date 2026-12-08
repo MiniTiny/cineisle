@@ -1,0 +1,4601 @@
+{
+  "basis": "Fixed Android225fba7 actual API34 Configuration resource contexts.622 valid input tags selected from667 captured rows. Each result matches the complete394-string canonical resource fingerprint. Malformed raw tags and undeclared Arabic reference control are excluded. OS picker reachability and actual system notifications are separate.",
+  "inputTagCount": 622,
+  "actualResultSha256": "301aa3c4a1e60be73f09cd40ac3ae4af4ea3ff30f9aba6a88f82a1c6e38e2f12",
+  "resourceStringsPerRow": 394,
+  "resourceAssemblyException": "The pinned Latin American Spanish player XML contains one extraneous greater-than character after player_controls_rewind. The standalone probe removes only that inter-element tail; all string values and original source bytes are retained. This is a resource probe, not a build of the whole fixed app.",
+  "referenceSources": [
+    {
+      "path": "core/src/main/res/values-ar/strings.xml",
+      "sha256": "20e851e09d7165c8ed7d3a2bc1ccb4abc8bc3d767e45e4214cf804a176c5329d"
+    },
+    {
+      "path": "core/src/main/res/values-b+es+419/strings.xml",
+      "sha256": "e64dcffcab77bf53031b7aec0b1c80eb7d93b2460b2dd0e323134047ddfc82ee"
+    },
+    {
+      "path": "core/src/main/res/values-bg/strings.xml",
+      "sha256": "26ed92670765f2beaf6f68f7a8cdd9190dc513f734b16c58e561a4154fa59767"
+    },
+    {
+      "path": "core/src/main/res/values-cs-rCZ/strings.xml",
+      "sha256": "c92951c5284223334f95e2919ec8dd3daca83ac7482728e5f43531b19d75cd8e"
+    },
+    {
+      "path": "core/src/main/res/values-de/strings.xml",
+      "sha256": "7d180b4090d2365ba286fde3c7aab7ccb6b51b21db45f1594e51a7c66b8316c0"
+    },
+    {
+      "path": "core/src/main/res/values-es-rMX/strings.xml",
+      "sha256": "9fa105a07c593b86fe9d67a2440072886919c7e2fb51ab20d070d35653726998"
+    },
+    {
+      "path": "core/src/main/res/values-es/strings.xml",
+      "sha256": "a56a582ddc3ffed0b6e9da1f1bb79a30d4289e6f0be414d22fa486be8a08cf8e"
+    },
+    {
+      "path": "core/src/main/res/values-fr/strings.xml",
+      "sha256": "4e80e370d2703858e812bb76f9783760af3e57b639cb917712e58e461634aada"
+    },
+    {
+      "path": "core/src/main/res/values-hu/strings.xml",
+      "sha256": "6bbc9ed4a05a41c553ca793ccb6f4ba8b002943cb5b4065fe10d4d00c1a84e69"
+    },
+    {
+      "path": "core/src/main/res/values-it/strings.xml",
+      "sha256": "d07a67770b584538a07647287c0b7443193a3d2253b1014768a96b02a56a1508"
+    },
+    {
+      "path": "core/src/main/res/values-iw/strings.xml",
+      "sha256": "193334ec8d58b8546174b74e778a225df22e5808e772cc2528e310c6025a65c0"
+    },
+    {
+      "path": "core/src/main/res/values-ko/strings.xml",
+      "sha256": "2df28cfaf3c74e46d50fbdb62e4bb5903c3a07a56e5136bc02cdc4b4c2523e96"
+    },
+    {
+      "path": "core/src/main/res/values-nl/strings.xml",
+      "sha256": "5ca6787b550ef1f7885ded95309366b1092ba28535b047a6a88f33d096ffc7ea"
+    },
+    {
+      "path": "core/src/main/res/values-pl/strings.xml",
+      "sha256": "6fcadd31ea04d6dabd910fe7ef9ea928b20bc5029684a22d796c3cb9f643024c"
+    },
+    {
+      "path": "core/src/main/res/values-pt-rBR/strings.xml",
+      "sha256": "2738015f130cd5a81df0abcb64eb1125dfd16aab452b697db3eb1d349a6af4d7"
+    },
+    {
+      "path": "core/src/main/res/values-pt/strings.xml",
+      "sha256": "1503848f79e79030349a81bd4521570350d17da1d8a0fc6305cd2e28a0ef141d"
+    },
+    {
+      "path": "core/src/main/res/values-ro/strings.xml",
+      "sha256": "0e63228b82279e5a63479e1b83532462e4956d578eb6cbca92637bc1bb84b824"
+    },
+    {
+      "path": "core/src/main/res/values-ru/strings.xml",
+      "sha256": "bcdbbf048789dbb5f0940418ced43c3a0fa567d9f4c44a848ffe2ad2f334ae6a"
+    },
+    {
+      "path": "core/src/main/res/values-sk/strings.xml",
+      "sha256": "7d60a0d823e01071c83403a649529826683c6d0db9b5a998aae9cb3e0b938e7c"
+    },
+    {
+      "path": "core/src/main/res/values-sl/strings.xml",
+      "sha256": "17f2ccf9000408cefb04295cf51e5c10efde83dba3bd923442e0bc8d41014281"
+    },
+    {
+      "path": "core/src/main/res/values-sv/strings.xml",
+      "sha256": "09d5cd517e1928b197c2db6e658e0d823497ff1c3c51f2d324992f535a687846"
+    },
+    {
+      "path": "core/src/main/res/values-uk/strings.xml",
+      "sha256": "6a179781ed40332164c6bef37142ffa483c315b9cde94315fb8e5b0a8d4fdba3"
+    },
+    {
+      "path": "core/src/main/res/values-vi/strings.xml",
+      "sha256": "22614276fef627d32bd97bb8f9a9d2bdc9d5433a404ba49de5bd31da572b13c1"
+    },
+    {
+      "path": "core/src/main/res/values-yue/strings.xml",
+      "sha256": "c0868945329ff474b339c701122c8e4f89bdbf090272a541e7dd26cb97c544cf"
+    },
+    {
+      "path": "core/src/main/res/values-zh-rCN/strings.xml",
+      "sha256": "99f70e5c9d203fac9701a9852c7c20cfd53d2ef7c21de24de986b0c31f6f49ff"
+    },
+    {
+      "path": "core/src/main/res/values-zh-rTW/strings.xml",
+      "sha256": "cefebafd8923b1fa6eebfbc6ed47c37495eb13b440698eabdbbceceac4dd8234"
+    },
+    {
+      "path": "core/src/main/res/values/strings.xml",
+      "sha256": "86fc9a54d5e4d805e366119012d54f5a3b4899ba0a08f6aae1fb61bd5cbff9c9"
+    },
+    {
+      "path": "core/src/main/res/xml/locales_config.xml",
+      "sha256": "3461cefc87918b0e44b333777510b2ab4aa3db36885b48001369011e04b2c151"
+    },
+    {
+      "path": "player/video/src/main/res/values-b+es+419/strings.xml",
+      "sha256": "28ccc121373dd663516bf5e0dd169a22515ba8d8d19a5f72e689dde6fb7c912f"
+    },
+    {
+      "path": "player/video/src/main/res/values-bg/strings.xml",
+      "sha256": "ecd2145079367471f31f48ffeb82c27ad6e9b65f10ba80935c4f7669b6804d11"
+    },
+    {
+      "path": "player/video/src/main/res/values-cs-rCZ/strings.xml",
+      "sha256": "bcecd234d2b17a238c77261d9aafb2c016685fa2ce03080455aa83bb1065cc29"
+    },
+    {
+      "path": "player/video/src/main/res/values-de/strings.xml",
+      "sha256": "3432f9c10b638d8594297db95fab750e4c2a6dda9f5ef59cbfc282ec957852a4"
+    },
+    {
+      "path": "player/video/src/main/res/values-es-rMX/strings.xml",
+      "sha256": "dbc0c21aa7452670ca4e586fd976b279bd46fe18bb02ef0745d389579f9d514e"
+    },
+    {
+      "path": "player/video/src/main/res/values-es/strings.xml",
+      "sha256": "e268e559d2edf95dc251613576b787ffaa33e15f5ed334866a5002b5f19a6152"
+    },
+    {
+      "path": "player/video/src/main/res/values-fr/strings.xml",
+      "sha256": "f210394ba2f92f5762138727b4b525e1729dda292c5274660406723f4d8e4bbb"
+    },
+    {
+      "path": "player/video/src/main/res/values-hu/strings.xml",
+      "sha256": "0655ac1846b32d3dbe6d2627aa28979992d95275dfe124a4739637b8cb112cb0"
+    },
+    {
+      "path": "player/video/src/main/res/values-it/strings.xml",
+      "sha256": "f1734164f319011d3e9db46552205668b1d1d323688721257917ee0e1f75af9a"
+    },
+    {
+      "path": "player/video/src/main/res/values-iw/strings.xml",
+      "sha256": "6518ed0184c5d16b7cf50862bec675b0396de6d8c531883e7f3f96d413a1968e"
+    },
+    {
+      "path": "player/video/src/main/res/values-ko/strings.xml",
+      "sha256": "980a6a1c7bc0cf140653ee8c1321e714b3e867b77ff848ae35fdbc2831383843"
+    },
+    {
+      "path": "player/video/src/main/res/values-nl/strings.xml",
+      "sha256": "22afb9eceac40061dce4754a4a3042ea6e6525c0f067310630c445ad1c374268"
+    },
+    {
+      "path": "player/video/src/main/res/values-pl/strings.xml",
+      "sha256": "7c0950f672792e3fdf614d02886bc5d7a66cd87e92ecb892feeb890287699984"
+    },
+    {
+      "path": "player/video/src/main/res/values-pt-rBR/strings.xml",
+      "sha256": "7790ad88ec48744a6010a791ea28e407338c23a12fd060921169915c0d3eb28c"
+    },
+    {
+      "path": "player/video/src/main/res/values-pt/strings.xml",
+      "sha256": "5861167e3f2ad8051acea069f0c2c5f00cbf4eca34214e8f9c4199aa9ef8f746"
+    },
+    {
+      "path": "player/video/src/main/res/values-ru/strings.xml",
+      "sha256": "0295d425877ee9da25d30435fa0f993349d4d290167a66faacdd34858ce2ba58"
+    },
+    {
+      "path": "player/video/src/main/res/values-sk/strings.xml",
+      "sha256": "7e979ece9e9d0891f35093049ca3c53f91415ede42cb19294d720d60b540ee3e"
+    },
+    {
+      "path": "player/video/src/main/res/values-sl/strings.xml",
+      "sha256": "073328492fa7ce6a68b3b0578f13472d930b7847bfe4e34898f9e93bfcecc100"
+    },
+    {
+      "path": "player/video/src/main/res/values-sv/strings.xml",
+      "sha256": "403c2611b2ad13484bd3cac35d129c42b27bad50b9fba5aad95c50bf0e604f6b"
+    },
+    {
+      "path": "player/video/src/main/res/values-uk/strings.xml",
+      "sha256": "cdfdfb1f19c8ace19f79982839335c450cd0bc2a550d0bf6a470d29a43312451"
+    },
+    {
+      "path": "player/video/src/main/res/values-vi/strings.xml",
+      "sha256": "b36fc847cc87a9df840ae0f7eeb784dc56a72bdb0b4c202c773faa290604c221"
+    },
+    {
+      "path": "player/video/src/main/res/values-zh-rCN/strings.xml",
+      "sha256": "b09ba9789a992cad0ae11585a8fa02afbb30a45f9339dbc07148497224f32843"
+    },
+    {
+      "path": "player/video/src/main/res/values-zh-rTW/strings.xml",
+      "sha256": "b8e635e8af5044ef82fe3480943e98126e56fa58642e8c341d9a61c32a556552"
+    },
+    {
+      "path": "player/video/src/main/res/values/strings.xml",
+      "sha256": "26865a7fdb5dce43963e68e99799024ae25d3f2e913fb5c4a68e971bb67f6a71"
+    }
+  ],
+  "canonicalFingerprints": {
+    "en-US": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68",
+    "fr-FR": "52e3722f2fbd14a3a72db1462d8cc2a83fc179db6f47cd378c5f7b4609b8b74e",
+    "de-DE": "5ece7a743b4e1ae4ece05fdc40708a0aaa2ae18d08227913111949a5dfa1d94a",
+    "it-IT": "3927bde1b10b17986cc85b4a18388b43a94163c9ea0fec742b0926881857f3c9",
+    "zh-CN": "a0f44f8896a3820bf8d8ea39b9e5e649278d8e3eaf0d5e85f7d87d4a4003915b",
+    "zh-TW": "8c937fe5c41c0b626a8808d00be8ff45fe73e0289001bf8dc9deb32fb4fd60ed",
+    "es-ES": "b351a9b5a92bfafa7ef9ed978527ccca5c10c8fe037b6116eafe67fe2e9fee47",
+    "es-419": "f913ac37abe1ebd3ab9177d2893bf1dd304a6aeaebf55f2553bfa2a3ebef3e02",
+    "es-MX": "dd1d082d01d677917124786202535f34d526b2e9307bb251caeacae72e796a33",
+    "pt-PT": "f09bb5766c9a85530589f53acce6b12d5c7c3326a76195c86634a494cbc5f409",
+    "pt-BR": "7034d32f6f442f105d1d895296749fcecdf5cff1978f203f04d951d410f53141",
+    "ko-KR": "35f5dea6d07eed2299a2f69083aff43c398e536509f5d3cdac4df4276fc138ee",
+    "ru-RU": "6b964749bd7043a3098cb23921b7895bd2176662b12978c311eb88d357be0679",
+    "pl-PL": "417419e1b3562c14ee951cac4c209cb6bb1dd4749de9ab833169559a14565238",
+    "he-IL": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0",
+    "nl-NL": "d12d31a7062187661258b15c0f84b0976e803461a52fff46ae3761ee41697e83",
+    "sv-SE": "1e92416b8c885b9e4c1248bd81408a98ef22bb852ac57a11ee256e0e4f1ecf90",
+    "cs-CZ": "19d4a016c8f4f6a43d3e529a003d230975f546cdf90913f7001562143d4bfced",
+    "uk-UA": "cb3bdd1f9d1e71086d67a044636521bec9d1d0ff3d4609ccd92576b3e277c90e",
+    "bg-BG": "300f60ec87c002d86b59fa52f679c8492dc934e1eb4fd78688cb682276ba5a1e",
+    "hu-HU": "9a1b2a76eb6dbb67a7809a85458ee2ddcae876643444ee0ed7794f992cc19ffc",
+    "sk-SK": "b76dfbd8e36ec03c663807ea14bc64f1025ddabb044be73283aca0db6a19ade9",
+    "vi-VN": "7df22960b28778edc20959dd98abef0c30ce432b68de165f70a8f80202759216",
+    "sl-SI": "ab7b1b56ccc036fb1bca24ea954d50f765ee8bf1ce90939e0fcd6d19fe129d6f",
+    "ro-RO": "552cf592ef3563fa97042bbaab5aa5b1027fda88f6ab46cbacd7eae060602323",
+    "yue": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+  },
+  "cases": [
+    {
+      "input": "en-US",
+      "normalized": "en-US",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "fr-FR",
+      "normalized": "fr-FR",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR",
+      "resourceFingerprint": "52e3722f2fbd14a3a72db1462d8cc2a83fc179db6f47cd378c5f7b4609b8b74e"
+    },
+    {
+      "input": "de-DE",
+      "normalized": "de-DE",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE",
+      "resourceFingerprint": "5ece7a743b4e1ae4ece05fdc40708a0aaa2ae18d08227913111949a5dfa1d94a"
+    },
+    {
+      "input": "it-IT",
+      "normalized": "it-IT",
+      "androidLogin": "Accedi",
+      "expected": "it-IT",
+      "resourceFingerprint": "3927bde1b10b17986cc85b4a18388b43a94163c9ea0fec742b0926881857f3c9"
+    },
+    {
+      "input": "zh-CN",
+      "normalized": "zh-CN",
+      "androidLogin": "登录",
+      "expected": "zh-CN",
+      "resourceFingerprint": "a0f44f8896a3820bf8d8ea39b9e5e649278d8e3eaf0d5e85f7d87d4a4003915b"
+    },
+    {
+      "input": "zh-TW",
+      "normalized": "zh-TW",
+      "androidLogin": "登入",
+      "expected": "zh-TW",
+      "resourceFingerprint": "8c937fe5c41c0b626a8808d00be8ff45fe73e0289001bf8dc9deb32fb4fd60ed"
+    },
+    {
+      "input": "es-ES",
+      "normalized": "es-ES",
+      "androidLogin": "Acceso",
+      "expected": "es-ES",
+      "resourceFingerprint": "b351a9b5a92bfafa7ef9ed978527ccca5c10c8fe037b6116eafe67fe2e9fee47"
+    },
+    {
+      "input": "es-419",
+      "normalized": "es-419",
+      "androidLogin": "Acceso",
+      "expected": "es-419",
+      "resourceFingerprint": "f913ac37abe1ebd3ab9177d2893bf1dd304a6aeaebf55f2553bfa2a3ebef3e02"
+    },
+    {
+      "input": "es-MX",
+      "normalized": "es-MX",
+      "androidLogin": "Acceso",
+      "expected": "es-MX",
+      "resourceFingerprint": "dd1d082d01d677917124786202535f34d526b2e9307bb251caeacae72e796a33"
+    },
+    {
+      "input": "pt-PT",
+      "normalized": "pt-PT",
+      "androidLogin": "Início de Sessão",
+      "expected": "pt-PT",
+      "resourceFingerprint": "f09bb5766c9a85530589f53acce6b12d5c7c3326a76195c86634a494cbc5f409"
+    },
+    {
+      "input": "pt-BR",
+      "normalized": "pt-BR",
+      "androidLogin": "Entrar",
+      "expected": "pt-BR",
+      "resourceFingerprint": "7034d32f6f442f105d1d895296749fcecdf5cff1978f203f04d951d410f53141"
+    },
+    {
+      "input": "ko-KR",
+      "normalized": "ko-KR",
+      "androidLogin": "로그인",
+      "expected": "ko-KR",
+      "resourceFingerprint": "35f5dea6d07eed2299a2f69083aff43c398e536509f5d3cdac4df4276fc138ee"
+    },
+    {
+      "input": "ru-RU",
+      "normalized": "ru-RU",
+      "androidLogin": "Вход",
+      "expected": "ru-RU",
+      "resourceFingerprint": "6b964749bd7043a3098cb23921b7895bd2176662b12978c311eb88d357be0679"
+    },
+    {
+      "input": "pl-PL",
+      "normalized": "pl-PL",
+      "androidLogin": "Zaloguj",
+      "expected": "pl-PL",
+      "resourceFingerprint": "417419e1b3562c14ee951cac4c209cb6bb1dd4749de9ab833169559a14565238"
+    },
+    {
+      "input": "he-IL",
+      "normalized": "he-IL",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "nl-NL",
+      "normalized": "nl-NL",
+      "androidLogin": "Inloggen",
+      "expected": "nl-NL",
+      "resourceFingerprint": "d12d31a7062187661258b15c0f84b0976e803461a52fff46ae3761ee41697e83"
+    },
+    {
+      "input": "sv-SE",
+      "normalized": "sv-SE",
+      "androidLogin": "Logga in",
+      "expected": "sv-SE",
+      "resourceFingerprint": "1e92416b8c885b9e4c1248bd81408a98ef22bb852ac57a11ee256e0e4f1ecf90"
+    },
+    {
+      "input": "cs-CZ",
+      "normalized": "cs-CZ",
+      "androidLogin": "Přihlásit",
+      "expected": "cs-CZ",
+      "resourceFingerprint": "19d4a016c8f4f6a43d3e529a003d230975f546cdf90913f7001562143d4bfced"
+    },
+    {
+      "input": "uk-UA",
+      "normalized": "uk-UA",
+      "androidLogin": "Логін",
+      "expected": "uk-UA",
+      "resourceFingerprint": "cb3bdd1f9d1e71086d67a044636521bec9d1d0ff3d4609ccd92576b3e277c90e"
+    },
+    {
+      "input": "bg-BG",
+      "normalized": "bg-BG",
+      "androidLogin": "Вход",
+      "expected": "bg-BG",
+      "resourceFingerprint": "300f60ec87c002d86b59fa52f679c8492dc934e1eb4fd78688cb682276ba5a1e"
+    },
+    {
+      "input": "hu-HU",
+      "normalized": "hu-HU",
+      "androidLogin": "Bejelentkezés",
+      "expected": "hu-HU",
+      "resourceFingerprint": "9a1b2a76eb6dbb67a7809a85458ee2ddcae876643444ee0ed7794f992cc19ffc"
+    },
+    {
+      "input": "sk-SK",
+      "normalized": "sk-SK",
+      "androidLogin": "Prihlásenie",
+      "expected": "sk-SK",
+      "resourceFingerprint": "b76dfbd8e36ec03c663807ea14bc64f1025ddabb044be73283aca0db6a19ade9"
+    },
+    {
+      "input": "vi-VN",
+      "normalized": "vi-VN",
+      "androidLogin": "Đăng nhập",
+      "expected": "vi-VN",
+      "resourceFingerprint": "7df22960b28778edc20959dd98abef0c30ce432b68de165f70a8f80202759216"
+    },
+    {
+      "input": "sl-SI",
+      "normalized": "sl-SI",
+      "androidLogin": "Prijava",
+      "expected": "sl-SI",
+      "resourceFingerprint": "ab7b1b56ccc036fb1bca24ea954d50f765ee8bf1ce90939e0fcd6d19fe129d6f"
+    },
+    {
+      "input": "ro-RO",
+      "normalized": "ro-RO",
+      "androidLogin": "Login",
+      "expected": "ro-RO",
+      "resourceFingerprint": "552cf592ef3563fa97042bbaab5aa5b1027fda88f6ab46cbacd7eae060602323"
+    },
+    {
+      "input": "yue",
+      "normalized": "yue",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "sv",
+      "normalized": "sv",
+      "androidLogin": "Logga in",
+      "expected": "sv-SE",
+      "resourceFingerprint": "1e92416b8c885b9e4c1248bd81408a98ef22bb852ac57a11ee256e0e4f1ecf90"
+    },
+    {
+      "input": "sv-1901",
+      "normalized": "sv-1901",
+      "androidLogin": "Logga in",
+      "expected": "sv-SE",
+      "resourceFingerprint": "1e92416b8c885b9e4c1248bd81408a98ef22bb852ac57a11ee256e0e4f1ecf90"
+    },
+    {
+      "input": "sv-1996",
+      "normalized": "sv-1996",
+      "androidLogin": "Logga in",
+      "expected": "sv-SE",
+      "resourceFingerprint": "1e92416b8c885b9e4c1248bd81408a98ef22bb852ac57a11ee256e0e4f1ecf90"
+    },
+    {
+      "input": "sv-0abc",
+      "normalized": "sv-0abc",
+      "androidLogin": "Logga in",
+      "expected": "sv-SE",
+      "resourceFingerprint": "1e92416b8c885b9e4c1248bd81408a98ef22bb852ac57a11ee256e0e4f1ecf90"
+    },
+    {
+      "input": "sv-fonipa",
+      "normalized": "sv-fonipa",
+      "androidLogin": "Logga in",
+      "expected": "sv-SE",
+      "resourceFingerprint": "1e92416b8c885b9e4c1248bd81408a98ef22bb852ac57a11ee256e0e4f1ecf90"
+    },
+    {
+      "input": "sv-hantx",
+      "normalized": "sv-hantx",
+      "androidLogin": "Logga in",
+      "expected": "sv-SE",
+      "resourceFingerprint": "1e92416b8c885b9e4c1248bd81408a98ef22bb852ac57a11ee256e0e4f1ecf90"
+    },
+    {
+      "input": "sv-unknown",
+      "normalized": "sv-unknown",
+      "androidLogin": "Logga in",
+      "expected": "sv-SE",
+      "resourceFingerprint": "1e92416b8c885b9e4c1248bd81408a98ef22bb852ac57a11ee256e0e4f1ecf90"
+    },
+    {
+      "input": "sv-Latn",
+      "normalized": "sv-Latn",
+      "androidLogin": "Logga in",
+      "expected": "sv-SE",
+      "resourceFingerprint": "1e92416b8c885b9e4c1248bd81408a98ef22bb852ac57a11ee256e0e4f1ecf90"
+    },
+    {
+      "input": "sv-Cyrl",
+      "normalized": "sv-Cyrl",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "sv-Latn-1996",
+      "normalized": "sv-Latn-1996",
+      "androidLogin": "Logga in",
+      "expected": "sv-SE",
+      "resourceFingerprint": "1e92416b8c885b9e4c1248bd81408a98ef22bb852ac57a11ee256e0e4f1ecf90"
+    },
+    {
+      "input": "sv-Latn-fonipa",
+      "normalized": "sv-Latn-fonipa",
+      "androidLogin": "Logga in",
+      "expected": "sv-SE",
+      "resourceFingerprint": "1e92416b8c885b9e4c1248bd81408a98ef22bb852ac57a11ee256e0e4f1ecf90"
+    },
+    {
+      "input": "sv-SE-1996",
+      "normalized": "sv-SE-1996",
+      "androidLogin": "Logga in",
+      "expected": "sv-SE",
+      "resourceFingerprint": "1e92416b8c885b9e4c1248bd81408a98ef22bb852ac57a11ee256e0e4f1ecf90"
+    },
+    {
+      "input": "sv-SE-fonipa",
+      "normalized": "sv-SE-fonipa",
+      "androidLogin": "Logga in",
+      "expected": "sv-SE",
+      "resourceFingerprint": "1e92416b8c885b9e4c1248bd81408a98ef22bb852ac57a11ee256e0e4f1ecf90"
+    },
+    {
+      "input": "sv-Latn-SE-1996",
+      "normalized": "sv-Latn-SE-1996",
+      "androidLogin": "Logga in",
+      "expected": "sv-SE",
+      "resourceFingerprint": "1e92416b8c885b9e4c1248bd81408a98ef22bb852ac57a11ee256e0e4f1ecf90"
+    },
+    {
+      "input": "sv-Latn-SE-fonipa",
+      "normalized": "sv-Latn-SE-fonipa",
+      "androidLogin": "Logga in",
+      "expected": "sv-SE",
+      "resourceFingerprint": "1e92416b8c885b9e4c1248bd81408a98ef22bb852ac57a11ee256e0e4f1ecf90"
+    },
+    {
+      "input": "sv-001",
+      "normalized": "sv-001",
+      "androidLogin": "Logga in",
+      "expected": "sv-SE",
+      "resourceFingerprint": "1e92416b8c885b9e4c1248bd81408a98ef22bb852ac57a11ee256e0e4f1ecf90"
+    },
+    {
+      "input": "sv-Latn-001",
+      "normalized": "sv-Latn-001",
+      "androidLogin": "Logga in",
+      "expected": "sv-SE",
+      "resourceFingerprint": "1e92416b8c885b9e4c1248bd81408a98ef22bb852ac57a11ee256e0e4f1ecf90"
+    },
+    {
+      "input": "sv-x-us",
+      "normalized": "sv-x-us",
+      "androidLogin": "Logga in",
+      "expected": "sv-SE",
+      "resourceFingerprint": "1e92416b8c885b9e4c1248bd81408a98ef22bb852ac57a11ee256e0e4f1ecf90"
+    },
+    {
+      "input": "sv-u-nu-latn",
+      "normalized": "sv-u-nu-latn",
+      "androidLogin": "Logga in",
+      "expected": "sv-SE",
+      "resourceFingerprint": "1e92416b8c885b9e4c1248bd81408a98ef22bb852ac57a11ee256e0e4f1ecf90"
+    },
+    {
+      "input": "sv-SE-u-nu-latn",
+      "normalized": "sv-SE-u-nu-latn",
+      "androidLogin": "Logga in",
+      "expected": "sv-SE",
+      "resourceFingerprint": "1e92416b8c885b9e4c1248bd81408a98ef22bb852ac57a11ee256e0e4f1ecf90"
+    },
+    {
+      "input": "sv-US-1996",
+      "normalized": "sv-US-1996",
+      "androidLogin": "Logga in",
+      "expected": "sv-SE",
+      "resourceFingerprint": "1e92416b8c885b9e4c1248bd81408a98ef22bb852ac57a11ee256e0e4f1ecf90"
+    },
+    {
+      "input": "sv-Latn-US",
+      "normalized": "sv-Latn-US",
+      "androidLogin": "Logga in",
+      "expected": "sv-SE",
+      "resourceFingerprint": "1e92416b8c885b9e4c1248bd81408a98ef22bb852ac57a11ee256e0e4f1ecf90"
+    },
+    {
+      "input": "sv-Cyrl-1996",
+      "normalized": "sv-Cyrl-1996",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "sv-Cyrl-SE",
+      "normalized": "sv-Cyrl-SE",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "sv-Latnx",
+      "normalized": "sv-Latnx",
+      "androidLogin": "Logga in",
+      "expected": "sv-SE",
+      "resourceFingerprint": "1e92416b8c885b9e4c1248bd81408a98ef22bb852ac57a11ee256e0e4f1ecf90"
+    },
+    {
+      "input": "sv-Latnxx",
+      "normalized": "sv-Latnxx",
+      "androidLogin": "Logga in",
+      "expected": "sv-SE",
+      "resourceFingerprint": "1e92416b8c885b9e4c1248bd81408a98ef22bb852ac57a11ee256e0e4f1ecf90"
+    },
+    {
+      "input": "sv-199",
+      "normalized": "sv-199",
+      "androidLogin": "Logga in",
+      "expected": "sv-SE",
+      "resourceFingerprint": "1e92416b8c885b9e4c1248bd81408a98ef22bb852ac57a11ee256e0e4f1ecf90"
+    },
+    {
+      "input": "nl",
+      "normalized": "nl",
+      "androidLogin": "Inloggen",
+      "expected": "nl-NL",
+      "resourceFingerprint": "d12d31a7062187661258b15c0f84b0976e803461a52fff46ae3761ee41697e83"
+    },
+    {
+      "input": "nl-1901",
+      "normalized": "nl-1901",
+      "androidLogin": "Inloggen",
+      "expected": "nl-NL",
+      "resourceFingerprint": "d12d31a7062187661258b15c0f84b0976e803461a52fff46ae3761ee41697e83"
+    },
+    {
+      "input": "nl-1996",
+      "normalized": "nl-1996",
+      "androidLogin": "Inloggen",
+      "expected": "nl-NL",
+      "resourceFingerprint": "d12d31a7062187661258b15c0f84b0976e803461a52fff46ae3761ee41697e83"
+    },
+    {
+      "input": "nl-0abc",
+      "normalized": "nl-0abc",
+      "androidLogin": "Inloggen",
+      "expected": "nl-NL",
+      "resourceFingerprint": "d12d31a7062187661258b15c0f84b0976e803461a52fff46ae3761ee41697e83"
+    },
+    {
+      "input": "nl-fonipa",
+      "normalized": "nl-fonipa",
+      "androidLogin": "Inloggen",
+      "expected": "nl-NL",
+      "resourceFingerprint": "d12d31a7062187661258b15c0f84b0976e803461a52fff46ae3761ee41697e83"
+    },
+    {
+      "input": "nl-hantx",
+      "normalized": "nl-hantx",
+      "androidLogin": "Inloggen",
+      "expected": "nl-NL",
+      "resourceFingerprint": "d12d31a7062187661258b15c0f84b0976e803461a52fff46ae3761ee41697e83"
+    },
+    {
+      "input": "nl-unknown",
+      "normalized": "nl-unknown",
+      "androidLogin": "Inloggen",
+      "expected": "nl-NL",
+      "resourceFingerprint": "d12d31a7062187661258b15c0f84b0976e803461a52fff46ae3761ee41697e83"
+    },
+    {
+      "input": "nl-Latn",
+      "normalized": "nl-Latn",
+      "androidLogin": "Inloggen",
+      "expected": "nl-NL",
+      "resourceFingerprint": "d12d31a7062187661258b15c0f84b0976e803461a52fff46ae3761ee41697e83"
+    },
+    {
+      "input": "nl-Cyrl",
+      "normalized": "nl-Cyrl",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "nl-Latn-1996",
+      "normalized": "nl-Latn-1996",
+      "androidLogin": "Inloggen",
+      "expected": "nl-NL",
+      "resourceFingerprint": "d12d31a7062187661258b15c0f84b0976e803461a52fff46ae3761ee41697e83"
+    },
+    {
+      "input": "nl-Latn-fonipa",
+      "normalized": "nl-Latn-fonipa",
+      "androidLogin": "Inloggen",
+      "expected": "nl-NL",
+      "resourceFingerprint": "d12d31a7062187661258b15c0f84b0976e803461a52fff46ae3761ee41697e83"
+    },
+    {
+      "input": "nl-NL-1996",
+      "normalized": "nl-NL-1996",
+      "androidLogin": "Inloggen",
+      "expected": "nl-NL",
+      "resourceFingerprint": "d12d31a7062187661258b15c0f84b0976e803461a52fff46ae3761ee41697e83"
+    },
+    {
+      "input": "nl-NL-fonipa",
+      "normalized": "nl-NL-fonipa",
+      "androidLogin": "Inloggen",
+      "expected": "nl-NL",
+      "resourceFingerprint": "d12d31a7062187661258b15c0f84b0976e803461a52fff46ae3761ee41697e83"
+    },
+    {
+      "input": "nl-Latn-NL-1996",
+      "normalized": "nl-Latn-NL-1996",
+      "androidLogin": "Inloggen",
+      "expected": "nl-NL",
+      "resourceFingerprint": "d12d31a7062187661258b15c0f84b0976e803461a52fff46ae3761ee41697e83"
+    },
+    {
+      "input": "nl-Latn-NL-fonipa",
+      "normalized": "nl-Latn-NL-fonipa",
+      "androidLogin": "Inloggen",
+      "expected": "nl-NL",
+      "resourceFingerprint": "d12d31a7062187661258b15c0f84b0976e803461a52fff46ae3761ee41697e83"
+    },
+    {
+      "input": "nl-001",
+      "normalized": "nl-001",
+      "androidLogin": "Inloggen",
+      "expected": "nl-NL",
+      "resourceFingerprint": "d12d31a7062187661258b15c0f84b0976e803461a52fff46ae3761ee41697e83"
+    },
+    {
+      "input": "nl-Latn-001",
+      "normalized": "nl-Latn-001",
+      "androidLogin": "Inloggen",
+      "expected": "nl-NL",
+      "resourceFingerprint": "d12d31a7062187661258b15c0f84b0976e803461a52fff46ae3761ee41697e83"
+    },
+    {
+      "input": "nl-x-us",
+      "normalized": "nl-x-us",
+      "androidLogin": "Inloggen",
+      "expected": "nl-NL",
+      "resourceFingerprint": "d12d31a7062187661258b15c0f84b0976e803461a52fff46ae3761ee41697e83"
+    },
+    {
+      "input": "nl-u-nu-latn",
+      "normalized": "nl-u-nu-latn",
+      "androidLogin": "Inloggen",
+      "expected": "nl-NL",
+      "resourceFingerprint": "d12d31a7062187661258b15c0f84b0976e803461a52fff46ae3761ee41697e83"
+    },
+    {
+      "input": "nl-NL-u-nu-latn",
+      "normalized": "nl-NL-u-nu-latn",
+      "androidLogin": "Inloggen",
+      "expected": "nl-NL",
+      "resourceFingerprint": "d12d31a7062187661258b15c0f84b0976e803461a52fff46ae3761ee41697e83"
+    },
+    {
+      "input": "nl-US-1996",
+      "normalized": "nl-US-1996",
+      "androidLogin": "Inloggen",
+      "expected": "nl-NL",
+      "resourceFingerprint": "d12d31a7062187661258b15c0f84b0976e803461a52fff46ae3761ee41697e83"
+    },
+    {
+      "input": "nl-Latn-US",
+      "normalized": "nl-Latn-US",
+      "androidLogin": "Inloggen",
+      "expected": "nl-NL",
+      "resourceFingerprint": "d12d31a7062187661258b15c0f84b0976e803461a52fff46ae3761ee41697e83"
+    },
+    {
+      "input": "nl-Cyrl-1996",
+      "normalized": "nl-Cyrl-1996",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "nl-Cyrl-NL",
+      "normalized": "nl-Cyrl-NL",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "nl-Latnx",
+      "normalized": "nl-Latnx",
+      "androidLogin": "Inloggen",
+      "expected": "nl-NL",
+      "resourceFingerprint": "d12d31a7062187661258b15c0f84b0976e803461a52fff46ae3761ee41697e83"
+    },
+    {
+      "input": "nl-Latnxx",
+      "normalized": "nl-Latnxx",
+      "androidLogin": "Inloggen",
+      "expected": "nl-NL",
+      "resourceFingerprint": "d12d31a7062187661258b15c0f84b0976e803461a52fff46ae3761ee41697e83"
+    },
+    {
+      "input": "nl-199",
+      "normalized": "nl-199",
+      "androidLogin": "Inloggen",
+      "expected": "nl-NL",
+      "resourceFingerprint": "d12d31a7062187661258b15c0f84b0976e803461a52fff46ae3761ee41697e83"
+    },
+    {
+      "input": "he",
+      "normalized": "he",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "he-1901",
+      "normalized": "he-1901",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "he-1996",
+      "normalized": "he-1996",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "he-0abc",
+      "normalized": "he-0abc",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "he-fonipa",
+      "normalized": "he-fonipa",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "he-hantx",
+      "normalized": "he-hantx",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "he-unknown",
+      "normalized": "he-unknown",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "he-Hebr",
+      "normalized": "he-Hebr",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "he-Cyrl",
+      "normalized": "he-Cyrl",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "he-Hebr-1996",
+      "normalized": "he-Hebr-1996",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "he-Hebr-fonipa",
+      "normalized": "he-Hebr-fonipa",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "he-IL-1996",
+      "normalized": "he-IL-1996",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "he-IL-fonipa",
+      "normalized": "he-IL-fonipa",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "he-Hebr-IL-1996",
+      "normalized": "he-Hebr-IL-1996",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "he-Hebr-IL-fonipa",
+      "normalized": "he-Hebr-IL-fonipa",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "he-001",
+      "normalized": "he-001",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "he-Hebr-001",
+      "normalized": "he-Hebr-001",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "he-x-us",
+      "normalized": "he-x-us",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "he-u-nu-latn",
+      "normalized": "he-u-nu-latn",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "he-IL-u-nu-latn",
+      "normalized": "he-IL-u-nu-latn",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "he-US-1996",
+      "normalized": "he-US-1996",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "he-Hebr-US",
+      "normalized": "he-Hebr-US",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "he-Cyrl-1996",
+      "normalized": "he-Cyrl-1996",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "he-Cyrl-IL",
+      "normalized": "he-Cyrl-IL",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "he-Latnx",
+      "normalized": "he-Latnx",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "he-Latnxx",
+      "normalized": "he-Latnxx",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "he-199",
+      "normalized": "he-199",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "iw",
+      "normalized": "he",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "iw-1901",
+      "normalized": "he-1901",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "iw-1996",
+      "normalized": "he-1996",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "iw-0abc",
+      "normalized": "he-0abc",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "iw-fonipa",
+      "normalized": "he-fonipa",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "iw-hantx",
+      "normalized": "he-hantx",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "iw-unknown",
+      "normalized": "he-unknown",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "iw-Hebr",
+      "normalized": "he-Hebr",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "iw-Cyrl",
+      "normalized": "he-Cyrl",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "iw-Hebr-1996",
+      "normalized": "he-Hebr-1996",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "iw-Hebr-fonipa",
+      "normalized": "he-Hebr-fonipa",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "iw-IL",
+      "normalized": "he-IL",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "iw-IL-1996",
+      "normalized": "he-IL-1996",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "iw-IL-fonipa",
+      "normalized": "he-IL-fonipa",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "iw-Hebr-IL-1996",
+      "normalized": "he-Hebr-IL-1996",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "iw-Hebr-IL-fonipa",
+      "normalized": "he-Hebr-IL-fonipa",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "iw-001",
+      "normalized": "he-001",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "iw-Hebr-001",
+      "normalized": "he-Hebr-001",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "iw-x-us",
+      "normalized": "he-x-us",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "iw-u-nu-latn",
+      "normalized": "he-u-nu-latn",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "iw-IL-u-nu-latn",
+      "normalized": "he-IL-u-nu-latn",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "iw-US-1996",
+      "normalized": "he-US-1996",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "iw-Hebr-US",
+      "normalized": "he-Hebr-US",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "iw-Cyrl-1996",
+      "normalized": "he-Cyrl-1996",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "iw-Cyrl-IL",
+      "normalized": "he-Cyrl-IL",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "iw-Latnx",
+      "normalized": "he-Latnx",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "iw-Latnxx",
+      "normalized": "he-Latnxx",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "iw-199",
+      "normalized": "he-199",
+      "androidLogin": "התחברות",
+      "expected": "he-IL",
+      "resourceFingerprint": "1ecb816c22d1813283177e4a82a63f59a89e4db72752b7f00140667fcc6b94e0"
+    },
+    {
+      "input": "pl",
+      "normalized": "pl",
+      "androidLogin": "Zaloguj",
+      "expected": "pl-PL",
+      "resourceFingerprint": "417419e1b3562c14ee951cac4c209cb6bb1dd4749de9ab833169559a14565238"
+    },
+    {
+      "input": "pl-1901",
+      "normalized": "pl-1901",
+      "androidLogin": "Zaloguj",
+      "expected": "pl-PL",
+      "resourceFingerprint": "417419e1b3562c14ee951cac4c209cb6bb1dd4749de9ab833169559a14565238"
+    },
+    {
+      "input": "pl-1996",
+      "normalized": "pl-1996",
+      "androidLogin": "Zaloguj",
+      "expected": "pl-PL",
+      "resourceFingerprint": "417419e1b3562c14ee951cac4c209cb6bb1dd4749de9ab833169559a14565238"
+    },
+    {
+      "input": "pl-0abc",
+      "normalized": "pl-0abc",
+      "androidLogin": "Zaloguj",
+      "expected": "pl-PL",
+      "resourceFingerprint": "417419e1b3562c14ee951cac4c209cb6bb1dd4749de9ab833169559a14565238"
+    },
+    {
+      "input": "pl-fonipa",
+      "normalized": "pl-fonipa",
+      "androidLogin": "Zaloguj",
+      "expected": "pl-PL",
+      "resourceFingerprint": "417419e1b3562c14ee951cac4c209cb6bb1dd4749de9ab833169559a14565238"
+    },
+    {
+      "input": "pl-hantx",
+      "normalized": "pl-hantx",
+      "androidLogin": "Zaloguj",
+      "expected": "pl-PL",
+      "resourceFingerprint": "417419e1b3562c14ee951cac4c209cb6bb1dd4749de9ab833169559a14565238"
+    },
+    {
+      "input": "pl-unknown",
+      "normalized": "pl-unknown",
+      "androidLogin": "Zaloguj",
+      "expected": "pl-PL",
+      "resourceFingerprint": "417419e1b3562c14ee951cac4c209cb6bb1dd4749de9ab833169559a14565238"
+    },
+    {
+      "input": "pl-Latn",
+      "normalized": "pl-Latn",
+      "androidLogin": "Zaloguj",
+      "expected": "pl-PL",
+      "resourceFingerprint": "417419e1b3562c14ee951cac4c209cb6bb1dd4749de9ab833169559a14565238"
+    },
+    {
+      "input": "pl-Cyrl",
+      "normalized": "pl-Cyrl",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "pl-Latn-1996",
+      "normalized": "pl-Latn-1996",
+      "androidLogin": "Zaloguj",
+      "expected": "pl-PL",
+      "resourceFingerprint": "417419e1b3562c14ee951cac4c209cb6bb1dd4749de9ab833169559a14565238"
+    },
+    {
+      "input": "pl-Latn-fonipa",
+      "normalized": "pl-Latn-fonipa",
+      "androidLogin": "Zaloguj",
+      "expected": "pl-PL",
+      "resourceFingerprint": "417419e1b3562c14ee951cac4c209cb6bb1dd4749de9ab833169559a14565238"
+    },
+    {
+      "input": "pl-PL-1996",
+      "normalized": "pl-PL-1996",
+      "androidLogin": "Zaloguj",
+      "expected": "pl-PL",
+      "resourceFingerprint": "417419e1b3562c14ee951cac4c209cb6bb1dd4749de9ab833169559a14565238"
+    },
+    {
+      "input": "pl-PL-fonipa",
+      "normalized": "pl-PL-fonipa",
+      "androidLogin": "Zaloguj",
+      "expected": "pl-PL",
+      "resourceFingerprint": "417419e1b3562c14ee951cac4c209cb6bb1dd4749de9ab833169559a14565238"
+    },
+    {
+      "input": "pl-Latn-PL-1996",
+      "normalized": "pl-Latn-PL-1996",
+      "androidLogin": "Zaloguj",
+      "expected": "pl-PL",
+      "resourceFingerprint": "417419e1b3562c14ee951cac4c209cb6bb1dd4749de9ab833169559a14565238"
+    },
+    {
+      "input": "pl-Latn-PL-fonipa",
+      "normalized": "pl-Latn-PL-fonipa",
+      "androidLogin": "Zaloguj",
+      "expected": "pl-PL",
+      "resourceFingerprint": "417419e1b3562c14ee951cac4c209cb6bb1dd4749de9ab833169559a14565238"
+    },
+    {
+      "input": "pl-001",
+      "normalized": "pl-001",
+      "androidLogin": "Zaloguj",
+      "expected": "pl-PL",
+      "resourceFingerprint": "417419e1b3562c14ee951cac4c209cb6bb1dd4749de9ab833169559a14565238"
+    },
+    {
+      "input": "pl-Latn-001",
+      "normalized": "pl-Latn-001",
+      "androidLogin": "Zaloguj",
+      "expected": "pl-PL",
+      "resourceFingerprint": "417419e1b3562c14ee951cac4c209cb6bb1dd4749de9ab833169559a14565238"
+    },
+    {
+      "input": "pl-x-us",
+      "normalized": "pl-x-us",
+      "androidLogin": "Zaloguj",
+      "expected": "pl-PL",
+      "resourceFingerprint": "417419e1b3562c14ee951cac4c209cb6bb1dd4749de9ab833169559a14565238"
+    },
+    {
+      "input": "pl-u-nu-latn",
+      "normalized": "pl-u-nu-latn",
+      "androidLogin": "Zaloguj",
+      "expected": "pl-PL",
+      "resourceFingerprint": "417419e1b3562c14ee951cac4c209cb6bb1dd4749de9ab833169559a14565238"
+    },
+    {
+      "input": "pl-PL-u-nu-latn",
+      "normalized": "pl-PL-u-nu-latn",
+      "androidLogin": "Zaloguj",
+      "expected": "pl-PL",
+      "resourceFingerprint": "417419e1b3562c14ee951cac4c209cb6bb1dd4749de9ab833169559a14565238"
+    },
+    {
+      "input": "pl-US-1996",
+      "normalized": "pl-US-1996",
+      "androidLogin": "Zaloguj",
+      "expected": "pl-PL",
+      "resourceFingerprint": "417419e1b3562c14ee951cac4c209cb6bb1dd4749de9ab833169559a14565238"
+    },
+    {
+      "input": "pl-Latn-US",
+      "normalized": "pl-Latn-US",
+      "androidLogin": "Zaloguj",
+      "expected": "pl-PL",
+      "resourceFingerprint": "417419e1b3562c14ee951cac4c209cb6bb1dd4749de9ab833169559a14565238"
+    },
+    {
+      "input": "pl-Cyrl-1996",
+      "normalized": "pl-Cyrl-1996",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "pl-Cyrl-PL",
+      "normalized": "pl-Cyrl-PL",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "pl-Latnx",
+      "normalized": "pl-Latnx",
+      "androidLogin": "Zaloguj",
+      "expected": "pl-PL",
+      "resourceFingerprint": "417419e1b3562c14ee951cac4c209cb6bb1dd4749de9ab833169559a14565238"
+    },
+    {
+      "input": "pl-Latnxx",
+      "normalized": "pl-Latnxx",
+      "androidLogin": "Zaloguj",
+      "expected": "pl-PL",
+      "resourceFingerprint": "417419e1b3562c14ee951cac4c209cb6bb1dd4749de9ab833169559a14565238"
+    },
+    {
+      "input": "pl-199",
+      "normalized": "pl-199",
+      "androidLogin": "Zaloguj",
+      "expected": "pl-PL",
+      "resourceFingerprint": "417419e1b3562c14ee951cac4c209cb6bb1dd4749de9ab833169559a14565238"
+    },
+    {
+      "input": "ru",
+      "normalized": "ru",
+      "androidLogin": "Вход",
+      "expected": "ru-RU",
+      "resourceFingerprint": "6b964749bd7043a3098cb23921b7895bd2176662b12978c311eb88d357be0679"
+    },
+    {
+      "input": "ru-1901",
+      "normalized": "ru-1901",
+      "androidLogin": "Вход",
+      "expected": "ru-RU",
+      "resourceFingerprint": "6b964749bd7043a3098cb23921b7895bd2176662b12978c311eb88d357be0679"
+    },
+    {
+      "input": "ru-1996",
+      "normalized": "ru-1996",
+      "androidLogin": "Вход",
+      "expected": "ru-RU",
+      "resourceFingerprint": "6b964749bd7043a3098cb23921b7895bd2176662b12978c311eb88d357be0679"
+    },
+    {
+      "input": "ru-0abc",
+      "normalized": "ru-0abc",
+      "androidLogin": "Вход",
+      "expected": "ru-RU",
+      "resourceFingerprint": "6b964749bd7043a3098cb23921b7895bd2176662b12978c311eb88d357be0679"
+    },
+    {
+      "input": "ru-fonipa",
+      "normalized": "ru-fonipa",
+      "androidLogin": "Вход",
+      "expected": "ru-RU",
+      "resourceFingerprint": "6b964749bd7043a3098cb23921b7895bd2176662b12978c311eb88d357be0679"
+    },
+    {
+      "input": "ru-hantx",
+      "normalized": "ru-hantx",
+      "androidLogin": "Вход",
+      "expected": "ru-RU",
+      "resourceFingerprint": "6b964749bd7043a3098cb23921b7895bd2176662b12978c311eb88d357be0679"
+    },
+    {
+      "input": "ru-unknown",
+      "normalized": "ru-unknown",
+      "androidLogin": "Вход",
+      "expected": "ru-RU",
+      "resourceFingerprint": "6b964749bd7043a3098cb23921b7895bd2176662b12978c311eb88d357be0679"
+    },
+    {
+      "input": "ru-Cyrl",
+      "normalized": "ru-Cyrl",
+      "androidLogin": "Вход",
+      "expected": "ru-RU",
+      "resourceFingerprint": "6b964749bd7043a3098cb23921b7895bd2176662b12978c311eb88d357be0679"
+    },
+    {
+      "input": "ru-Latn",
+      "normalized": "ru-Latn",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "ru-Cyrl-1996",
+      "normalized": "ru-Cyrl-1996",
+      "androidLogin": "Вход",
+      "expected": "ru-RU",
+      "resourceFingerprint": "6b964749bd7043a3098cb23921b7895bd2176662b12978c311eb88d357be0679"
+    },
+    {
+      "input": "ru-Cyrl-fonipa",
+      "normalized": "ru-Cyrl-fonipa",
+      "androidLogin": "Вход",
+      "expected": "ru-RU",
+      "resourceFingerprint": "6b964749bd7043a3098cb23921b7895bd2176662b12978c311eb88d357be0679"
+    },
+    {
+      "input": "ru-RU-1996",
+      "normalized": "ru-RU-1996",
+      "androidLogin": "Вход",
+      "expected": "ru-RU",
+      "resourceFingerprint": "6b964749bd7043a3098cb23921b7895bd2176662b12978c311eb88d357be0679"
+    },
+    {
+      "input": "ru-RU-fonipa",
+      "normalized": "ru-RU-fonipa",
+      "androidLogin": "Вход",
+      "expected": "ru-RU",
+      "resourceFingerprint": "6b964749bd7043a3098cb23921b7895bd2176662b12978c311eb88d357be0679"
+    },
+    {
+      "input": "ru-Cyrl-RU-1996",
+      "normalized": "ru-Cyrl-RU-1996",
+      "androidLogin": "Вход",
+      "expected": "ru-RU",
+      "resourceFingerprint": "6b964749bd7043a3098cb23921b7895bd2176662b12978c311eb88d357be0679"
+    },
+    {
+      "input": "ru-Cyrl-RU-fonipa",
+      "normalized": "ru-Cyrl-RU-fonipa",
+      "androidLogin": "Вход",
+      "expected": "ru-RU",
+      "resourceFingerprint": "6b964749bd7043a3098cb23921b7895bd2176662b12978c311eb88d357be0679"
+    },
+    {
+      "input": "ru-001",
+      "normalized": "ru-001",
+      "androidLogin": "Вход",
+      "expected": "ru-RU",
+      "resourceFingerprint": "6b964749bd7043a3098cb23921b7895bd2176662b12978c311eb88d357be0679"
+    },
+    {
+      "input": "ru-Cyrl-001",
+      "normalized": "ru-Cyrl-001",
+      "androidLogin": "Вход",
+      "expected": "ru-RU",
+      "resourceFingerprint": "6b964749bd7043a3098cb23921b7895bd2176662b12978c311eb88d357be0679"
+    },
+    {
+      "input": "ru-x-us",
+      "normalized": "ru-x-us",
+      "androidLogin": "Вход",
+      "expected": "ru-RU",
+      "resourceFingerprint": "6b964749bd7043a3098cb23921b7895bd2176662b12978c311eb88d357be0679"
+    },
+    {
+      "input": "ru-u-nu-latn",
+      "normalized": "ru-u-nu-latn",
+      "androidLogin": "Вход",
+      "expected": "ru-RU",
+      "resourceFingerprint": "6b964749bd7043a3098cb23921b7895bd2176662b12978c311eb88d357be0679"
+    },
+    {
+      "input": "ru-RU-u-nu-latn",
+      "normalized": "ru-RU-u-nu-latn",
+      "androidLogin": "Вход",
+      "expected": "ru-RU",
+      "resourceFingerprint": "6b964749bd7043a3098cb23921b7895bd2176662b12978c311eb88d357be0679"
+    },
+    {
+      "input": "ru-US-1996",
+      "normalized": "ru-US-1996",
+      "androidLogin": "Вход",
+      "expected": "ru-RU",
+      "resourceFingerprint": "6b964749bd7043a3098cb23921b7895bd2176662b12978c311eb88d357be0679"
+    },
+    {
+      "input": "ru-Cyrl-US",
+      "normalized": "ru-Cyrl-US",
+      "androidLogin": "Вход",
+      "expected": "ru-RU",
+      "resourceFingerprint": "6b964749bd7043a3098cb23921b7895bd2176662b12978c311eb88d357be0679"
+    },
+    {
+      "input": "ru-Latn-1996",
+      "normalized": "ru-Latn-1996",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "ru-Latn-RU",
+      "normalized": "ru-Latn-RU",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "ru-Latnx",
+      "normalized": "ru-Latnx",
+      "androidLogin": "Вход",
+      "expected": "ru-RU",
+      "resourceFingerprint": "6b964749bd7043a3098cb23921b7895bd2176662b12978c311eb88d357be0679"
+    },
+    {
+      "input": "ru-Latnxx",
+      "normalized": "ru-Latnxx",
+      "androidLogin": "Вход",
+      "expected": "ru-RU",
+      "resourceFingerprint": "6b964749bd7043a3098cb23921b7895bd2176662b12978c311eb88d357be0679"
+    },
+    {
+      "input": "ru-199",
+      "normalized": "ru-199",
+      "androidLogin": "Вход",
+      "expected": "ru-RU",
+      "resourceFingerprint": "6b964749bd7043a3098cb23921b7895bd2176662b12978c311eb88d357be0679"
+    },
+    {
+      "input": "ko",
+      "normalized": "ko",
+      "androidLogin": "로그인",
+      "expected": "ko-KR",
+      "resourceFingerprint": "35f5dea6d07eed2299a2f69083aff43c398e536509f5d3cdac4df4276fc138ee"
+    },
+    {
+      "input": "ko-1901",
+      "normalized": "ko-1901",
+      "androidLogin": "로그인",
+      "expected": "ko-KR",
+      "resourceFingerprint": "35f5dea6d07eed2299a2f69083aff43c398e536509f5d3cdac4df4276fc138ee"
+    },
+    {
+      "input": "ko-1996",
+      "normalized": "ko-1996",
+      "androidLogin": "로그인",
+      "expected": "ko-KR",
+      "resourceFingerprint": "35f5dea6d07eed2299a2f69083aff43c398e536509f5d3cdac4df4276fc138ee"
+    },
+    {
+      "input": "ko-0abc",
+      "normalized": "ko-0abc",
+      "androidLogin": "로그인",
+      "expected": "ko-KR",
+      "resourceFingerprint": "35f5dea6d07eed2299a2f69083aff43c398e536509f5d3cdac4df4276fc138ee"
+    },
+    {
+      "input": "ko-fonipa",
+      "normalized": "ko-fonipa",
+      "androidLogin": "로그인",
+      "expected": "ko-KR",
+      "resourceFingerprint": "35f5dea6d07eed2299a2f69083aff43c398e536509f5d3cdac4df4276fc138ee"
+    },
+    {
+      "input": "ko-hantx",
+      "normalized": "ko-hantx",
+      "androidLogin": "로그인",
+      "expected": "ko-KR",
+      "resourceFingerprint": "35f5dea6d07eed2299a2f69083aff43c398e536509f5d3cdac4df4276fc138ee"
+    },
+    {
+      "input": "ko-unknown",
+      "normalized": "ko-unknown",
+      "androidLogin": "로그인",
+      "expected": "ko-KR",
+      "resourceFingerprint": "35f5dea6d07eed2299a2f69083aff43c398e536509f5d3cdac4df4276fc138ee"
+    },
+    {
+      "input": "ko-Kore",
+      "normalized": "ko-Kore",
+      "androidLogin": "로그인",
+      "expected": "ko-KR",
+      "resourceFingerprint": "35f5dea6d07eed2299a2f69083aff43c398e536509f5d3cdac4df4276fc138ee"
+    },
+    {
+      "input": "ko-Cyrl",
+      "normalized": "ko-Cyrl",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "ko-Kore-1996",
+      "normalized": "ko-Kore-1996",
+      "androidLogin": "로그인",
+      "expected": "ko-KR",
+      "resourceFingerprint": "35f5dea6d07eed2299a2f69083aff43c398e536509f5d3cdac4df4276fc138ee"
+    },
+    {
+      "input": "ko-Kore-fonipa",
+      "normalized": "ko-Kore-fonipa",
+      "androidLogin": "로그인",
+      "expected": "ko-KR",
+      "resourceFingerprint": "35f5dea6d07eed2299a2f69083aff43c398e536509f5d3cdac4df4276fc138ee"
+    },
+    {
+      "input": "ko-KR-1996",
+      "normalized": "ko-KR-1996",
+      "androidLogin": "로그인",
+      "expected": "ko-KR",
+      "resourceFingerprint": "35f5dea6d07eed2299a2f69083aff43c398e536509f5d3cdac4df4276fc138ee"
+    },
+    {
+      "input": "ko-KR-fonipa",
+      "normalized": "ko-KR-fonipa",
+      "androidLogin": "로그인",
+      "expected": "ko-KR",
+      "resourceFingerprint": "35f5dea6d07eed2299a2f69083aff43c398e536509f5d3cdac4df4276fc138ee"
+    },
+    {
+      "input": "ko-Kore-KR-1996",
+      "normalized": "ko-Kore-KR-1996",
+      "androidLogin": "로그인",
+      "expected": "ko-KR",
+      "resourceFingerprint": "35f5dea6d07eed2299a2f69083aff43c398e536509f5d3cdac4df4276fc138ee"
+    },
+    {
+      "input": "ko-Kore-KR-fonipa",
+      "normalized": "ko-Kore-KR-fonipa",
+      "androidLogin": "로그인",
+      "expected": "ko-KR",
+      "resourceFingerprint": "35f5dea6d07eed2299a2f69083aff43c398e536509f5d3cdac4df4276fc138ee"
+    },
+    {
+      "input": "ko-001",
+      "normalized": "ko-001",
+      "androidLogin": "로그인",
+      "expected": "ko-KR",
+      "resourceFingerprint": "35f5dea6d07eed2299a2f69083aff43c398e536509f5d3cdac4df4276fc138ee"
+    },
+    {
+      "input": "ko-Kore-001",
+      "normalized": "ko-Kore-001",
+      "androidLogin": "로그인",
+      "expected": "ko-KR",
+      "resourceFingerprint": "35f5dea6d07eed2299a2f69083aff43c398e536509f5d3cdac4df4276fc138ee"
+    },
+    {
+      "input": "ko-x-us",
+      "normalized": "ko-x-us",
+      "androidLogin": "로그인",
+      "expected": "ko-KR",
+      "resourceFingerprint": "35f5dea6d07eed2299a2f69083aff43c398e536509f5d3cdac4df4276fc138ee"
+    },
+    {
+      "input": "ko-u-nu-latn",
+      "normalized": "ko-u-nu-latn",
+      "androidLogin": "로그인",
+      "expected": "ko-KR",
+      "resourceFingerprint": "35f5dea6d07eed2299a2f69083aff43c398e536509f5d3cdac4df4276fc138ee"
+    },
+    {
+      "input": "ko-KR-u-nu-latn",
+      "normalized": "ko-KR-u-nu-latn",
+      "androidLogin": "로그인",
+      "expected": "ko-KR",
+      "resourceFingerprint": "35f5dea6d07eed2299a2f69083aff43c398e536509f5d3cdac4df4276fc138ee"
+    },
+    {
+      "input": "ko-US-1996",
+      "normalized": "ko-US-1996",
+      "androidLogin": "로그인",
+      "expected": "ko-KR",
+      "resourceFingerprint": "35f5dea6d07eed2299a2f69083aff43c398e536509f5d3cdac4df4276fc138ee"
+    },
+    {
+      "input": "ko-Kore-US",
+      "normalized": "ko-Kore-US",
+      "androidLogin": "로그인",
+      "expected": "ko-KR",
+      "resourceFingerprint": "35f5dea6d07eed2299a2f69083aff43c398e536509f5d3cdac4df4276fc138ee"
+    },
+    {
+      "input": "ko-Cyrl-1996",
+      "normalized": "ko-Cyrl-1996",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "ko-Cyrl-KR",
+      "normalized": "ko-Cyrl-KR",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "ko-Latnx",
+      "normalized": "ko-Latnx",
+      "androidLogin": "로그인",
+      "expected": "ko-KR",
+      "resourceFingerprint": "35f5dea6d07eed2299a2f69083aff43c398e536509f5d3cdac4df4276fc138ee"
+    },
+    {
+      "input": "ko-Latnxx",
+      "normalized": "ko-Latnxx",
+      "androidLogin": "로그인",
+      "expected": "ko-KR",
+      "resourceFingerprint": "35f5dea6d07eed2299a2f69083aff43c398e536509f5d3cdac4df4276fc138ee"
+    },
+    {
+      "input": "ko-199",
+      "normalized": "ko-199",
+      "androidLogin": "로그인",
+      "expected": "ko-KR",
+      "resourceFingerprint": "35f5dea6d07eed2299a2f69083aff43c398e536509f5d3cdac4df4276fc138ee"
+    },
+    {
+      "input": "pt",
+      "normalized": "pt",
+      "androidLogin": "Início de Sessão",
+      "expected": "pt-PT",
+      "resourceFingerprint": "f09bb5766c9a85530589f53acce6b12d5c7c3326a76195c86634a494cbc5f409"
+    },
+    {
+      "input": "pt-1901",
+      "normalized": "pt-1901",
+      "androidLogin": "Início de Sessão",
+      "expected": "pt-PT",
+      "resourceFingerprint": "f09bb5766c9a85530589f53acce6b12d5c7c3326a76195c86634a494cbc5f409"
+    },
+    {
+      "input": "pt-1996",
+      "normalized": "pt-1996",
+      "androidLogin": "Início de Sessão",
+      "expected": "pt-PT",
+      "resourceFingerprint": "f09bb5766c9a85530589f53acce6b12d5c7c3326a76195c86634a494cbc5f409"
+    },
+    {
+      "input": "pt-0abc",
+      "normalized": "pt-0abc",
+      "androidLogin": "Início de Sessão",
+      "expected": "pt-PT",
+      "resourceFingerprint": "f09bb5766c9a85530589f53acce6b12d5c7c3326a76195c86634a494cbc5f409"
+    },
+    {
+      "input": "pt-fonipa",
+      "normalized": "pt-fonipa",
+      "androidLogin": "Início de Sessão",
+      "expected": "pt-PT",
+      "resourceFingerprint": "f09bb5766c9a85530589f53acce6b12d5c7c3326a76195c86634a494cbc5f409"
+    },
+    {
+      "input": "pt-hantx",
+      "normalized": "pt-hantx",
+      "androidLogin": "Início de Sessão",
+      "expected": "pt-PT",
+      "resourceFingerprint": "f09bb5766c9a85530589f53acce6b12d5c7c3326a76195c86634a494cbc5f409"
+    },
+    {
+      "input": "pt-unknown",
+      "normalized": "pt-unknown",
+      "androidLogin": "Início de Sessão",
+      "expected": "pt-PT",
+      "resourceFingerprint": "f09bb5766c9a85530589f53acce6b12d5c7c3326a76195c86634a494cbc5f409"
+    },
+    {
+      "input": "pt-Latn",
+      "normalized": "pt-Latn",
+      "androidLogin": "Início de Sessão",
+      "expected": "pt-PT",
+      "resourceFingerprint": "f09bb5766c9a85530589f53acce6b12d5c7c3326a76195c86634a494cbc5f409"
+    },
+    {
+      "input": "pt-Cyrl",
+      "normalized": "pt-Cyrl",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "pt-Latn-1996",
+      "normalized": "pt-Latn-1996",
+      "androidLogin": "Início de Sessão",
+      "expected": "pt-PT",
+      "resourceFingerprint": "f09bb5766c9a85530589f53acce6b12d5c7c3326a76195c86634a494cbc5f409"
+    },
+    {
+      "input": "pt-Latn-fonipa",
+      "normalized": "pt-Latn-fonipa",
+      "androidLogin": "Início de Sessão",
+      "expected": "pt-PT",
+      "resourceFingerprint": "f09bb5766c9a85530589f53acce6b12d5c7c3326a76195c86634a494cbc5f409"
+    },
+    {
+      "input": "pt-PT-1996",
+      "normalized": "pt-PT-1996",
+      "androidLogin": "Início de Sessão",
+      "expected": "pt-PT",
+      "resourceFingerprint": "f09bb5766c9a85530589f53acce6b12d5c7c3326a76195c86634a494cbc5f409"
+    },
+    {
+      "input": "pt-PT-fonipa",
+      "normalized": "pt-PT-fonipa",
+      "androidLogin": "Início de Sessão",
+      "expected": "pt-PT",
+      "resourceFingerprint": "f09bb5766c9a85530589f53acce6b12d5c7c3326a76195c86634a494cbc5f409"
+    },
+    {
+      "input": "pt-Latn-PT-1996",
+      "normalized": "pt-Latn-PT-1996",
+      "androidLogin": "Início de Sessão",
+      "expected": "pt-PT",
+      "resourceFingerprint": "f09bb5766c9a85530589f53acce6b12d5c7c3326a76195c86634a494cbc5f409"
+    },
+    {
+      "input": "pt-Latn-PT-fonipa",
+      "normalized": "pt-Latn-PT-fonipa",
+      "androidLogin": "Início de Sessão",
+      "expected": "pt-PT",
+      "resourceFingerprint": "f09bb5766c9a85530589f53acce6b12d5c7c3326a76195c86634a494cbc5f409"
+    },
+    {
+      "input": "pt-001",
+      "normalized": "pt-001",
+      "androidLogin": "Início de Sessão",
+      "expected": "pt-PT",
+      "resourceFingerprint": "f09bb5766c9a85530589f53acce6b12d5c7c3326a76195c86634a494cbc5f409"
+    },
+    {
+      "input": "pt-Latn-001",
+      "normalized": "pt-Latn-001",
+      "androidLogin": "Início de Sessão",
+      "expected": "pt-PT",
+      "resourceFingerprint": "f09bb5766c9a85530589f53acce6b12d5c7c3326a76195c86634a494cbc5f409"
+    },
+    {
+      "input": "pt-x-us",
+      "normalized": "pt-x-us",
+      "androidLogin": "Início de Sessão",
+      "expected": "pt-PT",
+      "resourceFingerprint": "f09bb5766c9a85530589f53acce6b12d5c7c3326a76195c86634a494cbc5f409"
+    },
+    {
+      "input": "pt-u-nu-latn",
+      "normalized": "pt-u-nu-latn",
+      "androidLogin": "Início de Sessão",
+      "expected": "pt-PT",
+      "resourceFingerprint": "f09bb5766c9a85530589f53acce6b12d5c7c3326a76195c86634a494cbc5f409"
+    },
+    {
+      "input": "pt-PT-u-nu-latn",
+      "normalized": "pt-PT-u-nu-latn",
+      "androidLogin": "Início de Sessão",
+      "expected": "pt-PT",
+      "resourceFingerprint": "f09bb5766c9a85530589f53acce6b12d5c7c3326a76195c86634a494cbc5f409"
+    },
+    {
+      "input": "pt-US-1996",
+      "normalized": "pt-US-1996",
+      "androidLogin": "Início de Sessão",
+      "expected": "pt-PT",
+      "resourceFingerprint": "f09bb5766c9a85530589f53acce6b12d5c7c3326a76195c86634a494cbc5f409"
+    },
+    {
+      "input": "pt-Latn-US",
+      "normalized": "pt-Latn-US",
+      "androidLogin": "Início de Sessão",
+      "expected": "pt-PT",
+      "resourceFingerprint": "f09bb5766c9a85530589f53acce6b12d5c7c3326a76195c86634a494cbc5f409"
+    },
+    {
+      "input": "pt-Cyrl-1996",
+      "normalized": "pt-Cyrl-1996",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "pt-Cyrl-PT",
+      "normalized": "pt-Cyrl-PT",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "pt-Latnx",
+      "normalized": "pt-Latnx",
+      "androidLogin": "Início de Sessão",
+      "expected": "pt-PT",
+      "resourceFingerprint": "f09bb5766c9a85530589f53acce6b12d5c7c3326a76195c86634a494cbc5f409"
+    },
+    {
+      "input": "pt-Latnxx",
+      "normalized": "pt-Latnxx",
+      "androidLogin": "Início de Sessão",
+      "expected": "pt-PT",
+      "resourceFingerprint": "f09bb5766c9a85530589f53acce6b12d5c7c3326a76195c86634a494cbc5f409"
+    },
+    {
+      "input": "pt-199",
+      "normalized": "pt-199",
+      "androidLogin": "Início de Sessão",
+      "expected": "pt-PT",
+      "resourceFingerprint": "f09bb5766c9a85530589f53acce6b12d5c7c3326a76195c86634a494cbc5f409"
+    },
+    {
+      "input": "es",
+      "normalized": "es",
+      "androidLogin": "Acceso",
+      "expected": "es-ES",
+      "resourceFingerprint": "b351a9b5a92bfafa7ef9ed978527ccca5c10c8fe037b6116eafe67fe2e9fee47"
+    },
+    {
+      "input": "es-1901",
+      "normalized": "es-1901",
+      "androidLogin": "Acceso",
+      "expected": "es-ES",
+      "resourceFingerprint": "b351a9b5a92bfafa7ef9ed978527ccca5c10c8fe037b6116eafe67fe2e9fee47"
+    },
+    {
+      "input": "es-1996",
+      "normalized": "es-1996",
+      "androidLogin": "Acceso",
+      "expected": "es-ES",
+      "resourceFingerprint": "b351a9b5a92bfafa7ef9ed978527ccca5c10c8fe037b6116eafe67fe2e9fee47"
+    },
+    {
+      "input": "es-0abc",
+      "normalized": "es-0abc",
+      "androidLogin": "Acceso",
+      "expected": "es-ES",
+      "resourceFingerprint": "b351a9b5a92bfafa7ef9ed978527ccca5c10c8fe037b6116eafe67fe2e9fee47"
+    },
+    {
+      "input": "es-fonipa",
+      "normalized": "es-fonipa",
+      "androidLogin": "Acceso",
+      "expected": "es-ES",
+      "resourceFingerprint": "b351a9b5a92bfafa7ef9ed978527ccca5c10c8fe037b6116eafe67fe2e9fee47"
+    },
+    {
+      "input": "es-hantx",
+      "normalized": "es-hantx",
+      "androidLogin": "Acceso",
+      "expected": "es-ES",
+      "resourceFingerprint": "b351a9b5a92bfafa7ef9ed978527ccca5c10c8fe037b6116eafe67fe2e9fee47"
+    },
+    {
+      "input": "es-unknown",
+      "normalized": "es-unknown",
+      "androidLogin": "Acceso",
+      "expected": "es-ES",
+      "resourceFingerprint": "b351a9b5a92bfafa7ef9ed978527ccca5c10c8fe037b6116eafe67fe2e9fee47"
+    },
+    {
+      "input": "es-Latn",
+      "normalized": "es-Latn",
+      "androidLogin": "Acceso",
+      "expected": "es-ES",
+      "resourceFingerprint": "b351a9b5a92bfafa7ef9ed978527ccca5c10c8fe037b6116eafe67fe2e9fee47"
+    },
+    {
+      "input": "es-Cyrl",
+      "normalized": "es-Cyrl",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "es-Latn-1996",
+      "normalized": "es-Latn-1996",
+      "androidLogin": "Acceso",
+      "expected": "es-ES",
+      "resourceFingerprint": "b351a9b5a92bfafa7ef9ed978527ccca5c10c8fe037b6116eafe67fe2e9fee47"
+    },
+    {
+      "input": "es-Latn-fonipa",
+      "normalized": "es-Latn-fonipa",
+      "androidLogin": "Acceso",
+      "expected": "es-ES",
+      "resourceFingerprint": "b351a9b5a92bfafa7ef9ed978527ccca5c10c8fe037b6116eafe67fe2e9fee47"
+    },
+    {
+      "input": "es-ES-1996",
+      "normalized": "es-ES-1996",
+      "androidLogin": "Acceso",
+      "expected": "es-ES",
+      "resourceFingerprint": "b351a9b5a92bfafa7ef9ed978527ccca5c10c8fe037b6116eafe67fe2e9fee47"
+    },
+    {
+      "input": "es-ES-fonipa",
+      "normalized": "es-ES-fonipa",
+      "androidLogin": "Acceso",
+      "expected": "es-ES",
+      "resourceFingerprint": "b351a9b5a92bfafa7ef9ed978527ccca5c10c8fe037b6116eafe67fe2e9fee47"
+    },
+    {
+      "input": "es-Latn-ES-1996",
+      "normalized": "es-Latn-ES-1996",
+      "androidLogin": "Acceso",
+      "expected": "es-ES",
+      "resourceFingerprint": "b351a9b5a92bfafa7ef9ed978527ccca5c10c8fe037b6116eafe67fe2e9fee47"
+    },
+    {
+      "input": "es-Latn-ES-fonipa",
+      "normalized": "es-Latn-ES-fonipa",
+      "androidLogin": "Acceso",
+      "expected": "es-ES",
+      "resourceFingerprint": "b351a9b5a92bfafa7ef9ed978527ccca5c10c8fe037b6116eafe67fe2e9fee47"
+    },
+    {
+      "input": "es-001",
+      "normalized": "es-001",
+      "androidLogin": "Acceso",
+      "expected": "es-ES",
+      "resourceFingerprint": "b351a9b5a92bfafa7ef9ed978527ccca5c10c8fe037b6116eafe67fe2e9fee47"
+    },
+    {
+      "input": "es-Latn-001",
+      "normalized": "es-Latn-001",
+      "androidLogin": "Acceso",
+      "expected": "es-ES",
+      "resourceFingerprint": "b351a9b5a92bfafa7ef9ed978527ccca5c10c8fe037b6116eafe67fe2e9fee47"
+    },
+    {
+      "input": "es-x-us",
+      "normalized": "es-x-us",
+      "androidLogin": "Acceso",
+      "expected": "es-ES",
+      "resourceFingerprint": "b351a9b5a92bfafa7ef9ed978527ccca5c10c8fe037b6116eafe67fe2e9fee47"
+    },
+    {
+      "input": "es-u-nu-latn",
+      "normalized": "es-u-nu-latn",
+      "androidLogin": "Acceso",
+      "expected": "es-ES",
+      "resourceFingerprint": "b351a9b5a92bfafa7ef9ed978527ccca5c10c8fe037b6116eafe67fe2e9fee47"
+    },
+    {
+      "input": "es-ES-u-nu-latn",
+      "normalized": "es-ES-u-nu-latn",
+      "androidLogin": "Acceso",
+      "expected": "es-ES",
+      "resourceFingerprint": "b351a9b5a92bfafa7ef9ed978527ccca5c10c8fe037b6116eafe67fe2e9fee47"
+    },
+    {
+      "input": "es-US-1996",
+      "normalized": "es-US-1996",
+      "androidLogin": "Acceso",
+      "expected": "es-419",
+      "resourceFingerprint": "f913ac37abe1ebd3ab9177d2893bf1dd304a6aeaebf55f2553bfa2a3ebef3e02"
+    },
+    {
+      "input": "es-Latn-US",
+      "normalized": "es-Latn-US",
+      "androidLogin": "Acceso",
+      "expected": "es-419",
+      "resourceFingerprint": "f913ac37abe1ebd3ab9177d2893bf1dd304a6aeaebf55f2553bfa2a3ebef3e02"
+    },
+    {
+      "input": "es-Cyrl-1996",
+      "normalized": "es-Cyrl-1996",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "es-Cyrl-ES",
+      "normalized": "es-Cyrl-ES",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "es-Latnx",
+      "normalized": "es-Latnx",
+      "androidLogin": "Acceso",
+      "expected": "es-ES",
+      "resourceFingerprint": "b351a9b5a92bfafa7ef9ed978527ccca5c10c8fe037b6116eafe67fe2e9fee47"
+    },
+    {
+      "input": "es-Latnxx",
+      "normalized": "es-Latnxx",
+      "androidLogin": "Acceso",
+      "expected": "es-ES",
+      "resourceFingerprint": "b351a9b5a92bfafa7ef9ed978527ccca5c10c8fe037b6116eafe67fe2e9fee47"
+    },
+    {
+      "input": "es-199",
+      "normalized": "es-199",
+      "androidLogin": "Acceso",
+      "expected": "es-ES",
+      "resourceFingerprint": "b351a9b5a92bfafa7ef9ed978527ccca5c10c8fe037b6116eafe67fe2e9fee47"
+    },
+    {
+      "input": "cs",
+      "normalized": "cs",
+      "androidLogin": "Přihlásit",
+      "expected": "cs-CZ",
+      "resourceFingerprint": "19d4a016c8f4f6a43d3e529a003d230975f546cdf90913f7001562143d4bfced"
+    },
+    {
+      "input": "cs-1901",
+      "normalized": "cs-1901",
+      "androidLogin": "Přihlásit",
+      "expected": "cs-CZ",
+      "resourceFingerprint": "19d4a016c8f4f6a43d3e529a003d230975f546cdf90913f7001562143d4bfced"
+    },
+    {
+      "input": "cs-1996",
+      "normalized": "cs-1996",
+      "androidLogin": "Přihlásit",
+      "expected": "cs-CZ",
+      "resourceFingerprint": "19d4a016c8f4f6a43d3e529a003d230975f546cdf90913f7001562143d4bfced"
+    },
+    {
+      "input": "cs-0abc",
+      "normalized": "cs-0abc",
+      "androidLogin": "Přihlásit",
+      "expected": "cs-CZ",
+      "resourceFingerprint": "19d4a016c8f4f6a43d3e529a003d230975f546cdf90913f7001562143d4bfced"
+    },
+    {
+      "input": "cs-fonipa",
+      "normalized": "cs-fonipa",
+      "androidLogin": "Přihlásit",
+      "expected": "cs-CZ",
+      "resourceFingerprint": "19d4a016c8f4f6a43d3e529a003d230975f546cdf90913f7001562143d4bfced"
+    },
+    {
+      "input": "cs-hantx",
+      "normalized": "cs-hantx",
+      "androidLogin": "Přihlásit",
+      "expected": "cs-CZ",
+      "resourceFingerprint": "19d4a016c8f4f6a43d3e529a003d230975f546cdf90913f7001562143d4bfced"
+    },
+    {
+      "input": "cs-unknown",
+      "normalized": "cs-unknown",
+      "androidLogin": "Přihlásit",
+      "expected": "cs-CZ",
+      "resourceFingerprint": "19d4a016c8f4f6a43d3e529a003d230975f546cdf90913f7001562143d4bfced"
+    },
+    {
+      "input": "cs-Latn",
+      "normalized": "cs-Latn",
+      "androidLogin": "Přihlásit",
+      "expected": "cs-CZ",
+      "resourceFingerprint": "19d4a016c8f4f6a43d3e529a003d230975f546cdf90913f7001562143d4bfced"
+    },
+    {
+      "input": "cs-Cyrl",
+      "normalized": "cs-Cyrl",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "cs-Latn-1996",
+      "normalized": "cs-Latn-1996",
+      "androidLogin": "Přihlásit",
+      "expected": "cs-CZ",
+      "resourceFingerprint": "19d4a016c8f4f6a43d3e529a003d230975f546cdf90913f7001562143d4bfced"
+    },
+    {
+      "input": "cs-Latn-fonipa",
+      "normalized": "cs-Latn-fonipa",
+      "androidLogin": "Přihlásit",
+      "expected": "cs-CZ",
+      "resourceFingerprint": "19d4a016c8f4f6a43d3e529a003d230975f546cdf90913f7001562143d4bfced"
+    },
+    {
+      "input": "cs-CZ-1996",
+      "normalized": "cs-CZ-1996",
+      "androidLogin": "Přihlásit",
+      "expected": "cs-CZ",
+      "resourceFingerprint": "19d4a016c8f4f6a43d3e529a003d230975f546cdf90913f7001562143d4bfced"
+    },
+    {
+      "input": "cs-CZ-fonipa",
+      "normalized": "cs-CZ-fonipa",
+      "androidLogin": "Přihlásit",
+      "expected": "cs-CZ",
+      "resourceFingerprint": "19d4a016c8f4f6a43d3e529a003d230975f546cdf90913f7001562143d4bfced"
+    },
+    {
+      "input": "cs-Latn-CZ-1996",
+      "normalized": "cs-Latn-CZ-1996",
+      "androidLogin": "Přihlásit",
+      "expected": "cs-CZ",
+      "resourceFingerprint": "19d4a016c8f4f6a43d3e529a003d230975f546cdf90913f7001562143d4bfced"
+    },
+    {
+      "input": "cs-Latn-CZ-fonipa",
+      "normalized": "cs-Latn-CZ-fonipa",
+      "androidLogin": "Přihlásit",
+      "expected": "cs-CZ",
+      "resourceFingerprint": "19d4a016c8f4f6a43d3e529a003d230975f546cdf90913f7001562143d4bfced"
+    },
+    {
+      "input": "cs-001",
+      "normalized": "cs-001",
+      "androidLogin": "Přihlásit",
+      "expected": "cs-CZ",
+      "resourceFingerprint": "19d4a016c8f4f6a43d3e529a003d230975f546cdf90913f7001562143d4bfced"
+    },
+    {
+      "input": "cs-Latn-001",
+      "normalized": "cs-Latn-001",
+      "androidLogin": "Přihlásit",
+      "expected": "cs-CZ",
+      "resourceFingerprint": "19d4a016c8f4f6a43d3e529a003d230975f546cdf90913f7001562143d4bfced"
+    },
+    {
+      "input": "cs-x-us",
+      "normalized": "cs-x-us",
+      "androidLogin": "Přihlásit",
+      "expected": "cs-CZ",
+      "resourceFingerprint": "19d4a016c8f4f6a43d3e529a003d230975f546cdf90913f7001562143d4bfced"
+    },
+    {
+      "input": "cs-u-nu-latn",
+      "normalized": "cs-u-nu-latn",
+      "androidLogin": "Přihlásit",
+      "expected": "cs-CZ",
+      "resourceFingerprint": "19d4a016c8f4f6a43d3e529a003d230975f546cdf90913f7001562143d4bfced"
+    },
+    {
+      "input": "cs-CZ-u-nu-latn",
+      "normalized": "cs-CZ-u-nu-latn",
+      "androidLogin": "Přihlásit",
+      "expected": "cs-CZ",
+      "resourceFingerprint": "19d4a016c8f4f6a43d3e529a003d230975f546cdf90913f7001562143d4bfced"
+    },
+    {
+      "input": "cs-US-1996",
+      "normalized": "cs-US-1996",
+      "androidLogin": "Přihlásit",
+      "expected": "cs-CZ",
+      "resourceFingerprint": "19d4a016c8f4f6a43d3e529a003d230975f546cdf90913f7001562143d4bfced"
+    },
+    {
+      "input": "cs-Latn-US",
+      "normalized": "cs-Latn-US",
+      "androidLogin": "Přihlásit",
+      "expected": "cs-CZ",
+      "resourceFingerprint": "19d4a016c8f4f6a43d3e529a003d230975f546cdf90913f7001562143d4bfced"
+    },
+    {
+      "input": "cs-Cyrl-1996",
+      "normalized": "cs-Cyrl-1996",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "cs-Cyrl-CZ",
+      "normalized": "cs-Cyrl-CZ",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "cs-Latnx",
+      "normalized": "cs-Latnx",
+      "androidLogin": "Přihlásit",
+      "expected": "cs-CZ",
+      "resourceFingerprint": "19d4a016c8f4f6a43d3e529a003d230975f546cdf90913f7001562143d4bfced"
+    },
+    {
+      "input": "cs-Latnxx",
+      "normalized": "cs-Latnxx",
+      "androidLogin": "Přihlásit",
+      "expected": "cs-CZ",
+      "resourceFingerprint": "19d4a016c8f4f6a43d3e529a003d230975f546cdf90913f7001562143d4bfced"
+    },
+    {
+      "input": "cs-199",
+      "normalized": "cs-199",
+      "androidLogin": "Přihlásit",
+      "expected": "cs-CZ",
+      "resourceFingerprint": "19d4a016c8f4f6a43d3e529a003d230975f546cdf90913f7001562143d4bfced"
+    },
+    {
+      "input": "hu",
+      "normalized": "hu",
+      "androidLogin": "Bejelentkezés",
+      "expected": "hu-HU",
+      "resourceFingerprint": "9a1b2a76eb6dbb67a7809a85458ee2ddcae876643444ee0ed7794f992cc19ffc"
+    },
+    {
+      "input": "hu-1901",
+      "normalized": "hu-1901",
+      "androidLogin": "Bejelentkezés",
+      "expected": "hu-HU",
+      "resourceFingerprint": "9a1b2a76eb6dbb67a7809a85458ee2ddcae876643444ee0ed7794f992cc19ffc"
+    },
+    {
+      "input": "hu-1996",
+      "normalized": "hu-1996",
+      "androidLogin": "Bejelentkezés",
+      "expected": "hu-HU",
+      "resourceFingerprint": "9a1b2a76eb6dbb67a7809a85458ee2ddcae876643444ee0ed7794f992cc19ffc"
+    },
+    {
+      "input": "hu-0abc",
+      "normalized": "hu-0abc",
+      "androidLogin": "Bejelentkezés",
+      "expected": "hu-HU",
+      "resourceFingerprint": "9a1b2a76eb6dbb67a7809a85458ee2ddcae876643444ee0ed7794f992cc19ffc"
+    },
+    {
+      "input": "hu-fonipa",
+      "normalized": "hu-fonipa",
+      "androidLogin": "Bejelentkezés",
+      "expected": "hu-HU",
+      "resourceFingerprint": "9a1b2a76eb6dbb67a7809a85458ee2ddcae876643444ee0ed7794f992cc19ffc"
+    },
+    {
+      "input": "hu-hantx",
+      "normalized": "hu-hantx",
+      "androidLogin": "Bejelentkezés",
+      "expected": "hu-HU",
+      "resourceFingerprint": "9a1b2a76eb6dbb67a7809a85458ee2ddcae876643444ee0ed7794f992cc19ffc"
+    },
+    {
+      "input": "hu-unknown",
+      "normalized": "hu-unknown",
+      "androidLogin": "Bejelentkezés",
+      "expected": "hu-HU",
+      "resourceFingerprint": "9a1b2a76eb6dbb67a7809a85458ee2ddcae876643444ee0ed7794f992cc19ffc"
+    },
+    {
+      "input": "hu-Latn",
+      "normalized": "hu-Latn",
+      "androidLogin": "Bejelentkezés",
+      "expected": "hu-HU",
+      "resourceFingerprint": "9a1b2a76eb6dbb67a7809a85458ee2ddcae876643444ee0ed7794f992cc19ffc"
+    },
+    {
+      "input": "hu-Cyrl",
+      "normalized": "hu-Cyrl",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "hu-Latn-1996",
+      "normalized": "hu-Latn-1996",
+      "androidLogin": "Bejelentkezés",
+      "expected": "hu-HU",
+      "resourceFingerprint": "9a1b2a76eb6dbb67a7809a85458ee2ddcae876643444ee0ed7794f992cc19ffc"
+    },
+    {
+      "input": "hu-Latn-fonipa",
+      "normalized": "hu-Latn-fonipa",
+      "androidLogin": "Bejelentkezés",
+      "expected": "hu-HU",
+      "resourceFingerprint": "9a1b2a76eb6dbb67a7809a85458ee2ddcae876643444ee0ed7794f992cc19ffc"
+    },
+    {
+      "input": "hu-HU-1996",
+      "normalized": "hu-HU-1996",
+      "androidLogin": "Bejelentkezés",
+      "expected": "hu-HU",
+      "resourceFingerprint": "9a1b2a76eb6dbb67a7809a85458ee2ddcae876643444ee0ed7794f992cc19ffc"
+    },
+    {
+      "input": "hu-HU-fonipa",
+      "normalized": "hu-HU-fonipa",
+      "androidLogin": "Bejelentkezés",
+      "expected": "hu-HU",
+      "resourceFingerprint": "9a1b2a76eb6dbb67a7809a85458ee2ddcae876643444ee0ed7794f992cc19ffc"
+    },
+    {
+      "input": "hu-Latn-HU-1996",
+      "normalized": "hu-Latn-HU-1996",
+      "androidLogin": "Bejelentkezés",
+      "expected": "hu-HU",
+      "resourceFingerprint": "9a1b2a76eb6dbb67a7809a85458ee2ddcae876643444ee0ed7794f992cc19ffc"
+    },
+    {
+      "input": "hu-Latn-HU-fonipa",
+      "normalized": "hu-Latn-HU-fonipa",
+      "androidLogin": "Bejelentkezés",
+      "expected": "hu-HU",
+      "resourceFingerprint": "9a1b2a76eb6dbb67a7809a85458ee2ddcae876643444ee0ed7794f992cc19ffc"
+    },
+    {
+      "input": "hu-001",
+      "normalized": "hu-001",
+      "androidLogin": "Bejelentkezés",
+      "expected": "hu-HU",
+      "resourceFingerprint": "9a1b2a76eb6dbb67a7809a85458ee2ddcae876643444ee0ed7794f992cc19ffc"
+    },
+    {
+      "input": "hu-Latn-001",
+      "normalized": "hu-Latn-001",
+      "androidLogin": "Bejelentkezés",
+      "expected": "hu-HU",
+      "resourceFingerprint": "9a1b2a76eb6dbb67a7809a85458ee2ddcae876643444ee0ed7794f992cc19ffc"
+    },
+    {
+      "input": "hu-x-us",
+      "normalized": "hu-x-us",
+      "androidLogin": "Bejelentkezés",
+      "expected": "hu-HU",
+      "resourceFingerprint": "9a1b2a76eb6dbb67a7809a85458ee2ddcae876643444ee0ed7794f992cc19ffc"
+    },
+    {
+      "input": "hu-u-nu-latn",
+      "normalized": "hu-u-nu-latn",
+      "androidLogin": "Bejelentkezés",
+      "expected": "hu-HU",
+      "resourceFingerprint": "9a1b2a76eb6dbb67a7809a85458ee2ddcae876643444ee0ed7794f992cc19ffc"
+    },
+    {
+      "input": "hu-HU-u-nu-latn",
+      "normalized": "hu-HU-u-nu-latn",
+      "androidLogin": "Bejelentkezés",
+      "expected": "hu-HU",
+      "resourceFingerprint": "9a1b2a76eb6dbb67a7809a85458ee2ddcae876643444ee0ed7794f992cc19ffc"
+    },
+    {
+      "input": "hu-US-1996",
+      "normalized": "hu-US-1996",
+      "androidLogin": "Bejelentkezés",
+      "expected": "hu-HU",
+      "resourceFingerprint": "9a1b2a76eb6dbb67a7809a85458ee2ddcae876643444ee0ed7794f992cc19ffc"
+    },
+    {
+      "input": "hu-Latn-US",
+      "normalized": "hu-Latn-US",
+      "androidLogin": "Bejelentkezés",
+      "expected": "hu-HU",
+      "resourceFingerprint": "9a1b2a76eb6dbb67a7809a85458ee2ddcae876643444ee0ed7794f992cc19ffc"
+    },
+    {
+      "input": "hu-Cyrl-1996",
+      "normalized": "hu-Cyrl-1996",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "hu-Cyrl-HU",
+      "normalized": "hu-Cyrl-HU",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "hu-Latnx",
+      "normalized": "hu-Latnx",
+      "androidLogin": "Bejelentkezés",
+      "expected": "hu-HU",
+      "resourceFingerprint": "9a1b2a76eb6dbb67a7809a85458ee2ddcae876643444ee0ed7794f992cc19ffc"
+    },
+    {
+      "input": "hu-Latnxx",
+      "normalized": "hu-Latnxx",
+      "androidLogin": "Bejelentkezés",
+      "expected": "hu-HU",
+      "resourceFingerprint": "9a1b2a76eb6dbb67a7809a85458ee2ddcae876643444ee0ed7794f992cc19ffc"
+    },
+    {
+      "input": "hu-199",
+      "normalized": "hu-199",
+      "androidLogin": "Bejelentkezés",
+      "expected": "hu-HU",
+      "resourceFingerprint": "9a1b2a76eb6dbb67a7809a85458ee2ddcae876643444ee0ed7794f992cc19ffc"
+    },
+    {
+      "input": "sk",
+      "normalized": "sk",
+      "androidLogin": "Prihlásenie",
+      "expected": "sk-SK",
+      "resourceFingerprint": "b76dfbd8e36ec03c663807ea14bc64f1025ddabb044be73283aca0db6a19ade9"
+    },
+    {
+      "input": "sk-1901",
+      "normalized": "sk-1901",
+      "androidLogin": "Prihlásenie",
+      "expected": "sk-SK",
+      "resourceFingerprint": "b76dfbd8e36ec03c663807ea14bc64f1025ddabb044be73283aca0db6a19ade9"
+    },
+    {
+      "input": "sk-1996",
+      "normalized": "sk-1996",
+      "androidLogin": "Prihlásenie",
+      "expected": "sk-SK",
+      "resourceFingerprint": "b76dfbd8e36ec03c663807ea14bc64f1025ddabb044be73283aca0db6a19ade9"
+    },
+    {
+      "input": "sk-0abc",
+      "normalized": "sk-0abc",
+      "androidLogin": "Prihlásenie",
+      "expected": "sk-SK",
+      "resourceFingerprint": "b76dfbd8e36ec03c663807ea14bc64f1025ddabb044be73283aca0db6a19ade9"
+    },
+    {
+      "input": "sk-fonipa",
+      "normalized": "sk-fonipa",
+      "androidLogin": "Prihlásenie",
+      "expected": "sk-SK",
+      "resourceFingerprint": "b76dfbd8e36ec03c663807ea14bc64f1025ddabb044be73283aca0db6a19ade9"
+    },
+    {
+      "input": "sk-hantx",
+      "normalized": "sk-hantx",
+      "androidLogin": "Prihlásenie",
+      "expected": "sk-SK",
+      "resourceFingerprint": "b76dfbd8e36ec03c663807ea14bc64f1025ddabb044be73283aca0db6a19ade9"
+    },
+    {
+      "input": "sk-unknown",
+      "normalized": "sk-unknown",
+      "androidLogin": "Prihlásenie",
+      "expected": "sk-SK",
+      "resourceFingerprint": "b76dfbd8e36ec03c663807ea14bc64f1025ddabb044be73283aca0db6a19ade9"
+    },
+    {
+      "input": "sk-Latn",
+      "normalized": "sk-Latn",
+      "androidLogin": "Prihlásenie",
+      "expected": "sk-SK",
+      "resourceFingerprint": "b76dfbd8e36ec03c663807ea14bc64f1025ddabb044be73283aca0db6a19ade9"
+    },
+    {
+      "input": "sk-Cyrl",
+      "normalized": "sk-Cyrl",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "sk-Latn-1996",
+      "normalized": "sk-Latn-1996",
+      "androidLogin": "Prihlásenie",
+      "expected": "sk-SK",
+      "resourceFingerprint": "b76dfbd8e36ec03c663807ea14bc64f1025ddabb044be73283aca0db6a19ade9"
+    },
+    {
+      "input": "sk-Latn-fonipa",
+      "normalized": "sk-Latn-fonipa",
+      "androidLogin": "Prihlásenie",
+      "expected": "sk-SK",
+      "resourceFingerprint": "b76dfbd8e36ec03c663807ea14bc64f1025ddabb044be73283aca0db6a19ade9"
+    },
+    {
+      "input": "sk-SK-1996",
+      "normalized": "sk-SK-1996",
+      "androidLogin": "Prihlásenie",
+      "expected": "sk-SK",
+      "resourceFingerprint": "b76dfbd8e36ec03c663807ea14bc64f1025ddabb044be73283aca0db6a19ade9"
+    },
+    {
+      "input": "sk-SK-fonipa",
+      "normalized": "sk-SK-fonipa",
+      "androidLogin": "Prihlásenie",
+      "expected": "sk-SK",
+      "resourceFingerprint": "b76dfbd8e36ec03c663807ea14bc64f1025ddabb044be73283aca0db6a19ade9"
+    },
+    {
+      "input": "sk-Latn-SK-1996",
+      "normalized": "sk-Latn-SK-1996",
+      "androidLogin": "Prihlásenie",
+      "expected": "sk-SK",
+      "resourceFingerprint": "b76dfbd8e36ec03c663807ea14bc64f1025ddabb044be73283aca0db6a19ade9"
+    },
+    {
+      "input": "sk-Latn-SK-fonipa",
+      "normalized": "sk-Latn-SK-fonipa",
+      "androidLogin": "Prihlásenie",
+      "expected": "sk-SK",
+      "resourceFingerprint": "b76dfbd8e36ec03c663807ea14bc64f1025ddabb044be73283aca0db6a19ade9"
+    },
+    {
+      "input": "sk-001",
+      "normalized": "sk-001",
+      "androidLogin": "Prihlásenie",
+      "expected": "sk-SK",
+      "resourceFingerprint": "b76dfbd8e36ec03c663807ea14bc64f1025ddabb044be73283aca0db6a19ade9"
+    },
+    {
+      "input": "sk-Latn-001",
+      "normalized": "sk-Latn-001",
+      "androidLogin": "Prihlásenie",
+      "expected": "sk-SK",
+      "resourceFingerprint": "b76dfbd8e36ec03c663807ea14bc64f1025ddabb044be73283aca0db6a19ade9"
+    },
+    {
+      "input": "sk-x-us",
+      "normalized": "sk-x-us",
+      "androidLogin": "Prihlásenie",
+      "expected": "sk-SK",
+      "resourceFingerprint": "b76dfbd8e36ec03c663807ea14bc64f1025ddabb044be73283aca0db6a19ade9"
+    },
+    {
+      "input": "sk-u-nu-latn",
+      "normalized": "sk-u-nu-latn",
+      "androidLogin": "Prihlásenie",
+      "expected": "sk-SK",
+      "resourceFingerprint": "b76dfbd8e36ec03c663807ea14bc64f1025ddabb044be73283aca0db6a19ade9"
+    },
+    {
+      "input": "sk-SK-u-nu-latn",
+      "normalized": "sk-SK-u-nu-latn",
+      "androidLogin": "Prihlásenie",
+      "expected": "sk-SK",
+      "resourceFingerprint": "b76dfbd8e36ec03c663807ea14bc64f1025ddabb044be73283aca0db6a19ade9"
+    },
+    {
+      "input": "sk-US-1996",
+      "normalized": "sk-US-1996",
+      "androidLogin": "Prihlásenie",
+      "expected": "sk-SK",
+      "resourceFingerprint": "b76dfbd8e36ec03c663807ea14bc64f1025ddabb044be73283aca0db6a19ade9"
+    },
+    {
+      "input": "sk-Latn-US",
+      "normalized": "sk-Latn-US",
+      "androidLogin": "Prihlásenie",
+      "expected": "sk-SK",
+      "resourceFingerprint": "b76dfbd8e36ec03c663807ea14bc64f1025ddabb044be73283aca0db6a19ade9"
+    },
+    {
+      "input": "sk-Cyrl-1996",
+      "normalized": "sk-Cyrl-1996",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "sk-Cyrl-SK",
+      "normalized": "sk-Cyrl-SK",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "sk-Latnx",
+      "normalized": "sk-Latnx",
+      "androidLogin": "Prihlásenie",
+      "expected": "sk-SK",
+      "resourceFingerprint": "b76dfbd8e36ec03c663807ea14bc64f1025ddabb044be73283aca0db6a19ade9"
+    },
+    {
+      "input": "sk-Latnxx",
+      "normalized": "sk-Latnxx",
+      "androidLogin": "Prihlásenie",
+      "expected": "sk-SK",
+      "resourceFingerprint": "b76dfbd8e36ec03c663807ea14bc64f1025ddabb044be73283aca0db6a19ade9"
+    },
+    {
+      "input": "sk-199",
+      "normalized": "sk-199",
+      "androidLogin": "Prihlásenie",
+      "expected": "sk-SK",
+      "resourceFingerprint": "b76dfbd8e36ec03c663807ea14bc64f1025ddabb044be73283aca0db6a19ade9"
+    },
+    {
+      "input": "vi",
+      "normalized": "vi",
+      "androidLogin": "Đăng nhập",
+      "expected": "vi-VN",
+      "resourceFingerprint": "7df22960b28778edc20959dd98abef0c30ce432b68de165f70a8f80202759216"
+    },
+    {
+      "input": "vi-1901",
+      "normalized": "vi-1901",
+      "androidLogin": "Đăng nhập",
+      "expected": "vi-VN",
+      "resourceFingerprint": "7df22960b28778edc20959dd98abef0c30ce432b68de165f70a8f80202759216"
+    },
+    {
+      "input": "vi-1996",
+      "normalized": "vi-1996",
+      "androidLogin": "Đăng nhập",
+      "expected": "vi-VN",
+      "resourceFingerprint": "7df22960b28778edc20959dd98abef0c30ce432b68de165f70a8f80202759216"
+    },
+    {
+      "input": "vi-0abc",
+      "normalized": "vi-0abc",
+      "androidLogin": "Đăng nhập",
+      "expected": "vi-VN",
+      "resourceFingerprint": "7df22960b28778edc20959dd98abef0c30ce432b68de165f70a8f80202759216"
+    },
+    {
+      "input": "vi-fonipa",
+      "normalized": "vi-fonipa",
+      "androidLogin": "Đăng nhập",
+      "expected": "vi-VN",
+      "resourceFingerprint": "7df22960b28778edc20959dd98abef0c30ce432b68de165f70a8f80202759216"
+    },
+    {
+      "input": "vi-hantx",
+      "normalized": "vi-hantx",
+      "androidLogin": "Đăng nhập",
+      "expected": "vi-VN",
+      "resourceFingerprint": "7df22960b28778edc20959dd98abef0c30ce432b68de165f70a8f80202759216"
+    },
+    {
+      "input": "vi-unknown",
+      "normalized": "vi-unknown",
+      "androidLogin": "Đăng nhập",
+      "expected": "vi-VN",
+      "resourceFingerprint": "7df22960b28778edc20959dd98abef0c30ce432b68de165f70a8f80202759216"
+    },
+    {
+      "input": "vi-Latn",
+      "normalized": "vi-Latn",
+      "androidLogin": "Đăng nhập",
+      "expected": "vi-VN",
+      "resourceFingerprint": "7df22960b28778edc20959dd98abef0c30ce432b68de165f70a8f80202759216"
+    },
+    {
+      "input": "vi-Cyrl",
+      "normalized": "vi-Cyrl",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "vi-Latn-1996",
+      "normalized": "vi-Latn-1996",
+      "androidLogin": "Đăng nhập",
+      "expected": "vi-VN",
+      "resourceFingerprint": "7df22960b28778edc20959dd98abef0c30ce432b68de165f70a8f80202759216"
+    },
+    {
+      "input": "vi-Latn-fonipa",
+      "normalized": "vi-Latn-fonipa",
+      "androidLogin": "Đăng nhập",
+      "expected": "vi-VN",
+      "resourceFingerprint": "7df22960b28778edc20959dd98abef0c30ce432b68de165f70a8f80202759216"
+    },
+    {
+      "input": "vi-VN-1996",
+      "normalized": "vi-VN-1996",
+      "androidLogin": "Đăng nhập",
+      "expected": "vi-VN",
+      "resourceFingerprint": "7df22960b28778edc20959dd98abef0c30ce432b68de165f70a8f80202759216"
+    },
+    {
+      "input": "vi-VN-fonipa",
+      "normalized": "vi-VN-fonipa",
+      "androidLogin": "Đăng nhập",
+      "expected": "vi-VN",
+      "resourceFingerprint": "7df22960b28778edc20959dd98abef0c30ce432b68de165f70a8f80202759216"
+    },
+    {
+      "input": "vi-Latn-VN-1996",
+      "normalized": "vi-Latn-VN-1996",
+      "androidLogin": "Đăng nhập",
+      "expected": "vi-VN",
+      "resourceFingerprint": "7df22960b28778edc20959dd98abef0c30ce432b68de165f70a8f80202759216"
+    },
+    {
+      "input": "vi-Latn-VN-fonipa",
+      "normalized": "vi-Latn-VN-fonipa",
+      "androidLogin": "Đăng nhập",
+      "expected": "vi-VN",
+      "resourceFingerprint": "7df22960b28778edc20959dd98abef0c30ce432b68de165f70a8f80202759216"
+    },
+    {
+      "input": "vi-001",
+      "normalized": "vi-001",
+      "androidLogin": "Đăng nhập",
+      "expected": "vi-VN",
+      "resourceFingerprint": "7df22960b28778edc20959dd98abef0c30ce432b68de165f70a8f80202759216"
+    },
+    {
+      "input": "vi-Latn-001",
+      "normalized": "vi-Latn-001",
+      "androidLogin": "Đăng nhập",
+      "expected": "vi-VN",
+      "resourceFingerprint": "7df22960b28778edc20959dd98abef0c30ce432b68de165f70a8f80202759216"
+    },
+    {
+      "input": "vi-x-us",
+      "normalized": "vi-x-us",
+      "androidLogin": "Đăng nhập",
+      "expected": "vi-VN",
+      "resourceFingerprint": "7df22960b28778edc20959dd98abef0c30ce432b68de165f70a8f80202759216"
+    },
+    {
+      "input": "vi-u-nu-latn",
+      "normalized": "vi-u-nu-latn",
+      "androidLogin": "Đăng nhập",
+      "expected": "vi-VN",
+      "resourceFingerprint": "7df22960b28778edc20959dd98abef0c30ce432b68de165f70a8f80202759216"
+    },
+    {
+      "input": "vi-VN-u-nu-latn",
+      "normalized": "vi-VN-u-nu-latn",
+      "androidLogin": "Đăng nhập",
+      "expected": "vi-VN",
+      "resourceFingerprint": "7df22960b28778edc20959dd98abef0c30ce432b68de165f70a8f80202759216"
+    },
+    {
+      "input": "vi-US-1996",
+      "normalized": "vi-US-1996",
+      "androidLogin": "Đăng nhập",
+      "expected": "vi-VN",
+      "resourceFingerprint": "7df22960b28778edc20959dd98abef0c30ce432b68de165f70a8f80202759216"
+    },
+    {
+      "input": "vi-Latn-US",
+      "normalized": "vi-Latn-US",
+      "androidLogin": "Đăng nhập",
+      "expected": "vi-VN",
+      "resourceFingerprint": "7df22960b28778edc20959dd98abef0c30ce432b68de165f70a8f80202759216"
+    },
+    {
+      "input": "vi-Cyrl-1996",
+      "normalized": "vi-Cyrl-1996",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "vi-Cyrl-VN",
+      "normalized": "vi-Cyrl-VN",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "vi-Latnx",
+      "normalized": "vi-Latnx",
+      "androidLogin": "Đăng nhập",
+      "expected": "vi-VN",
+      "resourceFingerprint": "7df22960b28778edc20959dd98abef0c30ce432b68de165f70a8f80202759216"
+    },
+    {
+      "input": "vi-Latnxx",
+      "normalized": "vi-Latnxx",
+      "androidLogin": "Đăng nhập",
+      "expected": "vi-VN",
+      "resourceFingerprint": "7df22960b28778edc20959dd98abef0c30ce432b68de165f70a8f80202759216"
+    },
+    {
+      "input": "vi-199",
+      "normalized": "vi-199",
+      "androidLogin": "Đăng nhập",
+      "expected": "vi-VN",
+      "resourceFingerprint": "7df22960b28778edc20959dd98abef0c30ce432b68de165f70a8f80202759216"
+    },
+    {
+      "input": "sl",
+      "normalized": "sl",
+      "androidLogin": "Prijava",
+      "expected": "sl-SI",
+      "resourceFingerprint": "ab7b1b56ccc036fb1bca24ea954d50f765ee8bf1ce90939e0fcd6d19fe129d6f"
+    },
+    {
+      "input": "sl-1901",
+      "normalized": "sl-1901",
+      "androidLogin": "Prijava",
+      "expected": "sl-SI",
+      "resourceFingerprint": "ab7b1b56ccc036fb1bca24ea954d50f765ee8bf1ce90939e0fcd6d19fe129d6f"
+    },
+    {
+      "input": "sl-1996",
+      "normalized": "sl-1996",
+      "androidLogin": "Prijava",
+      "expected": "sl-SI",
+      "resourceFingerprint": "ab7b1b56ccc036fb1bca24ea954d50f765ee8bf1ce90939e0fcd6d19fe129d6f"
+    },
+    {
+      "input": "sl-0abc",
+      "normalized": "sl-0abc",
+      "androidLogin": "Prijava",
+      "expected": "sl-SI",
+      "resourceFingerprint": "ab7b1b56ccc036fb1bca24ea954d50f765ee8bf1ce90939e0fcd6d19fe129d6f"
+    },
+    {
+      "input": "sl-fonipa",
+      "normalized": "sl-fonipa",
+      "androidLogin": "Prijava",
+      "expected": "sl-SI",
+      "resourceFingerprint": "ab7b1b56ccc036fb1bca24ea954d50f765ee8bf1ce90939e0fcd6d19fe129d6f"
+    },
+    {
+      "input": "sl-hantx",
+      "normalized": "sl-hantx",
+      "androidLogin": "Prijava",
+      "expected": "sl-SI",
+      "resourceFingerprint": "ab7b1b56ccc036fb1bca24ea954d50f765ee8bf1ce90939e0fcd6d19fe129d6f"
+    },
+    {
+      "input": "sl-unknown",
+      "normalized": "sl-unknown",
+      "androidLogin": "Prijava",
+      "expected": "sl-SI",
+      "resourceFingerprint": "ab7b1b56ccc036fb1bca24ea954d50f765ee8bf1ce90939e0fcd6d19fe129d6f"
+    },
+    {
+      "input": "sl-Latn",
+      "normalized": "sl-Latn",
+      "androidLogin": "Prijava",
+      "expected": "sl-SI",
+      "resourceFingerprint": "ab7b1b56ccc036fb1bca24ea954d50f765ee8bf1ce90939e0fcd6d19fe129d6f"
+    },
+    {
+      "input": "sl-Cyrl",
+      "normalized": "sl-Cyrl",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "sl-Latn-1996",
+      "normalized": "sl-Latn-1996",
+      "androidLogin": "Prijava",
+      "expected": "sl-SI",
+      "resourceFingerprint": "ab7b1b56ccc036fb1bca24ea954d50f765ee8bf1ce90939e0fcd6d19fe129d6f"
+    },
+    {
+      "input": "sl-Latn-fonipa",
+      "normalized": "sl-Latn-fonipa",
+      "androidLogin": "Prijava",
+      "expected": "sl-SI",
+      "resourceFingerprint": "ab7b1b56ccc036fb1bca24ea954d50f765ee8bf1ce90939e0fcd6d19fe129d6f"
+    },
+    {
+      "input": "sl-SI-1996",
+      "normalized": "sl-SI-1996",
+      "androidLogin": "Prijava",
+      "expected": "sl-SI",
+      "resourceFingerprint": "ab7b1b56ccc036fb1bca24ea954d50f765ee8bf1ce90939e0fcd6d19fe129d6f"
+    },
+    {
+      "input": "sl-SI-fonipa",
+      "normalized": "sl-SI-fonipa",
+      "androidLogin": "Prijava",
+      "expected": "sl-SI",
+      "resourceFingerprint": "ab7b1b56ccc036fb1bca24ea954d50f765ee8bf1ce90939e0fcd6d19fe129d6f"
+    },
+    {
+      "input": "sl-Latn-SI-1996",
+      "normalized": "sl-Latn-SI-1996",
+      "androidLogin": "Prijava",
+      "expected": "sl-SI",
+      "resourceFingerprint": "ab7b1b56ccc036fb1bca24ea954d50f765ee8bf1ce90939e0fcd6d19fe129d6f"
+    },
+    {
+      "input": "sl-Latn-SI-fonipa",
+      "normalized": "sl-Latn-SI-fonipa",
+      "androidLogin": "Prijava",
+      "expected": "sl-SI",
+      "resourceFingerprint": "ab7b1b56ccc036fb1bca24ea954d50f765ee8bf1ce90939e0fcd6d19fe129d6f"
+    },
+    {
+      "input": "sl-001",
+      "normalized": "sl-001",
+      "androidLogin": "Prijava",
+      "expected": "sl-SI",
+      "resourceFingerprint": "ab7b1b56ccc036fb1bca24ea954d50f765ee8bf1ce90939e0fcd6d19fe129d6f"
+    },
+    {
+      "input": "sl-Latn-001",
+      "normalized": "sl-Latn-001",
+      "androidLogin": "Prijava",
+      "expected": "sl-SI",
+      "resourceFingerprint": "ab7b1b56ccc036fb1bca24ea954d50f765ee8bf1ce90939e0fcd6d19fe129d6f"
+    },
+    {
+      "input": "sl-x-us",
+      "normalized": "sl-x-us",
+      "androidLogin": "Prijava",
+      "expected": "sl-SI",
+      "resourceFingerprint": "ab7b1b56ccc036fb1bca24ea954d50f765ee8bf1ce90939e0fcd6d19fe129d6f"
+    },
+    {
+      "input": "sl-u-nu-latn",
+      "normalized": "sl-u-nu-latn",
+      "androidLogin": "Prijava",
+      "expected": "sl-SI",
+      "resourceFingerprint": "ab7b1b56ccc036fb1bca24ea954d50f765ee8bf1ce90939e0fcd6d19fe129d6f"
+    },
+    {
+      "input": "sl-SI-u-nu-latn",
+      "normalized": "sl-SI-u-nu-latn",
+      "androidLogin": "Prijava",
+      "expected": "sl-SI",
+      "resourceFingerprint": "ab7b1b56ccc036fb1bca24ea954d50f765ee8bf1ce90939e0fcd6d19fe129d6f"
+    },
+    {
+      "input": "sl-US-1996",
+      "normalized": "sl-US-1996",
+      "androidLogin": "Prijava",
+      "expected": "sl-SI",
+      "resourceFingerprint": "ab7b1b56ccc036fb1bca24ea954d50f765ee8bf1ce90939e0fcd6d19fe129d6f"
+    },
+    {
+      "input": "sl-Latn-US",
+      "normalized": "sl-Latn-US",
+      "androidLogin": "Prijava",
+      "expected": "sl-SI",
+      "resourceFingerprint": "ab7b1b56ccc036fb1bca24ea954d50f765ee8bf1ce90939e0fcd6d19fe129d6f"
+    },
+    {
+      "input": "sl-Cyrl-1996",
+      "normalized": "sl-Cyrl-1996",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "sl-Cyrl-SI",
+      "normalized": "sl-Cyrl-SI",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "sl-Latnx",
+      "normalized": "sl-Latnx",
+      "androidLogin": "Prijava",
+      "expected": "sl-SI",
+      "resourceFingerprint": "ab7b1b56ccc036fb1bca24ea954d50f765ee8bf1ce90939e0fcd6d19fe129d6f"
+    },
+    {
+      "input": "sl-Latnxx",
+      "normalized": "sl-Latnxx",
+      "androidLogin": "Prijava",
+      "expected": "sl-SI",
+      "resourceFingerprint": "ab7b1b56ccc036fb1bca24ea954d50f765ee8bf1ce90939e0fcd6d19fe129d6f"
+    },
+    {
+      "input": "sl-199",
+      "normalized": "sl-199",
+      "androidLogin": "Prijava",
+      "expected": "sl-SI",
+      "resourceFingerprint": "ab7b1b56ccc036fb1bca24ea954d50f765ee8bf1ce90939e0fcd6d19fe129d6f"
+    },
+    {
+      "input": "ro",
+      "normalized": "ro",
+      "androidLogin": "Login",
+      "expected": "ro-RO",
+      "resourceFingerprint": "552cf592ef3563fa97042bbaab5aa5b1027fda88f6ab46cbacd7eae060602323"
+    },
+    {
+      "input": "ro-1901",
+      "normalized": "ro-1901",
+      "androidLogin": "Login",
+      "expected": "ro-RO",
+      "resourceFingerprint": "552cf592ef3563fa97042bbaab5aa5b1027fda88f6ab46cbacd7eae060602323"
+    },
+    {
+      "input": "ro-1996",
+      "normalized": "ro-1996",
+      "androidLogin": "Login",
+      "expected": "ro-RO",
+      "resourceFingerprint": "552cf592ef3563fa97042bbaab5aa5b1027fda88f6ab46cbacd7eae060602323"
+    },
+    {
+      "input": "ro-0abc",
+      "normalized": "ro-0abc",
+      "androidLogin": "Login",
+      "expected": "ro-RO",
+      "resourceFingerprint": "552cf592ef3563fa97042bbaab5aa5b1027fda88f6ab46cbacd7eae060602323"
+    },
+    {
+      "input": "ro-fonipa",
+      "normalized": "ro-fonipa",
+      "androidLogin": "Login",
+      "expected": "ro-RO",
+      "resourceFingerprint": "552cf592ef3563fa97042bbaab5aa5b1027fda88f6ab46cbacd7eae060602323"
+    },
+    {
+      "input": "ro-hantx",
+      "normalized": "ro-hantx",
+      "androidLogin": "Login",
+      "expected": "ro-RO",
+      "resourceFingerprint": "552cf592ef3563fa97042bbaab5aa5b1027fda88f6ab46cbacd7eae060602323"
+    },
+    {
+      "input": "ro-unknown",
+      "normalized": "ro-unknown",
+      "androidLogin": "Login",
+      "expected": "ro-RO",
+      "resourceFingerprint": "552cf592ef3563fa97042bbaab5aa5b1027fda88f6ab46cbacd7eae060602323"
+    },
+    {
+      "input": "ro-Latn",
+      "normalized": "ro-Latn",
+      "androidLogin": "Login",
+      "expected": "ro-RO",
+      "resourceFingerprint": "552cf592ef3563fa97042bbaab5aa5b1027fda88f6ab46cbacd7eae060602323"
+    },
+    {
+      "input": "ro-Cyrl",
+      "normalized": "ro-Cyrl",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "ro-Latn-1996",
+      "normalized": "ro-Latn-1996",
+      "androidLogin": "Login",
+      "expected": "ro-RO",
+      "resourceFingerprint": "552cf592ef3563fa97042bbaab5aa5b1027fda88f6ab46cbacd7eae060602323"
+    },
+    {
+      "input": "ro-Latn-fonipa",
+      "normalized": "ro-Latn-fonipa",
+      "androidLogin": "Login",
+      "expected": "ro-RO",
+      "resourceFingerprint": "552cf592ef3563fa97042bbaab5aa5b1027fda88f6ab46cbacd7eae060602323"
+    },
+    {
+      "input": "ro-RO-1996",
+      "normalized": "ro-RO-1996",
+      "androidLogin": "Login",
+      "expected": "ro-RO",
+      "resourceFingerprint": "552cf592ef3563fa97042bbaab5aa5b1027fda88f6ab46cbacd7eae060602323"
+    },
+    {
+      "input": "ro-RO-fonipa",
+      "normalized": "ro-RO-fonipa",
+      "androidLogin": "Login",
+      "expected": "ro-RO",
+      "resourceFingerprint": "552cf592ef3563fa97042bbaab5aa5b1027fda88f6ab46cbacd7eae060602323"
+    },
+    {
+      "input": "ro-Latn-RO-1996",
+      "normalized": "ro-Latn-RO-1996",
+      "androidLogin": "Login",
+      "expected": "ro-RO",
+      "resourceFingerprint": "552cf592ef3563fa97042bbaab5aa5b1027fda88f6ab46cbacd7eae060602323"
+    },
+    {
+      "input": "ro-Latn-RO-fonipa",
+      "normalized": "ro-Latn-RO-fonipa",
+      "androidLogin": "Login",
+      "expected": "ro-RO",
+      "resourceFingerprint": "552cf592ef3563fa97042bbaab5aa5b1027fda88f6ab46cbacd7eae060602323"
+    },
+    {
+      "input": "ro-001",
+      "normalized": "ro-001",
+      "androidLogin": "Login",
+      "expected": "ro-RO",
+      "resourceFingerprint": "552cf592ef3563fa97042bbaab5aa5b1027fda88f6ab46cbacd7eae060602323"
+    },
+    {
+      "input": "ro-Latn-001",
+      "normalized": "ro-Latn-001",
+      "androidLogin": "Login",
+      "expected": "ro-RO",
+      "resourceFingerprint": "552cf592ef3563fa97042bbaab5aa5b1027fda88f6ab46cbacd7eae060602323"
+    },
+    {
+      "input": "ro-x-us",
+      "normalized": "ro-x-us",
+      "androidLogin": "Login",
+      "expected": "ro-RO",
+      "resourceFingerprint": "552cf592ef3563fa97042bbaab5aa5b1027fda88f6ab46cbacd7eae060602323"
+    },
+    {
+      "input": "ro-u-nu-latn",
+      "normalized": "ro-u-nu-latn",
+      "androidLogin": "Login",
+      "expected": "ro-RO",
+      "resourceFingerprint": "552cf592ef3563fa97042bbaab5aa5b1027fda88f6ab46cbacd7eae060602323"
+    },
+    {
+      "input": "ro-RO-u-nu-latn",
+      "normalized": "ro-RO-u-nu-latn",
+      "androidLogin": "Login",
+      "expected": "ro-RO",
+      "resourceFingerprint": "552cf592ef3563fa97042bbaab5aa5b1027fda88f6ab46cbacd7eae060602323"
+    },
+    {
+      "input": "ro-US-1996",
+      "normalized": "ro-US-1996",
+      "androidLogin": "Login",
+      "expected": "ro-RO",
+      "resourceFingerprint": "552cf592ef3563fa97042bbaab5aa5b1027fda88f6ab46cbacd7eae060602323"
+    },
+    {
+      "input": "ro-Latn-US",
+      "normalized": "ro-Latn-US",
+      "androidLogin": "Login",
+      "expected": "ro-RO",
+      "resourceFingerprint": "552cf592ef3563fa97042bbaab5aa5b1027fda88f6ab46cbacd7eae060602323"
+    },
+    {
+      "input": "ro-Cyrl-1996",
+      "normalized": "ro-Cyrl-1996",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "ro-Cyrl-RO",
+      "normalized": "ro-Cyrl-RO",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "ro-Latnx",
+      "normalized": "ro-Latnx",
+      "androidLogin": "Login",
+      "expected": "ro-RO",
+      "resourceFingerprint": "552cf592ef3563fa97042bbaab5aa5b1027fda88f6ab46cbacd7eae060602323"
+    },
+    {
+      "input": "ro-Latnxx",
+      "normalized": "ro-Latnxx",
+      "androidLogin": "Login",
+      "expected": "ro-RO",
+      "resourceFingerprint": "552cf592ef3563fa97042bbaab5aa5b1027fda88f6ab46cbacd7eae060602323"
+    },
+    {
+      "input": "ro-199",
+      "normalized": "ro-199",
+      "androidLogin": "Login",
+      "expected": "ro-RO",
+      "resourceFingerprint": "552cf592ef3563fa97042bbaab5aa5b1027fda88f6ab46cbacd7eae060602323"
+    },
+    {
+      "input": "uk",
+      "normalized": "uk",
+      "androidLogin": "Логін",
+      "expected": "uk-UA",
+      "resourceFingerprint": "cb3bdd1f9d1e71086d67a044636521bec9d1d0ff3d4609ccd92576b3e277c90e"
+    },
+    {
+      "input": "uk-1901",
+      "normalized": "uk-1901",
+      "androidLogin": "Логін",
+      "expected": "uk-UA",
+      "resourceFingerprint": "cb3bdd1f9d1e71086d67a044636521bec9d1d0ff3d4609ccd92576b3e277c90e"
+    },
+    {
+      "input": "uk-1996",
+      "normalized": "uk-1996",
+      "androidLogin": "Логін",
+      "expected": "uk-UA",
+      "resourceFingerprint": "cb3bdd1f9d1e71086d67a044636521bec9d1d0ff3d4609ccd92576b3e277c90e"
+    },
+    {
+      "input": "uk-0abc",
+      "normalized": "uk-0abc",
+      "androidLogin": "Логін",
+      "expected": "uk-UA",
+      "resourceFingerprint": "cb3bdd1f9d1e71086d67a044636521bec9d1d0ff3d4609ccd92576b3e277c90e"
+    },
+    {
+      "input": "uk-fonipa",
+      "normalized": "uk-fonipa",
+      "androidLogin": "Логін",
+      "expected": "uk-UA",
+      "resourceFingerprint": "cb3bdd1f9d1e71086d67a044636521bec9d1d0ff3d4609ccd92576b3e277c90e"
+    },
+    {
+      "input": "uk-hantx",
+      "normalized": "uk-hantx",
+      "androidLogin": "Логін",
+      "expected": "uk-UA",
+      "resourceFingerprint": "cb3bdd1f9d1e71086d67a044636521bec9d1d0ff3d4609ccd92576b3e277c90e"
+    },
+    {
+      "input": "uk-unknown",
+      "normalized": "uk-unknown",
+      "androidLogin": "Логін",
+      "expected": "uk-UA",
+      "resourceFingerprint": "cb3bdd1f9d1e71086d67a044636521bec9d1d0ff3d4609ccd92576b3e277c90e"
+    },
+    {
+      "input": "uk-Cyrl",
+      "normalized": "uk-Cyrl",
+      "androidLogin": "Логін",
+      "expected": "uk-UA",
+      "resourceFingerprint": "cb3bdd1f9d1e71086d67a044636521bec9d1d0ff3d4609ccd92576b3e277c90e"
+    },
+    {
+      "input": "uk-Latn",
+      "normalized": "uk-Latn",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "uk-Cyrl-1996",
+      "normalized": "uk-Cyrl-1996",
+      "androidLogin": "Логін",
+      "expected": "uk-UA",
+      "resourceFingerprint": "cb3bdd1f9d1e71086d67a044636521bec9d1d0ff3d4609ccd92576b3e277c90e"
+    },
+    {
+      "input": "uk-Cyrl-fonipa",
+      "normalized": "uk-Cyrl-fonipa",
+      "androidLogin": "Логін",
+      "expected": "uk-UA",
+      "resourceFingerprint": "cb3bdd1f9d1e71086d67a044636521bec9d1d0ff3d4609ccd92576b3e277c90e"
+    },
+    {
+      "input": "uk-UA-1996",
+      "normalized": "uk-UA-1996",
+      "androidLogin": "Логін",
+      "expected": "uk-UA",
+      "resourceFingerprint": "cb3bdd1f9d1e71086d67a044636521bec9d1d0ff3d4609ccd92576b3e277c90e"
+    },
+    {
+      "input": "uk-UA-fonipa",
+      "normalized": "uk-UA-fonipa",
+      "androidLogin": "Логін",
+      "expected": "uk-UA",
+      "resourceFingerprint": "cb3bdd1f9d1e71086d67a044636521bec9d1d0ff3d4609ccd92576b3e277c90e"
+    },
+    {
+      "input": "uk-Cyrl-UA-1996",
+      "normalized": "uk-Cyrl-UA-1996",
+      "androidLogin": "Логін",
+      "expected": "uk-UA",
+      "resourceFingerprint": "cb3bdd1f9d1e71086d67a044636521bec9d1d0ff3d4609ccd92576b3e277c90e"
+    },
+    {
+      "input": "uk-Cyrl-UA-fonipa",
+      "normalized": "uk-Cyrl-UA-fonipa",
+      "androidLogin": "Логін",
+      "expected": "uk-UA",
+      "resourceFingerprint": "cb3bdd1f9d1e71086d67a044636521bec9d1d0ff3d4609ccd92576b3e277c90e"
+    },
+    {
+      "input": "uk-001",
+      "normalized": "uk-001",
+      "androidLogin": "Логін",
+      "expected": "uk-UA",
+      "resourceFingerprint": "cb3bdd1f9d1e71086d67a044636521bec9d1d0ff3d4609ccd92576b3e277c90e"
+    },
+    {
+      "input": "uk-Cyrl-001",
+      "normalized": "uk-Cyrl-001",
+      "androidLogin": "Логін",
+      "expected": "uk-UA",
+      "resourceFingerprint": "cb3bdd1f9d1e71086d67a044636521bec9d1d0ff3d4609ccd92576b3e277c90e"
+    },
+    {
+      "input": "uk-x-us",
+      "normalized": "uk-x-us",
+      "androidLogin": "Логін",
+      "expected": "uk-UA",
+      "resourceFingerprint": "cb3bdd1f9d1e71086d67a044636521bec9d1d0ff3d4609ccd92576b3e277c90e"
+    },
+    {
+      "input": "uk-u-nu-latn",
+      "normalized": "uk-u-nu-latn",
+      "androidLogin": "Логін",
+      "expected": "uk-UA",
+      "resourceFingerprint": "cb3bdd1f9d1e71086d67a044636521bec9d1d0ff3d4609ccd92576b3e277c90e"
+    },
+    {
+      "input": "uk-UA-u-nu-latn",
+      "normalized": "uk-UA-u-nu-latn",
+      "androidLogin": "Логін",
+      "expected": "uk-UA",
+      "resourceFingerprint": "cb3bdd1f9d1e71086d67a044636521bec9d1d0ff3d4609ccd92576b3e277c90e"
+    },
+    {
+      "input": "uk-US-1996",
+      "normalized": "uk-US-1996",
+      "androidLogin": "Логін",
+      "expected": "uk-UA",
+      "resourceFingerprint": "cb3bdd1f9d1e71086d67a044636521bec9d1d0ff3d4609ccd92576b3e277c90e"
+    },
+    {
+      "input": "uk-Cyrl-US",
+      "normalized": "uk-Cyrl-US",
+      "androidLogin": "Логін",
+      "expected": "uk-UA",
+      "resourceFingerprint": "cb3bdd1f9d1e71086d67a044636521bec9d1d0ff3d4609ccd92576b3e277c90e"
+    },
+    {
+      "input": "uk-Latn-1996",
+      "normalized": "uk-Latn-1996",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "uk-Latn-UA",
+      "normalized": "uk-Latn-UA",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "uk-Latnx",
+      "normalized": "uk-Latnx",
+      "androidLogin": "Логін",
+      "expected": "uk-UA",
+      "resourceFingerprint": "cb3bdd1f9d1e71086d67a044636521bec9d1d0ff3d4609ccd92576b3e277c90e"
+    },
+    {
+      "input": "uk-Latnxx",
+      "normalized": "uk-Latnxx",
+      "androidLogin": "Логін",
+      "expected": "uk-UA",
+      "resourceFingerprint": "cb3bdd1f9d1e71086d67a044636521bec9d1d0ff3d4609ccd92576b3e277c90e"
+    },
+    {
+      "input": "uk-199",
+      "normalized": "uk-199",
+      "androidLogin": "Логін",
+      "expected": "uk-UA",
+      "resourceFingerprint": "cb3bdd1f9d1e71086d67a044636521bec9d1d0ff3d4609ccd92576b3e277c90e"
+    },
+    {
+      "input": "bg",
+      "normalized": "bg",
+      "androidLogin": "Вход",
+      "expected": "bg-BG",
+      "resourceFingerprint": "300f60ec87c002d86b59fa52f679c8492dc934e1eb4fd78688cb682276ba5a1e"
+    },
+    {
+      "input": "bg-1901",
+      "normalized": "bg-1901",
+      "androidLogin": "Вход",
+      "expected": "bg-BG",
+      "resourceFingerprint": "300f60ec87c002d86b59fa52f679c8492dc934e1eb4fd78688cb682276ba5a1e"
+    },
+    {
+      "input": "bg-1996",
+      "normalized": "bg-1996",
+      "androidLogin": "Вход",
+      "expected": "bg-BG",
+      "resourceFingerprint": "300f60ec87c002d86b59fa52f679c8492dc934e1eb4fd78688cb682276ba5a1e"
+    },
+    {
+      "input": "bg-0abc",
+      "normalized": "bg-0abc",
+      "androidLogin": "Вход",
+      "expected": "bg-BG",
+      "resourceFingerprint": "300f60ec87c002d86b59fa52f679c8492dc934e1eb4fd78688cb682276ba5a1e"
+    },
+    {
+      "input": "bg-fonipa",
+      "normalized": "bg-fonipa",
+      "androidLogin": "Вход",
+      "expected": "bg-BG",
+      "resourceFingerprint": "300f60ec87c002d86b59fa52f679c8492dc934e1eb4fd78688cb682276ba5a1e"
+    },
+    {
+      "input": "bg-hantx",
+      "normalized": "bg-hantx",
+      "androidLogin": "Вход",
+      "expected": "bg-BG",
+      "resourceFingerprint": "300f60ec87c002d86b59fa52f679c8492dc934e1eb4fd78688cb682276ba5a1e"
+    },
+    {
+      "input": "bg-unknown",
+      "normalized": "bg-unknown",
+      "androidLogin": "Вход",
+      "expected": "bg-BG",
+      "resourceFingerprint": "300f60ec87c002d86b59fa52f679c8492dc934e1eb4fd78688cb682276ba5a1e"
+    },
+    {
+      "input": "bg-Cyrl",
+      "normalized": "bg-Cyrl",
+      "androidLogin": "Вход",
+      "expected": "bg-BG",
+      "resourceFingerprint": "300f60ec87c002d86b59fa52f679c8492dc934e1eb4fd78688cb682276ba5a1e"
+    },
+    {
+      "input": "bg-Latn",
+      "normalized": "bg-Latn",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "bg-Cyrl-1996",
+      "normalized": "bg-Cyrl-1996",
+      "androidLogin": "Вход",
+      "expected": "bg-BG",
+      "resourceFingerprint": "300f60ec87c002d86b59fa52f679c8492dc934e1eb4fd78688cb682276ba5a1e"
+    },
+    {
+      "input": "bg-Cyrl-fonipa",
+      "normalized": "bg-Cyrl-fonipa",
+      "androidLogin": "Вход",
+      "expected": "bg-BG",
+      "resourceFingerprint": "300f60ec87c002d86b59fa52f679c8492dc934e1eb4fd78688cb682276ba5a1e"
+    },
+    {
+      "input": "bg-BG-1996",
+      "normalized": "bg-BG-1996",
+      "androidLogin": "Вход",
+      "expected": "bg-BG",
+      "resourceFingerprint": "300f60ec87c002d86b59fa52f679c8492dc934e1eb4fd78688cb682276ba5a1e"
+    },
+    {
+      "input": "bg-BG-fonipa",
+      "normalized": "bg-BG-fonipa",
+      "androidLogin": "Вход",
+      "expected": "bg-BG",
+      "resourceFingerprint": "300f60ec87c002d86b59fa52f679c8492dc934e1eb4fd78688cb682276ba5a1e"
+    },
+    {
+      "input": "bg-Cyrl-BG-1996",
+      "normalized": "bg-Cyrl-BG-1996",
+      "androidLogin": "Вход",
+      "expected": "bg-BG",
+      "resourceFingerprint": "300f60ec87c002d86b59fa52f679c8492dc934e1eb4fd78688cb682276ba5a1e"
+    },
+    {
+      "input": "bg-Cyrl-BG-fonipa",
+      "normalized": "bg-Cyrl-BG-fonipa",
+      "androidLogin": "Вход",
+      "expected": "bg-BG",
+      "resourceFingerprint": "300f60ec87c002d86b59fa52f679c8492dc934e1eb4fd78688cb682276ba5a1e"
+    },
+    {
+      "input": "bg-001",
+      "normalized": "bg-001",
+      "androidLogin": "Вход",
+      "expected": "bg-BG",
+      "resourceFingerprint": "300f60ec87c002d86b59fa52f679c8492dc934e1eb4fd78688cb682276ba5a1e"
+    },
+    {
+      "input": "bg-Cyrl-001",
+      "normalized": "bg-Cyrl-001",
+      "androidLogin": "Вход",
+      "expected": "bg-BG",
+      "resourceFingerprint": "300f60ec87c002d86b59fa52f679c8492dc934e1eb4fd78688cb682276ba5a1e"
+    },
+    {
+      "input": "bg-x-us",
+      "normalized": "bg-x-us",
+      "androidLogin": "Вход",
+      "expected": "bg-BG",
+      "resourceFingerprint": "300f60ec87c002d86b59fa52f679c8492dc934e1eb4fd78688cb682276ba5a1e"
+    },
+    {
+      "input": "bg-u-nu-latn",
+      "normalized": "bg-u-nu-latn",
+      "androidLogin": "Вход",
+      "expected": "bg-BG",
+      "resourceFingerprint": "300f60ec87c002d86b59fa52f679c8492dc934e1eb4fd78688cb682276ba5a1e"
+    },
+    {
+      "input": "bg-BG-u-nu-latn",
+      "normalized": "bg-BG-u-nu-latn",
+      "androidLogin": "Вход",
+      "expected": "bg-BG",
+      "resourceFingerprint": "300f60ec87c002d86b59fa52f679c8492dc934e1eb4fd78688cb682276ba5a1e"
+    },
+    {
+      "input": "bg-US-1996",
+      "normalized": "bg-US-1996",
+      "androidLogin": "Вход",
+      "expected": "bg-BG",
+      "resourceFingerprint": "300f60ec87c002d86b59fa52f679c8492dc934e1eb4fd78688cb682276ba5a1e"
+    },
+    {
+      "input": "bg-Cyrl-US",
+      "normalized": "bg-Cyrl-US",
+      "androidLogin": "Вход",
+      "expected": "bg-BG",
+      "resourceFingerprint": "300f60ec87c002d86b59fa52f679c8492dc934e1eb4fd78688cb682276ba5a1e"
+    },
+    {
+      "input": "bg-Latn-1996",
+      "normalized": "bg-Latn-1996",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "bg-Latn-BG",
+      "normalized": "bg-Latn-BG",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "bg-Latnx",
+      "normalized": "bg-Latnx",
+      "androidLogin": "Вход",
+      "expected": "bg-BG",
+      "resourceFingerprint": "300f60ec87c002d86b59fa52f679c8492dc934e1eb4fd78688cb682276ba5a1e"
+    },
+    {
+      "input": "bg-Latnxx",
+      "normalized": "bg-Latnxx",
+      "androidLogin": "Вход",
+      "expected": "bg-BG",
+      "resourceFingerprint": "300f60ec87c002d86b59fa52f679c8492dc934e1eb4fd78688cb682276ba5a1e"
+    },
+    {
+      "input": "bg-199",
+      "normalized": "bg-199",
+      "androidLogin": "Вход",
+      "expected": "bg-BG",
+      "resourceFingerprint": "300f60ec87c002d86b59fa52f679c8492dc934e1eb4fd78688cb682276ba5a1e"
+    },
+    {
+      "input": "yue-1901",
+      "normalized": "yue-1901",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "yue-1996",
+      "normalized": "yue-1996",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "yue-0abc",
+      "normalized": "yue-0abc",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "yue-fonipa",
+      "normalized": "yue-fonipa",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "yue-hantx",
+      "normalized": "yue-hantx",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "yue-unknown",
+      "normalized": "yue-unknown",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "yue-Hant",
+      "normalized": "yue-Hant",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "yue-Cyrl",
+      "normalized": "yue-Cyrl",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "yue-Hant-1996",
+      "normalized": "yue-Hant-1996",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "yue-Hant-fonipa",
+      "normalized": "yue-Hant-fonipa",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "yue-HK",
+      "normalized": "yue-HK",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "yue-HK-1996",
+      "normalized": "yue-HK-1996",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "yue-HK-fonipa",
+      "normalized": "yue-HK-fonipa",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "yue-Hant-HK-1996",
+      "normalized": "yue-Hant-HK-1996",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "yue-Hant-HK-fonipa",
+      "normalized": "yue-Hant-HK-fonipa",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "yue-001",
+      "normalized": "yue-001",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "yue-Hant-001",
+      "normalized": "yue-Hant-001",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "yue-x-us",
+      "normalized": "yue-x-us",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "yue-u-nu-latn",
+      "normalized": "yue-u-nu-latn",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "yue-HK-u-nu-latn",
+      "normalized": "yue-HK-u-nu-latn",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "yue-US-1996",
+      "normalized": "yue-US-1996",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "yue-Hant-US",
+      "normalized": "yue-Hant-US",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "yue-Cyrl-1996",
+      "normalized": "yue-Cyrl-1996",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "yue-Cyrl-HK",
+      "normalized": "yue-Cyrl-HK",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "yue-Latnx",
+      "normalized": "yue-Latnx",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "yue-Latnxx",
+      "normalized": "yue-Latnxx",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "yue-199",
+      "normalized": "yue-199",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "zh-yue",
+      "normalized": "yue",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "zh-yue-1901",
+      "normalized": "yue-1901",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "zh-yue-1996",
+      "normalized": "yue-1996",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "zh-yue-0abc",
+      "normalized": "yue-0abc",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "zh-yue-fonipa",
+      "normalized": "yue-fonipa",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "zh-yue-hantx",
+      "normalized": "yue-hantx",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "zh-yue-unknown",
+      "normalized": "yue-unknown",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "zh-yue-Hant",
+      "normalized": "yue-Hant",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "zh-yue-Cyrl",
+      "normalized": "yue-Cyrl",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "zh-yue-Hant-1996",
+      "normalized": "yue-Hant-1996",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "zh-yue-Hant-fonipa",
+      "normalized": "yue-Hant-fonipa",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "zh-yue-HK",
+      "normalized": "yue-HK",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "zh-yue-HK-1996",
+      "normalized": "yue-HK-1996",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "zh-yue-HK-fonipa",
+      "normalized": "yue-HK-fonipa",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "zh-yue-Hant-HK-1996",
+      "normalized": "yue-Hant-HK-1996",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "zh-yue-Hant-HK-fonipa",
+      "normalized": "yue-Hant-HK-fonipa",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "zh-yue-001",
+      "normalized": "yue-001",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "zh-yue-Hant-001",
+      "normalized": "yue-Hant-001",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "zh-yue-x-us",
+      "normalized": "yue-x-us",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "zh-yue-u-nu-latn",
+      "normalized": "yue-u-nu-latn",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "zh-yue-HK-u-nu-latn",
+      "normalized": "yue-HK-u-nu-latn",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "zh-yue-US-1996",
+      "normalized": "yue-US-1996",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "zh-yue-Hant-US",
+      "normalized": "yue-Hant-US",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "zh-yue-Cyrl-1996",
+      "normalized": "yue-Cyrl-1996",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "zh-yue-Cyrl-HK",
+      "normalized": "yue-Cyrl-HK",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "zh-yue-Latnx",
+      "normalized": "yue-Latnx",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "zh-yue-Latnxx",
+      "normalized": "yue-Latnxx",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "zh-yue-199",
+      "normalized": "yue-199",
+      "androidLogin": "登录",
+      "expected": "yue",
+      "resourceFingerprint": "a50568b990fe24d8d3df81276961d8e5df57f172fb3b9b42462a2a8b6c69c2e5"
+    },
+    {
+      "input": "fr",
+      "normalized": "fr",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR",
+      "resourceFingerprint": "52e3722f2fbd14a3a72db1462d8cc2a83fc179db6f47cd378c5f7b4609b8b74e"
+    },
+    {
+      "input": "fr-1901",
+      "normalized": "fr-1901",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR",
+      "resourceFingerprint": "52e3722f2fbd14a3a72db1462d8cc2a83fc179db6f47cd378c5f7b4609b8b74e"
+    },
+    {
+      "input": "fr-1996",
+      "normalized": "fr-1996",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR",
+      "resourceFingerprint": "52e3722f2fbd14a3a72db1462d8cc2a83fc179db6f47cd378c5f7b4609b8b74e"
+    },
+    {
+      "input": "fr-0abc",
+      "normalized": "fr-0abc",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR",
+      "resourceFingerprint": "52e3722f2fbd14a3a72db1462d8cc2a83fc179db6f47cd378c5f7b4609b8b74e"
+    },
+    {
+      "input": "fr-fonipa",
+      "normalized": "fr-fonipa",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR",
+      "resourceFingerprint": "52e3722f2fbd14a3a72db1462d8cc2a83fc179db6f47cd378c5f7b4609b8b74e"
+    },
+    {
+      "input": "fr-hantx",
+      "normalized": "fr-hantx",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR",
+      "resourceFingerprint": "52e3722f2fbd14a3a72db1462d8cc2a83fc179db6f47cd378c5f7b4609b8b74e"
+    },
+    {
+      "input": "fr-unknown",
+      "normalized": "fr-unknown",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR",
+      "resourceFingerprint": "52e3722f2fbd14a3a72db1462d8cc2a83fc179db6f47cd378c5f7b4609b8b74e"
+    },
+    {
+      "input": "fr-Latn",
+      "normalized": "fr-Latn",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR",
+      "resourceFingerprint": "52e3722f2fbd14a3a72db1462d8cc2a83fc179db6f47cd378c5f7b4609b8b74e"
+    },
+    {
+      "input": "fr-Cyrl",
+      "normalized": "fr-Cyrl",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "fr-Latn-1996",
+      "normalized": "fr-Latn-1996",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR",
+      "resourceFingerprint": "52e3722f2fbd14a3a72db1462d8cc2a83fc179db6f47cd378c5f7b4609b8b74e"
+    },
+    {
+      "input": "fr-Latn-fonipa",
+      "normalized": "fr-Latn-fonipa",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR",
+      "resourceFingerprint": "52e3722f2fbd14a3a72db1462d8cc2a83fc179db6f47cd378c5f7b4609b8b74e"
+    },
+    {
+      "input": "fr-FR-1996",
+      "normalized": "fr-FR-1996",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR",
+      "resourceFingerprint": "52e3722f2fbd14a3a72db1462d8cc2a83fc179db6f47cd378c5f7b4609b8b74e"
+    },
+    {
+      "input": "fr-FR-fonipa",
+      "normalized": "fr-FR-fonipa",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR",
+      "resourceFingerprint": "52e3722f2fbd14a3a72db1462d8cc2a83fc179db6f47cd378c5f7b4609b8b74e"
+    },
+    {
+      "input": "fr-Latn-FR-1996",
+      "normalized": "fr-Latn-FR-1996",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR",
+      "resourceFingerprint": "52e3722f2fbd14a3a72db1462d8cc2a83fc179db6f47cd378c5f7b4609b8b74e"
+    },
+    {
+      "input": "fr-Latn-FR-fonipa",
+      "normalized": "fr-Latn-FR-fonipa",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR",
+      "resourceFingerprint": "52e3722f2fbd14a3a72db1462d8cc2a83fc179db6f47cd378c5f7b4609b8b74e"
+    },
+    {
+      "input": "fr-001",
+      "normalized": "fr-001",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR",
+      "resourceFingerprint": "52e3722f2fbd14a3a72db1462d8cc2a83fc179db6f47cd378c5f7b4609b8b74e"
+    },
+    {
+      "input": "fr-Latn-001",
+      "normalized": "fr-Latn-001",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR",
+      "resourceFingerprint": "52e3722f2fbd14a3a72db1462d8cc2a83fc179db6f47cd378c5f7b4609b8b74e"
+    },
+    {
+      "input": "fr-x-us",
+      "normalized": "fr-x-us",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR",
+      "resourceFingerprint": "52e3722f2fbd14a3a72db1462d8cc2a83fc179db6f47cd378c5f7b4609b8b74e"
+    },
+    {
+      "input": "fr-u-nu-latn",
+      "normalized": "fr-u-nu-latn",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR",
+      "resourceFingerprint": "52e3722f2fbd14a3a72db1462d8cc2a83fc179db6f47cd378c5f7b4609b8b74e"
+    },
+    {
+      "input": "fr-FR-u-nu-latn",
+      "normalized": "fr-FR-u-nu-latn",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR",
+      "resourceFingerprint": "52e3722f2fbd14a3a72db1462d8cc2a83fc179db6f47cd378c5f7b4609b8b74e"
+    },
+    {
+      "input": "fr-US-1996",
+      "normalized": "fr-US-1996",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR",
+      "resourceFingerprint": "52e3722f2fbd14a3a72db1462d8cc2a83fc179db6f47cd378c5f7b4609b8b74e"
+    },
+    {
+      "input": "fr-Latn-US",
+      "normalized": "fr-Latn-US",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR",
+      "resourceFingerprint": "52e3722f2fbd14a3a72db1462d8cc2a83fc179db6f47cd378c5f7b4609b8b74e"
+    },
+    {
+      "input": "fr-Cyrl-1996",
+      "normalized": "fr-Cyrl-1996",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "fr-Cyrl-FR",
+      "normalized": "fr-Cyrl-FR",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "fr-Latnx",
+      "normalized": "fr-Latnx",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR",
+      "resourceFingerprint": "52e3722f2fbd14a3a72db1462d8cc2a83fc179db6f47cd378c5f7b4609b8b74e"
+    },
+    {
+      "input": "fr-Latnxx",
+      "normalized": "fr-Latnxx",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR",
+      "resourceFingerprint": "52e3722f2fbd14a3a72db1462d8cc2a83fc179db6f47cd378c5f7b4609b8b74e"
+    },
+    {
+      "input": "fr-199",
+      "normalized": "fr-199",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR",
+      "resourceFingerprint": "52e3722f2fbd14a3a72db1462d8cc2a83fc179db6f47cd378c5f7b4609b8b74e"
+    },
+    {
+      "input": "de",
+      "normalized": "de",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE",
+      "resourceFingerprint": "5ece7a743b4e1ae4ece05fdc40708a0aaa2ae18d08227913111949a5dfa1d94a"
+    },
+    {
+      "input": "de-1901",
+      "normalized": "de-1901",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE",
+      "resourceFingerprint": "5ece7a743b4e1ae4ece05fdc40708a0aaa2ae18d08227913111949a5dfa1d94a"
+    },
+    {
+      "input": "de-1996",
+      "normalized": "de-1996",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE",
+      "resourceFingerprint": "5ece7a743b4e1ae4ece05fdc40708a0aaa2ae18d08227913111949a5dfa1d94a"
+    },
+    {
+      "input": "de-0abc",
+      "normalized": "de-0abc",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE",
+      "resourceFingerprint": "5ece7a743b4e1ae4ece05fdc40708a0aaa2ae18d08227913111949a5dfa1d94a"
+    },
+    {
+      "input": "de-fonipa",
+      "normalized": "de-fonipa",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE",
+      "resourceFingerprint": "5ece7a743b4e1ae4ece05fdc40708a0aaa2ae18d08227913111949a5dfa1d94a"
+    },
+    {
+      "input": "de-hantx",
+      "normalized": "de-hantx",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE",
+      "resourceFingerprint": "5ece7a743b4e1ae4ece05fdc40708a0aaa2ae18d08227913111949a5dfa1d94a"
+    },
+    {
+      "input": "de-unknown",
+      "normalized": "de-unknown",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE",
+      "resourceFingerprint": "5ece7a743b4e1ae4ece05fdc40708a0aaa2ae18d08227913111949a5dfa1d94a"
+    },
+    {
+      "input": "de-Latn",
+      "normalized": "de-Latn",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE",
+      "resourceFingerprint": "5ece7a743b4e1ae4ece05fdc40708a0aaa2ae18d08227913111949a5dfa1d94a"
+    },
+    {
+      "input": "de-Cyrl",
+      "normalized": "de-Cyrl",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "de-Latn-1996",
+      "normalized": "de-Latn-1996",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE",
+      "resourceFingerprint": "5ece7a743b4e1ae4ece05fdc40708a0aaa2ae18d08227913111949a5dfa1d94a"
+    },
+    {
+      "input": "de-Latn-fonipa",
+      "normalized": "de-Latn-fonipa",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE",
+      "resourceFingerprint": "5ece7a743b4e1ae4ece05fdc40708a0aaa2ae18d08227913111949a5dfa1d94a"
+    },
+    {
+      "input": "de-DE-1996",
+      "normalized": "de-DE-1996",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE",
+      "resourceFingerprint": "5ece7a743b4e1ae4ece05fdc40708a0aaa2ae18d08227913111949a5dfa1d94a"
+    },
+    {
+      "input": "de-DE-fonipa",
+      "normalized": "de-DE-fonipa",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE",
+      "resourceFingerprint": "5ece7a743b4e1ae4ece05fdc40708a0aaa2ae18d08227913111949a5dfa1d94a"
+    },
+    {
+      "input": "de-Latn-DE-1996",
+      "normalized": "de-Latn-DE-1996",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE",
+      "resourceFingerprint": "5ece7a743b4e1ae4ece05fdc40708a0aaa2ae18d08227913111949a5dfa1d94a"
+    },
+    {
+      "input": "de-Latn-DE-fonipa",
+      "normalized": "de-Latn-DE-fonipa",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE",
+      "resourceFingerprint": "5ece7a743b4e1ae4ece05fdc40708a0aaa2ae18d08227913111949a5dfa1d94a"
+    },
+    {
+      "input": "de-001",
+      "normalized": "de-001",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE",
+      "resourceFingerprint": "5ece7a743b4e1ae4ece05fdc40708a0aaa2ae18d08227913111949a5dfa1d94a"
+    },
+    {
+      "input": "de-Latn-001",
+      "normalized": "de-Latn-001",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE",
+      "resourceFingerprint": "5ece7a743b4e1ae4ece05fdc40708a0aaa2ae18d08227913111949a5dfa1d94a"
+    },
+    {
+      "input": "de-x-us",
+      "normalized": "de-x-us",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE",
+      "resourceFingerprint": "5ece7a743b4e1ae4ece05fdc40708a0aaa2ae18d08227913111949a5dfa1d94a"
+    },
+    {
+      "input": "de-u-nu-latn",
+      "normalized": "de-u-nu-latn",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE",
+      "resourceFingerprint": "5ece7a743b4e1ae4ece05fdc40708a0aaa2ae18d08227913111949a5dfa1d94a"
+    },
+    {
+      "input": "de-DE-u-nu-latn",
+      "normalized": "de-DE-u-nu-latn",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE",
+      "resourceFingerprint": "5ece7a743b4e1ae4ece05fdc40708a0aaa2ae18d08227913111949a5dfa1d94a"
+    },
+    {
+      "input": "de-US-1996",
+      "normalized": "de-US-1996",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE",
+      "resourceFingerprint": "5ece7a743b4e1ae4ece05fdc40708a0aaa2ae18d08227913111949a5dfa1d94a"
+    },
+    {
+      "input": "de-Latn-US",
+      "normalized": "de-Latn-US",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE",
+      "resourceFingerprint": "5ece7a743b4e1ae4ece05fdc40708a0aaa2ae18d08227913111949a5dfa1d94a"
+    },
+    {
+      "input": "de-Cyrl-1996",
+      "normalized": "de-Cyrl-1996",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "de-Cyrl-DE",
+      "normalized": "de-Cyrl-DE",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "de-Latnx",
+      "normalized": "de-Latnx",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE",
+      "resourceFingerprint": "5ece7a743b4e1ae4ece05fdc40708a0aaa2ae18d08227913111949a5dfa1d94a"
+    },
+    {
+      "input": "de-Latnxx",
+      "normalized": "de-Latnxx",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE",
+      "resourceFingerprint": "5ece7a743b4e1ae4ece05fdc40708a0aaa2ae18d08227913111949a5dfa1d94a"
+    },
+    {
+      "input": "de-199",
+      "normalized": "de-199",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE",
+      "resourceFingerprint": "5ece7a743b4e1ae4ece05fdc40708a0aaa2ae18d08227913111949a5dfa1d94a"
+    },
+    {
+      "input": "it",
+      "normalized": "it",
+      "androidLogin": "Accedi",
+      "expected": "it-IT",
+      "resourceFingerprint": "3927bde1b10b17986cc85b4a18388b43a94163c9ea0fec742b0926881857f3c9"
+    },
+    {
+      "input": "it-1901",
+      "normalized": "it-1901",
+      "androidLogin": "Accedi",
+      "expected": "it-IT",
+      "resourceFingerprint": "3927bde1b10b17986cc85b4a18388b43a94163c9ea0fec742b0926881857f3c9"
+    },
+    {
+      "input": "it-1996",
+      "normalized": "it-1996",
+      "androidLogin": "Accedi",
+      "expected": "it-IT",
+      "resourceFingerprint": "3927bde1b10b17986cc85b4a18388b43a94163c9ea0fec742b0926881857f3c9"
+    },
+    {
+      "input": "it-0abc",
+      "normalized": "it-0abc",
+      "androidLogin": "Accedi",
+      "expected": "it-IT",
+      "resourceFingerprint": "3927bde1b10b17986cc85b4a18388b43a94163c9ea0fec742b0926881857f3c9"
+    },
+    {
+      "input": "it-fonipa",
+      "normalized": "it-fonipa",
+      "androidLogin": "Accedi",
+      "expected": "it-IT",
+      "resourceFingerprint": "3927bde1b10b17986cc85b4a18388b43a94163c9ea0fec742b0926881857f3c9"
+    },
+    {
+      "input": "it-hantx",
+      "normalized": "it-hantx",
+      "androidLogin": "Accedi",
+      "expected": "it-IT",
+      "resourceFingerprint": "3927bde1b10b17986cc85b4a18388b43a94163c9ea0fec742b0926881857f3c9"
+    },
+    {
+      "input": "it-unknown",
+      "normalized": "it-unknown",
+      "androidLogin": "Accedi",
+      "expected": "it-IT",
+      "resourceFingerprint": "3927bde1b10b17986cc85b4a18388b43a94163c9ea0fec742b0926881857f3c9"
+    },
+    {
+      "input": "it-Latn",
+      "normalized": "it-Latn",
+      "androidLogin": "Accedi",
+      "expected": "it-IT",
+      "resourceFingerprint": "3927bde1b10b17986cc85b4a18388b43a94163c9ea0fec742b0926881857f3c9"
+    },
+    {
+      "input": "it-Cyrl",
+      "normalized": "it-Cyrl",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "it-Latn-1996",
+      "normalized": "it-Latn-1996",
+      "androidLogin": "Accedi",
+      "expected": "it-IT",
+      "resourceFingerprint": "3927bde1b10b17986cc85b4a18388b43a94163c9ea0fec742b0926881857f3c9"
+    },
+    {
+      "input": "it-Latn-fonipa",
+      "normalized": "it-Latn-fonipa",
+      "androidLogin": "Accedi",
+      "expected": "it-IT",
+      "resourceFingerprint": "3927bde1b10b17986cc85b4a18388b43a94163c9ea0fec742b0926881857f3c9"
+    },
+    {
+      "input": "it-IT-1996",
+      "normalized": "it-IT-1996",
+      "androidLogin": "Accedi",
+      "expected": "it-IT",
+      "resourceFingerprint": "3927bde1b10b17986cc85b4a18388b43a94163c9ea0fec742b0926881857f3c9"
+    },
+    {
+      "input": "it-IT-fonipa",
+      "normalized": "it-IT-fonipa",
+      "androidLogin": "Accedi",
+      "expected": "it-IT",
+      "resourceFingerprint": "3927bde1b10b17986cc85b4a18388b43a94163c9ea0fec742b0926881857f3c9"
+    },
+    {
+      "input": "it-Latn-IT-1996",
+      "normalized": "it-Latn-IT-1996",
+      "androidLogin": "Accedi",
+      "expected": "it-IT",
+      "resourceFingerprint": "3927bde1b10b17986cc85b4a18388b43a94163c9ea0fec742b0926881857f3c9"
+    },
+    {
+      "input": "it-Latn-IT-fonipa",
+      "normalized": "it-Latn-IT-fonipa",
+      "androidLogin": "Accedi",
+      "expected": "it-IT",
+      "resourceFingerprint": "3927bde1b10b17986cc85b4a18388b43a94163c9ea0fec742b0926881857f3c9"
+    },
+    {
+      "input": "it-001",
+      "normalized": "it-001",
+      "androidLogin": "Accedi",
+      "expected": "it-IT",
+      "resourceFingerprint": "3927bde1b10b17986cc85b4a18388b43a94163c9ea0fec742b0926881857f3c9"
+    },
+    {
+      "input": "it-Latn-001",
+      "normalized": "it-Latn-001",
+      "androidLogin": "Accedi",
+      "expected": "it-IT",
+      "resourceFingerprint": "3927bde1b10b17986cc85b4a18388b43a94163c9ea0fec742b0926881857f3c9"
+    },
+    {
+      "input": "it-x-us",
+      "normalized": "it-x-us",
+      "androidLogin": "Accedi",
+      "expected": "it-IT",
+      "resourceFingerprint": "3927bde1b10b17986cc85b4a18388b43a94163c9ea0fec742b0926881857f3c9"
+    },
+    {
+      "input": "it-u-nu-latn",
+      "normalized": "it-u-nu-latn",
+      "androidLogin": "Accedi",
+      "expected": "it-IT",
+      "resourceFingerprint": "3927bde1b10b17986cc85b4a18388b43a94163c9ea0fec742b0926881857f3c9"
+    },
+    {
+      "input": "it-IT-u-nu-latn",
+      "normalized": "it-IT-u-nu-latn",
+      "androidLogin": "Accedi",
+      "expected": "it-IT",
+      "resourceFingerprint": "3927bde1b10b17986cc85b4a18388b43a94163c9ea0fec742b0926881857f3c9"
+    },
+    {
+      "input": "it-US-1996",
+      "normalized": "it-US-1996",
+      "androidLogin": "Accedi",
+      "expected": "it-IT",
+      "resourceFingerprint": "3927bde1b10b17986cc85b4a18388b43a94163c9ea0fec742b0926881857f3c9"
+    },
+    {
+      "input": "it-Latn-US",
+      "normalized": "it-Latn-US",
+      "androidLogin": "Accedi",
+      "expected": "it-IT",
+      "resourceFingerprint": "3927bde1b10b17986cc85b4a18388b43a94163c9ea0fec742b0926881857f3c9"
+    },
+    {
+      "input": "it-Cyrl-1996",
+      "normalized": "it-Cyrl-1996",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "it-Cyrl-IT",
+      "normalized": "it-Cyrl-IT",
+      "androidLogin": "Login",
+      "expected": "en-US",
+      "resourceFingerprint": "bb30147024e498ad5bc2ec41b2cc7ab0c8abd074be8ccbb9af5b935769934a68"
+    },
+    {
+      "input": "it-Latnx",
+      "normalized": "it-Latnx",
+      "androidLogin": "Accedi",
+      "expected": "it-IT",
+      "resourceFingerprint": "3927bde1b10b17986cc85b4a18388b43a94163c9ea0fec742b0926881857f3c9"
+    },
+    {
+      "input": "it-Latnxx",
+      "normalized": "it-Latnxx",
+      "androidLogin": "Accedi",
+      "expected": "it-IT",
+      "resourceFingerprint": "3927bde1b10b17986cc85b4a18388b43a94163c9ea0fec742b0926881857f3c9"
+    },
+    {
+      "input": "it-199",
+      "normalized": "it-199",
+      "androidLogin": "Accedi",
+      "expected": "it-IT",
+      "resourceFingerprint": "3927bde1b10b17986cc85b4a18388b43a94163c9ea0fec742b0926881857f3c9"
+    }
+  ]
+}

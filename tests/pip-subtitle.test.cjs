@@ -81,6 +81,14 @@ test('identical time updates do not rebuild or repeatedly update a subtitle node
   const updates = node.updates.length; for (let i = 0; i < 30; i++) nativePlayers[0].emit('timeUpdate', 1600 + i);
   assert.equal(node.updates.length, updates); assert.equal(sdk.nodes.length, 1);
 });
+test('same active paragraph spans do not refresh the PiP node on every clock tick', async () => {
+  const raw = '1\n00:00:01,000 --> 00:00:03,000\n<p style="text-align:end">same</p>\n';
+  const p = await page(route(), async () => raw); await serverCue(p);
+  const window = await pip(p), node = window.captionNode.builderNode, updates = node.updates.length;
+  assert.deepEqual(JSON.parse(JSON.stringify(node.params.paragraphs)), [{ start: 0, end: 5, kind: 'end' }]);
+  for (let i = 0; i < 30; i++) nativePlayers[0].emit('timeUpdate', 1600 + i);
+  assert.equal(node.updates.length, updates); assert.equal(sdk.nodes.length, 1);
+});
 test('new PiP container builds its node in its own UIContext and disposes the old node', () => {
   const { c } = caption(); c.setText('中文'); const first = c.makeNode(sdk.uiContext()).builderNode;
   const context = sdk.uiContext(), second = c.makeNode(context).builderNode; c.setText('更新');
@@ -172,6 +180,34 @@ test('pause/restore retains current caption and close rejects late native events
   const p = await page(); await serverCue(p); const window = await pip(p), owner = p.system, old = nativePlayers[0];
   await owner.pause(); assert.equal(textOf(window), p.subtitle); p.aboutToDisappear(); await owner.dispose();
   old.emit('subtitleUpdate', cue); old.emit('timeUpdate', 1500); assert.equal(window.captionNode.builderNode.params.text, ''); assert.equal(window.captionNode.builderNode.disposed, 1);
+});
+test('positioned SRT keeps page/PiP cue identity, same-text moves, mixed flow and off cleanup', async () => {
+  const raw = '1\n00:00 --> 00:02\n{\\an7}<b>same</b>\n\n2\n00:02 --> 00:04\n{\\an3}<b>same</b>\n\n3\n00:00 --> 00:04\nFLOW\n';
+  const p = await page(route(), async () => raw); await serverCue(p, 1000); const window = await pip(p);
+  assert.equal(p.subtitle, 'FLOW'); assert.equal(p.positionedSubtitles[0].alignment, 7);
+  assert.equal(window.captionNode.builderNode.params.text, 'FLOW');
+  assert.strictEqual(window.captionNode.builderNode.params.positioned[0], p.positionedSubtitles[0]);
+  nativePlayers[0].emit('timeUpdate', 2500);
+  assert.equal(p.positionedSubtitles[0].text, 'same'); assert.equal(window.captionNode.builderNode.params.positioned[0].alignment, 3);
+  await p.system.stopPiP(); await p.system.startPiP(); assert.equal(window.captionNode.builderNode.params.positioned[0].alignment, 3);
+  await p.controller.selectSubtitle(''); assert.equal(p.positionedSubtitles.length, 0);
+  assert.equal(window.captionNode.builderNode.params.positioned.length, 0); assert.equal(p.subtitle, '');
+});
+test('relative subtitle size survives the full page/system/PiP publication and same-text boundary', async () => {
+  const raw='1\n00:00 --> 00:02\n<big>same</big>\n\n2\n00:02 --> 00:04\n<small>same</small>\n';
+  const p=await page(route(),async()=>raw);await serverCue(p,1000);const window=await pip(p);
+  assert.equal(p.subtitleRuns[0].sizeScale,1.25);assert.equal(window.captionNode.builderNode.params.runs[0].sizeScale,1.25);
+  nativePlayers[0].emit('timeUpdate',2500);assert.equal(p.subtitle,'same');assert.equal(window.captionNode.builderNode.params.runs[0].sizeScale,.8);
+  await p.system.stopPiP();await p.system.startPiP();assert.equal(window.captionNode.builderNode.params.runs[0].sizeScale,.8);
+  await p.controller.selectSubtitle('');assert.equal(window.captionNode.builderNode.params.runs.length,0);
+});
+test('script and dual decorations survive page/system/PiP same-text updates and explicit cleanup', async () => {
+  const raw='1\n00:00 --> 00:02\n<s><u><sup>same</sup></u></s>\n\n2\n00:02 --> 00:04\n<sub>same</sub>\n';
+  const p=await page(route(),async()=>raw);await serverCue(p,1000);const window=await pip(p);
+  assert.ok(p.subtitleRuns[0].strike&&p.subtitleRuns[0].underline);assert.equal(window.captionNode.builderNode.params.runs[0].baselines[0].direction,1);
+  nativePlayers[0].emit('timeUpdate',2500);assert.equal(p.subtitle,'same');assert.equal(window.captionNode.builderNode.params.runs[0].baselines[0].direction,-1);assert.equal(window.captionNode.builderNode.params.runs[0].strike,false);
+  await p.system.stopPiP();await p.system.startPiP();assert.equal(window.captionNode.builderNode.params.runs[0].baselines[0].direction,-1);
+  await p.controller.selectSubtitle('');assert.equal(window.captionNode.builderNode.params.runs.length,0);
 });
 (async () => {
   for (const [name, fn] of tests) {

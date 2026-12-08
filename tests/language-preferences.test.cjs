@@ -153,9 +153,14 @@ test('automatic track errors preserve prior selection and do not prevent playbac
   const {c,values}=await playing(pref('zh','zh'),n,r,{async subtitle(){throw Error('unavailable');}});
   assert.equal(values.audioKey,'native:5');assert.equal(values.subtitleKey,'native:12');assert.ok(values.errors.includes('track_switch_failed'));assert.ok(values.errors.includes('subtitle_failed'));assert.equal(n.state,'playing');await c.close();
 });
-test('manual choices remain for current media and preferences reapply to fresh native indices on next load', async () => {
+test('manual audio uses fresh preferred indices while manual subtitle off survives next load', async () => {
   const value=pref('zh','en');const {c,values}=await playing(value);await c.selectAudio('native:5');await c.selectSubtitle('');
   nativePlayers[0].emit('timeUpdate',1500);assert.equal(values.audioKey,'native:5');assert.equal(values.subtitleKey,'');
+  const n=new NativePlayer([{track_index:43,track_type:0,language:'chi'},{track_index:81,track_type:2,language:'eng'}]);n.selected=[];nativeQueue.push(n);
+  await c.open(route(episode('e2',1,2)),'surface');await settle();assert.equal(values.audioKey,'native:43');assert.equal(values.subtitleKey,'');assert.ok(!n.calls.some(call=>call[0]==='select'&&call[1]===81));assert.deepEqual(value,pref('zh','en'));await c.close();
+});
+test('automatic subtitle preference selects fresh native indices when no manual off was requested', async () => {
+  const value=pref('zh','en');const {c,values}=await playing(value);assert.equal(values.subtitleKey,'native:12');
   const n=new NativePlayer([{track_index:43,track_type:0,language:'chi'},{track_index:81,track_type:2,language:'eng'}]);n.selected=[];nativeQueue.push(n);
   await c.open(route(episode('e2',1,2)),'surface');await settle();assert.equal(values.audioKey,'native:43');assert.equal(values.subtitleKey,'native:81');assert.deepEqual(value,pref('zh','en'));await c.close();
 });

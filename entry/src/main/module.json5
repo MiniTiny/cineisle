@@ -42,10 +42,21 @@
         "name": "ohos.permission.INTERNET"
       },
       {
+        "name": "ohos.permission.GET_NETWORK_INFO"
+      },
+      {
         "name": "ohos.permission.KEEP_BACKGROUND_RUNNING"
       },
       {
         "name": "ohos.permission.PRIVACY_WINDOW"
+      }
+    ],
+    "extensionAbilities": [
+      {
+        "name": "PendingSyncAbility",
+        "srcEntry": "./ets/entryability/PendingSyncAbility.ets",
+        "type": "workScheduler",
+        "exported": false
       }
     ]
   }

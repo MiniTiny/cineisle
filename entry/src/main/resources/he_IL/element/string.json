@@ -1,0 +1,2560 @@
+{
+  "string": [
+    {
+      "name": "actor_filter_tag",
+      "value": "סינון לפי תגית זו"
+    },
+    {
+      "name": "actor_genre_evidence",
+      "value": "מבוסס על הז’אנרים של %d מתוך %d יצירות בספרייה זו. מתאר את סגנון היצירות."
+    },
+    {
+      "name": "actor_theme_evidence",
+      "value": "נושא המבוסס על מילות מפתח בתקצירים של %d מתוך %d יצירות בספרייה זו. ללא הסקת מסקנות על תפקיד השחקן או אישיותו."
+    },
+    {
+      "name": "actor_clear_cache",
+      "value": "ניקוי אינדקס השחקנים המקומי"
+    },
+    {
+      "name": "actor_remove_confirm",
+      "value": "להסיר את „%s” מאינדקס השחקנים המקומי של חשבון זה? המדיה, המעקבים וההורדות יישמרו. סנכרון מלא של הספרייה יכול לשחזר את האינדקס."
+    },
+    {
+      "name": "actor_clear_confirm",
+      "value": "לנקות את אינדקס השחקנים המקומי של חשבון זה? המדיה, המעקבים וההורדות יישמרו. סנכרון מלא של הספרייה יכול לשחזר את האינדקס."
+    },
+    {
+      "name": "player_retry",
+      "value": "ניסיון נוסף להפעלה"
+    },
+    {
+      "name": "player_failure_hint",
+      "value": "לא ניתן להמשיך בהפעלה. אפשר לנסות שוב את הגרסה הזו או לבחור גרסה אחרת באפשרויות ההפעלה."
+    },
+    {
+      "name": "player_skip_intro",
+      "value": "דילוג על הפתיח"
+    },
+    {
+      "name": "player_intro_skipper",
+      "value": "הצעת דילוג על הפתיח"
+    },
+    {
+      "name": "player_intro_hint",
+      "value": "נדרשים זמני Intro Skipper מהשרת. ההצעה תופיע במהלך קטע תקין; נגיעה בה תדלג עליו. זמנים שנשמרו במטמון זמינים גם ללא חיבור."
+    },
+    {
+      "name": "player_intro_save_failed",
+      "value": "לא ניתן לשמור את העדפת הדילוג על הפתיח. יש לנסות שוב."
+    },
+    {
+      "name": "download_legacy_version",
+      "value": "הורדה ישנה (הגרסה אינה ידועה)"
+    },
+    {
+      "name": "offline_versions",
+      "value": "גרסאות שהורדו"
+    },
+    {
+      "name": "module_desc",
+      "value": "CineIsle · ספריית המדיה הפרטית שלך ב-HarmonyOS"
+    },
+    {
+      "name": "login_intro",
+      "value": "התחברות ל-Jellyfin שלך, בדרך לסיפור טוב"
+    },
+    {
+      "name": "server_placeholder",
+      "value": "כתובת שרת, למשל https://media.example.com/jellyfin"
+    },
+    {
+      "name": "username",
+      "value": "שם משתמש"
+    },
+    {
+      "name": "password",
+      "value": "סיסמה"
+    },
+    {
+      "name": "https_hint",
+      "value": "בחיבור ציבורי מומלץ להשתמש ב-HTTPS. פרטי הגישה נשמרים באחסון המאובטח של המערכת."
+    },
+    {
+      "name": "connecting",
+      "value": "מתחבר…"
+    },
+    {
+      "name": "login",
+      "value": "חיבור והתחברות"
+    },
+    {
+      "name": "offline_cache",
+      "value": "מוצג המטמון הלא מקוון מהסנכרון האחרון"
+    },
+    {
+      "name": "offline_detail_missing",
+      "value": "לחשבון הזה אין פרטים לא מקוונים על הפריט. יש להתחבר ולסנכרן את הספרייה."
+    },
+    {
+      "name": "actors_sync_hint",
+      "value": "יש לסנכרן את הספרייה כדי לעיין בשחקנים לפי מספר ההפעלות הכולל"
+    },
+    {
+      "name": "sync_library",
+      "value": "סנכרון הספרייה"
+    },
+    {
+      "name": "actor_stats",
+      "value": "%d כותרים · %d הפעלות"
+    },
+    {
+      "name": "download_complete",
+      "value": "ההורדה הושלמה · זמין ללא חיבור"
+    },
+    {
+      "name": "download_progress",
+      "value": "מוריד %d%%"
+    },
+    {
+      "name": "download_interrupted",
+      "value": "ההורדה לא הושלמה. יש להסיר אותה ולהוריד מחדש."
+    },
+    {
+      "name": "play",
+      "value": "הפעלה"
+    },
+    {
+      "name": "remove_download",
+      "value": "הסרת הורדה"
+    },
+    {
+      "name": "remove_download_confirm",
+      "value": "למחוק את קובץ הווידאו המקומי ולבטל משימת הורדה פעילה?"
+    },
+    {
+      "name": "cancel",
+      "value": "ביטול"
+    },
+    {
+      "name": "remove",
+      "value": "הסרה"
+    },
+    {
+      "name": "no_downloads",
+      "value": "אין הורדות עדיין. אפשר להוריד סרט או פרק מדף הפרטים שלו."
+    },
+    {
+      "name": "favorites",
+      "value": "מועדפים"
+    },
+    {
+      "name": "downloads",
+      "value": "הורדות"
+    },
+    {
+      "name": "syncing",
+      "value": "מסנכרן…"
+    },
+    {
+      "name": "last_sync",
+      "value": "סנכרון אחרון: %s"
+    },
+    {
+      "name": "not_synced",
+      "value": "הספרייה טרם סונכרנה"
+    },
+    {
+      "name": "change_account",
+      "value": "יציאה מהחשבון הזה"
+    },
+    {
+      "name": "logout_confirm",
+      "value": "להסיר את פרטי הגישה המקומיים של החשבון הזה? חשבונות שמורים אחרים, הנתונים שבמטמון והקבצים שהורדו יישארו."
+    },
+    {
+      "name": "logout",
+      "value": "יציאה מהחשבון"
+    },
+    {
+      "name": "version",
+      "value": "CineIsle · 0.2.0"
+    },
+    {
+      "name": "refresh",
+      "value": "רענון"
+    },
+    {
+      "name": "search_hint",
+      "value": "חיפוש סרטים, סדרות או פרקים"
+    },
+    {
+      "name": "back",
+      "value": "חזרה"
+    },
+    {
+      "name": "search_results",
+      "value": "תוצאות החיפוש"
+    },
+    {
+      "name": "continue_watching",
+      "value": "המשך צפייה"
+    },
+    {
+      "name": "recommend_hint",
+      "value": "לגלות מחדש משהו שאהבת"
+    },
+    {
+      "name": "latest",
+      "value": "נוספו לאחרונה"
+    },
+    {
+      "name": "no_items",
+      "value": "אין מדיה עדיין"
+    },
+    {
+      "name": "load_more",
+      "value": "טעינה נוספת"
+    },
+    {
+      "name": "tab_recommend",
+      "value": "גילוי"
+    },
+    {
+      "name": "tab_home",
+      "value": "בית"
+    },
+    {
+      "name": "tab_library",
+      "value": "ספרייה"
+    },
+    {
+      "name": "tab_actors",
+      "value": "שחקנים"
+    },
+    {
+      "name": "tab_more",
+      "value": "עוד"
+    },
+    {
+      "name": "download_wifi",
+      "value": "הורדה ב-Wi-Fi"
+    },
+    {
+      "name": "download_confirm",
+      "value": "להוריד את קובץ הווידאו המקורי? ייתכן שיידרש מקום אחסון רב. ההורדה תשתמש רק ברשתות שאינן מחויבות לפי תעבורה."
+    },
+    {
+      "name": "download",
+      "value": "הורדה"
+    },
+    {
+      "name": "unfavorite",
+      "value": "הסרה מהמועדפים"
+    },
+    {
+      "name": "favorite",
+      "value": "הוספה למועדפים"
+    },
+    {
+      "name": "mark_unplayed",
+      "value": "סימון כלא נצפה"
+    },
+    {
+      "name": "mark_played",
+      "value": "סימון כנצפה"
+    },
+    {
+      "name": "cast",
+      "value": "שחקנים וצוות"
+    },
+    {
+      "name": "progress_not_saved",
+      "value": "התקדמות ההפעלה לא נשמרה בשרת. יש לבדוק את החיבור."
+    },
+    {
+      "name": "play_error",
+      "value": "ההפעלה נכשלה. יש לבדוק את החיבור ואת תמיכת המכשיר במקודדים. הגרסה הזו תומכת בהפעלה ישירה בלבד."
+    },
+    {
+      "name": "offline_playback",
+      "value": "הפעלת קובץ שהורד למכשיר"
+    },
+    {
+      "name": "direct_play_hint",
+      "value": "הפעלה ישירה · תמיכת המקודדים תלויה במכשיר"
+    },
+    {
+      "name": "invalid_server",
+      "value": "יש להזין כתובת http:// או https:// מלאה, ללא סיסמה, מחרוזת שאילתה או קטע עוגן"
+    },
+    {
+      "name": "invalid_account",
+      "value": "השרת החזיר מזהה חשבון לא תקין"
+    },
+    {
+      "name": "invalid_item",
+      "value": "מזהה מדיה לא תקין"
+    },
+    {
+      "name": "session_read_failed",
+      "value": "לא ניתן לקרוא את פרטי הגישה המאובטחים. יש לבטל את נעילת המכשיר ולנסות שוב."
+    },
+    {
+      "name": "session_clear_failed",
+      "value": "לא ניתן להסיר את פרטי הגישה המאובטחים"
+    },
+    {
+      "name": "login_expired",
+      "value": "תוקף ההתחברות פג, או ששם המשתמש או הסיסמה שגויים. יש להתחבר שוב."
+    },
+    {
+      "name": "permission_denied",
+      "value": "לחשבון הזה אין הרשאה לפעולה הזו"
+    },
+    {
+      "name": "http_failed",
+      "value": "הבקשה לשרת נכשלה (HTTP %d)"
+    },
+    {
+      "name": "html_response",
+      "value": "כתובת השרת החזירה דף אינטרנט. יש לבדוק את כתובת Jellyfin ואת נתיב השרת המתווך."
+    },
+    {
+      "name": "login_response_invalid",
+      "value": "השרת החזיר תשובת התחברות חסרה"
+    },
+    {
+      "name": "tasks_active",
+      "value": "יש להמתין לסיום הסנכרון או ההורדות, או לבטל תחילה את ההורדות"
+    },
+    {
+      "name": "login_required",
+      "value": "יש להתחבר לשרת תחילה"
+    },
+    {
+      "name": "sync_active",
+      "value": "סנכרון הספרייה כבר מתבצע"
+    },
+    {
+      "name": "sync_progress",
+      "value": "סונכרנו %d מתוך %d פריטים"
+    },
+    {
+      "name": "sync_complete",
+      "value": "הסנכרון הושלם: %d פריטים, %d שחקנים"
+    },
+    {
+      "name": "no_media_source",
+      "value": "השרת לא החזיר מקור מדיה שניתן להפעיל"
+    },
+    {
+      "name": "download_exists",
+      "value": "כבר קיימת הורדה. יש להסיר את הרשומה הישנה לפני ניסיון נוסף."
+    },
+    {
+      "name": "no_download_source",
+      "value": "אין מקור מדיה שניתן להוריד"
+    },
+    {
+      "name": "cancel_download_failed",
+      "value": "לא ניתן לבטל את ההורדה. יש לנסות שוב מאוחר יותר."
+    },
+    {
+      "name": "cached_media",
+      "value": "מדיה לא מקוונת (לשחזור תיקיות הספרייה יש לסנכרן שוב)"
+    },
+    {
+      "name": "cache_library_unavailable",
+      "value": "המטמון הישן הזה אינו כולל שיוך לספרייה. יש לחזור לכל המדיה הלא מקוונת ולסנכרן כשיש חיבור."
+    },
+    {
+      "name": "cache_recovered",
+      "value": "המטמון המקומי נבנה מחדש. רשומות פגומות וסרטונים קיימים נשמרו. יש לסנכרן את הספרייה שוב."
+    },
+    {
+      "name": "cache_recovery_failed",
+      "value": "לא ניתן לשמר את המטמון הפגום. יש לבדוק מקום פנוי והרשאות קבצים, ולנסות שוב."
+    },
+    {
+      "name": "sync_incomplete",
+      "value": "הספרייה השתנתה במהלך הסנכרון, או שלא כל הדפים נטענו. המטמון הקודם נשמר. יש לסנכרן שוב."
+    },
+    {
+      "name": "sync_library_progress",
+      "value": "ספריית %s: סונכרנו %d מתוך %d פריטים"
+    },
+    {
+      "name": "pause",
+      "value": "השהיה"
+    },
+    {
+      "name": "playback_options",
+      "value": "אפשרויות הפעלה"
+    },
+    {
+      "name": "next_episode",
+      "value": "הפרק הבא"
+    },
+    {
+      "name": "media_source",
+      "value": "מקור מדיה"
+    },
+    {
+      "name": "audio_track",
+      "value": "רצועת שמע"
+    },
+    {
+      "name": "audio_off",
+      "value": "ללא שמע"
+    },
+    {
+      "name": "subtitle_track",
+      "value": "כתוביות"
+    },
+    {
+      "name": "subtitles_off",
+      "value": "ללא כתוביות"
+    },
+    {
+      "name": "no_audio_tracks",
+      "value": "המכשיר לא זיהה רצועות שמע שניתן לבחור"
+    },
+    {
+      "name": "auto_next",
+      "value": "הפעלה אוטומטית של הפרק הבא"
+    },
+    {
+      "name": "playback_loading",
+      "value": "טוען אפשרויות הפעלה…"
+    },
+    {
+      "name": "audio_track_number",
+      "value": "רצועת שמע %d"
+    },
+    {
+      "name": "subtitle_track_number",
+      "value": "רצועת כתוביות %d"
+    },
+    {
+      "name": "server_subtitle",
+      "value": "כתוביות טקסט מהשרת · %s"
+    },
+    {
+      "name": "subtitle_format_hint",
+      "value": "כתוביות ASS/SSA שומרות על העיצוב וההנפשה; SRT תומך בכתב מודגש, נטוי, קו תחתון, קו חוצה, כתב עילי ותחתי, צבעי טקסט ורקע בעיצוב span, משפחות גופנים, גדלים יחסיים ויישור לתשעה מיקומים. ניתן לשמור במטמון רצועות טקסט מוטמעות וחיצוניות בעת הורדה, ולעדכן מטמון קיים כשיש חיבור. MPV יכול להציג כתוביות תמונה מוטמעות נתמכות ולהשתמש בגופנים המצורפים לווידאו; נגן המערכת תלוי ביכולות המכשיר. בהפעלה ללא חיבור זמינות הכתוביות שבמטמון והרצועות שהמכשיר זיהה. תגי הפסקה p/div שומרים על מעברי פסקאות; cite/dfn מוצגים בכתב נטוי ו-tt בגופן ברוחב אחיד."
+    },
+    {
+      "name": "track_switch_failed",
+      "value": "לא ניתן להחליף רצועת שמע. יש לבדוק את תמיכת המכשיר במקודד השמע."
+    },
+    {
+      "name": "subtitle_failed",
+      "value": "לא ניתן לטעון או להחליף כתוביות. יש לבדוק את החיבור והפורמט, לנסות שוב או לכבות את הכתוביות."
+    },
+    {
+      "name": "source_switch_failed",
+      "value": "לא ניתן להחליף מקור מדיה. יש לבדוק את החיבור ולנסות שוב."
+    },
+    {
+      "name": "next_episode_failed",
+      "value": "לא ניתן לטעון את הפרק הבא. יש לבדוק את החיבור או את ההורדות, ואז לגעת בפרק הבא לניסיון נוסף."
+    },
+    {
+      "name": "queue_finished",
+      "value": "הגעת לסוף תור ההפעלה הזמין"
+    },
+    {
+      "name": "episode_order_unknown",
+      "value": "סדר הפרקים אינו מלא. הפעלה אוטומטית אינה זמינה."
+    },
+    {
+      "name": "episode_queue_failed",
+      "value": "רשימת הפרקים אינה מלאה. יש לנסות שוב."
+    },
+    {
+      "name": "next_not_downloaded",
+      "value": "קובץ המדיה המקומי אינו זמין. יש לבדוק את ההורדות ולנסות שוב."
+    },
+    {
+      "name": "speed_failed",
+      "value": "המכשיר לא הצליח להחיל את מהירות ההפעלה הזו"
+    },
+    {
+      "name": "player_release_failed",
+      "value": "לא ניתן לשחרר את משאבי הנגן. יש לצאת מהנגן ולנסות שוב."
+    },
+    {
+      "name": "pip_enter",
+      "value": "תמונה בתוך תמונה"
+    },
+    {
+      "name": "pip_exit",
+      "value": "יציאה מתמונה בתוך תמונה"
+    },
+    {
+      "name": "pip_unavailable",
+      "value": "תמונה בתוך תמונה אינה נתמכת במכשיר הזה"
+    },
+    {
+      "name": "pip_failed",
+      "value": "הפעולה בתמונה בתוך תמונה נכשלה. יש לנסות שוב."
+    },
+    {
+      "name": "background_playback",
+      "value": "הפעלה ברקע"
+    },
+    {
+      "name": "background_playback_hint",
+      "value": "אפשר להאזין ברקע ולהשתמש בפקדי מסך הנעילה. סגירת תמונה בתוך תמונה בזמן שהיישום ברקע, או יציאה מהנגן, עוצרות את ההפעלה."
+    },
+    {
+      "name": "background_unavailable",
+      "value": "הרשאת הפעלה ברקע אינה זמינה. ההפעלה תישאר בחזית."
+    },
+    {
+      "name": "background_stop_failed",
+      "value": "לא ניתן לסיים את משימת ההפעלה ברקע. יש לצאת מהיישום ולנסות שוב."
+    },
+    {
+      "name": "session_unavailable",
+      "value": "הפעלת המדיה של המערכת אינה זמינה. פקדי מסך הנעילה, ההפעלה ברקע ותמונה בתוך תמונה אינם זמינים."
+    },
+    {
+      "name": "session_update_failed",
+      "value": "לא ניתן לעדכן את מצב ההפעלה במערכת. יש לנסות שוב."
+    },
+    {
+      "name": "system_playback_cleanup_failed",
+      "value": "לא ניתן לשחרר את משאבי ההפעלה של המערכת. יש לצאת מהיישום ולנסות שוב."
+    },
+    {
+      "name": "pip_subtitle_failed",
+      "value": "לא ניתן לעדכן כתוביות בתמונה בתוך תמונה. יש לצאת ממצב זה ולנסות שוב."
+    },
+    {
+      "name": "playback_language_preferences",
+      "value": "שפות שמע וכתוביות"
+    },
+    {
+      "name": "preferred_audio_language",
+      "value": "שפת שמע מועדפת"
+    },
+    {
+      "name": "preferred_subtitle_language",
+      "value": "שפת כתוביות מועדפת"
+    },
+    {
+      "name": "playback_language_placeholder",
+      "value": "ריק לברירת המחדל; למשל zh, en, ja, zh-Hant"
+    },
+    {
+      "name": "preferred_subtitles_off",
+      "value": "ללא כתוביות כברירת מחדל"
+    },
+    {
+      "name": "save_playback_preferences",
+      "value": "שמירה והחלה"
+    },
+    {
+      "name": "reset_playback_preferences",
+      "value": "איפוס העדפות שפה"
+    },
+    {
+      "name": "playback_preferences_hint",
+      "value": "ההגדרות משותפות לכל היישום ונשמרות לאחר יציאה מהחשבון והפעלה מחדש. יש להשתמש בקוד שפה בן שתיים או שלוש אותיות, עם תג כתב או אזור לפי הצורך. בהיעדר התאמה תישאר רצועת ברירת המחדל. בחירה ידנית תקפה להפעלה הנוכחית; החלפת מקור או פרק מחילה מחדש את ההעדפות. איפוס אינו משנה את הרצועה שנבחרה ידנית כעת."
+    },
+    {
+      "name": "playback_preferences_saved",
+      "value": "העדפות השפה נשמרו והוחלו על ההפעלה הנוכחית ככל האפשר"
+    },
+    {
+      "name": "playback_language_invalid",
+      "value": "יש להזין קוד שפה תקין כגון zh, eng או zh-Hant; ריק לשימוש בברירת המחדל"
+    },
+    {
+      "name": "playback_preferences_invalid",
+      "value": "העדפות השפה השמורות אינן תקינות. נעשה שימוש בברירות המחדל; יש לשמור שוב."
+    },
+    {
+      "name": "playback_preferences_load_failed",
+      "value": "לא ניתן לקרוא את העדפות השפה. נעשה שימוש בברירות המחדל; שמירה תנסה שוב."
+    },
+    {
+      "name": "playback_preferences_save_failed",
+      "value": "לא ניתן לשמור את העדפות השפה. ההגדרות הקודמות עדיין בשימוש. יש לנסות שוב."
+    },
+    {
+      "name": "playback_preferences_restore_failed",
+      "value": "שמירת העדפות השפה ושחזורן נכשלו. הכתיבה לא אושרה; יש לשמור שוב את ההגדרות."
+    },
+    {
+      "name": "api_response_invalid",
+      "value": "השרת Jellyfin החזיר נתונים חסרים או לא תקינים"
+    },
+    {
+      "name": "api_parameter_invalid",
+      "value": "פרמטרי הבקשה אינם תקינים. יש לנסות שוב."
+    },
+    {
+      "name": "api_numeric_range",
+      "value": "נתוני המדיה חורגים מטווח המספרים השלמים שהלקוח תומך בו"
+    },
+    {
+      "name": "api_session_invalid",
+      "value": "ההתחברות אינה תקינה. יש להתחבר שוב."
+    },
+    {
+      "name": "next_up",
+      "value": "הבא בתור"
+    },
+    {
+      "name": "latest_library",
+      "value": "נוספו לאחרונה · %s"
+    },
+    {
+      "name": "view_all",
+      "value": "הצגת הכול"
+    },
+    {
+      "name": "media_movie",
+      "value": "סרט"
+    },
+    {
+      "name": "media_series",
+      "value": "סדרה"
+    },
+    {
+      "name": "media_episode",
+      "value": "פרק"
+    },
+    {
+      "name": "media_season",
+      "value": "עונה"
+    },
+    {
+      "name": "media_video",
+      "value": "וידאו"
+    },
+    {
+      "name": "episode_label",
+      "value": "עונה %d · פרק %d · %s"
+    },
+    {
+      "name": "episode_range_label",
+      "value": "עונה %d · פרק %d-%d · %s"
+    },
+    {
+      "name": "poster_unavailable",
+      "value": "אין כרזה זמינה"
+    },
+    {
+      "name": "watched_indicator",
+      "value": "נצפה"
+    },
+    {
+      "name": "unplayed_episode_count",
+      "value": "פרקים שלא נצפו: %d"
+    },
+    {
+      "name": "present_year",
+      "value": "כיום"
+    },
+    {
+      "name": "channel_count",
+      "value": "%d ערוצים"
+    },
+    {
+      "name": "subtitle_chip",
+      "value": "CC"
+    },
+    {
+      "name": "detail_size",
+      "value": "גודל קובץ"
+    },
+    {
+      "name": "detail_video",
+      "value": "וידאו"
+    },
+    {
+      "name": "detail_audio",
+      "value": "שמע"
+    },
+    {
+      "name": "detail_subtitles",
+      "value": "כתוביות"
+    },
+    {
+      "name": "detail_genres",
+      "value": "סוגות"
+    },
+    {
+      "name": "detail_directors",
+      "value": "בימוי"
+    },
+    {
+      "name": "detail_writers",
+      "value": "כתיבה"
+    },
+    {
+      "name": "bit_depth",
+      "value": "%d סיביות"
+    },
+    {
+      "name": "runtime_minutes",
+      "value": "%d דקות"
+    },
+    {
+      "name": "community_score",
+      "value": "דירוג %s"
+    },
+    {
+      "name": "play_not_allowed",
+      "value": "החשבון הזה אינו מורשה להפעיל את הפריט"
+    },
+    {
+      "name": "download_not_allowed",
+      "value": "החשבון הזה אינו מורשה להוריד את הפריט"
+    },
+    {
+      "name": "delete_not_allowed",
+      "value": "החשבון הזה אינו מורשה למחוק את הפריט"
+    },
+    {
+      "name": "media_deleted_cache_failed",
+      "value": "הפריט נמחק מהשרת, אך לא ניתן לשמור את המטמון המקומי. יש לחזור ולסנכרן שוב. הסרטונים שהורדו נשמרו."
+    },
+    {
+      "name": "no_playable_episode",
+      "value": "אין פרק זמין להפעלה"
+    },
+    {
+      "name": "continue_play",
+      "value": "המשך הפעלה"
+    },
+    {
+      "name": "start_over",
+      "value": "הפעלה מההתחלה"
+    },
+    {
+      "name": "play_next_episode",
+      "value": "הפעלת הפרק הבא"
+    },
+    {
+      "name": "media_versions",
+      "value": "גרסאות מדיה להפעלה ולהורדה"
+    },
+    {
+      "name": "source_number",
+      "value": "גרסה %d"
+    },
+    {
+      "name": "server_delete",
+      "value": "מחיקה מהשרת"
+    },
+    {
+      "name": "server_delete_confirm",
+      "value": "למחוק לצמיתות את הסרט ואת קובצי המדיה שלו מ-Jellyfin? הפעולה משפיעה על כל המשתמשים. קבצים שהורדו למכשיר יישמרו."
+    },
+    {
+      "name": "trailer",
+      "value": "קדימון"
+    },
+    {
+      "name": "trailer_failed",
+      "value": "לא ניתן לפתוח את הקדימון. יש לבדוק את הקישור או להתקין יישום שתומך בו."
+    },
+    {
+      "name": "seasons",
+      "value": "עונות"
+    },
+    {
+      "name": "episodes",
+      "value": "פרקים"
+    },
+    {
+      "name": "actor_search",
+      "value": "חיפוש שמות שחקנים"
+    },
+    {
+      "name": "actor_order_play",
+      "value": "מספר הפעלות"
+    },
+    {
+      "name": "actor_order_watched",
+      "value": "כותרים שנצפו"
+    },
+    {
+      "name": "actor_order_unplayed",
+      "value": "כותרים שלא נצפו"
+    },
+    {
+      "name": "actor_order_works",
+      "value": "מספר כותרים"
+    },
+    {
+      "name": "actor_order_recent",
+      "value": "נצפו לאחרונה"
+    },
+    {
+      "name": "actor_order_name",
+      "value": "שם"
+    },
+    {
+      "name": "actor_order_recommended",
+      "value": "שחקנים מומלצים"
+    },
+    {
+      "name": "followed_only",
+      "value": "במעקב בלבד"
+    },
+    {
+      "name": "show_actor_tags",
+      "value": "הצגת תגיות סגנון"
+    },
+    {
+      "name": "clear_filters",
+      "value": "ניקוי מסננים"
+    },
+    {
+      "name": "actor_counts",
+      "value": "%d כותרים · %d נצפו · %d לא נצפו"
+    },
+    {
+      "name": "actor_new_count",
+      "value": "במעקב · %d כותרים חדשים"
+    },
+    {
+      "name": "no_filter_matches",
+      "value": "אין שחקנים התואמים למסננים האלה"
+    },
+    {
+      "name": "home_section_failed",
+      "value": "לא ניתן לטעון את המדור הזה"
+    },
+    {
+      "name": "retry",
+      "value": "ניסיון נוסף"
+    },
+    {
+      "name": "settings",
+      "value": "הגדרות"
+    },
+    {
+      "name": "cancel_sync",
+      "value": "ביטול הסנכרון"
+    },
+    {
+      "name": "sync_cancelled",
+      "value": "הסנכרון בוטל. הספרייה הקודמת וההורדות נשמרו."
+    },
+    {
+      "name": "pending_changes",
+      "value": "שינויים ממתינים: %d"
+    },
+    {
+      "name": "flush_changes",
+      "value": "העלאת שינויים לא מקוונים"
+    },
+    {
+      "name": "network_failed",
+      "value": "החיבור לרשת נכשל. יש לנסות שוב מאוחר יותר."
+    },
+    {
+      "name": "discover",
+      "value": "גילוי כותרים חדשים"
+    },
+    {
+      "name": "rewatch",
+      "value": "שווה צפייה נוספת"
+    },
+    {
+      "name": "discovery_hint",
+      "value": "הצעות לפי שחקנים שבמעקב וסוגות מועדפות; לחיצה ממושכת תציג את הסיבה"
+    },
+    {
+      "name": "discovery_reason",
+      "value": "למה הפריט הומלץ"
+    },
+    {
+      "name": "discovery_recent",
+      "value": "כותרים שלא נצפו ונוספו לאחרונה"
+    },
+    {
+      "name": "ok",
+      "value": "אישור"
+    },
+    {
+      "name": "all",
+      "value": "הכול"
+    },
+    {
+      "name": "all_genres",
+      "value": "כל הסוגות"
+    },
+    {
+      "name": "favorite_search",
+      "value": "חיפוש שמות, שמות מקוריים או סדרות"
+    },
+    {
+      "name": "unwatched_only",
+      "value": "לא נצפו בלבד"
+    },
+    {
+      "name": "name_ascending",
+      "value": "שם בסדר עולה"
+    },
+    {
+      "name": "name_descending",
+      "value": "שם בסדר יורד"
+    },
+    {
+      "name": "continue_first",
+      "value": "המשך צפייה תחילה"
+    },
+    {
+      "name": "favorites_loaded",
+      "value": "נטענו: %d מתוך %d התאמות"
+    },
+    {
+      "name": "favorites_count",
+      "value": "%d התאמות מתוך %d בסך הכול"
+    },
+    {
+      "name": "select_items",
+      "value": "בחירת פריטים"
+    },
+    {
+      "name": "select_all",
+      "value": "בחירת הכול"
+    },
+    {
+      "name": "batch_unfavorite",
+      "value": "הסרת המועדפים שנבחרו"
+    },
+    {
+      "name": "batch_unfavorite_confirm",
+      "value": "להסיר את %d הפריטים האלה מהמועדפים?"
+    },
+    {
+      "name": "confirm",
+      "value": "אישור"
+    },
+    {
+      "name": "batch_result",
+      "value": "עובדו מקומית: %d; נכשלו: %d"
+    },
+    {
+      "name": "undo",
+      "value": "ביטול הפעולה"
+    },
+    {
+      "name": "no_matches",
+      "value": "אין מועדפים התואמים למסננים האלה"
+    },
+    {
+      "name": "no_favorites",
+      "value": "אין מועדפים עדיין"
+    },
+    {
+      "name": "download_active",
+      "value": "בתהליך"
+    },
+    {
+      "name": "download_completed",
+      "value": "הושלמו"
+    },
+    {
+      "name": "download_failed",
+      "value": "דורשות טיפול"
+    },
+    {
+      "name": "stop_download",
+      "value": "עצירת הורדה"
+    },
+    {
+      "name": "download_failure_reason",
+      "value": "הורדת המערכת נכשלה (%d). אפשר לנסות שוב."
+    },
+    {
+      "name": "download_preferences",
+      "value": "העדפות הורדה"
+    },
+    {
+      "name": "remember_source",
+      "value": "שימוש חוזר בגרסת ההורדה האחרונה"
+    },
+    {
+      "name": "source_default",
+      "value": "אין בחירת הורדה קודמת"
+    },
+    {
+      "name": "clear_source_preference",
+      "value": "ניקוי בחירת הגרסה האחרונה"
+    },
+    {
+      "name": "download_location_hint",
+      "value": "הקבצים נשמרים בתיקייה הפרטית של החשבון ביישום. הסרת היישום מוחקת אותם."
+    },
+    {
+      "name": "follow",
+      "value": "מעקב"
+    },
+    {
+      "name": "unfollow",
+      "value": "הפסקת מעקב"
+    },
+    {
+      "name": "biography_loading",
+      "value": "טוען ביוגרפיה; כבר ניתן לעיין בכותרים"
+    },
+    {
+      "name": "all_tags",
+      "value": "כל הסגנונות"
+    },
+    {
+      "name": "tag_evidence",
+      "value": "התגית מבוססת על %d הכותרים האלה"
+    },
+    {
+      "name": "actor_tag_boundary",
+      "value": "התגיות מסכמות סוגות ונושאים בספרייה שלך. תפקידי השחקנים מגיעים מנתוני השרת."
+    },
+    {
+      "name": "credit_role",
+      "value": "בתפקיד: %s"
+    },
+    {
+      "name": "theme_investigation",
+      "value": "חקירה"
+    },
+    {
+      "name": "theme_revenge",
+      "value": "נקמה"
+    },
+    {
+      "name": "theme_time_travel",
+      "value": "מסע בזמן"
+    },
+    {
+      "name": "theme_growth",
+      "value": "התבגרות"
+    },
+    {
+      "name": "change_queued",
+      "value": "השינויים נשמרו מקומית וממתינים להעלאה. יש להעלות אותם ידנית מהתפריט הראשי."
+    },
+    {
+      "name": "batch_download",
+      "value": "הורדת העונה הזו"
+    },
+    {
+      "name": "batch_download_confirm",
+      "value": "להוריד את %d הפרקים שנבחרו ב-Wi-Fi? משימות קיימות ידולגו."
+    },
+    {
+      "name": "app_lock",
+      "value": "נעילת היישום"
+    },
+    {
+      "name": "lock_unlock",
+      "value": "ביטול נעילת CineIsle"
+    },
+    {
+      "name": "lock_pin",
+      "value": "הזנת קוד אישי"
+    },
+    {
+      "name": "lock_pin_wrong",
+      "value": "הקוד האישי שגוי או שבוצעו יותר מדי ניסיונות. יש לנסות שוב מאוחר יותר."
+    },
+    {
+      "name": "lock_pin_format",
+      "value": "הקוד האישי חייב להכיל 6–12 ספרות"
+    },
+    {
+      "name": "lock_storage_failed",
+      "value": "האחסון המאובטח אינו זמין. היישום נשאר נעול; יש לשחזר את האחסון המאובטח של המערכת ולהפעיל מחדש."
+    },
+    {
+      "name": "lock_pin_mismatch",
+      "value": "הקודים האישיים אינם תואמים"
+    },
+    {
+      "name": "lock_policy",
+      "value": "יש להגדיר קוד אישי בן 6–12 ספרות. היישום ננעל בהפעלה חדשה או לאחר יותר מ-15 דקות ברקע. הנעילה משהה את ההפעלה ומסתירה תוכן."
+    },
+    {
+      "name": "lock_current_pin",
+      "value": "הקוד האישי הנוכחי"
+    },
+    {
+      "name": "lock_new_pin",
+      "value": "קוד אישי חדש (6–12 ספרות)"
+    },
+    {
+      "name": "lock_confirm_pin",
+      "value": "אישור הקוד האישי החדש"
+    },
+    {
+      "name": "lock_save",
+      "value": "שמירת הקוד האישי"
+    },
+    {
+      "name": "lock_now",
+      "value": "נעילה עכשיו"
+    },
+    {
+      "name": "lock_disable",
+      "value": "השבתת נעילת היישום"
+    },
+    {
+      "name": "offline_mode",
+      "value": "מצב לא מקוון (המטמון וההורדות של החשבון הזה בלבד)"
+    },
+    {
+      "name": "offline_mode_enabled",
+      "value": "יש לכבות את המצב הלא מקוון לפני סנכרון"
+    },
+    {
+      "name": "download_create_failed",
+      "value": "לא ניתן ליצור משימת הורדה של המערכת. אפשר לנסות שוב."
+    },
+    {
+      "name": "controls_lock",
+      "value": "נעילת הפקדים"
+    },
+    {
+      "name": "controls_unlock",
+      "value": "ביטול נעילת הפקדים"
+    },
+    {
+      "name": "download_queued",
+      "value": "ממתין להורדה (עד ארבע משימות במקביל)"
+    },
+    {
+      "name": "accounts_servers",
+      "value": "חשבונות ושרתים"
+    },
+    {
+      "name": "saved_accounts",
+      "value": "חשבונות שמורים"
+    },
+    {
+      "name": "saved_servers",
+      "value": "שרתים שמורים"
+    },
+    {
+      "name": "add_account_server",
+      "value": "הוספת חשבון או שרת"
+    },
+    {
+      "name": "no_saved_accounts",
+      "value": "אין חשבונות שמורים עדיין"
+    },
+    {
+      "name": "active_account",
+      "value": "החשבון הנוכחי"
+    },
+    {
+      "name": "switch_account",
+      "value": "החלפה"
+    },
+    {
+      "name": "remove_saved_account",
+      "value": "הסרת חשבון"
+    },
+    {
+      "name": "remove_account_confirm",
+      "value": "להסיר רק את פרטי הגישה השמורים במכשיר? המטמון, השינויים הלא מקוונים וההורדות של החשבון יישארו. תוכן השרת לא יימחק."
+    },
+    {
+      "name": "remove_saved_server",
+      "value": "הסרת שרת"
+    },
+    {
+      "name": "remove_server_confirm",
+      "value": "להסיר את השרת הזה ואת כל פרטי הגישה שלו השמורים במכשיר? הנתונים שבמטמון וההורדות יישארו. תוכן השרת לא יימחק."
+    },
+    {
+      "name": "save_server_only",
+      "value": "שמירת השרת בלבד"
+    },
+    {
+      "name": "server_display_name",
+      "value": "שם תצוגה לשרת"
+    },
+    {
+      "name": "server_addresses",
+      "value": "שם השרת וכתובותיו"
+    },
+    {
+      "name": "manage_addresses",
+      "value": "ניהול כתובות"
+    },
+    {
+      "name": "addresses_hint",
+      "value": "כתובת מלאה אחת בכל שורה, עד 8 כתובות. יש לשמור נתיבים כגון /jellyfin. אם החיבור נכשל, נבדק שהכתובות שייכות לאותו שרת לפני מעבר ביניהן לפי הסדר."
+    },
+    {
+      "name": "quick_connect_login",
+      "value": "התחברות באמצעות Quick Connect"
+    },
+    {
+      "name": "quick_connect_instructions",
+      "value": "יש לפתוח הגדרות ← Quick Connect בלקוח Jellyfin מחובר ולהזין את הקוד הזה לאישור. נבדק כל 5 שניות; לאחר 5 דקות יש לבקש קוד חדש."
+    },
+    {
+      "name": "quick_connect_check",
+      "value": "אישרתי · בדיקת ההתחברות"
+    },
+    {
+      "name": "quick_connect_disabled",
+      "value": "האפשרות Quick Connect אינה מופעלת בשרת הזה. יש להתחבר עם שם משתמש וסיסמה."
+    },
+    {
+      "name": "quick_connect_expired",
+      "value": "תוקף הקוד של Quick Connect פג. יש לבקש קוד חדש."
+    },
+    {
+      "name": "quick_connect_cancelled",
+      "value": "ההתחברות באמצעות Quick Connect בוטלה"
+    },
+    {
+      "name": "account_switching",
+      "value": "מתבצעת החלפת חשבון. יש להמתין."
+    },
+    {
+      "name": "account_not_found",
+      "value": "החשבון הזה הוסר. יש להתחבר שוב."
+    },
+    {
+      "name": "server_identity_mismatch",
+      "value": "הכתובת הזו שייכת לשרת אחר. אסימון החשבון לא נשלח."
+    },
+    {
+      "name": "server_address_conflict",
+      "value": "הכתובת הזו כבר שייכת לשרת שמור אחר"
+    },
+    {
+      "name": "server_unavailable",
+      "value": "לא ניתן להגיע לאף כתובת שמורה. יש לבדוק את החיבור או לנהל את כתובות השרת."
+    },
+    {
+      "name": "account_store_full",
+      "value": "אחסון החשבונות מלא. יש להסיר תחילה חשבונות שאינם בשימוש."
+    },
+    {
+      "name": "session_save_failed",
+      "value": "לא ניתן לשמור את פרטי הגישה. החשבון הקודם נשמר."
+    },
+    {
+      "name": "save",
+      "value": "שמירה"
+    },
+    {
+      "name": "login_cancelled",
+      "value": "ההתחברות בוטלה. יש להתחבר שוב לניסיון נוסף."
+    },
+    {
+      "name": "account_unnamed",
+      "value": "חשבון ללא שם"
+    },
+    {
+      "name": "reset_saved_accounts",
+      "value": "איפוס אחסון החשבונות"
+    },
+    {
+      "name": "reset_accounts_confirm",
+      "value": "להסיר את כל השרתים ופרטי הגישה השמורים במכשיר הזה? הפעולה עשויה לתקן אחסון חשבונות פגום. הנתונים שבמטמון, שינויים לא מקוונים, הורדות והקוד האישי יישארו. תוכן השרת לא יימחק."
+    },
+    {
+      "name": "menu_collection",
+      "value": "הספרייה שלי"
+    },
+    {
+      "name": "menu_preferences",
+      "value": "חשבונות והעדפות"
+    },
+    {
+      "name": "menu_data",
+      "value": "נתונים וסנכרון"
+    },
+    {
+      "name": "server_address_label",
+      "value": "כתובת השרת"
+    },
+    {
+      "name": "credentials_group",
+      "value": "פרטי גישה מקומיים"
+    },
+    {
+      "name": "credentials_hint",
+      "value": "ניהול פרטי הגישה השמורים במכשיר בלבד. הנתונים שבמטמון והקבצים שהורדו יישארו."
+    },
+    {
+      "name": "offline_group",
+      "value": "עיון ושימוש ללא חיבור"
+    },
+    {
+      "name": "favorite_filters",
+      "value": "מסנני מועדפים"
+    },
+    {
+      "name": "download_status",
+      "value": "מצב ההורדות"
+    },
+    {
+      "name": "selected_count",
+      "value": "נבחרו %d פריטים"
+    },
+    {
+      "name": "player_seek",
+      "value": "מיקום ההפעלה"
+    },
+    {
+      "name": "player_locked_hint",
+      "value": "הפקדים נעולים. יש לגעת בכפתור הנעילה בחלק העליון כדי לבטל את הנעילה."
+    },
+    {
+      "name": "player_system_group",
+      "value": "הפעלה במערכת"
+    },
+    {
+      "name": "player_media_group",
+      "value": "מדיה וכתוביות"
+    },
+    {
+      "name": "player_queue_group",
+      "value": "מהירות ותור"
+    },
+    {
+      "name": "player_no_selection",
+      "value": "לא נבחר דבר"
+    },
+    {
+      "name": "recommend_group",
+      "value": "גילוי סיפורים"
+    },
+    {
+      "name": "actor_filters",
+      "value": "מסנני שחקנים"
+    },
+    {
+      "name": "actor_sort",
+      "value": "מיון לפי"
+    },
+    {
+      "name": "actor_profile",
+      "value": "פרופיל ומעקב"
+    },
+    {
+      "name": "actor_credits",
+      "value": "כותרים ותגיות"
+    },
+    {
+      "name": "actor_tags",
+      "value": "תגיות כותרים"
+    },
+    {
+      "name": "media_detail",
+      "value": "פרטי מדיה"
+    },
+    {
+      "name": "detail_actions",
+      "value": "הפעלה וניהול"
+    },
+    {
+      "name": "detail_story",
+      "value": "עלילה ומידע"
+    },
+    {
+      "name": "detail_technical",
+      "value": "גרסאות ומפרט"
+    },
+    {
+      "name": "login_credentials",
+      "value": "חיבור הספרייה שלך"
+    },
+    {
+      "name": "login_connections",
+      "value": "אפשרויות חיבור נוספות"
+    },
+    {
+      "name": "search_group",
+      "value": "חיפוש בספרייה"
+    },
+    {
+      "name": "search_action",
+      "value": "חיפוש"
+    },
+    {
+      "name": "close_search",
+      "value": "סגירת החיפוש"
+    },
+    {
+      "name": "search_history",
+      "value": "חיפושים אחרונים"
+    },
+    {
+      "name": "quick_connect_start_hint",
+      "value": "יש להזין כתובת שרת לקבלת קוד צימוד, ואז לאשר אותו בלקוח Jellyfin מחובר."
+    },
+    {
+      "name": "quick_connect_title",
+      "value": "התחברות בצימוד"
+    },
+    {
+      "name": "loading",
+      "value": "טוען…"
+    },
+    {
+      "name": "favorite_type",
+      "value": "סוג מדיה"
+    },
+    {
+      "name": "favorite_genre",
+      "value": "סוגה"
+    },
+    {
+      "name": "favorite_order",
+      "value": "מיון"
+    },
+    {
+      "name": "no_saved_servers",
+      "value": "אין שרתים שמורים עדיין"
+    },
+    {
+      "name": "no_seasons",
+      "value": "אין עונות עדיין"
+    },
+    {
+      "name": "no_episodes",
+      "value": "אין פרקים עדיין"
+    },
+    {
+      "name": "library_sort",
+      "value": "מיון לפי"
+    },
+    {
+      "name": "library_order",
+      "value": "כיוון מיון"
+    },
+    {
+      "name": "sort_name",
+      "value": "שם"
+    },
+    {
+      "name": "sort_rating",
+      "value": "דירוג הקהילה"
+    },
+    {
+      "name": "sort_critic",
+      "value": "דירוג מבקרים"
+    },
+    {
+      "name": "sort_added",
+      "value": "תאריך הוספה"
+    },
+    {
+      "name": "sort_played",
+      "value": "תאריך הפעלה"
+    },
+    {
+      "name": "sort_premiere",
+      "value": "תאריך יציאה"
+    },
+    {
+      "name": "sort_ascending",
+      "value": "סדר עולה"
+    },
+    {
+      "name": "sort_descending",
+      "value": "סדר יורד"
+    },
+    {
+      "name": "offline_subtitle",
+      "value": "כתוביות לא מקוונות · %s"
+    },
+    {
+      "name": "offline_subtitle_failed",
+      "value": "לא ניתן לשמור כתוביות טקסט במטמון. יש להתחבר ולנסות שוב."
+    },
+    {
+      "name": "offline_subtitles_pending",
+      "value": "הווידאו הורד; כתוביות הטקסט עדיין נשמרות במטמון"
+    },
+    {
+      "name": "offline_subtitles_incomplete",
+      "value": "כתוביות טקסט חסרות או שחלקן נכשלו. עדיין ניתן להפעיל את הווידאו."
+    },
+    {
+      "name": "retry_subtitles",
+      "value": "שמירת כתוביות טקסט במטמון או ניסיון נוסף"
+    },
+    {
+      "name": "auto_next_server",
+      "value": "ההפעלה האוטומטית לפי הגדרת החשבון בשרת"
+    },
+    {
+      "name": "auto_next_local",
+      "value": "העדפת הפעלה אוטומטית שמורה מקומית לחשבון הזה"
+    },
+    {
+      "name": "auto_next_follow",
+      "value": "חזרה להגדרת השרת"
+    },
+    {
+      "name": "auto_next_load_failed",
+      "value": "לא ניתן לקרוא את העדפות ההפעלה האוטומטית. ההפעלה האוטומטית כבויה בינתיים; יש לנסות שוב לעקוב אחר הגדרת השרת."
+    },
+    {
+      "name": "auto_next_save_failed",
+      "value": "לא ניתן לשמור את העדפות ההפעלה האוטומטית. יש לנסות שוב."
+    },
+    {
+      "name": "media_collection",
+      "value": "אוסף"
+    },
+    {
+      "name": "collection_empty",
+      "value": "אין כותרים באוסף הזה עדיין"
+    },
+    {
+      "name": "collection_online_required",
+      "value": "פריטי האוסף אינם שמורים במטמון הלא מקוון. יש להתחבר כדי לעיין בהם."
+    },
+    {
+      "name": "collection_cancelled",
+      "value": "טעינת האוסף בוטלה"
+    },
+    {
+      "name": "download_mobile",
+      "value": "התרת הורדות ברשת סלולרית וברשת המחויבת לפי תעבורה"
+    },
+    {
+      "name": "download_roaming",
+      "value": "התרת הורדות בנדידה"
+    },
+    {
+      "name": "download_network_hint",
+      "value": "ברירת המחדל היא Wi-Fi בלבד, ללא הורדות ברשת המחויבת לפי תעבורה או בנדידה. ההגדרה חלה על סרטונים חדשים, תורי הורדה ושמירת כתוביות במטמון. השינויים אינם משפיעים על משימות קיימות."
+    },
+    {
+      "name": "download_network_restricted",
+      "value": "הרשת הנוכחית אינה תואמת להעדפות ההורדה. יש להתחבר ל-Wi-Fi או לשנות הגדרות."
+    },
+    {
+      "name": "download_space_check_failed",
+      "value": "לא ניתן לבדוק מקום פנוי בתיקיית ההורדה. יש לנסות שוב מאוחר יותר."
+    },
+    {
+      "name": "download_space_insufficient",
+      "value": "ההורדות והמשימות הפעילות דורשות לפי ההערכה %d MB; זמינים %d MB. יש לפנות מקום תחילה."
+    },
+    {
+      "name": "download_size_unknown",
+      "value": "גודל המדיה אינו ידוע. בדיקת המקום אינה יכולה להבטיח מקום להורדה המלאה."
+    },
+    {
+      "name": "gesture_seek_preview",
+      "value": "שחרור יקפוץ אל %s"
+    },
+    {
+      "name": "gesture_speed_hold",
+      "value": "מהירות זמנית פי 2 · שחרור יחזיר את המהירות הקודמת"
+    },
+    {
+      "name": "gesture_hint",
+      "value": "נגיעה כפולה לדילוג אחורה או קדימה, החלקה אופקית לשינוי מיקום, לחיצה ממושכת למהירות זמנית או צביטה לשינוי קנה המידה. החלקה אנכית בצד שמאל משנה בהירות ובצד ימין את עוצמת השמע של הנגן."
+    },
+    {
+      "name": "public_users_load",
+      "value": "בחירת משתמש ציבורי בשרת"
+    },
+    {
+      "name": "public_users_empty",
+      "value": "אין משתמשים ציבוריים בשרת הזה. עדיין אפשר להזין שם משתמש."
+    },
+    {
+      "name": "public_users_invalid",
+      "value": "נתוני המשתמשים הציבוריים אינם תקינים. יש לנסות שוב או להזין שם משתמש ידנית."
+    },
+    {
+      "name": "player_gesture_preferences",
+      "value": "מחוות הפעלה ותמונה בתוך תמונה"
+    },
+    {
+      "name": "player_gestures_enabled",
+      "value": "הפעלת מחוות בנגן"
+    },
+    {
+      "name": "player_seek_gesture",
+      "value": "החלקה אופקית לשינוי מיקום"
+    },
+    {
+      "name": "player_zoom_gesture",
+      "value": "צביטה לשינוי קנה המידה"
+    },
+    {
+      "name": "player_start_maximized",
+      "value": "חיתוך למילוי כברירת מחדל"
+    },
+    {
+      "name": "player_back_seconds",
+      "value": "נגיעה כפולה אחורה: שניות (1–300)"
+    },
+    {
+      "name": "player_forward_seconds",
+      "value": "נגיעה כפולה קדימה: שניות (1–300)"
+    },
+    {
+      "name": "player_save_steps",
+      "value": "שמירת מרווחי דילוג"
+    },
+    {
+      "name": "player_steps_invalid",
+      "value": "יש להזין מספר שלם של שניות בין 1 ל-300."
+    },
+    {
+      "name": "player_auto_pip",
+      "value": "מעבר אוטומטי לתמונה בתוך תמונה ברקע"
+    },
+    {
+      "name": "player_ui_preferences_hint",
+      "value": "נשמר לחשבון הנוכחי וחל בכניסה הבאה לנגן. תמונה בתוך תמונה אוטומטית כבויה כברירת מחדל ותלויה בתמיכת המערכת ובמצב ההפעלה והנעילה. הכפתורים בתמונה בתוך תמונה ובמסך הנעילה שומרים על מרווחי הדילוג שלהם."
+    },
+    {
+      "name": "auto_pip_failed",
+      "value": "תמונה בתוך תמונה אוטומטית אינה זמינה כרגע. עדיין אפשר לנסות להיכנס ידנית."
+    },
+    {
+      "name": "sync_schedule_unavailable",
+      "value": "תזמון ברקע אינו זמין. השינויים הממתינים נשמרו; יש להעלות אותם ידנית מתוך עוד."
+    },
+    {
+      "name": "sync_retry_waiting",
+      "value": "ההעלאה נכשלה. השינויים נשמרו וייעשה ניסיון נוסף אוטומטית."
+    },
+    {
+      "name": "sync_retry_exhausted",
+      "value": "הניסיונות האוטומטיים להעלאה הושהו. יש לבדוק את החיבור ולהעלות ידנית."
+    },
+    {
+      "name": "sync_auth_required",
+      "value": "ההעלאות האוטומטיות הושהו. יש לבדוק הרשאות חשבון או להתחבר שוב, ואז להעלות ידנית."
+    },
+    {
+      "name": "player_fullscreen",
+      "value": "מעבר למסך מלא ללא הסחות"
+    },
+    {
+      "name": "player_exit_fullscreen",
+      "value": "יציאה ממסך מלא"
+    },
+    {
+      "name": "previous_episode",
+      "value": "הפרק הקודם"
+    },
+    {
+      "name": "queue_first_episode",
+      "value": "זהו הפרק הראשון."
+    },
+    {
+      "name": "previous_episode_failed",
+      "value": "לא ניתן להפעיל את הפרק הקודם. יש לבדוק את החיבור או את ההורדות."
+    },
+    {
+      "name": "window_unavailable",
+      "value": "לא ניתן לשנות את חלון הנגן. יש לצאת ממסך מלא ולנסות שוב."
+    },
+    {
+      "name": "screen_on_failed",
+      "value": "לא ניתן להשאיר את המסך דולק. יש לבדוק את הגדרות המערכת."
+    },
+    {
+      "name": "brightness_failed",
+      "value": "לא ניתן לשנות את בהירות החלון."
+    },
+    {
+      "name": "volume_failed",
+      "value": "לא ניתן לשנות את עוצמת השמע בנגן."
+    },
+    {
+      "name": "player_display_save_failed",
+      "value": "לא ניתן לשמור את העדפות התצוגה. השינויים עדיין חלים על ההפעלה הזו."
+    },
+    {
+      "name": "player_display_group",
+      "value": "בהירות ומצב לילה"
+    },
+    {
+      "name": "player_window_brightness",
+      "value": "בהירות החלון"
+    },
+    {
+      "name": "player_brightness_value",
+      "value": "בהירות החלון: %d%"
+    },
+    {
+      "name": "player_relative_volume",
+      "value": "עוצמת שמע יחסית בנגן"
+    },
+    {
+      "name": "player_volume_value",
+      "value": "עוצמת שמע בנגן: %d%"
+    },
+    {
+      "name": "player_relative_volume_hint",
+      "value": "משנה רק את עוצמת השמע היחסית בנגן הזה. אם המערכת מושתקת או שעוצמת המדיה נמוכה, יש להשתמש בכפתורי עוצמת השמע של המכשיר."
+    },
+    {
+      "name": "player_night_mode",
+      "value": "שכבת לילה"
+    },
+    {
+      "name": "player_dim_opacity",
+      "value": "כהות שכבת הלילה"
+    },
+    {
+      "name": "player_dim_value",
+      "value": "כהות השכבה: %d%"
+    },
+    {
+      "name": "player_vertical_gesture",
+      "value": "החלקה אנכית לשינוי בהירות ועוצמת השמע בנגן"
+    },
+    {
+      "name": "player_remember_brightness",
+      "value": "שמירת בהירות החלון לחשבון הזה"
+    },
+    {
+      "name": "search_type",
+      "value": "סוג חיפוש"
+    },
+    {
+      "name": "search_type_all",
+      "value": "כל הסוגים"
+    },
+    {
+      "name": "search_results_for",
+      "value": "חיפוש: %s"
+    },
+    {
+      "name": "search_loaded_count",
+      "value": "נטענו %d מתוך %d פריטים"
+    },
+    {
+      "name": "search_cached_count",
+      "value": "נמצאו %d פריטים במטמון החשבון הזה"
+    },
+    {
+      "name": "search_group_partial",
+      "value": "הקבוצות כוללות רק תוצאות שנטענו. יש לטעון עוד, או לבחור סוג כדי לחפש בכל התוצאות שלו."
+    },
+    {
+      "name": "search_group_count",
+      "value": "קבוצת %s · נטענו %d פריטים"
+    },
+    {
+      "name": "device_name_group",
+      "value": "שם המכשיר בשרת"
+    },
+    {
+      "name": "device_name_hint",
+      "value": "שינוי שם התצוגה של המכשיר הזה בשרת הנוכחי, עד 64 תווים. ריק משחזר את ברירת המחדל. נדרשת הרשאה בשרת."
+    },
+    {
+      "name": "device_name_current",
+      "value": "השם האחרון שאושר: %s"
+    },
+    {
+      "name": "device_name_unknown",
+      "value": "השם בשרת לא נקרא או דורש אישור."
+    },
+    {
+      "name": "device_name_label",
+      "value": "שם מכשיר מותאם אישית"
+    },
+    {
+      "name": "device_name_default",
+      "value": "שם מכשיר כברירת מחדל"
+    },
+    {
+      "name": "device_name_refresh",
+      "value": "קריאת השם מהשרת"
+    },
+    {
+      "name": "device_name_save",
+      "value": "שמירת שם המכשיר"
+    },
+    {
+      "name": "device_name_online_required",
+      "value": "לא ניתן לקרוא או לשנות שמות מכשירים בשרת במצב לא מקוון."
+    },
+    {
+      "name": "device_name_invalid",
+      "value": "ניתן להשתמש בעד 64 תווים, ללא מעברי שורה או תווי בקרה."
+    },
+    {
+      "name": "device_name_cancelled",
+      "value": "הפעולה בוטלה. יש לקרוא שוב את שם המכשיר."
+    },
+    {
+      "name": "device_name_not_confirmed",
+      "value": "השרת החזיר שם השונה מהשינוי הזה."
+    },
+    {
+      "name": "device_name_saved",
+      "value": "שמירת שם המכשיר בשרת אושרה."
+    },
+    {
+      "name": "device_name_save_failed",
+      "value": "השמירה נכשלה או לא אושרה. יש לקרוא שוב את השם מהשרת לפני עריכה."
+    },
+    {
+      "name": "server_discovery_hint",
+      "value": "חיפוש ברשת המקומית הזו במשך כ-8 שניות. בחירת שרת מאמתת אותו ללא התחברות וממלאת את כתובתו; עדיין נדרשת התחברות לחשבון."
+    },
+    {
+      "name": "discovery_scanning",
+      "value": "מחפש שרתים מקומיים…"
+    },
+    {
+      "name": "discovery_verifying",
+      "value": "מאמת את זהות השרת…"
+    },
+    {
+      "name": "discovery_start",
+      "value": "חיפוש חוזר ברשת המקומית"
+    },
+    {
+      "name": "discovery_stop",
+      "value": "עצירת החיפוש או האימות"
+    },
+    {
+      "name": "discovery_empty",
+      "value": "לא נמצאו שרתים. יש לבדוק שהמכשירים באותה רשת, או להזין כתובת ידנית."
+    },
+    {
+      "name": "discovery_stopped",
+      "value": "נעצר. אפשר להזין כתובת ידנית או לחפש שוב."
+    },
+    {
+      "name": "discovery_limit_reached",
+      "value": "החיפוש הגיע למגבלה. יש לבחור שרת או לחפש שוב."
+    },
+    {
+      "name": "discovery_failed",
+      "value": "החיפוש המקומי נכשל. יש לבדוק את הרשת ולנסות שוב, או להזין כתובת ידנית."
+    },
+    {
+      "name": "discovery_cancelled",
+      "value": "החיפוש או האימות בוטלו."
+    },
+    {
+      "name": "discovery_verify_timeout",
+      "value": "תם הזמן לאימות. יש לבדוק שהשרת נגיש ולנסות שוב."
+    },
+    {
+      "name": "discovery_verify_failed",
+      "value": "לא ניתן לאמת את השרת. יש לנסות שוב או להזין כתובת ידנית."
+    },
+    {
+      "name": "api_network_group",
+      "value": "חיבור API ומטמון"
+    },
+    {
+      "name": "api_network_hint",
+      "value": "הגדרות לכל היישום. יש להזין 1–120 שניות בכל שדה; הערכים השמורים חלים על בקשות API חדשות. מגבלת הזמן הכוללת של HTTP כוללת חיבור וקריאה; זמן ההמתנה לקריאה פועל לפי HarmonyOS. וידאו, תמונות, הורדות מערכת וגילוי מקומי משתמשים במדיניות העברה נפרדת."
+    },
+    {
+      "name": "network_request_seconds",
+      "value": "מגבלת זמן כוללת ל-HTTP (שניות)"
+    },
+    {
+      "name": "network_connect_seconds",
+      "value": "זמן המתנה לחיבור (שניות)"
+    },
+    {
+      "name": "network_read_seconds",
+      "value": "זמן המתנה לקריאה (שניות)"
+    },
+    {
+      "name": "network_auto_cache",
+      "value": "שימוש אוטומטי במטמון החשבון בכשל חיבור"
+    },
+    {
+      "name": "network_cache_hint",
+      "value": "כאשר האפשרות כבויה, כשלי חיבור אינם מעבירים אוטומטית למטמון. מצב לא מקוון ידני, הורדות ושינויים ממתינים נשארים זמינים. יש לשמור כדי להחיל."
+    },
+    {
+      "name": "network_options_save",
+      "value": "שמירת הגדרות הרשת"
+    },
+    {
+      "name": "network_options_reset",
+      "value": "איפוס ברירות המחדל של הרשת"
+    },
+    {
+      "name": "network_options_invalid",
+      "value": "הגדרות הרשת אינן תקינות. יש להזין זמני המתנה במספרים שלמים בין 1 ל-120 שניות."
+    },
+    {
+      "name": "network_options_load_failed",
+      "value": "לא ניתן לקרוא את הגדרות הרשת. נעשה שימוש בברירות המחדל או בערכים האחרונים שנשמרו."
+    },
+    {
+      "name": "network_options_save_failed",
+      "value": "לא ניתן לשמור את הגדרות הרשת. ההגדרות הקודמות והקלט הנוכחי נשמרו."
+    },
+    {
+      "name": "network_options_restore_failed",
+      "value": "לא ניתן לשחזר את הגדרות הרשת. יש לפתוח שוב את הדף ולאשר את הערכים."
+    },
+    {
+      "name": "network_options_cancelled",
+      "value": "הפעולה בהגדרות הרשת בוטלה."
+    },
+    {
+      "name": "network_options_saved",
+      "value": "הגדרות הרשת נשמרו. בקשות חדשות ישתמשו בהן."
+    },
+    {
+      "name": "poster_cache_group",
+      "value": "מטמון כרזות ותמונות פרופיל"
+    },
+    {
+      "name": "poster_cache_hint",
+      "value": "ברירת המחדל היא 20 MB, משותפים לכל היישום, ועד 512 קובצי תמונה המופרדים לפי חשבון. רק תמונות שנצפו נשמרות במטמון; תמונות שלא נשמרו מוצגות כמצייני מיקום ללא חיבור. השבתה עוצרת קריאה וכתיבה בדיסק; תמונות מקוונות עדיין זמינות וניתן לנקות קבצים קיימים בנפרד. המערכת עשויה לפנות קבצים מהמטמון."
+    },
+    {
+      "name": "poster_cache_enabled",
+      "value": "שימוש במטמון תמונות בדיסק"
+    },
+    {
+      "name": "poster_cache_capacity",
+      "value": "מגבלת נפח (1–200 MB)"
+    },
+    {
+      "name": "poster_cache_usage",
+      "value": "קובצי תמונה: %s MB · %d קבצים"
+    },
+    {
+      "name": "poster_cache_unknown",
+      "value": "נתוני השימוש במטמון התמונות אינם זמינים"
+    },
+    {
+      "name": "poster_options_save",
+      "value": "שמירת הגדרות מטמון התמונות"
+    },
+    {
+      "name": "poster_cache_clear",
+      "value": "ניקוי מטמון התמונות בדיסק"
+    },
+    {
+      "name": "poster_cache_clear_confirm",
+      "value": "לנקות כרזות ותמונות פרופיל של כל החשבונות המקומיים? סרטונים, מטמון נתוני המדיה ושינויים ממתינים לא יושפעו. תמונות נוכחיות עשויות להישאר בזיכרון; לא ניתן להוריד אותן שוב ללא חיבור."
+    },
+    {
+      "name": "poster_options_invalid",
+      "value": "יש להזין נפח במספר שלם בין 1 ל-200 MB."
+    },
+    {
+      "name": "poster_options_saved",
+      "value": "העדפות מטמון התמונות נשמרו."
+    },
+    {
+      "name": "poster_options_load_failed",
+      "value": "לא ניתן לקרוא את העדפות מטמון התמונות. נעשה שימוש בברירות המחדל."
+    },
+    {
+      "name": "poster_options_save_failed",
+      "value": "שמירת העדפות מטמון התמונות לא אושרה. יש להשאיר את הקלט ולנסות שוב."
+    },
+    {
+      "name": "poster_options_restore_failed",
+      "value": "לא ניתן לשחזר את העדפות מטמון התמונות. יש להפעיל מחדש את היישום ולאשר אותן."
+    },
+    {
+      "name": "poster_cache_unavailable",
+      "value": "לא ניתן לגשת למטמון התמונות או למדוד אותו. עדיין ניתן לנסות לטעון תמונות מקוונות."
+    },
+    {
+      "name": "poster_cache_trim_failed",
+      "value": "ההעדפות נשמרו, אך צמצום המטמון לא הושלם. יש לנסות לנקות אותו שוב."
+    },
+    {
+      "name": "poster_cache_cleared",
+      "value": "מטמון התמונות בדיסק נוקה."
+    },
+    {
+      "name": "poster_cache_clear_failed",
+      "value": "ניקוי מטמון התמונות לא הושלם. יש לבדוק את הנפח שנותר ולנסות שוב."
+    },
+    {
+      "name": "player_trickplay",
+      "value": "תמונות תצוגה מקדימה בדילוג"
+    },
+    {
+      "name": "player_trickplay_hint",
+      "value": "נדרשות תצוגות BIF של Jellyscrub מהשרת. תצוגות שנשמרו במטמון זמינות ללא חיבור. המטמון מוגבל ל-32 MiB ול-16 קבצים ועשוי להסיר תצוגות ישנות."
+    },
+    {
+      "name": "player_trickplay_frame",
+      "value": "תצוגה מקדימה של זמן היעד"
+    },
+    {
+      "name": "player_trickplay_save_failed",
+      "value": "לא ניתן לשמור את העדפת תמונות התצוגה המקדימה"
+    },
+    {
+      "name": "ui_language_group",
+      "value": "שפת היישום"
+    },
+    {
+      "name": "ui_language_hint",
+      "value": "נתמכות סינית מפושטת, סינית מסורתית, אנגלית, צרפתית, ספרדית (ספרד, אמריקה הלטינית, מקסיקו), גרמנית, איטלקית, פורטוגזית אירופית, פורטוגזית ברזילאית, קוריאנית, רוסית, פולנית, עברית, הולנדית, שוודית, צ׳כית, אוקראינית, בולגרית, הונגרית, סלובקית, וייטנאמית, סלובנית ורומנית. קנטונזית זמינה בתרגום חלקי. בשפות מערכת אחרות נעשה שימוש באנגלית. ההגדרה משותפת לכל היישום ומשנה רק את הממשק; נתוני המדיה והעדפות שפות השמע והכתוביות נפרדים."
+    },
+    {
+      "name": "ui_language_system",
+      "value": "לפי שפת המערכת"
+    },
+    {
+      "name": "ui_language_save",
+      "value": "שמירה והחלה של שפת היישום"
+    },
+    {
+      "name": "ui_language_saved",
+      "value": "שפת היישום נשמרה והוחלה"
+    },
+    {
+      "name": "ui_language_invalid",
+      "value": "הגדרת שפת היישום אינה תקינה. יש לבחור שפה ולשמור שוב."
+    },
+    {
+      "name": "ui_language_load_failed",
+      "value": "לא ניתן לקרוא את הגדרות שפת היישום. יש לפתוח שוב את ההגדרות ולנסות שוב."
+    },
+    {
+      "name": "ui_language_save_failed",
+      "value": "לא ניתן לשמור את שפת היישום. ההגדרה הקודמת שוחזרה. יש לנסות שוב."
+    },
+    {
+      "name": "ui_language_restore_failed",
+      "value": "לא ניתן לשחזר את שפת היישום. ההגדרה הנוכחית אינה מאושרת. יש להפעיל מחדש ולשמור שוב."
+    },
+    {
+      "name": "ui_language_cancelled",
+      "value": "שינוי שפת היישום בוטל"
+    },
+    {
+      "name": "ui_language_apply_failed",
+      "value": "לא ניתן לעדכן את שפת היישום. יש לפתוח שוב את ההגדרות ולנסות שוב."
+    },
+    {
+      "name": "appearance_group",
+      "value": "מראה ופרטים"
+    },
+    {
+      "name": "appearance_amoled",
+      "value": "רקעים שחורים ל-AMOLED"
+    },
+    {
+      "name": "appearance_amoled_hint",
+      "value": "שימוש ברקעים שחורים לדפים, לכרטיסים, לשדות קלט ולסרגלי המערכת. כיבוי מחזיר את ערכת הצבעים הכהה של CineIsle. משותף לכל היישום, חל מיד ונשמר לאחר הפעלה מחדש."
+    },
+    {
+      "name": "appearance_extra_info",
+      "value": "הצגת מידע נוסף על המדיה"
+    },
+    {
+      "name": "appearance_extra_hint",
+      "value": "הצגת גודל הקובץ והמפרט המלא של הווידאו, השמע והכתוביות בפרטי סרט ופרק. כשהאפשרות כבויה, העלילה, התגיות הבסיסיות והשחקנים נשארים גלויים."
+    },
+    {
+      "name": "appearance_saved",
+      "value": "הגדרות המראה נשמרו והוחלו"
+    },
+    {
+      "name": "appearance_invalid",
+      "value": "הגדרות המראה השמורות אינן תקינות. יש לבחור שוב."
+    },
+    {
+      "name": "appearance_load_failed",
+      "value": "לא ניתן לקרוא את הגדרות המראה. יש לפתוח שוב את ההגדרות ולנסות שוב."
+    },
+    {
+      "name": "appearance_unavailable",
+      "value": "מראה החלון אינו זמין. יש לפתוח שוב את ההגדרות ולנסות שוב."
+    },
+    {
+      "name": "appearance_cancelled",
+      "value": "שינוי המראה בוטל"
+    },
+    {
+      "name": "appearance_save_failed",
+      "value": "לא ניתן לשמור את הגדרות המראה. נעשה ניסיון לשחזרן. יש לנסות שוב."
+    },
+    {
+      "name": "appearance_restore_failed",
+      "value": "שחזור המראה לא אושר. יש לפתוח שוב את ההגדרות, לבדוק ולנסות שוב."
+    },
+    {
+      "name": "dynamic_colors",
+      "value": "צבעי הטפט"
+    },
+    {
+      "name": "dynamic_colors_hint",
+      "value": "יצירת ערכת צבעים כהה ל-CineIsle מצבעי טפט המערכת; מופעל כברירת מחדל. אם לא ניתן לקרוא צבעים, נעשה שימוש בערכה המקורית וניסיון נוסף בחזרה לחזית. מכלי AMOLED נשארים שחורים."
+    },
+    {
+      "name": "dynamic_colors_loading",
+      "value": "בודק את צבעי הטפט…"
+    },
+    {
+      "name": "dynamic_colors_active",
+      "value": "צבעי הטפט הנוכחיים הוחלו"
+    },
+    {
+      "name": "dynamic_colors_off",
+      "value": "נעשה שימוש בערכת הצבעים המקורית של CineIsle"
+    },
+    {
+      "name": "dynamic_colors_fallback",
+      "value": "צבעי הטפט אינם זמינים. נעשה שימוש בערכת הצבעים המקורית של CineIsle; בחזרה לחזית ייעשה ניסיון נוסף."
+    },
+    {
+      "name": "dynamic_colors_update_failed",
+      "value": "לא ניתן לעדכן את צבעי החלון. נעשה ניסיון לשחזר את הערכה הקודמת; יש לפתוח שוב את ההגדרות ולבדוק."
+    },
+    {
+      "name": "sync_cache_write_failed",
+      "value": "לא ניתן לשמור את המטמון המקומי. השינויים נשמרים; יש לפנות מקום אחסון ולנסות שוב."
+    },
+    {
+      "name": "caption_settings_title",
+      "value": "עיצוב כתוביות המערכת"
+    },
+    {
+      "name": "caption_scope",
+      "value": "ההגדרות האלה משנות את תצורת כתוביות המערכת ומשפיעות על יישומים אחרים שתומכים בה. חזרה משליכה את הטיוטה."
+    },
+    {
+      "name": "caption_unavailable",
+      "value": "עיצוב כתוביות המערכת אינו זמין במכשיר הזה. ההפעלה משתמשת בעיצוב הכתוביות הרגיל."
+    },
+    {
+      "name": "caption_invalid",
+      "value": "תצורת הכתוביות אינה תקינה. יש לבדוק את קנה המידה של הגופן ואת פורמט הצבע."
+    },
+    {
+      "name": "caption_changed",
+      "value": "תצורת כתוביות המערכת השתנתה. יש לטעון אותה מחדש לפני החלת השינויים."
+    },
+    {
+      "name": "caption_save_failed",
+      "value": "לא ניתן לשמור את עיצוב כתוביות המערכת. התצורה הקודמת נשמרה או שוחזרה."
+    },
+    {
+      "name": "caption_save_unconfirmed",
+      "value": "לא ניתן לאשר את תוצאת השמירה או השחזור. יש לטעון מחדש את תצורת המערכת."
+    },
+    {
+      "name": "caption_saved",
+      "value": "עיצוב כתוביות המערכת הוחל."
+    },
+    {
+      "name": "caption_active",
+      "value": "נעשה שימוש בעיצוב כתוביות המערכת"
+    },
+    {
+      "name": "caption_default",
+      "value": "עיצוב כתוביות המערכת כבוי. ההפעלה משתמשת בעיצוב הכתוביות הרגיל."
+    },
+    {
+      "name": "caption_enabled",
+      "value": "שימוש בעיצוב כתוביות המערכת"
+    },
+    {
+      "name": "caption_scale",
+      "value": "קנה מידה של הגופן (1–200%)"
+    },
+    {
+      "name": "caption_family",
+      "value": "משפחת גופנים"
+    },
+    {
+      "name": "caption_edge",
+      "value": "קצה הטקסט"
+    },
+    {
+      "name": "caption_foreground",
+      "value": "צבע הטקסט"
+    },
+    {
+      "name": "caption_background",
+      "value": "צבע רקע הטקסט"
+    },
+    {
+      "name": "caption_window",
+      "value": "צבע חלון הכתוביות"
+    },
+    {
+      "name": "caption_color_hint",
+      "value": "יש להשתמש ב-#RRGGBB או ב-#AARRGGBB. הערך AA קובע אטימות: 00 שקוף ו-FF אטום."
+    },
+    {
+      "name": "caption_preview",
+      "value": "תצוגה מקדימה של עיצוב הכתוביות"
+    },
+    {
+      "name": "caption_preview_text",
+      "value": "תצוגה מקדימה של כתוביות CineIsle\nשורת כתוביות שנייה"
+    },
+    {
+      "name": "caption_apply",
+      "value": "החלה על כתוביות המערכת"
+    },
+    {
+      "name": "caption_reload",
+      "value": "טעינה מחדש של עיצוב המערכת"
+    },
+    {
+      "name": "caption_preset_light",
+      "value": "לבן על כהה"
+    },
+    {
+      "name": "caption_preset_yellow",
+      "value": "צהוב על כהה"
+    },
+    {
+      "name": "caption_unsaved",
+      "value": "זו תצוגה מקדימה שלא נשמרה. יש להחיל אותה כדי להשתמש בעיצוב."
+    },
+    {
+      "name": "caption_family_default",
+      "value": "ברירת המחדל של המערכת"
+    },
+    {
+      "name": "caption_family_mono_serif",
+      "value": "סריפי ברוחב אחיד"
+    },
+    {
+      "name": "caption_family_serif",
+      "value": "סריפי"
+    },
+    {
+      "name": "caption_family_mono_sans",
+      "value": "ללא סריפים ברוחב אחיד"
+    },
+    {
+      "name": "caption_family_sans",
+      "value": "ללא סריפים"
+    },
+    {
+      "name": "caption_family_casual",
+      "value": "לא רשמי"
+    },
+    {
+      "name": "caption_family_cursive",
+      "value": "כתב יד"
+    },
+    {
+      "name": "caption_family_small_caps",
+      "value": "אותיות רישיות מוקטנות"
+    },
+    {
+      "name": "caption_edge_none",
+      "value": "ללא"
+    },
+    {
+      "name": "caption_edge_raised",
+      "value": "מובלט"
+    },
+    {
+      "name": "caption_edge_depressed",
+      "value": "שקוע"
+    },
+    {
+      "name": "caption_edge_uniform",
+      "value": "קו מתאר"
+    },
+    {
+      "name": "caption_edge_shadow",
+      "value": "צל"
+    },
+    {
+      "name": "change_queued_blocked",
+      "value": "השינויים נשמרו מקומית אך לא אושרו בשרת. ההעלאות האוטומטיות הושהו. יש לבדוק את השרת או החשבון ולנסות שוב ידנית."
+    },
+    {
+      "name": "batch_queued",
+      "value": "%d ממתינים להעלאה"
+    },
+    {
+      "name": "engine_title",
+      "value": "מנוע הפעלה"
+    },
+    {
+      "name": "engine_current",
+      "value": "המנוע הנוכחי: %s"
+    },
+    {
+      "name": "engine_unknown",
+      "value": "המנוע השמור לא אושר"
+    },
+    {
+      "name": "engine_hint",
+      "value": "סרטונים שייפתחו מעתה ישתמשו במנוע הזה. שינוי אינו משפיע על הסרטון הנוכחי."
+    },
+    {
+      "name": "engine_native",
+      "value": "נגן המערכת"
+    },
+    {
+      "name": "engine_mpv",
+      "value": "נגן MPV"
+    },
+    {
+      "name": "engine_mpv_requires_api",
+      "value": "ל-MPV נדרש HarmonyOS API15 ומעלה."
+    },
+    {
+      "name": "engine_mpv_unavailable",
+      "value": "המנוע MPV אינו זמין. יש לבדוק את תמיכת המכשיר או לבחור במפורש בנגן המערכת בהגדרות."
+    },
+    {
+      "name": "engine_load_failed",
+      "value": "לא ניתן לקרוא את הגדרת מנוע ההפעלה. יש לנסות שוב או לבחור מנוע בהגדרות."
+    },
+    {
+      "name": "engine_invalid",
+      "value": "הגדרת מנוע ההפעלה אינה תקינה. יש לבחור מנוע שוב."
+    },
+    {
+      "name": "engine_save_failed",
+      "value": "לא ניתן לשמור את המנוע. הבחירה הקודמת נשמרה."
+    },
+    {
+      "name": "engine_restore_failed",
+      "value": "לא ניתן לשחזר את הגדרת המנוע. יש לשמור בחירה שוב לפני הפעלה."
+    },
+    {
+      "name": "engine_cancelled",
+      "value": "הגדרת המנוע בוטלה"
+    },
+    {
+      "name": "engine_saved",
+      "value": "נשמר. סרטונים שייפתחו מעתה ישתמשו במנוע הזה."
+    },
+    {
+      "name": "mpv_options_title",
+      "value": "אפשרויות הפעלה של MPV"
+    },
+    {
+      "name": "mpv_hardware_label",
+      "value": "מצב פענוח"
+    },
+    {
+      "name": "mpv_video_label",
+      "value": "פלט וידאו"
+    },
+    {
+      "name": "mpv_hardware_software",
+      "value": "פענוח תוכנה"
+    },
+    {
+      "name": "mpv_hardware_ohcodec",
+      "value": "פענוח חומרה של OpenHarmony"
+    },
+    {
+      "name": "mpv_hardware_copy",
+      "value": "פענוח חומרה של OpenHarmony עם העתקה חזרה"
+    },
+    {
+      "name": "mpv_options_hint",
+      "value": "נשמר לכל היישום וחל על הסרטון הבא. אם פענוח חומרה אינו זמין, ייתכן מעבר לפענוח תוכנה; הנגן מציג את המימושים הפעילים בפועל. מיקוד השמע של OpenSL ES דורש API 20 ואילך; בגרסאות קודמות יש לבחור OHAudio."
+    },
+    {
+      "name": "mpv_audio_label",
+      "value": "יציאת שמע"
+    },
+    {
+      "name": "mpv_audio_ohaudio",
+      "value": "OHAudio"
+    },
+    {
+      "name": "mpv_audio_opensles",
+      "value": "OpenSL ES"
+    },
+    {
+      "name": "mpv_audio_output_unsupported",
+      "value": "פלט השמע שנבחר עבור MPV אינו זמין בגרסת מערכת זו. יש לבחור OHAudio בהגדרות."
+    },
+    {
+      "name": "mpv_options_current",
+      "value": "נשמרו: פענוח %s · וידאו %s · %s"
+    },
+    {
+      "name": "mpv_options_unknown",
+      "value": "אפשרויות MPV אינן מאושרות. יש לבחור ולשמור אפשרויות לתיקון תצורה לא תקינה."
+    },
+    {
+      "name": "mpv_options_save",
+      "value": "שמירת אפשרויות MPV"
+    },
+    {
+      "name": "mpv_options_saved",
+      "value": "אפשרויות MPV נשמרו לסרטון הבא"
+    },
+    {
+      "name": "mpv_options_invalid",
+      "value": "אפשרויות MPV אינן תקינות או אינן נתמכות; יש לבחור ולשמור שוב"
+    },
+    {
+      "name": "mpv_options_load_failed",
+      "value": "לא ניתן לקרוא את אפשרויות MPV"
+    },
+    {
+      "name": "mpv_options_save_failed",
+      "value": "אפשרויות MPV לא נשמרו; יש לנסות שוב"
+    },
+    {
+      "name": "mpv_options_restore_failed",
+      "value": "לא ניתן לשחזר את אפשרויות MPV; יש לבחור ולשמור שוב לפני ההפעלה"
+    },
+    {
+      "name": "mpv_options_cancelled",
+      "value": "שמירת אפשרויות MPV בוטלה"
+    },
+    {
+      "name": "mpv_backend_actual",
+      "value": "פענוח בפועל: %s · וידאו: %s · שמע: %s"
+    },
+    {
+      "name": "mpv_backend_unknown",
+      "value": "טרם דווח"
+    },
+    {
+      "name": "about_title",
+      "value": "אודות CineIsle"
+    },
+    {
+      "name": "third_party_title",
+      "value": "רישיונות והודעות של צד שלישי"
+    },
+    {
+      "name": "third_party_hint",
+      "value": "הנוסח המקורי של רישיונות והודעות צד שלישי הכלולים באפליקציה, לרבות הודעות הקשורות להרצה ולבנייה. ניתן לקרוא ללא חיבור לרשת."
+    },
+    {
+      "name": "third_party_count",
+      "value": "%d קובצי הודעות"
+    },
+    {
+      "name": "third_party_unavailable",
+      "value": "לא ניתן לקרוא רישיונות או הודעות. יש לנסות שוב."
+    },
+    {
+      "name": "third_party_empty",
+      "value": "לא נמצאו קבצים תואמים"
+    },
+    {
+      "name": "third_party_page",
+      "value": "עמוד %d מתוך %d"
+    },
+    {
+      "name": "third_party_back",
+      "value": "חזרה לרשימת הקבצים"
+    },
+    {
+      "name": "previous_page",
+      "value": "העמוד הקודם"
+    },
+    {
+      "name": "next_page",
+      "value": "העמוד הבא"
+    },
+    {
+      "name": "current_server_address",
+      "value": "כתובת השרת הנוכחית"
+    },
+    {
+      "name": "server_address_cancelled",
+      "value": "שינוי כתובת השרת בוטל"
+    },
+    {
+      "name": "download_tab_count",
+      "value": "%s (%d)"
+    },
+    {
+      "name": "playback_language_default",
+      "value": "ברירת המחדל של המדיה"
+    },
+    {
+      "name": "playback_language_custom",
+      "value": "תג שפה מותאם אישית"
+    },
+    {
+      "name": "playback_language_settings_saved",
+      "value": "העדפות השפה נשמרו להפעלה הבאה"
+    },
+    {
+      "name": "download_target_version",
+      "value": "גרסה להורדה: %s"
+    },
+    {
+      "name": "download_choose_version",
+      "value": "בחירת גרסה להורדה"
+    },
+    {
+      "name": "download_defaults_hint",
+      "value": "כאשר האפשרות פעילה, הגרסה האחרונה משמשת אוטומטית. אחרת מוצגת בחירה במדיה עם כמה גרסאות. הבחירה האחרונה נשמרת גם כשהאפשרות כבויה."
+    },
+    {
+      "name": "download_choice_save_failed",
+      "value": "משימת ההורדה נוצרה, אך לא ניתן לשמור את בחירת הגרסה האחרונה."
+    },
+    {
+      "name": "download_failure_space",
+      "value": "ההורדה נכשלה: אין מספיק שטח אחסון. יש לפנות מקום ולנסות שוב."
+    },
+    {
+      "name": "download_failure_storage",
+      "value": "ההורדה נכשלה: אין גישה לאחסון או לקובץ. יש לבדוק את האחסון ולנסות שוב."
+    },
+    {
+      "name": "download_failure_server",
+      "value": "ההורדה נכשלה: השרת לא הצליח לספק את הסרטון. יש לבדוק את הרשאות הגישה ולנסות שוב."
+    },
+    {
+      "name": "download_failure_unknown",
+      "value": "ההורדה נכשלה. יש לבדוק את הרשת ואת האחסון ולנסות שוב."
+    },
+    {
+      "name": "download_waiting",
+      "value": "ממתין להורדה"
+    },
+    {
+      "name": "download_paused",
+      "value": "ההורדה מושהית"
+    },
+    {
+      "name": "player_system_volume",
+      "value": "עוצמת המדיה במערכת"
+    },
+    {
+      "name": "player_system_volume_hint",
+      "value": "משנה את עוצמת המדיה במכשיר. ההגדרה נשמרת גם לאחר היציאה מהנגן."
+    },
+    {
+      "name": "season_number",
+      "value": "עונה %d"
+    },
+    {
+      "name": "download_status_refresh_failed",
+      "value": "לא ניתן לרענן את מצב ההורדות. מצב המשימות האחרון שנודע נשמר."
+    }
+  ]
+}

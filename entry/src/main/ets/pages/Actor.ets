@@ -1,27 +1,34 @@
+import { AppRoutes } from '../utils/Navigation';
+import { UiPalette } from '../utils/UiPalette';
 import { BrandState } from '../components/BrandState';
 import { BrandHeader } from '../components/BrandHeader';
 import { BrandHeading } from '../components/BrandHeading';
 import { BrandButton } from '../components/BrandButton';
-import { BrandChoice } from '../components/BrandChoice';
+import { showBrandDialog } from '../components/CompactDialog';
+import { actorTagTitle, actorTagEvidence } from '../utils/ActorTagEvidence';
 import { UiLayout } from '../utils/UiLayout';
 import { PinGate } from '../components/PinGate';
 import router from '@ohos.router';
 import { MediaItem, Person } from '../model/Models';
 import { ActorProfile, ActorTag, ExperienceState, actorProfiles, applyPending, authorizationFailure } from '../utils/Experience';
 import { AppService } from '../service/AppService';
+import { AppLock } from '../service/AppLock';
 import { JellyfinClient } from '../service/JellyfinClient';
 import { errorText, text } from '../utils/Strings';
+import { NetworkPolicy } from '../utils/NetworkOptions';
 import { MediaCard } from '../components/MediaCard';
 
 interface ActorRoute { personId: string; personName: string }
 @Entry
 @Component
 struct Actor {
+  @StorageLink('cineIslePalette') palette: UiPalette = new UiPalette();
+  @StorageLink('cineIsleAmoled') amoled: boolean = false;
   @StorageLink('cineIsleLandscape') landscape: boolean = false;
   @StorageLink('cineIsleFontScale') fontScale: number = 1;
   @State viewportWidth: number = 360;
   @State viewportHeight: number = 800;
-  @StorageLink('cineIsleLocked') locked: boolean = true;
+  @StorageLink('cineIsleLocked') @Watch('lockChanged') locked: boolean = true;
   @State person: Person = { Id: '', Name: '' };
   @State overview: string = '';
   @State works: MediaItem[] = [];
@@ -31,26 +38,91 @@ struct Actor {
   @State tag: string = '';
   @State busy: boolean = false;
   @State biographyLoading: boolean = false;
+  @State authorizationFailed: boolean = false;
   @State message: string = '';
-  private revision: number = 0;
+  @State acknowledgementMessage: string = '';
+  // Callback ownership must refresh even when returning with unchanged works and follow state.
+  @State revision: number = 0;
+  private visible: boolean = false;
+  private worksReady: boolean = false;
+  private actionRevision: number = 0;
+  private tagEvidenceRevision: number = 0;
   private client: JellyfinClient | undefined = undefined;
   aboutToAppear(): void {
     const route = router.getParams() as ActorRoute; if (!route?.personId) { router.back(); return; }
     this.person = { Id: route.personId, Name: route.personName ?? '' }; this.client = AppService.client; this.refresh();
   }
-  onPageShow(): void { if (this.client && this.client !== AppService.client) { this.clear(); router.back(); return; } if (!this.busy) { this.works = applyPending(this.works.map((i: MediaItem) => AppService.snapshot.items.find((v: MediaItem) => v.Id === i.Id) ?? i), AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []); this.describe(); } }
-  onPageHide(): void { ++this.revision; this.busy = false; this.biographyLoading = false; }
-  private clear(): void { ++this.revision; this.works = []; this.profile = undefined; this.overview = ''; this.biographyLoading = false; this.busy = false; }
+  onPageShow(): void {
+    this.visible = true;
+    if (this.client && this.client !== AppService.client) { this.clear(); router.back(); return; }
+    if (!this.busy) {
+      this.works = applyPending(this.works.map((i: MediaItem) => NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false) ? AppService.snapshot.items.find((v: MediaItem) => v.Id === i.Id) ?? i : i), AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []);
+      this.describe(); this.acknowledgeWorks();
+    }
+  }
+  onPageHide(): void { this.visible = false; ++this.tagEvidenceRevision; ++this.revision; this.busy = false; this.biographyLoading = false; }
+  private clear(): void { ++this.revision; this.authorizationFailed = false; this.worksReady = false; this.works = []; this.profile = undefined; this.overview = ''; this.acknowledgementMessage = ''; this.biographyLoading = false; this.busy = false; }
   private current(revision: number): boolean { return revision === this.revision && this.client === AppService.client; }
+  private canAct(): boolean { return this.visible && !this.authorizationFailed && !this.locked && this.client !== undefined && AppLock.permit() && this.client === AppService.client; }
+  private canRecover(revision: number, client: JellyfinClient): boolean {
+    return this.visible && !this.locked && AppLock.permit() && this.current(revision) && this.client === client;
+  }
+  private authorizationRetry(): () => void {
+    const revision = this.revision; const client = this.client; const id = this.person.Id;
+    return () => {
+      if (client && this.canRecover(revision, client) && this.person.Id === id && this.authorizationFailed && !this.busy && !this.biographyLoading) { this.retry(); }
+    };
+  }
+  private authorizationError(error: Error): void {
+    this.clear();
+    this.authorizationFailed = true;
+    this.message = errorText(error);
+    const client = this.client; const revision = this.revision;
+    if (error.message !== 'login_expired' || !client || !this.canRecover(revision, client)) { return; }
+    router.pushUrl({ url: AppRoutes.accounts, params: { expectedServerId: client.session.serverId, reauthenticateUserId: client.session.userId } })
+      .catch((failure: Error) => { if (this.canRecover(revision, client)) { this.message = errorText(failure); } });
+  }
+  private lockChanged(): void {
+    if (this.locked) { ++this.actionRevision; ++this.tagEvidenceRevision; }
+    else { this.acknowledgeWorks(); }
+  }
+  private ownedAction(action: () => void): () => void {
+    const revision = this.revision; const actionRevision = this.actionRevision;
+    return (): void => {
+      if (!this.canAct() || !this.current(revision) || actionRevision !== this.actionRevision) { return; }
+      action();
+    };
+  }
+  private acknowledgeWorks(): void {
+    if (!this.worksReady || !this.canAct()) { return; }
+    const revision = this.revision; const store = AppService.experience;
+    if (!store) { return; }
+    try {
+      const changed = store.acknowledgeActorWorks(this.person.Id, this.works.map((item: MediaItem) => item.Id),
+        () => this.current(revision) && this.canAct() && store === AppService.experience);
+      if (!this.current(revision) || !this.canAct()) { return; }
+      if (changed || this.acknowledgementMessage) { this.describe(); }
+      this.acknowledgementMessage = '';
+    } catch (e) { if (this.current(revision) && this.canAct()) { this.acknowledgementMessage = errorText(e as Error); } }
+  }
+  private feedback(): string { return [this.message, this.acknowledgementMessage].filter((value: string) => !!value).join('\n'); }
+  private async retry(): Promise<void> {
+    if (!this.visible || this.locked || !this.client || !this.current(this.revision) || !AppLock.permit() ||
+      this.busy || this.biographyLoading || (!this.message && !this.acknowledgementMessage)) { return; }
+    await this.refresh();
+  }
   private describe(): void { this.followed = AppService.experience?.snapshot().follows.some((f) => f.id === this.person.Id) ?? false; this.profile = actorProfiles(this.works, AppService.experience?.snapshot().follows ?? []).find((a: ActorProfile) => a.person.Id === this.person.Id); }
   private async refresh(): Promise<void> {
-    const revision = ++this.revision; const client = AppService.requireClient(); this.busy = true; this.biographyLoading = true; this.message = '';
-    this.works = applyPending(AppService.snapshot.items, AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? [])
-      .filter((i: MediaItem) => ['Movie', 'Series'].includes(i.Type) && (i.People ?? []).some((p: Person) => p.Id === this.person.Id)); this.describe();
-    if (AppService.experience?.snapshot().offline) { this.busy = false; this.biographyLoading = false; return; }
+    const revision = ++this.revision; const client = AppService.requireClient();
+    this.busy = true; this.biographyLoading = true; this.acknowledgementMessage = ''; this.worksReady = false;
+    const recovering = this.authorizationFailed; let failed = false;
+    if (!recovering) { this.message = ''; }
+    this.works = NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false) ? applyPending(AppService.snapshot.items, AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? [])
+      .filter((i: MediaItem) => ['Movie', 'Series'].includes(i.Type) && (i.People ?? []).some((p: Person) => p.Id === this.person.Id)) : []; this.describe();
+    if (AppService.experience?.snapshot().offline) { this.authorizationFailed = false; this.message = ''; this.worksReady = true; this.busy = false; this.biographyLoading = false; this.acknowledgeWorks(); return; }
     const biography = async (): Promise<void> => {
       try { const item = await client.detail(this.person.Id); if (this.current(revision)) { this.person = { Id: item.Id, Name: item.Name }; this.overview = item.Overview ?? ''; } }
-      catch (e) { if (this.current(revision)) { if (authorizationFailure(e as Error)) { this.clear(); } this.message = errorText(e as Error); } }
+      catch (e) { if (this.current(revision)) { failed = true; if (authorizationFailure(e as Error)) { this.authorizationError(e as Error); } else { this.message = errorText(e as Error); } } }
       finally { if (this.current(revision)) { this.biographyLoading = false; } }
     };
     const credits = async (): Promise<void> => {
@@ -61,22 +133,37 @@ struct Actor {
           this.works = applyPending(works, AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []); this.describe();
         }
         if (this.current(revision)) {
-          AppService.experience?.update((next: ExperienceState) => {
-            const follow = next.follows.find((f) => f.id === this.person.Id); if (follow) { follow.acknowledged = this.works.map((i: MediaItem) => i.Id); }
-          }); this.describe();
+          this.worksReady = true; this.acknowledgeWorks();
         }
-      } catch (e) { if (this.current(revision)) { if (authorizationFailure(e as Error)) { this.clear(); } this.message = errorText(e as Error); } }
+      } catch (e) { if (this.current(revision)) { failed = true; if (authorizationFailure(e as Error)) { this.authorizationError(e as Error); } else { this.message = errorText(e as Error); } } }
       finally { if (this.current(revision)) { this.busy = false; } }
     };
     await Promise.all([biography(), credits()]);
+    if (this.current(revision) && !failed) {
+      this.authorizationFailed = false; this.message = '';
+      if (recovering) { this.acknowledgeWorks(); }
+    }
   }
   private follow(): void {
+    if (!this.canAct()) { return; }
+    const store = AppService.experience; const revision = this.revision; const actionRevision = this.actionRevision;
+    const personId = this.person.Id; const workIds = this.works.map((item: MediaItem) => item.Id);
+    const allowed = (): boolean => this.current(revision) && actionRevision === this.actionRevision && this.canAct() && store === AppService.experience;
     try {
-      AppService.experience?.update((next: ExperienceState) => {
-        if (next.follows.some((f) => f.id === this.person.Id)) { next.follows = next.follows.filter((f) => f.id !== this.person.Id); }
-        else { next.follows.push({ id: this.person.Id, acknowledged: this.works.map((i: MediaItem) => i.Id) }); }
-      }); this.describe();
-    } catch (e) { this.message = errorText(e as Error); }
+      store?.update((next: ExperienceState) => {
+        if (next.follows.some((f) => f.id === personId)) { next.follows = next.follows.filter((f) => f.id !== personId); }
+        else { next.follows.push({ id: personId, acknowledged: workIds }); }
+      }, allowed);
+      if (allowed()) { this.describe(); }
+    } catch (e) { if (allowed()) { this.message = errorText(e as Error); } }
+  }
+  private async openWork(item: MediaItem): Promise<void> {
+    if (!this.canAct()) { return; }
+    const current = this.shown().find((value: MediaItem) => value.Id === item.Id);
+    if (!current) { return; }
+    const revision = this.revision;
+    try { await router.pushUrl({ url: AppRoutes.detail, params: { item: current } }); }
+    catch (e) { if (this.current(revision) && this.canAct()) { this.message = errorText(e as Error); } }
   }
   private shown(): MediaItem[] {
     const ids = this.tag ? new Set(this.profile?.tags.find((t: ActorTag) => t.key === this.tag)?.works.map((i: MediaItem) => i.Id) ?? []) : undefined;
@@ -84,7 +171,33 @@ struct Actor {
       .sort((a: MediaItem, b: MediaItem) => Number(!!a.UserData?.Played) - Number(!!b.UserData?.Played) || (b.UserData?.PlaybackPositionTicks ?? 0) - (a.UserData?.PlaybackPositionTicks ?? 0) || a.Id.localeCompare(b.Id));
   }
   private currentTagLabel(): string { const tag = this.profile?.tags.find((t: ActorTag) => t.key === this.tag); return tag ? this.tagName(tag) : text('all_tags'); }
-  private tagName(tag: ActorTag): string { return tag.theme ? text('theme_' + tag.title) : tag.title; }
+  private tagName(tag: ActorTag): string { return actorTagTitle(tag); }
+  private clearTag(): void {
+    if (!this.visible || this.authorizationFailed || this.locked || !this.client || !this.current(this.revision)) { return; }
+    ++this.tagEvidenceRevision; this.tag = '';
+  }
+  private explainTag(selected: ActorTag): void {
+    const profile = this.profile;
+    const tag = profile?.tags.find((t: ActorTag) => t.key === selected.key);
+    if (!profile || !tag || !this.visible || this.authorizationFailed || this.locked || !this.client || !this.current(this.revision)) { return; }
+    const revision = this.revision; const evidenceRevision = ++this.tagEvidenceRevision;
+    const works = this.works;
+    showBrandDialog(() => this.getUIContext(), {
+      width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined,
+      height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined,
+      backgroundColor: this.amoled ? this.palette.amoledBackground : this.palette.raised,
+      backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20,
+      title: actorTagTitle(tag), message: actorTagEvidence(profile, tag),
+      buttons: [
+        { value: $r('app.string.cancel'), fontColor: this.palette.muted, action: () => {} },
+        { value: $r('app.string.actor_filter_tag'), fontColor: this.palette.accent, action: () => {
+          if (!this.visible || this.locked || !this.current(revision) || evidenceRevision !== this.tagEvidenceRevision ||
+            profile !== this.profile || works !== this.works) { return; }
+          this.tag = tag.key;
+        } }
+      ]
+    }, this.viewportWidth, this.viewportHeight);
+  }
   private role(item: MediaItem): string {
     const roles = (item.People ?? []).filter((p: Person) => p.Id === this.person.Id && p.Role).map((p: Person) => p.Role ?? '');
     return Array.from(new Set(roles)).join('、');
@@ -93,25 +206,44 @@ struct Actor {
   private filtersPanel() {
       Column({ space: 12 }) {
       BrandHeading({ label: $r('app.string.actor_profile'), icon: $r('app.media.nav_user_active') })
-      BrandButton({ label: this.followed ? $r('app.string.unfollow') : $r('app.string.follow'), icon: this.followed ? $r('app.media.detail_heart_filled') : $r('app.media.detail_heart'), primary: this.followed, onSelect: () => this.follow() })
+      ForEach([this.revision], (_revision: number) => {
+        BrandButton({ label: this.followed ? $r('app.string.unfollow') : $r('app.string.follow'), icon: this.followed ? $r('app.media.detail_heart_filled') : $r('app.media.detail_heart'), primary: this.followed, onSelect: this.ownedAction(() => this.follow()) })
+      }, (revision: number) => revision.toString())
       if (this.biographyLoading) { BrandState({ label: $r('app.string.biography_loading'), loading: true }) }
-      if (this.overview) { Text(this.overview).fontColor('#F2F3FA').fontSize(14).width('100%') }
+      if (this.overview) { Text(this.overview).fontColor(this.palette.foreground).fontSize(14).width('100%') }
       BrandHeading({ label: $r('app.string.actor_credits'), icon: $r('app.media.nav_library_active') })
       Row({ space: 8 }) {
-        Checkbox().select(this.unwatched).selectedColor($r('app.color.brand_action')).onChange((v: boolean) => { this.unwatched = v; })
-        Text($r('app.string.unwatched_only')).fontColor('#F2F3FA').layoutWeight(1)
+        Checkbox().select(this.unwatched).selectedColor(this.palette.action).onChange((v: boolean) => { this.unwatched = v; })
+        Text($r('app.string.unwatched_only')).fontColor(this.palette.foreground).layoutWeight(1)
       }.width('100%')
-      BrandChoice({ label: $r('app.string.actor_tags'), icon: $r('app.media.nav_star_active'),
-        choices: [{ value: text('all_tags') }, ...(this.profile?.tags ?? []).map((t: ActorTag): SelectOption => ({ value: this.tagName(t) }))],
-        selected: (this.profile?.tags ?? []).findIndex((t: ActorTag) => t.key === this.tag) + 1,
-        onSelect: (i: number) => { this.tag = i ? this.profile!.tags[i - 1].key : ''; } })
+        BrandHeading({ label: $r('app.string.actor_tags'), icon: $r('app.media.nav_star_active') })
+        Text(this.currentTagLabel()).fontColor(this.palette.accent).fontSize(14).width('100%')
+        BrandButton({ label: $r('app.string.all_tags'), icon: $r('app.media.menu_cancel'), primary: !this.tag, onSelect: () => this.clearTag() })
+        ForEach(this.profile?.tags ?? [], (evidence: ActorTag) => {
+          BrandButton({ label: this.tagName(evidence), icon: $r('app.media.nav_star_active'), compact: true,
+            primary: this.tag === evidence.key, onSelect: () => this.explainTag(evidence) })
+        }, (evidence: ActorTag) => JSON.stringify([evidence.key, evidence.title]))
       if (this.tag) {
-        Text($r('app.string.tag_evidence', this.profile?.tags.find((t: ActorTag) => t.key === this.tag)?.works.length ?? 0)).fontColor($r('app.color.brand_muted')).fontSize(12)
+        Text($r('app.string.tag_evidence', this.profile?.tags.find((t: ActorTag) => t.key === this.tag)?.works.length ?? 0)).fontColor(this.palette.muted).fontSize(12)
       }
-      Text($r('app.string.actor_tag_boundary')).fontColor($r('app.color.brand_muted')).fontSize(11)
-      if (this.message) { Text(this.message).fontColor($r('app.color.brand_danger')).fontSize(12) }
+      Text($r('app.string.actor_tag_boundary')).fontColor(this.palette.muted).fontSize(11)
+      if (this.message || this.acknowledgementMessage) {
+        Text(this.feedback()).fontColor(this.palette.danger).fontSize(12)
+        BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'),
+          available: !this.busy && !this.biographyLoading, onSelect: () => this.retry() }).id('actorRetry')
+      }
       if (this.busy && !this.biographyLoading) { BrandState({ label: $r('app.string.loading'), loading: true }) }
-      }.width('100%').alignItems(HorizontalAlign.Start).padding(16).borderRadius(20).backgroundColor($r('app.color.brand_surface_raised'))
+      }.width('100%').alignItems(HorizontalAlign.Start).padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
+  }
+  @Builder
+  private authorizationPanel() {
+    Scroll() {
+      Column({ space: 16 }) {
+        if (this.busy || this.biographyLoading) { BrandState({ label: $r('app.string.loading'), loading: true }) }
+        Text(this.message).fontColor(this.palette.danger).fontSize(14).width('100%')
+        BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), available: !this.busy && !this.biographyLoading, onSelect: this.authorizationRetry() })
+      }.width('100%').padding(20)
+    }.width('100%').layoutWeight(1)
   }
   @Builder
   credits() {
@@ -122,21 +254,27 @@ struct Actor {
       ForEach(this.shown(), (item: MediaItem) => {
         ListItem() {
           Column({ space: 8 }) {
-            MediaCard({ item: item, wide: true, onSelect: (selected: MediaItem) => router.pushUrl({ url: 'pages/Detail', params: { item: selected } }) })
-            if (this.role(item)) { Text($r('app.string.credit_role', this.role(item))).fontColor($r('app.color.brand_muted')).fontSize(13) }
+            MediaCard({ item: item, wide: true, onSelect: this.ownedAction(() => this.openWork(item)) })
+            if (this.role(item)) { Text($r('app.string.credit_role', this.role(item))).fontColor(this.palette.muted).fontSize(13) }
           }
         }
-      }, (item: MediaItem) => `${item.Id}|${JSON.stringify(item)}`)
+      }, (item: MediaItem) => `${this.revision}|${item.Id}|${JSON.stringify(item)}`)
     }.layoutWeight(1).width('100%')
   }
   build() {
     Column() {
       if (this.locked) { PinGate() }
+      else if (this.authorizationFailed) {
+        Column({ space: 10 }) {
+          BrandHeader({ label: this.person.Name, onBack: () => router.back() })
+          this.authorizationPanel()
+        }.padding(16).width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
+      }
       else {
     Column({ space: 10 }) {
       BrandHeader({ label: this.person.Name, onBack: () => router.back() })
       this.credits()
-    }.padding(16).width('100%').height('100%').backgroundColor($r('app.color.brand_background'))
+    }.padding(16).width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
       }
     }.width('100%').height('100%').onAreaChange((_old: Area, area: Area) => { this.viewportWidth = Number.parseFloat(String(area.width)); this.viewportHeight = Number.parseFloat(String(area.height)); })
   }

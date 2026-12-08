@@ -1,33 +1,70 @@
+import { SurfaceGeometry } from '../utils/SurfaceGeometry';
+import { JellyfinTime } from '../utils/JellyfinTime';
+import { PlaybackRate, normalizePlaybackRate } from '../utils/PlaybackRate';
+import { nativePlaybackSpeed } from './PlaybackSpeedAdapter';
 import media from '@ohos.multimedia.media';
 import audio from '@ohos.multimedia.audio';
 import fs from '@ohos.file.fs';
 import { PlaybackRoute } from '../model/Models';
-import { parseSubtitles, subtitleAt, SubtitleCue, textSubtitle, TrackChoice } from '../utils/Playback';
+import { subtitleContentAt, SubtitleCue, subtitleFormat, textSubtitle, TrackChoice, validAssDocument } from '../utils/Playback';
+import { parseTextSubtitle } from '../utils/TextSubtitle';
+import { SubtitleContent, PositionedSubtitle } from '../utils/InlineSubtitle';
+import { displaySubtitleContent } from '../utils/SubtitlePresentation';
+import { StyledSubtitleFrame, StyledSubtitleSession } from '../utils/StyledSubtitle';
 import { text } from '../utils/Strings';
+import { nativeTrackLabel } from './MediaTrackLabels';
 import { JellyfinClient } from './JellyfinClient';
+import { OfflineSubtitles } from './OfflineSubtitles';
 import { PlaybackPreferences, preferredTrack } from '../utils/PlaybackPreferences';
+import { PlaybackEngine, PlaybackEngineFactory, NativePlaybackEngine, EngineSubtitle, PlaybackBackendInfo, PlaybackInterruption } from './PlaybackEngine';
 
 export interface PlayerView {
   state: (state: string) => void;
   time: (position: number, duration: number) => void;
   tracks: (audio: TrackChoice[], subtitles: TrackChoice[], audioKey: string, subtitleKey: string) => void;
   subtitle: (value: string) => void;
+  caption?: (value: SubtitleContent) => void;
   error: (message: string) => void;
   reportError: (failed: boolean) => void;
   complete: () => void;
   beforePlay?: () => Promise<boolean>;
+  beforeFrame?: () => boolean;
   interrupted?: () => void;
+  frame?: (ready: boolean) => void;
+  closed?: (status: PlaybackStatus) => void;
+  styledSubtitle?: (frame: StyledSubtitleFrame | undefined) => void;
+  createStyledSubtitle?: (document: string, publish: (frame: StyledSubtitleFrame | undefined) => void, failure: () => void) => Promise<StyledSubtitleSession>;
 }
 interface PendingReport { route: PlaybackRoute; position: number; paused: boolean }
+interface PlaybackLoadState { position: number; paused: boolean; completed: boolean }
 export interface PlaybackStatus {
   route: PlaybackRoute; state: string; position: number; duration: number; speed: number; width: number; height: number;
+  checkpoint?: number;
+  checkpointCompleted?: boolean;
+  backend?: PlaybackBackendInfo;
 }
 
 // Owns the native player and its FD. Every asynchronous callback is tied to one load.
 export class PlaybackController {
-  private player: media.AVPlayer | undefined = undefined;
+  private static readonly progressReportIntervalMs: number = 10000;
+  private static readonly styledRenderIntervalMs: number = 50;
+  private player: PlaybackEngine | undefined = undefined;
+  private nativeContent: SubtitleContent | undefined;
+  private surfacePixelWidth: number = 0;
+  private surfacePixelHeight: number = 0;
   private file: fs.File | undefined = undefined;
   private generation: number = 0;
+  private failed: boolean = false;
+  private closed: boolean = true;
+  private retryPosition: number = 0;
+  private checkpoint: number | undefined = undefined;
+  private seeking: boolean = false;
+  private duration: number = 0;
+  private checkpointCompleted: boolean = false;
+  private finalCheckpoint: number | undefined = undefined;
+  private finalDuration: number = 0;
+  private finalized: boolean = true;
+  private releasing: Promise<void> = Promise.resolve();
   private selection: number = 0;
   private audioSelection: number = 0;
   private preferenceRevision: number = 0;
@@ -37,8 +74,18 @@ export class PlaybackController {
   private audio: TrackChoice[] = [];
   private subtitles: TrackChoice[] = [];
   private audioKey: string = '';
+  private audioDisabled: boolean = false;
+  private audioOffRequested: boolean = false;
+  private audioOutputMayBeOff: boolean = false;
   private subtitleKey: string = '';
+  private subtitleOffRequested: boolean = false;
+  private subtitleOffConfirmed: boolean = false;
+  private initialSubtitlesHidden: boolean = false;
+  private automaticSubtitleRestoreKey: string = '';
   private cues: SubtitleCue[] = [];
+  private styled: StyledSubtitleSession | undefined;
+  private styledTimer: number = -1;
+  private styledVisible: boolean = true;
   private nativeSubtitle: string = '';
   private subtitleEnded: boolean = false;
   private subtitleStart: number = 0;
@@ -46,21 +93,28 @@ export class PlaybackController {
   private position: number = 0;
   private started: boolean = false;
   private paused: boolean = false;
+  private playRequested: boolean = false;
+  private intentRevision: number = 0;
+  private resumePending: boolean = false;
+  private interruptionPause: Promise<void> | undefined;
+  private preparation: Promise<void> | undefined;
   private hidden: boolean = false;
   private lastReport: number = 0;
   private speed: media.PlaybackSpeed = media.PlaybackSpeed.SPEED_FORWARD_1_00_X;
-  private rate: number = 1;
+  private rate: number = PlaybackRate.Normal;
+  private volume: number = 1;
   private reports: Promise<void> = Promise.resolve();
   private pendingProgress: Map<number, PendingReport> = new Map();
   private client: JellyfinClient | undefined;
   private view: PlayerView;
   private preferences: () => PlaybackPreferences;
-  constructor(client: JellyfinClient | undefined, view: PlayerView, preferences: () => PlaybackPreferences = () => new PlaybackPreferences()) {
-    this.client = client; this.view = view; this.preferences = preferences;
+  private engineFactory: PlaybackEngineFactory;
+  constructor(client: JellyfinClient | undefined, view: PlayerView, preferences: () => PlaybackPreferences = () => new PlaybackPreferences(), engineFactory: PlaybackEngineFactory = () => NativePlaybackEngine.create()) {
+    this.client = client; this.view = view; this.preferences = preferences; this.engineFactory = engineFactory;
   }
 
-  private active(player: media.AVPlayer, generation: number): boolean {
-    return this.player === player && this.generation === generation;
+  private active(player: PlaybackEngine, generation: number): boolean {
+    return !this.closed && !this.failed && this.player === player && this.generation === generation;
   }
 
   private send(event: string): void {
@@ -75,7 +129,7 @@ export class PlaybackController {
     // Capture identity before enqueueing, so old stop/progress cannot be attributed to a new source.
     this.reports = this.reports.then(async () => {
       if (event === 'Progress') { this.pendingProgress.delete(generation); }
-      try { await client.report(event, report.route.item.Id, report.route.mediaSourceId, report.route.playSessionId, report.position / 1000, report.paused);
+      try { await client.report(event, report.route.item.Id, report.route.mediaSourceId, report.route.playSessionId, report.position / JellyfinTime.millisecondsPerSecond, report.paused);
         if (generation === this.generation) { this.view.reportError(false); }
       } catch (e) { if (generation === this.generation) { this.view.reportError(true); } }
     });
@@ -85,78 +139,244 @@ export class PlaybackController {
     if (this.started) { this.paused = true; this.send('Stopped'); this.started = false; }
   }
 
-  async close(): Promise<void> {
-    this.stopReport(); ++this.generation; ++this.selection; ++this.audioSelection; ++this.preferenceRevision;
-    this.audioOperations = Promise.resolve(); this.pendingAudio = 0;
-    const player = this.player; const file = this.file;
-    this.player = undefined; this.file = undefined;
-    this.cues = []; this.nativeSubtitle = ''; this.view.subtitle('');
-    try { if (player) { await player.release(); } }
-    catch (e) { this.view.error(text('player_release_failed')); }
-    finally { if (file) { fs.closeSync(file); } }
+  async close(finalize: boolean = true): Promise<void> {
+    this.requestPlayback(false);
+    this.interruptionPause = undefined;
+    if (finalize) {
+      this.audioDisabled = false; this.audioOffRequested = false;
+      this.subtitleOffRequested = false; this.subtitleOffConfirmed = false;
+    }
+    const status = this.snapshot();
+    if (status.checkpoint === undefined && this.finalCheckpoint !== undefined) { status.checkpoint = this.finalCheckpoint; status.duration = this.finalDuration; }
+    this.closed = true;
+    if (finalize && !this.finalized) {
+      this.finalized = true;
+      try { this.view.closed?.(status); } catch (e) { this.view.reportError(true); }
+    }
+    await this.releasePlayer();
   }
 
-  async open(route: PlaybackRoute, surface: string, position: number = -1, paused: boolean = false): Promise<void> {
-    const closing = this.close(); const generation = this.generation;
-    await closing;
+  private async releasePlayer(): Promise<void> {
+    this.stopReport(); ++this.generation; ++this.selection; ++this.audioSelection; ++this.preferenceRevision;
+    this.audioOperations = Promise.resolve(); this.pendingAudio = 0;
+    this.audioOutputMayBeOff = false;
+    this.initialSubtitlesHidden = false;
+    this.automaticSubtitleRestoreKey = '';
+    const player = this.player; const file = this.file;
+    this.player = undefined; this.file = undefined; this.preparation = undefined;
+    this.closeStyled();
+    this.cues = []; this.nativeSubtitle = ''; this.nativeContent = undefined; this.publishCaption(new SubtitleContent()); this.view.frame?.(false);
+    if (!player && !file) { return; }
+    // New loads wait for every detached player, including one released after a fatal error.
+    this.releasing = this.releasing.then(async () => {
+      try { if (player) { await player.release(); } }
+      catch (e) { if (!this.failed) { this.view.error(text('player_release_failed')); } }
+      finally { if (file) { fs.closeSync(file); } }
+    });
+    await this.releasing;
+  }
+
+  private fail(generation: number, message: string = 'play_error'): void {
+    if (generation !== this.generation || this.closed || this.failed) { return; }
+    this.requestPlayback(false);
+    this.interruptionPause = undefined;
+    this.failed = true; this.paused = true; this.subtitleEnded = true; this.position = this.retryPosition;
+    this.releasePlayer();
+    this.view.state('error'); this.view.error(text(message));
+  }
+
+  async retry(surface: string): Promise<void> {
+    if (!this.failed || this.hidden) { return; }
+    await this.open(this.route, surface, this.retryPosition);
+  }
+
+  open(route: PlaybackRoute, surface: string, position: number = -1, paused: boolean = false): Promise<void> {
+    return this.load(route, surface, { position, paused, completed: false });
+  }
+
+  openSurface(route: PlaybackRoute, surface: string): Promise<void> {
+    const sameRoute = route === this.route;
+    if (sameRoute && (this.failed || this.finalized)) { return Promise.resolve(); }
+    let position = -1;
+    let paused = false;
+    let completed = false;
+    if (sameRoute) {
+      // A Surface replacement belongs to the live route, not its old server/cache start position.
+      position = this.seeking ? this.position : this.checkpoint ?? this.retryPosition;
+      paused = this.paused || !this.playRequested;
+      completed = this.checkpointCompleted;
+      if (completed) { position = 0; }
+    }
+    return this.load(route, surface, { position, paused, completed });
+  }
+
+  private async load(route: PlaybackRoute, surface: string, state: PlaybackLoadState): Promise<void> {
+    const sameSession = !this.finalized && route.offline === this.route.offline && route.item.Id === this.route.item.Id &&
+      route.mediaSourceId === this.route.mediaSourceId && route.filePath === this.route.filePath;
+    const resume = state.position >= 0 ? state.position : (route.item.UserData?.PlaybackPositionTicks ?? 0) / JellyfinTime.ticksPerMillisecond;
+    const closing = this.close(false); const generation = this.generation;
+    this.finalized = false;
+    this.route = route;
+    this.position = 0;
+    this.retryPosition = Number.isFinite(resume) && resume >= 0 ? resume : 0;
+    // Publish the pending request before release yields; a newer pause or Surface must own the latest intent.
+    this.paused = state.paused;
+    this.requestPlayback(!state.paused);
+    this.checkpoint = state.completed ? this.finalCheckpoint : undefined;
+    this.seeking = false;
+    this.duration = state.completed ? this.finalDuration : 0;
+    this.checkpointCompleted = state.completed;
+    if (!sameSession) { this.finalCheckpoint = undefined; this.finalDuration = 0; }
+    await closing; await this.releasing;
     if (generation !== this.generation) { return; }
-    this.route = route; this.position = 0; this.paused = paused; this.started = false; this.subtitleEnded = false;
+    this.closed = false; this.failed = false;
+    this.started = false; this.subtitleEnded = false;
     this.audio = []; this.subtitles = []; this.audioKey = ''; this.subtitleKey = ''; this.lastReport = 0;
     this.view.tracks([], [], '', ''); this.view.time(0, 0); this.view.state('loading');
-    const resume = position >= 0 ? position : (route.item.UserData?.PlaybackPositionTicks ?? 0) / 10000;
     try {
-      const player = await media.createAVPlayer();
+      const player = await this.engineFactory();
       if (generation !== this.generation) { await player.release(); return; }
       this.player = player;
-      player.on('stateChange', (state: string) => {
+      const preferences = this.preferences();
+      player.setInitialTrackLanguages?.(preferences.audioLanguage, preferences.subtitleLanguage);
+      if (this.subtitleOffRequested || preferences.subtitlesOff) {
+        // Persisted off and a manual session choice both precede MPV's first paused frame.
+        this.initialSubtitlesHidden = true;
+        await player.setNativeSubtitleVisible(false);
+        if (!this.active(player, generation)) { return; }
+      }
+      if (this.surfacePixelWidth > 0 && this.surfacePixelHeight > 0) { player.setSurfaceSize(this.surfacePixelWidth, this.surfacePixelHeight); }
+      player.bind({ state: (state: string) => {
         if (!this.active(player, generation)) { return; }
         if (state === 'playing' && this.paused) { this.pausePlayback(); return; }
+        if (state === 'error') { this.fail(generation); return; }
         this.view.state(state);
         if (state === 'initialized') {
-          player.surfaceId = surface;
-          player.audioRendererInfo = { usage: audio.StreamUsage.STREAM_USAGE_MOVIE, rendererFlags: 0 };
-          player.prepare().catch(() => { if (this.active(player, generation)) { this.view.error(text('play_error')); } });
+          try {
+            player.surfaceId = surface;
+            player.audioRendererInfo = { usage: audio.StreamUsage.STREAM_USAGE_MOVIE, rendererFlags: 0 };
+            const preparing = Promise.resolve().then(async () => {
+              if (this.active(player, generation)) { await player.prepare(this.paused && this.view.beforeFrame?.() === true); }
+            });
+            this.preparation = preparing;
+            preparing.then(() => {
+              if (this.preparation === preparing) { this.preparation = undefined; }
+            }, () => {
+              if (this.preparation === preparing) { this.preparation = undefined; }
+              if (this.active(player, generation)) { this.fail(generation); }
+            });
+          } catch (e) { this.fail(generation); }
         } else if (state === 'prepared') {
           this.prepared(player, generation, resume);
         } else if (state === 'playing') {
           this.paused = false;
           if (!this.started) { this.started = true; this.send(''); } else { this.send('Progress'); }
+          this.syncStyled();
         } else if (state === 'paused') {
           this.paused = true; if (this.started) { this.send('Progress'); }
+          this.syncStyled();
         } else if (state === 'completed') {
-          this.subtitleEnded = true; this.nativeSubtitle = ''; this.view.subtitle('');
+          this.requestPlayback(false);
+          this.subtitleEnded = true; this.nativeSubtitle = ''; this.nativeContent = undefined; this.publishCaption(new SubtitleContent());
+          this.syncStyled();
+          this.confirmPosition(player.duration, player.duration, true); this.seeking = false;
           this.position = player.duration; this.view.time(this.position, player.duration); this.stopReport(); this.view.complete();
-        } else if (state === 'error') { this.subtitleEnded = true; this.view.subtitle(''); this.stopReport(); this.view.error(text('play_error')); }
-      });
-      player.on('timeUpdate', (position: number) => {
-        if (!this.active(player, generation)) { return; }
-        this.position = position; this.view.time(position, player.duration); this.renderSubtitle();
-        if (this.started && !this.paused && Date.now() - this.lastReport >= 10000) { this.lastReport = Date.now(); this.send('Progress'); }
-      });
-      player.on('subtitleUpdate', (info: media.SubtitleInfo) => {
+        }
+      }, time: (position: number) => {
+        if (!this.active(player, generation) || !Number.isFinite(position) || position < 0) { return; }
+        this.position = position;
+        if (!this.seeking) {
+          if (this.started) { this.confirmPosition(position, player.duration); }
+          if (this.started || position > 0) { this.retryPosition = position; }
+        }
+        this.view.time(position, player.duration); this.renderSubtitle();
+        if (this.started && !this.paused && Date.now() - this.lastReport >= PlaybackController.progressReportIntervalMs) { this.lastReport = Date.now(); this.send('Progress'); }
+      }, seek: (position: number) => {
+        if (!this.active(player, generation) || !Number.isFinite(position) || position < 0) { return; }
+        this.seeking = false; this.position = position; this.retryPosition = position; this.confirmPosition(position, player.duration);
+        this.view.time(position, player.duration); this.renderSubtitle();
+      }, subtitle: (info: EngineSubtitle) => {
         if (!this.active(player, generation)) { return; }
         this.nativeSubtitle = info.text ?? '';
+        this.nativeContent = info.content;
         this.subtitleStart = info.startTime ?? this.position;
         this.subtitleEnd = this.subtitleStart + (info.duration ?? 0);
         this.renderSubtitle();
-      });
-      player.on('error', () => { if (this.active(player, generation)) { this.subtitleEnded = true; this.view.subtitle(''); this.stopReport(); this.view.error(text('play_error')); } });
-      player.on('audioInterrupt', (event: audio.InterruptEvent) => {
-          if (!this.active(player, generation)) { return; }
-          if (event.hintType === audio.InterruptHint.INTERRUPT_HINT_PAUSE || event.hintType === audio.InterruptHint.INTERRUPT_HINT_STOP) {
-            this.paused = true; this.pausePlayback(); this.view.interrupted?.();
-          }
-          // Resume requires an explicit play command, so an interruption cannot undo a user's pause.
-      });
+        }, frame: () => { if (this.active(player, generation) && (!this.paused || this.view.beforeFrame?.() !== false)) { this.view.frame?.(true); } }, error: () => { if (this.active(player, generation)) { this.fail(generation); } },
+        interrupt: (event: PlaybackInterruption) => { this.interrupted(player, generation, event); }});
       if (route.offline && route.filePath) {
         this.file = fs.openSync(route.filePath, fs.OpenMode.READ_ONLY);
         player.fdSrc = { fd: this.file.fd, offset: 0, length: fs.statSync(route.filePath).size };
       } else { player.url = route.url; }
-    } catch (e) { if (generation === this.generation) { await this.close(); this.view.error(text('play_error')); } }
+    } catch (e) {
+      const code = (e as Error).message;
+        this.fail(generation, ['engine_load_failed', 'engine_invalid', 'engine_restore_failed', 'engine_mpv_unavailable',
+          'mpv_options_load_failed', 'mpv_options_invalid', 'mpv_options_restore_failed', 'mpv_audio_output_unsupported'].includes(code) ? code : 'play_error');
+    }
   }
 
-  private async prepared(player: media.AVPlayer, generation: number, resume: number): Promise<void> {
+  private requestPlayback(playing: boolean): number {
+    this.playRequested = playing; this.resumePending = false;
+    return ++this.intentRevision;
+  }
+
+  private interrupted(player: PlaybackEngine, generation: number, event: PlaybackInterruption): void {
+    if (!this.active(player, generation)) { return; }
+    if (event.forceType !== audio.InterruptForceType.INTERRUPT_FORCE && event.forceType !== audio.InterruptForceType.INTERRUPT_SHARE) { return; }
+    if (event.eventType === audio.InterruptType.INTERRUPT_TYPE_BEGIN &&
+      (event.hintType === audio.InterruptHint.INTERRUPT_HINT_PAUSE || event.hintType === audio.InterruptHint.INTERRUPT_HINT_STOP)) {
+      if (event.hintType === audio.InterruptHint.INTERRUPT_HINT_STOP) { this.requestPlayback(false); }
+      else {
+        // Native stateChange('paused') can precede audioInterrupt. Keep the
+        // requested play intent separately from that observed platform state.
+        this.resumePending = this.resumePending || (this.playRequested && this.started);
+        ++this.intentRevision;
+      }
+      this.paused = true; this.syncStyled();
+      if (!event.handled && event.forceType !== audio.InterruptForceType.INTERRUPT_FORCE && player.state === 'playing' && !this.interruptionPause) {
+        // Shared hints ask the application to apply pause. A very short
+        // interruption can end before that asynchronous operation completes.
+        const operation = Promise.resolve().then((): Promise<void> => player.pause());
+        this.interruptionPause = operation;
+        operation.then(() => {
+          if (this.interruptionPause === operation) { this.interruptionPause = undefined; }
+        }, () => {
+          if (this.interruptionPause === operation) { this.interruptionPause = undefined; }
+          if (this.active(player, generation)) { this.fail(generation); }
+        });
+      }
+      this.view.interrupted?.();
+    } else if (event.eventType === audio.InterruptType.INTERRUPT_TYPE_END &&
+      event.forceType === audio.InterruptForceType.INTERRUPT_SHARE && event.hintType === audio.InterruptHint.INTERRUPT_HINT_RESUME &&
+      this.resumePending && this.playRequested) {
+      this.resumePending = false;
+      this.resumeInterrupted(player, generation, this.intentRevision);
+    }
+  }
+
+  private async resumeInterrupted(player: PlaybackEngine, generation: number, revision: number): Promise<void> {
     try {
+      const pausing = this.interruptionPause;
+      if (pausing) { await pausing; }
+      if (!this.active(player, generation) || revision !== this.intentRevision || !this.playRequested) { return; }
+      const permitted = this.view.beforePlay ? await this.view.beforePlay() : true;
+      if (!this.active(player, generation) || revision !== this.intentRevision || !this.playRequested) { return; }
+      if (!permitted || this.hidden || player.state !== 'paused') { this.requestPlayback(false); return; }
+      this.paused = false; this.subtitleEnded = false;
+      await player.play();
+    } catch (e) {
+      if (this.active(player, generation) && revision === this.intentRevision) {
+        this.requestPlayback(false); this.paused = true; this.syncStyled(); this.view.error(text('play_error'));
+      }
+    }
+  }
+
+  private async prepared(player: PlaybackEngine, generation: number, resume: number): Promise<void> {
+    try {
+      const preparing = this.preparation;
+      if (preparing) { await preparing; }
+      if (!this.active(player, generation)) { return; }
+      this.duration = Number.isFinite(player.duration) && player.duration > 0 ? player.duration : 0;
       const descriptions = await player.getTrackDescription();
       const selected = await player.getSelectedTracks();
       if (!this.active(player, generation)) { return; }
@@ -164,52 +384,155 @@ export class PlaybackController {
         const index = info[media.MediaDescriptionKey.MD_KEY_TRACK_INDEX] as number;
         const type = info[media.MediaDescriptionKey.MD_KEY_TRACK_TYPE] as number;
         if (!Number.isSafeInteger(index) || (type !== media.MediaType.MEDIA_TYPE_AUD && type !== media.MediaType.MEDIA_TYPE_SUBTITLE)) { continue; }
-        const description = (info[media.MediaDescriptionKey.MD_KEY_LANGUAGE] as string) || (info[media.MediaDescriptionKey.MD_KEY_TRACK_NAME] as string) || '';
-        const label = text(type === media.MediaType.MEDIA_TYPE_AUD ? 'audio_track_number' : 'subtitle_track_number', index + 1) + (description ? ` · ${description}` : '');
+        const label = nativeTrackLabel(info, type, index, player.getTrackCodecName?.(index) ?? '');
         const language = info[media.MediaDescriptionKey.MD_KEY_LANGUAGE];
         const track: TrackChoice = { key: `native:${index}`, index: index, type: type, label: label, remote: false,
           language: typeof language === 'string' ? language : '' };
         if (type === media.MediaType.MEDIA_TYPE_AUD) { this.audio.push(track); if (selected.includes(index)) { this.audioKey = track.key; } }
         else { this.subtitles.push(track); if (selected.includes(index)) { this.subtitleKey = track.key; } }
       }
-      if (!this.route.offline) {
+      if (this.route.offline) {
+        for (const subtitle of this.route.subtitles ?? []) {
+          if (subtitle.state === 'ready') {
+            this.subtitles.push({ key: `local:${subtitle.index}`, index: subtitle.index, type: media.MediaType.MEDIA_TYPE_SUBTITLE,
+              label: text('offline_subtitle', subtitle.title || subtitle.language || subtitle.index.toString()), remote: false,
+              language: subtitle.language, path: subtitle.path, format: subtitle.format ?? 'srt' });
+          }
+        }
+      } else {
         const source = this.route.sources.find((source) => source.Id === this.route.mediaSourceId);
         for (const stream of source?.MediaStreams ?? []) {
           if (textSubtitle(stream)) {
             this.subtitles.push({ key: `server:${stream.Index}`, index: stream.Index, type: media.MediaType.MEDIA_TYPE_SUBTITLE,
-              label: text('server_subtitle', stream.DisplayTitle || stream.Language || stream.Codec || stream.Index.toString()), remote: true, language: stream.Language ?? '' });
+              label: text('server_subtitle', stream.DisplayTitle || stream.Language || stream.Codec || stream.Index.toString()), remote: true,
+              language: stream.Language ?? '', format: subtitleFormat(stream) });
           }
         }
+      }
+      if (this.audioOffRequested && this.audio.length > 0) {
+        // A replacement engine confirms the latest session intent itself; an
+        // obsolete engine's pending result is never its confirmation.
+        // In particular, first-frame preparation may have restored native mute.
+        this.audioOutputMayBeOff = true;
+        await player.selectAudioTrack(undefined);
+        if (!this.active(player, generation)) { return; }
+        this.audioDisabled = true; this.audioKey = '';
+      } else if (!this.audioOffRequested) {
+        this.audioDisabled = false;
+      }
+      if (this.subtitleOffRequested) {
+        // Track keys belong to one media source. A manual off choice belongs
+        // to the session and must be confirmed by the replacement engine.
+        const confirmed = await this.selectSubtitleCandidate('', false);
+        if (!this.active(player, generation)) { return; }
+        if (!confirmed && this.subtitleOffRequested) { this.fail(generation, 'subtitle_failed'); return; }
+      } else {
+        this.subtitleOffConfirmed = false;
       }
       this.emitTracks(); this.view.time(0, player.duration);
       await this.applyPreferences(this.preferences(), false);
       if (!this.active(player, generation)) { return; }
-      if (Number.isFinite(resume) && resume > 0 && resume < player.duration) { player.seek(resume, media.SeekMode.SEEK_CLOSEST); this.position = resume; }
+      if (Number.isFinite(resume) && resume > 0 && resume < player.duration) { this.seeking = true; player.seek(resume, media.SeekMode.SEEK_CLOSEST); this.position = resume; }
       player.setSpeed(this.speed);
+      if (this.volume !== 1) { player.setVolume(this.volume); }
       if (!this.paused && !this.hidden) {
         const permitted = this.view.beforePlay ? await this.view.beforePlay() : true;
         if (permitted && this.active(player, generation) && !this.paused && !this.hidden) { await player.play(); }
       }
-    } catch (e) { if (this.active(player, generation)) { this.view.error(text('play_error')); } }
+    } catch (e) { if (this.active(player, generation)) { this.fail(generation); } }
   }
 
-  private emitTracks(): void { this.view.tracks(this.audio.slice(), this.subtitles.slice(), this.audioKey, this.subtitleKey); }
-  private renderSubtitle(): void {
-    if (this.subtitleEnded || !this.player) { this.view.subtitle(''); return; }
-    this.view.subtitle(this.subtitleKey.startsWith('server:') ? subtitleAt(this.cues, this.position) :
-      this.subtitleKey.startsWith('native:') && this.position >= this.subtitleStart && this.position < this.subtitleEnd ? this.nativeSubtitle : '');
+  private confirmPosition(position: number, duration: number, completed: boolean = false): void {
+    this.checkpoint = position; this.checkpointCompleted = completed;
+    this.finalCheckpoint = position; this.finalDuration = duration;
   }
+
+  get relativeVolume(): number { return this.volume; }
+  setSurfaceSize(width: number, height: number): void {
+    if (!SurfaceGeometry.valid(width, height)) { return; }
+    this.surfacePixelWidth = width; this.surfacePixelHeight = height;
+    if (this.player && !this.closed && !this.failed) { this.player.setSurfaceSize(width, height); }
+  }
+  setVolume(value: number): boolean {
+    if (!Number.isFinite(value) || value < 0 || value > 1) { return false; }
+    try {
+      if (this.player && ['prepared', 'playing', 'paused'].includes(this.player.state)) { this.player.setVolume(value); }
+      this.volume = value; return true;
+    } catch (e) { this.view.error(text('volume_failed')); return false; }
+  }
+  private emitTracks(): void { this.view.tracks(this.audio.slice(), this.subtitles.slice(), this.audioKey, this.subtitleKey); }
+  private publishCaption(value: SubtitleContent): void {
+    value = displaySubtitleContent(value);
+    value.revision = `${this.generation}:${this.selection}`;
+    value.positioned.forEach((cue: PositionedSubtitle) => { cue.revision = value.revision; });
+    if (this.view.caption) { this.view.caption(value); } else { this.view.subtitle(value.text); }
+  }
+  private renderSubtitle(): void {
+    if (this.styled) { this.publishCaption(new SubtitleContent()); this.syncStyled(); return; }
+    if (this.subtitleEnded || !this.player) { this.publishCaption(new SubtitleContent()); return; }
+    this.publishCaption((this.subtitleKey.startsWith('server:') || this.subtitleKey.startsWith('local:')) ? subtitleContentAt(this.cues, this.position) :
+      (!this.player.nativeSubtitles && this.subtitleKey.startsWith('native:') && this.position >= this.subtitleStart && this.position < this.subtitleEnd ?
+        (this.nativeContent ?? new SubtitleContent(this.nativeSubtitle)) : new SubtitleContent()));
+  }
+
+  private closeStyled(): void {
+    clearInterval(this.styledTimer); this.styledTimer = -1;
+    const old = this.styled; this.styled = undefined; old?.close(); this.view.styledSubtitle?.(undefined);
+  }
+
+  private syncStyled(): void {
+    clearInterval(this.styledTimer); this.styledTimer = -1;
+    if (!this.styled) { return; }
+    if (!this.styledVisible || this.closed || this.failed || this.subtitleEnded || this.seeking || !this.player) { this.styled.clear(); return; }
+    this.renderStyled();
+    if (this.player.state === 'playing' && !this.paused) { this.styledTimer = setInterval(() => { this.renderStyled(); }, PlaybackController.styledRenderIntervalMs); }
+  }
+
+  private renderStyled(): void {
+    const player = this.player;
+    if (!player || !this.styled || !this.styledVisible || this.closed || this.failed || this.subtitleEnded || this.seeking) { return; }
+    const clock = Number.isFinite(player.currentTime) && player.currentTime >= 0 ? player.currentTime : this.position;
+    this.styled.render(clock, player.width, player.height);
+  }
+
+  setStyledSubtitleVisible(visible: boolean): void { this.styledVisible = visible; this.syncStyled(); }
 
   async selectAudio(key: string): Promise<void> {
-    const player = this.player; const generation = this.generation; const revision = ++this.audioSelection;
+    const player = this.player; const generation = this.generation;
     const track = this.audio.find((track: TrackChoice) => track.key === key);
-    if (!player || !track) { return; }
+    if (!player || (key !== '' && !track) || (key === '' && this.audio.length === 0)) { return; }
+    const revision = ++this.audioSelection;
+    this.audioOffRequested = key === '';
     ++this.pendingAudio;
     const selecting = this.audioOperations.then(async () => {
       if (!this.active(player, generation) || revision !== this.audioSelection) { return; }
-      try { await player.selectTrack(track.index);
-        if (this.active(player, generation) && revision === this.audioSelection) { this.audioKey = key; this.emitTracks(); }
-      } catch (e) { if (this.active(player, generation) && revision === this.audioSelection) { this.view.error(text('track_switch_failed')); } }
+      try {
+        if (!track) { this.audioOutputMayBeOff = true; }
+        await player.selectAudioTrack(track?.index);
+        if (!this.active(player, generation)) { return; }
+        this.audioOutputMayBeOff = key === '';
+        if (revision === this.audioSelection) {
+          this.audioDisabled = key === ''; this.audioKey = key; this.emitTracks();
+        }
+      } catch (e) {
+        if (!this.active(player, generation) || revision !== this.audioSelection) { return; }
+        // Preserve ordinary track-switch failure behavior. Compensation is
+        // required when an off operation could have changed output ownership.
+        if (this.audioOutputMayBeOff || this.audioDisabled) {
+          try {
+            const previous = this.audio.find((choice: TrackChoice) => choice.key === this.audioKey);
+            if (!this.audioDisabled && !previous) { throw new Error('audio_track_invalid'); }
+            await player.selectAudioTrack(this.audioDisabled ? undefined : previous?.index);
+            if (this.active(player, generation)) { this.audioOutputMayBeOff = this.audioDisabled; }
+          } catch (restore) {
+            if (this.active(player, generation) && revision === this.audioSelection) { this.fail(generation, 'track_switch_failed'); }
+            return;
+          }
+        }
+        if (this.active(player, generation) && revision === this.audioSelection) {
+          this.audioOffRequested = this.audioDisabled; this.view.error(text('track_switch_failed'));
+        }
+      }
     });
     this.audioOperations = selecting;
     try { await selecting; } finally { if (generation === this.generation) { --this.pendingAudio; } }
@@ -221,37 +544,92 @@ export class PlaybackController {
     const subtitleRevision = ++this.selection;
     if (!player) { return; }
     const audioKey = preferredTrack(this.audio, preferences.audioLanguage, this.audioKey);
-    if ((audioKey && audioKey !== this.audioKey) || this.pendingAudio > 0) { await this.selectAudio(audioKey ?? this.audioKey); }
+    if (!this.audioDisabled && !this.audioOffRequested && ((audioKey && audioKey !== this.audioKey) || this.pendingAudio > 0)) {
+      await this.selectAudio(audioKey ?? this.audioKey);
+    }
     if (!this.active(player, generation) || revision !== this.preferenceRevision || subtitleRevision !== this.selection) { return; }
-    const subtitleKey = preferences.subtitlesOff ? '' : preferredTrack(this.subtitles, preferences.subtitleLanguage, this.subtitleKey);
-    if (subtitleKey !== undefined && subtitleKey !== this.subtitleKey) {
-      const selecting = this.selectSubtitle(subtitleKey);
+    if (preferences.subtitlesOff && !this.subtitleOffRequested && this.subtitleKey) {
+      // Automatic off masks the current source's choice; it is not a manual session off.
+      this.automaticSubtitleRestoreKey = this.subtitleKey;
+    }
+    // Native track readback still names its selected track while initial visibility is off.
+    // If the preference changed during prepare, confirm visibility even for that same/default track.
+    const restoreNative = this.initialSubtitlesHidden && !this.subtitleOffRequested && !preferences.subtitlesOff && this.subtitleKey.startsWith('native:');
+    const restoreAutomatic = !this.subtitleOffRequested && !preferences.subtitlesOff && this.automaticSubtitleRestoreKey !== '' &&
+      this.subtitles.some((track: TrackChoice) => track.key === this.automaticSubtitleRestoreKey);
+    // Automatic masking must not discard the selected-track tie break in language matching.
+    const selectedSubtitle = this.subtitleKey || (restoreAutomatic ? this.automaticSubtitleRestoreKey : '');
+    const subtitleKey = this.subtitleOffRequested || preferences.subtitlesOff ? '' :
+      (preferredTrack(this.subtitles, preferences.subtitleLanguage, selectedSubtitle) ??
+        (restoreAutomatic ? this.automaticSubtitleRestoreKey : (restoreNative ? this.subtitleKey : undefined)));
+    if (subtitleKey !== undefined && (subtitleKey !== this.subtitleKey || (this.subtitleOffRequested && !this.subtitleOffConfirmed) || restoreNative || restoreAutomatic)) {
+      const selecting = this.selectSubtitleCandidate(subtitleKey, false);
       // Online subtitle extraction can be slow. Audio is ready before playback; subtitle loading never blocks it.
       if (waitForSubtitles) { await selecting; }
     }
   }
 
   async selectSubtitle(key: string): Promise<void> {
-    const player = this.player; const generation = this.generation; const revision = ++this.selection;
+    await this.selectSubtitleCandidate(key, true);
+  }
+
+  private async selectSubtitleCandidate(key: string, explicit: boolean): Promise<boolean> {
+    const player = this.player; const generation = this.generation;
     const track = this.subtitles.find((track: TrackChoice) => track.key === key);
-    if (!player || (key && !track)) { return; }
+    if (!player || typeof key !== 'string' || (key !== '' && !track)) { return false; }
+    const revision = ++this.selection;
+    if (explicit) { this.subtitleOffRequested = key === ''; }
+    let candidate: StyledSubtitleSession | undefined;
     try {
       let cues: SubtitleCue[] = [];
-      if (track?.remote) {
+      let document = '';
+      if (track?.key.startsWith('local:')) {
+        const subtitle = this.route.subtitles.find((s) => s.index === track.index && s.path === track.path && s.state === 'ready');
+        if (!this.route.offline || !subtitle) { throw new Error('offline_subtitle_failed'); }
+        if (track.format === 'ass') { document = OfflineSubtitles.document(subtitle); }
+        else { cues = OfflineSubtitles.read(subtitle); }
+      } else if (track?.remote) {
         if (!this.client) { throw new Error('login_required'); }
-        cues = parseSubtitles(await this.client.subtitle(this.route.item.Id, this.route.mediaSourceId, track.index));
-        if (!cues.length) { throw new Error('subtitle_failed'); }
+        const content = await this.client.subtitle(this.route.item.Id, this.route.mediaSourceId, track.index, undefined, track.format ?? 'srt');
+        if (track.format === 'ass') { if (!validAssDocument(content)) { throw new Error('subtitle_failed'); } document = content; }
+        else { cues = parseTextSubtitle(content, track.format ?? 'srt'); }
       }
-      if (!this.active(player, generation) || revision !== this.selection) { return; }
-      if (track && !track.remote) {
+      if (!this.active(player, generation) || revision !== this.selection) { return false; }
+      if (document) {
+        if (!this.view.createStyledSubtitle) { throw new Error('subtitle_failed'); }
+        candidate = await this.view.createStyledSubtitle(document, (frame: StyledSubtitleFrame | undefined) => {
+          if (candidate && candidate === this.styled && this.active(player, generation)) { this.view.styledSubtitle?.(this.styledVisible && !this.seeking && !this.subtitleEnded ? frame : undefined); }
+        }, () => {
+          if (candidate && candidate === this.styled && this.active(player, generation)) {
+            this.closeStyled(); this.subtitleKey = ''; this.cues = []; this.emitTracks(); this.view.error(text('subtitle_failed'));
+          }
+        });
+      }
+      if (!this.active(player, generation) || revision !== this.selection) { return false; }
+      if (track?.key.startsWith('native:')) {
         const selected = await player.getSelectedTracks();
-        if (!this.active(player, generation) || revision !== this.selection) { return; }
-        if (!selected.includes(track.index)) { await player.selectTrack(track.index); this.nativeSubtitle = ''; }
+        if (!this.active(player, generation) || revision !== this.selection) { return false; }
+        if (!selected.includes(track.index)) { await player.selectTrack(track.index); this.nativeSubtitle = ''; this.nativeContent = undefined; }
       }
-      if (!this.active(player, generation) || revision !== this.selection) { return; }
-      // Subtitle rendering belongs to the view: off hides all cues without muting audio.
-      this.cues = cues; this.subtitleKey = key; this.emitTracks(); this.renderSubtitle();
-    } catch (e) { if (this.active(player, generation) && revision === this.selection) { this.view.error(text('subtitle_failed')); } }
+      if (!this.active(player, generation) || revision !== this.selection) { return false; }
+      await player.setNativeSubtitleVisible(!!track?.key.startsWith('native:'));
+      if (!this.active(player, generation) || revision !== this.selection) { return false; }
+      this.initialSubtitlesHidden = false;
+      if (key) { this.automaticSubtitleRestoreKey = ''; }
+      // External captions use the shared view. The engine chooses shared text or native authoring for embedded tracks.
+      clearInterval(this.styledTimer); this.styledTimer = -1;
+      const old = this.styled; this.styled = candidate; old?.close(); this.view.styledSubtitle?.(undefined);
+      this.cues = cues; this.subtitleKey = key;
+      this.subtitleOffConfirmed = this.subtitleOffRequested && key === '';
+      this.emitTracks(); this.renderSubtitle(); return true;
+    } catch (e) {
+      if (this.active(player, generation) && revision === this.selection) {
+        if (explicit) { this.subtitleOffRequested = this.subtitleOffConfirmed; }
+        this.view.error(text('subtitle_failed'));
+      }
+      return false;
+    }
+    finally { if (candidate && candidate !== this.styled) { candidate.close(); } }
   }
 
   async toggle(): Promise<void> {
@@ -261,48 +639,81 @@ export class PlaybackController {
   async play(): Promise<boolean> {
     const player = this.player;
     if (!player || this.hidden) { return false; }
-    if (player.state === 'playing') { return true; }
-    if (!['prepared', 'paused', 'completed'].includes(player.state)) { return false; }
-    try { this.paused = false; this.subtitleEnded = false; await player.play(); return this.player === player && !this.paused && this.snapshot().state === 'playing'; }
-    catch (e) { this.view.error(text('play_error')); return false; }
+    if (!['playing', 'prepared', 'paused', 'completed'].includes(player.state)) { return false; }
+    const revision = this.requestPlayback(true);
+    try {
+      const preparing = this.preparation;
+      if (preparing) {
+        await preparing;
+        if (this.player !== player || revision !== this.intentRevision || this.hidden || this.closed || this.failed) { return false; }
+      }
+      const pausing = this.interruptionPause;
+      if (pausing) { await pausing; }
+      if (preparing || pausing) {
+        if (this.player !== player || revision !== this.intentRevision || this.hidden || this.closed || this.failed) { return false; }
+        // Publishing the pause acknowledgement can release the old background
+        // lease. Recheck permission before the new request unpauses native media.
+        const permitted = this.view.beforePlay ? await this.view.beforePlay() : true;
+        if (this.player !== player || revision !== this.intentRevision || this.hidden || this.closed || this.failed) { return false; }
+        if (!permitted) { this.requestPlayback(false); return false; }
+      }
+      if (player.state === 'playing') { this.paused = false; return true; }
+      if (!['prepared', 'paused', 'completed'].includes(player.state)) { return false; }
+      if (player.state === 'completed') { this.checkpoint = undefined; this.seeking = false; this.checkpointCompleted = false; }
+      this.paused = false; this.subtitleEnded = false;
+      await player.play(); return this.player === player && !this.paused && this.snapshot().state === 'playing';
+    }
+    catch (e) { if (this.player === player && revision === this.intentRevision) { this.requestPlayback(false); this.paused = true; this.view.error(text('play_error')); } return false; }
   }
 
   async pausePlayback(): Promise<boolean> {
+    this.requestPlayback(false);
     this.paused = true;
+    this.syncStyled();
     const player = this.player;
+    const pausing = this.interruptionPause;
+    if (pausing) {
+      try { await pausing; return true; } catch (e) { return false; }
+    }
     if (!player || player.state !== 'playing') { return true; }
     try { await player.pause(); return true; }
     catch (e) { this.view.error(text('play_error')); return false; }
   }
 
   snapshot(): PlaybackStatus {
-    return { route: this.route, state: this.player?.state ?? 'released', position: this.position,
-      duration: this.player?.duration ?? 0, speed: this.rate, width: this.player?.width ?? 0, height: this.player?.height ?? 0 };
+    return { route: this.route, state: this.closed ? 'released' : this.failed ? 'error' : this.player?.state ?? 'loading', position: this.position,
+        duration: this.player?.duration ?? this.duration, speed: this.rate, width: this.player?.width ?? 0, height: this.player?.height ?? 0, checkpoint: this.checkpoint, checkpointCompleted: this.checkpointCompleted, backend: this.player?.backend };
   }
 
   async hide(continuePlayback: boolean = false): Promise<boolean> {
     this.hidden = !continuePlayback;
+    this.setStyledSubtitleVisible(false);
     return continuePlayback ? true : this.pausePlayback();
   }
 
   pause(): void {
     this.hide(false);
   }
-  show(): void { this.hidden = false; }
+  show(): void { this.hidden = false; this.syncStyled(); }
+  currentPosition(): number {
+    // A pending seek owns its requested position until the native acknowledgement.
+    if (this.seeking || !this.player) { return this.position; }
+    try {
+      const position = this.player.currentTime;
+      return Number.isFinite(position) && position >= 0 ? position : this.position;
+    } catch (e) { return this.position; }
+  }
+
   seek(position: number): void {
     if (!Number.isFinite(position) || !this.player || !['prepared', 'playing', 'paused', 'completed'].includes(this.player.state)) { return; }
-    try { this.player.seek(Math.max(0, Math.min(position, this.player.duration)), media.SeekMode.SEEK_CLOSEST);
-      this.position = Math.max(0, Math.min(position, this.player.duration)); this.nativeSubtitle = ''; this.renderSubtitle();
-    } catch (e) { this.view.error(text('play_error')); }
+    const priorSeeking = this.seeking;
+    try { this.seeking = true; this.syncStyled(); this.player.seek(Math.max(0, Math.min(position, this.player.duration)), media.SeekMode.SEEK_CLOSEST);
+      this.position = Math.max(0, Math.min(position, this.player.duration)); this.retryPosition = this.position; this.nativeSubtitle = ''; this.nativeContent = undefined; this.renderSubtitle();
+    } catch (e) { this.seeking = priorSeeking; this.view.error(text('play_error')); }
   }
   setSpeed(speed: number): void {
-    this.rate = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].includes(speed) ? speed : 1;
-    const speeds: Map<number, media.PlaybackSpeed> = new Map([
-      [0.5, media.PlaybackSpeed.SPEED_FORWARD_0_50_X], [0.75, media.PlaybackSpeed.SPEED_FORWARD_0_75_X],
-      [1, media.PlaybackSpeed.SPEED_FORWARD_1_00_X], [1.25, media.PlaybackSpeed.SPEED_FORWARD_1_25_X],
-      [1.5, media.PlaybackSpeed.SPEED_FORWARD_1_50_X], [1.75, media.PlaybackSpeed.SPEED_FORWARD_1_75_X], [2, media.PlaybackSpeed.SPEED_FORWARD_2_00_X]
-    ]);
-    this.speed = speeds.get(this.rate)!;
+    this.rate = normalizePlaybackRate(speed);
+    this.speed = nativePlaybackSpeed(this.rate)!;
     try { if (this.player && ['prepared', 'playing', 'paused'].includes(this.player.state)) { this.player.setSpeed(this.speed); } }
     catch (e) { this.view.error(text('speed_failed')); }
   }

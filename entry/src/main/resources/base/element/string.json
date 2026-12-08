@@ -1,6 +1,62 @@
 {
   "string": [
     {
+      "name": "actor_filter_tag",
+      "value": "按此标签筛选"
+    },
+    {
+      "name": "actor_genre_evidence",
+      "value": "来自本媒体库 %d/%d 部作品的类型信息，仅概括作品类型。"
+    },
+    {
+      "name": "actor_theme_evidence",
+      "value": "来自本媒体库 %d/%d 部作品简介的题材关键词，不推断演员的角色或性格。"
+    },
+    {
+      "name": "actor_clear_cache",
+      "value": "清空本机演员索引"
+    },
+    {
+      "name": "actor_remove_confirm",
+      "value": "从当前账户的本机演员索引移除“%s”？媒体、关注记录和下载会保留，下次完整同步可恢复此索引。"
+    },
+    {
+      "name": "actor_clear_confirm",
+      "value": "清空当前账户的本机演员索引？媒体、关注记录和下载会保留，下次完整同步可恢复索引。"
+    },
+    {
+      "name": "player_retry",
+      "value": "重试播放"
+    },
+    {
+      "name": "player_failure_hint",
+      "value": "播放未能继续。可重试当前版本，或在播放选项中选择其他版本。"
+    },
+    {
+      "name": "player_skip_intro",
+      "value": "跳过片头"
+    },
+    {
+      "name": "player_intro_skipper",
+      "value": "片头跳过提示"
+    },
+    {
+      "name": "player_intro_hint",
+      "value": "需要服务器提供 Intro Skipper 时间段；只在有效时段提示，点击后跳过。离线可使用已缓存的媒体时间段。"
+    },
+    {
+      "name": "player_intro_save_failed",
+      "value": "片头跳过偏好保存失败，请重试"
+    },
+    {
+      "name": "download_legacy_version",
+      "value": "旧版下载（未记录版本）"
+    },
+    {
+      "name": "offline_versions",
+      "value": "已下载的版本"
+    },
+    {
       "name": "module_desc",
       "value": "映屿 · CineIsle 鸿蒙私人影视库"
     },
@@ -35,6 +91,10 @@
     {
       "name": "offline_cache",
       "value": "正在展示上次同步的离线缓存"
+    },
+    {
+      "name": "offline_detail_missing",
+      "value": "本账户没有当前媒体的离线资料，请联网同步后重试"
     },
     {
       "name": "actors_sync_hint",
@@ -345,6 +405,10 @@
       "value": "音轨"
     },
     {
+      "name": "audio_off",
+      "value": "关闭音频"
+    },
+    {
       "name": "subtitle_track",
       "value": "字幕"
     },
@@ -378,7 +442,7 @@
     },
     {
       "name": "subtitle_format_hint",
-      "value": "设备轨道取决于解码支持。服务器文本字幕按 SRT 显示，不保留 ASS 样式；图片字幕暂不支持。离线仅可选文件内的设备轨道。"
+      "value": "ASS/SSA 可显示样式与动画；SRT 支持粗体、斜体、下划线、删除线、上下标、颜色、span样式的文字背景、字体、相对字号和九宫格定位。下载可缓存内嵌和外挂文本字幕；旧缓存可联网更新。MPV 可显示受支持的内嵌图片字幕，并读取视频附件字体；系统播放器以设备能力为准。离线可选择已缓存字幕或设备识别的轨道。 p/div 保留段落换行；cite/dfn 使用斜体，tt 使用等宽字体。"
     },
     {
       "name": "track_switch_failed",
@@ -410,7 +474,7 @@
     },
     {
       "name": "next_not_downloaded",
-      "value": "下一集尚未下载，离线连播已停止"
+      "value": "本地媒体文件不可用，请检查下载后重试"
     },
     {
       "name": "speed_failed",
@@ -577,12 +641,20 @@
       "value": "第 %d 季 · 第 %d 集 · %s"
     },
     {
+      "name": "episode_range_label",
+      "value": "第 %d 季 · 第 %d-%d 集 · %s"
+    },
+    {
       "name": "poster_unavailable",
       "value": "暂无海报"
     },
     {
       "name": "watched_indicator",
       "value": "已观看"
+    },
+    {
+      "name": "unplayed_episode_count",
+      "value": "未观看集数：%d"
     },
     {
       "name": "present_year",
@@ -870,7 +942,7 @@
     },
     {
       "name": "batch_result",
-      "value": "成功 %d 项，失败 %d 项"
+      "value": "本机已处理 %d 项，处理失败 %d 项"
     },
     {
       "name": "undo",
@@ -910,19 +982,19 @@
     },
     {
       "name": "remember_source",
-      "value": "记住下载版本偏好"
+      "value": "使用上次下载版本"
     },
     {
       "name": "source_default",
-      "value": "按媒体默认版本下载"
+      "value": "尚无上次下载选择"
     },
     {
       "name": "clear_source_preference",
-      "value": "清除版本偏好"
+      "value": "清除上次版本选择"
     },
     {
       "name": "download_location_hint",
-      "value": "保存在当前账户的应用私有目录；仅 Wi-Fi 下载，卸载应用会清除文件"
+      "value": "保存在当前账户的应用私有目录，卸载应用会清除文件"
     },
     {
       "name": "follow",
@@ -970,7 +1042,7 @@
     },
     {
       "name": "change_queued",
-      "value": "修改已保存在本机，联网后回传"
+      "value": "修改已保存在本机，尚未回传，可在主菜单中手动回传。"
     },
     {
       "name": "batch_download",
@@ -1359,6 +1431,1130 @@
     {
       "name": "no_episodes",
       "value": "尚无单集"
+    },
+    {
+      "name": "library_sort",
+      "value": "排序依据"
+    },
+    {
+      "name": "library_order",
+      "value": "排列方向"
+    },
+    {
+      "name": "sort_name",
+      "value": "名称"
+    },
+    {
+      "name": "sort_rating",
+      "value": "社区评分"
+    },
+    {
+      "name": "sort_critic",
+      "value": "影评人评分"
+    },
+    {
+      "name": "sort_added",
+      "value": "入库时间"
+    },
+    {
+      "name": "sort_played",
+      "value": "观看时间"
+    },
+    {
+      "name": "sort_premiere",
+      "value": "发行时间"
+    },
+    {
+      "name": "sort_ascending",
+      "value": "升序"
+    },
+    {
+      "name": "sort_descending",
+      "value": "降序"
+    },
+    {
+      "name": "offline_subtitle",
+      "value": "离线字幕 · %s"
+    },
+    {
+      "name": "offline_subtitle_failed",
+      "value": "文本字幕未能缓存，请联网重试"
+    },
+    {
+      "name": "offline_subtitles_pending",
+      "value": "视频已下载，文本字幕尚未缓存完成"
+    },
+    {
+      "name": "offline_subtitles_incomplete",
+      "value": "文本字幕尚未缓存或部分失败，视频仍可播放"
+    },
+    {
+      "name": "retry_subtitles",
+      "value": "缓存或重试文本字幕"
+    },
+    {
+      "name": "auto_next_server",
+      "value": "自动连播跟随服务器账户设置"
+    },
+    {
+      "name": "auto_next_local",
+      "value": "已为当前账户保存本机连播偏好"
+    },
+    {
+      "name": "auto_next_follow",
+      "value": "恢复跟随服务器"
+    },
+    {
+      "name": "auto_next_load_failed",
+      "value": "无法读取连播偏好，自动连播暂未开启，可重试跟随服务器"
+    },
+    {
+      "name": "auto_next_save_failed",
+      "value": "连播偏好保存失败，请重试"
+    },
+    {
+      "name": "media_collection",
+      "value": "合集"
+    },
+    {
+      "name": "collection_empty",
+      "value": "合集中暂无影片"
+    },
+    {
+      "name": "collection_online_required",
+      "value": "合集成员尚未离线缓存，请联网查看"
+    },
+    {
+      "name": "collection_cancelled",
+      "value": "已取消合集加载"
+    },
+    {
+      "name": "download_mobile",
+      "value": "允许蜂窝与计费网络下载"
+    },
+    {
+      "name": "download_roaming",
+      "value": "允许漫游下载"
+    },
+    {
+      "name": "download_network_hint",
+      "value": "默认仅限 Wi-Fi 且禁止计费与漫游。偏好适用于新建视频、批量队列及字幕补缓存；修改不改变已建立的任务。"
+    },
+    {
+      "name": "download_network_restricted",
+      "value": "当前网络不符合下载偏好，请连接 Wi-Fi 或调整设置"
+    },
+    {
+      "name": "download_space_check_failed",
+      "value": "无法检查下载目录的剩余空间，请稍后重试"
+    },
+    {
+      "name": "download_space_insufficient",
+      "value": "下载及已运行任务预计需要 %d MB，可用 %d MB，请先释放空间"
+    },
+    {
+      "name": "download_size_unknown",
+      "value": "媒体大小未知，空间预检无法保证完整下载所需容量"
+    },
+    {
+      "name": "gesture_seek_preview",
+      "value": "松手跳转至 %s"
+    },
+    {
+      "name": "gesture_speed_hold",
+      "value": "临时 2× · 松手恢复"
+    },
+    {
+      "name": "gesture_hint",
+      "value": "双击快退/快进 · 横滑跳转 · 长按临时倍速 · 双指缩放；左侧纵滑调亮度，右侧调播放器音量。"
+    },
+    {
+      "name": "public_users_load",
+      "value": "选择服务器公开用户"
+    },
+    {
+      "name": "public_users_empty",
+      "value": "服务器没有公开用户，可继续输入用户名登录。"
+    },
+    {
+      "name": "public_users_invalid",
+      "value": "公开用户数据无效，请重试或手动输入用户名。"
+    },
+    {
+      "name": "player_gesture_preferences",
+      "value": "播放手势与画中画"
+    },
+    {
+      "name": "player_gestures_enabled",
+      "value": "启用播放手势"
+    },
+    {
+      "name": "player_seek_gesture",
+      "value": "横滑跳转进度"
+    },
+    {
+      "name": "player_zoom_gesture",
+      "value": "双指缩放画面"
+    },
+    {
+      "name": "player_start_maximized",
+      "value": "默认裁剪填充画面"
+    },
+    {
+      "name": "player_back_seconds",
+      "value": "双击快退秒数（1–300）"
+    },
+    {
+      "name": "player_forward_seconds",
+      "value": "双击快进秒数（1–300）"
+    },
+    {
+      "name": "player_save_steps",
+      "value": "保存跳转步长"
+    },
+    {
+      "name": "player_steps_invalid",
+      "value": "请输入 1–300 的整数秒数。"
+    },
+    {
+      "name": "player_auto_pip",
+      "value": "退到后台自动画中画"
+    },
+    {
+      "name": "player_ui_preferences_hint",
+      "value": "按当前账户保存，下次进入播放器生效。自动画中画默认关闭，受系统支持、播放和锁定状态限制。PiP与锁屏按钮保留各自的跳转步长。"
+    },
+    {
+      "name": "auto_pip_failed",
+      "value": "自动画中画暂不可用，仍可尝试手动进入。"
+    },
+    {
+      "name": "sync_schedule_unavailable",
+      "value": "后台调度暂不可用；待回传修改已保留，可在更多中手动回传。"
+    },
+    {
+      "name": "sync_retry_waiting",
+      "value": "回传失败，修改已保留，将自动重试。"
+    },
+    {
+      "name": "sync_retry_exhausted",
+      "value": "自动回传重试已暂停，请检查连接后手动回传。"
+    },
+    {
+      "name": "sync_auth_required",
+      "value": "自动回传已暂停，请检查账户权限或重新登录后手动回传。"
+    },
+    {
+      "name": "player_fullscreen",
+      "value": "进入沉浸全屏"
+    },
+    {
+      "name": "player_exit_fullscreen",
+      "value": "退出全屏"
+    },
+    {
+      "name": "previous_episode",
+      "value": "上一集"
+    },
+    {
+      "name": "queue_first_episode",
+      "value": "已经是第一集。"
+    },
+    {
+      "name": "previous_episode_failed",
+      "value": "暂时无法播放上一集；请检查连接或本机下载。"
+    },
+    {
+      "name": "window_unavailable",
+      "value": "无法调整播放器窗口，请退出全屏后重试。"
+    },
+    {
+      "name": "screen_on_failed",
+      "value": "无法保持屏幕常亮，请检查系统设置。"
+    },
+    {
+      "name": "brightness_failed",
+      "value": "窗口亮度调整失败。"
+    },
+    {
+      "name": "volume_failed",
+      "value": "播放器音量调整失败。"
+    },
+    {
+      "name": "player_display_save_failed",
+      "value": "显示偏好保存失败，本次调整仍然有效。"
+    },
+    {
+      "name": "player_display_group",
+      "value": "亮度与夜间模式"
+    },
+    {
+      "name": "player_window_brightness",
+      "value": "窗口亮度"
+    },
+    {
+      "name": "player_brightness_value",
+      "value": "窗口亮度：%d%"
+    },
+    {
+      "name": "player_relative_volume",
+      "value": "播放器相对音量"
+    },
+    {
+      "name": "player_volume_value",
+      "value": "播放器音量：%d%"
+    },
+    {
+      "name": "player_relative_volume_hint",
+      "value": "仅调整当前播放器的相对音量；系统静音或媒体音量较低时，请使用设备音量键。"
+    },
+    {
+      "name": "player_night_mode",
+      "value": "夜间遮罩"
+    },
+    {
+      "name": "player_dim_opacity",
+      "value": "夜间遮罩暗度"
+    },
+    {
+      "name": "player_dim_value",
+      "value": "遮罩暗度：%d%"
+    },
+    {
+      "name": "player_vertical_gesture",
+      "value": "纵滑调节亮度和播放器音量"
+    },
+    {
+      "name": "player_remember_brightness",
+      "value": "记住此账户的窗口亮度"
+    },
+    {
+      "name": "search_type",
+      "value": "搜索类型"
+    },
+    {
+      "name": "search_type_all",
+      "value": "全部类型"
+    },
+    {
+      "name": "search_results_for",
+      "value": "搜索词：%s"
+    },
+    {
+      "name": "search_loaded_count",
+      "value": "已加载 %d / %d 项"
+    },
+    {
+      "name": "search_cached_count",
+      "value": "当前账户缓存中找到 %d 项"
+    },
+    {
+      "name": "search_group_partial",
+      "value": "分组仅包含已加载的结果。继续加载更多，或选择类型搜索该类型的全部结果。"
+    },
+    {
+      "name": "search_group_count",
+      "value": "%s · 已加载 %d 项"
+    },
+    {
+      "name": "device_name_group",
+      "value": "服务器设备名称"
+    },
+    {
+      "name": "device_name_hint",
+      "value": "修改当前服务器上此设备的显示名，最多64个字符；留空恢复默认名称。需要服务器授权。"
+    },
+    {
+      "name": "device_name_current",
+      "value": "最近确认的名称：%s"
+    },
+    {
+      "name": "device_name_unknown",
+      "value": "尚未读取或需要重新确认服务器名称。"
+    },
+    {
+      "name": "device_name_label",
+      "value": "自定义设备名称"
+    },
+    {
+      "name": "device_name_default",
+      "value": "默认设备名称"
+    },
+    {
+      "name": "device_name_refresh",
+      "value": "读取服务器名称"
+    },
+    {
+      "name": "device_name_save",
+      "value": "保存设备名称"
+    },
+    {
+      "name": "device_name_online_required",
+      "value": "离线模式下不能读取或修改服务器设备名称。"
+    },
+    {
+      "name": "device_name_invalid",
+      "value": "名称最多64个字符，不能包含换行或控制字符。"
+    },
+    {
+      "name": "device_name_cancelled",
+      "value": "操作已取消，请重新读取设备名称。"
+    },
+    {
+      "name": "device_name_not_confirmed",
+      "value": "服务器返回的名称与本次修改不一致。"
+    },
+    {
+      "name": "device_name_saved",
+      "value": "服务器设备名称已确认保存。"
+    },
+    {
+      "name": "device_name_save_failed",
+      "value": "保存失败或结果未确认，请先重新读取服务器名称再修改。"
+    },
+    {
+      "name": "server_discovery_hint",
+      "value": "自动搜索同一局域网约 8 秒。选择服务器后会匿名验证并填入地址，仍需登录账号。"
+    },
+    {
+      "name": "discovery_scanning",
+      "value": "正在搜索局域网服务器…"
+    },
+    {
+      "name": "discovery_verifying",
+      "value": "正在验证服务器身份…"
+    },
+    {
+      "name": "discovery_start",
+      "value": "重新搜索局域网"
+    },
+    {
+      "name": "discovery_stop",
+      "value": "停止搜索或验证"
+    },
+    {
+      "name": "discovery_empty",
+      "value": "没有发现服务器。请确认设备处于同一网络，或手动填写地址。"
+    },
+    {
+      "name": "discovery_stopped",
+      "value": "已停止，可以手动填写地址或重新搜索。"
+    },
+    {
+      "name": "discovery_limit_reached",
+      "value": "本轮搜索已达上限，可选择候选或重新搜索。"
+    },
+    {
+      "name": "discovery_failed",
+      "value": "局域网搜索失败，请检查网络后重试，或手动填写地址。"
+    },
+    {
+      "name": "discovery_cancelled",
+      "value": "搜索或验证已取消。"
+    },
+    {
+      "name": "discovery_verify_timeout",
+      "value": "验证超时，请检查服务器是否可访问后重试。"
+    },
+    {
+      "name": "discovery_verify_failed",
+      "value": "无法确认服务器，请重试或手动填写地址。"
+    },
+    {
+      "name": "api_network_group",
+      "value": "API 连接与缓存"
+    },
+    {
+      "name": "api_network_hint",
+      "value": "全应用共用，每项填 1–120 秒，保存后用于新发起的 API 请求。单次 HTTP 总时限包含连接与读取；读取超时使用鸿蒙原生语义。视频、图片、系统下载和局域网发现有独立传输策略。"
+    },
+    {
+      "name": "network_request_seconds",
+      "value": "单次 HTTP 总时限（秒）"
+    },
+    {
+      "name": "network_connect_seconds",
+      "value": "连接超时（秒）"
+    },
+    {
+      "name": "network_read_seconds",
+      "value": "读取超时（秒）"
+    },
+    {
+      "name": "network_auto_cache",
+      "value": "连接失败时自动使用账户缓存"
+    },
+    {
+      "name": "network_cache_hint",
+      "value": "关闭后不自动退回缓存。手动离线、已下载媒体和待回传修改继续保留；需要保存后生效。"
+    },
+    {
+      "name": "network_options_save",
+      "value": "保存网络设置"
+    },
+    {
+      "name": "network_options_reset",
+      "value": "恢复网络默认值"
+    },
+    {
+      "name": "network_options_invalid",
+      "value": "网络设置无效：超时请填写 1–120 的整数秒。"
+    },
+    {
+      "name": "network_options_load_failed",
+      "value": "无法读取网络设置，暂时使用默认值或最近已保存值。"
+    },
+    {
+      "name": "network_options_save_failed",
+      "value": "网络设置保存失败，保留原有设置及当前输入。"
+    },
+    {
+      "name": "network_options_restore_failed",
+      "value": "网络设置回滚失败，请重新打开页面并确认设置。"
+    },
+    {
+      "name": "network_options_cancelled",
+      "value": "网络设置操作已取消。"
+    },
+    {
+      "name": "network_options_saved",
+      "value": "网络设置已保存，新请求生效。"
+    },
+    {
+      "name": "poster_cache_group",
+      "value": "海报与头像缓存"
+    },
+    {
+      "name": "poster_cache_hint",
+      "value": "默认20 MB，全应用共用容量，最多512个图片文件，按账户隔离。仅缓存已浏览图片；未缓存的图片离线显示占位。关闭后不读写磁盘，在线仍可显示，已有内容可单独清理。系统可能回收缓存。"
+    },
+    {
+      "name": "poster_cache_enabled",
+      "value": "使用图片磁盘缓存"
+    },
+    {
+      "name": "poster_cache_capacity",
+      "value": "容量上限（1–200 MB）"
+    },
+    {
+      "name": "poster_cache_usage",
+      "value": "图片文件占用：%s MB · %d 个文件"
+    },
+    {
+      "name": "poster_cache_unknown",
+      "value": "图片缓存占用暂不可用"
+    },
+    {
+      "name": "poster_options_save",
+      "value": "保存图片缓存设置"
+    },
+    {
+      "name": "poster_cache_clear",
+      "value": "清理图片磁盘缓存"
+    },
+    {
+      "name": "poster_cache_clear_confirm",
+      "value": "清理本机所有账户的海报和头像磁盘缓存，不影响视频、资料缓存和待回传修改。当前显示的图片可能仍保留在内存，离线时无法重新下载。"
+    },
+    {
+      "name": "poster_options_invalid",
+      "value": "容量请填写1–200的整数MB。"
+    },
+    {
+      "name": "poster_options_saved",
+      "value": "图片缓存偏好已保存。"
+    },
+    {
+      "name": "poster_options_load_failed",
+      "value": "无法读取图片缓存偏好，暂时使用默认值。"
+    },
+    {
+      "name": "poster_options_save_failed",
+      "value": "图片缓存偏好未确认保存，请保留输入并重试。"
+    },
+    {
+      "name": "poster_options_restore_failed",
+      "value": "图片缓存偏好回滚失败，请重启应用后确认。"
+    },
+    {
+      "name": "poster_cache_unavailable",
+      "value": "图片缓存读写或占用统计失败，图片仍可尝试在线加载。"
+    },
+    {
+      "name": "poster_cache_trim_failed",
+      "value": "偏好已保存，但缓存裁剪未完成，请重试清理。"
+    },
+    {
+      "name": "poster_cache_cleared",
+      "value": "图片磁盘缓存已清理。"
+    },
+    {
+      "name": "poster_cache_clear_failed",
+      "value": "图片缓存清理未完成，请确认剩余占用后重试。"
+    },
+    {
+      "name": "player_trickplay",
+      "value": "拖动进度缩略图"
+    },
+    {
+      "name": "player_trickplay_hint",
+      "value": "需要服务器提供 Jellyscrub BIF 缩略图。已缓存的预览可离线使用；缓存最多 32 MiB、16 个文件，较旧预览可能被清理。"
+    },
+    {
+      "name": "player_trickplay_frame",
+      "value": "目标时间预览画面"
+    },
+    {
+      "name": "player_trickplay_save_failed",
+      "value": "拖动进度缩略图设置保存失败"
+    },
+    {
+      "name": "ui_language_group",
+      "value": "应用界面语言"
+    },
+    {
+      "name": "ui_language_hint",
+      "value": "支持简体中文、繁体中文、英文、法语、西班牙语（西班牙、拉丁美洲、墨西哥）、德语、意大利语、葡萄牙葡语、巴西葡萄牙语、韩语、俄语、波兰语、希伯来语、荷兰语、瑞典语、捷克语、乌克兰语、保加利亚语、匈牙利语、斯洛伐克语、越南语、斯洛文尼亚语、罗马尼亚语和粤语（部分界面）；其他系统语言使用英文。此设置全应用共用，仅切换界面，媒体资料及音轨/字幕偏好保持独立。"
+    },
+    {
+      "name": "ui_language_system",
+      "value": "跟随系统"
+    },
+    {
+      "name": "ui_language_save",
+      "value": "保存并应用界面语言"
+    },
+    {
+      "name": "ui_language_saved",
+      "value": "界面语言已保存并应用"
+    },
+    {
+      "name": "ui_language_invalid",
+      "value": "界面语言设置无效，请重新选择并保存"
+    },
+    {
+      "name": "ui_language_load_failed",
+      "value": "无法读取界面语言设置，请重开设置页后重试"
+    },
+    {
+      "name": "ui_language_save_failed",
+      "value": "界面语言未能保存，已恢复原设置，请重试"
+    },
+    {
+      "name": "ui_language_restore_failed",
+      "value": "界面语言恢复失败，当前设置未确认，请重启后重新保存"
+    },
+    {
+      "name": "ui_language_cancelled",
+      "value": "界面语言操作已取消"
+    },
+    {
+      "name": "ui_language_apply_failed",
+      "value": "未能更新界面语言，请重开设置页后重试"
+    },
+    {
+      "name": "appearance_group",
+      "value": "外观与详情"
+    },
+    {
+      "name": "appearance_amoled",
+      "value": "AMOLED 纯黑背景"
+    },
+    {
+      "name": "appearance_amoled_hint",
+      "value": "将页面、卡片、输入框和系统栏背景改为纯黑；关闭后恢复映屿深色配色。全应用共用，立即生效并保留到重启。"
+    },
+    {
+      "name": "appearance_extra_info",
+      "value": "显示额外媒体信息"
+    },
+    {
+      "name": "appearance_extra_hint",
+      "value": "在电影和单集详情中显示文件大小及完整视频、音频、字幕规格；关闭后仍保留简介、基本标签与演职人员。"
+    },
+    {
+      "name": "appearance_saved",
+      "value": "外观设置已保存并应用"
+    },
+    {
+      "name": "appearance_invalid",
+      "value": "保存的外观设置无效，请重新选择设置"
+    },
+    {
+      "name": "appearance_load_failed",
+      "value": "无法读取外观设置，请重新打开设置页重试"
+    },
+    {
+      "name": "appearance_unavailable",
+      "value": "窗口外观暂不可用，请重新打开设置页重试"
+    },
+    {
+      "name": "appearance_cancelled",
+      "value": "外观设置操作已取消"
+    },
+    {
+      "name": "appearance_save_failed",
+      "value": "外观设置未能保存，已尝试恢复原设置，请重试"
+    },
+    {
+      "name": "appearance_restore_failed",
+      "value": "外观设置恢复未确认，请重开设置页确认后重试"
+    },
+    {
+      "name": "dynamic_colors",
+      "value": "跟随壁纸配色"
+    },
+    {
+      "name": "dynamic_colors_hint",
+      "value": "使用系统壁纸颜色生成映屿深色配色，默认开启。读取失败时使用原映屿配色，返回前台会重试；AMOLED 模式仍保留纯黑容器。"
+    },
+    {
+      "name": "dynamic_colors_loading",
+      "value": "正在确认壁纸配色…"
+    },
+    {
+      "name": "dynamic_colors_active",
+      "value": "已应用当前系统壁纸配色"
+    },
+    {
+      "name": "dynamic_colors_off",
+      "value": "使用原映屿配色"
+    },
+    {
+      "name": "dynamic_colors_fallback",
+      "value": "暂未获得可用壁纸颜色，使用原映屿配色；返回前台将重试。"
+    },
+    {
+      "name": "dynamic_colors_update_failed",
+      "value": "配色窗口更新失败，已尝试恢复上一配色；请重开设置页确认。"
+    },
+    {
+      "name": "sync_cache_write_failed",
+      "value": "本机缓存未能保存，修改仍保留；请释放存储空间后重试。"
+    },
+    {
+      "name": "caption_settings_title",
+      "value": "系统字幕样式"
+    },
+    {
+      "name": "caption_scope",
+      "value": "以下设置保存到系统字幕配置，并影响其他支持该配置的应用。返回不会保存草稿。"
+    },
+    {
+      "name": "caption_unavailable",
+      "value": "此设备暂不支持系统字幕样式，播放继续使用默认字幕样式。"
+    },
+    {
+      "name": "caption_invalid",
+      "value": "字幕配置无效，请检查字号比例和颜色格式。"
+    },
+    {
+      "name": "caption_changed",
+      "value": "系统字幕配置已更改，请重新读取后再应用。"
+    },
+    {
+      "name": "caption_save_failed",
+      "value": "无法保存系统字幕样式，原配置已保留或恢复。"
+    },
+    {
+      "name": "caption_save_unconfirmed",
+      "value": "无法确认保存或恢复结果，请重新读取系统配置。"
+    },
+    {
+      "name": "caption_saved",
+      "value": "已应用系统字幕样式。"
+    },
+    {
+      "name": "caption_active",
+      "value": "正在使用系统字幕样式"
+    },
+    {
+      "name": "caption_default",
+      "value": "系统字幕样式已关闭，播放继续使用默认字幕样式。"
+    },
+    {
+      "name": "caption_enabled",
+      "value": "使用系统字幕样式"
+    },
+    {
+      "name": "caption_scale",
+      "value": "字号比例（1–200%）"
+    },
+    {
+      "name": "caption_family",
+      "value": "字体"
+    },
+    {
+      "name": "caption_edge",
+      "value": "文字边缘"
+    },
+    {
+      "name": "caption_foreground",
+      "value": "文字颜色"
+    },
+    {
+      "name": "caption_background",
+      "value": "文字背景颜色"
+    },
+    {
+      "name": "caption_window",
+      "value": "字幕窗口颜色"
+    },
+    {
+      "name": "caption_color_hint",
+      "value": "颜色可用 #RRGGBB 或 #AARRGGBB；前两位 AA 表示透明度，00 为透明，FF 为不透明。"
+    },
+    {
+      "name": "caption_preview",
+      "value": "字幕样式预览"
+    },
+    {
+      "name": "caption_preview_text",
+      "value": "映屿字幕预览 · CineIsle\n第二行字幕"
+    },
+    {
+      "name": "caption_apply",
+      "value": "应用到系统字幕"
+    },
+    {
+      "name": "caption_reload",
+      "value": "重新读取系统样式"
+    },
+    {
+      "name": "caption_preset_light",
+      "value": "白字深底"
+    },
+    {
+      "name": "caption_preset_yellow",
+      "value": "黄字深底"
+    },
+    {
+      "name": "caption_unsaved",
+      "value": "当前为预览草稿，应用后生效。"
+    },
+    {
+      "name": "caption_family_default",
+      "value": "系统默认"
+    },
+    {
+      "name": "caption_family_mono_serif",
+      "value": "等宽衬线"
+    },
+    {
+      "name": "caption_family_serif",
+      "value": "衬线"
+    },
+    {
+      "name": "caption_family_mono_sans",
+      "value": "等宽无衬线"
+    },
+    {
+      "name": "caption_family_sans",
+      "value": "无衬线"
+    },
+    {
+      "name": "caption_family_casual",
+      "value": "休闲"
+    },
+    {
+      "name": "caption_family_cursive",
+      "value": "手写"
+    },
+    {
+      "name": "caption_family_small_caps",
+      "value": "小型大写字母"
+    },
+    {
+      "name": "caption_edge_none",
+      "value": "无"
+    },
+    {
+      "name": "caption_edge_raised",
+      "value": "凸起"
+    },
+    {
+      "name": "caption_edge_depressed",
+      "value": "凹陷"
+    },
+    {
+      "name": "caption_edge_uniform",
+      "value": "描边"
+    },
+    {
+      "name": "caption_edge_shadow",
+      "value": "投影"
+    },
+    {
+      "name": "change_queued_blocked",
+      "value": "修改已保存在本机，服务器尚未确认。自动回传已暂停，请检查服务器或账户后手动重试。"
+    },
+    {
+      "name": "batch_queued",
+      "value": "其中 %d 项待回传"
+    },
+    {
+      "name": "engine_title",
+      "value": "播放引擎"
+    },
+    {
+      "name": "engine_current",
+      "value": "当前引擎：%s"
+    },
+    {
+      "name": "engine_unknown",
+      "value": "尚未确认已保存的引擎"
+    },
+    {
+      "name": "engine_hint",
+      "value": "新打开的视频使用所选引擎。切换不会修改正在播放的视频。"
+    },
+    {
+      "name": "engine_native",
+      "value": "系统播放器"
+    },
+    {
+      "name": "engine_mpv",
+      "value": "MPV 播放器"
+    },
+    {
+      "name": "engine_mpv_requires_api",
+      "value": "MPV 需要 HarmonyOS API15 或更新版本。"
+    },
+    {
+      "name": "engine_mpv_unavailable",
+      "value": "MPV 当前不可用，请检查设备支持，或在设置中明确选择系统播放器。"
+    },
+    {
+      "name": "engine_load_failed",
+      "value": "无法读取播放引擎设置，请到设置页重试或重新选择。"
+    },
+    {
+      "name": "engine_invalid",
+      "value": "播放引擎设置无效，请重新选择。"
+    },
+    {
+      "name": "engine_save_failed",
+      "value": "引擎设置保存失败，已保留原选择。"
+    },
+    {
+      "name": "engine_restore_failed",
+      "value": "引擎设置恢复失败，请重新保存后再播放。"
+    },
+    {
+      "name": "engine_cancelled",
+      "value": "引擎设置已取消"
+    },
+    {
+      "name": "engine_saved",
+      "value": "已保存，新打开的视频将使用此引擎。"
+    },
+    {
+      "name": "mpv_options_title",
+      "value": "MPV 播放配置"
+    },
+    {
+      "name": "mpv_hardware_label",
+      "value": "解码方式"
+    },
+    {
+      "name": "mpv_video_label",
+      "value": "视频输出"
+    },
+    {
+      "name": "mpv_hardware_software",
+      "value": "软件解码"
+    },
+    {
+      "name": "mpv_hardware_ohcodec",
+      "value": "OpenHarmony 硬件解码"
+    },
+    {
+      "name": "mpv_hardware_copy",
+      "value": "OpenHarmony 硬解拷贝"
+    },
+    {
+      "name": "mpv_options_hint",
+      "value": "按应用保存，仅影响下一次打开的视频。硬解不可用时可能回退软件解码；播放器会显示实际后端。 OpenSL ES 的音频焦点支持需要 API 20 或更高版本；较低版本请选择 OHAudio。"
+    },
+    {
+      "name": "mpv_audio_label",
+      "value": "音频输出"
+    },
+    {
+      "name": "mpv_audio_ohaudio",
+      "value": "OHAudio"
+    },
+    {
+      "name": "mpv_audio_opensles",
+      "value": "OpenSL ES"
+    },
+    {
+      "name": "mpv_audio_output_unsupported",
+      "value": "所选的 MPV 音频输出在当前系统版本不可用，请在设置中选择 OHAudio。"
+    },
+    {
+      "name": "mpv_options_current",
+      "value": "已保存：解码 %s · 视频 %s · %s"
+    },
+    {
+      "name": "mpv_options_unknown",
+      "value": "MPV 配置尚未确认；重新选择并保存可明确修复异常配置。"
+    },
+    {
+      "name": "mpv_options_save",
+      "value": "保存 MPV 配置"
+    },
+    {
+      "name": "mpv_options_saved",
+      "value": "MPV 配置已保存，下次打开视频生效"
+    },
+    {
+      "name": "mpv_options_invalid",
+      "value": "MPV 配置损坏或不支持，请重新选择并保存"
+    },
+    {
+      "name": "mpv_options_load_failed",
+      "value": "无法读取 MPV 配置"
+    },
+    {
+      "name": "mpv_options_save_failed",
+      "value": "MPV 配置未保存，请重试"
+    },
+    {
+      "name": "mpv_options_restore_failed",
+      "value": "MPV 配置回滚失败，请重新选择并保存后再播放"
+    },
+    {
+      "name": "mpv_options_cancelled",
+      "value": "本次 MPV 配置保存已取消"
+    },
+    {
+      "name": "mpv_backend_actual",
+      "value": "实际解码：%s · 视频：%s · 音频：%s"
+    },
+    {
+      "name": "mpv_backend_unknown",
+      "value": "尚未报告"
+    },
+    {
+      "name": "about_title",
+      "value": "关于映屿"
+    },
+    {
+      "name": "third_party_title",
+      "value": "第三方许可与通知"
+    },
+    {
+      "name": "third_party_hint",
+      "value": "随安装包提供的第三方许可原文与通知，包含运行和构建相关通知。无需联网即可阅读。"
+    },
+    {
+      "name": "third_party_count",
+      "value": "%d 个通知文件"
+    },
+    {
+      "name": "third_party_unavailable",
+      "value": "无法读取许可或通知，请重试。"
+    },
+    {
+      "name": "third_party_empty",
+      "value": "没有匹配的文件"
+    },
+    {
+      "name": "third_party_page",
+      "value": "第 %d / %d 页"
+    },
+    {
+      "name": "third_party_back",
+      "value": "返回文件列表"
+    },
+    {
+      "name": "previous_page",
+      "value": "上一页"
+    },
+    {
+      "name": "next_page",
+      "value": "下一页"
+    },
+    {
+      "name": "current_server_address",
+      "value": "当前服务器地址"
+    },
+    {
+      "name": "server_address_cancelled",
+      "value": "服务器地址切换已取消"
+    },
+    {
+      "name": "download_tab_count",
+      "value": "%s (%d)"
+    },
+    {
+      "name": "playback_language_default",
+      "value": "媒体默认"
+    },
+    {
+      "name": "playback_language_custom",
+      "value": "自定义语言标签"
+    },
+    {
+      "name": "playback_language_settings_saved",
+      "value": "语言偏好已保存，下次播放生效"
+    },
+    {
+      "name": "download_target_version",
+      "value": "下载版本：%s"
+    },
+    {
+      "name": "download_choose_version",
+      "value": "选择下载版本"
+    },
+    {
+      "name": "download_defaults_hint",
+      "value": "启用后自动沿用上次版本；关闭后，多版本媒体会先询问。关闭时也会保存最近选择。"
+    },
+    {
+      "name": "download_choice_save_failed",
+      "value": "下载任务已创建，但未能保存上次版本选择。"
+    },
+    {
+      "name": "download_failure_space",
+      "value": "下载失败：存储空间不足，清理空间后重试。"
+    },
+    {
+      "name": "download_failure_storage",
+      "value": "下载失败：无法访问存储或文件，请检查存储后重试。"
+    },
+    {
+      "name": "download_failure_server",
+      "value": "下载失败：服务器无法提供该视频，请检查访问权限后重试。"
+    },
+    {
+      "name": "download_failure_unknown",
+      "value": "下载失败，请检查网络和存储后重试。"
+    },
+    {
+      "name": "download_waiting",
+      "value": "等待下载"
+    },
+    {
+      "name": "download_paused",
+      "value": "下载已暂停"
+    },
+    {
+      "name": "player_system_volume",
+      "value": "系统媒体音量"
+    },
+    {
+      "name": "player_system_volume_hint",
+      "value": "调整设备的媒体音量，退出播放器后保留。"
+    },
+    {
+      "name": "season_number",
+      "value": "第 %d 季"
+    },
+    {
+      "name": "download_status_refresh_failed",
+      "value": "无法刷新下载状态，已保留最近的任务状态。"
     }
   ]
 }

@@ -8,17 +8,18 @@ const { spawnSync } = require('node:child_process');
 const crypto = require('node:crypto');
 const root = path.resolve(__dirname, '..');
 const sourceRoot = path.join(root, 'entry/src/main/ets');
-const ts = require(path.join(process.env.DEVECO_CONTENTS || '/Applications/DevEco-Studio.app/Contents', 'tools/hvigor/hvigor/node_modules/typescript'));
+const ts = require(path.join(require('./deveco-runtime.cjs').contents, 'tools/hvigor/hvigor/node_modules/typescript'));
 const cache = new Map(), queue = [], requests = [];
 let destroyed = 0;
 const platform = new Map([
-  ['@ohos.util', { generateRandomUUID: () => 'probe-device' }],
+  ['@ohos.util', { generateRandomUUID: () => 'probe-device', TextDecoder: { create: (encoding, options) => ({ decodeToString: data => new TextDecoder(encoding, options).decode(data) }) } }],
   ['@ohos.resourceManager', {}],
-  ['@ohos.net.http', { RequestMethod: { GET: 'GET', POST: 'POST', DELETE: 'DELETE' }, HttpDataType: { STRING: 'STRING' }, createHttp() {
+  ['@ohos.net.http', { RequestMethod: { GET: 'GET', POST: 'POST', DELETE: 'DELETE' }, HttpDataType: { STRING: 'STRING', ARRAY_BUFFER: 'ARRAY_BUFFER' }, createHttp() {
     return { async request(url, options) {
       requests.push({ url, options });
       assert.ok(queue.length, 'An explicit HTTP fixture is required');
-      const result = queue.shift(); if (result instanceof Error) throw result; return result;
+      const result = queue.shift(); if (result instanceof Error) throw result;
+      return options.expectDataType === 'ARRAY_BUFFER' && typeof result.result === 'string' ? { ...result, result: new TextEncoder().encode(result.result).buffer } : result;
     }, destroy() { destroyed++; } };
   } }]
 ]);
@@ -117,7 +118,7 @@ test('items translate legacy facade filters using generated parameter names/type
   assert.equal(param('userId'), 'account-a'); assert.equal(param('searchTerm'), '电影 & /?#');
   assert.equal(param('recursive'), 'false'); assert.equal(param('startIndex'), '0'); assert.equal(param('limit'), '60');
   assert.deepEqual(url().searchParams.getAll('includeItemTypes'), ['Movie', 'Series', 'Episode']);
-  assert.deepEqual(url().searchParams.getAll('fields'), ['Overview', 'People', 'Genres', 'MediaSources']);
+  assert.deepEqual(url().searchParams.getAll('fields'), ['Overview', 'People', 'Genres', 'MediaSources', 'SortName', 'DateCreated']);
   assert.deepEqual(url().searchParams.getAll('personIds'), ['person-a', 'person-b']);
   assert.equal(param('filters'), 'IsFavorite'); assert.equal(param('parentId'), 'library');
 });
@@ -210,7 +211,7 @@ test('subtitle text stays text, retains zero and sends header authorization', as
   const srt = '1\n00:00:01,000 --> 00:00:02,000\n字幕\n'; queue.push(response(srt));
   assert.equal(await new JellyfinClient(session(), '10.10.0').subtitle('movie', 'source/ &', 20), srt);
   route('GetSubtitle', '/Videos/movie/source%2F%20%26/Subtitles/20/Stream.srt');
-  assert.equal(param('startPositionTicks'), '0'); assert.equal(last().options.header.Accept, 'text/plain');
+  assert.equal(param('startPositionTicks'), '0'); assert.equal(last().options.header.Accept, 'text/plain'); assert.equal(last().options.expectDataType, 'ARRAY_BUFFER');
 });
 for (const [operation, event, expected] of [
   ['ReportPlaybackStart', '', '/Sessions/Playing'],
@@ -244,7 +245,7 @@ test('native transport retains timeouts and releases each connection on all fail
   for (const [fixture, error] of [[response('', 401), /login_expired/], [response('', 403), /permission_denied/], [response('', 500), /http_failed/],
     [response('<html>proxy</html>'), /html_response/], [response('{broken'), /api_response_invalid/], [new Error('timeout'), /timeout/]]) {
     const before = destroyed; queue.push(fixture); await assert.rejects(client.libraries(), error); assert.equal(destroyed, before + 1);
-    assert.equal(last().options.connectTimeout, 15000); assert.equal(last().options.readTimeout, 30000);
+    assert.equal(last().options.connectTimeout, 6000); assert.equal(last().options.readTimeout, 10000);
   }
 });
 test('native transport rejects unexpected binary data on a JSON operation', async () => {
@@ -312,10 +313,28 @@ test('Quick Connect and saved-account validation use all new generated operation
   queue.push(response({ Authenticated: true })); await api.getQuickConnectState({ secret: 'fixture secret&' }); route('GetQuickConnectState', '/QuickConnect/Connect'); assert.equal(param('secret'), 'fixture secret&');
   queue.push(response({ User: { Id: 'account-a' }, AccessToken: 'fixture-token' })); await api.authenticateWithQuickConnect({ body: { Secret: 'fixture-secret' } }); route('AuthenticateWithQuickConnect', '/Users/AuthenticateWithQuickConnect', 'POST'); assert.deepEqual(JSON.parse(last().options.extraData), { Secret: 'fixture-secret' });
   queue.push(response({ Id: 'account-a' })); await api.getCurrentUser(); route('GetCurrentUser', '/Users/Me');
+  queue.push(response([{ Id: 'public-user', Name: 'Public' }])); assert.equal((await api.getPublicUsers())[0].Name, 'Public'); covered.add('GetPublicUsers'); assert.equal(url().pathname, '/jellyfin/Users/Public'); assert.equal(last().options.method, 'GET');
+  assert.ok(!last().options.header.Authorization.includes('Token='));
 });
 test('10.8 Quick Connect initiation uses pinned GET method and operation aliases', async () => {
   const api = new JellyfinApi(new NativeHttpTransport(session())); api.setServerVersion('10.8.13'); queue.push(response({ Code: '123456' })); await api.initiateQuickConnect(); assert.equal(last().options.method, 'GET'); assert.equal(url().pathname, '/jellyfin/QuickConnect/Initiate');
 });
+for (const version of ['10.8.13', '10.10.0']) {
+  test(version + ' reads the current device options with its stable query identity', async () => {
+    const client = new JellyfinClient(session(), version);
+    queue.push(response({ Id: 4, DeviceId: 'fixture-device', CustomName: 'Cinema' }));
+    assert.equal(await client.deviceName(() => true), 'Cinema'); route('GetDeviceOptions', '/Devices/Options');
+    assert.equal(param('id'), 'fixture-device'); assert.equal(client.session.deviceId, 'fixture-device');
+  });
+  test(version + ' updates only JSON customName and keeps Authorization device identity', async () => {
+    const client = new JellyfinClient(session(), version);
+    queue.push(response('', 204)); await client.updateDeviceName(' Cinema "One" \\ Room ', () => true);
+    route('UpdateDeviceOptions', '/Devices/Options', 'POST'); assert.equal(param('id'), 'fixture-device');
+    assert.deepEqual(JSON.parse(last().options.extraData), { CustomName: 'Cinema "One" \\ Room' });
+    assert.ok(last().options.header.Authorization.includes('Device="HarmonyOS Phone"'));
+    assert.ok(last().options.header.Authorization.includes('DeviceId="fixture-device"')); assert.equal(client.session.deviceId, 'fixture-device');
+  });
+}
 test('selected operation routes/methods and schema hash match the vendored official specification', () => {
   assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(root, 'openapi', config.schema))).digest('hex'), config.schemaSha256);
   assert.equal(spec.info.version, '10.10.0');

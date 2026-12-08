@@ -1,31 +1,66 @@
+import { JellyfinTime } from '../utils/JellyfinTime';
+import { chooseDownloadSource } from '../utils/DownloadSource';
+import { TrickplayRepository } from './TrickplayRepository';
+import { NextUpRequests } from '../utils/FeedRequests';
+import { BrowseRequestLimits } from '../utils/Browse';
+import { TrickplayNetwork } from './TrickplayNetwork';
+import { BIF_LIMIT, BifTicket } from '../utils/Bif';
+import { IntroRepository } from './IntroRepository';
+import util from '@ohos.util';
+import { DownloadMetadataLimits, downloadKey, downloadStem, sameDownload } from '../utils/DownloadIdentity';
 import background from '@ohos.resourceschedule.backgroundTaskManager';
 import { BackgroundLease } from './BackgroundLease';
 import common from '@ohos.app.ability.common';
 import request from '@ohos.request';
 import fs from '@ohos.file.fs';
 import fileUri from '@ohos.file.fileuri';
-import { Session, DownloadRecord, ItemsResult, LibraryMembership, LibrarySnapshot, MediaItem, MediaSource, PlaybackRoute, QueryParam } from '../model/Models';
-import { rankActors, safeItemId, uniqueItems } from '../utils/Protocol';
+import { Session, DownloadRecord, DownloadSubtitle, ItemsResult, LibraryMembership, LibrarySnapshot, MediaItem, MediaSource, PlaybackRoute, QueryParam } from '../model/Models';
+import { rankActors, uniqueItems } from '../utils/Protocol';
 import { JellyfinClient } from './JellyfinClient';
 import { AppLock } from './AppLock';
+import { PosterCache } from './PosterCache';
+import { NetworkPreferences } from './NetworkPreferences';
+import { NetworkPolicy } from '../utils/NetworkOptions';
 import { PersistentDownload } from './PersistentDownload';
+import { DownloadFailureAdapter } from './DownloadFailureAdapter';
+import { DownloadActivityAdapter } from './DownloadActivityAdapter';
+import { DownloadActivity } from '../utils/DownloadActivity';
+import { DownloadObservations } from './DownloadObservations';
+import { OfflineSubtitles } from './OfflineSubtitles';
+import { DownloadSpace } from './DownloadSpace';
+import { DownloadedMedia } from './DownloadedMedia';
+import { loadDownloadParents } from './DownloadParents';
+import { DownloadNetworkGuard } from './DownloadNetworkGuard';
+import { DownloadNetwork, downloadNetwork } from '../utils/Downloads';
 import { SessionStore } from './SessionStore';
 import { LocalStore } from './LocalStore';
+import { SyncRetryPolicy, SyncCatalogPolicy } from '../utils/SyncPolicy';
 import { initializeStrings, text } from '../utils/Strings';
 import { validMediaItem } from '../utils/Cache';
-import { followingEpisode } from '../utils/Playback';
+import { followingEpisode, precedingEpisode } from '../utils/Playback';
 import { firstEpisode } from '../utils/DetailPresentation';
+import { offlineEpisodes } from '../utils/OfflineEpisodes';
 
 import { PlaybackPreferenceStore } from './PlaybackPreferenceStore';
+import { EnginePreferences } from './EnginePreferences';
+import { offlineStopState } from '../utils/OfflinePlayback';
 import { ServerProfile, sessionKey, addresses } from '../utils/Accounts';
 import { ExperienceStore } from './ExperienceStore';
+import { PendingSync, SyncOwner } from './PendingSync';
 import { ExperienceState, PendingEdit, PendingPosition, applyPending, connectionFailure, uniqueWorks } from '../utils/Experience';
 
 interface PreparedAccount { local: LocalStore; snapshot: LibrarySnapshot; records: DownloadRecord[]; experience: ExperienceStore }
+export interface DownloadOutcome { preferenceSaved: boolean }
 export class AppService {
+  // Applies to queue pumping only; direct single downloads retain their own admission path.
+  private static readonly maxQueuedActiveDownloads: number = 4;
+  static posters: PosterCache | undefined;
+  static trickplays: TrickplayRepository | undefined;
+  static intros: IntroRepository | undefined;
   private static accountBusy: boolean = false;
   private static accountListener: (() => void) | undefined = undefined;
   private static notifyAccount(): void {
+    AppService.refreshDownloadedMedia();
     const listener = AppService.accountListener;
     try { listener?.(); } catch (e) { if (AppService.accountListener === listener) { AppService.accountListener = undefined; } }
   }
@@ -34,7 +69,7 @@ export class AppService {
   static closePlayback: (() => Promise<void>) | undefined = undefined;
   private static async accountOperation(operation: () => Promise<void>): Promise<void> {
     if (AppService.accountBusy) { throw new Error('account_switching'); }
-    if (AppService.syncing || AppService.tasks.size || AppService.mutations.size || AppService.downloads.some((r: DownloadRecord) => ['downloading', 'queued'].includes(r.state))) { throw new Error('tasks_active'); }
+    if (PendingSync.busy || AppService.syncing || AppService.tasks.size || AppService.mutations.size || AppService.downloads.some((r: DownloadRecord) => ['downloading', 'queued'].includes(r.state))) { throw new Error('tasks_active'); }
     if (!AppLock.permit()) { throw new Error('lock_pin_wrong'); }
     AppService.accountBusy = true; try { await operation(); } finally { AppService.accountBusy = false; }
   }
@@ -45,6 +80,22 @@ export class AppService {
   private static mutations: Map<string, Promise<void>> = new Map();
   private static latestEdits: Map<string, number> = new Map();
   private static polling: boolean = false;
+  private static downloadRefreshClient: JellyfinClient | undefined = undefined;
+  private static downloadRefreshLocal: LocalStore | undefined = undefined;
+  private static downloadRefreshUnavailable: boolean = false;
+  static get downloadRefreshFailed(): boolean {
+    return AppService.client !== undefined && AppService.client === AppService.downloadRefreshClient &&
+      AppService.local === AppService.downloadRefreshLocal && AppService.downloadRefreshUnavailable;
+  }
+  static get downloadRefreshBusy(): boolean {
+    return AppService.polling && AppService.client !== undefined && AppService.client === AppService.downloadRefreshClient &&
+      AppService.local === AppService.downloadRefreshLocal;
+  }
+  private static notifyDownloadRefresh(): void {
+    const listener = AppService.downloadListener;
+    try { listener?.(); }
+    catch (_) { if (AppService.downloadListener === listener) { AppService.downloadListener = undefined; } }
+  }
   private static pumping: boolean = false;
   static playbackPreferences: PlaybackPreferenceStore = new PlaybackPreferenceStore();
   static client: JellyfinClient | undefined = undefined;
@@ -56,7 +107,18 @@ export class AppService {
   static cacheRecovered: boolean = false;
   private static downloadListener: (() => void) | undefined = undefined;
 
-  static subscribeDownloads(listener: () => void): void { AppService.downloadListener = listener; }
+  static refreshDownloadedMedia(force: boolean = true): void {
+    const client = AppService.client; const local = AppService.local;
+    DownloadedMedia.refresh(client && local ? sessionKey(client.session) : '', local?.directory ?? '', AppService.downloads, force);
+  }
+  private static notifyDownloads(): void {
+    AppService.refreshDownloadedMedia(false);
+    AppService.downloadListener?.();
+  }
+  static subscribeDownloads(listener: () => void): void {
+    AppService.downloadListener = listener;
+    AppService.refreshDownloadedMedia();
+  }
   static unsubscribeDownloads(listener: () => void): void {
     if (AppService.downloadListener === listener) { AppService.downloadListener = undefined; }
   }
@@ -64,17 +126,25 @@ export class AppService {
   private static tasks: Map<string, request.DownloadTask> = new Map();
 
   static async initialize(context: common.UIAbilityContext): Promise<void> {
-    AppService.context = context; initializeStrings(context.resourceManager);
+    AppService.context = context; AppService.trickplays = AppService.trickplays ?? new TrickplayRepository(); AppService.intros = AppService.intros ?? new IntroRepository(); initializeStrings(context.resourceManager);
     if (AppService.initialized) { return; }
+    if (!AppService.posters) { AppService.posters = new PosterCache(context); }
+    await AppService.posters.initialize();
+    try { await NetworkPreferences.load(context); } catch (e) { /* Bounded defaults remain available; settings show the error. */ }
     try { await AppService.playbackPreferences.load(context); } catch (e) { /* Settings errors do not prevent login/browsing. */ }
-    await AppLock.initialize();
+    try { await EnginePreferences.load(context); } catch (e) { /* Browsing remains available; playback/settings expose the saved-engine error. */ }
+    await AppLock.ensureInitialized();
+    PendingSync.configure(context, (): SyncOwner | undefined => AppService.client && AppService.local && AppService.experience ?
+      { client: AppService.client, local: AppService.local, store: AppService.experience } : undefined);
     const session = await SessionStore.load();
     if (session) { AppService.useClient(new JellyfinClient(session)); await AppService.restoreDownloads(); await AppService.pumpDownloads(); }
     AppService.initialized = true;
+    PendingSync.wake();
   }
 
   private static prepareClient(client: JellyfinClient): PreparedAccount {
     const local = new LocalStore(AppService.context, client.session);
+    const experience = new ExperienceStore(local); experience.settleLocalEdits();
     const snapshot = local.snapshot();
     const records = local.downloads();
     // Basic download migration does not claim process-death resume. Retain completed media only as playable.
@@ -83,7 +153,6 @@ export class AppService {
       if (record.state === 'complete' && !fs.accessSync(record.path)) { record.state = 'missing'; }
     });
     local.saveDownloads(records);
-    const experience = new ExperienceStore(local);
     const edits = experience.snapshot().pending;
     const extra = [...edits.map((p: PendingEdit) => p.item), ...experience.snapshot().positions.map((p: PendingPosition) => p.item)].filter((i: MediaItem | undefined) => !!i && validMediaItem(i) && !snapshot.items.some((v: MediaItem) => v.Id === i.Id)) as MediaItem[];
     snapshot.items = applyPending(uniqueWorks([...snapshot.items, ...extra]), edits);
@@ -94,14 +163,31 @@ export class AppService {
 
   private static useClient(client: JellyfinClient, prepared?: PreparedAccount): void {
     const data = prepared ?? AppService.prepareClient(client);
+    if (AppService.experience) { AppService.experience.changed = undefined; AppService.experience.acknowledged = undefined; }
     AppService.local = data.local; AppService.snapshot = data.snapshot; AppService.downloads = data.records; AppService.experience = data.experience;
     AppService.client = client; AppService.cacheRecovered = data.local.recovered;
-    client.onEndpointChange((address: string) => { if (AppService.client === client) { SessionStore.rememberAddress(client.session.serverId, address).catch(() => {}); } });
+    AppService.posters?.cancelAll();
+    data.experience.changed = () => PendingSync.wake();
+    data.experience.acknowledged = (pending: PendingEdit[], positions: PendingPosition[]) => {
+      if (AppService.experience !== data.experience) { return; }
+      const id = pending[0]?.id ?? positions[0]?.id;
+      const item = data.local.snapshot().items.find((value: MediaItem) => value.Id === id);
+      if (item && !AppService.snapshot.items.some((value: MediaItem) => value.Id === id)) { AppService.snapshot.items.push(item); }
+      AppService.snapshot.items = applyPending(AppService.snapshot.items, pending, positions);
+      AppService.snapshot.actors = rankActors(AppService.snapshot.items);
+      AppService.downloads.forEach((record: DownloadRecord) => { record.item = applyPending([record.item], pending, positions)[0]; });
+      AppService.notifyDownloads();
+    };
+    client.onEndpointChange((address: string) => { if (AppService.client === client && !AppService.accountBusy) { SessionStore.rememberAddress(client.session.serverId, address).catch(() => {}); } });
     AppService.notifyAccount();
+    PendingSync.wake();
   }
   private static clearClient(): void {
+    if (AppService.experience) { AppService.experience.changed = undefined; AppService.experience.acknowledged = undefined; }
     AppService.client = undefined; AppService.local = undefined; AppService.experience = undefined; AppService.snapshot = new LibrarySnapshot();
+    AppService.posters?.cancelAll();
     AppService.downloads = []; AppService.cacheRecovered = false; AppService.notifyAccount();
+    PendingSync.wake();
   }
   private static async acceptClient(client: JellyfinClient, allowed: () => boolean = () => true): Promise<void> {
     if (!allowed() || !AppLock.permit()) { throw new Error('login_cancelled'); }
@@ -111,10 +197,11 @@ export class AppService {
     if (!allowed() || !AppLock.permit()) { throw new Error('login_cancelled'); }
     await SessionStore.save(client.session); AppService.useClient(client, data);
   }
-  static async login(server: string, name: string, password: string, allowed: () => boolean = () => true): Promise<void> {
+  static async login(server: string, name: string, password: string, allowed: () => boolean = () => true, expectedServerId: string = ''): Promise<void> {
     await AppService.accountOperation(async () => {
       const target = (await SessionStore.servers()).find((s: ServerProfile) => s.addresses.includes(server.trim().replace(/\/+$/, '')));
-      await AppService.acceptClient(await JellyfinClient.login(server, name, password, target?.id ?? '', target?.addresses ?? []), allowed);
+      if (expectedServerId && target && expectedServerId !== target.id) { throw new Error('server_identity_mismatch'); }
+      await AppService.acceptClient(await JellyfinClient.login(server, name, password, expectedServerId || target?.id || '', target?.addresses ?? [], allowed), allowed);
     });
     await AppService.restoreDownloads(); await AppService.pumpDownloads();
   }
@@ -124,7 +211,7 @@ export class AppService {
   static async switchAccount(key: string): Promise<void> {
     await AppService.accountOperation(async () => {
       const session = await SessionStore.get(key); const client = new JellyfinClient(session); const data = AppService.prepareClient(client);
-      if (!data.experience.snapshot().offline) { try { await client.validateAccount(); } catch (e) { if (!connectionFailure(e as Error)) { throw e as Error; } } }
+      if (!data.experience.snapshot().offline) { try { await client.validateAccount(); } catch (e) { if (!NetworkPolicy.cacheAllowed() || !connectionFailure(e as Error)) { throw e as Error; } } }
       await AppService.closePlayback?.(); await SessionStore.save(client.session); AppService.useClient(client, data);
     });
     await AppService.restoreDownloads(); await AppService.pumpDownloads();
@@ -152,10 +239,66 @@ export class AppService {
       else if (client?.session.serverId === id) { client.session.addresses = list; client.session.serverName = name; }
     });
   }
+  static async switchServerAddress(serverId: string, address: string, allowed: () => boolean = () => true): Promise<JellyfinClient> {
+    const client = AppService.requireClient();
+    let selected = client;
+    await AppService.accountOperation(async () => {
+      const current = (): boolean => AppService.client === client && AppLock.permit() && allowed();
+      const check = (): void => { if (!current()) { throw new Error('server_address_cancelled'); } };
+      check();
+      if (client.session.serverId !== serverId) { throw new Error('account_not_found'); }
+      const target = addresses([address])[0];
+      const profile = (await SessionStore.servers()).find((value: ServerProfile) => value.id === serverId); check();
+      if (!profile || !profile.addresses.includes(target)) { throw new Error('invalid_server'); }
+      if (target === client.session.server && profile.preferred === target) { return; }
+      const info = await JellyfinClient.inspectServer(target); check();
+      if (info.Id !== serverId) { throw new Error('server_identity_mismatch'); }
+      const session = JSON.parse(JSON.stringify(client.session)) as Session;
+      session.server = target; session.addresses = [target]; session.serverName = profile.name;
+      // Explicit selection verifies only this address, never an automatic fallback.
+      const replacement = new JellyfinClient(session, info.Version ?? '');
+      await replacement.validateAccount(); check();
+      await AppService.closePlayback?.(); check();
+      if (!AppService.local || !AppService.experience) { throw new Error('login_required'); }
+      await SessionStore.selectAddress(serverId, target, sessionKey(client.session), current);
+      if (!current()) {
+        await SessionStore.rememberAddress(serverId, profile.preferred);
+        throw new Error('server_address_cancelled');
+      }
+      session.addresses = [...profile.addresses];
+      AppService.useClient(replacement, { local: AppService.local, experience: AppService.experience,
+        snapshot: AppService.snapshot, records: AppService.downloads });
+      selected = replacement;
+    });
+    return selected;
+  }
   static requireClient(): JellyfinClient {
     if (AppService.accountBusy) { throw new Error('account_switching'); }
     if (!AppService.client) { throw new Error('login_required'); }
     return AppService.client;
+  }
+
+  static async loadAutoNext(offline: boolean = false): Promise<boolean> {
+    const client = AppService.requireClient(); const store = AppService.experience;
+    const state = store?.snapshot();
+    if (state?.autoNextMode === 'on' || state?.autoNextMode === 'off') { return state.autoNextMode === 'on'; }
+    if (offline || state?.offline) { return state?.serverAutoNext ?? true; }
+    try {
+      const enabled = await client.autoNextEnabled();
+      if (client !== AppService.client || store !== AppService.experience) { throw new Error('login_required'); }
+      store?.update((next: ExperienceState) => { next.serverAutoNext = enabled; });
+      const latest = store?.snapshot();
+      return latest?.autoNextMode === 'on' ? true : latest?.autoNextMode === 'off' ? false : enabled;
+    } catch (e) {
+      if (client !== AppService.client || store !== AppService.experience || !NetworkPolicy.cacheAllowed() || !connectionFailure(e as Error)) { throw e as Error; }
+      return store?.snapshot().serverAutoNext ?? true;
+    }
+  }
+
+  static saveAutoNext(mode: string): void {
+    AppService.requireClient();
+    if (!['server', 'on', 'off'].includes(mode) || !AppService.experience) { throw new Error('auto_next_save_failed'); }
+    AppService.experience.update((next: ExperienceState) => { next.autoNextMode = mode; });
   }
 
   static async sync(progress: (message: string) => void): Promise<void> {
@@ -171,7 +314,7 @@ export class AppService {
       const views = await client.libraries();
       if (revision !== AppService.syncRevision || client !== AppService.client) { throw new Error('sync_cancelled'); }
       if (!Array.isArray(views) || !views.every(validMediaItem)) { throw new Error('sync_incomplete'); }
-      const libraries = uniqueItems(views.filter((view: MediaItem) => !view.CollectionType || ['movies', 'tvshows'].includes(view.CollectionType)));
+      const libraries = uniqueItems(views.filter((view: MediaItem) => SyncCatalogPolicy.supportsLibrary(view.CollectionType)));
       const items: MediaItem[] = [];
       const memberships: LibraryMembership[] = [];
       for (const library of libraries) {
@@ -179,7 +322,7 @@ export class AppService {
           (current: number, total: number) => {
             if (revision !== AppService.syncRevision || client !== AppService.client) { throw new Error('sync_cancelled'); }
             progress(text('sync_library_progress', library.Name, current, total));
-          });
+          }, library.CollectionType);
         items.push(...members);
         memberships.push({ libraryId: library.Id, itemIds: members.map((item: MediaItem) => item.Id) });
       }
@@ -193,20 +336,22 @@ export class AppService {
   }
   static cancelSync(): void { ++AppService.syncRevision; }
 
-  private static async syncItems(client: JellyfinClient, scope: QueryParam[], progress: (current: number, total: number) => void): Promise<MediaItem[]> {
+  private static async syncItems(client: JellyfinClient, scope: QueryParam[], progress: (current: number, total: number) => void, collectionType?: string): Promise<MediaItem[]> {
     const items: MediaItem[] = [];
     const ids = new Set<string>();
     let total = -1;
     while (true) {
       const page = await client.items([{ key: 'IncludeItemTypes', value: 'Movie,Series,Season,Episode' },
         { key: 'SortBy', value: 'SortName' }, { key: 'SortOrder', value: 'Ascending' }, ...scope,
-        { key: 'StartIndex', value: items.length.toString() }, { key: 'Limit', value: '200' }]);
+        { key: 'StartIndex', value: items.length.toString() }, { key: 'Limit', value: String(SyncCatalogPolicy.pageItems) }]);
       if (!page || !Array.isArray(page.Items) || !Number.isSafeInteger(page.TotalRecordCount) || page.TotalRecordCount < 0 ||
         (total >= 0 && total !== page.TotalRecordCount)) { throw new Error('sync_incomplete'); }
       total = page.TotalRecordCount;
+      if (page.Items.length > SyncCatalogPolicy.pageItems) { throw new Error('sync_incomplete'); }
       if ((page.Items.length === 0 && items.length < total) || items.length + page.Items.length > total) { throw new Error('sync_incomplete'); }
       for (const item of page.Items) {
         if (!validMediaItem(item) || ids.has(item.Id)) { throw new Error('sync_incomplete'); }
+        if (!SyncCatalogPolicy.acceptsItem(item, collectionType)) { throw new Error('sync_incomplete'); }
         ids.add(item.Id); items.push(item);
       }
       progress(items.length, total);
@@ -217,12 +362,12 @@ export class AppService {
   }
 
   static async playback(item: MediaItem, sourceId: string = '', offlineOnly: boolean = false): Promise<PlaybackRoute> {
+    if (item.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
     offlineOnly = offlineOnly || (AppService.experience?.snapshot().offline ?? false);
     const route = new PlaybackRoute(); route.item = item;
-    const record = AppService.downloads.find((record: DownloadRecord) => record.id === item.Id && record.state === 'complete');
-    if (!sourceId && record && fs.accessSync(record.path)) {
-      route.url = fileUri.getUriFromPath(record.path); route.filePath = record.path; route.offline = true; return route;
-    }
+    const record = AppService.downloads.find((record: DownloadRecord) => record.id === item.Id && record.state === 'complete' &&
+      (!sourceId || record.mediaSourceId === sourceId) && fs.accessSync(record.path));
+    if (record) { const local = AppService.downloadPlayback(record); local.item = item; return local; }
     if (offlineOnly) { throw new Error('next_not_downloaded'); }
     const client = AppService.requireClient();
     const info = await client.playbackInfo(item.Id);
@@ -233,6 +378,16 @@ export class AppService {
     route.mediaSourceId = source.Id; route.playSessionId = info.PlaySessionId ?? '';
     route.url = client.stream(item.Id, source.Id);
     return route;
+  }
+
+  static downloadPlayback(record: DownloadRecord): PlaybackRoute {
+    AppService.requireClient();
+    if (!AppService.downloads.includes(record)) { throw new Error('login_required'); }
+    if (record.item.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
+    if (record.state !== 'complete' || !fs.accessSync(record.path)) { throw new Error('next_not_downloaded'); }
+    const route = new PlaybackRoute(); route.item = record.item;
+    route.url = fileUri.getUriFromPath(record.path); route.filePath = record.path; route.offline = true;
+    route.mediaSourceId = record.mediaSourceId ?? ''; route.subtitles = record.subtitles ?? []; return route;
   }
 
   static async seriesEpisodes(seriesId: string): Promise<MediaItem[]> {
@@ -254,22 +409,25 @@ export class AppService {
     return episodes;
   }
 
-  static async detailPlayback(item: MediaItem, sourceId: string = '', offline: boolean = false, restart: boolean = false): Promise<PlaybackRoute> {
+  static async detailPlayback(item: MediaItem, sourceId: string = '', offline: boolean = false, restart: boolean = false, downloadPath: string = ''): Promise<PlaybackRoute> {
     const client = AppService.client;
     if (item.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
     let target = item;
     if (item.Type === 'Series' || item.Type === 'Season') {
       const seriesId = item.Type === 'Series' ? item.Id : item.SeriesId ?? '';
       if (!seriesId) { throw new Error('episode_order_unknown'); }
-      const next = !offline && item.Type === 'Series' ? await AppService.requireClient().nextUp(seriesId) : [];
+      const next = !offline && item.Type === 'Series' ? await AppService.requireClient().nextUp(seriesId, NextUpRequests.limit(seriesId)) : [];
       if (client !== AppService.client) { throw new Error('login_required'); }
       if (next.length && (next[0].Type !== 'Episode' || next[0].SeriesId !== seriesId)) { throw new Error('episode_queue_failed'); }
-      target = next[0] ?? firstEpisode(offline ? AppService.snapshot.items : await AppService.seriesEpisodes(seriesId), seriesId, item.Type === 'Season' ? item.Id : '')!;
+      target = next[0] ?? firstEpisode(offline ? offlineEpisodes(AppService.snapshot.items, AppService.downloads) : await AppService.seriesEpisodes(seriesId), seriesId, item.Type === 'Season' ? item.Id : '')!;
       if (!target) { throw new Error('no_playable_episode'); }
     }
     if (client !== AppService.client) { throw new Error('login_required'); }
     if (target.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
-    const result = await AppService.playback(target, sourceId, offline);
+    const chosen = downloadPath ? AppService.downloads.find((record: DownloadRecord) => record.path === downloadPath && record.id === target.Id) : undefined;
+    if (downloadPath && !chosen) { throw new Error('next_not_downloaded'); }
+    const result = chosen ? AppService.downloadPlayback(chosen) : await AppService.playback(target, sourceId, offline);
+    if (chosen) { result.item = target; }
     if (client !== AppService.client) { throw new Error('login_required'); }
     if (restart) {
       const current = JSON.parse(JSON.stringify(result.item)) as MediaItem;
@@ -279,71 +437,188 @@ export class AppService {
     return result;
   }
 
-  static async nextPlayback(route: PlaybackRoute): Promise<PlaybackRoute | undefined> {
+  static async nextPlayback(route: PlaybackRoute): Promise<PlaybackRoute | undefined> { return AppService.adjacentPlayback(route, false); }
+  static async previousPlayback(route: PlaybackRoute): Promise<PlaybackRoute | undefined> { return AppService.adjacentPlayback(route, true); }
+  private static async adjacentPlayback(route: PlaybackRoute, previous: boolean): Promise<PlaybackRoute | undefined> {
     const item = route.item;
     if (item.Type !== 'Episode' || !item.SeriesId) { return undefined; }
     const client = AppService.client;
-    const episodes = route.offline ? AppService.snapshot.items : await AppService.seriesEpisodes(item.SeriesId);
-    const next = followingEpisode(item, episodes);
+    const episodes = route.offline ? offlineEpisodes(AppService.snapshot.items, AppService.downloads) : await AppService.seriesEpisodes(item.SeriesId);
+    if (client !== AppService.client) { throw new Error('login_required'); }
+    const next = previous ? precedingEpisode(item, episodes) : followingEpisode(item, episodes);
     if (!next) { return undefined; }
-    const result = await AppService.playback(next, '', route.offline);
-    if (!route.offline && client !== AppService.client) { throw new Error('login_required'); }
+    if (next.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
+    const current = AppService.downloads.find((record: DownloadRecord) => record.path === route.filePath);
+    const matching = route.offline && current?.sourceName ? AppService.downloads.find((record: DownloadRecord) => record.id === next.Id && record.state === 'complete' && record.sourceName === current.sourceName && fs.accessSync(record.path)) : undefined;
+    const result = matching ? AppService.downloadPlayback(matching) : await AppService.playback(next, '', route.offline);
+    if (matching) { result.item = next; }
+    if (client !== AppService.client) { throw new Error('login_required'); }
     return result;
   }
 
-  static async download(item: MediaItem, sourceId: string = ''): Promise<void> {
+  static trickplay(id: string, offline: boolean, allowed: () => boolean): BifTicket | undefined {
+    const client = AppService.client; const local = AppService.local;
+    if (!client) { return undefined; }
+    const owned = (): boolean => client === AppService.client && local === AppService.local && allowed();
+    return AppService.trickplays?.load(client, local, id, offline, owned, (work: () => Promise<void>) => AppService.mutation('download-admission', async () => {
+      if (!local || !owned()) { return; }
+      await DownloadSpace.checkOptional(local.directory, BIF_LIMIT, AppService.downloads);
+      if (owned()) { await work(); }
+    }));
+  }
+
+  static async download(item: MediaItem, sourceId: string = '', network?: DownloadNetwork): Promise<DownloadOutcome> {
+    return AppService.downloadItem(item, sourceId, network);
+  }
+  private static async downloadItem(item: MediaItem, sourceId: string, network?: DownloadNetwork, queued?: DownloadRecord): Promise<DownloadOutcome> {
+    const client = AppService.requireClient(); const local = AppService.local!; let record: DownloadRecord | undefined;
+    const experience = AppService.experience;
+    const outcome: DownloadOutcome = { preferenceSaved: false };
+    await AppService.mutation('download-admission', async () => {
+      if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
+      if (queued) {
+        // Metadata may have waited while a direct admission used the free slot.
+        // Check and consume the queued record under the same lock as task creation.
+        if (!AppService.downloads.includes(queued) || queued.state !== 'queued' ||
+          AppService.downloads.filter((value: DownloadRecord) => value.state === 'downloading').length >= AppService.maxQueuedActiveDownloads) { return; }
+        AppService.downloads = AppService.downloads.filter((value: DownloadRecord) => value !== queued);
+      }
+      record = await AppService.startDownload(item, sourceId, network);
+      if (client !== AppService.client || local !== AppService.local || experience !== AppService.experience || !AppService.downloads.includes(record)) {
+        throw new Error('login_required');
+      }
+      const source = record.item.MediaSources?.find((value: MediaSource) => value.Id === record!.mediaSourceId);
+      if (experience && source) {
+        // Remember the last successful admission even when automatic reuse is disabled.
+        // Task handlers are already registered; a preference failure cannot orphan the task.
+        try {
+          experience.update((next: ExperienceState) => { next.sourcePreference = source.Name || source.Container || ''; });
+          outcome.preferenceSaved = true;
+        } catch (_) { outcome.preferenceSaved = false; }
+      }
+      AppService.notifyDownloads();
+    });
+    if (record) {
+      const owned = (): boolean => client === AppService.client && local === AppService.local && AppService.downloads.includes(record!);
+      const intro = ['Episode', 'Movie'].includes(item.Type) ? AppService.intros?.load(client, local, item.Id, AppService.experience?.snapshot().offline ?? false, owned) : undefined;
+      const previewOwner = (): boolean => owned() && TrickplayNetwork.allowed(record!.network ?? downloadNetwork());
+      const preview = ['Episode', 'Movie'].includes(item.Type) ? AppService.trickplay(item.Id, AppService.experience?.snapshot().offline ?? false, previewOwner) : undefined;
+      await Promise.all([AppService.cacheSubtitles(record, client, local), intro?.result ?? Promise.resolve(undefined), preview?.result.then(() => {}) ?? Promise.resolve()]);
+    }
+    return outcome;
+  }
+
+  private static async startDownload(item: MediaItem, sourceId: string, network?: DownloadNetwork): Promise<DownloadRecord> {
     const client = AppService.requireClient(); const local = AppService.local!;
-    if (AppService.downloads.some((record: DownloadRecord) => record.id === item.Id)) { throw new Error('download_exists'); }
     if (item.CanDownload !== true) { throw new Error('download_not_allowed'); }
     const info = await client.playbackInfo(item.Id);
     if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
     const preference = AppService.experience?.snapshot();
     const preferred = !sourceId && preference?.rememberDownloadSource ? preference.sourcePreference : '';
-    const source = sourceId ? info.MediaSources?.find((value: MediaSource) => value.Id === sourceId) :
-      info.MediaSources?.find((value: MediaSource) => preferred && (value.Name || value.Container || '') === preferred) ?? info.MediaSources?.[0];
+    const source = chooseDownloadSource(info.MediaSources, sourceId, preferred);
     if (!source) { throw new Error('no_download_source'); }
-    const record = new DownloadRecord(); record.id = item.Id; record.item = item; record.mediaSourceId = source.Id;
+    if (AppService.downloads.some((record: DownloadRecord) => sameDownload(record, item.Id, source.Id))) { throw new Error('download_exists'); }
+    const record = new DownloadRecord(); record.id = item.Id; record.item = JSON.parse(JSON.stringify(item)) as MediaItem; record.item.MediaSources = info.MediaSources; record.mediaSourceId = source.Id;
+    record.fileId = util.generateRandomUUID().replace(/-/g, '').toLowerCase();
+    if (!/^[a-f0-9]{32}$/.test(record.fileId)) { throw new Error('download_create_failed'); }
+    record.sourceName = (source.Name || source.Container || '').slice(0, DownloadMetadataLimits.maxSourceNameCodeUnits);
+    record.network = network ?? downloadNetwork(preference?.downloadMobile, preference?.downloadRoaming);
+    record.expectedSize = Number.isSafeInteger(source.Size) && (source.Size ?? 0) > 0 ? source.Size : undefined;
     const extension = /^[a-zA-Z0-9]+$/.test(source.Container ?? '') ? source.Container : 'media';
-    record.path = `${local.directory}/${safeItemId(item.Id)}.${extension}`;
+    record.path = `${local.directory}/${downloadStem(record)}.${extension}`;
+    if (AppService.downloads.some((value: DownloadRecord) => downloadStem(value) === downloadStem(record)) || fs.accessSync(record.path)) { throw new Error('download_create_failed'); }
+    record.subtitles = OfflineSubtitles.plan(record, source, local.directory); record.subtitleState = record.subtitles.length ? 'pending' : 'ready';
+    await DownloadSpace.check(local.directory, record, AppService.downloads);
+    if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
+    const parents = await loadDownloadParents(client, record.item, () => client === AppService.client && local === AppService.local);
+    if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
+    if (parents) { record.parents = parents; }
     if (PersistentDownload.available()) {
       const owned = (): boolean => client === AppService.client && local === AppService.local && AppService.downloads.includes(record);
       AppService.downloads.push(record);
-      const save = (): void => { if (owned()) { local.saveDownloads(AppService.downloads); AppService.downloadListener?.(); if (record.state !== 'downloading') { AppService.pumpDownloads(); } } };
+      const save = (): void => { if (owned()) { local.saveDownloads(AppService.downloads); AppService.notifyDownloads(); if (record.state !== 'downloading') { AppService.pumpDownloads(); } } };
       try { await PersistentDownload.create(AppService.context, record, client.stream(item.Id, source.Id), owned, save); }
       catch (e) { AppService.downloads = AppService.downloads.filter((r: DownloadRecord) => r !== record); if (client === AppService.client) { local.saveDownloads(AppService.downloads); } throw e as Error; }
-      if (preference?.rememberDownloadSource) { AppService.experience?.update((next: ExperienceState) => { next.sourcePreference = source.Name || source.Container || ''; }); }
-      return;
+      return record;
     }
+    await DownloadNetworkGuard.legacy(record.network);
+    if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
     const task = await request.downloadFile(AppService.context, { url: client.stream(item.Id, source.Id),
-      filePath: record.path, enableMetered: false, enableRoaming: false });
-    if (client !== AppService.client || local !== AppService.local || AppService.downloads.some((value: DownloadRecord) => value.id === record.id)) {
+      filePath: record.path, enableMetered: record.network.mobile, enableRoaming: record.network.mobile && record.network.roaming });
+    if (client !== AppService.client || local !== AppService.local || AppService.downloads.some((value: DownloadRecord) => sameDownload(value, record.id, record.mediaSourceId ?? ''))) {
       if (!await task.delete()) { throw new Error('cancel_download_failed'); }
       throw new Error(client !== AppService.client ? 'login_required' : 'download_exists');
     }
     const records = [...AppService.downloads, record];
     try { local.saveDownloads(records); } catch (e) { await task.delete(); throw new Error('download_create_failed'); }
-    AppService.tasks.set(record.id, task); AppService.downloads = records;
-    if (preference?.rememberDownloadSource) {
-      AppService.experience?.update((next: ExperienceState) => { next.sourcePreference = source.Name || source.Container || ''; });
-    }
-    const owned = (): boolean => client === AppService.client && local === AppService.local && AppService.tasks.get(record.id) === task;
+    AppService.tasks.set(downloadKey(record), task); AppService.downloads = records;
+    const owned = (): boolean => client === AppService.client && local === AppService.local && AppService.downloads.includes(record) && AppService.tasks.get(downloadKey(record)) === task;
     task.on('progress', (received: number, total: number) => {
       if (!owned()) { return; }
+      DownloadObservations.invalidate(record); record.activity = undefined;
       record.progress = Number.isFinite(received) && Number.isFinite(total) && total > 0 ? Math.max(0, Math.min(1, received / total)) : 0;
       record.received = Number.isSafeInteger(received) ? Math.max(0, received) : 0; record.total = Number.isSafeInteger(total) ? Math.max(0, total) : 0;
-      AppService.downloadListener?.();
+      AppService.notifyDownloads();
     });
     task.on('complete', () => {
       if (!owned()) { return; }
-      record.state = 'complete'; record.progress = 1; AppService.tasks.delete(record.id);
-      local.saveDownloads(AppService.downloads); AppService.downloadListener?.(); AppService.pumpDownloads();
+      DownloadObservations.invalidate(record); record.activity = undefined;
+      record.state = 'complete'; record.progress = 1; AppService.tasks.delete(downloadKey(record));
+      local.saveDownloads(AppService.downloads); AppService.notifyDownloads(); AppService.pumpDownloads();
+    });
+    task.on('pause', () => {
+      if (!owned() || record.state !== 'downloading') { return; }
+      DownloadObservations.invalidate(record);
+      if (record.activity === DownloadActivity.Paused) { return; }
+      record.activity = DownloadActivity.Paused;
+      local.saveDownloads(AppService.downloads); AppService.notifyDownloads();
     });
     task.on('fail', (reason: number) => {
       if (!owned()) { return; }
-      record.state = 'failed'; record.failure = text('download_failure_reason', Number.isFinite(reason) ? reason : 0); AppService.tasks.delete(record.id);
-      local.saveDownloads(AppService.downloads); AppService.downloadListener?.(); AppService.pumpDownloads();
+      DownloadObservations.invalidate(record); record.activity = undefined;
+      record.state = 'failed'; record.failure = text('download_failure_reason', Number.isFinite(reason) ? reason : 0); AppService.tasks.delete(downloadKey(record));
+      record.failureKind = DownloadFailureAdapter.legacy(reason);
+      local.saveDownloads(AppService.downloads); AppService.notifyDownloads(); AppService.pumpDownloads();
     });
-    AppService.downloadListener?.();
+    return record;
+  }
+
+  private static async cacheSubtitles(record: DownloadRecord, client: JellyfinClient, local: LocalStore, plan?: DownloadSubtitle[]): Promise<void> {
+    const owned = (): boolean => client === AppService.client && local === AppService.local && AppService.downloads.includes(record);
+    await AppService.mutation(`subtitles:${downloadKey(record)}`, async () => {
+      await OfflineSubtitles.fetch(record, client, owned, () => {
+        if (owned()) {
+          local.saveDownloads(AppService.downloads);
+          try { AppService.notifyDownloads(); } catch (e) { /* UI notification cannot roll back an already persisted file index. */ }
+        }
+      }, AppService.context, plan);
+    });
+  }
+
+  static async retrySubtitles(record: DownloadRecord): Promise<void> {
+    const client = AppService.requireClient(); const local = AppService.local;
+    if (!local || !AppService.downloads.includes(record) || record.state !== 'complete') { throw new Error('offline_subtitle_failed'); }
+    if (AppService.experience?.snapshot().offline) { throw new Error('offline_mode_enabled'); }
+    const info = await client.playbackInfo(record.id);
+    if (client !== AppService.client || local !== AppService.local || !AppService.downloads.includes(record)) { throw new Error('login_required'); }
+    const source = info.MediaSources.find((s: MediaSource) => s.Id === record.mediaSourceId);
+    if (!source) { throw new Error('no_media_source'); }
+    const plan = OfflineSubtitles.plan(record, source, local.directory);
+    const prepared = new DownloadRecord(); prepared.path = record.path;
+    prepared.subtitles = plan.map((subtitle) => record.subtitles?.find((old) => old.index === subtitle.index && old.path === subtitle.path && old.state === 'ready') ?? subtitle);
+    let releaseReservation: (() => void) | undefined;
+    await AppService.mutation('download-admission', async () => {
+      await DownloadSpace.check(local.directory, prepared, AppService.downloads.filter((value: DownloadRecord) => value !== record), true);
+      if (client !== AppService.client || local !== AppService.local || !AppService.downloads.includes(record)) { throw new Error('login_required'); }
+      releaseReservation = DownloadSpace.reserveSubtitles(record, prepared.subtitles?.length ?? 0);
+    });
+    try {
+      const preference = AppService.experience?.snapshot();
+      const previousNetwork = record.network;
+      record.network = downloadNetwork(preference?.downloadMobile, preference?.downloadRoaming);
+      try { local.saveDownloads(AppService.downloads); } catch (e) { record.network = previousNetwork; throw e as Error; }
+      await AppService.cacheSubtitles(record, client, local, prepared.subtitles);
+    } finally { releaseReservation?.(); }
   }
 
   static async retryDownload(record: DownloadRecord): Promise<void> {
@@ -352,12 +627,23 @@ export class AppService {
     const client = AppService.requireClient();
     const latest = await client.detail(item.Id);
     if (client !== AppService.client || !AppService.downloads.includes(record)) { throw new Error('login_required'); }
+    if (source) {
+      try {
+        const info = await client.playbackInfo(item.Id);
+        if (client !== AppService.client || !AppService.downloads.includes(record)) { throw new Error('login_required'); }
+        if (!info.MediaSources?.some((value: MediaSource) => value.Id === source)) { throw new Error('no_download_source'); }
+      } catch (e) {
+        if (client === AppService.client && AppService.downloads.includes(record)) { record.state = 'failed'; record.failure = (e as Error).message; record.failureKind = undefined; record.activity = undefined; AppService.local?.saveDownloads(AppService.downloads); AppService.notifyDownloads(); }
+        throw e as Error;
+      }
+    }
     await AppService.removeDownload(record);
-    try { await AppService.download(latest, latest.MediaSources?.some((s: MediaSource) => s.Id === source) ? source : ''); }
+    try { await AppService.download(latest, source); }
     catch (e) {
       // Preserve a retryable record if task creation or a removed source fails.
-      if (client === AppService.client && !AppService.downloads.some((r: DownloadRecord) => r.id === record.id)) {
-        record.state = 'failed'; record.failure = (e as Error).message; AppService.downloads.push(record); AppService.local?.saveDownloads(AppService.downloads); AppService.downloadListener?.();
+      if (client === AppService.client && !AppService.downloads.some((r: DownloadRecord) => sameDownload(r, record.id, record.mediaSourceId ?? ''))) {
+        record.state = 'failed'; record.failure = (e as Error).message; record.failureKind = undefined; record.activity = undefined;
+        AppService.downloads.push(record); AppService.local?.saveDownloads(AppService.downloads); AppService.notifyDownloads();
       }
       throw e as Error;
     }
@@ -367,44 +653,76 @@ export class AppService {
     const client = AppService.client; const local = AppService.local;
     for (const record of AppService.downloads.filter((r: DownloadRecord) => !!r.agentId && r.state === 'downloading')) {
       const owned = (): boolean => client === AppService.client && local === AppService.local && AppService.downloads.includes(record);
-      try { await PersistentDownload.restore(AppService.context, record, owned, () => { if (owned()) { local?.saveDownloads(AppService.downloads); AppService.downloadListener?.(); } }); }
+      try { await PersistentDownload.restore(AppService.context, record, owned, () => { if (owned()) { local?.saveDownloads(AppService.downloads); AppService.notifyDownloads(); } }); }
       catch (e) { if (owned()) { record.state = 'interrupted'; local?.saveDownloads(AppService.downloads); } }
     }
   }
   static async pollDownloads(): Promise<void> {
     if (AppService.polling) { return; } AppService.polling = true;
     const client = AppService.client; const local = AppService.local;
+    const previousFailure = AppService.downloadRefreshFailed;
+    AppService.downloadRefreshClient = client; AppService.downloadRefreshLocal = local;
+    AppService.downloadRefreshUnavailable = previousFailure;
+    const unavailable: Map<DownloadRecord, number> = new Map();
     try {
+    if (previousFailure) { AppService.notifyDownloadRefresh(); }
     for (const record of AppService.downloads.filter((r: DownloadRecord) => r.state === 'downloading')) {
+      if (client !== AppService.client || local !== AppService.local) { return; }
+      if (!AppService.downloads.includes(record)) { continue; }
       if (record.agentId) {
         const owned = (): boolean => client === AppService.client && local === AppService.local && AppService.downloads.includes(record);
-        try { await PersistentDownload.poll(record, owned, () => { if (owned()) { local?.saveDownloads(AppService.downloads); AppService.downloadListener?.(); } }); } catch (e) {}
+        try {
+          await PersistentDownload.poll(record, owned,
+            () => { if (owned()) { local?.saveDownloads(AppService.downloads); AppService.notifyDownloads(); } },
+            (version: number) => { unavailable.set(record, version); });
+        } catch (_) { /* Current read failures are reported without overriding transfer events. */ }
         continue;
       }
-      const task = AppService.tasks.get(record.id); if (!task) { continue; }
+      const task = AppService.tasks.get(downloadKey(record)); if (!task) { continue; }
+      const observation = DownloadObservations.begin(record);
       try {
         const info = await task.getTaskInfo();
-        if (client !== AppService.client || local !== AppService.local || AppService.tasks.get(record.id) !== task) { return; }
+        if (client !== AppService.client || local !== AppService.local || !AppService.downloads.includes(record) || AppService.tasks.get(downloadKey(record)) !== task) { return; }
+        if (!DownloadObservations.current(record, observation)) { continue; }
+        record.activity = DownloadActivityAdapter.legacy(info.status);
         record.taskId = info.downloadId; record.received = info.downloadedBytes; record.total = info.downloadTotalBytes;
         record.progress = info.downloadTotalBytes > 0 ? Math.max(0, Math.min(1, info.downloadedBytes / info.downloadTotalBytes)) : 0;
-        if (info.status === request.SESSION_SUCCESSFUL && fs.accessSync(record.path)) { record.state = 'complete'; record.progress = 1; AppService.tasks.delete(record.id); }
-        if (info.status === request.SESSION_FAILED) { record.state = 'failed'; record.failure = text('download_failure_reason', info.failedReason); AppService.tasks.delete(record.id); }
-        local?.saveDownloads(AppService.downloads); AppService.downloadListener?.();
-      } catch (e) { /* The event stream remains authoritative when a query is unavailable. */ }
+        if (info.status === request.SESSION_SUCCESSFUL && fs.accessSync(record.path)) { record.state = 'complete'; record.progress = 1; AppService.tasks.delete(downloadKey(record)); }
+        if (info.status === request.SESSION_FAILED) { record.state = 'failed'; record.failure = text('download_failure_reason', info.failedReason); record.failureKind = DownloadFailureAdapter.legacy(info.failedReason); AppService.tasks.delete(downloadKey(record)); }
+        local?.saveDownloads(AppService.downloads); AppService.notifyDownloads();
+      } catch (_) {
+        if (client === AppService.client && local === AppService.local && AppService.downloads.includes(record) &&
+          AppService.tasks.get(downloadKey(record)) === task && DownloadObservations.current(record, observation)) { unavailable.set(record, observation); }
+      }
+      finally { DownloadObservations.end(record, observation); }
     }
-    } finally { AppService.polling = false; }
+    } finally {
+      AppService.polling = false;
+      if (client === AppService.client && local === AppService.local) {
+        const failed = AppService.downloads.some((record: DownloadRecord) => unavailable.has(record) &&
+          unavailable.get(record) === DownloadObservations.revision(record));
+        const changed = AppService.downloadRefreshUnavailable !== failed;
+        AppService.downloadRefreshUnavailable = failed;
+        if (previousFailure || changed) { AppService.notifyDownloadRefresh(); }
+      }
+    }
   }
 
   static async batchDownload(items: MediaItem[], sourceId: string = ''): Promise<string[]> {
     const client = AppService.requireClient(); const local = AppService.local!; const failed: string[] = []; const queued: DownloadRecord[] = [];
     for (const item of uniqueWorks(items)) {
       if (client !== AppService.client) { throw new Error('login_required'); }
-      if (AppService.downloads.some((r: DownloadRecord) => r.id === item.Id)) { continue; }
+      if (AppService.downloads.some((r: DownloadRecord) => r.id === item.Id && (!sourceId || r.mediaSourceId === sourceId))) { continue; }
       if (item.CanDownload !== true || !validMediaItem(item)) { failed.push(item.Id); continue; }
       const record = new DownloadRecord(); record.id = item.Id; record.item = item; record.state = 'queued'; record.mediaSourceId = sourceId;
-      record.path = `${local.directory}/${safeItemId(item.Id)}.media`; queued.push(record);
+      const preference = AppService.experience?.snapshot(); record.network = downloadNetwork(preference?.downloadMobile, preference?.downloadRoaming);
+      record.fileId = util.generateRandomUUID().replace(/-/g, '').toLowerCase();
+      if (!/^[a-f0-9]{32}$/.test(record.fileId)) { throw new Error('download_create_failed'); }
+      record.path = `${local.directory}/${downloadStem(record)}.media`;
+      if ([...AppService.downloads, ...queued].some((value: DownloadRecord) => downloadStem(value) === downloadStem(record)) || fs.accessSync(record.path)) { throw new Error('download_create_failed'); }
+      queued.push(record);
     }
-    const records = [...AppService.downloads, ...queued]; local.saveDownloads(records); AppService.downloads = records; AppService.downloadListener?.(); await AppService.pumpDownloads();
+    const records = [...AppService.downloads, ...queued]; local.saveDownloads(records); AppService.downloads = records; AppService.notifyDownloads(); await AppService.pumpDownloads();
     const chosen = new Set(items.map((i: MediaItem) => i.Id));
     AppService.downloads.filter((r: DownloadRecord) => chosen.has(r.id) && r.state === 'failed').forEach((r: DownloadRecord) => { if (!failed.includes(r.id)) { failed.push(r.id); } });
     return failed;
@@ -413,19 +731,20 @@ export class AppService {
     if (AppService.accountBusy || AppService.pumping || !AppService.client) { return; } AppService.pumping = true;
     const client = AppService.client; const local = AppService.local;
     try {
-      while (client === AppService.client && AppService.downloads.filter((r: DownloadRecord) => r.state === 'downloading').length < 4) {
+      while (client === AppService.client && AppService.downloads.filter((r: DownloadRecord) => r.state === 'downloading').length < AppService.maxQueuedActiveDownloads) {
         const record = AppService.downloads.find((r: DownloadRecord) => r.state === 'queued'); if (!record) { return; }
         try {
           const latest = await client.detail(record.id);
           if (client !== AppService.client || local !== AppService.local) { return; }
           if (!AppService.downloads.includes(record)) { continue; }
-          AppService.downloads = AppService.downloads.filter((r: DownloadRecord) => r !== record);
-          await AppService.download(latest, record.mediaSourceId ?? '');
+          await AppService.downloadItem(latest, record.mediaSourceId ?? '', record.network, record);
         } catch (e) {
           if (client !== AppService.client || local !== AppService.local) { return; }
+          if ((e as Error).message === 'download_exists') { local?.saveDownloads(AppService.downloads); AppService.notifyDownloads(); continue; }
           record.state = 'failed'; record.failure = (e as Error).message;
-          if (!AppService.downloads.some((r: DownloadRecord) => r.id === record.id)) { AppService.downloads.push(record); }
-          local?.saveDownloads(AppService.downloads); AppService.downloadListener?.();
+          record.failureKind = undefined; record.activity = undefined;
+          if (!AppService.downloads.some((r: DownloadRecord) => sameDownload(r, record.id, record.mediaSourceId ?? ''))) { AppService.downloads.push(record); }
+          local?.saveDownloads(AppService.downloads); AppService.notifyDownloads();
         }
       }
     } finally { AppService.pumping = false; }
@@ -434,7 +753,7 @@ export class AppService {
   static async allItems(params: QueryParam[], onPage?: (items: MediaItem[]) => void): Promise<MediaItem[]> {
     const client = AppService.requireClient(); const items: MediaItem[] = []; const seen = new Set<string>(); let total = -1;
     while (true) {
-      const page = await client.items([...params, { key: 'StartIndex', value: String(items.length) }, { key: 'Limit', value: '200' }]);
+      const page = await client.items([...params, { key: 'StartIndex', value: String(items.length) }, { key: 'Limit', value: String(BrowseRequestLimits.allItemsPageItems) }]);
       if (client !== AppService.client) { throw new Error('login_required'); }
       if (!page || !Array.isArray(page.Items) || !Number.isSafeInteger(page.TotalRecordCount) || page.TotalRecordCount < 0) { throw new Error('sync_incomplete'); }
       if (total >= 0 && page.TotalRecordCount !== total) { throw new Error('sync_incomplete'); } total = page.TotalRecordCount;
@@ -455,67 +774,130 @@ export class AppService {
     offline = offline || (store?.snapshot().offline ?? false); if (offline && !store) { throw new Error('cache_write_failed'); }
     const field = favorite ? 'favorite' : 'played'; const key = AppService.mutationKey(client, item.Id, field);
     const revision = AppService.editRevision = Math.max(Date.now(), AppService.editRevision + 1); AppService.latestEdits.set(key, revision);
-    const prior = store?.snapshot().pending.find((p: PendingEdit) => p.id === item.Id && p.field === field);
-    const copy = applyPending([JSON.parse(JSON.stringify(item)) as MediaItem], store?.snapshot().pending ?? [], store?.snapshot().positions ?? [])[0]; copy.UserData = copy.UserData ?? {};
-    if (favorite) { copy.UserData.IsFavorite = value; } else { copy.UserData.Played = value; }
-    // Intent is durable before an HTTP write. Unknown outcomes remain replayable after process death.
-    store?.update((next: ExperienceState) => { next.pending = next.pending.filter((p: PendingEdit) => p.id !== item.Id || p.field !== field); next.pending.push({ id: item.Id, field: field, value: value, revision: revision, item: copy }); });
     let queued = offline;
-    if (!offline) {
-      try {
-        await AppService.mutation(key, async () => {
+    const operation = async (): Promise<void> => {
+      if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
+      if (AppService.latestEdits.get(key) !== revision) { queued = true; return; }
+      store?.settleLocalEdits();
+      const state = store?.snapshot();
+      const latestItem = AppService.snapshot.items.find((i: MediaItem) => i.Id === item.Id) ?? item;
+      const copy = applyPending([JSON.parse(JSON.stringify(latestItem)) as MediaItem], state?.pending ?? [], state?.positions ?? [])[0];
+      copy.UserData = copy.UserData ?? {};
+      if (favorite) { copy.UserData.IsFavorite = value; } else { copy.UserData.Played = value; }
+      // The entire online operation serializes by field; later online intents capture the preceding resolved state.
+      store?.update((next: ExperienceState) => { next.pending = next.pending.filter((p: PendingEdit) => p.id !== item.Id || p.field !== field); next.pending.push({ id: item.Id, field: field, value: value, revision: revision, item: copy }); next.syncAttempts = 0; next.syncNextAt = 0; next.syncBlocked = false; });
+      if (!offline) {
+        await local!.transfer(async () => {
           if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
-          if (favorite) { await client.favorite(item.Id, value); } else { await client.played(item.Id, value); }
+          if (store?.snapshot().offline) { queued = true; return; }
+          if (!store?.snapshot().pending.some((p: PendingEdit) => p.id === item.Id && p.field === field && p.revision === revision)) { return; }
+          try {
+            if (favorite) { await client.favorite(item.Id, value); } else { await client.played(item.Id, value); }
+          } catch (e) {
+            // Android retains the durable local intent for every request failure. Ownership/lease/storage failures still throw.
+            queued = true;
+            if (client === AppService.client && store === AppService.experience && store?.snapshot().pending.some((p: PendingEdit) => p.id === item.Id && p.field === field && p.revision === revision)) {
+              const transient = connectionFailure(e as Error);
+              store.update((next: ExperienceState) => { next.syncAttempts = 0; next.syncBlocked = !transient; next.syncNextAt = transient ? SyncRetryPolicy.nextRetryAt(Date.now(), 1) : 0; });
+              PendingSync.deferred(e as Error);
+            }
+          }
         });
-      } catch (e) {
-        if (!connectionFailure(e as Error)) {
-          if (store === AppService.experience) { store?.update((next: ExperienceState) => {
-            if (!next.pending.some((p: PendingEdit) => p.id === item.Id && p.field === field && p.revision === revision)) { return; }
-            next.pending = next.pending.filter((p: PendingEdit) => p.id !== item.Id || p.field !== field); if (prior) { next.pending.push(prior); }
-          }); }
-          throw e as Error;
-        }
-        queued = true;
       }
-    }
-    if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
-    if (!queued) { store?.update((next: ExperienceState) => { next.pending = next.pending.filter((p: PendingEdit) => p.id !== item.Id || p.field !== field || p.revision !== revision); }); }
-    if (AppService.latestEdits.get(key) !== revision) { return true; }
-    AppService.snapshot.items = [copy, ...AppService.snapshot.items.filter((i: MediaItem) => i.Id !== copy.Id)];
-    AppService.snapshot.actors = rankActors(AppService.snapshot.items); local?.saveSnapshot(AppService.snapshot);
-    if (local) { const sections = local.home(); sections.forEach((section) => { section.items = section.items.map((i: MediaItem) => i.Id === item.Id ? copy : i); }); local.saveHome(sections); }
+      if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
+      if (!queued) {
+        store?.acknowledge(item.Id, (next: ExperienceState): boolean => next.pending.some((p: PendingEdit) => p.id === item.Id && p.field === field && p.revision === revision), field);
+        queued = AppService.latestEdits.get(key) !== revision; return;
+      }
+      if (AppService.latestEdits.get(key) !== revision) { return; }
+      store?.retain(item.Id, field, revision);
+    };
+    if (offline) { await operation(); } else { await AppService.mutation(key, operation); }
     return queued;
   }
 
   static recordOfflinePosition(item: MediaItem, position: number, completed: boolean = false): void {
+    if (!Number.isFinite(position) || position < 0) { return; }
+    AppService.persistOfflinePosition(item, completed ? 0 : position);
+  }
+  static recordOfflineStop(item: MediaItem, position: number, duration: number): void {
+    const stopped = offlineStopState(position, duration);
+    if (!stopped) { AppService.persistOfflinePosition(item, position); return; }
+    AppService.persistOfflinePosition(item, stopped.position, stopped.played);
+  }
+  private static persistOfflinePosition(item: MediaItem, position: number, played?: boolean): void {
     const store = AppService.experience; const local = AppService.local; if (!store || !local || !Number.isFinite(position) || position < 0) { return; }
-    const copy = JSON.parse(JSON.stringify(AppService.snapshot.items.find((i: MediaItem) => i.Id === item.Id) ?? item)) as MediaItem;
-    copy.UserData = copy.UserData ?? {}; const ticks = completed ? 0 : Math.round(position * 10000); if (!Number.isSafeInteger(ticks)) { throw new Error('api_numeric_range'); }
+    const pending = store.snapshot();
+    const copy = applyPending([JSON.parse(JSON.stringify(AppService.snapshot.items.find((i: MediaItem) => i.Id === item.Id) ?? item)) as MediaItem], pending.pending, pending.positions)[0];
+    copy.UserData = copy.UserData ?? {}; const ticks = Math.round(position * JellyfinTime.ticksPerMillisecond); if (!Number.isSafeInteger(ticks)) { throw new Error('api_numeric_range'); }
     copy.UserData.PlaybackPositionTicks = ticks; copy.UserData.LastPlayedDate = new Date().toISOString();
+    if (played !== undefined) { copy.UserData.Played = played; }
     const revision = AppService.editRevision = Math.max(Date.now(), AppService.editRevision + 1);
-    store.update((next: ExperienceState) => { next.positions = next.positions.filter((p: PendingPosition) => p.id !== item.Id); next.positions.push({ id: item.Id, ticks: ticks, revision: revision, item: copy }); });
+    store.update((next: ExperienceState) => {
+      next.positions = next.positions.filter((p: PendingPosition) => p.id !== item.Id); next.positions.push({ id: item.Id, ticks: ticks, revision: revision, item: copy });
+      if (played !== undefined) { next.pending = next.pending.filter((p: PendingEdit) => p.id !== item.Id || p.field !== 'played'); next.pending.push({ id: item.Id, field: 'played', value: played, revision: revision, item: copy }); }
+      next.syncAttempts = 0; next.syncNextAt = 0; next.syncBlocked = false;
+    });
+    if (played !== undefined && AppService.client) { AppService.latestEdits.set(AppService.mutationKey(AppService.client, item.Id, 'played'), revision); }
     AppService.snapshot.items = [copy, ...AppService.snapshot.items.filter((i: MediaItem) => i.Id !== item.Id)];
     AppService.snapshot.actors = rankActors(AppService.snapshot.items); local.saveSnapshot(AppService.snapshot);
     AppService.downloads.forEach((r: DownloadRecord) => { if (r.id === item.Id) { r.item = copy; } }); local.saveDownloads(AppService.downloads);
   }
-  static async flushPending(): Promise<void> {
-    const client = AppService.requireClient(); const store = AppService.experience; if (!store) { return; }
-    for (const position of store.snapshot().positions) {
-      try { await client.offlinePosition(position.id, position.ticks); }
-      catch (e) { if (connectionFailure(e as Error)) { return; } throw e as Error; }
-      if (client !== AppService.client || store !== AppService.experience) { throw new Error('login_required'); }
-      store.update((next: ExperienceState) => { next.positions = next.positions.filter((p: PendingPosition) => p.id !== position.id || p.revision !== position.revision); });
-    }
-    for (const edit of store.snapshot().pending) {
-      try {
-        await AppService.mutation(AppService.mutationKey(client, edit.id, edit.field), async () => {
-          if (client !== AppService.client || store !== AppService.experience) { throw new Error('login_required'); }
-          if (edit.field === 'favorite') { await client.favorite(edit.id, edit.value); } else { await client.played(edit.id, edit.value); }
+  static async removeActorCache(personId?: string, allowed: () => boolean = (): boolean => true): Promise<void> {
+    // Only an omitted ID means all actors. Invalid single selections must never clear the index.
+    if (personId !== undefined && (typeof personId !== 'string' || !personId.trim())) { return; }
+    const client = AppService.requireClient(); const local = AppService.local;
+    if (!local || !allowed()) { return; }
+    await AppService.mutation('actors/' + sessionKey(client.session), async () => {
+      await local.transfer(async () => {
+        if (AppService.client !== client || AppService.local !== local || !allowed()) { return; }
+        if (AppService.accountBusy) { throw new Error('account_switching'); }
+        if (!AppLock.permit()) { throw new Error('lock_pin_wrong'); }
+        if (AppService.syncing) { throw new Error('sync_active'); }
+        // A background extension may have acknowledged changes since the page last loaded.
+        const previous = local.snapshot();
+        const state = AppService.experience?.snapshot();
+        const pending = state?.pending ?? []; const positions = state?.positions ?? [];
+        // Cold recovery also exposes durable intent seeds that have not reached the catalog mirror yet.
+        const extra = [...pending.map((p: PendingEdit) => p.item), ...positions.map((p: PendingPosition) => p.item)]
+          .filter((i: MediaItem | undefined) => !!i && validMediaItem(i) && !previous.items.some((value: MediaItem) => value.Id === i.Id)) as MediaItem[];
+        let changed = false;
+        const snapshot = new LibrarySnapshot();
+        snapshot.items = [...previous.items, ...uniqueWorks(extra)].map((item: MediaItem): MediaItem => {
+          if ((item.Type !== 'Movie' && item.Type !== 'Series') || !item.People) { return item; }
+          const people = item.People.filter((person) => person.Type !== 'Actor' || (personId !== undefined && person.Id !== personId));
+          if (people.length === item.People.length) { return item; }
+          changed = true;
+          const copy = JSON.parse(JSON.stringify(item)) as MediaItem;
+          copy.People = people;
+          return copy;
         });
-      } catch (e) { if (connectionFailure(e as Error)) { return; } throw e as Error; }
-      if (client !== AppService.client || store !== AppService.experience) { throw new Error('login_required'); }
-      store.update((next: ExperienceState) => { next.pending = next.pending.filter((p: PendingEdit) => p.id !== edit.id || p.field !== edit.field || p.revision !== edit.revision || p.value !== edit.value); });
-    }
+        if (!changed) { return; }
+        snapshot.items = applyPending(snapshot.items, pending, positions);
+        snapshot.actors = rankActors(snapshot.items); snapshot.syncedAt = previous.syncedAt;
+        snapshot.libraries = previous.libraries; snapshot.memberships = previous.memberships;
+        // Do not mutate the published snapshot until its replacement has been atomically persisted.
+        try { local.saveSnapshot(snapshot); } catch (e) { throw new Error('sync_cache_write_failed'); }
+        AppService.snapshot = snapshot;
+      });
+    });
+  }
+
+  static async flushPending(): Promise<void> {
+    const client = AppService.requireClient(); const store = AppService.experience; const local = AppService.local;
+    if (!store || !local) { return; }
+    if (store.snapshot().offline) { throw new Error('offline_mode_enabled'); }
+    if (!AppLock.permit()) { throw new Error('lock_pin_wrong'); }
+    store.update((next: ExperienceState) => { next.syncAttempts = 0; next.syncNextAt = 0; next.syncBlocked = false; });
+    await AppService.mutation('sync/' + sessionKey(client.session), async () => {
+      try {
+        await local.transfer(async () => {
+          await PendingSync.flush(client, store, async (): Promise<boolean> => client === AppService.client && store === AppService.experience &&
+            !store.snapshot().offline && AppLock.permit());
+        });
+      } catch (e) { if (!connectionFailure(e as Error)) { throw e as Error; } }
+    });
+    PendingSync.wake();
   }
 
   static async deleteMedia(item: MediaItem): Promise<void> {
@@ -541,15 +923,30 @@ export class AppService {
   }
 
   static async removeDownload(record: DownloadRecord): Promise<void> {
+    const client = AppService.requireClient(); const local = AppService.local;
+    if (!AppService.downloads.includes(record)) { throw new Error('login_required'); }
+    const wasActive = record.state === 'downloading';
+    DownloadObservations.invalidate(record);
     if (record.agentId && !['complete', 'missing'].includes(record.state)) { await PersistentDownload.remove(record); }
-    const task = AppService.tasks.get(record.id);
+    const task = AppService.tasks.get(downloadKey(record));
     if (task) {
       if (!await task.delete()) { throw new Error('cancel_download_failed'); }
-      AppService.tasks.delete(record.id);
+      AppService.tasks.delete(downloadKey(record));
     }
-    AppService.downloads = AppService.downloads.filter((item: DownloadRecord) => item.id !== record.id);
+    if (client !== AppService.client || local !== AppService.local || !AppService.downloads.includes(record)) { throw new Error('login_required'); }
+    AppService.downloads = AppService.downloads.filter((item: DownloadRecord) => item !== record);
+    OfflineSubtitles.remove(record);
     if (fs.accessSync(record.path)) { fs.unlinkSync(record.path); }
     AppService.local?.saveDownloads(AppService.downloads);
-    AppService.downloadListener?.();
+    AppService.notifyDownloads();
+    if (wasActive && local && client === AppService.client && local === AppService.local) {
+      // Removal is committed; independent admission must not turn it into a failed cancellation.
+      AppService.pumpDownloads().catch(() => {
+        if (client !== AppService.client || local !== AppService.local) { return; }
+        console.warn('download_queue_refresh_failed');
+        try { AppService.notifyDownloads(); }
+        catch (_) { console.warn('download_queue_notification_failed'); }
+      });
+    }
   }
 }

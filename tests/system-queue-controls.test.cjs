@@ -1,0 +1,209 @@
+// Actual registered session callbacks and real page/controller orchestration; platform/network are fixtures.
+// Independent contract: fixed original Android8-command native matrix in the local system-transport audit.
+const assert = require('node:assert/strict');
+const h = require('./player-regression.test.cjs');
+const { AppLock } = h.load('service/AppLock.ets');
+const tests = [], test = (name, run) => tests.push([name, run]);
+async function page(options, run) {
+  const deviceInfo = h.platform.get('@ohos.deviceInfo'), oldApi = deviceInfo.sdkApiVersion;
+  deviceInfo.sdkApiVersion = options.api ?? 26;
+  h.reset(); h.setRoute(h.route(h.episode(options.direction === 'previous' ? 'e2' : 'e1', 1, options.direction === 'previous' ? 2 : 1)));
+  h.AppService.client.report = async () => {};
+  const oldNext = h.AppService.nextPlayback, oldPrevious = h.AppService.previousPlayback;
+  let calls = 0;
+  const lookup = async () => { calls++; return options.lookup ? options.lookup() : h.route(h.episode(options.direction === 'previous' ? 'e1' : 'e2', 1, options.direction === 'previous' ? 1 : 2)); };
+  h.AppService.nextPlayback = lookup; h.AppService.previousPlayback = lookup;
+  const p = new h.Player(); p.aboutToAppear(); await h.settle(); await p.system.initialize();
+  const system = p.system; p.surfaceId = 'surface'; await p.controller.open(p.route, p.surfaceId); await h.settle();
+  const session = h.systemPlatform.sessions[0];
+  try {
+    if (options.background !== false) await system.setBackground(true);
+    if (options.paused) { await system.pause(); await h.settle(); }
+    p.controlsLocked = options.locked !== false;
+    const emit = async (event = options.direction === 'previous' ? 'playPrevious' : 'playNext') => { await session.emit(event); await h.settle(); };
+    await run({ p, system, session, emit, first: h.nativePlayers[0], calls: () => calls });
+  } finally {
+    h.AppService.nextPlayback = oldNext; h.AppService.previousPlayback = oldPrevious;
+    if (p.alive) p.aboutToDisappear();
+    await system.dispose(); await h.settle(); assert.equal(h.systemPlatform.taskActive, false);
+    deviceInfo.sdkApiVersion = oldApi;
+  }
+}
+for (const locked of [false, true]) for (const paused of [false, true]) for (const direction of ['next', 'previous']) {
+  test(`OS ${direction} retains ${paused ? 'paused' : 'playing'} intent with controls ${locked ? 'locked' : 'unlocked'}`, () => page({ locked, paused, direction }, async r => {
+    await r.emit(); assert.equal(r.calls(), 1); assert.equal(r.p.route.item.Id, direction === 'previous' ? 'e1' : 'e2');
+    assert.equal(r.p.controlsLocked, locked); assert.equal(h.nativePlayers.length, 2);
+    const player = h.nativePlayers[1]; assert.equal(player.calls.filter(c => c[0] === 'play').length, paused ? 0 : 1);
+    assert.equal(player.state, paused ? 'prepared' : 'playing');
+    assert.equal(r.session.states.at(-1).state, paused ? 3 : 2);
+    assert.equal(h.systemPlatform.taskActive, !paused);
+  }));
+}
+test('touch next and previous remain blocked while controls are locked', () => page({}, async r => {
+  await r.system.next(); await r.system.previous(); await r.p.next(); await r.p.next(false, true); await h.settle();
+  assert.equal(r.calls(), 0); assert.equal(h.nativePlayers.length, 1);
+}));
+for (const ready of [false, true]) test(`explicit OS navigation does not require automatic continuation preference readiness ${ready}`, () => page({ paused: true }, async r => {
+  r.p.autoNextReady = ready; r.p.autoNext = false; await r.emit(); assert.equal(r.calls(), 1); assert.equal(r.p.route.item.Id, 'e2');
+  assert.equal(h.nativePlayers[1].calls.some(c => c[0] === 'play'), false);
+}));
+for (const guard of ['app-lock', 'privacy', 'client', 'busy']) test(`${guard} still rejects OS queue commands before lookup`, () => page({}, async r => {
+  if (guard === 'app-lock') r.p.locked = true;
+  if (guard === 'privacy') AppLock.fault = true;
+  if (guard === 'client') h.AppService.client = { session: { userId: 'other' }, report: async () => {} };
+  if (guard === 'busy') r.p.busy = true;
+  await r.emit(); assert.equal(r.calls(), 0); assert.equal(h.nativePlayers.length, 1);
+}));
+for (const guard of ['app-lock', 'privacy', 'client', 'page', 'route', 'system-owner']) test(`${guard} invalidates an OS route lookup before publication`, async () => {
+  const gate = h.deferred();
+  await page({ paused: true, lookup: () => gate.promise }, async r => {
+    await r.emit(); assert.equal(r.calls(), 1);
+    if (guard === 'app-lock') r.p.locked = true;
+    if (guard === 'privacy') AppLock.fault = true;
+    if (guard === 'client') h.AppService.client = { session: { userId: 'other' }, report: async () => {} };
+    if (guard === 'page') r.p.aboutToDisappear();
+    if (guard === 'route') r.p.loadRevision++;
+    if (guard === 'system-owner') r.p.system = undefined;
+    gate.resolve(h.route(h.episode('e2', 1, 2))); await h.settle(); assert.equal(h.nativePlayers.length, 1); assert.equal(r.p.route.item.Id, 'e1');
+  });
+});
+test('locking touch controls during an OS lookup does not revoke the system command', async () => {
+  const gate = h.deferred();
+  await page({ paused: true, locked: false, lookup: () => gate.promise }, async r => {
+    await r.emit(); r.p.controlsLocked = true; gate.resolve(h.route(h.episode('e2', 1, 2))); await h.settle();
+    assert.equal(r.p.route.item.Id, 'e2'); assert.equal(r.p.controlsLocked, true); assert.equal(h.nativePlayers[1].calls.some(c => c[0] === 'play'), false);
+  });
+});
+for (const initiallyPaused of [false, true]) test(`a newer explicit pause invalidates the OS lookup even if already paused ${initiallyPaused}`, async () => {
+  const gate = h.deferred();
+  await page({ paused: initiallyPaused, lookup: () => gate.promise }, async r => {
+    await r.emit(); assert.equal(r.calls(), 1); await r.system.pause(); gate.resolve(h.route(h.episode('e2', 1, 2))); await h.settle();
+    assert.equal(r.p.route.item.Id, 'e1'); assert.equal(h.nativePlayers.length, 1); assert.equal(h.systemPlatform.taskActive, false);
+  });
+});
+test('a newer approved play owns its task and rejects an older paused queue lookup', async () => {
+  const gate = h.deferred();
+  await page({ paused: true, lookup: () => gate.promise }, async r => {
+    await r.emit(); await r.system.play(); assert.equal(h.systemPlatform.taskActive, true);
+    gate.resolve(h.route(h.episode('e2', 1, 2))); await h.settle();
+    assert.equal(r.p.route.item.Id, 'e1'); assert.equal(h.nativePlayers.length, 1); assert.equal(r.first.state, 'playing'); assert.equal(h.systemPlatform.taskActive, true);
+  });
+});
+test('a stopped system cannot publish a delayed OS queue response', async () => {
+  const gate = h.deferred();
+  await page({ lookup: () => gate.promise }, async r => {
+    await r.emit(); await r.system.stop(); gate.resolve(h.route(h.episode('e2', 1, 2))); await h.settle();
+    assert.equal(h.nativePlayers.length, 1); assert.equal(r.first.state, 'released'); assert.equal(h.systemPlatform.taskActive, false);
+  });
+});
+test('duplicate OS queue commands do not supersede an already running lookup', async () => {
+  const gate = h.deferred();
+  await page({ paused: true, lookup: () => gate.promise }, async r => {
+    await r.emit(); await r.emit(); assert.equal(r.calls(), 1); gate.resolve(h.route(h.episode('e2', 1, 2))); await h.settle();
+    assert.equal(r.p.route.item.Id, 'e2'); assert.equal(h.nativePlayers.length, 2); assert.equal(h.nativePlayers[1].calls.some(c => c[0] === 'play'), false);
+  });
+});
+test('a forged navigation request is not an owned OS request', () => page({ locked: false }, async r => {
+  await r.p.next(false, false, { paused: false, revision: 0 }); await h.settle(); assert.equal(r.calls(), 0);
+}));
+for (const error of [false, true]) test(`paused OS navigation keeps intent on ${error ? 'lookup failure' : 'queue boundary'}`, () => page({ paused: true, lookup: async () => { if (error) throw Error('fixture lookup failure'); } }, async r => {
+  await r.emit(); assert.equal(r.calls(), 1); assert.equal(r.p.route.item.Id, 'e1'); assert.equal(h.nativePlayers.length, 1);
+  assert.equal(r.first.state, 'paused'); assert.equal(h.systemPlatform.taskActive, false); assert.equal(r.p.message, error ? 'next_episode_failed' : 'queue_finished');
+}));
+test('hidden paused navigation with background preference loads paused and releases the temporary task', () => page({ paused: true }, async r => {
+  r.p.ui.autoPiP = false; r.p.visible = false; await r.system.background(); await h.settle();
+  await r.emit(); assert.equal(r.p.route.item.Id, 'e2'); assert.equal(h.nativePlayers[1].calls.some(c => c[0] === 'play'), false); assert.equal(h.systemPlatform.taskActive, false);
+}));
+for (const denied of [false, true]) test(`hidden OS commands respect ${denied ? 'denied background grant' : 'disabled background preference'}`, () => page({ paused: true, background: denied }, async r => {
+  r.p.ui.autoPiP = false; r.p.visible = false; await r.system.background(); await h.settle();
+  if (denied) h.systemPlatform.failTask = true;
+  await r.emit(); assert.equal(r.calls(), 0); assert.equal(h.nativePlayers.length, 1); assert.equal(h.systemPlatform.taskActive, false);
+}));
+for (const api of [12, 16, 17, 26]) test(`prepared first-frame strategy uses its actual SDK API17 gate on API${api}`, () => page({ paused: true, api }, async r => {
+  await r.emit(); const player = h.nativePlayers[1];
+  assert.deepEqual(player.calls.filter(c => c[0] === 'strategy'), api >= 17 ? [['strategy', { showFirstFrameOnPrepare: true, mutedMediaType: 0 }]] : []);
+  assert.deepEqual(player.calls.filter(c => c[0] === 'muted'), api >= 17 ? [['muted', 0, false]] : []);
+  assert.equal(player.calls.some(c => c[0] === 'play'), false); assert.equal(r.session.states.at(-1).state, 3);
+}));
+for (const guard of ['app-lock', 'privacy', 'client']) test(`${guard} denies paused preparation frames after asynchronous engine creation`, async () => {
+  const gate = h.deferred(), player = new h.NativePlayer();
+  await page({ paused: true }, async r => {
+    h.nativeQueue.push(gate.promise); await r.emit();
+    if (guard === 'app-lock') r.p.locked = true;
+    if (guard === 'privacy') AppLock.fault = true;
+    if (guard === 'client') h.AppService.client = { session: { userId: 'other' }, report: async () => {} };
+    gate.resolve(player); await h.settle(); assert.equal(player.calls.some(c => c[0] === 'strategy'), false); assert.equal(player.calls.some(c => c[0] === 'play'), false);
+    assert.equal(player.calls.some(c => c[0] === 'seek'), false);
+  });
+});
+test('release while the SDK strategy is pending does not prepare a stale player', async () => {
+  const gate = h.deferred(), player = new h.NativePlayer(); player.strategyWait = gate.promise;
+  await page({ paused: true }, async r => {
+    h.nativeQueue.push(Promise.resolve(player)); await r.emit(); assert.equal(player.calls.some(c => c[0] === 'strategy'), true);
+    r.p.aboutToDisappear(); await h.settle(); gate.resolve(); await h.settle();
+    assert.equal(player.calls.some(c => c[0] === 'prepare'), false); assert.equal(player.calls.some(c => c[0] === 'play'), false); assert.equal(player.state, 'released');
+  });
+});
+test('a paused prepared frame is published only after audio restoration finishes', async () => {
+  const gate = h.deferred(), player = new h.NativePlayer(); player.muteWait = gate.promise;
+  await page({ paused: true }, async r => {
+    h.nativeQueue.push(Promise.resolve(player)); await r.emit(); assert.equal(r.p.frameReady, false);
+    const playing = r.system.play(); await h.settle(); assert.equal(player.calls.some(c => c[0] === 'play'), false);
+    gate.resolve(); await playing; await h.settle();
+    assert.equal(player.state, 'playing'); assert.equal(r.p.frameReady, true);
+    assert.ok(player.calls.findIndex(c => c[0] === 'muted') < player.calls.findIndex(c => c[0] === 'play'));
+  });
+});
+test('a prepared first frame does not confirm placeholder zero progress or perform an initial zero seek', () => page({ paused: true }, async r => {
+  await r.emit(); const player = h.nativePlayers[1];
+  assert.equal(r.p.frameReady, true); assert.equal(r.p.controller.snapshot().checkpoint, undefined);
+  assert.equal(player.calls.some(c => c[0] === 'seek'), false); assert.equal(player.calls.some(c => c[0] === 'play'), false);
+}));
+test('a newer pause cancels explicit play waiting for audio restoration', async () => {
+  const gate = h.deferred(), player = new h.NativePlayer(); player.muteWait = gate.promise;
+  await page({ paused: true }, async r => {
+    h.nativeQueue.push(Promise.resolve(player)); await r.emit(); const playing = r.system.play(); await h.settle();
+    await r.system.pause(); gate.resolve(); await playing; await h.settle();
+    assert.equal(player.calls.some(c => c[0] === 'play'), false); assert.equal(r.session.states.at(-1).state, 3); assert.equal(h.systemPlatform.taskActive, false);
+  });
+});
+test('privacy revoked during audio restoration cannot expose a prepared frame or resume', async () => {
+  const gate = h.deferred(), player = new h.NativePlayer(); player.muteWait = gate.promise;
+  await page({ paused: true }, async r => {
+    h.nativeQueue.push(Promise.resolve(player)); await r.emit(); const playing = r.system.play(); await h.settle();
+    AppLock.fault = true; gate.resolve(); await playing; await h.settle();
+    assert.equal(r.p.frameReady, false); assert.equal(player.calls.some(c => c[0] === 'play'), false);
+  });
+});
+test('disposal during audio restoration rejects a late frame and queued play', async () => {
+  const gate = h.deferred(), player = new h.NativePlayer(); player.muteWait = gate.promise;
+  await page({ paused: true }, async r => {
+    h.nativeQueue.push(Promise.resolve(player)); await r.emit(); const playing = r.system.play(); await h.settle();
+    r.p.aboutToDisappear(); await h.settle(); gate.resolve(); await playing; await h.settle();
+    assert.equal(player.state, 'released'); assert.equal(r.p.frameReady, false); assert.equal(player.calls.some(c => c[0] === 'play'), false);
+  });
+});
+test('failed audio restoration fails the new player without publishing a frame or playing', async () => {
+  const player = new h.NativePlayer(); player.failMute = true;
+  await page({ paused: true }, async r => {
+    h.nativeQueue.push(Promise.resolve(player)); await r.emit(); await h.settle();
+    assert.equal(r.p.state, 'error'); assert.equal(player.state, 'released'); assert.equal(r.p.frameReady, false);
+    assert.equal(player.calls.some(c => c[0] === 'play'), false); assert.equal(h.systemPlatform.taskActive, false);
+  });
+});
+test('a detached preparation cannot clear the replacement player preparation or publish its frame', async () => {
+  const oldGate = h.deferred(), newGate = h.deferred(), oldPlayer = new h.NativePlayer(), newPlayer = new h.NativePlayer();
+  oldPlayer.muteWait = oldGate.promise; newPlayer.muteWait = newGate.promise;
+  await page({ paused: true }, async r => {
+    h.nativeQueue.push(Promise.resolve(oldPlayer)); await r.emit();
+    h.nativeQueue.push(Promise.resolve(newPlayer)); await r.p.controller.open(h.route(h.episode('e3', 1, 3)), 'surface', 0, true); await h.settle();
+    oldGate.resolve(); await h.settle(); assert.equal(r.p.frameReady, false); assert.equal(oldPlayer.state, 'released');
+    const playing = r.p.controller.play(); await h.settle(); assert.equal(newPlayer.calls.some(c => c[0] === 'play'), false);
+    newGate.resolve(); assert.equal(await playing, true); await h.settle(); assert.equal(newPlayer.state, 'playing');
+    assert.equal(oldPlayer.calls.some(c => c[0] === 'play'), false);
+  });
+});
+(async () => {
+  for (const [name, run] of tests) { await run(); console.log('PASS ' + name); }
+  console.log(`${tests.length} system queue controls regressions passed. Explicit platform/network fixtures do not prove native playback or real Jellyfin.`);
+})().catch(error => { console.error(error); process.exitCode = 1; });

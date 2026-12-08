@@ -1,3 +1,12 @@
+import { AppRoutes } from '../utils/Navigation';
+import { UiPalette } from '../utils/UiPalette';
+import { downloadVersion } from '../utils/DownloadIdentity';
+import { episodeTitle } from '../utils/MediaPresentation';
+import { downloadFailureText } from '../utils/DownloadFailureText';
+import { DownloadActivity } from '../utils/DownloadActivity';
+import { downloadActivityText } from '../utils/DownloadActivityText';
+import { downloadRefreshIntervalMs } from '../utils/DownloadRefresh';
+import { DownloadCategory, DownloadRow, downloadRows, downloadedSeasons, downloadedEpisodes, downloadRowName, seasonIndex } from '../utils/DownloadOverview';
 import { showBrandDialog } from '../components/CompactDialog';
 import { BrandState } from '../components/BrandState';
 import { BrandHeader } from '../components/BrandHeader';
@@ -6,107 +15,334 @@ import { BrandButton } from '../components/BrandButton';
 import { UiLayout } from '../utils/UiLayout';
 import { PinGate } from '../components/PinGate';
 import router from '@ohos.router';
-import { DownloadRecord } from '../model/Models';
+import { DownloadRecord, MediaItem } from '../model/Models';
 import { AppService } from '../service/AppService';
+import { downloadDetailRoute, localDetailRoute } from '../service/DetailData';
+import { offlineDetailItems } from '../utils/OfflineDetails';
+import { AppLock } from '../service/AppLock';
 import { JellyfinClient } from '../service/JellyfinClient';
-import { errorText } from '../utils/Strings';
+import { errorText, text } from '../utils/Strings';
+
+interface DownloadBrowserRoute { seriesId?: string; seasonId?: string; serverId?: string; userId?: string }
 
 @Entry
 @Component
 struct Downloads {
+  @StorageLink('cineIslePalette') palette: UiPalette = new UiPalette();
+  @StorageLink('cineIsleAmoled') amoled: boolean = false;
   @StorageLink('cineIsleLandscape') landscape: boolean = false;
   @StorageLink('cineIsleFontScale') fontScale: number = 1;
   @State viewportWidth: number = 360;
   @State viewportHeight: number = 800;
   @StorageLink('cineIsleLocked') locked: boolean = true;
   @State records: DownloadRecord[] = [];
-  @State category: string = 'active';
+  @State category: DownloadCategory = 'active';
   @State message: string = '';
   @State busy: boolean = false;
+  @State refreshFailed: boolean = false;
+  @State refreshBusy: boolean = false;
+  @State changing: string[] = [];
   private client: JellyfinClient | undefined = undefined;
-  private changed: () => void = () => { this.records = [...AppService.downloads]; };
+  private visible: boolean = false;
+  private categoryChosen: boolean = false;
+  @State recordsRevision: number = 0;
+  private actionRevision: number = 0;
+  private recordOwners: Map<string, DownloadRecord> = new Map<string, DownloadRecord>();
+  private recordVersions: Map<string, number> = new Map<string, number>();
+  private generation: number = 0;
+  private seriesId: string = '';
+  private seasonId: string = '';
+  private invalidBrowser: boolean = false;
+  private changed: () => void = () => {
+    if (this.visible) { this.updateRecords(); }
+  };
   private timer: number = -1;
-  aboutToAppear(): void { this.client = AppService.client; this.records = [...AppService.downloads]; }
+  aboutToAppear(): void {
+    this.client = AppService.client;
+    const route = router.getParams() as DownloadBrowserRoute | undefined;
+    if (route?.seriesId !== undefined || route?.seasonId !== undefined) {
+      this.invalidBrowser = !this.client || typeof route.seriesId !== 'string' || !/^[a-zA-Z0-9-]+$/.test(route.seriesId) ||
+        (route.seasonId !== undefined && (typeof route.seasonId !== 'string' || !/^[a-zA-Z0-9-]+$/.test(route.seasonId))) ||
+        route.serverId !== this.client?.session.serverId || route.userId !== this.client?.session.userId;
+      if (!this.invalidBrowser) { this.seriesId = route.seriesId!; this.seasonId = route.seasonId ?? ''; }
+    }
+    this.updateRecords();
+    if (this.seriesId) { this.category = 'complete'; this.categoryChosen = true; }
+  }
   onPageShow(): void {
-    if (this.client && this.client !== AppService.client) { this.records = []; router.back(); return; }
+    if (this.client && this.client !== AppService.client) { this.visible = false; this.records = []; router.back(); return; }
+    this.visible = true;
     AppService.subscribeDownloads(this.changed); this.changed();
     if (this.timer >= 0) { clearInterval(this.timer); }
-    this.timer = setInterval(() => { AppService.pollDownloads(); }, 1000);
+    this.timer = setInterval(() => { AppService.pollDownloads(); }, downloadRefreshIntervalMs);
   }
-  onPageHide(): void { AppService.unsubscribeDownloads(this.changed); if (this.timer >= 0) { clearInterval(this.timer); this.timer = -1; } }
+  onPageHide(): void { this.visible = false; this.generation++; AppService.unsubscribeDownloads(this.changed); if (this.timer >= 0) { clearInterval(this.timer); this.timer = -1; } }
   aboutToDisappear(): void { this.onPageHide(); }
-  private visibleRecords(): DownloadRecord[] {
-    return this.records.filter((r: DownloadRecord) => this.category === 'active' ? ['queued', 'downloading'].includes(r.state) :
-      this.category === 'complete' ? r.state === 'complete' : ['failed', 'interrupted', 'missing'].includes(r.state));
+  private categoryCount(category: DownloadCategory): number { return downloadRows(this.records, category).length; }
+  private updateRecords(): void {
+    if (this.client !== AppService.client) { return; }
+    this.refreshFailed = AppService.downloadRefreshFailed === true;
+    this.refreshBusy = AppService.downloadRefreshBusy === true;
+    // Restored records can have identical fields and new identity; renew their action callbacks.
+    const owners = new Map<string, DownloadRecord>();
+    const versions = new Map<string, number>();
+    AppService.downloads.forEach((record: DownloadRecord) => {
+      const version = this.recordOwners.get(record.path) === record ? this.recordVersions.get(record.path) : undefined;
+      owners.set(record.path, record);
+      versions.set(record.path, version ?? ++this.actionRevision);
+    });
+    this.recordOwners = owners;
+    this.recordVersions = versions;
+    this.recordsRevision++;
+    this.records = [...AppService.downloads];
+    if (!this.categoryChosen) {
+      this.category = this.categoryCount('active') > 0 ? 'active' : this.categoryCount('failed') > 0 ? 'failed' : 'complete';
+      this.categoryChosen = true;
+    }
+  }
+  private selectCategory(category: DownloadCategory): void {
+    if (!this.visible || this.locked || !AppLock.permit() || this.client !== AppService.client) { return; }
+    this.category = category;
+    this.categoryChosen = true;
+  }
+  private refreshRetry(): () => Promise<void> {
+    const generation = this.generation; const client = this.client;
+    return async () => {
+      if (!client || generation !== this.generation || client !== this.client || !this.currentPage() || this.busy ||
+        AppService.downloadRefreshBusy || !this.refreshFailed) { return; }
+      try { await AppService.pollDownloads(); }
+      catch (_) {
+        if (generation === this.generation && client === this.client && this.currentPage()) { this.refreshFailed = true; }
+      }
+    };
+  }
+  private categoryLabel(category: DownloadCategory): string {
+    const key = category === 'active' ? 'download_active' : category === 'complete' ? 'download_completed' : 'download_failed';
+    return text('download_tab_count', text(key), this.categoryCount(category));
+  }
+  private visibleRows(): DownloadRow[] {
+    if (this.invalidBrowser) { return []; }
+    return this.seasonId ? downloadedEpisodes(this.records, this.seriesId, this.seasonId) :
+      this.seriesId ? downloadedSeasons(this.records, this.seriesId) : downloadRows(this.records, this.category);
+  }
+  private rowTitle(row: DownloadRow): string {
+    const name = downloadRowName(row);
+    if (this.seasonId && !row.seriesId) { return episodeTitle(row.records[0].item, text); }
+    if (name || !row.seriesId) { return name; }
+    return row.seasonId ? seasonIndex(row) === Number.MAX_SAFE_INTEGER ? text('media_season') : text('season_number', seasonIndex(row)) : text('media_series');
+  }
+  private browserTitle(): string {
+    if (!this.seriesId) { return text('downloads'); }
+    const rows = this.seasonId ? downloadedSeasons(this.records, this.seriesId).filter((row: DownloadRow) => row.seasonId === this.seasonId) :
+      downloadRows(this.records, 'complete').filter((row: DownloadRow) => row.seriesId === this.seriesId);
+    return rows.length ? this.rowTitle(rows[0]) : text(this.seasonId ? 'media_season' : 'media_series');
+  }
+  private browserOverview(): string {
+    const first = this.visibleRows()[0]?.records[0];
+    return (this.seasonId ? first?.parents?.season.Overview : first?.parents?.series.Overview) ?? '';
+  }
+  private async openGroup(row: DownloadRow): Promise<void> {
+    if (!this.currentRow(row) || this.seasonId || !row.seriesId) { return; }
+    const generation = this.generation;
+    const params: DownloadBrowserRoute = { seriesId: row.seriesId, serverId: this.client!.session.serverId, userId: this.client!.session.userId };
+    if (this.seriesId) { params.seasonId = row.seasonId; }
+    this.busy = true; this.message = '';
+    try { await router.pushUrl({ url: AppRoutes.downloads, params: params }); }
+    catch (e) { if (generation === this.generation && this.currentPage()) { this.message = errorText(e as Error); } }
+    finally { this.busy = false; }
+  }
+  private currentRow(row: DownloadRow): boolean {
+    if (this.busy || !this.currentPage() || this.category !== 'complete') { return false; }
+    const current = this.visibleRows().find((value: DownloadRow) => value.key === row.key);
+    return !!current && current.records.length === row.records.length && current.records.every((value: DownloadRecord, index: number) =>
+      value === row.records[index] && AppService.downloads.includes(value));
+  }
+  private parentItem(row: DownloadRow): MediaItem | undefined {
+    if (!row.seriesId) { return undefined; }
+    return offlineDetailItems([], row.records).find((item: MediaItem) => row.seasonId ?
+      item.Type === 'Season' && item.Id === row.seasonId && item.SeriesId === row.seriesId : item.Type === 'Series' && item.Id === row.seriesId);
+  }
+  private async parentDetails(row: DownloadRow): Promise<void> {
+    if (!this.currentRow(row)) { return; }
+    const item = this.parentItem(row);
+    if (!item) { return; }
+    const generation = this.generation;
+    this.busy = true; this.message = '';
+    try { await router.pushUrl({ url: AppRoutes.detail, params: localDetailRoute(item) }); }
+    catch (e) { if (generation === this.generation && this.currentPage()) { this.message = errorText(e as Error); } }
+    finally { this.busy = false; }
+  }
+  private rowKey(row: DownloadRow): string {
+    return JSON.stringify([row.key, ...row.records.map((record: DownloadRecord) => JSON.stringify([
+      String(this.recordVersions.get(record.path) ?? 0), record.path, record.state, record.failure ?? '', record.failureKind ?? '', record.activity ?? '', record.subtitleState ?? '',
+      record.item.Name, downloadVersion(record), String(record.expectedSize)
+    ]))]);
+  }
+  private currentPage(): boolean { return !this.invalidBrowser && this.visible && !this.locked && AppLock.permit() && this.client === AppService.client; }
+  // The page client fixes the account; item/source identity survives retry file replacement.
+  private recordKey(record: DownloadRecord): string { return JSON.stringify([record.id, record.mediaSourceId ?? '']); }
+  private recordBusy(record: DownloadRecord): boolean { return this.busy || this.changing.includes(this.recordKey(record)); }
+  private beginRecord(record: DownloadRecord): string {
+    const key = this.recordKey(record);
+    this.changing = [...this.changing, key];
+    this.message = '';
+    return key;
+  }
+  private finishRecord(key: string): void { this.changing = this.changing.filter((value: string) => value !== key); }
+  private currentRecord(record: DownloadRecord): boolean { return !this.recordBusy(record) && this.currentPage() && AppService.downloads.includes(record); }
+  private async details(record: DownloadRecord): Promise<void> {
+    if (!this.currentRecord(record) || record.state !== 'complete' || !['Movie', 'Episode'].includes(record.item.Type)) { return; }
+    const generation = this.generation;
+    this.busy = true; this.message = '';
+    try { await router.pushUrl({ url: AppRoutes.detail, params: downloadDetailRoute(record) }); }
+    catch (e) {
+      if (generation === this.generation && this.currentPage()) { this.message = errorText(e as Error); }
+    }
+    finally { this.busy = false; }
+  }
+  private async play(record: DownloadRecord): Promise<void> {
+    if (!this.currentRecord(record) || record.state !== 'complete') { return; }
+    const generation = this.generation;
+    this.busy = true; this.message = '';
+    try { await router.pushUrl({ url: AppRoutes.player, params: AppService.downloadPlayback(record) }); }
+    catch (e) { if (generation === this.generation && this.currentPage()) { this.message = errorText(e as Error); } }
+    finally { this.busy = false; }
   }
   private async retry(record: DownloadRecord): Promise<void> {
-    this.busy = true; this.message = '';
-    try { await AppService.retryDownload(record); this.category = 'active'; }
-    catch (e) { if (this.client === AppService.client) { this.message = errorText(e as Error); } }
-    finally { this.busy = false; this.changed(); }
+    if (!this.currentRecord(record) || !['failed', 'interrupted', 'missing'].includes(record.state)) { return; }
+    const generation = this.generation;
+    const key = this.beginRecord(record);
+    try { await AppService.retryDownload(record); if (generation === this.generation && this.currentPage()) { this.category = 'active'; } }
+    catch (e) { if (generation === this.generation && this.currentPage()) { this.message = errorText(e as Error); } }
+    finally { this.finishRecord(key); this.changed(); }
   }
-  private remove(record: DownloadRecord): void {
-    showBrandDialog(() => this.getUIContext(), { width: this.viewportHeight < 440 ? Math.min(720, this.viewportWidth - 32) : undefined, height: this.viewportHeight < 440 ? '90%' : undefined, backgroundColor: $r('app.color.brand_surface_raised'), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: $r('app.string.remove_download'), message: $r('app.string.remove_download_confirm'),
-      buttonDirection: this.viewportHeight < 440 && this.viewportWidth >= 600 ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: $r('app.string.cancel'), fontColor: $r('app.color.brand_accent'), action: () => {} }, { value: $r('app.string.remove'), fontColor: $r('app.color.brand_danger'), action: async () => {
-        if (this.client !== AppService.client) { return; }
-        try { await AppService.removeDownload(record); this.changed(); } catch (e) { this.message = errorText(e as Error); }
+  private async retrySubtitles(record: DownloadRecord): Promise<void> {
+    if (!this.currentRecord(record) || record.state !== 'complete') { return; }
+    const generation = this.generation;
+    const key = this.beginRecord(record);
+    try { await AppService.retrySubtitles(record); }
+    catch (e) { if (generation === this.generation && this.currentPage()) { this.message = errorText(e as Error); } }
+    finally { this.finishRecord(key); this.changed(); }
+  }
+  private remove(record: DownloadRecord, cancel: boolean): void {
+    if (!this.currentRecord(record) || ['downloading', 'queued'].includes(record.state) !== cancel) { return; }
+    const client = this.client;
+    const state = record.state;
+    const generation = this.generation;
+    showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: $r('app.string.remove_download'), message: $r('app.string.remove_download_confirm'),
+      buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: $r('app.string.cancel'), fontColor: this.palette.accent, action: () => {} }, { value: $r('app.string.remove'), fontColor: this.palette.danger, action: async () => {
+          if (generation !== this.generation || client !== this.client || record.state !== state || !this.currentRecord(record)) { return; }
+          const key = this.beginRecord(record);
+          try { await AppService.removeDownload(record); this.changed(); }
+          catch (e) { if (generation === this.generation && this.currentPage()) { this.message = errorText(e as Error); } }
+          finally { this.finishRecord(key); }
       } }] }, this.viewportWidth, this.viewportHeight);
+  }
+  @Builder
+  private versionPanel(record: DownloadRecord) {
+    Column({ space: 10 }) {
+      // Progress refreshes its own subtree so a live transfer cannot replace a pressed action.
+      ForEach([this.recordsRevision], (_revision: number) => {
+      Column({ space: 10 }) {
+      Text(downloadVersion(record) || $r('app.string.download_legacy_version')).fontColor(this.palette.muted).fontSize(13).width('100%')
+      if (record.expectedSize === undefined) { Text($r('app.string.download_size_unknown')).fontColor(this.palette.warm).fontSize(12).width('100%') }
+      Text(record.state === 'queued' ? $r('app.string.download_queued') : record.state === 'complete' ? $r('app.string.download_complete') : record.state === 'downloading' ?
+        downloadActivityText(record.activity, record.progress) : record.state === 'failed' && record.failureKind ?
+          downloadFailureText(record.failureKind) : record.failure || $r('app.string.download_interrupted')).fontColor(this.palette.muted).width('100%')
+      if (record.state === 'downloading' && record.activity === DownloadActivity.Waiting) {
+        LoadingProgress().color(this.palette.accent).width(24).height(24).accessibilityText($r('app.string.download_waiting'))
+      } else if (record.state === 'downloading') { Progress({ value: record.progress * 100, total: 100 }).color(this.palette.accent).width('100%') }
+      }.width('100%')
+      }, (revision: number) => String(revision))
+      Column({ space: 8 }) {
+        if (record.state === 'complete') {
+          if (record.item.Type === 'Movie' || record.item.Type === 'Episode') {
+            BrandButton({ label: $r('app.string.media_detail'), icon: $r('app.media.detail_film'), available: !this.recordBusy(record), onSelect: () => this.details(record) })
+          }
+          BrandButton({ label: $r('app.string.play'), icon: $r('app.media.detail_play'), primary: true, available: !this.recordBusy(record), onSelect: () => this.play(record) })
+          if (record.subtitleState !== 'ready') {
+            Text(record.subtitleState === 'pending' ? $r('app.string.offline_subtitles_pending') : $r('app.string.offline_subtitles_incomplete')).fontColor(this.palette.warm).fontSize(12).width('100%')
+            BrandButton({ label: $r('app.string.retry_subtitles'), icon: $r('app.media.menu_sync'), available: !this.recordBusy(record), onSelect: () => this.retrySubtitles(record) })
+          }
+        } else if (!['downloading', 'queued'].includes(record.state)) {
+          BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), primary: true, available: !this.recordBusy(record), onSelect: () => this.retry(record) })
+        }
+        if (['downloading', 'queued'].includes(record.state)) {
+          BrandButton({ label: $r('app.string.stop_download'), icon: $r('app.media.menu_cancel'), available: !this.recordBusy(record), onSelect: () => this.remove(record, true) })
+        } else {
+          BrandButton({ label: $r('app.string.remove_download'), icon: $r('app.media.detail_remove'), destructive: true, available: !this.recordBusy(record), onSelect: () => this.remove(record, false) })
+        }
+      }.width('100%')
+    }.width('100%')
+  }
+  @Builder
+  private refreshError() {
+    Column({ space: 10 }) {
+      Text($r('app.string.download_status_refresh_failed')).fontColor(this.palette.danger).fontSize(13).width('100%')
+      BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), available: !this.refreshBusy && !this.busy, onSelect: this.refreshRetry() })
+    }.width('100%')
   }
   @Builder
   private filtersPanel() {
       Column({ space: 12 }) {
         BrandHeading({ label: $r('app.string.download_status'), icon: $r('app.media.detail_download') })
         Flex({ wrap: FlexWrap.Wrap }) {
-          Column() { BrandButton({ label: $r('app.string.download_active'), icon: $r('app.media.detail_download'), compact: true, primary: this.category === 'active', onSelect: () => { this.category = 'active'; } }) }.width(this.fontScale > 1 || this.viewportWidth < 360 ? '100%' : '31%').margin({ right: '2%', bottom: 8 })
-          Column() { BrandButton({ label: $r('app.string.download_completed'), icon: $r('app.media.nav_check_active'), compact: true, primary: this.category === 'complete', onSelect: () => { this.category = 'complete'; } }) }.width(this.fontScale > 1 || this.viewportWidth < 360 ? '100%' : '31%').margin({ right: '2%', bottom: 8 })
-          Column() { BrandButton({ label: $r('app.string.download_failed'), icon: $r('app.media.menu_reset'), compact: true, primary: this.category === 'failed', onSelect: () => { this.category = 'failed'; } }) }.width(this.fontScale > 1 || this.viewportWidth < 360 ? '100%' : '32%').margin({ bottom: 8 })
+          Column() { BrandButton({ label: this.categoryLabel('active'), icon: $r('app.media.detail_download'), compact: true, primary: this.category === 'active', onSelect: () => this.selectCategory('active') }) }.width(this.fontScale > 1 || this.viewportWidth < 360 ? '100%' : '31%').margin({ right: '2%', bottom: 8 })
+          Column() { BrandButton({ label: this.categoryLabel('complete'), icon: $r('app.media.nav_check_active'), compact: true, primary: this.category === 'complete', onSelect: () => this.selectCategory('complete') }) }.width(this.fontScale > 1 || this.viewportWidth < 360 ? '100%' : '31%').margin({ right: '2%', bottom: 8 })
+          Column() { BrandButton({ label: this.categoryLabel('failed'), icon: $r('app.media.menu_reset'), compact: true, primary: this.category === 'failed', onSelect: () => this.selectCategory('failed') }) }.width(this.fontScale > 1 || this.viewportWidth < 360 ? '100%' : '32%').margin({ bottom: 8 })
         }.width('100%')
-        if (this.busy) { BrandState({ label: $r('app.string.loading'), loading: true }) }
-        if (this.message) { Text(this.message).fontColor($r('app.color.brand_danger')) }
-      }.padding(16).borderRadius(20).backgroundColor($r('app.color.brand_surface_raised')).width('100%')
+        if (this.busy || this.changing.length > 0) { BrandState({ label: $r('app.string.loading'), loading: true }) }
+        if (this.message || this.refreshFailed) {
+          if (this.message) { Text(this.message).fontColor(this.palette.danger) }
+          if (this.refreshFailed) { this.refreshError() }
+        }
+      }.padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).width('100%')
   }
   build() {
     Column() {
       if (this.locked) { PinGate() }
       else {
     Column({ space: 12 }) {
-      BrandHeader({ label: $r('app.string.downloads'), onBack: () => router.back() })
-      if (UiLayout.separateFilters(this.viewportHeight, this.landscape)) {
+      BrandHeader({ label: this.seriesId ? this.browserTitle() : $r('app.string.downloads'), onBack: () => router.back() })
+      if (!this.seriesId && !this.invalidBrowser && UiLayout.separateFilters(this.viewportHeight, this.landscape)) {
         Scroll() { this.filtersPanel() }.width('100%').height(UiLayout.filters(this.viewportHeight, this.fontScale)).align(Alignment.TopStart)
       }
       List({ space: 12 }) {
-      if (!UiLayout.separateFilters(this.viewportHeight, this.landscape)) { ListItem() { this.filtersPanel() } }
+      if (!this.seriesId && !this.invalidBrowser && !UiLayout.separateFilters(this.viewportHeight, this.landscape)) { ListItem() { this.filtersPanel() } }
+      if (this.seriesId) { ListItem() {
+        Column({ space: 10 }) {
+          if (this.browserOverview()) { Text(this.browserOverview()).fontColor(this.palette.muted).width('100%') }
+          if (this.busy || this.changing.length > 0) { BrandState({ label: $r('app.string.loading'), loading: true }) }
+          if (this.message || this.refreshFailed) {
+            if (this.message) { Text(this.message).fontColor(this.palette.danger).width('100%') }
+            if (this.refreshFailed) { this.refreshError() }
+          }
+        }.width('100%')
+      } }
 
-        ForEach(this.visibleRecords(), (record: DownloadRecord) => {
+        ForEach(this.visibleRows(), (row: DownloadRow) => {
           ListItem() {
             Column({ space: 10 }) {
-              Text(record.item.Name).fontColor('#F2F3FA').fontSize(18).width('100%')
-              Text(record.state === 'queued' ? $r('app.string.download_queued') : record.state === 'complete' ? $r('app.string.download_complete') : record.state === 'downloading' ?
-                $r('app.string.download_progress', Math.floor(record.progress * 100)) : record.failure || $r('app.string.download_interrupted')).fontColor($r('app.color.brand_muted')).width('100%')
-              if (record.state === 'downloading') { Progress({ value: record.progress * 100, total: 100 }).color($r('app.color.brand_accent')).width('100%') }
-                Column({ space: 8 }) {
-                  if (record.state === 'complete') {
-                    BrandButton({ label: $r('app.string.play'), icon: $r('app.media.detail_play'), primary: true, available: !this.busy, onSelect: async () => {
-                      try { await router.pushUrl({ url: 'pages/Player', params: await AppService.playback(record.item, '', true) }); } catch (e) { this.message = errorText(e as Error); }
-                    } })
-                  } else if (!['downloading', 'queued'].includes(record.state)) {
-                    BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), primary: true, available: !this.busy, onSelect: () => this.retry(record) })
+              Text(this.rowTitle(row)).fontColor(this.palette.foreground).fontSize(18).width('100%')
+              if (row.seriesId) {
+                  if (this.parentItem(row)) {
+                    BrandButton({ label: $r('app.string.media_detail'), icon: $r('app.media.detail_film'), available: !this.busy, onSelect: () => this.parentDetails(row) })
                   }
-                  if (['downloading', 'queued'].includes(record.state)) {
-                    BrandButton({ label: $r('app.string.stop_download'), icon: $r('app.media.menu_cancel'), available: !this.busy, onSelect: () => this.remove(record) })
-                  } else {
-                    BrandButton({ label: $r('app.string.remove_download'), icon: $r('app.media.detail_remove'), destructive: true, available: !this.busy, onSelect: () => this.remove(record) })
-                  }
-                }.width('100%')
-            }.padding(16).backgroundColor($r('app.color.brand_surface_raised')).borderRadius(20).width('100%')
+                BrandButton({ label: row.seasonId ? $r('app.string.episodes') : $r('app.string.seasons'), icon: $r('app.media.detail_film'), available: !this.busy, onSelect: () => this.openGroup(row) })
+              } else {
+                ForEach(row.records, (record: DownloadRecord) => {
+                  this.versionPanel(record)
+                }, (record: DownloadRecord) => record.path)
+              }
+            }.padding(16).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20).width('100%')
           }
-        }, (r: DownloadRecord) => `${r.id}:${r.state}:${r.progress}:${r.failure}`)
-        if (!this.visibleRecords().length) { ListItem() {
-          BrandState({ label: $r('app.string.no_downloads'), icon: $r('app.media.menu_offline') })
+        }, (row: DownloadRow) => this.rowKey(row))
+          if (!this.visibleRows().length) { ListItem() {
+            BrandState({ label: this.seriesId || this.invalidBrowser ? $r('app.string.offline_detail_missing') : $r('app.string.no_downloads'), icon: $r('app.media.menu_offline') })
         } }
       }.layoutWeight(1).width('100%')
 
-    }.padding(16).backgroundColor($r('app.color.brand_background')).width('100%').height('100%')
+    }.padding(16).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background)).width('100%').height('100%')
       }
     }.width('100%').height('100%').onAreaChange((_old: Area, area: Area) => { this.viewportWidth = Number.parseFloat(String(area.width)); this.viewportHeight = Number.parseFloat(String(area.height)); })
   }

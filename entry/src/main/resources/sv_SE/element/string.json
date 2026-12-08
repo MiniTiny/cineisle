@@ -1,0 +1,2560 @@
+{
+  "string": [
+    {
+      "name": "actor_filter_tag",
+      "value": "Filtrera på den här taggen"
+    },
+    {
+      "name": "actor_genre_evidence",
+      "value": "Baserat på genrerna i %d av %d verk i det här biblioteket. Beskriver verkens stil."
+    },
+    {
+      "name": "actor_theme_evidence",
+      "value": "Tema baserat på nyckelord i beskrivningarna för %d av %d verk i det här biblioteket. Inga slutsatser om skådespelarens roll eller personlighet."
+    },
+    {
+      "name": "actor_clear_cache",
+      "value": "Rensa lokalt skådespelarindex"
+    },
+    {
+      "name": "actor_remove_confirm",
+      "value": "Ta bort ”%s” från det här kontots lokala skådespelarindex? Medier, följda skådespelare och hämtningar behålls. En fullständig bibliotekssynkronisering kan återställa indexet."
+    },
+    {
+      "name": "actor_clear_confirm",
+      "value": "Rensa det här kontots lokala skådespelarindex? Medier, följda skådespelare och hämtningar behålls. En fullständig bibliotekssynkronisering kan återställa indexet."
+    },
+    {
+      "name": "player_retry",
+      "value": "Försök spela igen"
+    },
+    {
+      "name": "player_failure_hint",
+      "value": "Uppspelningen kunde inte fortsätta. Försök med den här versionen igen eller välj en annan i uppspelningsalternativen."
+    },
+    {
+      "name": "player_skip_intro",
+      "value": "Hoppa över intro"
+    },
+    {
+      "name": "player_intro_skipper",
+      "value": "Visa förslag att hoppa över intro"
+    },
+    {
+      "name": "player_intro_hint",
+      "value": "Kräver tidsstämplar från Intro Skipper på servern. En uppmaning visas under de angivna tidsintervallen; tryck för att hoppa över dem. Cachade tidsstämplar fungerar även offline."
+    },
+    {
+      "name": "player_intro_save_failed",
+      "value": "Det gick inte att spara inställningen för att hoppa över intro. Försök igen."
+    },
+    {
+      "name": "download_legacy_version",
+      "value": "Äldre hämtning (okänd version)"
+    },
+    {
+      "name": "offline_versions",
+      "value": "Hämtade versioner"
+    },
+    {
+      "name": "module_desc",
+      "value": "CineIsle · Ditt privata mediebibliotek för HarmonyOS"
+    },
+    {
+      "name": "login_intro",
+      "value": "Anslut till din Jellyfin och slå dig ner med en bra berättelse"
+    },
+    {
+      "name": "server_placeholder",
+      "value": "Serveradress, t.ex. https://media.example.com/jellyfin"
+    },
+    {
+      "name": "username",
+      "value": "Användarnamn"
+    },
+    {
+      "name": "password",
+      "value": "Lösenord"
+    },
+    {
+      "name": "https_hint",
+      "value": "Använd HTTPS för offentliga anslutningar. Inloggningsuppgifter sparas i systemets säkra lagring."
+    },
+    {
+      "name": "connecting",
+      "value": "Ansluter…"
+    },
+    {
+      "name": "login",
+      "value": "Anslut och logga in"
+    },
+    {
+      "name": "offline_cache",
+      "value": "Visar den senast synkroniserade offlinecachen"
+    },
+    {
+      "name": "offline_detail_missing",
+      "value": "Kontot har ingen offlineinformation om den här titeln. Anslut och synkronisera biblioteket."
+    },
+    {
+      "name": "actors_sync_hint",
+      "value": "Synkronisera biblioteket för att bläddra bland skådespelare efter antal uppspelningar"
+    },
+    {
+      "name": "sync_library",
+      "value": "Synkronisera bibliotek"
+    },
+    {
+      "name": "actor_stats",
+      "value": "%d titlar · %d uppspelningar"
+    },
+    {
+      "name": "download_complete",
+      "value": "Hämtad · Tillgänglig offline"
+    },
+    {
+      "name": "download_progress",
+      "value": "Hämtar %d%%"
+    },
+    {
+      "name": "download_interrupted",
+      "value": "Hämtningen är ofullständig. Ta bort den och hämta igen."
+    },
+    {
+      "name": "play",
+      "value": "Spela"
+    },
+    {
+      "name": "remove_download",
+      "value": "Ta bort hämtning"
+    },
+    {
+      "name": "remove_download_confirm",
+      "value": "Ta bort den lokala videofilen och avbryta en eventuell pågående hämtning?"
+    },
+    {
+      "name": "cancel",
+      "value": "Avbryt"
+    },
+    {
+      "name": "remove",
+      "value": "Ta bort"
+    },
+    {
+      "name": "no_downloads",
+      "value": "Inga hämtningar än. Hämta en film eller ett avsnitt från dess detaljsida."
+    },
+    {
+      "name": "favorites",
+      "value": "Favoriter"
+    },
+    {
+      "name": "downloads",
+      "value": "Hämtningar"
+    },
+    {
+      "name": "syncing",
+      "value": "Synkroniserar…"
+    },
+    {
+      "name": "last_sync",
+      "value": "Senast synkroniserat: %s"
+    },
+    {
+      "name": "not_synced",
+      "value": "Biblioteket har inte synkroniserats än"
+    },
+    {
+      "name": "change_account",
+      "value": "Logga ut från det här kontot"
+    },
+    {
+      "name": "logout_confirm",
+      "value": "Ta bort kontots lokala inloggningsuppgifter? Andra sparade konton, cachade data och hämtade filer behålls."
+    },
+    {
+      "name": "logout",
+      "value": "Logga ut"
+    },
+    {
+      "name": "version",
+      "value": "CineIsle · 0.2.0"
+    },
+    {
+      "name": "refresh",
+      "value": "Uppdatera"
+    },
+    {
+      "name": "search_hint",
+      "value": "Sök efter filmer, serier eller avsnitt"
+    },
+    {
+      "name": "back",
+      "value": "Tillbaka"
+    },
+    {
+      "name": "search_results",
+      "value": "Sökresultat"
+    },
+    {
+      "name": "continue_watching",
+      "value": "Fortsätt titta"
+    },
+    {
+      "name": "recommend_hint",
+      "value": "Återupptäck något du gillade"
+    },
+    {
+      "name": "latest",
+      "value": "Nyligen tillagt"
+    },
+    {
+      "name": "no_items",
+      "value": "Inga medier än"
+    },
+    {
+      "name": "load_more",
+      "value": "Läs in fler"
+    },
+    {
+      "name": "tab_recommend",
+      "value": "Förslag"
+    },
+    {
+      "name": "tab_home",
+      "value": "Hem"
+    },
+    {
+      "name": "tab_library",
+      "value": "Bibliotek"
+    },
+    {
+      "name": "tab_actors",
+      "value": "Aktörer"
+    },
+    {
+      "name": "tab_more",
+      "value": "Mer"
+    },
+    {
+      "name": "download_wifi",
+      "value": "Hämta via Wi-Fi"
+    },
+    {
+      "name": "download_confirm",
+      "value": "Hämta originalvideon? Den kan kräva mycket lagringsutrymme. Endast anslutningar utan datagräns används."
+    },
+    {
+      "name": "download",
+      "value": "Hämta"
+    },
+    {
+      "name": "unfavorite",
+      "value": "Ta bort från favoriter"
+    },
+    {
+      "name": "favorite",
+      "value": "Lägg till i favoriter"
+    },
+    {
+      "name": "mark_unplayed",
+      "value": "Markera som osedd"
+    },
+    {
+      "name": "mark_played",
+      "value": "Markera som sedd"
+    },
+    {
+      "name": "cast",
+      "value": "Medverkande"
+    },
+    {
+      "name": "progress_not_saved",
+      "value": "Uppspelningspositionen har inte sparats på servern. Kontrollera anslutningen."
+    },
+    {
+      "name": "play_error",
+      "value": "Uppspelningen misslyckades. Kontrollera anslutningen och enhetens stöd för kodekar. Den här versionen stöder endast direktuppspelning."
+    },
+    {
+      "name": "offline_playback",
+      "value": "Spelar en lokalt hämtad fil"
+    },
+    {
+      "name": "direct_play_hint",
+      "value": "Direktuppspelning · Stödet för kodekar beror på enheten"
+    },
+    {
+      "name": "invalid_server",
+      "value": "Ange en fullständig serveradress med http:// eller https:// utan lösenord, frågesträng eller fragment"
+    },
+    {
+      "name": "invalid_account",
+      "value": "Servern returnerade ett ogiltigt konto-ID"
+    },
+    {
+      "name": "invalid_item",
+      "value": "Ogiltigt medie-ID"
+    },
+    {
+      "name": "session_read_failed",
+      "value": "Det gick inte att läsa säkra inloggningsuppgifter. Lås upp enheten och försök igen."
+    },
+    {
+      "name": "session_clear_failed",
+      "value": "Det gick inte att rensa säkra inloggningsuppgifter"
+    },
+    {
+      "name": "login_expired",
+      "value": "Sessionen har gått ut eller användarnamnet eller lösenordet är fel. Logga in igen."
+    },
+    {
+      "name": "permission_denied",
+      "value": "Kontot saknar behörighet för den här åtgärden"
+    },
+    {
+      "name": "http_failed",
+      "value": "Serverbegäran misslyckades (HTTP %d)"
+    },
+    {
+      "name": "html_response",
+      "value": "Serveradressen returnerade en webbsida. Kontrollera Jellyfin-adressen och sökvägen i den omvända proxyn."
+    },
+    {
+      "name": "login_response_invalid",
+      "value": "Servern returnerade ett ofullständigt inloggningssvar"
+    },
+    {
+      "name": "tasks_active",
+      "value": "Vänta tills synkronisering eller hämtningar är klara, eller avbryt hämtningarna först"
+    },
+    {
+      "name": "login_required",
+      "value": "Logga in på en server först"
+    },
+    {
+      "name": "sync_active",
+      "value": "Biblioteket synkroniseras redan"
+    },
+    {
+      "name": "sync_progress",
+      "value": "Synkroniserat %d / %d objekt"
+    },
+    {
+      "name": "sync_complete",
+      "value": "Synkroniserat: %d objekt, %d skådespelare"
+    },
+    {
+      "name": "no_media_source",
+      "value": "Servern returnerade ingen spelbar mediekälla"
+    },
+    {
+      "name": "download_exists",
+      "value": "En hämtning finns redan. Ta bort den gamla posten innan du försöker igen."
+    },
+    {
+      "name": "no_download_source",
+      "value": "Ingen mediekälla kan hämtas"
+    },
+    {
+      "name": "cancel_download_failed",
+      "value": "Det gick inte att avbryta hämtningen. Försök igen senare."
+    },
+    {
+      "name": "cached_media",
+      "value": "Offlinemedier (synkronisera igen för att återställa biblioteksmappar)"
+    },
+    {
+      "name": "cache_library_unavailable",
+      "value": "Den här äldre cachen saknar bibliotekstillhörighet. Gå tillbaka till alla offlinemedier och synkronisera när du är online."
+    },
+    {
+      "name": "cache_recovered",
+      "value": "Den lokala cachen återskapades. Skadade poster och befintliga videor behölls. Synkronisera biblioteket igen."
+    },
+    {
+      "name": "cache_recovery_failed",
+      "value": "Det gick inte att bevara den skadade cachen. Kontrollera ledigt utrymme och filbehörigheter och försök igen."
+    },
+    {
+      "name": "sync_incomplete",
+      "value": "Biblioteket ändrades under synkroniseringen eller sidindelningen var ofullständig. Den tidigare cachen behölls. Synkronisera igen."
+    },
+    {
+      "name": "sync_library_progress",
+      "value": "%s: synkroniserat %d / %d objekt"
+    },
+    {
+      "name": "pause",
+      "value": "Pausa"
+    },
+    {
+      "name": "playback_options",
+      "value": "Uppspelningsalternativ"
+    },
+    {
+      "name": "next_episode",
+      "value": "Nästa avsnitt"
+    },
+    {
+      "name": "media_source",
+      "value": "Mediekälla"
+    },
+    {
+      "name": "audio_track",
+      "value": "Ljudspår"
+    },
+    {
+      "name": "audio_off",
+      "value": "Ljud av"
+    },
+    {
+      "name": "subtitle_track",
+      "value": "Undertexter"
+    },
+    {
+      "name": "subtitles_off",
+      "value": "Undertexter av"
+    },
+    {
+      "name": "no_audio_tracks",
+      "value": "Enheten har inte identifierat några valbara ljudspår"
+    },
+    {
+      "name": "auto_next",
+      "value": "Spela nästa avsnitt automatiskt"
+    },
+    {
+      "name": "playback_loading",
+      "value": "Läser in uppspelningsalternativ…"
+    },
+    {
+      "name": "audio_track_number",
+      "value": "Ljudspår %d"
+    },
+    {
+      "name": "subtitle_track_number",
+      "value": "Undertextspår %d"
+    },
+    {
+      "name": "server_subtitle",
+      "value": "Textundertexter från servern · %s"
+    },
+    {
+      "name": "subtitle_format_hint",
+      "value": "ASS/SSA-undertexter behåller stilar och animering; SRT stöder fetstil, kursiv, understrykning, genomstrykning, upphöjd och nedsänkt text, förgrunds- och bakgrundsfärger i span-stilar, teckensnittsfamiljer, relativa storlekar och nio positioner. Hämtningar kan cacha inbäddade och externa textspår, och befintliga cacher kan uppdateras online. MPV kan visa inbäddade bildundertexter som stöds och använda teckensnitt bifogade i videon; systemspelaren beror på enhetens funktioner. Offlineuppspelning erbjuder cachade undertexter och spår som enheten känner igen. Stycketaggarna p/div bevarar styckebrytningar; cite/dfn ger kursiv text och tt fast teckenbredd."
+    },
+    {
+      "name": "track_switch_failed",
+      "value": "Det gick inte att byta ljudspår. Kontrollera enhetens stöd för ljudkodekar."
+    },
+    {
+      "name": "subtitle_failed",
+      "value": "Det gick inte att läsa in eller byta undertexter. Kontrollera anslutningen och formatet, försök igen eller stäng av undertexter."
+    },
+    {
+      "name": "source_switch_failed",
+      "value": "Det gick inte att byta mediekälla. Kontrollera anslutningen och försök igen."
+    },
+    {
+      "name": "next_episode_failed",
+      "value": "Det gick inte att läsa in nästa avsnitt. Kontrollera anslutningen eller hämtningarna och tryck sedan på Nästa avsnitt för att försöka igen."
+    },
+    {
+      "name": "queue_finished",
+      "value": "Du har nått slutet av den spelbara kön"
+    },
+    {
+      "name": "episode_order_unknown",
+      "value": "Avsnittsordningen är ofullständig. Automatisk uppspelning är inte tillgänglig."
+    },
+    {
+      "name": "episode_queue_failed",
+      "value": "Avsnittslistan är ofullständig. Försök igen."
+    },
+    {
+      "name": "next_not_downloaded",
+      "value": "Den lokala mediefilen är inte tillgänglig. Kontrollera dina hämtningar och försök igen."
+    },
+    {
+      "name": "speed_failed",
+      "value": "Enheten kunde inte använda den här uppspelningshastigheten"
+    },
+    {
+      "name": "player_release_failed",
+      "value": "Det gick inte att frigöra spelarresurser. Lämna spelaren och försök igen."
+    },
+    {
+      "name": "pip_enter",
+      "value": "Bild i bild"
+    },
+    {
+      "name": "pip_exit",
+      "value": "Avsluta bild i bild"
+    },
+    {
+      "name": "pip_unavailable",
+      "value": "Bild i bild stöds inte på den här enheten"
+    },
+    {
+      "name": "pip_failed",
+      "value": "Åtgärden för bild i bild misslyckades. Försök igen."
+    },
+    {
+      "name": "background_playback",
+      "value": "Bakgrundsuppspelning"
+    },
+    {
+      "name": "background_playback_hint",
+      "value": "Lyssna i bakgrunden och använd låsskärmens kontroller. Uppspelningen stoppas om du stänger bild i bild i bakgrunden eller lämnar spelaren."
+    },
+    {
+      "name": "background_unavailable",
+      "value": "Behörighet för bakgrundsuppspelning var inte tillgänglig. Uppspelningen stannar i förgrunden."
+    },
+    {
+      "name": "background_stop_failed",
+      "value": "Det gick inte att avsluta bakgrundsuppgiften för uppspelning. Avsluta appen och försök igen."
+    },
+    {
+      "name": "session_unavailable",
+      "value": "Systemets mediesession är inte tillgänglig. Kontroller på låsskärmen, i bakgrunden och i bild i bild är inte tillgängliga."
+    },
+    {
+      "name": "session_update_failed",
+      "value": "Det gick inte att uppdatera systemets uppspelningsstatus. Försök igen."
+    },
+    {
+      "name": "system_playback_cleanup_failed",
+      "value": "Det gick inte att frigöra systemets uppspelningsresurser. Avsluta appen och försök igen."
+    },
+    {
+      "name": "pip_subtitle_failed",
+      "value": "Det gick inte att uppdatera undertexterna i bild i bild. Avsluta bild i bild och försök igen."
+    },
+    {
+      "name": "playback_language_preferences",
+      "value": "Språk för ljud och undertexter"
+    },
+    {
+      "name": "preferred_audio_language",
+      "value": "Önskat ljudspråk"
+    },
+    {
+      "name": "preferred_subtitle_language",
+      "value": "Önskat undertextspråk"
+    },
+    {
+      "name": "playback_language_placeholder",
+      "value": "Tomt använder standardval; t.ex. zh, en, ja, zh-Hant"
+    },
+    {
+      "name": "preferred_subtitles_off",
+      "value": "Ha undertexter av som standard"
+    },
+    {
+      "name": "save_playback_preferences",
+      "value": "Spara och tillämpa"
+    },
+    {
+      "name": "reset_playback_preferences",
+      "value": "Återställ språkinställningar"
+    },
+    {
+      "name": "playback_preferences_hint",
+      "value": "Inställningarna gäller hela appen och behålls efter utloggning och omstart. Använd språkkoder med två eller tre bokstäver och valfria skript- eller regiontaggar. Om inget matchar behålls standardspåret. Manuella val gäller den aktuella uppspelningen; byte av källa eller avsnitt använder inställningarna igen. Återställning ändrar inte det aktuella manuella spåret."
+    },
+    {
+      "name": "playback_preferences_saved",
+      "value": "Språkinställningarna sparades och tillämpades på den aktuella uppspelningen där det var möjligt"
+    },
+    {
+      "name": "playback_language_invalid",
+      "value": "Ange en giltig språkkod som zh, eng eller zh-Hant; lämna tomt för standardval"
+    },
+    {
+      "name": "playback_preferences_invalid",
+      "value": "De sparade språkinställningarna är ogiltiga. Standardval används; spara inställningarna igen."
+    },
+    {
+      "name": "playback_preferences_load_failed",
+      "value": "Det gick inte att läsa språkinställningarna. Standardval används; ett nytt försök görs vid sparande."
+    },
+    {
+      "name": "playback_preferences_save_failed",
+      "value": "Det gick inte att spara språkinställningarna. De tidigare inställningarna används fortfarande. Försök igen."
+    },
+    {
+      "name": "playback_preferences_restore_failed",
+      "value": "Det gick varken att spara eller återställa språkinställningarna. Skrivningen är obekräftad; spara inställningarna igen."
+    },
+    {
+      "name": "api_response_invalid",
+      "value": "Jellyfin returnerade ofullständiga eller ogiltiga data"
+    },
+    {
+      "name": "api_parameter_invalid",
+      "value": "Ogiltiga begäransparametrar. Försök igen."
+    },
+    {
+      "name": "api_numeric_range",
+      "value": "Mediedata överskrider det heltalsintervall som klienten stöder"
+    },
+    {
+      "name": "api_session_invalid",
+      "value": "Ogiltig session. Logga in igen."
+    },
+    {
+      "name": "next_up",
+      "value": "Härnäst"
+    },
+    {
+      "name": "latest_library",
+      "value": "Nyligen tillagt · %s"
+    },
+    {
+      "name": "view_all",
+      "value": "Visa alla"
+    },
+    {
+      "name": "media_movie",
+      "value": "Film"
+    },
+    {
+      "name": "media_series",
+      "value": "Serie"
+    },
+    {
+      "name": "media_episode",
+      "value": "Avsnitt"
+    },
+    {
+      "name": "media_season",
+      "value": "Säsong"
+    },
+    {
+      "name": "media_video",
+      "value": "Video"
+    },
+    {
+      "name": "episode_label",
+      "value": "Säsong %d · Avsnitt %d · %s"
+    },
+    {
+      "name": "episode_range_label",
+      "value": "Säsong %d · Avsnitt %d-%d · %s"
+    },
+    {
+      "name": "poster_unavailable",
+      "value": "Ingen affisch tillgänglig"
+    },
+    {
+      "name": "watched_indicator",
+      "value": "Sedd"
+    },
+    {
+      "name": "unplayed_episode_count",
+      "value": "Osedda avsnitt: %d"
+    },
+    {
+      "name": "present_year",
+      "value": "Nu"
+    },
+    {
+      "name": "channel_count",
+      "value": "%d kanaler"
+    },
+    {
+      "name": "subtitle_chip",
+      "value": "CC"
+    },
+    {
+      "name": "detail_size",
+      "value": "Filstorlek"
+    },
+    {
+      "name": "detail_video",
+      "value": "Video"
+    },
+    {
+      "name": "detail_audio",
+      "value": "Ljud"
+    },
+    {
+      "name": "detail_subtitles",
+      "value": "Undertexter"
+    },
+    {
+      "name": "detail_genres",
+      "value": "Genrer"
+    },
+    {
+      "name": "detail_directors",
+      "value": "Regissörer"
+    },
+    {
+      "name": "detail_writers",
+      "value": "Manusförfattare"
+    },
+    {
+      "name": "bit_depth",
+      "value": "%d bitar"
+    },
+    {
+      "name": "runtime_minutes",
+      "value": "%d min"
+    },
+    {
+      "name": "community_score",
+      "value": "Betyg %s"
+    },
+    {
+      "name": "play_not_allowed",
+      "value": "Kontot får inte spela den här titeln"
+    },
+    {
+      "name": "download_not_allowed",
+      "value": "Kontot får inte hämta den här titeln"
+    },
+    {
+      "name": "delete_not_allowed",
+      "value": "Kontot får inte ta bort den här titeln"
+    },
+    {
+      "name": "media_deleted_cache_failed",
+      "value": "Serverobjektet togs bort, men den lokala cachen kunde inte sparas. Gå tillbaka och synkronisera igen. Hämtade videor behölls."
+    },
+    {
+      "name": "no_playable_episode",
+      "value": "Inget spelbart avsnitt tillgängligt"
+    },
+    {
+      "name": "continue_play",
+      "value": "Fortsätt spela"
+    },
+    {
+      "name": "start_over",
+      "value": "Spela från början"
+    },
+    {
+      "name": "play_next_episode",
+      "value": "Spela nästa avsnitt"
+    },
+    {
+      "name": "media_versions",
+      "value": "Medieversioner för uppspelning och hämtning"
+    },
+    {
+      "name": "source_number",
+      "value": "Version %d"
+    },
+    {
+      "name": "server_delete",
+      "value": "Ta bort från servern"
+    },
+    {
+      "name": "server_delete_confirm",
+      "value": "Ta bort den här filmen och dess mediefiler permanent från Jellyfin? Det påverkar alla användare. Lokalt hämtade filer behålls."
+    },
+    {
+      "name": "trailer",
+      "value": "Trailer"
+    },
+    {
+      "name": "trailer_failed",
+      "value": "Det gick inte att öppna trailern. Kontrollera länken eller installera en app som stöder den."
+    },
+    {
+      "name": "seasons",
+      "value": "Säsonger"
+    },
+    {
+      "name": "episodes",
+      "value": "Avsnitt"
+    },
+    {
+      "name": "actor_search",
+      "value": "Sök efter skådespelarnamn"
+    },
+    {
+      "name": "actor_order_play",
+      "value": "Antal uppspelningar"
+    },
+    {
+      "name": "actor_order_watched",
+      "value": "Sedda titlar"
+    },
+    {
+      "name": "actor_order_unplayed",
+      "value": "Osedda titlar"
+    },
+    {
+      "name": "actor_order_works",
+      "value": "Antal titlar"
+    },
+    {
+      "name": "actor_order_recent",
+      "value": "Senast sedda"
+    },
+    {
+      "name": "actor_order_name",
+      "value": "Namn"
+    },
+    {
+      "name": "actor_order_recommended",
+      "value": "Rekommenderade skådespelare"
+    },
+    {
+      "name": "followed_only",
+      "value": "Endast följda"
+    },
+    {
+      "name": "show_actor_tags",
+      "value": "Visa stiltaggar"
+    },
+    {
+      "name": "clear_filters",
+      "value": "Rensa filter"
+    },
+    {
+      "name": "actor_counts",
+      "value": "%d titlar · %d sedda · %d osedda"
+    },
+    {
+      "name": "actor_new_count",
+      "value": "Följer · %d nya titlar"
+    },
+    {
+      "name": "no_filter_matches",
+      "value": "Inga skådespelare matchar filtren"
+    },
+    {
+      "name": "home_section_failed",
+      "value": "Det gick inte att läsa in det här avsnittet"
+    },
+    {
+      "name": "retry",
+      "value": "Försök igen"
+    },
+    {
+      "name": "settings",
+      "value": "Inställningar"
+    },
+    {
+      "name": "cancel_sync",
+      "value": "Avbryt synkronisering"
+    },
+    {
+      "name": "sync_cancelled",
+      "value": "Synkroniseringen avbröts. Det tidigare biblioteket och hämtningarna behölls."
+    },
+    {
+      "name": "pending_changes",
+      "value": "Väntande ändringar: %d"
+    },
+    {
+      "name": "flush_changes",
+      "value": "Ladda upp offlineändringar"
+    },
+    {
+      "name": "network_failed",
+      "value": "Nätverksanslutningen misslyckades. Försök igen senare."
+    },
+    {
+      "name": "discover",
+      "value": "Upptäck nya titlar"
+    },
+    {
+      "name": "rewatch",
+      "value": "Värt att se igen"
+    },
+    {
+      "name": "discovery_hint",
+      "value": "Förslag baserade på följda skådespelare och favoritgenrer; håll in för att se varför"
+    },
+    {
+      "name": "discovery_reason",
+      "value": "Varför rekommenderades detta?"
+    },
+    {
+      "name": "discovery_recent",
+      "value": "Nyligen tillagda osedda titlar"
+    },
+    {
+      "name": "ok",
+      "value": "OK"
+    },
+    {
+      "name": "all",
+      "value": "Alla"
+    },
+    {
+      "name": "all_genres",
+      "value": "Alla genrer"
+    },
+    {
+      "name": "favorite_search",
+      "value": "Sök efter namn, originaltitlar eller serier"
+    },
+    {
+      "name": "unwatched_only",
+      "value": "Endast osedda"
+    },
+    {
+      "name": "name_ascending",
+      "value": "Namn i stigande ordning"
+    },
+    {
+      "name": "name_descending",
+      "value": "Namn i fallande ordning"
+    },
+    {
+      "name": "continue_first",
+      "value": "Fortsätt titta först"
+    },
+    {
+      "name": "favorites_loaded",
+      "value": "Inlästa: %d / %d träffar"
+    },
+    {
+      "name": "favorites_count",
+      "value": "%d träffar / %d totalt"
+    },
+    {
+      "name": "select_items",
+      "value": "Välj objekt"
+    },
+    {
+      "name": "select_all",
+      "value": "Välj alla"
+    },
+    {
+      "name": "batch_unfavorite",
+      "value": "Ta bort valda favoriter"
+    },
+    {
+      "name": "batch_unfavorite_confirm",
+      "value": "Ta bort dessa %d objekt från favoriter?"
+    },
+    {
+      "name": "confirm",
+      "value": "Bekräfta"
+    },
+    {
+      "name": "batch_result",
+      "value": "Bearbetade lokalt: %d; misslyckade: %d"
+    },
+    {
+      "name": "undo",
+      "value": "Ångra"
+    },
+    {
+      "name": "no_matches",
+      "value": "Inga favoriter matchar filtren"
+    },
+    {
+      "name": "no_favorites",
+      "value": "Inga favoriter än"
+    },
+    {
+      "name": "download_active",
+      "value": "Pågår"
+    },
+    {
+      "name": "download_completed",
+      "value": "Klart"
+    },
+    {
+      "name": "download_failed",
+      "value": "Åtgärd"
+    },
+    {
+      "name": "stop_download",
+      "value": "Stoppa hämtning"
+    },
+    {
+      "name": "download_failure_reason",
+      "value": "Systemhämtningen misslyckades (%d). Du kan försöka igen."
+    },
+    {
+      "name": "download_preferences",
+      "value": "Hämtningsinställningar"
+    },
+    {
+      "name": "remember_source",
+      "value": "Återanvänd senaste hämtningsversionen"
+    },
+    {
+      "name": "source_default",
+      "value": "Inget tidigare hämtningsval"
+    },
+    {
+      "name": "clear_source_preference",
+      "value": "Rensa senaste versionsvalet"
+    },
+    {
+      "name": "download_location_hint",
+      "value": "Sparas i kontots privata appmapp. Filerna tas bort om appen avinstalleras."
+    },
+    {
+      "name": "follow",
+      "value": "Följ"
+    },
+    {
+      "name": "unfollow",
+      "value": "Sluta följa"
+    },
+    {
+      "name": "biography_loading",
+      "value": "Läser in biografin; du kan redan bläddra bland titlarna"
+    },
+    {
+      "name": "all_tags",
+      "value": "Alla stilar"
+    },
+    {
+      "name": "tag_evidence",
+      "value": "De här %d titlarna stöder taggen"
+    },
+    {
+      "name": "actor_tag_boundary",
+      "value": "Taggar sammanfattar genrer och teman i biblioteket. Roller hämtas från serverns metadata."
+    },
+    {
+      "name": "credit_role",
+      "value": "Som: %s"
+    },
+    {
+      "name": "theme_investigation",
+      "value": "Utredning"
+    },
+    {
+      "name": "theme_revenge",
+      "value": "Hämnd"
+    },
+    {
+      "name": "theme_time_travel",
+      "value": "Tidsresor"
+    },
+    {
+      "name": "theme_growth",
+      "value": "Uppväxt"
+    },
+    {
+      "name": "change_queued",
+      "value": "Ändringarna har sparats lokalt och väntar på uppladdning. Ladda upp dem manuellt från huvudmenyn."
+    },
+    {
+      "name": "batch_download",
+      "value": "Hämta den här säsongen"
+    },
+    {
+      "name": "batch_download_confirm",
+      "value": "Hämta de valda %d avsnitten via Wi-Fi? Befintliga uppgifter hoppas över."
+    },
+    {
+      "name": "app_lock",
+      "value": "Applås"
+    },
+    {
+      "name": "lock_unlock",
+      "value": "Lås upp CineIsle"
+    },
+    {
+      "name": "lock_pin",
+      "value": "Ange PIN-kod"
+    },
+    {
+      "name": "lock_pin_wrong",
+      "value": "Fel PIN-kod eller för många försök. Försök igen senare."
+    },
+    {
+      "name": "lock_pin_format",
+      "value": "PIN-koden måste innehålla 6–12 siffror"
+    },
+    {
+      "name": "lock_storage_failed",
+      "value": "Säker lagring är inte tillgänglig. Appen förblir låst; återställ systemets säkra lagring och starta om appen."
+    },
+    {
+      "name": "lock_pin_mismatch",
+      "value": "PIN-koderna stämmer inte överens"
+    },
+    {
+      "name": "lock_policy",
+      "value": "Ange en PIN-kod med 6–12 siffror. Appen låses efter en kallstart eller mer än 15 minuter i bakgrunden. Låsning pausar uppspelningen och döljer innehållet."
+    },
+    {
+      "name": "lock_current_pin",
+      "value": "Aktuell PIN-kod"
+    },
+    {
+      "name": "lock_new_pin",
+      "value": "Ny PIN-kod (6–12 siffror)"
+    },
+    {
+      "name": "lock_confirm_pin",
+      "value": "Bekräfta ny PIN-kod"
+    },
+    {
+      "name": "lock_save",
+      "value": "Spara PIN-kod"
+    },
+    {
+      "name": "lock_now",
+      "value": "Lås nu"
+    },
+    {
+      "name": "lock_disable",
+      "value": "Stäng av applås"
+    },
+    {
+      "name": "offline_mode",
+      "value": "Offlineläge (endast kontots cache och hämtningar)"
+    },
+    {
+      "name": "offline_mode_enabled",
+      "value": "Stäng av offlineläget före synkronisering"
+    },
+    {
+      "name": "download_create_failed",
+      "value": "Det gick inte att skapa en systemuppgift för hämtning. Du kan försöka igen."
+    },
+    {
+      "name": "controls_lock",
+      "value": "Lås kontroller"
+    },
+    {
+      "name": "controls_unlock",
+      "value": "Lås upp kontroller"
+    },
+    {
+      "name": "download_queued",
+      "value": "Väntar på hämtning (högst fyra samtidiga uppgifter)"
+    },
+    {
+      "name": "accounts_servers",
+      "value": "Konton och servrar"
+    },
+    {
+      "name": "saved_accounts",
+      "value": "Sparade konton"
+    },
+    {
+      "name": "saved_servers",
+      "value": "Sparade servrar"
+    },
+    {
+      "name": "add_account_server",
+      "value": "Lägg till konto eller server"
+    },
+    {
+      "name": "no_saved_accounts",
+      "value": "Inga sparade konton än"
+    },
+    {
+      "name": "active_account",
+      "value": "Aktuellt konto"
+    },
+    {
+      "name": "switch_account",
+      "value": "Byt"
+    },
+    {
+      "name": "remove_saved_account",
+      "value": "Ta bort konto"
+    },
+    {
+      "name": "remove_account_confirm",
+      "value": "Ta endast bort de lokalt sparade inloggningsuppgifterna? Kontots cache, offlineändringar och hämtningar behålls. Serverinnehåll tas inte bort."
+    },
+    {
+      "name": "remove_saved_server",
+      "value": "Ta bort server"
+    },
+    {
+      "name": "remove_server_confirm",
+      "value": "Ta bort servern och alla dess lokalt sparade inloggningsuppgifter? Cachade data och hämtningar behålls. Serverinnehåll tas inte bort."
+    },
+    {
+      "name": "save_server_only",
+      "value": "Spara endast server"
+    },
+    {
+      "name": "server_display_name",
+      "value": "Serverns visningsnamn"
+    },
+    {
+      "name": "server_addresses",
+      "value": "Servernamn och adresser"
+    },
+    {
+      "name": "manage_addresses",
+      "value": "Hantera adresser"
+    },
+    {
+      "name": "addresses_hint",
+      "value": "En fullständig adress per rad, högst 8. Behåll sökvägar som /jellyfin. Vid anslutningsfel kontrolleras att adresserna tillhör samma server innan de prövas i ordning."
+    },
+    {
+      "name": "quick_connect_login",
+      "value": "Logga in med Quick Connect"
+    },
+    {
+      "name": "quick_connect_instructions",
+      "value": "Öppna Inställningar → Quick Connect i en inloggad Jellyfin-klient och ange koden för att godkänna. Kontrolleras var 5:e sekund; begär en ny kod efter 5 minuter."
+    },
+    {
+      "name": "quick_connect_check",
+      "value": "Jag har godkänt · Kontrollera inloggning"
+    },
+    {
+      "name": "quick_connect_disabled",
+      "value": "Quick Connect är inte aktiverat på servern. Logga in med användarnamn och lösenord."
+    },
+    {
+      "name": "quick_connect_expired",
+      "value": "Quick Connect-koden har gått ut. Begär en ny kod."
+    },
+    {
+      "name": "quick_connect_cancelled",
+      "value": "Quick Connect avbröts"
+    },
+    {
+      "name": "account_switching",
+      "value": "Ett kontobyte pågår. Vänta."
+    },
+    {
+      "name": "account_not_found",
+      "value": "Kontot har tagits bort. Logga in igen."
+    },
+    {
+      "name": "server_identity_mismatch",
+      "value": "Adressen tillhör en annan server. Ingen kontotoken skickades."
+    },
+    {
+      "name": "server_address_conflict",
+      "value": "Adressen tillhör redan en annan sparad server"
+    },
+    {
+      "name": "server_unavailable",
+      "value": "Ingen av de sparade adresserna kan nås. Kontrollera anslutningen eller hantera serveradresserna."
+    },
+    {
+      "name": "account_store_full",
+      "value": "Kontolagringen är full. Ta bort oanvända konton först."
+    },
+    {
+      "name": "session_save_failed",
+      "value": "Det gick inte att spara inloggningsuppgifter. Det tidigare kontot behölls."
+    },
+    {
+      "name": "save",
+      "value": "Spara"
+    },
+    {
+      "name": "login_cancelled",
+      "value": "Inloggningen avbröts. Anslut igen för att försöka på nytt."
+    },
+    {
+      "name": "account_unnamed",
+      "value": "Namnlöst konto"
+    },
+    {
+      "name": "reset_saved_accounts",
+      "value": "Återställ kontolagring"
+    },
+    {
+      "name": "reset_accounts_confirm",
+      "value": "Ta bort alla sparade servrar och inloggningsuppgifter från enheten? Det kan reparera skadad kontolagring. Cachade data, offlineändringar, hämtningar och din PIN-kod behålls. Serverinnehåll tas inte bort."
+    },
+    {
+      "name": "menu_collection",
+      "value": "Mitt bibliotek"
+    },
+    {
+      "name": "menu_preferences",
+      "value": "Konton och inställningar"
+    },
+    {
+      "name": "menu_data",
+      "value": "Data och synkronisering"
+    },
+    {
+      "name": "server_address_label",
+      "value": "Serveradress"
+    },
+    {
+      "name": "credentials_group",
+      "value": "Lokala inloggningsuppgifter"
+    },
+    {
+      "name": "credentials_hint",
+      "value": "Hantera endast lokalt sparade inloggningsuppgifter. Cachade data och hämtade filer behålls."
+    },
+    {
+      "name": "offline_group",
+      "value": "Bläddring och offline"
+    },
+    {
+      "name": "favorite_filters",
+      "value": "Favoritfilter"
+    },
+    {
+      "name": "download_status",
+      "value": "Hämtningsstatus"
+    },
+    {
+      "name": "selected_count",
+      "value": "%d objekt valda"
+    },
+    {
+      "name": "player_seek",
+      "value": "Uppspelningsposition"
+    },
+    {
+      "name": "player_locked_hint",
+      "value": "Kontrollerna är låsta. Tryck på knappen uppe till höger för att låsa upp."
+    },
+    {
+      "name": "player_system_group",
+      "value": "Systemuppspelning"
+    },
+    {
+      "name": "player_media_group",
+      "value": "Medier och undertexter"
+    },
+    {
+      "name": "player_queue_group",
+      "value": "Hastighet och kö"
+    },
+    {
+      "name": "player_no_selection",
+      "value": "Inget valt"
+    },
+    {
+      "name": "recommend_group",
+      "value": "Upptäck berättelser"
+    },
+    {
+      "name": "actor_filters",
+      "value": "Skådespelarfilter"
+    },
+    {
+      "name": "actor_sort",
+      "value": "Sortera efter"
+    },
+    {
+      "name": "actor_profile",
+      "value": "Profil och följstatus"
+    },
+    {
+      "name": "actor_credits",
+      "value": "Titlar och taggar"
+    },
+    {
+      "name": "actor_tags",
+      "value": "Titeltaggar"
+    },
+    {
+      "name": "media_detail",
+      "value": "Medieinformation"
+    },
+    {
+      "name": "detail_actions",
+      "value": "Spela och hantera"
+    },
+    {
+      "name": "detail_story",
+      "value": "Handling och information"
+    },
+    {
+      "name": "detail_technical",
+      "value": "Versioner och specifikationer"
+    },
+    {
+      "name": "login_credentials",
+      "value": "Anslut ditt bibliotek"
+    },
+    {
+      "name": "login_connections",
+      "value": "Fler anslutningsalternativ"
+    },
+    {
+      "name": "search_group",
+      "value": "Sök i biblioteket"
+    },
+    {
+      "name": "search_action",
+      "value": "Sök"
+    },
+    {
+      "name": "close_search",
+      "value": "Stäng sökning"
+    },
+    {
+      "name": "search_history",
+      "value": "Senaste sökningar"
+    },
+    {
+      "name": "quick_connect_start_hint",
+      "value": "Ange en serveradress för att begära en parkopplingskod och godkänn den sedan i en inloggad Jellyfin-klient."
+    },
+    {
+      "name": "quick_connect_title",
+      "value": "Inloggning med parkoppling"
+    },
+    {
+      "name": "loading",
+      "value": "Läser in…"
+    },
+    {
+      "name": "favorite_type",
+      "value": "Medietyp"
+    },
+    {
+      "name": "favorite_genre",
+      "value": "Genre"
+    },
+    {
+      "name": "favorite_order",
+      "value": "Sortera"
+    },
+    {
+      "name": "no_saved_servers",
+      "value": "Inga sparade servrar än"
+    },
+    {
+      "name": "no_seasons",
+      "value": "Inga säsonger än"
+    },
+    {
+      "name": "no_episodes",
+      "value": "Inga avsnitt än"
+    },
+    {
+      "name": "library_sort",
+      "value": "Sortera efter"
+    },
+    {
+      "name": "library_order",
+      "value": "Sorteringsordning"
+    },
+    {
+      "name": "sort_name",
+      "value": "Namn"
+    },
+    {
+      "name": "sort_rating",
+      "value": "Användarbetyg"
+    },
+    {
+      "name": "sort_critic",
+      "value": "Kritikerbetyg"
+    },
+    {
+      "name": "sort_added",
+      "value": "Datum tillagt"
+    },
+    {
+      "name": "sort_played",
+      "value": "Datum spelat"
+    },
+    {
+      "name": "sort_premiere",
+      "value": "Premiärdatum"
+    },
+    {
+      "name": "sort_ascending",
+      "value": "Stigande"
+    },
+    {
+      "name": "sort_descending",
+      "value": "Fallande"
+    },
+    {
+      "name": "offline_subtitle",
+      "value": "Offlineundertexter · %s"
+    },
+    {
+      "name": "offline_subtitle_failed",
+      "value": "Det gick inte att cacha textundertexter. Anslut och försök igen."
+    },
+    {
+      "name": "offline_subtitles_pending",
+      "value": "Videon har hämtats; textundertexter cachas fortfarande"
+    },
+    {
+      "name": "offline_subtitles_incomplete",
+      "value": "Textundertexter saknas eller misslyckades delvis. Videon kan fortfarande spelas."
+    },
+    {
+      "name": "retry_subtitles",
+      "value": "Cacha eller försök igen med textundertexter"
+    },
+    {
+      "name": "auto_next_server",
+      "value": "Automatisk uppspelning följer serverkontots inställning"
+    },
+    {
+      "name": "auto_next_local",
+      "value": "En inställning för automatisk uppspelning har sparats lokalt för kontot"
+    },
+    {
+      "name": "auto_next_follow",
+      "value": "Följ serverinställningen igen"
+    },
+    {
+      "name": "auto_next_load_failed",
+      "value": "Det gick inte att läsa inställningarna för automatisk uppspelning. Den är avstängd tills vidare; försök följa serverinställningen igen."
+    },
+    {
+      "name": "auto_next_save_failed",
+      "value": "Det gick inte att spara inställningarna för automatisk uppspelning. Försök igen."
+    },
+    {
+      "name": "media_collection",
+      "value": "Samling"
+    },
+    {
+      "name": "collection_empty",
+      "value": "Inga titlar i den här samlingen än"
+    },
+    {
+      "name": "collection_online_required",
+      "value": "Samlingens innehåll cachas inte offline. Anslut för att bläddra."
+    },
+    {
+      "name": "collection_cancelled",
+      "value": "Inläsning av samlingen avbröts"
+    },
+    {
+      "name": "download_mobile",
+      "value": "Tillåt hämtningar via mobilnät och anslutningar med datagräns"
+    },
+    {
+      "name": "download_roaming",
+      "value": "Tillåt hämtningar vid roaming"
+    },
+    {
+      "name": "download_network_hint",
+      "value": "Endast Wi-Fi som standard; hämtningar via anslutningar med datagräns och vid roaming är avstängda. Gäller nya videor, köer med flera hämtningar och cachning av undertexter. Ändringar påverkar inte befintliga uppgifter."
+    },
+    {
+      "name": "download_network_restricted",
+      "value": "Det aktuella nätverket uppfyller inte dina hämtningsinställningar. Anslut till Wi-Fi eller ändra inställningarna."
+    },
+    {
+      "name": "download_space_check_failed",
+      "value": "Det gick inte att kontrollera ledigt utrymme i hämtningsmappen. Försök igen senare."
+    },
+    {
+      "name": "download_space_insufficient",
+      "value": "Hämtningar och aktiva uppgifter behöver uppskattningsvis %d MB; %d MB är ledigt. Frigör utrymme först."
+    },
+    {
+      "name": "download_size_unknown",
+      "value": "Mediets storlek är okänd. Utrymmeskontrollen kan inte garantera plats för hela hämtningen."
+    },
+    {
+      "name": "gesture_seek_preview",
+      "value": "Släpp för att gå till %s"
+    },
+    {
+      "name": "gesture_speed_hold",
+      "value": "Tillfälligt 2× · Släpp för att återställa"
+    },
+    {
+      "name": "gesture_hint",
+      "value": "Dubbeltryck för att hoppa bakåt eller framåt, svep vågrätt för att spola, håll in för tillfällig hastighet eller nyp för att zooma. Svep lodrätt till vänster för ljusstyrka eller till höger för spelarvolym."
+    },
+    {
+      "name": "public_users_load",
+      "value": "Välj en offentlig serveranvändare"
+    },
+    {
+      "name": "public_users_empty",
+      "value": "Servern har inga offentliga användare. Du kan fortfarande ange ett användarnamn."
+    },
+    {
+      "name": "public_users_invalid",
+      "value": "Ogiltiga uppgifter om offentliga användare. Försök igen eller ange användarnamnet manuellt."
+    },
+    {
+      "name": "player_gesture_preferences",
+      "value": "Uppspelningsgester och bild i bild"
+    },
+    {
+      "name": "player_gestures_enabled",
+      "value": "Aktivera uppspelningsgester"
+    },
+    {
+      "name": "player_seek_gesture",
+      "value": "Svep vågrätt för att spola"
+    },
+    {
+      "name": "player_zoom_gesture",
+      "value": "Nyp för att zooma"
+    },
+    {
+      "name": "player_start_maximized",
+      "value": "Beskär för att fylla skärmen som standard"
+    },
+    {
+      "name": "player_back_seconds",
+      "value": "Dubbeltryck bakåt: sekunder (1–300)"
+    },
+    {
+      "name": "player_forward_seconds",
+      "value": "Dubbeltryck framåt: sekunder (1–300)"
+    },
+    {
+      "name": "player_save_steps",
+      "value": "Spara hoppintervall"
+    },
+    {
+      "name": "player_steps_invalid",
+      "value": "Ange ett helt antal sekunder från 1 till 300."
+    },
+    {
+      "name": "player_auto_pip",
+      "value": "Starta bild i bild automatiskt i bakgrunden"
+    },
+    {
+      "name": "player_ui_preferences_hint",
+      "value": "Sparas för det aktuella kontot och används nästa gång spelaren öppnas. Automatisk bild i bild är av som standard och beror på systemstöd, uppspelning och låsstatus. Knapparna för PiP och låsskärmen behåller sina egna hoppintervall."
+    },
+    {
+      "name": "auto_pip_failed",
+      "value": "Automatisk bild i bild är inte tillgänglig just nu. Du kan fortfarande försöka starta den manuellt."
+    },
+    {
+      "name": "sync_schedule_unavailable",
+      "value": "Bakgrundsschemaläggning är inte tillgänglig. Väntande ändringar behölls; ladda upp dem manuellt från Mer."
+    },
+    {
+      "name": "sync_retry_waiting",
+      "value": "Uppladdningen misslyckades. Ändringarna behölls och ett nytt försök görs automatiskt."
+    },
+    {
+      "name": "sync_retry_exhausted",
+      "value": "Automatiska uppladdningsförsök har pausats. Kontrollera anslutningen och ladda upp manuellt."
+    },
+    {
+      "name": "sync_auth_required",
+      "value": "Automatiska uppladdningar har pausats. Kontrollera kontots behörigheter eller logga in igen och ladda sedan upp manuellt."
+    },
+    {
+      "name": "player_fullscreen",
+      "value": "Starta helskärm utan systemfält"
+    },
+    {
+      "name": "player_exit_fullscreen",
+      "value": "Avsluta helskärm"
+    },
+    {
+      "name": "previous_episode",
+      "value": "Föregående avsnitt"
+    },
+    {
+      "name": "queue_first_episode",
+      "value": "Det här är det första avsnittet."
+    },
+    {
+      "name": "previous_episode_failed",
+      "value": "Det gick inte att spela föregående avsnitt. Kontrollera anslutningen eller hämtningarna."
+    },
+    {
+      "name": "window_unavailable",
+      "value": "Det gick inte att anpassa spelarens fönster. Avsluta helskärm och försök igen."
+    },
+    {
+      "name": "screen_on_failed",
+      "value": "Det gick inte att hålla skärmen tänd. Kontrollera systeminställningarna."
+    },
+    {
+      "name": "brightness_failed",
+      "value": "Det gick inte att ändra fönstrets ljusstyrka."
+    },
+    {
+      "name": "volume_failed",
+      "value": "Det gick inte att ändra spelarvolymen."
+    },
+    {
+      "name": "player_display_save_failed",
+      "value": "Det gick inte att spara visningsinställningarna. Ändringarna gäller fortfarande den här sessionen."
+    },
+    {
+      "name": "player_display_group",
+      "value": "Ljusstyrka och nattläge"
+    },
+    {
+      "name": "player_window_brightness",
+      "value": "Fönstrets ljusstyrka"
+    },
+    {
+      "name": "player_brightness_value",
+      "value": "Fönstrets ljusstyrka: %d%"
+    },
+    {
+      "name": "player_relative_volume",
+      "value": "Relativ spelarvolym"
+    },
+    {
+      "name": "player_volume_value",
+      "value": "Spelarvolym: %d%"
+    },
+    {
+      "name": "player_relative_volume_hint",
+      "value": "Ändrar endast spelarens relativa volym. Om systemet är tyst eller medievolymen är låg, använd enhetens volymknappar."
+    },
+    {
+      "name": "player_night_mode",
+      "value": "Nattfilter"
+    },
+    {
+      "name": "player_dim_opacity",
+      "value": "Nattfiltrets mörker"
+    },
+    {
+      "name": "player_dim_value",
+      "value": "Filtrets mörker: %d%"
+    },
+    {
+      "name": "player_vertical_gesture",
+      "value": "Svep lodrätt för ljusstyrka och spelarvolym"
+    },
+    {
+      "name": "player_remember_brightness",
+      "value": "Kom ihåg fönstrets ljusstyrka för kontot"
+    },
+    {
+      "name": "search_type",
+      "value": "Söktyp"
+    },
+    {
+      "name": "search_type_all",
+      "value": "Alla typer"
+    },
+    {
+      "name": "search_results_for",
+      "value": "Sökning: %s"
+    },
+    {
+      "name": "search_loaded_count",
+      "value": "Inlästa %d / %d objekt"
+    },
+    {
+      "name": "search_cached_count",
+      "value": "Hittade %d objekt i kontots cache"
+    },
+    {
+      "name": "search_group_partial",
+      "value": "Grupperna omfattar endast inlästa resultat. Läs in fler eller välj en typ för att söka bland alla resultat av den typen."
+    },
+    {
+      "name": "search_group_count",
+      "value": "%s · %d objekt inlästa"
+    },
+    {
+      "name": "device_name_group",
+      "value": "Enhetsnamn på servern"
+    },
+    {
+      "name": "device_name_hint",
+      "value": "Ändra enhetens visningsnamn på den aktuella servern, högst 64 tecken. Lämna tomt för att återställa standardnamnet. Kräver serverbehörighet."
+    },
+    {
+      "name": "device_name_current",
+      "value": "Senast bekräftade namn: %s"
+    },
+    {
+      "name": "device_name_unknown",
+      "value": "Namnet på servern har inte lästs in eller behöver bekräftas."
+    },
+    {
+      "name": "device_name_label",
+      "value": "Eget enhetsnamn"
+    },
+    {
+      "name": "device_name_default",
+      "value": "Standardenhetsnamn"
+    },
+    {
+      "name": "device_name_refresh",
+      "value": "Läs namn från servern"
+    },
+    {
+      "name": "device_name_save",
+      "value": "Spara enhetsnamn"
+    },
+    {
+      "name": "device_name_online_required",
+      "value": "Enhetsnamn på servern kan inte läsas eller ändras i offlineläge."
+    },
+    {
+      "name": "device_name_invalid",
+      "value": "Använd högst 64 tecken utan radbrytningar eller kontrolltecken."
+    },
+    {
+      "name": "device_name_cancelled",
+      "value": "Åtgärden avbröts. Läs enhetsnamnet igen."
+    },
+    {
+      "name": "device_name_not_confirmed",
+      "value": "Servern returnerade ett annat namn än den här ändringen."
+    },
+    {
+      "name": "device_name_saved",
+      "value": "Enhetsnamnet på servern har bekräftats sparat."
+    },
+    {
+      "name": "device_name_save_failed",
+      "value": "Sparandet misslyckades eller är obekräftat. Läs namnet från servern igen före redigering."
+    },
+    {
+      "name": "server_discovery_hint",
+      "value": "Sök i det lokala nätverket i cirka 8 sekunder. När du väljer en server kontrolleras den anonymt och adressen fylls i; du måste fortfarande logga in."
+    },
+    {
+      "name": "discovery_scanning",
+      "value": "Söker efter lokala servrar…"
+    },
+    {
+      "name": "discovery_verifying",
+      "value": "Kontrollerar serverns identitet…"
+    },
+    {
+      "name": "discovery_start",
+      "value": "Sök i lokalt nätverk igen"
+    },
+    {
+      "name": "discovery_stop",
+      "value": "Stoppa sökning eller kontroll"
+    },
+    {
+      "name": "discovery_empty",
+      "value": "Inga servrar hittades. Kontrollera att enheterna är i samma nätverk eller ange en adress manuellt."
+    },
+    {
+      "name": "discovery_stopped",
+      "value": "Stoppad. Ange en adress manuellt eller sök igen."
+    },
+    {
+      "name": "discovery_limit_reached",
+      "value": "Sökningen nådde sin gräns. Välj en server eller sök igen."
+    },
+    {
+      "name": "discovery_failed",
+      "value": "Den lokala sökningen misslyckades. Kontrollera nätverket och försök igen eller ange en adress manuellt."
+    },
+    {
+      "name": "discovery_cancelled",
+      "value": "Sökningen eller kontrollen avbröts."
+    },
+    {
+      "name": "discovery_verify_timeout",
+      "value": "Kontrollen tog för lång tid. Kontrollera att servern kan nås och försök igen."
+    },
+    {
+      "name": "discovery_verify_failed",
+      "value": "Det gick inte att kontrollera servern. Försök igen eller ange en adress manuellt."
+    },
+    {
+      "name": "api_network_group",
+      "value": "API-anslutning och cache"
+    },
+    {
+      "name": "api_network_hint",
+      "value": "Inställningar för hela appen. Ange 1–120 sekunder i varje fält; sparade värden gäller nya API-begäranden. Den totala HTTP-tidsgränsen omfattar anslutning och läsning; lästidsgränsen följer HarmonyOS-semantik. Videor, bilder, systemhämtningar och lokal sökning använder separata överföringsregler."
+    },
+    {
+      "name": "network_request_seconds",
+      "value": "Total HTTP-tidsgräns (sekunder)"
+    },
+    {
+      "name": "network_connect_seconds",
+      "value": "Anslutningstidsgräns (sekunder)"
+    },
+    {
+      "name": "network_read_seconds",
+      "value": "Lästidsgräns (sekunder)"
+    },
+    {
+      "name": "network_auto_cache",
+      "value": "Använd kontots cache automatiskt vid anslutningsfel"
+    },
+    {
+      "name": "network_cache_hint",
+      "value": "När detta är avstängt används inte cachen automatiskt vid anslutningsfel. Manuellt offlineläge, hämtningar och väntande ändringar är fortfarande tillgängliga. Spara för att tillämpa."
+    },
+    {
+      "name": "network_options_save",
+      "value": "Spara nätverksinställningar"
+    },
+    {
+      "name": "network_options_reset",
+      "value": "Återställ nätverkets standardvärden"
+    },
+    {
+      "name": "network_options_invalid",
+      "value": "Ogiltiga nätverksinställningar. Ange hela sekunder från 1 till 120 för tidsgränserna."
+    },
+    {
+      "name": "network_options_load_failed",
+      "value": "Det gick inte att läsa nätverksinställningarna. Standardvärden eller de senast sparade värdena används."
+    },
+    {
+      "name": "network_options_save_failed",
+      "value": "Det gick inte att spara nätverksinställningarna. De tidigare inställningarna och aktuell inmatning behölls."
+    },
+    {
+      "name": "network_options_restore_failed",
+      "value": "Det gick inte att återställa nätverksinställningarna. Öppna sidan igen och kontrollera värdena."
+    },
+    {
+      "name": "network_options_cancelled",
+      "value": "Åtgärden för nätverksinställningar avbröts."
+    },
+    {
+      "name": "network_options_saved",
+      "value": "Nätverksinställningarna sparades. Nya begäranden använder dem."
+    },
+    {
+      "name": "poster_cache_group",
+      "value": "Cache för affischer och profilbilder"
+    },
+    {
+      "name": "poster_cache_hint",
+      "value": "Standard 20 MB, delat i hela appen, med högst 512 bildfiler åtskilda per konto. Endast visade bilder cachas; ej cachade bilder får platshållare offline. Avstängning stoppar läsning och skrivning på disk; onlinebilder fungerar fortfarande och befintliga filer kan rensas separat. Systemet kan återta cachade filer."
+    },
+    {
+      "name": "poster_cache_enabled",
+      "value": "Använd bildcache på disk"
+    },
+    {
+      "name": "poster_cache_capacity",
+      "value": "Utrymmesgräns (1–200 MB)"
+    },
+    {
+      "name": "poster_cache_usage",
+      "value": "Bildfiler: %s MB · %d filer"
+    },
+    {
+      "name": "poster_cache_unknown",
+      "value": "Bildcachens användning är inte tillgänglig"
+    },
+    {
+      "name": "poster_options_save",
+      "value": "Spara bildcacheinställningar"
+    },
+    {
+      "name": "poster_cache_clear",
+      "value": "Rensa bildcache på disk"
+    },
+    {
+      "name": "poster_cache_clear_confirm",
+      "value": "Rensa affischer och profilbilder för alla lokala konton? Videor, metadatacacher och väntande ändringar påverkas inte. Aktuella bilder kan finnas kvar i minnet; de kan inte hämtas igen offline."
+    },
+    {
+      "name": "poster_options_invalid",
+      "value": "Ange en utrymmesgräns som heltal från 1 till 200 MB."
+    },
+    {
+      "name": "poster_options_saved",
+      "value": "Bildcacheinställningarna sparades."
+    },
+    {
+      "name": "poster_options_load_failed",
+      "value": "Det gick inte att läsa bildcacheinställningarna. Standardvärden används."
+    },
+    {
+      "name": "poster_options_save_failed",
+      "value": "Det har inte bekräftats att bildcacheinställningarna sparades. Behåll inmatningen och försök igen."
+    },
+    {
+      "name": "poster_options_restore_failed",
+      "value": "Det gick inte att återställa bildcacheinställningarna. Starta om appen och kontrollera dem."
+    },
+    {
+      "name": "poster_cache_unavailable",
+      "value": "Det gick inte att komma åt eller mäta bildcachen. Bilder kan fortfarande försöka läsas in online."
+    },
+    {
+      "name": "poster_cache_trim_failed",
+      "value": "Inställningarna sparades, men rensningen till utrymmesgränsen blev inte klar. Försök rensa cachen igen."
+    },
+    {
+      "name": "poster_cache_cleared",
+      "value": "Bildcachen på disk rensades."
+    },
+    {
+      "name": "poster_cache_clear_failed",
+      "value": "Rensningen av bildcachen blev inte klar. Kontrollera återstående användning och försök igen."
+    },
+    {
+      "name": "player_trickplay",
+      "value": "Miniatyrbilder vid spolning"
+    },
+    {
+      "name": "player_trickplay_hint",
+      "value": "Kräver Jellyscrub BIF-förhandsvisningar från servern. Cachade förhandsvisningar fungerar offline. Cachen på 32 MiB / 16 filer kan ta bort äldre förhandsvisningar."
+    },
+    {
+      "name": "player_trickplay_frame",
+      "value": "Förhandsvisning vid vald tid"
+    },
+    {
+      "name": "player_trickplay_save_failed",
+      "value": "Det gick inte att spara inställningen för miniatyrbilder vid spolning"
+    },
+    {
+      "name": "ui_language_group",
+      "value": "Appspråk"
+    },
+    {
+      "name": "ui_language_hint",
+      "value": "Stöder förenklad kinesiska, traditionell kinesiska, engelska, franska, spanska (Spanien, Latinamerika, Mexiko), tyska, italienska, europeisk portugisiska, brasiliansk portugisiska, koreanska, ryska, polska, hebreiska, nederländska, svenska, tjeckiska, ukrainska, bulgariska, ungerska, slovakiska, vietnamesiska, slovenska och rumänska samt delvis kantonesiska. Andra systemspråk använder engelska. Inställningen gäller hela appen och ändrar endast gränssnittet; mediemetadata samt språkval för ljud och undertexter är separata."
+    },
+    {
+      "name": "ui_language_system",
+      "value": "Följ systemet"
+    },
+    {
+      "name": "ui_language_save",
+      "value": "Spara och tillämpa appspråk"
+    },
+    {
+      "name": "ui_language_saved",
+      "value": "Appspråket sparades och tillämpades"
+    },
+    {
+      "name": "ui_language_invalid",
+      "value": "Ogiltig inställning för appspråk. Välj ett språk och spara igen."
+    },
+    {
+      "name": "ui_language_load_failed",
+      "value": "Det gick inte att läsa appspråksinställningarna. Öppna Inställningar igen och försök på nytt."
+    },
+    {
+      "name": "ui_language_save_failed",
+      "value": "Det gick inte att spara appspråket. Den tidigare inställningen återställdes. Försök igen."
+    },
+    {
+      "name": "ui_language_restore_failed",
+      "value": "Det gick inte att återställa appspråket. Den aktuella inställningen är obekräftad. Starta om appen och spara igen."
+    },
+    {
+      "name": "ui_language_cancelled",
+      "value": "Ändringen av appspråk avbröts"
+    },
+    {
+      "name": "ui_language_apply_failed",
+      "value": "Det gick inte att uppdatera appspråket. Öppna Inställningar igen och försök på nytt."
+    },
+    {
+      "name": "appearance_group",
+      "value": "Utseende och information"
+    },
+    {
+      "name": "appearance_amoled",
+      "value": "Svarta AMOLED-bakgrunder"
+    },
+    {
+      "name": "appearance_amoled_hint",
+      "value": "Använd svart bakgrund för sidor, kort, inmatningsfält och systemfält. Stäng av för att återställa CineIsle-mörkerpaletten. Gäller hela appen, tillämpas direkt och behålls efter omstart."
+    },
+    {
+      "name": "appearance_extra_info",
+      "value": "Visa extra medieinformation"
+    },
+    {
+      "name": "appearance_extra_hint",
+      "value": "Visa filstorlek och fullständiga specifikationer för video, ljud och undertexter i film- och avsnittsinformation. När detta är avstängt visas fortfarande handling, grundläggande taggar och medverkande."
+    },
+    {
+      "name": "appearance_saved",
+      "value": "Utseendeinställningarna sparades och tillämpades"
+    },
+    {
+      "name": "appearance_invalid",
+      "value": "De sparade utseendeinställningarna är ogiltiga. Välj inställningar igen."
+    },
+    {
+      "name": "appearance_load_failed",
+      "value": "Det gick inte att läsa utseendeinställningarna. Öppna Inställningar igen och försök på nytt."
+    },
+    {
+      "name": "appearance_unavailable",
+      "value": "Fönstrets utseende är inte tillgängligt. Öppna Inställningar igen och försök på nytt."
+    },
+    {
+      "name": "appearance_cancelled",
+      "value": "Utseendeändringen avbröts"
+    },
+    {
+      "name": "appearance_save_failed",
+      "value": "Det gick inte att spara utseendeinställningarna. Ett återställningsförsök gjordes. Försök igen."
+    },
+    {
+      "name": "appearance_restore_failed",
+      "value": "Återställningen av utseendet är obekräftad. Öppna Inställningar igen för att kontrollera och försök på nytt."
+    },
+    {
+      "name": "dynamic_colors",
+      "value": "Bakgrundsbildens färger"
+    },
+    {
+      "name": "dynamic_colors_hint",
+      "value": "Skapa en mörk CineIsle-palett från systemets bakgrundsbildsfärger; påslaget som standard. Om färgerna inte kan läsas används originalpaletten och ett nytt försök görs när appen återgår till förgrunden. AMOLED-ytor förblir svarta."
+    },
+    {
+      "name": "dynamic_colors_loading",
+      "value": "Kontrollerar bakgrundsbildens färger…"
+    },
+    {
+      "name": "dynamic_colors_active",
+      "value": "Den aktuella bakgrundsbildens färger har tillämpats"
+    },
+    {
+      "name": "dynamic_colors_off",
+      "value": "Använder den ursprungliga CineIsle-paletten"
+    },
+    {
+      "name": "dynamic_colors_fallback",
+      "value": "Bakgrundsbildens färger är inte tillgängliga. Den ursprungliga CineIsle-paletten används; ett nytt försök görs vid återgång till förgrunden."
+    },
+    {
+      "name": "dynamic_colors_update_failed",
+      "value": "Det gick inte att uppdatera fönsterfärgerna. Ett försök gjordes att återställa den tidigare paletten; öppna Inställningar igen för att kontrollera."
+    },
+    {
+      "name": "sync_cache_write_failed",
+      "value": "Det gick inte att spara den lokala cachen. Ändringarna behålls; frigör lagringsutrymme och försök igen."
+    },
+    {
+      "name": "caption_settings_title",
+      "value": "Systemets textningsstil"
+    },
+    {
+      "name": "caption_scope",
+      "value": "Inställningarna ändrar systemets textningskonfiguration och påverkar andra appar som stöder den. Om du går tillbaka kastas utkastet."
+    },
+    {
+      "name": "caption_unavailable",
+      "value": "Systemets textningsstilar är inte tillgängliga på enheten. Uppspelningen använder standardstilen för undertexter."
+    },
+    {
+      "name": "caption_invalid",
+      "value": "Ogiltig textningskonfiguration. Kontrollera teckenstorleken och färgformatet."
+    },
+    {
+      "name": "caption_changed",
+      "value": "Systemets textningskonfiguration har ändrats. Läs in den igen innan du tillämpar ändringarna."
+    },
+    {
+      "name": "caption_save_failed",
+      "value": "Det gick inte att spara systemets textningsstil. Den tidigare konfigurationen behölls eller återställdes."
+    },
+    {
+      "name": "caption_save_unconfirmed",
+      "value": "Det gick inte att bekräfta sparandet eller återställningen. Läs in systemkonfigurationen igen."
+    },
+    {
+      "name": "caption_saved",
+      "value": "Systemets textningsstil har tillämpats."
+    },
+    {
+      "name": "caption_active",
+      "value": "Använder systemets textningsstil"
+    },
+    {
+      "name": "caption_default",
+      "value": "Systemets textningsstil är avstängd. Uppspelningen använder standardstilen för undertexter."
+    },
+    {
+      "name": "caption_enabled",
+      "value": "Använd systemets textningsstil"
+    },
+    {
+      "name": "caption_scale",
+      "value": "Teckenstorlek (1–200%)"
+    },
+    {
+      "name": "caption_family",
+      "value": "Teckensnittsfamilj"
+    },
+    {
+      "name": "caption_edge",
+      "value": "Textkant"
+    },
+    {
+      "name": "caption_foreground",
+      "value": "Textfärg"
+    },
+    {
+      "name": "caption_background",
+      "value": "Textens bakgrundsfärg"
+    },
+    {
+      "name": "caption_window",
+      "value": "Textningsfönstrets färg"
+    },
+    {
+      "name": "caption_color_hint",
+      "value": "Använd #RRGGBB eller #AARRGGBB. AA anger opacitet: 00 är genomskinligt och FF är ogenomskinligt."
+    },
+    {
+      "name": "caption_preview",
+      "value": "Förhandsvisning av textningsstil"
+    },
+    {
+      "name": "caption_preview_text",
+      "value": "Förhandsvisning av CineIsle-textning\nAndra textraden"
+    },
+    {
+      "name": "caption_apply",
+      "value": "Tillämpa på systemtextning"
+    },
+    {
+      "name": "caption_reload",
+      "value": "Läs in systemstil igen"
+    },
+    {
+      "name": "caption_preset_light",
+      "value": "Vitt på mörkt"
+    },
+    {
+      "name": "caption_preset_yellow",
+      "value": "Gult på mörkt"
+    },
+    {
+      "name": "caption_unsaved",
+      "value": "Det här är en osparad förhandsvisning. Tillämpa den för att använda stilen."
+    },
+    {
+      "name": "caption_family_default",
+      "value": "Systemets standard"
+    },
+    {
+      "name": "caption_family_mono_serif",
+      "value": "Seriff med fast bredd"
+    },
+    {
+      "name": "caption_family_serif",
+      "value": "Seriff"
+    },
+    {
+      "name": "caption_family_mono_sans",
+      "value": "Sansseriff med fast bredd"
+    },
+    {
+      "name": "caption_family_sans",
+      "value": "Sansseriff"
+    },
+    {
+      "name": "caption_family_casual",
+      "value": "Informell"
+    },
+    {
+      "name": "caption_family_cursive",
+      "value": "Kursiv"
+    },
+    {
+      "name": "caption_family_small_caps",
+      "value": "Kapitäler"
+    },
+    {
+      "name": "caption_edge_none",
+      "value": "Ingen"
+    },
+    {
+      "name": "caption_edge_raised",
+      "value": "Upphöjd"
+    },
+    {
+      "name": "caption_edge_depressed",
+      "value": "Nedsänkt"
+    },
+    {
+      "name": "caption_edge_uniform",
+      "value": "Kontur"
+    },
+    {
+      "name": "caption_edge_shadow",
+      "value": "Skugga"
+    },
+    {
+      "name": "change_queued_blocked",
+      "value": "Ändringarna är sparade lokalt men inte bekräftade av servern. Automatiska uppladdningar har pausats. Kontrollera servern eller kontot och försök sedan manuellt igen."
+    },
+    {
+      "name": "batch_queued",
+      "value": "%d väntar på uppladdning"
+    },
+    {
+      "name": "engine_title",
+      "value": "Uppspelningsmotor"
+    },
+    {
+      "name": "engine_current",
+      "value": "Aktuell motor: %s"
+    },
+    {
+      "name": "engine_unknown",
+      "value": "Den sparade motorn har inte bekräftats"
+    },
+    {
+      "name": "engine_hint",
+      "value": "Nya videor använder den här motorn. Ett byte påverkar inte den aktuella videon."
+    },
+    {
+      "name": "engine_native",
+      "value": "Systemspelare"
+    },
+    {
+      "name": "engine_mpv",
+      "value": "MPV-spelare"
+    },
+    {
+      "name": "engine_mpv_requires_api",
+      "value": "MPV kräver HarmonyOS API15 eller senare."
+    },
+    {
+      "name": "engine_mpv_unavailable",
+      "value": "MPV är inte tillgänglig. Kontrollera enhetsstödet eller välj systemspelaren uttryckligen i Inställningar."
+    },
+    {
+      "name": "engine_load_failed",
+      "value": "Det går inte att läsa inställningen för uppspelningsmotor. Försök igen eller välj en motor i Inställningar."
+    },
+    {
+      "name": "engine_invalid",
+      "value": "Inställningen för uppspelningsmotor är ogiltig. Välj en motor igen."
+    },
+    {
+      "name": "engine_save_failed",
+      "value": "Det gick inte att spara motorn. Det tidigare valet behölls."
+    },
+    {
+      "name": "engine_restore_failed",
+      "value": "Det gick inte att återställa motorinställningen. Spara ett val igen innan uppspelning."
+    },
+    {
+      "name": "engine_cancelled",
+      "value": "Motorinställningen avbröts"
+    },
+    {
+      "name": "engine_saved",
+      "value": "Sparat. Nya videor använder den här motorn."
+    },
+    {
+      "name": "mpv_options_title",
+      "value": "Uppspelningsalternativ för MPV"
+    },
+    {
+      "name": "mpv_hardware_label",
+      "value": "Avkodningsläge"
+    },
+    {
+      "name": "mpv_video_label",
+      "value": "Videoutmatning"
+    },
+    {
+      "name": "mpv_hardware_software",
+      "value": "Programvaruavkodning"
+    },
+    {
+      "name": "mpv_hardware_ohcodec",
+      "value": "Hårdvaruavkodning med OpenHarmony"
+    },
+    {
+      "name": "mpv_hardware_copy",
+      "value": "Hårdvaruavkodning med OpenHarmony och återkopiering"
+    },
+    {
+      "name": "mpv_options_hint",
+      "value": "Sparas för appen och tillämpas på nästa video. Om hårdvaruavkodning inte är tillgänglig kan programvara användas i stället; spelaren visar de komponenter som faktiskt används. Ljudfokus för OpenSL ES kräver API 20 eller senare; välj OHAudio på äldre versioner."
+    },
+    {
+      "name": "mpv_audio_label",
+      "value": "Ljudutmatning"
+    },
+    {
+      "name": "mpv_audio_ohaudio",
+      "value": "OHAudio"
+    },
+    {
+      "name": "mpv_audio_opensles",
+      "value": "OpenSL ES"
+    },
+    {
+      "name": "mpv_audio_output_unsupported",
+      "value": "Den valda ljudutmatningen i MPV är inte tillgänglig i den här systemversionen. Välj OHAudio i inställningarna."
+    },
+    {
+      "name": "mpv_options_current",
+      "value": "Sparat: avkodning %s · video %s · %s"
+    },
+    {
+      "name": "mpv_options_unknown",
+      "value": "MPV-alternativen är obekräftade. Välj och spara alternativ för att reparera en ogiltig konfiguration."
+    },
+    {
+      "name": "mpv_options_save",
+      "value": "Spara MPV-alternativ"
+    },
+    {
+      "name": "mpv_options_saved",
+      "value": "MPV-alternativen sparades för nästa video"
+    },
+    {
+      "name": "mpv_options_invalid",
+      "value": "MPV-alternativen är ogiltiga eller stöds inte; välj och spara dem igen"
+    },
+    {
+      "name": "mpv_options_load_failed",
+      "value": "Det går inte att läsa MPV-alternativen"
+    },
+    {
+      "name": "mpv_options_save_failed",
+      "value": "MPV-alternativen sparades inte; försök igen"
+    },
+    {
+      "name": "mpv_options_restore_failed",
+      "value": "Det gick inte att återställa MPV-alternativen; välj och spara dem igen före uppspelning"
+    },
+    {
+      "name": "mpv_options_cancelled",
+      "value": "Sparandet av MPV-alternativ avbröts"
+    },
+    {
+      "name": "mpv_backend_actual",
+      "value": "Faktisk avkodning: %s · video: %s · ljud: %s"
+    },
+    {
+      "name": "mpv_backend_unknown",
+      "value": "Har inte rapporterats än"
+    },
+    {
+      "name": "about_title",
+      "value": "Om CineIsle"
+    },
+    {
+      "name": "third_party_title",
+      "value": "Licenser och meddelanden från tredje part"
+    },
+    {
+      "name": "third_party_hint",
+      "value": "Ursprungliga tredjepartslicenser och meddelanden som medföljer appen, inklusive meddelanden för körning och bygge. Kan läsas utan nätanslutning."
+    },
+    {
+      "name": "third_party_count",
+      "value": "%d meddelandefiler"
+    },
+    {
+      "name": "third_party_unavailable",
+      "value": "Det gick inte att läsa licenser eller meddelanden. Försök igen."
+    },
+    {
+      "name": "third_party_empty",
+      "value": "Inga matchande filer"
+    },
+    {
+      "name": "third_party_page",
+      "value": "Sida %d / %d"
+    },
+    {
+      "name": "third_party_back",
+      "value": "Tillbaka till fillistan"
+    },
+    {
+      "name": "previous_page",
+      "value": "Föregående sida"
+    },
+    {
+      "name": "next_page",
+      "value": "Nästa sida"
+    },
+    {
+      "name": "current_server_address",
+      "value": "Aktuell serveradress"
+    },
+    {
+      "name": "server_address_cancelled",
+      "value": "Byte av serveradress avbröts"
+    },
+    {
+      "name": "download_tab_count",
+      "value": "%s (%d)"
+    },
+    {
+      "name": "playback_language_default",
+      "value": "Mediets standardval"
+    },
+    {
+      "name": "playback_language_custom",
+      "value": "Anpassad språktagg"
+    },
+    {
+      "name": "playback_language_settings_saved",
+      "value": "Språkinställningarna har sparats för nästa uppspelning"
+    },
+    {
+      "name": "download_target_version",
+      "value": "Hämtningsversion: %s"
+    },
+    {
+      "name": "download_choose_version",
+      "value": "Välj version att hämta"
+    },
+    {
+      "name": "download_defaults_hint",
+      "value": "När detta är aktiverat återanvänds den senaste versionen automatiskt. Annars visas ett val för medier med flera versioner. Det senaste valet sparas även när detta är avstängt."
+    },
+    {
+      "name": "download_choice_save_failed",
+      "value": "Hämtningsuppgiften skapades, men det senaste versionsvalet kunde inte sparas."
+    },
+    {
+      "name": "download_failure_space",
+      "value": "Hämtningen misslyckades: lagringsutrymmet räcker inte. Frigör utrymme och försök igen."
+    },
+    {
+      "name": "download_failure_storage",
+      "value": "Hämtningen misslyckades: lagringen eller filen kunde inte nås. Kontrollera lagringen och försök igen."
+    },
+    {
+      "name": "download_failure_server",
+      "value": "Hämtningen misslyckades: servern kunde inte tillhandahålla videon. Kontrollera åtkomsten och försök igen."
+    },
+    {
+      "name": "download_failure_unknown",
+      "value": "Hämtningen misslyckades. Kontrollera nätverket och lagringen och försök igen."
+    },
+    {
+      "name": "download_waiting",
+      "value": "Väntar på hämtning"
+    },
+    {
+      "name": "download_paused",
+      "value": "Hämtningen är pausad"
+    },
+    {
+      "name": "player_system_volume",
+      "value": "Systemets medievolym"
+    },
+    {
+      "name": "player_system_volume_hint",
+      "value": "Ändrar enhetens medievolym. Inställningen behålls när du lämnar spelaren."
+    },
+    {
+      "name": "season_number",
+      "value": "Säsong %d"
+    },
+    {
+      "name": "download_status_refresh_failed",
+      "value": "Det gick inte att uppdatera nedladdningsstatus. Den senast kända uppgiftsstatusen behålls."
+    }
+  ]
+}

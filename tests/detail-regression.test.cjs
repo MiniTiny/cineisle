@@ -6,15 +6,16 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
-const sdk = process.env.DEVECO_CONTENTS || '/Applications/DevEco-Studio.app/Contents';
+const sdk = require('./deveco-runtime.cjs').contents;
 const ts = require(path.join(sdk, 'tools/hvigor/hvigor/node_modules/typescript'));
 const root = path.resolve(__dirname, '../entry/src/main/ets');
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'cineisle-regression-'));
 process.on('exit', () => fs.rmSync(directory, { recursive: true, force: true }));
 const modules = new Map(), platform = new Map(), queue = [], requests = [];
+require('./download-platform.cjs').install(platform);
 let assetValue, routeParams = {}, dialog;
 const navigation = [], abilities = [];
-const fileApi = { accessSync: fs.existsSync, mkdirSync: fs.mkdirSync, readTextSync: p => fs.readFileSync(p, 'utf8'),
+const fileApi = { accessSync: fs.existsSync, mkdirSync: fs.mkdirSync, statSync: fs.statSync, readTextSync: p => fs.readFileSync(p, 'utf8'),
   openSync: (p, flags) => ({ fd: fs.openSync(p, flags) }), writeSync: fs.writeSync, fsyncSync: fs.fsyncSync,
   closeSync: file => fs.closeSync(file.fd), renameSync: fs.renameSync, unlinkSync: fs.unlinkSync,
   OpenMode: { CREATE: fs.constants.O_CREAT, WRITE_ONLY: fs.constants.O_WRONLY, TRUNC: fs.constants.O_TRUNC } };
@@ -25,6 +26,7 @@ const context = { startAbility: async want => { abilities.push(want); }, filesDi
   }
 } };
 platform.set('@ohos.file.fs', fileApi);
+require('./sync-platform.cjs').files(fileApi);
 platform.set('@ohos.app.ability.common', {});
 const downloadTasks = [];
 platform.set('@ohos.request', { downloadFile: async (context, options) => {
@@ -33,12 +35,13 @@ platform.set('@ohos.request', { downloadFile: async (context, options) => {
 } });
 platform.set('@ohos.file.fileuri', { getUriFromPath: p => 'file://' + p });
 platform.set('@ohos.resourceManager', {});
+platform.set('@ohos.deviceInfo', { sdkApiVersion: 12 });
 require('./preferences-platform.cjs').install(platform, directory);
-platform.set('@ohos.util', { generateRandomUUID: () => 'mock-device',
+platform.set('@ohos.util', { generateRandomUUID: () => require('node:crypto').randomUUID(),
   TextEncoder: class { encodeInto(s) { return new TextEncoder().encode(s); } },
   TextDecoder: class { decodeToString(s) { return new TextDecoder().decode(s); } } });
 platform.set('@ohos.security.asset', { Tag: { ALIAS: 'alias', SECRET: 'secret', RETURN_TYPE: 'return', ACCESSIBILITY: 'access', CONFLICT_RESOLUTION: 'conflict' },
-  ReturnType: { ALL: 1 }, Accessibility: { DEVICE_UNLOCKED: 1 }, ConflictResolution: { OVERWRITE: 1 },
+  ErrorCode: { NOT_FOUND: 24000002 }, ReturnType: { ALL: 1 }, Accessibility: { DEVICE_UNLOCKED: 1 }, ConflictResolution: { OVERWRITE: 1 },
   query: async attrs => new TextDecoder().decode(attrs.get('alias')) === 'cineisle.app.lock.v1' ? [] : assetValue ? [new Map([['secret', assetValue]])] : [],
   add: async attrs => { assetValue = attrs.get('secret'); }, remove: async () => { assetValue = undefined; } });
 platform.set('@ohos.net.http', { RequestMethod: { GET: 'GET', POST: 'POST', DELETE: 'DELETE' }, HttpDataType: { STRING: 'STRING' },
@@ -64,6 +67,7 @@ function load(relative) {
   } }).outputText;
   const module = { exports: {} }; modules.set(file, module);
   const localRequire = id => {
+    if(id.endsWith('/DownloadVersionDialog'))return {showDownloadVersionDialog:(_context,options)=>{ dialog=options; }};
     if(id.endsWith('/CompactDialog'))return {showBrandDialog:(_context,options)=>{ dialog=require('./dialog-fixture.cjs').dialogFixture(options); }};
     if (platform.has(id)) return platform.get(id);
     if (!id.startsWith('.')) throw new Error('Unexpected dependency ' + id);
@@ -107,7 +111,7 @@ function reset() {
   for (const entry of fs.readdirSync(directory)) fs.rmSync(path.join(directory, entry), { recursive: true, force: true });
   AppService.client = undefined; AppService.local = undefined; AppService.snapshot = new LibrarySnapshot();
   AppService.downloads = []; AppService.tasks.clear(); AppService.syncing = false;
-  AppService.cacheRecovered = false; AppService.initialized = false; AppService.context = context;
+  AppService.cacheRecovered = false; AppService.initialized = false; AppService.intros = undefined; AppService.trickplays = undefined; AppService.context = context;
   queue.length = 0; requests.length = 0; assetValue = undefined; routeParams = {}; dialog = undefined; navigation.length = 0; abilities.length = 0; downloadTasks.length = 0;
 }
 const tests = [];
@@ -120,8 +124,9 @@ const episode = (n, s = 1, options = {}) => ({ Id: `episode-${s}-${n}`, Name: 'E
 const row = (value, key) => detailMetadata(value).rows.find(r => r.key === key)?.value;
 async function detail(item = movie()) {
   const client = activate(); client.detail = async () => item; client.children = async () => []; client.nextUp = async () => [];
+  client.playbackInfo = async () => ({ MediaSources: item.MediaSources ?? [] });
   routeParams = { item: { Id: item.Id, Name: 'Old summary', Type: item.Type } };
-  const p = new Detail(); await p.aboutToAppear(); return { p, client };
+  const p = new Detail(); p.locked = false; await p.aboutToAppear(); return { p, client };
 }
 function localDownload(item, state = 'complete') {
   const file = path.join(AppService.local.directory, item.Id + '.mp4'); fs.writeFileSync(file, 'fixture video bytes');
@@ -212,6 +217,40 @@ test('offline fallback includes only seasons belonging to the cached series', as
   client.detail = async () => { throw new Error('offline'); }; await p.refresh();
   assert.equal(p.usingCache, true); assert.deepEqual(ids(p.children), ['season-1', 'season-2']); assert.equal(p.nextUp, undefined);
 });
+for (const item of [movie(), show(), season(1)]) test('manual offline is successful cached detail without an error: ' + item.Type, async () => {
+  const { p, client } = await detail(item); const { NetworkPolicy, NetworkOptions } = load('utils/NetworkOptions.ts');
+  const options = new NetworkOptions(); options.autoCache = false; NetworkPolicy.publish(options);
+  try {
+    AppService.snapshot = snapshot([item, ...[season(1), season(2), episode(2), episode(1), season(0, { SeriesId: 'other' })].filter(value => value.Id !== item.Id)]);
+    AppService.experience.update(state => { state.offline = true; });
+    client.detail = client.children = client.nextUp = async () => { throw new Error('unexpected_http'); };
+    await p.refresh();
+    assert.equal(p.loaded, true); assert.equal(p.usingCache, true); assert.equal(p.message, ''); assert.equal(p.busy, false);
+    assert.deepEqual(ids(p.children), item.Type === 'Series' ? ['season-1', 'season-2'] : item.Type === 'Season' ? ['episode-1-1', 'episode-1-2'] : []);
+    assert.equal(p.nextUp, undefined);
+  } finally { NetworkPolicy.publish(new NetworkOptions()); }
+});
+test('missing manual offline detail fails with a localized message and stays unplayable', async () => {
+  const client = activate(); AppService.experience.update(state => { state.offline = true; });
+  client.detail = async () => { throw new Error('unexpected_http'); }; AppService.snapshot = snapshot([film('another')]);
+  routeParams = { item: movie() }; const p = new Detail(); await p.aboutToAppear();
+  assert.equal(p.loaded, false); assert.equal(p.usingCache, false); assert.equal(p.canPlay(), false); assert.equal(p.busy, false);
+  assert.equal(p.message, labels.get('offline_detail_missing')); assert.match(p.message, /本账户.*离线资料.*联网/);
+});
+test('manual offline refuses an old client before reading the new account cache', async () => {
+  const previous = activate('a'); activate('b'); AppService.snapshot = snapshot([movie({ Name: 'Private B' })]);
+  AppService.experience.update(state => { state.offline = true; });
+  await assert.rejects(loadDetail(previous, 'film'), /login_required/);
+});
+test('automatic fallback preserves the original connection warning', async () => {
+  const { p, client } = await detail(); AppService.snapshot = snapshot([movie()]);
+  client.detail = async () => { throw new Error('network_failed'); }; await p.refresh();
+  assert.equal(p.usingCache, true); assert.equal(p.message, labels.get('network_failed'));
+});
+for (const code of [401, 403]) test('online permission failure cannot become a clean cached success: ' + code, async () => {
+  const client = activate(); AppService.snapshot = snapshot([movie()]); client.detail = async () => { throw new Error('http_' + code); };
+  await assert.rejects(loadDetail(client, 'film'), new RegExp('http_' + code));
+});
 test('wrong-series next-up is rejected and never presented or played', async () => {
   const { p, client } = await detail(show()); client.nextUp = async () => [episode(1, 1, { SeriesId: 'other' })];
   await p.refresh(); assert.equal(p.nextUp, undefined); assert.match(p.message, /单集列表/); await assert.rejects(AppService.detailPlayback(show()), /episode_queue_failed/);
@@ -289,16 +328,27 @@ for (const favorite of [true, false]) {
     client[favorite ? 'favorite' : 'played'] = async (id, value) => { called = [id, value]; }; await p.setFlag(favorite);
     assert.deepEqual(called, ['film', true]); assert.equal(p.item.UserData[favorite ? 'IsFavorite' : 'Played'], true); assert.equal(original.UserData[favorite ? 'IsFavorite' : 'Played'], false);
   });
-  test((favorite ? 'favorite' : 'watched') + ' failure leaves state intact and retry succeeds', async () => {
+  test((favorite ? 'favorite' : 'watched') + ' server rejection retains local intent and manual replay succeeds', async () => {
     const { p, client } = await detail(); client[favorite ? 'favorite' : 'played'] = async () => { throw new Error('permission_denied'); }; await p.setFlag(favorite);
-    assert.equal(p.item.UserData, undefined); assert.match(p.message, /权限/); assert.equal(p.busy, false);
-    client[favorite ? 'favorite' : 'played'] = async () => {}; await p.setFlag(favorite); assert.equal(p.message, '');
+    assert.equal(p.item.UserData[favorite ? 'IsFavorite' : 'Played'], true); assert.match(p.message, /自动回传已暂停/); assert.equal(p.busy, false); assert.equal(AppService.experience.snapshot().pending.length, 1);
+    client[favorite ? 'favorite' : 'played'] = async () => {}; await AppService.flushPending(); assert.equal(AppService.experience.snapshot().pending.length, 0); assert.equal(p.item.UserData[favorite ? 'IsFavorite' : 'Played'], true);
   });
 }
+for (const newerStop of [false, true]) test('late rejected flag preserves newer ' + (newerStop ? 'stop ownership' : 'progress'), async () => {
+  const { p, client } = await detail(); const request = deferred(); client.played = () => request.promise;
+  const op = p.setFlag(false); await new Promise(setImmediate);
+  if (newerStop) AppService.recordOfflineStop(p.item, 45000, 100000); else AppService.recordOfflinePosition(p.item, 45000);
+  request.reject(Error('permission_denied')); await op;
+  assert.equal(p.item.UserData.PlaybackPositionTicks, 450000000); assert.equal(p.item.UserData.Played, !newerStop);
+});
+test('transient rejected favorite displays pending status without claiming server confirmation', async () => {
+  const { p, client } = await detail(); client.favorite = async () => { throw Error('network_failed'); }; await p.setFlag(true);
+  assert.equal(p.item.UserData.IsFavorite, true); assert.match(p.message, /尚未回传/); assert.equal(AppService.experience.snapshot().syncBlocked, false);
+});
 test('offline mutations are disabled and double clicks cannot start parallel flag requests', async () => {
   const { p, client } = await detail(); let calls = 0; const request = deferred(); client.favorite = () => { calls++; return request.promise; };
   p.usingCache = true; await p.setFlag(true); assert.equal(calls, 0); p.usingCache = false;
-  const pending = p.setFlag(true); await p.setFlag(true); assert.equal(calls, 1); request.resolve(); await pending;
+  const pending = p.setFlag(true); await p.setFlag(true); await new Promise(setImmediate); assert.equal(calls, 1); request.resolve(); await pending;
 });
 test('late mutation response cannot update another account or a hidden page', async () => {
   const { p, client } = await detail(); const request = deferred(); client.favorite = () => request.promise; const pending = p.setFlag(true); p.onPageHide(); activate('b'); request.resolve(); await pending; assert.equal(p.item.UserData, undefined);
@@ -314,7 +364,7 @@ test('failed trailer intent is displayed and releases the busy state', async () 
   try { context.startAbility = async () => { throw new Error('native error'); }; await p.trailer(); assert.match(p.message, /无法打开预告片/); assert.equal(p.busy, false); } finally { context.startAbility = before; }
 });
 test('actor and next-up navigation carry correct item/person identifiers', async () => {
-  const { p } = await detail(); p.openPerson({ Id: 'actor', Name: 'Actor' }); p.openChild(episode(2));
+  const { p } = await detail(); const next = episode(2); p.nextUp = next; p.openPerson({ Id: 'actor', Name: 'Actor' }); await p.openChild(next);
   assert.equal(navigation[0].params.personId, 'actor'); assert.equal(navigation[1].params.item.Id, 'episode-1-2'); p.onPageHide(); p.openChild(episode(3)); assert.equal(navigation.length, 2);
 });
 test('new download requires confirmation and uses the selected version', async () => {
@@ -338,7 +388,7 @@ test('in-progress download cancellation waits for native task deletion', async (
   assert.equal(AppService.downloads.length, 1); nativeDelete.resolve(true); await pending; assert.equal(AppService.downloads.length, 0); assert.equal(AppService.tasks.size, 0);
 });
 test('failed native cancellation retains record and exposes an error', async () => {
-  const { p } = await detail(); const record = localDownload(p.item, 'downloading'); AppService.tasks.set(record.id, { delete: async () => false });
+  const { p } = await detail(); const record = localDownload(p.item, 'downloading'); AppService.tasks.set(record.path, { delete: async () => false });
   p.download(); await dialog.secondaryButton.action(); assert.equal(AppService.downloads[0], record); assert.equal(fs.existsSync(record.path), true); assert.match(p.message, /下载任务未能取消/);
 });
 test('download progress/completion events update the visible detail status', async () => {
@@ -415,7 +465,7 @@ test('cancel and redownload ignores old progress, completion and failure without
   const { p, client } = await detail(); client.playbackInfo = async () => ({ MediaSources: [source('one')] }); await AppService.download(p.item);
   const oldTask = downloadTasks[0]; await AppService.removeDownload(AppService.downloads[0]); await AppService.download(p.item);
   const task = downloadTasks[1], record = AppService.downloads[0]; oldTask.handlers.get('progress')(100, 100); oldTask.handlers.get('complete')(); oldTask.handlers.get('fail')();
-  assert.equal(AppService.tasks.get('film'), task); assert.equal(record.state, 'downloading'); assert.equal(record.progress, 0);
+  assert.equal(AppService.tasks.get(record.path), task); assert.equal(record.state, 'downloading'); assert.equal(record.progress, 0);
   assert.equal(AppService.local.downloads()[0].state, 'downloading');
 });
 test('late failure or progress after completion cannot downgrade a completed download', async () => {

@@ -1,0 +1,718 @@
+Consume ordered typed ASS glyphs with original mask numerics and faithful GPU color/opacity;intrinsic sRGB groups keep their source color domain.
+
+--- a/sub/osd.h
++++ b/sub/osd.h
+@@ -30,6 +30,8 @@
+     SUBBITMAP_LIBASS,   // A8, with a per-surface blend color (libass.color)
+     SUBBITMAP_BGRA,     // IMGFMT_BGRA (MSB=A, LSB=B), scaled, premultiplied alpha
+ 
++    SUBBITMAP_ASS_RGBA, // ordered MASK8/RGBA ASS parts in an RGBA atlas
++
+     SUBBITMAP_COUNT
+ };
+ 
+@@ -49,6 +51,9 @@
+ 
+     struct {
+         uint32_t color;
++        // SUBBITMAP_ASS_RGBA retains this per-part type. Its RGBA atlas stores
++        // intrinsic premultiplied RGBA unchanged, or mask coverage in channel R.
++        bool rgba;
+     } libass;
+ };
+ 
+@@ -66,6 +71,7 @@
+     // correspond to packed->stride[0]).
+     //  SUBBITMAP_BGRA: IMGFMT_BGRA (exact match)
+     //  SUBBITMAP_LIBASS: IMGFMT_Y8 (not the same, but compatible layout)
++    //  SUBBITMAP_ASS_RGBA: IMGFMT_RGBA, with per-part libass.rgba type
+     // Other formats have this set to NULL.
+     struct mp_image *packed;
+ 
+@@ -76,6 +82,7 @@
+     int change_id;  // Incremented on each change (0 is never used)
+ 
+     bool video_color_space; // True if the bitmap is in video color space
++    bool ass_rgba; // ASS atlas includes intrinsic color; retain text color/HDR rules.
+ };
+ 
+ struct sub_bitmap_list {
+--- a/sub/ass_mp.h
++++ b/sub/ass_mp.h
+@@ -55,10 +55,18 @@
+ 
+ struct sub_bitmaps;
+ struct mp_ass_packer;
+-struct mp_ass_packer *mp_ass_packer_alloc(void *ta_parent);
++// The subtitle decoder owns author-color policy. The packer applies it only
++// when intrinsic color forces ASS text through BGRA, before composition.
++struct mp_ass_color_transform {
++    void *context;
++    void (*apply)(void *context, struct sub_bitmaps *parts);
++    bool changed;
++};
++struct mp_ass_packer *mp_ass_packer_alloc(void *ta_parent, struct mp_log *log);
+ void mp_ass_packer_pack(struct mp_ass_packer *p, ASS_Image **image_lists,
+-                        int num_image_lists, bool changed, bool video_color_space,
+-                        int preferred_osd_format, struct sub_bitmaps *out);
++                        int num_image_lists, bool changed, bool render_failed, bool video_color_space,
++                        int preferred_osd_format, const struct mp_ass_color_transform *colors,
++                        struct sub_bitmaps *out);
+ void mp_ass_get_bb(ASS_Image *image_list, ASS_Track *track,
+                    struct mp_osd_res *res, double *out_rc);
+ 
+--- a/sub/ass_mp.c
++++ b/sub/ass_mp.c
+@@ -195,7 +195,33 @@
+     }
+ }
+ 
++// Premultiplied RGBA input. Keep the original MPV mask branch and its
++// floor/65025 arithmetic unchanged; apply opacity once to all color channels.
++static void draw_ass_color(unsigned char *src, int src_w, int src_h,
++                           int src_stride, unsigned char *dst, size_t dst_stride,
++                           int dst_x, int dst_y, uint32_t color)
++{
++    unsigned int opacity = 255 - (color & 255);
++    dst += dst_y * dst_stride + dst_x * 4;
++    for (int y = 0; y < src_h; y++, dst += dst_stride, src += src_stride) {
++        uint32_t *row = (uint32_t *)dst;
++        for (int x = 0; x < src_w; x++) {
++            const unsigned char *pixel = src + x * 4;
++            unsigned int inverse = 255 * 255 - pixel[3] * opacity;
++            uint32_t previous = row[x];
++            unsigned int b = (pixel[2] * opacity * 255 + (previous & 255) * inverse) / (255 * 255);
++            unsigned int g = (pixel[1] * opacity * 255 + ((previous >> 8) & 255) * inverse) / (255 * 255);
++            unsigned int r = (pixel[0] * opacity * 255 + ((previous >> 16) & 255) * inverse) / (255 * 255);
++            unsigned int a = (pixel[3] * opacity * 255 + (previous >> 24) * inverse) / (255 * 255);
++            row[x] = b | (g << 8) | (r << 16) | (a << 24);
++        }
++    }
++}
++
+ struct mp_ass_packer {
++    struct mp_log *log;
++    bool render_failed;
++    bool cached_color_transform;
+     struct sub_bitmap *cached_parts; // only for the array memory
+     struct mp_image *cached_img;
+     struct sub_bitmaps cached_subs;
+@@ -205,9 +231,10 @@
+ };
+ 
+ // Free with talloc_free().
+-struct mp_ass_packer *mp_ass_packer_alloc(void *ta_parent)
++struct mp_ass_packer *mp_ass_packer_alloc(void *ta_parent, struct mp_log *log)
+ {
+     struct mp_ass_packer *p = talloc_zero(ta_parent, struct mp_ass_packer);
++    p->log = log;
+     p->packer = talloc_zero(p, struct bitmap_packer);
+     p->packer->padding = 1; // assume bilinear sampling
+     return p;
+@@ -330,7 +357,39 @@
+     return true;
+ }
+ 
+-static bool pack_rgba(struct mp_ass_packer *p, struct sub_bitmaps *res)
++// Preserve each ordered glyph's coverage/color. Author color and opacity are
++// applied by GPU consumers, after color management, without 8-bit CPU baking.
++static bool pack_ass_rgba(struct mp_ass_packer *p, struct sub_bitmaps *res)
++{
++    if (!pack(p, res, IMGFMT_RGBA))
++        return false;
++    uint8_t *base = res->packed->planes[0];
++    int stride = res->packed->stride[0];
++    for (int n = 0; n < res->num_parts; n++) {
++        struct sub_bitmap *b = &res->parts[n];
++        uint8_t *dst = base + b->src_y * stride + b->src_x * 4;
++        for (int y = 0; y < b->h; y++) {
++            const uint8_t *src = (const uint8_t *)b->bitmap + y * b->stride;
++            uint8_t *row = dst + y * stride;
++            if (b->libass.rgba) {
++                memcpy(row, src, b->w * 4);
++            } else {
++                for (int x = 0; x < b->w; x++) {
++                    row[x * 4] = src[x];
++                    row[x * 4 + 1] = row[x * 4 + 2] = row[x * 4 + 3] = 0;
++                }
++            }
++        }
++        fill_padding_4(dst, b->w, b->h, stride, p->packer->padding);
++        b->bitmap = dst;
++        b->stride = stride;
++    }
++    res->format = SUBBITMAP_ASS_RGBA;
++    res->ass_rgba = true;
++    return true;
++}
++
++static bool pack_rgba(struct mp_ass_packer *p, struct sub_bitmaps *res, bool color_text)
+ {
+     struct mp_rect bb_list[MP_SUB_BB_LIST_MAX];
+     int num_bb = mp_get_sub_bb_list(res, bb_list, MP_SUB_BB_LIST_MAX);
+@@ -340,6 +399,8 @@
+         .format = SUBBITMAP_BGRA,
+         .parts = p->rgba_imgs,
+         .num_parts = num_bb,
++        .ass_rgba = color_text,
++        .video_color_space = color_text && res->video_color_space,
+     };
+ 
+     for (int n = 0; n < imgs.num_parts; n++) {
+@@ -375,10 +436,15 @@
+                 s->y >= b->y + b->h || s->y + s->h <= b->y)
+                 continue;
+ 
+-            draw_ass_rgba(s->bitmap, s->w, s->h, s->stride,
+-                          b->bitmap, b->stride,
+-                          s->x - b->x, s->y - b->y,
+-                          s->libass.color);
++            if (s->libass.rgba) {
++                draw_ass_color(s->bitmap, s->w, s->h, s->stride,
++                               b->bitmap, b->stride,
++                               s->x - b->x, s->y - b->y, s->libass.color);
++            } else {
++                draw_ass_rgba(s->bitmap, s->w, s->h, s->stride,
++                              b->bitmap, b->stride,
++                              s->x - b->x, s->y - b->y, s->libass.color);
++            }
+         }
+         fill_padding_4(b->bitmap, b->w, b->h, b->stride, padding);
+     }
+@@ -391,13 +457,52 @@
+ // a single image, and make *out point to it. *out is completely overwritten.
+ // If libass reported any change, image_lists_changed must be set (it then
+ // repacks all images). preferred_osd_format can be set to a desired
+-// sub_bitmap_format. Currently, only SUBBITMAP_LIBASS is supported.
++// sub_bitmap_format. A typed ASS atlas is used only when explicitly requested;
++// pure masks keep the original LIBASS path, and other consumers receive BGRA.
+ void mp_ass_packer_pack(struct mp_ass_packer *p, ASS_Image **image_lists,
+-                        int num_image_lists, bool image_lists_changed, bool video_color_space,
+-                        int preferred_osd_format, struct sub_bitmaps *out)
++                        int num_image_lists, bool image_lists_changed, bool render_failed, bool video_color_space,
++                        int preferred_osd_format, const struct mp_ass_color_transform *colors,
++                        struct sub_bitmaps *out)
+ {
+     int format = preferred_osd_format == SUBBITMAP_BGRA ? SUBBITMAP_BGRA
+                                                         : SUBBITMAP_LIBASS;
++    bool rgba_images = false;
++
++    for (int n = 0; !render_failed && n < num_image_lists; n++) {
++        for (ASS_Image *img = image_lists[n]; img; img = img->next) {
++            if (!img->w || !img->h)
++                continue;
++            bool rgba = img->pixel_format == ASS_PIXEL_RGBA8;
++            if (img->w < 0 || img->h < 0 || !img->bitmap ||
++                (!rgba && img->pixel_format != ASS_PIXEL_MASK8) ||
++                img->stride < (int64_t)img->w * (rgba ? 4 : 1))
++            {
++                render_failed = true;
++                break;
++            }
++            if (rgba) {
++                format = preferred_osd_format == SUBBITMAP_ASS_RGBA
++                         ? SUBBITMAP_ASS_RGBA : SUBBITMAP_BGRA;
++                rgba_images = true;
++            }
++        }
++    }
++    if (render_failed) {
++        if (!p->render_failed)
++            mp_err(p->log, "ASS color glyph rendering failed.\n");
++        p->render_failed = true;
++        p->cached_subs_valid = false;
++        *out = (struct sub_bitmaps){.change_id = 1};
++        return;
++    }
++    bool transform_colors = rgba_images && format == SUBBITMAP_BGRA &&
++                            colors && colors->apply;
++    image_lists_changed |= p->render_failed ||
++        (p->cached_subs_valid && (p->cached_subs.format != format ||
++         p->cached_subs.ass_rgba != rgba_images ||
++         (rgba_images && p->cached_subs.video_color_space != video_color_space) ||
++         p->cached_color_transform != transform_colors)) ||
++        (transform_colors && colors->changed);
+ 
+     if (p->cached_subs_valid && !image_lists_changed &&
+         p->cached_subs.format == format)
+@@ -426,6 +531,7 @@
+             b->bitmap = img->bitmap;
+             b->stride = img->stride;
+             b->libass.color = img->color;
++            b->libass.rgba = img->pixel_format == ASS_PIXEL_RGBA8;
+             b->dw = b->w = img->w;
+             b->dh = b->h = img->h;
+             b->x = img->dst_x;
+@@ -434,16 +540,27 @@
+         }
+     }
+ 
++    if (transform_colors)
++        colors->apply(colors->context, &res);
++
+     bool r = false;
+-    if (format == SUBBITMAP_BGRA) {
+-        r = pack_rgba(p, &res);
++    if (format == SUBBITMAP_ASS_RGBA) {
++        r = pack_ass_rgba(p, &res);
++    } else if (format == SUBBITMAP_BGRA) {
++        r = pack_rgba(p, &res, rgba_images);
+     } else {
+         r = pack_libass(p, &res);
+     }
+ 
+-    if (!r)
++    if (!r) {
++        if (!p->render_failed)
++            mp_err(p->log, "ASS image packing failed.\n");
++        p->render_failed = true;
+         return;
+-
++    }
++
++    p->render_failed = false;
++    p->cached_color_transform = transform_colors;
+     *out = res;
+     p->cached_subs = res;
+     p->cached_subs.change_id = 0;
+--- a/sub/sd_ass.c
++++ b/sub/sd_ass.c
+@@ -56,6 +56,10 @@
+     bstr last_text;
+     struct mp_image_params video_params;
+     struct mp_image_params last_params;
++    struct mp_image_params last_color_params;
++    int last_color_compat;
++    int last_ass_csp;
++    bool color_params_valid;
+     struct mp_osd_res osd;
+     struct seen_packet *seen_packets;
+     int num_seen_packets;
+@@ -319,7 +323,7 @@
+     assobjects_init(sd);
+     filters_init(sd);
+ 
+-    ctx->packer = mp_ass_packer_alloc(ctx);
++    ctx->packer = mp_ass_packer_alloc(ctx, sd->log);
+ 
+     // Subtitles does not have any profile value, so put the converted type as a profile.
+     const char *_Atomic *desc = ctx->converter ? &sd->codec->codec_profile : &sd->codec->codec_desc;
+@@ -722,6 +726,26 @@
+ 
+ #undef END
+ 
++static bool color_mangle_changed(struct sd *sd)
++{
++    struct sd_ass_priv *ctx = sd->priv;
++    int compat = sd->opts->ass_vsfilter_color_compat;
++    int csp = ctx->ass_track->YCbCrMatrix;
++    bool changed = !ctx->color_params_valid || compat != ctx->last_color_compat ||
++                   csp != ctx->last_ass_csp ||
++                   !mp_image_params_equal(&ctx->last_color_params, &ctx->video_params);
++    ctx->last_color_params = ctx->video_params;
++    ctx->last_color_compat = compat;
++    ctx->last_ass_csp = csp;
++    ctx->color_params_valid = true;
++    return changed;
++}
++
++static void apply_color_mangle(void *context, struct sub_bitmaps *parts)
++{
++    mangle_colors(context, parts);
++}
++
+ static struct sub_bitmaps *get_bitmaps(struct sd *sd, struct mp_osd_res dim,
+                                        int format, double pts)
+ {
+@@ -778,7 +802,16 @@
+ 
+     int changed;
+     ASS_Image *imgs = ass_render_frame(renderer, track, ts, &changed);
+-    mp_ass_packer_pack(ctx->packer, &imgs, 1, changed, !converted, format, res);
++    struct mp_ass_color_transform colors = {
++        .context = sd,
++        .apply = converted ? NULL : apply_color_mangle,
++    };
++    if (!converted)
++        colors.changed = color_mangle_changed(sd);
++    else
++        ctx->color_params_valid = false;
++    mp_ass_packer_pack(ctx->packer, &imgs, 1, changed,
++                       ass_get_color_status(renderer) != 0, !converted, format, &colors, res);
+ 
+ done:
+     // mangle_colors() modifies the color field, so copy the thing _before_.
+@@ -1169,6 +1202,8 @@
+ 
+     for (int n = 0; n < parts->num_parts; n++) {
+         struct sub_bitmap *sb = &parts->parts[n];
++        if (sb->libass.rgba)
++            continue; // Intrinsic glyph color is not an authored ASS color.
+         uint32_t color = sb->libass.color;
+         int r = (color >> 24u) & 0xff;
+         int g = (color >> 16u) & 0xff;
+--- a/sub/osd_libass.c
++++ b/sub/osd_libass.c
+@@ -696,7 +696,7 @@
+     }
+ 
+     if (!obj->ass_packer)
+-        obj->ass_packer = mp_ass_packer_alloc(obj);
++        obj->ass_packer = mp_ass_packer_alloc(obj, osd->log);
+ 
+     MP_TARRAY_GROW(obj, obj->ass_imgs, obj->num_externals + 1);
+ 
+@@ -713,8 +713,14 @@
+ 
+ done:;
+     struct sub_bitmaps out_imgs = {0};
++    bool failed = obj->ass.render && ass_get_color_status(obj->ass.render) != 0;
++    for (int n = 0; n < obj->num_externals; n++) {
++        struct osd_external *ext = obj->externals[n];
++        if (!ext->ov.hidden && ext->ass.render && ass_get_color_status(ext->ass.render) != 0)
++            failed = true;
++    }
+     mp_ass_packer_pack(obj->ass_packer, obj->ass_imgs, obj->num_externals + 1,
+-                       obj->changed, false, format, &out_imgs);
++                       obj->changed, failed, false, format, NULL, &out_imgs);
+ 
+     obj->changed = false;
+ 
+--- a/sub/osd.c
++++ b/sub/osd.c
+@@ -318,8 +318,9 @@
+                                          struct mp_osd_res osdres, double video_pts,
+                                          const bool sub_formats[SUBBITMAP_COUNT])
+ {
+-    int format = SUBBITMAP_LIBASS;
+-    if (!sub_formats[format] || osd->opts->force_rgba_osd)
++    int format = sub_formats[SUBBITMAP_ASS_RGBA] ? SUBBITMAP_ASS_RGBA
++                                              : SUBBITMAP_LIBASS;
++    if (!sub_formats[SUBBITMAP_LIBASS] || osd->opts->force_rgba_osd)
+         format = SUBBITMAP_BGRA;
+ 
+     struct sub_bitmaps *res = NULL;
+--- a/video/out/gpu/osd.c
++++ b/video/out/gpu/osd.c
+@@ -31,6 +31,8 @@
+ static const int blend_factors[SUBBITMAP_COUNT][4] = {
+     [SUBBITMAP_LIBASS] = {RA_BLEND_SRC_ALPHA, RA_BLEND_ONE_MINUS_SRC_ALPHA,
+                           RA_BLEND_ONE,       RA_BLEND_ONE_MINUS_SRC_ALPHA},
++    [SUBBITMAP_ASS_RGBA] = {RA_BLEND_SRC_ALPHA, RA_BLEND_ONE_MINUS_SRC_ALPHA,
++                            RA_BLEND_ONE,       RA_BLEND_ONE_MINUS_SRC_ALPHA},
+     [SUBBITMAP_BGRA] =   {RA_BLEND_ONE,       RA_BLEND_ONE_MINUS_SRC_ALPHA,
+                           RA_BLEND_ONE,       RA_BLEND_ONE_MINUS_SRC_ALPHA},
+ };
+@@ -39,12 +41,14 @@
+     float position[2];
+     float texcoord[2];
+     uint8_t ass_color[4];
++    uint8_t ass_rgba;
+ };
+ 
+ static const struct ra_renderpass_input vertex_vao[] = {
+     {"position",  RA_VARTYPE_FLOAT,      2, 1, offsetof(struct vertex, position)},
+     {"texcoord" , RA_VARTYPE_FLOAT,      2, 1, offsetof(struct vertex, texcoord)},
+     {"ass_color", RA_VARTYPE_BYTE_UNORM, 4, 1, offsetof(struct vertex, ass_color)},
++    {"ass_rgba", RA_VARTYPE_BYTE_UNORM, 1, 1, offsetof(struct vertex, ass_rgba)},
+ };
+ 
+ struct mpgl_osd_part {
+@@ -87,6 +91,7 @@
+ 
+     ctx->fmt_table[SUBBITMAP_LIBASS] = ra_find_unorm_format(ra, 1, 1);
+     ctx->fmt_table[SUBBITMAP_BGRA]   = ra_find_unorm_format(ra, 1, 4);
++    ctx->fmt_table[SUBBITMAP_ASS_RGBA] = ctx->fmt_table[SUBBITMAP_BGRA];
+ 
+     for (int n = 0; n < MAX_OSD_PARTS; n++)
+         ctx->parts[n] = talloc_zero(ctx, struct mpgl_osd_part);
+@@ -219,6 +224,16 @@
+         GLSL(color = texture(osdtex, texcoord).bgra;)
+         break;
+     }
++    case SUBBITMAP_ASS_RGBA: {
++        GLSL(vec4 glyph = texture(osdtex, texcoord);)
++        GLSL(if (ass_rgba > 0.5) {)
++        GLSL(    color = vec4(glyph.a > 0.0 ? glyph.rgb / glyph.a : vec3(0.0),
++                             glyph.a * ass_color.a);)
++        GLSL(} else {)
++        GLSL(    color = vec4(ass_color.rgb, ass_color.a * glyph.r);)
++        GLSL(})
++        break;
++    }
+     case SUBBITMAP_LIBASS: {
+         GLSL(color =
+             vec4(ass_color.rgb, ass_color.a * texture(osdtex, texcoord).r);)
+@@ -234,12 +249,12 @@
+ static void write_quad(struct vertex *va, struct gl_transform t,
+                        float x0, float y0, float x1, float y1,
+                        float tx0, float ty0, float tx1, float ty1,
+-                       float tex_w, float tex_h, const uint8_t color[4])
++                       float tex_w, float tex_h, const uint8_t color[4], bool rgba)
+ {
+     gl_transform_vec(t, &x0, &y0);
+     gl_transform_vec(t, &x1, &y1);
+ 
+-#define COLOR_INIT {color[0], color[1], color[2], color[3]}
++#define COLOR_INIT {color[0], color[1], color[2], color[3]}, rgba ? 255 : 0
+     va[0] = (struct vertex){ {x0, y0}, {tx0 / tex_w, ty0 / tex_h}, COLOR_INIT };
+     va[1] = (struct vertex){ {x0, y1}, {tx0 / tex_w, ty1 / tex_h}, COLOR_INIT };
+     va[2] = (struct vertex){ {x1, y0}, {tx1 / tex_w, ty0 / tex_h}, COLOR_INIT };
+@@ -267,7 +282,8 @@
+         write_quad(va, t,
+                    b->x, b->y, b->x + b->dw, b->y + b->dh,
+                    b->src_x, b->src_y, b->src_x + b->w, b->src_y + b->h,
+-                   part->w, part->h, color);
++                   part->w, part->h, color,
++                   part->format == SUBBITMAP_ASS_RGBA && b->libass.rgba);
+ 
+         part->num_vertices += 6;
+     }
+--- a/video/out/vo_gpu_next.c
++++ b/video/out/vo_gpu_next.c
+@@ -64,12 +64,13 @@
+ struct osd_entry {
+     pl_tex tex;
+     struct pl_overlay_part *parts;
++    enum pl_overlay_mode *modes;
+     int num_parts;
+ };
+ 
+ struct osd_state {
+     struct osd_entry entries[MAX_OSD_PARTS];
+-    struct pl_overlay overlays[MAX_OSD_PARTS];
++    struct pl_overlay *overlays;
+ };
+ 
+ struct scaler_params {
+@@ -307,6 +308,126 @@
+     return mpi;
+ }
+ 
++static void ass_overlay_color(struct pl_overlay *overlay, const struct mp_image *src,
++                              const struct pl_frame *frame, bool video_color_space,
++                              float sub_hdr_peak)
++{
++    if (src && video_color_space && !pl_color_space_is_hdr(&src->params.color))
++        overlay->color = src->params.color;
++    if (src && pl_color_transfer_is_hdr(frame->color.transfer)) {
++        overlay->color.hdr = (struct pl_hdr_metadata) {
++            .max_luma = sub_hdr_peak,
++        };
++    }
++}
++
++static void prepare_overlay_parts(void *owner, struct osd_entry *entry,
++                                  const struct sub_bitmaps *item)
++{
++    entry->num_parts = 0;
++    for (int i = 0; i < item->num_parts; i++) {
++        const struct sub_bitmap *b = &item->parts[i];
++        if (b->dw == 0 || b->dh == 0)
++            continue;
++        uint32_t c = b->libass.color;
++        struct pl_overlay_part part = {
++            .src = { b->src_x, b->src_y, b->src_x + b->w, b->src_y + b->h },
++            .dst = { b->x, b->y, b->x + b->dw, b->y + b->dh },
++            .color = {
++                (c >> 24) / 255.0f,
++                ((c >> 16) & 0xFF) / 255.0f,
++                ((c >> 8) & 0xFF) / 255.0f,
++                (255 - (c & 0xFF)) / 255.0f,
++            }
++        };
++        enum pl_overlay_mode mode = item->format == SUBBITMAP_LIBASS
++                                    ? PL_OVERLAY_MONOCHROME : PL_OVERLAY_NORMAL;
++        if (item->format == SUBBITMAP_ASS_RGBA)
++            mode = b->libass.rgba ? PL_OVERLAY_NORMAL_ALPHA
++                                  : PL_OVERLAY_MONOCHROME;
++        MP_TARRAY_GROW(owner, entry->modes, entry->num_parts);
++        entry->modes[entry->num_parts] = mode;
++        MP_TARRAY_APPEND(owner, entry->parts, entry->num_parts, part);
++    }
++
++}
++
++static void append_overlay_groups(struct priv *p, void *owner,
++                                  struct osd_state *state, struct pl_frame *frame,
++                                  struct osd_entry *entry, const struct sub_bitmaps *item,
++                                  const struct mp_image *src, enum pl_overlay_coords coords)
++{
++    if (item->format == SUBBITMAP_ASS_RGBA && !entry->num_parts)
++        return;
++    int first = 0;
++    do {
++        int end = first + 1;
++        if (item->format == SUBBITMAP_ASS_RGBA) {
++            while (end < entry->num_parts && entry->modes[end] == entry->modes[first])
++                end++;
++        } else {
++            end = entry->num_parts;
++        }
++        MP_TARRAY_GROW(owner, state->overlays, frame->num_overlays);
++        struct pl_overlay *ol = &state->overlays[frame->num_overlays++];
++        *ol = (struct pl_overlay) {
++            .tex = entry->tex,
++            .parts = entry->parts ? entry->parts + first : NULL,
++            .num_parts = end - first,
++            .color = {
++                .primaries = PL_COLOR_PRIM_BT_709,
++                .transfer = PL_COLOR_TRC_SRGB,
++            },
++            .coords = coords,
++        };
++
++        if (item->format == SUBBITMAP_LIBASS || item->ass_rgba) {
++            // FreeType intrinsic BGRA pixels are premultiplied sRGB. Only
++            // authored mask colors inherit the video's SDR color space.
++            // Both groups retain the existing HDR subtitle luminance policy.
++            bool video_color_space = item->video_color_space &&
++                !(item->format == SUBBITMAP_ASS_RGBA &&
++                  entry->modes[first] == PL_OVERLAY_NORMAL_ALPHA);
++            ass_overlay_color(ol, src, frame, video_color_space,
++                              p->next_opts->sub_hdr_peak);
++        }
++
++        switch (item->format) {
++        case SUBBITMAP_ASS_RGBA:
++            ol->mode = entry->modes[first];
++            ol->repr.alpha = ol->mode == PL_OVERLAY_MONOCHROME
++                             ? PL_ALPHA_INDEPENDENT : PL_ALPHA_PREMULTIPLIED;
++            break;
++        case SUBBITMAP_BGRA:
++            ol->mode = PL_OVERLAY_NORMAL;
++            ol->repr.alpha = PL_ALPHA_PREMULTIPLIED;
++            // Color ASS text keeps the monochrome ASS policy above.
++            // Infer ordinary bitmap subtitle colorspace from source as before.
++            if (src && !item->ass_rgba) {
++                ol->color = src->params.color;
++                if (pl_color_transfer_is_hdr(ol->color.transfer)) {
++                    if (!pl_color_transfer_is_hdr(frame->color.transfer)) {
++                        // Tone mapping targets SDR white
++                        ol->color.hdr = (struct pl_hdr_metadata) {
++                            .max_luma = PL_COLOR_SDR_WHITE,
++                        };
++                    } else if (p->next_opts->image_subs_hdr_peak != -1) {
++                        ol->color.hdr = (struct pl_hdr_metadata) {
++                            .max_luma = p->next_opts->image_subs_hdr_peak,
++                        };
++                    }
++                }
++            }
++            break;
++        case SUBBITMAP_LIBASS:
++            ol->mode = PL_OVERLAY_MONOCHROME;
++            ol->repr.alpha = PL_ALPHA_INDEPENDENT;
++            break;
++        }
++        first = end;
++    } while (first < entry->num_parts);
++}
++
+ static void update_overlays(struct vo *vo, struct mp_osd_res res,
+                             int flags, enum pl_overlay_coords coords,
+                             struct osd_state *state, struct pl_frame *frame,
+@@ -314,9 +435,15 @@
+ {
+     struct priv *p = vo->priv;
+     double pts = src ? src->pts : 0;
+-    struct sub_bitmap_list *subs = osd_render(vo->osd, res, pts, flags, mp_draw_sub_formats);
+-
+-    frame->overlays = state->overlays;
++    bool formats[SUBBITMAP_COUNT] = {0};
++    for (int f = 0; f < SUBBITMAP_COUNT; f++)
++        formats[f] = p->osd_fmt[f] != NULL;
++    struct sub_bitmap_list *subs = osd_render(vo->osd, res, pts, flags, formats);
++    // Queued-frame arrays must be released with that frame, not the VO.
++    void *owner = state == &p->osd_state ? (void *)p : (void *)src;
++    mp_assert(owner);
++
++    frame->overlays = NULL;
+     frame->num_overlays = 0;
+ 
+     for (int n = 0; n < subs->num_items; n++) {
+@@ -349,71 +476,11 @@
+             break;
+         }
+ 
+-        entry->num_parts = 0;
+-        for (int i = 0; i < item->num_parts; i++) {
+-            const struct sub_bitmap *b = &item->parts[i];
+-            if (b->dw == 0 || b->dh == 0)
+-                continue;
+-            uint32_t c = b->libass.color;
+-            struct pl_overlay_part part = {
+-                .src = { b->src_x, b->src_y, b->src_x + b->w, b->src_y + b->h },
+-                .dst = { b->x, b->y, b->x + b->dw, b->y + b->dh },
+-                .color = {
+-                    (c >> 24) / 255.0f,
+-                    ((c >> 16) & 0xFF) / 255.0f,
+-                    ((c >> 8) & 0xFF) / 255.0f,
+-                    (255 - (c & 0xFF)) / 255.0f,
+-                }
+-            };
+-            MP_TARRAY_APPEND(p, entry->parts, entry->num_parts, part);
+-        }
+-
+-        struct pl_overlay *ol = &state->overlays[frame->num_overlays++];
+-        *ol = (struct pl_overlay) {
+-            .tex = entry->tex,
+-            .parts = entry->parts,
+-            .num_parts = entry->num_parts,
+-            .color = {
+-                .primaries = PL_COLOR_PRIM_BT_709,
+-                .transfer = PL_COLOR_TRC_SRGB,
+-            },
+-            .coords = coords,
+-        };
+-
+-        switch (item->format) {
+-        case SUBBITMAP_BGRA:
+-            ol->mode = PL_OVERLAY_NORMAL;
+-            ol->repr.alpha = PL_ALPHA_PREMULTIPLIED;
+-            // Infer bitmap colorspace from source
+-            if (src) {
+-                ol->color = src->params.color;
+-                if (pl_color_transfer_is_hdr(ol->color.transfer)) {
+-                    if (!pl_color_transfer_is_hdr(frame->color.transfer)) {
+-                        // Tone mapping targets SDR white
+-                        ol->color.hdr = (struct pl_hdr_metadata) {
+-                            .max_luma = PL_COLOR_SDR_WHITE,
+-                        };
+-                    } else if (p->next_opts->image_subs_hdr_peak != -1) {
+-                        ol->color.hdr = (struct pl_hdr_metadata) {
+-                            .max_luma = p->next_opts->image_subs_hdr_peak,
+-                        };
+-                    }
+-                }
+-            }
+-            break;
+-        case SUBBITMAP_LIBASS:
+-            if (src && item->video_color_space && !pl_color_space_is_hdr(&src->params.color))
+-                ol->color = src->params.color;
+-            if (src && pl_color_transfer_is_hdr(frame->color.transfer)) {
+-                ol->color.hdr = (struct pl_hdr_metadata) {
+-                    .max_luma = p->next_opts->sub_hdr_peak,
+-                };
+-            }
+-            ol->mode = PL_OVERLAY_MONOCHROME;
+-            ol->repr.alpha = PL_ALPHA_INDEPENDENT;
+-            break;
+-        }
+-    }
++        prepare_overlay_parts(owner, entry, item);
++        append_overlay_groups(p, owner, state, frame, entry, item, src, coords);
++    }
++    // MP_TARRAY_GROW may relocate the array; publish only the final address.
++    frame->overlays = state->overlays;
+ 
+     talloc_free(subs);
+ }
+@@ -2201,6 +2268,7 @@
+     p->queue = pl_queue_create(p->gpu);
+     p->osd_fmt[SUBBITMAP_LIBASS] = pl_find_named_fmt(p->gpu, "r8");
+     p->osd_fmt[SUBBITMAP_BGRA] = pl_find_named_fmt(p->gpu, "bgra8");
++    p->osd_fmt[SUBBITMAP_ASS_RGBA] = pl_find_named_fmt(p->gpu, "rgba8");
+     p->osd_sync = 1;
+ 
+     p->pars = pl_options_alloc(p->pllog);

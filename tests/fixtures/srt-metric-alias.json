@@ -1,0 +1,344 @@
+{
+  "fixedAndroid": "225fba7cb5ad68865986a96e4b62d883c1d987a0",
+  "androidApi": 34,
+  "media3": "1.2.1",
+  "oracleSha256": "9bbacc5bf0415461ff02d8d43208e996129461d9295cbd77362904f083029bd9",
+  "cases": [
+    {
+      "id": "i-sup-inner",
+      "html": "<sup><i>A</i></sup>",
+      "text": "A",
+      "baselines": [
+        {
+          "direction": 1,
+          "sizeScale": 1,
+          "family": "",
+          "bold": false,
+          "italic": true
+        }
+      ]
+    },
+    {
+      "id": "i-sup-outer",
+      "html": "<i><sup>A</sup></i>",
+      "text": "A",
+      "baselines": [
+        {
+          "direction": 1,
+          "sizeScale": 1,
+          "family": "",
+          "bold": false,
+          "italic": false
+        }
+      ]
+    },
+    {
+      "id": "i-sub-inner",
+      "html": "<sub><i>A</i></sub>",
+      "text": "A",
+      "baselines": [
+        {
+          "direction": -1,
+          "sizeScale": 1,
+          "family": "",
+          "bold": false,
+          "italic": true
+        }
+      ]
+    },
+    {
+      "id": "i-sub-outer",
+      "html": "<i><sub>A</sub></i>",
+      "text": "A",
+      "baselines": [
+        {
+          "direction": -1,
+          "sizeScale": 1,
+          "family": "",
+          "bold": false,
+          "italic": false
+        }
+      ]
+    },
+    {
+      "id": "em-sup-inner",
+      "html": "<sup><em>A</em></sup>",
+      "text": "A",
+      "baselines": [
+        {
+          "direction": 1,
+          "sizeScale": 1,
+          "family": "",
+          "bold": false,
+          "italic": true
+        }
+      ]
+    },
+    {
+      "id": "em-sup-outer",
+      "html": "<em><sup>A</sup></em>",
+      "text": "A",
+      "baselines": [
+        {
+          "direction": 1,
+          "sizeScale": 1,
+          "family": "",
+          "bold": false,
+          "italic": false
+        }
+      ]
+    },
+    {
+      "id": "em-sub-inner",
+      "html": "<sub><em>A</em></sub>",
+      "text": "A",
+      "baselines": [
+        {
+          "direction": -1,
+          "sizeScale": 1,
+          "family": "",
+          "bold": false,
+          "italic": true
+        }
+      ]
+    },
+    {
+      "id": "em-sub-outer",
+      "html": "<em><sub>A</sub></em>",
+      "text": "A",
+      "baselines": [
+        {
+          "direction": -1,
+          "sizeScale": 1,
+          "family": "",
+          "bold": false,
+          "italic": false
+        }
+      ]
+    },
+    {
+      "id": "cite-sup-inner",
+      "html": "<sup><cite>A</cite></sup>",
+      "text": "A",
+      "baselines": [
+        {
+          "direction": 1,
+          "sizeScale": 1,
+          "family": "",
+          "bold": false,
+          "italic": true
+        }
+      ]
+    },
+    {
+      "id": "cite-sup-outer",
+      "html": "<cite><sup>A</sup></cite>",
+      "text": "A",
+      "baselines": [
+        {
+          "direction": 1,
+          "sizeScale": 1,
+          "family": "",
+          "bold": false,
+          "italic": false
+        }
+      ]
+    },
+    {
+      "id": "cite-sub-inner",
+      "html": "<sub><cite>A</cite></sub>",
+      "text": "A",
+      "baselines": [
+        {
+          "direction": -1,
+          "sizeScale": 1,
+          "family": "",
+          "bold": false,
+          "italic": true
+        }
+      ]
+    },
+    {
+      "id": "cite-sub-outer",
+      "html": "<cite><sub>A</sub></cite>",
+      "text": "A",
+      "baselines": [
+        {
+          "direction": -1,
+          "sizeScale": 1,
+          "family": "",
+          "bold": false,
+          "italic": false
+        }
+      ]
+    },
+    {
+      "id": "dfn-sup-inner",
+      "html": "<sup><dfn>A</dfn></sup>",
+      "text": "A",
+      "baselines": [
+        {
+          "direction": 1,
+          "sizeScale": 1,
+          "family": "",
+          "bold": false,
+          "italic": true
+        }
+      ]
+    },
+    {
+      "id": "dfn-sup-outer",
+      "html": "<dfn><sup>A</sup></dfn>",
+      "text": "A",
+      "baselines": [
+        {
+          "direction": 1,
+          "sizeScale": 1,
+          "family": "",
+          "bold": false,
+          "italic": false
+        }
+      ]
+    },
+    {
+      "id": "dfn-sub-inner",
+      "html": "<sub><dfn>A</dfn></sub>",
+      "text": "A",
+      "baselines": [
+        {
+          "direction": -1,
+          "sizeScale": 1,
+          "family": "",
+          "bold": false,
+          "italic": true
+        }
+      ]
+    },
+    {
+      "id": "dfn-sub-outer",
+      "html": "<dfn><sub>A</sub></dfn>",
+      "text": "A",
+      "baselines": [
+        {
+          "direction": -1,
+          "sizeScale": 1,
+          "family": "",
+          "bold": false,
+          "italic": false
+        }
+      ]
+    },
+    {
+      "id": "b-sup-inner",
+      "html": "<sup><b>A</b></sup>",
+      "text": "A",
+      "baselines": [
+        {
+          "direction": 1,
+          "sizeScale": 1,
+          "family": "",
+          "bold": true,
+          "italic": false
+        }
+      ]
+    },
+    {
+      "id": "b-sup-outer",
+      "html": "<b><sup>A</sup></b>",
+      "text": "A",
+      "baselines": [
+        {
+          "direction": 1,
+          "sizeScale": 1,
+          "family": "",
+          "bold": false,
+          "italic": false
+        }
+      ]
+    },
+    {
+      "id": "b-sub-inner",
+      "html": "<sub><b>A</b></sub>",
+      "text": "A",
+      "baselines": [
+        {
+          "direction": -1,
+          "sizeScale": 1,
+          "family": "",
+          "bold": true,
+          "italic": false
+        }
+      ]
+    },
+    {
+      "id": "b-sub-outer",
+      "html": "<b><sub>A</sub></b>",
+      "text": "A",
+      "baselines": [
+        {
+          "direction": -1,
+          "sizeScale": 1,
+          "family": "",
+          "bold": false,
+          "italic": false
+        }
+      ]
+    },
+    {
+      "id": "strong-sup-inner",
+      "html": "<sup><strong>A</strong></sup>",
+      "text": "A",
+      "baselines": [
+        {
+          "direction": 1,
+          "sizeScale": 1,
+          "family": "",
+          "bold": true,
+          "italic": false
+        }
+      ]
+    },
+    {
+      "id": "strong-sup-outer",
+      "html": "<strong><sup>A</sup></strong>",
+      "text": "A",
+      "baselines": [
+        {
+          "direction": 1,
+          "sizeScale": 1,
+          "family": "",
+          "bold": false,
+          "italic": false
+        }
+      ]
+    },
+    {
+      "id": "strong-sub-inner",
+      "html": "<sub><strong>A</strong></sub>",
+      "text": "A",
+      "baselines": [
+        {
+          "direction": -1,
+          "sizeScale": 1,
+          "family": "",
+          "bold": true,
+          "italic": false
+        }
+      ]
+    },
+    {
+      "id": "strong-sub-outer",
+      "html": "<strong><sub>A</sub></strong>",
+      "text": "A",
+      "baselines": [
+        {
+          "direction": -1,
+          "sizeScale": 1,
+          "family": "",
+          "bold": false,
+          "italic": false
+        }
+      ]
+    }
+  ]
+}

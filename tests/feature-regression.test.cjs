@@ -1,4 +1,6 @@
 global.BlurStyle={NONE:0};global.DialogButtonDirection={VERTICAL:1,HORIZONTAL:2};
+// Lightweight page-method fixture only; SDK builder/native suites verify actual scroll behavior.
+global.Scroller = class { scrollTo() {} };
 // Real services and page lifecycle/query methods. ArkUI builders are compiled by the SDK,
 // not rendered here; HTTP/Asset are mocks and file APIs adapt to isolated real temp files.
 const assert = require('node:assert/strict');
@@ -6,22 +8,31 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
-const sdk = process.env.DEVECO_CONTENTS || '/Applications/DevEco-Studio.app/Contents';
+const sdk = require('./deveco-runtime.cjs').contents;
 const ts = require(path.join(sdk, 'tools/hvigor/hvigor/node_modules/typescript'));
 const root = path.resolve(__dirname, '../entry/src/main/ets');
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'cineisle-regression-'));
 process.on('exit', () => fs.rmSync(directory, { recursive: true, force: true }));
 const modules = new Map(), platform = new Map(), queue = [], requests = [];
-const assets = new Map();
+platform.set('@ohos.deviceInfo', { sdkApiVersion: 26 });
+platform.set('@ohos.systemDateTime', { TimeType: { STARTUP: 0, ACTIVE: 1 }, getUptime: () => Math.floor(performance.now()) });
+platform.set('@ohos.multimedia.media', { async createAVPlayer() { throw new Error('Playback requires an explicit native fixture'); } });
+platform.set('@ohos.multimedia.audio', {});
+platform.set('@ohos.font', { getUIFontConfig() { throw new Error('Font inventory requires an explicit platform fixture'); } });
+platform.set('libcineisle_mpv.so', { async capability() { return { supported: false, loaded: false }; }, async create() { throw new Error('MPV requires an explicit native fixture'); } });
+require('./download-platform.cjs').install(platform);
+const assets = new Map(), capabilities = new Set();
 let assetValue, routeParams = {}, replacedRoute;
-const fileApi = { accessSync: fs.existsSync, mkdirSync: fs.mkdirSync, readTextSync: p => fs.readFileSync(p, 'utf8'),
+const fileApi = { accessSync: fs.existsSync, mkdirSync: fs.mkdirSync, readTextSync: p => fs.readFileSync(p, 'utf8'), statSync: fs.statSync,
   openSync: (p, flags) => ({ fd: fs.openSync(p, flags) }), writeSync: fs.writeSync, fsyncSync: fs.fsyncSync,
+  readSync: (fd, buffer, options = {}) => fs.readSync(fd, new Uint8Array(buffer), 0, options.length ?? buffer.byteLength, options.offset ?? null),
   closeSync: file => fs.closeSync(file.fd), renameSync: fs.renameSync, unlinkSync: fs.unlinkSync,
-  OpenMode: { CREATE: fs.constants.O_CREAT, WRITE_ONLY: fs.constants.O_WRONLY, TRUNC: fs.constants.O_TRUNC } };
+  OpenMode: { CREATE: fs.constants.O_CREAT, WRITE_ONLY: fs.constants.O_WRONLY, READ_ONLY: fs.constants.O_RDONLY, TRUNC: fs.constants.O_TRUNC } };
 const context = { filesDir: directory, resourceManager: {
   getStringSync: name => name, getStringByNameSync: (name, ...args) => name + ':' + args.join(',')
 } };
 platform.set('@ohos.file.fs', fileApi);
+require('./sync-platform.cjs').files(fileApi);
 platform.set('@ohos.app.ability.common', {});
 platform.set('@ohos.request', {});
 platform.set('@ohos.file.fileuri', { getUriFromPath: p => 'file://' + p });
@@ -29,16 +40,24 @@ platform.set('@ohos.resourceManager', {});
 require('./preferences-platform.cjs').install(platform, directory);
 platform.set('@ohos.util', { generateRandomUUID: () => require('node:crypto').randomUUID(),
   TextEncoder: class { encodeInto(s) { return new TextEncoder().encode(s); } },
-  TextDecoder: class { decodeToString(s) { return new TextDecoder().decode(s); } } });
+  TextDecoder: class {
+    constructor(encoding, options) { this.decoder = new TextDecoder(encoding, options); }
+    static create(encoding, options) { return new this(encoding, options); }
+    decodeToString(s) { return this.decoder.decode(s); }
+  } });
 platform.set('@ohos.security.asset', { Tag: { ALIAS: 'alias', SECRET: 'secret', RETURN_TYPE: 'return', ACCESSIBILITY: 'access', CONFLICT_RESOLUTION: 'conflict' },
-  ReturnType: { ALL: 1 }, Accessibility: { DEVICE_UNLOCKED: 1 }, ConflictResolution: { OVERWRITE: 1 },
+  ErrorCode: { NOT_FOUND: 24000002 }, ReturnType: { ALL: 1 }, Accessibility: { DEVICE_UNLOCKED: 1 }, ConflictResolution: { OVERWRITE: 1 },
   query: async attrs => { const value = assets.get(new TextDecoder().decode(attrs.get('alias'))); return value ? [new Map([['secret', value]])] : []; },
   add: async attrs => { const bytes = attrs.get('secret'); assert.ok(bytes.length <= 1024); assets.set(new TextDecoder().decode(attrs.get('alias')), bytes); }, remove: async attrs => { assets.delete(new TextDecoder().decode(attrs.get('alias'))); } });
-platform.set('@ohos.net.http', { RequestMethod: { GET: 'GET', POST: 'POST', DELETE: 'DELETE' }, HttpDataType: { STRING: 'STRING' },
+platform.set('@ohos.net.http', { RequestMethod: { GET: 'GET', POST: 'POST', DELETE: 'DELETE' }, HttpDataType: { STRING: 'STRING', ARRAY_BUFFER: 'ARRAY_BUFFER' },
   createHttp: () => ({ async request(url, options) {
     requests.push({ url, options }); const value = queue.shift();
     if (value instanceof Error) throw value;
-    assert.ok(value, 'Each platform request must have an explicit fixture'); return value;
+            assert.ok(value, 'Each platform request must have an explicit fixture');
+            if (options.expectDataType === 'ARRAY_BUFFER' && typeof value.result === 'string') {
+              return { ...value, result: new TextEncoder().encode(value.result).buffer };
+            }
+            return value;
   }, destroy() {} }) });
 platform.set('@ohos.router', { getParams: () => routeParams, back() {}, pushUrl() {}, clear() {}, replaceUrl(value) { replacedRoute = value; } });
 
@@ -50,13 +69,14 @@ function load(relative) {
     const builder = source.indexOf('\n  @Builder');
     const boundary = builder >= 0 ? builder : source.indexOf('\n  build()');
     assert.ok(boundary > 0, 'Expected an ArkUI builder boundary');
-    source = (source.slice(0, boundary) + '\n}').replace(/@Entry\s+@Component\s+struct (\w+)/, 'export class $1').replace(/@State\s+/g, '').replace(/@StorageLink\([^)]*\)\s+/g, '');
+    source = (source.slice(0, boundary) + '\n}').replace(/@Entry\s+@Component\s+struct (\w+)/, 'export class $1').replace(/@State\s+/g, '').replace(/@StorageLink\([^)]*\)\s+/g, '').replace(/@Watch\([^)]*\)\s*/g, '');
   }
   const js = ts.transpileModule(source, { compilerOptions: {
     module: ts.ModuleKind.CommonJS, esModuleInterop: true, target: ts.ScriptTarget.ES2020
   } }).outputText;
   const module = { exports: {} }; modules.set(file, module);
   const localRequire = id => {
+    if(id.endsWith('/DownloadVersionDialog'))return {showDownloadVersionDialog:(_context,options)=>{ global.AlertDialog?.show(options); }};
     if(id.endsWith('/CompactDialog'))return {showBrandDialog:(_context,options)=>{ global.AlertDialog?.show(options); }};
     if (platform.has(id)) return platform.get(id);
     if (!id.startsWith('.')) throw new Error('Unexpected dependency ' + id);
@@ -64,7 +84,7 @@ function load(relative) {
     return load(fs.existsSync(base + '.ts') ? base + '.ts' : base + '.ets');
   };
   vm.runInThisContext('(function(require,module,exports,getContext,$r,canIUse){' + js + '\n})', { filename: file })
-    (localRequire, module, module.exports, () => context, id => ({ id }), () => false);
+    (localRequire, module, module.exports, () => context, id => ({ id }), value => capabilities.has(value));
   return module.exports;
 }
 const { AppService } = load('service/AppService.ets');
@@ -96,11 +116,13 @@ function deferred() {
   return { promise, resolve, reject };
 }
 function reset() {
+  const { PendingSync } = load('service/PendingSync.ets'); PendingSync.stop(); PendingSync.context = undefined; PendingSync.owner = undefined; PendingSync.interactive = false; PendingSync.running = undefined; PendingSync.jobs = Promise.resolve(); PendingSync.net = undefined;
+  capabilities.clear();
   const { AppLock } = load('service/AppLock.ets'); AppLock.initialized = true; AppLock.locked = false; AppLock.enabled = false; AppLock.fault = false;
   for (const entry of fs.readdirSync(directory)) fs.rmSync(path.join(directory, entry), { recursive: true, force: true });
   AppService.client = undefined; AppService.local = undefined; AppService.snapshot = new LibrarySnapshot();
   AppService.downloads = []; AppService.tasks.clear(); AppService.pumping = false; AppService.polling = false; AppService.syncing = false;
-  AppService.cacheRecovered = false; AppService.initialized = false; AppService.context = context;
+  AppService.cacheRecovered = false; AppService.initialized = false; AppService.intros = undefined; AppService.trickplays = undefined; AppService.context = context;
   queue.length = 0; requests.length = 0; assetValue = undefined; assets.clear(); AppService.accountBusy = false; AppService.accountListener = undefined; AppService.closePlayback = undefined; routeParams = {};
 }
 const tests = [];
@@ -188,7 +210,7 @@ test('F3 sync persists library membership and a cold offline session can navigat
   client.items = async params => ({ Items: valueOf(params, 'ParentId') === 'films' ? [movie] : [show, season, episode], TotalRecordCount: valueOf(params, 'ParentId') === 'films' ? 1 : 3 });
   await AppService.sync(() => {});
   assert.equal(AppService.local.snapshot().memberships.length, 2);
-  await SessionStore.save(session('a')); AppService.client = undefined; AppService.initialized = false;
+  await SessionStore.save(session('a')); AppService.client = undefined; AppService.initialized = false; AppService.intros = undefined; AppService.trickplays = undefined;
   await AppService.initialize(context); queue.push(new Error('offline'));
   const p = page({ tab: 2 }); await p.load();
   assert.deepEqual(ids(p.libraries), ['films', 'shows']); assert.equal(p.mode, ''); assert.equal(p.usingCache, true);
@@ -420,7 +442,7 @@ test('a failed shelf retains successful home sections and reports independent fa
   const p = page(); await p.load(); assert.ok(p.homeFailures.some(f => f.message === 'latest-failed')); assert.ok(p.homeSections.some(s => s.id === 'resume')); assert.ok(p.homeSections.some(s => s.id === 'nextup')); assert.equal(p.busy, false);
 });
 
-module.exports = { assets, load, platform, context, directory, activate, page, reset, deferred, film, library, snapshot, response, queue, requests, setRoute: value => { routeParams = value; } };
+module.exports = { ts, capabilities, assets, load, platform, context, directory, activate, page, reset, deferred, film, library, snapshot, response, queue, requests, setRoute: value => { routeParams = value; } };
 if (require.main === module) (async () => {
   try {
     for (const [name, fn] of tests) { reset(); await fn(); console.log('PASS ' + name); }

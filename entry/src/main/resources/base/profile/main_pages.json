@@ -2,11 +2,14 @@
   "src": [
     "pages/Index",
     "pages/Detail",
+    "pages/Collection",
     "pages/Player",
     "pages/Favorites",
     "pages/Downloads",
     "pages/Actor",
     "pages/Settings",
-    "pages/Accounts"
+    "pages/Accounts",
+    "pages/CaptionSettings",
+    "pages/About"
   ]
 }

@@ -1,22 +1,31 @@
+import { AppRoutes } from '../utils/Navigation';
+import { UiPalette } from '../utils/UiPalette';
 import { showBrandDialog } from '../components/CompactDialog';
 import { BrandState } from '../components/BrandState';
 import { UiLayout } from '../utils/UiLayout';
 import router from '@ohos.router';
 import { BrandButton } from '../components/BrandButton';
+import { BrandChoice } from '../components/BrandChoice';
 import { BrandHeading } from '../components/BrandHeading';
 import { BrandHeader } from '../components/BrandHeader';
 import { PinGate } from '../components/PinGate';
+import { PublicUserPicker } from '../components/PublicUserPicker';
+import { ServerDiscoveryPicker } from '../components/ServerDiscoveryPicker';
+import { DiscoveredServer } from '../utils/ServerDiscovery';
 import { AppService } from '../service/AppService';
+import { AppLock } from '../service/AppLock';
 import { SessionStore } from '../service/SessionStore';
 import { JellyfinClient } from '../service/JellyfinClient';
 import { QuickConnectLogin } from '../service/QuickConnectLogin';
 import { connectionFailure } from '../utils/Experience';
 import { AccountSummary, ServerProfile } from '../utils/Accounts';
 import { text, errorText } from '../utils/Strings';
-interface AccountsRoute { server?: string; quick?: boolean }
+interface AccountsRoute { server?: string; quick?: boolean; expectedServerId?: string; reauthenticateUserId?: string }
 @Entry
 @Component
 struct Accounts {
+  @StorageLink('cineIslePalette') palette: UiPalette = new UiPalette();
+  @StorageLink('cineIsleAmoled') amoled: boolean = false;
   @StorageLink('cineIsleFontScale') fontScale: number = 1;
   @State viewportWidth: number = 360;
   @State viewportHeight: number = 800;
@@ -24,6 +33,7 @@ struct Accounts {
   @State accounts: AccountSummary[] = [];
   @State servers: ServerProfile[] = [];
   @State adding: boolean = false;
+  @State reauthenticating: boolean = false;
   @State quickEntry: boolean = false;
   @State server: string = '';
   @State username: string = '';
@@ -41,13 +51,25 @@ struct Accounts {
   private quick: QuickConnectLogin = new QuickConnectLogin();
   private timer: number = -1;
   private revision: number = 0;
-  private visible: boolean = false;
+  @State visible: boolean = false;
+  private addressClient: JellyfinClient | undefined = undefined;
+  private discoveredId: string = '';
   aboutToAppear(): void {
+    this.addressClient = AppService.client;
     const route = router.getParams() as AccountsRoute;
-    this.server = route?.server ?? ''; this.adding = !!route?.quick; this.quickEntry = !!route?.quick; this.reload();
+    this.server = route?.server ?? ''; this.discoveredId = route?.expectedServerId ?? ''; this.adding = !!route?.quick; this.quickEntry = !!route?.quick;
+    if (route?.reauthenticateUserId !== undefined) {
+      const client = AppService.client;
+      this.server = ''; this.discoveredId = ''; this.adding = false; this.quickEntry = false; this.username = ''; this.password = '';
+      if (client && AppLock.permit() && !this.locked && route.reauthenticateUserId === client.session.userId && route.expectedServerId === client.session.serverId) {
+        this.server = client.session.server; this.discoveredId = client.session.serverId; this.username = client.session.userName;
+        this.adding = true; this.reauthenticating = true; this.message = errorText(new Error('login_expired'));
+      }
+    }
+    this.reload();
   }
-  onPageShow(): void { this.visible = true; this.reload(); }
-  onPageHide(): void { this.visible = false; this.cancelQuick(); this.password = ''; ++this.revision; }
+  onPageShow(): void { this.addressClient = AppService.client; this.visible = true; this.reload(); }
+  onPageHide(): void { this.addressClient = undefined; this.visible = false; this.cancelQuick(); this.password = ''; ++this.revision; }
   aboutToDisappear(): void { this.onPageHide(); }
   onBackPress(): boolean { if (this.quickCode) { this.cancelQuick(); this.top(); return true; } return false; }
   private async reload(): Promise<void> {
@@ -55,20 +77,20 @@ struct Accounts {
     try { const accounts = await SessionStore.list(); const servers = await SessionStore.servers(); if (revision === this.revision) { this.accounts = accounts; this.servers = servers; } }
     catch (e) { this.message = errorText(e as Error); }
   }
-  private async openHome(): Promise<void> { await router.replaceUrl({ url: 'pages/Index' }); router.clear(); }
+  private async openHome(): Promise<void> { await router.replaceUrl({ url: AppRoutes.index }); router.clear(); }
   private async login(): Promise<void> {
     if (this.busy || this.quickCode) { return; } this.busy = true; this.message = ''; const revision = this.revision;
-    try { await AppService.login(this.server, this.username, this.password, () => this.visible && revision === this.revision && !this.locked); if (revision === this.revision && this.visible) { await this.openHome(); } }
+    try { await AppService.login(this.server, this.username, this.password, () => this.visible && revision === this.revision && !this.locked, this.discoveredId); if (revision === this.revision && this.visible) { await this.openHome(); } }
     catch (e) { if (revision === this.revision) { this.message = errorText(e as Error); } }
     finally { this.password = ''; if (revision === this.revision) { this.busy = false; } }
   }
   private async startQuick(): Promise<void> {
     if (this.busy) { return; } this.cancelQuick(); this.busy = true; this.message = ''; this.password = ''; const revision = this.revision;
-    try { const profile = this.servers.find((s: ServerProfile) => s.addresses.includes(this.server.trim().replace(/\/+$/, ''))); const code = await this.quick.begin(this.server, profile?.id ?? '', profile?.addresses ?? []); if (revision !== this.revision || !this.visible) { this.quick.cancel(); return; } this.quickCode = code; this.top(); this.schedule(); }
+    try { const profile = this.servers.find((s: ServerProfile) => s.addresses.includes(this.server.trim().replace(/\/+$/, ''))); if (this.discoveredId && profile && this.discoveredId !== profile.id) { throw new Error('server_identity_mismatch'); } const code = await this.quick.begin(this.server, this.discoveredId || profile?.id || '', profile?.addresses ?? []); if (revision !== this.revision || !this.visible) { this.quick.cancel(); return; } this.quickCode = code; this.top(); this.schedule(); }
     catch (e) { if (revision === this.revision && (e as Error).message !== 'quick_connect_cancelled') { this.message = errorText(e as Error); } }
     finally { if (revision === this.revision) { this.busy = false; } }
   }
-  private schedule(): void { if (this.timer >= 0) { clearTimeout(this.timer); } if (this.visible && this.quickCode) { this.timer = setTimeout(() => this.checkQuick(), 5000); } }
+  private schedule(): void { if (this.timer >= 0) { clearTimeout(this.timer); } if (this.visible && this.quickCode) { this.timer = setTimeout(() => this.checkQuick(), QuickConnectLogin.pollIntervalMs); } }
   private cancelQuick(): void { if (this.timer >= 0) { clearTimeout(this.timer); this.timer = -1; } this.quick.cancel(); this.quickCode = ''; }
   private async checkQuick(): Promise<void> {
     if (!this.quickCode || this.busy || !this.visible || this.locked) { this.schedule(); return; }
@@ -84,71 +106,105 @@ struct Accounts {
   private async select(account: AccountSummary): Promise<void> {
     if (this.busy) { return; } this.busy = true; this.message = ''; const revision = this.revision;
     try { await AppService.switchAccount(account.key); if (revision === this.revision && this.visible) { await this.openHome(); } }
-    catch (e) { if (revision === this.revision) { this.message = errorText(e as Error); if (['login_expired', 'permission_denied'].includes((e as Error).message)) { this.adding = true; this.server = account.address; this.username = account.userName; this.top(); } } }
+    catch (e) { if (revision === this.revision) { this.message = errorText(e as Error); if (['login_expired', 'permission_denied'].includes((e as Error).message)) { this.adding = true; this.discoveredId = ''; this.password = ''; this.serverName = ''; this.server = account.address; this.username = account.userName; this.top(); } } }
     finally { if (revision === this.revision) { this.busy = false; } }
   }
   private remove(account: AccountSummary): void {
     const revision = this.revision;
-    showBrandDialog(() => this.getUIContext(), { width: this.viewportHeight < 440 ? Math.min(720, this.viewportWidth - 32) : undefined, height: this.viewportHeight < 440 ? '90%' : undefined, backgroundColor: $r('app.color.brand_surface_raised'), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: text('remove_saved_account'), message: text('remove_account_confirm'), buttonDirection: this.viewportHeight < 440 && this.viewportWidth >= 600 ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: text('cancel'), fontColor: $r('app.color.brand_accent'), action: () => {} }, { value: text('confirm'), fontColor: $r('app.color.brand_danger'), action: async () => {
+    showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: text('remove_saved_account'), message: text('remove_account_confirm'), buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: text('cancel'), fontColor: this.palette.accent, action: () => {} }, { value: text('confirm'), fontColor: this.palette.danger, action: async () => {
       if (this.busy || revision !== this.revision || !this.visible) { return; } this.busy = true;
       try { await AppService.removeAccount(account.key); await this.reload(); } catch (e) { this.message = errorText(e as Error); } finally { this.busy = false; }
     } }] }, this.viewportWidth, this.viewportHeight);
   }
   private editServer(server: ServerProfile): void { this.editingId = server.id; this.serverName = server.name; this.addressText = server.addresses.join('\n'); this.adding = false; this.message = ''; this.top(); }
+  private async switchAddress(server: ServerProfile, index: number): Promise<void> {
+    const client = AppService.client;
+    const saved = (): boolean => this.servers.some((value: ServerProfile) => value.id === server.id &&
+      value.addresses.length === server.addresses.length && value.addresses.every((address: string, position: number) => address === server.addresses[position]));
+    if (this.busy || !this.visible || this.locked || !AppLock.permit() || !client || client !== this.addressClient || client.session.serverId !== server.id ||
+      this.editingId || this.adding || !saved() || !Number.isInteger(index) || index < 0 || index >= server.addresses.length) { return; }
+    const address = server.addresses[index];
+    if (address === client.session.server) { return; }
+    const revision = this.revision;
+    const current = (): boolean => this.visible && !this.locked && AppLock.permit() && revision === this.revision &&
+      AppService.client === client && saved() && !this.editingId && !this.adding;
+    let selected: JellyfinClient | undefined = undefined;
+    this.busy = true; this.message = '';
+    try {
+      selected = await AppService.switchServerAddress(server.id, address, current);
+      if (this.visible && !this.locked && AppLock.permit() && revision === this.revision && AppService.client === selected) { await this.openHome(); }
+    } catch (e) {
+      if (current() || (selected && this.visible && !this.locked && AppLock.permit() && revision === this.revision && AppService.client === selected)) { this.message = errorText(e as Error); }
+    }
+    finally { if (revision === this.revision) { this.busy = false; } }
+  }
   private async saveServer(): Promise<void> {
     if (this.busy) { return; } this.busy = true; this.message = '';
     try {
       const inputs = this.addressText.split(/\r?\n/).map((v: string) => v.trim()).filter((v: string) => !!v);
       if (this.editingId) { await AppService.saveServer(this.editingId, this.serverName, inputs); }
-      else { const info = await JellyfinClient.inspectServer(this.server); await AppService.saveServer(info.Id!, this.serverName || info.ServerName || '', [this.server]); }
+      else { const revision = this.revision; const expected = this.discoveredId; const address = this.server; const info = await JellyfinClient.inspectServer(address); if (revision !== this.revision || !this.visible || this.locked) { return; } if (expected && info.Id !== expected) { throw new Error('server_identity_mismatch'); } await AppService.saveServer(info.Id!, this.serverName || info.ServerName || '', [address]); }
       this.endEditing(); await this.reload();
     } catch (e) { this.message = errorText(e as Error); } finally { this.busy = false; }
   }
+  private selectDiscovered(server: DiscoveredServer): void {
+    if (!this.visible || this.busy || this.locked || this.quickCode || !this.adding) { return; }
+    ++this.revision; this.cancelQuick(); this.server = server.address; this.discoveredId = server.id;
+    this.username = ''; this.password = ''; this.serverName = server.name; this.message = '';
+  }
+  private changeServer(value: string): void {
+    if (value !== this.server) { ++this.revision; this.discoveredId = ''; this.username = ''; this.password = ''; this.serverName = ''; }
+    this.server = value;
+  }
   private removeServer(): void {
     const id = this.editingId; const revision = this.revision;
-    showBrandDialog(() => this.getUIContext(), { width: this.viewportHeight < 440 ? Math.min(720, this.viewportWidth - 32) : undefined, height: this.viewportHeight < 440 ? '90%' : undefined, backgroundColor: $r('app.color.brand_surface_raised'), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: text('remove_saved_server'), message: text('remove_server_confirm'), buttonDirection: this.viewportHeight < 440 && this.viewportWidth >= 600 ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: text('cancel'), fontColor: $r('app.color.brand_accent'), action: () => {} }, { value: text('confirm'), fontColor: $r('app.color.brand_danger'), action: async () => {
+    showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: text('remove_saved_server'), message: text('remove_server_confirm'), buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: text('cancel'), fontColor: this.palette.accent, action: () => {} }, { value: text('confirm'), fontColor: this.palette.danger, action: async () => {
       if (this.busy || revision !== this.revision || !this.visible) { return; } this.busy = true;
       try { await AppService.removeServer(id); this.endEditing(); await this.reload(); } catch (e) { this.message = errorText(e as Error); } finally { this.busy = false; }
     } }] }, this.viewportWidth, this.viewportHeight);
   }
   private resetAccounts(): void {
     const revision = this.revision;
-    showBrandDialog(() => this.getUIContext(), { width: this.viewportHeight < 440 ? Math.min(720, this.viewportWidth - 32) : undefined, height: this.viewportHeight < 440 ? '90%' : undefined, backgroundColor: $r('app.color.brand_surface_raised'), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: text('reset_saved_accounts'), message: text('reset_accounts_confirm'), buttonDirection: this.viewportHeight < 440 && this.viewportWidth >= 600 ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: text('cancel'), fontColor: $r('app.color.brand_accent'), action: () => {} }, { value: text('confirm'), fontColor: $r('app.color.brand_danger'), action: async () => {
+    showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: text('reset_saved_accounts'), message: text('reset_accounts_confirm'), buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: text('cancel'), fontColor: this.palette.accent, action: () => {} }, { value: text('confirm'), fontColor: this.palette.danger, action: async () => {
       if (this.busy || revision !== this.revision || !this.visible) { return; } this.busy = true;
       try { await AppService.resetAccounts(); this.message = ''; this.endEditing(); await this.reload(); } catch (e) { this.message = errorText(e as Error); } finally { this.busy = false; }
     } }] }, this.viewportWidth, this.viewportHeight);
   }
   @Builder
   private fieldCaption(label: Resource) {
-    Text(label).fontSize(12).fontColor($r('app.color.brand_muted')).width('100%')
+    Text(label).fontSize(12).fontColor(this.palette.muted).width('100%')
   }
 
   @Builder
   loginForm() {
     Column({ space: 12 }) {
-      BrandHeading({ label: this.quickEntry || !!this.quickCode ? $r('app.string.quick_connect_login') : $r('app.string.add_account_server'), icon: this.quickEntry || !!this.quickCode ? $r('app.media.menu_quick') : $r('app.media.menu_add') })
+      BrandHeading({ label: this.quickEntry || !!this.quickCode ? $r('app.string.quick_connect_login') : this.reauthenticating ? $r('app.string.login') : $r('app.string.add_account_server'), icon: this.quickEntry || !!this.quickCode ? $r('app.media.menu_quick') : $r('app.media.menu_add') })
       this.fieldCaption($r('app.string.server_address_label'))
-      TextInput({ text: this.server, placeholder: $r('app.string.server_placeholder') }).height(UiLayout.buttonHeight(this.fontScale)).fontColor('#F2F3FA').placeholderColor($r('app.color.brand_muted')).backgroundColor($r('app.color.brand_surface')).borderRadius(12).enabled(!this.busy && !this.quickCode).onChange((v: string) => { this.server = v; })
+      TextInput({ text: this.server, placeholder: $r('app.string.server_placeholder') }).height(UiLayout.buttonHeight(this.fontScale)).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).enabled(!this.busy && !this.quickCode).onChange((v: string) => this.changeServer(v))
+      ServerDiscoveryPicker({ address: this.server, active: this.visible && this.adding && !this.quickCode,
+        available: !this.busy && !this.locked, onSelect: (server: DiscoveredServer) => this.selectDiscovered(server) })
       if (this.quickCode) {
-        Text(this.quickCode).fontSize(38).minFontSize(16).maxFontSize(38).maxLines(1).width('100%').textAlign(TextAlign.Center).fontWeight(FontWeight.Bold).fontColor($r('app.color.brand_accent')).letterSpacing(6 / this.fontScale)
-        Text($r('app.string.quick_connect_instructions')).fontSize(14).fontColor($r('app.color.brand_muted')).width('100%')
+        Text(this.quickCode).fontSize(38).minFontSize(16).maxFontSize(38).maxLines(1).width('100%').textAlign(TextAlign.Center).fontWeight(FontWeight.Bold).fontColor(this.palette.accent).letterSpacing(6 / this.fontScale)
+        Text($r('app.string.quick_connect_instructions')).fontSize(14).fontColor(this.palette.muted).width('100%')
         BrandButton({ label: $r('app.string.quick_connect_check'), icon: $r('app.media.menu_sync'), primary: true, available: !this.busy, onSelect: () => this.checkQuick() })
         BrandButton({ label: $r('app.string.cancel'), icon: $r('app.media.menu_cancel'), onSelect: () => { this.cancelQuick(); this.message = ''; this.top(); } })
       } else if (this.quickEntry) {
-        Text($r('app.string.quick_connect_start_hint')).fontSize(14).fontColor($r('app.color.brand_muted')).width('100%')
+        Text($r('app.string.quick_connect_start_hint')).fontSize(14).fontColor(this.palette.muted).width('100%')
         BrandButton({ label: $r('app.string.quick_connect_login'), icon: $r('app.media.menu_quick'), primary: true, available: !this.busy && !!this.server.trim(), onSelect: () => this.startQuick() })
         BrandButton({ label: $r('app.string.login'), icon: $r('app.media.menu_login'), available: !this.busy, onSelect: () => { this.quickEntry = false; this.message = ''; this.top(); } })
       } else {
+          PublicUserPicker({ server: this.server, available: !this.busy && !this.locked,
+            onSelect: (name: string) => { this.username = name; this.password = ''; focusControl.requestFocus('account-login-password'); } })
         this.fieldCaption($r('app.string.username'))
-        TextInput({ text: this.username, placeholder: $r('app.string.username') }).height(UiLayout.buttonHeight(this.fontScale)).fontColor('#F2F3FA').placeholderColor($r('app.color.brand_muted')).backgroundColor($r('app.color.brand_surface')).borderRadius(12).enabled(!this.busy).onChange((v: string) => { this.username = v; })
+        TextInput({ text: this.username, placeholder: $r('app.string.username') }).height(UiLayout.buttonHeight(this.fontScale)).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).enabled(!this.busy).onChange((v: string) => { this.username = v; })
         this.fieldCaption($r('app.string.password'))
-        TextInput({ text: this.password, placeholder: $r('app.string.password') }).height(UiLayout.buttonHeight(this.fontScale)).type(InputType.Password).fontColor('#F2F3FA').placeholderColor($r('app.color.brand_muted')).backgroundColor($r('app.color.brand_surface')).borderRadius(12).enabled(!this.busy).onChange((v: string) => { this.password = v; })
+          TextInput({ text: this.password, placeholder: $r('app.string.password') }).id('account-login-password').height(UiLayout.buttonHeight(this.fontScale)).type(InputType.Password).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).enabled(!this.busy).onChange((v: string) => { this.password = v; })
         BrandButton({ label: $r('app.string.login'), icon: $r('app.media.menu_login'), primary: true, available: !this.busy && !!this.server.trim() && !!this.username.trim(), onSelect: () => this.login() })
         BrandButton({ label: $r('app.string.quick_connect_login'), icon: $r('app.media.menu_quick'), available: !this.busy && !!this.server.trim(), onSelect: () => this.startQuick() })
         BrandButton({ label: $r('app.string.save_server_only'), icon: $r('app.media.menu_server'), available: !this.busy && !!this.server.trim(), onSelect: () => this.saveServer() })
-        Text($r('app.string.https_hint')).fontColor($r('app.color.brand_muted')).fontSize(12).width('100%')
+        Text($r('app.string.https_hint')).fontColor(this.palette.muted).fontSize(12).width('100%')
       }
-    }.width('100%').padding(16).backgroundColor($r('app.color.brand_surface_raised')).borderRadius(20)
+    }.width('100%').padding(16).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20)
   }
 
   @Builder
@@ -156,14 +212,14 @@ struct Accounts {
     Column({ space: 12 }) {
       BrandHeading({ label: $r('app.string.server_addresses'), icon: $r('app.media.menu_server') })
       this.fieldCaption($r('app.string.server_display_name'))
-      TextInput({ text: this.serverName, placeholder: $r('app.string.server_display_name') }).height(UiLayout.buttonHeight(this.fontScale)).fontColor('#F2F3FA').placeholderColor($r('app.color.brand_muted')).backgroundColor($r('app.color.brand_surface')).borderRadius(12).enabled(!this.busy).onChange((v: string) => { this.serverName = v; })
+      TextInput({ text: this.serverName, placeholder: $r('app.string.server_display_name') }).height(UiLayout.buttonHeight(this.fontScale)).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).enabled(!this.busy).onChange((v: string) => { this.serverName = v; })
       this.fieldCaption($r('app.string.server_address_label'))
-      TextArea({ text: this.addressText, placeholder: $r('app.string.addresses_hint') }).fontColor('#F2F3FA').placeholderColor($r('app.color.brand_muted')).backgroundColor($r('app.color.brand_surface')).borderRadius(12).height(Math.min(160 * this.fontScale, Math.max(80, this.viewportHeight * 0.4))).enabled(!this.busy).onChange((v: string) => { this.addressText = v; })
-      Text($r('app.string.addresses_hint')).fontColor($r('app.color.brand_muted')).fontSize(12).width('100%')
+      TextArea({ text: this.addressText, placeholder: $r('app.string.addresses_hint') }).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).height(Math.min(160 * this.fontScale, Math.max(80, this.viewportHeight * 0.4))).enabled(!this.busy).onChange((v: string) => { this.addressText = v; })
+      Text($r('app.string.addresses_hint')).fontColor(this.palette.muted).fontSize(12).width('100%')
       BrandButton({ label: $r('app.string.save'), icon: $r('app.media.menu_save'), primary: true, available: !this.busy, onSelect: () => this.saveServer() })
       BrandButton({ label: $r('app.string.remove_saved_server'), icon: $r('app.media.detail_remove'), destructive: true, available: !this.busy, onSelect: () => this.removeServer() })
       BrandButton({ label: $r('app.string.cancel'), icon: $r('app.media.menu_cancel'), available: !this.busy, onSelect: () => this.endEditing() })
-    }.width('100%').padding(16).backgroundColor($r('app.color.brand_surface_raised')).borderRadius(20)
+    }.width('100%').padding(16).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20)
   }
 
   @Builder
@@ -173,15 +229,15 @@ struct Accounts {
     ForEach(this.accounts, (account: AccountSummary) => {
       Column({ space: 12 }) {
         Row({ space: 12 }) {
-          Row() { Image($r('app.media.nav_user_active')).width(22).height(22).accessibilityLevel('no') }
-            .width(36).height(36).justifyContent(FlexAlign.Center).flexShrink(0).backgroundColor($r('app.color.brand_selected')).borderRadius(12)
+          Row() { Image($r('app.media.nav_user_active')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(22).height(22).accessibilityLevel('no') }
+            .width(36).height(36).justifyContent(FlexAlign.Center).flexShrink(0).backgroundColor(this.palette.selected).borderRadius(12)
           Column({ space: 4 }) {
-            Text(account.userName || $r('app.string.account_unnamed')).fontColor('#F2F3FA').fontSize(18).fontWeight(FontWeight.Medium).width('100%')
-            Text(account.serverName || account.address).fontColor($r('app.color.brand_muted')).fontSize(12).width('100%')
+            Text(account.userName || $r('app.string.account_unnamed')).fontColor(this.palette.foreground).fontSize(18).fontWeight(FontWeight.Medium).width('100%')
+            Text(account.serverName || account.address).fontColor(this.palette.muted).fontSize(12).width('100%')
           }.layoutWeight(1)
         }.width('100%')
         if (account.active) {
-          Row({ space: 6 }) { Image($r('app.media.nav_check_active')).width(16).height(16).accessibilityLevel('no'); Text($r('app.string.active_account')).fontColor($r('app.color.brand_accent')).fontSize(12) }.width('100%')
+          Row({ space: 6 }) { Image($r('app.media.nav_check_active')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(16).height(16).accessibilityLevel('no'); Text($r('app.string.active_account')).fontColor(this.palette.accent).fontSize(12) }.width('100%')
         }
         Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
           Column() { BrandButton({ label: $r('app.string.switch_account'), icon: $r('app.media.menu_login'), primary: true, available: !this.busy && !account.active, onSelect: () => this.select(account) }) }
@@ -189,7 +245,7 @@ struct Accounts {
           Column() { BrandButton({ label: $r('app.string.remove_saved_account'), icon: $r('app.media.detail_remove'), destructive: true, available: !this.busy, onSelect: () => this.remove(account) }) }
             .width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
         }.width('100%')
-      }.width('100%').padding(16).backgroundColor($r('app.color.brand_surface_raised')).borderRadius(20)
+      }.width('100%').padding(16).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20)
     }, (account: AccountSummary) => JSON.stringify(account))
   }
 
@@ -200,18 +256,24 @@ struct Accounts {
     ForEach(this.servers, (server: ServerProfile) => {
       Column({ space: 12 }) {
         Row({ space: 12 }) {
-          Row() { Image($r('app.media.menu_server')).width(22).height(22).accessibilityLevel('no') }
-            .width(36).height(36).justifyContent(FlexAlign.Center).flexShrink(0).backgroundColor($r('app.color.brand_selected')).borderRadius(12)
-          Text(server.name || server.preferred).fontColor('#F2F3FA').fontSize(16).fontWeight(FontWeight.Medium).layoutWeight(1)
+          Row() { Image($r('app.media.menu_server')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(22).height(22).accessibilityLevel('no') }
+            .width(36).height(36).justifyContent(FlexAlign.Center).flexShrink(0).backgroundColor(this.palette.selected).borderRadius(12)
+          Text(server.name || server.preferred).fontColor(this.palette.foreground).fontSize(16).fontWeight(FontWeight.Medium).layoutWeight(1)
         }.width('100%')
-        Text(server.addresses.join('\n')).fontColor($r('app.color.brand_muted')).fontSize(12).width('100%')
+        Text(server.addresses.join('\n')).fontColor(this.palette.muted).fontSize(12).width('100%')
+        if (AppService.client === this.addressClient && AppService.client?.session.serverId === server.id && server.addresses.length > 1) {
+          BrandChoice({ label: $r('app.string.current_server_address'), icon: $r('app.media.menu_server'),
+            choices: server.addresses.map((address: string): SelectOption => ({ value: address })),
+            selected: Math.max(0, server.addresses.indexOf(AppService.client?.session.server ?? server.preferred)),
+            available: !this.busy, onSelect: (index: number) => this.switchAddress(server, index) }).id('serverAddressChoice')
+        }
         Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
-          Column() { BrandButton({ label: $r('app.string.login'), icon: $r('app.media.menu_login'), primary: true, available: !this.busy, onSelect: () => { this.server = server.preferred; this.username = ''; this.adding = true; this.top(); } }) }
+          Column() { BrandButton({ label: $r('app.string.login'), icon: $r('app.media.menu_login'), primary: true, available: !this.busy, onSelect: () => { this.changeServer(server.preferred); this.discoveredId = server.id; this.username = ''; this.adding = true; this.top(); } }) }
             .width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
           Column() { BrandButton({ label: $r('app.string.manage_addresses'), icon: $r('app.media.menu_settings'), available: !this.busy, onSelect: () => this.editServer(server) }) }
             .width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
         }.width('100%')
-      }.padding(16).width('100%').backgroundColor($r('app.color.brand_surface_raised')).borderRadius(20)
+      }.padding(16).width('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20)
     }, (server: ServerProfile) => JSON.stringify(server))
   }
 
@@ -222,9 +284,9 @@ struct Accounts {
         Column({ space: 14 }) {
           BrandHeader({ label: this.quickEntry ? $r('app.string.quick_connect_title') : $r('app.string.accounts_servers'), onBack: () => router.back() })
           if (this.message) {
-            Scroll() { Text(this.message).fontColor($r('app.color.brand_danger')).fontSize(13).width('100%').padding(12) }
+            Scroll() { Text(this.message).fontColor(this.palette.danger).fontSize(13).width('100%').padding(12) }
               .width('100%').height(Math.min(64 * this.fontScale, this.viewportHeight * 0.2))
-              .backgroundColor($r('app.color.brand_surface_raised')).borderRadius(12).align(Alignment.TopStart)
+              .backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(12).align(Alignment.TopStart)
           }
           Scroll(this.scroller) {
             Column({ space: 18 }) {
@@ -243,13 +305,13 @@ struct Accounts {
               if (!this.quickCode && !this.quickEntry) {
                 Column({ space: 12 }) {
                   BrandHeading({ label: $r('app.string.credentials_group'), icon: $r('app.media.menu_lock') })
-                  Text($r('app.string.credentials_hint')).fontSize(12).fontColor($r('app.color.brand_muted')).width('100%')
+                  Text($r('app.string.credentials_hint')).fontSize(12).fontColor(this.palette.muted).width('100%')
                   BrandButton({ label: $r('app.string.reset_saved_accounts'), icon: $r('app.media.menu_reset'), destructive: true, available: !this.busy, onSelect: () => this.resetAccounts() })
-                }.width('100%').padding(16).backgroundColor($r('app.color.brand_surface_raised')).borderRadius(20)
+                }.width('100%').padding(16).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20)
               }
             }.width('100%').alignItems(HorizontalAlign.Start).padding({ bottom: 12 })
           }.width('100%').layoutWeight(1).align(Alignment.TopStart)
-        }.padding(20).height('100%').width('100%').backgroundColor($r('app.color.brand_background'))
+        }.padding(20).height('100%').width('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
       }
     }.width('100%').height('100%').onAreaChange((_old: Area, area: Area) => { this.viewportWidth = Number.parseFloat(String(area.width)); this.viewportHeight = Number.parseFloat(String(area.height)); })
   }

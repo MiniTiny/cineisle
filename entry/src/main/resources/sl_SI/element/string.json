@@ -1,0 +1,2560 @@
+{
+  "string": [
+    {
+      "name": "actor_filter_tag",
+      "value": "Filtriraj po tej oznaki"
+    },
+    {
+      "name": "actor_genre_evidence",
+      "value": "Na podlagi žanrov %d od %d del v tej knjižnici. Opisuje slog del."
+    },
+    {
+      "name": "actor_theme_evidence",
+      "value": "Tema na podlagi ključnih besed v opisih %d od %d del v tej knjižnici. Brez sklepanja o igralčevi vlogi ali osebnosti."
+    },
+    {
+      "name": "actor_clear_cache",
+      "value": "Počisti lokalni indeks igralcev"
+    },
+    {
+      "name": "actor_remove_confirm",
+      "value": "Želite odstraniti »%s« iz lokalnega indeksa igralcev tega računa? Predstavnost, sledenja in prenosi se ohranijo. Popolna sinhronizacija knjižnice lahko obnovi indeks."
+    },
+    {
+      "name": "actor_clear_confirm",
+      "value": "Želite počistiti lokalni indeks igralcev tega računa? Predstavnost, sledenja in prenosi se ohranijo. Popolna sinhronizacija knjižnice lahko obnovi indeks."
+    },
+    {
+      "name": "player_retry",
+      "value": "Poskusi znova predvajati"
+    },
+    {
+      "name": "player_failure_hint",
+      "value": "Predvajanja ni mogoče nadaljevati. Poskusite znova s to različico ali v možnostih predvajanja izberite drugo."
+    },
+    {
+      "name": "player_skip_intro",
+      "value": "Preskoči uvod"
+    },
+    {
+      "name": "player_intro_skipper",
+      "value": "Poziv za preskok uvoda"
+    },
+    {
+      "name": "player_intro_hint",
+      "value": "Potrebne so časovne oznake Intro Skipper s strežnika. Med označenim odsekom se prikaže poziv. Tapnite ga, da preskočite odsek. Shranjene oznake delujejo tudi brez povezave."
+    },
+    {
+      "name": "player_intro_save_failed",
+      "value": "Nastavitve preskakovanja uvoda ni bilo mogoče shraniti. Poskusite znova."
+    },
+    {
+      "name": "download_legacy_version",
+      "value": "Starejši prenos (neznana različica)"
+    },
+    {
+      "name": "offline_versions",
+      "value": "Prenesene različice"
+    },
+    {
+      "name": "module_desc",
+      "value": "CineIsle · Vaša zasebna predstavnostna knjižnica za HarmonyOS"
+    },
+    {
+      "name": "login_intro",
+      "value": "Povežite svoj Jellyfin in se potopite v dobro zgodbo"
+    },
+    {
+      "name": "server_placeholder",
+      "value": "Naslov strežnika, npr. https://media.example.com/jellyfin"
+    },
+    {
+      "name": "username",
+      "value": "Uporabniško ime"
+    },
+    {
+      "name": "password",
+      "value": "Geslo"
+    },
+    {
+      "name": "https_hint",
+      "value": "Za javne povezave uporabite HTTPS. Podatki za prijavo so shranjeni v varni sistemski shrambi."
+    },
+    {
+      "name": "connecting",
+      "value": "Povezovanje…"
+    },
+    {
+      "name": "login",
+      "value": "Poveži se in se prijavi"
+    },
+    {
+      "name": "offline_cache",
+      "value": "Prikazani so zadnji sinhronizirani podatki brez povezave"
+    },
+    {
+      "name": "offline_detail_missing",
+      "value": "Ta račun nima podatkov o tem naslovu za ogled brez povezave. Povežite se in sinhronizirajte knjižnico."
+    },
+    {
+      "name": "actors_sync_hint",
+      "value": "Sinhronizirajte knjižnico za brskanje po igralcih glede na skupno število predvajanj"
+    },
+    {
+      "name": "sync_library",
+      "value": "Sinhroniziraj knjižnico"
+    },
+    {
+      "name": "actor_stats",
+      "value": "Število naslovov: %d · Število predvajanj: %d"
+    },
+    {
+      "name": "download_complete",
+      "value": "Preneseno · Na voljo brez povezave"
+    },
+    {
+      "name": "download_progress",
+      "value": "Prenašanje: %d%%"
+    },
+    {
+      "name": "download_interrupted",
+      "value": "Prenos ni dokončan. Odstranite ga in znova prenesite."
+    },
+    {
+      "name": "play",
+      "value": "Predvajaj"
+    },
+    {
+      "name": "remove_download",
+      "value": "Odstrani prenos"
+    },
+    {
+      "name": "remove_download_confirm",
+      "value": "Izbrišem lokalno videodatoteko in prekličem morebitni prenos v teku?"
+    },
+    {
+      "name": "cancel",
+      "value": "Prekliči"
+    },
+    {
+      "name": "remove",
+      "value": "Odstrani"
+    },
+    {
+      "name": "no_downloads",
+      "value": "Prenosov še ni. Film ali epizodo lahko prenesete s strani s podrobnostmi."
+    },
+    {
+      "name": "favorites",
+      "value": "Priljubljeno"
+    },
+    {
+      "name": "downloads",
+      "value": "Prenosi"
+    },
+    {
+      "name": "syncing",
+      "value": "Sinhroniziranje…"
+    },
+    {
+      "name": "last_sync",
+      "value": "Zadnja sinhronizacija: %s"
+    },
+    {
+      "name": "not_synced",
+      "value": "Knjižnica še ni sinhronizirana"
+    },
+    {
+      "name": "change_account",
+      "value": "Odjavi se iz tega računa"
+    },
+    {
+      "name": "logout_confirm",
+      "value": "Odstranim lokalne podatke za prijavo tega računa? Drugi shranjeni računi, predpomnjeni podatki in prenesene datoteke bodo ostali."
+    },
+    {
+      "name": "logout",
+      "value": "Odjavi se"
+    },
+    {
+      "name": "version",
+      "value": "CineIsle · 0.2.0"
+    },
+    {
+      "name": "refresh",
+      "value": "Osveži"
+    },
+    {
+      "name": "search_hint",
+      "value": "Išči filme, serije ali epizode"
+    },
+    {
+      "name": "back",
+      "value": "Nazaj"
+    },
+    {
+      "name": "search_results",
+      "value": "Rezultati iskanja"
+    },
+    {
+      "name": "continue_watching",
+      "value": "Nadaljuj ogled"
+    },
+    {
+      "name": "recommend_hint",
+      "value": "Znova odkrijte nekaj, kar vam je bilo všeč"
+    },
+    {
+      "name": "latest",
+      "value": "Nedavno dodano"
+    },
+    {
+      "name": "no_items",
+      "value": "Predstavnostnih vsebin še ni"
+    },
+    {
+      "name": "load_more",
+      "value": "Naloži več"
+    },
+    {
+      "name": "tab_recommend",
+      "value": "Odkrij"
+    },
+    {
+      "name": "tab_home",
+      "value": "Domov"
+    },
+    {
+      "name": "tab_library",
+      "value": "Knjižnica"
+    },
+    {
+      "name": "tab_actors",
+      "value": "Igralci"
+    },
+    {
+      "name": "tab_more",
+      "value": "Več"
+    },
+    {
+      "name": "download_wifi",
+      "value": "Prenesi prek Wi-Fi"
+    },
+    {
+      "name": "download_confirm",
+      "value": "Prenesem izvirni video? Lahko zasede veliko prostora. Uporabljena bodo le omrežja brez merjenja prenosa podatkov."
+    },
+    {
+      "name": "download",
+      "value": "Prenesi"
+    },
+    {
+      "name": "unfavorite",
+      "value": "Odstrani iz priljubljenih"
+    },
+    {
+      "name": "favorite",
+      "value": "Dodaj med priljubljene"
+    },
+    {
+      "name": "mark_unplayed",
+      "value": "Označi kot neogledano"
+    },
+    {
+      "name": "mark_played",
+      "value": "Označi kot ogledano"
+    },
+    {
+      "name": "cast",
+      "value": "Igralci in ekipa"
+    },
+    {
+      "name": "progress_not_saved",
+      "value": "Napredek predvajanja ni bil shranjen v strežniku. Preverite povezavo."
+    },
+    {
+      "name": "play_error",
+      "value": "Predvajanje ni uspelo. Preverite povezavo in podporo za kodeke v napravi. Ta različica podpira samo neposredno predvajanje."
+    },
+    {
+      "name": "offline_playback",
+      "value": "Predvajanje prenosa v napravi"
+    },
+    {
+      "name": "direct_play_hint",
+      "value": "Neposredno predvajanje · Podpora za kodeke je odvisna od naprave"
+    },
+    {
+      "name": "invalid_server",
+      "value": "Vnesite celoten naslov strežnika z http:// ali https://, brez gesla, poizvedbenih parametrov ali dela za znakom #"
+    },
+    {
+      "name": "invalid_account",
+      "value": "Strežnik je vrnil neveljaven identifikator računa"
+    },
+    {
+      "name": "invalid_item",
+      "value": "Neveljaven identifikator predstavnosti"
+    },
+    {
+      "name": "session_read_failed",
+      "value": "Varnih podatkov za prijavo ni bilo mogoče prebrati. Odklenite napravo in poskusite znova."
+    },
+    {
+      "name": "session_clear_failed",
+      "value": "Varnih podatkov za prijavo ni bilo mogoče izbrisati"
+    },
+    {
+      "name": "login_expired",
+      "value": "Seja je potekla ali pa uporabniško ime oziroma geslo ni pravilno. Prijavite se znova."
+    },
+    {
+      "name": "permission_denied",
+      "value": "Ta račun nima dovoljenja za to dejanje"
+    },
+    {
+      "name": "http_failed",
+      "value": "Zahteva strežniku ni uspela (HTTP %d)"
+    },
+    {
+      "name": "html_response",
+      "value": "Naslov strežnika je vrnil spletno stran. Preverite naslov Jellyfina in pot povratnega posredniškega strežnika."
+    },
+    {
+      "name": "login_response_invalid",
+      "value": "Strežnik je vrnil nepopoln odgovor na prijavo"
+    },
+    {
+      "name": "tasks_active",
+      "value": "Počakajte, da se sinhronizacija ali prenosi končajo, ali najprej prekličite prenose"
+    },
+    {
+      "name": "login_required",
+      "value": "Najprej se prijavite v strežnik"
+    },
+    {
+      "name": "sync_active",
+      "value": "Sinhronizacija knjižnice že poteka"
+    },
+    {
+      "name": "sync_progress",
+      "value": "Sinhronizirani elementi: %d / %d"
+    },
+    {
+      "name": "sync_complete",
+      "value": "Sinhronizirano: %d elementov, %d igralcev"
+    },
+    {
+      "name": "no_media_source",
+      "value": "Strežnik ni vrnil vira, ki bi ga bilo mogoče predvajati"
+    },
+    {
+      "name": "download_exists",
+      "value": "Prenos že obstaja. Pred ponovnim poskusom odstranite stari vnos."
+    },
+    {
+      "name": "no_download_source",
+      "value": "Ni vira za prenos"
+    },
+    {
+      "name": "cancel_download_failed",
+      "value": "Prenosa ni bilo mogoče preklicati. Poskusite znova pozneje."
+    },
+    {
+      "name": "cached_media",
+      "value": "Predstavnost brez povezave (za obnovitev map knjižnice znova sinhronizirajte)"
+    },
+    {
+      "name": "cache_library_unavailable",
+      "value": "Ta starejši predpomnilnik ne vsebuje podatkov o pripadnosti knjižnicam. Vrnite se na seznam vseh vsebin brez povezave in sinhronizirajte, ko bo povezava na voljo."
+    },
+    {
+      "name": "cache_recovered",
+      "value": "Lokalni predpomnilnik je bil znova ustvarjen. Poškodovani zapisi in obstoječi videi so ohranjeni. Znova sinhronizirajte knjižnico."
+    },
+    {
+      "name": "cache_recovery_failed",
+      "value": "Poškodovanega predpomnilnika ni bilo mogoče ohraniti. Preverite prosti prostor in dovoljenja za datoteke ter poskusite znova."
+    },
+    {
+      "name": "sync_incomplete",
+      "value": "Knjižnica se je med sinhronizacijo spremenila ali pa se niso naložile vse strani. Prejšnji predpomnilnik je ohranjen. Znova sinhronizirajte."
+    },
+    {
+      "name": "sync_library_progress",
+      "value": "%s: sinhronizirani elementi %d / %d"
+    },
+    {
+      "name": "pause",
+      "value": "Premor"
+    },
+    {
+      "name": "playback_options",
+      "value": "Možnosti predvajanja"
+    },
+    {
+      "name": "next_episode",
+      "value": "Naslednja epizoda"
+    },
+    {
+      "name": "media_source",
+      "value": "Vir predstavnosti"
+    },
+    {
+      "name": "audio_track",
+      "value": "Zvočni zapis"
+    },
+    {
+      "name": "audio_off",
+      "value": "Zvok je izklopljen"
+    },
+    {
+      "name": "subtitle_track",
+      "value": "Podnapisi"
+    },
+    {
+      "name": "subtitles_off",
+      "value": "Podnapisi so izklopljeni"
+    },
+    {
+      "name": "no_audio_tracks",
+      "value": "Naprava ni našla nobenega zvočnega zapisa, ki bi ga bilo mogoče izbrati"
+    },
+    {
+      "name": "auto_next",
+      "value": "Samodejno predvajaj naslednjo epizodo"
+    },
+    {
+      "name": "playback_loading",
+      "value": "Nalaganje možnosti predvajanja…"
+    },
+    {
+      "name": "audio_track_number",
+      "value": "Zvočni zapis %d"
+    },
+    {
+      "name": "subtitle_track_number",
+      "value": "Zapis podnapisov %d"
+    },
+    {
+      "name": "server_subtitle",
+      "value": "Besedilni podnapisi s strežnika · %s"
+    },
+    {
+      "name": "subtitle_format_hint",
+      "value": "Podnapisi ASS/SSA ohranijo sloge in animacije. SRT podpira krepko, ležeče, podčrtano in prečrtano besedilo, nadpisano in podpisano besedilo, barve besedila in ozadja v slogih span, družine pisav, relativne velikosti in poravnavo v devet položajev. Pri prenosu je mogoče v predpomnilnik shraniti vdelane in zunanje besedilne zapise ter jih posodobiti ob povezavi. MPV lahko prikaže podprte vdelane slikovne podnapise in uporabi pisave, priložene videu. Zmogljivosti sistemskega predvajalnika so odvisne od naprave. Brez povezave so na voljo shranjeni podnapisi in zapisi, ki jih naprava prepozna. Oznaki p/div ohranita prelome odstavkov, cite/dfn se prikažeta ležeče, tt pa s pisavo enake širine znakov."
+    },
+    {
+      "name": "track_switch_failed",
+      "value": "Zvočnega zapisa ni bilo mogoče zamenjati. Preverite, katere zvočne kodeke podpira naprava."
+    },
+    {
+      "name": "subtitle_failed",
+      "value": "Podnapisov ni bilo mogoče naložiti ali zamenjati. Preverite povezavo in obliko zapisa ter poskusite znova ali izklopite podnapise."
+    },
+    {
+      "name": "source_switch_failed",
+      "value": "Vira predstavnosti ni bilo mogoče zamenjati. Preverite povezavo in poskusite znova."
+    },
+    {
+      "name": "next_episode_failed",
+      "value": "Naslednje epizode ni bilo mogoče naložiti. Preverite povezavo ali prenose in za ponovni poskus tapnite »Naslednja epizoda«."
+    },
+    {
+      "name": "queue_finished",
+      "value": "Dosegli ste konec čakalne vrste za predvajanje"
+    },
+    {
+      "name": "episode_order_unknown",
+      "value": "Vrstni red epizod je nepopoln. Samodejno predvajanje ni na voljo."
+    },
+    {
+      "name": "episode_queue_failed",
+      "value": "Seznam epizod je nepopoln. Poskusite znova."
+    },
+    {
+      "name": "next_not_downloaded",
+      "value": "Lokalna predstavnostna datoteka ni na voljo. Preverite prenose in poskusite znova."
+    },
+    {
+      "name": "speed_failed",
+      "value": "Naprava ni mogla uporabiti te hitrosti predvajanja"
+    },
+    {
+      "name": "player_release_failed",
+      "value": "Virov predvajalnika ni bilo mogoče sprostiti. Zaprite predvajalnik in poskusite znova."
+    },
+    {
+      "name": "pip_enter",
+      "value": "Slika v sliki"
+    },
+    {
+      "name": "pip_exit",
+      "value": "Zapri sliko v sliki"
+    },
+    {
+      "name": "pip_unavailable",
+      "value": "Ta naprava ne podpira slike v sliki"
+    },
+    {
+      "name": "pip_failed",
+      "value": "Dejanje v načinu slike v sliki ni uspelo. Poskusite znova."
+    },
+    {
+      "name": "background_playback",
+      "value": "Predvajanje v ozadju"
+    },
+    {
+      "name": "background_playback_hint",
+      "value": "Poslušajte v ozadju in uporabljajte kontrolnike na zaklenjenem zaslonu. Če v ozadju zaprete sliko v sliki ali zapustite predvajalnik, se predvajanje ustavi."
+    },
+    {
+      "name": "background_unavailable",
+      "value": "Dovoljenje za predvajanje v ozadju ni na voljo. Predvajanje bo ostalo v ospredju."
+    },
+    {
+      "name": "background_stop_failed",
+      "value": "Predvajanja v ozadju ni bilo mogoče končati. Zaprite aplikacijo in poskusite znova."
+    },
+    {
+      "name": "session_unavailable",
+      "value": "Sistemska predstavnostna seja ni na voljo. Kontrolniki na zaklenjenem zaslonu, v ozadju in v načinu slike v sliki niso na voljo."
+    },
+    {
+      "name": "session_update_failed",
+      "value": "Stanja sistemskega predvajanja ni bilo mogoče posodobiti. Poskusite znova."
+    },
+    {
+      "name": "system_playback_cleanup_failed",
+      "value": "Sistemskih virov za predvajanje ni bilo mogoče sprostiti. Zaprite aplikacijo in poskusite znova."
+    },
+    {
+      "name": "pip_subtitle_failed",
+      "value": "Podnapisov za sliko v sliki ni bilo mogoče posodobiti. Zapustite ta način in poskusite znova."
+    },
+    {
+      "name": "playback_language_preferences",
+      "value": "Jeziki zvoka in podnapisov"
+    },
+    {
+      "name": "preferred_audio_language",
+      "value": "Prednostni jezik zvoka"
+    },
+    {
+      "name": "preferred_subtitle_language",
+      "value": "Prednostni jezik podnapisov"
+    },
+    {
+      "name": "playback_language_placeholder",
+      "value": "Za privzeto vrednost pustite prazno. Primeri: zh, en, ja, zh-Hant"
+    },
+    {
+      "name": "preferred_subtitles_off",
+      "value": "Podnapisi naj bodo privzeto izklopljeni"
+    },
+    {
+      "name": "save_playback_preferences",
+      "value": "Shrani in uporabi"
+    },
+    {
+      "name": "reset_playback_preferences",
+      "value": "Ponastavi jezikovne nastavitve"
+    },
+    {
+      "name": "playback_preferences_hint",
+      "value": "Nastavitve veljajo za celotno aplikacijo in se ohranijo po odjavi in ponovnem zagonu. Uporabite dvo- ali tričrkovne jezikovne kode, po želji z oznako pisave ali regije. Če ni ujemanja, se ohrani privzeti zapis. Ročna izbira velja za trenutno predvajanje. Ob zamenjavi vira ali epizode se nastavitve znova uporabijo. Ponastavitev ne spremeni trenutno ročno izbranega zapisa."
+    },
+    {
+      "name": "playback_preferences_saved",
+      "value": "Jezikovne nastavitve so shranjene in uporabljene pri trenutnem predvajanju, kjer je to mogoče"
+    },
+    {
+      "name": "playback_language_invalid",
+      "value": "Vnesite veljavno jezikovno kodo, na primer zh, eng ali zh-Hant. Za privzeto vrednost pustite prazno."
+    },
+    {
+      "name": "playback_preferences_invalid",
+      "value": "Shranjene jezikovne nastavitve niso veljavne. Uporabljajo se privzete vrednosti. Nastavitve shranite znova."
+    },
+    {
+      "name": "playback_preferences_load_failed",
+      "value": "Jezikovnih nastavitev ni bilo mogoče prebrati. Uporabljajo se privzete vrednosti. Ob shranjevanju bo branje ponovljeno."
+    },
+    {
+      "name": "playback_preferences_save_failed",
+      "value": "Jezikovnih nastavitev ni bilo mogoče shraniti. Še vedno veljajo prejšnje nastavitve. Poskusite znova."
+    },
+    {
+      "name": "playback_preferences_restore_failed",
+      "value": "Jezikovnih nastavitev ni bilo mogoče shraniti niti obnoviti. Zapis ni potrjen. Nastavitve shranite znova."
+    },
+    {
+      "name": "api_response_invalid",
+      "value": "Jellyfin je vrnil nepopolne ali neveljavne podatke"
+    },
+    {
+      "name": "api_parameter_invalid",
+      "value": "Neveljavni parametri zahteve. Poskusite znova."
+    },
+    {
+      "name": "api_numeric_range",
+      "value": "Predstavnostni podatki presegajo razpon celih števil, ki ga podpira aplikacija"
+    },
+    {
+      "name": "api_session_invalid",
+      "value": "Neveljavna seja. Prijavite se znova."
+    },
+    {
+      "name": "next_up",
+      "value": "Sledi"
+    },
+    {
+      "name": "latest_library",
+      "value": "Nedavno dodano · %s"
+    },
+    {
+      "name": "view_all",
+      "value": "Prikaži vse"
+    },
+    {
+      "name": "media_movie",
+      "value": "Film"
+    },
+    {
+      "name": "media_series",
+      "value": "Serija"
+    },
+    {
+      "name": "media_episode",
+      "value": "Epizoda"
+    },
+    {
+      "name": "media_season",
+      "value": "Sezona"
+    },
+    {
+      "name": "media_video",
+      "value": "Video"
+    },
+    {
+      "name": "episode_label",
+      "value": "Sezona %d · Epizoda %d · %s"
+    },
+    {
+      "name": "episode_range_label",
+      "value": "Sezona %d · Epizoda %d-%d · %s"
+    },
+    {
+      "name": "poster_unavailable",
+      "value": "Plakat ni na voljo"
+    },
+    {
+      "name": "watched_indicator",
+      "value": "Ogledano"
+    },
+    {
+      "name": "unplayed_episode_count",
+      "value": "Neogledane epizode: %d"
+    },
+    {
+      "name": "present_year",
+      "value": "Do danes"
+    },
+    {
+      "name": "channel_count",
+      "value": "Število kanalov: %d"
+    },
+    {
+      "name": "subtitle_chip",
+      "value": "CC"
+    },
+    {
+      "name": "detail_size",
+      "value": "Velikost datoteke"
+    },
+    {
+      "name": "detail_video",
+      "value": "Video"
+    },
+    {
+      "name": "detail_audio",
+      "value": "Zvok"
+    },
+    {
+      "name": "detail_subtitles",
+      "value": "Podnapisi"
+    },
+    {
+      "name": "detail_genres",
+      "value": "Žanri"
+    },
+    {
+      "name": "detail_directors",
+      "value": "Režiserji"
+    },
+    {
+      "name": "detail_writers",
+      "value": "Scenaristi"
+    },
+    {
+      "name": "bit_depth",
+      "value": "%d-bitno"
+    },
+    {
+      "name": "runtime_minutes",
+      "value": "%d min"
+    },
+    {
+      "name": "community_score",
+      "value": "Ocena: %s"
+    },
+    {
+      "name": "play_not_allowed",
+      "value": "Ta račun ne more predvajati tega elementa"
+    },
+    {
+      "name": "download_not_allowed",
+      "value": "Ta račun ne more prenesti tega elementa"
+    },
+    {
+      "name": "delete_not_allowed",
+      "value": "Ta račun ne more izbrisati tega elementa"
+    },
+    {
+      "name": "media_deleted_cache_failed",
+      "value": "Element je bil izbrisan s strežnika, vendar lokalnega predpomnilnika ni bilo mogoče shraniti. Vrnite se in znova sinhronizirajte. Preneseni videi so ohranjeni."
+    },
+    {
+      "name": "no_playable_episode",
+      "value": "Nobene epizode ni mogoče predvajati"
+    },
+    {
+      "name": "continue_play",
+      "value": "Nadaljuj predvajanje"
+    },
+    {
+      "name": "start_over",
+      "value": "Predvajaj od začetka"
+    },
+    {
+      "name": "play_next_episode",
+      "value": "Predvajaj naslednjo epizodo"
+    },
+    {
+      "name": "media_versions",
+      "value": "Različice za predvajanje in prenos"
+    },
+    {
+      "name": "source_number",
+      "value": "Različica %d"
+    },
+    {
+      "name": "server_delete",
+      "value": "Izbriši s strežnika"
+    },
+    {
+      "name": "server_delete_confirm",
+      "value": "Trajno izbrišem ta film in njegove predstavnostne datoteke iz Jellyfina? To vpliva na vse uporabnike. Lokalno prenesene datoteke bodo ohranjene."
+    },
+    {
+      "name": "trailer",
+      "value": "Napovednik"
+    },
+    {
+      "name": "trailer_failed",
+      "value": "Napovednika ni bilo mogoče odpreti. Preverite povezavo ali namestite aplikacijo, ki jo podpira."
+    },
+    {
+      "name": "seasons",
+      "value": "Sezone"
+    },
+    {
+      "name": "episodes",
+      "value": "Epizode"
+    },
+    {
+      "name": "actor_search",
+      "value": "Išči po imenih igralcev"
+    },
+    {
+      "name": "actor_order_play",
+      "value": "Število predvajanj"
+    },
+    {
+      "name": "actor_order_watched",
+      "value": "Ogledani naslovi"
+    },
+    {
+      "name": "actor_order_unplayed",
+      "value": "Neogledani naslovi"
+    },
+    {
+      "name": "actor_order_works",
+      "value": "Število naslovov"
+    },
+    {
+      "name": "actor_order_recent",
+      "value": "Nedavno ogledano"
+    },
+    {
+      "name": "actor_order_name",
+      "value": "Ime"
+    },
+    {
+      "name": "actor_order_recommended",
+      "value": "Priporočeni igralci"
+    },
+    {
+      "name": "followed_only",
+      "value": "Samo igralci, ki jim sledite"
+    },
+    {
+      "name": "show_actor_tags",
+      "value": "Prikaži oznake slogov"
+    },
+    {
+      "name": "clear_filters",
+      "value": "Počisti filtre"
+    },
+    {
+      "name": "actor_counts",
+      "value": "Naslovi: %d · Ogledani: %d · Neogledani: %d"
+    },
+    {
+      "name": "actor_new_count",
+      "value": "Sledite · Novi naslovi: %d"
+    },
+    {
+      "name": "no_filter_matches",
+      "value": "Noben igralec ne ustreza tem filtrom"
+    },
+    {
+      "name": "home_section_failed",
+      "value": "Tega razdelka ni bilo mogoče naložiti"
+    },
+    {
+      "name": "retry",
+      "value": "Poskusi znova"
+    },
+    {
+      "name": "settings",
+      "value": "Nastavitve"
+    },
+    {
+      "name": "cancel_sync",
+      "value": "Prekliči sinhronizacijo"
+    },
+    {
+      "name": "sync_cancelled",
+      "value": "Sinhronizacija je bila preklicana. Prejšnja knjižnica in prenosi so ohranjeni."
+    },
+    {
+      "name": "pending_changes",
+      "value": "Čakajoče spremembe: %d"
+    },
+    {
+      "name": "flush_changes",
+      "value": "Pošlji spremembe brez povezave"
+    },
+    {
+      "name": "network_failed",
+      "value": "Omrežna povezava ni uspela. Poskusite znova pozneje."
+    },
+    {
+      "name": "discover",
+      "value": "Odkrij nove naslove"
+    },
+    {
+      "name": "rewatch",
+      "value": "Vredno ponovnega ogleda"
+    },
+    {
+      "name": "discovery_hint",
+      "value": "Predlogi na podlagi igralcev, ki jim sledite, in priljubljenih žanrov. Pritisnite in pridržite za prikaz razloga."
+    },
+    {
+      "name": "discovery_reason",
+      "value": "Zakaj je bil naslov priporočen"
+    },
+    {
+      "name": "discovery_recent",
+      "value": "Nedavno dodani neogledani naslovi"
+    },
+    {
+      "name": "ok",
+      "value": "V redu"
+    },
+    {
+      "name": "all",
+      "value": "Vse"
+    },
+    {
+      "name": "all_genres",
+      "value": "Vsi žanri"
+    },
+    {
+      "name": "favorite_search",
+      "value": "Išči po naslovu, izvirnem naslovu ali seriji"
+    },
+    {
+      "name": "unwatched_only",
+      "value": "Samo neogledano"
+    },
+    {
+      "name": "name_ascending",
+      "value": "Po imenu naraščajoče"
+    },
+    {
+      "name": "name_descending",
+      "value": "Po imenu padajoče"
+    },
+    {
+      "name": "continue_first",
+      "value": "Najprej naslovi z začetim ogledom"
+    },
+    {
+      "name": "favorites_loaded",
+      "value": "Naloženo: %d / %d zadetkov"
+    },
+    {
+      "name": "favorites_count",
+      "value": "Zadetki: %d / skupaj %d"
+    },
+    {
+      "name": "select_items",
+      "value": "Izberi elemente"
+    },
+    {
+      "name": "select_all",
+      "value": "Izberi vse"
+    },
+    {
+      "name": "batch_unfavorite",
+      "value": "Odstrani izbrane iz priljubljenih"
+    },
+    {
+      "name": "batch_unfavorite_confirm",
+      "value": "Odstranim izbrane elemente iz priljubljenih (število: %d)?"
+    },
+    {
+      "name": "confirm",
+      "value": "Potrdi"
+    },
+    {
+      "name": "batch_result",
+      "value": "Obdelano v napravi: %d, neuspešno: %d"
+    },
+    {
+      "name": "undo",
+      "value": "Razveljavi"
+    },
+    {
+      "name": "no_matches",
+      "value": "Noben priljubljen element ne ustreza tem filtrom"
+    },
+    {
+      "name": "no_favorites",
+      "value": "Priljubljenih elementov še ni"
+    },
+    {
+      "name": "download_active",
+      "value": "V teku"
+    },
+    {
+      "name": "download_completed",
+      "value": "Dokončano"
+    },
+    {
+      "name": "download_failed",
+      "value": "Zahteva pozornost"
+    },
+    {
+      "name": "stop_download",
+      "value": "Ustavi prenos"
+    },
+    {
+      "name": "download_failure_reason",
+      "value": "Sistemski prenos ni uspel (%d). Poskusite lahko znova."
+    },
+    {
+      "name": "download_preferences",
+      "value": "Nastavitve prenosov"
+    },
+    {
+      "name": "remember_source",
+      "value": "Znova uporabi zadnjo različico za prenos"
+    },
+    {
+      "name": "source_default",
+      "value": "Ni prejšnje izbire za prenos"
+    },
+    {
+      "name": "clear_source_preference",
+      "value": "Počisti zadnjo izbiro različice"
+    },
+    {
+      "name": "download_location_hint",
+      "value": "Datoteke se shranijo v zasebno mapo aplikacije za ta račun. Odstranitev aplikacije izbriše te datoteke."
+    },
+    {
+      "name": "follow",
+      "value": "Sledi"
+    },
+    {
+      "name": "unfollow",
+      "value": "Nehaj slediti"
+    },
+    {
+      "name": "biography_loading",
+      "value": "Življenjepis se nalaga. Naslove lahko že brskate."
+    },
+    {
+      "name": "all_tags",
+      "value": "Vsi slogi"
+    },
+    {
+      "name": "tag_evidence",
+      "value": "Ta oznaka temelji na naslovih (število: %d)"
+    },
+    {
+      "name": "actor_tag_boundary",
+      "value": "Oznake povzemajo žanre in teme v knjižnici. Vloge igralcev izvirajo iz metapodatkov strežnika."
+    },
+    {
+      "name": "credit_role",
+      "value": "V vlogi: %s"
+    },
+    {
+      "name": "theme_investigation",
+      "value": "Preiskava"
+    },
+    {
+      "name": "theme_revenge",
+      "value": "Maščevanje"
+    },
+    {
+      "name": "theme_time_travel",
+      "value": "Potovanje skozi čas"
+    },
+    {
+      "name": "theme_growth",
+      "value": "Odraščanje"
+    },
+    {
+      "name": "change_queued",
+      "value": "Spremembe so shranjene v napravi in čakajo na pošiljanje. Pošljete jih lahko ročno iz glavnega menija."
+    },
+    {
+      "name": "batch_download",
+      "value": "Prenesi to sezono"
+    },
+    {
+      "name": "batch_download_confirm",
+      "value": "Prenesem izbrane epizode prek Wi-Fi (število: %d)? Obstoječa opravila bodo preskočena."
+    },
+    {
+      "name": "app_lock",
+      "value": "Zaklep aplikacije"
+    },
+    {
+      "name": "lock_unlock",
+      "value": "Odkleni CineIsle"
+    },
+    {
+      "name": "lock_pin",
+      "value": "Vnesite PIN"
+    },
+    {
+      "name": "lock_pin_wrong",
+      "value": "Napačen PIN ali preveč poskusov. Poskusite znova pozneje."
+    },
+    {
+      "name": "lock_pin_format",
+      "value": "PIN mora vsebovati od 6 do 12 števk"
+    },
+    {
+      "name": "lock_storage_failed",
+      "value": "Varna shramba ni na voljo. Aplikacija ostane zaklenjena. Obnovite varno sistemsko shrambo in znova zaženite aplikacijo."
+    },
+    {
+      "name": "lock_pin_mismatch",
+      "value": "Vnesena PIN-a se ne ujemata"
+    },
+    {
+      "name": "lock_policy",
+      "value": "Nastavite PIN s 6 do 12 števkami. Aplikacija se zaklene ob zagonu iz zaprtega stanja ali po več kot 15 minutah v ozadju. Ob zaklepu se predvajanje začasno ustavi in vsebina skrije."
+    },
+    {
+      "name": "lock_current_pin",
+      "value": "Trenutni PIN"
+    },
+    {
+      "name": "lock_new_pin",
+      "value": "Novi PIN (6–12 števk)"
+    },
+    {
+      "name": "lock_confirm_pin",
+      "value": "Potrdite novi PIN"
+    },
+    {
+      "name": "lock_save",
+      "value": "Shrani PIN"
+    },
+    {
+      "name": "lock_now",
+      "value": "Zakleni zdaj"
+    },
+    {
+      "name": "lock_disable",
+      "value": "Izklopi zaklep aplikacije"
+    },
+    {
+      "name": "offline_mode",
+      "value": "Brez povezave (samo predpomnilnik in prenosi tega računa)"
+    },
+    {
+      "name": "offline_mode_enabled",
+      "value": "Pred sinhronizacijo izklopite način brez povezave"
+    },
+    {
+      "name": "download_create_failed",
+      "value": "Sistemskega opravila prenosa ni bilo mogoče ustvariti. Poskusite lahko znova."
+    },
+    {
+      "name": "controls_lock",
+      "value": "Zakleni kontrolnike"
+    },
+    {
+      "name": "controls_unlock",
+      "value": "Odkleni kontrolnike"
+    },
+    {
+      "name": "download_queued",
+      "value": "Čaka na prenos (največ štiri sočasna opravila)"
+    },
+    {
+      "name": "accounts_servers",
+      "value": "Računi in strežniki"
+    },
+    {
+      "name": "saved_accounts",
+      "value": "Shranjeni računi"
+    },
+    {
+      "name": "saved_servers",
+      "value": "Shranjeni strežniki"
+    },
+    {
+      "name": "add_account_server",
+      "value": "Dodaj račun ali strežnik"
+    },
+    {
+      "name": "no_saved_accounts",
+      "value": "Ni še shranjenih računov"
+    },
+    {
+      "name": "active_account",
+      "value": "Trenutni račun"
+    },
+    {
+      "name": "switch_account",
+      "value": "Preklopi"
+    },
+    {
+      "name": "remove_saved_account",
+      "value": "Odstrani račun"
+    },
+    {
+      "name": "remove_account_confirm",
+      "value": "Odstranim samo podatke za prijavo, shranjene v napravi? Predpomnilnik, spremembe brez povezave in prenosi tega računa bodo ohranjeni. Vsebina na strežniku ne bo izbrisana."
+    },
+    {
+      "name": "remove_saved_server",
+      "value": "Odstrani strežnik"
+    },
+    {
+      "name": "remove_server_confirm",
+      "value": "Odstranim ta strežnik in vse njegove podatke za prijavo, shranjene v napravi? Predpomnjeni podatki in prenosi bodo ohranjeni. Vsebina na strežniku ne bo izbrisana."
+    },
+    {
+      "name": "save_server_only",
+      "value": "Shrani samo strežnik"
+    },
+    {
+      "name": "server_display_name",
+      "value": "Prikazno ime strežnika"
+    },
+    {
+      "name": "server_addresses",
+      "value": "Ime in naslovi strežnika"
+    },
+    {
+      "name": "manage_addresses",
+      "value": "Upravljaj naslove"
+    },
+    {
+      "name": "addresses_hint",
+      "value": "Vnesite en celoten naslov na vrstico, največ 8. Ohranite poti, kot je /jellyfin. Če povezava ne uspe, aplikacija preveri, ali naslovi pripadajo istemu strežniku, in jih preizkusi po vrsti."
+    },
+    {
+      "name": "quick_connect_login",
+      "value": "Prijava prek Quick Connect"
+    },
+    {
+      "name": "quick_connect_instructions",
+      "value": "V odjemalcu Jellyfin, v katerega ste že prijavljeni, odprite Nastavitve → Quick Connect in vnesite to kodo za odobritev prijave. Aplikacija preverja stanje vsakih 5 sekund. Po 5 minutah zahtevajte novo kodo."
+    },
+    {
+      "name": "quick_connect_check",
+      "value": "Prijava odobrena · Preveri"
+    },
+    {
+      "name": "quick_connect_disabled",
+      "value": "Quick Connect v tem strežniku ni omogočen. Prijavite se z uporabniškim imenom in geslom."
+    },
+    {
+      "name": "quick_connect_expired",
+      "value": "Koda Quick Connect je potekla. Zahtevajte novo kodo."
+    },
+    {
+      "name": "quick_connect_cancelled",
+      "value": "Quick Connect je bil preklican"
+    },
+    {
+      "name": "account_switching",
+      "value": "Preklop računa je v teku. Počakajte."
+    },
+    {
+      "name": "account_not_found",
+      "value": "Ta račun je bil odstranjen. Prijavite se znova."
+    },
+    {
+      "name": "server_identity_mismatch",
+      "value": "Ta naslov pripada drugemu strežniku. Žeton računa ni bil poslan."
+    },
+    {
+      "name": "server_address_conflict",
+      "value": "Ta naslov že pripada drugemu shranjenemu strežniku"
+    },
+    {
+      "name": "server_unavailable",
+      "value": "Noben shranjeni naslov ni dosegljiv. Preverite povezavo ali uredite naslove strežnika."
+    },
+    {
+      "name": "account_store_full",
+      "value": "Shramba računov je polna. Najprej odstranite račune, ki jih ne uporabljate."
+    },
+    {
+      "name": "session_save_failed",
+      "value": "Podatkov za prijavo ni bilo mogoče shraniti. Prejšnji račun je ohranjen."
+    },
+    {
+      "name": "save",
+      "value": "Shrani"
+    },
+    {
+      "name": "login_cancelled",
+      "value": "Prijava je bila preklicana. Za ponovni poskus se znova povežite."
+    },
+    {
+      "name": "account_unnamed",
+      "value": "Neimenovan račun"
+    },
+    {
+      "name": "reset_saved_accounts",
+      "value": "Ponastavi shrambo računov"
+    },
+    {
+      "name": "reset_accounts_confirm",
+      "value": "Odstranim vse shranjene strežnike in podatke za prijavo iz te naprave? To lahko popravi poškodovano shrambo računov. Predpomnjeni podatki, spremembe brez povezave, prenosi in PIN bodo ohranjeni. Vsebina na strežniku ne bo izbrisana."
+    },
+    {
+      "name": "menu_collection",
+      "value": "Moja knjižnica"
+    },
+    {
+      "name": "menu_preferences",
+      "value": "Računi in nastavitve"
+    },
+    {
+      "name": "menu_data",
+      "value": "Podatki in sinhronizacija"
+    },
+    {
+      "name": "server_address_label",
+      "value": "Naslov strežnika"
+    },
+    {
+      "name": "credentials_group",
+      "value": "Lokalni podatki za prijavo"
+    },
+    {
+      "name": "credentials_hint",
+      "value": "Upravljate lahko le podatke za prijavo, shranjene v napravi. Predpomnjeni podatki in prenesene datoteke bodo ohranjeni."
+    },
+    {
+      "name": "offline_group",
+      "value": "Brskanje in delo brez povezave"
+    },
+    {
+      "name": "favorite_filters",
+      "value": "Filtri priljubljenih"
+    },
+    {
+      "name": "download_status",
+      "value": "Stanje prenosov"
+    },
+    {
+      "name": "selected_count",
+      "value": "Izbrani elementi: %d"
+    },
+    {
+      "name": "player_seek",
+      "value": "Položaj predvajanja"
+    },
+    {
+      "name": "player_locked_hint",
+      "value": "Kontrolniki so zaklenjeni. Za odklepanje tapnite gumb zgoraj desno."
+    },
+    {
+      "name": "player_system_group",
+      "value": "Sistemsko predvajanje"
+    },
+    {
+      "name": "player_media_group",
+      "value": "Predstavnost in podnapisi"
+    },
+    {
+      "name": "player_queue_group",
+      "value": "Hitrost in čakalna vrsta"
+    },
+    {
+      "name": "player_no_selection",
+      "value": "Nič ni izbrano"
+    },
+    {
+      "name": "recommend_group",
+      "value": "Odkrij zgodbe"
+    },
+    {
+      "name": "actor_filters",
+      "value": "Filtri igralcev"
+    },
+    {
+      "name": "actor_sort",
+      "value": "Razvrsti po"
+    },
+    {
+      "name": "actor_profile",
+      "value": "Profil in sledenje"
+    },
+    {
+      "name": "actor_credits",
+      "value": "Naslovi in oznake"
+    },
+    {
+      "name": "actor_tags",
+      "value": "Oznake naslovov"
+    },
+    {
+      "name": "media_detail",
+      "value": "Podrobnosti"
+    },
+    {
+      "name": "detail_actions",
+      "value": "Predvajanje in upravljanje"
+    },
+    {
+      "name": "detail_story",
+      "value": "Zgodba in informacije"
+    },
+    {
+      "name": "detail_technical",
+      "value": "Različice in tehnični podatki"
+    },
+    {
+      "name": "login_credentials",
+      "value": "Povežite svojo knjižnico"
+    },
+    {
+      "name": "login_connections",
+      "value": "Več možnosti povezave"
+    },
+    {
+      "name": "search_group",
+      "value": "Išči v knjižnici"
+    },
+    {
+      "name": "search_action",
+      "value": "Išči"
+    },
+    {
+      "name": "close_search",
+      "value": "Zapri iskanje"
+    },
+    {
+      "name": "search_history",
+      "value": "Nedavna iskanja"
+    },
+    {
+      "name": "quick_connect_start_hint",
+      "value": "Vnesite naslov strežnika za pridobitev kode za seznanjanje, nato jo potrdite v odjemalcu Jellyfin, v katerega ste že prijavljeni."
+    },
+    {
+      "name": "quick_connect_title",
+      "value": "Prijava s seznanjanjem"
+    },
+    {
+      "name": "loading",
+      "value": "Nalaganje…"
+    },
+    {
+      "name": "favorite_type",
+      "value": "Vrsta vsebine"
+    },
+    {
+      "name": "favorite_genre",
+      "value": "Žanr"
+    },
+    {
+      "name": "favorite_order",
+      "value": "Razvrščanje"
+    },
+    {
+      "name": "no_saved_servers",
+      "value": "Ni še shranjenih strežnikov"
+    },
+    {
+      "name": "no_seasons",
+      "value": "Ni še sezon"
+    },
+    {
+      "name": "no_episodes",
+      "value": "Ni še epizod"
+    },
+    {
+      "name": "library_sort",
+      "value": "Razvrsti po"
+    },
+    {
+      "name": "library_order",
+      "value": "Smer razvrščanja"
+    },
+    {
+      "name": "sort_name",
+      "value": "Ime"
+    },
+    {
+      "name": "sort_rating",
+      "value": "Ocena skupnosti"
+    },
+    {
+      "name": "sort_critic",
+      "value": "Ocena kritikov"
+    },
+    {
+      "name": "sort_added",
+      "value": "Datum dodajanja"
+    },
+    {
+      "name": "sort_played",
+      "value": "Datum predvajanja"
+    },
+    {
+      "name": "sort_premiere",
+      "value": "Datum izida"
+    },
+    {
+      "name": "sort_ascending",
+      "value": "Naraščajoče"
+    },
+    {
+      "name": "sort_descending",
+      "value": "Padajoče"
+    },
+    {
+      "name": "offline_subtitle",
+      "value": "Podnapisi brez povezave · %s"
+    },
+    {
+      "name": "offline_subtitle_failed",
+      "value": "Besedilnih podnapisov ni bilo mogoče shraniti v predpomnilnik. Povežite se in poskusite znova."
+    },
+    {
+      "name": "offline_subtitles_pending",
+      "value": "Video je prenesen, besedilni podnapisi pa se še shranjujejo v predpomnilnik"
+    },
+    {
+      "name": "offline_subtitles_incomplete",
+      "value": "Manjkajo nekateri ali vsi besedilni podnapisi. Video je še vedno mogoče predvajati."
+    },
+    {
+      "name": "retry_subtitles",
+      "value": "Shrani besedilne podnapise ali poskusi znova"
+    },
+    {
+      "name": "auto_next_server",
+      "value": "Samodejno predvajanje upošteva nastavitev računa v strežniku"
+    },
+    {
+      "name": "auto_next_local",
+      "value": "Za ta račun je shranjena lokalna nastavitev samodejnega predvajanja"
+    },
+    {
+      "name": "auto_next_follow",
+      "value": "Znova uporabi nastavitev strežnika"
+    },
+    {
+      "name": "auto_next_load_failed",
+      "value": "Nastavitev samodejnega predvajanja ni bilo mogoče prebrati. Funkcija je začasno izklopljena. Znova poskusite uporabiti nastavitev strežnika."
+    },
+    {
+      "name": "auto_next_save_failed",
+      "value": "Nastavitev samodejnega predvajanja ni bilo mogoče shraniti. Poskusite znova."
+    },
+    {
+      "name": "media_collection",
+      "value": "Zbirka"
+    },
+    {
+      "name": "collection_empty",
+      "value": "V tej zbirki še ni naslovov"
+    },
+    {
+      "name": "collection_online_required",
+      "value": "Elementi zbirke niso shranjeni za ogled brez povezave. Povežite se za brskanje."
+    },
+    {
+      "name": "collection_cancelled",
+      "value": "Nalaganje zbirke je bilo preklicano"
+    },
+    {
+      "name": "download_mobile",
+      "value": "Dovoli prenose prek mobilnih omrežij in omrežij z merjenjem prenosa podatkov"
+    },
+    {
+      "name": "download_roaming",
+      "value": "Dovoli prenose med gostovanjem"
+    },
+    {
+      "name": "download_network_hint",
+      "value": "Privzeto so prenosi dovoljeni samo prek Wi-Fi. Prenosi prek omrežij z merjenjem prenosa podatkov in med gostovanjem so izklopljeni. To velja za nove videe, skupinske prenose in shranjevanje podnapisov v predpomnilnik. Spremembe ne vplivajo na obstoječa opravila."
+    },
+    {
+      "name": "download_network_restricted",
+      "value": "Trenutno omrežje ne ustreza nastavitvam prenosa. Povežite se z Wi-Fi ali spremenite nastavitve."
+    },
+    {
+      "name": "download_space_check_failed",
+      "value": "Prostega prostora v mapi za prenose ni bilo mogoče preveriti. Poskusite znova pozneje."
+    },
+    {
+      "name": "download_space_insufficient",
+      "value": "Prenosi in aktivna opravila potrebujejo približno %d MB. Na voljo je %d MB. Najprej sprostite prostor."
+    },
+    {
+      "name": "download_size_unknown",
+      "value": "Velikost vsebine ni znana. Preverjanje ne more zagotoviti dovolj prostora za celoten prenos."
+    },
+    {
+      "name": "gesture_seek_preview",
+      "value": "Spustite za preskok na %s"
+    },
+    {
+      "name": "gesture_speed_hold",
+      "value": "Začasno 2× · Spustite za obnovitev hitrosti"
+    },
+    {
+      "name": "gesture_hint",
+      "value": "Dvakrat tapnite za preskok nazaj ali naprej. Povlecite vodoravno za premik po posnetku, pridržite za začasno pospešitev ali približajte z dvema prstoma. Z navpičnim potegom na levi prilagodite svetlost, na desni pa glasnost predvajalnika."
+    },
+    {
+      "name": "public_users_load",
+      "value": "Izberi javnega uporabnika strežnika"
+    },
+    {
+      "name": "public_users_empty",
+      "value": "Ta strežnik nima javnih uporabnikov. Uporabniško ime lahko še vedno vnesete ročno."
+    },
+    {
+      "name": "public_users_invalid",
+      "value": "Neveljavni podatki javnih uporabnikov. Poskusite znova ali vnesite uporabniško ime ročno."
+    },
+    {
+      "name": "player_gesture_preferences",
+      "value": "Poteze predvajanja in slika v sliki"
+    },
+    {
+      "name": "player_gestures_enabled",
+      "value": "Omogoči poteze predvajanja"
+    },
+    {
+      "name": "player_seek_gesture",
+      "value": "Vodoravni poteg za premik po posnetku"
+    },
+    {
+      "name": "player_zoom_gesture",
+      "value": "Približevanje z dvema prstoma"
+    },
+    {
+      "name": "player_start_maximized",
+      "value": "Privzeto obreži sliko za zapolnitev zaslona"
+    },
+    {
+      "name": "player_back_seconds",
+      "value": "Dvojni tap za nazaj: sekunde (1–300)"
+    },
+    {
+      "name": "player_forward_seconds",
+      "value": "Dvojni tap za naprej: sekunde (1–300)"
+    },
+    {
+      "name": "player_save_steps",
+      "value": "Shrani časovne preskoke"
+    },
+    {
+      "name": "player_steps_invalid",
+      "value": "Vnesite celo število sekund od 1 do 300."
+    },
+    {
+      "name": "player_auto_pip",
+      "value": "Samodejno vklopi sliko v sliki ob prehodu v ozadje"
+    },
+    {
+      "name": "player_ui_preferences_hint",
+      "value": "Nastavitve se shranijo za trenutni račun in uporabijo ob naslednjem odprtju predvajalnika. Samodejna slika v sliki je privzeto izklopljena in je odvisna od podpore sistema, predvajanja in zaklepa. Gumbi v sliki v sliki in na zaklenjenem zaslonu ohranijo lastne časovne preskoke."
+    },
+    {
+      "name": "auto_pip_failed",
+      "value": "Samodejna slika v sliki trenutno ni na voljo. Še vedno jo lahko poskusite vklopiti ročno."
+    },
+    {
+      "name": "sync_schedule_unavailable",
+      "value": "Razporejanje v ozadju ni na voljo. Čakajoče spremembe so ohranjene. Pošljite jih ročno v meniju »Več«."
+    },
+    {
+      "name": "sync_retry_waiting",
+      "value": "Pošiljanje ni uspelo. Spremembe so ohranjene in pošiljanje se bo samodejno ponovilo."
+    },
+    {
+      "name": "sync_retry_exhausted",
+      "value": "Samodejni poskusi pošiljanja so začasno ustavljeni. Preverite povezavo in spremembe pošljite ročno."
+    },
+    {
+      "name": "sync_auth_required",
+      "value": "Samodejno pošiljanje je začasno ustavljeno. Preverite dovoljenja računa ali se znova prijavite, nato spremembe pošljite ročno."
+    },
+    {
+      "name": "player_fullscreen",
+      "value": "Celozaslonski način brez sistemskih vrstic"
+    },
+    {
+      "name": "player_exit_fullscreen",
+      "value": "Zapri celozaslonski način"
+    },
+    {
+      "name": "previous_episode",
+      "value": "Prejšnja epizoda"
+    },
+    {
+      "name": "queue_first_episode",
+      "value": "To je prva epizoda."
+    },
+    {
+      "name": "previous_episode_failed",
+      "value": "Prejšnje epizode ni bilo mogoče predvajati. Preverite povezavo ali prenose."
+    },
+    {
+      "name": "window_unavailable",
+      "value": "Okna predvajalnika ni bilo mogoče prilagoditi. Zaprite celozaslonski način in poskusite znova."
+    },
+    {
+      "name": "screen_on_failed",
+      "value": "Zaslona ni bilo mogoče ohraniti vklopljenega. Preverite sistemske nastavitve."
+    },
+    {
+      "name": "brightness_failed",
+      "value": "Svetlosti okna ni bilo mogoče prilagoditi."
+    },
+    {
+      "name": "volume_failed",
+      "value": "Glasnosti predvajalnika ni bilo mogoče prilagoditi."
+    },
+    {
+      "name": "player_display_save_failed",
+      "value": "Nastavitev prikaza ni bilo mogoče shraniti. Spremembe še vedno veljajo za to sejo."
+    },
+    {
+      "name": "player_display_group",
+      "value": "Svetlost in nočni način"
+    },
+    {
+      "name": "player_window_brightness",
+      "value": "Svetlost okna"
+    },
+    {
+      "name": "player_brightness_value",
+      "value": "Svetlost okna: %d%"
+    },
+    {
+      "name": "player_relative_volume",
+      "value": "Relativna glasnost predvajalnika"
+    },
+    {
+      "name": "player_volume_value",
+      "value": "Glasnost predvajalnika: %d%"
+    },
+    {
+      "name": "player_relative_volume_hint",
+      "value": "Spremeni le relativno glasnost tega predvajalnika. Če je zvok sistema izklopljen ali je glasnost predstavnosti nizka, uporabite gumbe za glasnost naprave."
+    },
+    {
+      "name": "player_night_mode",
+      "value": "Nočna zatemnitev"
+    },
+    {
+      "name": "player_dim_opacity",
+      "value": "Stopnja nočne zatemnitve"
+    },
+    {
+      "name": "player_dim_value",
+      "value": "Zatemnitev: %d%"
+    },
+    {
+      "name": "player_vertical_gesture",
+      "value": "Navpični poteg za svetlost in glasnost predvajalnika"
+    },
+    {
+      "name": "player_remember_brightness",
+      "value": "Zapomni si svetlost okna za ta račun"
+    },
+    {
+      "name": "search_type",
+      "value": "Vrsta iskanja"
+    },
+    {
+      "name": "search_type_all",
+      "value": "Vse vrste"
+    },
+    {
+      "name": "search_results_for",
+      "value": "Iskanje: %s"
+    },
+    {
+      "name": "search_loaded_count",
+      "value": "Naloženi elementi: %d / %d"
+    },
+    {
+      "name": "search_cached_count",
+      "value": "V predpomnilniku tega računa je bilo najdenih %d elementov"
+    },
+    {
+      "name": "search_group_partial",
+      "value": "Skupine vsebujejo le naložene rezultate. Naložite več ali izberite vrsto za iskanje med vsemi rezultati te vrste."
+    },
+    {
+      "name": "search_group_count",
+      "value": "%s · Naloženi elementi: %d"
+    },
+    {
+      "name": "device_name_group",
+      "value": "Ime naprave v strežniku"
+    },
+    {
+      "name": "device_name_hint",
+      "value": "Spremenite prikazno ime te naprave v trenutnem strežniku. Vnesete lahko največ 64 znakov. Pustite prazno za obnovitev privzetega imena. Potrebno je dovoljenje strežnika."
+    },
+    {
+      "name": "device_name_current",
+      "value": "Zadnje potrjeno ime: %s"
+    },
+    {
+      "name": "device_name_unknown",
+      "value": "Ime v strežniku še ni prebrano ali ga je treba potrditi."
+    },
+    {
+      "name": "device_name_label",
+      "value": "Ime naprave po meri"
+    },
+    {
+      "name": "device_name_default",
+      "value": "Privzeto ime naprave"
+    },
+    {
+      "name": "device_name_refresh",
+      "value": "Preberi ime iz strežnika"
+    },
+    {
+      "name": "device_name_save",
+      "value": "Shrani ime naprave"
+    },
+    {
+      "name": "device_name_online_required",
+      "value": "Brez povezave imena naprave v strežniku ni mogoče prebrati ali spremeniti."
+    },
+    {
+      "name": "device_name_invalid",
+      "value": "Uporabite največ 64 znakov brez prelomov vrstic in kontrolnih znakov."
+    },
+    {
+      "name": "device_name_cancelled",
+      "value": "Dejanje je bilo preklicano. Znova preberite ime naprave."
+    },
+    {
+      "name": "device_name_not_confirmed",
+      "value": "Strežnik je vrnil drugačno ime od vnesenega."
+    },
+    {
+      "name": "device_name_saved",
+      "value": "Strežnik je potrdil shranjevanje imena naprave."
+    },
+    {
+      "name": "device_name_save_failed",
+      "value": "Shranjevanje ni uspelo ali ni potrjeno. Pred urejanjem znova preberite ime iz strežnika."
+    },
+    {
+      "name": "server_discovery_hint",
+      "value": "Iskanje po krajevnem omrežju traja približno 8 sekund. Aplikacija izbrani strežnik anonimno preveri in vnese njegov naslov. Nato se morate še prijaviti."
+    },
+    {
+      "name": "discovery_scanning",
+      "value": "Iskanje krajevnih strežnikov…"
+    },
+    {
+      "name": "discovery_verifying",
+      "value": "Preverjanje identitete strežnika…"
+    },
+    {
+      "name": "discovery_start",
+      "value": "Znova preišči krajevno omrežje"
+    },
+    {
+      "name": "discovery_stop",
+      "value": "Ustavi iskanje ali preverjanje"
+    },
+    {
+      "name": "discovery_empty",
+      "value": "Najden ni bil noben strežnik. Preverite, ali so naprave v istem omrežju, ali vnesite naslov ročno."
+    },
+    {
+      "name": "discovery_stopped",
+      "value": "Ustavljeno. Vnesite naslov ročno ali ponovite iskanje."
+    },
+    {
+      "name": "discovery_limit_reached",
+      "value": "Dosežena je omejitev iskanja. Izberite strežnik ali ponovite iskanje."
+    },
+    {
+      "name": "discovery_failed",
+      "value": "Krajevno iskanje ni uspelo. Preverite omrežje in poskusite znova ali vnesite naslov ročno."
+    },
+    {
+      "name": "discovery_cancelled",
+      "value": "Iskanje ali preverjanje je bilo preklicano."
+    },
+    {
+      "name": "discovery_verify_timeout",
+      "value": "Čas za preverjanje je potekel. Preverite, ali je strežnik dosegljiv, in poskusite znova."
+    },
+    {
+      "name": "discovery_verify_failed",
+      "value": "Strežnika ni bilo mogoče preveriti. Poskusite znova ali vnesite naslov ročno."
+    },
+    {
+      "name": "api_network_group",
+      "value": "Povezava z API-jem in predpomnilnik"
+    },
+    {
+      "name": "api_network_hint",
+      "value": "Nastavitve veljajo za celotno aplikacijo. V vsako polje vnesite od 1 do 120 sekund. Shranjene vrednosti veljajo za nove zahteve API-ja. Skupni rok HTTP zajema povezovanje in branje. Časovna omejitev branja sledi pravilom HarmonyOS. Video, slike, sistemski prenosi in krajevno iskanje uporabljajo ločena pravila prenosa."
+    },
+    {
+      "name": "network_request_seconds",
+      "value": "Skupni rok HTTP (sekunde)"
+    },
+    {
+      "name": "network_connect_seconds",
+      "value": "Časovna omejitev povezovanja (sekunde)"
+    },
+    {
+      "name": "network_read_seconds",
+      "value": "Časovna omejitev branja (sekunde)"
+    },
+    {
+      "name": "network_auto_cache",
+      "value": "Ob neuspešni povezavi samodejno uporabi predpomnilnik računa"
+    },
+    {
+      "name": "network_cache_hint",
+      "value": "Če je nastavitev izklopljena, aplikacija ob neuspešni povezavi ne preklopi samodejno na predpomnilnik. Ročni način brez povezave, prenosi in čakajoče spremembe ostanejo na voljo. Za uveljavitev shranite nastavitev."
+    },
+    {
+      "name": "network_options_save",
+      "value": "Shrani omrežne nastavitve"
+    },
+    {
+      "name": "network_options_reset",
+      "value": "Ponastavi omrežne nastavitve"
+    },
+    {
+      "name": "network_options_invalid",
+      "value": "Neveljavne omrežne nastavitve. Časovne omejitve vnesite kot cela števila od 1 do 120 sekund."
+    },
+    {
+      "name": "network_options_load_failed",
+      "value": "Omrežnih nastavitev ni bilo mogoče prebrati. Uporabljajo se privzete ali nazadnje shranjene vrednosti."
+    },
+    {
+      "name": "network_options_save_failed",
+      "value": "Omrežnih nastavitev ni bilo mogoče shraniti. Prejšnje nastavitve in trenutni vnos so ohranjeni."
+    },
+    {
+      "name": "network_options_restore_failed",
+      "value": "Prejšnjih omrežnih nastavitev ni bilo mogoče obnoviti. Znova odprite stran in preverite vrednosti."
+    },
+    {
+      "name": "network_options_cancelled",
+      "value": "Dejanje z omrežnimi nastavitvami je bilo preklicano."
+    },
+    {
+      "name": "network_options_saved",
+      "value": "Omrežne nastavitve so shranjene. Uporabljene bodo pri novih zahtevah."
+    },
+    {
+      "name": "poster_cache_group",
+      "value": "Predpomnilnik plakatov in profilnih slik"
+    },
+    {
+      "name": "poster_cache_hint",
+      "value": "Privzeta zmogljivost za celotno aplikacijo je 20 MB, z največ 512 slikovnimi datotekami, ločenimi po računih. Shranijo se samo prikazane slike. Brez povezave se namesto neshranjenih slik prikažejo nadomestne slike. Izklop ustavi branje in pisanje na disk. Spletne slike ostanejo dostopne, obstoječe datoteke pa lahko izbrišete ločeno. Sistem lahko odstrani predpomnjene datoteke."
+    },
+    {
+      "name": "poster_cache_enabled",
+      "value": "Uporabi diskovni predpomnilnik slik"
+    },
+    {
+      "name": "poster_cache_capacity",
+      "value": "Omejitev zmogljivosti (1–200 MB)"
+    },
+    {
+      "name": "poster_cache_usage",
+      "value": "Slikovne datoteke: %s MB · Število datotek: %d"
+    },
+    {
+      "name": "poster_cache_unknown",
+      "value": "Podatek o zasedenosti predpomnilnika slik ni na voljo"
+    },
+    {
+      "name": "poster_options_save",
+      "value": "Shrani nastavitve predpomnilnika slik"
+    },
+    {
+      "name": "poster_cache_clear",
+      "value": "Počisti diskovni predpomnilnik slik"
+    },
+    {
+      "name": "poster_cache_clear_confirm",
+      "value": "Izbrišem plakate in profilne slike vseh lokalnih računov? Videi, predpomnjeni metapodatki in čakajoče spremembe ostanejo ohranjeni. Trenutno prikazane slike lahko ostanejo v pomnilniku, brez povezave pa jih ni mogoče znova prenesti."
+    },
+    {
+      "name": "poster_options_invalid",
+      "value": "Vnesite zmogljivost kot celo število od 1 do 200 MB."
+    },
+    {
+      "name": "poster_options_saved",
+      "value": "Nastavitve predpomnilnika slik so shranjene."
+    },
+    {
+      "name": "poster_options_load_failed",
+      "value": "Nastavitev predpomnilnika slik ni bilo mogoče prebrati. Uporabljajo se privzete vrednosti."
+    },
+    {
+      "name": "poster_options_save_failed",
+      "value": "Shranjevanje nastavitev predpomnilnika slik ni potrjeno. Ohranite vnos in poskusite znova."
+    },
+    {
+      "name": "poster_options_restore_failed",
+      "value": "Prejšnjih nastavitev predpomnilnika slik ni bilo mogoče obnoviti. Znova zaženite aplikacijo in jih preverite."
+    },
+    {
+      "name": "poster_cache_unavailable",
+      "value": "Do predpomnilnika slik ni bilo mogoče dostopati ali izmeriti njegove velikosti. Aplikacija še vedno lahko poskusi naložiti slike prek spleta."
+    },
+    {
+      "name": "poster_cache_trim_failed",
+      "value": "Nastavitve so shranjene, vendar zmanjšanje predpomnilnika ni dokončano. Znova ga poskusite počistiti."
+    },
+    {
+      "name": "poster_cache_cleared",
+      "value": "Diskovni predpomnilnik slik je počiščen."
+    },
+    {
+      "name": "poster_cache_clear_failed",
+      "value": "Čiščenje predpomnilnika slik ni dokončano. Preverite preostalo zasedenost in poskusite znova."
+    },
+    {
+      "name": "player_trickplay",
+      "value": "Sličice pri pomikanju"
+    },
+    {
+      "name": "player_trickplay_hint",
+      "value": "Potrebni so predogledi Jellyscrub BIF s strežnika. Shranjeni predogledi delujejo tudi brez povezave. Predpomnilnik z omejitvijo 32 MiB in 16 datotek lahko odstrani starejše predoglede."
+    },
+    {
+      "name": "player_trickplay_frame",
+      "value": "Predogled izbranega časa"
+    },
+    {
+      "name": "player_trickplay_save_failed",
+      "value": "Nastavitve sličic pri pomikanju ni bilo mogoče shraniti"
+    },
+    {
+      "name": "ui_language_group",
+      "value": "Jezik aplikacije"
+    },
+    {
+      "name": "ui_language_hint",
+      "value": "Podprti jeziki so poenostavljena in tradicionalna kitajščina, angleščina, francoščina, španščina (Španija, Latinska Amerika, Mehika), nemščina, italijanščina, evropska in brazilska portugalščina, korejščina, ruščina, poljščina, hebrejščina, nizozemščina, švedščina, češčina, ukrajinščina, bolgarščina, madžarščina, slovaščina, vietnamščina, slovenščina in romunščina. Kantonščina je prevedena delno. Pri drugih sistemskih jezikih se uporablja angleščina. Nastavitev spremeni le vmesnik aplikacije. Jeziki metapodatkov, zvoka in podnapisov se nastavijo ločeno."
+    },
+    {
+      "name": "ui_language_system",
+      "value": "Sledi sistemu"
+    },
+    {
+      "name": "ui_language_save",
+      "value": "Uporabi jezik"
+    },
+    {
+      "name": "ui_language_saved",
+      "value": "Jezik aplikacije je shranjen in uporabljen"
+    },
+    {
+      "name": "ui_language_invalid",
+      "value": "Neveljavna nastavitev jezika aplikacije. Izberite jezik in ga znova shranite."
+    },
+    {
+      "name": "ui_language_load_failed",
+      "value": "Nastavitve jezika aplikacije ni bilo mogoče prebrati. Znova odprite Nastavitve in poskusite znova."
+    },
+    {
+      "name": "ui_language_save_failed",
+      "value": "Jezika aplikacije ni bilo mogoče shraniti. Prejšnja nastavitev je obnovljena. Poskusite znova."
+    },
+    {
+      "name": "ui_language_restore_failed",
+      "value": "Jezika aplikacije ni bilo mogoče obnoviti. Trenutna nastavitev ni potrjena. Znova zaženite aplikacijo in shranite nastavitev."
+    },
+    {
+      "name": "ui_language_cancelled",
+      "value": "Sprememba jezika aplikacije je bila preklicana"
+    },
+    {
+      "name": "ui_language_apply_failed",
+      "value": "Jezika aplikacije ni bilo mogoče spremeniti. Znova odprite Nastavitve in poskusite znova."
+    },
+    {
+      "name": "appearance_group",
+      "value": "Videz in podrobnosti"
+    },
+    {
+      "name": "appearance_amoled",
+      "value": "Črna ozadja AMOLED"
+    },
+    {
+      "name": "appearance_amoled_hint",
+      "value": "Uporabi črno ozadje strani, kartic, vnosnih polj in sistemskih vrstic. Z izklopom obnovite temno paleto CineIsle. Nastavitev velja za celotno aplikacijo, začne veljati takoj in se ohrani po ponovnem zagonu."
+    },
+    {
+      "name": "appearance_extra_info",
+      "value": "Prikaži dodatne podatke o predstavnosti"
+    },
+    {
+      "name": "appearance_extra_hint",
+      "value": "Na straneh filmov in epizod prikaže velikost datoteke ter vse tehnične podatke o videu, zvoku in podnapisih. Ob izklopu ostanejo vidni zgodba, osnovne oznake in zasedba."
+    },
+    {
+      "name": "appearance_saved",
+      "value": "Nastavitve videza so shranjene in uporabljene"
+    },
+    {
+      "name": "appearance_invalid",
+      "value": "Shranjene nastavitve videza niso veljavne. Znova jih izberite."
+    },
+    {
+      "name": "appearance_load_failed",
+      "value": "Nastavitev videza ni bilo mogoče prebrati. Znova odprite Nastavitve in poskusite znova."
+    },
+    {
+      "name": "appearance_unavailable",
+      "value": "Videza okna ni mogoče nastaviti. Znova odprite Nastavitve in poskusite znova."
+    },
+    {
+      "name": "appearance_cancelled",
+      "value": "Sprememba videza je bila preklicana"
+    },
+    {
+      "name": "appearance_save_failed",
+      "value": "Nastavitev videza ni bilo mogoče shraniti. Aplikacija jih je poskusila obnoviti. Poskusite znova."
+    },
+    {
+      "name": "appearance_restore_failed",
+      "value": "Obnovitev videza ni potrjena. Znova odprite Nastavitve, preverite stanje in poskusite znova."
+    },
+    {
+      "name": "dynamic_colors",
+      "value": "Barve ozadja"
+    },
+    {
+      "name": "dynamic_colors_hint",
+      "value": "Ustvari temno paleto CineIsle iz barv sistemskega ozadja. Privzeto je omogočeno. Če barv ni mogoče prebrati, se uporabi izvirna paleta in branje se ponovi ob vrnitvi v ospredje. Ozadja AMOLED ostanejo črna."
+    },
+    {
+      "name": "dynamic_colors_loading",
+      "value": "Preverjanje barv ozadja…"
+    },
+    {
+      "name": "dynamic_colors_active",
+      "value": "Uporabljene so barve trenutnega ozadja"
+    },
+    {
+      "name": "dynamic_colors_off",
+      "value": "Uporablja se izvirna paleta CineIsle"
+    },
+    {
+      "name": "dynamic_colors_fallback",
+      "value": "Barve ozadja niso na voljo. Uporablja se izvirna paleta CineIsle. Branje se bo ponovilo ob vrnitvi v ospredje."
+    },
+    {
+      "name": "dynamic_colors_update_failed",
+      "value": "Barv okna ni bilo mogoče posodobiti. Aplikacija je poskusila obnoviti prejšnjo paleto. Znova odprite Nastavitve in jo preverite."
+    },
+    {
+      "name": "sync_cache_write_failed",
+      "value": "Lokalnega predpomnilnika ni bilo mogoče shraniti. Spremembe so ohranjene. Sprostite prostor in poskusite znova."
+    },
+    {
+      "name": "caption_settings_title",
+      "value": "Sistemski slog podnapisov"
+    },
+    {
+      "name": "caption_scope",
+      "value": "Te nastavitve spreminjajo sistemski slog podnapisov in vplivajo na druge aplikacije, ki ga podpirajo. Če se vrnete, se neshranjene spremembe zavržejo."
+    },
+    {
+      "name": "caption_unavailable",
+      "value": "Sistemski slogi podnapisov v tej napravi niso na voljo. Predvajalnik uporablja privzeti slog."
+    },
+    {
+      "name": "caption_invalid",
+      "value": "Neveljavne nastavitve podnapisov. Preverite merilo pisave in zapis barve."
+    },
+    {
+      "name": "caption_changed",
+      "value": "Sistemske nastavitve podnapisov so se spremenile. Znova jih naložite, preden uveljavite spremembe."
+    },
+    {
+      "name": "caption_save_failed",
+      "value": "Sistemskega sloga podnapisov ni bilo mogoče shraniti. Prejšnje nastavitve so ohranjene ali obnovljene."
+    },
+    {
+      "name": "caption_save_unconfirmed",
+      "value": "Rezultata shranjevanja ali obnovitve ni bilo mogoče potrditi. Znova naložite sistemske nastavitve."
+    },
+    {
+      "name": "caption_saved",
+      "value": "Sistemski slog podnapisov je uporabljen."
+    },
+    {
+      "name": "caption_active",
+      "value": "Uporablja se sistemski slog podnapisov"
+    },
+    {
+      "name": "caption_default",
+      "value": "Sistemski slog podnapisov je izklopljen. Predvajalnik uporablja privzeti slog."
+    },
+    {
+      "name": "caption_enabled",
+      "value": "Uporabi sistemski slog podnapisov"
+    },
+    {
+      "name": "caption_scale",
+      "value": "Merilo pisave (1–200 %)"
+    },
+    {
+      "name": "caption_family",
+      "value": "Družina pisav"
+    },
+    {
+      "name": "caption_edge",
+      "value": "Rob besedila"
+    },
+    {
+      "name": "caption_foreground",
+      "value": "Barva besedila"
+    },
+    {
+      "name": "caption_background",
+      "value": "Barva ozadja besedila"
+    },
+    {
+      "name": "caption_window",
+      "value": "Barva okna podnapisov"
+    },
+    {
+      "name": "caption_color_hint",
+      "value": "Uporabite zapis #RRGGBB ali #AARRGGBB. AA določa neprosojnost: 00 je prosojno, FF pa neprosojno."
+    },
+    {
+      "name": "caption_preview",
+      "value": "Predogled sloga podnapisov"
+    },
+    {
+      "name": "caption_preview_text",
+      "value": "Predogled podnapisov CineIsle\nDruga vrstica podnapisov"
+    },
+    {
+      "name": "caption_apply",
+      "value": "Uporabi za sistemske podnapise"
+    },
+    {
+      "name": "caption_reload",
+      "value": "Znova naloži sistemski slog"
+    },
+    {
+      "name": "caption_preset_light",
+      "value": "Belo na temnem ozadju"
+    },
+    {
+      "name": "caption_preset_yellow",
+      "value": "Rumeno na temnem ozadju"
+    },
+    {
+      "name": "caption_unsaved",
+      "value": "Predogled ni shranjen. Za uporabo sloga uveljavite spremembe."
+    },
+    {
+      "name": "caption_family_default",
+      "value": "Privzeto sistemsko"
+    },
+    {
+      "name": "caption_family_mono_serif",
+      "value": "Serifna z enako širino znakov"
+    },
+    {
+      "name": "caption_family_serif",
+      "value": "Serifna"
+    },
+    {
+      "name": "caption_family_mono_sans",
+      "value": "Brezserifna z enako širino znakov"
+    },
+    {
+      "name": "caption_family_sans",
+      "value": "Brezserifna"
+    },
+    {
+      "name": "caption_family_casual",
+      "value": "Sproščena"
+    },
+    {
+      "name": "caption_family_cursive",
+      "value": "Rokopisna"
+    },
+    {
+      "name": "caption_family_small_caps",
+      "value": "Male velike črke"
+    },
+    {
+      "name": "caption_edge_none",
+      "value": "Brez"
+    },
+    {
+      "name": "caption_edge_raised",
+      "value": "Dvignjen rob"
+    },
+    {
+      "name": "caption_edge_depressed",
+      "value": "Vtisnjen rob"
+    },
+    {
+      "name": "caption_edge_uniform",
+      "value": "Obroba"
+    },
+    {
+      "name": "caption_edge_shadow",
+      "value": "Senca"
+    },
+    {
+      "name": "change_queued_blocked",
+      "value": "Spremembe so shranjene v napravi, vendar jih strežnik ni potrdil. Samodejno pošiljanje je začasno ustavljeno. Preverite strežnik ali račun in poskusite znova ročno."
+    },
+    {
+      "name": "batch_queued",
+      "value": "Čaka na pošiljanje: %d"
+    },
+    {
+      "name": "engine_title",
+      "value": "Predvajalni pogon"
+    },
+    {
+      "name": "engine_current",
+      "value": "Trenutni pogon: %s"
+    },
+    {
+      "name": "engine_unknown",
+      "value": "Shranjeni pogon še ni potrjen"
+    },
+    {
+      "name": "engine_hint",
+      "value": "Na novo odprti videi uporabljajo ta pogon. Sprememba ne vpliva na trenutni video."
+    },
+    {
+      "name": "engine_native",
+      "value": "Sistemski predvajalnik"
+    },
+    {
+      "name": "engine_mpv",
+      "value": "Predvajalnik MPV"
+    },
+    {
+      "name": "engine_mpv_requires_api",
+      "value": "MPV zahteva HarmonyOS API 15 ali novejši."
+    },
+    {
+      "name": "engine_mpv_unavailable",
+      "value": "MPV ni na voljo. Preverite podporo naprave ali v Nastavitvah izberite sistemski predvajalnik."
+    },
+    {
+      "name": "engine_load_failed",
+      "value": "Nastavitve predvajalnega pogona ni mogoče prebrati. Poskusite znova ali izberite pogon v Nastavitvah."
+    },
+    {
+      "name": "engine_invalid",
+      "value": "Nastavitev predvajalnega pogona ni veljavna. Znova izberite pogon."
+    },
+    {
+      "name": "engine_save_failed",
+      "value": "Pogona ni bilo mogoče shraniti. Prejšnja izbira je ohranjena."
+    },
+    {
+      "name": "engine_restore_failed",
+      "value": "Nastavitve pogona ni bilo mogoče obnoviti. Pred predvajanjem znova shranite izbiro."
+    },
+    {
+      "name": "engine_cancelled",
+      "value": "Nastavitev pogona je bila preklicana"
+    },
+    {
+      "name": "engine_saved",
+      "value": "Shranjeno. Na novo odprti videi bodo uporabljali ta pogon."
+    },
+    {
+      "name": "mpv_options_title",
+      "value": "Možnosti predvajanja MPV"
+    },
+    {
+      "name": "mpv_hardware_label",
+      "value": "Način dekodiranja"
+    },
+    {
+      "name": "mpv_video_label",
+      "value": "Videoizhod"
+    },
+    {
+      "name": "mpv_hardware_software",
+      "value": "Programsko dekodiranje"
+    },
+    {
+      "name": "mpv_hardware_ohcodec",
+      "value": "Strojno dekodiranje OpenHarmony"
+    },
+    {
+      "name": "mpv_hardware_copy",
+      "value": "Strojno dekodiranje OpenHarmony s povratnim kopiranjem"
+    },
+    {
+      "name": "mpv_options_hint",
+      "value": "Nastavitve so shranjene za celotno aplikacijo in se uporabijo pri naslednjem videu. Če strojno dekodiranje ni na voljo, lahko predvajalnik preklopi na programsko dekodiranje. Prikazani so dejansko uporabljeni načini. Zvočna prednost OpenSL ES zahteva API 20 ali novejši; v starejših različicah izberite OHAudio."
+    },
+    {
+      "name": "mpv_audio_label",
+      "value": "Zvočni izhod"
+    },
+    {
+      "name": "mpv_audio_ohaudio",
+      "value": "OHAudio"
+    },
+    {
+      "name": "mpv_audio_opensles",
+      "value": "OpenSL ES"
+    },
+    {
+      "name": "mpv_audio_output_unsupported",
+      "value": "Izbrani zvočni izhod MPV ni na voljo v tej različici sistema. V nastavitvah izberite OHAudio."
+    },
+    {
+      "name": "mpv_options_current",
+      "value": "Shranjeno: dekodiranje %s · video %s · %s"
+    },
+    {
+      "name": "mpv_options_unknown",
+      "value": "Možnosti MPV niso potrjene. Za popravilo neveljavne konfiguracije izberite in shranite možnosti."
+    },
+    {
+      "name": "mpv_options_save",
+      "value": "Shrani možnosti MPV"
+    },
+    {
+      "name": "mpv_options_saved",
+      "value": "Možnosti MPV so shranjene za naslednji video"
+    },
+    {
+      "name": "mpv_options_invalid",
+      "value": "Možnosti MPV niso veljavne ali podprte. Znova jih izberite in shranite."
+    },
+    {
+      "name": "mpv_options_load_failed",
+      "value": "Možnosti MPV ni bilo mogoče prebrati"
+    },
+    {
+      "name": "mpv_options_save_failed",
+      "value": "Možnosti MPV niso bile shranjene. Poskusite znova."
+    },
+    {
+      "name": "mpv_options_restore_failed",
+      "value": "Možnosti MPV ni bilo mogoče obnoviti. Pred predvajanjem jih znova izberite in shranite."
+    },
+    {
+      "name": "mpv_options_cancelled",
+      "value": "Shranjevanje možnosti MPV je bilo preklicano"
+    },
+    {
+      "name": "mpv_backend_actual",
+      "value": "Dejansko dekodiranje: %s · video: %s · zvok: %s"
+    },
+    {
+      "name": "mpv_backend_unknown",
+      "value": "Podatek še ni na voljo"
+    },
+    {
+      "name": "about_title",
+      "value": "O aplikaciji CineIsle"
+    },
+    {
+      "name": "third_party_title",
+      "value": "Licence in obvestila tretjih oseb"
+    },
+    {
+      "name": "third_party_hint",
+      "value": "Izvirna besedila licenc in obvestil tretjih oseb, priložena aplikaciji, vključno z obvestili za izvajanje in gradnjo. Na voljo brez povezave."
+    },
+    {
+      "name": "third_party_count",
+      "value": "%d datotek z obvestili"
+    },
+    {
+      "name": "third_party_unavailable",
+      "value": "Licenc ali obvestil ni mogoče prebrati. Poskusite znova."
+    },
+    {
+      "name": "third_party_empty",
+      "value": "Ni ustreznih datotek"
+    },
+    {
+      "name": "third_party_page",
+      "value": "Stran %d / %d"
+    },
+    {
+      "name": "third_party_back",
+      "value": "Nazaj na seznam datotek"
+    },
+    {
+      "name": "previous_page",
+      "value": "Prejšnja stran"
+    },
+    {
+      "name": "next_page",
+      "value": "Naslednja stran"
+    },
+    {
+      "name": "current_server_address",
+      "value": "Trenutni naslov strežnika"
+    },
+    {
+      "name": "server_address_cancelled",
+      "value": "Sprememba naslova strežnika je preklicana"
+    },
+    {
+      "name": "download_tab_count",
+      "value": "%s (%d)"
+    },
+    {
+      "name": "playback_language_default",
+      "value": "Privzeto za predstavnost"
+    },
+    {
+      "name": "playback_language_custom",
+      "value": "Jezikovna oznaka po meri"
+    },
+    {
+      "name": "playback_language_settings_saved",
+      "value": "Jezikovne nastavitve so shranjene za naslednje predvajanje"
+    },
+    {
+      "name": "download_target_version",
+      "value": "Različica za prenos: %s"
+    },
+    {
+      "name": "download_choose_version",
+      "value": "Izberite različico za prenos"
+    },
+    {
+      "name": "download_defaults_hint",
+      "value": "Ko je vklopljeno, se zadnja različica uporabi samodejno. Sicer se pri vsebinah z več različicami prikaže izbira. Zadnja izbira se shrani tudi, ko je možnost izklopljena."
+    },
+    {
+      "name": "download_choice_save_failed",
+      "value": "Opravilo prenosa je bilo ustvarjeno, vendar zadnje izbire različice ni bilo mogoče shraniti."
+    },
+    {
+      "name": "download_failure_space",
+      "value": "Prenos ni uspel: premalo prostora za shranjevanje. Sprostite prostor in poskusite znova."
+    },
+    {
+      "name": "download_failure_storage",
+      "value": "Prenos ni uspel: dostop do pomnilnika ali datoteke ni mogoč. Preverite pomnilnik in poskusite znova."
+    },
+    {
+      "name": "download_failure_server",
+      "value": "Prenos ni uspel: strežnik ni mogel zagotoviti tega videa. Preverite dostop in poskusite znova."
+    },
+    {
+      "name": "download_failure_unknown",
+      "value": "Prenos ni uspel. Preverite omrežje in pomnilnik ter poskusite znova."
+    },
+    {
+      "name": "download_waiting",
+      "value": "Čakanje na prenos"
+    },
+    {
+      "name": "download_paused",
+      "value": "Prenos je začasno ustavljen"
+    },
+    {
+      "name": "player_system_volume",
+      "value": "Sistemska glasnost predstavnosti"
+    },
+    {
+      "name": "player_system_volume_hint",
+      "value": "Spreminja glasnost predstavnosti v napravi. Nastavitev se ohrani po izhodu iz predvajalnika."
+    },
+    {
+      "name": "season_number",
+      "value": "Sezona %d"
+    },
+    {
+      "name": "download_status_refresh_failed",
+      "value": "Stanja prenosov ni bilo mogoče osvežiti. Ohranjeno je zadnje znano stanje opravil."
+    }
+  ]
+}

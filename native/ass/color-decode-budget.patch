@@ -1,0 +1,260 @@
+--- a/libass/ass_color_border.c
++++ b/libass/ass_color_border.c
+@@ -4,6 +4,7 @@
+ #include "ass_alpha_outline.h"
+ #include <math.h>
+ #include <limits.h>
++#include FT_BITMAP_H
+ 
+ /* Isolated experiment limits retained from the verified contour primitive.
+  * Product complexity policy is still pending;these are not app defaults. */
+@@ -45,16 +46,17 @@
+     OutlineHashKey *glyph_key=ass_cache_key(parent);
+     if(glyph_key->type!=OUTLINE_GLYPH)return false;
+     GlyphHashKey *glyph=&glyph_key->u.glyph;FT_Face face=glyph->font->faces[glyph->face_index];
++    bool ok=false;
+     double scale=ass_face_set_size(face,glyph->size);
+-    if(!(scale>0)||!isfinite(scale))return false;
++    if(!(scale>0)||!isfinite(scale))goto done;
+     int flags=FT_LOAD_COLOR|FT_LOAD_IGNORE_TRANSFORM|FT_LOAD_IGNORE_GLOBAL_ADVANCE_WIDTH;
+     /* Check the strike dimensions before the PNG pixel decode on this path. */
+     if(FT_Load_Glyph(face,glyph->glyph_index,flags|FT_LOAD_BITMAP_METRICS_ONLY)||!valid_dimensions(&face->glyph->bitmap)||
+-       FT_Load_Glyph(face,glyph->glyph_index,flags))return false;
++       FT_Load_Glyph(face,glyph->glyph_index,flags))goto done;
+     FT_GlyphSlot slot=face->glyph;FT_Bitmap *bitmap=&slot->bitmap;
+-    if(!valid_dimensions(bitmap)||bitmap->pixel_mode!=FT_PIXEL_MODE_BGRA||!bitmap->buffer||bitmap->pitch==INT_MIN)return false;
++    if(!valid_dimensions(bitmap)||bitmap->pixel_mode!=FT_PIXEL_MODE_BGRA||!bitmap->buffer||bitmap->pitch==INT_MIN)goto done;
+     size_t stride=bitmap->pitch<0?-(int64_t)bitmap->pitch:bitmap->pitch;
+-    if(stride<(size_t)bitmap->width*4||stride>SIZE_MAX/bitmap->rows)return false;
++    if(stride<(size_t)bitmap->width*4||stride>SIZE_MAX/bitmap->rows)goto done;
+     ASS_AlphaSource source={bitmap->buffer,stride*bitmap->rows,bitmap->width,bitmap->rows,bitmap->pitch,4,3};
+     double slant=parent->synthetic_slant,top=-(double)slot->bitmap_top*64*scale;
+     double map[2][3]={{scale,-slant*scale,slot->bitmap_left*64*scale-slant*top},{0,scale,top}};
+@@ -63,6 +65,9 @@
+         map[0][0]=map[1][0];map[0][1]=map[1][1];map[0][2]=map[1][2]+parent->color_rotation_offset.x;
+         map[1][0]=-old_x[0];map[1][1]=-old_x[1];map[1][2]=parent->color_rotation_offset.y-old_x[2];
+     }
+-    return ass_alpha_stroke(state,out,&source,map,&parent->outline[0],border->scale_ord_x,border->scale_ord_y,
++    ok=ass_alpha_stroke(state,out,&source,map,&parent->outline[0],border->scale_ord_x,border->scale_ord_y,
+         border->border.x*precision,border->border.y*precision,precision,matrix,&color_border_budget,NULL)==ASS_ALPHA_OK;
++done:
++    FT_GlyphSlot_Clear_Bitmap(face->glyph);
++    return ok;
+ }
+--- a/libass/ass_color_budget.h
++++ b/libass/ass_color_budget.h
+@@ -11,21 +11,54 @@
+  * intermediate color planes, outlines and filters without making the
+  * cache quota a false bound on externally referenced frames. */
+ #define ASS_COLOR_FRAME_ALLOCATION_BYTES ((size_t)128 * 1024 * 1024)
++/* Encoded records (including their format headers), FreeType/PNG allocation
++ * traffic and decoded sample work protect different stages.  Sixteen full-HD
++ * source rasters bound PNG work independently of their transformed size. */
++#define ASS_COLOR_FRAME_ENCODED_BYTES ((size_t)128 * 1024 * 1024)
++#define ASS_COLOR_FRAME_DECODE_ALLOCATION_BYTES ((size_t)128 * 1024 * 1024)
++#define ASS_COLOR_FRAME_DECODED_PIXELS ((size_t)16 * 1920 * 1080)
+ 
+ typedef struct ass_color_budget {
+     size_t allocation_limit, allocation_bytes;
+-    bool active, failed;
++    size_t encoded_limit, encoded_bytes;
++    size_t decode_allocation_limit, decode_allocation_bytes;
++    size_t decoded_pixel_limit, decoded_pixels;
++    bool active, failed, in_frame;
+ } ASS_ColorBudget;
+ 
+ static inline void ass_color_budget_init(ASS_ColorBudget *budget)
+ {
+-    *budget = (ASS_ColorBudget){.allocation_limit = ASS_COLOR_FRAME_ALLOCATION_BYTES};
++    *budget = (ASS_ColorBudget){
++        .allocation_limit = ASS_COLOR_FRAME_ALLOCATION_BYTES,
++        .encoded_limit = ASS_COLOR_FRAME_ENCODED_BYTES,
++        .decode_allocation_limit = ASS_COLOR_FRAME_DECODE_ALLOCATION_BYTES,
++        .decoded_pixel_limit = ASS_COLOR_FRAME_DECODED_PIXELS};
+ }
+ 
+ static inline void ass_color_budget_begin(ASS_ColorBudget *budget)
+ {
+     budget->allocation_bytes = 0;
++    budget->encoded_bytes = budget->decode_allocation_bytes = budget->decoded_pixels = 0;
+     budget->active = budget->failed = false;
++    budget->in_frame = true;
++}
++
++static inline void ass_color_budget_end(ASS_ColorBudget *budget)
++{
++    budget->in_frame = budget->active = false;
++}
++
++static inline bool ass_color_budget_reserve(ASS_ColorBudget *budget,
++                                           size_t *used, size_t limit, size_t amount)
++{
++    if (budget->failed)
++        return false;
++    if (*used > limit || amount > limit - *used) {
++        budget->failed = true;
++        return false;
++    }
++    *used += amount;
++    return true;
+ }
+ 
+ static inline bool ass_color_budget_enter(ASS_ColorBudget *budget)
+@@ -44,15 +77,8 @@
+ {
+     if (!budget || !budget->active)
+         return true;
+-    if (budget->failed)
+-        return false;
+-    if (budget->allocation_bytes > budget->allocation_limit ||
+-        bytes > budget->allocation_limit - budget->allocation_bytes) {
+-        budget->failed = true;
+-        return false;
+-    }
+-    budget->allocation_bytes += bytes;
+-    return true;
++    return ass_color_budget_reserve(budget, &budget->allocation_bytes,
++                                    budget->allocation_limit, bytes);
+ }
+ 
+ #endif
+--- a/libass/ass_render.c
++++ b/libass/ass_render.c
+@@ -31,6 +31,7 @@
+ #include "ass.h"
+ #include "ass_outline.h"
+ #include "ass_render.h"
++#include FT_BITMAP_H
+ #include "ass_color_border.h"
+ #include "ass_parse.h"
+ #include "ass_priv.h"
+@@ -100,6 +101,36 @@
+     text_info_done(&state->text_info);
+ }
+ 
++static FT_Bool color_decode_budget(FT_Pointer user, FT_Color_Glyph_Resource resource,
++                                  FT_ULong amount)
++{
++    ASS_Renderer *renderer = user;
++    ASS_ColorBudget *budget = &renderer->color_budget;
++    if (!budget->in_frame)
++        return true;
++    bool ok;
++    switch (resource) {
++    case FT_COLOR_GLYPH_ENCODED_BYTES:
++        ok = ass_color_budget_reserve(budget, &budget->encoded_bytes,
++                                      budget->encoded_limit, amount);
++        break;
++    case FT_COLOR_GLYPH_ALLOCATION_BYTES:
++        ok = ass_color_budget_reserve(budget, &budget->decode_allocation_bytes,
++                                      budget->decode_allocation_limit, amount);
++        break;
++    case FT_COLOR_GLYPH_DECODED_PIXELS:
++        ok = ass_color_budget_reserve(budget, &budget->decoded_pixels,
++                                      budget->decoded_pixel_limit, amount);
++        break;
++    default:
++        budget->failed = true;
++        ok = false;
++    }
++    if (!ok)
++        renderer->color_status = 2;
++    return ok;
++}
++
+ ASS_Renderer *ass_renderer_init(ASS_Library *library)
+ {
+     int error;
+@@ -137,6 +168,8 @@
+     priv->engine = ass_bitmap_engine_init(flags);
+     ass_color_budget_init(&priv->color_budget);
+     priv->engine.color_budget = &priv->color_budget;
++    if (FT_Library_Set_Color_Glyph_Budget(ft, color_decode_budget, priv))
++        goto fail;
+ 
+     priv->cache.font_cache = ass_font_cache_create();
+     priv->cache.bitmap_cache = ass_bitmap_cache_create();
+@@ -1683,7 +1716,8 @@
+         bool active = ass_color_budget_enter(&state->renderer->color_budget);
+         memset(bm,0,sizeof(*bm));
+         state->renderer->color_bitmap_misses++;
+-        if (!ass_color_border_bitmap(state,bm,k,m,STROKER_PRECISION)) {
++        if (state->renderer->color_budget.failed ||
++            !ass_color_border_bitmap(state,bm,k,m,STROKER_PRECISION)) {
+             ass_free_bitmap(bm);memset(bm,0,sizeof(*bm));
+             bm->color_error=state->renderer->color_status=2;
+         }
+@@ -1698,7 +1732,7 @@
+         renderer->color_bitmap_misses++;
+         OutlineHashKey *outline_key = ass_cache_key(k->outline);
+         bool ok = false;
+-        if (outline_key->type == OUTLINE_GLYPH) {
++        if (!renderer->color_budget.failed && outline_key->type == OUTLINE_GLYPH) {
+             GlyphHashKey *g = &outline_key->u.glyph;
+             FT_Face face = g->font->faces[g->face_index];
+             double scale = ass_face_set_size(face,g->size);
+@@ -1741,6 +1775,7 @@
+                     ass_outline_free(&decoration);
+                 }
+             }
++            FT_GlyphSlot_Clear_Bitmap(face->glyph);
+         }
+         if (!ok) { ass_msg(renderer->library,1,"RGBA bitmap/style construction failed");renderer->color_status=2;ass_free_bitmap(bm);memset(bm,0,sizeof(*bm)); }
+         ass_color_budget_leave(&renderer->color_budget, active);
+@@ -2856,7 +2891,8 @@
+         bool active = ass_color_budget_enter(&render_priv->color_budget);
+         render_priv->color_composite_misses++;
+         extern bool ass_color_composite(ASS_Renderer *, const CompositeHashKey *, CompositeHashValue *, int, double, double);
+-        if (!ass_color_composite(render_priv,k,v,ass_be_padding(k->filter.be),
++        if (render_priv->color_budget.failed ||
++            !ass_color_composite(render_priv,k,v,ass_be_padding(k->filter.be),
+             restore_blur(k->filter.blur_x),restore_blur(k->filter.blur_y))) {
+             v->color_error = render_priv->color_status = 2;
+         }
+@@ -3596,6 +3632,7 @@
+     if (!ass_start_frame(priv, track, now)) {
+         if (detect_change)
+             *detect_change = 2;
++        ass_color_budget_end(&priv->color_budget);
+         return NULL;
+     }
+ 
+@@ -3613,6 +3650,8 @@
+             }
+             if (ass_render_event(&priv->state, event, priv->eimg + cnt))
+                 cnt++;
++            if (priv->color_budget.failed)
++                break;
+         }
+     }
+ 
+@@ -3666,6 +3705,10 @@
+         priv->images_root = NULL;
+         ass_cache_empty(priv->cache.composite_cache);
+         ass_cache_empty(priv->cache.bitmap_cache);
++        /* Decode quotas can fail during metric/outline construction too. */
++        ass_cache_empty(priv->cache.outline_cache);
++        ass_cache_empty(priv->cache.metrics_cache);
++        ass_cache_empty(priv->cache.face_size_metrics_cache);
+         priv->color_status = 2;
+         if (detect_change)
+             *detect_change = 2;
+@@ -3674,6 +3717,7 @@
+     if (track->parser_priv->prune_delay >= 0)
+         ass_prune_events(track, now - track->parser_priv->prune_delay);
+ 
++    ass_color_budget_end(&priv->color_budget);
+     return priv->images_root;
+ }
+ 
+--- a/libass/ass_shaper.c
++++ b/libass/ass_shaper.c
+@@ -260,7 +260,7 @@
+     FT_Face face = k->font->faces[k->face_index];
+ 
+     double scale = ass_face_set_size(face, k->size);
+-    if (ass_face_is_color_bitmap(face)) load_flags |= FT_LOAD_COLOR;
++    if (ass_face_is_color_bitmap(face)) load_flags |= FT_LOAD_COLOR | FT_LOAD_BITMAP_METRICS_ONLY;
+     if (!(scale > 0) || FT_Load_Glyph(face, k->glyph_index, load_flags)) {
+         v->width = -1;
+         return 1;

@@ -82,15 +82,15 @@ test('favorites persists combined filters across cold store reconstruction and a
   const local = localAccount(); configure(s => { s.favoriteCategory = 'Series'; s.favoriteQuery = 'name'; s.favoriteUnwatched = true; s.favoriteOrder = 'continue'; });
   assert.equal(new ExperienceStore(local).snapshot().favoriteOrder, 'continue'); h.activate('b'); assert.equal(state().favoriteQuery, '');
 });
-test('batch unfavorite/undo only affects confirmed successes and leaves failed items', async () => {
+test('batch unfavorite/undo handles locally accepted intents including deferred server rejection', async () => {
   const client = h.activate(); client.favorite = async id => { if (id === 'b') throw Error('permission_denied'); };
-  const p = new Favorites(); p.client = client; p.all = ['a', 'b'].map(id => film(id, { UserData: { IsFavorite: true } }));
-  await p.batch([...p.all], false); assert.deepEqual(p.all.map(i => i.Id), ['b']); assert.deepEqual(p.undoItems.map(i => i.Id), ['a']);
+  const p = new Favorites(); p.client = client; p.visible = true; p.locked = false; p.all = ['a', 'b'].map(id => film(id, { UserData: { IsFavorite: true } }));
+  await p.batch([...p.all], false); assert.deepEqual(p.all.map(i => i.Id), []); assert.deepEqual(p.undoItems.map(i => i.Id), ['a', 'b']); assert.equal(state().syncBlocked, true); assert.match(p.message, /batch_queued/); assert.match(p.message, /change_queued_blocked/);
   await p.batch(p.undoItems, true); assert.deepEqual(p.all.map(i => i.Id).sort(), ['a', 'b']); assert.equal(p.undoItems.length, 0);
 });
 test('batch response after account change cannot update view or undo state', async () => {
   const client = h.activate(), pending = h.deferred(); client.favorite = () => pending.promise;
-  const p = new Favorites(); p.client = client; p.all = [film('a')]; const op = p.batch(p.all, false); h.activate('b'); pending.resolve(); await op; assert.equal(p.all.length, 1); assert.equal(p.undoItems.length, 0);
+  const p = new Favorites(); p.client = client; p.visible = true; p.locked = false; p.all = [film('a')]; const op = p.batch(p.all, false); h.activate('b'); pending.resolve(); await op; assert.equal(p.all.length, 1); assert.equal(p.undoItems.length, 0);
 });
 test('home publishes cache and independent success before a stalled next-up; retries only failed shelf', async () => {
   const stall = h.deferred(); let calls = 0, fail = true; const publications = [];
@@ -122,7 +122,7 @@ test('actor works render before biography and scoped online fallback excludes ep
 });
 test('actor cached works avoid catalog request; opening acknowledges followed new works', async () => {
   const client = h.activate(); AppService.snapshot.items = [film('a'), film('b')]; configure(s => s.follows = [{ id: 'person', acknowledged: ['a'] }]); client.detail = async () => film('person'); client.items = async () => { throw Error('must use scoped cache'); };
-  const p = new Actor(); p.person = actor; p.client = client; await p.refresh(); assert.equal(p.works.length, 2); assert.deepEqual(state().follows[0].acknowledged, ['a', 'b']);
+  const p = new Actor(); p.person = actor; p.client = client; p.locked = false; const loading = p.refresh(); p.onPageShow(); await loading; assert.equal(p.works.length, 2); assert.deepEqual(state().follows[0].acknowledged, ['a', 'b']);
 });
 test('actor permission rejection clears cached works and late biography', async () => {
   const client = h.activate(); AppService.snapshot.items = [film('a')]; client.detail = async () => { throw Error('permission_denied'); };
@@ -134,21 +134,21 @@ test('recent search deduplicates case and bounds 20; saved navigation is account
 });
 test('offline edits survive cold reconstruction even if catalog save failed', async () => {
   localAccount(); const original = AppService.local.saveSnapshot; AppService.local.saveSnapshot = () => { throw Error('disk full'); };
-  await assert.rejects(AppService.edit(film('a'), true, true, true), /disk full/); AppService.local.saveSnapshot = original;
+  await assert.rejects(AppService.edit(film('a'), true, true, true), /sync_cache_write_failed/); AppService.local.saveSnapshot = original;
   h.activate(); assert.equal(state().pending.length, 1); assert.equal(AppService.snapshot.items[0].UserData.IsFavorite, true);
 });
 test('outbox stale acknowledgement cannot remove a newer revision, even with identical value', async () => {
   const client = h.activate(); await AppService.edit(film('a'), true, true, true); const before = state().pending[0].revision;
-  const d = h.deferred(); client.favorite = () => d.promise; const flushing = AppService.flushPending(); await AppService.edit(film('a'), true, true, true); d.resolve(); await flushing;
+  const d = h.deferred(); client.favorite = () => d.promise; const flushing = AppService.flushPending(); await settle(); await AppService.edit(film('a'), true, true, true); d.resolve(); await flushing;
   assert.equal(state().pending.length, 1); assert.ok(state().pending[0].revision > before);
 });
 test('outbox confirms successes and retains network failure plus subsequent edits', async () => {
   const client = h.activate(); await AppService.edit(film('a'), true, true, true); await AppService.edit(film('b'), false, true, true); client.favorite = async () => {}; client.played = async () => { throw Error('network_failed'); };
   await AppService.flushPending(); assert.deepEqual(state().pending.map(p => p.id), ['b']);
 });
-for (const message of ['permission_denied', 'login_expired', 'api_response_invalid', 'cache_write_failed']) test('invalid/security error never becomes offline success: ' + message, async () => {
+for (const message of ['permission_denied', 'login_expired', 'api_response_invalid', 'cache_write_failed']) test('request rejection preserves intent while protected detail reads still reject: ' + message, async () => {
   const client = h.activate(); client.favorite = async () => { throw Error(message); }; client.detail = async () => { throw Error(message); }; AppService.snapshot.items = [film('a')];
-  assert.equal(connectionFailure(Error(message)), false); await assert.rejects(AppService.edit(film('a'), true, true), new RegExp(message)); await assert.rejects(loadDetail(client, 'a'), new RegExp(message)); assert.equal(state().pending.length, 0);
+  assert.equal(connectionFailure(Error(message)), false); assert.equal(await AppService.edit(film('a'), true, true), true); await assert.rejects(loadDetail(client, 'a'), new RegExp(message)); assert.equal(state().pending.length, 1); assert.equal(state().syncBlocked, true); assert.equal(state().pending[0].localOnly, undefined);
 });
 test('explicit offline mode makes no HTTP calls and only plays completed downloads', async () => {
   const client = h.activate(); configure(s => s.offline = true); AppService.snapshot = h.snapshot([film('a')]); client.detail = async () => { throw Error('must not access network'); }; client.favorite = client.detail;
@@ -182,7 +182,7 @@ test('native HTTP connection error is classified and permission remains distinct
 });
 test('persistent download restores OS running/complete state and ignores old-account event', async () => {
   const record = { id: 'a', item: film('a'), path: h.directory + '/a.mp4', state: 'downloading', progress: 0, agentId: '42' }, handlers = {}; let owned = true, saves = 0;
-  h.platform.get('@ohos.request').agent = { State: { COMPLETED: 64, FAILED: 65, STOPPED: 49, REMOVED: 80 }, show: async () => ({ progress: { state: 32, processed: 50, sizes: [100] } }), getTask: async () => ({ on: (name, fn) => { handlers[name] = fn; } }) };
+  h.platform.get('@ohos.request').agent = { State: { COMPLETED: 64, FAILED: 65, STOPPED: 49, REMOVED: 80 }, show: async () => ({ progress: { state: 32, processed: 50, sizes: [100] } }), getTask: async () => ({ tid: '42', on: (name, fn) => { handlers[name] = fn; } }) };
   await PersistentDownload.restore(h.context, record, () => owned, () => saves++); assert.equal(record.progress, .5); assert.ok(handlers.completed);
   owned = false; handlers.completed({ state: 64, processed: 100, sizes: [100] }); assert.equal(record.state, 'downloading'); owned = true; fs.writeFileSync(record.path, 'fixture'); handlers.completed({ state: 64, processed: 100, sizes: [100] }); assert.equal(record.state, 'complete'); assert.equal(saves, 2);
 });
@@ -199,10 +199,11 @@ test('offline progress survives cold reconstruction and overlays a later online 
   assert.equal(AppService.snapshot.items[0].UserData.PlaybackPositionTicks, 123450000); const current = AppService.client; current.detail = async () => item;
   const result = await loadDetail(current, 'a'); assert.equal(result.item.UserData.PlaybackPositionTicks, 123450000); assert.equal(result.item.UserData.IsFavorite, true);
 });
-test('offline completion keeps zero position and played edit; response confirms only matching position revision', async () => {
+test('offline completion keeps zero position and played edit; concurrent progress retains the whole item for replay', async () => {
   const client = h.activate(); const item = film('a', { UserData: { PlaybackPositionTicks: 9999 } }); AppService.recordOfflinePosition(item, 12345, true); await AppService.edit(item, false, true, true);
   assert.equal(AppService.snapshot.items[0].UserData.PlaybackPositionTicks, 0); const d = h.deferred(); client.offlinePosition = () => d.promise; client.played = async () => {};
-  const op = AppService.flushPending(); AppService.recordOfflinePosition(item, 33333); d.resolve(); await op; assert.equal(state().positions.length, 1); assert.equal(state().pending.length, 0);
+  const op = AppService.flushPending(); await settle(); AppService.recordOfflinePosition(item, 33333); d.resolve(); await op; assert.equal(state().positions.length, 1); assert.equal(state().positions[0].ticks, 333330000); assert.equal(state().pending.length, 1); assert.equal(state().pending[0].value, true);
+  await AppService.flushPending(); assert.equal(state().positions.length, 0); assert.equal(state().pending.length, 0);
 });
 test('download retry preserves a failed record and reason if replacement creation fails', async () => {
   const client = h.activate(); const record = { id: 'a', item: film('a'), path: AppService.local.directory + '/a.mp4', state: 'failed', progress: 0, mediaSourceId: 'removed' }; AppService.downloads = [record];
@@ -230,10 +231,10 @@ test('all seven speeds reach native enums and survive reopening a source', async
 test('control lock blocks back until explicitly unlocked', () => { const p = require('./player-regression.test.cjs'); p.reset(); const page = new p.Player(); page.controlsLocked = true; assert.equal(page.onBackPress(), true); page.controlsLocked = false; assert.equal(page.onBackPress(), false); });
 test('persistent terminal completion ignores a late native failure', async () => {
   const api = h.platform.get('@ohos.request'), handlers = {}; const record = { id: 'a', item: film('a'), path: h.directory + '/complete.mp4', agentId: '42', state: 'downloading', progress: 0 };
-  api.agent = { State: { COMPLETED: 64, FAILED: 65 }, show: async () => ({ progress: { state: 32, processed: 0, sizes: [100] } }), getTask: async () => ({ on: (name, fn) => { handlers[name] = fn; } }) };
+  api.agent = { State: { COMPLETED: 64, FAILED: 65 }, show: async () => ({ progress: { state: 32, processed: 0, sizes: [100] } }), getTask: async () => ({ tid: '42', on: (name, fn) => { handlers[name] = fn; } }) };
   await PersistentDownload.restore(h.context, record, () => true, () => {}); fs.writeFileSync(record.path, 'fixture'); handlers.completed({ state: 64, processed: 100, sizes: [100] }); handlers.failed({ state: 65, processed: 0, sizes: [100] }); assert.equal(record.state, 'complete'); assert.equal(record.progress, 1);
 });
-test('checkbox state callbacks are idempotent after select-all publication', () => { const p = new Favorites(); p.selected = ['a', 'b']; p.select('a', true); p.select('b', true); assert.deepEqual(p.selected, ['a', 'b']); p.select('a', false); p.select('a', false); assert.deepEqual(p.selected, ['b']); });
+test('checkbox state callbacks are idempotent after select-all publication', () => { const p = new Favorites(); p.client = h.activate(); p.visible = true; p.locked = false; p.all = ['a', 'b'].map(id => film(id)); p.filter(false); p.selected = ['a', 'b']; p.select('a', true); p.select('b', true); assert.deepEqual(p.selected, ['a', 'b']); p.select('a', false); p.select('a', false); assert.deepEqual(p.selected, ['b']); });
 test('restored genre survives an empty cache and partial preview until complete refresh', () => { const p = new Favorites(); p.genre = 'Crime'; p.preview = true; p.all = []; p.filter(false); assert.equal(p.genre, 'Crime'); p.all = [film('a', { Genres: ['Crime'] })]; p.preview = false; p.filter(false); assert.equal(p.genre, 'Crime'); });
 test('download metadata write failure cancels the native task before publishing it', async () => {
   const client = h.activate(); let deleted = 0; h.platform.get('@ohos.request').downloadFile = async () => ({ on() {}, delete: async () => { deleted++; return true; } });
@@ -250,7 +251,7 @@ test('late online acknowledgement cannot remove or overwrite a newer offline int
 });
 test('online writes for the same field serialize in user intent order', async () => {
   const client = h.activate(), d = h.deferred(), calls = []; client.favorite = async (id, value) => { calls.push(value); if (!value) await d.promise; };
-  const first = AppService.edit(film('a'), true, false); const second = AppService.edit(film('a'), true, true); await settle(); assert.deepEqual(calls, [false]); d.resolve(); await Promise.all([first, second]); assert.deepEqual(calls, [false, true]); assert.equal(state().pending.length, 0); assert.equal(AppService.snapshot.items[0].UserData.IsFavorite, true);
+  const first = AppService.edit(film('a'), true, false); await settle(); const second = AppService.edit(film('a'), true, true); await settle(); assert.deepEqual(calls, [false]); d.resolve(); await Promise.all([first, second]); assert.deepEqual(calls, [false, true]); assert.equal(state().pending.length, 0); assert.equal(AppService.snapshot.items[0].UserData.IsFavorite, true);
 });
 test('a failed intent checkpoint sends no server mutation', async () => {
   const client = h.activate(); let calls = 0; client.favorite = async () => { calls++; }; AppService.local.saveExperience = () => { throw Error('disk full'); }; await assert.rejects(AppService.edit(film('a'), true, true), /disk full/); assert.equal(calls, 0); assert.equal(state().pending.length, 0);

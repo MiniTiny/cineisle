@@ -1,4 +1,8 @@
-import { ActorSummary, DownloadRecord, LibrarySnapshot, MediaItem, MediaLink, MediaSource, MediaStream, Person } from '../model/Models';
+import { validSubtitleFormat } from './SubtitleFormat';
+import { validDownloadFailureKind } from './DownloadFailure';
+import { validDownloadActivity } from './DownloadActivity';
+import { DownloadMetadataLimits, downloadStem } from './DownloadIdentity';
+import { ActorSummary, DownloadParents, DownloadRecord, DownloadSubtitle, LibrarySnapshot, MediaItem, MediaLink, MediaSource, MediaStream, Person } from '../model/Models';
 
 function validPerson(person: Person): boolean {
   return !!person && typeof person === 'object' && typeof person.Id === 'string' &&
@@ -29,11 +33,14 @@ export function validMediaItem(item: MediaItem): boolean {
   // Optional Jellyfin fields can be absent or null; consumers already use nullish fallbacks.
   if (item.People != undefined && (!Array.isArray(item.People) || !item.People.every(validPerson))) { return false; }
   if (item.CommunityRating != undefined && !Number.isFinite(item.CommunityRating)) { return false; }
+  if (item.CriticRating != undefined && !Number.isFinite(item.CriticRating)) { return false; }
+  if (item.SortName != undefined && typeof item.SortName !== 'string') { return false; }
   if (item.RunTimeTicks != undefined && !Number.isFinite(item.RunTimeTicks)) { return false; }
   if (item.CollectionType != undefined && typeof item.CollectionType !== 'string') { return false; }
   if (item.SeriesId != undefined && typeof item.SeriesId !== 'string') { return false; }
   if (item.SeasonId != undefined && typeof item.SeasonId !== 'string') { return false; }
   if (item.IndexNumber != undefined && (!Number.isSafeInteger(item.IndexNumber) || item.IndexNumber < 0)) { return false; }
+  if (item.IndexNumberEnd != undefined && (!Number.isSafeInteger(item.IndexNumberEnd) || item.IndexNumberEnd < 0)) { return false; }
   if (item.ParentIndexNumber != undefined && (!Number.isSafeInteger(item.ParentIndexNumber) || item.ParentIndexNumber < 0)) { return false; }
   if (item.Overview != undefined && typeof item.Overview !== 'string') { return false; }
   if (item.DateCreated != undefined && typeof item.DateCreated !== 'string') { return false; }
@@ -48,6 +55,7 @@ export function validMediaItem(item: MediaItem): boolean {
   if (item.UserData != undefined) {
     if (!item.UserData || typeof item.UserData !== 'object') { return false; }
     if (item.UserData.PlayCount != undefined && !Number.isFinite(item.UserData.PlayCount)) { return false; }
+      if (item.UserData.UnplayedItemCount != undefined && (!Number.isSafeInteger(item.UserData.UnplayedItemCount) || item.UserData.UnplayedItemCount < 0)) { return false; }
     if (item.UserData.PlaybackPositionTicks != undefined && !Number.isFinite(item.UserData.PlaybackPositionTicks)) { return false; }
     if (item.UserData.IsFavorite != undefined && typeof item.UserData.IsFavorite !== 'boolean') { return false; }
     if (item.UserData.Played != undefined && typeof item.UserData.Played !== 'boolean') { return false; }
@@ -75,15 +83,50 @@ export function validSnapshot(snapshot: LibrarySnapshot): boolean {
   return seen.size === libraryIds.size;
 }
 
+export function validDownloadParents(item: MediaItem, parents: DownloadParents): boolean {
+  return !!parents && item.Type === 'Episode' && validMediaItem(parents.series) && validMediaItem(parents.season) &&
+    parents.series.Type === 'Series' && parents.series.Id === item.SeriesId && parents.series.Id !== item.Id &&
+    parents.season.Type === 'Season' && parents.season.Id === item.SeasonId && parents.season.Id !== item.Id &&
+    parents.season.Id !== parents.series.Id && parents.season.SeriesId === parents.series.Id;
+}
+
 export function validDownloads(records: DownloadRecord[], directory: string): boolean {
+  const paths = new Set<string>(); const sources = new Set<string>(); const files = new Set<string>(); const stems = new Set<string>();
   return Array.isArray(records) && records.every((record: DownloadRecord) => {
+    if (record?.network !== undefined && (!record.network || typeof record.network.mobile !== 'boolean' || typeof record.network.roaming !== 'boolean')) { return false; }
+    if (record?.expectedSize !== undefined && (!Number.isSafeInteger(record.expectedSize) || record.expectedSize <= 0)) { return false; }
     if ((record?.mediaSourceId != undefined && typeof record.mediaSourceId !== 'string') || !record || !validMediaItem(record.item) || record.id !== record.item.Id || typeof record.path !== 'string' ||
       !['queued', 'downloading', 'complete', 'failed', 'interrupted', 'missing'].includes(record.state) ||
       !Number.isFinite(record.progress) || record.progress < 0 || record.progress > 1) { return false; }
+    if (record.parents !== undefined && !validDownloadParents(record.item, record.parents)) { return false; }
+    if (!/^[a-zA-Z0-9-]+$/.test(record.id)) { return false; }
+    if (record.fileId !== undefined) {
+      if (typeof record.fileId !== 'string' || !/^[a-f0-9]{32}$/.test(record.fileId) || files.has(record.fileId)) { return false; }
+      files.add(record.fileId);
+    }
+    if (record.sourceName !== undefined && (typeof record.sourceName !== 'string' || record.sourceName.length > DownloadMetadataLimits.maxSourceNameCodeUnits)) { return false; }
+    const stem = downloadStem(record); if (stems.has(stem)) { return false; } stems.add(stem);
+    const identity = JSON.stringify([record.id, record.mediaSourceId ?? '']);
+    if (paths.has(record.path) || sources.has(identity)) { return false; }
+    paths.add(record.path); sources.add(identity);
     if (record.agentId !== undefined && (typeof record.agentId !== 'string' || !/^[0-9]+$/.test(record.agentId))) { return false; }
     if (record.failure !== undefined && typeof record.failure !== 'string') { return false; }
+    if (record.failureKind !== undefined && !validDownloadFailureKind(record.failureKind)) { return false; }
+    if (record.activity !== undefined && !validDownloadActivity(record.activity)) { return false; }
+    if (record.subtitleState !== undefined && !['pending', 'ready', 'failed'].includes(record.subtitleState)) { return false; }
+    if (record.subtitles !== undefined) {
+      if (!Array.isArray(record.subtitles)) { return false; }
+      const seen = new Set<number>();
+      if (!record.subtitles.every((subtitle: DownloadSubtitle) => {
+        if (!subtitle || !Number.isSafeInteger(subtitle.index) || subtitle.index < 0 || seen.has(subtitle.index) ||
+          typeof subtitle.title !== 'string' || typeof subtitle.language !== 'string' || !['pending', 'ready', 'failed'].includes(subtitle.state) ||
+          (subtitle.format !== undefined && !validSubtitleFormat(subtitle.format)) ||
+          subtitle.path !== `${directory}/${downloadStem(record)}.subtitle-${subtitle.index}.${subtitle.format ?? 'srt'}`) { return false; }
+        seen.add(subtitle.index); return true;
+      })) { return false; }
+    }
     if ([record.taskId, record.received, record.total].some((n: number | undefined) => n !== undefined && (!Number.isSafeInteger(n) || n < 0))) { return false; }
-    const prefix = `${directory}/${record.id}.`;
+    const prefix = `${directory}/${downloadStem(record)}.`;
     return record.path.startsWith(prefix) && /^[a-zA-Z0-9]+$/.test(record.path.slice(prefix.length));
   });
 }

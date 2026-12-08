@@ -1,0 +1,2560 @@
+{
+  "string": [
+    {
+      "name": "actor_filter_tag",
+      "value": "Lọc theo thẻ này"
+    },
+    {
+      "name": "actor_genre_evidence",
+      "value": "Dựa trên thể loại của %d trong số %d tác phẩm trong thư viện này. Mô tả phong cách tác phẩm."
+    },
+    {
+      "name": "actor_theme_evidence",
+      "value": "Chủ đề dựa trên từ khóa trong phần giới thiệu của %d trong số %d tác phẩm trong thư viện này. Không suy luận về vai diễn hay tính cách của diễn viên."
+    },
+    {
+      "name": "actor_clear_cache",
+      "value": "Xóa chỉ mục diễn viên cục bộ"
+    },
+    {
+      "name": "actor_remove_confirm",
+      "value": "Xóa “%s” khỏi chỉ mục diễn viên cục bộ của tài khoản này? Nội dung, lượt theo dõi và tệp đã tải vẫn được giữ lại. Đồng bộ toàn bộ thư viện có thể khôi phục chỉ mục."
+    },
+    {
+      "name": "actor_clear_confirm",
+      "value": "Xóa chỉ mục diễn viên cục bộ của tài khoản này? Nội dung, lượt theo dõi và tệp đã tải vẫn được giữ lại. Đồng bộ toàn bộ thư viện có thể khôi phục chỉ mục."
+    },
+    {
+      "name": "player_retry",
+      "value": "Thử phát lại"
+    },
+    {
+      "name": "player_failure_hint",
+      "value": "Không thể tiếp tục phát. Hãy thử lại phiên bản này hoặc chọn phiên bản khác trong tùy chọn phát."
+    },
+    {
+      "name": "player_skip_intro",
+      "value": "Bỏ qua phần mở đầu"
+    },
+    {
+      "name": "player_intro_skipper",
+      "value": "Gợi ý bỏ qua phần mở đầu"
+    },
+    {
+      "name": "player_intro_hint",
+      "value": "Cần có mốc thời gian Intro Skipper từ máy chủ. Khi đến đoạn được đánh dấu, ứng dụng sẽ hiện nút bỏ qua. Chạm vào nút để bỏ qua đoạn đó. Các mốc đã lưu vẫn dùng được khi ngoại tuyến."
+    },
+    {
+      "name": "player_intro_save_failed",
+      "value": "Không lưu được tùy chọn bỏ qua phần mở đầu. Vui lòng thử lại."
+    },
+    {
+      "name": "download_legacy_version",
+      "value": "Bản tải xuống cũ (không rõ phiên bản)"
+    },
+    {
+      "name": "offline_versions",
+      "value": "Phiên bản đã tải xuống"
+    },
+    {
+      "name": "module_desc",
+      "value": "CineIsle · Thư viện đa phương tiện riêng tư trên HarmonyOS"
+    },
+    {
+      "name": "login_intro",
+      "value": "Kết nối Jellyfin và thưởng thức một câu chuyện hay"
+    },
+    {
+      "name": "server_placeholder",
+      "value": "Địa chỉ máy chủ, ví dụ https://media.example.com/jellyfin"
+    },
+    {
+      "name": "username",
+      "value": "Tên người dùng"
+    },
+    {
+      "name": "password",
+      "value": "Mật khẩu"
+    },
+    {
+      "name": "https_hint",
+      "value": "Dùng HTTPS khi kết nối qua mạng công cộng. Thông tin đăng nhập được lưu trong bộ nhớ bảo mật của hệ thống."
+    },
+    {
+      "name": "connecting",
+      "value": "Đang kết nối…"
+    },
+    {
+      "name": "login",
+      "value": "Kết nối và đăng nhập"
+    },
+    {
+      "name": "offline_cache",
+      "value": "Đang hiển thị dữ liệu ngoại tuyến từ lần đồng bộ gần nhất"
+    },
+    {
+      "name": "offline_detail_missing",
+      "value": "Tài khoản này chưa lưu thông tin chi tiết ngoại tuyến cho mục này. Hãy kết nối và đồng bộ thư viện."
+    },
+    {
+      "name": "actors_sync_hint",
+      "value": "Đồng bộ thư viện để duyệt diễn viên theo tổng số lượt phát"
+    },
+    {
+      "name": "sync_library",
+      "value": "Đồng bộ thư viện"
+    },
+    {
+      "name": "actor_stats",
+      "value": "%d tựa phim · %d lượt phát"
+    },
+    {
+      "name": "download_complete",
+      "value": "Đã tải xuống · Có thể xem ngoại tuyến"
+    },
+    {
+      "name": "download_progress",
+      "value": "Đang tải xuống: %d%%"
+    },
+    {
+      "name": "download_interrupted",
+      "value": "Tải xuống chưa hoàn tất. Hãy xóa mục này rồi tải lại."
+    },
+    {
+      "name": "play",
+      "value": "Phát"
+    },
+    {
+      "name": "remove_download",
+      "value": "Xóa bản tải xuống"
+    },
+    {
+      "name": "remove_download_confirm",
+      "value": "Xóa tệp video trên thiết bị và hủy tác vụ tải xuống đang chạy?"
+    },
+    {
+      "name": "cancel",
+      "value": "Hủy"
+    },
+    {
+      "name": "remove",
+      "value": "Xóa"
+    },
+    {
+      "name": "no_downloads",
+      "value": "Chưa có bản tải xuống. Bạn có thể tải phim hoặc tập từ trang chi tiết."
+    },
+    {
+      "name": "favorites",
+      "value": "Yêu thích"
+    },
+    {
+      "name": "downloads",
+      "value": "Đã tải"
+    },
+    {
+      "name": "syncing",
+      "value": "Đang đồng bộ…"
+    },
+    {
+      "name": "last_sync",
+      "value": "Đồng bộ lần cuối: %s"
+    },
+    {
+      "name": "not_synced",
+      "value": "Thư viện chưa được đồng bộ"
+    },
+    {
+      "name": "change_account",
+      "value": "Đăng xuất khỏi tài khoản này"
+    },
+    {
+      "name": "logout_confirm",
+      "value": "Xóa thông tin đăng nhập của tài khoản này trên thiết bị? Các tài khoản đã lưu khác, dữ liệu bộ nhớ đệm và tệp tải xuống sẽ được giữ lại."
+    },
+    {
+      "name": "logout",
+      "value": "Đăng xuất"
+    },
+    {
+      "name": "version",
+      "value": "CineIsle · 0.2.0"
+    },
+    {
+      "name": "refresh",
+      "value": "Làm mới"
+    },
+    {
+      "name": "search_hint",
+      "value": "Tìm phim, phim bộ hoặc tập"
+    },
+    {
+      "name": "back",
+      "value": "Quay lại"
+    },
+    {
+      "name": "search_results",
+      "value": "Kết quả tìm kiếm"
+    },
+    {
+      "name": "continue_watching",
+      "value": "Xem tiếp"
+    },
+    {
+      "name": "recommend_hint",
+      "value": "Khám phá lại những gì bạn từng yêu thích"
+    },
+    {
+      "name": "latest",
+      "value": "Mới thêm"
+    },
+    {
+      "name": "no_items",
+      "value": "Chưa có nội dung"
+    },
+    {
+      "name": "load_more",
+      "value": "Tải thêm"
+    },
+    {
+      "name": "tab_recommend",
+      "value": "Gợi ý"
+    },
+    {
+      "name": "tab_home",
+      "value": "Chính"
+    },
+    {
+      "name": "tab_library",
+      "value": "Thư viện"
+    },
+    {
+      "name": "tab_actors",
+      "value": "Sao"
+    },
+    {
+      "name": "tab_more",
+      "value": "Thêm"
+    },
+    {
+      "name": "download_wifi",
+      "value": "Tải xuống qua Wi-Fi"
+    },
+    {
+      "name": "download_confirm",
+      "value": "Tải video gốc xuống? Tệp có thể chiếm nhiều dung lượng. Ứng dụng chỉ sử dụng mạng không tính phí theo lưu lượng."
+    },
+    {
+      "name": "download",
+      "value": "Tải xuống"
+    },
+    {
+      "name": "unfavorite",
+      "value": "Bỏ yêu thích"
+    },
+    {
+      "name": "favorite",
+      "value": "Thêm vào yêu thích"
+    },
+    {
+      "name": "mark_unplayed",
+      "value": "Đánh dấu chưa xem"
+    },
+    {
+      "name": "mark_played",
+      "value": "Đánh dấu đã xem"
+    },
+    {
+      "name": "cast",
+      "value": "Diễn viên và ê-kíp"
+    },
+    {
+      "name": "progress_not_saved",
+      "value": "Tiến độ phát chưa được lưu lên máy chủ. Hãy kiểm tra kết nối."
+    },
+    {
+      "name": "play_error",
+      "value": "Không phát được. Hãy kiểm tra kết nối và khả năng hỗ trợ bộ giải mã của thiết bị. Phiên bản này chỉ hỗ trợ phát trực tiếp."
+    },
+    {
+      "name": "offline_playback",
+      "value": "Đang phát bản tải xuống trên thiết bị"
+    },
+    {
+      "name": "direct_play_hint",
+      "value": "Phát trực tiếp · Bộ giải mã được hỗ trợ tùy theo thiết bị"
+    },
+    {
+      "name": "invalid_server",
+      "value": "Nhập địa chỉ máy chủ đầy đủ bắt đầu bằng http:// hoặc https://, không kèm mật khẩu, tham số truy vấn hoặc phần sau dấu #"
+    },
+    {
+      "name": "invalid_account",
+      "value": "Máy chủ trả về mã tài khoản không hợp lệ"
+    },
+    {
+      "name": "invalid_item",
+      "value": "Mã nội dung không hợp lệ"
+    },
+    {
+      "name": "session_read_failed",
+      "value": "Không đọc được thông tin đăng nhập bảo mật. Hãy mở khóa thiết bị rồi thử lại."
+    },
+    {
+      "name": "session_clear_failed",
+      "value": "Không xóa được thông tin đăng nhập bảo mật"
+    },
+    {
+      "name": "login_expired",
+      "value": "Phiên đăng nhập đã hết hạn hoặc tên người dùng hay mật khẩu không đúng. Hãy đăng nhập lại."
+    },
+    {
+      "name": "permission_denied",
+      "value": "Tài khoản này không có quyền thực hiện thao tác này"
+    },
+    {
+      "name": "http_failed",
+      "value": "Yêu cầu tới máy chủ thất bại (HTTP %d)"
+    },
+    {
+      "name": "html_response",
+      "value": "Địa chỉ máy chủ trả về một trang web. Hãy kiểm tra địa chỉ Jellyfin và đường dẫn của proxy ngược."
+    },
+    {
+      "name": "login_response_invalid",
+      "value": "Máy chủ trả về phản hồi đăng nhập không đầy đủ"
+    },
+    {
+      "name": "tasks_active",
+      "value": "Hãy chờ đồng bộ hoặc tải xuống hoàn tất, hoặc hủy các lượt tải xuống trước"
+    },
+    {
+      "name": "login_required",
+      "value": "Hãy đăng nhập vào máy chủ trước"
+    },
+    {
+      "name": "sync_active",
+      "value": "Thư viện đang được đồng bộ"
+    },
+    {
+      "name": "sync_progress",
+      "value": "Đã đồng bộ %d / %d mục"
+    },
+    {
+      "name": "sync_complete",
+      "value": "Đã đồng bộ: %d mục, %d diễn viên"
+    },
+    {
+      "name": "no_media_source",
+      "value": "Máy chủ không cung cấp nguồn nội dung có thể phát"
+    },
+    {
+      "name": "download_exists",
+      "value": "Mục này đã có lượt tải xuống. Hãy xóa bản ghi cũ trước khi thử lại."
+    },
+    {
+      "name": "no_download_source",
+      "value": "Không có nguồn nội dung để tải xuống"
+    },
+    {
+      "name": "cancel_download_failed",
+      "value": "Không hủy được lượt tải xuống. Vui lòng thử lại sau."
+    },
+    {
+      "name": "cached_media",
+      "value": "Nội dung ngoại tuyến (đồng bộ lại để khôi phục các thư mục thư viện)"
+    },
+    {
+      "name": "cache_library_unavailable",
+      "value": "Bộ nhớ đệm cũ này không lưu thông tin phân loại theo thư viện. Hãy quay lại danh sách nội dung ngoại tuyến và đồng bộ khi có kết nối."
+    },
+    {
+      "name": "cache_recovered",
+      "value": "Bộ nhớ đệm trên thiết bị đã được tạo lại. Các bản ghi bị lỗi và video hiện có vẫn được giữ lại. Hãy đồng bộ lại thư viện."
+    },
+    {
+      "name": "cache_recovery_failed",
+      "value": "Không lưu giữ được bộ nhớ đệm bị lỗi. Hãy kiểm tra dung lượng trống và quyền truy cập tệp rồi thử lại."
+    },
+    {
+      "name": "sync_incomplete",
+      "value": "Thư viện đã thay đổi trong lúc đồng bộ hoặc chưa tải đủ các trang. Bộ nhớ đệm trước đó vẫn được giữ lại. Hãy đồng bộ lại."
+    },
+    {
+      "name": "sync_library_progress",
+      "value": "%s: đã đồng bộ %d / %d mục"
+    },
+    {
+      "name": "pause",
+      "value": "Tạm dừng"
+    },
+    {
+      "name": "playback_options",
+      "value": "Tùy chọn phát"
+    },
+    {
+      "name": "next_episode",
+      "value": "Tập tiếp theo"
+    },
+    {
+      "name": "media_source",
+      "value": "Nguồn nội dung"
+    },
+    {
+      "name": "audio_track",
+      "value": "Rãnh âm thanh"
+    },
+    {
+      "name": "audio_off",
+      "value": "Tắt âm thanh"
+    },
+    {
+      "name": "subtitle_track",
+      "value": "Phụ đề"
+    },
+    {
+      "name": "subtitles_off",
+      "value": "Tắt phụ đề"
+    },
+    {
+      "name": "no_audio_tracks",
+      "value": "Thiết bị không tìm thấy rãnh âm thanh nào có thể chọn"
+    },
+    {
+      "name": "auto_next",
+      "value": "Tự động phát tập tiếp theo"
+    },
+    {
+      "name": "playback_loading",
+      "value": "Đang tải tùy chọn phát…"
+    },
+    {
+      "name": "audio_track_number",
+      "value": "Rãnh âm thanh %d"
+    },
+    {
+      "name": "subtitle_track_number",
+      "value": "Rãnh phụ đề %d"
+    },
+    {
+      "name": "server_subtitle",
+      "value": "Phụ đề văn bản từ máy chủ · %s"
+    },
+    {
+      "name": "subtitle_format_hint",
+      "value": "Phụ đề ASS/SSA giữ nguyên kiểu chữ và hiệu ứng động. SRT hỗ trợ chữ đậm, nghiêng, gạch chân, gạch ngang, chỉ số trên và dưới, màu chữ và nền trong kiểu span, họ phông chữ, kích thước tương đối và căn chỉnh theo chín vị trí. Khi tải xuống, có thể lưu các rãnh văn bản nhúng và bên ngoài vào bộ nhớ đệm, rồi cập nhật chúng khi có kết nối. MPV có thể hiển thị phụ đề hình ảnh nhúng được hỗ trợ và dùng phông chữ đính kèm video. Khả năng phát bằng trình phát hệ thống tùy thuộc vào thiết bị. Khi ngoại tuyến, có thể dùng phụ đề đã lưu và các rãnh mà thiết bị nhận diện. Thẻ p/div giữ ngắt đoạn, cite/dfn hiển thị chữ nghiêng và tt dùng phông chữ có độ rộng cố định."
+    },
+    {
+      "name": "track_switch_failed",
+      "value": "Không chuyển được rãnh âm thanh. Hãy kiểm tra các bộ giải mã âm thanh mà thiết bị hỗ trợ."
+    },
+    {
+      "name": "subtitle_failed",
+      "value": "Không tải hoặc chuyển được phụ đề. Hãy kiểm tra kết nối và định dạng rồi thử lại, hoặc tắt phụ đề."
+    },
+    {
+      "name": "source_switch_failed",
+      "value": "Không chuyển được nguồn nội dung. Hãy kiểm tra kết nối rồi thử lại."
+    },
+    {
+      "name": "next_episode_failed",
+      "value": "Không tải được tập tiếp theo. Hãy kiểm tra kết nối hoặc bản tải xuống, rồi chạm vào «Tập tiếp theo» để thử lại."
+    },
+    {
+      "name": "queue_finished",
+      "value": "Bạn đã xem đến cuối hàng đợi phát"
+    },
+    {
+      "name": "episode_order_unknown",
+      "value": "Thứ tự các tập chưa đầy đủ. Không thể tự động phát tiếp."
+    },
+    {
+      "name": "episode_queue_failed",
+      "value": "Danh sách tập chưa đầy đủ. Vui lòng thử lại."
+    },
+    {
+      "name": "next_not_downloaded",
+      "value": "Tệp phương tiện cục bộ không khả dụng. Kiểm tra nội dung tải xuống và thử lại."
+    },
+    {
+      "name": "speed_failed",
+      "value": "Thiết bị không áp dụng được tốc độ phát này"
+    },
+    {
+      "name": "player_release_failed",
+      "value": "Không giải phóng được tài nguyên của trình phát. Hãy thoát trình phát rồi thử lại."
+    },
+    {
+      "name": "pip_enter",
+      "value": "Hình trong hình"
+    },
+    {
+      "name": "pip_exit",
+      "value": "Thoát chế độ hình trong hình"
+    },
+    {
+      "name": "pip_unavailable",
+      "value": "Thiết bị này không hỗ trợ hình trong hình"
+    },
+    {
+      "name": "pip_failed",
+      "value": "Thao tác trong chế độ hình trong hình thất bại. Vui lòng thử lại."
+    },
+    {
+      "name": "background_playback",
+      "value": "Phát trong nền"
+    },
+    {
+      "name": "background_playback_hint",
+      "value": "Nghe trong nền và điều khiển từ màn hình khóa. Đóng cửa sổ hình trong hình khi ứng dụng ở nền hoặc thoát trình phát sẽ dừng phát."
+    },
+    {
+      "name": "background_unavailable",
+      "value": "Không có quyền phát trong nền. Trình phát sẽ tiếp tục phát ở chế độ tiền cảnh."
+    },
+    {
+      "name": "background_stop_failed",
+      "value": "Không kết thúc được tác vụ phát trong nền. Hãy thoát ứng dụng rồi thử lại."
+    },
+    {
+      "name": "session_unavailable",
+      "value": "Phiên đa phương tiện của hệ thống không khả dụng. Không thể điều khiển từ màn hình khóa, trong nền hoặc ở chế độ hình trong hình."
+    },
+    {
+      "name": "session_update_failed",
+      "value": "Không cập nhật được trạng thái phát của hệ thống. Vui lòng thử lại."
+    },
+    {
+      "name": "system_playback_cleanup_failed",
+      "value": "Không giải phóng được tài nguyên phát của hệ thống. Hãy thoát ứng dụng rồi thử lại."
+    },
+    {
+      "name": "pip_subtitle_failed",
+      "value": "Không cập nhật được phụ đề trong cửa sổ hình trong hình. Hãy thoát chế độ này rồi thử lại."
+    },
+    {
+      "name": "playback_language_preferences",
+      "value": "Ngôn ngữ âm thanh và phụ đề"
+    },
+    {
+      "name": "preferred_audio_language",
+      "value": "Ngôn ngữ âm thanh ưu tiên"
+    },
+    {
+      "name": "preferred_subtitle_language",
+      "value": "Ngôn ngữ phụ đề ưu tiên"
+    },
+    {
+      "name": "playback_language_placeholder",
+      "value": "Để trống để dùng mặc định. Ví dụ: zh, en, ja, zh-Hant"
+    },
+    {
+      "name": "preferred_subtitles_off",
+      "value": "Mặc định tắt phụ đề"
+    },
+    {
+      "name": "save_playback_preferences",
+      "value": "Lưu và áp dụng"
+    },
+    {
+      "name": "reset_playback_preferences",
+      "value": "Đặt lại tùy chọn ngôn ngữ"
+    },
+    {
+      "name": "playback_preferences_hint",
+      "value": "Các tùy chọn áp dụng cho toàn bộ ứng dụng và được giữ lại sau khi đăng xuất hoặc khởi động lại. Dùng mã ngôn ngữ hai hoặc ba chữ cái, có thể kèm mã hệ chữ hoặc khu vực. Nếu không có rãnh phù hợp, ứng dụng giữ rãnh mặc định. Lựa chọn thủ công chỉ áp dụng cho lần phát hiện tại. Khi đổi nguồn hoặc tập, tùy chọn được áp dụng lại. Đặt lại tùy chọn không thay đổi rãnh đang chọn thủ công."
+    },
+    {
+      "name": "playback_preferences_saved",
+      "value": "Đã lưu tùy chọn ngôn ngữ và áp dụng cho lần phát hiện tại nếu có thể"
+    },
+    {
+      "name": "playback_language_invalid",
+      "value": "Nhập mã ngôn ngữ hợp lệ như zh, eng hoặc zh-Hant. Để trống để dùng mặc định."
+    },
+    {
+      "name": "playback_preferences_invalid",
+      "value": "Tùy chọn ngôn ngữ đã lưu không hợp lệ. Ứng dụng đang dùng giá trị mặc định. Hãy lưu lại cài đặt."
+    },
+    {
+      "name": "playback_preferences_load_failed",
+      "value": "Không đọc được tùy chọn ngôn ngữ. Ứng dụng đang dùng giá trị mặc định và sẽ thử đọc lại khi lưu."
+    },
+    {
+      "name": "playback_preferences_save_failed",
+      "value": "Không lưu được tùy chọn ngôn ngữ. Cài đặt trước đó vẫn có hiệu lực. Vui lòng thử lại."
+    },
+    {
+      "name": "playback_preferences_restore_failed",
+      "value": "Không lưu hoặc khôi phục được tùy chọn ngôn ngữ. Chưa xác nhận được kết quả ghi. Hãy lưu lại cài đặt."
+    },
+    {
+      "name": "api_response_invalid",
+      "value": "Jellyfin trả về dữ liệu thiếu hoặc không hợp lệ"
+    },
+    {
+      "name": "api_parameter_invalid",
+      "value": "Tham số yêu cầu không hợp lệ. Vui lòng thử lại."
+    },
+    {
+      "name": "api_numeric_range",
+      "value": "Dữ liệu nội dung vượt quá phạm vi số nguyên mà ứng dụng hỗ trợ"
+    },
+    {
+      "name": "api_session_invalid",
+      "value": "Phiên đăng nhập không hợp lệ. Hãy đăng nhập lại."
+    },
+    {
+      "name": "next_up",
+      "value": "Sắp phát"
+    },
+    {
+      "name": "latest_library",
+      "value": "Mới thêm · %s"
+    },
+    {
+      "name": "view_all",
+      "value": "Xem tất cả"
+    },
+    {
+      "name": "media_movie",
+      "value": "Phim"
+    },
+    {
+      "name": "media_series",
+      "value": "Phim bộ"
+    },
+    {
+      "name": "media_episode",
+      "value": "Tập"
+    },
+    {
+      "name": "media_season",
+      "value": "Mùa"
+    },
+    {
+      "name": "media_video",
+      "value": "Video"
+    },
+    {
+      "name": "episode_label",
+      "value": "Mùa %d · Tập %d · %s"
+    },
+    {
+      "name": "episode_range_label",
+      "value": "Mùa %d · Tập %d-%d · %s"
+    },
+    {
+      "name": "poster_unavailable",
+      "value": "Không có áp phích"
+    },
+    {
+      "name": "watched_indicator",
+      "value": "Đã xem"
+    },
+    {
+      "name": "unplayed_episode_count",
+      "value": "Tập chưa xem: %d"
+    },
+    {
+      "name": "present_year",
+      "value": "Hiện tại"
+    },
+    {
+      "name": "channel_count",
+      "value": "%d kênh"
+    },
+    {
+      "name": "subtitle_chip",
+      "value": "CC"
+    },
+    {
+      "name": "detail_size",
+      "value": "Kích thước tệp"
+    },
+    {
+      "name": "detail_video",
+      "value": "Video"
+    },
+    {
+      "name": "detail_audio",
+      "value": "Âm thanh"
+    },
+    {
+      "name": "detail_subtitles",
+      "value": "Phụ đề"
+    },
+    {
+      "name": "detail_genres",
+      "value": "Thể loại"
+    },
+    {
+      "name": "detail_directors",
+      "value": "Đạo diễn"
+    },
+    {
+      "name": "detail_writers",
+      "value": "Biên kịch"
+    },
+    {
+      "name": "bit_depth",
+      "value": "%d bit"
+    },
+    {
+      "name": "runtime_minutes",
+      "value": "%d phút"
+    },
+    {
+      "name": "community_score",
+      "value": "Điểm: %s"
+    },
+    {
+      "name": "play_not_allowed",
+      "value": "Tài khoản này không thể phát mục này"
+    },
+    {
+      "name": "download_not_allowed",
+      "value": "Tài khoản này không thể tải mục này xuống"
+    },
+    {
+      "name": "delete_not_allowed",
+      "value": "Tài khoản này không thể xóa mục này"
+    },
+    {
+      "name": "media_deleted_cache_failed",
+      "value": "Mục đã bị xóa trên máy chủ nhưng không lưu được bộ nhớ đệm trên thiết bị. Hãy quay lại và đồng bộ lần nữa. Video đã tải xuống vẫn được giữ lại."
+    },
+    {
+      "name": "no_playable_episode",
+      "value": "Không có tập nào có thể phát"
+    },
+    {
+      "name": "continue_play",
+      "value": "Phát tiếp"
+    },
+    {
+      "name": "start_over",
+      "value": "Phát từ đầu"
+    },
+    {
+      "name": "play_next_episode",
+      "value": "Phát tập tiếp theo"
+    },
+    {
+      "name": "media_versions",
+      "value": "Phiên bản để phát và tải xuống"
+    },
+    {
+      "name": "source_number",
+      "value": "Phiên bản %d"
+    },
+    {
+      "name": "server_delete",
+      "value": "Xóa khỏi máy chủ"
+    },
+    {
+      "name": "server_delete_confirm",
+      "value": "Xóa vĩnh viễn phim này và các tệp của phim khỏi Jellyfin? Thao tác ảnh hưởng đến tất cả người dùng. Các tệp đã tải xuống thiết bị sẽ được giữ lại."
+    },
+    {
+      "name": "trailer",
+      "value": "Đoạn giới thiệu"
+    },
+    {
+      "name": "trailer_failed",
+      "value": "Không mở được đoạn giới thiệu. Hãy kiểm tra liên kết hoặc cài ứng dụng có thể mở liên kết đó."
+    },
+    {
+      "name": "seasons",
+      "value": "Các mùa"
+    },
+    {
+      "name": "episodes",
+      "value": "Các tập"
+    },
+    {
+      "name": "actor_search",
+      "value": "Tìm theo tên diễn viên"
+    },
+    {
+      "name": "actor_order_play",
+      "value": "Lượt phát"
+    },
+    {
+      "name": "actor_order_watched",
+      "value": "Tựa đã xem"
+    },
+    {
+      "name": "actor_order_unplayed",
+      "value": "Tựa chưa xem"
+    },
+    {
+      "name": "actor_order_works",
+      "value": "Số tựa"
+    },
+    {
+      "name": "actor_order_recent",
+      "value": "Mới xem"
+    },
+    {
+      "name": "actor_order_name",
+      "value": "Tên"
+    },
+    {
+      "name": "actor_order_recommended",
+      "value": "Diễn viên được đề xuất"
+    },
+    {
+      "name": "followed_only",
+      "value": "Chỉ người đang theo dõi"
+    },
+    {
+      "name": "show_actor_tags",
+      "value": "Hiện thẻ phong cách"
+    },
+    {
+      "name": "clear_filters",
+      "value": "Xóa bộ lọc"
+    },
+    {
+      "name": "actor_counts",
+      "value": "%d tựa · %d đã xem · %d chưa xem"
+    },
+    {
+      "name": "actor_new_count",
+      "value": "Đang theo dõi · %d tựa mới"
+    },
+    {
+      "name": "no_filter_matches",
+      "value": "Không có diễn viên nào khớp với bộ lọc"
+    },
+    {
+      "name": "home_section_failed",
+      "value": "Không tải được mục này"
+    },
+    {
+      "name": "retry",
+      "value": "Thử lại"
+    },
+    {
+      "name": "settings",
+      "value": "Cài đặt"
+    },
+    {
+      "name": "cancel_sync",
+      "value": "Hủy đồng bộ"
+    },
+    {
+      "name": "sync_cancelled",
+      "value": "Đã hủy đồng bộ. Thư viện trước đó và các bản tải xuống vẫn được giữ lại."
+    },
+    {
+      "name": "pending_changes",
+      "value": "Thay đổi đang chờ: %d"
+    },
+    {
+      "name": "flush_changes",
+      "value": "Gửi thay đổi ngoại tuyến"
+    },
+    {
+      "name": "network_failed",
+      "value": "Không kết nối được mạng. Vui lòng thử lại sau."
+    },
+    {
+      "name": "discover",
+      "value": "Khám phá tựa mới"
+    },
+    {
+      "name": "rewatch",
+      "value": "Đáng xem lại"
+    },
+    {
+      "name": "discovery_hint",
+      "value": "Gợi ý dựa trên diễn viên đang theo dõi và thể loại yêu thích. Nhấn giữ để xem lý do."
+    },
+    {
+      "name": "discovery_reason",
+      "value": "Lý do đề xuất"
+    },
+    {
+      "name": "discovery_recent",
+      "value": "Tựa chưa xem mới thêm"
+    },
+    {
+      "name": "ok",
+      "value": "Đồng ý"
+    },
+    {
+      "name": "all",
+      "value": "Tất cả"
+    },
+    {
+      "name": "all_genres",
+      "value": "Tất cả thể loại"
+    },
+    {
+      "name": "favorite_search",
+      "value": "Tìm theo tên, tên gốc hoặc tên phim bộ"
+    },
+    {
+      "name": "unwatched_only",
+      "value": "Chỉ mục chưa xem"
+    },
+    {
+      "name": "name_ascending",
+      "value": "Tên tăng dần"
+    },
+    {
+      "name": "name_descending",
+      "value": "Tên giảm dần"
+    },
+    {
+      "name": "continue_first",
+      "value": "Ưu tiên mục đang xem"
+    },
+    {
+      "name": "favorites_loaded",
+      "value": "Đã tải: %d / %d kết quả phù hợp"
+    },
+    {
+      "name": "favorites_count",
+      "value": "%d kết quả phù hợp / tổng số %d"
+    },
+    {
+      "name": "select_items",
+      "value": "Chọn mục"
+    },
+    {
+      "name": "select_all",
+      "value": "Chọn tất cả"
+    },
+    {
+      "name": "batch_unfavorite",
+      "value": "Bỏ yêu thích các mục đã chọn"
+    },
+    {
+      "name": "batch_unfavorite_confirm",
+      "value": "Bỏ yêu thích %d mục này?"
+    },
+    {
+      "name": "confirm",
+      "value": "Xác nhận"
+    },
+    {
+      "name": "batch_result",
+      "value": "Đã xử lý trên thiết bị: %d, thất bại: %d"
+    },
+    {
+      "name": "undo",
+      "value": "Hoàn tác"
+    },
+    {
+      "name": "no_matches",
+      "value": "Không có mục yêu thích nào khớp với bộ lọc"
+    },
+    {
+      "name": "no_favorites",
+      "value": "Chưa có mục yêu thích"
+    },
+    {
+      "name": "download_active",
+      "value": "Đang xử lý"
+    },
+    {
+      "name": "download_completed",
+      "value": "Hoàn tất"
+    },
+    {
+      "name": "download_failed",
+      "value": "Cần kiểm tra"
+    },
+    {
+      "name": "stop_download",
+      "value": "Dừng tải xuống"
+    },
+    {
+      "name": "download_failure_reason",
+      "value": "Tác vụ tải xuống của hệ thống thất bại (%d). Bạn có thể thử lại."
+    },
+    {
+      "name": "download_preferences",
+      "value": "Tùy chọn tải xuống"
+    },
+    {
+      "name": "remember_source",
+      "value": "Dùng lại phiên bản tải xuống gần nhất"
+    },
+    {
+      "name": "source_default",
+      "value": "Chưa có lựa chọn tải xuống trước đó"
+    },
+    {
+      "name": "clear_source_preference",
+      "value": "Xóa lựa chọn phiên bản gần nhất"
+    },
+    {
+      "name": "download_location_hint",
+      "value": "Tệp được lưu trong thư mục riêng của ứng dụng dành cho tài khoản này. Gỡ ứng dụng sẽ xóa các tệp đó."
+    },
+    {
+      "name": "follow",
+      "value": "Theo dõi"
+    },
+    {
+      "name": "unfollow",
+      "value": "Bỏ theo dõi"
+    },
+    {
+      "name": "biography_loading",
+      "value": "Đang tải tiểu sử. Bạn có thể duyệt các tựa ngay bây giờ."
+    },
+    {
+      "name": "all_tags",
+      "value": "Tất cả phong cách"
+    },
+    {
+      "name": "tag_evidence",
+      "value": "Thẻ này dựa trên %d tựa"
+    },
+    {
+      "name": "actor_tag_boundary",
+      "value": "Các thẻ tóm tắt thể loại và chủ đề trong thư viện. Vai diễn lấy từ siêu dữ liệu trên máy chủ."
+    },
+    {
+      "name": "credit_role",
+      "value": "Vai: %s"
+    },
+    {
+      "name": "theme_investigation",
+      "value": "Điều tra"
+    },
+    {
+      "name": "theme_revenge",
+      "value": "Trả thù"
+    },
+    {
+      "name": "theme_time_travel",
+      "value": "Du hành thời gian"
+    },
+    {
+      "name": "theme_growth",
+      "value": "Trưởng thành"
+    },
+    {
+      "name": "change_queued",
+      "value": "Các thay đổi đã được lưu trên thiết bị và đang chờ gửi. Bạn có thể gửi thủ công từ trình đơn chính."
+    },
+    {
+      "name": "batch_download",
+      "value": "Tải mùa này"
+    },
+    {
+      "name": "batch_download_confirm",
+      "value": "Tải %d tập đã chọn qua Wi-Fi? Các tác vụ đã có sẽ được bỏ qua."
+    },
+    {
+      "name": "app_lock",
+      "value": "Khóa ứng dụng"
+    },
+    {
+      "name": "lock_unlock",
+      "value": "Mở khóa CineIsle"
+    },
+    {
+      "name": "lock_pin",
+      "value": "Nhập mã PIN"
+    },
+    {
+      "name": "lock_pin_wrong",
+      "value": "Mã PIN không đúng hoặc đã thử quá nhiều lần. Vui lòng thử lại sau."
+    },
+    {
+      "name": "lock_pin_format",
+      "value": "Mã PIN phải có từ 6 đến 12 chữ số"
+    },
+    {
+      "name": "lock_storage_failed",
+      "value": "Bộ nhớ bảo mật không khả dụng. Ứng dụng vẫn bị khóa. Hãy khôi phục bộ nhớ bảo mật của hệ thống rồi khởi động lại ứng dụng."
+    },
+    {
+      "name": "lock_pin_mismatch",
+      "value": "Hai mã PIN không khớp"
+    },
+    {
+      "name": "lock_policy",
+      "value": "Đặt mã PIN từ 6 đến 12 chữ số. Ứng dụng sẽ khóa khi khởi động lại từ đầu hoặc khi chạy trong nền quá 15 phút. Khi bị khóa, trình phát sẽ tạm dừng và nội dung sẽ được ẩn."
+    },
+    {
+      "name": "lock_current_pin",
+      "value": "Mã PIN hiện tại"
+    },
+    {
+      "name": "lock_new_pin",
+      "value": "Mã PIN mới (6–12 chữ số)"
+    },
+    {
+      "name": "lock_confirm_pin",
+      "value": "Xác nhận mã PIN mới"
+    },
+    {
+      "name": "lock_save",
+      "value": "Lưu mã PIN"
+    },
+    {
+      "name": "lock_now",
+      "value": "Khóa ngay"
+    },
+    {
+      "name": "lock_disable",
+      "value": "Tắt khóa ứng dụng"
+    },
+    {
+      "name": "offline_mode",
+      "value": "Chế độ ngoại tuyến (chỉ dùng bộ nhớ đệm và bản tải xuống của tài khoản này)"
+    },
+    {
+      "name": "offline_mode_enabled",
+      "value": "Tắt chế độ ngoại tuyến trước khi đồng bộ"
+    },
+    {
+      "name": "download_create_failed",
+      "value": "Không tạo được tác vụ tải xuống của hệ thống. Bạn có thể thử lại."
+    },
+    {
+      "name": "controls_lock",
+      "value": "Khóa điều khiển"
+    },
+    {
+      "name": "controls_unlock",
+      "value": "Mở khóa điều khiển"
+    },
+    {
+      "name": "download_queued",
+      "value": "Đang chờ tải xuống (tối đa bốn tác vụ cùng lúc)"
+    },
+    {
+      "name": "accounts_servers",
+      "value": "Tài khoản và máy chủ"
+    },
+    {
+      "name": "saved_accounts",
+      "value": "Tài khoản đã lưu"
+    },
+    {
+      "name": "saved_servers",
+      "value": "Máy chủ đã lưu"
+    },
+    {
+      "name": "add_account_server",
+      "value": "Thêm tài khoản hoặc máy chủ"
+    },
+    {
+      "name": "no_saved_accounts",
+      "value": "Chưa có tài khoản đã lưu"
+    },
+    {
+      "name": "active_account",
+      "value": "Tài khoản hiện tại"
+    },
+    {
+      "name": "switch_account",
+      "value": "Chuyển"
+    },
+    {
+      "name": "remove_saved_account",
+      "value": "Xóa tài khoản"
+    },
+    {
+      "name": "remove_account_confirm",
+      "value": "Chỉ xóa thông tin đăng nhập đã lưu trên thiết bị? Bộ nhớ đệm, thay đổi ngoại tuyến và bản tải xuống của tài khoản này sẽ được giữ lại. Nội dung trên máy chủ sẽ không bị xóa."
+    },
+    {
+      "name": "remove_saved_server",
+      "value": "Xóa máy chủ"
+    },
+    {
+      "name": "remove_server_confirm",
+      "value": "Xóa máy chủ này và toàn bộ thông tin đăng nhập liên quan đã lưu trên thiết bị? Dữ liệu bộ nhớ đệm và bản tải xuống sẽ được giữ lại. Nội dung trên máy chủ sẽ không bị xóa."
+    },
+    {
+      "name": "save_server_only",
+      "value": "Chỉ lưu máy chủ"
+    },
+    {
+      "name": "server_display_name",
+      "value": "Tên hiển thị của máy chủ"
+    },
+    {
+      "name": "server_addresses",
+      "value": "Tên và địa chỉ máy chủ"
+    },
+    {
+      "name": "manage_addresses",
+      "value": "Quản lý địa chỉ"
+    },
+    {
+      "name": "addresses_hint",
+      "value": "Nhập mỗi dòng một địa chỉ đầy đủ, tối đa 8 địa chỉ. Giữ nguyên đường dẫn như /jellyfin. Khi kết nối thất bại, ứng dụng xác minh các địa chỉ thuộc cùng một máy chủ rồi lần lượt thử từng địa chỉ."
+    },
+    {
+      "name": "quick_connect_login",
+      "value": "Đăng nhập bằng Quick Connect"
+    },
+    {
+      "name": "quick_connect_instructions",
+      "value": "Trong ứng dụng Jellyfin đã đăng nhập, mở Cài đặt → Quick Connect rồi nhập mã này để cho phép đăng nhập. Ứng dụng kiểm tra mỗi 5 giây. Hãy yêu cầu mã mới sau 5 phút."
+    },
+    {
+      "name": "quick_connect_check",
+      "value": "Đã cho phép · Kiểm tra đăng nhập"
+    },
+    {
+      "name": "quick_connect_disabled",
+      "value": "Quick Connect chưa được bật trên máy chủ này. Hãy đăng nhập bằng tên người dùng và mật khẩu."
+    },
+    {
+      "name": "quick_connect_expired",
+      "value": "Mã Quick Connect đã hết hạn. Hãy yêu cầu mã mới."
+    },
+    {
+      "name": "quick_connect_cancelled",
+      "value": "Đã hủy Quick Connect"
+    },
+    {
+      "name": "account_switching",
+      "value": "Đang chuyển tài khoản. Vui lòng chờ."
+    },
+    {
+      "name": "account_not_found",
+      "value": "Tài khoản này đã bị xóa. Hãy đăng nhập lại."
+    },
+    {
+      "name": "server_identity_mismatch",
+      "value": "Địa chỉ này thuộc máy chủ khác. Ứng dụng chưa gửi mã truy cập của tài khoản."
+    },
+    {
+      "name": "server_address_conflict",
+      "value": "Địa chỉ này đã thuộc một máy chủ khác đã lưu"
+    },
+    {
+      "name": "server_unavailable",
+      "value": "Không kết nối được với bất kỳ địa chỉ đã lưu nào. Hãy kiểm tra kết nối hoặc quản lý địa chỉ máy chủ."
+    },
+    {
+      "name": "account_store_full",
+      "value": "Bộ nhớ lưu tài khoản đã đầy. Hãy xóa tài khoản không dùng trước."
+    },
+    {
+      "name": "session_save_failed",
+      "value": "Không lưu được thông tin đăng nhập. Tài khoản trước đó vẫn được giữ lại."
+    },
+    {
+      "name": "save",
+      "value": "Lưu"
+    },
+    {
+      "name": "login_cancelled",
+      "value": "Đã hủy đăng nhập. Hãy kết nối lại để thử lại."
+    },
+    {
+      "name": "account_unnamed",
+      "value": "Tài khoản chưa đặt tên"
+    },
+    {
+      "name": "reset_saved_accounts",
+      "value": "Đặt lại bộ nhớ lưu tài khoản"
+    },
+    {
+      "name": "reset_accounts_confirm",
+      "value": "Xóa toàn bộ máy chủ và thông tin đăng nhập đã lưu trên thiết bị này? Việc này có thể sửa lỗi bộ nhớ lưu tài khoản. Dữ liệu bộ nhớ đệm, thay đổi ngoại tuyến, bản tải xuống và mã PIN vẫn được giữ lại. Nội dung trên máy chủ sẽ không bị xóa."
+    },
+    {
+      "name": "menu_collection",
+      "value": "Thư viện của tôi"
+    },
+    {
+      "name": "menu_preferences",
+      "value": "Tài khoản và tùy chọn"
+    },
+    {
+      "name": "menu_data",
+      "value": "Dữ liệu và đồng bộ"
+    },
+    {
+      "name": "server_address_label",
+      "value": "Địa chỉ máy chủ"
+    },
+    {
+      "name": "credentials_group",
+      "value": "Thông tin đăng nhập trên thiết bị"
+    },
+    {
+      "name": "credentials_hint",
+      "value": "Chỉ quản lý thông tin đăng nhập đã lưu trên thiết bị. Dữ liệu bộ nhớ đệm và tệp đã tải xuống sẽ được giữ lại."
+    },
+    {
+      "name": "offline_group",
+      "value": "Duyệt và xem ngoại tuyến"
+    },
+    {
+      "name": "favorite_filters",
+      "value": "Bộ lọc mục yêu thích"
+    },
+    {
+      "name": "download_status",
+      "value": "Trạng thái tải xuống"
+    },
+    {
+      "name": "selected_count",
+      "value": "Đã chọn %d mục"
+    },
+    {
+      "name": "player_seek",
+      "value": "Vị trí phát"
+    },
+    {
+      "name": "player_locked_hint",
+      "value": "Điều khiển đang bị khóa. Chạm nút ở góc trên bên phải để mở khóa."
+    },
+    {
+      "name": "player_system_group",
+      "value": "Phát bằng hệ thống"
+    },
+    {
+      "name": "player_media_group",
+      "value": "Nội dung và phụ đề"
+    },
+    {
+      "name": "player_queue_group",
+      "value": "Tốc độ và hàng đợi phát"
+    },
+    {
+      "name": "player_no_selection",
+      "value": "Chưa chọn mục nào"
+    },
+    {
+      "name": "recommend_group",
+      "value": "Khám phá nội dung"
+    },
+    {
+      "name": "actor_filters",
+      "value": "Bộ lọc diễn viên"
+    },
+    {
+      "name": "actor_sort",
+      "value": "Sắp xếp theo"
+    },
+    {
+      "name": "actor_profile",
+      "value": "Hồ sơ và theo dõi"
+    },
+    {
+      "name": "actor_credits",
+      "value": "Tựa và thẻ"
+    },
+    {
+      "name": "actor_tags",
+      "value": "Thẻ nội dung"
+    },
+    {
+      "name": "media_detail",
+      "value": "Chi tiết"
+    },
+    {
+      "name": "detail_actions",
+      "value": "Phát và quản lý"
+    },
+    {
+      "name": "detail_story",
+      "value": "Nội dung và thông tin"
+    },
+    {
+      "name": "detail_technical",
+      "value": "Phiên bản và thông số"
+    },
+    {
+      "name": "login_credentials",
+      "value": "Kết nối thư viện"
+    },
+    {
+      "name": "login_connections",
+      "value": "Tùy chọn kết nối khác"
+    },
+    {
+      "name": "search_group",
+      "value": "Tìm trong thư viện"
+    },
+    {
+      "name": "search_action",
+      "value": "Tìm kiếm"
+    },
+    {
+      "name": "close_search",
+      "value": "Đóng tìm kiếm"
+    },
+    {
+      "name": "search_history",
+      "value": "Tìm kiếm gần đây"
+    },
+    {
+      "name": "quick_connect_start_hint",
+      "value": "Nhập địa chỉ máy chủ để yêu cầu mã ghép nối, sau đó xác nhận mã trong ứng dụng Jellyfin đã đăng nhập."
+    },
+    {
+      "name": "quick_connect_title",
+      "value": "Đăng nhập bằng mã ghép nối"
+    },
+    {
+      "name": "loading",
+      "value": "Đang tải…"
+    },
+    {
+      "name": "favorite_type",
+      "value": "Loại nội dung"
+    },
+    {
+      "name": "favorite_genre",
+      "value": "Thể loại"
+    },
+    {
+      "name": "favorite_order",
+      "value": "Sắp xếp"
+    },
+    {
+      "name": "no_saved_servers",
+      "value": "Chưa có máy chủ đã lưu"
+    },
+    {
+      "name": "no_seasons",
+      "value": "Chưa có mùa nào"
+    },
+    {
+      "name": "no_episodes",
+      "value": "Chưa có tập nào"
+    },
+    {
+      "name": "library_sort",
+      "value": "Sắp xếp theo"
+    },
+    {
+      "name": "library_order",
+      "value": "Thứ tự sắp xếp"
+    },
+    {
+      "name": "sort_name",
+      "value": "Tên"
+    },
+    {
+      "name": "sort_rating",
+      "value": "Điểm cộng đồng"
+    },
+    {
+      "name": "sort_critic",
+      "value": "Điểm giới phê bình"
+    },
+    {
+      "name": "sort_added",
+      "value": "Ngày thêm"
+    },
+    {
+      "name": "sort_played",
+      "value": "Ngày phát"
+    },
+    {
+      "name": "sort_premiere",
+      "value": "Ngày phát hành"
+    },
+    {
+      "name": "sort_ascending",
+      "value": "Tăng dần"
+    },
+    {
+      "name": "sort_descending",
+      "value": "Giảm dần"
+    },
+    {
+      "name": "offline_subtitle",
+      "value": "Phụ đề ngoại tuyến · %s"
+    },
+    {
+      "name": "offline_subtitle_failed",
+      "value": "Không lưu được phụ đề văn bản vào bộ nhớ đệm. Hãy kết nối rồi thử lại."
+    },
+    {
+      "name": "offline_subtitles_pending",
+      "value": "Video đã tải xuống. Phụ đề văn bản vẫn đang được lưu vào bộ nhớ đệm."
+    },
+    {
+      "name": "offline_subtitles_incomplete",
+      "value": "Một phần hoặc toàn bộ phụ đề văn bản chưa có. Video vẫn phát được."
+    },
+    {
+      "name": "retry_subtitles",
+      "value": "Lưu phụ đề văn bản hoặc thử lại"
+    },
+    {
+      "name": "auto_next_server",
+      "value": "Tự động phát theo cài đặt tài khoản trên máy chủ"
+    },
+    {
+      "name": "auto_next_local",
+      "value": "Tùy chọn tự động phát của tài khoản này đã được lưu trên thiết bị"
+    },
+    {
+      "name": "auto_next_follow",
+      "value": "Dùng lại cài đặt máy chủ"
+    },
+    {
+      "name": "auto_next_load_failed",
+      "value": "Không đọc được tùy chọn tự động phát. Tính năng tạm thời bị tắt. Hãy thử dùng lại cài đặt máy chủ."
+    },
+    {
+      "name": "auto_next_save_failed",
+      "value": "Không lưu được tùy chọn tự động phát. Vui lòng thử lại."
+    },
+    {
+      "name": "media_collection",
+      "value": "Bộ sưu tập"
+    },
+    {
+      "name": "collection_empty",
+      "value": "Bộ sưu tập này chưa có tựa nào"
+    },
+    {
+      "name": "collection_online_required",
+      "value": "Các mục trong bộ sưu tập chưa được lưu để xem ngoại tuyến. Hãy kết nối để duyệt."
+    },
+    {
+      "name": "collection_cancelled",
+      "value": "Đã hủy tải bộ sưu tập"
+    },
+    {
+      "name": "download_mobile",
+      "value": "Cho phép tải qua mạng di động và mạng tính phí theo lưu lượng"
+    },
+    {
+      "name": "download_roaming",
+      "value": "Cho phép tải khi chuyển vùng"
+    },
+    {
+      "name": "download_network_hint",
+      "value": "Mặc định chỉ tải qua Wi-Fi. Tải qua mạng tính phí theo lưu lượng và khi chuyển vùng đều bị tắt. Áp dụng cho video mới, hàng đợi tải hàng loạt và việc lưu phụ đề vào bộ nhớ đệm. Thay đổi không ảnh hưởng đến các tác vụ hiện có."
+    },
+    {
+      "name": "download_network_restricted",
+      "value": "Mạng hiện tại không phù hợp với tùy chọn tải xuống. Hãy kết nối Wi-Fi hoặc đổi cài đặt."
+    },
+    {
+      "name": "download_space_check_failed",
+      "value": "Không kiểm tra được dung lượng trống trong thư mục tải xuống. Vui lòng thử lại sau."
+    },
+    {
+      "name": "download_space_insufficient",
+      "value": "Các lượt tải và tác vụ đang chạy cần khoảng %d MB. Hiện còn trống %d MB. Hãy giải phóng dung lượng trước."
+    },
+    {
+      "name": "download_size_unknown",
+      "value": "Chưa biết kích thước nội dung. Kiểm tra dung lượng không bảo đảm đủ chỗ để tải toàn bộ."
+    },
+    {
+      "name": "gesture_seek_preview",
+      "value": "Thả tay để chuyển đến %s"
+    },
+    {
+      "name": "gesture_speed_hold",
+      "value": "Tạm thời 2× · Thả tay để trở về tốc độ cũ"
+    },
+    {
+      "name": "gesture_hint",
+      "value": "Chạm hai lần để tua lùi hoặc tua tới, vuốt ngang để đổi vị trí phát, nhấn giữ để tăng tốc tạm thời hoặc chụm hai ngón tay để thu phóng. Vuốt dọc bên trái để chỉnh độ sáng hoặc bên phải để chỉnh âm lượng trình phát."
+    },
+    {
+      "name": "public_users_load",
+      "value": "Chọn người dùng công khai trên máy chủ"
+    },
+    {
+      "name": "public_users_empty",
+      "value": "Máy chủ này không có người dùng công khai. Bạn vẫn có thể nhập tên người dùng."
+    },
+    {
+      "name": "public_users_invalid",
+      "value": "Dữ liệu người dùng công khai không hợp lệ. Hãy thử lại hoặc nhập tên người dùng thủ công."
+    },
+    {
+      "name": "player_gesture_preferences",
+      "value": "Cử chỉ phát và hình trong hình"
+    },
+    {
+      "name": "player_gestures_enabled",
+      "value": "Bật cử chỉ điều khiển phát"
+    },
+    {
+      "name": "player_seek_gesture",
+      "value": "Vuốt ngang để đổi vị trí phát"
+    },
+    {
+      "name": "player_zoom_gesture",
+      "value": "Chụm hoặc tách hai ngón tay để thu phóng"
+    },
+    {
+      "name": "player_start_maximized",
+      "value": "Mặc định cắt hình để lấp đầy màn hình"
+    },
+    {
+      "name": "player_back_seconds",
+      "value": "Chạm hai lần để tua lùi: số giây (1–300)"
+    },
+    {
+      "name": "player_forward_seconds",
+      "value": "Chạm hai lần để tua tới: số giây (1–300)"
+    },
+    {
+      "name": "player_save_steps",
+      "value": "Lưu khoảng tua"
+    },
+    {
+      "name": "player_steps_invalid",
+      "value": "Nhập số giây nguyên từ 1 đến 300."
+    },
+    {
+      "name": "player_auto_pip",
+      "value": "Tự động bật hình trong hình khi chạy nền"
+    },
+    {
+      "name": "player_ui_preferences_hint",
+      "value": "Cài đặt được lưu cho tài khoản hiện tại và áp dụng khi mở trình phát lần sau. Tự động bật hình trong hình mặc định tắt và phụ thuộc vào khả năng hỗ trợ của hệ thống, trạng thái phát và khóa. Các nút trong cửa sổ hình trong hình và trên màn hình khóa vẫn dùng khoảng tua riêng."
+    },
+    {
+      "name": "auto_pip_failed",
+      "value": "Hiện chưa thể tự động bật hình trong hình. Bạn vẫn có thể thử bật thủ công."
+    },
+    {
+      "name": "sync_schedule_unavailable",
+      "value": "Không thể lên lịch chạy nền. Các thay đổi đang chờ vẫn được giữ lại. Hãy gửi thủ công từ mục Thêm."
+    },
+    {
+      "name": "sync_retry_waiting",
+      "value": "Gửi thất bại. Các thay đổi vẫn được giữ lại và sẽ được gửi lại tự động."
+    },
+    {
+      "name": "sync_retry_exhausted",
+      "value": "Đã tạm dừng thử gửi tự động. Hãy kiểm tra kết nối rồi gửi thủ công."
+    },
+    {
+      "name": "sync_auth_required",
+      "value": "Đã tạm dừng gửi tự động. Hãy kiểm tra quyền của tài khoản hoặc đăng nhập lại rồi gửi thủ công."
+    },
+    {
+      "name": "player_fullscreen",
+      "value": "Vào chế độ toàn màn hình ẩn thanh hệ thống"
+    },
+    {
+      "name": "player_exit_fullscreen",
+      "value": "Thoát toàn màn hình"
+    },
+    {
+      "name": "previous_episode",
+      "value": "Tập trước"
+    },
+    {
+      "name": "queue_first_episode",
+      "value": "Đây là tập đầu tiên."
+    },
+    {
+      "name": "previous_episode_failed",
+      "value": "Không phát được tập trước. Hãy kiểm tra kết nối hoặc bản tải xuống."
+    },
+    {
+      "name": "window_unavailable",
+      "value": "Không chỉnh được cửa sổ trình phát. Hãy thoát toàn màn hình rồi thử lại."
+    },
+    {
+      "name": "screen_on_failed",
+      "value": "Không giữ được màn hình luôn bật. Hãy kiểm tra cài đặt hệ thống."
+    },
+    {
+      "name": "brightness_failed",
+      "value": "Không chỉnh được độ sáng cửa sổ."
+    },
+    {
+      "name": "volume_failed",
+      "value": "Không chỉnh được âm lượng trình phát."
+    },
+    {
+      "name": "player_display_save_failed",
+      "value": "Không lưu được tùy chọn hiển thị. Các điều chỉnh vẫn áp dụng trong phiên này."
+    },
+    {
+      "name": "player_display_group",
+      "value": "Độ sáng và chế độ ban đêm"
+    },
+    {
+      "name": "player_window_brightness",
+      "value": "Độ sáng cửa sổ"
+    },
+    {
+      "name": "player_brightness_value",
+      "value": "Độ sáng cửa sổ: %d%"
+    },
+    {
+      "name": "player_relative_volume",
+      "value": "Âm lượng tương đối của trình phát"
+    },
+    {
+      "name": "player_volume_value",
+      "value": "Âm lượng trình phát: %d%"
+    },
+    {
+      "name": "player_relative_volume_hint",
+      "value": "Chỉ thay đổi âm lượng tương đối của trình phát này. Nếu hệ thống đang tắt tiếng hoặc âm lượng đa phương tiện thấp, hãy dùng các nút âm lượng của thiết bị."
+    },
+    {
+      "name": "player_night_mode",
+      "value": "Lớp phủ ban đêm"
+    },
+    {
+      "name": "player_dim_opacity",
+      "value": "Độ tối của lớp phủ ban đêm"
+    },
+    {
+      "name": "player_dim_value",
+      "value": "Độ tối lớp phủ: %d%"
+    },
+    {
+      "name": "player_vertical_gesture",
+      "value": "Vuốt dọc để chỉnh độ sáng và âm lượng trình phát"
+    },
+    {
+      "name": "player_remember_brightness",
+      "value": "Ghi nhớ độ sáng cửa sổ cho tài khoản này"
+    },
+    {
+      "name": "search_type",
+      "value": "Loại tìm kiếm"
+    },
+    {
+      "name": "search_type_all",
+      "value": "Tất cả loại"
+    },
+    {
+      "name": "search_results_for",
+      "value": "Tìm kiếm: %s"
+    },
+    {
+      "name": "search_loaded_count",
+      "value": "Đã tải %d / %d mục"
+    },
+    {
+      "name": "search_cached_count",
+      "value": "Tìm thấy %d mục trong bộ nhớ đệm của tài khoản này"
+    },
+    {
+      "name": "search_group_partial",
+      "value": "Các nhóm chỉ chứa kết quả đã tải. Hãy tải thêm hoặc chọn một loại để tìm mọi kết quả thuộc loại đó."
+    },
+    {
+      "name": "search_group_count",
+      "value": "%s · đã tải %d mục"
+    },
+    {
+      "name": "device_name_group",
+      "value": "Tên thiết bị trên máy chủ"
+    },
+    {
+      "name": "device_name_hint",
+      "value": "Đổi tên hiển thị của thiết bị này trên máy chủ hiện tại, tối đa 64 ký tự. Để trống để khôi phục tên mặc định. Cần quyền trên máy chủ."
+    },
+    {
+      "name": "device_name_current",
+      "value": "Tên được xác nhận gần nhất: %s"
+    },
+    {
+      "name": "device_name_unknown",
+      "value": "Chưa đọc tên từ máy chủ hoặc tên cần được xác nhận."
+    },
+    {
+      "name": "device_name_label",
+      "value": "Tên thiết bị tùy chỉnh"
+    },
+    {
+      "name": "device_name_default",
+      "value": "Tên thiết bị mặc định"
+    },
+    {
+      "name": "device_name_refresh",
+      "value": "Đọc tên từ máy chủ"
+    },
+    {
+      "name": "device_name_save",
+      "value": "Lưu tên thiết bị"
+    },
+    {
+      "name": "device_name_online_required",
+      "value": "Không thể đọc hoặc đổi tên thiết bị trên máy chủ trong chế độ ngoại tuyến."
+    },
+    {
+      "name": "device_name_invalid",
+      "value": "Dùng tối đa 64 ký tự, không xuống dòng hoặc dùng ký tự điều khiển."
+    },
+    {
+      "name": "device_name_cancelled",
+      "value": "Đã hủy thao tác. Hãy đọc lại tên thiết bị."
+    },
+    {
+      "name": "device_name_not_confirmed",
+      "value": "Máy chủ trả về tên khác với tên vừa nhập."
+    },
+    {
+      "name": "device_name_saved",
+      "value": "Máy chủ đã xác nhận lưu tên thiết bị."
+    },
+    {
+      "name": "device_name_save_failed",
+      "value": "Không lưu được hoặc chưa xác nhận được kết quả. Hãy đọc lại tên từ máy chủ trước khi chỉnh sửa."
+    },
+    {
+      "name": "server_discovery_hint",
+      "value": "Tìm máy chủ trong mạng nội bộ này trong khoảng 8 giây. Khi bạn chọn máy chủ, ứng dụng sẽ xác minh mà không dùng thông tin đăng nhập rồi điền địa chỉ. Sau đó bạn vẫn cần đăng nhập."
+    },
+    {
+      "name": "discovery_scanning",
+      "value": "Đang tìm máy chủ trong mạng nội bộ…"
+    },
+    {
+      "name": "discovery_verifying",
+      "value": "Đang xác minh danh tính máy chủ…"
+    },
+    {
+      "name": "discovery_start",
+      "value": "Tìm lại trong mạng nội bộ"
+    },
+    {
+      "name": "discovery_stop",
+      "value": "Dừng tìm kiếm hoặc xác minh"
+    },
+    {
+      "name": "discovery_empty",
+      "value": "Không tìm thấy máy chủ. Hãy kiểm tra các thiết bị có dùng cùng mạng hay không, hoặc nhập địa chỉ thủ công."
+    },
+    {
+      "name": "discovery_stopped",
+      "value": "Đã dừng. Hãy nhập địa chỉ thủ công hoặc tìm lại."
+    },
+    {
+      "name": "discovery_limit_reached",
+      "value": "Đã đạt giới hạn tìm kiếm. Hãy chọn máy chủ hoặc tìm lại."
+    },
+    {
+      "name": "discovery_failed",
+      "value": "Tìm kiếm trong mạng nội bộ thất bại. Hãy kiểm tra mạng rồi thử lại hoặc nhập địa chỉ thủ công."
+    },
+    {
+      "name": "discovery_cancelled",
+      "value": "Đã hủy tìm kiếm hoặc xác minh."
+    },
+    {
+      "name": "discovery_verify_timeout",
+      "value": "Đã hết thời gian xác minh. Hãy kiểm tra máy chủ có truy cập được không rồi thử lại."
+    },
+    {
+      "name": "discovery_verify_failed",
+      "value": "Không xác minh được máy chủ. Hãy thử lại hoặc nhập địa chỉ thủ công."
+    },
+    {
+      "name": "api_network_group",
+      "value": "Kết nối API và bộ nhớ đệm"
+    },
+    {
+      "name": "api_network_hint",
+      "value": "Cài đặt áp dụng cho toàn bộ ứng dụng. Nhập từ 1 đến 120 giây cho mỗi trường. Các giá trị đã lưu áp dụng cho yêu cầu API mới. Thời hạn HTTP tổng cộng gồm cả kết nối và đọc. Thời gian chờ đọc tuân theo quy tắc của HarmonyOS. Video, hình ảnh, lượt tải của hệ thống và tìm kiếm mạng nội bộ dùng chính sách truyền riêng."
+    },
+    {
+      "name": "network_request_seconds",
+      "value": "Thời hạn HTTP tổng cộng (giây)"
+    },
+    {
+      "name": "network_connect_seconds",
+      "value": "Thời gian chờ kết nối (giây)"
+    },
+    {
+      "name": "network_read_seconds",
+      "value": "Thời gian chờ đọc (giây)"
+    },
+    {
+      "name": "network_auto_cache",
+      "value": "Tự động dùng bộ nhớ đệm của tài khoản khi kết nối thất bại"
+    },
+    {
+      "name": "network_cache_hint",
+      "value": "Khi tắt, ứng dụng không tự chuyển sang bộ nhớ đệm nếu kết nối thất bại. Bạn vẫn có thể bật chế độ ngoại tuyến thủ công, dùng bản tải xuống và gửi các thay đổi đang chờ. Hãy lưu để áp dụng."
+    },
+    {
+      "name": "network_options_save",
+      "value": "Lưu cài đặt mạng"
+    },
+    {
+      "name": "network_options_reset",
+      "value": "Khôi phục cài đặt mạng mặc định"
+    },
+    {
+      "name": "network_options_invalid",
+      "value": "Cài đặt mạng không hợp lệ. Hãy nhập thời gian chờ là số nguyên từ 1 đến 120 giây."
+    },
+    {
+      "name": "network_options_load_failed",
+      "value": "Không đọc được cài đặt mạng. Ứng dụng đang dùng giá trị mặc định hoặc giá trị đã lưu gần nhất."
+    },
+    {
+      "name": "network_options_save_failed",
+      "value": "Không lưu được cài đặt mạng. Cài đặt trước đó và các giá trị vừa nhập vẫn được giữ lại."
+    },
+    {
+      "name": "network_options_restore_failed",
+      "value": "Không khôi phục được cài đặt mạng trước đó. Hãy mở lại trang này và kiểm tra các giá trị."
+    },
+    {
+      "name": "network_options_cancelled",
+      "value": "Đã hủy thao tác cài đặt mạng."
+    },
+    {
+      "name": "network_options_saved",
+      "value": "Đã lưu cài đặt mạng. Các yêu cầu mới sẽ dùng cài đặt này."
+    },
+    {
+      "name": "poster_cache_group",
+      "value": "Bộ nhớ đệm áp phích và ảnh đại diện"
+    },
+    {
+      "name": "poster_cache_hint",
+      "value": "Dung lượng mặc định là 20 MB dùng chung cho ứng dụng, tối đa 512 tệp ảnh được lưu riêng theo từng tài khoản. Chỉ ảnh đã xem mới được lưu. Khi ngoại tuyến, ảnh chưa lưu sẽ có hình thay thế. Tắt tùy chọn này sẽ dừng đọc và ghi trên ổ đĩa. Ảnh trực tuyến vẫn tải được và có thể xóa riêng các tệp hiện có. Hệ thống có thể thu hồi dung lượng bộ nhớ đệm."
+    },
+    {
+      "name": "poster_cache_enabled",
+      "value": "Dùng bộ nhớ đệm ảnh trên ổ đĩa"
+    },
+    {
+      "name": "poster_cache_capacity",
+      "value": "Giới hạn dung lượng (1–200 MB)"
+    },
+    {
+      "name": "poster_cache_usage",
+      "value": "Tệp ảnh: %s MB · %d tệp"
+    },
+    {
+      "name": "poster_cache_unknown",
+      "value": "Không xác định được dung lượng bộ nhớ đệm ảnh đang dùng"
+    },
+    {
+      "name": "poster_options_save",
+      "value": "Lưu cài đặt bộ nhớ đệm ảnh"
+    },
+    {
+      "name": "poster_cache_clear",
+      "value": "Xóa bộ nhớ đệm ảnh trên ổ đĩa"
+    },
+    {
+      "name": "poster_cache_clear_confirm",
+      "value": "Xóa áp phích và ảnh đại diện của mọi tài khoản trên thiết bị? Video, bộ nhớ đệm siêu dữ liệu và các thay đổi đang chờ vẫn được giữ lại. Ảnh hiện tại có thể còn trong bộ nhớ và không thể tải lại khi ngoại tuyến."
+    },
+    {
+      "name": "poster_options_invalid",
+      "value": "Nhập dung lượng là số nguyên từ 1 đến 200 MB."
+    },
+    {
+      "name": "poster_options_saved",
+      "value": "Đã lưu tùy chọn bộ nhớ đệm ảnh."
+    },
+    {
+      "name": "poster_options_load_failed",
+      "value": "Không đọc được tùy chọn bộ nhớ đệm ảnh. Ứng dụng đang dùng giá trị mặc định."
+    },
+    {
+      "name": "poster_options_save_failed",
+      "value": "Chưa xác nhận được việc lưu tùy chọn bộ nhớ đệm ảnh. Hãy giữ nguyên giá trị đã nhập rồi thử lại."
+    },
+    {
+      "name": "poster_options_restore_failed",
+      "value": "Không khôi phục được tùy chọn bộ nhớ đệm ảnh trước đó. Hãy khởi động lại ứng dụng và kiểm tra."
+    },
+    {
+      "name": "poster_cache_unavailable",
+      "value": "Không truy cập hoặc đo được dung lượng bộ nhớ đệm ảnh. Ứng dụng vẫn có thể thử tải ảnh trực tuyến."
+    },
+    {
+      "name": "poster_cache_trim_failed",
+      "value": "Đã lưu tùy chọn nhưng chưa thu gọn xong bộ nhớ đệm. Hãy thử xóa lại."
+    },
+    {
+      "name": "poster_cache_cleared",
+      "value": "Đã xóa bộ nhớ đệm ảnh trên ổ đĩa."
+    },
+    {
+      "name": "poster_cache_clear_failed",
+      "value": "Chưa xóa xong bộ nhớ đệm ảnh. Hãy kiểm tra dung lượng còn dùng rồi thử lại."
+    },
+    {
+      "name": "player_trickplay",
+      "value": "Ảnh xem trước khi tua"
+    },
+    {
+      "name": "player_trickplay_hint",
+      "value": "Cần ảnh xem trước Jellyscrub BIF từ máy chủ. Ảnh đã lưu vẫn dùng được khi ngoại tuyến. Bộ nhớ đệm giới hạn ở 32 MiB và 16 tệp có thể xóa các ảnh cũ."
+    },
+    {
+      "name": "player_trickplay_frame",
+      "value": "Xem trước tại vị trí đã chọn"
+    },
+    {
+      "name": "player_trickplay_save_failed",
+      "value": "Không lưu được tùy chọn ảnh xem trước khi tua"
+    },
+    {
+      "name": "ui_language_group",
+      "value": "Ngôn ngữ ứng dụng"
+    },
+    {
+      "name": "ui_language_hint",
+      "value": "Hỗ trợ tiếng Trung giản thể, tiếng Trung phồn thể, tiếng Anh, tiếng Pháp, tiếng Tây Ban Nha (Tây Ban Nha, Mỹ Latinh, Mexico), tiếng Đức, tiếng Ý, tiếng Bồ Đào Nha (Bồ Đào Nha và Brazil), tiếng Hàn, tiếng Nga, tiếng Ba Lan, tiếng Do Thái, tiếng Hà Lan, tiếng Thụy Điển, tiếng Séc, tiếng Ukraina, tiếng Bulgaria, tiếng Hungary, tiếng Slovakia, tiếng Việt, tiếng Slovenia và tiếng Romania. Tiếng Quảng Đông được hỗ trợ một phần. Nếu ngôn ngữ hệ thống không được hỗ trợ, ứng dụng sẽ dùng tiếng Anh. Cài đặt này chỉ đổi giao diện. Ngôn ngữ siêu dữ liệu, âm thanh và phụ đề được đặt riêng."
+    },
+    {
+      "name": "ui_language_system",
+      "value": "Theo hệ thống"
+    },
+    {
+      "name": "ui_language_save",
+      "value": "Áp dụng ngôn ngữ"
+    },
+    {
+      "name": "ui_language_saved",
+      "value": "Đã lưu và áp dụng ngôn ngữ ứng dụng"
+    },
+    {
+      "name": "ui_language_invalid",
+      "value": "Cài đặt ngôn ngữ ứng dụng không hợp lệ. Hãy chọn ngôn ngữ rồi lưu lại."
+    },
+    {
+      "name": "ui_language_load_failed",
+      "value": "Không đọc được cài đặt ngôn ngữ ứng dụng. Hãy mở lại Cài đặt rồi thử lại."
+    },
+    {
+      "name": "ui_language_save_failed",
+      "value": "Không lưu được ngôn ngữ ứng dụng. Đã khôi phục cài đặt trước đó. Vui lòng thử lại."
+    },
+    {
+      "name": "ui_language_restore_failed",
+      "value": "Không khôi phục được ngôn ngữ ứng dụng. Chưa xác nhận được cài đặt hiện tại. Hãy khởi động lại ứng dụng rồi lưu lại."
+    },
+    {
+      "name": "ui_language_cancelled",
+      "value": "Đã hủy đổi ngôn ngữ ứng dụng"
+    },
+    {
+      "name": "ui_language_apply_failed",
+      "value": "Không cập nhật được ngôn ngữ ứng dụng. Hãy mở lại Cài đặt rồi thử lại."
+    },
+    {
+      "name": "appearance_group",
+      "value": "Giao diện và chi tiết"
+    },
+    {
+      "name": "appearance_amoled",
+      "value": "Nền đen AMOLED"
+    },
+    {
+      "name": "appearance_amoled_hint",
+      "value": "Dùng nền đen cho trang, thẻ, ô nhập và thanh hệ thống. Tắt để khôi phục bảng màu tối của CineIsle. Cài đặt áp dụng ngay cho toàn bộ ứng dụng và được giữ lại sau khi khởi động lại."
+    },
+    {
+      "name": "appearance_extra_info",
+      "value": "Hiện thêm thông tin nội dung"
+    },
+    {
+      "name": "appearance_extra_hint",
+      "value": "Hiện kích thước tệp và đầy đủ thông số video, âm thanh và phụ đề trong trang chi tiết phim và tập. Khi tắt, nội dung giới thiệu, thẻ cơ bản và dàn diễn viên vẫn hiển thị."
+    },
+    {
+      "name": "appearance_saved",
+      "value": "Đã lưu và áp dụng cài đặt giao diện"
+    },
+    {
+      "name": "appearance_invalid",
+      "value": "Cài đặt giao diện đã lưu không hợp lệ. Hãy chọn lại."
+    },
+    {
+      "name": "appearance_load_failed",
+      "value": "Không đọc được cài đặt giao diện. Hãy mở lại Cài đặt rồi thử lại."
+    },
+    {
+      "name": "appearance_unavailable",
+      "value": "Không chỉnh được giao diện cửa sổ. Hãy mở lại Cài đặt rồi thử lại."
+    },
+    {
+      "name": "appearance_cancelled",
+      "value": "Đã hủy thay đổi giao diện"
+    },
+    {
+      "name": "appearance_save_failed",
+      "value": "Không lưu được cài đặt giao diện. Ứng dụng đã thử khôi phục cài đặt trước đó. Vui lòng thử lại."
+    },
+    {
+      "name": "appearance_restore_failed",
+      "value": "Chưa xác nhận được việc khôi phục giao diện. Hãy mở lại Cài đặt để kiểm tra rồi thử lại."
+    },
+    {
+      "name": "dynamic_colors",
+      "value": "Màu hình nền"
+    },
+    {
+      "name": "dynamic_colors_hint",
+      "value": "Tạo bảng màu tối của CineIsle từ màu hình nền hệ thống. Tính năng mặc định bật. Nếu không đọc được màu, ứng dụng dùng bảng màu gốc và thử lại khi trở về tiền cảnh. Các vùng nền AMOLED vẫn có màu đen."
+    },
+    {
+      "name": "dynamic_colors_loading",
+      "value": "Đang kiểm tra màu hình nền…"
+    },
+    {
+      "name": "dynamic_colors_active",
+      "value": "Đã áp dụng màu của hình nền hiện tại"
+    },
+    {
+      "name": "dynamic_colors_off",
+      "value": "Đang dùng bảng màu gốc của CineIsle"
+    },
+    {
+      "name": "dynamic_colors_fallback",
+      "value": "Không đọc được màu hình nền. Ứng dụng đang dùng bảng màu gốc của CineIsle và sẽ thử lại khi trở về tiền cảnh."
+    },
+    {
+      "name": "dynamic_colors_update_failed",
+      "value": "Không cập nhật được màu cửa sổ. Ứng dụng đã thử khôi phục bảng màu trước đó. Hãy mở lại Cài đặt để kiểm tra."
+    },
+    {
+      "name": "sync_cache_write_failed",
+      "value": "Không lưu được bộ nhớ đệm trên thiết bị. Các thay đổi vẫn được giữ lại. Hãy giải phóng dung lượng rồi thử lại."
+    },
+    {
+      "name": "caption_settings_title",
+      "value": "Kiểu phụ đề hệ thống"
+    },
+    {
+      "name": "caption_scope",
+      "value": "Các tùy chọn này thay đổi kiểu phụ đề của hệ thống và ảnh hưởng đến các ứng dụng khác có hỗ trợ. Quay lại sẽ bỏ các thay đổi chưa lưu."
+    },
+    {
+      "name": "caption_unavailable",
+      "value": "Thiết bị này không hỗ trợ kiểu phụ đề hệ thống. Trình phát dùng kiểu phụ đề mặc định."
+    },
+    {
+      "name": "caption_invalid",
+      "value": "Cài đặt phụ đề không hợp lệ. Hãy kiểm tra tỷ lệ cỡ chữ và định dạng màu."
+    },
+    {
+      "name": "caption_changed",
+      "value": "Cài đặt phụ đề hệ thống đã thay đổi. Hãy tải lại cài đặt trước khi áp dụng thay đổi."
+    },
+    {
+      "name": "caption_save_failed",
+      "value": "Không lưu được kiểu phụ đề hệ thống. Cài đặt trước đó đã được giữ lại hoặc khôi phục."
+    },
+    {
+      "name": "caption_save_unconfirmed",
+      "value": "Không xác nhận được kết quả lưu hoặc khôi phục. Hãy tải lại cài đặt hệ thống."
+    },
+    {
+      "name": "caption_saved",
+      "value": "Đã áp dụng kiểu phụ đề hệ thống."
+    },
+    {
+      "name": "caption_active",
+      "value": "Đang dùng kiểu phụ đề hệ thống"
+    },
+    {
+      "name": "caption_default",
+      "value": "Kiểu phụ đề hệ thống đang tắt. Trình phát dùng kiểu phụ đề mặc định."
+    },
+    {
+      "name": "caption_enabled",
+      "value": "Dùng kiểu phụ đề hệ thống"
+    },
+    {
+      "name": "caption_scale",
+      "value": "Tỷ lệ cỡ chữ (1–200%)"
+    },
+    {
+      "name": "caption_family",
+      "value": "Họ phông chữ"
+    },
+    {
+      "name": "caption_edge",
+      "value": "Viền chữ"
+    },
+    {
+      "name": "caption_foreground",
+      "value": "Màu chữ"
+    },
+    {
+      "name": "caption_background",
+      "value": "Màu nền chữ"
+    },
+    {
+      "name": "caption_window",
+      "value": "Màu cửa sổ phụ đề"
+    },
+    {
+      "name": "caption_color_hint",
+      "value": "Dùng #RRGGBB hoặc #AARRGGBB. AA là độ đục: 00 trong suốt, FF hoàn toàn đục."
+    },
+    {
+      "name": "caption_preview",
+      "value": "Xem trước kiểu phụ đề"
+    },
+    {
+      "name": "caption_preview_text",
+      "value": "Xem trước phụ đề CineIsle\nDòng phụ đề thứ hai"
+    },
+    {
+      "name": "caption_apply",
+      "value": "Áp dụng cho phụ đề hệ thống"
+    },
+    {
+      "name": "caption_reload",
+      "value": "Tải lại kiểu hệ thống"
+    },
+    {
+      "name": "caption_preset_light",
+      "value": "Chữ trắng trên nền tối"
+    },
+    {
+      "name": "caption_preset_yellow",
+      "value": "Chữ vàng trên nền tối"
+    },
+    {
+      "name": "caption_unsaved",
+      "value": "Bản xem trước này chưa được lưu. Hãy áp dụng để dùng kiểu này."
+    },
+    {
+      "name": "caption_family_default",
+      "value": "Mặc định hệ thống"
+    },
+    {
+      "name": "caption_family_mono_serif",
+      "value": "Có chân, độ rộng cố định"
+    },
+    {
+      "name": "caption_family_serif",
+      "value": "Có chân"
+    },
+    {
+      "name": "caption_family_mono_sans",
+      "value": "Không chân, độ rộng cố định"
+    },
+    {
+      "name": "caption_family_sans",
+      "value": "Không chân"
+    },
+    {
+      "name": "caption_family_casual",
+      "value": "Thân mật"
+    },
+    {
+      "name": "caption_family_cursive",
+      "value": "Chữ viết tay"
+    },
+    {
+      "name": "caption_family_small_caps",
+      "value": "Chữ hoa nhỏ"
+    },
+    {
+      "name": "caption_edge_none",
+      "value": "Không có"
+    },
+    {
+      "name": "caption_edge_raised",
+      "value": "Nổi"
+    },
+    {
+      "name": "caption_edge_depressed",
+      "value": "Chìm"
+    },
+    {
+      "name": "caption_edge_uniform",
+      "value": "Đường viền"
+    },
+    {
+      "name": "caption_edge_shadow",
+      "value": "Bóng đổ"
+    },
+    {
+      "name": "change_queued_blocked",
+      "value": "Các thay đổi đã được lưu trên thiết bị nhưng máy chủ chưa xác nhận. Đã tạm dừng gửi tự động. Hãy kiểm tra máy chủ hoặc tài khoản rồi thử gửi thủ công."
+    },
+    {
+      "name": "batch_queued",
+      "value": "%d mục đang chờ gửi"
+    },
+    {
+      "name": "engine_title",
+      "value": "Bộ máy phát"
+    },
+    {
+      "name": "engine_current",
+      "value": "Bộ máy hiện tại: %s"
+    },
+    {
+      "name": "engine_unknown",
+      "value": "Chưa xác nhận bộ máy đã lưu"
+    },
+    {
+      "name": "engine_hint",
+      "value": "Video mở sau sẽ dùng bộ máy này. Việc thay đổi không ảnh hưởng đến video hiện tại."
+    },
+    {
+      "name": "engine_native",
+      "value": "Trình phát hệ thống"
+    },
+    {
+      "name": "engine_mpv",
+      "value": "Trình phát MPV"
+    },
+    {
+      "name": "engine_mpv_requires_api",
+      "value": "MPV yêu cầu HarmonyOS API 15 trở lên."
+    },
+    {
+      "name": "engine_mpv_unavailable",
+      "value": "MPV không khả dụng. Hãy kiểm tra thiết bị có hỗ trợ hay chọn trình phát hệ thống trong Cài đặt."
+    },
+    {
+      "name": "engine_load_failed",
+      "value": "Không đọc được cài đặt bộ máy phát. Hãy thử lại hoặc chọn một bộ máy trong Cài đặt."
+    },
+    {
+      "name": "engine_invalid",
+      "value": "Cài đặt bộ máy phát không hợp lệ. Hãy chọn lại."
+    },
+    {
+      "name": "engine_save_failed",
+      "value": "Không lưu được bộ máy. Lựa chọn trước đó vẫn được giữ lại."
+    },
+    {
+      "name": "engine_restore_failed",
+      "value": "Không khôi phục được cài đặt bộ máy. Hãy lưu lại lựa chọn trước khi phát."
+    },
+    {
+      "name": "engine_cancelled",
+      "value": "Đã hủy cài đặt bộ máy phát"
+    },
+    {
+      "name": "engine_saved",
+      "value": "Đã lưu. Video mở sau sẽ dùng bộ máy này."
+    },
+    {
+      "name": "mpv_options_title",
+      "value": "Tùy chọn phát MPV"
+    },
+    {
+      "name": "mpv_hardware_label",
+      "value": "Chế độ giải mã"
+    },
+    {
+      "name": "mpv_video_label",
+      "value": "Đầu ra video"
+    },
+    {
+      "name": "mpv_hardware_software",
+      "value": "Giải mã bằng phần mềm"
+    },
+    {
+      "name": "mpv_hardware_ohcodec",
+      "value": "Giải mã phần cứng OpenHarmony"
+    },
+    {
+      "name": "mpv_hardware_copy",
+      "value": "Giải mã phần cứng OpenHarmony có sao chép ngược"
+    },
+    {
+      "name": "mpv_options_hint",
+      "value": "Tùy chọn được lưu cho ứng dụng và áp dụng cho video tiếp theo. Nếu không thể giải mã phần cứng, trình phát có thể chuyển sang giải mã phần mềm. Trình phát hiển thị các thành phần thực tế đang dùng. Tiêu điểm âm thanh OpenSL ES yêu cầu API 20 trở lên; hãy chọn OHAudio trên các phiên bản cũ hơn."
+    },
+    {
+      "name": "mpv_audio_label",
+      "value": "Đầu ra âm thanh"
+    },
+    {
+      "name": "mpv_audio_ohaudio",
+      "value": "OHAudio"
+    },
+    {
+      "name": "mpv_audio_opensles",
+      "value": "OpenSL ES"
+    },
+    {
+      "name": "mpv_audio_output_unsupported",
+      "value": "Đầu ra âm thanh MPV đã chọn không khả dụng trên phiên bản hệ thống này. Hãy chọn OHAudio trong cài đặt."
+    },
+    {
+      "name": "mpv_options_current",
+      "value": "Đã lưu: giải mã %s · video %s · %s"
+    },
+    {
+      "name": "mpv_options_unknown",
+      "value": "Chưa xác nhận tùy chọn MPV. Hãy chọn và lưu tùy chọn để sửa cấu hình không hợp lệ."
+    },
+    {
+      "name": "mpv_options_save",
+      "value": "Lưu tùy chọn MPV"
+    },
+    {
+      "name": "mpv_options_saved",
+      "value": "Đã lưu tùy chọn MPV cho video tiếp theo"
+    },
+    {
+      "name": "mpv_options_invalid",
+      "value": "Tùy chọn MPV không hợp lệ hoặc không được hỗ trợ. Hãy chọn và lưu lại."
+    },
+    {
+      "name": "mpv_options_load_failed",
+      "value": "Không đọc được tùy chọn MPV"
+    },
+    {
+      "name": "mpv_options_save_failed",
+      "value": "Chưa lưu được tùy chọn MPV. Vui lòng thử lại."
+    },
+    {
+      "name": "mpv_options_restore_failed",
+      "value": "Không khôi phục được tùy chọn MPV. Hãy chọn và lưu lại trước khi phát."
+    },
+    {
+      "name": "mpv_options_cancelled",
+      "value": "Đã hủy lưu tùy chọn MPV"
+    },
+    {
+      "name": "mpv_backend_actual",
+      "value": "Đang dùng: giải mã %s · video %s · âm thanh %s"
+    },
+    {
+      "name": "mpv_backend_unknown",
+      "value": "Chưa có thông tin"
+    },
+    {
+      "name": "about_title",
+      "value": "Giới thiệu CineIsle"
+    },
+    {
+      "name": "third_party_title",
+      "value": "Giấy phép và thông báo của bên thứ ba"
+    },
+    {
+      "name": "third_party_hint",
+      "value": "Văn bản gốc của giấy phép và thông báo bên thứ ba đi kèm ứng dụng, bao gồm thông báo về chạy và biên dịch. Có thể đọc ngoại tuyến."
+    },
+    {
+      "name": "third_party_count",
+      "value": "%d tệp thông báo"
+    },
+    {
+      "name": "third_party_unavailable",
+      "value": "Không thể đọc giấy phép hoặc thông báo. Vui lòng thử lại."
+    },
+    {
+      "name": "third_party_empty",
+      "value": "Không có tệp phù hợp"
+    },
+    {
+      "name": "third_party_page",
+      "value": "Trang %d / %d"
+    },
+    {
+      "name": "third_party_back",
+      "value": "Về danh sách tệp"
+    },
+    {
+      "name": "previous_page",
+      "value": "Trang trước"
+    },
+    {
+      "name": "next_page",
+      "value": "Trang sau"
+    },
+    {
+      "name": "current_server_address",
+      "value": "Địa chỉ máy chủ hiện tại"
+    },
+    {
+      "name": "server_address_cancelled",
+      "value": "Đã hủy thay đổi địa chỉ máy chủ"
+    },
+    {
+      "name": "download_tab_count",
+      "value": "%s (%d)"
+    },
+    {
+      "name": "playback_language_default",
+      "value": "Mặc định của nội dung"
+    },
+    {
+      "name": "playback_language_custom",
+      "value": "Thẻ ngôn ngữ tùy chỉnh"
+    },
+    {
+      "name": "playback_language_settings_saved",
+      "value": "Đã lưu tùy chọn ngôn ngữ cho lần phát tiếp theo"
+    },
+    {
+      "name": "download_target_version",
+      "value": "Phiên bản tải xuống: %s"
+    },
+    {
+      "name": "download_choose_version",
+      "value": "Chọn phiên bản để tải xuống"
+    },
+    {
+      "name": "download_defaults_hint",
+      "value": "Khi bật, tự động dùng lại phiên bản gần nhất. Nếu tắt, sẽ hỏi đối với nội dung có nhiều phiên bản. Lựa chọn gần nhất vẫn được lưu khi tắt tùy chọn này."
+    },
+    {
+      "name": "download_choice_save_failed",
+      "value": "Đã tạo tác vụ tải xuống nhưng không thể lưu lựa chọn phiên bản gần nhất."
+    },
+    {
+      "name": "download_failure_space",
+      "value": "Tải xuống thất bại: không đủ dung lượng lưu trữ. Hãy giải phóng dung lượng rồi thử lại."
+    },
+    {
+      "name": "download_failure_storage",
+      "value": "Tải xuống thất bại: không thể truy cập bộ nhớ hoặc tệp. Hãy kiểm tra bộ nhớ rồi thử lại."
+    },
+    {
+      "name": "download_failure_server",
+      "value": "Tải xuống thất bại: máy chủ không thể cung cấp video này. Hãy kiểm tra quyền truy cập rồi thử lại."
+    },
+    {
+      "name": "download_failure_unknown",
+      "value": "Tải xuống thất bại. Hãy kiểm tra mạng và bộ nhớ rồi thử lại."
+    },
+    {
+      "name": "download_waiting",
+      "value": "Đang chờ tải xuống"
+    },
+    {
+      "name": "download_paused",
+      "value": "Đã tạm dừng tải xuống"
+    },
+    {
+      "name": "player_system_volume",
+      "value": "Âm lượng đa phương tiện của hệ thống"
+    },
+    {
+      "name": "player_system_volume_hint",
+      "value": "Điều chỉnh âm lượng đa phương tiện của thiết bị. Thiết lập được giữ khi rời trình phát."
+    },
+    {
+      "name": "season_number",
+      "value": "Mùa %d"
+    },
+    {
+      "name": "download_status_refresh_failed",
+      "value": "Không thể làm mới trạng thái tải xuống. Trạng thái tác vụ được biết gần nhất vẫn được giữ lại."
+    }
+  ]
+}

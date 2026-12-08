@@ -1,0 +1,2560 @@
+{
+  "string": [
+    {
+      "name": "actor_filter_tag",
+      "value": "Szűrés ezzel a címkével"
+    },
+    {
+      "name": "actor_genre_evidence",
+      "value": "A könyvtár %d alkotásának műfajai alapján, összesen %d alkotásból. Az alkotások stílusát írja le."
+    },
+    {
+      "name": "actor_theme_evidence",
+      "value": "Kulcsszavakon alapuló téma a könyvtár %d alkotásának leírásában, összesen %d alkotásból. Nem következtet a színész szerepére vagy személyiségére."
+    },
+    {
+      "name": "actor_clear_cache",
+      "value": "Helyi színészindex törlése"
+    },
+    {
+      "name": "actor_remove_confirm",
+      "value": "Eltávolítja „%s” bejegyzését a fiók helyi színészindexéből? A média, a követések és a letöltések megmaradnak. A médiatár teljes szinkronizálása visszaállíthatja az indexet."
+    },
+    {
+      "name": "actor_clear_confirm",
+      "value": "Törli a fiók helyi színészindexét? A média, a követések és a letöltések megmaradnak. A médiatár teljes szinkronizálása visszaállíthatja az indexet."
+    },
+    {
+      "name": "player_retry",
+      "value": "Lejátszás újrapróbálása"
+    },
+    {
+      "name": "player_failure_hint",
+      "value": "A lejátszás nem folytatható. Próbálja újra ezt a verziót, vagy válasszon másikat a lejátszási beállításokban."
+    },
+    {
+      "name": "player_skip_intro",
+      "value": "Bevezető átugrása"
+    },
+    {
+      "name": "player_intro_skipper",
+      "value": "Bevezető átugrásának felajánlása"
+    },
+    {
+      "name": "player_intro_hint",
+      "value": "A kiszolgálón az Intro Skipper időjelölései szükségesek. A megjelölt szakaszban megjelenik egy gomb. Érintse meg az átugráshoz. A gyorsítótárazott időjelölések offline is működnek."
+    },
+    {
+      "name": "player_intro_save_failed",
+      "value": "Nem sikerült menteni a bevezető átugrásának beállítását. Próbálja újra."
+    },
+    {
+      "name": "download_legacy_version",
+      "value": "Korábbi letöltés (ismeretlen verzió)"
+    },
+    {
+      "name": "offline_versions",
+      "value": "Letöltött verziók"
+    },
+    {
+      "name": "module_desc",
+      "value": "CineIsle · Személyes HarmonyOS-médiatár"
+    },
+    {
+      "name": "login_intro",
+      "value": "Csatlakozzon a Jellyfinhez, és merüljön el egy jó történetben"
+    },
+    {
+      "name": "server_placeholder",
+      "value": "A kiszolgáló címe, pl. https://media.example.com/jellyfin"
+    },
+    {
+      "name": "username",
+      "value": "Felhasználónév"
+    },
+    {
+      "name": "password",
+      "value": "Jelszó"
+    },
+    {
+      "name": "https_hint",
+      "value": "Nyilvános kapcsolathoz használjon HTTPS-t. A bejelentkezési adatokat a rendszer biztonságos tárhelye őrzi."
+    },
+    {
+      "name": "connecting",
+      "value": "Csatlakozás…"
+    },
+    {
+      "name": "login",
+      "value": "Csatlakozás és bejelentkezés"
+    },
+    {
+      "name": "offline_cache",
+      "value": "Az utoljára szinkronizált offline adatok láthatók"
+    },
+    {
+      "name": "offline_detail_missing",
+      "value": "Ebben a fiókban nincsenek offline adatok ehhez a műhöz. Csatlakozzon, és szinkronizálja a médiatárat."
+    },
+    {
+      "name": "actors_sync_hint",
+      "value": "Szinkronizálja a médiatárat, hogy a színészeket a lejátszások száma alapján böngészhesse"
+    },
+    {
+      "name": "sync_library",
+      "value": "Médiatár szinkronizálása"
+    },
+    {
+      "name": "actor_stats",
+      "value": "%d mű · %d lejátszás"
+    },
+    {
+      "name": "download_complete",
+      "value": "Letöltve · Offline elérhető"
+    },
+    {
+      "name": "download_progress",
+      "value": "Letöltés: %d%%"
+    },
+    {
+      "name": "download_interrupted",
+      "value": "A letöltés nem fejeződött be. Távolítsa el, majd töltse le újra."
+    },
+    {
+      "name": "play",
+      "value": "Lejátszás"
+    },
+    {
+      "name": "remove_download",
+      "value": "Letöltés eltávolítása"
+    },
+    {
+      "name": "remove_download_confirm",
+      "value": "Törli a helyi videófájlt, és megszakítja az esetleg folyamatban lévő letöltést?"
+    },
+    {
+      "name": "cancel",
+      "value": "Mégse"
+    },
+    {
+      "name": "remove",
+      "value": "Eltávolítás"
+    },
+    {
+      "name": "no_downloads",
+      "value": "Még nincsenek letöltések. A film vagy epizód adatlapjáról indíthat letöltést."
+    },
+    {
+      "name": "favorites",
+      "value": "Kedvencek"
+    },
+    {
+      "name": "downloads",
+      "value": "Letöltések"
+    },
+    {
+      "name": "syncing",
+      "value": "Szinkronizálás…"
+    },
+    {
+      "name": "last_sync",
+      "value": "Utolsó szinkronizálás: %s"
+    },
+    {
+      "name": "not_synced",
+      "value": "A médiatár még nincs szinkronizálva"
+    },
+    {
+      "name": "change_account",
+      "value": "Kijelentkezés ebből a fiókból"
+    },
+    {
+      "name": "logout_confirm",
+      "value": "Eltávolítja a fiók helyi bejelentkezési adatait? A többi mentett fiók, a gyorsítótárazott adatok és a letöltött fájlok megmaradnak."
+    },
+    {
+      "name": "logout",
+      "value": "Kijelentkezés"
+    },
+    {
+      "name": "version",
+      "value": "CineIsle · 0.2.0"
+    },
+    {
+      "name": "refresh",
+      "value": "Frissítés"
+    },
+    {
+      "name": "search_hint",
+      "value": "Filmek, sorozatok vagy epizódok keresése"
+    },
+    {
+      "name": "back",
+      "value": "Vissza"
+    },
+    {
+      "name": "search_results",
+      "value": "Keresési találatok"
+    },
+    {
+      "name": "continue_watching",
+      "value": "Megtekintés folytatása"
+    },
+    {
+      "name": "recommend_hint",
+      "value": "Fedezze fel újra, ami korábban tetszett"
+    },
+    {
+      "name": "latest",
+      "value": "Nemrég hozzáadva"
+    },
+    {
+      "name": "no_items",
+      "value": "Még nincsenek művek"
+    },
+    {
+      "name": "load_more",
+      "value": "Továbbiak betöltése"
+    },
+    {
+      "name": "tab_recommend",
+      "value": "Ajánló"
+    },
+    {
+      "name": "tab_home",
+      "value": "Főlap"
+    },
+    {
+      "name": "tab_library",
+      "value": "Médiatár"
+    },
+    {
+      "name": "tab_actors",
+      "value": "Stáb"
+    },
+    {
+      "name": "tab_more",
+      "value": "Menü"
+    },
+    {
+      "name": "download_wifi",
+      "value": "Letöltés Wi-Fi-n"
+    },
+    {
+      "name": "download_confirm",
+      "value": "Letölti az eredeti videót? Jelentős tárhelyet foglalhat. A letöltés csak forgalmi díj nélküli hálózaton indul el."
+    },
+    {
+      "name": "download",
+      "value": "Letöltés"
+    },
+    {
+      "name": "unfavorite",
+      "value": "Eltávolítás a kedvencekből"
+    },
+    {
+      "name": "favorite",
+      "value": "Hozzáadás a kedvencekhez"
+    },
+    {
+      "name": "mark_unplayed",
+      "value": "Megjelölés meg nem nézettként"
+    },
+    {
+      "name": "mark_played",
+      "value": "Megjelölés megnézettként"
+    },
+    {
+      "name": "cast",
+      "value": "Szereplők és stáb"
+    },
+    {
+      "name": "progress_not_saved",
+      "value": "A lejátszási pozíció nem lett mentve a kiszolgálón. Ellenőrizze a kapcsolatot."
+    },
+    {
+      "name": "play_error",
+      "value": "A lejátszás sikertelen. Ellenőrizze a kapcsolatot és az eszköz kodektámogatását. Ez a verzió csak közvetlen lejátszást támogat."
+    },
+    {
+      "name": "offline_playback",
+      "value": "Helyi letöltés lejátszása"
+    },
+    {
+      "name": "direct_play_hint",
+      "value": "Közvetlen lejátszás · A kodektámogatás az eszköztől függ"
+    },
+    {
+      "name": "invalid_server",
+      "value": "Adjon meg teljes http:// vagy https:// kiszolgálói címet jelszó, lekérdezési paraméterek és töredék nélkül"
+    },
+    {
+      "name": "invalid_account",
+      "value": "A kiszolgáló érvénytelen fiókazonosítót adott vissza"
+    },
+    {
+      "name": "invalid_item",
+      "value": "Érvénytelen médiaazonosító"
+    },
+    {
+      "name": "session_read_failed",
+      "value": "Nem sikerült beolvasni a védett bejelentkezési adatokat. Oldja fel az eszközt, és próbálja újra."
+    },
+    {
+      "name": "session_clear_failed",
+      "value": "Nem sikerült törölni a védett bejelentkezési adatokat"
+    },
+    {
+      "name": "login_expired",
+      "value": "A munkamenet lejárt, vagy a felhasználónév vagy a jelszó hibás. Jelentkezzen be újra."
+    },
+    {
+      "name": "permission_denied",
+      "value": "A fióknak nincs jogosultsága ehhez a művelethez"
+    },
+    {
+      "name": "http_failed",
+      "value": "A kiszolgálói kérés sikertelen (HTTP %d)"
+    },
+    {
+      "name": "html_response",
+      "value": "A kiszolgáló címe weboldalt adott vissza. Ellenőrizze a Jellyfin címét és a fordított proxy útvonalát."
+    },
+    {
+      "name": "login_response_invalid",
+      "value": "A kiszolgáló hiányos bejelentkezési választ adott"
+    },
+    {
+      "name": "tasks_active",
+      "value": "Várja meg a szinkronizálás vagy a letöltések végét, illetve előbb szakítsa meg a letöltéseket"
+    },
+    {
+      "name": "login_required",
+      "value": "Először jelentkezzen be egy kiszolgálóra"
+    },
+    {
+      "name": "sync_active",
+      "value": "A médiatár szinkronizálása már folyamatban van"
+    },
+    {
+      "name": "sync_progress",
+      "value": "Szinkronizálva: %d / %d elem"
+    },
+    {
+      "name": "sync_complete",
+      "value": "Szinkronizálva: %d elem, %d színész"
+    },
+    {
+      "name": "no_media_source",
+      "value": "A kiszolgáló nem adott vissza lejátszható médiaforrást"
+    },
+    {
+      "name": "download_exists",
+      "value": "Már létezik letöltés. Újrapróbálás előtt távolítsa el a régi bejegyzést."
+    },
+    {
+      "name": "no_download_source",
+      "value": "Nincs letölthető médiaforrás"
+    },
+    {
+      "name": "cancel_download_failed",
+      "value": "Nem sikerült megszakítani a letöltést. Próbálja újra később."
+    },
+    {
+      "name": "cached_media",
+      "value": "Offline média (szinkronizáljon újra a médiatár mappáinak visszaállításához)"
+    },
+    {
+      "name": "cache_library_unavailable",
+      "value": "Ez a régebbi gyorsítótár nem tárolja a médiatárak szerinti besorolást. Térjen vissza az összes offline elemhez, és szinkronizáljon, amikor van kapcsolat."
+    },
+    {
+      "name": "cache_recovered",
+      "value": "A helyi gyorsítótár újraépült. A sérült bejegyzések és a meglévő videók megmaradtak. Szinkronizálja újra a médiatárat."
+    },
+    {
+      "name": "cache_recovery_failed",
+      "value": "Nem sikerült megőrizni a sérült gyorsítótárat. Ellenőrizze a szabad tárhelyet és a fájlengedélyeket, majd próbálja újra."
+    },
+    {
+      "name": "sync_incomplete",
+      "value": "A médiatár megváltozott szinkronizálás közben, vagy nem töltődött be minden oldal. A korábbi gyorsítótár megmaradt. Szinkronizáljon újra."
+    },
+    {
+      "name": "sync_library_progress",
+      "value": "%s: %d / %d elem szinkronizálva"
+    },
+    {
+      "name": "pause",
+      "value": "Szünet"
+    },
+    {
+      "name": "playback_options",
+      "value": "Lejátszási beállítások"
+    },
+    {
+      "name": "next_episode",
+      "value": "Következő epizód"
+    },
+    {
+      "name": "media_source",
+      "value": "Médiaforrás"
+    },
+    {
+      "name": "audio_track",
+      "value": "Hangsáv"
+    },
+    {
+      "name": "audio_off",
+      "value": "Hang kikapcsolva"
+    },
+    {
+      "name": "subtitle_track",
+      "value": "Feliratok"
+    },
+    {
+      "name": "subtitles_off",
+      "value": "Feliratok kikapcsolva"
+    },
+    {
+      "name": "no_audio_tracks",
+      "value": "Az eszköz nem talált választható hangsávot"
+    },
+    {
+      "name": "auto_next",
+      "value": "A következő epizód automatikus lejátszása"
+    },
+    {
+      "name": "playback_loading",
+      "value": "Lejátszási beállítások betöltése…"
+    },
+    {
+      "name": "audio_track_number",
+      "value": "%d. hangsáv"
+    },
+    {
+      "name": "subtitle_track_number",
+      "value": "%d. feliratsáv"
+    },
+    {
+      "name": "server_subtitle",
+      "value": "Kiszolgálói szöveges felirat · %s"
+    },
+    {
+      "name": "subtitle_format_hint",
+      "value": "Az ASS/SSA feliratok megőrzik a stílusokat és az animációkat. Az SRT támogatja a félkövér, dőlt, aláhúzott és áthúzott szöveget, a felső és alsó indexet, a span stílusok előtér- és háttérszíneit, a betűcsaládokat, a relatív méreteket és a kilencpozíciós igazítást. Letöltéskor a beágyazott és külső szövegsávok gyorsítótárazhatók, a meglévő gyorsítótár pedig online frissíthető. Az MPV meg tudja jeleníteni a támogatott beágyazott képalapú feliratokat, és használhatja a videóhoz csatolt betűtípusokat. A rendszerlejátszó támogatása az eszköztől függ. Offline módban a gyorsítótárazott feliratok és az eszköz által felismert sávok érhetők el. A p/div címkék megőrzik a bekezdéstöréseket, a cite/dfn dőlt, a tt pedig azonos szélességű betűkkel jelenik meg."
+    },
+    {
+      "name": "track_switch_failed",
+      "value": "Nem sikerült hangsávot váltani. Ellenőrizze az eszköz által támogatott hangkodekeket."
+    },
+    {
+      "name": "subtitle_failed",
+      "value": "Nem sikerült betölteni vagy váltani a feliratot. Ellenőrizze a kapcsolatot és a formátumot, majd próbálja újra, vagy kapcsolja ki a feliratot."
+    },
+    {
+      "name": "source_switch_failed",
+      "value": "Nem sikerült médiaforrást váltani. Ellenőrizze a kapcsolatot, és próbálja újra."
+    },
+    {
+      "name": "next_episode_failed",
+      "value": "Nem sikerült betölteni a következő epizódot. Ellenőrizze a kapcsolatot vagy a letöltéseket, majd az újrapróbáláshoz érintse meg a „Következő epizód” gombot."
+    },
+    {
+      "name": "queue_finished",
+      "value": "Elérte a lejátszási sor végét"
+    },
+    {
+      "name": "episode_order_unknown",
+      "value": "Az epizódok sorrendje hiányos. Az automatikus lejátszás nem érhető el."
+    },
+    {
+      "name": "episode_queue_failed",
+      "value": "Az epizódlista hiányos. Próbálja újra."
+    },
+    {
+      "name": "next_not_downloaded",
+      "value": "A helyi médiafájl nem érhető el. Ellenőrizd a letöltéseket, és próbáld újra."
+    },
+    {
+      "name": "speed_failed",
+      "value": "Az eszköz nem tudta alkalmazni ezt a lejátszási sebességet"
+    },
+    {
+      "name": "player_release_failed",
+      "value": "Nem sikerült felszabadítani a lejátszó erőforrásait. Lépjen ki a lejátszóból, és próbálja újra."
+    },
+    {
+      "name": "pip_enter",
+      "value": "Kép a képben"
+    },
+    {
+      "name": "pip_exit",
+      "value": "Kilépés a kép a képben módból"
+    },
+    {
+      "name": "pip_unavailable",
+      "value": "Ez az eszköz nem támogatja a kép a képben módot"
+    },
+    {
+      "name": "pip_failed",
+      "value": "A kép a képben művelet sikertelen. Próbálja újra."
+    },
+    {
+      "name": "background_playback",
+      "value": "Lejátszás a háttérben"
+    },
+    {
+      "name": "background_playback_hint",
+      "value": "Hallgassa a lejátszást a háttérben, és vezérelje a zárolási képernyőről. A kép a képben ablak bezárása a háttérben, illetve a lejátszó elhagyása leállítja a lejátszást."
+    },
+    {
+      "name": "background_unavailable",
+      "value": "A háttérben történő lejátszáshoz nincs engedély. A lejátszás az előtérben marad."
+    },
+    {
+      "name": "background_stop_failed",
+      "value": "Nem sikerült leállítani a háttérben futó lejátszási feladatot. Lépjen ki az alkalmazásból, és próbálja újra."
+    },
+    {
+      "name": "session_unavailable",
+      "value": "A rendszer médiamunkamenete nem érhető el. A zárolási képernyő, a háttér és a kép a képben mód vezérlői nem használhatók."
+    },
+    {
+      "name": "session_update_failed",
+      "value": "Nem sikerült frissíteni a rendszer lejátszási állapotát. Próbálja újra."
+    },
+    {
+      "name": "system_playback_cleanup_failed",
+      "value": "Nem sikerült felszabadítani a rendszer lejátszási erőforrásait. Lépjen ki az alkalmazásból, és próbálja újra."
+    },
+    {
+      "name": "pip_subtitle_failed",
+      "value": "Nem sikerült frissíteni a kép a képben feliratokat. Lépjen ki ebből a módból, és próbálja újra."
+    },
+    {
+      "name": "playback_language_preferences",
+      "value": "Hang és felirat nyelve"
+    },
+    {
+      "name": "preferred_audio_language",
+      "value": "Előnyben részesített hangnyelv"
+    },
+    {
+      "name": "preferred_subtitle_language",
+      "value": "Előnyben részesített feliratnyelv"
+    },
+    {
+      "name": "playback_language_placeholder",
+      "value": "Üresen az alapérték érvényes. Példák: zh, en, ja, zh-Hant"
+    },
+    {
+      "name": "preferred_subtitles_off",
+      "value": "Alapértelmezésben ne jelenjen meg felirat"
+    },
+    {
+      "name": "save_playback_preferences",
+      "value": "Mentés és alkalmazás"
+    },
+    {
+      "name": "reset_playback_preferences",
+      "value": "Nyelvi beállítások visszaállítása"
+    },
+    {
+      "name": "playback_preferences_hint",
+      "value": "A beállítások az egész alkalmazásra érvényesek, és kijelentkezés vagy újraindítás után is megmaradnak. Használjon két- vagy hárombetűs nyelvkódot, szükség esetén írásrendszer- vagy régiókóddal. Ha nincs egyezés, az alapértelmezett sáv marad. A kézi választás az aktuális lejátszásra érvényes. Forrás- vagy epizódváltáskor a beállítások újra érvénybe lépnek. A visszaállítás nem módosítja a kézzel kiválasztott sávot."
+    },
+    {
+      "name": "playback_preferences_saved",
+      "value": "A nyelvi beállítások mentve, és ahol lehetséges, az aktuális lejátszásra alkalmazva"
+    },
+    {
+      "name": "playback_language_invalid",
+      "value": "Adjon meg érvényes nyelvkódot, például zh, eng vagy zh-Hant. Az alapértékhez hagyja üresen a mezőt."
+    },
+    {
+      "name": "playback_preferences_invalid",
+      "value": "A mentett nyelvi beállítások érvénytelenek. Az alapértékek érvényesek. Mentse újra a beállításokat."
+    },
+    {
+      "name": "playback_preferences_load_failed",
+      "value": "Nem sikerült beolvasni a nyelvi beállításokat. Az alapértékek érvényesek. Mentéskor az alkalmazás újra próbálkozik."
+    },
+    {
+      "name": "playback_preferences_save_failed",
+      "value": "Nem sikerült menteni a nyelvi beállításokat. A korábbi beállítások érvényesek. Próbálja újra."
+    },
+    {
+      "name": "playback_preferences_restore_failed",
+      "value": "A nyelvi beállítások mentése és visszaállítása sikertelen. Az írás nincs megerősítve. Mentse újra a beállításokat."
+    },
+    {
+      "name": "api_response_invalid",
+      "value": "A Jellyfin hiányos vagy érvénytelen adatokat adott vissza"
+    },
+    {
+      "name": "api_parameter_invalid",
+      "value": "Érvénytelen kérésparaméterek. Próbálja újra."
+    },
+    {
+      "name": "api_numeric_range",
+      "value": "A médiaadatok meghaladják az alkalmazás által támogatott egészszám-tartományt"
+    },
+    {
+      "name": "api_session_invalid",
+      "value": "Érvénytelen munkamenet. Jelentkezzen be újra."
+    },
+    {
+      "name": "next_up",
+      "value": "Hamarosan következik"
+    },
+    {
+      "name": "latest_library",
+      "value": "Nemrég hozzáadva · %s"
+    },
+    {
+      "name": "view_all",
+      "value": "Összes megtekintése"
+    },
+    {
+      "name": "media_movie",
+      "value": "Film"
+    },
+    {
+      "name": "media_series",
+      "value": "Sorozat"
+    },
+    {
+      "name": "media_episode",
+      "value": "Epizód"
+    },
+    {
+      "name": "media_season",
+      "value": "Évad"
+    },
+    {
+      "name": "media_video",
+      "value": "Videó"
+    },
+    {
+      "name": "episode_label",
+      "value": "%d. évad · %d. epizód · %s"
+    },
+    {
+      "name": "episode_range_label",
+      "value": "%d. évad · %d-%d. epizód · %s"
+    },
+    {
+      "name": "poster_unavailable",
+      "value": "Nincs elérhető poszter"
+    },
+    {
+      "name": "watched_indicator",
+      "value": "Megnézve"
+    },
+    {
+      "name": "unplayed_episode_count",
+      "value": "Meg nem nézett epizódok: %d"
+    },
+    {
+      "name": "present_year",
+      "value": "Napjainkig"
+    },
+    {
+      "name": "channel_count",
+      "value": "%d csatorna"
+    },
+    {
+      "name": "subtitle_chip",
+      "value": "CC"
+    },
+    {
+      "name": "detail_size",
+      "value": "Fájlméret"
+    },
+    {
+      "name": "detail_video",
+      "value": "Videó"
+    },
+    {
+      "name": "detail_audio",
+      "value": "Hang"
+    },
+    {
+      "name": "detail_subtitles",
+      "value": "Feliratok"
+    },
+    {
+      "name": "detail_genres",
+      "value": "Műfajok"
+    },
+    {
+      "name": "detail_directors",
+      "value": "Rendezők"
+    },
+    {
+      "name": "detail_writers",
+      "value": "Forgatókönyvírók"
+    },
+    {
+      "name": "bit_depth",
+      "value": "%d bites"
+    },
+    {
+      "name": "runtime_minutes",
+      "value": "%d perc"
+    },
+    {
+      "name": "community_score",
+      "value": "Értékelés: %s"
+    },
+    {
+      "name": "play_not_allowed",
+      "value": "Ez a fiók nem játszhatja le ezt az elemet"
+    },
+    {
+      "name": "download_not_allowed",
+      "value": "Ez a fiók nem töltheti le ezt az elemet"
+    },
+    {
+      "name": "delete_not_allowed",
+      "value": "Ez a fiók nem törölheti ezt az elemet"
+    },
+    {
+      "name": "media_deleted_cache_failed",
+      "value": "A kiszolgálóról töröltük az elemet, de a helyi gyorsítótárat nem sikerült menteni. Lépjen vissza, és szinkronizáljon újra. A letöltött videók megmaradtak."
+    },
+    {
+      "name": "no_playable_episode",
+      "value": "Nincs lejátszható epizód"
+    },
+    {
+      "name": "continue_play",
+      "value": "Lejátszás folytatása"
+    },
+    {
+      "name": "start_over",
+      "value": "Lejátszás az elejétől"
+    },
+    {
+      "name": "play_next_episode",
+      "value": "Következő epizód lejátszása"
+    },
+    {
+      "name": "media_versions",
+      "value": "Lejátszható és letölthető verziók"
+    },
+    {
+      "name": "source_number",
+      "value": "%d. verzió"
+    },
+    {
+      "name": "server_delete",
+      "value": "Törlés a kiszolgálóról"
+    },
+    {
+      "name": "server_delete_confirm",
+      "value": "Végleg törli ezt a filmet és médiafájljait a Jellyfinből? Ez minden felhasználót érint. A helyi letöltések megmaradnak."
+    },
+    {
+      "name": "trailer",
+      "value": "Előzetes"
+    },
+    {
+      "name": "trailer_failed",
+      "value": "Nem sikerült megnyitni az előzetest. Ellenőrizze a hivatkozást, vagy telepítsen olyan alkalmazást, amely meg tudja nyitni."
+    },
+    {
+      "name": "seasons",
+      "value": "Évadok"
+    },
+    {
+      "name": "episodes",
+      "value": "Epizódok"
+    },
+    {
+      "name": "actor_search",
+      "value": "Keresés a színészek neve alapján"
+    },
+    {
+      "name": "actor_order_play",
+      "value": "Lejátszások száma"
+    },
+    {
+      "name": "actor_order_watched",
+      "value": "Megnézett művek"
+    },
+    {
+      "name": "actor_order_unplayed",
+      "value": "Meg nem nézett művek"
+    },
+    {
+      "name": "actor_order_works",
+      "value": "Művek száma"
+    },
+    {
+      "name": "actor_order_recent",
+      "value": "Nemrég megnézve"
+    },
+    {
+      "name": "actor_order_name",
+      "value": "Név"
+    },
+    {
+      "name": "actor_order_recommended",
+      "value": "Ajánlott színészek"
+    },
+    {
+      "name": "followed_only",
+      "value": "Csak követettek"
+    },
+    {
+      "name": "show_actor_tags",
+      "value": "Stíluscímkék megjelenítése"
+    },
+    {
+      "name": "clear_filters",
+      "value": "Szűrők törlése"
+    },
+    {
+      "name": "actor_counts",
+      "value": "%d mű · %d megnézve · %d nincs megnézve"
+    },
+    {
+      "name": "actor_new_count",
+      "value": "Követve · %d új mű"
+    },
+    {
+      "name": "no_filter_matches",
+      "value": "Egyetlen színész sem felel meg a szűrőknek"
+    },
+    {
+      "name": "home_section_failed",
+      "value": "Nem sikerült betölteni ezt a részt"
+    },
+    {
+      "name": "retry",
+      "value": "Újrapróbálás"
+    },
+    {
+      "name": "settings",
+      "value": "Beállítások"
+    },
+    {
+      "name": "cancel_sync",
+      "value": "Szinkronizálás megszakítása"
+    },
+    {
+      "name": "sync_cancelled",
+      "value": "A szinkronizálás megszakadt. A korábbi médiatár és a letöltések megmaradtak."
+    },
+    {
+      "name": "pending_changes",
+      "value": "Függőben lévő módosítások: %d"
+    },
+    {
+      "name": "flush_changes",
+      "value": "Offline módosítások feltöltése"
+    },
+    {
+      "name": "network_failed",
+      "value": "Nem sikerült csatlakozni a hálózathoz. Próbálja újra később."
+    },
+    {
+      "name": "discover",
+      "value": "Új művek felfedezése"
+    },
+    {
+      "name": "rewatch",
+      "value": "Érdemes újranézni"
+    },
+    {
+      "name": "discovery_hint",
+      "value": "Ajánlások a követett színészek és a kedvenc műfajok alapján. Az indoklásért tartsa lenyomva az elemet."
+    },
+    {
+      "name": "discovery_reason",
+      "value": "Miért ajánljuk?"
+    },
+    {
+      "name": "discovery_recent",
+      "value": "Nemrég hozzáadott, még nem látott művek"
+    },
+    {
+      "name": "ok",
+      "value": "Rendben"
+    },
+    {
+      "name": "all",
+      "value": "Összes"
+    },
+    {
+      "name": "all_genres",
+      "value": "Minden műfaj"
+    },
+    {
+      "name": "favorite_search",
+      "value": "Keresés cím, eredeti cím vagy sorozat alapján"
+    },
+    {
+      "name": "unwatched_only",
+      "value": "Csak a még nem látottak"
+    },
+    {
+      "name": "name_ascending",
+      "value": "Név szerint növekvő"
+    },
+    {
+      "name": "name_descending",
+      "value": "Név szerint csökkenő"
+    },
+    {
+      "name": "continue_first",
+      "value": "Megkezdett művek előre"
+    },
+    {
+      "name": "favorites_loaded",
+      "value": "Betöltve: %d / %d találat"
+    },
+    {
+      "name": "favorites_count",
+      "value": "%d találat / összesen %d"
+    },
+    {
+      "name": "select_items",
+      "value": "Elemek kijelölése"
+    },
+    {
+      "name": "select_all",
+      "value": "Összes kijelölése"
+    },
+    {
+      "name": "batch_unfavorite",
+      "value": "Kijelöltek eltávolítása a kedvencekből"
+    },
+    {
+      "name": "batch_unfavorite_confirm",
+      "value": "Eltávolítja ezt a %d elemet a kedvencekből?"
+    },
+    {
+      "name": "confirm",
+      "value": "Megerősítés"
+    },
+    {
+      "name": "batch_result",
+      "value": "Helyben feldolgozva: %d, sikertelen: %d"
+    },
+    {
+      "name": "undo",
+      "value": "Visszavonás"
+    },
+    {
+      "name": "no_matches",
+      "value": "Egyetlen kedvenc sem felel meg a szűrőknek"
+    },
+    {
+      "name": "no_favorites",
+      "value": "Még nincsenek kedvencek"
+    },
+    {
+      "name": "download_active",
+      "value": "Folyamatban"
+    },
+    {
+      "name": "download_completed",
+      "value": "Befejezett"
+    },
+    {
+      "name": "download_failed",
+      "value": "Beavatkozást igényel"
+    },
+    {
+      "name": "stop_download",
+      "value": "Letöltés leállítása"
+    },
+    {
+      "name": "download_failure_reason",
+      "value": "A rendszerletöltés sikertelen (%d). Újra próbálkozhat."
+    },
+    {
+      "name": "download_preferences",
+      "value": "Letöltési beállítások"
+    },
+    {
+      "name": "remember_source",
+      "value": "Az utolsó letöltési verzió használata"
+    },
+    {
+      "name": "source_default",
+      "value": "Nincs korábbi letöltési választás"
+    },
+    {
+      "name": "clear_source_preference",
+      "value": "Az utolsó verzióválasztás törlése"
+    },
+    {
+      "name": "download_location_hint",
+      "value": "A fájlok a fiók saját alkalmazásmappájába kerülnek. Az alkalmazás eltávolítása törli ezeket a fájlokat."
+    },
+    {
+      "name": "follow",
+      "value": "Követés"
+    },
+    {
+      "name": "unfollow",
+      "value": "Követés megszüntetése"
+    },
+    {
+      "name": "biography_loading",
+      "value": "Az életrajz betöltése folyamatban van. A művek már böngészhetők."
+    },
+    {
+      "name": "all_tags",
+      "value": "Minden stílus"
+    },
+    {
+      "name": "tag_evidence",
+      "value": "Ezt a címkét %d mű támasztja alá"
+    },
+    {
+      "name": "actor_tag_boundary",
+      "value": "A címkék a médiatár műfajait és témáit foglalják össze. A szerepek a kiszolgáló metaadataiból származnak."
+    },
+    {
+      "name": "credit_role",
+      "value": "Szerepe: %s"
+    },
+    {
+      "name": "theme_investigation",
+      "value": "Nyomozás"
+    },
+    {
+      "name": "theme_revenge",
+      "value": "Bosszú"
+    },
+    {
+      "name": "theme_time_travel",
+      "value": "Időutazás"
+    },
+    {
+      "name": "theme_growth",
+      "value": "Felnőtté válás"
+    },
+    {
+      "name": "change_queued",
+      "value": "A módosítások helyben mentve, feltöltésre várnak. A főmenüből kézzel is feltöltheti őket."
+    },
+    {
+      "name": "batch_download",
+      "value": "Évad letöltése"
+    },
+    {
+      "name": "batch_download_confirm",
+      "value": "Letölti a kijelölt %d epizódot Wi-Fi-n? A már létező feladatokat az alkalmazás kihagyja."
+    },
+    {
+      "name": "app_lock",
+      "value": "Alkalmazászár"
+    },
+    {
+      "name": "lock_unlock",
+      "value": "CineIsle feloldása"
+    },
+    {
+      "name": "lock_pin",
+      "value": "Adja meg a PIN-kódot"
+    },
+    {
+      "name": "lock_pin_wrong",
+      "value": "Hibás PIN-kód vagy túl sok próbálkozás. Próbálja újra később."
+    },
+    {
+      "name": "lock_pin_format",
+      "value": "A PIN-kódnak 6–12 számjegyből kell állnia"
+    },
+    {
+      "name": "lock_storage_failed",
+      "value": "A biztonságos tárhely nem érhető el. Az alkalmazás zárolva marad. Állítsa helyre a rendszer biztonságos tárhelyét, majd indítsa újra az alkalmazást."
+    },
+    {
+      "name": "lock_pin_mismatch",
+      "value": "A PIN-kódok nem egyeznek"
+    },
+    {
+      "name": "lock_policy",
+      "value": "Állítson be 6–12 számjegyű PIN-kódot. Az alkalmazás teljes újraindításkor vagy 15 percnél hosszabb háttérben töltött idő után zárolódik. Zároláskor a lejátszás szünetel, és a tartalom eltűnik."
+    },
+    {
+      "name": "lock_current_pin",
+      "value": "Jelenlegi PIN-kód"
+    },
+    {
+      "name": "lock_new_pin",
+      "value": "Új PIN-kód (6–12 számjegy)"
+    },
+    {
+      "name": "lock_confirm_pin",
+      "value": "Új PIN-kód megerősítése"
+    },
+    {
+      "name": "lock_save",
+      "value": "PIN-kód mentése"
+    },
+    {
+      "name": "lock_now",
+      "value": "Zárolás most"
+    },
+    {
+      "name": "lock_disable",
+      "value": "Alkalmazászár kikapcsolása"
+    },
+    {
+      "name": "offline_mode",
+      "value": "Offline mód (csak e fiók gyorsítótára és letöltései)"
+    },
+    {
+      "name": "offline_mode_enabled",
+      "value": "Szinkronizálás előtt kapcsolja ki az offline módot"
+    },
+    {
+      "name": "download_create_failed",
+      "value": "Nem sikerült létrehozni a rendszer letöltési feladatát. Újra próbálkozhat."
+    },
+    {
+      "name": "controls_lock",
+      "value": "Vezérlők zárolása"
+    },
+    {
+      "name": "controls_unlock",
+      "value": "Vezérlők feloldása"
+    },
+    {
+      "name": "download_queued",
+      "value": "Letöltésre vár (legfeljebb négy egyidejű feladat)"
+    },
+    {
+      "name": "accounts_servers",
+      "value": "Fiókok és kiszolgálók"
+    },
+    {
+      "name": "saved_accounts",
+      "value": "Mentett fiókok"
+    },
+    {
+      "name": "saved_servers",
+      "value": "Mentett kiszolgálók"
+    },
+    {
+      "name": "add_account_server",
+      "value": "Fiók vagy kiszolgáló hozzáadása"
+    },
+    {
+      "name": "no_saved_accounts",
+      "value": "Még nincsenek mentett fiókok"
+    },
+    {
+      "name": "active_account",
+      "value": "Jelenlegi fiók"
+    },
+    {
+      "name": "switch_account",
+      "value": "Váltás"
+    },
+    {
+      "name": "remove_saved_account",
+      "value": "Fiók eltávolítása"
+    },
+    {
+      "name": "remove_account_confirm",
+      "value": "Csak a helyben mentett bejelentkezési adatokat távolítja el? A fiók gyorsítótára, offline módosításai és letöltései megmaradnak. A kiszolgáló tartalma nem törlődik."
+    },
+    {
+      "name": "remove_saved_server",
+      "value": "Kiszolgáló eltávolítása"
+    },
+    {
+      "name": "remove_server_confirm",
+      "value": "Eltávolítja ezt a kiszolgálót és az összes hozzá tartozó helyi bejelentkezési adatot? A gyorsítótárazott adatok és a letöltések megmaradnak. A kiszolgáló tartalma nem törlődik."
+    },
+    {
+      "name": "save_server_only",
+      "value": "Csak a kiszolgáló mentése"
+    },
+    {
+      "name": "server_display_name",
+      "value": "A kiszolgáló megjelenített neve"
+    },
+    {
+      "name": "server_addresses",
+      "value": "A kiszolgáló neve és címei"
+    },
+    {
+      "name": "manage_addresses",
+      "value": "Címek kezelése"
+    },
+    {
+      "name": "addresses_hint",
+      "value": "Soronként egy teljes címet adjon meg, legfeljebb nyolcat. Az útvonalakat, például a /jellyfin részt, hagyja meg. Kapcsolati hiba esetén az alkalmazás ellenőrzi, hogy a címek ugyanahhoz a kiszolgálóhoz tartoznak-e, majd sorrendben próbálja őket."
+    },
+    {
+      "name": "quick_connect_login",
+      "value": "Bejelentkezés Quick Connecttel"
+    },
+    {
+      "name": "quick_connect_instructions",
+      "value": "Egy bejelentkezett Jellyfin-kliensben nyissa meg a Beállítások → Quick Connect menüt, és írja be ezt a kódot a jóváhagyáshoz. Az alkalmazás 5 másodpercenként ellenőrzi. Öt perc elteltével kérjen új kódot."
+    },
+    {
+      "name": "quick_connect_check",
+      "value": "Jóváhagytam · Bejelentkezés ellenőrzése"
+    },
+    {
+      "name": "quick_connect_disabled",
+      "value": "A Quick Connect nincs engedélyezve ezen a kiszolgálón. Jelentkezzen be felhasználónévvel és jelszóval."
+    },
+    {
+      "name": "quick_connect_expired",
+      "value": "A Quick Connect-kód lejárt. Kérjen új kódot."
+    },
+    {
+      "name": "quick_connect_cancelled",
+      "value": "A Quick Connect megszakítva"
+    },
+    {
+      "name": "account_switching",
+      "value": "Fiókváltás folyamatban. Várjon."
+    },
+    {
+      "name": "account_not_found",
+      "value": "Ezt a fiókot eltávolították. Jelentkezzen be újra."
+    },
+    {
+      "name": "server_identity_mismatch",
+      "value": "Ez a cím másik kiszolgálóhoz tartozik. Az alkalmazás nem küldte el a fiók hozzáférési tokenjét."
+    },
+    {
+      "name": "server_address_conflict",
+      "value": "Ez a cím már egy másik mentett kiszolgálóhoz tartozik"
+    },
+    {
+      "name": "server_unavailable",
+      "value": "Egyik mentett cím sem érhető el. Ellenőrizze a kapcsolatot, vagy kezelje a kiszolgáló címeit."
+    },
+    {
+      "name": "account_store_full",
+      "value": "A fióktár megtelt. Először távolítsa el a nem használt fiókokat."
+    },
+    {
+      "name": "session_save_failed",
+      "value": "Nem sikerült menteni a bejelentkezési adatokat. A korábbi fiók megmaradt."
+    },
+    {
+      "name": "save",
+      "value": "Mentés"
+    },
+    {
+      "name": "login_cancelled",
+      "value": "A bejelentkezés megszakadt. Az újrapróbáláshoz csatlakozzon újra."
+    },
+    {
+      "name": "account_unnamed",
+      "value": "Névtelen fiók"
+    },
+    {
+      "name": "reset_saved_accounts",
+      "value": "Fióktár alaphelyzetbe állítása"
+    },
+    {
+      "name": "reset_accounts_confirm",
+      "value": "Eltávolítja az eszközről az összes mentett kiszolgálót és bejelentkezési adatot? Ez kijavíthatja a sérült fióktárat. A gyorsítótárazott adatok, az offline módosítások, a letöltések és a PIN-kód megmaradnak. A kiszolgáló tartalma nem törlődik."
+    },
+    {
+      "name": "menu_collection",
+      "value": "Saját médiatár"
+    },
+    {
+      "name": "menu_preferences",
+      "value": "Fiókok és beállítások"
+    },
+    {
+      "name": "menu_data",
+      "value": "Adatok és szinkronizálás"
+    },
+    {
+      "name": "server_address_label",
+      "value": "Kiszolgáló címe"
+    },
+    {
+      "name": "credentials_group",
+      "value": "Helyi bejelentkezési adatok"
+    },
+    {
+      "name": "credentials_hint",
+      "value": "Itt csak a helyben mentett bejelentkezési adatokat kezelheti. A gyorsítótárazott adatok és a letöltött fájlok megmaradnak."
+    },
+    {
+      "name": "offline_group",
+      "value": "Böngészés és offline mód"
+    },
+    {
+      "name": "favorite_filters",
+      "value": "Kedvencek szűrői"
+    },
+    {
+      "name": "download_status",
+      "value": "Letöltés állapota"
+    },
+    {
+      "name": "selected_count",
+      "value": "%d elem kijelölve"
+    },
+    {
+      "name": "player_seek",
+      "value": "Lejátszási pozíció"
+    },
+    {
+      "name": "player_locked_hint",
+      "value": "A vezérlők zárolva vannak. A feloldáshoz érintse meg a jobb felső gombot."
+    },
+    {
+      "name": "player_system_group",
+      "value": "Rendszerlejátszás"
+    },
+    {
+      "name": "player_media_group",
+      "value": "Média és feliratok"
+    },
+    {
+      "name": "player_queue_group",
+      "value": "Sebesség és lejátszási sor"
+    },
+    {
+      "name": "player_no_selection",
+      "value": "Nincs kijelölt elem"
+    },
+    {
+      "name": "recommend_group",
+      "value": "Történetek felfedezése"
+    },
+    {
+      "name": "actor_filters",
+      "value": "Színészszűrők"
+    },
+    {
+      "name": "actor_sort",
+      "value": "Rendezés alapja"
+    },
+    {
+      "name": "actor_profile",
+      "value": "Profil és követés"
+    },
+    {
+      "name": "actor_credits",
+      "value": "Művek és címkék"
+    },
+    {
+      "name": "actor_tags",
+      "value": "Művek címkéi"
+    },
+    {
+      "name": "media_detail",
+      "value": "Adatlap"
+    },
+    {
+      "name": "detail_actions",
+      "value": "Lejátszás és kezelés"
+    },
+    {
+      "name": "detail_story",
+      "value": "Történet és információk"
+    },
+    {
+      "name": "detail_technical",
+      "value": "Verziók és műszaki adatok"
+    },
+    {
+      "name": "login_credentials",
+      "value": "Csatlakozás a médiatárhoz"
+    },
+    {
+      "name": "login_connections",
+      "value": "További csatlakozási lehetőségek"
+    },
+    {
+      "name": "search_group",
+      "value": "Keresés a médiatárban"
+    },
+    {
+      "name": "search_action",
+      "value": "Keresés"
+    },
+    {
+      "name": "close_search",
+      "value": "Keresés bezárása"
+    },
+    {
+      "name": "search_history",
+      "value": "Legutóbbi keresések"
+    },
+    {
+      "name": "quick_connect_start_hint",
+      "value": "Adja meg a kiszolgáló címét a párosítási kód kéréséhez, majd hagyja jóvá egy már bejelentkezett Jellyfin-kliensben."
+    },
+    {
+      "name": "quick_connect_title",
+      "value": "Bejelentkezés párosítással"
+    },
+    {
+      "name": "loading",
+      "value": "Betöltés…"
+    },
+    {
+      "name": "favorite_type",
+      "value": "Médiatípus"
+    },
+    {
+      "name": "favorite_genre",
+      "value": "Műfaj"
+    },
+    {
+      "name": "favorite_order",
+      "value": "Rendezés"
+    },
+    {
+      "name": "no_saved_servers",
+      "value": "Még nincsenek mentett kiszolgálók"
+    },
+    {
+      "name": "no_seasons",
+      "value": "Még nincsenek évadok"
+    },
+    {
+      "name": "no_episodes",
+      "value": "Még nincsenek epizódok"
+    },
+    {
+      "name": "library_sort",
+      "value": "Rendezés alapja"
+    },
+    {
+      "name": "library_order",
+      "value": "Rendezési irány"
+    },
+    {
+      "name": "sort_name",
+      "value": "Név"
+    },
+    {
+      "name": "sort_rating",
+      "value": "Közösségi értékelés"
+    },
+    {
+      "name": "sort_critic",
+      "value": "Kritikusi értékelés"
+    },
+    {
+      "name": "sort_added",
+      "value": "Hozzáadás dátuma"
+    },
+    {
+      "name": "sort_played",
+      "value": "Lejátszás dátuma"
+    },
+    {
+      "name": "sort_premiere",
+      "value": "Megjelenés dátuma"
+    },
+    {
+      "name": "sort_ascending",
+      "value": "Növekvő"
+    },
+    {
+      "name": "sort_descending",
+      "value": "Csökkenő"
+    },
+    {
+      "name": "offline_subtitle",
+      "value": "Offline felirat · %s"
+    },
+    {
+      "name": "offline_subtitle_failed",
+      "value": "Nem sikerült gyorsítótárazni a szöveges feliratokat. Csatlakozzon, és próbálja újra."
+    },
+    {
+      "name": "offline_subtitles_pending",
+      "value": "A videó letöltődött, a szöveges feliratok gyorsítótárazása még folyamatban van"
+    },
+    {
+      "name": "offline_subtitles_incomplete",
+      "value": "A szöveges feliratok részben vagy teljesen hiányoznak. A videó lejátszható."
+    },
+    {
+      "name": "retry_subtitles",
+      "value": "Szöveges feliratok mentése vagy újrapróbálása"
+    },
+    {
+      "name": "auto_next_server",
+      "value": "Az automatikus lejátszás a kiszolgálón beállított fiókbeállítást követi"
+    },
+    {
+      "name": "auto_next_local",
+      "value": "Ehhez a fiókhoz helyi automatikuslejátszás-beállítás van mentve"
+    },
+    {
+      "name": "auto_next_follow",
+      "value": "Kiszolgáló beállításának újbóli követése"
+    },
+    {
+      "name": "auto_next_load_failed",
+      "value": "Nem sikerült beolvasni az automatikus lejátszás beállításait. A funkció átmenetileg ki van kapcsolva. Próbálja újra követni a kiszolgáló beállítását."
+    },
+    {
+      "name": "auto_next_save_failed",
+      "value": "Nem sikerült menteni az automatikus lejátszás beállításait. Próbálja újra."
+    },
+    {
+      "name": "media_collection",
+      "value": "Gyűjtemény"
+    },
+    {
+      "name": "collection_empty",
+      "value": "Ebben a gyűjteményben még nincsenek művek"
+    },
+    {
+      "name": "collection_online_required",
+      "value": "A gyűjtemény elemei nem érhetők el offline. Csatlakozzon a böngészéshez."
+    },
+    {
+      "name": "collection_cancelled",
+      "value": "A gyűjtemény betöltése megszakadt"
+    },
+    {
+      "name": "download_mobile",
+      "value": "Letöltés engedélyezése mobil- és forgalmi díjas hálózaton"
+    },
+    {
+      "name": "download_roaming",
+      "value": "Letöltés engedélyezése barangoláskor"
+    },
+    {
+      "name": "download_network_hint",
+      "value": "Alapértelmezés szerint a letöltés csak Wi-Fi-n engedélyezett. A forgalmi díjas hálózatok és a barangolás ki vannak kapcsolva. Ez az új videókra, a csoportos letöltésekre és a feliratok gyorsítótárazására vonatkozik. A módosítások a már meglévő feladatokat nem érintik."
+    },
+    {
+      "name": "download_network_restricted",
+      "value": "A jelenlegi hálózat nem felel meg a letöltési beállításoknak. Csatlakozzon Wi-Fi-hez, vagy módosítsa a beállításokat."
+    },
+    {
+      "name": "download_space_check_failed",
+      "value": "Nem sikerült ellenőrizni a letöltési mappa szabad tárhelyét. Próbálja újra később."
+    },
+    {
+      "name": "download_space_insufficient",
+      "value": "A letöltésekhez és az aktív feladatokhoz becslés szerint %d MB szükséges. Jelenleg %d MB szabad. Előbb szabadítson fel tárhelyet."
+    },
+    {
+      "name": "download_size_unknown",
+      "value": "A média mérete ismeretlen. Az ellenőrzés nem tudja garantálni, hogy a teljes letöltés elfér."
+    },
+    {
+      "name": "gesture_seek_preview",
+      "value": "Engedje fel az ugráshoz ide: %s"
+    },
+    {
+      "name": "gesture_speed_hold",
+      "value": "Ideiglenes 2× · Felengedéskor visszaáll"
+    },
+    {
+      "name": "gesture_hint",
+      "value": "Koppintson duplán a vissza- vagy előreugráshoz, húzza vízszintesen az ujját a tekeréshez, tartsa lenyomva az ideiglenes gyorsításhoz, vagy nagyítson két ujjal. Bal oldali függőleges húzással a fényerőt, jobb oldalival a lejátszó hangerejét állíthatja."
+    },
+    {
+      "name": "public_users_load",
+      "value": "Nyilvános kiszolgálói felhasználó kiválasztása"
+    },
+    {
+      "name": "public_users_empty",
+      "value": "Ezen a kiszolgálón nincsenek nyilvános felhasználók. A felhasználónevet kézzel is megadhatja."
+    },
+    {
+      "name": "public_users_invalid",
+      "value": "Érvénytelen nyilvános felhasználói adatok. Próbálja újra, vagy adjon meg egy felhasználónevet kézzel."
+    },
+    {
+      "name": "player_gesture_preferences",
+      "value": "Lejátszási gesztusok és kép a képben"
+    },
+    {
+      "name": "player_gestures_enabled",
+      "value": "Lejátszási gesztusok engedélyezése"
+    },
+    {
+      "name": "player_seek_gesture",
+      "value": "Tekerés vízszintes húzással"
+    },
+    {
+      "name": "player_zoom_gesture",
+      "value": "Nagyítás két ujjal"
+    },
+    {
+      "name": "player_start_maximized",
+      "value": "Képernyő kitöltése körbevágással alapértelmezés szerint"
+    },
+    {
+      "name": "player_back_seconds",
+      "value": "Dupla koppintás vissza: másodperc (1–300)"
+    },
+    {
+      "name": "player_forward_seconds",
+      "value": "Dupla koppintás előre: másodperc (1–300)"
+    },
+    {
+      "name": "player_save_steps",
+      "value": "Ugrási időközök mentése"
+    },
+    {
+      "name": "player_steps_invalid",
+      "value": "Adjon meg egész számot 1 és 300 másodperc között."
+    },
+    {
+      "name": "player_auto_pip",
+      "value": "Automatikus kép a képben háttérbe lépéskor"
+    },
+    {
+      "name": "player_ui_preferences_hint",
+      "value": "A beállítások az aktuális fiókhoz tartoznak, és a lejátszó következő megnyitásakor lépnek életbe. Az automatikus kép a képben alapból ki van kapcsolva, és a rendszertámogatástól, a lejátszástól és a zárolás állapotától függ. A kép a képben mód és a zárolási képernyő gombjai megtartják saját ugrási időközüket."
+    },
+    {
+      "name": "auto_pip_failed",
+      "value": "Az automatikus kép a képben mód most nem érhető el. Kézzel továbbra is megpróbálhatja bekapcsolni."
+    },
+    {
+      "name": "sync_schedule_unavailable",
+      "value": "A háttérben ütemezés nem érhető el. A függő módosítások megmaradtak. A „Továbbiak” menüben kézzel feltöltheti őket."
+    },
+    {
+      "name": "sync_retry_waiting",
+      "value": "A feltöltés sikertelen. A módosítások megmaradtak, és az alkalmazás automatikusan újra próbálkozik."
+    },
+    {
+      "name": "sync_retry_exhausted",
+      "value": "Az automatikus feltöltési próbálkozások szünetelnek. Ellenőrizze a kapcsolatot, és indítsa el kézzel a feltöltést."
+    },
+    {
+      "name": "sync_auth_required",
+      "value": "Az automatikus feltöltés szünetel. Ellenőrizze a fiók jogosultságait, vagy jelentkezzen be újra, majd indítsa el kézzel a feltöltést."
+    },
+    {
+      "name": "player_fullscreen",
+      "value": "Teljes képernyő a rendszervezérlők elrejtésével"
+    },
+    {
+      "name": "player_exit_fullscreen",
+      "value": "Kilépés a teljes képernyőből"
+    },
+    {
+      "name": "previous_episode",
+      "value": "Előző epizód"
+    },
+    {
+      "name": "queue_first_episode",
+      "value": "Ez az első epizód."
+    },
+    {
+      "name": "previous_episode_failed",
+      "value": "Nem sikerült lejátszani az előző epizódot. Ellenőrizze a kapcsolatot vagy a letöltéseket."
+    },
+    {
+      "name": "window_unavailable",
+      "value": "Nem sikerült beállítani a lejátszó ablakát. Lépjen ki a teljes képernyős módból, és próbálja újra."
+    },
+    {
+      "name": "screen_on_failed",
+      "value": "Nem sikerült bekapcsolva tartani a képernyőt. Ellenőrizze a rendszerbeállításokat."
+    },
+    {
+      "name": "brightness_failed",
+      "value": "Nem sikerült módosítani az ablak fényerejét."
+    },
+    {
+      "name": "volume_failed",
+      "value": "Nem sikerült módosítani a lejátszó hangerejét."
+    },
+    {
+      "name": "player_display_save_failed",
+      "value": "Nem sikerült menteni a megjelenítési beállításokat. A módosítások ebben a munkamenetben érvényesek."
+    },
+    {
+      "name": "player_display_group",
+      "value": "Fényerő és éjszakai mód"
+    },
+    {
+      "name": "player_window_brightness",
+      "value": "Ablak fényereje"
+    },
+    {
+      "name": "player_brightness_value",
+      "value": "Ablak fényereje: %d%"
+    },
+    {
+      "name": "player_relative_volume",
+      "value": "A lejátszó relatív hangereje"
+    },
+    {
+      "name": "player_volume_value",
+      "value": "A lejátszó hangereje: %d%"
+    },
+    {
+      "name": "player_relative_volume_hint",
+      "value": "Csak ennek a lejátszónak a relatív hangerejét módosítja. Ha a rendszer néma vagy a médiahang halk, használja az eszköz hangerőgombjait."
+    },
+    {
+      "name": "player_night_mode",
+      "value": "Éjszakai sötétítés"
+    },
+    {
+      "name": "player_dim_opacity",
+      "value": "Az éjszakai sötétítés mértéke"
+    },
+    {
+      "name": "player_dim_value",
+      "value": "Sötétítés: %d%"
+    },
+    {
+      "name": "player_vertical_gesture",
+      "value": "Függőleges húzás a fényerő és a lejátszó hangerejének állításához"
+    },
+    {
+      "name": "player_remember_brightness",
+      "value": "Az ablak fényerejének megjegyzése ehhez a fiókhoz"
+    },
+    {
+      "name": "search_type",
+      "value": "Keresés típusa"
+    },
+    {
+      "name": "search_type_all",
+      "value": "Minden típus"
+    },
+    {
+      "name": "search_results_for",
+      "value": "Keresés: %s"
+    },
+    {
+      "name": "search_loaded_count",
+      "value": "Betöltve: %d / %d elem"
+    },
+    {
+      "name": "search_cached_count",
+      "value": "A fiók gyorsítótárában %d elem található"
+    },
+    {
+      "name": "search_group_partial",
+      "value": "A csoportok csak a betöltött találatokat tartalmazzák. Töltsön be továbbiakat, vagy válasszon típust az adott típus összes találatának kereséséhez."
+    },
+    {
+      "name": "search_group_count",
+      "value": "%s · %d elem betöltve"
+    },
+    {
+      "name": "device_name_group",
+      "value": "Eszköznév a kiszolgálón"
+    },
+    {
+      "name": "device_name_hint",
+      "value": "Módosítsa az eszköz megjelenített nevét az aktuális kiszolgálón, legfeljebb 64 karakterrel. Az alapértelmezett név visszaállításához hagyja üresen. Kiszolgálói jogosultság szükséges."
+    },
+    {
+      "name": "device_name_current",
+      "value": "Utolsó megerősített név: %s"
+    },
+    {
+      "name": "device_name_unknown",
+      "value": "A kiszolgálón tárolt név még nincs beolvasva, vagy megerősítésre vár."
+    },
+    {
+      "name": "device_name_label",
+      "value": "Egyéni eszköznév"
+    },
+    {
+      "name": "device_name_default",
+      "value": "Alapértelmezett eszköznév"
+    },
+    {
+      "name": "device_name_refresh",
+      "value": "Név beolvasása a kiszolgálóról"
+    },
+    {
+      "name": "device_name_save",
+      "value": "Eszköznév mentése"
+    },
+    {
+      "name": "device_name_online_required",
+      "value": "Offline módban az eszköznév nem olvasható és nem módosítható a kiszolgálón."
+    },
+    {
+      "name": "device_name_invalid",
+      "value": "Legfeljebb 64 karaktert adjon meg sortörés és vezérlőkarakter nélkül."
+    },
+    {
+      "name": "device_name_cancelled",
+      "value": "A művelet megszakadt. Olvassa be újra az eszköznevet."
+    },
+    {
+      "name": "device_name_not_confirmed",
+      "value": "A kiszolgáló a megadottól eltérő nevet adott vissza."
+    },
+    {
+      "name": "device_name_saved",
+      "value": "A kiszolgáló megerősítette az eszköznév mentését."
+    },
+    {
+      "name": "device_name_save_failed",
+      "value": "A mentés sikertelen vagy nincs megerősítve. Szerkesztés előtt olvassa be újra a nevet a kiszolgálóról."
+    },
+    {
+      "name": "server_discovery_hint",
+      "value": "A helyi hálózat keresése körülbelül 8 másodpercig tart. A kiválasztott kiszolgálót az alkalmazás névtelenül ellenőrzi, majd kitölti a címét. A bejelentkezés ezután is szükséges."
+    },
+    {
+      "name": "discovery_scanning",
+      "value": "Helyi kiszolgálók keresése…"
+    },
+    {
+      "name": "discovery_verifying",
+      "value": "Kiszolgáló azonosságának ellenőrzése…"
+    },
+    {
+      "name": "discovery_start",
+      "value": "Keresés újra a helyi hálózaton"
+    },
+    {
+      "name": "discovery_stop",
+      "value": "Keresés vagy ellenőrzés leállítása"
+    },
+    {
+      "name": "discovery_empty",
+      "value": "Nem található kiszolgáló. Ellenőrizze, hogy az eszközök ugyanazon a hálózaton vannak-e, vagy adja meg kézzel a címet."
+    },
+    {
+      "name": "discovery_stopped",
+      "value": "Leállítva. Adja meg a címet kézzel, vagy keressen újra."
+    },
+    {
+      "name": "discovery_limit_reached",
+      "value": "A keresés elérte a korlátját. Válasszon kiszolgálót, vagy keressen újra."
+    },
+    {
+      "name": "discovery_failed",
+      "value": "A helyi keresés sikertelen. Ellenőrizze a hálózatot, és próbálja újra, vagy adja meg kézzel a címet."
+    },
+    {
+      "name": "discovery_cancelled",
+      "value": "A keresés vagy ellenőrzés megszakadt."
+    },
+    {
+      "name": "discovery_verify_timeout",
+      "value": "Az ellenőrzés időtúllépés miatt leállt. Ellenőrizze a kiszolgáló elérhetőségét, és próbálja újra."
+    },
+    {
+      "name": "discovery_verify_failed",
+      "value": "Nem sikerült ellenőrizni a kiszolgálót. Próbálja újra, vagy adja meg kézzel a címet."
+    },
+    {
+      "name": "api_network_group",
+      "value": "API-kapcsolat és gyorsítótár"
+    },
+    {
+      "name": "api_network_hint",
+      "value": "A beállítások az egész alkalmazásra érvényesek. Minden mezőbe 1 és 120 közötti másodpercet adjon meg. A mentett értékek az új API-kérésekre érvényesek. A teljes HTTP-határidőbe a kapcsolódás és az olvasás is beleszámít. Az olvasási időkorlát a HarmonyOS működését követi. A videó, a képek, a rendszerletöltések és a helyi keresés külön átviteli szabályokat használnak."
+    },
+    {
+      "name": "network_request_seconds",
+      "value": "Teljes HTTP-határidő (másodperc)"
+    },
+    {
+      "name": "network_connect_seconds",
+      "value": "Kapcsolódási időkorlát (másodperc)"
+    },
+    {
+      "name": "network_read_seconds",
+      "value": "Olvasási időkorlát (másodperc)"
+    },
+    {
+      "name": "network_auto_cache",
+      "value": "A fiók gyorsítótárának automatikus használata kapcsolati hibánál"
+    },
+    {
+      "name": "network_cache_hint",
+      "value": "Kikapcsolva kapcsolati hiba esetén az alkalmazás nem vált automatikusan a gyorsítótárra. A kézi offline mód, a letöltések és a függőben lévő módosítások továbbra is elérhetők. Mentse a beállítást az alkalmazásához."
+    },
+    {
+      "name": "network_options_save",
+      "value": "Hálózati beállítások mentése"
+    },
+    {
+      "name": "network_options_reset",
+      "value": "Alapértelmezett hálózati beállítások visszaállítása"
+    },
+    {
+      "name": "network_options_invalid",
+      "value": "Érvénytelen hálózati beállítások. Az időkorlátokhoz 1 és 120 közötti egész számot adjon meg másodpercben."
+    },
+    {
+      "name": "network_options_load_failed",
+      "value": "Nem sikerült beolvasni a hálózati beállításokat. Az alapértékek vagy az utoljára mentett értékek érvényesek."
+    },
+    {
+      "name": "network_options_save_failed",
+      "value": "Nem sikerült menteni a hálózati beállításokat. A korábbi beállítások és a jelenlegi bevitel megmaradtak."
+    },
+    {
+      "name": "network_options_restore_failed",
+      "value": "Nem sikerült visszaállítani a hálózati beállításokat. Nyissa meg újra az oldalt, és ellenőrizze az értékeket."
+    },
+    {
+      "name": "network_options_cancelled",
+      "value": "A hálózati művelet megszakadt."
+    },
+    {
+      "name": "network_options_saved",
+      "value": "A hálózati beállítások mentve. Az új kérések ezeket használják."
+    },
+    {
+      "name": "poster_cache_group",
+      "value": "Poszterek és profilképek gyorsítótára"
+    },
+    {
+      "name": "poster_cache_hint",
+      "value": "Az alapértelmezett méret az egész alkalmazásban összesen 20 MB, legfeljebb 512 képfájllal, fiókonként elkülönítve. Csak a megtekintett képek kerülnek a gyorsítótárba. Offline módban a nem mentett képek helyén helyőrző jelenik meg. Kikapcsoláskor a lemez olvasása és írása leáll. Az online képek továbbra is elérhetők, a meglévő fájlok külön törölhetők. A rendszer felszabadíthatja a gyorsítótár helyét."
+    },
+    {
+      "name": "poster_cache_enabled",
+      "value": "Képek lemezes gyorsítótárának használata"
+    },
+    {
+      "name": "poster_cache_capacity",
+      "value": "Méretkorlát (1–200 MB)"
+    },
+    {
+      "name": "poster_cache_usage",
+      "value": "Képfájlok: %s MB · %d fájl"
+    },
+    {
+      "name": "poster_cache_unknown",
+      "value": "A képek gyorsítótárának mérete nem érhető el"
+    },
+    {
+      "name": "poster_options_save",
+      "value": "Képgyorsítótár beállításainak mentése"
+    },
+    {
+      "name": "poster_cache_clear",
+      "value": "Képek lemezes gyorsítótárának ürítése"
+    },
+    {
+      "name": "poster_cache_clear_confirm",
+      "value": "Törli az összes helyi fiók posztereit és profilképeit? A videók, a metaadatok gyorsítótára és a függő módosítások megmaradnak. Az aktuális képek a memóriában maradhatnak. Offline módban nem tölthetők le újra."
+    },
+    {
+      "name": "poster_options_invalid",
+      "value": "Adjon meg 1 és 200 közötti egész számot MB-ban."
+    },
+    {
+      "name": "poster_options_saved",
+      "value": "A képgyorsítótár beállításai mentve."
+    },
+    {
+      "name": "poster_options_load_failed",
+      "value": "Nem sikerült beolvasni a képgyorsítótár beállításait. Az alapértékek érvényesek."
+    },
+    {
+      "name": "poster_options_save_failed",
+      "value": "A képgyorsítótár beállításainak mentése nincs megerősítve. Tartsa meg a bevitt értékeket, és próbálja újra."
+    },
+    {
+      "name": "poster_options_restore_failed",
+      "value": "Nem sikerült visszaállítani a képgyorsítótár beállításait. Indítsa újra az alkalmazást, és ellenőrizze őket."
+    },
+    {
+      "name": "poster_cache_unavailable",
+      "value": "A képgyorsítótár nem érhető el, vagy nem mérhető. Az alkalmazás továbbra is megpróbálhatja online betölteni a képeket."
+    },
+    {
+      "name": "poster_cache_trim_failed",
+      "value": "A beállítások mentve, de a gyorsítótár csökkentése nem fejeződött be. Próbálja újra az ürítést."
+    },
+    {
+      "name": "poster_cache_cleared",
+      "value": "A képek lemezes gyorsítótára kiürítve."
+    },
+    {
+      "name": "poster_cache_clear_failed",
+      "value": "A képgyorsítótár ürítése nem fejeződött be. Ellenőrizze a foglalt helyet, és próbálja újra."
+    },
+    {
+      "name": "player_trickplay",
+      "value": "Előnézeti képek tekeréskor"
+    },
+    {
+      "name": "player_trickplay_hint",
+      "value": "A kiszolgálón Jellyscrub BIF-előnézetek szükségesek. A gyorsítótárazott képek offline is elérhetők. A 32 MiB-os, 16 fájlos gyorsítótár törölheti a régebbi képeket."
+    },
+    {
+      "name": "player_trickplay_frame",
+      "value": "A kiválasztott időpont előnézete"
+    },
+    {
+      "name": "player_trickplay_save_failed",
+      "value": "Nem sikerült menteni a tekerési előnézet beállítását"
+    },
+    {
+      "name": "ui_language_group",
+      "value": "Alkalmazás nyelve"
+    },
+    {
+      "name": "ui_language_hint",
+      "value": "Támogatott az egyszerűsített és a hagyományos kínai, az angol, a francia, a spanyol (Spanyolország, Latin-Amerika, Mexikó), a német, az olasz, az európai és a brazil portugál, a koreai, az orosz, a lengyel, a héber, a holland, a svéd, a cseh, az ukrán, a bolgár, a magyar, a szlovák, a vietnámi, a szlovén és a román. A kantoni nyelv részben elérhető. Más rendszernyelv esetén az alkalmazás angolul jelenik meg. Ez a beállítás csak a felület nyelvét módosítja. A média metaadatainak, a hangsávoknak és a feliratoknak a nyelve külön állítható be."
+    },
+    {
+      "name": "ui_language_system",
+      "value": "Rendszer nyelve"
+    },
+    {
+      "name": "ui_language_save",
+      "value": "Nyelv alkalmazása"
+    },
+    {
+      "name": "ui_language_saved",
+      "value": "Az alkalmazás nyelve mentve és alkalmazva"
+    },
+    {
+      "name": "ui_language_invalid",
+      "value": "Érvénytelen nyelvi beállítás. Válasszon nyelvet, és mentse újra."
+    },
+    {
+      "name": "ui_language_load_failed",
+      "value": "Nem sikerült beolvasni az alkalmazás nyelvi beállítását. Nyissa meg újra a Beállításokat, és próbálja újra."
+    },
+    {
+      "name": "ui_language_save_failed",
+      "value": "Nem sikerült menteni az alkalmazás nyelvét. A korábbi beállítás visszaállt. Próbálja újra."
+    },
+    {
+      "name": "ui_language_restore_failed",
+      "value": "Nem sikerült visszaállítani az alkalmazás nyelvét. A jelenlegi beállítás nincs megerősítve. Indítsa újra az alkalmazást, és mentse újra."
+    },
+    {
+      "name": "ui_language_cancelled",
+      "value": "A nyelvváltás megszakadt"
+    },
+    {
+      "name": "ui_language_apply_failed",
+      "value": "Nem sikerült módosítani az alkalmazás nyelvét. Nyissa meg újra a Beállításokat, és próbálja újra."
+    },
+    {
+      "name": "appearance_group",
+      "value": "Megjelenés és részletek"
+    },
+    {
+      "name": "appearance_amoled",
+      "value": "Fekete AMOLED-hátterek"
+    },
+    {
+      "name": "appearance_amoled_hint",
+      "value": "Az oldalak, kártyák, beviteli mezők és rendszersávok háttere fekete lesz. Kikapcsoláskor visszatér a CineIsle sötét színvilága. Az egész alkalmazásra érvényes, azonnal alkalmazható és újraindítás után is megmarad."
+    },
+    {
+      "name": "appearance_extra_info",
+      "value": "További médiaadatok megjelenítése"
+    },
+    {
+      "name": "appearance_extra_hint",
+      "value": "A filmek és epizódok adatlapján megjeleníti a fájlméretet és a videó, a hang és a felirat teljes műszaki adatait. Kikapcsolva a történet, az alapcímkék és a szereplők továbbra is láthatók."
+    },
+    {
+      "name": "appearance_saved",
+      "value": "A megjelenési beállítások mentve és alkalmazva"
+    },
+    {
+      "name": "appearance_invalid",
+      "value": "A mentett megjelenési beállítások érvénytelenek. Válassza ki őket újra."
+    },
+    {
+      "name": "appearance_load_failed",
+      "value": "Nem sikerült beolvasni a megjelenési beállításokat. Nyissa meg újra a Beállításokat, és próbálja újra."
+    },
+    {
+      "name": "appearance_unavailable",
+      "value": "Az ablak megjelenése nem módosítható. Nyissa meg újra a Beállításokat, és próbálja újra."
+    },
+    {
+      "name": "appearance_cancelled",
+      "value": "A megjelenés módosítása megszakadt"
+    },
+    {
+      "name": "appearance_save_failed",
+      "value": "Nem sikerült menteni a megjelenési beállításokat. Az alkalmazás megpróbálta visszaállítani őket. Próbálja újra."
+    },
+    {
+      "name": "appearance_restore_failed",
+      "value": "A megjelenés visszaállítása nincs megerősítve. Nyissa meg újra a Beállításokat az ellenőrzéshez, és próbálja újra."
+    },
+    {
+      "name": "dynamic_colors",
+      "value": "Háttérkép színei"
+    },
+    {
+      "name": "dynamic_colors_hint",
+      "value": "A CineIsle sötét színvilága a rendszer háttérképének színeiből készül. Alapértelmezés szerint be van kapcsolva. Ha a színek nem olvashatók, az eredeti színvilág marad, és az alkalmazás előtérbe kerülve újra próbálkozik. Az AMOLED-hátterek feketék maradnak."
+    },
+    {
+      "name": "dynamic_colors_loading",
+      "value": "Háttérképszínek ellenőrzése…"
+    },
+    {
+      "name": "dynamic_colors_active",
+      "value": "Az aktuális háttérkép színei alkalmazva"
+    },
+    {
+      "name": "dynamic_colors_off",
+      "value": "A CineIsle eredeti színvilága aktív"
+    },
+    {
+      "name": "dynamic_colors_fallback",
+      "value": "A háttérkép színei nem érhetők el. A CineIsle eredeti színvilága aktív. Az alkalmazás előtérbe kerülve újra próbálkozik."
+    },
+    {
+      "name": "dynamic_colors_update_failed",
+      "value": "Nem sikerült frissíteni az ablak színeit. Az alkalmazás megpróbálta visszaállítani a korábbi színvilágot. Az ellenőrzéshez nyissa meg újra a Beállításokat."
+    },
+    {
+      "name": "sync_cache_write_failed",
+      "value": "Nem sikerült menteni a helyi gyorsítótárat. A módosítások megmaradtak. Szabadítson fel helyet, majd próbálja újra."
+    },
+    {
+      "name": "caption_settings_title",
+      "value": "Rendszerfelirat stílusa"
+    },
+    {
+      "name": "caption_scope",
+      "value": "Ezek a beállítások a rendszerfeliratokat módosítják, és más, ezt támogató alkalmazásokra is hatnak. Visszalépéskor a nem mentett módosítások elvesznek."
+    },
+    {
+      "name": "caption_unavailable",
+      "value": "A rendszerfelirat stílusa ezen az eszközön nem érhető el. Lejátszáskor az alapértelmezett feliratstílus érvényes."
+    },
+    {
+      "name": "caption_invalid",
+      "value": "Érvénytelen feliratbeállítás. Ellenőrizze a betűméret arányát és a szín formátumát."
+    },
+    {
+      "name": "caption_changed",
+      "value": "A rendszer feliratbeállítása megváltozott. A módosítások alkalmazása előtt töltse be újra."
+    },
+    {
+      "name": "caption_save_failed",
+      "value": "Nem sikerült menteni a rendszerfelirat stílusát. A korábbi beállítás megmaradt vagy visszaállt."
+    },
+    {
+      "name": "caption_save_unconfirmed",
+      "value": "A mentés vagy visszaállítás eredménye nincs megerősítve. Töltse be újra a rendszerbeállítást."
+    },
+    {
+      "name": "caption_saved",
+      "value": "A rendszerfelirat stílusa alkalmazva."
+    },
+    {
+      "name": "caption_active",
+      "value": "A rendszerfelirat stílusa aktív"
+    },
+    {
+      "name": "caption_default",
+      "value": "A rendszerfelirat stílusa ki van kapcsolva. Lejátszáskor az alapértelmezett stílus érvényes."
+    },
+    {
+      "name": "caption_enabled",
+      "value": "A rendszerfelirat stílusának használata"
+    },
+    {
+      "name": "caption_scale",
+      "value": "Betűméret aránya (1–200%)"
+    },
+    {
+      "name": "caption_family",
+      "value": "Betűcsalád"
+    },
+    {
+      "name": "caption_edge",
+      "value": "Szöveg körvonala"
+    },
+    {
+      "name": "caption_foreground",
+      "value": "Szövegszín"
+    },
+    {
+      "name": "caption_background",
+      "value": "Szöveg háttérszíne"
+    },
+    {
+      "name": "caption_window",
+      "value": "Feliratablak színe"
+    },
+    {
+      "name": "caption_color_hint",
+      "value": "Használja a #RRGGBB vagy #AARRGGBB formátumot. Az AA az átlátszatlanság: 00 átlátszó, FF teljesen fedő."
+    },
+    {
+      "name": "caption_preview",
+      "value": "Feliratstílus előnézete"
+    },
+    {
+      "name": "caption_preview_text",
+      "value": "CineIsle feliratelőnézet\nA felirat második sora"
+    },
+    {
+      "name": "caption_apply",
+      "value": "Alkalmazás a rendszerfeliratokra"
+    },
+    {
+      "name": "caption_reload",
+      "value": "Rendszerstílus újratöltése"
+    },
+    {
+      "name": "caption_preset_light",
+      "value": "Fehér sötét alapon"
+    },
+    {
+      "name": "caption_preset_yellow",
+      "value": "Sárga sötét alapon"
+    },
+    {
+      "name": "caption_unsaved",
+      "value": "Ez egy mentetlen előnézet. A stílus használatához alkalmazza."
+    },
+    {
+      "name": "caption_family_default",
+      "value": "Rendszer alapértelmezése"
+    },
+    {
+      "name": "caption_family_mono_serif",
+      "value": "Azonos szélességű talpas"
+    },
+    {
+      "name": "caption_family_serif",
+      "value": "Talpas"
+    },
+    {
+      "name": "caption_family_mono_sans",
+      "value": "Azonos szélességű talpatlan"
+    },
+    {
+      "name": "caption_family_sans",
+      "value": "Talpatlan"
+    },
+    {
+      "name": "caption_family_casual",
+      "value": "Kötetlen"
+    },
+    {
+      "name": "caption_family_cursive",
+      "value": "Kézírásos"
+    },
+    {
+      "name": "caption_family_small_caps",
+      "value": "Kiskapitális"
+    },
+    {
+      "name": "caption_edge_none",
+      "value": "Nincs"
+    },
+    {
+      "name": "caption_edge_raised",
+      "value": "Kiemelkedő"
+    },
+    {
+      "name": "caption_edge_depressed",
+      "value": "Süllyesztett"
+    },
+    {
+      "name": "caption_edge_uniform",
+      "value": "Kontúr"
+    },
+    {
+      "name": "caption_edge_shadow",
+      "value": "Vetett árnyék"
+    },
+    {
+      "name": "change_queued_blocked",
+      "value": "A módosítások helyben mentve, de a kiszolgáló nem erősítette meg őket. Az automatikus feltöltés szünetel. Ellenőrizze a kiszolgálót vagy a fiókot, majd próbálja újra kézzel."
+    },
+    {
+      "name": "batch_queued",
+      "value": "%d feltöltésre vár"
+    },
+    {
+      "name": "engine_title",
+      "value": "Lejátszómotor"
+    },
+    {
+      "name": "engine_current",
+      "value": "Jelenlegi motor: %s"
+    },
+    {
+      "name": "engine_unknown",
+      "value": "A mentett motor nincs megerősítve"
+    },
+    {
+      "name": "engine_hint",
+      "value": "Az újonnan megnyitott videók ezt a motort használják. A váltás nem érinti az aktuális videót."
+    },
+    {
+      "name": "engine_native",
+      "value": "Rendszerlejátszó"
+    },
+    {
+      "name": "engine_mpv",
+      "value": "MPV-lejátszó"
+    },
+    {
+      "name": "engine_mpv_requires_api",
+      "value": "Az MPV használatához legalább HarmonyOS API 15 szükséges."
+    },
+    {
+      "name": "engine_mpv_unavailable",
+      "value": "Az MPV nem érhető el. Ellenőrizze az eszköz támogatását, vagy válassza a rendszerlejátszót a Beállításokban."
+    },
+    {
+      "name": "engine_load_failed",
+      "value": "Nem sikerült beolvasni a lejátszómotor beállítását. Próbálja újra, vagy válasszon motort a Beállításokban."
+    },
+    {
+      "name": "engine_invalid",
+      "value": "A lejátszómotor beállítása érvénytelen. Válasszon újra."
+    },
+    {
+      "name": "engine_save_failed",
+      "value": "Nem sikerült menteni a motort. A korábbi választás megmaradt."
+    },
+    {
+      "name": "engine_restore_failed",
+      "value": "Nem sikerült visszaállítani a motor beállítását. Lejátszás előtt mentse újra a választást."
+    },
+    {
+      "name": "engine_cancelled",
+      "value": "A motor beállítása megszakadt"
+    },
+    {
+      "name": "engine_saved",
+      "value": "Mentve. Az újonnan megnyitott videók ezt a motort használják."
+    },
+    {
+      "name": "mpv_options_title",
+      "value": "MPV lejátszási beállításai"
+    },
+    {
+      "name": "mpv_hardware_label",
+      "value": "Dekódolási mód"
+    },
+    {
+      "name": "mpv_video_label",
+      "value": "Videokimenet"
+    },
+    {
+      "name": "mpv_hardware_software",
+      "value": "Szoftveres dekódolás"
+    },
+    {
+      "name": "mpv_hardware_ohcodec",
+      "value": "OpenHarmony hardveres dekódolás"
+    },
+    {
+      "name": "mpv_hardware_copy",
+      "value": "OpenHarmony hardveres dekódolás visszamásolással"
+    },
+    {
+      "name": "mpv_options_hint",
+      "value": "Az alkalmazás menti a beállításokat, és a következő videónál alkalmazza őket. Ha a hardveres dekódolás nem érhető el, a lejátszó szoftveres dekódolásra válthat. A ténylegesen használt módok a lejátszóban láthatók. Az OpenSL ES hangfókuszához API 20 vagy újabb szükséges; korábbi verziókon válaszd az OHAudio lehetőséget."
+    },
+    {
+      "name": "mpv_audio_label",
+      "value": "Hangkimenet"
+    },
+    {
+      "name": "mpv_audio_ohaudio",
+      "value": "OHAudio"
+    },
+    {
+      "name": "mpv_audio_opensles",
+      "value": "OpenSL ES"
+    },
+    {
+      "name": "mpv_audio_output_unsupported",
+      "value": "A kiválasztott MPV-hangkimenet nem érhető el ebben a rendszerverzióban. Válaszd az OHAudio lehetőséget a beállításokban."
+    },
+    {
+      "name": "mpv_options_current",
+      "value": "Mentve: dekódolás %s · videó %s · %s"
+    },
+    {
+      "name": "mpv_options_unknown",
+      "value": "Az MPV beállításai nincsenek megerősítve. Az érvénytelen konfiguráció javításához válassza ki és mentse a beállításokat."
+    },
+    {
+      "name": "mpv_options_save",
+      "value": "MPV beállításainak mentése"
+    },
+    {
+      "name": "mpv_options_saved",
+      "value": "Az MPV beállításai mentve a következő videóhoz"
+    },
+    {
+      "name": "mpv_options_invalid",
+      "value": "Az MPV beállításai érvénytelenek vagy nem támogatottak. Válassza ki és mentse őket újra."
+    },
+    {
+      "name": "mpv_options_load_failed",
+      "value": "Nem sikerült beolvasni az MPV beállításait"
+    },
+    {
+      "name": "mpv_options_save_failed",
+      "value": "Az MPV beállításai nem lettek mentve. Próbálja újra."
+    },
+    {
+      "name": "mpv_options_restore_failed",
+      "value": "Az MPV beállításait nem sikerült visszaállítani. Lejátszás előtt válassza ki és mentse őket újra."
+    },
+    {
+      "name": "mpv_options_cancelled",
+      "value": "Az MPV beállításainak mentése megszakadt"
+    },
+    {
+      "name": "mpv_backend_actual",
+      "value": "Tényleges dekódolás: %s · videó: %s · hang: %s"
+    },
+    {
+      "name": "mpv_backend_unknown",
+      "value": "Még nincs adat"
+    },
+    {
+      "name": "about_title",
+      "value": "A CineIsle névjegye"
+    },
+    {
+      "name": "third_party_title",
+      "value": "Külső felek licencei és közleményei"
+    },
+    {
+      "name": "third_party_hint",
+      "value": "Az alkalmazással szállított külső licencek és közlemények eredeti szövege, beleértve a futtatáshoz és fordításhoz kapcsolódó közleményeket. Hálózat nélkül is olvasható."
+    },
+    {
+      "name": "third_party_count",
+      "value": "%d közleményfájl"
+    },
+    {
+      "name": "third_party_unavailable",
+      "value": "A licencek vagy közlemények nem olvashatók. Próbáld újra."
+    },
+    {
+      "name": "third_party_empty",
+      "value": "Nincs egyező fájl"
+    },
+    {
+      "name": "third_party_page",
+      "value": "%d / %d. oldal"
+    },
+    {
+      "name": "third_party_back",
+      "value": "Vissza a fájllistához"
+    },
+    {
+      "name": "previous_page",
+      "value": "Előző oldal"
+    },
+    {
+      "name": "next_page",
+      "value": "Következő oldal"
+    },
+    {
+      "name": "current_server_address",
+      "value": "Jelenlegi kiszolgálócím"
+    },
+    {
+      "name": "server_address_cancelled",
+      "value": "A kiszolgáló címének módosítása megszakítva"
+    },
+    {
+      "name": "download_tab_count",
+      "value": "%s (%d)"
+    },
+    {
+      "name": "playback_language_default",
+      "value": "A média alapértelmezése"
+    },
+    {
+      "name": "playback_language_custom",
+      "value": "Egyéni nyelvi címke"
+    },
+    {
+      "name": "playback_language_settings_saved",
+      "value": "A nyelvi beállítások mentve a következő lejátszáshoz"
+    },
+    {
+      "name": "download_target_version",
+      "value": "Letöltendő változat: %s"
+    },
+    {
+      "name": "download_choose_version",
+      "value": "Letöltendő verzió kiválasztása"
+    },
+    {
+      "name": "download_defaults_hint",
+      "value": "Bekapcsolva automatikusan az utolsó verziót használja. Egyébként többverziós tartalomnál választást kér. Az utolsó választást kikapcsolt állapotban is elmenti."
+    },
+    {
+      "name": "download_choice_save_failed",
+      "value": "A letöltési feladat létrejött, de az utolsó verzióválasztást nem sikerült menteni."
+    },
+    {
+      "name": "download_failure_space",
+      "value": "A letöltés sikertelen: nincs elég tárhely. Szabadítson fel helyet, és próbálja újra."
+    },
+    {
+      "name": "download_failure_storage",
+      "value": "A letöltés sikertelen: a tároló vagy a fájl nem érhető el. Ellenőrizze a tárolót, és próbálja újra."
+    },
+    {
+      "name": "download_failure_server",
+      "value": "A letöltés sikertelen: a kiszolgáló nem tudta biztosítani ezt a videót. Ellenőrizze a hozzáférést, és próbálja újra."
+    },
+    {
+      "name": "download_failure_unknown",
+      "value": "A letöltés sikertelen. Ellenőrizze a hálózatot és a tárolót, majd próbálja újra."
+    },
+    {
+      "name": "download_waiting",
+      "value": "Várakozás letöltésre"
+    },
+    {
+      "name": "download_paused",
+      "value": "A letöltés szünetel"
+    },
+    {
+      "name": "player_system_volume",
+      "value": "Rendszer médiahangereje"
+    },
+    {
+      "name": "player_system_volume_hint",
+      "value": "A készülék médiahangerejét állítja. A beállítás a lejátszó elhagyása után is megmarad."
+    },
+    {
+      "name": "season_number",
+      "value": "%d. évad"
+    },
+    {
+      "name": "download_status_refresh_failed",
+      "value": "A letöltések állapotát nem sikerült frissíteni. A feladatok legutóbbi ismert állapota megmarad."
+    }
+  ]
+}

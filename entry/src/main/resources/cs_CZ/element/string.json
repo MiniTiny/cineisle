@@ -1,0 +1,2560 @@
+{
+  "string": [
+    {
+      "name": "actor_filter_tag",
+      "value": "Filtrovat podle tohoto štítku"
+    },
+    {
+      "name": "actor_genre_evidence",
+      "value": "Na základě žánrů %d z %d děl v této knihovně. Popisuje styl děl."
+    },
+    {
+      "name": "actor_theme_evidence",
+      "value": "Téma podle klíčových slov v popisech %d z %d děl v této knihovně. Bez vyvozování role nebo osobnosti herce."
+    },
+    {
+      "name": "actor_clear_cache",
+      "value": "Vymazat místní rejstřík herců"
+    },
+    {
+      "name": "actor_remove_confirm",
+      "value": "Odebrat „%s“ z místního rejstříku herců tohoto účtu? Média, sledovaní herci a stažené soubory zůstanou zachovány. Úplná synchronizace knihovny může rejstřík obnovit."
+    },
+    {
+      "name": "actor_clear_confirm",
+      "value": "Vymazat místní rejstřík herců tohoto účtu? Média, sledovaní herci a stažené soubory zůstanou zachovány. Úplná synchronizace knihovny může rejstřík obnovit."
+    },
+    {
+      "name": "player_retry",
+      "value": "Zkusit přehrávání znovu"
+    },
+    {
+      "name": "player_failure_hint",
+      "value": "Přehrávání nemohlo pokračovat. Zkuste tuto verzi znovu nebo v možnostech přehrávání vyberte jinou."
+    },
+    {
+      "name": "player_skip_intro",
+      "value": "Přeskočit úvod"
+    },
+    {
+      "name": "player_intro_skipper",
+      "value": "Výzva k přeskočení úvodu"
+    },
+    {
+      "name": "player_intro_hint",
+      "value": "Vyžaduje časové značky Intro Skipper ze serveru. Během platných úseků se zobrazí výzva; klepnutím je přeskočíte. Značky uložené v mezipaměti fungují i offline."
+    },
+    {
+      "name": "player_intro_save_failed",
+      "value": "Nastavení přeskakování úvodu se nepodařilo uložit. Zkuste to znovu."
+    },
+    {
+      "name": "download_legacy_version",
+      "value": "Starší stažený soubor (neznámá verze)"
+    },
+    {
+      "name": "offline_versions",
+      "value": "Stažené verze"
+    },
+    {
+      "name": "module_desc",
+      "value": "CineIsle · Vaše soukromá knihovna médií pro HarmonyOS"
+    },
+    {
+      "name": "login_intro",
+      "value": "Připojte svůj Jellyfin a ponořte se do dobrého příběhu"
+    },
+    {
+      "name": "server_placeholder",
+      "value": "Adresa serveru, např. https://media.example.com/jellyfin"
+    },
+    {
+      "name": "username",
+      "value": "Uživatelské jméno"
+    },
+    {
+      "name": "password",
+      "value": "Heslo"
+    },
+    {
+      "name": "https_hint",
+      "value": "Pro veřejná připojení používejte HTTPS. Přihlašovací údaje se ukládají do zabezpečeného systémového úložiště."
+    },
+    {
+      "name": "connecting",
+      "value": "Připojování…"
+    },
+    {
+      "name": "login",
+      "value": "Připojit a přihlásit se"
+    },
+    {
+      "name": "offline_cache",
+      "value": "Zobrazuje se naposledy synchronizovaná offline mezipaměť"
+    },
+    {
+      "name": "offline_detail_missing",
+      "value": "Tento účet nemá offline podrobnosti o této položce. Připojte se a synchronizujte knihovnu."
+    },
+    {
+      "name": "actors_sync_hint",
+      "value": "Procházení herců podle celkového počtu přehrání vyžaduje synchronizaci knihovny"
+    },
+    {
+      "name": "sync_library",
+      "value": "Synchronizovat knihovnu"
+    },
+    {
+      "name": "actor_stats",
+      "value": "Tituly: %d · přehrání: %d"
+    },
+    {
+      "name": "download_complete",
+      "value": "Staženo · Dostupné offline"
+    },
+    {
+      "name": "download_progress",
+      "value": "Stahování %d%%"
+    },
+    {
+      "name": "download_interrupted",
+      "value": "Stahování není dokončeno. Odstraňte je a stáhněte soubor znovu."
+    },
+    {
+      "name": "play",
+      "value": "Přehrát"
+    },
+    {
+      "name": "remove_download",
+      "value": "Odstranit stažený soubor"
+    },
+    {
+      "name": "remove_download_confirm",
+      "value": "Odstranit místní videosoubor a zrušit případnou probíhající úlohu stahování?"
+    },
+    {
+      "name": "cancel",
+      "value": "Zrušit"
+    },
+    {
+      "name": "remove",
+      "value": "Odstranit"
+    },
+    {
+      "name": "no_downloads",
+      "value": "Zatím nic není staženo. Stáhněte film nebo epizodu ze stránky s podrobnostmi."
+    },
+    {
+      "name": "favorites",
+      "value": "Oblíbené"
+    },
+    {
+      "name": "downloads",
+      "value": "Stažené"
+    },
+    {
+      "name": "syncing",
+      "value": "Synchronizace…"
+    },
+    {
+      "name": "last_sync",
+      "value": "Poslední synchronizace: %s"
+    },
+    {
+      "name": "not_synced",
+      "value": "Knihovna dosud nebyla synchronizována"
+    },
+    {
+      "name": "change_account",
+      "value": "Odhlásit tento účet"
+    },
+    {
+      "name": "logout_confirm",
+      "value": "Odstranit místní přihlašovací údaje tohoto účtu? Ostatní uložené účty, data v mezipaměti a stažené soubory zůstanou zachovány."
+    },
+    {
+      "name": "logout",
+      "value": "Odhlásit se"
+    },
+    {
+      "name": "version",
+      "value": "CineIsle · 0.2.0"
+    },
+    {
+      "name": "refresh",
+      "value": "Obnovit"
+    },
+    {
+      "name": "search_hint",
+      "value": "Hledat filmy, seriály nebo epizody"
+    },
+    {
+      "name": "back",
+      "value": "Zpět"
+    },
+    {
+      "name": "search_results",
+      "value": "Výsledky hledání"
+    },
+    {
+      "name": "continue_watching",
+      "value": "Pokračovat ve sledování"
+    },
+    {
+      "name": "recommend_hint",
+      "value": "Vraťte se k tomu, co vás bavilo"
+    },
+    {
+      "name": "latest",
+      "value": "Nedávno přidané"
+    },
+    {
+      "name": "no_items",
+      "value": "Zatím žádná média"
+    },
+    {
+      "name": "load_more",
+      "value": "Načíst další"
+    },
+    {
+      "name": "tab_recommend",
+      "value": "Objevit"
+    },
+    {
+      "name": "tab_home",
+      "value": "Domů"
+    },
+    {
+      "name": "tab_library",
+      "value": "Knihovna"
+    },
+    {
+      "name": "tab_actors",
+      "value": "Herci"
+    },
+    {
+      "name": "tab_more",
+      "value": "Více"
+    },
+    {
+      "name": "download_wifi",
+      "value": "Stáhnout přes Wi-Fi"
+    },
+    {
+      "name": "download_confirm",
+      "value": "Stáhnout původní video? Může zabrat hodně místa. Použijí se pouze sítě bez měření objemu dat."
+    },
+    {
+      "name": "download",
+      "value": "Stáhnout"
+    },
+    {
+      "name": "unfavorite",
+      "value": "Odebrat z oblíbených"
+    },
+    {
+      "name": "favorite",
+      "value": "Přidat do oblíbených"
+    },
+    {
+      "name": "mark_unplayed",
+      "value": "Označit jako nezhlédnuté"
+    },
+    {
+      "name": "mark_played",
+      "value": "Označit jako zhlédnuté"
+    },
+    {
+      "name": "cast",
+      "value": "Obsazení a štáb"
+    },
+    {
+      "name": "progress_not_saved",
+      "value": "Průběh přehrávání nebyl uložen na server. Zkontrolujte připojení."
+    },
+    {
+      "name": "play_error",
+      "value": "Přehrávání se nezdařilo. Zkontrolujte připojení a podporu kodeků v zařízení. Tato verze podporuje pouze přímé přehrávání."
+    },
+    {
+      "name": "offline_playback",
+      "value": "Přehrávání místního staženého souboru"
+    },
+    {
+      "name": "direct_play_hint",
+      "value": "Přímé přehrávání · Podpora kodeků závisí na zařízení"
+    },
+    {
+      "name": "invalid_server",
+      "value": "Zadejte úplnou adresu serveru s http:// nebo https:// bez hesla, parametrů dotazu a fragmentu"
+    },
+    {
+      "name": "invalid_account",
+      "value": "Server vrátil neplatné ID účtu"
+    },
+    {
+      "name": "invalid_item",
+      "value": "Neplatné ID média"
+    },
+    {
+      "name": "session_read_failed",
+      "value": "Zabezpečené přihlašovací údaje se nepodařilo přečíst. Odemkněte zařízení a zkuste to znovu."
+    },
+    {
+      "name": "session_clear_failed",
+      "value": "Zabezpečené přihlašovací údaje se nepodařilo vymazat"
+    },
+    {
+      "name": "login_expired",
+      "value": "Platnost relace vypršela nebo je uživatelské jméno či heslo nesprávné. Přihlaste se znovu."
+    },
+    {
+      "name": "permission_denied",
+      "value": "Tento účet nemá oprávnění k této akci"
+    },
+    {
+      "name": "http_failed",
+      "value": "Požadavek na server se nezdařil (HTTP %d)"
+    },
+    {
+      "name": "html_response",
+      "value": "Adresa serveru vrátila webovou stránku. Zkontrolujte adresu Jellyfin a cestu reverzního proxy."
+    },
+    {
+      "name": "login_response_invalid",
+      "value": "Server vrátil neúplnou odpověď na přihlášení"
+    },
+    {
+      "name": "tasks_active",
+      "value": "Počkejte na dokončení synchronizace či stahování nebo nejprve zrušte stahování"
+    },
+    {
+      "name": "login_required",
+      "value": "Nejprve se přihlaste k serveru"
+    },
+    {
+      "name": "sync_active",
+      "value": "Synchronizace knihovny již probíhá"
+    },
+    {
+      "name": "sync_progress",
+      "value": "Synchronizováno %d / %d položek"
+    },
+    {
+      "name": "sync_complete",
+      "value": "Synchronizováno: %d položek, %d herců"
+    },
+    {
+      "name": "no_media_source",
+      "value": "Server nevrátil žádný přehratelný zdroj média"
+    },
+    {
+      "name": "download_exists",
+      "value": "Stažený soubor již existuje. Před dalším pokusem odstraňte starý záznam."
+    },
+    {
+      "name": "no_download_source",
+      "value": "Žádný zdroj média ke stažení"
+    },
+    {
+      "name": "cancel_download_failed",
+      "value": "Stahování se nepodařilo zrušit. Zkuste to později."
+    },
+    {
+      "name": "cached_media",
+      "value": "Offline média (složky knihovny obnovíte novou synchronizací)"
+    },
+    {
+      "name": "cache_library_unavailable",
+      "value": "Tato starší mezipaměť neobsahuje příslušnost ke knihovnám. Vraťte se ke všem offline médiím a po připojení proveďte synchronizaci."
+    },
+    {
+      "name": "cache_recovered",
+      "value": "Místní mezipaměť byla obnovena. Poškozené záznamy a existující videa zůstaly zachovány. Synchronizujte knihovnu znovu."
+    },
+    {
+      "name": "cache_recovery_failed",
+      "value": "Poškozenou mezipaměť se nepodařilo zachovat. Zkontrolujte volné místo a oprávnění k souborům a zkuste to znovu."
+    },
+    {
+      "name": "sync_incomplete",
+      "value": "Knihovna se během synchronizace změnila nebo nebylo dokončeno stránkování. Předchozí mezipaměť byla zachována. Synchronizujte znovu."
+    },
+    {
+      "name": "sync_library_progress",
+      "value": "%s: synchronizováno %d / %d položek"
+    },
+    {
+      "name": "pause",
+      "value": "Pozastavit"
+    },
+    {
+      "name": "playback_options",
+      "value": "Možnosti přehrávání"
+    },
+    {
+      "name": "next_episode",
+      "value": "Další epizoda"
+    },
+    {
+      "name": "media_source",
+      "value": "Zdroj média"
+    },
+    {
+      "name": "audio_track",
+      "value": "Zvuková stopa"
+    },
+    {
+      "name": "audio_off",
+      "value": "Zvuk vypnutý"
+    },
+    {
+      "name": "subtitle_track",
+      "value": "Titulky"
+    },
+    {
+      "name": "subtitles_off",
+      "value": "Titulky vypnuty"
+    },
+    {
+      "name": "no_audio_tracks",
+      "value": "Zařízení nerozpoznalo žádné volitelné zvukové stopy"
+    },
+    {
+      "name": "auto_next",
+      "value": "Automaticky přehrát další epizodu"
+    },
+    {
+      "name": "playback_loading",
+      "value": "Načítání možností přehrávání…"
+    },
+    {
+      "name": "audio_track_number",
+      "value": "Zvuková stopa %d"
+    },
+    {
+      "name": "subtitle_track_number",
+      "value": "Titulková stopa %d"
+    },
+    {
+      "name": "server_subtitle",
+      "value": "Textové titulky ze serveru · %s"
+    },
+    {
+      "name": "subtitle_format_hint",
+      "value": "Titulky ASS/SSA zachovávají styly a animace; SRT podporuje tučné písmo, kurzívu, podtržení, přeškrtnutí, horní a dolní index, barvy textu a pozadí ve stylech span, rodiny písem, relativní velikosti a zarovnání do devíti poloh. Při stahování lze uložit vložené i externí textové stopy a existující mezipaměť aktualizovat online. MPV umí vykreslit podporované vložené obrazové titulky a použít písma z příloh videa; systémové přehrávání závisí na schopnostech zařízení. Offline přehrávání nabízí uložené titulky a stopy rozpoznané zařízením. Značky odstavců p/div zachovávají odstavcové zlomy; cite/dfn používají kurzívu a tt neproporcionální písmo."
+    },
+    {
+      "name": "track_switch_failed",
+      "value": "Zvukovou stopu se nepodařilo přepnout. Zkontrolujte podporu zvukových kodeků v zařízení."
+    },
+    {
+      "name": "subtitle_failed",
+      "value": "Titulky se nepodařilo načíst nebo přepnout. Zkontrolujte připojení a formát, zkuste to znovu nebo titulky vypněte."
+    },
+    {
+      "name": "source_switch_failed",
+      "value": "Zdroj média se nepodařilo přepnout. Zkontrolujte připojení a zkuste to znovu."
+    },
+    {
+      "name": "next_episode_failed",
+      "value": "Další epizodu se nepodařilo načíst. Zkontrolujte připojení nebo stažené soubory a klepnutím na Další epizodu to zkuste znovu."
+    },
+    {
+      "name": "queue_finished",
+      "value": "Dosáhli jste konce přehratelné fronty"
+    },
+    {
+      "name": "episode_order_unknown",
+      "value": "Pořadí epizod je neúplné. Automatické přehrávání není dostupné."
+    },
+    {
+      "name": "episode_queue_failed",
+      "value": "Seznam epizod je neúplný. Zkuste to znovu."
+    },
+    {
+      "name": "next_not_downloaded",
+      "value": "Místní mediální soubor není dostupný. Zkontrolujte stažené soubory a zkuste to znovu."
+    },
+    {
+      "name": "speed_failed",
+      "value": "Zařízení nemohlo použít tuto rychlost přehrávání"
+    },
+    {
+      "name": "player_release_failed",
+      "value": "Prostředky přehrávače se nepodařilo uvolnit. Opusťte přehrávač a zkuste to znovu."
+    },
+    {
+      "name": "pip_enter",
+      "value": "Obraz v obraze"
+    },
+    {
+      "name": "pip_exit",
+      "value": "Ukončit obraz v obraze"
+    },
+    {
+      "name": "pip_unavailable",
+      "value": "Toto zařízení nepodporuje obraz v obraze"
+    },
+    {
+      "name": "pip_failed",
+      "value": "Operace s obrazem v obraze se nezdařila. Zkuste to znovu."
+    },
+    {
+      "name": "background_playback",
+      "value": "Přehrávání na pozadí"
+    },
+    {
+      "name": "background_playback_hint",
+      "value": "Poslouchejte na pozadí a používejte ovládání na zamčené obrazovce. Zavření obrazu v obraze na pozadí nebo opuštění přehrávače zastaví přehrávání."
+    },
+    {
+      "name": "background_unavailable",
+      "value": "Oprávnění k přehrávání na pozadí nebylo dostupné. Přehrávání zůstane v popředí."
+    },
+    {
+      "name": "background_stop_failed",
+      "value": "Úlohu přehrávání na pozadí se nepodařilo ukončit. Ukončete aplikaci a zkuste to znovu."
+    },
+    {
+      "name": "session_unavailable",
+      "value": "Systémová mediální relace není dostupná. Ovládání na zamčené obrazovce, na pozadí a v obraze v obraze není dostupné."
+    },
+    {
+      "name": "session_update_failed",
+      "value": "Systémový stav přehrávání se nepodařilo aktualizovat. Zkuste to znovu."
+    },
+    {
+      "name": "system_playback_cleanup_failed",
+      "value": "Systémové prostředky přehrávání se nepodařilo uvolnit. Ukončete aplikaci a zkuste to znovu."
+    },
+    {
+      "name": "pip_subtitle_failed",
+      "value": "Titulky v obraze v obraze se nepodařilo aktualizovat. Ukončete obraz v obraze a zkuste to znovu."
+    },
+    {
+      "name": "playback_language_preferences",
+      "value": "Jazyky zvuku a titulků"
+    },
+    {
+      "name": "preferred_audio_language",
+      "value": "Preferovaný jazyk zvuku"
+    },
+    {
+      "name": "preferred_subtitle_language",
+      "value": "Preferovaný jazyk titulků"
+    },
+    {
+      "name": "playback_language_placeholder",
+      "value": "Prázdné pole použije výchozí nastavení; např. zh, en, ja, zh-Hant"
+    },
+    {
+      "name": "preferred_subtitles_off",
+      "value": "Ve výchozím stavu ponechat titulky vypnuté"
+    },
+    {
+      "name": "save_playback_preferences",
+      "value": "Uložit a použít"
+    },
+    {
+      "name": "reset_playback_preferences",
+      "value": "Obnovit jazykové předvolby"
+    },
+    {
+      "name": "playback_preferences_hint",
+      "value": "Nastavení platí pro celou aplikaci a zůstává po odhlášení i restartu. Používejte dvou- nebo třípísmenné kódy jazyků s volitelným skriptem či oblastí. Nenajde-li se shoda, zůstane výchozí stopa. Ruční výběr platí pro aktuální přehrávání; změna zdroje nebo epizody znovu použije předvolby. Obnovení nezmění aktuální ručně vybranou stopu."
+    },
+    {
+      "name": "playback_preferences_saved",
+      "value": "Jazykové předvolby byly uloženy a podle možností použity při aktuálním přehrávání"
+    },
+    {
+      "name": "playback_language_invalid",
+      "value": "Zadejte platný kód jazyka, např. zh, eng nebo zh-Hant; prázdné pole použije výchozí nastavení"
+    },
+    {
+      "name": "playback_preferences_invalid",
+      "value": "Uložené jazykové předvolby jsou neplatné. Používá se výchozí nastavení; uložte nastavení znovu."
+    },
+    {
+      "name": "playback_preferences_load_failed",
+      "value": "Jazykové předvolby se nepodařilo přečíst. Používá se výchozí nastavení; při ukládání proběhne nový pokus."
+    },
+    {
+      "name": "playback_preferences_save_failed",
+      "value": "Jazykové předvolby se nepodařilo uložit. Používá se předchozí nastavení. Zkuste to znovu."
+    },
+    {
+      "name": "playback_preferences_restore_failed",
+      "value": "Uložení a obnovení jazykových předvoleb selhalo. Zápis není potvrzen; uložte nastavení znovu."
+    },
+    {
+      "name": "api_response_invalid",
+      "value": "Jellyfin vrátil neúplná nebo neplatná data"
+    },
+    {
+      "name": "api_parameter_invalid",
+      "value": "Neplatné parametry požadavku. Zkuste to znovu."
+    },
+    {
+      "name": "api_numeric_range",
+      "value": "Data média překračují rozsah celých čísel podporovaný tímto klientem"
+    },
+    {
+      "name": "api_session_invalid",
+      "value": "Neplatná relace. Přihlaste se znovu."
+    },
+    {
+      "name": "next_up",
+      "value": "Další na řadě"
+    },
+    {
+      "name": "latest_library",
+      "value": "Nedávno přidané · %s"
+    },
+    {
+      "name": "view_all",
+      "value": "Zobrazit vše"
+    },
+    {
+      "name": "media_movie",
+      "value": "Film"
+    },
+    {
+      "name": "media_series",
+      "value": "Seriál"
+    },
+    {
+      "name": "media_episode",
+      "value": "Epizoda"
+    },
+    {
+      "name": "media_season",
+      "value": "Řada"
+    },
+    {
+      "name": "media_video",
+      "value": "Video"
+    },
+    {
+      "name": "episode_label",
+      "value": "Řada %d · Epizoda %d · %s"
+    },
+    {
+      "name": "episode_range_label",
+      "value": "Řada %d · Epizoda %d-%d · %s"
+    },
+    {
+      "name": "poster_unavailable",
+      "value": "Plakát není k dispozici"
+    },
+    {
+      "name": "watched_indicator",
+      "value": "Zhlédnuto"
+    },
+    {
+      "name": "unplayed_episode_count",
+      "value": "Nezhlédnuté epizody: %d"
+    },
+    {
+      "name": "present_year",
+      "value": "Současnost"
+    },
+    {
+      "name": "channel_count",
+      "value": "%d kanálů"
+    },
+    {
+      "name": "subtitle_chip",
+      "value": "CC"
+    },
+    {
+      "name": "detail_size",
+      "value": "Velikost souboru"
+    },
+    {
+      "name": "detail_video",
+      "value": "Video"
+    },
+    {
+      "name": "detail_audio",
+      "value": "Zvuk"
+    },
+    {
+      "name": "detail_subtitles",
+      "value": "Titulky"
+    },
+    {
+      "name": "detail_genres",
+      "value": "Žánry"
+    },
+    {
+      "name": "detail_directors",
+      "value": "Režiséři"
+    },
+    {
+      "name": "detail_writers",
+      "value": "Scénáristé"
+    },
+    {
+      "name": "bit_depth",
+      "value": "%dbitové"
+    },
+    {
+      "name": "runtime_minutes",
+      "value": "%d min"
+    },
+    {
+      "name": "community_score",
+      "value": "Hodnocení %s"
+    },
+    {
+      "name": "play_not_allowed",
+      "value": "Tento účet nemůže přehrát tuto položku"
+    },
+    {
+      "name": "download_not_allowed",
+      "value": "Tento účet nemůže stáhnout tuto položku"
+    },
+    {
+      "name": "delete_not_allowed",
+      "value": "Tento účet nemůže odstranit tuto položku"
+    },
+    {
+      "name": "media_deleted_cache_failed",
+      "value": "Položka byla ze serveru odstraněna, ale místní mezipaměť se nepodařilo uložit. Vraťte se a synchronizujte znovu. Stažená videa byla zachována."
+    },
+    {
+      "name": "no_playable_episode",
+      "value": "Není dostupná žádná přehratelná epizoda"
+    },
+    {
+      "name": "continue_play",
+      "value": "Pokračovat v přehrávání"
+    },
+    {
+      "name": "start_over",
+      "value": "Přehrát od začátku"
+    },
+    {
+      "name": "play_next_episode",
+      "value": "Přehrát další epizodu"
+    },
+    {
+      "name": "media_versions",
+      "value": "Verze médií pro přehrávání a stahování"
+    },
+    {
+      "name": "source_number",
+      "value": "Verze %d"
+    },
+    {
+      "name": "server_delete",
+      "value": "Odstranit ze serveru"
+    },
+    {
+      "name": "server_delete_confirm",
+      "value": "Trvale odstranit tento film a jeho mediální soubory ze serveru Jellyfin? Týká se to všech uživatelů. Místní stažené soubory zůstanou zachovány."
+    },
+    {
+      "name": "trailer",
+      "value": "Trailer"
+    },
+    {
+      "name": "trailer_failed",
+      "value": "Trailer se nepodařilo otevřít. Zkontrolujte odkaz nebo nainstalujte aplikaci, která jej podporuje."
+    },
+    {
+      "name": "seasons",
+      "value": "Řady"
+    },
+    {
+      "name": "episodes",
+      "value": "Epizody"
+    },
+    {
+      "name": "actor_search",
+      "value": "Hledat jména herců"
+    },
+    {
+      "name": "actor_order_play",
+      "value": "Počet přehrání"
+    },
+    {
+      "name": "actor_order_watched",
+      "value": "Zhlédnuté tituly"
+    },
+    {
+      "name": "actor_order_unplayed",
+      "value": "Nezhlédnuté tituly"
+    },
+    {
+      "name": "actor_order_works",
+      "value": "Počet titulů"
+    },
+    {
+      "name": "actor_order_recent",
+      "value": "Nedávno zhlédnuté"
+    },
+    {
+      "name": "actor_order_name",
+      "value": "Jméno"
+    },
+    {
+      "name": "actor_order_recommended",
+      "value": "Doporučení herci"
+    },
+    {
+      "name": "followed_only",
+      "value": "Pouze sledovaní"
+    },
+    {
+      "name": "show_actor_tags",
+      "value": "Zobrazit stylové štítky"
+    },
+    {
+      "name": "clear_filters",
+      "value": "Vymazat filtry"
+    },
+    {
+      "name": "actor_counts",
+      "value": "Tituly: %d · zhlédnuté: %d · nezhlédnuté: %d"
+    },
+    {
+      "name": "actor_new_count",
+      "value": "Sledovaný herec · nové tituly: %d"
+    },
+    {
+      "name": "no_filter_matches",
+      "value": "Těmto filtrům neodpovídá žádný herec"
+    },
+    {
+      "name": "home_section_failed",
+      "value": "Tuto sekci se nepodařilo načíst"
+    },
+    {
+      "name": "retry",
+      "value": "Zkusit znovu"
+    },
+    {
+      "name": "settings",
+      "value": "Nastavení"
+    },
+    {
+      "name": "cancel_sync",
+      "value": "Zrušit synchronizaci"
+    },
+    {
+      "name": "sync_cancelled",
+      "value": "Synchronizace byla zrušena. Předchozí knihovna a stažené soubory byly zachovány."
+    },
+    {
+      "name": "pending_changes",
+      "value": "Čekající změny: %d"
+    },
+    {
+      "name": "flush_changes",
+      "value": "Odeslat offline změny"
+    },
+    {
+      "name": "network_failed",
+      "value": "Síťové připojení selhalo. Zkuste to později."
+    },
+    {
+      "name": "discover",
+      "value": "Objevte nové tituly"
+    },
+    {
+      "name": "rewatch",
+      "value": "Stojí za další zhlédnutí"
+    },
+    {
+      "name": "discovery_hint",
+      "value": "Tipy podle sledovaných herců a oblíbených žánrů; podržením zobrazíte důvod"
+    },
+    {
+      "name": "discovery_reason",
+      "value": "Důvod doporučení"
+    },
+    {
+      "name": "discovery_recent",
+      "value": "Nedávno přidané nezhlédnuté tituly"
+    },
+    {
+      "name": "ok",
+      "value": "OK"
+    },
+    {
+      "name": "all",
+      "value": "Vše"
+    },
+    {
+      "name": "all_genres",
+      "value": "Všechny žánry"
+    },
+    {
+      "name": "favorite_search",
+      "value": "Hledat názvy, původní názvy nebo seriály"
+    },
+    {
+      "name": "unwatched_only",
+      "value": "Pouze nezhlédnuté"
+    },
+    {
+      "name": "name_ascending",
+      "value": "Název vzestupně"
+    },
+    {
+      "name": "name_descending",
+      "value": "Název sestupně"
+    },
+    {
+      "name": "continue_first",
+      "value": "Nejprve pokračovat ve sledování"
+    },
+    {
+      "name": "favorites_loaded",
+      "value": "Načteno: %d / %d shod"
+    },
+    {
+      "name": "favorites_count",
+      "value": "%d shod / celkem %d"
+    },
+    {
+      "name": "select_items",
+      "value": "Vybrat položky"
+    },
+    {
+      "name": "select_all",
+      "value": "Vybrat vše"
+    },
+    {
+      "name": "batch_unfavorite",
+      "value": "Odebrat vybrané z oblíbených"
+    },
+    {
+      "name": "batch_unfavorite_confirm",
+      "value": "Odebrat těchto %d položek z oblíbených?"
+    },
+    {
+      "name": "confirm",
+      "value": "Potvrdit"
+    },
+    {
+      "name": "batch_result",
+      "value": "Místně zpracováno: %d; selhalo: %d"
+    },
+    {
+      "name": "undo",
+      "value": "Vrátit zpět"
+    },
+    {
+      "name": "no_matches",
+      "value": "Těmto filtrům neodpovídají žádné oblíbené položky"
+    },
+    {
+      "name": "no_favorites",
+      "value": "Zatím žádné oblíbené položky"
+    },
+    {
+      "name": "download_active",
+      "value": "Probíhá"
+    },
+    {
+      "name": "download_completed",
+      "value": "Dokončeno"
+    },
+    {
+      "name": "download_failed",
+      "value": "Vyžaduje pozornost"
+    },
+    {
+      "name": "stop_download",
+      "value": "Zastavit stahování"
+    },
+    {
+      "name": "download_failure_reason",
+      "value": "Systémové stahování selhalo (%d). Můžete to zkusit znovu."
+    },
+    {
+      "name": "download_preferences",
+      "value": "Předvolby stahování"
+    },
+    {
+      "name": "remember_source",
+      "value": "Použít poslední verzi ke stažení"
+    },
+    {
+      "name": "source_default",
+      "value": "Žádný předchozí výběr ke stažení"
+    },
+    {
+      "name": "clear_source_preference",
+      "value": "Vymazat poslední výběr verze"
+    },
+    {
+      "name": "download_location_hint",
+      "value": "Ukládá se do soukromé složky aplikace pro tento účet. Odinstalováním aplikace se tyto soubory odstraní."
+    },
+    {
+      "name": "follow",
+      "value": "Sledovat"
+    },
+    {
+      "name": "unfollow",
+      "value": "Přestat sledovat"
+    },
+    {
+      "name": "biography_loading",
+      "value": "Načítání životopisu; tituly již můžete procházet"
+    },
+    {
+      "name": "all_tags",
+      "value": "Všechny styly"
+    },
+    {
+      "name": "tag_evidence",
+      "value": "Těchto %d titulů podporuje tento štítek"
+    },
+    {
+      "name": "actor_tag_boundary",
+      "value": "Štítky shrnují žánry a témata ve vaší knihovně. Herecké role pocházejí z metadat serveru."
+    },
+    {
+      "name": "credit_role",
+      "value": "V roli: %s"
+    },
+    {
+      "name": "theme_investigation",
+      "value": "Vyšetřování"
+    },
+    {
+      "name": "theme_revenge",
+      "value": "Pomsta"
+    },
+    {
+      "name": "theme_time_travel",
+      "value": "Cestování časem"
+    },
+    {
+      "name": "theme_growth",
+      "value": "Dospívání"
+    },
+    {
+      "name": "change_queued",
+      "value": "Změny jsou uloženy místně a čekají na odeslání. Odešlete je ručně z hlavní nabídky."
+    },
+    {
+      "name": "batch_download",
+      "value": "Stáhnout tuto řadu"
+    },
+    {
+      "name": "batch_download_confirm",
+      "value": "Stáhnout vybraných %d epizod přes Wi-Fi? Existující úlohy budou přeskočeny."
+    },
+    {
+      "name": "app_lock",
+      "value": "Zámek aplikace"
+    },
+    {
+      "name": "lock_unlock",
+      "value": "Odemknout CineIsle"
+    },
+    {
+      "name": "lock_pin",
+      "value": "Zadejte PIN"
+    },
+    {
+      "name": "lock_pin_wrong",
+      "value": "Nesprávný PIN nebo příliš mnoho pokusů. Zkuste to později."
+    },
+    {
+      "name": "lock_pin_format",
+      "value": "PIN musí obsahovat 6–12 číslic"
+    },
+    {
+      "name": "lock_storage_failed",
+      "value": "Zabezpečené úložiště není dostupné. Aplikace zůstává zamčená; obnovte systémové zabezpečené úložiště a restartujte aplikaci."
+    },
+    {
+      "name": "lock_pin_mismatch",
+      "value": "Zadané PINy se neshodují"
+    },
+    {
+      "name": "lock_policy",
+      "value": "Nastavte PIN o 6–12 číslicích. Aplikace se zamkne po studeném spuštění nebo více než 15 minutách na pozadí. Zamčení pozastaví přehrávání a skryje obsah."
+    },
+    {
+      "name": "lock_current_pin",
+      "value": "Aktuální PIN"
+    },
+    {
+      "name": "lock_new_pin",
+      "value": "Nový PIN (6–12 číslic)"
+    },
+    {
+      "name": "lock_confirm_pin",
+      "value": "Potvrďte nový PIN"
+    },
+    {
+      "name": "lock_save",
+      "value": "Uložit PIN"
+    },
+    {
+      "name": "lock_now",
+      "value": "Zamknout nyní"
+    },
+    {
+      "name": "lock_disable",
+      "value": "Vypnout zámek aplikace"
+    },
+    {
+      "name": "offline_mode",
+      "value": "Režim offline (pouze mezipaměť a stažené soubory tohoto účtu)"
+    },
+    {
+      "name": "offline_mode_enabled",
+      "value": "Před synchronizací vypněte režim offline"
+    },
+    {
+      "name": "download_create_failed",
+      "value": "Systémovou úlohu stahování se nepodařilo vytvořit. Můžete to zkusit znovu."
+    },
+    {
+      "name": "controls_lock",
+      "value": "Zamknout ovládání"
+    },
+    {
+      "name": "controls_unlock",
+      "value": "Odemknout ovládání"
+    },
+    {
+      "name": "download_queued",
+      "value": "Čeká na stažení (nejvýše čtyři souběžné úlohy)"
+    },
+    {
+      "name": "accounts_servers",
+      "value": "Účty a servery"
+    },
+    {
+      "name": "saved_accounts",
+      "value": "Uložené účty"
+    },
+    {
+      "name": "saved_servers",
+      "value": "Uložené servery"
+    },
+    {
+      "name": "add_account_server",
+      "value": "Přidat účet nebo server"
+    },
+    {
+      "name": "no_saved_accounts",
+      "value": "Zatím žádné uložené účty"
+    },
+    {
+      "name": "active_account",
+      "value": "Aktuální účet"
+    },
+    {
+      "name": "switch_account",
+      "value": "Přepnout"
+    },
+    {
+      "name": "remove_saved_account",
+      "value": "Odebrat účet"
+    },
+    {
+      "name": "remove_account_confirm",
+      "value": "Odstranit pouze místně uložené přihlašovací údaje? Mezipaměť tohoto účtu, offline změny a stažené soubory zůstanou zachovány. Obsah serveru nebude odstraněn."
+    },
+    {
+      "name": "remove_saved_server",
+      "value": "Odebrat server"
+    },
+    {
+      "name": "remove_server_confirm",
+      "value": "Odebrat tento server a všechny jeho místně uložené přihlašovací údaje? Data v mezipaměti a stažené soubory zůstanou zachovány. Obsah serveru nebude odstraněn."
+    },
+    {
+      "name": "save_server_only",
+      "value": "Uložit pouze server"
+    },
+    {
+      "name": "server_display_name",
+      "value": "Zobrazovaný název serveru"
+    },
+    {
+      "name": "server_addresses",
+      "value": "Název a adresy serveru"
+    },
+    {
+      "name": "manage_addresses",
+      "value": "Spravovat adresy"
+    },
+    {
+      "name": "addresses_hint",
+      "value": "Jedna úplná adresa na řádek, nejvýše 8. Zachovejte cesty jako /jellyfin. Při selhání připojení se před postupným přepínáním ověřuje, zda adresy patří stejnému serveru."
+    },
+    {
+      "name": "quick_connect_login",
+      "value": "Přihlásit se přes Quick Connect"
+    },
+    {
+      "name": "quick_connect_instructions",
+      "value": "V přihlášeném klientovi Jellyfin otevřete Nastavení → Quick Connect a zadejte tento kód k autorizaci. Kontrola probíhá každých 5 sekund; po 5 minutách si vyžádejte nový kód."
+    },
+    {
+      "name": "quick_connect_check",
+      "value": "Autorizace dokončena · Ověřit přihlášení"
+    },
+    {
+      "name": "quick_connect_disabled",
+      "value": "Quick Connect není na tomto serveru povoleno. Přihlaste se uživatelským jménem a heslem."
+    },
+    {
+      "name": "quick_connect_expired",
+      "value": "Platnost kódu Quick Connect vypršela. Vyžádejte si nový kód."
+    },
+    {
+      "name": "quick_connect_cancelled",
+      "value": "Quick Connect bylo zrušeno"
+    },
+    {
+      "name": "account_switching",
+      "value": "Probíhá přepínání účtu. Počkejte prosím."
+    },
+    {
+      "name": "account_not_found",
+      "value": "Tento účet byl odebrán. Přihlaste se znovu."
+    },
+    {
+      "name": "server_identity_mismatch",
+      "value": "Tato adresa patří jinému serveru. Nebyl odeslán žádný token účtu."
+    },
+    {
+      "name": "server_address_conflict",
+      "value": "Tato adresa již patří jinému uloženému serveru"
+    },
+    {
+      "name": "server_unavailable",
+      "value": "Žádná z uložených adres není dostupná. Zkontrolujte připojení nebo upravte adresy serveru."
+    },
+    {
+      "name": "account_store_full",
+      "value": "Úložiště účtů je plné. Nejprve odeberte nepoužívané účty."
+    },
+    {
+      "name": "session_save_failed",
+      "value": "Přihlašovací údaje se nepodařilo uložit. Předchozí účet byl zachován."
+    },
+    {
+      "name": "save",
+      "value": "Uložit"
+    },
+    {
+      "name": "login_cancelled",
+      "value": "Přihlášení bylo zrušeno. Zkuste se připojit znovu."
+    },
+    {
+      "name": "account_unnamed",
+      "value": "Nepojmenovaný účet"
+    },
+    {
+      "name": "reset_saved_accounts",
+      "value": "Obnovit úložiště účtů"
+    },
+    {
+      "name": "reset_accounts_confirm",
+      "value": "Odstranit všechny uložené servery a přihlašovací údaje z tohoto zařízení? Tím lze opravit poškozené úložiště účtů. Data v mezipaměti, offline změny, stažené soubory a váš PIN zůstanou zachovány. Obsah serveru nebude odstraněn."
+    },
+    {
+      "name": "menu_collection",
+      "value": "Moje knihovna"
+    },
+    {
+      "name": "menu_preferences",
+      "value": "Účty a předvolby"
+    },
+    {
+      "name": "menu_data",
+      "value": "Data a synchronizace"
+    },
+    {
+      "name": "server_address_label",
+      "value": "Adresa serveru"
+    },
+    {
+      "name": "credentials_group",
+      "value": "Místní přihlašovací údaje"
+    },
+    {
+      "name": "credentials_hint",
+      "value": "Spravují se pouze místně uložené přihlašovací údaje. Data v mezipaměti a stažené soubory zůstanou zachovány."
+    },
+    {
+      "name": "offline_group",
+      "value": "Procházení a offline režim"
+    },
+    {
+      "name": "favorite_filters",
+      "value": "Filtry oblíbených"
+    },
+    {
+      "name": "download_status",
+      "value": "Stav stahování"
+    },
+    {
+      "name": "selected_count",
+      "value": "Vybráno položek: %d"
+    },
+    {
+      "name": "player_seek",
+      "value": "Pozice přehrávání"
+    },
+    {
+      "name": "player_locked_hint",
+      "value": "Ovládání je zamčené. Odemknete je klepnutím na tlačítko vpravo nahoře."
+    },
+    {
+      "name": "player_system_group",
+      "value": "Systémové přehrávání"
+    },
+    {
+      "name": "player_media_group",
+      "value": "Média a titulky"
+    },
+    {
+      "name": "player_queue_group",
+      "value": "Rychlost a fronta"
+    },
+    {
+      "name": "player_no_selection",
+      "value": "Nic není vybráno"
+    },
+    {
+      "name": "recommend_group",
+      "value": "Objevujte příběhy"
+    },
+    {
+      "name": "actor_filters",
+      "value": "Filtry herců"
+    },
+    {
+      "name": "actor_sort",
+      "value": "Řadit podle"
+    },
+    {
+      "name": "actor_profile",
+      "value": "Profil a sledování"
+    },
+    {
+      "name": "actor_credits",
+      "value": "Tituly a štítky"
+    },
+    {
+      "name": "actor_tags",
+      "value": "Štítky titulů"
+    },
+    {
+      "name": "media_detail",
+      "value": "Podrobnosti média"
+    },
+    {
+      "name": "detail_actions",
+      "value": "Přehrávání a správa"
+    },
+    {
+      "name": "detail_story",
+      "value": "Příběh a informace"
+    },
+    {
+      "name": "detail_technical",
+      "value": "Verze a specifikace"
+    },
+    {
+      "name": "login_credentials",
+      "value": "Připojte svou knihovnu"
+    },
+    {
+      "name": "login_connections",
+      "value": "Další možnosti připojení"
+    },
+    {
+      "name": "search_group",
+      "value": "Hledat v knihovně"
+    },
+    {
+      "name": "search_action",
+      "value": "Hledat"
+    },
+    {
+      "name": "close_search",
+      "value": "Zavřít hledání"
+    },
+    {
+      "name": "search_history",
+      "value": "Nedávná hledání"
+    },
+    {
+      "name": "quick_connect_start_hint",
+      "value": "Zadejte adresu serveru, vyžádejte si párovací kód a autorizujte jej v přihlášeném klientovi Jellyfin."
+    },
+    {
+      "name": "quick_connect_title",
+      "value": "Přihlášení spárováním"
+    },
+    {
+      "name": "loading",
+      "value": "Načítání…"
+    },
+    {
+      "name": "favorite_type",
+      "value": "Typ média"
+    },
+    {
+      "name": "favorite_genre",
+      "value": "Žánr"
+    },
+    {
+      "name": "favorite_order",
+      "value": "Řazení"
+    },
+    {
+      "name": "no_saved_servers",
+      "value": "Zatím žádné uložené servery"
+    },
+    {
+      "name": "no_seasons",
+      "value": "Zatím žádné řady"
+    },
+    {
+      "name": "no_episodes",
+      "value": "Zatím žádné epizody"
+    },
+    {
+      "name": "library_sort",
+      "value": "Řadit podle"
+    },
+    {
+      "name": "library_order",
+      "value": "Směr řazení"
+    },
+    {
+      "name": "sort_name",
+      "value": "Název"
+    },
+    {
+      "name": "sort_rating",
+      "value": "Hodnocení komunity"
+    },
+    {
+      "name": "sort_critic",
+      "value": "Hodnocení kritiků"
+    },
+    {
+      "name": "sort_added",
+      "value": "Datum přidání"
+    },
+    {
+      "name": "sort_played",
+      "value": "Datum přehrání"
+    },
+    {
+      "name": "sort_premiere",
+      "value": "Datum vydání"
+    },
+    {
+      "name": "sort_ascending",
+      "value": "Vzestupně"
+    },
+    {
+      "name": "sort_descending",
+      "value": "Sestupně"
+    },
+    {
+      "name": "offline_subtitle",
+      "value": "Offline titulky · %s"
+    },
+    {
+      "name": "offline_subtitle_failed",
+      "value": "Textové titulky se nepodařilo uložit do mezipaměti. Připojte se a zkuste to znovu."
+    },
+    {
+      "name": "offline_subtitles_pending",
+      "value": "Video je staženo; textové titulky se ještě ukládají"
+    },
+    {
+      "name": "offline_subtitles_incomplete",
+      "value": "Textové titulky chybí nebo se část z nich nepodařilo uložit. Video lze přesto přehrát."
+    },
+    {
+      "name": "retry_subtitles",
+      "value": "Uložit textové titulky nebo to zkusit znovu"
+    },
+    {
+      "name": "auto_next_server",
+      "value": "Automatické přehrávání se řídí nastavením účtu na serveru"
+    },
+    {
+      "name": "auto_next_local",
+      "value": "Předvolba automatického přehrávání je pro tento účet uložena místně"
+    },
+    {
+      "name": "auto_next_follow",
+      "value": "Znovu použít nastavení serveru"
+    },
+    {
+      "name": "auto_next_load_failed",
+      "value": "Předvolby automatického přehrávání se nepodařilo přečíst. Automatické přehrávání je nyní vypnuté; zkuste znovu použít nastavení serveru."
+    },
+    {
+      "name": "auto_next_save_failed",
+      "value": "Předvolby automatického přehrávání se nepodařilo uložit. Zkuste to znovu."
+    },
+    {
+      "name": "media_collection",
+      "value": "Kolekce"
+    },
+    {
+      "name": "collection_empty",
+      "value": "V této kolekci zatím nejsou žádné tituly"
+    },
+    {
+      "name": "collection_online_required",
+      "value": "Položky kolekce nejsou uloženy offline. Chcete-li je procházet, připojte se."
+    },
+    {
+      "name": "collection_cancelled",
+      "value": "Načítání kolekce bylo zrušeno"
+    },
+    {
+      "name": "download_mobile",
+      "value": "Povolit stahování přes mobilní a měřené sítě"
+    },
+    {
+      "name": "download_roaming",
+      "value": "Povolit stahování v roamingu"
+    },
+    {
+      "name": "download_network_hint",
+      "value": "Ve výchozím stavu pouze Wi-Fi; stahování přes měřené sítě a v roamingu je vypnuté. Platí pro nová videa, dávkové fronty a ukládání titulků. Změny neovlivní existující úlohy."
+    },
+    {
+      "name": "download_network_restricted",
+      "value": "Aktuální síť nevyhovuje předvolbám stahování. Připojte se k Wi-Fi nebo změňte nastavení."
+    },
+    {
+      "name": "download_space_check_failed",
+      "value": "Volné místo ve složce stahování se nepodařilo zjistit. Zkuste to později."
+    },
+    {
+      "name": "download_space_insufficient",
+      "value": "Stažené soubory a aktivní úlohy potřebují přibližně %d MB; dostupných je %d MB. Nejprve uvolněte místo."
+    },
+    {
+      "name": "download_size_unknown",
+      "value": "Velikost média není známá. Kontrola místa nemůže zaručit prostor pro celé stažení."
+    },
+    {
+      "name": "gesture_seek_preview",
+      "value": "Uvolněním přejdete na %s"
+    },
+    {
+      "name": "gesture_speed_hold",
+      "value": "Dočasně 2× · Uvolněním obnovíte rychlost"
+    },
+    {
+      "name": "gesture_hint",
+      "value": "Dvojitým klepnutím přeskočíte zpět či vpřed, vodorovným tahem se posunete, podržením dočasně zrychlíte a sevřením prstů přiblížíte. Svislý tah vlevo mění jas a vpravo hlasitost přehrávače."
+    },
+    {
+      "name": "public_users_load",
+      "value": "Vybrat veřejného uživatele serveru"
+    },
+    {
+      "name": "public_users_empty",
+      "value": "Tento server nemá veřejné uživatele. Uživatelské jméno můžete zadat ručně."
+    },
+    {
+      "name": "public_users_invalid",
+      "value": "Neplatná data veřejných uživatelů. Zkuste to znovu nebo zadejte uživatelské jméno ručně."
+    },
+    {
+      "name": "player_gesture_preferences",
+      "value": "Gesta přehrávání a obraz v obraze"
+    },
+    {
+      "name": "player_gestures_enabled",
+      "value": "Povolit gesta přehrávání"
+    },
+    {
+      "name": "player_seek_gesture",
+      "value": "Vodorovným tahem měnit pozici"
+    },
+    {
+      "name": "player_zoom_gesture",
+      "value": "Sevřením prstů přiblížit"
+    },
+    {
+      "name": "player_start_maximized",
+      "value": "Ve výchozím stavu oříznout na celou plochu"
+    },
+    {
+      "name": "player_back_seconds",
+      "value": "Dvojité klepnutí zpět: sekundy (1–300)"
+    },
+    {
+      "name": "player_forward_seconds",
+      "value": "Dvojité klepnutí vpřed: sekundy (1–300)"
+    },
+    {
+      "name": "player_save_steps",
+      "value": "Uložit intervaly posunu"
+    },
+    {
+      "name": "player_steps_invalid",
+      "value": "Zadejte celé číslo sekund od 1 do 300."
+    },
+    {
+      "name": "player_auto_pip",
+      "value": "Automaticky přejít do obrazu v obraze na pozadí"
+    },
+    {
+      "name": "player_ui_preferences_hint",
+      "value": "Ukládá se pro aktuální účet a použije se při příštím otevření přehrávače. Automatický obraz v obraze je ve výchozím stavu vypnutý a závisí na podpoře systému, přehrávání a stavu zámku. Tlačítka PiP a zamčené obrazovky mají vlastní intervaly posunu."
+    },
+    {
+      "name": "auto_pip_failed",
+      "value": "Automatický obraz v obraze nyní není dostupný. Stále jej můžete zkusit otevřít ručně."
+    },
+    {
+      "name": "sync_schedule_unavailable",
+      "value": "Plánování na pozadí není dostupné. Čekající změny byly zachovány; odešlete je ručně z nabídky Více."
+    },
+    {
+      "name": "sync_retry_waiting",
+      "value": "Odeslání selhalo. Změny byly zachovány a automaticky se zkusí odeslat znovu."
+    },
+    {
+      "name": "sync_retry_exhausted",
+      "value": "Automatické pokusy o odeslání jsou pozastaveny. Zkontrolujte připojení a odešlete změny ručně."
+    },
+    {
+      "name": "sync_auth_required",
+      "value": "Automatické odesílání je pozastaveno. Zkontrolujte oprávnění účtu nebo se přihlaste znovu a poté odešlete změny ručně."
+    },
+    {
+      "name": "player_fullscreen",
+      "value": "Přejít na celou obrazovku bez rušivých prvků"
+    },
+    {
+      "name": "player_exit_fullscreen",
+      "value": "Ukončit celou obrazovku"
+    },
+    {
+      "name": "previous_episode",
+      "value": "Předchozí epizoda"
+    },
+    {
+      "name": "queue_first_episode",
+      "value": "Toto je první epizoda."
+    },
+    {
+      "name": "previous_episode_failed",
+      "value": "Předchozí epizodu se nepodařilo přehrát. Zkontrolujte připojení nebo stažené soubory."
+    },
+    {
+      "name": "window_unavailable",
+      "value": "Okno přehrávače se nepodařilo upravit. Ukončete celou obrazovku a zkuste to znovu."
+    },
+    {
+      "name": "screen_on_failed",
+      "value": "Obrazovku se nepodařilo udržet zapnutou. Zkontrolujte systémové nastavení."
+    },
+    {
+      "name": "brightness_failed",
+      "value": "Jas okna se nepodařilo upravit."
+    },
+    {
+      "name": "volume_failed",
+      "value": "Hlasitost přehrávače se nepodařilo upravit."
+    },
+    {
+      "name": "player_display_save_failed",
+      "value": "Předvolby zobrazení se nepodařilo uložit. Úpravy přesto platí pro tuto relaci."
+    },
+    {
+      "name": "player_display_group",
+      "value": "Jas a noční režim"
+    },
+    {
+      "name": "player_window_brightness",
+      "value": "Jas okna"
+    },
+    {
+      "name": "player_brightness_value",
+      "value": "Jas okna: %d%"
+    },
+    {
+      "name": "player_relative_volume",
+      "value": "Relativní hlasitost přehrávače"
+    },
+    {
+      "name": "player_volume_value",
+      "value": "Hlasitost přehrávače: %d%"
+    },
+    {
+      "name": "player_relative_volume_hint",
+      "value": "Mění pouze relativní hlasitost tohoto přehrávače. Je-li systém ztlumený nebo hlasitost médií nízká, použijte tlačítka hlasitosti zařízení."
+    },
+    {
+      "name": "player_night_mode",
+      "value": "Noční překryv"
+    },
+    {
+      "name": "player_dim_opacity",
+      "value": "Ztmavení nočního překryvu"
+    },
+    {
+      "name": "player_dim_value",
+      "value": "Ztmavení překryvu: %d%"
+    },
+    {
+      "name": "player_vertical_gesture",
+      "value": "Svislým tahem měnit jas a hlasitost přehrávače"
+    },
+    {
+      "name": "player_remember_brightness",
+      "value": "Pamatovat jas okna pro tento účet"
+    },
+    {
+      "name": "search_type",
+      "value": "Typ hledání"
+    },
+    {
+      "name": "search_type_all",
+      "value": "Všechny typy"
+    },
+    {
+      "name": "search_results_for",
+      "value": "Hledání: %s"
+    },
+    {
+      "name": "search_loaded_count",
+      "value": "Načteno %d / %d položek"
+    },
+    {
+      "name": "search_cached_count",
+      "value": "V mezipaměti tohoto účtu nalezeno %d položek"
+    },
+    {
+      "name": "search_group_partial",
+      "value": "Skupiny obsahují pouze načtené výsledky. Načtěte další nebo vyberte typ pro hledání všech výsledků tohoto typu."
+    },
+    {
+      "name": "search_group_count",
+      "value": "%s · načteno %d položek"
+    },
+    {
+      "name": "device_name_group",
+      "value": "Název zařízení na serveru"
+    },
+    {
+      "name": "device_name_hint",
+      "value": "Změňte zobrazovaný název tohoto zařízení na aktuálním serveru, nejvýše 64 znaků. Prázdné pole obnoví výchozí název. Vyžaduje oprávnění serveru."
+    },
+    {
+      "name": "device_name_current",
+      "value": "Poslední potvrzený název: %s"
+    },
+    {
+      "name": "device_name_unknown",
+      "value": "Název na serveru nebyl načten nebo vyžaduje potvrzení."
+    },
+    {
+      "name": "device_name_label",
+      "value": "Vlastní název zařízení"
+    },
+    {
+      "name": "device_name_default",
+      "value": "Výchozí název zařízení"
+    },
+    {
+      "name": "device_name_refresh",
+      "value": "Načíst název ze serveru"
+    },
+    {
+      "name": "device_name_save",
+      "value": "Uložit název zařízení"
+    },
+    {
+      "name": "device_name_online_required",
+      "value": "V režimu offline nelze název zařízení na serveru číst ani měnit."
+    },
+    {
+      "name": "device_name_invalid",
+      "value": "Použijte nejvýše 64 znaků bez zalomení řádků a řídicích znaků."
+    },
+    {
+      "name": "device_name_cancelled",
+      "value": "Operace byla zrušena. Načtěte název zařízení znovu."
+    },
+    {
+      "name": "device_name_not_confirmed",
+      "value": "Server vrátil jiný název, než byl požadován touto změnou."
+    },
+    {
+      "name": "device_name_saved",
+      "value": "Uložení názvu zařízení na serveru bylo potvrzeno."
+    },
+    {
+      "name": "device_name_save_failed",
+      "value": "Uložení selhalo nebo není potvrzeno. Před úpravou znovu načtěte název ze serveru."
+    },
+    {
+      "name": "server_discovery_hint",
+      "value": "Prohledává tuto místní síť přibližně 8 sekund. Výběrem serveru se anonymně ověří jeho identita a vyplní adresa; stále se musíte přihlásit."
+    },
+    {
+      "name": "discovery_scanning",
+      "value": "Hledání místních serverů…"
+    },
+    {
+      "name": "discovery_verifying",
+      "value": "Ověřování identity serveru…"
+    },
+    {
+      "name": "discovery_start",
+      "value": "Znovu prohledat místní síť"
+    },
+    {
+      "name": "discovery_stop",
+      "value": "Zastavit hledání nebo ověřování"
+    },
+    {
+      "name": "discovery_empty",
+      "value": "Žádné servery nebyly nalezeny. Ověřte, že zařízení sdílejí síť, nebo zadejte adresu ručně."
+    },
+    {
+      "name": "discovery_stopped",
+      "value": "Zastaveno. Zadejte adresu ručně nebo spusťte hledání znovu."
+    },
+    {
+      "name": "discovery_limit_reached",
+      "value": "Hledání dosáhlo svého limitu. Vyberte server nebo hledejte znovu."
+    },
+    {
+      "name": "discovery_failed",
+      "value": "Místní hledání selhalo. Zkontrolujte síť a zkuste to znovu nebo zadejte adresu ručně."
+    },
+    {
+      "name": "discovery_cancelled",
+      "value": "Hledání nebo ověřování bylo zrušeno."
+    },
+    {
+      "name": "discovery_verify_timeout",
+      "value": "Časový limit ověřování vypršel. Zkontrolujte dostupnost serveru a zkuste to znovu."
+    },
+    {
+      "name": "discovery_verify_failed",
+      "value": "Server se nepodařilo ověřit. Zkuste to znovu nebo zadejte adresu ručně."
+    },
+    {
+      "name": "api_network_group",
+      "value": "Připojení API a mezipaměť"
+    },
+    {
+      "name": "api_network_hint",
+      "value": "Nastavení pro celou aplikaci. Do každého pole zadejte 1–120 sekund; uložené hodnoty platí pro nové požadavky API. Celkový časový limit HTTP zahrnuje připojení i čtení; limit čtení se řídí pravidly HarmonyOS. Video, obrázky, systémové stahování a místní hledání mají samostatná pravidla přenosu."
+    },
+    {
+      "name": "network_request_seconds",
+      "value": "Celkový časový limit HTTP (sekundy)"
+    },
+    {
+      "name": "network_connect_seconds",
+      "value": "Časový limit připojení (sekundy)"
+    },
+    {
+      "name": "network_read_seconds",
+      "value": "Časový limit čtení (sekundy)"
+    },
+    {
+      "name": "network_auto_cache",
+      "value": "Při selhání připojení automaticky použít mezipaměť účtu"
+    },
+    {
+      "name": "network_cache_hint",
+      "value": "Je-li vypnuto, selhání připojení automaticky nepřepne na mezipaměť. Ruční režim offline, stažené soubory a čekající změny zůstávají dostupné. Změny použijete uložením."
+    },
+    {
+      "name": "network_options_save",
+      "value": "Uložit síťová nastavení"
+    },
+    {
+      "name": "network_options_reset",
+      "value": "Obnovit výchozí síťová nastavení"
+    },
+    {
+      "name": "network_options_invalid",
+      "value": "Neplatná síťová nastavení. Zadejte časové limity jako celá čísla od 1 do 120 sekund."
+    },
+    {
+      "name": "network_options_load_failed",
+      "value": "Síťová nastavení se nepodařilo přečíst. Používají se výchozí nebo naposledy uložené hodnoty."
+    },
+    {
+      "name": "network_options_save_failed",
+      "value": "Síťová nastavení se nepodařilo uložit. Předchozí nastavení i aktuálně zadané hodnoty byly zachovány."
+    },
+    {
+      "name": "network_options_restore_failed",
+      "value": "Síťová nastavení se nepodařilo vrátit zpět. Znovu otevřete tuto stránku a potvrďte hodnoty."
+    },
+    {
+      "name": "network_options_cancelled",
+      "value": "Operace se síťovým nastavením byla zrušena."
+    },
+    {
+      "name": "network_options_saved",
+      "value": "Síťová nastavení byla uložena. Nové požadavky je budou používat."
+    },
+    {
+      "name": "poster_cache_group",
+      "value": "Mezipaměť plakátů a avatarů"
+    },
+    {
+      "name": "poster_cache_hint",
+      "value": "Výchozí velikost je 20 MB, sdílená pro celou aplikaci, nejvýše 512 obrázkových souborů oddělených podle účtu. Ukládají se pouze zobrazené obrázky; neuložené obrázky mají offline zástupné symboly. Vypnutí zastaví čtení a zápis na disk; online obrázky zůstávají funkční a existující soubory lze vymazat samostatně. Systém může soubory mezipaměti odstranit."
+    },
+    {
+      "name": "poster_cache_enabled",
+      "value": "Používat diskovou mezipaměť obrázků"
+    },
+    {
+      "name": "poster_cache_capacity",
+      "value": "Limit kapacity (1–200 MB)"
+    },
+    {
+      "name": "poster_cache_usage",
+      "value": "Obrázkové soubory: %s MB · %d souborů"
+    },
+    {
+      "name": "poster_cache_unknown",
+      "value": "Využití mezipaměti obrázků není dostupné"
+    },
+    {
+      "name": "poster_options_save",
+      "value": "Uložit nastavení mezipaměti obrázků"
+    },
+    {
+      "name": "poster_cache_clear",
+      "value": "Vymazat diskovou mezipaměť obrázků"
+    },
+    {
+      "name": "poster_cache_clear_confirm",
+      "value": "Vymazat plakáty a avatary všech místních účtů? Videa, mezipaměti metadat a čekající změny nebudou ovlivněny. Aktuální obrázky mohou zůstat v paměti; offline je nelze znovu stáhnout."
+    },
+    {
+      "name": "poster_options_invalid",
+      "value": "Zadejte kapacitu jako celé číslo od 1 do 200 MB."
+    },
+    {
+      "name": "poster_options_saved",
+      "value": "Předvolby mezipaměti obrázků byly uloženy."
+    },
+    {
+      "name": "poster_options_load_failed",
+      "value": "Předvolby mezipaměti obrázků se nepodařilo přečíst. Používá se výchozí nastavení."
+    },
+    {
+      "name": "poster_options_save_failed",
+      "value": "Uložení předvoleb mezipaměti obrázků nebylo potvrzeno. Zachovejte zadané hodnoty a zkuste to znovu."
+    },
+    {
+      "name": "poster_options_restore_failed",
+      "value": "Předvolby mezipaměti obrázků se nepodařilo vrátit zpět. Restartujte aplikaci a potvrďte je."
+    },
+    {
+      "name": "poster_cache_unavailable",
+      "value": "Mezipaměť obrázků nelze zpřístupnit nebo změřit. Obrázky se stále mohou zkusit načíst online."
+    },
+    {
+      "name": "poster_cache_trim_failed",
+      "value": "Předvolby byly uloženy, ale zmenšování mezipaměti nebylo dokončeno. Zkuste ji vymazat znovu."
+    },
+    {
+      "name": "poster_cache_cleared",
+      "value": "Disková mezipaměť obrázků byla vymazána."
+    },
+    {
+      "name": "poster_cache_clear_failed",
+      "value": "Mazání mezipaměti obrázků nebylo dokončeno. Zkontrolujte zbývající využití a zkuste to znovu."
+    },
+    {
+      "name": "player_trickplay",
+      "value": "Náhledy při posunu"
+    },
+    {
+      "name": "player_trickplay_hint",
+      "value": "Vyžaduje náhledy Jellyscrub BIF ze serveru. Uložené náhledy fungují offline. Mezipaměť o velikosti 32 MiB / 16 souborů může odstranit starší náhledy."
+    },
+    {
+      "name": "player_trickplay_frame",
+      "value": "Náhled cílového času"
+    },
+    {
+      "name": "player_trickplay_save_failed",
+      "value": "Předvolbu náhledů při posunu se nepodařilo uložit"
+    },
+    {
+      "name": "ui_language_group",
+      "value": "Jazyk aplikace"
+    },
+    {
+      "name": "ui_language_hint",
+      "value": "Podporuje zjednodušenou čínštinu, tradiční čínštinu, angličtinu, francouzštinu, španělštinu (Španělsko, Latinská Amerika, Mexiko), němčinu, italštinu, evropskou portugalštinu, brazilskou portugalštinu, korejštinu, ruštinu, polštinu, hebrejštinu, nizozemštinu, švédštinu, češtinu, ukrajinštinu, bulharštinu, maďarštinu, slovenštinu, vietnamštinu, slovinštinu a rumunštinu a částečně také kantonštinu. Ostatní systémové jazyky používají angličtinu. Toto nastavení platí pro celou aplikaci a mění pouze rozhraní; metadata médií a předvolby zvuku a titulků zůstávají samostatné."
+    },
+    {
+      "name": "ui_language_system",
+      "value": "Podle systému"
+    },
+    {
+      "name": "ui_language_save",
+      "value": "Uložit a použít jazyk aplikace"
+    },
+    {
+      "name": "ui_language_saved",
+      "value": "Jazyk aplikace byl uložen a použit"
+    },
+    {
+      "name": "ui_language_invalid",
+      "value": "Neplatné nastavení jazyka aplikace. Vyberte jazyk a uložte jej znovu."
+    },
+    {
+      "name": "ui_language_load_failed",
+      "value": "Nastavení jazyka aplikace se nepodařilo přečíst. Znovu otevřete Nastavení a zkuste to znovu."
+    },
+    {
+      "name": "ui_language_save_failed",
+      "value": "Jazyk aplikace se nepodařilo uložit. Předchozí nastavení bylo obnoveno. Zkuste to znovu."
+    },
+    {
+      "name": "ui_language_restore_failed",
+      "value": "Jazyk aplikace se nepodařilo obnovit. Aktuální nastavení není potvrzeno. Restartujte aplikaci a uložte jej znovu."
+    },
+    {
+      "name": "ui_language_cancelled",
+      "value": "Změna jazyka aplikace byla zrušena"
+    },
+    {
+      "name": "ui_language_apply_failed",
+      "value": "Jazyk aplikace se nepodařilo aktualizovat. Znovu otevřete Nastavení a zkuste to znovu."
+    },
+    {
+      "name": "appearance_group",
+      "value": "Vzhled a podrobnosti"
+    },
+    {
+      "name": "appearance_amoled",
+      "value": "Černé pozadí AMOLED"
+    },
+    {
+      "name": "appearance_amoled_hint",
+      "value": "Použít černé pozadí stránek, karet, vstupních polí a systémových lišt. Vypnutím obnovíte tmavou paletu CineIsle. Platí pro celou aplikaci, použije se ihned a zachová se po restartu."
+    },
+    {
+      "name": "appearance_extra_info",
+      "value": "Zobrazit další informace o médiích"
+    },
+    {
+      "name": "appearance_extra_hint",
+      "value": "V podrobnostech filmů a epizod zobrazit velikost souboru a úplné specifikace videa, zvuku a titulků. Po vypnutí zůstane viditelný příběh, základní štítky a obsazení."
+    },
+    {
+      "name": "appearance_saved",
+      "value": "Nastavení vzhledu bylo uloženo a použito"
+    },
+    {
+      "name": "appearance_invalid",
+      "value": "Uložené nastavení vzhledu je neplatné. Vyberte je znovu."
+    },
+    {
+      "name": "appearance_load_failed",
+      "value": "Nastavení vzhledu se nepodařilo přečíst. Znovu otevřete Nastavení a zkuste to znovu."
+    },
+    {
+      "name": "appearance_unavailable",
+      "value": "Vzhled okna není dostupný. Znovu otevřete Nastavení a zkuste to znovu."
+    },
+    {
+      "name": "appearance_cancelled",
+      "value": "Změna vzhledu byla zrušena"
+    },
+    {
+      "name": "appearance_save_failed",
+      "value": "Nastavení vzhledu se nepodařilo uložit. Proběhl pokus o obnovení. Zkuste to znovu."
+    },
+    {
+      "name": "appearance_restore_failed",
+      "value": "Obnovení vzhledu není potvrzeno. Znovu otevřete Nastavení, ověřte je a zkuste to znovu."
+    },
+    {
+      "name": "dynamic_colors",
+      "value": "Barvy tapety"
+    },
+    {
+      "name": "dynamic_colors_hint",
+      "value": "Vytvořit tmavou paletu CineIsle ze systémových barev tapety; ve výchozím stavu zapnuto. Pokud barvy nelze přečíst, použije se původní paleta a při návratu do popředí proběhne nový pokus. Plochy AMOLED zůstávají černé."
+    },
+    {
+      "name": "dynamic_colors_loading",
+      "value": "Zjišťování barev tapety…"
+    },
+    {
+      "name": "dynamic_colors_active",
+      "value": "Aktuální barvy tapety byly použity"
+    },
+    {
+      "name": "dynamic_colors_off",
+      "value": "Používá se původní paleta CineIsle"
+    },
+    {
+      "name": "dynamic_colors_fallback",
+      "value": "Barvy tapety nejsou dostupné. Používá se původní paleta CineIsle; při návratu do popředí proběhne nový pokus."
+    },
+    {
+      "name": "dynamic_colors_update_failed",
+      "value": "Barvy okna se nepodařilo aktualizovat. Proběhl pokus o obnovení předchozí palety; ověřte ji opětovným otevřením Nastavení."
+    },
+    {
+      "name": "sync_cache_write_failed",
+      "value": "Místní mezipaměť se nepodařilo uložit. Změny zůstávají zachovány; uvolněte místo a zkuste to znovu."
+    },
+    {
+      "name": "caption_settings_title",
+      "value": "Systémový styl titulků"
+    },
+    {
+      "name": "caption_scope",
+      "value": "Tato nastavení mění systémovou konfiguraci titulků a ovlivňují i ostatní aplikace, které ji podporují. Návrat zpět zahodí rozepsané změny."
+    },
+    {
+      "name": "caption_unavailable",
+      "value": "Systémové styly titulků nejsou na tomto zařízení dostupné. Přehrávání používá výchozí styl titulků."
+    },
+    {
+      "name": "caption_invalid",
+      "value": "Neplatná konfigurace titulků. Zkontrolujte měřítko písma a formát barev."
+    },
+    {
+      "name": "caption_changed",
+      "value": "Systémová konfigurace titulků se změnila. Před použitím svých změn ji znovu načtěte."
+    },
+    {
+      "name": "caption_save_failed",
+      "value": "Systémový styl titulků se nepodařilo uložit. Předchozí konfigurace byla zachována nebo obnovena."
+    },
+    {
+      "name": "caption_save_unconfirmed",
+      "value": "Výsledek uložení nebo obnovení se nepodařilo potvrdit. Znovu načtěte systémovou konfiguraci."
+    },
+    {
+      "name": "caption_saved",
+      "value": "Systémový styl titulků byl použit."
+    },
+    {
+      "name": "caption_active",
+      "value": "Používá se systémový styl titulků"
+    },
+    {
+      "name": "caption_default",
+      "value": "Systémové styly titulků jsou vypnuté. Přehrávání používá výchozí styl titulků."
+    },
+    {
+      "name": "caption_enabled",
+      "value": "Použít systémový styl titulků"
+    },
+    {
+      "name": "caption_scale",
+      "value": "Měřítko písma (1–200%)"
+    },
+    {
+      "name": "caption_family",
+      "value": "Rodina písma"
+    },
+    {
+      "name": "caption_edge",
+      "value": "Okraj textu"
+    },
+    {
+      "name": "caption_foreground",
+      "value": "Barva textu"
+    },
+    {
+      "name": "caption_background",
+      "value": "Barva pozadí textu"
+    },
+    {
+      "name": "caption_window",
+      "value": "Barva okna titulků"
+    },
+    {
+      "name": "caption_color_hint",
+      "value": "Použijte #RRGGBB nebo #AARRGGBB. AA určuje neprůhlednost: 00 je průhledné a FF neprůhledné."
+    },
+    {
+      "name": "caption_preview",
+      "value": "Náhled stylu titulků"
+    },
+    {
+      "name": "caption_preview_text",
+      "value": "Náhled titulků CineIsle\nDruhý řádek titulků"
+    },
+    {
+      "name": "caption_apply",
+      "value": "Použít pro systémové titulky"
+    },
+    {
+      "name": "caption_reload",
+      "value": "Znovu načíst systémový styl"
+    },
+    {
+      "name": "caption_preset_light",
+      "value": "Bílá na tmavém pozadí"
+    },
+    {
+      "name": "caption_preset_yellow",
+      "value": "Žlutá na tmavém pozadí"
+    },
+    {
+      "name": "caption_unsaved",
+      "value": "Toto je neuložený náhled. Chcete-li styl použít, potvrďte změny."
+    },
+    {
+      "name": "caption_family_default",
+      "value": "Výchozí systémové"
+    },
+    {
+      "name": "caption_family_mono_serif",
+      "value": "Neproporcionální patkové"
+    },
+    {
+      "name": "caption_family_serif",
+      "value": "Patkové"
+    },
+    {
+      "name": "caption_family_mono_sans",
+      "value": "Neproporcionální bezpatkové"
+    },
+    {
+      "name": "caption_family_sans",
+      "value": "Bezpatkové"
+    },
+    {
+      "name": "caption_family_casual",
+      "value": "Neformální"
+    },
+    {
+      "name": "caption_family_cursive",
+      "value": "Psací"
+    },
+    {
+      "name": "caption_family_small_caps",
+      "value": "Kapitálky"
+    },
+    {
+      "name": "caption_edge_none",
+      "value": "Žádný"
+    },
+    {
+      "name": "caption_edge_raised",
+      "value": "Vystouplý"
+    },
+    {
+      "name": "caption_edge_depressed",
+      "value": "Zapuštěný"
+    },
+    {
+      "name": "caption_edge_uniform",
+      "value": "Obrys"
+    },
+    {
+      "name": "caption_edge_shadow",
+      "value": "Vržený stín"
+    },
+    {
+      "name": "change_queued_blocked",
+      "value": "Změny jsou uloženy místně, ale server je nepotvrdil. Automatické odesílání je pozastaveno. Zkontrolujte server nebo účet a zkuste je odeslat ručně."
+    },
+    {
+      "name": "batch_queued",
+      "value": "%d čeká na odeslání"
+    },
+    {
+      "name": "engine_title",
+      "value": "Přehrávací jádro"
+    },
+    {
+      "name": "engine_current",
+      "value": "Aktuální jádro: %s"
+    },
+    {
+      "name": "engine_unknown",
+      "value": "Uložené jádro nebylo potvrzeno"
+    },
+    {
+      "name": "engine_hint",
+      "value": "Nově otevřená videa používají toto jádro. Změna neovlivní aktuální video."
+    },
+    {
+      "name": "engine_native",
+      "value": "Systémový přehrávač"
+    },
+    {
+      "name": "engine_mpv",
+      "value": "Přehrávač MPV"
+    },
+    {
+      "name": "engine_mpv_requires_api",
+      "value": "MPV vyžaduje HarmonyOS API15 nebo novější."
+    },
+    {
+      "name": "engine_mpv_unavailable",
+      "value": "MPV není dostupné. Zkontrolujte podporu zařízení nebo v Nastavení výslovně vyberte systémový přehrávač."
+    },
+    {
+      "name": "engine_load_failed",
+      "value": "Nastavení přehrávacího jádra nelze přečíst. Zkuste to znovu nebo vyberte jádro v Nastavení."
+    },
+    {
+      "name": "engine_invalid",
+      "value": "Nastavení přehrávacího jádra je neplatné. Vyberte jádro znovu."
+    },
+    {
+      "name": "engine_save_failed",
+      "value": "Jádro se nepodařilo uložit. Předchozí volba byla zachována."
+    },
+    {
+      "name": "engine_restore_failed",
+      "value": "Nastavení jádra se nepodařilo obnovit. Před přehráváním uložte volbu znovu."
+    },
+    {
+      "name": "engine_cancelled",
+      "value": "Nastavení jádra bylo zrušeno"
+    },
+    {
+      "name": "engine_saved",
+      "value": "Uloženo. Nově otevřená videa budou používat toto jádro."
+    },
+    {
+      "name": "mpv_options_title",
+      "value": "Možnosti přehrávání MPV"
+    },
+    {
+      "name": "mpv_hardware_label",
+      "value": "Režim dekódování"
+    },
+    {
+      "name": "mpv_video_label",
+      "value": "Výstup videa"
+    },
+    {
+      "name": "mpv_hardware_software",
+      "value": "Softwarové dekódování"
+    },
+    {
+      "name": "mpv_hardware_ohcodec",
+      "value": "Hardwarové dekódování OpenHarmony"
+    },
+    {
+      "name": "mpv_hardware_copy",
+      "value": "Hardwarové dekódování OpenHarmony s kopírováním zpět"
+    },
+    {
+      "name": "mpv_options_hint",
+      "value": "Ukládá se pro celou aplikaci a použije se pro další video. Nedostupné hardwarové dekódování může přejít na softwarové; přehrávač zobrazuje skutečné backendy. Zvukový fokus OpenSL ES vyžaduje API 20 nebo novější; ve starších verzích zvolte OHAudio."
+    },
+    {
+      "name": "mpv_audio_label",
+      "value": "Zvukový výstup"
+    },
+    {
+      "name": "mpv_audio_ohaudio",
+      "value": "OHAudio"
+    },
+    {
+      "name": "mpv_audio_opensles",
+      "value": "OpenSL ES"
+    },
+    {
+      "name": "mpv_audio_output_unsupported",
+      "value": "Vybraný zvukový výstup MPV není v této verzi systému dostupný. V nastavení zvolte OHAudio."
+    },
+    {
+      "name": "mpv_options_current",
+      "value": "Uloženo: dekódování %s · video %s · %s"
+    },
+    {
+      "name": "mpv_options_unknown",
+      "value": "Možnosti MPV nejsou potvrzeny. Neplatnou konfiguraci opravíte výběrem a uložením možností."
+    },
+    {
+      "name": "mpv_options_save",
+      "value": "Uložit možnosti MPV"
+    },
+    {
+      "name": "mpv_options_saved",
+      "value": "Možnosti MPV byly uloženy pro další video"
+    },
+    {
+      "name": "mpv_options_invalid",
+      "value": "Možnosti MPV jsou neplatné nebo nepodporované; vyberte a uložte je znovu"
+    },
+    {
+      "name": "mpv_options_load_failed",
+      "value": "Možnosti MPV nelze přečíst"
+    },
+    {
+      "name": "mpv_options_save_failed",
+      "value": "Možnosti MPV nebyly uloženy; zkuste to znovu"
+    },
+    {
+      "name": "mpv_options_restore_failed",
+      "value": "Možnosti MPV se nepodařilo obnovit; před přehráváním je znovu vyberte a uložte"
+    },
+    {
+      "name": "mpv_options_cancelled",
+      "value": "Ukládání možností MPV bylo zrušeno"
+    },
+    {
+      "name": "mpv_backend_actual",
+      "value": "Skutečné dekódování: %s · video: %s · zvuk: %s"
+    },
+    {
+      "name": "mpv_backend_unknown",
+      "value": "Dosud nenahlášeno"
+    },
+    {
+      "name": "about_title",
+      "value": "O CineIsle"
+    },
+    {
+      "name": "third_party_title",
+      "value": "Licence a oznámení třetích stran"
+    },
+    {
+      "name": "third_party_hint",
+      "value": "Původní texty licencí a oznámení třetích stran dodané s aplikací, včetně oznámení pro běh a sestavení. Dostupné bez připojení."
+    },
+    {
+      "name": "third_party_count",
+      "value": "%d souborů oznámení"
+    },
+    {
+      "name": "third_party_unavailable",
+      "value": "Licence nebo oznámení se nepodařilo přečíst. Zkuste to znovu."
+    },
+    {
+      "name": "third_party_empty",
+      "value": "Žádné odpovídající soubory"
+    },
+    {
+      "name": "third_party_page",
+      "value": "Strana %d / %d"
+    },
+    {
+      "name": "third_party_back",
+      "value": "Zpět na seznam souborů"
+    },
+    {
+      "name": "previous_page",
+      "value": "Předchozí strana"
+    },
+    {
+      "name": "next_page",
+      "value": "Další strana"
+    },
+    {
+      "name": "current_server_address",
+      "value": "Aktuální adresa serveru"
+    },
+    {
+      "name": "server_address_cancelled",
+      "value": "Změna adresy serveru zrušena"
+    },
+    {
+      "name": "download_tab_count",
+      "value": "%s (%d)"
+    },
+    {
+      "name": "playback_language_default",
+      "value": "Výchozí nastavení média"
+    },
+    {
+      "name": "playback_language_custom",
+      "value": "Vlastní jazyková značka"
+    },
+    {
+      "name": "playback_language_settings_saved",
+      "value": "Jazykové předvolby byly uloženy pro příští přehrávání"
+    },
+    {
+      "name": "download_target_version",
+      "value": "Verze ke stažení: %s"
+    },
+    {
+      "name": "download_choose_version",
+      "value": "Vyberte verzi ke stažení"
+    },
+    {
+      "name": "download_defaults_hint",
+      "value": "Při zapnutí se automaticky použije poslední verze. Jinak se u médií s více verzemi zobrazí výběr. Poslední výběr se ukládá i při vypnuté volbě."
+    },
+    {
+      "name": "download_choice_save_failed",
+      "value": "Úloha stahování byla vytvořena, ale poslední výběr verze se nepodařilo uložit."
+    },
+    {
+      "name": "download_failure_space",
+      "value": "Stahování selhalo: nedostatek místa v úložišti. Uvolněte místo a zkuste to znovu."
+    },
+    {
+      "name": "download_failure_storage",
+      "value": "Stahování selhalo: úložiště nebo soubor není přístupný. Zkontrolujte úložiště a zkuste to znovu."
+    },
+    {
+      "name": "download_failure_server",
+      "value": "Stahování selhalo: server nemohl poskytnout toto video. Zkontrolujte přístup a zkuste to znovu."
+    },
+    {
+      "name": "download_failure_unknown",
+      "value": "Stahování selhalo. Zkontrolujte síť a úložiště a zkuste to znovu."
+    },
+    {
+      "name": "download_waiting",
+      "value": "Čeká se na stahování"
+    },
+    {
+      "name": "download_paused",
+      "value": "Stahování pozastaveno"
+    },
+    {
+      "name": "player_system_volume",
+      "value": "Systémová hlasitost médií"
+    },
+    {
+      "name": "player_system_volume_hint",
+      "value": "Mění hlasitost médií zařízení. Nastavení zůstane zachováno po opuštění přehrávače."
+    },
+    {
+      "name": "season_number",
+      "value": "Řada %d"
+    },
+    {
+      "name": "download_status_refresh_failed",
+      "value": "Stav stahování se nepodařilo obnovit. Poslední známý stav úloh byl zachován."
+    }
+  ]
+}
