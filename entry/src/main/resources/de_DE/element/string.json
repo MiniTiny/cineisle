@@ -2555,6 +2555,54 @@
     {
       "name": "download_status_refresh_failed",
       "value": "Der Downloadstatus konnte nicht aktualisiert werden. Der zuletzt bekannte Aufgabenstatus bleibt erhalten."
+    },
+    {
+      "name": "catalog_sync_queued",
+      "value": "Bibliothekssynchronisierung wartet. %d Einträge verarbeitet."
+    },
+    {
+      "name": "catalog_sync_running",
+      "value": "Bibliothekssynchronisierung: %d Einträge verarbeitet. Die Bibliothek wird nach dem Scan aktualisiert."
+    },
+    {
+      "name": "catalog_sync_waiting",
+      "value": "Verbindung zur Bibliothek fehlgeschlagen. Versuch %d nach %s; %d Einträge verarbeitet."
+    },
+    {
+      "name": "catalog_sync_paused",
+      "value": "Bibliothekssynchronisierung im Offlinemodus pausiert. %d Einträge verarbeitet."
+    },
+    {
+      "name": "catalog_sync_exhausted",
+      "value": "Alle Wiederholungsversuche sind aufgebraucht. Starten Sie die Bibliothekssynchronisierung erneut."
+    },
+    {
+      "name": "catalog_sync_auth_required",
+      "value": "Der Server hat die Synchronisierung abgelehnt. Prüfen Sie die Kontoanmeldung und Zugriffsrechte."
+    },
+    {
+      "name": "catalog_sync_state_invalid",
+      "value": "Der Synchronisierungsdatensatz ist beschädigt. Setzen Sie ihn zurück, um erneut zu synchronisieren."
+    },
+    {
+      "name": "catalog_sync_storage_failed",
+      "value": "Synchronisierungsdaten können nicht gelesen oder gespeichert werden. Prüfen Sie den Gerätespeicher und versuchen Sie es erneut."
+    },
+    {
+      "name": "catalog_sync_schedule_unavailable",
+      "value": "Die Bibliothek kann im Hintergrund nicht synchronisiert werden. Lassen Sie die App zum Fortfahren geöffnet."
+    },
+    {
+      "name": "catalog_sync_reset",
+      "value": "Bibliothekssynchronisierung zurücksetzen"
+    },
+    {
+      "name": "catalog_sync_reset_confirm",
+      "value": "Nur der Synchronisierungsfortschritt wird zurückgesetzt. Die vorhandene Bibliothek, heruntergeladene Videos und noch zu übertragende Änderungen bleiben erhalten."
+    },
+    {
+      "name": "catalog_sync_reset_done",
+      "value": "Der Synchronisierungsfortschritt wurde zurückgesetzt. Sie können erneut synchronisieren."
     }
   ]
 }

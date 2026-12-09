@@ -2555,6 +2555,54 @@
     {
       "name": "download_status_refresh_failed",
       "value": "Không thể làm mới trạng thái tải xuống. Trạng thái tác vụ được biết gần nhất vẫn được giữ lại."
+    },
+    {
+      "name": "catalog_sync_queued",
+      "value": "Đồng bộ thư viện đang chờ. Đã xử lý %d mục."
+    },
+    {
+      "name": "catalog_sync_running",
+      "value": "Đồng bộ thư viện: đã xử lý %d mục. Thư viện sẽ cập nhật khi quét xong."
+    },
+    {
+      "name": "catalog_sync_waiting",
+      "value": "Không thể kết nối thư viện. Lần thử %d sau %s; đã xử lý %d mục."
+    },
+    {
+      "name": "catalog_sync_paused",
+      "value": "Đồng bộ thư viện tạm dừng ở chế độ ngoại tuyến. Đã xử lý %d mục."
+    },
+    {
+      "name": "catalog_sync_exhausted",
+      "value": "Đã hết số lần thử đồng bộ. Hãy bắt đầu đồng bộ thư viện mới."
+    },
+    {
+      "name": "catalog_sync_auth_required",
+      "value": "Máy chủ từ chối đồng bộ. Hãy kiểm tra đăng nhập và quyền truy cập của tài khoản."
+    },
+    {
+      "name": "catalog_sync_state_invalid",
+      "value": "Bản ghi đồng bộ bị hỏng. Hãy đặt lại bản ghi để đồng bộ lại."
+    },
+    {
+      "name": "catalog_sync_storage_failed",
+      "value": "Không thể đọc hoặc lưu dữ liệu đồng bộ. Hãy kiểm tra bộ nhớ thiết bị và thử lại."
+    },
+    {
+      "name": "catalog_sync_schedule_unavailable",
+      "value": "Không thể đồng bộ thư viện trong nền. Hãy giữ ứng dụng mở để tiếp tục."
+    },
+    {
+      "name": "catalog_sync_reset",
+      "value": "Đặt lại đồng bộ thư viện"
+    },
+    {
+      "name": "catalog_sync_reset_confirm",
+      "value": "Chỉ đặt lại tiến trình đồng bộ. Thư viện hiện có, video đã tải xuống và thay đổi đang chờ tải lên sẽ được giữ lại."
+    },
+    {
+      "name": "catalog_sync_reset_done",
+      "value": "Đã đặt lại tiến trình đồng bộ. Bạn có thể bắt đầu đồng bộ mới."
     }
   ]
 }

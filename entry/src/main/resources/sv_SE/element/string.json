@@ -2555,6 +2555,54 @@
     {
       "name": "download_status_refresh_failed",
       "value": "Det gick inte att uppdatera nedladdningsstatus. Den senast kända uppgiftsstatusen behålls."
+    },
+    {
+      "name": "catalog_sync_queued",
+      "value": "Bibliotekssynkronisering väntar. %d objekt behandlade."
+    },
+    {
+      "name": "catalog_sync_running",
+      "value": "Bibliotekssynkronisering: %d objekt behandlade. Biblioteket uppdateras när skanningen är klar."
+    },
+    {
+      "name": "catalog_sync_waiting",
+      "value": "Anslutningen till biblioteket misslyckades. Försök %d efter %s; %d objekt behandlade."
+    },
+    {
+      "name": "catalog_sync_paused",
+      "value": "Bibliotekssynkronisering är pausad i offlineläge. %d objekt behandlade."
+    },
+    {
+      "name": "catalog_sync_exhausted",
+      "value": "Alla synkroniseringsförsök är förbrukade. Starta en ny bibliotekssynkronisering."
+    },
+    {
+      "name": "catalog_sync_auth_required",
+      "value": "Servern nekade bibliotekssynkronisering. Kontrollera kontots inloggning och åtkomstbehörighet."
+    },
+    {
+      "name": "catalog_sync_state_invalid",
+      "value": "Bibliotekets synkroniseringspost är skadad. Återställ den för att synkronisera igen."
+    },
+    {
+      "name": "catalog_sync_storage_failed",
+      "value": "Det går inte att läsa eller spara bibliotekets synkdata. Kontrollera enhetens lagring och försök igen."
+    },
+    {
+      "name": "catalog_sync_schedule_unavailable",
+      "value": "Bibliotekssynkronisering i bakgrunden är inte tillgänglig. Håll appen öppen för att fortsätta."
+    },
+    {
+      "name": "catalog_sync_reset",
+      "value": "Återställ bibliotekssynkronisering"
+    },
+    {
+      "name": "catalog_sync_reset_confirm",
+      "value": "Endast synkroniseringens framsteg återställs. Befintligt bibliotek, hämtade videor och ändringar som väntar på uppladdning behålls."
+    },
+    {
+      "name": "catalog_sync_reset_done",
+      "value": "Synkroniseringens framsteg har återställts. Du kan starta en ny synkronisering."
     }
   ]
 }

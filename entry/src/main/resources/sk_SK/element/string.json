@@ -2555,6 +2555,54 @@
     {
       "name": "download_status_refresh_failed",
       "value": "Stav sťahovania sa nepodarilo obnoviť. Posledný známy stav úloh bol zachovaný."
+    },
+    {
+      "name": "catalog_sync_queued",
+      "value": "Synchronizácia knižnice čaká vo fronte. Spracované položky: %d."
+    },
+    {
+      "name": "catalog_sync_running",
+      "value": "Synchronizácia knižnice: %d spracovaných položiek. Knižnica sa aktualizuje po dokončení prehľadávania."
+    },
+    {
+      "name": "catalog_sync_waiting",
+      "value": "Pripojenie ku knižnici zlyhalo. Pokus %d po %s; spracované položky: %d."
+    },
+    {
+      "name": "catalog_sync_paused",
+      "value": "Synchronizácia knižnice je v režime offline pozastavená. Spracované položky: %d."
+    },
+    {
+      "name": "catalog_sync_exhausted",
+      "value": "Pokusy o synchronizáciu sa vyčerpali. Spustite novú synchronizáciu knižnice."
+    },
+    {
+      "name": "catalog_sync_auth_required",
+      "value": "Server odmietol synchronizáciu. Skontrolujte prihlásenie účtu a prístupové oprávnenia."
+    },
+    {
+      "name": "catalog_sync_state_invalid",
+      "value": "Záznam synchronizácie je poškodený. Obnovte ho a skúste synchronizáciu znova."
+    },
+    {
+      "name": "catalog_sync_storage_failed",
+      "value": "Údaje synchronizácie sa nedajú čítať ani uložiť. Skontrolujte úložisko zariadenia a skúste to znova."
+    },
+    {
+      "name": "catalog_sync_schedule_unavailable",
+      "value": "Synchronizácia na pozadí nie je dostupná. Ak chcete pokračovať, nechajte aplikáciu otvorenú."
+    },
+    {
+      "name": "catalog_sync_reset",
+      "value": "Obnoviť synchronizáciu knižnice"
+    },
+    {
+      "name": "catalog_sync_reset_confirm",
+      "value": "Obnoví sa len priebeh synchronizácie. Existujúca knižnica, stiahnuté videá a zmeny čakajúce na odoslanie zostanú zachované."
+    },
+    {
+      "name": "catalog_sync_reset_done",
+      "value": "Priebeh synchronizácie bol obnovený. Môžete spustiť novú synchronizáciu."
     }
   ]
 }

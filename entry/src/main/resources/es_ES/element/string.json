@@ -2555,6 +2555,54 @@
     {
       "name": "download_status_refresh_failed",
       "value": "No se pudo actualizar el estado de las descargas. Se conserva el último estado conocido de las tareas."
+    },
+    {
+      "name": "catalog_sync_queued",
+      "value": "Sincronización de la biblioteca en cola. %d elementos procesados."
+    },
+    {
+      "name": "catalog_sync_running",
+      "value": "Sincronización: %d elementos procesados. La biblioteca se actualizará al finalizar el análisis."
+    },
+    {
+      "name": "catalog_sync_waiting",
+      "value": "Error de conexión con la biblioteca. Intento %d después de %s; %d elementos procesados."
+    },
+    {
+      "name": "catalog_sync_paused",
+      "value": "Sincronización de la biblioteca pausada en modo sin conexión. %d elementos procesados."
+    },
+    {
+      "name": "catalog_sync_exhausted",
+      "value": "Se han agotado los reintentos. Inicia una nueva sincronización de la biblioteca."
+    },
+    {
+      "name": "catalog_sync_auth_required",
+      "value": "El servidor ha rechazado la sincronización. Comprueba el inicio de sesión y los permisos de acceso de la cuenta."
+    },
+    {
+      "name": "catalog_sync_state_invalid",
+      "value": "El registro de sincronización está dañado. Restablécelo para volver a sincronizar."
+    },
+    {
+      "name": "catalog_sync_storage_failed",
+      "value": "No se pueden leer ni guardar los datos de sincronización. Comprueba el almacenamiento del dispositivo e inténtalo de nuevo."
+    },
+    {
+      "name": "catalog_sync_schedule_unavailable",
+      "value": "La sincronización en segundo plano no está disponible. Mantén la aplicación abierta para continuar."
+    },
+    {
+      "name": "catalog_sync_reset",
+      "value": "Restablecer sincronización"
+    },
+    {
+      "name": "catalog_sync_reset_confirm",
+      "value": "Solo se restablecerá el progreso de sincronización. Se conservarán la biblioteca actual, los vídeos descargados y los cambios pendientes de envío."
+    },
+    {
+      "name": "catalog_sync_reset_done",
+      "value": "Se ha restablecido el progreso. Puedes iniciar una nueva sincronización."
     }
   ]
 }

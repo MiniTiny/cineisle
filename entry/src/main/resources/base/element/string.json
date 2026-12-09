@@ -2555,6 +2555,54 @@
     {
       "name": "download_status_refresh_failed",
       "value": "无法刷新下载状态，已保留最近的任务状态。"
+    },
+    {
+      "name": "catalog_sync_queued",
+      "value": "媒体库同步已排队，已处理 %d 项。"
+    },
+    {
+      "name": "catalog_sync_running",
+      "value": "媒体库同步进度：已处理 %d 项，扫描完成后更新媒体库。"
+    },
+    {
+      "name": "catalog_sync_waiting",
+      "value": "媒体库连接失败，第 %d 次重试将在 %s 之后进行。已处理 %d 项。"
+    },
+    {
+      "name": "catalog_sync_paused",
+      "value": "离线模式下媒体库同步已暂停，已处理 %d 项。"
+    },
+    {
+      "name": "catalog_sync_exhausted",
+      "value": "媒体库同步重试已用尽，请手动重新同步。"
+    },
+    {
+      "name": "catalog_sync_auth_required",
+      "value": "服务器拒绝了媒体库同步，请检查账户登录状态和访问权限。"
+    },
+    {
+      "name": "catalog_sync_state_invalid",
+      "value": "媒体库同步记录损坏，可重置记录后重新同步。"
+    },
+    {
+      "name": "catalog_sync_storage_failed",
+      "value": "无法读写媒体库同步数据，请检查设备存储后重试。"
+    },
+    {
+      "name": "catalog_sync_schedule_unavailable",
+      "value": "后台媒体库同步暂不可用，可保持应用打开以继续。"
+    },
+    {
+      "name": "catalog_sync_reset",
+      "value": "重置媒体库同步"
+    },
+    {
+      "name": "catalog_sync_reset_confirm",
+      "value": "仅重置媒体库同步进度，现有媒体库、下载视频和待回传修改均会保留。"
+    },
+    {
+      "name": "catalog_sync_reset_done",
+      "value": "媒体库同步进度已重置，可以重新开始同步。"
     }
   ]
 }

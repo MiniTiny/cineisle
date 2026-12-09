@@ -2555,6 +2555,54 @@
     {
       "name": "download_status_refresh_failed",
       "value": "Stav stahování se nepodařilo obnovit. Poslední známý stav úloh byl zachován."
+    },
+    {
+      "name": "catalog_sync_queued",
+      "value": "Synchronizace knihovny čeká ve frontě. Zpracováno položek: %d."
+    },
+    {
+      "name": "catalog_sync_running",
+      "value": "Synchronizace knihovny: zpracováno položek — %d. Knihovna se aktualizuje po dokončení prohledávání."
+    },
+    {
+      "name": "catalog_sync_waiting",
+      "value": "Připojení ke knihovně selhalo. Pokus %d po %s; zpracováno položek: %d."
+    },
+    {
+      "name": "catalog_sync_paused",
+      "value": "Synchronizace knihovny je v režimu offline pozastavena. Zpracováno položek: %d."
+    },
+    {
+      "name": "catalog_sync_exhausted",
+      "value": "Pokusy o synchronizaci byly vyčerpány. Spusťte novou synchronizaci knihovny."
+    },
+    {
+      "name": "catalog_sync_auth_required",
+      "value": "Server synchronizaci odmítl. Zkontrolujte přihlášení účtu a přístupová oprávnění."
+    },
+    {
+      "name": "catalog_sync_state_invalid",
+      "value": "Záznam synchronizace je poškozený. Obnovte jej a poté synchronizaci zopakujte."
+    },
+    {
+      "name": "catalog_sync_storage_failed",
+      "value": "Data synchronizace nelze číst ani uložit. Zkontrolujte úložiště zařízení a zkuste to znovu."
+    },
+    {
+      "name": "catalog_sync_schedule_unavailable",
+      "value": "Synchronizace knihovny na pozadí není dostupná. Chcete-li pokračovat, nechte aplikaci otevřenou."
+    },
+    {
+      "name": "catalog_sync_reset",
+      "value": "Obnovit synchronizaci knihovny"
+    },
+    {
+      "name": "catalog_sync_reset_confirm",
+      "value": "Obnoví se pouze průběh synchronizace. Stávající knihovna, stažená videa a změny čekající na odeslání zůstanou zachovány."
+    },
+    {
+      "name": "catalog_sync_reset_done",
+      "value": "Průběh synchronizace byl obnoven. Můžete spustit novou synchronizaci."
     }
   ]
 }

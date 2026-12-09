@@ -2555,6 +2555,54 @@
     {
       "name": "download_status_refresh_failed",
       "value": "Nie udało się odświeżyć stanu pobierania. Zachowano ostatni znany stan zadań."
+    },
+    {
+      "name": "catalog_sync_queued",
+      "value": "Synchronizacja biblioteki oczekuje. Przetworzonych elementów: %d."
+    },
+    {
+      "name": "catalog_sync_running",
+      "value": "Synchronizacja: przetworzonych elementów — %d. Biblioteka zostanie zaktualizowana po zakończeniu skanowania."
+    },
+    {
+      "name": "catalog_sync_waiting",
+      "value": "Nie udało się połączyć z biblioteką. Próba %d po %s; przetworzonych elementów: %d."
+    },
+    {
+      "name": "catalog_sync_paused",
+      "value": "Synchronizacja biblioteki jest wstrzymana w trybie offline. Przetworzonych elementów: %d."
+    },
+    {
+      "name": "catalog_sync_exhausted",
+      "value": "Wyczerpano próby synchronizacji. Rozpocznij synchronizację biblioteki ponownie."
+    },
+    {
+      "name": "catalog_sync_auth_required",
+      "value": "Serwer odrzucił synchronizację. Sprawdź logowanie do konta i uprawnienia dostępu."
+    },
+    {
+      "name": "catalog_sync_state_invalid",
+      "value": "Zapis synchronizacji jest uszkodzony. Zresetuj go, aby ponownie zsynchronizować bibliotekę."
+    },
+    {
+      "name": "catalog_sync_storage_failed",
+      "value": "Nie można odczytać ani zapisać danych synchronizacji. Sprawdź pamięć urządzenia i spróbuj ponownie."
+    },
+    {
+      "name": "catalog_sync_schedule_unavailable",
+      "value": "Synchronizacja w tle jest niedostępna. Pozostaw aplikację otwartą, aby kontynuować."
+    },
+    {
+      "name": "catalog_sync_reset",
+      "value": "Resetuj synchronizację"
+    },
+    {
+      "name": "catalog_sync_reset_confirm",
+      "value": "Zresetowany zostanie tylko postęp synchronizacji. Istniejąca biblioteka, pobrane filmy i zmiany oczekujące na wysłanie zostaną zachowane."
+    },
+    {
+      "name": "catalog_sync_reset_done",
+      "value": "Postęp został zresetowany. Możesz rozpocząć nową synchronizację."
     }
   ]
 }

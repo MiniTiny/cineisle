@@ -57,6 +57,12 @@
         "srcEntry": "./ets/entryability/PendingSyncAbility.ets",
         "type": "workScheduler",
         "exported": false
+      },
+      {
+        "name": "CatalogSyncAbility",
+        "srcEntry": "./ets/entryability/CatalogSyncAbility.ets",
+        "type": "workScheduler",
+        "exported": false
       }
     ]
   }

@@ -2555,6 +2555,54 @@
     {
       "name": "download_status_refresh_failed",
       "value": "Não foi possível atualizar o estado das transferências. O último estado conhecido das tarefas é mantido."
+    },
+    {
+      "name": "catalog_sync_queued",
+      "value": "Sincronização da biblioteca em espera. %d itens processados."
+    },
+    {
+      "name": "catalog_sync_running",
+      "value": "Sincronização: %d itens processados. A biblioteca será atualizada quando a análise terminar."
+    },
+    {
+      "name": "catalog_sync_waiting",
+      "value": "Falha na ligação à biblioteca. Tentativa %d após %s; %d itens processados."
+    },
+    {
+      "name": "catalog_sync_paused",
+      "value": "Sincronização da biblioteca em pausa no modo offline. %d itens processados."
+    },
+    {
+      "name": "catalog_sync_exhausted",
+      "value": "As tentativas esgotaram-se. Inicie uma nova sincronização da biblioteca."
+    },
+    {
+      "name": "catalog_sync_auth_required",
+      "value": "O servidor recusou a sincronização. Verifique o início de sessão e as permissões de acesso da conta."
+    },
+    {
+      "name": "catalog_sync_state_invalid",
+      "value": "O registo de sincronização está danificado. Reponha-o para voltar a sincronizar."
+    },
+    {
+      "name": "catalog_sync_storage_failed",
+      "value": "Não é possível ler ou guardar os dados de sincronização. Verifique o armazenamento do dispositivo e tente novamente."
+    },
+    {
+      "name": "catalog_sync_schedule_unavailable",
+      "value": "A sincronização em segundo plano não está disponível. Mantenha a aplicação aberta para continuar."
+    },
+    {
+      "name": "catalog_sync_reset",
+      "value": "Repor sincronização"
+    },
+    {
+      "name": "catalog_sync_reset_confirm",
+      "value": "Apenas o progresso da sincronização será reposto. A biblioteca existente, os vídeos transferidos e as alterações por enviar serão mantidos."
+    },
+    {
+      "name": "catalog_sync_reset_done",
+      "value": "O progresso foi reposto. Pode iniciar uma nova sincronização."
     }
   ]
 }

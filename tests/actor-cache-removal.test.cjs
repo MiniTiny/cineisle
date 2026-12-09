@@ -120,13 +120,12 @@ test('local removal does not rewrite download metadata, home cache, credentials 
 test('full library synchronization restores cast and original follow acknowledgements', async () => {
   const { client, before } = seed(); await A.removeActorCache();
   A.experience.update(s => { s.offline = false; });
-  client.libraries = async () => before.libraries;
+  await h.load('service/SessionStore.ets').SessionStore.save(client.session);
   // Keep the legacy cache fixture; a fresh catalog response includes episode parent identities.
-  client.items = async () => ({ Items: before.items.map(item => item.Type === 'Episode' ?
-    { ...item, SeriesId: 'series', SeasonId: 'season' } : item), TotalRecordCount: before.items.length });
+  h.queue.push(h.response({Id:'server',Version:'10.10.0'}),h.response({Id:client.session.userId}),h.response({Items:before.libraries}),h.response({Items:before.items.map(item=>item.Type==='Episode'?{...item,SeriesId:'series',SeasonId:'season'}:item),TotalRecordCount:before.items.length}));
   await A.sync(() => {}); assert.deepEqual(actorIds(), ['a', 'b']);
   const profile = actorProfiles(A.snapshot.items, A.experience.snapshot().follows).find(p => p.person.Id === 'a');
-  assert.equal(profile.followed, true); assert.equal(profile.newCount, 1); assert.equal(h.requests.length, 0);
+  assert.equal(profile.followed, true); assert.equal(profile.newCount, 1); assert.equal(h.requests.length, 4);
 });
 test('another account sharing the server is untouched', async () => {
   const { local } = seed(), old = bytes(local); h.activate('other');
@@ -164,13 +163,13 @@ test('overlapping removals serialize without reviving either actor', async () =>
   seed(); await Promise.all([A.removeActorCache('a'), A.removeActorCache('b')]); assert.deepEqual(actorIds(), []);
   assert.equal(A.local.snapshot().actors.length, 0); assert.equal(A.mutations.size, 0);
 });
-test('every delivered locale supplies all639 keys and the same actor removal argument contract', () => {
+test('every delivered locale supplies all651 keys and the same actor removal argument contract', () => {
   const root = path.resolve('entry/src/main/resources'); const packs = fs.readdirSync(root).filter(n => fs.existsSync(path.join(root, n, 'element/string.json')));
   assert.equal(packs.length, 26);
   const keys = ['actor_clear_cache', 'actor_remove_confirm', 'actor_clear_confirm'];
   for (const pack of packs) {
     const rows = JSON.parse(fs.readFileSync(path.join(root, pack, 'element/string.json'))).string;
-    assert.equal(rows.length, 639); assert.equal(new Set(rows.map(r => r.name)).size, 639);
+    assert.equal(rows.length, 651); assert.equal(new Set(rows.map(r => r.name)).size, 651);
     for (const key of keys) { const value = rows.find(r => r.name === key)?.value; assert.ok(value?.trim(), pack + '/' + key); assert.deepEqual(value.match(/%[dsf]/g), key === 'actor_remove_confirm' ? ['%s'] : null); }
   }
 });

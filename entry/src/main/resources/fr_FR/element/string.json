@@ -2555,6 +2555,54 @@
     {
       "name": "download_status_refresh_failed",
       "value": "Impossible d’actualiser l’état des téléchargements. Le dernier état connu des tâches est conservé."
+    },
+    {
+      "name": "catalog_sync_queued",
+      "value": "Synchronisation de la bibliothèque en attente. %d éléments traités."
+    },
+    {
+      "name": "catalog_sync_running",
+      "value": "Synchronisation : %d éléments traités. La bibliothèque sera mise à jour à la fin de l’analyse."
+    },
+    {
+      "name": "catalog_sync_waiting",
+      "value": "Échec de connexion à la bibliothèque. Tentative %d après %s ; %d éléments traités."
+    },
+    {
+      "name": "catalog_sync_paused",
+      "value": "Synchronisation de la bibliothèque suspendue en mode hors ligne. %d éléments traités."
+    },
+    {
+      "name": "catalog_sync_exhausted",
+      "value": "Les tentatives de synchronisation sont épuisées. Relancez la synchronisation de la bibliothèque."
+    },
+    {
+      "name": "catalog_sync_auth_required",
+      "value": "Le serveur a refusé la synchronisation. Vérifiez la connexion du compte et ses droits d’accès."
+    },
+    {
+      "name": "catalog_sync_state_invalid",
+      "value": "Le suivi de synchronisation est endommagé. Réinitialisez-le pour synchroniser à nouveau."
+    },
+    {
+      "name": "catalog_sync_storage_failed",
+      "value": "Impossible de lire ou d’enregistrer les données de synchronisation. Vérifiez le stockage de l’appareil et réessayez."
+    },
+    {
+      "name": "catalog_sync_schedule_unavailable",
+      "value": "La synchronisation en arrière-plan est indisponible. Gardez l’application ouverte pour continuer."
+    },
+    {
+      "name": "catalog_sync_reset",
+      "value": "Réinitialiser la synchronisation"
+    },
+    {
+      "name": "catalog_sync_reset_confirm",
+      "value": "Seule la progression de la synchronisation sera réinitialisée. La bibliothèque existante, les vidéos téléchargées et les modifications à transmettre seront conservées."
+    },
+    {
+      "name": "catalog_sync_reset_done",
+      "value": "La progression a été réinitialisée. Vous pouvez relancer la synchronisation."
     }
   ]
 }

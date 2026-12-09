@@ -9,11 +9,14 @@ import { MediaItem, Person, UserData } from '../model/Models';
 import { PlayerOptions, validPlayerOptions } from './PlayerOptions';
 export { connectionFailure, authorizationFailure } from './Failures';
 import { SyncRetryPolicy } from './SyncPolicy';
+import { CatalogEditTracking } from './CatalogEdits';
 
 export interface PendingEdit { id: string; field: string; value: boolean; revision: number; item?: MediaItem; localOnly?: boolean }
 export interface PendingPosition { id: string; ticks: number; revision: number; item: MediaItem }
 export interface Follow { id: string; acknowledged: string[] }
 export class ExperienceState {
+  // Optional task-scoped journal. Its corruption must not discard the independent user-edit outbox.
+  catalogTracking?: CatalogEditTracking;
   playerUi?: PlayerOptions;
   syncAttempts?: number;
   syncNextAt?: number;
@@ -181,6 +184,7 @@ export function discovery(items: MediaItem[], signals: MediaItem[], follows: Fol
   }).sort((a: Discovery, b: Discovery) => b.score - a.score || (Date.parse(b.item.DateCreated ?? '') || 0) - (Date.parse(a.item.DateCreated ?? '') || 0) || a.item.Id.localeCompare(b.item.Id)).slice(0, DiscoveryRules.maximumResults);
 }
 export function validExperience(value: ExperienceState): boolean {
+  // CatalogEditTracking is checked by its use case, so a broken auxiliary journal cannot discard pending intents.
   if (value?.playerUi !== undefined && !validPlayerOptions(value.playerUi)) { return false; }
   if ((value?.syncAttempts !== undefined && (!Number.isSafeInteger(value.syncAttempts) || value.syncAttempts < 0 || value.syncAttempts > SyncRetryPolicy.maxAttempts)) ||
     (value?.syncNextAt !== undefined && (!Number.isSafeInteger(value.syncNextAt) || value.syncNextAt < 0)) ||

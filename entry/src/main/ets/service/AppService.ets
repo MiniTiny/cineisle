@@ -15,7 +15,7 @@ import request from '@ohos.request';
 import fs from '@ohos.file.fs';
 import fileUri from '@ohos.file.fileuri';
 import { Session, DownloadRecord, DownloadSubtitle, ItemsResult, LibraryMembership, LibrarySnapshot, MediaItem, MediaSource, PlaybackRoute, QueryParam } from '../model/Models';
-import { rankActors, uniqueItems } from '../utils/Protocol';
+import { rankActors } from '../utils/Protocol';
 import { JellyfinClient } from './JellyfinClient';
 import { AppLock } from './AppLock';
 import { PosterCache } from './PosterCache';
@@ -34,7 +34,7 @@ import { DownloadNetworkGuard } from './DownloadNetworkGuard';
 import { DownloadNetwork, downloadNetwork } from '../utils/Downloads';
 import { SessionStore } from './SessionStore';
 import { LocalStore } from './LocalStore';
-import { SyncRetryPolicy, SyncCatalogPolicy } from '../utils/SyncPolicy';
+import { SyncRetryPolicy } from '../utils/SyncPolicy';
 import { initializeStrings, text } from '../utils/Strings';
 import { validMediaItem } from '../utils/Cache';
 import { followingEpisode, precedingEpisode } from '../utils/Playback';
@@ -47,11 +47,16 @@ import { offlineStopState } from '../utils/OfflinePlayback';
 import { ServerProfile, sessionKey, addresses } from '../utils/Accounts';
 import { ExperienceStore } from './ExperienceStore';
 import { PendingSync, SyncOwner } from './PendingSync';
+import { CatalogWork } from './CatalogWork';
+import { CatalogRunner } from './CatalogRunner';
+import { CatalogSyncStore } from './CatalogSyncStore';
+import { CatalogSyncState, CatalogSyncPhase, activeCatalogSync } from '../utils/CatalogSync';
 import { ExperienceState, PendingEdit, PendingPosition, applyPending, connectionFailure, uniqueWorks } from '../utils/Experience';
 
 interface PreparedAccount { local: LocalStore; snapshot: LibrarySnapshot; records: DownloadRecord[]; experience: ExperienceStore }
 export interface DownloadOutcome { preferenceSaved: boolean }
 export class AppService {
+  private static readonly catalogRevisionStateKey: string = 'cineIsleCatalogRevision';
   // Applies to queue pumping only; direct single downloads retain their own admission path.
   private static readonly maxQueuedActiveDownloads: number = 4;
   static posters: PosterCache | undefined;
@@ -136,10 +141,32 @@ export class AppService {
     await AppLock.ensureInitialized();
     PendingSync.configure(context, (): SyncOwner | undefined => AppService.client && AppService.local && AppService.experience ?
       { client: AppService.client, local: AppService.local, store: AppService.experience } : undefined);
+    AppService.configureCatalogWork();
     const session = await SessionStore.load();
     if (session) { AppService.useClient(new JellyfinClient(session)); await AppService.restoreDownloads(); await AppService.pumpDownloads(); }
     AppService.initialized = true;
     PendingSync.wake();
+    CatalogWork.wake();
+  }
+
+  private static configureCatalogWork(): void {
+    CatalogWork.configure(AppService.context, (session: Session, _state: CatalogSyncState, snapshot?: LibrarySnapshot): void => {
+      const client = AppService.client;
+      if (snapshot && client && sessionKey(session) === sessionKey(client.session) &&
+        session.token === client.session.token && session.deviceId === client.session.deviceId) { AppService.snapshot = snapshot; }
+    }, (revision: number): void => { AppStorage.setOrCreate(AppService.catalogRevisionStateKey, revision); });
+  }
+  static catalogState(): CatalogSyncState | undefined {
+    return AppService.client ? new CatalogSyncStore(AppService.context, AppService.client.session).snapshot() : undefined;
+  }
+  static catalogRepairToken(expectedRequestId: string): string {
+    const client = AppService.requireClient(); AppService.configureCatalogWork();
+    return CatalogWork.repairToken(client.session, expectedRequestId);
+  }
+  static async repairCatalog(token: string, allowed: () => boolean): Promise<void> {
+    const client = AppService.requireClient();
+    AppService.configureCatalogWork();
+    await CatalogWork.repair(client.session, token, (): boolean => allowed() && client === AppService.client);
   }
 
   private static prepareClient(client: JellyfinClient): PreparedAccount {
@@ -167,7 +194,7 @@ export class AppService {
     AppService.local = data.local; AppService.snapshot = data.snapshot; AppService.downloads = data.records; AppService.experience = data.experience;
     AppService.client = client; AppService.cacheRecovered = data.local.recovered;
     AppService.posters?.cancelAll();
-    data.experience.changed = () => PendingSync.wake();
+    data.experience.changed = () => { PendingSync.wake(); CatalogWork.wake(); };
     data.experience.acknowledged = (pending: PendingEdit[], positions: PendingPosition[]) => {
       if (AppService.experience !== data.experience) { return; }
       const id = pending[0]?.id ?? positions[0]?.id;
@@ -181,6 +208,7 @@ export class AppService {
     client.onEndpointChange((address: string) => { if (AppService.client === client && !AppService.accountBusy) { SessionStore.rememberAddress(client.session.serverId, address).catch(() => {}); } });
     AppService.notifyAccount();
     PendingSync.wake();
+    CatalogWork.wake();
   }
   private static clearClient(): void {
     if (AppService.experience) { AppService.experience.changed = undefined; AppService.experience.acknowledged = undefined; }
@@ -188,6 +216,7 @@ export class AppService {
     AppService.posters?.cancelAll();
     AppService.downloads = []; AppService.cacheRecovered = false; AppService.notifyAccount();
     PendingSync.wake();
+    CatalogWork.wake();
   }
   private static async acceptClient(client: JellyfinClient, allowed: () => boolean = () => true): Promise<void> {
     if (!allowed() || !AppLock.permit()) { throw new Error('login_cancelled'); }
@@ -309,56 +338,32 @@ export class AppService {
     AppService.syncing = true;
     const revision = ++AppService.syncRevision; let held = false;
     try {
+      AppService.configureCatalogWork();
+      // Persist the catalog intent even if the foreground lease or outbox flush cannot finish.
+      const requested = CatalogWork.request(client.session);
       if (canIUse('SystemCapability.ResourceSchedule.BackgroundTaskManager.ContinuousTask')) { await BackgroundLease.set(AppService.context, background.BackgroundMode.DATA_TRANSFER, true); held = true; }
       await AppService.flushPending();
-      const views = await client.libraries();
       if (revision !== AppService.syncRevision || client !== AppService.client) { throw new Error('sync_cancelled'); }
-      if (!Array.isArray(views) || !views.every(validMediaItem)) { throw new Error('sync_incomplete'); }
-      const libraries = uniqueItems(views.filter((view: MediaItem) => SyncCatalogPolicy.supportsLibrary(view.CollectionType)));
-      const items: MediaItem[] = [];
-      const memberships: LibraryMembership[] = [];
-      for (const library of libraries) {
-        const members = await AppService.syncItems(client, [{ key: 'ParentId', value: library.Id }],
-          (current: number, total: number) => {
-            if (revision !== AppService.syncRevision || client !== AppService.client) { throw new Error('sync_cancelled'); }
-            progress(text('sync_library_progress', library.Name, current, total));
-          }, library.CollectionType);
-        items.push(...members);
-        memberships.push({ libraryId: library.Id, itemIds: members.map((item: MediaItem) => item.Id) });
+      const result = await CatalogWork.start(client.session, (library: MediaItem, current: number, total: number): void => {
+        if (revision !== AppService.syncRevision || client !== AppService.client) { throw new Error('sync_cancelled'); }
+        progress(text('sync_library_progress', library.Name, current, total));
+      }, requested.requestId);
+      if (revision !== AppService.syncRevision || client !== AppService.client) { throw new Error('sync_cancelled'); }
+      if (result.error) { throw result.error; }
+      if (result.state.phase === CatalogSyncPhase.Cancelled) { throw new Error('sync_cancelled'); }
+      if (result.state.phase === CatalogSyncPhase.Complete) {
+        AppService.snapshot = result.snapshot ?? local.snapshot();
+        progress(text('sync_complete', result.state.publishedItems, result.state.publishedActors));
       }
-      const snapshot = new LibrarySnapshot(); snapshot.libraries = libraries; snapshot.memberships = memberships;
-      if (revision !== AppService.syncRevision || client !== AppService.client) { throw new Error('sync_cancelled'); }
-      snapshot.items = applyPending(uniqueItems(items), AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []);
-      snapshot.actors = rankActors(snapshot.items); snapshot.syncedAt = Date.now();
-      local.saveSnapshot(snapshot); AppService.snapshot = snapshot;
-      progress(text('sync_complete', snapshot.items.length, snapshot.actors.length));
     } finally { AppService.syncing = false; if (held) { await BackgroundLease.set(AppService.context, background.BackgroundMode.DATA_TRANSFER, false); } }
   }
-  static cancelSync(): void { ++AppService.syncRevision; }
-
-  private static async syncItems(client: JellyfinClient, scope: QueryParam[], progress: (current: number, total: number) => void, collectionType?: string): Promise<MediaItem[]> {
-    const items: MediaItem[] = [];
-    const ids = new Set<string>();
-    let total = -1;
-    while (true) {
-      const page = await client.items([{ key: 'IncludeItemTypes', value: 'Movie,Series,Season,Episode' },
-        { key: 'SortBy', value: 'SortName' }, { key: 'SortOrder', value: 'Ascending' }, ...scope,
-        { key: 'StartIndex', value: items.length.toString() }, { key: 'Limit', value: String(SyncCatalogPolicy.pageItems) }]);
-      if (!page || !Array.isArray(page.Items) || !Number.isSafeInteger(page.TotalRecordCount) || page.TotalRecordCount < 0 ||
-        (total >= 0 && total !== page.TotalRecordCount)) { throw new Error('sync_incomplete'); }
-      total = page.TotalRecordCount;
-      if (page.Items.length > SyncCatalogPolicy.pageItems) { throw new Error('sync_incomplete'); }
-      if ((page.Items.length === 0 && items.length < total) || items.length + page.Items.length > total) { throw new Error('sync_incomplete'); }
-      for (const item of page.Items) {
-        if (!validMediaItem(item) || ids.has(item.Id)) { throw new Error('sync_incomplete'); }
-        if (!SyncCatalogPolicy.acceptsItem(item, collectionType)) { throw new Error('sync_incomplete'); }
-        ids.add(item.Id); items.push(item);
-      }
-      progress(items.length, total);
-      const checkpoint = new LibrarySnapshot(); checkpoint.items = [...items]; checkpoint.actors = rankActors(items);
-      AppService.local?.saveSyncProgress(checkpoint);
-      if (items.length === total) { return items; }
-    }
+  static cancelSync(expectedRequestId?: string): void {
+    const client = AppService.requireClient();
+    AppService.configureCatalogWork();
+    const state = CatalogWork.state(client.session);
+    if (expectedRequestId !== undefined && state.requestId !== expectedRequestId) { return; }
+    ++AppService.syncRevision;
+    if (activeCatalogSync(state)) { CatalogWork.cancel(client.session, state.requestId); }
   }
 
   static async playback(item: MediaItem, sourceId: string = '', offlineOnly: boolean = false): Promise<PlaybackRoute> {
@@ -853,32 +858,37 @@ export class AppService {
         if (AppService.client !== client || AppService.local !== local || !allowed()) { return; }
         if (AppService.accountBusy) { throw new Error('account_switching'); }
         if (!AppLock.permit()) { throw new Error('lock_pin_wrong'); }
-        if (AppService.syncing) { throw new Error('sync_active'); }
-        // A background extension may have acknowledged changes since the page last loaded.
-        const previous = local.snapshot();
-        const state = AppService.experience?.snapshot();
-        const pending = state?.pending ?? []; const positions = state?.positions ?? [];
-        // Cold recovery also exposes durable intent seeds that have not reached the catalog mirror yet.
-        const extra = [...pending.map((p: PendingEdit) => p.item), ...positions.map((p: PendingPosition) => p.item)]
-          .filter((i: MediaItem | undefined) => !!i && validMediaItem(i) && !previous.items.some((value: MediaItem) => value.Id === i.Id)) as MediaItem[];
-        let changed = false;
-        const snapshot = new LibrarySnapshot();
-        snapshot.items = [...previous.items, ...uniqueWorks(extra)].map((item: MediaItem): MediaItem => {
-          if ((item.Type !== 'Movie' && item.Type !== 'Series') || !item.People) { return item; }
-          const people = item.People.filter((person) => person.Type !== 'Actor' || (personId !== undefined && person.Id !== personId));
-          if (people.length === item.People.length) { return item; }
-          changed = true;
-          const copy = JSON.parse(JSON.stringify(item)) as MediaItem;
-          copy.People = people;
-          return copy;
-        });
-        if (!changed) { return; }
-        snapshot.items = applyPending(snapshot.items, pending, positions);
-        snapshot.actors = rankActors(snapshot.items); snapshot.syncedAt = previous.syncedAt;
-        snapshot.libraries = previous.libraries; snapshot.memberships = previous.memberships;
-        // Do not mutate the published snapshot until its replacement has been atomically persisted.
-        try { local.saveSnapshot(snapshot); } catch (e) { throw new Error('sync_cache_write_failed'); }
-        AppService.snapshot = snapshot;
+        if (AppService.syncing || CatalogRunner.busy(AppService.context, client.session) ||
+          activeCatalogSync(new CatalogSyncStore(AppService.context, client.session).snapshot())) { throw new Error('sync_active'); }
+        const lease = new CatalogSyncStore(AppService.context, client.session).tryRun();
+        if (!lease) { throw new Error('sync_active'); }
+        try {
+          // A background extension may have acknowledged changes since the page last loaded.
+          const previous = local.snapshot();
+          const state = AppService.experience?.snapshot();
+          const pending = state?.pending ?? []; const positions = state?.positions ?? [];
+          // Cold recovery also exposes durable intent seeds that have not reached the catalog mirror yet.
+          const extra = [...pending.map((p: PendingEdit) => p.item), ...positions.map((p: PendingPosition) => p.item)]
+            .filter((i: MediaItem | undefined) => !!i && validMediaItem(i) && !previous.items.some((value: MediaItem) => value.Id === i.Id)) as MediaItem[];
+          let changed = false;
+          const snapshot = new LibrarySnapshot();
+          snapshot.items = [...previous.items, ...uniqueWorks(extra)].map((item: MediaItem): MediaItem => {
+            if ((item.Type !== 'Movie' && item.Type !== 'Series') || !item.People) { return item; }
+            const people = item.People.filter((person) => person.Type !== 'Actor' || (personId !== undefined && person.Id !== personId));
+            if (people.length === item.People.length) { return item; }
+            changed = true;
+            const copy = JSON.parse(JSON.stringify(item)) as MediaItem;
+            copy.People = people;
+            return copy;
+          });
+          if (!changed) { return; }
+          snapshot.items = applyPending(snapshot.items, pending, positions);
+          snapshot.actors = rankActors(snapshot.items); snapshot.syncedAt = previous.syncedAt;
+          snapshot.libraries = previous.libraries; snapshot.memberships = previous.memberships;
+          // Do not mutate the published snapshot until its replacement has been atomically persisted.
+          try { local.saveSnapshot(snapshot); } catch (e) { throw new Error('sync_cache_write_failed'); }
+          AppService.snapshot = snapshot;
+        } finally { lease.release(); }
       });
     });
   }
