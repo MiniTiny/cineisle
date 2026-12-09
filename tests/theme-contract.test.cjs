@@ -1,8 +1,14 @@
 const f=require('./theme-contract-fixture.cjs'),{assert}=f,golden=require('./fixtures/theme-contract.json'),tests=[];
-// ArkUI emits a colorless If for each conditional menu row, even when it draws
-// nothing. Compare the same visual contract on both sides of the fixed fixture;
+// Colorless If/ForEach/LazyForEach markers describe control flow and draw nothing.
+// Compare the same visual contract on both sides of the fixed fixture;
 // every actual control and every color-bearing node keeps its exact assertion.
-const visualColors=rows=>rows.filter(row=>row.type!=='If'||Object.keys(row.colors).length>0);
+const visualColors=rows=>rows.filter(row=>!['If','ForEach','LazyForEach'].includes(row.type)||Object.keys(row.colors).length>0);
+tests.push({name:'theme comparison retains all visible controls and color-bearing iteration markers',async action(check){
+ const input=[{type:'If',colors:{}},{type:'ForEach',colors:{}},{type:'LazyForEach',colors:{}},
+  {type:'Grid',colors:{}},{type:'Text',colors:{fontColor:'#112233'}},{type:'ForEach',colors:{backgroundColor:'#445566'}}];
+ check(()=>{assert.deepEqual(visualColors(input),[{type:'Grid',colors:{}},{type:'Text',colors:{fontColor:'#112233'}},{type:'ForEach',colors:{backgroundColor:'#445566'}}]);
+  assert.notDeepEqual(visualColors(input),visualColors([...input.slice(0,-1),{type:'ForEach',colors:{backgroundColor:'#ffffff'}}]));});
+}});
 for(const c of golden.cases)tests.push({name:`theme baseline ${c.name} ${c.amoled} ${c.dynamic} ${c.scale}`,async action(check){const actual=visualColors(f.colors(f.tree(c.name,c.amoled,c.dynamic,c.scale).nodes));check(()=>assert.deepEqual(actual,visualColors(c.tree)));}});
 for(const name of Object.keys(f.props)){
  const old=visualColors(golden.cases.find(c=>c.name===name&&!c.amoled&&!c.dynamic&&c.scale===1).tree),white=old.reduce((n,row)=>n+Object.entries(row.colors).filter(([k,v])=>['fontColor','optionFontColor'].includes(k)&&v==='#F2F3FA').length,0),surfaces=old.flatMap((row,i)=>Object.entries(row.colors).filter(([k,v])=>['backgroundColor','optionBgColor'].includes(k)&&['app.color.brand_background','app.color.brand_surface','app.color.brand_surface_raised'].includes(v)).map(([k])=>[i,k]));

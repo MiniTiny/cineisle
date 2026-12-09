@@ -18,6 +18,7 @@ import { JellyfinClient } from '../service/JellyfinClient';
 import { ExperienceState, FavoriteFilter, filterFavorites, favoriteGenres, applyPending, connectionFailure, authorizationFailure } from '../utils/Experience';
 import { errorText, text } from '../utils/Strings';
 import { MediaCard } from '../components/MediaCard';
+import { MediaGridDataSource } from '../components/MediaGridDataSource';
 
 @Entry
 @Component
@@ -30,7 +31,7 @@ struct Favorites {
   @State viewportHeight: number = 800;
   @StorageLink('cineIsleLocked') locked: boolean = true;
   @State all: MediaItem[] = [];
-  @State visibleItems: MediaItem[] = [];
+  @State @Watch('gridDataChanged') visibleItems: MediaItem[] = [];
   @State genres: string[] = [];
   @State category: string = defaultFavoriteCategory;
   @State genre: string = '';
@@ -38,7 +39,7 @@ struct Favorites {
   @State unwatched: boolean = false;
   @State order: string = defaultFavoriteOrder;
   @State busy: boolean = false;
-  @State selection: boolean = false;
+  @State @Watch('gridDataChanged') selection: boolean = false;
   @State selected: string[] = [];
   @State undoItems: MediaItem[] = [];
   @State message: string = '';
@@ -49,6 +50,8 @@ struct Favorites {
   private visible: boolean = false;
   private appliedFilter: string = '';
   private scroller: Scroller = new Scroller();
+  private mediaSource: MediaGridDataSource = new MediaGridDataSource();
+  private gridDataChanged(): void { this.mediaSource.replace(this.visibleItems); }
   aboutToAppear(): void {
     this.client = AppService.client;
     const prefs = AppService.experience?.snapshot() ?? new ExperienceState();
@@ -83,7 +86,8 @@ struct Favorites {
     if (save && changed) { this.selected = []; }
     this.appliedFilter = key;
     this.visibleItems = filterFavorites(this.all, filter);
-    this.selected = this.selected.filter((id: string) => this.visibleItems.some((i: MediaItem) => i.Id === id));
+    const visibleIds = new Set(this.visibleItems.map((item: MediaItem) => item.Id));
+    this.selected = this.selected.filter((id: string) => visibleIds.has(id));
     // Data refresh and returning from details keep the current viewport; only changed filters reset it.
     if (changed) { this.scroller.scrollTo({ xOffset: 0, yOffset: 0 }); }
     if (save) {
@@ -108,13 +112,16 @@ struct Favorites {
         });
       if (!this.current(revision)) { return; }
       this.all = applyPending(online, AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []).filter((i: MediaItem) => i.UserData?.IsFavorite === true);
-      const pending = AppService.snapshot.items.filter((i: MediaItem) => i.UserData?.IsFavorite &&
-        AppService.experience?.snapshot().pending.some((p) => p.id === i.Id && p.field === 'favorite' && p.value));
-      this.all = [...this.all, ...pending.filter((i: MediaItem) => !this.all.some((v: MediaItem) => v.Id === i.Id))];
+      const pendingFavorites = new Set((AppService.experience?.snapshot().pending ?? [])
+        .filter((edit) => edit.field === 'favorite' && edit.value).map((edit) => edit.id));
+      const pending = AppService.snapshot.items.filter((i: MediaItem) => i.UserData?.IsFavorite && pendingFavorites.has(i.Id));
+      const onlineIds = new Set(this.all.map((item: MediaItem) => item.Id));
+      this.all = [...this.all, ...pending.filter((i: MediaItem) => !onlineIds.has(i.Id))];
       // Complete refresh reconciles favorites, while retaining cached catalog and offline edits.
       const ids = new Set(this.all.map((i: MediaItem) => i.Id));
       AppService.snapshot.items.forEach((i: MediaItem) => { if (i.UserData) { i.UserData.IsFavorite = ids.has(i.Id); } });
-      this.all.forEach((i: MediaItem) => { if (!AppService.snapshot.items.some((v: MediaItem) => v.Id === i.Id)) { AppService.snapshot.items.push(i); } });
+      const cachedIds = new Set(AppService.snapshot.items.map((item: MediaItem) => item.Id));
+      this.all.forEach((i: MediaItem) => { if (!cachedIds.has(i.Id)) { AppService.snapshot.items.push(i); cachedIds.add(i.Id); } });
         AppService.local?.saveSnapshot(AppService.snapshot); this.preview = false; this.filter(false);
         this.authorizationFailed = false; this.message = '';
     } catch (e) {
@@ -157,12 +164,15 @@ struct Favorites {
   }
   private remove(): void {
     if (!this.canAct() || this.busy) { return; }
-    const chosen = this.all.filter((i: MediaItem) => this.selected.includes(i.Id)); const revision = this.revision;
+    const selectedIds = new Set(this.selected);
+    const chosen = this.all.filter((i: MediaItem) => selectedIds.has(i.Id)); const revision = this.revision;
     if (!chosen.length) { return; }
     showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: $r('app.string.batch_unfavorite'), message: text('batch_unfavorite_confirm', chosen.length),
       buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: text('cancel'), fontColor: this.palette.accent, action: () => {} }, { value: text('confirm'), fontColor: this.palette.danger, action: () => {
         if (this.current(revision) && this.canAct() && !this.busy) {
-          this.batch(this.all.filter((item: MediaItem) => this.selected.includes(item.Id) && chosen.some((value: MediaItem) => value.Id === item.Id)), false);
+          const currentSelectedIds = new Set(this.selected);
+          const chosenIds = new Set(chosen.map((item: MediaItem) => item.Id));
+          this.batch(this.all.filter((item: MediaItem) => currentSelectedIds.has(item.Id) && chosenIds.has(item.Id)), false);
         }
       } }] }, this.viewportWidth, this.viewportHeight);
   }
@@ -175,11 +185,13 @@ struct Favorites {
       catch (e) { ++failed; if (!failure) { failure = errorText(e as Error); } }
     }
     if (!this.current(revision)) { return; }
+    const successIds = new Set(success.map((item: MediaItem) => item.Id));
     if (restore) {
-      this.all = [...this.all, ...success.filter((i: MediaItem) => !this.all.some((v: MediaItem) => v.Id === i.Id))];
-      this.undoItems = items.filter((i: MediaItem) => !success.some((v: MediaItem) => v.Id === i.Id));
+      const currentIds = new Set(this.all.map((item: MediaItem) => item.Id));
+      this.all = [...this.all, ...success.filter((i: MediaItem) => !currentIds.has(i.Id))];
+      this.undoItems = items.filter((i: MediaItem) => !successIds.has(i.Id));
     } else {
-      this.all = this.all.filter((i: MediaItem) => !success.some((v: MediaItem) => v.Id === i.Id)); this.undoItems = success;
+      this.all = this.all.filter((i: MediaItem) => !successIds.has(i.Id)); this.undoItems = success;
     }
     this.selected = []; this.selection = false; this.message = text('batch_result', success.length, failed) + (queued ? ` · ${text('batch_queued', queued)}` : '') + (queued && AppService.experience?.snapshot().syncBlocked ? ` · ${text('change_queued_blocked')}` : '') + (failure ? ` · ${failure}` : ''); this.busy = false; this.filter(false);
   }
@@ -245,7 +257,7 @@ struct Favorites {
     Grid(this.scroller) {
       if (!UiLayout.separateFilters(this.viewportHeight, this.landscape)) { GridItem() { this.filtersPanel() }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1) }
 
-      ForEach(this.visibleItems, (item: MediaItem) => {
+      LazyForEach(this.mediaSource, (item: MediaItem) => {
         GridItem() {
           Column() {
             if (this.selection) { Checkbox().select(this.selected.includes(item.Id)).selectedColor(this.palette.action).enabled(!this.busy).onChange((value: boolean) => this.select(item.Id, value)) }
