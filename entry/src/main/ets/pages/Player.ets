@@ -862,7 +862,11 @@ struct Player {
               }.width(this.controlWidth >= 360 && this.fontScale < 1.5 ? '48%' : '100%').margin({ bottom: 8 })
               Column() {
                 BrandButton({ label: $r('app.string.playback_options'), icon: $r('app.media.menu_settings'), primary: this.options,
-                  onSelect: () => { this.options = !this.options; this.showControls(); } })
+                    onSelect: () => {
+                      this.options = !this.options;
+                      if (this.options) { this.windowBrightness = this.window?.brightness ?? this.windowBrightness; }
+                      this.showControls();
+                    } })
               }.width(this.controlWidth >= 360 && this.fontScale < 1.5 ? '48%' : '100%').margin({ bottom: 8 })
             }.width('100%')
           }.width('100%').padding(12).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))

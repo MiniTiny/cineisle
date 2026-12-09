@@ -1,4 +1,5 @@
 import window from '@ohos.window';
+import settings from '@ohos.settings';
 import common from '@ohos.app.ability.common';
 import { PlayerOptionRules } from '../utils/PlayerOptions';
 
@@ -8,6 +9,8 @@ export interface PlaybackWindowState { visible: boolean; playing: boolean; immer
 // desired state (including restoration), never by an obsolete foreground request.
 export class PlaybackWindow {
   private static readonly fallbackBrightness: number = 0.5;
+  // Public settings.display.SCREEN_BRIGHTNESS_STATUS uses 0..255, unlike window brightness.
+  private static readonly systemBrightnessMaximum: number = 255;
   static current: PlaybackWindow | undefined;
   private previous: PlaybackWindow | undefined;
   private main: window.Window | undefined;
@@ -33,8 +36,24 @@ export class PlaybackWindow {
     this.previous = PlaybackWindow.current; PlaybackWindow.current = this;
   }
   get brightness(): number {
-    const value = this.appliedBrightness ?? this.original?.brightness ?? PlayerOptionRules.systemBrightness;
+    const value = this.appliedBrightness ?? this.original?.brightness ?? PlaybackWindow.fallbackBrightness;
+    // Only the documented sentinel follows the system; malformed window values keep their fallback.
+    if (value === PlayerOptionRules.systemBrightness) { return this.readSystemBrightness(); }
     return value >= 0 ? value : PlaybackWindow.fallbackBrightness;
+  }
+  private readSystemBrightness(): number {
+    if (!this.main || this.closed) { return PlaybackWindow.fallbackBrightness; }
+    try {
+      if (!canIUse('SystemCapability.Applications.Settings.Core')) { return PlaybackWindow.fallbackBrightness; }
+      const raw = settings.getValueSync(this.context, settings.display.SCREEN_BRIGHTNESS_STATUS, '');
+      if (typeof raw === 'string' && raw.trim().length > 0) {
+        const value = Number(raw);
+        if (Number.isFinite(value) && value >= 0 && value <= PlaybackWindow.systemBrightnessMaximum) {
+          return value / PlaybackWindow.systemBrightnessMaximum;
+        }
+      }
+    } catch (_) { /* An unavailable system reading keeps the existing bounded fallback. */ }
+    return PlaybackWindow.fallbackBrightness;
   }
   update(state: PlaybackWindowState): Promise<void> { if (!this.closed) { this.state = state; } return this.schedule(); }
   background(): Promise<void> { this.hidden = true; return this.schedule(); }
