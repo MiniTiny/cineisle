@@ -43,6 +43,12 @@ for(const failure of ['network','duplicate','incomplete','wrongType'])test('coll
  const client=h.activate();let calls=0;client.items=async()=>{calls++;if(calls===1)return {Items:failure==='wrongType'?[box]:[film()],TotalRecordCount:failure==='wrongType'?1:2};if(failure==='network')throw Error('network_failed');return {Items:failure==='duplicate'?[film()]:[],TotalRecordCount:2};};
  const page=collection(client);await page.load();assert.equal(page.loaded,false);assert.equal(page.items.length,0);assert.ok(page.message);assert.equal(page.busy,false);
 });
+test('collection refresh returns the bound grid to its start before removing members or requesting pages',async()=>{
+ const client=h.activate(),page=collection(client),events=[];
+ page.items=[film('old')];page.loaded=true;page.scroller={scrollTo:position=>{assert.deepEqual(position,{xOffset:0,yOffset:0});assert.equal(page.items[0]?.Id,'old');events.push('start');}};
+ client.items=async()=>{assert.deepEqual(events,['start']);assert.equal(page.items.length,0);assert.equal(page.loaded,false);throw Error('network_failed');};
+ await page.load();assert.equal(page.items.length,0);assert.equal(page.loaded,false);assert.equal(page.message,'network_failed');
+});
 test('empty collection is successful only after the complete response; offline does zero requests',async()=>{
  const client=h.activate();let calls=0;client.items=async()=>{calls++;return {Items:[],TotalRecordCount:0};};const page=collection(client);await page.load();assert.equal(page.loaded,true);assert.equal(page.items.length,0);
  AppService.experience.update(s=>{s.offline=true;});await page.load();assert.equal(page.message,'collection_online_required');assert.equal(page.loaded,false);assert.equal(calls,1);
