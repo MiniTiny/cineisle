@@ -182,8 +182,9 @@ function fontAttributes(tag: string, start: number): FontAttributes {
     if (i >= tag.length || tag[i] === '>') { break; }
     if (tag[i] === '/') {
       i++;
-      if (tag[i] === '>') { result.selfClosing = true; }
-      continue;
+      if (tag[i] === '>') { result.selfClosing = true; break; }
+      if (i >= tag.length || /[ \t\n]/.test(tag[i])) { continue; }
+      // EMPTYTAG saves any other character as the start of an attribute name.
     }
     // The legacy scanner consumes the whole name before XML-name recovery.
     // Unicode spaces are name/value characters, rather than HTML separators.
@@ -472,13 +473,19 @@ export function inlineSubtitle(value: string): SubtitleContent {
   // States are reimplemented separately from the existing style/paragraph stack; input is consumed once.
   const consumeTag = (tag: string): void => {
     const match = /^<(\/?)([^ \t\n/>]+)/.exec(tag);
-      if (match) { match[2] = subtitleMarkupName(match[2]); }
+      if (match) {
+        const tail = tag.slice(match[0].length);
+        // A slash before the name is emitted can discard the pending start tag.
+        if (!match[1] && tail.startsWith('/') && !/^\/(?:[ \t\n]+\/)*>$/.test(tail)) { return; }
+        match[2] = subtitleMarkupName(match[2]);
+      }
       if (match) {
         const rawName = match[2].toLowerCase(); const closing = !!match[1];
         const qualifiedTag = rawName.includes(':') ? rawName : undefined;
         const name = qualifiedTag ? rawName.slice(rawName.lastIndexOf(':') + 1) : rawName;
       const heading = headingScale(name) > 0;
         const anchor = name === 'a';
+        const selfClosing = !closing && !!fontAttributes(tag, match[0].length).selfClosing;
         // A first unknown qualified element can itself occupy the body/root
         // position. Parser.etag_basic cannot pop that root; a child can close.
         const qualifiedRoot = !!qualifiedTag && !contentStarted;
@@ -496,7 +503,7 @@ export function inlineSubtitle(value: string): SubtitleContent {
           }
           rawElement = name;
           // Empty raw elements leave the legacy scanner in raw mode until its first end tag.
-          rawSelfClosing = !!fontAttributes(tag, match[0].length).selfClosing && tag.endsWith('/>');
+          rawSelfClosing = selfClosing && tag.endsWith('/>');
           rawLess = false;
         }
       const structural = !qualifiedTag ? subtitleHtmlStructure(name) : undefined;
@@ -506,7 +513,7 @@ export function inlineSubtitle(value: string): SubtitleContent {
           rectifyStructure(name);
           if (!structural.empty) { openFrame(name); }
           restoreStructural();
-          if (!structural.empty && /\/\s*>$/.test(tag)) {
+          if (!structural.empty && selfClosing) {
             // stage() closes the current top, which can be a restored style.
             const top = stack[stack.length - 1]; closeStructural(top.tag, top.qualifiedTag);
           }
@@ -520,7 +527,7 @@ export function inlineSubtitle(value: string): SubtitleContent {
       if (!closing && !formatting && name !== 'img' && name !== 'br' && !rawElement) {
         openFrame(name, tag, match[0].length, qualifiedTag, qualifiedRoot, true,
           qualifiedRoot || (unknownRoot && stack.length === 1)); restoreStructural();
-        if (/\/\s*>$/.test(tag)) { const top = stack[stack.length - 1]; closeStructural(top.tag, top.qualifiedTag); }
+        if (selfClosing) { const top = stack[stack.length - 1]; closeStructural(top.tag, top.qualifiedTag); }
         return;
       }
       if (name === 'img' && !closing) { append(InlineSubtitleImage.marker, true); }
@@ -556,10 +563,12 @@ export function inlineSubtitle(value: string): SubtitleContent {
             for (let j = stack.length - 1; j > 0; j--) { if (stack[j].tag === 'p' || headingScale(stack[j].tag) > 0) { closeTo(j); break; } }
             blockBreak();
           }
-            const selfClosing = anchor ? !!fontAttributes(tag, match[0].length).selfClosing : /\/\s*>$/.test(tag);
-            if (!selfClosing) { openFrame(name, tag, match[0].length, qualifiedTag, qualifiedRoot); }
+            openFrame(name, tag, match[0].length, qualifiedTag, qualifiedRoot);
           restartInline(restart);
           restoreStructural();
+          if (selfClosing) {
+            const top = stack[stack.length - 1]; closeStructural(top.tag, top.qualifiedTag);
+          }
         }
       }
       if (name === 'img' || name === 'br') { restoreStructural(); }
