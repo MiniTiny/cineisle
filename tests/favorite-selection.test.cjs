@@ -187,6 +187,63 @@ for (const reason of ['current', 'hidden', 'account']) test('navigation rejectio
   pending.reject(Error('navigation unavailable')); for (let i = 0; i < 4; ++i) await new Promise(setImmediate);
   assert.equal(f.view.message, reason === 'current' ? 'navigation unavailable' : 'keep');
 });
+test('same-filter40000-item refresh prunes selection with bounded identity reads and preserves scroll', () => {
+  const f = form(), ids = Array.from({ length: 40000 }, (_, n) => 'large-' + n);
+  let reads = 0;
+  const all = ids.map((id, n) => ({ get Id() { assert.ok(++reads <= 400000, 'selection pruning must avoid per-selected-item scans'); return id; },
+    Name: 'Movie ' + String(n).padStart(6, '0'), Type: 'Movie', UserData: { IsFavorite: true } }));
+  f.view.all = all; f.view.selected = [...ids, 'removed']; f.view.filter(false);
+  assert.deepEqual(selected(f), ids); assert.equal(f.view.visibleItems.length, 40000);
+  assert.equal(scrolls(f).length, 0); assert.equal(f.view.selection, true);
+});
+test('40000-item removal confirmation includes every selected item and cancel writes nothing', () => {
+  let acceptedCount = 0;
+  const f = form({ strings: { text: (key, count) => { if (key === 'batch_unfavorite_confirm') acceptedCount = count; return key; }, errorText: e => e.message } });
+  f.view.all = Array.from({ length: 40000 }, (_, n) => ({ Id: 'large-' + n, Name: 'Movie ' + n, Type: 'Movie' }));
+  f.view.selected = f.view.all.map(item => item.Id); const before = accountBytes(A.local);
+  f.view.remove(); assert.equal(acceptedCount, 40000);
+  f.events.find(e => e[0] === 'dialog')[1].primaryButton.action();
+  assert.equal(accountBytes(A.local), before); assert.equal(f.view.selected.length, 40000);
+});
+test('current confirmation intersects original accepted IDs with the current selection', async () => {
+  const f = form({ selected: ['a', 'b'] }); f.view.remove();
+  const confirm = f.events.find(e => e[0] === 'dialog')[1].secondaryButton.action;
+  f.view.selected = ['b', 'c']; confirm(); for (let i = 0; i < 6; ++i) await new Promise(setImmediate);
+  assert.deepEqual(plain(A.experience.snapshot().pending.map(p => [p.id, p.value])), [['b', false]]);
+  assert.deepEqual(plain(f.view.undoItems.map(i => i.Id)), ['b']);
+});
+test('partial removal and partial undo retain failed items and original ordering', async () => {
+  const f = form(), edit = A.edit;
+  try {
+    A.edit = async item => { if (item.Id === 'b') throw Error('controlled rejection'); return item.Id === 'c'; };
+    await f.view.batch([...f.view.all], false);
+    assert.deepEqual(plain(f.view.all.map(i => i.Id)), ['b']);
+    assert.deepEqual(plain(f.view.undoItems.map(i => i.Id)), ['a', 'c']);
+    A.edit = async item => { if (item.Id === 'c') throw Error('controlled restore rejection'); return false; };
+    await f.view.batch(f.view.undoItems, true);
+    assert.deepEqual(plain(f.view.all.map(i => i.Id)), ['b', 'a']);
+    assert.deepEqual(plain(f.view.undoItems.map(i => i.Id)), ['c']);
+    assert.equal(f.view.busy, false); assert.equal(f.view.selection, false);
+  } finally { A.edit = edit; }
+});
+test('complete online refresh retains pending favorites, first cached metadata and whole-catalog reconciliation', async () => {
+  const f = form(), request = h.deferred(), allItems = A.allItems;
+  await A.edit(A.snapshot.items[1], true, false); await A.edit(A.snapshot.items[2], true, true);
+  A.experience.update(s => { s.offline = false; });
+  const onlineA = { ...h.film('a'), Name: 'Online A', UserData: { IsFavorite: true } };
+  const onlineD = { ...h.film('d'), Name: 'Online D', UserData: { IsFavorite: true } };
+  try {
+    A.allItems = async (_query, progress) => { progress([onlineA]); return request.promise; };
+    const refresh = f.view.refresh();
+    assert.equal(A.snapshot.items.length, 3); assert.equal(A.snapshot.items.find(i => i.Id === 'c').UserData.IsFavorite, true);
+    request.resolve([onlineA, onlineD]); await refresh;
+    assert.deepEqual(plain(f.view.all.map(i => i.Id)), ['a', 'd', 'c']);
+    assert.deepEqual(plain(A.snapshot.items.map(i => i.Id)), ['a', 'b', 'c', 'd']);
+    assert.equal(A.snapshot.items[0].Name, 'Harbor A'); assert.equal(f.view.all[0].Name, 'Online A');
+    assert.equal(A.snapshot.items[1].UserData.IsFavorite, false);
+    assert.equal(A.snapshot.items[2].UserData.IsFavorite, true); assert.equal(f.view.preview, false);
+  } finally { A.allItems = allItems; }
+});
 (async () => { for (const [name, run] of tests) { await run(); console.log('PASS ' + name); }
   console.log(`${tests.length} favorite selection regressions passed. SDK gestures and file fixtures do not prove native arbitration, geometry or real Jellyfin.`);
 })().catch(error => { console.error(error); process.exitCode = 1; });
