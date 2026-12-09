@@ -31,7 +31,7 @@ import { ActorSummary, DownloadRecord, HomeSection, MediaItem, QueryParam } from
 import { AppService } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
 import { MediaCard } from '../components/MediaCard';
-import { MediaGridDataSource } from '../components/MediaGridDataSource';
+import { MediaGridDataSource, ListDataSource } from '../components/MediaGridDataSource';
 import { HomeShelf } from '../components/HomeShelf';
 import { cachedHome } from '../service/HomeFeed';
 import { JellyfinClient } from '../service/JellyfinClient';
@@ -84,7 +84,8 @@ struct Index {
   @State libraries: MediaItem[] = [];
   @State actors: ActorSummary[] = [];
   @State offline: boolean = false;
-  @State profiles: ActorProfile[] = [];
+  @State @Watch('actorProfilesChanged') profiles: ActorProfile[] = [];
+  private actorSource: ListDataSource<ActorProfile> = new ListDataSource<ActorProfile>();
   @State actorQuery: string = '';
   @State actorTag: string = '';
   @State actorOrder: string = defaultActorOrder;
@@ -788,6 +789,10 @@ struct Index {
     }, this.viewportWidth, this.viewportHeight);
   }
 
+  private actorProfilesChanged(): void {
+    this.actorSource.replace(this.profiles);
+  }
+
   private refreshActors(): void {
     const profiles = actorProfiles(AppService.snapshot.items, AppService.experience?.snapshot().follows ?? []);
     this.actorIndexPresent = profiles.length > 0;
@@ -853,7 +858,7 @@ struct Index {
         BrandButton({ label: $r('app.string.actor_clear_cache'), icon: $r('app.media.detail_remove'), destructive: true, available: !this.syncing && !this.actorRemoving,
           onSelect: () => this.confirmActorRemoval() })
       }
-      if (!AppService.snapshot.syncedAt || !this.actorIndexPresent) {
+      if (!this.lastSyncedAt || !this.actorIndexPresent) {
         Text($r('app.string.actors_sync_hint')).fontColor(this.palette.muted).fontSize(12).width('100%')
         BrandButton({ label: $r('app.string.sync_library'), icon: $r('app.media.menu_sync'), primary: true, available: !this.syncing && !this.actorRemoving, onSelect: () => this.sync() })
       }
@@ -866,7 +871,7 @@ struct Index {
       if (this.busy || this.message || this.cacheMessage) { ListItem() { this.statusPanel() } }
       ListItem() { this.actorFilters() }
 
-      ForEach(this.profiles, (actor: ActorProfile) => {
+      LazyForEach(this.actorSource, (actor: ActorProfile) => {
         ListItem() {
           Column({ space: 8 }) {
             Button({ type: ButtonType.Normal }) {
@@ -893,7 +898,7 @@ struct Index {
           }.padding(16).width('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20)
         }
       }, (actor: ActorProfile) => `${JSON.stringify(actor.person)}|${actor.watched}:${actor.unplayed}:${actor.playCount}:${actor.followed}:${actor.newCount}:${JSON.stringify(actor.tags)}`)
-      if (this.profiles.length === 0 && !this.busy && AppService.snapshot.syncedAt) { ListItem() { BrandState({ label: $r('app.string.no_filter_matches'), icon: $r('app.media.nav_user_active') }) } }
+      if (this.profiles.length === 0 && !this.busy && this.lastSyncedAt) { ListItem() { BrandState({ label: $r('app.string.no_filter_matches'), icon: $r('app.media.nav_user_active') }) } }
     }.layoutWeight(1).width('100%')
 
   }

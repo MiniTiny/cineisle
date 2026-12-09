@@ -1,14 +1,14 @@
 import type { MediaItem } from '../model/Models';
 
 // Grid requests visible records through IDataSource instead of building every card.
-export class MediaGridDataSource implements IDataSource {
-  private items: MediaItem[] = [];
+export class ListDataSource<T> implements IDataSource {
+  private items: T[] = [];
   private listeners: DataChangeListener[] = [];
 
   totalCount(): number { return this.items.length; }
-  getData(index: number): MediaItem { return this.items[index]; }
+  getData(index: number): T { return this.items[index]; }
 
-  replace(items: MediaItem[]): void {
+  replace(items: T[]): void {
     this.items = items;
     for (const listener of [...this.listeners]) { listener.onDataReloaded(); }
   }
@@ -21,3 +21,5 @@ export class MediaGridDataSource implements IDataSource {
     this.listeners = this.listeners.filter((current: DataChangeListener) => current !== listener);
   }
 }
+
+export class MediaGridDataSource extends ListDataSource<MediaItem> {}
