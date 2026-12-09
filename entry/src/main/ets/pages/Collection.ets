@@ -9,6 +9,7 @@ import { applyPending, authorizationFailure } from '../utils/Experience';
 import { errorText } from '../utils/Strings';
 import { UiLayout } from '../utils/UiLayout';
 import { MediaCard } from '../components/MediaCard';
+import { MediaGridDataSource } from '../components/MediaGridDataSource';
 import { BrandHeader } from '../components/BrandHeader';
 import { BrandHeading } from '../components/BrandHeading';
 import { BrandState } from '../components/BrandState';
@@ -25,7 +26,8 @@ struct Collection {
   @StorageLink('cineIsleFontScale') fontScale: number = 1;
   @State viewportWidth: number = 360;
   @State item: MediaItem = { Id: '', Name: '', Type: 'BoxSet' };
-  @State items: MediaItem[] = [];
+  @State @Watch('collectionItemsChanged') items: MediaItem[] = [];
+  private memberSources: Map<string, MediaGridDataSource> = new Map<string, MediaGridDataSource>();
   @State busy: boolean = false;
   @State loaded: boolean = false;
   @State authorizationFailed: boolean = false;
@@ -34,7 +36,25 @@ struct Collection {
   private alive: boolean = false;
   private visible: boolean = true;
   private revision: number = 0;
+  private scroller: Scroller = new Scroller();
   private categories: string[] = ['Movie', 'Series', 'Episode'];
+
+  private collectionItemsChanged(): void {
+    for (const type of this.categories) {
+      const source = this.memberSources.get(type);
+      if (source) { source.replace(this.items.filter((item: MediaItem) => item.Type === type)); }
+    }
+  }
+
+  private memberSource(type: string): MediaGridDataSource {
+    let source = this.memberSources.get(type);
+    if (!source) {
+      source = new MediaGridDataSource();
+      source.replace(this.items.filter((item: MediaItem) => item.Type === type));
+      this.memberSources.set(type, source);
+    }
+    return source;
+  }
 
   aboutToAppear(): void {
     const route = router.getParams() as CollectionRoute;
@@ -60,6 +80,7 @@ struct Collection {
   }
   private async load(): Promise<void> {
     const client = this.owner; const revision = ++this.revision;
+    this.scroller.scrollTo({ xOffset: 0, yOffset: 0 });
     this.busy = true; this.loaded = false; this.items = [];
     // A retry must not reveal a partial collection while authorization is unresolved.
     if (!this.authorizationFailed) { this.message = ''; }
@@ -109,7 +130,7 @@ struct Collection {
       }
       else {
         BrandHeader({ label: this.item.Name, refreshable: true, available: !this.busy, onRefresh: () => this.load(), onBack: () => router.back() })
-        Grid() {
+        Grid(this.scroller) {
           if (this.busy || this.message) {
             GridItem() {
               Column({ space: 12 }) {
@@ -122,7 +143,7 @@ struct Collection {
             if (this.items.some((value: MediaItem) => value.Type === type)) {
               GridItem() { BrandHeading({ label: this.label(type), icon: $r('app.media.nav_library_active') }) }
                 .columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
-              ForEach(this.items.filter((value: MediaItem) => value.Type === type), (item: MediaItem) => {
+              LazyForEach(this.memberSource(type), (item: MediaItem) => {
                 GridItem() { MediaCard({ item: item, onSelect: (selected: MediaItem) => this.open(selected) }) }
               }, (item: MediaItem) => `${item.Id}|${JSON.stringify(item)}`)
             }
