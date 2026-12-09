@@ -178,26 +178,29 @@ const htmlCssAlignment: RegExp = htmlCssProperty('text-align');
 function fontAttributes(tag: string, start: number): FontAttributes {
   const result: FontAttributes = {}; let i = start;
   while (i < tag.length) {
-    while (i < tag.length && !/[a-z]/i.test(tag[i])) {
-      if (tag[i] === '/') {
-        let end = i + 1;
-        while (end < tag.length && /\s/.test(tag[end])) { end++; }
-        if (tag[end] === '>') { result.selfClosing = true; }
-      }
+    while (i < tag.length && /[ \t\n]/.test(tag[i])) { i++; }
+    if (i >= tag.length || tag[i] === '>') { break; }
+    if (tag[i] === '/') {
       i++;
+      if (tag[i] === '>') { result.selfClosing = true; }
+      continue;
     }
-    const begin = i;
-    while (i < tag.length && /[a-z0-9_:-]/i.test(tag[i])) { i++; }
-    const name = tag.slice(begin, i).toLowerCase();
+    // The legacy scanner consumes the whole name before XML-name recovery.
+    // Unicode spaces are name/value characters, rather than HTML separators.
+    const begin = i++;
+    while (i < tag.length && !/[ \t\n=/>]/.test(tag[i])) { i++; }
+    const name = subtitleMarkupName(tag.slice(begin, i)).toLowerCase();
     // Only the attribute's presence matters to drawing; never retain or open its URL.
     if (name === 'href') { result.hasHref = true; }
-    while (i < tag.length && /\s/.test(tag[i])) { i++; }
-    if (tag[i] !== '=') { continue; }
-    i++; while (i < tag.length && /\s/.test(tag[i])) { i++; }
-    const quote = tag[i] === '"' || tag[i] === "'" ? tag[i++] : '';
-    const valueStart = i;
-    while (i < tag.length && (quote ? tag[i] !== quote : !/[\s>]/.test(tag[i]))) { i++; }
-    const value = tag.slice(valueStart, i); if (quote) { i++; }
+    while (i < tag.length && /[ \t\n]/.test(tag[i])) { i++; }
+    let value = name;
+    if (tag[i] === '=') {
+      i++; while (i < tag.length && /[ \t\n]/.test(tag[i])) { i++; }
+      const quote = tag[i] === '"' || tag[i] === "'" ? tag[i++] : '';
+      const valueStart = i;
+      while (i < tag.length && (quote ? tag[i] !== quote : !/[ \t\n>]/.test(tag[i]))) { i++; }
+      value = tag.slice(valueStart, i); if (quote) { i++; }
+    }
     if (name === 'color') { result.color = value; }
     if (name === 'face') { result.face = value; }
     if (name === 'style') { result.style = value; }
