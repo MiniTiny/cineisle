@@ -34,7 +34,7 @@ const recipes=[
   {
     "id": "minBrightness-drift-0.04",
     "file": "entry/src/main/ets/utils/PlayerOptions.ts",
-    "old": "minBrightness: number = 0.05",
+    "old": "minBrightness: number = 0",
     "replacement": "minBrightness: number = 0.04",
     "name": "media settings actual Player slider boundaries and units",
     "suite": "media-settings-contract.test.cjs"
@@ -42,7 +42,7 @@ const recipes=[
   {
     "id": "minBrightness-drift-0.06",
     "file": "entry/src/main/ets/utils/PlayerOptions.ts",
-    "old": "minBrightness: number = 0.05",
+    "old": "minBrightness: number = 0",
     "replacement": "minBrightness: number = 0.06",
     "name": "media settings actual Player slider boundaries and units",
     "suite": "media-settings-contract.test.cjs"

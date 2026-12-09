@@ -57,11 +57,11 @@ for (const layer of ['lower', 'sdk']) {
     c.expected.forEach((value, i) => { near(observed[i], value); near(model[i], value); });
     assert.equal(r.p.panX, -1); assert.equal(r.p.panMode, '');
   });
-  test(`${layer}: brightness reverses immediately from preserved5% floor`, async () => {
-    const r = page(layer, 'brightness', .1); r.begin(); r.move(300); await h.settle(); near(r.value(), .05);
-    r.move(172); await h.settle(); near(r.value(), .20151515151515154); r.end();
+  test(`${layer}: brightness reverses immediately from the fixed Android zero floor`, async () => {
+    const r = page(layer, 'brightness', .1); r.begin(); r.move(300); await h.settle(); near(r.value(), 0);
+    r.move(172); await h.settle(); near(r.value(), .15151515151515152); r.end();
   });
-  test(`${layer}: confirmed window zero seeds motion before applying requested brightness floor`, async () => {
+  test(`${layer}: confirmed window zero seeds motion across the full brightness range`, async () => {
     const r = page(layer, 'brightness', 0); r.begin(); r.move(-128); await h.settle(); near(r.value(), .15151515151515152);
   });
   test(`${layer}: small moves keep fractional intent despite integer volume output`, async () => {

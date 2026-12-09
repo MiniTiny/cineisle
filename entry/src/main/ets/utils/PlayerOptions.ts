@@ -6,7 +6,8 @@ export class PlayerOptionRules {
   static readonly maxSeekMs: number = 300000;
   static readonly seekStepMs: number = 1000;
   static readonly systemBrightness: number = -1;
-  static readonly minBrightness: number = 0.05;
+  // Fixed Android window range; the separate -1 sentinel still follows the system.
+  static readonly minBrightness: number = 0;
   static readonly maxBrightness: number = 1;
   static readonly minDimOpacity: number = 0.1;
   static readonly maxDimOpacity: number = 0.9;

@@ -90,9 +90,9 @@ const recipes=[
   {
     "id": "minBrightness-drift",
     "file": "entry/src/main/ets/utils/PlayerOptions.ts",
-    "old": "minBrightness: number = 0.05;",
-    "replacement": "minBrightness: number = 0.051000000000000004;",
-    "name": "player options brightness 0.05",
+    "old": "minBrightness: number = 0;",
+    "replacement": "minBrightness: number = 0.001;",
+    "name": "player options brightness 0",
     "suite": "player-options-contract.test.cjs"
   },
   {
@@ -188,7 +188,7 @@ const recipes=[
     "file": "entry/src/main/ets/pages/Player.ets",
     "old": "value = Math.max(PlayerOptionRules.minBrightness, Math.min(PlayerOptionRules.maxBrightness, value));",
     "replacement": "value = value;",
-    "name": "player display actual brightness 0",
+    "name": "player display actual brightness -0.01",
     "suite": "player-display-contract.test.cjs"
   },
   {
@@ -236,7 +236,7 @@ const recipes=[
     "file": "entry/src/main/ets/utils/PlayerOptions.ts",
     "old": "value >= PlayerOptionRules.minBrightness",
     "replacement": "value > PlayerOptionRules.minBrightness",
-    "name": "player options brightness 0.05",
+    "name": "player options brightness 0",
     "suite": "player-options-contract.test.cjs"
   },
   {
@@ -266,9 +266,9 @@ const recipes=[
   {
     "id": "minBrightness-drift-down",
     "file": "entry/src/main/ets/utils/PlayerOptions.ts",
-    "old": "minBrightness: number = 0.05;",
-    "replacement": "minBrightness: number = 0.049;",
-    "name": "player options brightness 0.049999",
+    "old": "minBrightness: number = 0;",
+    "replacement": "minBrightness: number = -0.001;",
+    "name": "player options brightness -0.000001",
     "suite": "player-options-contract.test.cjs"
   },
   {
