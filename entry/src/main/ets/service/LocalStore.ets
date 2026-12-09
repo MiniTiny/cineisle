@@ -5,6 +5,8 @@ import { DownloadRecord, LibrarySnapshot, Session, HomeSection } from '../model/
 import { accountKey } from '../utils/Protocol';
 import { validDownloads, validSnapshot, validMediaItem } from '../utils/Cache';
 import { ExperienceState, validExperience } from '../utils/Experience';
+import { AppFailure } from '../utils/Failures';
+import { FileLockErrors } from './FileLockErrors';
 
 export class LocalStore {
   private static transfers: Map<string, Promise<void>> = new Map();
@@ -70,10 +72,33 @@ export class LocalStore {
     settled.then(() => { if (LocalStore.transfers.get(key) === settled) { LocalStore.transfers.delete(key); } });
     return result;
   }
+  // A budgeted worker yields instead of waiting behind another transfer. The same
+  // process queue still protects POSIX advisory-lock semantics within this process.
+  tryTransfer(operation: () => Promise<void>): Promise<boolean> {
+    const key = this.directory;
+    if (LocalStore.transfers.has(key)) { return Promise.resolve(false); }
+    const result = Promise.resolve().then(async (): Promise<boolean> => {
+      let lock: fs.File;
+      try { lock = fs.openSync(`${key}/sync-transfer.lock`, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE); }
+      catch (e) { throw new AppFailure('sync_cache_write_failed', 'storage'); }
+      try {
+        try { lock.tryLock(true); }
+        catch (e) {
+          if (FileLockErrors.busy(e as Error)) { return false; }
+          throw new AppFailure('sync_cache_write_failed', 'storage');
+        }
+        await operation(); return true;
+      } finally {
+        try { fs.closeSync(lock); } catch (e) { throw new AppFailure('sync_cache_write_failed', 'storage'); }
+      }
+    });
+    const settled = result.then(() => {}, () => {}); LocalStore.transfers.set(key, settled);
+    settled.then(() => { if (LocalStore.transfers.get(key) === settled) { LocalStore.transfers.delete(key); } });
+    return result;
+  }
   home(): HomeSection[] {
     return this.read<HomeSection[]>('home', [], (sections: HomeSection[]) => Array.isArray(sections) && sections.every((s: HomeSection) =>
       !!s && typeof s.id === 'string' && typeof s.kind === 'string' && typeof s.name === 'string' && typeof s.libraryId === 'string' && Array.isArray(s.items) && s.items.every(validMediaItem)));
   }
   saveHome(sections: HomeSection[]): void { this.write<HomeSection[]>('home', sections); }
-  saveSyncProgress(snapshot: LibrarySnapshot): void { this.write<LibrarySnapshot>('sync-progress', snapshot); }
 }

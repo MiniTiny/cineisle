@@ -117,6 +117,10 @@ function deferred() {
 }
 function reset() {
   const { PendingSync } = load('service/PendingSync.ets'); PendingSync.stop(); PendingSync.context = undefined; PendingSync.owner = undefined; PendingSync.interactive = false; PendingSync.running = undefined; PendingSync.jobs = Promise.resolve(); PendingSync.net = undefined;
+  const { CatalogWork } = load('service/CatalogWork.ets'); CatalogWork.stop();
+  try { CatalogWork.net?.unregister(() => {}); } catch (_) {}
+  ++CatalogWork.contextRevision;
+  Object.assign(CatalogWork, { context: undefined, observer: undefined, revised: undefined, interactive: false, running: undefined, net: undefined, reconciling: undefined, reconcileAgain: false, priority: [], issue: '' }); CatalogWork.progress.clear(); CatalogWork.maintenanceFailures.clear();
   capabilities.clear();
   const { AppLock } = load('service/AppLock.ets'); AppLock.initialized = true; AppLock.locked = false; AppLock.enabled = false; AppLock.fault = false;
   for (const entry of fs.readdirSync(directory)) fs.rmSync(path.join(directory, entry), { recursive: true, force: true });
@@ -159,8 +163,9 @@ test('10.8 restored account home loads resume/latest through version-selected ro
 });
 test('10.8 synced 23 movies appear when the actual movie library page publishes its async result', async () => {
   const client = new JellyfinClient(session('a'), '10.8.13'); AppService.useClient(client);
+  await SessionStore.save(client.session);
   const movies = Array.from({ length: 23 }, (_, n) => film('movie-' + n));
-  queue.push(response({ Items: [library('films')] }), response({ Items: movies, TotalRecordCount: 23 }));
+  queue.push(response({ Id: 'server', Version: '10.8.13' }), response({ Id: 'a' }), response({ Items: [library('films')] }), response({ Items: movies, TotalRecordCount: 23 }));
   await AppService.sync(() => {}); assert.equal(AppService.snapshot.items.length, 23);
   const render = require('./library-grid.test.cjs').createGrid();
   const p = page({ tab: 2, mode: 'library', parentId: 'films' });
@@ -206,8 +211,9 @@ test('F3 sync persists library membership and a cold offline session can navigat
   const show = { Id: 'show', Name: 'Show', Type: 'Series' };
   const season = { Id: 'season', Name: 'Season', Type: 'Season', SeriesId: 'show' };
   const episode = { Id: 'episode', Name: 'Episode', Type: 'Episode', SeriesId: 'show', SeasonId: 'season' };
-  client.libraries = async () => [library('films'), library('shows')];
-  client.items = async params => ({ Items: valueOf(params, 'ParentId') === 'films' ? [movie] : [show, season, episode], TotalRecordCount: valueOf(params, 'ParentId') === 'films' ? 1 : 3 });
+  await SessionStore.save(client.session);
+  queue.push(response({ Id: 'server', Version: '10.10.0' }), response({ Id: 'a' }), response({ Items: [library('films'), library('shows')] }),
+    response({ Items: [movie], TotalRecordCount: 1 }), response({ Items: [show, season, episode], TotalRecordCount: 3 }));
   await AppService.sync(() => {});
   assert.equal(AppService.local.snapshot().memberships.length, 2);
   await SessionStore.save(session('a')); AppService.client = undefined; AppService.initialized = false; AppService.intros = undefined; AppService.trickplays = undefined;
@@ -271,13 +277,11 @@ for (const mode of ['library', 'favorites', 'actor']) test('F5 ' + mode + ' pagi
   assert.equal(p.items.length, 62); assert.equal(new Set(ids(p.items)).size, 62); assert.equal(p.total, 62);
 });
 
-function syncFixture(pages) {
+async function syncFixture(pages, libraries = [library('films')]) {
   const client = activate(); const old = snapshot([film('old')]); AppService.local.saveSnapshot(old); AppService.snapshot = old;
-  client.libraries = async () => [library('films')]; let call = 0;
-  client.items = async () => {
-    const page = pages[call++]; assert.ok(page, 'Sync must stop after detecting invalid pagination');
-    if (page instanceof Error) throw page; return page;
-  };
+  await SessionStore.save(client.session);
+  queue.push(response({ Id: 'server', Version: '10.10.0' }), response({ Id: 'a' }), response({ Items: libraries }),
+    ...pages.map(page => page instanceof Error ? page : response(page)));
   return old;
 }
 const invalidPages = [
@@ -291,33 +295,36 @@ const invalidPages = [
   ['invalid item', [{ Items: [null], TotalRecordCount: 1 }]]
 ];
 for (const [name, pages] of invalidPages) test('F6 ' + name + ' preserves old memory and disk snapshots', async () => {
-  const old = syncFixture(pages);
-  await assert.rejects(() => AppService.sync(() => {}), /sync_incomplete/);
+  const old = await syncFixture(pages);
+  // Malformed wire records are rejected by the real DTO boundary before pagination.
+  const code = ['missing total', 'invalid total', 'invalid item'].includes(name) ? 'api_response_invalid' : 'sync_incomplete';
+  await assert.rejects(() => AppService.sync(() => {}), error => error.message === code);
   assert.equal(AppService.snapshot, old); assert.deepEqual(ids(AppService.local.snapshot().items), ['old']); assert.equal(AppService.syncing, false);
 });
 test('F6 network failure preserves old snapshots and releases sync lock', async () => {
-  const old = syncFixture([new Error('offline')]); await assert.rejects(() => AppService.sync(() => {}), /offline/);
+  const old = await syncFixture([new Error('offline')]); await assert.rejects(() => AppService.sync(() => {}), /offline/);
   assert.equal(AppService.snapshot, old); assert.deepEqual(ids(AppService.local.snapshot().items), ['old']); assert.equal(AppService.syncing, false);
 });
 test('F6 valid multi-page sync commits all items and their membership', async () => {
-  syncFixture([{ Items: [film('one')], TotalRecordCount: 2 }, { Items: [film('two')], TotalRecordCount: 2 }]);
+  await syncFixture([{ Items: [film('one')], TotalRecordCount: 2 }, { Items: [film('two')], TotalRecordCount: 2 }]);
   await AppService.sync(() => {}); assert.deepEqual(ids(AppService.local.snapshot().items), ['one', 'two']);
   assert.deepEqual(AppService.snapshot.memberships[0].itemIds, ['one', 'two']); assert.ok(AppService.snapshot.syncedAt > 1);
 });
 test('F6 a genuinely empty library can commit an empty snapshot', async () => {
-  syncFixture([{ Items: [], TotalRecordCount: 0 }]); await AppService.sync(() => {});
+  await syncFixture([{ Items: [], TotalRecordCount: 0 }]); await AppService.sync(() => {});
   assert.equal(AppService.local.snapshot().items.length, 0); assert.deepEqual(AppService.snapshot.memberships[0].itemIds, []);
 });
 test('F6 failure in a later library does not commit an earlier library by itself', async () => {
-  const old = syncFixture([{ Items: [film('new')], TotalRecordCount: 1 }, new Error('second-library-offline')]);
-  AppService.client.libraries = async () => [library('first'), library('second')];
+  const old = await syncFixture([{ Items: [film('new')], TotalRecordCount: 1 }, new Error('second-library-offline')], [library('first'), library('second')]);
   await assert.rejects(() => AppService.sync(() => {}), /second-library-offline/);
   assert.equal(AppService.snapshot, old); assert.deepEqual(ids(AppService.local.snapshot().items), ['old']);
 });
 test('F6 snapshot write failure never advances the in-memory success snapshot', async () => {
-  const old = syncFixture([{ Items: [film('new')], TotalRecordCount: 1 }]);
-  AppService.local.saveSnapshot = () => { throw new Error('disk-full'); };
-  await assert.rejects(() => AppService.sync(() => {}), /disk-full/); assert.equal(AppService.snapshot, old); assert.equal(AppService.syncing, false);
+  const old = await syncFixture([{ Items: [film('new')], TotalRecordCount: 1 }]);
+  const api = platform.get('@ohos.file.fs'), rename = api.renameSync;
+  api.renameSync = (from, to) => { if (to === path.join(AppService.local.directory, 'library.json')) throw Error('owned disk-full fault'); return rename(from, to); };
+  try { await assert.rejects(() => AppService.sync(() => {}), /catalog_sync_storage_failed/); assert.equal(AppService.snapshot, old); assert.equal(AppService.syncing, false); }
+  finally { api.renameSync = rename; }
 });
 
 function corruptLibrary(value) {
@@ -374,7 +381,7 @@ test('F7 valid optional null fields remain usable and are not quarantined', () =
   assert.equal(fs.readdirSync(local.directory).some(f => f.includes('.corrupt-')), false);
 });
 test('F6 optional null media fields do not cause a complete sync to be rejected', async () => {
-  syncFixture([{ Items: [{ Id: 'movie', Name: 'Movie', Type: 'Movie', People: null,
+  await syncFixture([{ Items: [{ Id: 'movie', Name: 'Movie', Type: 'Movie', People: null,
     UserData: { PlayCount: null, Played: null, IsFavorite: null, PlaybackPositionTicks: null } }], TotalRecordCount: 1 }]);
   await AppService.sync(() => {}); assert.deepEqual(ids(AppService.local.snapshot().items), ['movie']);
 });

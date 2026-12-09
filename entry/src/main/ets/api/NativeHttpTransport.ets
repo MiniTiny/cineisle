@@ -10,6 +10,7 @@ import { ProductIdentity } from '../utils/ProductIdentity';
 import { NetworkOptions, NetworkPolicy } from '../utils/NetworkOptions';
 import { AppFailure, endpointRecoveryFailure } from '../utils/Failures';
 import { decodeSubtitleBytes, subtitleByteResponse } from './SubtitleText';
+import { HttpRequestBudget } from './HttpRequestBudget';
 
 // Shared by response decoding, outgoing JSON validation, and recovery identity checks.
 class NativeJsonLimits {
@@ -26,8 +27,31 @@ const exclusiveNativeNetworkErrorCodeLimit: number = 2400000;
 export class NativeHttpTransport implements ApiTransport {
   private session: Session;
   private recovery: Promise<string> | undefined = undefined;
+  private budget: HttpRequestBudget | undefined;
+  private closed: Error | undefined;
+  private pending: Set<() => void> = new Set<() => void>();
+  private probes: Set<NativeHttpTransport> = new Set<NativeHttpTransport>();
   endpointChanged: ((address: string) => void) | undefined = undefined;
-  constructor(session: Session) { this.session = session; }
+  constructor(session: Session, budget?: HttpRequestBudget) { this.session = session; this.budget = budget; }
+
+  // Only the owner of this transport can close its requests and anonymous recovery probes.
+  close(reason: Error): void {
+    if (this.closed) { return; }
+    this.closed = reason;
+    this.pending.forEach((cancel: () => void) => cancel());
+    this.probes.forEach((probe: NativeHttpTransport) => probe.close(reason));
+  }
+
+  private remaining(): number {
+    if (this.closed) { throw this.closed; }
+    if (!this.budget) { return Number.MAX_SAFE_INTEGER; }
+    const remaining = this.budget.remainingMs();
+    if (!Number.isFinite(remaining) || !Number.isSafeInteger(this.budget.requestCapMs) || this.budget.requestCapMs <= 0) {
+      throw new Error('api_parameter_invalid');
+    }
+    if (remaining < 1) { throw this.budget.exhausted(); }
+    return Math.floor(remaining);
+  }
 
   protected authorization(includeToken: boolean = true): string {
     if ([this.session.deviceId, this.session.token].some((value: string) => /["\r\n]/.test(value))) { throw new Error('api_session_invalid'); }
@@ -62,6 +86,7 @@ export class NativeHttpTransport implements ApiTransport {
   }
 
   private async read(path: string, method: string, params: ApiQuery[], body: string, accept: string): Promise<string> {
+    this.remaining();
     if (method === 'GET' && NetworkPolicy.cacheRequired()) { throw new AppFailure('network_failed', 'network'); }
     return this.readAttempt(path, method, params, body, accept, [], NetworkPolicy.snapshot());
   }
@@ -69,6 +94,7 @@ export class NativeHttpTransport implements ApiTransport {
     const address = this.session.server;
     try { return await this.at(address, path, method, params, body, accept, policy); }
     catch (e) {
+      this.remaining();
       if (!this.session.serverId || (!this.session.token && path !== '/System/Info/Public') || !endpointRecoveryFailure(e as Error)) { throw e as Error; }
       const attempted = [...tried, address]; const candidates = addresses(this.session.addresses ?? [address]).filter((v: string) => !attempted.includes(v)); if (!candidates.length) { throw e as Error; }
       if (!this.recovery) {
@@ -76,7 +102,8 @@ export class NativeHttpTransport implements ApiTransport {
         this.recovery.finally(() => { this.recovery = undefined; }).catch(() => {});
       }
       let replacement: string;
-      try { replacement = await this.recovery; } catch (ignored) { throw e as Error; }
+      try { replacement = await this.recovery; } catch (ignored) { this.remaining(); throw e as Error; }
+      this.remaining();
       // An unknown write outcome is never replayed automatically.
       if (method !== 'GET') { throw e as Error; }
       if (attempted.includes(replacement)) { throw e as Error; }
@@ -86,17 +113,26 @@ export class NativeHttpTransport implements ApiTransport {
   private async recover(failed: string, candidates: string[], policy: NetworkOptions): Promise<string> {
     if (this.session.server !== failed) { return this.session.server; }
     for (const candidate of candidates.filter((v: string) => v !== failed)) {
+      this.remaining();
       const anonymous = new Session(); anonymous.server = candidate; anonymous.deviceId = this.session.deviceId;
+      const probe = new NativeHttpTransport(anonymous, this.budget);
+      this.probes.add(probe);
       try {
-        const response = await new NativeHttpTransport(anonymous).at(candidate, '/System/Info/Public', 'GET', [], '', 'application/json', policy);
+        const response = await probe.at(candidate, '/System/Info/Public', 'GET', [], '', 'application/json', policy);
+        this.remaining();
         const info = parseJson(response) as PublicSystemInfo;
         if (info?.Id !== this.session.serverId) { continue; }
         this.session.server = candidate; this.endpointChanged?.(candidate); return candidate;
-      } catch (e) { /* No credentials reach an unverified backup address. */ }
+      } catch (e) { this.remaining(); /* No credentials reach an unverified backup address. */ }
+      finally { this.probes.delete(probe); }
     }
     throw new Error('server_unavailable');
   }
   private async at(address: string, path: string, method: string, params: ApiQuery[], body: string, accept: string, policy: NetworkOptions): Promise<string> {
+    if (this.budget?.admit) { await this.admission(); }
+    const remaining = this.remaining();
+    const duration = Math.min(policy.requestMs, this.budget?.requestCapMs ?? policy.requestMs, remaining);
+    const budgetLimited = !!this.budget && remaining <= Math.min(policy.requestMs, this.budget.requestCapMs);
     const nativeMethod = this.method(method);
     const authorization = this.authorization(path !== '/System/Info/Public' && path !== '/Users/Public');
     if (body) { parseJson(body); }
@@ -107,13 +143,15 @@ export class NativeHttpTransport implements ApiTransport {
         method: nativeMethod,
         header: { 'Authorization': authorization, 'Content-Type': 'application/json', 'Accept': accept },
         expectDataType: accept === 'text/plain' && subtitleByteResponse(path) ? http.HttpDataType.ARRAY_BUFFER : http.HttpDataType.STRING,
-        connectTimeout: policy.connectMs,
-        readTimeout: policy.readMs,
+        connectTimeout: this.budget ? Math.min(policy.connectMs, duration) : policy.connectMs,
+        readTimeout: this.budget ? Math.min(policy.readMs, duration) : policy.readMs,
         usingCache: false
       };
       // Native HTTP rejects an explicitly empty body on some POST/DELETE requests.
       if (body) { options.extraData = body; }
-      const response = await this.timed(connection, `${address}${path}${query ? '?' + query : ''}`, options, policy.requestMs);
+      const response = await this.timed(connection, `${address}${path}${query ? '?' + query : ''}`, options, duration,
+        (): Error => budgetLimited ? this.budget!.exhausted() : new AppFailure('network_failed', 'network'));
+      this.remaining();
       if (response.responseCode === 401) { throw new AppFailure('login_expired', 'authorization'); }
       if (response.responseCode === 403) { throw new AppFailure('permission_denied', 'authorization'); }
       if (response.responseCode < 200 || response.responseCode >= 300) { throw new HttpFailure(response.responseCode); }
@@ -134,15 +172,42 @@ export class NativeHttpTransport implements ApiTransport {
       throw e as Error;
     } finally { connection.destroy(); }
   }
-  private timed(connection: http.HttpRequest, url: string, options: http.HttpRequestOptions, duration: number): Promise<http.HttpResponse> {
+  private admission(): Promise<void> {
+    const admit = this.budget!.admit!;
+    const remaining = this.remaining();
+    // A delayed owner/Asset read belongs to this transport too. Closing it or
+    // exhausting the slice must settle the request without waiting for that read.
+    return new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const finish = (): boolean => {
+        if (settled) { return false; }
+        settled = true; clearTimeout(timer); this.pending.delete(cancel); return true;
+      };
+      const cancel = (): void => { if (finish()) { reject(this.closed!); } };
+      const timer = setTimeout(() => { if (finish()) { reject(this.budget!.exhausted()); } }, remaining);
+      this.pending.add(cancel);
+      Promise.resolve().then(() => {
+        this.remaining(); return admit();
+      }).then(() => { if (finish()) { resolve(); } })
+        .catch((error: Error) => { if (finish()) { reject(error); } });
+    });
+  }
+  private timed(connection: http.HttpRequest, url: string, options: http.HttpRequestOptions, duration: number, timeout: () => Error): Promise<http.HttpResponse> {
     return new Promise<http.HttpResponse>((resolve, reject) => {
       let settled = false;
-      const timer = setTimeout(() => { if (!settled) { settled = true; reject(new AppFailure('network_failed', 'network')); } }, duration);
+      const finish = (): boolean => {
+        if (settled) { return false; }
+        settled = true; clearTimeout(timer); this.pending.delete(cancel); return true;
+      };
+      const cancel = (): void => { if (finish()) { reject(this.closed!); } };
+      const timer = setTimeout(() => { if (finish()) { reject(timeout()); } }, duration);
+      this.pending.add(cancel);
       try {
+        this.remaining();
         connection.request(url, options).then((response: http.HttpResponse) => {
-          if (!settled) { settled = true; clearTimeout(timer); resolve(response); }
-        }).catch((error: Error) => { if (!settled) { settled = true; clearTimeout(timer); reject(error); } });
-      } catch (e) { settled = true; clearTimeout(timer); reject(e as Error); }
+          if (finish()) { resolve(response); }
+        }).catch((error: Error) => { if (finish()) { reject(error); } });
+      } catch (e) { if (finish()) { reject(e as Error); } }
     });
   }
 }

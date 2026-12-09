@@ -2555,6 +2555,54 @@
     {
       "name": "download_status_refresh_failed",
       "value": "Starea descărcărilor nu a putut fi actualizată. Se păstrează ultima stare cunoscută a sarcinilor."
+    },
+    {
+      "name": "catalog_sync_queued",
+      "value": "Sincronizarea bibliotecii este în așteptare. %d elemente procesate."
+    },
+    {
+      "name": "catalog_sync_running",
+      "value": "Sincronizarea bibliotecii: %d elemente procesate. Biblioteca se actualizează la finalul scanării."
+    },
+    {
+      "name": "catalog_sync_waiting",
+      "value": "Conectarea la bibliotecă a eșuat. Încercarea %d după %s; %d elemente procesate."
+    },
+    {
+      "name": "catalog_sync_paused",
+      "value": "Sincronizarea bibliotecii este întreruptă în modul offline. %d elemente procesate."
+    },
+    {
+      "name": "catalog_sync_exhausted",
+      "value": "Încercările de sincronizare s-au epuizat. Porniți o nouă sincronizare a bibliotecii."
+    },
+    {
+      "name": "catalog_sync_auth_required",
+      "value": "Serverul a refuzat sincronizarea. Verificați autentificarea contului și drepturile de acces."
+    },
+    {
+      "name": "catalog_sync_state_invalid",
+      "value": "Înregistrarea sincronizării este deteriorată. Resetați-o pentru a sincroniza din nou."
+    },
+    {
+      "name": "catalog_sync_storage_failed",
+      "value": "Datele de sincronizare nu pot fi citite sau salvate. Verificați spațiul de stocare al dispozitivului și încercați din nou."
+    },
+    {
+      "name": "catalog_sync_schedule_unavailable",
+      "value": "Sincronizarea în fundal nu este disponibilă. Păstrați aplicația deschisă pentru a continua."
+    },
+    {
+      "name": "catalog_sync_reset",
+      "value": "Resetați sincronizarea bibliotecii"
+    },
+    {
+      "name": "catalog_sync_reset_confirm",
+      "value": "Se resetează doar progresul sincronizării. Biblioteca existentă, videoclipurile descărcate și modificările care așteaptă încărcarea vor fi păstrate."
+    },
+    {
+      "name": "catalog_sync_reset_done",
+      "value": "Progresul sincronizării a fost resetat. Puteți porni o nouă sincronizare."
     }
   ]
 }

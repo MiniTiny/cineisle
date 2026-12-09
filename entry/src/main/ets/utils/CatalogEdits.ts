@@ -1,0 +1,47 @@
+import { MediaItem } from '../model/Models';
+import { validMediaItem } from './Cache';
+import { validCatalogRequestId } from './CatalogSync';
+
+export interface CatalogEditStamp {
+  id: string;
+  field: string;
+  value: boolean | number;
+  revision: number;
+  item?: MediaItem;
+}
+export class CatalogEditTracking {
+  requestId: string;
+  edits: CatalogEditStamp[] = [];
+  constructor(requestId: string) { this.requestId = requestId; }
+}
+
+export function validCatalogEditTracking(value: CatalogEditTracking | undefined, requestId?: string): boolean {
+  if (!value || typeof value !== 'object' || !validCatalogRequestId(value.requestId) ||
+    (requestId !== undefined && value.requestId !== requestId) || !Array.isArray(value.edits)) { return false; }
+  const keys = new Set<string>();
+  return value.edits.every((edit: CatalogEditStamp) => {
+    if (!edit || typeof edit.id !== 'string' || !['favorite', 'played', 'position'].includes(edit.field) ||
+      !Number.isSafeInteger(edit.revision) || (edit.item !== undefined && (!validMediaItem(edit.item) || edit.item.Id !== edit.id))) { return false; }
+    if (edit.field === 'position' ? typeof edit.value !== 'number' || !Number.isSafeInteger(edit.value) || edit.value < 0 : typeof edit.value !== 'boolean') { return false; }
+    const key = JSON.stringify([edit.id, edit.field]);
+    if (keys.has(key)) { return false; }
+    keys.add(key); return true;
+  });
+}
+
+// Keep only identity/parent fields needed by applyPending, not full overviews, URLs or media sources.
+export function rememberCatalogEdit(tracking: CatalogEditTracking, id: string, field: string,
+  value: boolean | number, revision: number, source?: MediaItem): void {
+  const stamp: CatalogEditStamp = { id: id, field: field, value: value, revision: revision };
+  if (source) {
+    const identity: MediaItem = { Id: id, Name: '', Type: typeof source.Type === 'string' ? source.Type : '' };
+    if (typeof source.SeriesId === 'string') { identity.SeriesId = source.SeriesId; }
+    if (typeof source.SeasonId === 'string') { identity.SeasonId = source.SeasonId; }
+    if (field === 'position' && typeof source.UserData?.LastPlayedDate === 'string') {
+      identity.UserData = { LastPlayedDate: source.UserData.LastPlayedDate };
+    }
+    if (validMediaItem(identity)) { stamp.item = identity; }
+  }
+  const index = tracking.edits.findIndex((edit: CatalogEditStamp) => edit.id === id && edit.field === field);
+  if (index < 0) { tracking.edits.push(stamp); } else { tracking.edits[index] = stamp; }
+}

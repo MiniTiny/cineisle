@@ -2555,6 +2555,54 @@
     {
       "name": "download_status_refresh_failed",
       "value": "Não foi possível atualizar o status dos downloads. O último status conhecido das tarefas foi mantido."
+    },
+    {
+      "name": "catalog_sync_queued",
+      "value": "Sincronização da biblioteca na fila. %d itens processados."
+    },
+    {
+      "name": "catalog_sync_running",
+      "value": "Sincronização: %d itens processados. A biblioteca será atualizada quando a verificação terminar."
+    },
+    {
+      "name": "catalog_sync_waiting",
+      "value": "Falha na conexão com a biblioteca. Tentativa %d após %s; %d itens processados."
+    },
+    {
+      "name": "catalog_sync_paused",
+      "value": "Sincronização da biblioteca pausada no modo offline. %d itens processados."
+    },
+    {
+      "name": "catalog_sync_exhausted",
+      "value": "As tentativas se esgotaram. Inicie uma nova sincronização da biblioteca."
+    },
+    {
+      "name": "catalog_sync_auth_required",
+      "value": "O servidor recusou a sincronização. Verifique o login e as permissões de acesso da conta."
+    },
+    {
+      "name": "catalog_sync_state_invalid",
+      "value": "O registro de sincronização está danificado. Redefina-o para sincronizar novamente."
+    },
+    {
+      "name": "catalog_sync_storage_failed",
+      "value": "Não foi possível ler ou salvar os dados de sincronização. Verifique o armazenamento do dispositivo e tente novamente."
+    },
+    {
+      "name": "catalog_sync_schedule_unavailable",
+      "value": "A sincronização em segundo plano não está disponível. Mantenha o aplicativo aberto para continuar."
+    },
+    {
+      "name": "catalog_sync_reset",
+      "value": "Redefinir sincronização"
+    },
+    {
+      "name": "catalog_sync_reset_confirm",
+      "value": "Somente o progresso da sincronização será redefinido. A biblioteca existente, os vídeos baixados e as alterações pendentes de envio serão mantidos."
+    },
+    {
+      "name": "catalog_sync_reset_done",
+      "value": "O progresso foi redefinido. Você pode iniciar uma nova sincronização."
     }
   ]
 }

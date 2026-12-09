@@ -2,9 +2,10 @@
 // Run the actual service + REST adapter + LocalStore with explicit HTTP/platform fixtures.
 const fs = require('node:fs'), path = require('node:path');
 const f = require('./catalog-contract-fixture.cjs').make('catalog-ingestion-validation');
-const {assert,h,A,client,response,page,observed,movie} = f;
+const {assert,h,A,catalogClient:client,catalogProvider:provider,response,page,observed,movie} = f;
 const {LibrarySnapshot} = h.load('model/Models.ts');
 const {LocalStore} = h.load('service/LocalStore.ets');
+const {CatalogSyncStore}=h.load('service/CatalogSyncStore.ets');
 const tests = [], test = (name,action) => tests.push({name,action});
 const ids = items => Array.from(items,item=>item.Id);
 const item = (type,extra={}) => movie('candidate',{Type:type,...extra});
@@ -26,7 +27,10 @@ function retained(saved) {
   assert.deepEqual(fs.readFileSync(saved.target),saved.before);
   assert.deepEqual(ids(new LocalStore(h.context,saved.c.session).snapshot().items),['healthy']);
   assert.deepEqual(fs.readFileSync(saved.media),Buffer.from([0,17,128,255]));
-  assert.equal(JSON.stringify(A.experience.snapshot()),saved.intent);
+  const experience=A.experience.snapshot(),tracking=experience.catalogTracking;delete experience.catalogTracking;
+  assert.equal(JSON.stringify(experience),saved.intent);
+  // Only the task-scoped auxiliary journal is new; independent user intents are unchanged.
+  assert.equal(tracking.requestId,new CatalogSyncStore(h.context,saved.c.session).snapshot().requestId);
   assert.equal(A.syncing,false);
 }
 const invalid = [
@@ -55,13 +59,13 @@ const invalid = [
 ];
 for(const version of ['10.8.13','10.10.0']) {
   for(const s of invalid) test(version+' rejects '+s.name+' without replacing healthy catalog',async check=>{
-    const c=client(version),saved=seed(c,s.type),progress=[];
-    f.provider(url=>{
+    const c=await client(version),saved=seed(c,s.type),progress=[];
+    provider(url=>{
       if(url.pathname.endsWith('Views')) return response(page(s.firstLibrary?[{...h.library('first-library'),CollectionType:'movies'},library(s.type)]:[library(s.type)]));
       if(url.searchParams.get('parentId')==='first-library') return response(page([movie('first-library-film')]));
       const start=Number(url.searchParams.get('startIndex'));
       return response(page(s.first&&start===0?s.first:s.items,s.items.length+(s.first?.length||0)));
-    });
+    },version);
     const result=await observed(A.sync(message=>progress.push(message)));
     check(()=>{
       assert.equal(result.error?.message,'sync_incomplete'); retained(saved);
@@ -69,9 +73,10 @@ for(const version of ['10.8.13','10.10.0']) {
       const queries=f.requests().filter(r=>r.url.searchParams.has('limit'));
       assert.equal(queries.length,s.first||s.firstLibrary?2:1);
       for(const {url} of queries) assert.equal(url.searchParams.get('limit'),'200');
-      const checkpoint=path.join(A.local.directory,'sync-progress.json');
-      if(!s.first&&!s.firstLibrary) assert.equal(fs.existsSync(checkpoint),false);
-      else assert.deepEqual(ids(JSON.parse(fs.readFileSync(checkpoint)).items),[s.first?'series':'first-library-film']);
+      const store=new CatalogSyncStore(h.context,c.session),state=store.snapshot();
+      assert.equal(state.phase,'failed');assert.equal(state.issue,'data');
+      if(!s.first&&!s.firstLibrary) assert.equal(state.pageCount,0);
+      else {assert.equal(state.pageCount,1);assert.deepEqual(ids(store.readPage(state,0).items),[s.first?'series':'first-library-film']);}
     });
   });
   const valid = [
@@ -85,8 +90,8 @@ for(const version of ['10.8.13','10.10.0']) {
     {name:'empty completed library',type:'movies',items:[]}
   ];
   for(const s of valid) test(version+' preserves '+s.name,async check=>{
-    const c=client(version); seed(c,s.type);
-    f.provider(url=>url.pathname.endsWith('Views')?response(page([library(s.type)])):response(page(s.first&&Number(url.searchParams.get('startIndex'))===0?s.first:s.items,s.items.length+(s.first?.length||0))));
+    const c=await client(version); seed(c,s.type);
+    provider(url=>url.pathname.endsWith('Views')?response(page([library(s.type)])):response(page(s.first&&Number(url.searchParams.get('startIndex'))===0?s.first:s.items,s.items.length+(s.first?.length||0))),version);
     const result=await observed(A.sync(()=>{})),expected=[...(s.first||[]),...s.items].map(v=>v.Id);
     check(()=>{
       assert.ifError(result.error);assert.deepEqual(ids(A.snapshot.items),expected);
@@ -100,27 +105,27 @@ for(const version of ['10.8.13','10.10.0']) {
   });
 }
 for(const status of [401,403,500,503]) test('HTTP '+status+' retains healthy catalog and original failure',async check=>{
-  const c=client(),saved=seed(c,'movies');
-  f.provider(url=>url.pathname.endsWith('Views')?response(page([library('movies')])):response({Message:'fixture response'},status));
+  const c=await client(),saved=seed(c,'movies');
+  provider(url=>url.pathname.endsWith('Views')?response(page([library('movies')])):response({Message:'fixture response'},status));
   const result=await observed(A.sync(()=>{}));
   check(()=>{assert.ok(result.error);assert.notEqual(result.error.message,'sync_incomplete');retained(saved);});
 });
 test('cancel delayed catalog scan before validation publication',async check=>{
-  const c=client(),saved=seed(c,'movies'),gate=h.deferred();
-  f.provider(url=>url.pathname.endsWith('Views')?response(page([library('movies')])):gate.promise);
+  const c=await client(),saved=seed(c,'movies'),gate=h.deferred();
+  provider(url=>url.pathname.endsWith('Views')?response(page([library('movies')])):gate.promise);
   const pending=observed(A.sync(()=>{}));await f.settle();A.cancelSync();gate.resolve(response(page([item('Movie')])));
   const result=await pending;
-  check(()=>{assert.equal(result.error?.message,'sync_cancelled');retained(saved);assert.equal(fs.existsSync(path.join(A.local.directory,'sync-progress.json')),false);});
+  check(()=>{assert.equal(result.error?.message,'sync_cancelled');retained(saved);const state=new CatalogSyncStore(h.context,c.session).snapshot();assert.equal(state.phase,'cancelled');assert.equal(state.pageCount,0);});
 });
 test('account switch during delayed catalog response cannot write either account',async check=>{
-  const c=client(),saved=seed(c,'movies'),gate=h.deferred(),oldDirectory=A.local.directory;
-  f.provider(url=>url.pathname.endsWith('Views')?response(page([library('movies')])):gate.promise);
+  const c=await client(),saved=seed(c,'movies'),gate=h.deferred(),oldDirectory=A.local.directory;
+  provider(url=>url.pathname.endsWith('Views')?response(page([library('movies')])):gate.promise);
   const pending=observed(A.sync(()=>{}));await f.settle();h.activate('b');const next=A.snapshot,nextDirectory=A.local.directory;
   gate.resolve(response(page([item('Movie')])));const result=await pending;
-  check(()=>{assert.equal(result.error?.message,'sync_cancelled');assert.strictEqual(A.snapshot,next);assert.deepEqual(fs.readFileSync(saved.target),saved.before);for(const directory of [oldDirectory,nextDirectory])assert.equal(fs.existsSync(path.join(directory,'sync-progress.json')),false);assert.equal(A.syncing,false);});
+  check(()=>{assert.equal(result.error?.message,'sync_cancelled');assert.strictEqual(A.snapshot,next);assert.deepEqual(fs.readFileSync(saved.target),saved.before);const oldState=new CatalogSyncStore(h.context,c.session).snapshot();assert.equal(oldState.pageCount,0);assert.equal(fs.existsSync(path.join(oldDirectory,'catalog-sync-'+oldState.requestId,'page-0.json')),false);assert.equal(fs.existsSync(path.join(nextDirectory,'catalog-sync.json')),false);assert.equal(A.syncing,false);});
 });
 test('legacy flat snapshot remains readable without ingestion migration',async check=>{
-  const c=client(),saved=seed(c,'movies');
+  const c=await client(),saved=seed(c,'movies');
   const legacy={syncedAt:1,items:[item('Episode')],actors:[]};
   fs.writeFileSync(saved.target,JSON.stringify(legacy));const before=fs.readFileSync(saved.target);
   const store=new LocalStore(h.context,c.session),cold=store.snapshot();

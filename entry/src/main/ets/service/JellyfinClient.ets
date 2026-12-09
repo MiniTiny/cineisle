@@ -12,6 +12,7 @@ import { normalizeServer, secondsToTicks } from '../utils/Protocol';
 import { RewatchRecommendations } from './RewatchRecommendations';
 import { HomeFeedRequests, NextUpRequests, EpisodeQueueRequests } from '../utils/FeedRequests';
 import { NativeHttpTransport } from '../api/NativeHttpTransport';
+import { HttpRequestBudget } from '../api/HttpRequestBudget';
 import { PosterTransport } from '../api/PosterTransport';
 import { PosterTarget, PosterTransfer } from '../utils/PosterOptions';
 import { ApiTransport, JellyfinApi, getItemsFromQuery } from '../api/generated/JellyfinApi';
@@ -33,9 +34,9 @@ export class JellyfinClient {
   private api: JellyfinApi;
   private versionResolved: boolean = false;
   private versionRequest?: Promise<void>;
-  constructor(session: Session, serverVersion: string = '') {
+  constructor(session: Session, serverVersion: string = '', budget?: HttpRequestBudget) {
     this.session = session;
-    this.transport = new NativeHttpTransport(session);
+    this.transport = new NativeHttpTransport(session, budget);
     this.api = new JellyfinApi(this.transport);
     if (serverVersion) { this.useServerVersion(serverVersion); }
   }
@@ -46,6 +47,7 @@ export class JellyfinClient {
   }
 
   onEndpointChange(listener: (address: string) => void): void { this.transport.endpointChanged = listener; }
+  closeRequests(reason: Error): void { this.transport.close(reason); }
   static async inspectServer(server: string, transport?: ApiTransport): Promise<PublicSystemInfo> {
     const session = new Session(); session.server = normalizeServer(server); session.deviceId = util.generateRandomUUID();
     const info = transport ? await new JellyfinApi(transport).getPublicSystemInfo() : await new JellyfinClient(session).api.getPublicSystemInfo();

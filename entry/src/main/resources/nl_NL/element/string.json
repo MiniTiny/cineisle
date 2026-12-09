@@ -2555,6 +2555,54 @@
     {
       "name": "download_status_refresh_failed",
       "value": "De downloadstatus kon niet worden vernieuwd. De laatst bekende taakstatus blijft behouden."
+    },
+    {
+      "name": "catalog_sync_queued",
+      "value": "Bibliotheeksynchronisatie staat in de wachtrij. %d items verwerkt."
+    },
+    {
+      "name": "catalog_sync_running",
+      "value": "Bibliotheeksynchronisatie: %d items verwerkt. De bibliotheek wordt bijgewerkt zodra de scan is voltooid."
+    },
+    {
+      "name": "catalog_sync_waiting",
+      "value": "Verbinding met de bibliotheek mislukt. Poging %d na %s; %d items verwerkt."
+    },
+    {
+      "name": "catalog_sync_paused",
+      "value": "Bibliotheeksynchronisatie is gepauzeerd in de offlinemodus. %d items verwerkt."
+    },
+    {
+      "name": "catalog_sync_exhausted",
+      "value": "Alle synchronisatiepogingen zijn verbruikt. Start een nieuwe bibliotheeksynchronisatie."
+    },
+    {
+      "name": "catalog_sync_auth_required",
+      "value": "De server heeft de synchronisatie geweigerd. Controleer de accountaanmelding en toegangsrechten."
+    },
+    {
+      "name": "catalog_sync_state_invalid",
+      "value": "De synchronisatierecord is beschadigd. Stel deze opnieuw in om weer te synchroniseren."
+    },
+    {
+      "name": "catalog_sync_storage_failed",
+      "value": "Synchronisatiegegevens kunnen niet worden gelezen of opgeslagen. Controleer de apparaatopslag en probeer het opnieuw."
+    },
+    {
+      "name": "catalog_sync_schedule_unavailable",
+      "value": "Bibliotheeksynchronisatie op de achtergrond is niet beschikbaar. Houd de app open om door te gaan."
+    },
+    {
+      "name": "catalog_sync_reset",
+      "value": "Bibliotheeksynchronisatie opnieuw instellen"
+    },
+    {
+      "name": "catalog_sync_reset_confirm",
+      "value": "Alleen de synchronisatievoortgang wordt opnieuw ingesteld. De bestaande bibliotheek, gedownloade video’s en wijzigingen die nog moeten worden verzonden blijven behouden."
+    },
+    {
+      "name": "catalog_sync_reset_done",
+      "value": "De synchronisatievoortgang is opnieuw ingesteld. Je kunt een nieuwe synchronisatie starten."
     }
   ]
 }

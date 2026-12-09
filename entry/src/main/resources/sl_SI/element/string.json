@@ -2555,6 +2555,54 @@
     {
       "name": "download_status_refresh_failed",
       "value": "Stanja prenosov ni bilo mogoče osvežiti. Ohranjeno je zadnje znano stanje opravil."
+    },
+    {
+      "name": "catalog_sync_queued",
+      "value": "Sinhronizacija knjižnice čaka. Obdelanih elementov: %d."
+    },
+    {
+      "name": "catalog_sync_running",
+      "value": "Sinhronizacija knjižnice: obdelanih elementov — %d. Knjižnica se posodobi po končanem pregledu."
+    },
+    {
+      "name": "catalog_sync_waiting",
+      "value": "Povezava s knjižnico ni uspela. Poskus %d po %s; obdelanih elementov: %d."
+    },
+    {
+      "name": "catalog_sync_paused",
+      "value": "Sinhronizacija knjižnice je začasno ustavljena v načinu brez povezave. Obdelanih elementov: %d."
+    },
+    {
+      "name": "catalog_sync_exhausted",
+      "value": "Poskusi sinhronizacije so izčrpani. Zaženite novo sinhronizacijo knjižnice."
+    },
+    {
+      "name": "catalog_sync_auth_required",
+      "value": "Strežnik je zavrnil sinhronizacijo. Preverite prijavo v račun in pravice dostopa."
+    },
+    {
+      "name": "catalog_sync_state_invalid",
+      "value": "Zapis sinhronizacije je poškodovan. Ponastavite ga za ponovno sinhronizacijo."
+    },
+    {
+      "name": "catalog_sync_storage_failed",
+      "value": "Podatkov sinhronizacije ni mogoče brati ali shraniti. Preverite shrambo naprave in poskusite znova."
+    },
+    {
+      "name": "catalog_sync_schedule_unavailable",
+      "value": "Sinhronizacija v ozadju ni na voljo. Za nadaljevanje pustite aplikacijo odprto."
+    },
+    {
+      "name": "catalog_sync_reset",
+      "value": "Ponastavi sinhronizacijo knjižnice"
+    },
+    {
+      "name": "catalog_sync_reset_confirm",
+      "value": "Ponastavi se le napredek sinhronizacije. Obstoječa knjižnica, preneseni videi in spremembe, ki čakajo na pošiljanje, ostanejo ohranjeni."
+    },
+    {
+      "name": "catalog_sync_reset_done",
+      "value": "Napredek sinhronizacije je ponastavljen. Zaženete lahko novo sinhronizacijo."
     }
   ]
 }

@@ -2555,6 +2555,54 @@
     {
       "name": "download_status_refresh_failed",
       "value": "לא ניתן לרענן את מצב ההורדות. מצב המשימות האחרון שנודע נשמר."
+    },
+    {
+      "name": "catalog_sync_queued",
+      "value": "סנכרון הספרייה ממתין בתור. טופלו %d פריטים."
+    },
+    {
+      "name": "catalog_sync_running",
+      "value": "סנכרון הספרייה: טופלו %d פריטים. הספרייה תתעדכן בסיום הסריקה."
+    },
+    {
+      "name": "catalog_sync_waiting",
+      "value": "החיבור לספרייה נכשל. ניסיון %d אחרי %s; טופלו %d פריטים."
+    },
+    {
+      "name": "catalog_sync_paused",
+      "value": "סנכרון הספרייה מושהה במצב לא מקוון. טופלו %d פריטים."
+    },
+    {
+      "name": "catalog_sync_exhausted",
+      "value": "ניסיונות הסנכרון מוצו. יש להתחיל סנכרון ספרייה חדש."
+    },
+    {
+      "name": "catalog_sync_auth_required",
+      "value": "השרת דחה את הסנכרון. יש לבדוק את הכניסה לחשבון ואת הרשאות הגישה."
+    },
+    {
+      "name": "catalog_sync_state_invalid",
+      "value": "רשומת סנכרון הספרייה פגומה. יש לאפס אותה כדי לסנכרן שוב."
+    },
+    {
+      "name": "catalog_sync_storage_failed",
+      "value": "לא ניתן לקרוא או לשמור נתוני סנכרון. יש לבדוק את אחסון המכשיר ולנסות שוב."
+    },
+    {
+      "name": "catalog_sync_schedule_unavailable",
+      "value": "סנכרון הספרייה ברקע אינו זמין. יש להשאיר את היישום פתוח כדי להמשיך."
+    },
+    {
+      "name": "catalog_sync_reset",
+      "value": "איפוס סנכרון הספרייה"
+    },
+    {
+      "name": "catalog_sync_reset_confirm",
+      "value": "רק התקדמות הסנכרון תאופס. הספרייה הקיימת, סרטונים שהורדו ושינויים הממתינים להעלאה יישמרו."
+    },
+    {
+      "name": "catalog_sync_reset_done",
+      "value": "התקדמות הסנכרון אופסה. ניתן להתחיל סנכרון חדש."
     }
   ]
 }

@@ -2555,6 +2555,54 @@
     {
       "name": "download_status_refresh_failed",
       "value": "無法重新整理下載狀態，已保留最近的工作狀態。"
+    },
+    {
+      "name": "catalog_sync_queued",
+      "value": "媒體庫同步已排隊，已處理 %d 項。"
+    },
+    {
+      "name": "catalog_sync_running",
+      "value": "媒體庫同步進度：已處理 %d 項，掃描完成後更新媒體庫。"
+    },
+    {
+      "name": "catalog_sync_waiting",
+      "value": "媒體庫連線失敗，第 %d 次重試將在 %s 之後進行。已處理 %d 項。"
+    },
+    {
+      "name": "catalog_sync_paused",
+      "value": "離線模式下媒體庫同步已暫停，已處理 %d 項。"
+    },
+    {
+      "name": "catalog_sync_exhausted",
+      "value": "媒體庫同步重試次數已用盡，請手動重新同步。"
+    },
+    {
+      "name": "catalog_sync_auth_required",
+      "value": "伺服器拒絕了媒體庫同步，請檢查帳戶登入狀態和存取權限。"
+    },
+    {
+      "name": "catalog_sync_state_invalid",
+      "value": "媒體庫同步記錄損壞，可重設記錄後重新同步。"
+    },
+    {
+      "name": "catalog_sync_storage_failed",
+      "value": "無法讀寫媒體庫同步資料，請檢查裝置儲存空間後重試。"
+    },
+    {
+      "name": "catalog_sync_schedule_unavailable",
+      "value": "背景媒體庫同步暫時無法使用，可保持應用程式開啟以繼續。"
+    },
+    {
+      "name": "catalog_sync_reset",
+      "value": "重設媒體庫同步"
+    },
+    {
+      "name": "catalog_sync_reset_confirm",
+      "value": "只重設媒體庫同步進度，現有媒體庫、下載影片和待回傳變更都會保留。"
+    },
+    {
+      "name": "catalog_sync_reset_done",
+      "value": "媒體庫同步進度已重設，可以重新開始同步。"
     }
   ]
 }

@@ -20,6 +20,10 @@ import { PublicUserPicker } from '../components/PublicUserPicker';
 import { ServerDiscoveryPicker } from '../components/ServerDiscoveryPicker';
 import { DiscoveredServer } from '../utils/ServerDiscovery';
 import { NetworkPolicy } from '../utils/NetworkOptions';
+import { CatalogSyncState } from '../utils/CatalogSync';
+import { CatalogMenuAction, CatalogTaskView, catalogTaskView } from '../utils/CatalogPresentation';
+import { failureCode } from '../utils/Failures';
+import { CatalogWork } from '../service/CatalogWork';
 import common from '@ohos.app.ability.common';
 import router from '@ohos.router';
 import { errorText, text } from '../utils/Strings';
@@ -27,6 +31,7 @@ import { ActorSummary, DownloadRecord, HomeSection, MediaItem, QueryParam } from
 import { AppService } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
 import { MediaCard } from '../components/MediaCard';
+import { MediaGridDataSource } from '../components/MediaGridDataSource';
 import { HomeShelf } from '../components/HomeShelf';
 import { cachedHome } from '../service/HomeFeed';
 import { JellyfinClient } from '../service/JellyfinClient';
@@ -48,7 +53,8 @@ struct Index {
   @StorageLink('cineIsleFontScale') fontScale: number = 1;
   @State viewportWidth: number = 360;
   @State viewportHeight: number = 800;
-  @StorageLink('cineIsleLocked') locked: boolean = true;
+  @StorageLink('cineIsleLocked') @Watch('catalogUpdated') locked: boolean = true;
+  @StorageLink('cineIsleCatalogRevision') @Watch('catalogUpdated') catalogRevision: number = 0;
   @State ready: boolean = false;
   @State signedIn: boolean = false;
   @State server: string = '';
@@ -68,7 +74,9 @@ struct Index {
   @State collectionType: string = '';
   @State personId: string = '';
   @State sectionTitle: string = '';
-  @State items: MediaItem[] = [];
+  @State @Watch('mediaItemsChanged') items: MediaItem[] = [];
+  private mediaSource: MediaGridDataSource = new MediaGridDataSource();
+  private searchSources: Map<string, MediaGridDataSource> = new Map<string, MediaGridDataSource>();
   @State resume: MediaItem[] = [];
   @State homeSections: HomeSection[] = [];
   @State searchExpanded: boolean = false;
@@ -104,14 +112,37 @@ struct Index {
   @State syncMessage: string = '';
   @StorageLink('cineIsleSyncIssue') syncIssue: string = '';
   @State syncing: boolean = false;
+  @State catalogTask: CatalogSyncState | undefined = undefined;
+  @State catalogReadError: string = '';
+  @State catalogIssue: string = '';
+  @State catalogCleanupFailed: boolean = false;
+  @State catalogRepairing: boolean = false;
   @State cacheMessage: string = '';
   @State usingCache: boolean = false;
   @State librarySort: string = 'SortName';
   @State libraryDescending: boolean = false;
-  private generation: number = 0;
+  @State private generation: number = 0;
   private sessionClient: JellyfinClient | undefined = undefined;
   private accountChanged: () => void = () => { if (this.discoveryVisible && this.ready) { this.resetAccountState(); if (this.signedIn) { this.load(); } } };
   private downloadChanged: () => void = () => {};
+
+  private mediaItemsChanged(): void {
+    this.mediaSource.replace(this.items);
+    for (const type of searchTypes.slice(1)) {
+      const source = this.searchSources.get(type);
+      if (source) { source.replace(this.items.filter((item: MediaItem) => item.Type === type)); }
+    }
+  }
+
+  private searchSource(type: string): MediaGridDataSource {
+    let source = this.searchSources.get(type);
+    if (!source) {
+      source = new MediaGridDataSource();
+      source.replace(this.items.filter((item: MediaItem) => item.Type === type));
+      this.searchSources.set(type, source);
+    }
+    return source;
+  }
 
   private observeDownloads(): void {
     AppService.unsubscribeDownloads(this.downloadChanged);
@@ -159,6 +190,7 @@ struct Index {
     AppService.subscribeAccount(this.accountChanged);
     if (this.sessionClient !== AppService.client) { this.resetAccountState(); }
     else { this.observeDownloads(); }
+    this.refreshCatalog();
     if (this.ready && this.signedIn && !this.busy) { this.load(); }
   }
 
@@ -223,6 +255,9 @@ struct Index {
     this.collectionType = '';
     this.items = []; this.resume = []; this.homeSections = []; this.libraries = []; this.actors = []; this.downloads = []; this.homeDownloadCount = 0; this.total = 0;
     this.message = ''; this.syncMessage = ''; this.syncing = false; this.busy = false; this.usingCache = false;
+    this.catalogTask = undefined; this.catalogReadError = ''; this.catalogIssue = ''; this.catalogCleanupFailed = false; this.catalogRepairing = false;
+    this.lastSyncedAt = AppService.snapshot.syncedAt;
+    this.refreshCatalog();
     this.cacheMessage = AppService.cacheRecovered ? getContext(this).resourceManager.getStringSync($r('app.string.cache_recovered').id) : '';
     if (this.discoveryVisible) { this.observeDownloads(); }
   }
@@ -394,11 +429,85 @@ struct Index {
   private open(item: MediaItem): void { router.pushUrl({ url: item.Type === 'BoxSet' ? AppRoutes.collection : AppRoutes.detail, params: { item: item } }); }
 
   private async sync(): Promise<void> {
+    const version = this.generation; const client = this.sessionClient;
+    if (!client || !this.pageActionCurrent(version, client) || this.offline || this.syncing || !this.catalogView().canStart) { return; }
     this.syncing = true;
     try {
-      await AppService.sync((message: string) => { this.syncMessage = message; });
-      this.refreshActors();
-    } catch (e) { this.syncMessage = errorText(e as Error); } finally { this.lastSyncedAt = AppService.snapshot.syncedAt; this.syncing = false; }
+      await AppService.sync((message: string) => {
+        if (!this.pageActionCurrent(version, client)) { throw new Error('sync_cancelled'); }
+        this.syncMessage = message;
+      });
+      if (this.pageActionCurrent(version, client)) { this.refreshActors(); }
+    } catch (e) { if (this.pageActionCurrent(version, client)) { this.syncMessage = errorText(e as Error); } }
+    finally {
+      if (this.sessionClient === client) { this.syncing = false; }
+      if (this.pageActionCurrent(version, client)) { this.lastSyncedAt = AppService.snapshot.syncedAt; this.refreshCatalog(); }
+    }
+  }
+
+  private catalogView(): CatalogTaskView {
+    return catalogTaskView(this.catalogTask, this.catalogReadError, this.offline, this.catalogCleanupFailed);
+  }
+  private catalogText(): string {
+    const view = this.catalogView();
+    return !view.key ? '' : view.retryAt ? text(view.key, view.values[0], new Date(view.retryAt).toLocaleString(), view.values[1]) : text(view.key, ...view.values);
+  }
+  private refreshCatalog(): void {
+    const client = this.sessionClient;
+    if (!client || client !== AppService.client || this.locked || !AppLock.permit()) { return; }
+    this.catalogIssue = CatalogWork.issue; this.catalogCleanupFailed = CatalogWork.cleanupFailed(client.session);
+    try { this.catalogTask = AppService.catalogState(); this.catalogReadError = ''; }
+    catch (e) {
+      this.catalogTask = undefined;
+      this.catalogReadError = failureCode(e as Error) === 'catalog_sync_state_invalid' ? 'catalog_sync_state_invalid' : 'catalog_sync_storage_failed';
+    }
+  }
+  private catalogUpdated(): void {
+    if (!this.discoveryVisible || !this.ready || this.locked || !AppLock.permit() || this.sessionClient !== AppService.client) { return; }
+    this.refreshCatalog();
+    if (this.lastSyncedAt !== AppService.snapshot.syncedAt) { this.lastSyncedAt = AppService.snapshot.syncedAt; this.refreshActors(); }
+  }
+  private catalogStartAction(): () => void {
+    const version = this.generation; const client = this.sessionClient;
+    return (): void => { if (client && this.pageActionCurrent(version, client)) { this.sync(); } };
+  }
+  private catalogRepairAction(): () => void {
+    const version = this.generation; const client = this.sessionClient;
+    return (): void => { if (client && this.pageActionCurrent(version, client)) { this.openCatalogRepair(); } };
+  }
+  private catalogCancelAction(): () => void {
+    const version = this.generation; const client = this.sessionClient;
+    const requestId = this.catalogTask?.requestId;
+    return (): void => {
+      if (!client || !requestId || !this.pageActionCurrent(version, client)) { return; }
+      try { AppService.cancelSync(requestId); this.refreshCatalog(); }
+      catch (e) { this.syncMessage = errorText(e as Error); }
+    };
+  }
+  private openCatalogRepair(): void {
+    const version = this.generation; const client = this.sessionClient;
+    if (!client || !this.pageActionCurrent(version, client) || this.catalogRepairing) { return; }
+    this.refreshCatalog(); if (!this.catalogView().canRepair) { return; }
+    let token: string;
+    try { token = AppService.catalogRepairToken(this.catalogReadError ? '' : this.catalogTask?.requestId ?? ''); }
+    catch (e) { this.syncMessage = errorText(e as Error); this.refreshCatalog(); return; }
+    showBrandDialog(() => this.getUIContext(), {
+      width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined,
+      height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined,
+      backgroundColor: this.amoled ? this.palette.amoledBackground : this.palette.raised, backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20,
+      title: $r('app.string.catalog_sync_reset'), message: $r('app.string.catalog_sync_reset_confirm'),
+      buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL,
+      buttons: [{ defaultFocus: true, value: $r('app.string.cancel'), fontColor: this.palette.accent, action: () => {} },
+        { value: $r('app.string.catalog_sync_reset'), fontColor: this.palette.warm, action: async () => {
+          if (!this.pageActionCurrent(version, client)) { return; }
+          this.catalogRepairing = true;
+          try {
+            await AppService.repairCatalog(token, (): boolean => this.pageActionCurrent(version, client));
+            if (this.pageActionCurrent(version, client)) { this.syncMessage = text('catalog_sync_reset_done'); this.refreshCatalog(); }
+          } catch (e) { if (this.pageActionCurrent(version, client)) { this.syncMessage = errorText(e as Error); this.refreshCatalog(); } }
+          finally { if (this.sessionClient === client) { this.catalogRepairing = false; } }
+        } }]
+    }, this.viewportWidth, this.viewportHeight);
   }
 
   private openLibrary(section: HomeSection): void {
@@ -523,7 +632,7 @@ struct Index {
             GridItem() { Text($r('app.string.search_group_count', text(type === 'Movie' ? 'media_movie' : type === 'Series' ? 'media_series' : 'media_episode'), this.items.filter((item: MediaItem) => item.Type === type).length))
               .fontSize(16).fontColor(this.palette.foreground).fontWeight(FontWeight.Medium).width('100%') }
               .columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
-            ForEach(this.items.filter((item: MediaItem) => item.Type === type), (item: MediaItem) => {
+            LazyForEach(this.searchSource(type), (item: MediaItem) => {
               GridItem() { MediaCard({ item: item, onSelect: (selected: MediaItem) => this.open(selected) }) }
             }, (item: MediaItem) => `${item.Id}|${JSON.stringify(item)}`)
           }
@@ -589,7 +698,7 @@ struct Index {
           .columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
       }
 
-        ForEach(this.items, (item: MediaItem) => {
+        LazyForEach(this.mediaSource, (item: MediaItem) => {
         GridItem() { MediaCard({ item: item, onReason: this.tab === MainTab.Discover && !this.mode ? (selected: MediaItem) => this.reason(selected) : undefined, onSelect: (selected: MediaItem) => this.open(selected) }) }
       }, (item: MediaItem) => `${item.Id}|${JSON.stringify(item)}`)
       if (this.mode && this.items.length < this.total) {
@@ -821,7 +930,7 @@ struct Index {
   }
 
   @Builder
-  private menuAction(label: Resource, icon: Resource, activate: () => void, enabled: boolean = true, departure: boolean = false, compact: boolean = false, homeDownload: boolean = false) {
+  private menuAction(label: Resource, icon: Resource, activate: () => void, enabled: boolean = true, departure: boolean = false, compact: boolean = false, homeDownload: boolean = false, catalogAction: CatalogMenuAction = CatalogMenuAction.None) {
     Button({ type: ButtonType.Normal }) {
       Row({ space: 10 }) {
         Row() {
@@ -836,8 +945,15 @@ struct Index {
       }.width('100%').constraintSize({ minHeight: Math.max(36, 32 * this.fontScale) })
         .padding({ left: compact ? 12 : 16, right: compact ? 12 : 16, top: 8, bottom: 8 }).hitTestBehavior(HitTestMode.None)
     }.width('100%').constraintSize({ minHeight: Math.max(36, 32 * this.fontScale) + 16 }).padding(0).borderRadius(18)
-      .backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).enabled(enabled && (!departure || !this.syncing))
-      .accessibilityText((homeDownload ? this.homeDownloadLabel() : label) as Resource).onClick(homeDownload ? this.homeDownloadAction() : activate)
+      .backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).enabled(enabled && (!departure || !this.syncing) &&
+        (catalogAction === CatalogMenuAction.Start ? this.catalogView().canStart && !this.catalogRepairing && !this.offline :
+          catalogAction === CatalogMenuAction.Repair ? this.catalogView().canRepair && !this.catalogRepairing : true))
+      // Builder value arguments are captured once. Resolve owned actions in this
+      // native observer so the current page generation and task ID are dependencies.
+      .accessibilityText((homeDownload ? this.homeDownloadLabel() : label) as Resource).onClick(homeDownload ? this.homeDownloadAction() :
+        catalogAction === CatalogMenuAction.Start ? this.catalogStartAction() :
+          catalogAction === CatalogMenuAction.Cancel ? this.catalogCancelAction() :
+            catalogAction === CatalogMenuAction.Repair ? this.catalogRepairAction() : activate)
   }
 
   @Builder
@@ -873,12 +989,15 @@ struct Index {
         }.width('100%')
         Column({ space: 8 }) {
           this.menuHeading($r('app.string.menu_data'))
-          if (this.syncing) {
+          if (this.syncing || this.catalogView().active) {
             this.menuAction($r('app.string.syncing'), $r('app.media.menu_sync'), () => {}, false)
           } else {
-            this.menuAction($r('app.string.sync_library'), $r('app.media.menu_sync'), () => this.sync())
+            this.menuAction($r('app.string.sync_library'), $r('app.media.menu_sync'), () => {}, true, false, false, false, CatalogMenuAction.Start)
           }
-          if (this.syncing) { this.menuAction($r('app.string.cancel_sync'), $r('app.media.menu_cancel'), () => AppService.cancelSync()) }
+          if (this.syncing || this.catalogView().active) { this.menuAction($r('app.string.cancel_sync'), $r('app.media.menu_cancel'), () => {}, true, false, false, false, CatalogMenuAction.Cancel) }
+          if (this.catalogView().canRepair) { this.menuAction($r('app.string.catalog_sync_reset'), $r('app.media.menu_sync'), () => {}, true, false, false, false, CatalogMenuAction.Repair) }
+          if (this.catalogText()) { Text(this.catalogText()).fontSize(13).fontColor(this.palette.muted).width('100%') }
+          if (this.catalogIssue && this.catalogTask?.requestId) { Text(text(this.catalogIssue)).fontSize(12).fontColor(this.palette.warm).width('100%') }
           this.menuAction($r('app.string.flush_changes'), $r('app.media.menu_upload'), async () => { try { await AppService.flushPending(); this.pendingCount = (AppService.experience?.snapshot().pending.length ?? 0) + (AppService.experience?.snapshot().positions.length ?? 0); this.syncMessage = getContext(this).resourceManager.getStringSync($r('app.string.pending_changes').id, this.pendingCount); } catch (e) { this.syncMessage = errorText(e as Error); } })
           if (this.syncIssue) { Text(text(this.syncIssue)).fontSize(12).fontColor(this.palette.warm).width('100%') }
                 Text($r('app.string.pending_changes', this.pendingCount)).fontSize(12).fontColor(this.palette.muted).width('100%').padding({ left: 4 })

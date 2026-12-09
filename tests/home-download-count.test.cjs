@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict'), fs = require('node:fs');
 const h = require('./feature-regression.test.cjs');
 const { AppService: A } = h.load('service/AppService.ets');
+const { LibrarySnapshot } = h.load('model/Models.ts');
 const { unfinishedDownloadCount } = h.load('utils/DownloadOverview.ts');
 const tests = [], test = (name, run) => tests.push([name, run]);
 const record = (state, source = state, extra = {}) => ({ id: 'movie', item: { Id: 'movie', Type: 'Movie', Name: 'Fixture' },
@@ -105,7 +106,7 @@ test('all existing locale templates format a task count without new translation 
 test('actual SDK Home renders zero as the original resource and live counts as localized accessible text', () => {
   const { render, flat } = require('./brand-forms.test.cjs');
   const client = { session: { serverId: 'server', userId: 'a' } };
-  const service = { client, downloads: [], subscribeDownloads: cb => { service.listener = cb; }, unsubscribeDownloads: cb => { if (service.listener === cb) service.listener = undefined; }, subscribeAccount: () => {}, unsubscribeAccount: () => {} };
+  const service = { client, snapshot: new LibrarySnapshot(), catalogState: () => undefined, downloads: [], subscribeDownloads: cb => { service.listener = cb; }, unsubscribeDownloads: cb => { if (service.listener === cb) service.listener = undefined; }, subscribeAccount: () => {}, unsubscribeAccount: () => {} };
   const text = (key, ...args) => key === 'downloads' ? 'Hämtningar' : `${args[0]} (${args[1]})`;
   const f = render('Index', { ready: true, signedIn: true, locked: false, tab: 1, sessionClient: client, appService: service, strings: { text, errorText: e => e.message } });
   f.view.load = () => {}; f.view.onPageShow();

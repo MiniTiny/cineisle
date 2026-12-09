@@ -5,6 +5,8 @@ import { rankActors } from '../utils/Protocol';
 import { validMediaItem } from '../utils/Cache';
 import { LocalStore } from './LocalStore';
 import { AppFailure } from '../utils/Failures';
+import { CatalogEditTracking, CatalogEditStamp, validCatalogEditTracking, rememberCatalogEdit } from '../utils/CatalogEdits';
+import { validCatalogRequestId } from '../utils/CatalogSync';
 
 // Account-scoped, atomic metadata. Mutations publish only after the disk write succeeds.
 export class ExperienceStore {
@@ -13,6 +15,24 @@ export class ExperienceStore {
   acknowledged: ((pending: PendingEdit[], positions: PendingPosition[]) => void) | undefined = undefined;
   constructor(local: LocalStore) { this.local = local; }
   snapshot(): ExperienceState { return this.local.experience(); }
+  private captureCatalog(state: ExperienceState, previousEdits?: PendingEdit[], previousPositions?: PendingPosition[]): void {
+    const tracking = state.catalogTracking;
+    if (!validCatalogEditTracking(tracking) || !tracking) { return; }
+    for (const edit of state.pending) {
+      const previous = previousEdits?.find((value: PendingEdit) => value.id === edit.id && value.field === edit.field);
+      const known = tracking.edits.some((value: CatalogEditStamp) => value.id === edit.id && value.field === edit.field);
+      if (!known || (previousEdits !== undefined && (!previous || previous.revision !== edit.revision || previous.value !== edit.value))) {
+        rememberCatalogEdit(tracking, edit.id, edit.field, edit.value, edit.revision, edit.item);
+      }
+    }
+    for (const position of state.positions) {
+      const previous = previousPositions?.find((value: PendingPosition) => value.id === position.id);
+      const known = tracking.edits.some((value: CatalogEditStamp) => value.id === position.id && value.field === 'position');
+      if (!known || (previousPositions !== undefined && (!previous || previous.revision !== position.revision || previous.ticks !== position.ticks))) {
+        rememberCatalogEdit(tracking, position.id, 'position', position.ticks, position.revision, position.item);
+      }
+    }
+  }
   update(change: (next: ExperienceState) => void, allowed?: (next: ExperienceState) => boolean): ExperienceState {
     let unchanged: ExperienceState | undefined = undefined;
     let skipped: Error | undefined = undefined;
@@ -21,7 +41,14 @@ export class ExperienceStore {
         if (allowed && !allowed(state)) {
           unchanged = state; skipped = new Error('Experience change cancelled'); throw skipped;
         }
+        const tracking = validCatalogEditTracking(state.catalogTracking);
+        const previousEdits = tracking ? state.pending.map((edit: PendingEdit): PendingEdit =>
+          ({ id: edit.id, field: edit.field, value: edit.value, revision: edit.revision })) : undefined;
+        const previousPositions = tracking ? state.positions.map((position: PendingPosition): PendingPosition =>
+          ({ id: position.id, ticks: position.ticks, revision: position.revision, item: position.item })) : undefined;
+        this.captureCatalog(state);
         change(state);
+        this.captureCatalog(state, previousEdits, previousPositions);
       });
       try { this.changed?.(); } catch (e) { /* A scheduling failure cannot roll back an already durable edit. */ }
       return next;
@@ -30,6 +57,20 @@ export class ExperienceStore {
       if (skipped && e === skipped && unchanged) { return unchanged; }
       throw e as Error;
     }
+  }
+  beginCatalog(requestId: string): ExperienceState {
+    if (!validCatalogRequestId(requestId)) { throw new AppFailure('catalog_sync_state_invalid', 'storage'); }
+    return this.update((next: ExperienceState) => {
+      if (next.catalogTracking?.requestId === requestId) {
+        if (!validCatalogEditTracking(next.catalogTracking, requestId)) { throw new AppFailure('catalog_sync_state_invalid', 'storage'); }
+        return;
+      }
+      next.catalogTracking = new CatalogEditTracking(requestId);
+    });
+  }
+  endCatalog(requestId: string): void {
+    this.update((next: ExperienceState) => { next.catalogTracking = undefined; },
+      (next: ExperienceState): boolean => next.catalogTracking?.requestId === requestId);
   }
   acknowledgeActorWorks(personId: string, workIds: string[], allowed: () => boolean = () => true): boolean {
     if (!allowed() || !personId.trim() || !workIds.length || workIds.some((id: string) => !id.trim())) { return false; }

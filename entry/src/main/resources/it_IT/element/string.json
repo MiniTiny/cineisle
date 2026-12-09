@@ -2555,6 +2555,54 @@
     {
       "name": "download_status_refresh_failed",
       "value": "Impossibile aggiornare lo stato dei download. Viene mantenuto l’ultimo stato noto delle attività."
+    },
+    {
+      "name": "catalog_sync_queued",
+      "value": "Sincronizzazione della raccolta in coda. %d elementi elaborati."
+    },
+    {
+      "name": "catalog_sync_running",
+      "value": "Sincronizzazione: %d elementi elaborati. La raccolta verrà aggiornata al termine della scansione."
+    },
+    {
+      "name": "catalog_sync_waiting",
+      "value": "Connessione alla raccolta non riuscita. Tentativo %d dopo %s; %d elementi elaborati."
+    },
+    {
+      "name": "catalog_sync_paused",
+      "value": "Sincronizzazione della raccolta in pausa in modalità offline. %d elementi elaborati."
+    },
+    {
+      "name": "catalog_sync_exhausted",
+      "value": "I tentativi sono esauriti. Avvia una nuova sincronizzazione della raccolta."
+    },
+    {
+      "name": "catalog_sync_auth_required",
+      "value": "Il server ha rifiutato la sincronizzazione. Controlla l’accesso dell’account e le autorizzazioni."
+    },
+    {
+      "name": "catalog_sync_state_invalid",
+      "value": "Il registro di sincronizzazione è danneggiato. Reimpostalo per sincronizzare di nuovo."
+    },
+    {
+      "name": "catalog_sync_storage_failed",
+      "value": "Impossibile leggere o salvare i dati di sincronizzazione. Controlla la memoria del dispositivo e riprova."
+    },
+    {
+      "name": "catalog_sync_schedule_unavailable",
+      "value": "La sincronizzazione in background non è disponibile. Tieni aperta l’app per continuare."
+    },
+    {
+      "name": "catalog_sync_reset",
+      "value": "Reimposta sincronizzazione"
+    },
+    {
+      "name": "catalog_sync_reset_confirm",
+      "value": "Verrà reimpostato solo l’avanzamento della sincronizzazione. La raccolta esistente, i video scaricati e le modifiche da inviare verranno conservati."
+    },
+    {
+      "name": "catalog_sync_reset_done",
+      "value": "L’avanzamento è stato reimpostato. Puoi avviare una nuova sincronizzazione."
     }
   ]
 }

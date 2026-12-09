@@ -2555,6 +2555,54 @@
     {
       "name": "download_status_refresh_failed",
       "value": "A letöltések állapotát nem sikerült frissíteni. A feladatok legutóbbi ismert állapota megmarad."
+    },
+    {
+      "name": "catalog_sync_queued",
+      "value": "A könyvtár szinkronizálása várakozik. Feldolgozott elemek: %d."
+    },
+    {
+      "name": "catalog_sync_running",
+      "value": "Könyvtár-szinkronizálás: %d feldolgozott elem. A könyvtár a vizsgálat végén frissül."
+    },
+    {
+      "name": "catalog_sync_waiting",
+      "value": "Nem sikerült kapcsolódni a könyvtárhoz. %d. próbálkozás %s után; %d feldolgozott elem."
+    },
+    {
+      "name": "catalog_sync_paused",
+      "value": "A könyvtár szinkronizálása offline módban szünetel. Feldolgozott elemek: %d."
+    },
+    {
+      "name": "catalog_sync_exhausted",
+      "value": "Elfogytak a szinkronizálási próbálkozások. Indítson új könyvtár-szinkronizálást."
+    },
+    {
+      "name": "catalog_sync_auth_required",
+      "value": "A kiszolgáló elutasította a szinkronizálást. Ellenőrizze a fiók bejelentkezését és hozzáférési jogait."
+    },
+    {
+      "name": "catalog_sync_state_invalid",
+      "value": "A szinkronizálási bejegyzés sérült. Állítsa alaphelyzetbe az újabb szinkronizáláshoz."
+    },
+    {
+      "name": "catalog_sync_storage_failed",
+      "value": "A szinkronizálási adatok nem olvashatók vagy menthetők. Ellenőrizze az eszköz tárhelyét, majd próbálja újra."
+    },
+    {
+      "name": "catalog_sync_schedule_unavailable",
+      "value": "A háttérben történő szinkronizálás nem érhető el. A folytatáshoz tartsa nyitva az alkalmazást."
+    },
+    {
+      "name": "catalog_sync_reset",
+      "value": "Szinkronizálás alaphelyzetbe állítása"
+    },
+    {
+      "name": "catalog_sync_reset_confirm",
+      "value": "Csak a szinkronizálás előrehaladása áll alaphelyzetbe. A meglévő könyvtár, a letöltött videók és a feltöltésre váró módosítások megmaradnak."
+    },
+    {
+      "name": "catalog_sync_reset_done",
+      "value": "A szinkronizálás alaphelyzetbe állt. Új szinkronizálást indíthat."
     }
   ]
 }

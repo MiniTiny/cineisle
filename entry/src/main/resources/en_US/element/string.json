@@ -2555,6 +2555,54 @@
     {
       "name": "download_status_refresh_failed",
       "value": "Could not refresh download status. The last known task status is retained."
+    },
+    {
+      "name": "catalog_sync_queued",
+      "value": "Library sync is queued. %d items processed."
+    },
+    {
+      "name": "catalog_sync_running",
+      "value": "Library sync: %d items processed. The library updates when the scan finishes."
+    },
+    {
+      "name": "catalog_sync_waiting",
+      "value": "Library connection failed. Retry %d after %s; %d items processed."
+    },
+    {
+      "name": "catalog_sync_paused",
+      "value": "Library sync is paused in offline mode. %d items processed."
+    },
+    {
+      "name": "catalog_sync_exhausted",
+      "value": "Library sync retries are exhausted. Start a new sync to try again."
+    },
+    {
+      "name": "catalog_sync_auth_required",
+      "value": "The server refused library sync. Check the account login and access permissions."
+    },
+    {
+      "name": "catalog_sync_state_invalid",
+      "value": "The library sync record is damaged. Reset it to sync again."
+    },
+    {
+      "name": "catalog_sync_storage_failed",
+      "value": "Cannot read or write library sync data. Check device storage and try again."
+    },
+    {
+      "name": "catalog_sync_schedule_unavailable",
+      "value": "Background library sync is unavailable. Keep the app open to continue."
+    },
+    {
+      "name": "catalog_sync_reset",
+      "value": "Reset library sync"
+    },
+    {
+      "name": "catalog_sync_reset_confirm",
+      "value": "Only library sync progress will be reset. Your existing library, downloaded videos and changes awaiting upload will be kept."
+    },
+    {
+      "name": "catalog_sync_reset_done",
+      "value": "Library sync progress was reset. You can start a new sync."
     }
   ]
 }

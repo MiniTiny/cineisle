@@ -10,6 +10,7 @@ import { AppService } from '../service/AppService';
 import { DownloadedMedia } from '../service/DownloadedMedia';
 import { AppLock } from '../service/AppLock';
 import { PendingSync } from '../service/PendingSync';
+import { CatalogWork } from '../service/CatalogWork';
 import { SystemPlayback } from '../service/SystemPlayback';
 import { PlaybackWindow } from '../service/PlaybackWindow';
 export default class EntryAbility extends UIAbility {
@@ -41,8 +42,8 @@ export default class EntryAbility extends UIAbility {
       const main = await stage.getMainWindow(); this.main = main;
       AppLock.changed = () => {
         PlaybackWindow.current?.setLocked(AppLock.locked);
-        if (AppLock.locked) { SystemPlayback.current?.pause(); SystemPlayback.current?.stopPiP(); }
-        if (!AppLock.locked) { PendingSync.wake(); }
+        if (AppLock.locked) { SystemPlayback.current?.pause(); SystemPlayback.current?.stopPiP(); CatalogWork.stop(); }
+        if (!AppLock.locked) { PendingSync.wake(); CatalogWork.wake(); }
         this.main?.setWindowPrivacyMode(AppLock.enabled && AppLock.locked).catch(() => {});
       };
       this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_DARK);
@@ -52,7 +53,7 @@ export default class EntryAbility extends UIAbility {
       await AppearancePreferences.attach(this.context, main);
     } catch (e) { console.warn('CineIsle window theme unavailable'); }
   }
-  onBackground(): void { AppearancePreferences.background(); AppLock.background(); PendingSync.background(); PlaybackWindow.current?.background(); if (AppLock.enabled) { this.main?.setWindowPrivacyMode(true).catch(() => {}); } SystemPlayback.current?.background(); }
-  onForeground(): void { AppService.refreshDownloadedMedia(); AppearancePreferences.foreground(); LanguagePreferences.systemChanged(); AppLock.foreground(); PendingSync.foreground(); PlaybackWindow.current?.foreground(); this.main?.setWindowPrivacyMode(AppLock.enabled && AppLock.locked).catch(() => {}); SystemPlayback.current?.foreground(); }
-  onDestroy(): void { DownloadedMedia.unbind(this.downloadsChanged); AppearancePreferences.detach(this.main); PendingSync.background(); AppLock.changed = undefined; PlaybackWindow.current?.dispose(); SystemPlayback.current?.dispose(); }
+  onBackground(): void { AppearancePreferences.background(); AppLock.background(); PendingSync.background(); CatalogWork.background(); PlaybackWindow.current?.background(); if (AppLock.enabled) { this.main?.setWindowPrivacyMode(true).catch(() => {}); } SystemPlayback.current?.background(); }
+  onForeground(): void { AppService.refreshDownloadedMedia(); AppearancePreferences.foreground(); LanguagePreferences.systemChanged(); AppLock.foreground(); PendingSync.foreground(); CatalogWork.foreground(); PlaybackWindow.current?.foreground(); this.main?.setWindowPrivacyMode(AppLock.enabled && AppLock.locked).catch(() => {}); SystemPlayback.current?.foreground(); }
+  onDestroy(): void { DownloadedMedia.unbind(this.downloadsChanged); AppearancePreferences.detach(this.main); PendingSync.background(); CatalogWork.background(); AppLock.changed = undefined; PlaybackWindow.current?.dispose(); SystemPlayback.current?.dispose(); }
 }

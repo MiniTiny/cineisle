@@ -19,7 +19,14 @@ export class AppLock {
   private static blockedUntil: number = 0;
   private static failures: number = 0;
   static changed: (() => void) | undefined = undefined;
-  private static publish(value: boolean): void { AppLock.locked = value; AppStorage.setOrCreate(AppLock.lockedStateKey, value); AppLock.changed?.(); }
+  private static publish(value: boolean): void {
+    AppLock.locked = value;
+    // ArkUI storage is optional for a cold scheduler. Its SDK intrinsic cannot
+    // be detected with JavaScript typeof, even when direct access is available.
+    try { AppStorage.setOrCreate(AppLock.lockedStateKey, value); }
+    catch (_) { /* The private gate remains authoritative without UI storage. */ }
+    AppLock.changed?.();
+  }
   private static alias(): Uint8Array { return new util.TextEncoder().encodeInto(LockSecretV1.assetAlias); }
   static async initialize(): Promise<void> {
     AppLock.initialized = false; AppLock.publish(true); const query: asset.AssetMap = new Map(); query.set(asset.Tag.ALIAS, AppLock.alias()); query.set(asset.Tag.RETURN_TYPE, asset.ReturnType.ALL);
@@ -38,6 +45,18 @@ export class AppLock {
     if (AppLock.initialized) { return Promise.resolve(); }
     if (!AppLock.initialization) { AppLock.initialization = AppLock.initialize().finally(() => { AppLock.initialization = undefined; }); }
     return AppLock.initialization;
+  }
+  // A scheduler process cannot observe the UI process's cached unlock state.
+  // Its authority is the current shared Asset: any saved PIN (including a
+  // malformed record), or an unreadable policy, keeps background work closed.
+  static async permitBackground(): Promise<boolean> {
+    const query: asset.AssetMap = new Map();
+    query.set(asset.Tag.ALIAS, AppLock.alias());
+    query.set(asset.Tag.RETURN_TYPE, asset.ReturnType.ALL);
+    try {
+      const values = await asset.query(query);
+      return Array.isArray(values) && values.length === 0;
+    } catch (e) { return !!e && typeof e === 'object' && (e as BusinessError).code === asset.ErrorCode.NOT_FOUND; }
   }
   private static async derive(pin: string, salt: number[], iterations: number): Promise<number[]> {
     const spec: crypto.PBKDF2Spec = { algName: LockSecretV1.kdfSpecName, password: pin, salt: new Uint8Array(salt), iterations: iterations, keySize: LockSecretV1.keyBytes };

@@ -155,8 +155,11 @@ test('explicit offline mode makes no HTTP calls and only plays completed downloa
   const result = await loadDetail(client, 'a'); assert.equal(result.offline, true); assert.equal(await AppService.edit(film('a'), true, true), true); await assert.rejects(AppService.playback(film('a')), /next_not_downloaded/); await assert.rejects(AppService.sync(() => {}), /offline_mode_enabled/);
 });
 test('cancelled sync never replaces catalog or touches download files', async () => {
-  const client = h.activate(), d = h.deferred(); client.libraries = async () => [h.library('a')]; client.items = () => d.promise; AppService.snapshot = h.snapshot([film('old')]);
-  const op = AppService.sync(() => {}); await settle(); AppService.cancelSync(); d.resolve({ Items: [film('new')], TotalRecordCount: 1 }); await assert.rejects(op, /sync_cancelled/); assert.equal(AppService.snapshot.items[0].Id, 'old'); assert.equal(AppService.syncing, false);
+  const client=h.activate(),d=h.deferred(),seen=h.deferred();await h.load('service/SessionStore.ets').SessionStore.save(client.session);AppService.snapshot=h.snapshot([film('old')]);
+  const http=h.platform.get('@ohos.net.http'),create=http.createHttp,media=AppService.local.directory+'/owned-video.bin';fs.writeFileSync(media,Buffer.from([1,17,128,255]));
+  http.createHttp=()=>({destroy(){},async request(address){const url=new URL(address);if(url.pathname.endsWith('/System/Info/Public'))return h.response({Id:'server',Version:'10.10.0'});if(url.pathname.endsWith('/Users/Me'))return h.response({Id:'a'});if(url.pathname.endsWith('Views'))return h.response({Items:[h.library('a')]});seen.resolve();return d.promise;}});
+  try{const op=AppService.sync(()=>{});await seen.promise;AppService.cancelSync();d.resolve(h.response({Items:[film('new')],TotalRecordCount:1}));await assert.rejects(op,/sync_cancelled/);assert.equal(AppService.snapshot.items[0].Id,'old');assert.equal(AppService.syncing,false);assert.deepEqual(fs.readFileSync(media),Buffer.from([1,17,128,255]));}
+  finally{http.createHttp=create;}
 });
 
 const assetValues = new Map(); const asset = h.platform.get('@ohos.security.asset'); Object.assign(asset, { Tag: { ALIAS: 'alias', SECRET: 'secret', RETURN_TYPE: 'return', ACCESSIBILITY: 'access', CONFLICT_RESOLUTION: 'conflict' }, ReturnType: { ALL: 1 }, Accessibility: { DEVICE_UNLOCKED: 1 }, ConflictResolution: { OVERWRITE: 1 },
