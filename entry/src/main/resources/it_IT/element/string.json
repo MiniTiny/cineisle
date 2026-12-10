@@ -2603,6 +2603,10 @@
     {
       "name": "catalog_sync_reset_done",
       "value": "L’avanzamento è stato reimpostato. Puoi avviare una nuova sincronizzazione."
+    },
+    {
+      "name": "search_clear_history",
+      "value": "Cancella cronologia ricerche"
     }
   ]
 }

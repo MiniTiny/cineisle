@@ -2603,6 +2603,10 @@
     {
       "name": "catalog_sync_reset_done",
       "value": "De synchronisatievoortgang is opnieuw ingesteld. Je kunt een nieuwe synchronisatie starten."
+    },
+    {
+      "name": "search_clear_history",
+      "value": "Zoekgeschiedenis wissen"
     }
   ]
 }

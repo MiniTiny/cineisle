@@ -1,4 +1,4 @@
-import { AppRoutes } from '../utils/Navigation';
+import { AppRoutes, SearchRoute } from '../utils/Navigation';
 import { favoriteCategories, favoriteOrders, FavoriteChoice, defaultFavoriteCategory, defaultFavoriteOrder } from '../utils/FavoriteOptions';
 import { UiPalette } from '../utils/UiPalette';
 import { showBrandDialog } from '../components/CompactDialog';
@@ -48,6 +48,8 @@ struct Favorites {
   private client: JellyfinClient | undefined = undefined;
   private revision: number = 0;
   private visible: boolean = false;
+  private searchOpening: boolean = false;
+  @State searchRevision: number = 0;
   private appliedFilter: string = '';
   private scroller: Scroller = new Scroller();
   private mediaSource: MediaGridDataSource = new MediaGridDataSource();
@@ -58,12 +60,24 @@ struct Favorites {
     this.category = prefs.favoriteCategory; this.genre = prefs.favoriteGenre; this.query = prefs.favoriteQuery;
     this.unwatched = prefs.favoriteUnwatched; this.order = prefs.favoriteOrder; this.refresh();
   }
-  onPageShow(): void { this.visible = true; if (this.client && this.client !== AppService.client) { this.all = []; this.visibleItems = []; router.back(); return; } if (!this.busy) { this.refresh(); } }
-  onPageHide(): void { this.visible = false; ++this.revision; this.busy = false; }
+  onPageShow(): void { this.searchOpening = false; this.visible = true; if (this.client && this.client !== AppService.client) { this.all = []; this.visibleItems = []; router.back(); return; } if (!this.busy) { this.refresh(); } }
+  onPageHide(): void { ++this.searchRevision; this.visible = false; ++this.revision; this.busy = false; }
   private current(revision: number): boolean { return revision === this.revision && this.client === AppService.client; }
   private canAct(): boolean { return this.visible && !this.authorizationFailed && !this.locked && this.client !== undefined && this.client === AppService.client && AppLock.permit(); }
   private canRecover(revision: number, client: JellyfinClient): boolean {
     return this.visible && !this.locked && AppLock.permit() && this.current(revision) && this.client === client;
+  }
+  private searchAction(): () => Promise<void> {
+    const revision = this.searchRevision; const client = this.client;
+    const allowed = (): boolean => client !== undefined && revision === this.searchRevision && client === this.client && this.canRecover(this.revision, client);
+    return async () => {
+      if (this.searchOpening || !allowed()) { return; }
+      this.searchOpening = true;
+      const params: SearchRoute = { searchOnly: true };
+      try { await router.pushUrl({ url: AppRoutes.index, params: params }); }
+      catch (e) { if (allowed()) { this.message = errorText(e as Error); } }
+      finally { if (revision === this.searchRevision && client === this.client) { this.searchOpening = false; } }
+    };
   }
   private authorizationRetry(): () => void {
     const revision = this.revision; const client = this.client;
@@ -272,13 +286,19 @@ struct Favorites {
       if (this.locked) { PinGate() }
       else if (this.authorizationFailed) {
         Column({ space: 10 }) {
-          BrandHeader({ label: $r('app.string.favorites'), refreshable: true, available: !this.busy, onBack: () => router.back(), onRefresh: this.authorizationRetry() })
+          // Renew constructor-bound callbacks after this page is hidden or its account changes.
+          ForEach([this.searchRevision], (_revision: number) => {
+            BrandHeader({ label: $r('app.string.favorites'), searchable: true, onSearch: this.searchAction(), refreshable: true, available: !this.busy, onBack: () => router.back(), onRefresh: this.authorizationRetry() })
+          }, (revision: number) => String(revision))
           this.authorizationPanel()
         }.padding(16).width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
       }
       else {
     Column({ space: 10 }) {
-      BrandHeader({ label: $r('app.string.favorites'), refreshable: true, available: !this.busy, onBack: () => router.back(), onRefresh: () => { if (this.canAct()) { this.refresh(); } } })
+      // Renew constructor-bound callbacks after this page is hidden or its account changes.
+      ForEach([this.searchRevision], (_revision: number) => {
+        BrandHeader({ label: $r('app.string.favorites'), searchable: true, onSearch: this.searchAction(), refreshable: true, available: !this.busy, onBack: () => router.back(), onRefresh: () => { if (this.canAct()) { this.refresh(); } } })
+      }, (revision: number) => String(revision))
       if (UiLayout.separateFilters(this.viewportHeight, this.landscape)) {
         Scroll() { this.filtersPanel() }.width('100%').height(UiLayout.filters(this.viewportHeight, this.fontScale)).align(Alignment.TopStart)
       }

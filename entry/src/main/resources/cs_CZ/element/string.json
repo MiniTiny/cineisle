@@ -2603,6 +2603,10 @@
     {
       "name": "catalog_sync_reset_done",
       "value": "Průběh synchronizace byl obnoven. Můžete spustit novou synchronizaci."
+    },
+    {
+      "name": "search_clear_history",
+      "value": "Vymazat historii vyhledávání"
     }
   ]
 }

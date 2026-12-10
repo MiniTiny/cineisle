@@ -2603,6 +2603,10 @@
     {
       "name": "catalog_sync_reset_done",
       "value": "媒体库同步进度已重置，可以重新开始同步。"
+    },
+    {
+      "name": "search_clear_history",
+      "value": "清空搜索历史"
     }
   ]
 }

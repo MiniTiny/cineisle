@@ -2603,6 +2603,10 @@
     {
       "name": "catalog_sync_reset_done",
       "value": "媒體庫同步進度已重設，可以重新開始同步。"
+    },
+    {
+      "name": "search_clear_history",
+      "value": "清除搜尋記錄"
     }
   ]
 }

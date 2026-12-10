@@ -13,6 +13,9 @@ export class AppRoutes {
   static readonly about: string = 'pages/About';
 }
 
+// A separate search entry returns to its source page without changing the main tab.
+export interface SearchRoute { searchOnly: boolean }
+
 export enum MainTab { Discover = 0, Home = 1, Library = 2, Actors = 3, More = 4 }
 // Library is transient; reopening it restores More, matching the existing stored format.
 export const persistedTabs: number[] = [MainTab.Discover, MainTab.Home, MainTab.Actors, MainTab.More];

@@ -2603,6 +2603,10 @@
     {
       "name": "catalog_sync_reset_done",
       "value": "Library sync progress was reset. You can start a new sync."
+    },
+    {
+      "name": "search_clear_history",
+      "value": "Clear search history"
     }
   ]
 }

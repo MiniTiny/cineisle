@@ -1,5 +1,5 @@
 import { PosterImagePolicy } from '../utils/PosterOptions';
-import { AppRoutes, MainTab, storedTab, tabSelected } from '../utils/Navigation';
+import { AppRoutes, MainTab, SearchRoute, storedTab, tabSelected } from '../utils/Navigation';
 import { BrowseChoice, librarySortChoices, searchTypeChoices } from '../utils/Browse';
 import { actorOrders, ActorOrderChoice, defaultActorOrder } from '../utils/ActorOrder';
 import { actorTagTitle, actorTagEvidence } from '../utils/ActorTagEvidence';
@@ -80,6 +80,9 @@ struct Index {
   @State resume: MediaItem[] = [];
   @State homeSections: HomeSection[] = [];
   @State searchExpanded: boolean = false;
+  @State searchOnly: boolean = false;
+  @State searchHistoryError: string = '';
+  @State searchRevision: number = 0;
   @State searchFocused: boolean = false;
   @State libraries: MediaItem[] = [];
   @State actors: ActorSummary[] = [];
@@ -172,19 +175,21 @@ struct Index {
   }
 
   async aboutToAppear(): Promise<void> {
+    const params = router.getParams();
+    this.searchOnly = (params as SearchRoute | undefined)?.searchOnly === true;
     try {
       await AppService.initialize(getContext(this) as common.UIAbilityContext);
       this.resetAccountState();
       this.ready = true;
       if (this.signedIn) {
-        const route = router.getParams() as PersonRoute;
+        const route = params as PersonRoute;
         if (route?.personId) { router.replaceUrl({ url: AppRoutes.actor, params: route }); return; }
         await this.load();
       }
     } catch (e) { this.message = errorText(e as Error); this.ready = true; }
   }
 
-  onPageHide(): void { this.discoveryVisible = false; ++this.actorTagRevision; ++this.actorRemovalRevision; this.actorRemoving = false; ++this.loginRevision; if (this.mode === 'search') { ++this.generation; this.busy = false; } this.homeLoader?.cancel(); AppService.unsubscribeDownloads(this.downloadChanged); AppService.unsubscribeAccount(this.accountChanged); }
+  onPageHide(): void { ++this.searchRevision; this.discoveryVisible = false; ++this.actorTagRevision; ++this.actorRemovalRevision; this.actorRemoving = false; ++this.loginRevision; if (this.mode === 'search') { ++this.generation; this.busy = false; } this.homeLoader?.cancel(); AppService.unsubscribeDownloads(this.downloadChanged); AppService.unsubscribeAccount(this.accountChanged); }
 
   onPageShow(): void {
     this.discoveryVisible = true;
@@ -242,6 +247,7 @@ struct Index {
   }
 
   private resetAccountState(): void {
+    ++this.searchRevision;
     ++this.homeDownloadRevision;
     ++this.actorTagRevision;
     ++this.actorRemovalRevision; this.actorRemoving = false; this.actorIndexPresent = false;
@@ -252,7 +258,7 @@ struct Index {
     const state = AppService.experience?.snapshot();
     this.librarySort = state?.librarySort ?? 'SortName'; this.libraryDescending = state?.libraryDescending ?? false;
     this.tab = state?.tab ?? MainTab.Home; this.offline = state?.offline ?? false; if (this.offline && this.tab === MainTab.Discover) { this.tab = MainTab.Home; } this.actorOrder = state?.actorOrder ?? defaultActorOrder; this.followedOnly = state?.followedOnly ?? false; this.showTags = state?.showTags ?? true; this.recentSearches = state?.searches ?? [];
-    this.mode = ''; this.search = ''; this.searchQuery = ''; this.searchType = ''; this.searchExpanded = false; this.searchFocused = false; this.parentId = ''; this.personId = ''; this.sectionTitle = '';
+    this.mode = ''; this.search = ''; this.searchQuery = ''; this.searchType = ''; this.searchHistoryError = ''; this.searchExpanded = this.searchOnly; this.searchFocused = false; this.parentId = ''; this.personId = ''; this.sectionTitle = '';
     this.collectionType = '';
     this.items = []; this.resume = []; this.homeSections = []; this.libraries = []; this.actors = []; this.downloads = []; this.homeDownloadCount = 0; this.total = 0;
     this.message = ''; this.syncMessage = ''; this.syncing = false; this.busy = false; this.usingCache = false;
@@ -334,6 +340,8 @@ struct Index {
 
   private async load(more: boolean = false): Promise<void> {
     if (this.sessionClient !== AppService.client) { this.resetAccountState(); }
+    // A fresh standalone entry shows the existing form/history without a blank server query or home load.
+    if (this.searchOnly && !this.searchQuery) { return; }
     this.homeLoader?.cancel();
     const version = ++this.generation;
     const client = AppService.client;
@@ -417,6 +425,7 @@ struct Index {
       return true;
     }
     if (!this.locked && this.signedIn && (this.searchExpanded || this.mode === 'search')) {
+      if (this.searchOnly) { return false; }
       this.switchTab(this.tab);
       return true;
     }
@@ -589,7 +598,12 @@ struct Index {
             .enterKeyType(EnterKeyType.Search).onFocus(() => { this.searchFocused = true; }).onBlur(() => { this.searchFocused = false; })
             .onChange((value: string) => { this.search = value; }).onSubmit(() => this.performSearch())
           BrandButton({ label: $r('app.string.search_action'), icon: $r('app.media.nav_search_active'), primary: true, available: !this.busy && !!this.search.trim(), onSelect: () => this.performSearch() })
-          BrandButton({ label: $r('app.string.close_search'), icon: $r('app.media.menu_cancel'), onSelect: () => this.switchTab(this.tab) })
+          BrandButton({ label: $r('app.string.close_search'), icon: $r('app.media.menu_cancel'), onSelect: () => this.closeSearch() })
+          // Plain component callbacks bind at construction; renew only when page/account ownership changes.
+          ForEach([this.searchRevision], (_revision: number) => {
+            BrandButton({ label: $r('app.string.search_clear_history'), icon: $r('app.media.menu_cancel'), available: !this.busy && this.recentSearches.length > 0, onSelect: this.clearSearchHistoryAction() })
+          }, (revision: number) => String(revision))
+          if (this.searchHistoryError) { Text(this.searchHistoryError).fontSize(12).fontColor(this.palette.danger).width('100%') }
           BrandChoice({ label: $r('app.string.search_type'), icon: $r('app.media.nav_library_active'), available: !this.busy,
             choices: searchTypeChoices.map((choice: BrowseChoice): SelectOption => ({ value: text(choice.caption) })),
             selected: Math.max(0, searchTypes.indexOf(this.searchType)), onSelect: (index: number) => this.changeSearchType(index) })
@@ -807,11 +821,43 @@ struct Index {
     try { router.pushUrl({ url: AppRoutes.player, params: await AppService.detailPlayback(item, '', this.usingCache) }); }
     catch (e) { this.message = errorText(e as Error); }
   }
-  private performSearch(): void {
-    if (this.busy || !this.search.trim()) { return; }
+  private searchAllowed(): boolean {
+    return this.discoveryVisible && this.signedIn && !this.locked && AppLock.permit() &&
+      this.sessionClient !== undefined && this.sessionClient === AppService.client;
+  }
+  private toggleSearch(): void {
+    if (this.searchAllowed()) { this.searchExpanded = !this.searchExpanded; }
+  }
+  private closeSearch(): void {
+    if (!this.searchAllowed()) { return; }
     this.getUIContext().getFocusController().clearFocus(); this.searchFocused = false;
-    try { AppService.experience?.search(this.search); this.recentSearches = AppService.experience?.snapshot().searches ?? []; }
-    catch (e) { this.message = errorText(e as Error); }
+    if (this.searchOnly) { router.back(); }
+    else { this.switchTab(this.tab); }
+  }
+  private clearSearchHistoryAction(): () => void {
+    const client = this.sessionClient; const store = AppService.experience; const revision = this.searchRevision;
+    return () => {
+      if (client === this.sessionClient && store === AppService.experience && revision === this.searchRevision) { this.clearSearchHistory(); }
+    };
+  }
+  private clearSearchHistory(): void {
+    if (this.busy || !this.searchAllowed()) { return; }
+    const store = AppService.experience; const generation = this.generation;
+    if (!store) { return; }
+    const allowed = (): boolean => generation === this.generation && this.searchAllowed() && store === AppService.experience;
+    try {
+      store.clearSearches(allowed);
+      if (allowed()) { this.recentSearches = store.snapshot().searches; this.searchHistoryError = ''; }
+    } catch (e) { if (allowed()) { this.searchHistoryError = errorText(e as Error); } }
+  }
+  private performSearch(): void {
+    if (this.busy || !this.search.trim() || !this.searchAllowed()) { return; }
+    const store = AppService.experience; const generation = this.generation;
+    const allowed = (): boolean => generation === this.generation && this.searchAllowed() && store === AppService.experience;
+    this.getUIContext().getFocusController().clearFocus(); this.searchFocused = false;
+    try { store?.search(this.search, allowed); if (allowed()) { this.recentSearches = store?.snapshot().searches ?? []; } }
+    catch (e) { if (allowed()) { this.message = errorText(e as Error); } }
+    if (!allowed()) { return; }
     this.searchQuery = this.search.trim();
     this.mode = 'search'; this.sectionTitle = ''; this.parentId = ''; this.personId = ''; this.searchExpanded = true; this.load();
   }
@@ -1076,28 +1122,33 @@ struct Index {
     Column() {
       if (!this.signedIn) { this.loginPanel() }
       else {
-        if (!this.mode) {
+        if (this.searchOnly) {
+          Column() {
+            BrandHeader({ label: $r('app.string.search_group'), onBack: () => this.closeSearch() })
+          }.width('100%').padding({ left: 16, right: 16, top: 8, bottom: 8 })
+        }
+        if (!this.searchOnly && !this.mode) {
           if (this.tab === MainTab.Library) {
             Column() {
-              BrandHeader({ label: $r('app.string.tab_library'), searchable: true, onSearch: () => { this.searchExpanded = !this.searchExpanded; }, refreshable: true, available: !this.busy, onRefresh: () => this.load(), onBack: () => this.switchTab(MainTab.More) })
+              BrandHeader({ label: $r('app.string.tab_library'), searchable: true, onSearch: () => { this.toggleSearch(); }, refreshable: true, available: !this.busy, onRefresh: () => this.load(), onBack: () => this.switchTab(MainTab.More) })
             }.width('100%').padding({ left: 16, right: 16, top: 8, bottom: 8 })
           } else {
         Row({ space: 8 }) {
           Text(this.tabTitle()).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).fontSize(22).fontWeight(FontWeight.Medium).fontColor(this.palette.foreground).layoutWeight(1)
-          if (this.tab !== 4 && this.mode !== 'downloads') {
+          if (this.mode !== 'downloads') {
             Button({ type: ButtonType.Normal }) {
               Image(this.searchExpanded ? $r('app.media.nav_search_active') : $r('app.media.nav_search_muted')).colorFilter(this.palette.filter(this.palette.dynamic ? (this.searchExpanded ? this.palette.accent : this.palette.muted) : undefined)).width(24).height(24).accessibilityLevel('no')
             }.width(44).height(44).padding(0).borderRadius(14).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).accessibilityText($r('app.string.search_hint'))
-              .onClick(() => { this.searchExpanded = !this.searchExpanded; })
+              .onClick(() => { this.toggleSearch(); })
           }
           Button({ type: ButtonType.Normal }) { Image($r('app.media.menu_sync')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(24).height(24).accessibilityLevel('no') }
             .width(44).height(44).padding(0).borderRadius(14).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).enabled(!this.busy).accessibilityText($r('app.string.refresh')).onClick(() => this.load())
         }.height(UiLayout.primaryHeaderHeight(this.viewportHeight, this.fontScale, this.landscape)).width('100%').padding({ left: 20, right: 12 })
           }
         }
-        if (this.mode) {
+        if (this.mode && !this.searchOnly) {
           Column() {
-            BrandHeader({ label: this.sectionTitle || (this.mode === 'favorites' ? $r('app.string.favorites') : this.mode === 'downloads' ? $r('app.string.downloads') : $r('app.string.search_results')), searchable: this.mode !== 'downloads' && this.mode !== 'search', onSearch: () => { this.searchExpanded = !this.searchExpanded; }, refreshable: true, available: !this.busy, onRefresh: () => this.load(), onBack: () => this.switchTab(this.tab) })
+            BrandHeader({ label: this.sectionTitle || (this.mode === 'favorites' ? $r('app.string.favorites') : this.mode === 'downloads' ? $r('app.string.downloads') : $r('app.string.search_results')), searchable: this.mode !== 'downloads' && this.mode !== 'search', onSearch: () => { this.toggleSearch(); }, refreshable: true, available: !this.busy, onRefresh: () => this.load(), onBack: () => this.switchTab(this.tab) })
           }.width('100%').padding({ left: 16, right: 16, bottom: 8 })
         }
         if (this.browseError && (!this.searchExpanded || this.mode === 'search')) { this.browseFailurePanel() }
@@ -1117,12 +1168,14 @@ struct Index {
           }.width('100%').layoutWeight(1).padding({ left: 16, right: 16, top: 8, bottom: 8 })
         }
         }
-        Row() {
-          this.navItem(MainTab.Home, $r('app.string.tab_home'), $r('app.media.nav_home_active'), $r('app.media.nav_home_muted'))
-          if (!this.offline) { this.navItem(MainTab.Discover, $r('app.string.tab_recommend'), $r('app.media.nav_star_active'), $r('app.media.nav_star_muted')) }
-          this.navItem(MainTab.Actors, $r('app.string.tab_actors'), $r('app.media.nav_user_active'), $r('app.media.nav_user_muted'))
-          this.navItem(MainTab.More, $r('app.string.tab_more'), $r('app.media.nav_more_active'), $r('app.media.nav_more_muted'))
-        }.width('100%').height(UiLayout.navHeight(this.fontScale)).padding({ left: 4, right: 4 }).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
+        if (!this.searchOnly) {
+          Row() {
+            this.navItem(MainTab.Home, $r('app.string.tab_home'), $r('app.media.nav_home_active'), $r('app.media.nav_home_muted'))
+            if (!this.offline) { this.navItem(MainTab.Discover, $r('app.string.tab_recommend'), $r('app.media.nav_star_active'), $r('app.media.nav_star_muted')) }
+            this.navItem(MainTab.Actors, $r('app.string.tab_actors'), $r('app.media.nav_user_active'), $r('app.media.nav_user_muted'))
+            this.navItem(MainTab.More, $r('app.string.tab_more'), $r('app.media.nav_more_active'), $r('app.media.nav_more_muted'))
+          }.width('100%').height(UiLayout.navHeight(this.fontScale)).padding({ left: 4, right: 4 }).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
+        }
       }
     }.width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
       }

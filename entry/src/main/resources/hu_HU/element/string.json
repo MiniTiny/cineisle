@@ -2603,6 +2603,10 @@
     {
       "name": "catalog_sync_reset_done",
       "value": "A szinkronizálás alaphelyzetbe állt. Új szinkronizálást indíthat."
+    },
+    {
+      "name": "search_clear_history",
+      "value": "Keresési előzmények törlése"
     }
   ]
 }

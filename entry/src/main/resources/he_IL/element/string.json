@@ -2603,6 +2603,10 @@
     {
       "name": "catalog_sync_reset_done",
       "value": "התקדמות הסנכרון אופסה. ניתן להתחיל סנכרון חדש."
+    },
+    {
+      "name": "search_clear_history",
+      "value": "ניקוי היסטוריית החיפוש"
     }
   ]
 }
