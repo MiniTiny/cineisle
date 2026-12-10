@@ -250,6 +250,46 @@ function subtitleMarkupName(value: string): string {
   return parts.join('');
 }
 
+// The fixed legacy scanner consumes a failed CDATA-prefix character before
+// returning to declaration state. Scan only this bounded markup region; ordinary
+// tags, raw script/style content and entity expansion keep their own readers.
+class MarkupDeclaration {
+  constructor(public end: number, public contentStart: number = -1, public contentEnd: number = -1) {}
+}
+function scanMarkupDeclaration(value: string, start: number): MarkupDeclaration {
+  let cursor = start;
+  while (cursor < value.length) {
+    const character = value[cursor++];
+    if (character === '>') { return new MarkupDeclaration(cursor - 1); }
+    if (character === '-') {
+      // The first character after this dash is consumed by the comment-start state.
+      const end = value.indexOf('-->', cursor + 1);
+      return new MarkupDeclaration(end < 0 ? value.length : end + 2);
+    }
+    if (character !== '[') {
+      const end = value.indexOf('>', cursor);
+      return new MarkupDeclaration(end < 0 ? value.length : end);
+    }
+    const marker = 'CDATA[';
+    let matched = 0;
+    while (matched < marker.length && cursor < value.length) {
+      if (value[cursor++] !== marker[matched]) { break; }
+      matched++;
+    }
+    if (matched < marker.length) { continue; }
+    const contentStart = cursor;
+    let brackets = 0;
+    for (; cursor < value.length; cursor++) {
+      if (value[cursor] === '>' && brackets === 2) {
+        return new MarkupDeclaration(cursor, contentStart, cursor - 2);
+      }
+      // A third bracket returns to content state in the fixed legacy scanner.
+      brackets = value[cursor] === ']' && brackets < 2 ? brackets + 1 : 0;
+    }
+  }
+  return new MarkupDeclaration(value.length);
+}
+
 export function inlineSubtitle(value: string): SubtitleContent {
   // The HTML scanner consumes one document-leading BOM and normalizes line ends.
   value = subtitlePhysicalText(value.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'));
@@ -601,25 +641,16 @@ export function inlineSubtitle(value: string): SubtitleContent {
       // Whitespace after '<' is visible character data, not the start of an element.
       if (next === value.length || /[ \t\n]/.test(value[next])) { i = next - 1; continue; }
       const markup = next - 1;
-      if (value.startsWith('<!-', markup)) {
+      if (value[markup + 1] === '!') {
         appendText(value.slice(plainStart, i));
-        const end = value.indexOf('-->', markup + 4);
-        i = end < 0 ? value.length : end + 2;
-        plainStart = Math.min(i + 1, value.length); continue;
-      }
-      if (value.startsWith('<![CDATA[', markup)) {
-        appendText(value.slice(plainStart, i));
-        let brackets = 0; let end = -1;
-        for (let j = markup + 9; j < value.length; j++) {
-          if (value[j] === '>' && brackets === 2) { end = j; break; }
-          // A third ']' returns to the content state in the fixed legacy scanner.
-          brackets = value[j] === ']' && brackets < 2 ? brackets + 1 : 0;
+        const declaration = scanMarkupDeclaration(value, markup + 2);
+        if (declaration.contentStart >= 0) {
+          appendText(value.slice(declaration.contentStart, declaration.contentEnd), false);
         }
-        if (end >= 0) { appendText(value.slice(markup + 9, end - 2), false); }
-        i = end < 0 ? value.length : end;
+        i = declaration.end;
         plainStart = Math.min(i + 1, value.length); continue;
       }
-      if (value[markup + 1] === '!' || value[markup + 1] === '?') {
+      if (value[markup + 1] === '?') {
         appendText(value.slice(plainStart, i));
         const end = value.indexOf('>', markup + 2);
         i = end < 0 ? value.length : end;
