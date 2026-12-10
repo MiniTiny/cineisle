@@ -335,33 +335,37 @@ function timestamp(source: string): number | undefined {
 }
 const CUE_HEADER: RegExp = new RegExp('^([^' + VTT_WHITESPACE + ']+)[' + VTT_WHITESPACE + ']+-->[' +
   VTT_WHITESPACE + ']+([^' + VTT_WHITESPACE + ']+)([^\\r\\n\\x0B\\f\\u0085\\u2028\\u2029]*)$');
+// Line reading strips one BOM; CSS below still consumes its original body.
+function readPhysicalLine(value: string): string {
+  return value.startsWith('\uFEFF') ? value.slice(1) : value;
+}
 export function parseWebVtt(source: string): SubtitleCue[] {
   if (source.length > SubtitleDocumentLimits.maxCodeUnits) { throw new Error('subtitle_failed'); }
   const budget = new WebVttWorkBudget(); budget.spend(source.length);
-  const lines = source.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
-  if (!lines[0].startsWith('WEBVTT')) { throw new Error('subtitle_failed'); }
+  const lines = source.replace(/\r\n?/g, '\n').split('\n');
+  if (!readPhysicalLine(lines[0]).startsWith('WEBVTT')) { throw new Error('subtitle_failed'); }
   let position = 1;
-  while (position < lines.length && lines[position++] !== '') { /* Header metadata ends on an empty physical line. */ }
+  while (position < lines.length && readPhysicalLine(lines[position++]) !== '') { /* Header metadata ends on an empty physical line. */ }
   const styles: WebVttCssRule[] = []; const cues: SubtitleCue[] = []; let seenCue = false; let identifier = 0;
   while (position < lines.length) {
-    const first = lines[position++];
-    if (first.startsWith('NOTE')) { while (position < lines.length && lines[position++] !== '') {} continue; }
+    const first = readPhysicalLine(lines[position++]);
+    if (first.startsWith('NOTE')) { while (position < lines.length && readPhysicalLine(lines[position++]) !== '') {} continue; }
     if (first === 'STYLE') {
       if (seenCue) { throw new Error('subtitle_failed'); }
       const css: string[] = [];
-      while (position < lines.length && lines[position] !== '') { css.push(lines[position++]); }
+      while (position < lines.length && readPhysicalLine(lines[position]) !== '') { css.push(lines[position++]); }
       if (position < lines.length) { ++position; }
       const rules = parseWebVttCss(css.join('\n'), budget);
       if (styles.length + rules.length > WebVttCssLimits.maximumRules) { throw new Error('subtitle_failed'); }
       styles.push(...rules); continue;
     }
     let id = ''; let header = CUE_HEADER.exec(first);
-    if (!header) { id = trimLine(first); if (position >= lines.length) { break; } header = CUE_HEADER.exec(lines[position++]); }
+    if (!header) { id = trimLine(first); if (position >= lines.length) { break; } header = CUE_HEADER.exec(readPhysicalLine(lines[position++])); }
     if (!header) { continue; }
     const start = timestamp(header[1]); const end = timestamp(header[2]); if (start === undefined || end === undefined) { continue; }
     const body: string[] = []; let length = 0;
-    while (position < lines.length && lines[position] !== '') {
-      const line = trimLine(lines[position++]); if (length > 0) { body.push('\n'); ++length; } body.push(line); length += line.length;
+    while (position < lines.length && readPhysicalLine(lines[position]) !== '') {
+      const line = trimLine(readPhysicalLine(lines[position++])); if (length > 0) { body.push('\n'); ++length; } body.push(line); length += line.length;
     }
     if (position < lines.length) { ++position; }
     const content = new VttTextParser(id, styles, budget).parse(body.join('')); seenCue = true;
