@@ -14,6 +14,7 @@ cd "$PROJECT_DIR"
 python3 "$PROJECT_DIR/scripts/generate-jellyfin.py" --check
 python3 "$PROJECT_DIR/scripts/generate-icons.py" --check
 python3 "$PROJECT_DIR/scripts/generate-subtitle-image.py" --check
+"$NODE_HOME/bin/node" "$PROJECT_DIR/scripts/generate-catalog-case-data.cjs" --check
 python3 "$PROJECT_DIR/scripts/prepare-native-ass.py"
 python3 "$PROJECT_DIR/scripts/prepare-native-mpv.py"
 python3 "$PROJECT_DIR/scripts/prepare-third-party-notices.py"
