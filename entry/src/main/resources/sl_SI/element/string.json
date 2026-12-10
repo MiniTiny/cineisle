@@ -2603,6 +2603,10 @@
     {
       "name": "catalog_sync_reset_done",
       "value": "Napredek sinhronizacije je ponastavljen. Zaženete lahko novo sinhronizacijo."
+    },
+    {
+      "name": "search_clear_history",
+      "value": "Počisti zgodovino iskanja"
     }
   ]
 }

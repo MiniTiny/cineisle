@@ -2603,6 +2603,10 @@
     {
       "name": "catalog_sync_reset_done",
       "value": "La progression a été réinitialisée. Vous pouvez relancer la synchronisation."
+    },
+    {
+      "name": "search_clear_history",
+      "value": "Effacer l’historique de recherche"
     }
   ]
 }

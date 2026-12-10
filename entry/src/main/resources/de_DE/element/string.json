@@ -2603,6 +2603,10 @@
     {
       "name": "catalog_sync_reset_done",
       "value": "Der Synchronisierungsfortschritt wurde zurückgesetzt. Sie können erneut synchronisieren."
+    },
+    {
+      "name": "search_clear_history",
+      "value": "Suchverlauf löschen"
     }
   ]
 }

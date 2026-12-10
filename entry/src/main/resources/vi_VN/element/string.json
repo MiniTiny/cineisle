@@ -2603,6 +2603,10 @@
     {
       "name": "catalog_sync_reset_done",
       "value": "Đã đặt lại tiến trình đồng bộ. Bạn có thể bắt đầu đồng bộ mới."
+    },
+    {
+      "name": "search_clear_history",
+      "value": "Xóa lịch sử tìm kiếm"
     }
   ]
 }

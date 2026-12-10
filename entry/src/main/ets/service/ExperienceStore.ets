@@ -146,8 +146,12 @@ export class ExperienceStore {
     sections.forEach((section) => { section.items = applyPending(section.items, pending, positions); });
     this.local.saveHome(sections);
   }
-  search(term: string): void {
+  search(term: string, allowed?: () => boolean): void {
     const value = term.trim().slice(0, SearchHistoryRules.maxTermCodeUnits); if (!value) { return; }
-    this.update((next: ExperienceState) => { next.searches = [value, ...next.searches.filter((s: string) => s.toLowerCase() !== value.toLowerCase())].slice(0, SearchHistoryRules.maxEntries); });
+    this.update((next: ExperienceState) => { next.searches = [value, ...next.searches.filter((s: string) => s.toLowerCase() !== value.toLowerCase())].slice(0, SearchHistoryRules.maxEntries); }, (): boolean => allowed === undefined || allowed());
   }
+  clearSearches(allowed?: () => boolean): void {
+    this.update((next: ExperienceState) => { next.searches = []; }, (): boolean => allowed === undefined || allowed());
+  }
+
 }

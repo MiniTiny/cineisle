@@ -1,4 +1,4 @@
-import { AppRoutes } from '../utils/Navigation';
+import { AppRoutes, SearchRoute } from '../utils/Navigation';
 import { UiPalette } from '../utils/UiPalette';
 import { downloadVersion } from '../utils/DownloadIdentity';
 import { episodeTitle } from '../utils/MediaPresentation';
@@ -44,6 +44,8 @@ struct Downloads {
   @State changing: string[] = [];
   private client: JellyfinClient | undefined = undefined;
   private visible: boolean = false;
+  private searchOpening: boolean = false;
+  @State searchRevision: number = 0;
   private categoryChosen: boolean = false;
   @State recordsRevision: number = 0;
   private actionRevision: number = 0;
@@ -70,13 +72,14 @@ struct Downloads {
     if (this.seriesId) { this.category = 'complete'; this.categoryChosen = true; }
   }
   onPageShow(): void {
+    this.searchOpening = false;
     if (this.client && this.client !== AppService.client) { this.visible = false; this.records = []; router.back(); return; }
     this.visible = true;
     AppService.subscribeDownloads(this.changed); this.changed();
     if (this.timer >= 0) { clearInterval(this.timer); }
     this.timer = setInterval(() => { AppService.pollDownloads(); }, downloadRefreshIntervalMs);
   }
-  onPageHide(): void { this.visible = false; this.generation++; AppService.unsubscribeDownloads(this.changed); if (this.timer >= 0) { clearInterval(this.timer); this.timer = -1; } }
+  onPageHide(): void { ++this.searchRevision; this.visible = false; this.generation++; AppService.unsubscribeDownloads(this.changed); if (this.timer >= 0) { clearInterval(this.timer); this.timer = -1; } }
   aboutToDisappear(): void { this.onPageHide(); }
   private categoryCount(category: DownloadCategory): number { return downloadRows(this.records, category).length; }
   private updateRecords(): void {
@@ -177,6 +180,18 @@ struct Downloads {
       String(this.recordVersions.get(record.path) ?? 0), record.path, record.state, record.failure ?? '', record.failureKind ?? '', record.activity ?? '', record.subtitleState ?? '',
       record.item.Name, downloadVersion(record), String(record.expectedSize)
     ]))]);
+  }
+  private searchAction(): () => Promise<void> {
+    const revision = this.searchRevision; const client = this.client;
+    const allowed = (): boolean => client !== undefined && revision === this.searchRevision && client === this.client && this.currentPage();
+    return async () => {
+      if (this.searchOpening || !allowed()) { return; }
+      this.searchOpening = true;
+      const params: SearchRoute = { searchOnly: true };
+      try { await router.pushUrl({ url: AppRoutes.index, params: params }); }
+      catch (e) { if (allowed()) { this.message = errorText(e as Error); } }
+      finally { if (revision === this.searchRevision && client === this.client) { this.searchOpening = false; } }
+    };
   }
   private currentPage(): boolean { return !this.invalidBrowser && this.visible && !this.locked && AppLock.permit() && this.client === AppService.client; }
   // The page client fixes the account; item/source identity survives retry file replacement.
@@ -303,7 +318,10 @@ struct Downloads {
       if (this.locked) { PinGate() }
       else {
     Column({ space: 12 }) {
-      BrandHeader({ label: this.seriesId ? this.browserTitle() : $r('app.string.downloads'), onBack: () => router.back() })
+      // Renew constructor-bound callbacks after this page is hidden or its account changes.
+      ForEach([this.searchRevision], (_revision: number) => {
+        BrandHeader({ label: this.seriesId ? this.browserTitle() : $r('app.string.downloads'), searchable: !this.invalidBrowser, onSearch: this.searchAction(), onBack: () => router.back() })
+      }, (revision: number) => String(revision))
       if (!this.seriesId && !this.invalidBrowser && UiLayout.separateFilters(this.viewportHeight, this.landscape)) {
         Scroll() { this.filtersPanel() }.width('100%').height(UiLayout.filters(this.viewportHeight, this.fontScale)).align(Alignment.TopStart)
       }

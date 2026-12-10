@@ -10246,6 +10246,16 @@
           "colors": {}
         },
         {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "app.color.brand_surface"
+          }
+        },
+        {
+          "type": "Image",
+          "colors": {}
+        },
+        {
           "type": "Scroll",
           "colors": {}
         },
@@ -10476,6 +10486,16 @@
           "colors": {}
         },
         {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "app.color.brand_surface"
+          }
+        },
+        {
+          "type": "Image",
+          "colors": {}
+        },
+        {
           "type": "Scroll",
           "colors": {}
         },
@@ -10729,6 +10749,41 @@
         {
           "type": "If",
           "colors": {}
+        },
+        {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#24171F"
+          }
+        },
+        {
+          "type": "Image",
+          "colors": {
+            "colorFilter": {
+              "matrix": [
+                0,
+                0,
+                0,
+                0,
+                0.803921568627451,
+                0,
+                0,
+                0,
+                0,
+                0.7019607843137254,
+                0,
+                0,
+                0,
+                0,
+                0.7411764705882353,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            }
+          }
         },
         {
           "type": "Scroll",
@@ -11109,6 +11164,41 @@
         {
           "type": "If",
           "colors": {}
+        },
+        {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#24171F"
+          }
+        },
+        {
+          "type": "Image",
+          "colors": {
+            "colorFilter": {
+              "matrix": [
+                0,
+                0,
+                0,
+                0,
+                0.803921568627451,
+                0,
+                0,
+                0,
+                0,
+                0.7019607843137254,
+                0,
+                0,
+                0,
+                0,
+                0.7411764705882353,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            }
+          }
         },
         {
           "type": "Scroll",
@@ -11466,6 +11556,16 @@
           "colors": {}
         },
         {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "type": "Image",
+          "colors": {}
+        },
+        {
           "type": "Scroll",
           "colors": {}
         },
@@ -11693,6 +11793,16 @@
         },
         {
           "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "type": "Image",
           "colors": {}
         },
         {
@@ -11949,6 +12059,41 @@
         {
           "type": "If",
           "colors": {}
+        },
+        {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "type": "Image",
+          "colors": {
+            "colorFilter": {
+              "matrix": [
+                0,
+                0,
+                0,
+                0,
+                0.803921568627451,
+                0,
+                0,
+                0,
+                0,
+                0.7019607843137254,
+                0,
+                0,
+                0,
+                0,
+                0.7411764705882353,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            }
+          }
         },
         {
           "type": "Scroll",
@@ -12329,6 +12474,41 @@
         {
           "type": "If",
           "colors": {}
+        },
+        {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "type": "Image",
+          "colors": {
+            "colorFilter": {
+              "matrix": [
+                0,
+                0,
+                0,
+                0,
+                0.803921568627451,
+                0,
+                0,
+                0,
+                0,
+                0.7019607843137254,
+                0,
+                0,
+                0,
+                0,
+                0.7411764705882353,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            }
+          }
         },
         {
           "type": "Scroll",
@@ -12679,6 +12859,16 @@
         },
         {
           "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "app.color.brand_surface"
+          }
+        },
+        {
+          "type": "Image",
           "colors": {}
         },
         {
@@ -13034,6 +13224,16 @@
           "colors": {}
         },
         {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "app.color.brand_surface"
+          }
+        },
+        {
+          "type": "Image",
+          "colors": {}
+        },
+        {
           "type": "If",
           "colors": {}
         },
@@ -13389,6 +13589,41 @@
         {
           "type": "If",
           "colors": {}
+        },
+        {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#24171F"
+          }
+        },
+        {
+          "type": "Image",
+          "colors": {
+            "colorFilter": {
+              "matrix": [
+                0,
+                0,
+                0,
+                0,
+                0.803921568627451,
+                0,
+                0,
+                0,
+                0,
+                0.7019607843137254,
+                0,
+                0,
+                0,
+                0,
+                0.7411764705882353,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            }
+          }
         },
         {
           "type": "Button",
@@ -13972,6 +14207,41 @@
                 0,
                 0,
                 0,
+                0.803921568627451,
+                0,
+                0,
+                0,
+                0,
+                0.7019607843137254,
+                0,
+                0,
+                0,
+                0,
+                0.7411764705882353,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            }
+          }
+        },
+        {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#24171F"
+          }
+        },
+        {
+          "type": "Image",
+          "colors": {
+            "colorFilter": {
+              "matrix": [
+                0,
+                0,
+                0,
+                0,
                 0.9607843137254902,
                 0,
                 0,
@@ -14510,6 +14780,16 @@
           "colors": {}
         },
         {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "type": "Image",
+          "colors": {}
+        },
+        {
           "type": "If",
           "colors": {}
         },
@@ -14839,6 +15119,16 @@
         },
         {
           "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "type": "Image",
           "colors": {}
         },
         {
@@ -15207,6 +15497,41 @@
         {
           "type": "If",
           "colors": {}
+        },
+        {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "type": "Image",
+          "colors": {
+            "colorFilter": {
+              "matrix": [
+                0,
+                0,
+                0,
+                0,
+                0.803921568627451,
+                0,
+                0,
+                0,
+                0,
+                0.7019607843137254,
+                0,
+                0,
+                0,
+                0,
+                0.7411764705882353,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            }
+          }
         },
         {
           "type": "Button",
@@ -15774,6 +16099,41 @@
         {
           "type": "If",
           "colors": {}
+        },
+        {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "type": "Image",
+          "colors": {
+            "colorFilter": {
+              "matrix": [
+                0,
+                0,
+                0,
+                0,
+                0.803921568627451,
+                0,
+                0,
+                0,
+                0,
+                0.7019607843137254,
+                0,
+                0,
+                0,
+                0,
+                0.7411764705882353,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            }
+          }
         },
         {
           "type": "Button",
@@ -16313,6 +16673,16 @@
         },
         {
           "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "app.color.brand_surface"
+          }
+        },
+        {
+          "type": "Image",
           "colors": {}
         },
         {
@@ -16898,6 +17268,16 @@
           "colors": {}
         },
         {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "app.color.brand_surface"
+          }
+        },
+        {
+          "type": "Image",
+          "colors": {}
+        },
+        {
           "type": "If",
           "colors": {}
         },
@@ -17458,6 +17838,41 @@
         {
           "type": "If",
           "colors": {}
+        },
+        {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#24171F"
+          }
+        },
+        {
+          "type": "Image",
+          "colors": {
+            "colorFilter": {
+              "matrix": [
+                0,
+                0,
+                0,
+                0,
+                0.803921568627451,
+                0,
+                0,
+                0,
+                0,
+                0.7019607843137254,
+                0,
+                0,
+                0,
+                0,
+                0.7411764705882353,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            }
+          }
         },
         {
           "type": "Button",
@@ -18571,6 +18986,41 @@
                 0,
                 0,
                 0,
+                0.803921568627451,
+                0,
+                0,
+                0,
+                0,
+                0.7019607843137254,
+                0,
+                0,
+                0,
+                0,
+                0.7411764705882353,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            }
+          }
+        },
+        {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#24171F"
+          }
+        },
+        {
+          "type": "Image",
+          "colors": {
+            "colorFilter": {
+              "matrix": [
+                0,
+                0,
+                0,
+                0,
                 0.9607843137254902,
                 0,
                 0,
@@ -19664,6 +20114,16 @@
           "colors": {}
         },
         {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "type": "Image",
+          "colors": {}
+        },
+        {
           "type": "If",
           "colors": {}
         },
@@ -20223,6 +20683,16 @@
         },
         {
           "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "type": "Image",
           "colors": {}
         },
         {
@@ -20796,6 +21266,41 @@
         {
           "type": "If",
           "colors": {}
+        },
+        {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "type": "Image",
+          "colors": {
+            "colorFilter": {
+              "matrix": [
+                0,
+                0,
+                0,
+                0,
+                0.803921568627451,
+                0,
+                0,
+                0,
+                0,
+                0.7019607843137254,
+                0,
+                0,
+                0,
+                0,
+                0.7411764705882353,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            }
+          }
         },
         {
           "type": "Button",
@@ -21893,6 +22398,41 @@
         {
           "type": "If",
           "colors": {}
+        },
+        {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "type": "Image",
+          "colors": {
+            "colorFilter": {
+              "matrix": [
+                0,
+                0,
+                0,
+                0,
+                0.803921568627451,
+                0,
+                0,
+                0,
+                0,
+                0.7019607843137254,
+                0,
+                0,
+                0,
+                0,
+                0.7411764705882353,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            }
+          }
         },
         {
           "type": "Button",
@@ -45031,6 +45571,10 @@
     {
       "scope": "Actor callback generation",
       "contract": "Eight Actor cases gain one colorless ForEach before the existing follow button. Preserve every old node and every color, all other cases, original baseline and exact semantic checks. The generation key recreates initialization-only callbacks after native page return."
+    },
+    {
+      "scope": "Global search entry controls",
+      "contract": "Insert one search Button/Image pair in eight More/Index, eight Favorites and eight Downloads cases. Reuse independently retained first-header-button surface and inactive Home navigation icon colors from existing golden variants. Preserve every prior visual node, color, other page and exact semantic assertions; ownership/history behavior has separate full-page regression."
     }
   ]
 }

@@ -39,8 +39,8 @@ function compile(method, call, home = false, detail = false) {
   validation.componentCollection.customComponents.add('MediaCard');
   validation.componentCollection.customComponents.add('HomeShelf');
   for(const n of ['BrandState','BrandButton','BrandHeading','BrandChoice','DetailAction']) validation.componentCollection.customComponents.add(n);
-  const state = detail ? "@State children: MediaItem[] = [];\n@State childrenRevision: number = 0;\n@State item: MediaItem = { Id: 'show', Type: 'Series' };" : home ? '@State homeSections: HomeSection[] = []; @State homeFailures: Object[] = []; @State usingCache: boolean = false;\n@State busy: boolean = false;' : page.members.filter(n => ['items', 'mediaSource', 'mediaItemsChanged', 'searchSources', 'searchSource', 'recentSearches', 'search', 'searchQuery', 'searchType', 'searchFocused'].includes(n.name?.getText(source))).map(n => n.getText(source)).join('\n');
-  const text = `interface HomeSection { id: string; items: MediaItem[] }\ninterface MediaItem { Id: string; Type?: string; Name?: string; UserData?: Object }\n@Component\nstruct GridProbe {\n@State palette: UiPalette = new UiPalette();\n@State fontScale: number = 1; @State homeDownloadCount: number = 0; @State homeDownloadRevision: number = 0; private sessionClient: Object | undefined = undefined; @State discoveryVisible: boolean = false; @State locked: boolean = true; @State viewportWidth: number = 360; @State viewportHeight: number = 800;\n@State message: string = ''; @State cacheMessage: string = ''; @State total: number = 0; @State tab: number = 1; @State mode: string = ''; @State landscape: boolean = false; @State discover: boolean = true;\n${state}\n${page.members.filter(n=>['menuAction','menuHeading','statusPanel','libraryFilters','homeDownloadLabel','homeDownloadAction'].includes(n.name?.getText(source))).map(n=>n.getText(source)).join('\n')}\n${method}\n${page.members.find(n=>n.name?.getText(source)==='recommendFilters').getText(source)}\nprivate open(item: MediaItem): void {}\nprivate actionWidth(): string { return '100%'; }\n${detail ? detailPage.members.find(n=>n.name?.getText(detailSource)==='childNavigation').getText(detailSource) : ''}\nprivate openChild(item: MediaItem, revision?: number): void {}\nprivate openLibrary(section: HomeSection): void {}\nbuild() { ${call} }\n}`;
+  const state = detail ? "@State children: MediaItem[] = [];\n@State childrenRevision: number = 0;\n@State item: MediaItem = { Id: 'show', Type: 'Series' };" : home ? '@State homeSections: HomeSection[] = []; @State homeFailures: Object[] = []; @State usingCache: boolean = false;\n@State busy: boolean = false;' : page.members.filter(n => ['items', 'mediaSource', 'mediaItemsChanged', 'searchSources', 'searchSource', 'recentSearches', 'search', 'searchQuery', 'searchType', 'searchFocused', 'searchRevision', 'searchHistoryError'].includes(n.name?.getText(source))).map(n => n.getText(source)).join('\n');
+  const text = `interface HomeSection { id: string; items: MediaItem[] }\ninterface MediaItem { Id: string; Type?: string; Name?: string; UserData?: Object }\n@Component\nstruct GridProbe {\n@State palette: UiPalette = new UiPalette();\n@State fontScale: number = 1; @State homeDownloadCount: number = 0; @State homeDownloadRevision: number = 0; private sessionClient: Object | undefined = undefined; @State discoveryVisible: boolean = false; @State locked: boolean = true; @State viewportWidth: number = 360; @State viewportHeight: number = 800;\n@State message: string = ''; @State cacheMessage: string = ''; @State total: number = 0; @State tab: number = 1; @State mode: string = ''; @State landscape: boolean = false; @State discover: boolean = true;\n${state}\n${page.members.filter(n=>['menuAction','menuHeading','statusPanel','libraryFilters','homeDownloadLabel','homeDownloadAction'].includes(n.name?.getText(source))).map(n=>n.getText(source)).join('\n')}\n${method.includes('this.clearSearchHistoryAction()') ? page.members.find(n=>n.name?.getText(source)==='clearSearchHistoryAction').getText(source) : ''}\n${method}\n${page.members.find(n=>n.name?.getText(source)==='recommendFilters').getText(source)}\nprivate open(item: MediaItem): void {}\nprivate actionWidth(): string { return '100%'; }\n${detail ? detailPage.members.find(n=>n.name?.getText(detailSource)==='childNavigation').getText(detailSource) : ''}\nprivate openChild(item: MediaItem, revision?: number): void {}\nprivate openLibrary(section: HomeSection): void {}\nbuild() { ${call} }\n}`;
   const input = ts.createSourceFile(path.join(root, 'GridProbe.ets'), text, ts.ScriptTarget.Latest, true, ts.ScriptKind.ETS, options);
   assert.equal(input.parseDiagnostics.length, 0);
   const probe = input.statements.find(node => ts.isStructDeclaration(node));
@@ -54,6 +54,8 @@ const detailSource = ts.createSourceFile(path.join(root, 'entry/src/main/ets/pag
 const detailPage = detailSource.statements.find(node => ts.isStructDeclaration(node) && node.name.text === 'Detail');
 const detail = compile(detailPage.members.find(node => node.name?.getText(detailSource) === 'childrenPanel').getText(detailSource), 'this.childrenPanel()', false, true);
 const current = compile(builder.getText(source), calls[0]);
+// The grid-only probe retains the real history callback factory needed during construction.
+// Search actions and persistence execute in the full-page global-search-entry suite.
 const search = compile(page.members.find(node => node.name?.getText(source) === 'searchPanel').getText(source), 'this.searchPanel()');
 const control = compile(builder.getText(source).replace('mediaGrid()', 'mediaGrid(data: MediaItem[])')
   .replace('LazyForEach(this.mediaSource,', 'ForEach(data,'), 'this.mediaGrid(this.items)');
@@ -70,7 +72,9 @@ vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(root, 'entry/src
 const browseModule = { exports: {}, require: () => ({}) };
 vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(root, 'entry/src/main/ets/utils/Browse.ts'), 'utf8'), { compilerOptions: options }).outputText, browseModule);
 function fixture(code, window = { first: 0, count: Infinity }) {
-  let active;
+  let active, renderingList;
+  // Structural control keys are not media. Retain only lists that actually constructed cards/shelves.
+  const cardLists = new Set();
   const created = [], spans = [], captions = new Map(), buttonValues = new Map(), routes = [];
   const service = { client: { session: { userId: 'a' } } };
   const button = new Proxy({}, { get: (_, action) => (...args) => { if (!active) return; const value = buttonValues.get(active.id) || {}; if (action === 'accessibilityText' || action === 'onClick') value[action] = args[0]; buttonValues.set(active.id, value); } });
@@ -87,7 +91,9 @@ function fixture(code, window = { first: 0, count: Infinity }) {
     forEachUpdateFunction(id, items, generate, key) {
       const before = new Set(this.lists.get(id) || []), next = items.map(key);
       assert.equal(new Set(next).size, next.length); this.lists.set(id, next);
-      items.forEach(item => { if (!before.has(key(item))) generate(item); });
+      const previous = renderingList; renderingList = id;
+      try { items.forEach(item => { if (!before.has(key(item))) generate(item); }); }
+      finally { renderingList = previous; }
     }
     updateDirtyElements() { const dirty = [...this.dirty]; this.dirty.clear(); dirty.forEach(id => this.observe(id, false)); }
     ifElseBranchUpdateFunction(branch, build) {
@@ -101,7 +107,12 @@ function fixture(code, window = { first: 0, count: Infinity }) {
       const start = this.nextId; build(); this.branches.set(id, { branch, children: Array.from({ length: this.nextId - start }, (_, n) => start + n) });
     }
     updateStateVarsOfChildByElmtId() {}
-    static create(card) { if(card.item||card.section)created.push(card.item?.Id ?? card.section.id); }
+    static create(card) {
+      if (card.item || card.section) {
+        created.push(card.item?.Id ?? card.section.id);
+        if (renderingList !== undefined) cardLists.add(renderingList);
+      }
+    }
   }
   class Observed {
     constructor(value, owner, name) { this.value = value; this.owner = owner; this.name = name; this.dependencies = new Set(); }
@@ -147,7 +158,7 @@ function fixture(code, window = { first: 0, count: Infinity }) {
     HomeShelf: class { constructor(parent, params) { this.section = params.section; } } };
   vm.createContext(context); vm.runInContext(code + '\nthis.Probe = GridProbe;', context);
   const view = new context.Probe(undefined, {}); view.sessionClient = service.client; view.discoveryVisible = true; view.locked = false; view.initialRender();
-  return { view, created, spans, service, routes, captions: () => [...captions.values()], buttons: () => [...buttonValues.values()], visible: () => [...view.lists.values()].flat().map(key => key.split('|')[0]), scrollTo(first) { window.first = first; lazy.forEach(value => value.render()); }, update(items) { if ('children' in view) view.children = items; else if ('homeSections' in view) view.homeSections = items; else view.items = items; view.rerender(); } };
+  return { view, created, spans, service, routes, captions: () => [...captions.values()], buttons: () => [...buttonValues.values()], visible: () => [...view.lists.entries()].filter(([id]) => cardLists.has(id)).flatMap(([, keys]) => keys).map(key => key.split('|')[0]), scrollTo(first) { window.first = first; lazy.forEach(value => value.render()); }, update(items) { if ('children' in view) view.children = items; else if ('homeSections' in view) view.homeSections = items; else view.items = items; view.rerender(); } };
 }
 const movies = (count, prefix = 'movie') => Array.from({ length: count }, (_, n) => ({ Id: `${prefix}-${n}`, Name: `Movie ${n}`, Type: 'Movie' }));
 const tests = [
