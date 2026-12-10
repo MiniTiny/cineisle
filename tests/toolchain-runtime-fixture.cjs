@@ -22,8 +22,9 @@ function sdk(){
 }
 function driver(){
  const dir=fresh(),repo=path.join(dir,'repo'),bin=path.join(dir,'bin'),contents=path.join(dir,"IDE ' $HOME with spaces"),sdkHome=path.join(dir,'SDK override'),nodeHome=path.join(dir,'Node override'),capture=path.join(dir,'capture'),calls=path.join(dir,'calls'),nativeFailure=process.argv.includes('--native-driver-init-failure');
- for(const d of [path.join(repo,'scripts'),path.join(repo,'config'),bin,path.join(contents,'tools/hvigor/bin')])fs.mkdirSync(d,{recursive:true});
- for(const file of ['scripts/build.sh','scripts/deveco-runtime.py','config/deveco.json'])fs.copyFileSync(path.join(root,file),path.join(repo,file));
+ for(const d of [path.join(repo,'scripts'),path.join(repo,'config'),bin,path.join(nodeHome,'bin'),path.join(contents,'tools/hvigor/bin')])fs.mkdirSync(d,{recursive:true});
+ for(const file of ['scripts/build.sh','scripts/deveco-runtime.py','config/deveco.json','scripts/generate-catalog-case-data.cjs','tests/fixtures/catalog-text-android.json','entry/src/main/ets/utils/CatalogCaseData.ts']){const target=path.join(repo,file);fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(path.join(root,file),target);}
+ fs.symlinkSync(process.execPath,path.join(nodeHome,'bin/node'));
  const executable=python(undefined,false,true);
  fs.writeFileSync(path.join(bin,'python3'),'#!/bin/sh\ncase "$1" in */deveco-runtime.py) exec "$CINEISLE_TEST_PYTHON" "$@";; *) printf "%s\\0" "$@" >> "$CINEISLE_TEST_CALLS";; esac\n',{mode:0o755});
  if(!nativeFailure)fs.writeFileSync(path.join(contents,'tools/hvigor/bin/hvigorw'),'#!/bin/sh\nprintf "%s\\0" "$NODE_HOME" "$DEVECO_SDK_HOME" "$@" > "$CINEISLE_TEST_CAPTURE"\n',{mode:0o755});

@@ -1,3 +1,4 @@
+import { catalogTextOrder, catalogTrim, catalogCaseKey, catalogLowercase } from './CatalogText';
 import { MainTab, persistedTabs } from './Navigation';
 import { SearchHistoryRules } from './SearchHistory';
 import { favoriteCategories, favoriteOrders, FavoriteChoice, defaultFavoriteCategory, defaultFavoriteOrder } from './FavoriteOptions';
@@ -148,23 +149,34 @@ export function sortActors(actors: ActorProfile[], order: string, query: string,
       default: return actor.playCount;
     }
   };
-  return actors.filter((a: ActorProfile) => (!followed || a.followed) && a.person.Name.toLowerCase().includes(query.trim().toLowerCase()) &&
-    (!tag || a.tags.some((t: ActorTag) => t.key === tag)))
-    .sort((a: ActorProfile, b: ActorProfile) => (order === 'name' ? 0 : score(b) - score(a)) ||
-      (order === 'recommended' ? b.unplayed - a.unplayed : 0) || a.person.Name.toLowerCase().localeCompare(b.person.Name.toLowerCase()) || a.person.Id.localeCompare(b.person.Id));
+  const term = catalogCaseKey(catalogTrim(query));
+  const filtered = actors.filter((a: ActorProfile) => (!followed || a.followed) &&
+    (!term || catalogCaseKey(a.person.Name).includes(term)) && (!tag || a.tags.some((t: ActorTag) => t.key === tag)));
+  // Prepare each key once; data-driven Unicode mapping must not repeat at every comparison.
+  const names = new Map<ActorProfile, string>();
+  filtered.forEach((actor: ActorProfile) => { names.set(actor, catalogLowercase(actor.person.Name)); });
+  return filtered.sort((a: ActorProfile, b: ActorProfile) => (order === 'name' ? 0 : score(b) - score(a)) ||
+    (order === 'recommended' ? b.unplayed - a.unplayed : 0) || catalogTextOrder(names.get(a)!, names.get(b)!) || catalogTextOrder(a.person.Id, b.person.Id));
 }
 export function favoriteGenres(items: MediaItem[], category: string): string[] {
   const genres = new Map<string, string>();
-  items.filter((i: MediaItem) => (!category || i.Type === category) && i.Type !== 'Episode').forEach((i: MediaItem) => {
-    (i.Genres ?? []).forEach((g: string) => { if (g.trim()) { genres.set(g.trim().toLowerCase(), g.trim()); } });
+  uniqueWorks(items).filter((i: MediaItem) => (!category || i.Type === category) && i.Type !== 'Episode').forEach((i: MediaItem) => {
+    (i.Genres ?? []).forEach((g: string) => {
+      const value = catalogTrim(g); const key = catalogLowercase(value);
+      if (value && !genres.has(key)) { genres.set(key, value); }
+    });
   });
-  return Array.from(genres.values()).sort((a: string, b: string) => a.toLowerCase().localeCompare(b.toLowerCase()));
+  return Array.from(genres.values()).sort((a: string, b: string) => catalogTextOrder(catalogLowercase(a), catalogLowercase(b)));
 }
 export function filterFavorites(items: MediaItem[], filter: FavoriteFilter): MediaItem[] {
+  const query = catalogLowercase(catalogTrim(filter.query)); const genre = filter.genre ? catalogCaseKey(filter.genre) : '';
   const result = uniqueWorks(items).filter((i: MediaItem) => (!filter.category || i.Type === filter.category) &&
-    (!filter.unwatched || i.UserData?.Played !== true) && (!filter.genre || (i.Type !== 'Episode' && (i.Genres ?? []).some((g: string) => g.trim().toLowerCase() === filter.genre.toLowerCase()))) &&
-    [i.Name, i.OriginalTitle ?? '', i.SeriesName ?? ''].join('\n').toLowerCase().includes(filter.query.trim().toLowerCase()));
-  const name = (a: MediaItem, b: MediaItem): number => a.Name.toLowerCase().localeCompare(b.Name.toLowerCase()) || a.Id.localeCompare(b.Id);
+    (!filter.unwatched || i.UserData?.Played !== true) && (!filter.genre || (i.Type !== 'Episode' &&
+      (i.Genres ?? []).some((g: string) => catalogCaseKey(catalogTrim(g)) === genre))) &&
+    catalogLowercase([i.Name, i.OriginalTitle ?? '', i.Type === 'Episode' ? i.SeriesName ?? '' : ''].join('\n')).includes(query));
+  const names = new Map<MediaItem, string>();
+  result.forEach((item: MediaItem) => { names.set(item, catalogLowercase(item.Name)); });
+  const name = (a: MediaItem, b: MediaItem): number => catalogTextOrder(names.get(a)!, names.get(b)!) || catalogTextOrder(a.Id, b.Id);
   return result.sort((a: MediaItem, b: MediaItem) => {
     if (filter.order === 'continue') {
       const continuing = (i: MediaItem): number => i.UserData?.Played ? 0 : (i.UserData?.PlaybackPositionTicks ?? 0) > 0 ? 2 : 1;
