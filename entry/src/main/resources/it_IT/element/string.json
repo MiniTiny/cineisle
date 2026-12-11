@@ -2607,6 +2607,18 @@
     {
       "name": "search_clear_history",
       "value": "Cancella cronologia ricerche"
+    },
+    {
+      "name": "sync_summary",
+      "value": "Dettagli sincronizzazione"
+    },
+    {
+      "name": "sync_summary_detail",
+      "value": "Ultimo completamento: %s\nFilm: %s\nSerie: %s\nEpisodi: %s\nAttori: %s"
+    },
+    {
+      "name": "sync_summary_legacy",
+      "value": "Sincronizzazione cache: %s\nQuesta cache precedente non contiene i conteggi per categoria. Completa una sincronizzazione completa per registrarli."
     }
   ]
 }

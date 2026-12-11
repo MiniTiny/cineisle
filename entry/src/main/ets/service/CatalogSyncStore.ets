@@ -8,6 +8,7 @@ import { CatalogSyncState, CatalogSyncPage, CatalogSyncIndex, CatalogPublishedCo
   validCatalogRequestId, validCatalogSyncState, validCatalogSyncPage, validCatalogSyncIndex, advanceCatalogSync } from '../utils/CatalogSync';
 import { LocalStore } from './LocalStore';
 import { FileLockErrors } from './FileLockErrors';
+import { validCatalogCompletion } from '../utils/CatalogCompletion';
 import { CatalogMaterialization, validCatalogMaterialization } from '../utils/CatalogMaterialization';
 
 interface CatalogFileFailure { code?: number }
@@ -174,9 +175,20 @@ export class CatalogSyncStore {
         if (this.stat(target)) { throw new AppFailure('catalog_sync_storage_failed', 'storage'); }
         let previous: CatalogSyncState | undefined;
         try { previous = JSON.parse(raw) as CatalogSyncState; } catch (_) { /* The original bytes are archived below. */ }
+        const repaired = new CatalogSyncState(this.owner);
+        if (previous && validCatalogSyncState(previous, this.owner)) { repaired.completion = previous.completion; }
         if (previous?.owner === this.owner && validCatalogRequestId(previous.requestId)) { this.archivePages(previous.requestId); }
         fs.renameSync(path, target);
-        return new CatalogSyncState(this.owner);
+        if (repaired.completion !== undefined) {
+          try { this.write<CatalogSyncState>(path, repaired); }
+          catch (e) {
+            // Keep the trusted last completion if writing the clean job header fails.
+            try { fs.renameSync(target, path); }
+            catch (_) { throw new AppFailure('catalog_sync_storage_failed', 'storage'); }
+            throw e as Error;
+          }
+        }
+        return repaired;
       });
     } finally { lease.release(); }
   }
@@ -191,6 +203,7 @@ export class CatalogSyncStore {
       }
       const next = new CatalogSyncState(this.owner);
       next.requestId = requestId; next.phase = CatalogSyncPhase.Queued; next.requestedAt = nowMs; next.updatedAt = nowMs;
+      // This attempt reset deliberately keeps the previous completion statistics.
       state.version = next.version; state.requestId = next.requestId; state.phase = next.phase; state.issue = next.issue;
       state.requestedAt = next.requestedAt; state.updatedAt = next.updatedAt; state.failures = 0; state.nextRetryAt = 0;
       state.initialized = false; state.libraries = []; state.libraryIndex = 0; state.offset = 0; state.total = -1;
@@ -306,9 +319,15 @@ export class CatalogSyncStore {
         state.pageCount !== expectedPageCount) { return false; }
       if (!Number.isSafeInteger(counts.items) || counts.items < 0 || counts.items > state.processedItems ||
         !Number.isSafeInteger(counts.actors) || counts.actors < 0) { throw new AppFailure('catalog_sync_state_invalid', 'storage'); }
+      const completion = counts.completion;
+      if (completion !== undefined && (!validCatalogCompletion(completion) || completion.completedAt !== nowMs ||
+        completion.actors !== counts.actors || completion.movies + completion.shows + completion.episodes > counts.items)) {
+        throw new AppFailure('catalog_sync_state_invalid', 'storage');
+      }
       publish(state);
       state.phase = CatalogSyncPhase.Complete; state.issue = CatalogSyncIssue.None; state.nextRetryAt = 0;
       state.publishedItems = counts.items; state.publishedActors = counts.actors; state.updatedAt = nowMs;
+      state.completion = completion;
       return true;
     });
   }

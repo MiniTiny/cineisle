@@ -1,6 +1,7 @@
 import { MediaItem } from '../model/Models';
 import { validMediaItem } from './Cache';
 import { SyncCatalogPolicy } from './SyncPolicy';
+import { CatalogCompletion, validCatalogCompletion } from './CatalogCompletion';
 
 // A distinct job from the user-edit outbox. OS cadence is not a retry deadline.
 export class CatalogWorkPolicy {
@@ -49,6 +50,8 @@ export class CatalogSyncState {
   processedItems: number = 0;
   publishedItems: number = 0;
   publishedActors: number = 0;
+  // Retained while later attempts are queued, cancelled or fail. Written with the completed job header.
+  completion?: CatalogCompletion;
   constructor(owner: string) { this.owner = owner; }
 }
 
@@ -76,7 +79,7 @@ export function validCatalogSyncIndex(index: CatalogSyncIndex, state: CatalogSyn
     new Set<string>(index.ids).size === index.ids.length;
 }
 
-export interface CatalogPublishedCounts { items: number; actors: number }
+export interface CatalogPublishedCounts { items: number; actors: number; completion?: CatalogCompletion }
 
 export class CatalogScanDeferred extends Error {
   constructor() { super('catalog_sync_deferred'); }
@@ -96,6 +99,7 @@ export function validCatalogSyncState(state: CatalogSyncState, owner: string): b
       CatalogSyncPhase.Blocked, CatalogSyncPhase.Failed, CatalogSyncPhase.Cancelled, CatalogSyncPhase.Complete].includes(state.phase) ||
     ![CatalogSyncIssue.None, CatalogSyncIssue.Network, CatalogSyncIssue.Authentication, CatalogSyncIssue.Data,
       CatalogSyncIssue.Storage, CatalogSyncIssue.Schedule].includes(state.issue) || typeof state.initialized !== 'boolean') { return false; }
+  if (state.completion !== undefined && !validCatalogCompletion(state.completion)) { return false; }
   const numbers: number[] = [state.requestedAt, state.updatedAt, state.failures, state.nextRetryAt, state.libraryIndex,
     state.offset, state.pageCount, state.processedItems, state.publishedItems, state.publishedActors];
   if (!numbers.every(nonnegative) || state.failures > CatalogWorkPolicy.maxRetries + 1 ||
@@ -126,7 +130,10 @@ export function validCatalogSyncState(state: CatalogSyncState, owner: string): b
   if (state.phase === CatalogSyncPhase.Failed && ![CatalogSyncIssue.Network, CatalogSyncIssue.Data, CatalogSyncIssue.Storage].includes(state.issue)) { return false; }
   if (state.phase === CatalogSyncPhase.Cancelled && state.issue !== CatalogSyncIssue.None) { return false; }
   if (state.phase === CatalogSyncPhase.Complete) {
-    return state.initialized && state.libraryIndex === state.libraries.length && state.issue === CatalogSyncIssue.None;
+    const completion = state.completion;
+    return state.initialized && state.libraryIndex === state.libraries.length && state.issue === CatalogSyncIssue.None &&
+      (completion === undefined || (completion.completedAt === state.updatedAt && completion.actors === state.publishedActors &&
+        completion.movies + completion.shows + completion.episodes <= state.publishedItems));
   }
   return !state.publishedItems && !state.publishedActors;
 }

@@ -2607,6 +2607,18 @@
     {
       "name": "search_clear_history",
       "value": "Suchverlauf löschen"
+    },
+    {
+      "name": "sync_summary",
+      "value": "Synchronisierungsdetails"
+    },
+    {
+      "name": "sync_summary_detail",
+      "value": "Zuletzt abgeschlossen: %s\nFilme: %s\nSerien: %s\nFolgen: %s\nDarsteller: %s"
+    },
+    {
+      "name": "sync_summary_legacy",
+      "value": "Cache synchronisiert: %s\nDieser ältere Cache enthält keine Mengen je Kategorie. Führen Sie eine vollständige Synchronisierung durch, um sie zu erfassen."
     }
   ]
 }

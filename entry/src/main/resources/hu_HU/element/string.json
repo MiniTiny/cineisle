@@ -2607,6 +2607,18 @@
     {
       "name": "search_clear_history",
       "value": "Keresési előzmények törlése"
+    },
+    {
+      "name": "sync_summary",
+      "value": "Szinkronizálás részletei"
+    },
+    {
+      "name": "sync_summary_detail",
+      "value": "Legutóbb befejezve: %s\nFilmek: %s\nSorozatok: %s\nEpizódok: %s\nSzínészek: %s"
+    },
+    {
+      "name": "sync_summary_legacy",
+      "value": "A gyorsítótár szinkronizálása: %s\nA régi gyorsítótárban nincsenek kategóriánkénti darabszámok. Teljes szinkronizálással rögzíthetők."
     }
   ]
 }

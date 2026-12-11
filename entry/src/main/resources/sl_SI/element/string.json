@@ -2607,6 +2607,18 @@
     {
       "name": "search_clear_history",
       "value": "Počisti zgodovino iskanja"
+    },
+    {
+      "name": "sync_summary",
+      "value": "Podrobnosti sinhronizacije"
+    },
+    {
+      "name": "sync_summary_detail",
+      "value": "Nazadnje dokončano: %s\nFilmi: %s\nSerije: %s\nEpizode: %s\nIgralci: %s"
+    },
+    {
+      "name": "sync_summary_legacy",
+      "value": "Sinhronizacija predpomnilnika: %s\nStarejši predpomnilnik nima števil po kategorijah. Zabeleži jih popolna sinhronizacija."
     }
   ]
 }

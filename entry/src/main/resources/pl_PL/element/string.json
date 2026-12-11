@@ -2607,6 +2607,18 @@
     {
       "name": "search_clear_history",
       "value": "Wyczyść historię wyszukiwania"
+    },
+    {
+      "name": "sync_summary",
+      "value": "Szczegóły synchronizacji"
+    },
+    {
+      "name": "sync_summary_detail",
+      "value": "Ostatnio ukończono: %s\nFilmy: %s\nSeriale: %s\nOdcinki: %s\nAktorzy: %s"
+    },
+    {
+      "name": "sync_summary_legacy",
+      "value": "Synchronizacja pamięci podręcznej: %s\nStarsza pamięć podręczna nie zawiera liczby elementów według kategorii. Pełna synchronizacja je zapisze."
     }
   ]
 }

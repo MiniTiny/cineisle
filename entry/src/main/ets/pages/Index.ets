@@ -114,6 +114,8 @@ struct Index {
   @State lastSyncedAt: number = 0;
   @State pendingCount: number = 0;
   @State syncMessage: string = '';
+  @State dataActionRevision: number = 0;
+  private manualSyncRevision: number = 0;
   @StorageLink('cineIsleSyncIssue') syncIssue: string = '';
   @State syncing: boolean = false;
   @State catalogTask: CatalogSyncState | undefined = undefined;
@@ -189,7 +191,7 @@ struct Index {
     } catch (e) { this.message = errorText(e as Error); this.ready = true; }
   }
 
-  onPageHide(): void { ++this.searchRevision; this.discoveryVisible = false; ++this.actorTagRevision; ++this.actorRemovalRevision; this.actorRemoving = false; ++this.loginRevision; if (this.mode === 'search') { ++this.generation; this.busy = false; } this.homeLoader?.cancel(); AppService.unsubscribeDownloads(this.downloadChanged); AppService.unsubscribeAccount(this.accountChanged); }
+  onPageHide(): void { ++this.dataActionRevision; ++this.searchRevision; this.discoveryVisible = false; ++this.actorTagRevision; ++this.actorRemovalRevision; this.actorRemoving = false; ++this.loginRevision; if (this.mode === 'search') { ++this.generation; this.busy = false; } this.homeLoader?.cancel(); AppService.unsubscribeDownloads(this.downloadChanged); AppService.unsubscribeAccount(this.accountChanged); }
 
   onPageShow(): void {
     this.discoveryVisible = true;
@@ -247,6 +249,7 @@ struct Index {
   }
 
   private resetAccountState(): void {
+    ++this.dataActionRevision;
     ++this.searchRevision;
     ++this.homeDownloadRevision;
     ++this.actorTagRevision;
@@ -437,6 +440,53 @@ struct Index {
   }
 
   private open(item: MediaItem): void { router.pushUrl({ url: item.Type === 'BoxSet' ? AppRoutes.collection : AppRoutes.detail, params: { item: item } }); }
+
+  private dataActionCurrent(revision: number, client: JellyfinClient | undefined): boolean {
+    return this.ready && this.signedIn && client !== undefined && revision === this.dataActionRevision &&
+      this.pageActionCurrent(this.generation, client) && this.tab === MainTab.More && !this.mode && !this.searchExpanded;
+  }
+  private manualSyncAction(): () => Promise<void> {
+    const revision = this.dataActionRevision; const client = this.sessionClient; const store = AppService.experience;
+    const owned = (): boolean => this.dataActionCurrent(revision, client) && store === AppService.experience;
+    return async () => {
+      if (!owned()) { return; }
+      // Query refreshes must not invalidate a constructor-bound entry; bind request versions at the actual click.
+      const generation = this.generation; const operation = ++this.manualSyncRevision;
+      const allowed = (): boolean => owned() && generation === this.generation && operation === this.manualSyncRevision;
+      try {
+        await AppService.flushPending();
+        if (!allowed()) { return; }
+        const pending = store?.snapshot();
+        this.pendingCount = (pending?.pending.length ?? 0) + (pending?.positions.length ?? 0);
+        this.syncMessage = getContext(this).resourceManager.getStringSync($r('app.string.pending_changes').id, this.pendingCount);
+      } catch (e) { if (allowed()) { this.syncMessage = errorText(e as Error); } }
+    };
+  }
+  private catalogSummaryAction(): () => void {
+    const revision = this.dataActionRevision; const client = this.sessionClient; const store = AppService.experience;
+    const allowed = (): boolean => this.dataActionCurrent(revision, client) && store === AppService.experience;
+    return () => {
+      if (!allowed()) { return; }
+      try {
+        this.refreshCatalog();
+        if (!allowed()) { return; }
+        const completion = this.catalogTask?.completion;
+        const message = this.catalogReadError ? text(this.catalogReadError) : completion ?
+          text('sync_summary_detail', new Date(completion.completedAt).toLocaleString(), String(completion.movies),
+            String(completion.shows), String(completion.episodes), String(completion.actors)) :
+          this.lastSyncedAt ? text('sync_summary_legacy', new Date(this.lastSyncedAt).toLocaleString()) : text('not_synced');
+        showBrandDialog(() => this.getUIContext(), {
+          width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined,
+          height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined,
+          backgroundColor: this.amoled ? this.palette.amoledBackground : this.palette.raised,
+          backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20,
+          title: $r('app.string.sync_summary'), message: message,
+          buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL,
+          buttons: [{ defaultFocus: true, value: $r('app.string.ok'), fontColor: this.palette.accent, action: () => {} }]
+        }, this.viewportWidth, this.viewportHeight);
+      } catch (e) { if (allowed()) { this.syncMessage = errorText(e as Error); } }
+    };
+  }
 
   private async sync(): Promise<void> {
     const version = this.generation; const client = this.sessionClient;
@@ -1049,7 +1099,11 @@ struct Index {
           if (this.catalogView().canRepair) { this.menuAction($r('app.string.catalog_sync_reset'), $r('app.media.menu_sync'), () => {}, true, false, false, false, CatalogMenuAction.Repair) }
           if (this.catalogText()) { Text(this.catalogText()).fontSize(13).fontColor(this.palette.muted).width('100%') }
           if (this.catalogIssue && this.catalogTask?.requestId) { Text(text(this.catalogIssue)).fontSize(12).fontColor(this.palette.warm).width('100%') }
-          this.menuAction($r('app.string.flush_changes'), $r('app.media.menu_upload'), async () => { try { await AppService.flushPending(); this.pendingCount = (AppService.experience?.snapshot().pending.length ?? 0) + (AppService.experience?.snapshot().positions.length ?? 0); this.syncMessage = getContext(this).resourceManager.getStringSync($r('app.string.pending_changes').id, this.pendingCount); } catch (e) { this.syncMessage = errorText(e as Error); } })
+          // Renew builder-captured actions after page/account ownership changes.
+          ForEach([this.dataActionRevision], (_revision: number) => {
+            this.menuAction($r('app.string.sync_summary'), $r('app.media.menu_sync'), this.catalogSummaryAction())
+            this.menuAction($r('app.string.flush_changes'), $r('app.media.menu_upload'), this.manualSyncAction())
+          }, (revision: number) => String(revision))
           if (this.syncIssue) { Text(text(this.syncIssue)).fontSize(12).fontColor(this.palette.warm).width('100%') }
                 Text($r('app.string.pending_changes', this.pendingCount)).fontSize(12).fontColor(this.palette.muted).width('100%').padding({ left: 4 })
           Text(this.lastSyncedAt ? $r('app.string.last_sync', new Date(this.lastSyncedAt).toLocaleString()) : $r('app.string.not_synced'))

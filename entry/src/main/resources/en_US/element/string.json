@@ -2607,6 +2607,18 @@
     {
       "name": "search_clear_history",
       "value": "Clear search history"
+    },
+    {
+      "name": "sync_summary",
+      "value": "Sync details"
+    },
+    {
+      "name": "sync_summary_detail",
+      "value": "Last completed: %s\nMovies: %s\nShows: %s\nEpisodes: %s\nActors: %s"
+    },
+    {
+      "name": "sync_summary_legacy",
+      "value": "Cache sync time: %s\nThis older cache has no category counts. Complete a full sync to record them."
     }
   ]
 }

@@ -2607,6 +2607,18 @@
     {
       "name": "search_clear_history",
       "value": "Șterge istoricul căutărilor"
+    },
+    {
+      "name": "sync_summary",
+      "value": "Detalii sincronizare"
+    },
+    {
+      "name": "sync_summary_detail",
+      "value": "Ultima finalizare: %s\nFilme: %s\nSeriale: %s\nEpisoade: %s\nActori: %s"
+    },
+    {
+      "name": "sync_summary_legacy",
+      "value": "Sincronizare cache: %s\nCache-ul vechi nu conține numărul pe categorii. Finalizează o sincronizare completă pentru a-l salva."
     }
   ]
 }

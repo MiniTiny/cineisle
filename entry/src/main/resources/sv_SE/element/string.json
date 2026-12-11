@@ -2607,6 +2607,18 @@
     {
       "name": "search_clear_history",
       "value": "Rensa sökhistorik"
+    },
+    {
+      "name": "sync_summary",
+      "value": "Synkroniseringsinformation"
+    },
+    {
+      "name": "sync_summary_detail",
+      "value": "Senast slutförd: %s\nFilmer: %s\nSerier: %s\nAvsnitt: %s\nSkådespelare: %s"
+    },
+    {
+      "name": "sync_summary_legacy",
+      "value": "Cachen synkroniserades: %s\nDen äldre cachen saknar antal per kategori. Kör en fullständig synkronisering för att spara dem."
     }
   ]
 }

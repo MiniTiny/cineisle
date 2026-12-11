@@ -10,6 +10,7 @@ import { SyncCatalogPolicy } from '../utils/SyncPolicy';
 import { validSnapshot } from '../utils/Cache';
 import { rankActors } from '../utils/Protocol';
 import { AppFailure } from '../utils/Failures';
+import { catalogCompletion } from '../utils/CatalogCompletion';
 
 export class CatalogPublisher {
   private static matches(snapshot: LibrarySnapshot, state: CatalogSyncState): boolean {
@@ -51,7 +52,8 @@ export class CatalogPublisher {
       snapshot.items = applyPending(applyPending(source.items, edits, positions), experience.pending, experience.positions);
       snapshot.actors = rankActors(snapshot.items); snapshot.syncedAt = context.now();
       if (!CatalogPublisher.matches(snapshot, current)) { throw new AppFailure('catalog_sync_state_invalid', 'storage'); }
-      const state = store.complete(current.requestId, current.pageCount, { items: snapshot.items.length, actors: snapshot.actors.length }, (locked: CatalogSyncState) => {
+      const completion = catalogCompletion(source.items, snapshot.actors.length, snapshot.syncedAt);
+      const state = store.complete(current.requestId, current.pageCount, { items: snapshot.items.length, actors: snapshot.actors.length, completion: completion }, (locked: CatalogSyncState) => {
         if (!context.permit()) { throw new AppFailure('sync_cancelled', 'response'); }
         if (context.exhausted()) { throw new CatalogScanDeferred(); }
         if (!CatalogPublisher.matches(snapshot, locked)) { throw new AppFailure('catalog_sync_state_invalid', 'storage'); }

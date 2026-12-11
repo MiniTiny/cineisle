@@ -2607,6 +2607,18 @@
     {
       "name": "search_clear_history",
       "value": "清除搜尋記錄"
+    },
+    {
+      "name": "sync_summary",
+      "value": "同步詳情"
+    },
+    {
+      "name": "sync_summary_detail",
+      "value": "最近完成：%s\n電影：%s\n劇集：%s\n單集：%s\n演員：%s"
+    },
+    {
+      "name": "sync_summary_legacy",
+      "value": "快取同步時間：%s\n這份舊快取未記錄分類數量，完成一次完整同步後即可查看。"
     }
   ]
 }

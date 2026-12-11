@@ -2607,6 +2607,18 @@
     {
       "name": "search_clear_history",
       "value": "Zoekgeschiedenis wissen"
+    },
+    {
+      "name": "sync_summary",
+      "value": "Synchronisatiedetails"
+    },
+    {
+      "name": "sync_summary_detail",
+      "value": "Laatst voltooid: %s\nFilms: %s\nSeries: %s\nAfleveringen: %s\nActeurs: %s"
+    },
+    {
+      "name": "sync_summary_legacy",
+      "value": "Cache gesynchroniseerd: %s\nDeze oudere cache bevat geen aantallen per categorie. Voer een volledige synchronisatie uit om ze vast te leggen."
     }
   ]
 }
