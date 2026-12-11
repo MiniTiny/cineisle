@@ -87,5 +87,42 @@ for (const version of ['10.8.9', '10.10.0']) for (const fallback of [false, true
       });
     } });
 }
+
+function cachedIndex(discover, initial = {}) {
+  const ui = render('Index', { ready: true, signedIn: true, tab: 0, discoveryVisible: true,
+    realMediaCard: true, discover, items: [], appService: A, ...initial });
+  ui.view.sessionClient = A.client;
+  return ui;
+}
+test('SDK actual cached discovery publishes its new card and matching long-press reasons', () => {
+  client();
+  const favorite = movie('favorite', { UserData: { Played: true, IsFavorite: true }, Genres: ['Crime'] });
+  const candidate = movie('candidate', { Name: 'Cached candidate', Genres: ['Crime'], People: [{ Id: 'actor', Name: 'Payload actor', Type: 'Actor' }] });
+  A.snapshot = h.snapshot([favorite, candidate]);
+  A.snapshot.actors = [{ person: { Id: 'actor', Name: 'Current actor', Type: 'Actor' }, itemCount: 1, playCount: 0 }];
+  A.experience.update(next => { next.follows = [{ id: 'actor', name: 'Actor', acknowledged: [] }]; });
+  const ui = cachedIndex(true, { discoveries: [{ item: candidate, actors: ['Stale reason'], genres: [], score: 4 }] });
+  ui.view.useCache(); ui.view.mediaItemsChanged(); ui.view.initialRender();
+  assert.deepEqual(Array.from(ui.view.items, value => value.Id), ['candidate']);
+  const dialog = longPress(ui); assert.ok(dialog); assert.equal(dialog.message, 'Current actor · Crime');
+  assert.equal(ui.normalize(dialog.title), 'app.string.discovery_reason');
+  assert.equal(ui.view.discoveries[0].score, 6);
+});
+test('SDK actual cached rewatch clears old discovery reasons and explains the current title', () => {
+  client(); A.snapshot = h.snapshot([{ ...film, Name: 'Fresh cached movie' }]);
+  const ui = cachedIndex(false, { discoveries: [{ item: film, actors: ['Stale reason'], genres: [], score: 4 }] });
+  ui.view.useCache(); ui.view.mediaItemsChanged(); ui.view.initialRender();
+  assert.equal(ui.view.items.length, 1); assert.equal(ui.view.discoveries.length, 0);
+  const dialog = longPress(ui); assert.ok(dialog); assert.equal(dialog.title, 'Fresh cached movie');
+  assert.equal(ui.normalize(dialog.message), 'app.string.rewatch');
+});
+test('SDK retained card cannot open old reasons after an unavailable cache clears the feed', () => {
+  client(); A.snapshot = h.snapshot([]); A.snapshot.syncedAt = 0;
+  const ui = cachedIndex(true, { items: [film], discoveries: [{ item: film, actors: ['Old actor'], genres: [], score: 4 }] });
+  const retained = ui.gestures.find(value => value.type === 'LongPressGesture'); assert.ok(retained);
+  ui.view.useCache(); retained.callbacks.onAction();
+  assert.equal(ui.view.items.length, 0); assert.equal(ui.view.discoveries.length, 0); assert.deepEqual(dialogs(ui), []);
+});
+
 if (require.main === module) contract.run(tests).catch(error => { console.error(error); process.exitCode = 1; });
 module.exports = tests;
