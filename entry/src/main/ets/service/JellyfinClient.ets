@@ -10,6 +10,7 @@ import { addresses } from '../utils/Accounts';
 import { deviceNameValue } from '../utils/DeviceOptions';
 import { normalizeServer, secondsToTicks } from '../utils/Protocol';
 import { RewatchRecommendations } from './RewatchRecommendations';
+import { RewatchRules } from '../utils/RewatchRules';
 import { HomeFeedRequests, NextUpRequests, EpisodeQueueRequests } from '../utils/FeedRequests';
 import { NativeHttpTransport } from '../api/NativeHttpTransport';
 import { HttpRequestBudget } from '../api/HttpRequestBudget';
@@ -207,10 +208,16 @@ export class JellyfinClient {
         groups.forEach((group: RecommendationDto) => candidates.push(...mediaItems(group?.Items ?? [])));
         return candidates;
       },
-      watchedMovies: async (limit: number): Promise<MediaItem[]> => {
-        const fallback = await this.items([{ key: 'IncludeItemTypes', value: 'Movie' }, { key: 'IsPlayed', value: 'true' },
-          { key: 'SortBy', value: 'DatePlayed' }, { key: 'SortOrder', value: 'Descending' }, { key: 'Limit', value: String(limit) }]);
-        return fallback.Items ?? [];
+      watchedMovies: async (limit: number, startIndex: number): Promise<MediaItem[]> => {
+        const libraries = listItems(await this.api.getItems({ userId: this.session.userId }));
+        const fallback: MediaItem[] = [];
+        for (const library of RewatchRules.supportedLibraries(libraries)) {
+          const page = await this.items([{ key: 'ParentId', value: library.Id }, { key: 'IncludeItemTypes', value: 'Movie' },
+            { key: 'SortBy', value: 'DatePlayed' }, { key: 'SortOrder', value: 'Descending' },
+            { key: 'StartIndex', value: String(startIndex) }, { key: 'Limit', value: String(limit) }]);
+          fallback.push(...(page.Items ?? []));
+        }
+        return fallback;
       }
     });
   }
