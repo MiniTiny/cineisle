@@ -188,12 +188,19 @@ export function filterFavorites(items: MediaItem[], filter: FavoriteFilter): Med
 export function discovery(items: MediaItem[], signals: MediaItem[], follows: Follow[]): Discovery[] {
   const followed = new Set(follows.map((f: Follow) => f.id));
   const genres = new Set(signals.filter((i: MediaItem) => i.UserData?.IsFavorite).flatMap((i: MediaItem) => (i.Genres ?? []).map(genreKey)));
-  return uniqueWorks(items).filter((i: MediaItem) => i.UserData?.Played !== true && ['Movie', 'Series'].includes(i.Type)).map((i: MediaItem): Discovery => {
+  return rankDiscoveries(uniqueWorks(items).filter((i: MediaItem) => i.UserData?.Played !== true && ['Movie', 'Series'].includes(i.Type)).map((i: MediaItem): Discovery => {
     const people = (i.People ?? []).filter((p: Person) => p.Type === 'Actor' && followed.has(p.Id));
     const matching = Array.from(new Set((i.Genres ?? []).filter((g: string) => genres.has(genreKey(g)))));
     const names = Array.from(new Set(people.map((p: Person) => p.Name)));
     return { item: i, actors: names, genres: matching, score: DiscoveryRules.score(names.length, matching.length) };
-  }).sort((a: Discovery, b: Discovery) => b.score - a.score || (Date.parse(b.item.DateCreated ?? '') || 0) - (Date.parse(a.item.DateCreated ?? '') || 0) || a.item.Id.localeCompare(b.item.Id)).slice(0, DiscoveryRules.maximumResults);
+  }));
+}
+
+export function rankDiscoveries(values: Discovery[], compareIdentity: (left: string, right: string) => number =
+  (left: string, right: string): number => left.localeCompare(right)): Discovery[] {
+  return [...values].sort((a: Discovery, b: Discovery) => b.score - a.score ||
+    (Date.parse(b.item.DateCreated ?? '') || 0) - (Date.parse(a.item.DateCreated ?? '') || 0) ||
+    compareIdentity(a.item.Id, b.item.Id)).slice(0, DiscoveryRules.maximumResults);
 }
 export function validExperience(value: ExperienceState): boolean {
   // CatalogEditTracking is checked by its use case, so a broken auxiliary journal cannot discard pending intents.

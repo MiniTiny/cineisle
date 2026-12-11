@@ -4,6 +4,7 @@ import { BrowseChoice, librarySortChoices, searchTypeChoices } from '../utils/Br
 import { actorOrders, ActorOrderChoice, defaultActorOrder } from '../utils/ActorOrder';
 import { actorTagTitle, actorTagEvidence } from '../utils/ActorTagEvidence';
 import { DiscoveryRules } from '../utils/DiscoveryRules';
+import { CachedRecommendations } from '../utils/CachedRecommendations';
 import { UiPalette } from '../utils/UiPalette';
 import { downloadVersion } from '../utils/DownloadIdentity';
 import { unfinishedDownloadCount } from '../utils/DownloadOverview';
@@ -322,8 +323,16 @@ struct Index {
   }
 
   private useCache(): void {
-    if (!AppService.snapshot.syncedAt) { this.items = []; this.resume = []; this.homeSections = []; this.total = 0; return; }
-    if (this.tab === MainTab.Library && (!this.mode || this.mode === 'offline-library') && !this.parentId) {
+    const recommendation = this.tab === MainTab.Discover && !this.mode && !this.parentId && !this.personId;
+    if (!AppService.snapshot.syncedAt) {
+      this.items = []; this.resume = []; this.homeSections = []; this.total = 0;
+      if (recommendation) { this.discoveries = []; }
+      return;
+    }
+    if (recommendation) {
+      const feed = CachedRecommendations.select(AppService.snapshot, AppService.experience?.snapshot(), this.discover);
+      this.items = feed.items; this.discoveries = feed.discoveries; this.total = feed.items.length;
+    } else if (this.tab === MainTab.Library && (!this.mode || this.mode === 'offline-library') && !this.parentId) {
       this.libraries = AppService.snapshot.libraries;
       if (this.libraries.length > 0) { this.mode = ''; this.items = []; this.total = 0; }
       else {
