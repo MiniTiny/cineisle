@@ -7,8 +7,8 @@ for(const count of [29,30,31])test('discovery ranking cap '+count,async check=>{
 for(const [actors,genres,score]of [[[],[],0],[[actor('person')],[],4],[[],['Crime'],2],[[actor('person')],['Crime'],6]])test('discovery ranking score '+score,async check=>{
  const ranked=discovery([movie('a',{People:actors,Genres:genres})],[signal],follow);check(()=>assert.equal(ranked[0].score,score));
 });
-test('discovery ranking dedup identities preserve bilingual evidence and ties',async check=>{
- const value=movie('b',{People:[actor('person','Same'),actor('p2','Same'),actor('person','Same')],Genres:['Crime','犯罪','Crime']}),r=discovery([value,value,movie('a',{...value,Id:'a'})],[signal],[...follow,{id:'p2',acknowledged:[]}]);check(()=>{assert.deepEqual(r.map(v=>v.item.Id),['a','b']);assert.deepEqual(r[0].actors,['Same']);assert.deepEqual(r[0].genres,['Crime','犯罪']);assert.equal(r[0].score,8);});
+test('discovery ranking dedup identities preserve raw repeated genres and ties',async check=>{
+ const value=movie('b',{People:[actor('person','Same'),actor('p2','Same'),actor('person','Same')],Genres:['Crime','犯罪','Crime']}),r=discovery([value,value,movie('a',{...value,Id:'a'})],[signal],[...follow,{id:'p2',acknowledged:[]}]);check(()=>{assert.deepEqual(r.map(v=>v.item.Id),['a','b']);assert.deepEqual(r[0].actors,['Same']);assert.deepEqual(r[0].genres,['Crime','Crime']);assert.equal(r[0].score,8);});
 });
 test('discovery ranking excludes played episodes and preserves date order',async check=>{
  const items=[movie('a'),movie('b',{DateCreated:'2026-01-01'}),movie('played',{UserData:{Played:true}}),movie('episode',{Type:'Episode'}),movie('series',{Type:'Series',DateCreated:'2025-01-01'})],ranked=discovery(items,[],[]);check(()=>assert.deepEqual(ranked.map(r=>r.item.Id),['b','series','a']));

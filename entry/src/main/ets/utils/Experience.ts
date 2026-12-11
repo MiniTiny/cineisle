@@ -185,13 +185,29 @@ export function filterFavorites(items: MediaItem[], filter: FavoriteFilter): Med
     return filter.order === 'nameDesc' ? -name(a, b) : name(a, b);
   });
 }
-export function discovery(items: MediaItem[], signals: MediaItem[], follows: Follow[]): Discovery[] {
+export function discovery(items: MediaItem[], signals: MediaItem[], follows: Follow[], people: Person[] = []): Discovery[] {
   const followed = new Set(follows.map((f: Follow) => f.id));
-  const genres = new Set(signals.filter((i: MediaItem) => i.UserData?.IsFavorite).flatMap((i: MediaItem) => (i.Genres ?? []).map(genreKey)));
-  return rankDiscoveries(uniqueWorks(items).filter((i: MediaItem) => i.UserData?.Played !== true && ['Movie', 'Series'].includes(i.Type)).map((i: MediaItem): Discovery => {
-    const people = (i.People ?? []).filter((p: Person) => p.Type === 'Actor' && followed.has(p.Id));
-    const matching = Array.from(new Set((i.Genres ?? []).filter((g: string) => genres.has(genreKey(g)))));
-    const names = Array.from(new Set(people.map((p: Person) => p.Name)));
+  const candidates = uniqueWorks(items).filter((i: MediaItem) => i.UserData?.Played !== true && ['Movie', 'Series'].includes(i.Type));
+  const candidateIds = new Set(candidates.map((i: MediaItem) => i.Id));
+  const cached = new Map<string, MediaItem>();
+  const genres = new Set<string>();
+  const rawGenreKey = (value: string): string => catalogLowercase(catalogTrim(value));
+  signals.forEach((i: MediaItem) => {
+    if (!['Movie', 'Series'].includes(i.Type)) { return; }
+    if (candidateIds.has(i.Id) && !cached.has(i.Id)) { cached.set(i.Id, i); }
+    if (i.UserData?.IsFavorite) { (i.Genres ?? []).forEach((g: string) => genres.add(rawGenreKey(g))); }
+  });
+  const personNames = new Map<string, string>();
+  people.forEach((p: Person) => { if (followed.has(p.Id)) { personNames.set(p.Id, p.Name); } });
+  return rankDiscoveries(candidates.map((i: MediaItem): Discovery => {
+    // Online credits match followed IDs across roles. Only an empty result uses the cached Actor profile.
+    let names = Array.from(new Set((i.People ?? []).filter((p: Person) => followed.has(p.Id)).map((p: Person) => p.Name)));
+    if (!names.length) {
+      const credits = (cached.get(i.Id)?.People ?? []).filter((p: Person) => p.Type === 'Actor' && followed.has(p.Id));
+      names = Array.from(new Set(credits.map((p: Person) => personNames.get(p.Id) ?? p.Name)));
+    }
+    // The fixed Android baseline scores raw repeated genre entries, independently of display aliases.
+    const matching = (i.Genres ?? []).filter((g: string) => genres.has(rawGenreKey(g)));
     return { item: i, actors: names, genres: matching, score: DiscoveryRules.score(names.length, matching.length) };
   }));
 }
