@@ -1,5 +1,5 @@
 const f = require('./rewatch-fixture.cjs');
-const { assert, h, A, playedRecommendations, observed, ids, movie, client, random, response, queue, page, paths, params, state } = f;
+const { assert, h, A, playedRecommendations, observed, ids, movie, client, random, response, queue, page, paths, params, state, queueFallback, dailyIds } = f;
 const tests = [], test = (name, action) => tests.push({ name, action });
 for (const count of [0, 1, 14, 15, 16]) test('rewatch fallback size ' + count, check => {
   const input = Array.from({ length: count }, (_, i) => movie(i)), before = [...input];
@@ -48,45 +48,45 @@ for (const version of ['10.8.13', '10.10.0']) for (const cold of [false, true]) 
   });
   test('rewatch fallback actual parameters ' + label, async check => {
     const c = client(version, cold); if (cold) queue(response({ Id: 'server', Version: version }));
-    queue(response([{ Items: [movie('not', false)] }]), response(page(Array.from({ length: 16 }, (_, i) => movie(i)))));
+    queueFallback(response([{ Items: [movie('not', false)] }]), response(page(Array.from({ length: 16 }, (_, i) => movie(i)))));
     const result = await observed(c.recommend()), query = params();
     check(() => {
-      assert.ifError(result.error); assert.deepEqual(ids(result.value), Array.from({ length: 15 }, (_, i) => String(i + 1)));
-      assert.equal(query.get('limit'), '100'); assert.equal(query.get('isPlayed'), 'true'); assert.equal(query.get('sortBy'), 'DatePlayed'); assert.equal(query.get('sortOrder'), 'Descending'); assert.equal(query.get('includeItemTypes'), 'Movie');
-      assert.equal(state().randomCalls, 15); assert.deepEqual(state().trace, [...(cold ? ['version'] : []), 'plugin', 'fallback', ...Array(15).fill('random')]); assert.equal(h.queue.length, 0);
+      assert.ifError(result.error); assert.deepEqual(ids(result.value), dailyIds(16));
+      assert.equal(query.get('limit'), '100'); assert.equal(query.get('isPlayed'), null); assert.equal(query.get('parentId'), 'library'); assert.equal(query.get('startIndex'), '1'); assert.equal(query.get('recursive'), 'true'); assert.equal(query.get('sortBy'), 'DatePlayed'); assert.equal(query.get('sortOrder'), 'Descending'); assert.equal(query.get('includeItemTypes'), 'Movie');
+      assert.equal(state().randomCalls, 0); assert.equal(state().calendarCalls, 1); assert.deepEqual(state().trace, [...(cold ? ['version'] : []), 'plugin', 'libraries', 'fallback', 'calendar']); assert.equal(h.queue.length, 0);
       assert.equal(paths().at(-1), '/jellyfin/Items');
     });
   });
 }
 for (const [label, plugin] of [['empty', []], ['missing items', [{}]], ['null group', [null]], ['not array', {}], ['partial malformed', [{ Items: [movie('partial')] }, { Items: {} }]]]) test('rewatch plugin fallback ' + label, async check => {
-  const c = client(); queue(response(plugin), response(page([movie('fallback')])));
+  const c = client(); queueFallback(response(plugin), response(page([movie('fallback')])));
   const result = await observed(c.recommend());
-  check(() => { assert.ifError(result.error); assert.deepEqual(ids(result.value), ['fallback']); assert.deepEqual(state().trace, ['plugin', 'fallback']); });
+  check(() => { assert.ifError(result.error); assert.deepEqual(ids(result.value), ['fallback']); assert.deepEqual(state().trace, ['plugin', 'libraries', 'fallback', 'calendar']); });
 });
 for (const status of [401, 403, 404, 500]) test('rewatch optional plugin status ' + status, async check => {
-  const c = client(); queue(response({}, status), response(page([movie('fallback')])));
+  const c = client(); queueFallback(response({}, status), response(page([movie('fallback')])));
   const result = await observed(c.recommend());
-  check(() => { assert.ifError(result.error); assert.deepEqual(ids(result.value), ['fallback']); assert.deepEqual(state().trace, ['plugin', 'fallback']); });
+  check(() => { assert.ifError(result.error); assert.deepEqual(ids(result.value), ['fallback']); assert.deepEqual(state().trace, ['plugin', 'libraries', 'fallback', 'calendar']); });
 });
 for (const [status, message] of [[401, 'login_expired'], [403, 'permission_denied'], [500, 'http_failed:500']]) test('rewatch fallback error propagates ' + status, async check => {
-  const c = client(); queue(response([]), response({}, status)); const result = await observed(c.recommend());
-  check(() => { assert.equal(result.error?.message, message); assert.deepEqual(state().trace, ['plugin', 'fallback']); assert.equal(state().randomCalls, 0); });
+  const c = client(); queueFallback(response([]), response({}, status)); const result = await observed(c.recommend());
+  check(() => { assert.equal(result.error?.message, message); assert.deepEqual(state().trace, ['plugin', 'libraries', 'fallback']); assert.equal(state().randomCalls, 0); });
 });
 test('rewatch version failure remains outside optional plugin catch', async check => {
   const c = client('10.10.0', true); queue(response({}, 401), response([{ Items: [movie('forbidden')] }])); const result = await observed(c.recommend());
   check(() => { assert.equal(result.error?.message, 'login_expired'); assert.deepEqual(state().trace, ['version']); });
 });
 test('rewatch fallback mapping failure propagates outside plugin catch', async check => {
-  const c = client(); queue(response([]), response({ Items: {}, TotalRecordCount: 1 }));
+  const c = client(); queueFallback(response([]), response({ Items: {}, TotalRecordCount: 1 }));
   const result = await observed(c.recommend());
-  check(() => { assert.equal(result.error?.message, 'api_response_invalid'); assert.deepEqual(state().trace, ['plugin', 'fallback']); });
+  check(() => { assert.equal(result.error?.message, 'api_response_invalid'); assert.deepEqual(state().trace, ['plugin', 'libraries', 'fallback']); });
 });
 test('rewatch fallback waits for the plugin result before making its request', async check => {
-  const c = client(), gate = h.deferred(); queue(gate.promise, response(page([movie('fallback')])));
+  const c = client(), gate = h.deferred(); queueFallback(gate.promise, response(page([movie('fallback')])));
   const pending = observed(c.recommend());
   for (let i = 0; i < 5; i++) await new Promise(setImmediate);
   const stalled = state(); gate.resolve(response([])); const result = await pending;
-  check(() => { assert.deepEqual(stalled.trace, ['plugin']); assert.ifError(result.error); assert.deepEqual(ids(result.value), ['fallback']); assert.deepEqual(state().trace, ['plugin', 'fallback']); });
+  check(() => { assert.deepEqual(stalled.trace, ['plugin']); assert.ifError(result.error); assert.deepEqual(ids(result.value), ['fallback']); assert.deepEqual(state().trace, ['plugin', 'libraries', 'fallback', 'calendar']); });
 });
 test('rewatch real facade preserves uncapped plugin groups', async check => {
   const c = client(), values = Array.from({ length: 43 }, (_, i) => movie(i)); queue(response([{ Items: values }]), response(page([movie('forbidden-fallback')])));
@@ -94,12 +94,12 @@ test('rewatch real facade preserves uncapped plugin groups', async check => {
   check(() => { assert.ifError(result.error); assert.deepEqual(ids(result.value), ids(values)); assert.equal(state().randomCalls, 0); assert.deepEqual(state().trace, ['plugin']); });
 });
 test('rewatch Index load uses production facade and fallback', async check => {
-  client(); queue(response([]), response(page(Array.from({ length: 16 }, (_, i) => movie(i)))));
+  client(); queueFallback(response([]), response(page(Array.from({ length: 16 }, (_, i) => movie(i)))));
   const p = h.page({ tab: 0, discover: false }); await p.load();
-  check(() => { assert.deepEqual(ids(p.items), Array.from({ length: 15 }, (_, i) => String(i + 1))); assert.equal(p.total, 15); assert.equal(p.busy, false); assert.equal(p.message, ''); assert.equal(params().get('limit'), '100'); });
+  check(() => { assert.deepEqual(ids(p.items), dailyIds(16)); assert.equal(p.total, 15); assert.equal(p.busy, false); assert.equal(p.message, ''); assert.equal(params().get('limit'), '100'); });
 });
 for (const [status, key] of [[401, 'login_expired'], [403, 'permission_denied'], [500, 'http_failed']]) test('rewatch Index error display ' + status, async check => {
-  client(); queue(response([]), response({}, status)); const p = h.page({ tab: 0, discover: false }); await p.load();
+  client(); queueFallback(response([]), response({}, status)); const p = h.page({ tab: 0, discover: false }); await p.load();
   check(() => { assert.equal(p.message, status === 500 ? f.strings.text(key, 500) : f.strings.text(key)); assert.equal(p.busy, false); assert.deepEqual(p.items, []); });
 });
 test('rewatch old account response cannot publish or start a new request', async check => {
@@ -112,11 +112,11 @@ test('rewatch old account response cannot publish or start a new request', async
   check(() => { assert.deepEqual(p.items, []); assert.notStrictEqual(A.client, c); assert.deepEqual(state().trace, ['plugin']); });
 });
 test('rewatch late plugin miss retains old request scope but cannot publish', async check => {
-  client(); const gate = h.deferred(); queue(gate.promise, response(page([movie('old-fallback')])));
+  client(); const gate = h.deferred(); queueFallback(gate.promise, response(page([movie('old-fallback')])));
   const p = h.page({ tab: 0, discover: false }), pending = p.load();
   for (let i = 0; i < 5; i++) await new Promise(setImmediate);
   h.activate('b'); gate.resolve(response([])); await pending;
-  check(() => { assert.deepEqual(p.items, []); assert.equal(params().get('userId'), 'a'); assert.equal(A.client.session.userId, 'b'); assert.deepEqual(state().trace, ['plugin', 'fallback']); });
+  check(() => { assert.deepEqual(p.items, []); assert.equal(params().get('userId'), 'a'); assert.equal(A.client.session.userId, 'b'); assert.deepEqual(state().trace, ['plugin', 'libraries', 'fallback', 'calendar']); });
 });
 if (require.main === module) f.run(tests).catch(error => { console.error(error); process.exitCode = 1; });
 module.exports = tests;

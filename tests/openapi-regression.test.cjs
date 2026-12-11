@@ -166,12 +166,12 @@ test('recommendations preserve watched-only behavior', async () => {
   route('GetMovieRecommendations', '/Movies/Recommendations'); assert.equal(param('categoryLimit'), '5'); assert.equal(param('itemLimit'), '8');
 });
 test('recommendation failure requests generated watched fallback with sorting', async () => {
-  queue.push(response('', 404), response(page([{ ...film, UserData: { Played: true } }])));
+  queue.push(response('', 404), response(page([{ Id: 'rewatch-library', Name: 'Library', Type: 'CollectionFolder', CollectionType: 'movies' }])), response(page([{ ...film, UserData: { Played: true } }])));
   assert.equal((await new JellyfinClient(session(), '10.10.0').recommend()).length, 1);
-  assert.equal(param('isPlayed'), 'true'); assert.equal(param('sortBy'), 'DatePlayed'); assert.equal(param('sortOrder'), 'Descending');
+  assert.equal(param('isPlayed'), null); assert.equal(param('parentId'), 'rewatch-library'); assert.equal(param('startIndex'), '1'); assert.equal(param('sortBy'), 'DatePlayed'); assert.equal(param('sortOrder'), 'Descending');
 });
 test('malformed recommendation group cannot retain partially accumulated recommendations', async () => {
-  queue.push(response([{ Items: [{ ...film, Id: 'partial', UserData: { Played: true } }] }, { Items: {} }]), response(page([{ ...film, UserData: { Played: true } }])));
+  queue.push(response([{ Items: [{ ...film, Id: 'partial', UserData: { Played: true } }] }, { Items: {} }]), response(page([{ Id: 'rewatch-library', Name: 'Library', Type: 'CollectionFolder', CollectionType: 'movies' }])), response(page([{ ...film, UserData: { Played: true } }])));
   assert.deepEqual((await new JellyfinClient(session(), '10.10.0').recommend()).map(x => x.Id), ['movie']);
 });
 test('series children use generated seasons with escaped path', async () => {

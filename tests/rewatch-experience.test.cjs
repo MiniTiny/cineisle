@@ -76,13 +76,13 @@ for (const version of ['10.8.9', '10.10.0']) for (const fallback of [false, true
     action: async check => {
       client(version); const watched = movie('watched', { UserData: { Played: true } });
       contract.provider(url => url.pathname.endsWith('/Movies/Recommendations')
-        ? response(fallback ? [] : [{ Items: [watched] }]) : response(page([watched])));
+        ? response(fallback ? [] : [{ Items: [watched] }]) : response(page(url.searchParams.has('parentId') ? [watched] : [{ Id: 'rewatch-library', Name: 'Library', Type: 'CollectionFolder', CollectionType: 'movies' }])));
       const current = h.page({ tab: 0 }); await current.load();
       check(() => {
         assert.equal(current.discover, false); assert.deepEqual(current.items.map(value => value.Id), ['watched']);
         assert.ok(contract.requests()[0].url.pathname.endsWith('/Movies/Recommendations'));
-        assert.equal(contract.requests().length, fallback ? 2 : 1);
-        if (fallback) { const query = contract.requests()[1].url.searchParams; assert.equal(query.get('isPlayed'), 'true'); assert.equal(query.get('sortBy'), 'DatePlayed'); }
+        assert.equal(contract.requests().length, fallback ? 3 : 1);
+        if (fallback) { const query = contract.requests()[2].url.searchParams; assert.equal(query.get('isPlayed'), null); assert.equal(query.get('parentId'), 'rewatch-library'); assert.equal(query.get('startIndex'), '1'); assert.equal(query.get('sortBy'), 'DatePlayed'); }
         assert.equal(current.message, ''); assert.equal(current.busy, false);
       });
     } });
