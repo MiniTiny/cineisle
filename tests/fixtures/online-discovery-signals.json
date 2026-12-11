@@ -1,0 +1,360 @@
+[
+  {
+    "id": "genre-alias",
+    "title": "推荐匹配不使用类型显示别名",
+    "signals": [
+      {
+        "Id": "00000000-0000-4000-8000-000000000320",
+        "Name": "Favorite crime",
+        "Type": "Movie",
+        "UserData": {
+          "Played": false,
+          "IsFavorite": true
+        },
+        "Genres": [
+          "Crime"
+        ]
+      }
+    ],
+    "cached": [],
+    "follows": [],
+    "response": [
+      {
+        "Id": "00000000-0000-4000-8000-000000000001",
+        "Name": "Alias genre",
+        "Type": "Movie",
+        "UserData": {
+          "Played": false
+        },
+        "Genres": [
+          "犯罪"
+        ],
+        "DateCreated": "2026-01-01T00:00:00.000Z"
+      },
+      {
+        "Id": "00000000-0000-4000-8000-000000000002",
+        "Name": "Exact raw genre",
+        "Type": "Movie",
+        "UserData": {
+          "Played": false
+        },
+        "Genres": [
+          "Crime"
+        ],
+        "DateCreated": "2025-01-01T00:00:00.000Z"
+      }
+    ],
+    "androidExpected": [
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "actors": [],
+        "genres": [
+          "Crime"
+        ],
+        "score": 2
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "actors": [],
+        "genres": [],
+        "score": 0
+      }
+    ]
+  },
+  {
+    "id": "duplicate-genre",
+    "title": "原始重复类型保留评分影响",
+    "signals": [
+      {
+        "Id": "00000000-0000-4000-8000-000000000320",
+        "Name": "Favorite crime",
+        "Type": "Movie",
+        "UserData": {
+          "Played": false,
+          "IsFavorite": true
+        },
+        "Genres": [
+          "Crime"
+        ]
+      }
+    ],
+    "cached": [],
+    "follows": [
+      {
+        "id": "00000000-0000-4000-8000-000000000384",
+        "acknowledged": []
+      }
+    ],
+    "response": [
+      {
+        "Id": "00000000-0000-4000-8000-000000000003",
+        "Name": "Duplicate raw genres",
+        "Type": "Movie",
+        "UserData": {
+          "Played": false
+        },
+        "Genres": [
+          "Crime",
+          "Crime"
+        ],
+        "DateCreated": "2026-01-01T00:00:00.000Z"
+      },
+      {
+        "Id": "00000000-0000-4000-8000-000000000004",
+        "Name": "Followed actor",
+        "Type": "Movie",
+        "UserData": {
+          "Played": false
+        },
+        "People": [
+          {
+            "Id": "00000000-0000-4000-8000-000000000384",
+            "Name": "Followed performer",
+            "Type": "Actor"
+          }
+        ],
+        "DateCreated": "2025-01-01T00:00:00.000Z"
+      }
+    ],
+    "androidExpected": [
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "actors": [],
+        "genres": [
+          "Crime",
+          "Crime"
+        ],
+        "score": 4
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "actors": [
+          "Followed performer"
+        ],
+        "genres": [],
+        "score": 4
+      }
+    ]
+  },
+  {
+    "id": "online-credit-role",
+    "title": "在线关注人物匹配不限制远端credit角色",
+    "signals": [],
+    "cached": [],
+    "follows": [
+      {
+        "id": "00000000-0000-4000-8000-000000000384",
+        "acknowledged": []
+      }
+    ],
+    "response": [
+      {
+        "Id": "00000000-0000-4000-8000-000000000005",
+        "Name": "Neutral newer",
+        "Type": "Movie",
+        "UserData": {
+          "Played": false
+        },
+        "DateCreated": "2026-01-01T00:00:00.000Z"
+      },
+      {
+        "Id": "00000000-0000-4000-8000-000000000006",
+        "Name": "Followed director credit",
+        "Type": "Movie",
+        "UserData": {
+          "Played": false
+        },
+        "People": [
+          {
+            "Id": "00000000-0000-4000-8000-000000000384",
+            "Name": "Followed performer",
+            "Type": "Director"
+          }
+        ],
+        "DateCreated": "2025-01-01T00:00:00.000Z"
+      }
+    ],
+    "androidExpected": [
+      {
+        "id": "00000000-0000-4000-8000-000000000006",
+        "actors": [
+          "Followed performer"
+        ],
+        "genres": [],
+        "score": 4
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000005",
+        "actors": [],
+        "genres": [],
+        "score": 0
+      }
+    ]
+  },
+  {
+    "id": "missing-online-people",
+    "title": "远端没有命中人物时使用同ID缓存作品的关注信号",
+    "signals": [],
+    "cached": [
+      {
+        "Id": "00000000-0000-4000-8000-000000000008",
+        "Name": "Cached followed work",
+        "Type": "Movie",
+        "UserData": {
+          "Played": false
+        },
+        "People": [
+          {
+            "Id": "00000000-0000-4000-8000-000000000384",
+            "Name": "Followed performer",
+            "Type": "Actor"
+          }
+        ]
+      }
+    ],
+    "follows": [
+      {
+        "id": "00000000-0000-4000-8000-000000000384",
+        "acknowledged": []
+      }
+    ],
+    "response": [
+      {
+        "Id": "00000000-0000-4000-8000-000000000007",
+        "Name": "Neutral newer",
+        "Type": "Movie",
+        "UserData": {
+          "Played": false
+        },
+        "DateCreated": "2026-01-01T00:00:00.000Z"
+      },
+      {
+        "Id": "00000000-0000-4000-8000-000000000008",
+        "Name": "Same work without people",
+        "Type": "Movie",
+        "UserData": {
+          "Played": false
+        },
+        "DateCreated": "2025-01-01T00:00:00.000Z"
+      }
+    ],
+    "androidExpected": [
+      {
+        "id": "00000000-0000-4000-8000-000000000008",
+        "actors": [
+          "Followed performer"
+        ],
+        "genres": [],
+        "score": 4
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "actors": [],
+        "genres": [],
+        "score": 0
+      }
+    ]
+  },
+  {
+    "id": "favorite-episode",
+    "title": "收藏单集不作为电影剧集作品类型信号",
+    "signals": [
+      {
+        "Id": "00000000-0000-4000-8000-000000000320",
+        "Name": "Favorite crime",
+        "Type": "Episode",
+        "UserData": {
+          "Played": false,
+          "IsFavorite": true
+        },
+        "Genres": [
+          "Crime"
+        ],
+        "SeriesId": "00000000-0000-4000-8000-000000000064",
+        "SeasonId": "00000000-0000-4000-8000-000000000065"
+      }
+    ],
+    "cached": [],
+    "follows": [],
+    "response": [
+      {
+        "Id": "00000000-0000-4000-8000-000000000009",
+        "Name": "Neutral newer",
+        "Type": "Movie",
+        "UserData": {
+          "Played": false
+        },
+        "DateCreated": "2026-01-01T00:00:00.000Z"
+      },
+      {
+        "Id": "00000000-0000-4000-8000-00000000000a",
+        "Name": "Older crime",
+        "Type": "Movie",
+        "UserData": {
+          "Played": false
+        },
+        "Genres": [
+          "Crime"
+        ],
+        "DateCreated": "2025-01-01T00:00:00.000Z"
+      }
+    ],
+    "androidExpected": [
+      {
+        "id": "00000000-0000-4000-8000-000000000009",
+        "actors": [],
+        "genres": [],
+        "score": 0
+      },
+      {
+        "id": "00000000-0000-4000-8000-00000000000a",
+        "actors": [],
+        "genres": [],
+        "score": 0
+      }
+    ]
+  },
+  {
+    "id": "empty-authorized-response",
+    "title": "缓存信号不能补入服务端未返回的候选",
+    "signals": [
+      {
+        "Id": "00000000-0000-4000-8000-000000000320",
+        "Name": "Favorite crime",
+        "Type": "Movie",
+        "UserData": {
+          "Played": false,
+          "IsFavorite": true
+        },
+        "Genres": [
+          "Crime"
+        ]
+      }
+    ],
+    "cached": [
+      {
+        "Id": "00000000-0000-4000-8000-00000000000c",
+        "Name": "Cached followed work",
+        "Type": "Movie",
+        "UserData": {
+          "Played": false
+        },
+        "People": [
+          {
+            "Id": "00000000-0000-4000-8000-000000000384",
+            "Name": "Followed performer",
+            "Type": "Actor"
+          }
+        ]
+      }
+    ],
+    "follows": [
+      {
+        "id": "00000000-0000-4000-8000-000000000384",
+        "acknowledged": []
+      }
+    ],
+    "response": [],
+    "androidExpected": []
+  }
+]

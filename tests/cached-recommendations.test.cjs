@@ -133,9 +133,12 @@ test('selection never mutates source metadata, cache order or pending data', () 
   CachedRecommendations.select(snapshot, prefs, false); CachedRecommendations.select(snapshot, prefs, true);
   assert.equal(JSON.stringify({ snapshot, prefs }), before);
 });
-test('shared ranking preserves the existing online alias and duplicate behavior', () => {
-  const values = discovery([movie('candidate', { Genres: ['Crime', 'Crime'] })], [movie('favorite', { Genres: ['犯罪'], UserData: { IsFavorite: true } })], []);
-  assert.deepEqual(values[0].genres, ['Crime']); assert.equal(values[0].score, 2);
+test('online ranking matches raw genres and preserves repeated evidence', () => {
+  const candidate = movie('candidate', { Genres: ['Crime', 'Crime'] });
+  const values = discovery([candidate], [movie('favorite', { Genres: ['犯罪'], UserData: { IsFavorite: true } })], []);
+  assert.deepEqual(values[0].genres, []); assert.equal(values[0].score, 0);
+  const exact = discovery([candidate], [movie('favorite', { Genres: ['Crime'], UserData: { IsFavorite: true } })], []);
+  assert.deepEqual(exact[0].genres, ['Crime', 'Crime']); assert.equal(exact[0].score, 4);
 });
 test('shared ranking does not reorder caller-owned reason arrays', () => {
   const values = [{ item: movie('z'), actors: [], genres: [], score: 0 }, { item: movie('a'), actors: [], genres: [], score: 0 }];

@@ -383,7 +383,11 @@ struct Index {
       } else if (this.tab === MainTab.Discover) {
         const candidates = this.discover ? await client.discoveryCandidates(DiscoveryRules.candidateLimit) : await client.recommend();
         if (!this.current(version, client)) { return; }
-        this.discoveries = discovery(applyPending(candidates, AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []), AppService.snapshot.items, AppService.experience?.snapshot().follows ?? []);
+        const state = AppService.experience?.snapshot();
+        this.discoveries = discovery(
+          applyPending(candidates, state?.pending ?? [], state?.positions ?? []),
+          applyPending(AppService.snapshot.items, state?.pending ?? [], state?.positions ?? []),
+          state?.follows ?? [], AppService.snapshot.actors.map((actor: ActorSummary) => actor.person));
         const items = this.discover ? this.discoveries.map((d: Discovery) => d.item) : candidates;
         this.items = items; this.total = items.length;
       } else {

@@ -53,10 +53,13 @@ test('actor filtering combines name, evidence tag and follow state', () => {
   const p = actorProfiles(['a', 'b', 'c'].map(id => film(id, { Genres: ['crime'] })), [{ id: 'person', acknowledged: [] }]);
   assert.equal(sortActors(p, 'name', 'ACT', 'genre:crime', true).length, 1); assert.equal(sortActors(p, 'name', 'missing', '', true).length, 0);
 });
-test('discovery combines followed actor and favorite bilingual genre, deduplicates and caps at 30', () => {
+test('discovery uses raw favorite genres with followed actors, deduplicates and caps at 30', () => {
   const values = Array.from({ length: 45 }, (_, i) => film('m-' + i, { Genres: ['犯罪'], DateCreated: '2026-10-10T00:00:00Z' }));
   values[0].UserData = { Played: true }; const ranked = discovery([...values, values[1]], [film('signal', { Genres: ['Crime'], UserData: { IsFavorite: true } })], [{ id: 'person', acknowledged: [] }]);
-  assert.equal(ranked.length, 30); assert.equal(ranked[0].score, 6); assert.equal(new Set(ranked.map(r => r.item.Id)).size, 30); assert.ok(ranked.every(r => r.item.Id !== 'm-0'));
+  assert.equal(ranked.length, 30); assert.equal(ranked[0].score, 4); assert.equal(new Set(ranked.map(r => r.item.Id)).size, 30); assert.ok(ranked.every(r => r.item.Id !== 'm-0'));
+  assert.ok(ranked.every(r => r.genres.length === 0));
+  const exact = discovery([...values, values[1]], [film('signal', { Genres: ['犯罪'], UserData: { IsFavorite: true } })], [{ id: 'person', acknowledged: [] }]);
+  assert.equal(exact[0].score, 6); assert.deepEqual(exact[0].genres, ['犯罪']);
 });
 test('favorite genres do not infer series genre from episode data', () => { assert.deepEqual(favoriteGenres([film('a', { Genres: ['Crime'] }), film('e', { Type: 'Episode', Genres: ['Fake'] })], ''), ['Crime']); });
 test('favorite combinations search original and series titles, isolate episode genre', () => {
