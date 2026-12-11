@@ -17030,6 +17030,40 @@
           "colors": {}
         },
         {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "app.color.brand_surface"
+          }
+        },
+        {
+          "type": "Row",
+          "colors": {}
+        },
+        {
+          "type": "Row",
+          "colors": {
+            "backgroundColor": "app.color.brand_selected"
+          }
+        },
+        {
+          "type": "Image",
+          "colors": {}
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "#F2F3FA"
+          }
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "Image",
+          "colors": {}
+        },
+        {
           "type": "If",
           "colors": {}
         },
@@ -17612,6 +17646,40 @@
           "colors": {}
         },
         {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "app.color.brand_surface"
+          }
+        },
+        {
+          "type": "Row",
+          "colors": {}
+        },
+        {
+          "type": "Row",
+          "colors": {
+            "backgroundColor": "app.color.brand_selected"
+          }
+        },
+        {
+          "type": "Image",
+          "colors": {}
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "#F2F3FA"
+          }
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "Image",
+          "colors": {}
+        },
+        {
           "type": "If",
           "colors": {}
         },
@@ -18594,6 +18662,90 @@
           }
         },
         {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#24171F"
+          }
+        },
+        {
+          "type": "Row",
+          "colors": {}
+        },
+        {
+          "type": "Row",
+          "colors": {
+            "backgroundColor": "#401D29"
+          }
+        },
+        {
+          "type": "Image",
+          "colors": {
+            "colorFilter": {
+              "matrix": [
+                0,
+                0,
+                0,
+                0,
+                0.9607843137254902,
+                0,
+                0,
+                0,
+                0,
+                0.7843137254901961,
+                0,
+                0,
+                0,
+                0,
+                0.8313725490196079,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            }
+          }
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "#F2F3FA"
+          }
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "Image",
+          "colors": {
+            "colorFilter": {
+              "matrix": [
+                0,
+                0,
+                0,
+                0,
+                0.9607843137254902,
+                0,
+                0,
+                0,
+                0,
+                0.7843137254901961,
+                0,
+                0,
+                0,
+                0,
+                0.8313725490196079,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            }
+          }
+        },
+        {
           "type": "If",
           "colors": {}
         },
@@ -19726,6 +19878,90 @@
           }
         },
         {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#24171F"
+          }
+        },
+        {
+          "type": "Row",
+          "colors": {}
+        },
+        {
+          "type": "Row",
+          "colors": {
+            "backgroundColor": "#401D29"
+          }
+        },
+        {
+          "type": "Image",
+          "colors": {
+            "colorFilter": {
+              "matrix": [
+                0,
+                0,
+                0,
+                0,
+                0.9607843137254902,
+                0,
+                0,
+                0,
+                0,
+                0.7843137254901961,
+                0,
+                0,
+                0,
+                0,
+                0.8313725490196079,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            }
+          }
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "#F2F3FA"
+          }
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "Image",
+          "colors": {
+            "colorFilter": {
+              "matrix": [
+                0,
+                0,
+                0,
+                0,
+                0.9607843137254902,
+                0,
+                0,
+                0,
+                0,
+                0.7843137254901961,
+                0,
+                0,
+                0,
+                0,
+                0.8313725490196079,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            }
+          }
+        },
+        {
           "type": "If",
           "colors": {}
         },
@@ -20458,6 +20694,40 @@
           "colors": {}
         },
         {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "type": "Row",
+          "colors": {}
+        },
+        {
+          "type": "Row",
+          "colors": {
+            "backgroundColor": "app.color.brand_selected"
+          }
+        },
+        {
+          "type": "Image",
+          "colors": {}
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "#F2F3FA"
+          }
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "Image",
+          "colors": {}
+        },
+        {
           "type": "If",
           "colors": {}
         },
@@ -21003,6 +21273,40 @@
         },
         {
           "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "type": "Row",
+          "colors": {}
+        },
+        {
+          "type": "Row",
+          "colors": {
+            "backgroundColor": "app.color.brand_selected"
+          }
+        },
+        {
+          "type": "Image",
+          "colors": {}
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "#F2F3FA"
+          }
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "Image",
           "colors": {}
         },
         {
@@ -21936,6 +22240,90 @@
         {
           "type": "If",
           "colors": {}
+        },
+        {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "type": "Row",
+          "colors": {}
+        },
+        {
+          "type": "Row",
+          "colors": {
+            "backgroundColor": "#401D29"
+          }
+        },
+        {
+          "type": "Image",
+          "colors": {
+            "colorFilter": {
+              "matrix": [
+                0,
+                0,
+                0,
+                0,
+                0.9607843137254902,
+                0,
+                0,
+                0,
+                0,
+                0.7843137254901961,
+                0,
+                0,
+                0,
+                0,
+                0.8313725490196079,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            }
+          }
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "#F2F3FA"
+          }
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "Image",
+          "colors": {
+            "colorFilter": {
+              "matrix": [
+                0,
+                0,
+                0,
+                0,
+                0.9607843137254902,
+                0,
+                0,
+                0,
+                0,
+                0.7843137254901961,
+                0,
+                0,
+                0,
+                0,
+                0.8313725490196079,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            }
+          }
         },
         {
           "type": "Button",
@@ -23068,6 +23456,90 @@
         {
           "type": "If",
           "colors": {}
+        },
+        {
+          "type": "Button",
+          "colors": {
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "type": "Row",
+          "colors": {}
+        },
+        {
+          "type": "Row",
+          "colors": {
+            "backgroundColor": "#401D29"
+          }
+        },
+        {
+          "type": "Image",
+          "colors": {
+            "colorFilter": {
+              "matrix": [
+                0,
+                0,
+                0,
+                0,
+                0.9607843137254902,
+                0,
+                0,
+                0,
+                0,
+                0.7843137254901961,
+                0,
+                0,
+                0,
+                0,
+                0.8313725490196079,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            }
+          }
+        },
+        {
+          "type": "Text",
+          "colors": {
+            "fontColor": "#F2F3FA"
+          }
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "Image",
+          "colors": {
+            "colorFilter": {
+              "matrix": [
+                0,
+                0,
+                0,
+                0,
+                0.9607843137254902,
+                0,
+                0,
+                0,
+                0,
+                0.7843137254901961,
+                0,
+                0,
+                0,
+                0,
+                0.8313725490196079,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            }
+          }
         },
         {
           "type": "Button",
@@ -45575,6 +46047,10 @@
     {
       "scope": "Global search entry controls",
       "contract": "Insert one search Button/Image pair in eight More/Index, eight Favorites and eight Downloads cases. Reuse independently retained first-header-button surface and inactive Home navigation icon colors from existing golden variants. Preserve every prior visual node, color, other page and exact semantic assertions; ownership/history behavior has separate full-page regression."
+    },
+    {
+      "scope": "Catalog completion summary menu entry",
+      "contract": "Add one ordinary menu row in eight Index/More variants, copied from the independently retained favorites row with matching semantic roles. Preserve every pre-existing visual node and color, all other144 variants, and the semantic-color mutation assertions. Completion data and ownership have separate SDK and real-file regression."
     }
   ]
 }

@@ -2607,6 +2607,18 @@
     {
       "name": "search_clear_history",
       "value": "Xóa lịch sử tìm kiếm"
+    },
+    {
+      "name": "sync_summary",
+      "value": "Chi tiết đồng bộ"
+    },
+    {
+      "name": "sync_summary_detail",
+      "value": "Hoàn tất gần nhất: %s\nPhim: %s\nPhim bộ: %s\nTập: %s\nDiễn viên: %s"
+    },
+    {
+      "name": "sync_summary_legacy",
+      "value": "Thời gian đồng bộ bộ nhớ đệm: %s\nBộ nhớ đệm cũ chưa lưu số lượng theo loại. Hãy hoàn tất một lần đồng bộ đầy đủ để ghi lại."
     }
   ]
 }

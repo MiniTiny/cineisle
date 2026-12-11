@@ -2607,6 +2607,18 @@
     {
       "name": "search_clear_history",
       "value": "清空搜索历史"
+    },
+    {
+      "name": "sync_summary",
+      "value": "同步详情"
+    },
+    {
+      "name": "sync_summary_detail",
+      "value": "最近完成：%s\n电影：%s\n剧集：%s\n单集：%s\n演员：%s"
+    },
+    {
+      "name": "sync_summary_legacy",
+      "value": "缓存同步时间：%s\n这份旧缓存未记录分项数量，完成一次完整同步后即可查看。"
     }
   ]
 }

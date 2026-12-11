@@ -2607,6 +2607,18 @@
     {
       "name": "search_clear_history",
       "value": "검색 기록 지우기"
+    },
+    {
+      "name": "sync_summary",
+      "value": "동기화 상세 정보"
+    },
+    {
+      "name": "sync_summary_detail",
+      "value": "최근 완료: %s\n영화: %s\n시리즈: %s\n에피소드: %s\n배우: %s"
+    },
+    {
+      "name": "sync_summary_legacy",
+      "value": "캐시 동기화 시간: %s\n이전 캐시에는 분류별 개수가 없습니다. 전체 동기화를 완료하면 기록됩니다."
     }
   ]
 }

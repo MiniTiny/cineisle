@@ -2607,6 +2607,18 @@
     {
       "name": "search_clear_history",
       "value": "Vymazat historii vyhledávání"
+    },
+    {
+      "name": "sync_summary",
+      "value": "Podrobnosti synchronizace"
+    },
+    {
+      "name": "sync_summary_detail",
+      "value": "Naposledy dokončeno: %s\nFilmy: %s\nSeriály: %s\nEpizody: %s\nHerci: %s"
+    },
+    {
+      "name": "sync_summary_legacy",
+      "value": "Synchronizace mezipaměti: %s\nStarší mezipaměť neobsahuje počty podle kategorií. Zaznamená je úplná synchronizace."
     }
   ]
 }

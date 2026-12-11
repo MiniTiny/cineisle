@@ -169,7 +169,7 @@ test('every delivered locale supplies all652 keys and the same actor removal arg
   const keys = ['actor_clear_cache', 'actor_remove_confirm', 'actor_clear_confirm'];
   for (const pack of packs) {
     const rows = JSON.parse(fs.readFileSync(path.join(root, pack, 'element/string.json'))).string;
-    assert.equal(rows.length, 652); assert.equal(new Set(rows.map(r => r.name)).size, 652);
+    assert.equal(rows.length, 655); assert.equal(new Set(rows.map(r => r.name)).size, 655);
     for (const key of keys) { const value = rows.find(r => r.name === key)?.value; assert.ok(value?.trim(), pack + '/' + key); assert.deepEqual(value.match(/%[dsf]/g), key === 'actor_remove_confirm' ? ['%s'] : null); }
   }
 });
