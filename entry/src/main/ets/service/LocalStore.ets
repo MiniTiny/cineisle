@@ -109,10 +109,26 @@ export class LocalStore {
   experience(): ExperienceState { return this.read<ExperienceState>('experience', new ExperienceState(), validExperience); }
   saveExperience(value: ExperienceState): void { this.write<ExperienceState>('experience', value); }
   changeExperience(change: (next: ExperienceState) => void): ExperienceState {
-    const lock = fs.openSync(`${this.directory}/experience.lock`, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE);
+    return this.lockExperience((next: ExperienceState) => { change(next); this.saveExperience(next); }, false)!;
+  }
+  // A budgeted catalog yields on account-lock contention; operation/storage errors still escape.
+  tryExperienceLock(operation: (current: ExperienceState) => void): boolean {
+    return this.lockExperience(operation, true) !== undefined;
+  }
+  private lockExperience(operation: (current: ExperienceState) => void, deferBusy: boolean): ExperienceState | undefined {
+    let lock: fs.File;
+    try { lock = fs.openSync(`${this.directory}/experience.lock`, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE); }
+    catch (e) { if (deferBusy) { throw new AppFailure('sync_cache_write_failed', 'storage'); } throw e as Error; }
     try {
-      lock.tryLock(true);
-      const next = this.experience(); change(next); this.saveExperience(next); return next;
+      try { lock.tryLock(true); }
+      catch (e) {
+        if (deferBusy) {
+          if (FileLockErrors.busy(e as Error)) { return undefined; }
+          throw new AppFailure('sync_cache_write_failed', 'storage');
+        }
+        throw e as Error;
+      }
+      const current = this.experience(); operation(current); return current;
     } finally { fs.closeSync(lock); }
   }
   transfer(operation: () => Promise<void>): Promise<void> {

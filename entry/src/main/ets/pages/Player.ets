@@ -189,6 +189,11 @@ struct Player {
       state: (state: string) => { if (this.alive) { this.state = state; this.syncBackend(this.controller?.snapshot()); if (state === 'error') { this.options = false; this.clearIntro(); this.clearTrickplay(); this.system?.stopPiP(); } if (!['playing', 'prepared'].includes(state)) { this.cancelGesture(); } this.system?.sync(true); this.syncWindow(); this.showControls(); } },
       frame: (ready: boolean) => { if (this.alive) { this.frameReady = ready; } },
       closed: (status: PlaybackStatus) => { this.finishOffline(status); },
+      reportStop: (status: PlaybackStatus, transmit: () => Promise<void>): Promise<void> => {
+        const client = this.ownerClient;
+        if (!client || client !== AppService.client || status.route.offline || status.checkpoint === undefined) { return transmit(); }
+        return AppService.reportPlaybackStop(client, status.route.item, status.checkpoint, status.duration, transmit);
+      },
       time: (position: number, duration: number) => { if (this.alive) { this.playbackPosition = position; this.duration = duration; const status = this.controller?.snapshot(); this.syncBackend(status); this.speed = status?.speed ?? 1; if (status && status.width > 0 && status.height > 0) { this.videoAspect = status.width / status.height; } this.system?.sync(); if (this.route.offline && Date.now() - this.lastOfflineSave > offlineProgressSaveIntervalMs) { this.saveOffline(); } } },
       tracks: (audio: TrackChoice[], subtitles: TrackChoice[], audioKey: string, subtitleKey: string) => {
         if (this.alive) { this.audio = audio; this.subtitles = subtitles; this.audioKey = audioKey; this.subtitleKey = subtitleKey; }
