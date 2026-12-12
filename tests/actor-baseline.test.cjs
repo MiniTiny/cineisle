@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const h = require('./feature-regression.test.cjs');
+const wire = require('./catalog-wire-fixture.cjs');
 const { AppService } = h.load('service/AppService.ets');
 const { ExperienceState, actorProfiles, sortActors, filterFavorites, favoriteGenres, discovery, connectionFailure, applyPending } = h.load('utils/Experience.ts');
 const { ExperienceStore } = h.load('service/ExperienceStore.ets');
@@ -160,8 +161,8 @@ test('explicit offline mode makes no HTTP calls and only plays completed downloa
 test('cancelled sync never replaces catalog or touches download files', async () => {
   const client=h.activate(),d=h.deferred(),seen=h.deferred();await h.load('service/SessionStore.ets').SessionStore.save(client.session);AppService.snapshot=h.snapshot([film('old')]);
   const http=h.platform.get('@ohos.net.http'),create=http.createHttp,media=AppService.local.directory+'/owned-video.bin';fs.writeFileSync(media,Buffer.from([1,17,128,255]));
-  http.createHttp=()=>({destroy(){},async request(address){const url=new URL(address);if(url.pathname.endsWith('/System/Info/Public'))return h.response({Id:'server',Version:'10.10.0'});if(url.pathname.endsWith('/Users/Me'))return h.response({Id:'a'});if(url.pathname.endsWith('Views'))return h.response({Items:[h.library('a')]});seen.resolve();return d.promise;}});
-  try{const op=AppService.sync(()=>{});await seen.promise;AppService.cancelSync();d.resolve(h.response({Items:[film('new')],TotalRecordCount:1}));await assert.rejects(op,/sync_cancelled/);assert.equal(AppService.snapshot.items[0].Id,'old');assert.equal(AppService.syncing,false);assert.deepEqual(fs.readFileSync(media),Buffer.from([1,17,128,255]));}
+  http.createHttp=()=>({destroy(){},async request(address){const url=new URL(address);if(url.pathname.endsWith('/System/Info/Public'))return h.response({Id:'server',Version:'10.10.0'});if(url.pathname.endsWith('/Users/Me'))return h.response({Id:'a'});if(url.pathname.endsWith('Views'))return h.response(wire.page([wire.library('movies','a')]));seen.resolve();return d.promise;}});
+  try{const op=AppService.sync(()=>{});await seen.promise;AppService.cancelSync();d.resolve(h.response(wire.page([wire.movie('new')])));await assert.rejects(op,/sync_cancelled/);assert.equal(AppService.snapshot.items[0].Id,'old');assert.equal(AppService.syncing,false);assert.deepEqual(fs.readFileSync(media),Buffer.from([1,17,128,255]));}
   finally{http.createHttp=create;}
 });
 

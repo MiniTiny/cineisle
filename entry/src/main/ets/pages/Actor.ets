@@ -1,3 +1,5 @@
+import { MediaIdentity } from '../utils/MediaIdentity';
+import { CatalogPeople } from '../utils/CatalogPeople';
 import { AppRoutes } from '../utils/Navigation';
 import { UiPalette } from '../utils/UiPalette';
 import { BrandState } from '../components/BrandState';
@@ -9,7 +11,7 @@ import { actorTagTitle, actorTagEvidence } from '../utils/ActorTagEvidence';
 import { UiLayout } from '../utils/UiLayout';
 import { PinGate } from '../components/PinGate';
 import router from '@ohos.router';
-import { MediaItem, Person } from '../model/Models';
+import { CatalogPersonState, MediaItem, Person } from '../model/Models';
 import { ActorProfile, ActorTag, ExperienceState, actorProfiles, applyPending, authorizationFailure } from '../utils/Experience';
 import { AppService } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
@@ -45,6 +47,9 @@ struct Actor {
   @State revision: number = 0;
   private visible: boolean = false;
   private worksReady: boolean = false;
+  private usingCachedWorks: boolean = false;
+  private peopleSource: CatalogPersonState | undefined = undefined;
+  private peopleIndex: CatalogPeople | undefined = undefined;
   private actionRevision: number = 0;
   private tagEvidenceRevision: number = 0;
   private client: JellyfinClient | undefined = undefined;
@@ -56,12 +61,17 @@ struct Actor {
     this.visible = true;
     if (this.client && this.client !== AppService.client) { this.clear(); router.back(); return; }
     if (!this.busy) {
-      this.works = applyPending(this.works.map((i: MediaItem) => NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false) ? AppService.snapshot.items.find((v: MediaItem) => v.Id === i.Id) ?? i : i), AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []);
+      this.works = applyPending(this.works.map((item: MediaItem): MediaItem => {
+        const cached = NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false) ? AppService.snapshot.items.find((value: MediaItem) => MediaIdentity.same(value.Id, item.Id)) : undefined;
+        if (!cached) { return item; }
+        const updated = JSON.parse(JSON.stringify(item)) as MediaItem;
+        updated.UserData = cached.UserData; return updated;
+      }), AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []);
       this.describe(); this.acknowledgeWorks();
     }
   }
   onPageHide(): void { this.visible = false; ++this.tagEvidenceRevision; ++this.revision; this.busy = false; this.biographyLoading = false; }
-  private clear(): void { ++this.revision; this.authorizationFailed = false; this.worksReady = false; this.works = []; this.profile = undefined; this.overview = ''; this.acknowledgementMessage = ''; this.biographyLoading = false; this.busy = false; }
+  private clear(): void { ++this.revision; this.authorizationFailed = false; this.worksReady = false; this.usingCachedWorks = false; this.peopleSource = undefined; this.peopleIndex = undefined; this.works = []; this.profile = undefined; this.overview = ''; this.acknowledgementMessage = ''; this.biographyLoading = false; this.busy = false; }
   private current(revision: number): boolean { return revision === this.revision && this.client === AppService.client; }
   private canAct(): boolean { return this.visible && !this.authorizationFailed && !this.locked && this.client !== undefined && AppLock.permit() && this.client === AppService.client; }
   private canRecover(revision: number, client: JellyfinClient): boolean {
@@ -111,14 +121,34 @@ struct Actor {
       this.busy || this.biographyLoading || (!this.message && !this.acknowledgementMessage)) { return; }
     await this.refresh();
   }
-  private describe(): void { this.followed = AppService.experience?.snapshot().follows.some((f) => f.id === this.person.Id) ?? false; this.profile = actorProfiles(this.works, AppService.experience?.snapshot().follows ?? []).find((a: ActorProfile) => a.person.Id === this.person.Id); }
+  private refreshPeopleIndex(): void {
+    const source = this.usingCachedWorks ? AppService.snapshot.personCache : undefined;
+    if (source !== this.peopleSource) { this.peopleSource = source; this.peopleIndex = source === undefined ? undefined : new CatalogPeople(source); }
+  }
+  private cachedWorks(): MediaItem[] {
+    this.refreshPeopleIndex();
+    const state = AppService.experience?.snapshot();
+    return applyPending(AppService.snapshot.items, state?.pending ?? [], state?.positions ?? [])
+      .filter((item: MediaItem) => ['Movie', 'Series'].includes(item.Type) && (this.peopleIndex ?
+        this.peopleIndex.hasCredit(item, this.person.Id) : (item.People ?? []).some((person: Person) => MediaIdentity.same(person.Id, this.person.Id))));
+  }
+  private describe(): void {
+    if (this.usingCachedWorks) { this.works = this.cachedWorks(); }
+    else { this.refreshPeopleIndex(); }
+    const state = AppService.experience?.snapshot();
+    const canonical = this.peopleIndex?.person(this.person.Id);
+    if (canonical && (state?.offline || this.biographyLoading)) { this.person = canonical; }
+    this.followed = state?.follows.some((follow) => MediaIdentity.same(follow.id, this.person.Id)) ?? false;
+    this.profile = actorProfiles(this.works, state?.follows ?? [], this.usingCachedWorks ? AppService.snapshot.personCache : undefined)
+      .find((value: ActorProfile) => MediaIdentity.same(value.person.Id, this.person.Id));
+  }
   private async refresh(): Promise<void> {
     const revision = ++this.revision; const client = AppService.requireClient();
     this.busy = true; this.biographyLoading = true; this.acknowledgementMessage = ''; this.worksReady = false;
     const recovering = this.authorizationFailed; let failed = false;
     if (!recovering) { this.message = ''; }
-    this.works = NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false) ? applyPending(AppService.snapshot.items, AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? [])
-      .filter((i: MediaItem) => ['Movie', 'Series'].includes(i.Type) && (i.People ?? []).some((p: Person) => p.Id === this.person.Id)) : []; this.describe();
+    this.usingCachedWorks = NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false);
+    this.works = this.usingCachedWorks ? this.cachedWorks() : []; this.describe();
     if (AppService.experience?.snapshot().offline) { this.authorizationFailed = false; this.message = ''; this.worksReady = true; this.busy = false; this.biographyLoading = false; this.acknowledgeWorks(); return; }
     const biography = async (): Promise<void> => {
       try { const item = await client.detail(this.person.Id); if (this.current(revision)) { this.person = { Id: item.Id, Name: item.Name }; this.overview = item.Overview ?? ''; } }
@@ -130,6 +160,7 @@ struct Actor {
         if (!this.works.length) {
           const works = await AppService.allItems([{ key: 'PersonIds', value: this.person.Id }, { key: 'IncludeItemTypes', value: 'Movie,Series' }]);
           if (!this.current(revision)) { return; }
+          this.usingCachedWorks = false;
           this.works = applyPending(works, AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []); this.describe();
         }
         if (this.current(revision)) {
@@ -151,7 +182,7 @@ struct Actor {
     const allowed = (): boolean => this.current(revision) && actionRevision === this.actionRevision && this.canAct() && store === AppService.experience;
     try {
       store?.update((next: ExperienceState) => {
-        if (next.follows.some((f) => f.id === personId)) { next.follows = next.follows.filter((f) => f.id !== personId); }
+        if (next.follows.some((f) => MediaIdentity.same(f.id, personId))) { next.follows = next.follows.filter((f) => !MediaIdentity.same(f.id, personId)); }
         else { next.follows.push({ id: personId, acknowledged: workIds }); }
       }, allowed);
       if (allowed()) { this.describe(); }
@@ -159,7 +190,7 @@ struct Actor {
   }
   private async openWork(item: MediaItem): Promise<void> {
     if (!this.canAct()) { return; }
-    const current = this.shown().find((value: MediaItem) => value.Id === item.Id);
+    const current = this.shown().find((value: MediaItem) => MediaIdentity.same(value.Id, item.Id));
     if (!current) { return; }
     const revision = this.revision;
     try { await router.pushUrl({ url: AppRoutes.detail, params: { item: current } }); }
@@ -199,7 +230,8 @@ struct Actor {
     }, this.viewportWidth, this.viewportHeight);
   }
   private role(item: MediaItem): string {
-    const roles = (item.People ?? []).filter((p: Person) => p.Id === this.person.Id && p.Role).map((p: Person) => p.Role ?? '');
+    if (this.usingCachedWorks && this.peopleIndex) { return this.peopleIndex.creditsFor(item).find((credit) => MediaIdentity.same(credit.personId, this.person.Id))?.role ?? ''; }
+    const roles = (item.People ?? []).filter((p: Person) => MediaIdentity.same(p.Id, this.person.Id) && p.Role).map((p: Person) => p.Role ?? '');
     return Array.from(new Set(roles)).join('、');
   }
   @Builder

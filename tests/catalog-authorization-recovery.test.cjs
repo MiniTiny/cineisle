@@ -18,7 +18,10 @@ const query = request => [request.url.pathname, Array.from(request.url.searchPar
 const actor = r => r.kind.startsWith('actor');
 function setup(kind, options = {}) {
   const c = client(), routes = []; NetworkPolicy.publish(new NetworkOptions());
-  A.snapshot = h.snapshot(options.cached ? [work()] : [], [library()]);
+  A.snapshot = h.snapshot(options.cached ? [work()] : [], [library()], [{ libraryId: 'movies', itemIds: options.cached ? ['work-1'] : [] }]);
+  // Recovery reloads account files after an intent acknowledgement; seed a real persisted cache.
+  A.local.saveSnapshot(A.snapshot);
+  assert.deepEqual(plain(A.local.snapshot()), plain(A.snapshot), 'authorization fixture starts from a readable account cache');
   const name = kind === 'library' ? 'Index' : kind === 'favorites' ? 'Favorites' : 'Actor';
   const ui = render(name, { appService: A, appLock: AppLock, networkOptionsModule: { NetworkPolicy, NetworkOptions }, ready: true, signedIn: true,
     discoveryVisible: true, tab: 2, mode: '', person: { Id: person.Id, Name: person.Name },

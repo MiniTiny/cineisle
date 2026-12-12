@@ -1,3 +1,5 @@
+import { MediaIdentity } from './MediaIdentity';
+import { validCatalogPeople } from './CatalogPeople';
 import { validSubtitleFormat } from './SubtitleFormat';
 import { validDownloadFailureKind } from './DownloadFailure';
 import { validDownloadActivity } from './DownloadActivity';
@@ -69,6 +71,12 @@ export function validSnapshot(snapshot: LibrarySnapshot): boolean {
     !Array.isArray(snapshot.items) || !snapshot.items.every(validMediaItem) || !Array.isArray(snapshot.actors)) { return false; }
   if (!snapshot.actors.every((actor: ActorSummary) => !!actor && validPerson(actor.person) &&
     Number.isFinite(actor.playCount) && Number.isFinite(actor.itemCount))) { return false; }
+  if (snapshot.personCache !== undefined && !validCatalogPeople(snapshot.personCache)) { return false; }
+  if (snapshot.personCache?.catalogComplete === true) {
+    const catalog = new Set(snapshot.personCache.fingerprints.map((row) => MediaIdentity.key(row.itemId)));
+    const itemIds = new Set(snapshot.items.map((item: MediaItem) => MediaIdentity.key(item.Id)));
+    if (itemIds.size !== snapshot.items.length || catalog.size !== itemIds.size || snapshot.items.some((item: MediaItem) => !catalog.has(MediaIdentity.key(item.Id)))) { return false; }
+  }
   // Older snapshots have no directory index. They remain usable as a flat offline collection.
   if (snapshot.libraries === undefined && snapshot.memberships === undefined) { return true; }
   if (!Array.isArray(snapshot.libraries) || !snapshot.libraries.every(validMediaItem) || !Array.isArray(snapshot.memberships)) { return false; }
@@ -85,9 +93,9 @@ export function validSnapshot(snapshot: LibrarySnapshot): boolean {
 
 export function validDownloadParents(item: MediaItem, parents: DownloadParents): boolean {
   return !!parents && item.Type === 'Episode' && validMediaItem(parents.series) && validMediaItem(parents.season) &&
-    parents.series.Type === 'Series' && parents.series.Id === item.SeriesId && parents.series.Id !== item.Id &&
-    parents.season.Type === 'Season' && parents.season.Id === item.SeasonId && parents.season.Id !== item.Id &&
-    parents.season.Id !== parents.series.Id && parents.season.SeriesId === parents.series.Id;
+    parents.series.Type === 'Series' && MediaIdentity.same(parents.series.Id, item.SeriesId) && !MediaIdentity.same(parents.series.Id, item.Id) &&
+    parents.season.Type === 'Season' && MediaIdentity.same(parents.season.Id, item.SeasonId) && !MediaIdentity.same(parents.season.Id, item.Id) &&
+    !MediaIdentity.same(parents.season.Id, parents.series.Id) && MediaIdentity.same(parents.season.SeriesId, parents.series.Id);
 }
 
 export function validDownloads(records: DownloadRecord[], directory: string): boolean {

@@ -387,7 +387,7 @@ struct Index {
         this.discoveries = discovery(
           applyPending(candidates, state?.pending ?? [], state?.positions ?? []),
           applyPending(AppService.snapshot.items, state?.pending ?? [], state?.positions ?? []),
-          state?.follows ?? [], AppService.snapshot.actors.map((actor: ActorSummary) => actor.person));
+          state?.follows ?? [], AppService.snapshot.actors.map((actor: ActorSummary) => actor.person), AppService.snapshot.personCache);
         const items = this.discover ? this.discoveries.map((d: Discovery) => d.item) : candidates;
         this.items = items; this.total = items.length;
       } else {
@@ -871,7 +871,7 @@ struct Index {
   }
 
   private refreshActors(): void {
-    const profiles = actorProfiles(AppService.snapshot.items, AppService.experience?.snapshot().follows ?? []);
+    const profiles = actorProfiles(AppService.snapshot.items, AppService.experience?.snapshot().follows ?? [], AppService.snapshot.personCache);
     this.actorIndexPresent = profiles.length > 0;
     this.profiles = sortActors(profiles, this.actorOrder, this.actorQuery, this.actorTag, this.followedOnly);
   }

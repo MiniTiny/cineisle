@@ -1,3 +1,4 @@
+import { JsonReadLimits } from './JsonReadLimits';
 import { BusinessError } from '@ohos.base';
 import http from '@ohos.net.http';
 import { ApiQuery, ApiTransport } from './generated/JellyfinApi';
@@ -11,11 +12,6 @@ import { NetworkOptions, NetworkPolicy } from '../utils/NetworkOptions';
 import { AppFailure, endpointRecoveryFailure } from '../utils/Failures';
 import { decodeSubtitleBytes, subtitleByteResponse } from './SubtitleText';
 import { HttpRequestBudget } from './HttpRequestBudget';
-
-// Shared by response decoding, outgoing JSON validation, and recovery identity checks.
-class NativeJsonLimits {
-  static readonly maximumValidationDepth: number = 128;
-}
 
 class HttpFailure extends AppFailure {
   constructor(status: number) { super('http_failed', 'response', text('http_failed', status), [status], status); }
@@ -79,6 +75,12 @@ export class NativeHttpTransport implements ApiTransport {
     if (!response) { return undefined as T; }
     const value = parseJson(response);
     return value as T;
+  }
+
+  // Typed SDK boundaries decode the original response before JavaScript can round its64-bit numbers.
+  async requestDecoded<T>(path: string, method: string, query: ApiQuery[], body: string, decode: (source: string) => T): Promise<T> {
+    const response = await this.read(path, method, query, body, 'application/json');
+    this.remaining(); const value = decode(response); this.remaining(); return value;
   }
 
   async text(path: string, method: string, query: ApiQuery[], body: string): Promise<string> {
@@ -219,8 +221,8 @@ function parseJson(source: string): Object | null {
   return value;
 }
 
-function validateNumbers(value: Object | null, depth: number): void {
-  if (depth > NativeJsonLimits.maximumValidationDepth) { throw new Error('api_response_invalid'); }
+export function validateNumbers(value: Object | null, depth: number = 0): void {
+  if (depth > JsonReadLimits.maximumDepth) { throw new Error('api_response_invalid'); }
   if (typeof value === 'number') {
     const number = value as number;
     if (!Number.isFinite(number) || (Number.isInteger(number) && !Number.isSafeInteger(number))) { throw new Error('api_numeric_range'); }

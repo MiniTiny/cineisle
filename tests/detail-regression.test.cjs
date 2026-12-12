@@ -430,7 +430,7 @@ test('delete permission refresh failure and account switch both prevent DELETE',
 });
 test('post-delete disk failure is distinct and prevents accidental repeated DELETE', async () => {
   const { p, client } = await detail(); let removed = 0; client.removeItem = async () => removed++; AppService.snapshot = snapshot([movie()]);
-  AppService.local.saveSnapshot = () => { throw new Error('disk'); }; p.deleteMedia(); await dialog.secondaryButton.action();
+  AppService.local.removeSnapshotItem = () => { throw new Error('disk'); }; p.deleteMedia(); await dialog.secondaryButton.action();
   assert.equal(removed, 1); assert.equal(p.deleted, true); assert.match(p.message, /服务器媒体已删除/); p.deleteMedia(); await dialog.secondaryButton.action(); assert.equal(removed, 1);
 });
 test('permission change or failure of actual DELETE leaves snapshot intact', async () => {

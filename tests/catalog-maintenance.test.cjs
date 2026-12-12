@@ -91,7 +91,7 @@ test('a successful explicit retry clears only that account cleanup warning befor
  fs.unlinkSync(unexpected);const state=C.request(f.client.session);assert.equal(state.phase,'queued');assert.notEqual(state.requestId,RUN);assert.equal(C.cleanupFailed(f.client.session),false);assert.deepEqual(fs.readdirSync(staging(f)),[]);preserved(f);
 });
 test('actor-cache removal respects a durable queued job even between execution slices',async()=>{
- const f=scanned(),item={...f.movie,People:[{Id:'person',Name:'Person',Type:'Actor'}]};f.store.update(RUN,state=>{state.phase=P.Queued;return true;});A.snapshot=h.snapshot([item]);f.local.saveSnapshot(A.snapshot);const before=fs.readFileSync(f.file);await assert.rejects(A.removeActorCache(),/sync_active/);assert.deepEqual(fs.readFileSync(f.file),before);f.store.cancel(RUN,300);await A.removeActorCache();assert.deepEqual(f.local.snapshot().items[0].People,[]);
+ const f=scanned(),item={...f.movie,People:[{Id:'person',Name:'Person',Type:'Actor'}]};f.store.update(RUN,state=>{state.phase=P.Queued;return true;});A.snapshot=h.snapshot([item]);f.local.saveSnapshot(A.snapshot);const before=fs.readFileSync(f.file);await assert.rejects(A.removeActorCache(),/sync_active/);assert.deepEqual(fs.readFileSync(f.file),before);f.store.cancel(RUN,300);await A.removeActorCache();const cleared=f.local.snapshot();assert.deepEqual(cleared.items[0].People,item.People);assert.deepEqual(cleared.personCache.people,[]);assert.deepEqual(cleared.personCache.credits,[]);
 });
 test('actor-cache mutation also respects an independently held execution lease',async()=>{
  const f=scanned();f.store.cancel(RUN,300);const lease=f.store.tryRun();try{await assert.rejects(A.removeActorCache(),/sync_active/);preserved(f);}finally{lease.release();}

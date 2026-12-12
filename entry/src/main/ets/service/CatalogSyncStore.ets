@@ -1,11 +1,13 @@
+import { CatalogScanPolicy } from '../utils/CatalogScanPolicy';
+import { MediaIdentity } from '../utils/MediaIdentity';
 import common from '@ohos.app.ability.common';
 import fs from '@ohos.file.fs';
 import util from '@ohos.util';
-import { Session, MediaItem } from '../model/Models';
+import { Session, MediaItem, LibrarySnapshot } from '../model/Models';
 import { accountKey } from '../utils/Protocol';
 import { AppFailure } from '../utils/Failures';
 import { CatalogSyncState, CatalogSyncPage, CatalogSyncIndex, CatalogPublishedCounts, CatalogSyncPhase, CatalogSyncIssue, CatalogScanDeferred, activeCatalogSync,
-  validCatalogRequestId, validCatalogSyncState, validCatalogSyncPage, validCatalogSyncIndex, advanceCatalogSync } from '../utils/CatalogSync';
+  typedCatalogSyncState, currentCatalogLibraryItems, validCatalogRequestId, validCatalogSyncState, validCatalogSyncPage, validCatalogSyncIndex, advanceCatalogSync } from '../utils/CatalogSync';
 import { LocalStore } from './LocalStore';
 import { FileLockErrors } from './FileLockErrors';
 import { validCatalogCompletion } from '../utils/CatalogCompletion';
@@ -28,10 +30,14 @@ export class CatalogSyncStore {
   private static readonly missingFileCode: number = 13900002;
   private readonly directory: string;
   private readonly owner: string;
+  private readonly local: LocalStore;
   constructor(context: common.Context, session: Session) {
-    this.directory = new LocalStore(context, session).directory;
+    this.local = new LocalStore(context, session);
+    this.directory = this.local.directory;
     this.owner = accountKey(session.serverId, session.userId);
   }
+
+  librarySnapshot(): LibrarySnapshot { return this.local.snapshot(); }
 
   tryRun(): CatalogRunLease | undefined {
     let file: fs.File;
@@ -111,19 +117,23 @@ export class CatalogSyncStore {
       return this.locked((): boolean => {
         const state = this.snapshot();
         if (state.requestId !== requestId || activeCatalogSync(state) || state.phase === CatalogSyncPhase.Idle) { return false; }
-        if (state.issue === CatalogSyncIssue.Storage) { this.archivePages(requestId); return true; }
-        const directory = this.pageDirectory(requestId);
-        const stat = this.stat(directory);
-        if (!stat) { fs.mkdirSync(directory); return true; }
-        if (!stat.isDirectory() || stat.isSymbolicLink()) { throw new AppFailure('catalog_sync_storage_failed', 'storage'); }
-        const names = fs.listFileSync(directory);
-        // Validate the whole set before deleting anything; never traverse an unexpected child.
-        for (const name of names) {
+        if (state.issue === CatalogSyncIssue.Storage) { this.archivePages(requestId, state.version); return true; }
+        const directories = [this.pageDirectory(requestId), this.pageDirectory(requestId, CatalogScanPolicy.version)];
+        const files: string[] = [];
+        // Validate both formats before removing either; an interrupted migration keeps old evidence.
+        for (const directory of directories) {
+          const stat = this.stat(directory);
+          if (!stat) { continue; }
+          if (!stat.isDirectory() || stat.isSymbolicLink()) { throw new AppFailure('catalog_sync_storage_failed', 'storage'); }
+          for (const name of fs.listFileSync(directory)) {
             if (!/^(?:page-\d+|index-[01]|materialized)\.json(?:\.tmp)?$/.test(name)) { throw new AppFailure('catalog_sync_storage_failed', 'storage'); }
-          const entry = fs.lstatSync(`${directory}/${name}`);
-          if (!entry.isFile() && !entry.isSymbolicLink()) { throw new AppFailure('catalog_sync_storage_failed', 'storage'); }
+            const entry = fs.lstatSync(`${directory}/${name}`);
+            if (!entry.isFile() && !entry.isSymbolicLink()) { throw new AppFailure('catalog_sync_storage_failed', 'storage'); }
+            files.push(`${directory}/${name}`);
+          }
         }
-        for (const name of names) { fs.unlinkSync(`${directory}/${name}`); }
+        for (const directory of directories) { if (!this.stat(directory)) { fs.mkdirSync(directory); } }
+        for (const path of files) { fs.unlinkSync(path); }
         return true;
       });
     } finally { lease.release(); }
@@ -135,8 +145,8 @@ export class CatalogSyncStore {
       throw new AppFailure('catalog_sync_storage_failed', 'storage');
     }
   }
-  private archivePages(requestId: string): void {
-    const path = this.pageDirectory(requestId);
+  private archivePages(requestId: string, version: number = 1): void {
+    const path = this.pageDirectory(requestId, version);
     const stat = this.stat(path);
     if (stat) {
       if (this.stat(`${path}.corrupt`)) {
@@ -177,7 +187,11 @@ export class CatalogSyncStore {
         try { previous = JSON.parse(raw) as CatalogSyncState; } catch (_) { /* The original bytes are archived below. */ }
         const repaired = new CatalogSyncState(this.owner);
         if (previous && validCatalogSyncState(previous, this.owner)) { repaired.completion = previous.completion; }
-        if (previous?.owner === this.owner && validCatalogRequestId(previous.requestId)) { this.archivePages(previous.requestId); }
+        if (previous?.owner === this.owner && validCatalogRequestId(previous.requestId)) {
+          // A damaged version field cannot select which generation payload to preserve.
+          this.archivePages(previous.requestId);
+          this.archivePages(previous.requestId, CatalogScanPolicy.version);
+        }
         fs.renameSync(path, target);
         if (repaired.completion !== undefined) {
           try { this.write<CatalogSyncState>(path, repaired); }
@@ -198,12 +212,13 @@ export class CatalogSyncStore {
     return this.change((state: CatalogSyncState): boolean => {
       if (activeCatalogSync(state)) { return false; }
       // Never revive an old generation: it may still have a late response or an orphan page.
-      if (state.requestId === requestId || fs.accessSync(this.pageDirectory(requestId))) {
+      if (state.requestId === requestId || fs.accessSync(this.pageDirectory(requestId)) || fs.accessSync(this.pageDirectory(requestId, CatalogScanPolicy.version))) {
         throw new AppFailure('catalog_sync_state_invalid', 'storage');
       }
       const next = new CatalogSyncState(this.owner);
       next.requestId = requestId; next.phase = CatalogSyncPhase.Queued; next.requestedAt = nowMs; next.updatedAt = nowMs;
       // This attempt reset deliberately keeps the previous completion statistics.
+      state.kindIndex = undefined; state.kindTotals = undefined;
       state.version = next.version; state.requestId = next.requestId; state.phase = next.phase; state.issue = next.issue;
       state.requestedAt = next.requestedAt; state.updatedAt = next.updatedAt; state.failures = 0; state.nextRetryAt = 0;
       state.initialized = false; state.libraries = []; state.libraryIndex = 0; state.offset = 0; state.total = -1;
@@ -223,29 +238,46 @@ export class CatalogSyncStore {
     });
   }
 
-  private pageDirectory(requestId: string): string {
-    if (!validCatalogRequestId(requestId)) { throw new AppFailure('catalog_sync_state_invalid', 'storage'); }
-    return `${this.directory}/catalog-sync-${requestId}`;
+  private pageDirectory(requestId: string, version: number = 1): string {
+    if (!validCatalogRequestId(requestId) || ![1, CatalogScanPolicy.version].includes(version)) { throw new AppFailure('catalog_sync_state_invalid', 'storage'); }
+    return `${this.directory}/catalog-sync-${requestId}${version === CatalogScanPolicy.version ? '-typed-v2' : ''}`;
   }
-  private pagePath(requestId: string, index: number): string {
+  private pagePath(requestId: string, index: number, version: number = 1): string {
     if (!Number.isSafeInteger(index) || index < 0) { throw new AppFailure('catalog_sync_state_invalid', 'storage'); }
-    return `${this.pageDirectory(requestId)}/page-${index}.json`;
+    return `${this.pageDirectory(requestId, version)}/page-${index}.json`;
+  }
+
+  // The caller owns the run lease. Old payloads remain intact until terminal cleanup.
+  // A crash before the atomic header rename leaves the old cursor; after it, only the
+  // fresh typed directory is visible. Request identity, completion and edit ACK tracking stay intact.
+  prepareTyped(requestId: string, nowMs: number, permit: () => boolean): CatalogSyncState {
+    if (!validCatalogRequestId(requestId) || !Number.isSafeInteger(nowMs) || nowMs < 0) { throw new AppFailure('catalog_sync_state_invalid', 'storage'); }
+    return this.change((state: CatalogSyncState): boolean => {
+      if (state.requestId !== requestId || state.phase !== CatalogSyncPhase.Running || state.version !== 1 || !permit()) { return false; }
+      const next = typedCatalogSyncState(this.owner);
+      state.version = next.version; state.kindIndex = next.kindIndex; state.kindTotals = next.kindTotals;
+      state.initialized = false; state.libraries = []; state.libraryIndex = 0; state.offset = 0; state.total = -1;
+      state.libraryTotals = []; state.pageCount = 0; state.processedItems = 0;
+      state.publishedItems = 0; state.publishedActors = 0; state.updatedAt = nowMs;
+      return true;
+    });
   }
 
   readPage(state: CatalogSyncState, index: number): CatalogSyncPage | undefined {
     if (!validCatalogSyncState(state, this.owner) || !validCatalogRequestId(state.requestId) || index > state.pageCount) {
       throw new AppFailure('catalog_sync_state_invalid', 'storage');
     }
-    const path = this.pagePath(state.requestId, index);
+    const path = this.pagePath(state.requestId, index, state.version);
     const raw = this.readRaw(path);
     if (raw === undefined) { return undefined; }
     try {
       const page = JSON.parse(raw) as CatalogSyncPage;
       if (!page || !Number.isSafeInteger(page.libraryIndex) || page.libraryIndex < 0 || page.libraryIndex >= state.libraries.length ||
         !Number.isSafeInteger(page.startIndex) || page.startIndex < 0) { throw new Error('catalog_page_shape'); }
-      const cursor = new CatalogSyncState(this.owner);
+      const cursor = state.version === CatalogScanPolicy.version ? typedCatalogSyncState(this.owner) : new CatalogSyncState(this.owner);
       cursor.requestId = state.requestId; cursor.initialized = true; cursor.libraries = state.libraries;
       cursor.libraryIndex = page.libraryIndex; cursor.offset = page.startIndex;
+      if (state.version === CatalogScanPolicy.version) { cursor.kindIndex = page.kindIndex; }
       if (!validCatalogSyncPage(page, cursor)) { throw new Error('catalog_page_shape'); }
       return page;
     } catch (_) { throw new AppFailure('catalog_sync_state_invalid', 'storage'); }
@@ -254,9 +286,11 @@ export class CatalogSyncStore {
   readIndex(state: CatalogSyncState): CatalogSyncIndex {
     if (!validCatalogSyncState(state, this.owner) || !validCatalogRequestId(state.requestId)) { throw new AppFailure('catalog_sync_state_invalid', 'storage'); }
     if (!state.pageCount) {
-      const empty = new CatalogSyncIndex(); empty.requestId = state.requestId; return empty;
+      const empty = new CatalogSyncIndex(); empty.requestId = state.requestId;
+      if (state.version === CatalogScanPolicy.version) { empty.version = state.version; empty.kindIndex = state.kindIndex; }
+      return empty;
     }
-    const raw = this.readRaw(`${this.pageDirectory(state.requestId)}/index-${state.pageCount % 2}.json`);
+    const raw = this.readRaw(`${this.pageDirectory(state.requestId, state.version)}/index-${state.pageCount % 2}.json`);
     try {
       if (raw === undefined) { throw new Error('catalog_index_missing'); }
       const index = JSON.parse(raw) as CatalogSyncIndex;
@@ -268,7 +302,7 @@ export class CatalogSyncStore {
   readMaterialization(state: CatalogSyncState): CatalogMaterialization | undefined {
     if (!validCatalogSyncState(state, this.owner) || !state.initialized ||
       state.libraryIndex !== state.libraries.length) { throw new AppFailure('catalog_sync_state_invalid', 'storage'); }
-    const raw = this.readRaw(`${this.pageDirectory(state.requestId)}/materialized.json`);
+    const raw = this.readRaw(`${this.pageDirectory(state.requestId, state.version)}/materialized.json`);
     if (raw === undefined) { return undefined; }
     try {
       const value = JSON.parse(raw) as CatalogMaterialization;
@@ -283,10 +317,10 @@ export class CatalogSyncStore {
     return this.locked((): boolean => {
       const state = this.snapshot();
       if (state.requestId !== expected.requestId || state.phase !== CatalogSyncPhase.Running ||
-        state.pageCount !== expected.pageCount || !permit()) { return false; }
+        state.pageCount !== expected.pageCount || state.version !== expected.version || !permit()) { return false; }
       if (!state.initialized || state.libraryIndex !== state.libraries.length ||
         !validCatalogMaterialization(value, state)) { throw new AppFailure('catalog_sync_state_invalid', 'storage'); }
-      this.write<CatalogMaterialization>(`${this.pageDirectory(state.requestId)}/materialized.json`, value);
+      this.write<CatalogMaterialization>(`${this.pageDirectory(state.requestId, state.version)}/materialized.json`, value);
       return true;
     });
   }
@@ -298,15 +332,16 @@ export class CatalogSyncStore {
       if (!validCatalogSyncPage(page, state)) { throw new AppFailure('sync_incomplete', 'response'); }
       const previous = this.readIndex(state);
       const known = new Set<string>(previous.ids);
-      if (page.items.some((item: MediaItem) => known.has(item.Id))) { throw new AppFailure('sync_incomplete', 'response'); }
-      const ids = [...previous.ids, ...page.items.map((item: MediaItem) => item.Id)];
-      const directory = this.pageDirectory(state.requestId);
+      if (page.items.some((item: MediaItem) => known.has(state.version === 1 ? item.Id : MediaIdentity.key(item.Id)))) { throw new AppFailure('sync_incomplete', 'response'); }
+      const ids = [...previous.ids, ...page.items.map((item: MediaItem) => state.version === 1 ? item.Id : MediaIdentity.key(item.Id))];
+      const directory = this.pageDirectory(state.requestId, state.version);
       if (!fs.accessSync(directory)) { fs.mkdirSync(directory); }
-      this.write<CatalogSyncPage>(this.pagePath(state.requestId, state.pageCount), page);
+      this.write<CatalogSyncPage>(this.pagePath(state.requestId, state.pageCount, state.version), page);
       advanceCatalogSync(state, page, nowMs);
       const next = new CatalogSyncIndex(); next.requestId = state.requestId;
       next.pageCount = state.pageCount; next.libraryIndex = state.libraryIndex;
-      next.ids = state.offset ? ids : [];
+      next.ids = currentCatalogLibraryItems(state) ? ids : [];
+      if (state.version === CatalogScanPolicy.version) { next.version = state.version; next.kindIndex = state.kindIndex; }
       // Two slots retain the header's previous index until the new header is durable.
       this.write<CatalogSyncIndex>(`${directory}/index-${state.pageCount % 2}.json`, next);
       return true;

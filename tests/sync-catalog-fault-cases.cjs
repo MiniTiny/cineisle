@@ -1,18 +1,28 @@
-const policy='entry/src/main/ets/utils/SyncPolicy.ts',scanner='entry/src/main/ets/service/CatalogScanner.ets',journal='entry/src/main/ets/service/CatalogSyncStore.ets',state='entry/src/main/ets/utils/CatalogSync.ts',suite='sync-catalog-contract.test.cjs',recipes=[];
+// Target the actual typed path. Literal windows are frozen mutation anchors, not test oracles.
+const {replaceLiteral}=require('./literal-mutation.cjs');
+const policy='entry/src/main/ets/utils/CatalogScanPolicy.ts',scanner='entry/src/main/ets/service/CatalogScanner.ets',journal='entry/src/main/ets/service/CatalogSyncStore.ets',state='entry/src/main/ets/utils/CatalogSync.ts',suite='sync-catalog-contract.test.cjs',recipes=[];
 const add=(id,file,old,replacement,name)=>recipes.push({id,file,old,replacement,name,suite});
-for(const delta of [-1,1])add('page-'+delta,policy,'pageItems: number = 200;',`pageItems: number = ${200+delta};`,'sync catalog actual 201');
-add('consumer-limit',scanner,'String(SyncCatalogPolicy.pageItems)',"'201'",'sync catalog actual 201');
-for(const type of ['movies','tvshows'])add('scope-'+type,policy,"['movies', 'tvshows']",type==='movies'?"['tvshows']":"['movies']",'sync catalog library '+type);
-add('scope-boxset',policy,"['movies', 'tvshows']","['movies', 'tvshows', 'boxsets']",'sync catalog library boxsets');
-add('scope-empty',policy,"!collectionType || ['movies', 'tvshows']", "!!collectionType && ['movies', 'tvshows']",'sync catalog library undefined');
-add('fixed-offset',scanner,'value: state.offset.toString()',"value: String(Math.floor(state.offset / 200) * 200)",'sync catalog unique scopes and short offsets');
-add('checkpoint-remove',journal,'this.write<CatalogSyncPage>(this.pagePath(state.requestId, state.pageCount), page);','void page;','sync catalog actual 201');
+for(const delta of [-1,1])add('page-'+delta,policy,'pageItems: number = 100;',`pageItems: number = ${100+delta};`,'sync catalog actual 201');
+add('consumer-limit',scanner,'String(CatalogScanPolicy.pageItems)',"'101'",'sync catalog actual 201');
+for(const type of ['movies','tvshows'])add('scope-'+type,policy,"collectionType === '"+type+"'","collectionType === 'removed-"+type+"'",'sync catalog library '+type);
+add('scope-boxset',policy,"['Series', 'Season', 'Episode'] : []","['Series', 'Season', 'Episode'] : collectionType === 'boxsets' ? ['Movie'] : []",'sync catalog library boxsets');
+add('scope-empty',policy,"['Series', 'Season', 'Episode'] : []","['Series', 'Season', 'Episode'] : collectionType === undefined ? ['Movie'] : []",'sync catalog library undefined');
+const typedRequest="const response = await client.catalogPage([{ key: 'IncludeItemTypes', value: CatalogScanPolicy.kinds(library.CollectionType)[state.kindIndex!] },\n            { key: 'SortBy', value: 'SortName' }, { key: 'SortOrder', value: 'Ascending' },\n            { key: 'ParentId', value: library.Id }, { key: 'StartIndex', value: state.offset.toString() },\n            { key: 'Limit', value: String(CatalogScanPolicy.pageItems) }], calendar!);";
+add('fixed-offset',scanner,typedRequest,replaceLiteral(typedRequest,'value: state.offset.toString()',"value: '0'"),'sync catalog unique scopes and exact offsets');
+add('checkpoint-remove',journal,'this.write<CatalogSyncPage>(this.pagePath(state.requestId, state.pageCount, state.version), page);','void page;','sync catalog actual 201');
 add('callback-remove',scanner,'context.progress(library, state.offset + page.items.length, page.total);','void 0;','sync catalog callback rejection precedes checkpoint');
 add('total-drift',state,'(state.total >= 0 && page.total !== state.total)','false','sync catalog independent total-drift');
-add('gap-remove',state,'(!page.items.length && page.startIndex !== page.total)','false','sync catalog independent gap');
+// Empty gaps are also rejected by the nonfinal-size rule. Remove both encodings
+// of that one invariant so the mutant actually permits an incomplete empty page.
+const emptyWindow="(!page.items.length && page.startIndex !== page.total)) { return false; }\n  const type = state.libraries[state.libraryIndex].CollectionType;\n  if (state.version === CatalogScanPolicy.version) {\n    if (page.kindIndex === undefined || !nonnegative(page.kindIndex) || page.kindIndex >= CatalogScanPolicy.kinds(type).length) { return false; }\n    return page.version === CatalogScanPolicy.version && page.kindIndex === state.kindIndex &&\n      Array.isArray(page.signatures) && page.signatures.length === page.items.length &&\n      page.signatures.every((signature: string) => typeof signature === 'string' && /^[a-f0-9]{64}$/.test(signature)) &&\n      (page.startIndex + page.items.length === page.total || page.items.length === CatalogScanPolicy.pageItems)";
+const emptyClause="(!page.items.length && page.startIndex !== page.total)", nonfinalClause="(page.startIndex + page.items.length === page.total || page.items.length === CatalogScanPolicy.pageItems)";
+add('gap-remove',state,emptyWindow,replaceLiteral(replaceLiteral(emptyWindow,emptyClause,'false'),nonfinalClause,'true'),'sync catalog independent gap');
+add('nonfinal-size-remove',state,nonfinalClause,'true','sync catalog independent nonfinal-short');
+// A full100-item page with total99 isolates this guard from the nonfinal-size check.
 add('overflow-remove',state,'page.startIndex + page.items.length > page.total','false','sync catalog independent overflow');
-add('duplicate-remove',state,'new Set<string>(page.items.map((item: MediaItem) => item.Id)).size === page.items.length','true','sync catalog independent duplicate');
-add('invalid-item-remove',state,'validMediaItem(item) && SyncCatalogPolicy.acceptsItem(item, type)','SyncCatalogPolicy.acceptsItem(item, type)','sync catalog independent invalid-item');
-add('completion-compare',state,'if (state.offset === page.total)','if (state.offset <= page.total)','sync catalog actual 201');
+add('duplicate-remove',state,'new Set<string>(page.items.map((item: MediaItem) => MediaIdentity.key(item.Id))).size === page.items.length','true','sync catalog independent duplicate');
+add('invalid-item-remove',state,'validMediaItem(item) && CatalogScanPolicy.item(item, type, state.kindIndex ?? -1)','CatalogScanPolicy.item(item, type, state.kindIndex ?? -1)','sync catalog independent invalid-item');
+const typedCompletion="totals[kind] = page.total; state.offset += page.items.length;\n    if (state.offset === page.total)";
+add('completion-compare',state,typedCompletion,replaceLiteral(typedCompletion,'if (state.offset === page.total)','if (state.offset <= page.total)'),'sync catalog actual 201');
 const controls=[{name:'sync catalog actual 201',phase:'request',requiredCalls:{'file-lock':1}},{name:'sync catalog actual 201',phase:'http-create',nativeInit:true},{name:'sync catalog actual 201',phase:'file-lock'},{name:'sync catalog independent duplicate',phase:'domain'},...['file-open','file-write','file-rename'].map(phase=>({name:'sync catalog actual 201',phase,requiredCalls:{request:2},details:{filename:phase==='file-rename'?'page-0.json':'page-0.json.tmp',stage:'business'}})),{name:'sync catalog actual 201',phase:'setup'}].map(c=>({...c,scope:'sync-catalog',suite}));
 module.exports={recipes,controls,scope:'sync-catalog',fixture:'tests/catalog-contract-fixture.cjs',earlyPhase:'file-open',earlyOld:'const active = h.activate();',earlyReplacement:"trace.call('file-open',()=>{}); const active = h.activate();",selfFaults:[{id:'native-init-capture',phase:'http-create',file:'tests/catalog-contract-fixture.cjs',old:"trace.call('http-create',()=>{",replacement:"((phase,operation)=>operation())('http-create',()=>{"}]};

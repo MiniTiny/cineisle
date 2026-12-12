@@ -4,6 +4,7 @@ global.Scroller = class { scrollTo() {} };
 // Real services and page lifecycle/query methods. ArkUI builders are compiled by the SDK,
 // not rendered here; HTTP/Asset are mocks and file APIs adapt to isolated real temp files.
 const assert = require('node:assert/strict');
+const catalogWire = require('./catalog-wire-fixture.cjs');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -87,6 +88,7 @@ function load(relative) {
     (localRequire, module, module.exports, () => context, id => ({ id }), value => capabilities.has(value));
   return module.exports;
 }
+require('./catalog-platform.cjs').install(platform);
 const { AppService } = load('service/AppService.ets');
 const { SessionStore } = load('service/SessionStore.ets');
 const { LocalStore } = load('service/LocalStore.ets');
@@ -164,18 +166,18 @@ test('10.8 restored account home loads resume/latest through version-selected ro
 test('10.8 synced 23 movies appear when the actual movie library page publishes its async result', async () => {
   const client = new JellyfinClient(session('a'), '10.8.13'); AppService.useClient(client);
   await SessionStore.save(client.session);
-  const movies = Array.from({ length: 23 }, (_, n) => film('movie-' + n));
-  queue.push(response({ Id: 'server', Version: '10.8.13' }), response({ Id: 'a' }), response({ Items: [library('films')] }), response({ Items: movies, TotalRecordCount: 23 }));
+  const movies = Array.from({ length: 23 }, (_, n) => catalogWire.movie('movie-' + n));
+  queue.push(response({ Id: 'server', Version: '10.8.13' }), response({ Id: 'a' }), response(catalogWire.page([catalogWire.library('movies','films')])), response(catalogWire.page(movies)));
   await AppService.sync(() => {}); assert.equal(AppService.snapshot.items.length, 23);
   const render = require('./library-grid.test.cjs').createGrid();
-  const p = page({ tab: 2, mode: 'library', parentId: 'films' });
+  const p = page({ tab: 2, mode: 'library', parentId: catalogWire.uuid('films') });
   Object.defineProperty(p, 'items', { get: () => render.view.items, set: items => render.update(items) });
   assert.deepEqual(render.visible(), []);
-  queue.push(response({ Items: movies, TotalRecordCount: 23 })); await p.load();
+  queue.push(response(catalogWire.page(movies))); await p.load();
   assert.equal(p.message, ''); assert.equal(p.total, 23); assert.equal(p.busy, false);
   assert.deepEqual(render.visible(), movies.map(item => item.Id));
   const query = new URL(requests.at(-1).url).searchParams;
-  assert.equal(query.get('parentId'), 'films'); assert.equal(query.get('recursive'), 'true');
+  assert.equal(query.get('parentId'), catalogWire.uuid('films')); assert.equal(query.get('recursive'), 'true');
   assert.deepEqual(query.getAll('includeItemTypes'), ['Movie', 'Series']);
 });
 test('F1 blocked logout preserves the active account and its page state', async () => {
@@ -207,26 +209,26 @@ test('F2 an episode favorite is returned by the actual favorite page query', asy
 });
 
 test('F3 sync persists library membership and a cold offline session can navigate library, show, season and episode', async () => {
-  const client = activate(); const movie = film('movie');
-  const show = { Id: 'show', Name: 'Show', Type: 'Series' };
-  const season = { Id: 'season', Name: 'Season', Type: 'Season', SeriesId: 'show' };
-  const episode = { Id: 'episode', Name: 'Episode', Type: 'Episode', SeriesId: 'show', SeasonId: 'season' };
+  const client = activate(), movie = catalogWire.movie('movie');
+  const show = { Id: catalogWire.uuid('show'), Name: 'Show', Type: 'Series' };
+  const season = { Id: catalogWire.uuid('season'), Name: 'Season', Type: 'Season', SeriesId: show.Id };
+  const episode = { Id: catalogWire.uuid('episode'), Name: 'Episode', Type: 'Episode', SeriesId: show.Id, SeasonId: season.Id };
   await SessionStore.save(client.session);
-  queue.push(response({ Id: 'server', Version: '10.10.0' }), response({ Id: 'a' }), response({ Items: [library('films'), library('shows')] }),
-    response({ Items: [movie], TotalRecordCount: 1 }), response({ Items: [show, season, episode], TotalRecordCount: 3 }));
+  queue.push(response({ Id: 'server', Version: '10.10.0' }), response({ Id: 'a' }), response(catalogWire.page([catalogWire.library('movies','films'),catalogWire.library('tvshows','shows')])),
+    response(catalogWire.page([movie])), response(catalogWire.page([show])), response(catalogWire.page([season])), response(catalogWire.page([episode])));
   await AppService.sync(() => {});
   assert.equal(AppService.local.snapshot().memberships.length, 2);
   await SessionStore.save(session('a')); AppService.client = undefined; AppService.initialized = false; AppService.intros = undefined; AppService.trickplays = undefined;
   await AppService.initialize(context); queue.push(new Error('offline'));
   const p = page({ tab: 2 }); await p.load();
-  assert.deepEqual(ids(p.libraries), ['films', 'shows']); assert.equal(p.mode, ''); assert.equal(p.usingCache, true);
-  queue.push(new Error('offline')); p.mode = 'library'; p.parentId = 'films'; await p.load();
-  assert.deepEqual(ids(p.items), ['movie']);
-  queue.push(new Error('offline')); p.parentId = 'shows'; await p.load(); assert.deepEqual(ids(p.items), ['show']);
+  assert.deepEqual(ids(p.libraries), [catalogWire.uuid('films'), catalogWire.uuid('shows')]); assert.equal(p.mode, ''); assert.equal(p.usingCache, true);
+  queue.push(new Error('offline')); p.mode = 'library'; p.parentId = catalogWire.uuid('films'); await p.load();
+  assert.deepEqual(ids(p.items), [movie.Id]);
+  queue.push(new Error('offline')); p.parentId = catalogWire.uuid('shows'); await p.load(); assert.deepEqual(ids(p.items), [show.Id]);
   routeParams = { item: show }; queue.push(new Error('offline')); const detail = new Detail(); await detail.aboutToAppear();
-  assert.deepEqual(ids(detail.children), ['season']);
+  assert.deepEqual(ids(detail.children), [season.Id]);
   routeParams = { item: season }; queue.push(new Error('offline')); const seasonDetail = new Detail(); await seasonDetail.aboutToAppear();
-  assert.deepEqual(ids(seasonDetail.children), ['episode']);
+  assert.deepEqual(ids(seasonDetail.children), [episode.Id]);
 });
 test('F3 old snapshots stay readable and expose a flat offline collection without invented library membership', async () => {
   const local = new LocalStore(context, session('a'));
@@ -277,26 +279,27 @@ for (const mode of ['library', 'favorites', 'actor']) test('F5 ' + mode + ' pagi
   assert.equal(p.items.length, 62); assert.equal(new Set(ids(p.items)).size, 62); assert.equal(p.total, 62);
 });
 
-async function syncFixture(pages, libraries = [library('films')]) {
+async function syncFixture(pages, libraries = [catalogWire.library('movies','films')]) {
   const client = activate(); const old = snapshot([film('old')]); AppService.local.saveSnapshot(old); AppService.snapshot = old;
   await SessionStore.save(client.session);
-  queue.push(response({ Id: 'server', Version: '10.10.0' }), response({ Id: 'a' }), response({ Items: libraries }),
-    ...pages.map(page => page instanceof Error ? page : response(page)));
+  queue.push(response({ Id: 'server', Version: '10.10.0' }), response({ Id: 'a' }), response(catalogWire.page(libraries)),
+    ...pages.map((value,index) => value instanceof Error ? value : response({ StartIndex: index * 100, ...value })));
   return old;
 }
+const firstSyncPage = Array.from({length:100},(_,i)=>catalogWire.movie('first-'+i));
 const invalidPages = [
-  ['premature empty page', [{ Items: [film('new')], TotalRecordCount: 3 }, { Items: [], TotalRecordCount: 3 }]],
-  ['duplicate across pages', [{ Items: [film('new')], TotalRecordCount: 2 }, { Items: [film('new')], TotalRecordCount: 2 }]],
-  ['duplicate within a page', [{ Items: [film('new'), film('new')], TotalRecordCount: 2 }]],
-  ['changing total', [{ Items: [film('new')], TotalRecordCount: 2 }, { Items: [film('next')], TotalRecordCount: 3 }]],
-  ['missing total', [{ Items: [film('new')] }]],
+  ['premature empty page', [{ Items: firstSyncPage, TotalRecordCount: 101 }, { Items: [], TotalRecordCount: 101 }]],
+  ['duplicate across pages', [{ Items: firstSyncPage, TotalRecordCount: 101 }, { Items: [firstSyncPage[0]], TotalRecordCount: 101 }]],
+  ['duplicate within a page', [{ Items: [catalogWire.movie('new'), catalogWire.movie('new')], TotalRecordCount: 2 }]],
+  ['changing total', [{ Items: firstSyncPage, TotalRecordCount: 200 }, { Items: Array.from({length:100},(_,i)=>catalogWire.movie('next-'+i)), TotalRecordCount: 201 }]],
+  ['missing total', [{ Items: [catalogWire.movie('new')] }]],
   ['invalid total', [{ Items: [], TotalRecordCount: -1 }]],
-  ['too many items', [{ Items: [film('new')], TotalRecordCount: 0 }]],
+  ['too many items', [{ Items: [catalogWire.movie('new')], TotalRecordCount: 0 }]],
   ['invalid item', [{ Items: [null], TotalRecordCount: 1 }]]
 ];
 for (const [name, pages] of invalidPages) test('F6 ' + name + ' preserves old memory and disk snapshots', async () => {
   const old = await syncFixture(pages);
-  // Malformed wire records are rejected by the real DTO boundary before pagination.
+  // Malformed SDK records are rejected by the real wire boundary before business pagination.
   const code = ['missing total', 'invalid total', 'invalid item'].includes(name) ? 'api_response_invalid' : 'sync_incomplete';
   await assert.rejects(() => AppService.sync(() => {}), error => error.message === code);
   assert.equal(AppService.snapshot, old); assert.deepEqual(ids(AppService.local.snapshot().items), ['old']); assert.equal(AppService.syncing, false);
@@ -306,21 +309,22 @@ test('F6 network failure preserves old snapshots and releases sync lock', async 
   assert.equal(AppService.snapshot, old); assert.deepEqual(ids(AppService.local.snapshot().items), ['old']); assert.equal(AppService.syncing, false);
 });
 test('F6 valid multi-page sync commits all items and their membership', async () => {
-  await syncFixture([{ Items: [film('one')], TotalRecordCount: 2 }, { Items: [film('two')], TotalRecordCount: 2 }]);
-  await AppService.sync(() => {}); assert.deepEqual(ids(AppService.local.snapshot().items), ['one', 'two']);
-  assert.deepEqual(AppService.snapshot.memberships[0].itemIds, ['one', 'two']); assert.ok(AppService.snapshot.syncedAt > 1);
+  const values = [...firstSyncPage,catalogWire.movie('two')];
+  await syncFixture([{ Items: firstSyncPage, TotalRecordCount: 101 }, { Items: [values[100]], TotalRecordCount: 101 }]);
+  await AppService.sync(() => {}); assert.deepEqual(ids(AppService.local.snapshot().items), ids(values));
+  assert.deepEqual(AppService.snapshot.memberships[0].itemIds, ids(values)); assert.ok(AppService.snapshot.syncedAt > 1);
 });
 test('F6 a genuinely empty library can commit an empty snapshot', async () => {
   await syncFixture([{ Items: [], TotalRecordCount: 0 }]); await AppService.sync(() => {});
   assert.equal(AppService.local.snapshot().items.length, 0); assert.deepEqual(AppService.snapshot.memberships[0].itemIds, []);
 });
 test('F6 failure in a later library does not commit an earlier library by itself', async () => {
-  const old = await syncFixture([{ Items: [film('new')], TotalRecordCount: 1 }, new Error('second-library-offline')], [library('first'), library('second')]);
+  const old = await syncFixture([{ Items: [catalogWire.movie('new')], TotalRecordCount: 1 }, new Error('second-library-offline')], [catalogWire.library('movies','first'), catalogWire.library('movies','second')]);
   await assert.rejects(() => AppService.sync(() => {}), /second-library-offline/);
   assert.equal(AppService.snapshot, old); assert.deepEqual(ids(AppService.local.snapshot().items), ['old']);
 });
 test('F6 snapshot write failure never advances the in-memory success snapshot', async () => {
-  const old = await syncFixture([{ Items: [film('new')], TotalRecordCount: 1 }]);
+  const old = await syncFixture([{ Items: [catalogWire.movie('new')], TotalRecordCount: 1 }]);
   const api = platform.get('@ohos.file.fs'), rename = api.renameSync;
   api.renameSync = (from, to) => { if (to === path.join(AppService.local.directory, 'library.json')) throw Error('owned disk-full fault'); return rename(from, to); };
   try { await assert.rejects(() => AppService.sync(() => {}), /catalog_sync_storage_failed/); assert.equal(AppService.snapshot, old); assert.equal(AppService.syncing, false); }
@@ -381,9 +385,18 @@ test('F7 valid optional null fields remain usable and are not quarantined', () =
   assert.equal(fs.readdirSync(local.directory).some(f => f.includes('.corrupt-')), false);
 });
 test('F6 optional null media fields do not cause a complete sync to be rejected', async () => {
-  await syncFixture([{ Items: [{ Id: 'movie', Name: 'Movie', Type: 'Movie', People: null,
+  await syncFixture([{ Items: [{ Id: catalogWire.uuid('movie'), Name: 'Movie', Type: 'Movie', People: null, UserData: null }], TotalRecordCount: 1 }]);
+  await AppService.sync(() => {}); assert.deepEqual(ids(AppService.local.snapshot().items), [catalogWire.uuid('movie')]);
+});
+test('F6 typed SDK rejects null required user-data scalars without replacing the previous catalog', async () => {
+  const old = await syncFixture([{ Items: [{ Id: catalogWire.uuid('movie'), Name: 'Movie', Type: 'Movie', People: null,
     UserData: { PlayCount: null, Played: null, IsFavorite: null, PlaybackPositionTicks: null } }], TotalRecordCount: 1 }]);
-  await AppService.sync(() => {}); assert.deepEqual(ids(AppService.local.snapshot().items), ['movie']);
+  await assert.rejects(AppService.sync(() => {}), /api_response_invalid/); assert.strictEqual(AppService.snapshot, old); assert.deepEqual(ids(AppService.local.snapshot().items), ['old']);
+});
+test('F6 generic item reads retain nullable user-data compatibility outside the typed scanner', async () => {
+  const client = activate(); queue.push(response({ Items: [{ Id: 'legacy-null', Name: 'Movie', Type: 'Movie', People: null,
+    UserData: { PlayCount: null, Played: null, IsFavorite: null, PlaybackPositionTicks: null } }], TotalRecordCount: 1 }));
+  const value = await client.items([]); assert.equal(value.Items[0].Id, 'legacy-null'); assert.equal(value.Items[0].UserData?.Played, undefined);
 });
 
 // Feed parity uses real Index and HomeFeed; methods below represent isolated server responses.

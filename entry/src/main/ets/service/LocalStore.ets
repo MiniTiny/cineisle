@@ -1,8 +1,10 @@
+import { MediaIdentity } from '../utils/MediaIdentity';
+import { CatalogPeople } from '../utils/CatalogPeople';
 import { IntroEntry, validIntroEntries } from '../utils/Intro';
 import fs from '@ohos.file.fs';
 import common from '@ohos.app.ability.common';
-import { DownloadRecord, LibrarySnapshot, Session, HomeSection } from '../model/Models';
-import { accountKey } from '../utils/Protocol';
+import { DownloadRecord, LibraryMembership, LibrarySnapshot, MediaItem, Session, HomeSection } from '../model/Models';
+import { accountKey, rankActors } from '../utils/Protocol';
 import { validDownloads, validSnapshot, validMediaItem } from '../utils/Cache';
 import { ExperienceState, validExperience } from '../utils/Experience';
 import { AppFailure } from '../utils/Failures';
@@ -10,6 +12,7 @@ import { FileLockErrors } from './FileLockErrors';
 
 export class LocalStore {
   private static transfers: Map<string, Promise<void>> = new Map();
+  private static readonly snapshotWriteLock: string = 'library-write.lock';
   readonly directory: string;
   recovered: boolean = false;
   constructor(context: common.Context, session: Session) {
@@ -46,7 +49,57 @@ export class LocalStore {
     snapshot.libraries = snapshot.libraries ?? []; snapshot.memberships = snapshot.memberships ?? [];
     return snapshot;
   }
-  saveSnapshot(snapshot: LibrarySnapshot): void { this.write<LibrarySnapshot>('library', snapshot); }
+  private updateSnapshot(change: (current: LibrarySnapshot) => LibrarySnapshot, persist?: (current: LibrarySnapshot) => boolean): LibrarySnapshot {
+    const lock = fs.openSync(this.directory + '/' + LocalStore.snapshotWriteLock, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE);
+    try {
+      lock.tryLock(true);
+      const current = this.snapshot(); const snapshot = change(current);
+      if (snapshot.personCache !== undefined) {
+        snapshot.actors = rankActors(snapshot.items, snapshot.personCache);
+        if (!validSnapshot(snapshot)) { throw new Error('catalog_sync_state_invalid'); }
+      }
+      if (!persist || persist(current)) { this.write<LibrarySnapshot>('library', snapshot); }
+      return snapshot;
+    } finally { fs.closeSync(lock); }
+  }
+  saveSnapshot(snapshot: LibrarySnapshot, changedIds?: string[]): void {
+    this.updateSnapshot((current: LibrarySnapshot): LibrarySnapshot => {
+      // Once the typed catalog is authoritative, mirror writers own user data, not its membership or remote metadata.
+      if (current.personCache?.catalogComplete === true) {
+        const changes = new Map<string, MediaItem>();
+        const ids = changedIds === undefined ? undefined : new Set<string>(changedIds.map((id: string) => MediaIdentity.key(id)));
+        snapshot.items.forEach((item: MediaItem) => { if (!ids || ids.has(MediaIdentity.key(item.Id))) { changes.set(MediaIdentity.key(item.Id), item); } });
+        snapshot.items = current.items.map((item: MediaItem): MediaItem => {
+          const change = changes.get(MediaIdentity.key(item.Id)); if (!change) { return item; }
+          const updated = JSON.parse(JSON.stringify(item)) as MediaItem;
+          updated.UserData = change.UserData; return updated;
+        });
+        snapshot.syncedAt = current.syncedAt; snapshot.libraries = current.libraries; snapshot.memberships = current.memberships;
+      }
+      if (current.personCache !== undefined) { snapshot.personCache = current.personCache; }
+      return snapshot;
+    });
+  }
+  saveCatalogSnapshot(snapshot: LibrarySnapshot): void { this.updateSnapshot(() => snapshot); }
+  removeSnapshotItem(id: string, legacySnapshot?: LibrarySnapshot): LibrarySnapshot {
+    const remove = (source: LibrarySnapshot): LibrarySnapshot => {
+      const snapshot = new LibrarySnapshot(); snapshot.syncedAt = source.syncedAt; snapshot.libraries = source.libraries;
+      snapshot.items = source.items.filter((item: MediaItem) => !MediaIdentity.same(item.Id, id));
+      snapshot.memberships = source.memberships.map((membership): LibraryMembership =>
+        ({ libraryId: membership.libraryId, itemIds: membership.itemIds.filter((itemId: string) => !MediaIdentity.same(itemId, id)) }));
+      if (source.personCache !== undefined) {
+        const people = new CatalogPeople(source.personCache); people.forgetItem(id); snapshot.personCache = people.snapshot();
+      }
+      snapshot.actors = rankActors(snapshot.items, snapshot.personCache);
+      return snapshot;
+    };
+    // Inspect the current catalog under the same lock even when the caller only holds an unsynced legacy view.
+    // A genuinely unsynced legacy account keeps its in-memory result without creating catalog payload data.
+    const memoryOnly = !!legacySnapshot && !legacySnapshot.syncedAt && legacySnapshot.personCache === undefined;
+    return this.updateSnapshot((current: LibrarySnapshot): LibrarySnapshot => remove(
+      current.personCache === undefined && legacySnapshot ? legacySnapshot : current),
+      (current: LibrarySnapshot): boolean => !memoryOnly || current.personCache !== undefined);
+  }
   downloads(): DownloadRecord[] {
     return this.read<DownloadRecord[]>('downloads', [], (records: DownloadRecord[]) => validDownloads(records, this.directory));
   }

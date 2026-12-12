@@ -1,5 +1,7 @@
+import { MediaIdentity } from './MediaIdentity';
+import { CatalogPeople } from './CatalogPeople';
 import { JellyfinTime } from './JellyfinTime';
-import { ActorSummary, MediaItem, QueryParam } from '../model/Models';
+import { ActorSummary, CatalogPersonState, MediaItem, Person, QueryParam } from '../model/Models';
 import { RewatchRules } from './RewatchRules';
 
 export function normalizeServer(input: string): string {
@@ -34,8 +36,8 @@ export function safeItemId(id: string): string {
 export function uniqueItems(items: MediaItem[]): MediaItem[] {
   const ids = new Set<string>();
   return items.filter((item: MediaItem) => {
-    if (ids.has(item.Id)) { return false; }
-    ids.add(item.Id);
+    if (ids.has(MediaIdentity.key(item.Id))) { return false; }
+    ids.add(MediaIdentity.key(item.Id));
     return true;
   });
 }
@@ -44,16 +46,18 @@ export function playedRecommendations(groups: MediaItem[], fallback: MediaItem[]
   return RewatchRules.select(groups, fallback);
 }
 
-export function rankActors(items: MediaItem[]): ActorSummary[] {
+export function rankActors(items: MediaItem[], personCache?: CatalogPersonState): ActorSummary[] {
   const actors = new Map<string, ActorSummary>();
-  uniqueItems(items).filter((item: MediaItem) => item.Type === 'Movie' || item.Type === 'Series')
+  const people = personCache === undefined ? undefined : new CatalogPeople(personCache);
+  people?.persons().forEach((person: Person) => { const actor = new ActorSummary(); actor.person = person; actors.set(MediaIdentity.key(person.Id), actor); });
+  uniqueItems(people ? people.visibleItems(items) : items).filter((item: MediaItem) => item.Type === 'Movie' || item.Type === 'Series')
     .forEach((item: MediaItem) => {
       const seen = new Set<string>();
-      (item.People ?? []).filter((person) => person.Type === 'Actor').forEach((person) => {
-        if (seen.has(person.Id)) { return; }
-        seen.add(person.Id);
-        let actor = actors.get(person.Id);
-        if (!actor) { actor = new ActorSummary(); actor.person = person; actors.set(person.Id, actor); }
+      (people ? people.actorsFor(item) : (item.People ?? []).filter((person: Person) => person.Type === 'Actor')).forEach((person: Person) => {
+        if (seen.has(MediaIdentity.key(person.Id))) { return; }
+        seen.add(MediaIdentity.key(person.Id));
+        let actor = actors.get(MediaIdentity.key(person.Id));
+        if (!actor) { actor = new ActorSummary(); actor.person = person; actors.set(MediaIdentity.key(person.Id), actor); }
         actor.playCount += item.UserData?.PlayCount ?? 0;
         actor.itemCount++;
       });

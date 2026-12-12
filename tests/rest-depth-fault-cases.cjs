@@ -1,32 +1,32 @@
 const recipes=[
   {
     "id": "depth-lower",
-    "file": "entry/src/main/ets/api/NativeHttpTransport.ets",
-    "old": "maximumValidationDepth: number = 128",
-    "replacement": "maximumValidationDepth: number = 127",
+    "file": "entry/src/main/ets/api/JsonReadLimits.ts",
+    "old": "maximumDepth: number = 128",
+    "replacement": "maximumDepth: number = 127",
     "name": "response JSON depth mixed 128",
     "suite": "rest-depth-contract.test.cjs"
   },
   {
     "id": "depth-higher",
-    "file": "entry/src/main/ets/api/NativeHttpTransport.ets",
-    "old": "maximumValidationDepth: number = 128",
-    "replacement": "maximumValidationDepth: number = 129",
+    "file": "entry/src/main/ets/api/JsonReadLimits.ts",
+    "old": "maximumDepth: number = 128",
+    "replacement": "maximumDepth: number = 129",
     "name": "response JSON depth mixed 129",
     "suite": "rest-depth-contract.test.cjs"
   },
   {
     "id": "depth-compare",
     "file": "entry/src/main/ets/api/NativeHttpTransport.ets",
-    "old": "depth > NativeJsonLimits.maximumValidationDepth",
-    "replacement": "depth >= NativeJsonLimits.maximumValidationDepth",
+    "old": "depth > JsonReadLimits.maximumDepth",
+    "replacement": "depth >= JsonReadLimits.maximumDepth",
     "name": "body JSON depth object 128",
     "suite": "rest-depth-contract.test.cjs"
   },
   {
     "id": "depth-response-guard-remove",
     "file": "entry/src/main/ets/api/NativeHttpTransport.ets",
-    "old": "depth > NativeJsonLimits.maximumValidationDepth",
+    "old": "depth > JsonReadLimits.maximumDepth",
     "replacement": "false",
     "name": "response JSON depth array 129",
     "suite": "rest-depth-contract.test.cjs"
@@ -34,7 +34,7 @@ const recipes=[
   {
     "id": "depth-recovery-guard-remove",
     "file": "entry/src/main/ets/api/NativeHttpTransport.ets",
-    "old": "depth > NativeJsonLimits.maximumValidationDepth",
+    "old": "depth > JsonReadLimits.maximumDepth",
     "replacement": "false",
     "name": "recovery identity JSON depth 129",
     "suite": "rest-depth-contract.test.cjs"
