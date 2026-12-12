@@ -287,6 +287,14 @@ node tests/search-sections-ui.test.cjs
 
 原生验证使用独立包、额外启动Ability和仅监听本机的合成服务，逐文件核对产品源码资源一致后，检查类型选择、分组、分页提示与滚动。可用`CINEISLE_VISUAL_SEARCH_ITEMS`为已有界面夹具提供最多180条交错类型数据；默认数据不变。触控注入、合成服务和SDK夹具不能代替真实Jellyfin大库、实体设备键盘及多机型布局验收。
 
+## 同步目录中的首页分区
+
+执行 `node tests/cached-home.test.cjs` 和 `node tests/cached-home-page.test.cjs`。同时运行 home-contract、home-prefix-contract、home-authorization-recovery、network-preferences 和 download-availability-feedback 回归。
+
+- 用同时间、缺失时间、缺父级、跨库和同一 UUID 不同写法的样本，核对继续观看 30 条、下一集 200 条候选及 20 组、各库最近入库 20 条的边界和先后顺序。检查待回传进度、观看状态、已移除条目和旧快照，核对原始目录未被改写。
+- 用独立账户文件和 HTTP 夹具验证手动离线、确认断网、关闭自动缓存、新旧首页冲突、有效空目录、失败重试和 401／403。通过 SDK 编译的首页控件核对查看全部、缓存与在线混合播放、过期卡片、切换账户和离页后的晚到响应。
+- 在隔离设备包中从原始页面登录并同步，准备有进度的影片、连续单集和超过 20 部影片的库。检查离线冷启动、下载与未下载卡片、恢复网络及切换账户，分别记录模拟器、真机、实际解码及真实 Jellyfin 结果。主机夹具仅覆盖选择规则、请求、路由和文件行为。
+
 ## 首页授权错误恢复
 
 运行 `node tests/home-authorization-recovery.test.cjs`。使用实际SDK首页按钮与原始ProgressiveHome／JellyfinClient及隔离真实文件，覆盖Resume、NextUp、媒体库发现和Latest的初次401／403与分区重试转授权错误；核对整体错误回到列表顶部、普通分区失败保留视口、真实完整重试请求、重复点击去重、缓存冷读及晚到内容拒绝。保留500等非授权错误的分区重试和四请求并发规则，另跑home-contract及home-prefix-contract。

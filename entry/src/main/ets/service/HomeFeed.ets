@@ -1,6 +1,7 @@
 import { HomeSection, LibrarySnapshot, MediaItem } from '../model/Models';
 import { JellyfinClient } from './JellyfinClient';
-import { cachedItems } from '../utils/Browse';
+import { CachedHome } from '../utils/CachedHome';
+import { ExperienceState } from '../utils/Experience';
 import { HomeFeedRequests, NextUpRequests } from '../utils/FeedRequests';
 
 export function supportsHomeLibrary(library: MediaItem): boolean {
@@ -22,17 +23,6 @@ export async function loadHome(client: JellyfinClient): Promise<HomeSection[]> {
   return sections;
 }
 
-// Snapshot order is not DateCreated order and cannot reproduce the server's next-up calculation.
-export function cachedHome(snapshot: LibrarySnapshot): HomeSection[] {
-  if (!snapshot.syncedAt) { return []; }
-  if (!snapshot.libraries.length) {
-    const items = cachedItems(snapshot, '', '', '', '');
-    return items.length ? [{ id: 'cached', kind: 'cached', name: '', libraryId: '', items: items }] : [];
-  }
-  const sections: HomeSection[] = [];
-  snapshot.libraries.filter(supportsHomeLibrary).forEach((library: MediaItem) => {
-    const items = cachedItems(snapshot, 'library', '', library.Id, '');
-    if (items.length) { sections.push({ id: 'library-' + library.Id, kind: 'cached', name: library.Name, libraryId: library.Id, collectionType: library.CollectionType, items: items }); }
-  });
-  return sections;
+export function cachedHome(snapshot: LibrarySnapshot, state?: ExperienceState): HomeSection[] {
+  return CachedHome.sections(snapshot, snapshot.libraries.filter(supportsHomeLibrary), state);
 }

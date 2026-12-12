@@ -1,3 +1,4 @@
+import { MediaIdentity } from './MediaIdentity';
 import { CatalogPeople } from './CatalogPeople';
 import { LibrarySnapshot, MediaItem, QueryParam } from '../model/Models';
 
@@ -52,7 +53,7 @@ export function cachedItems(snapshot: LibrarySnapshot, mode: string, search: str
   let items = (people ? people.visibleItems(snapshot.items) : snapshot.items).filter((item: MediaItem) =>
     item.Type === 'Movie' || item.Type === 'Series' || ((mode === 'search' || mode === 'favorites') && item.Type === 'Episode'));
   if (parentId) {
-    const membership = (snapshot.memberships ?? []).find((entry) => entry.libraryId === parentId);
+    const membership = (snapshot.memberships ?? []).find((entry) => MediaIdentity.same(entry.libraryId, parentId));
     if (!membership) { throw new Error('cache_library_unavailable'); }
     const ids = new Set(membership.itemIds);
     items = items.filter((item: MediaItem) => ids.has(item.Id));
