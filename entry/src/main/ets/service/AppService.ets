@@ -1,3 +1,5 @@
+import { MediaIdentity } from '../utils/MediaIdentity';
+import { CatalogPeople } from '../utils/CatalogPeople';
 import { JellyfinTime } from '../utils/JellyfinTime';
 import { chooseDownloadSource } from '../utils/DownloadSource';
 import { TrickplayRepository } from './TrickplayRepository';
@@ -180,11 +182,11 @@ export class AppService {
       if (record.state === 'complete' && !fs.accessSync(record.path)) { record.state = 'missing'; }
     });
     local.saveDownloads(records);
-    const edits = experience.snapshot().pending;
-    const extra = [...edits.map((p: PendingEdit) => p.item), ...experience.snapshot().positions.map((p: PendingPosition) => p.item)].filter((i: MediaItem | undefined) => !!i && validMediaItem(i) && !snapshot.items.some((v: MediaItem) => v.Id === i.Id)) as MediaItem[];
-    snapshot.items = applyPending(uniqueWorks([...snapshot.items, ...extra]), edits);
-    const positions = experience.snapshot().positions;
-    snapshot.items.forEach((i: MediaItem) => { const position = positions.find((p: PendingPosition) => p.id === i.Id); if (position) { i.UserData = i.UserData ?? {}; i.UserData.PlaybackPositionTicks = position.ticks; } });
+    const state = experience.snapshot();
+    const seeds = [...state.pending.map((p: PendingEdit) => p.item), ...state.positions.map((p: PendingPosition) => p.item)]
+      .filter((item: MediaItem | undefined) => !!item && validMediaItem(item)) as MediaItem[];
+    // Catalog IDs take precedence over intent seeds. Use the same revision selection as publication.
+    snapshot.items = applyPending(uniqueWorks([...snapshot.items, ...seeds]), state.pending, state.positions);
     return { local: local, snapshot: snapshot, records: records, experience: experience };
   }
 
@@ -197,11 +199,11 @@ export class AppService {
     data.experience.changed = () => { PendingSync.wake(); CatalogWork.wake(); };
     data.experience.acknowledged = (pending: PendingEdit[], positions: PendingPosition[]) => {
       if (AppService.experience !== data.experience) { return; }
-      const id = pending[0]?.id ?? positions[0]?.id;
-      const item = data.local.snapshot().items.find((value: MediaItem) => value.Id === id);
-      if (item && !AppService.snapshot.items.some((value: MediaItem) => value.Id === id)) { AppService.snapshot.items.push(item); }
-      AppService.snapshot.items = applyPending(AppService.snapshot.items, pending, positions);
-      AppService.snapshot.actors = rankActors(AppService.snapshot.items);
+      const saved = data.local.snapshot();
+      const remaining = data.experience.snapshot();
+      AppService.snapshot = saved;
+      AppService.snapshot.items = applyPending(saved.items, remaining.pending, remaining.positions);
+      AppService.snapshot.actors = rankActors(AppService.snapshot.items, saved.personCache);
       AppService.downloads.forEach((record: DownloadRecord) => { record.item = applyPending([record.item], pending, positions)[0]; });
       AppService.notifyDownloads();
     };
@@ -773,7 +775,7 @@ export class AppService {
     const result = previous.then(operation); const settled = result.then(() => {}, () => {}); AppService.mutations.set(key, settled);
     settled.then(() => { if (AppService.mutations.get(key) === settled) { AppService.mutations.delete(key); } }); return result;
   }
-  private static mutationKey(client: JellyfinClient, id: string, field: string): string { return `${client.session.serverId ?? client.session.server}/${client.session.userId}/${id}/${field}`; }
+  private static mutationKey(client: JellyfinClient, id: string, field: string): string { return `${client.session.serverId ?? client.session.server}/${client.session.userId}/${MediaIdentity.key(id)}/${field}`; }
   static async edit(item: MediaItem, favorite: boolean, value: boolean, offline: boolean = false): Promise<boolean> {
     const client = AppService.requireClient(); const local = AppService.local; const store = AppService.experience;
     offline = offline || (store?.snapshot().offline ?? false); if (offline && !store) { throw new Error('cache_write_failed'); }
@@ -785,23 +787,24 @@ export class AppService {
       if (AppService.latestEdits.get(key) !== revision) { queued = true; return; }
       store?.settleLocalEdits();
       const state = store?.snapshot();
-      const latestItem = AppService.snapshot.items.find((i: MediaItem) => i.Id === item.Id) ?? item;
+      const latestItem = AppService.snapshot.items.find((i: MediaItem) => MediaIdentity.same(i.Id, item.Id)) ?? item;
       const copy = applyPending([JSON.parse(JSON.stringify(latestItem)) as MediaItem], state?.pending ?? [], state?.positions ?? [])[0];
+      const targetId = copy.Id;
       copy.UserData = copy.UserData ?? {};
       if (favorite) { copy.UserData.IsFavorite = value; } else { copy.UserData.Played = value; }
       // The entire online operation serializes by field; later online intents capture the preceding resolved state.
-      store?.update((next: ExperienceState) => { next.pending = next.pending.filter((p: PendingEdit) => p.id !== item.Id || p.field !== field); next.pending.push({ id: item.Id, field: field, value: value, revision: revision, item: copy }); next.syncAttempts = 0; next.syncNextAt = 0; next.syncBlocked = false; });
+      store?.update((next: ExperienceState) => { next.pending = next.pending.filter((p: PendingEdit) => !MediaIdentity.same(p.id, targetId) || p.field !== field); next.pending.push({ id: targetId, field: field, value: value, revision: revision, item: copy }); next.syncAttempts = 0; next.syncNextAt = 0; next.syncBlocked = false; });
       if (!offline) {
         await local!.transfer(async () => {
           if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
           if (store?.snapshot().offline) { queued = true; return; }
-          if (!store?.snapshot().pending.some((p: PendingEdit) => p.id === item.Id && p.field === field && p.revision === revision)) { return; }
+          if (!store?.snapshot().pending.some((p: PendingEdit) => p.id === targetId && p.field === field && p.revision === revision)) { return; }
           try {
-            if (favorite) { await client.favorite(item.Id, value); } else { await client.played(item.Id, value); }
+            if (favorite) { await client.favorite(targetId, value); } else { await client.played(targetId, value); }
           } catch (e) {
             // Android retains the durable local intent for every request failure. Ownership/lease/storage failures still throw.
             queued = true;
-            if (client === AppService.client && store === AppService.experience && store?.snapshot().pending.some((p: PendingEdit) => p.id === item.Id && p.field === field && p.revision === revision)) {
+            if (client === AppService.client && store === AppService.experience && store?.snapshot().pending.some((p: PendingEdit) => p.id === targetId && p.field === field && p.revision === revision)) {
               const transient = connectionFailure(e as Error);
               store.update((next: ExperienceState) => { next.syncAttempts = 0; next.syncBlocked = !transient; next.syncNextAt = transient ? SyncRetryPolicy.nextRetryAt(Date.now(), 1) : 0; });
               PendingSync.deferred(e as Error);
@@ -811,11 +814,11 @@ export class AppService {
       }
       if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
       if (!queued) {
-        store?.acknowledge(item.Id, (next: ExperienceState): boolean => next.pending.some((p: PendingEdit) => p.id === item.Id && p.field === field && p.revision === revision), field);
+        store?.acknowledge(targetId, (next: ExperienceState): boolean => next.pending.some((p: PendingEdit) => p.id === targetId && p.field === field && p.revision === revision), field);
         queued = AppService.latestEdits.get(key) !== revision; return;
       }
       if (AppService.latestEdits.get(key) !== revision) { return; }
-      store?.retain(item.Id, field, revision);
+      store?.retain(targetId, field, revision);
     };
     if (offline) { await operation(); } else { await AppService.mutation(key, operation); }
     return queued;
@@ -833,20 +836,21 @@ export class AppService {
   private static persistOfflinePosition(item: MediaItem, position: number, played?: boolean): void {
     const store = AppService.experience; const local = AppService.local; if (!store || !local || !Number.isFinite(position) || position < 0) { return; }
     const pending = store.snapshot();
-    const copy = applyPending([JSON.parse(JSON.stringify(AppService.snapshot.items.find((i: MediaItem) => i.Id === item.Id) ?? item)) as MediaItem], pending.pending, pending.positions)[0];
+    const copy = applyPending([JSON.parse(JSON.stringify(AppService.snapshot.items.find((i: MediaItem) => MediaIdentity.same(i.Id, item.Id)) ?? item)) as MediaItem], pending.pending, pending.positions)[0];
+    const targetId = copy.Id;
     copy.UserData = copy.UserData ?? {}; const ticks = Math.round(position * JellyfinTime.ticksPerMillisecond); if (!Number.isSafeInteger(ticks)) { throw new Error('api_numeric_range'); }
     copy.UserData.PlaybackPositionTicks = ticks; copy.UserData.LastPlayedDate = new Date().toISOString();
     if (played !== undefined) { copy.UserData.Played = played; }
     const revision = AppService.editRevision = Math.max(Date.now(), AppService.editRevision + 1);
     store.update((next: ExperienceState) => {
-      next.positions = next.positions.filter((p: PendingPosition) => p.id !== item.Id); next.positions.push({ id: item.Id, ticks: ticks, revision: revision, item: copy });
-      if (played !== undefined) { next.pending = next.pending.filter((p: PendingEdit) => p.id !== item.Id || p.field !== 'played'); next.pending.push({ id: item.Id, field: 'played', value: played, revision: revision, item: copy }); }
+      next.positions = next.positions.filter((p: PendingPosition) => !MediaIdentity.same(p.id, targetId)); next.positions.push({ id: targetId, ticks: ticks, revision: revision, item: copy });
+      if (played !== undefined) { next.pending = next.pending.filter((p: PendingEdit) => !MediaIdentity.same(p.id, targetId) || p.field !== 'played'); next.pending.push({ id: targetId, field: 'played', value: played, revision: revision, item: copy }); }
       next.syncAttempts = 0; next.syncNextAt = 0; next.syncBlocked = false;
     });
-    if (played !== undefined && AppService.client) { AppService.latestEdits.set(AppService.mutationKey(AppService.client, item.Id, 'played'), revision); }
-    AppService.snapshot.items = [copy, ...AppService.snapshot.items.filter((i: MediaItem) => i.Id !== item.Id)];
-    AppService.snapshot.actors = rankActors(AppService.snapshot.items); local.saveSnapshot(AppService.snapshot);
-    AppService.downloads.forEach((r: DownloadRecord) => { if (r.id === item.Id) { r.item = copy; } }); local.saveDownloads(AppService.downloads);
+    if (played !== undefined && AppService.client) { AppService.latestEdits.set(AppService.mutationKey(AppService.client, targetId, 'played'), revision); }
+    AppService.snapshot.items = [copy, ...AppService.snapshot.items.filter((i: MediaItem) => !MediaIdentity.same(i.Id, targetId))];
+    AppService.snapshot.actors = rankActors(AppService.snapshot.items, AppService.snapshot.personCache); local.saveSnapshot(AppService.snapshot, [targetId]);
+    AppService.downloads.forEach((r: DownloadRecord) => { if (MediaIdentity.same(r.id, targetId)) { r.item = JSON.parse(JSON.stringify(copy)) as MediaItem; r.item.Id = r.id; } }); local.saveDownloads(AppService.downloads);
   }
   static async removeActorCache(personId?: string, allowed: () => boolean = (): boolean => true): Promise<void> {
     // Only an omitted ID means all actors. Invalid single selections must never clear the index.
@@ -869,24 +873,17 @@ export class AppService {
           const pending = state?.pending ?? []; const positions = state?.positions ?? [];
           // Cold recovery also exposes durable intent seeds that have not reached the catalog mirror yet.
           const extra = [...pending.map((p: PendingEdit) => p.item), ...positions.map((p: PendingPosition) => p.item)]
-            .filter((i: MediaItem | undefined) => !!i && validMediaItem(i) && !previous.items.some((value: MediaItem) => value.Id === i.Id)) as MediaItem[];
-          let changed = false;
-          const snapshot = new LibrarySnapshot();
-          snapshot.items = [...previous.items, ...uniqueWorks(extra)].map((item: MediaItem): MediaItem => {
-            if ((item.Type !== 'Movie' && item.Type !== 'Series') || !item.People) { return item; }
-            const people = item.People.filter((person) => person.Type !== 'Actor' || (personId !== undefined && person.Id !== personId));
-            if (people.length === item.People.length) { return item; }
-            changed = true;
-            const copy = JSON.parse(JSON.stringify(item)) as MediaItem;
-            copy.People = people;
-            return copy;
-          });
-          if (!changed) { return; }
-          snapshot.items = applyPending(snapshot.items, pending, positions);
-          snapshot.actors = rankActors(snapshot.items); snapshot.syncedAt = previous.syncedAt;
+            .filter((i: MediaItem | undefined) => !!i && validMediaItem(i) && !previous.items.some((value: MediaItem) => MediaIdentity.same(value.Id, i.Id))) as MediaItem[];
+          const recovered = new LibrarySnapshot(); recovered.items = [...previous.items, ...uniqueWorks(extra)];
+          recovered.actors = previous.actors; recovered.personCache = previous.personCache;
+          const people = CatalogPeople.fromSnapshot(recovered);
+          if (!people.remove(personId)) { return; }
+          const snapshot = new LibrarySnapshot(); snapshot.personCache = people.snapshot();
+          snapshot.items = applyPending(people.visibleItems(recovered.items), pending, positions);
+          snapshot.actors = rankActors(snapshot.items, snapshot.personCache); snapshot.syncedAt = previous.syncedAt;
           snapshot.libraries = previous.libraries; snapshot.memberships = previous.memberships;
           // Do not mutate the published snapshot until its replacement has been atomically persisted.
-          try { local.saveSnapshot(snapshot); } catch (e) { throw new Error('sync_cache_write_failed'); }
+          try { local.saveCatalogSnapshot(snapshot); } catch (e) { throw new Error('sync_cache_write_failed'); }
           AppService.snapshot = snapshot;
         } finally { lease.release(); }
       });
@@ -919,17 +916,14 @@ export class AppService {
     if (latest.Id !== item.Id || latest.Type !== 'Movie' || latest.CanDelete !== true) { throw new Error('delete_not_allowed'); }
     await client.removeItem(item.Id);
     if (client !== AppService.client) { throw new Error('login_required'); }
-    const snapshot = new LibrarySnapshot();
-    snapshot.syncedAt = AppService.snapshot.syncedAt; snapshot.libraries = AppService.snapshot.libraries;
-    snapshot.items = AppService.snapshot.items.filter((value: MediaItem) => value.Id !== item.Id);
-    snapshot.memberships = AppService.snapshot.memberships.map((value: LibraryMembership): LibraryMembership =>
-      ({ libraryId: value.libraryId, itemIds: value.itemIds.filter((id: string) => id !== item.Id) }));
-    snapshot.actors = rankActors(snapshot.items); AppService.snapshot = snapshot;
-    // Server deletion never removes local download files. Report a disk failure after the successful DELETE distinctly.
-    if (snapshot.syncedAt) {
-      try { AppService.local?.saveSnapshot(snapshot); }
-      catch (e) { throw new Error('media_deleted_cache_failed'); }
-    }
+    // The file transaction reads the latest published catalog, retaining canonical people while dropping this catalog identity.
+    try {
+      if (AppService.local) { AppService.snapshot = AppService.local.removeSnapshotItem(item.Id, AppService.snapshot); }
+      else {
+        AppService.snapshot.items = AppService.snapshot.items.filter((value: MediaItem) => value.Id !== item.Id);
+        AppService.snapshot.actors = rankActors(AppService.snapshot.items, AppService.snapshot.personCache);
+      }
+    } catch (e) { throw new Error('media_deleted_cache_failed'); }
   }
 
   static async removeDownload(record: DownloadRecord): Promise<void> {

@@ -1,3 +1,5 @@
+import { MediaIdentity } from './MediaIdentity';
+import { CatalogPeople } from './CatalogPeople';
 import { catalogTextOrder, catalogTrim, catalogCaseKey, catalogLowercase } from './CatalogText';
 import { MainTab, persistedTabs } from './Navigation';
 import { SearchHistoryRules } from './SearchHistory';
@@ -6,7 +8,7 @@ import { librarySortFields } from './Browse';
 import { actorOrders, ActorOrderChoice, defaultActorOrder } from './ActorOrder';
 import { DiscoveryRules } from './DiscoveryRules';
 import { ActorProfileRules } from './ActorProfileRules';
-import { MediaItem, Person, UserData } from '../model/Models';
+import { CatalogPersonState, MediaItem, Person, UserData } from '../model/Models';
 import { PlayerOptions, validPlayerOptions } from './PlayerOptions';
 export { connectionFailure, authorizationFailure } from './Failures';
 import { SyncRetryPolicy } from './SyncPolicy';
@@ -71,43 +73,97 @@ const themes: ThemeRule[] = [
 ];
 export function uniqueWorks(items: MediaItem[]): MediaItem[] {
   const seen = new Set<string>();
-  return items.filter((item: MediaItem) => { if (seen.has(item.Id)) { return false; } seen.add(item.Id); return true; });
+  return items.filter((item: MediaItem) => { if (seen.has(MediaIdentity.key(item.Id))) { return false; } seen.add(MediaIdentity.key(item.Id)); return true; });
 }
+// A legacy outbox can contain multiple UUID spellings for one work. Keep the raw
+// entries for acknowledgement and choose the same newest values for display and replay.
+export class PendingWork {
+  readonly edits: PendingEdit[] = [];
+  readonly positions: PendingPosition[] = [];
+  played?: PendingEdit;
+  favorite?: PendingEdit;
+  position?: PendingPosition;
+  constructor(readonly id: string) {}
+
+  static group(edits: PendingEdit[], positions: PendingPosition[]): Map<string, PendingWork> {
+    const groups = new Map<string, PendingWork>();
+    const group = (id: string): PendingWork => {
+      const key = MediaIdentity.key(id);
+      let item = groups.get(key);
+      if (!item) { item = new PendingWork(id); groups.set(key, item); }
+      return item;
+    };
+    positions.forEach((position: PendingPosition) => {
+      const work = group(position.id);
+      work.positions.push(position);
+      if (!work.position || work.position.revision <= position.revision) { work.position = position; }
+    });
+    edits.forEach((edit: PendingEdit) => {
+      const work = group(edit.id);
+      work.edits.push(edit);
+      if (edit.field === 'played') {
+        if (!work.played || work.played.revision <= edit.revision) { work.played = edit; }
+      } else if (!work.favorite || work.favorite.revision <= edit.revision) { work.favorite = edit; }
+    });
+    return groups;
+  }
+
+  static read(state: ExperienceState, id: string): PendingWork | undefined {
+    const edits = state.pending.filter((edit: PendingEdit) => MediaIdentity.same(edit.id, id));
+    const positions = state.positions.filter((p: PendingPosition) => MediaIdentity.same(p.id, id));
+    return PendingWork.group(edits, positions).get(MediaIdentity.key(id));
+  }
+
+  matches(state: ExperienceState): boolean {
+    const current = PendingWork.read(state, this.id);
+    if (!current || current.edits.length !== this.edits.length || current.positions.length !== this.positions.length) { return false; }
+    return current.edits.every((edit: PendingEdit, index: number) => {
+      const expected = this.edits[index];
+      return edit.id === expected.id && edit.field === expected.field && edit.revision === expected.revision &&
+        edit.value === expected.value && edit.localOnly === expected.localOnly;
+    }) && current.positions.every((position: PendingPosition, index: number) => {
+      const expected = this.positions[index];
+      return position.id === expected.id && position.revision === expected.revision && position.ticks === expected.ticks;
+    });
+  }
+}
+
 export function applyPending(items: MediaItem[], pending: PendingEdit[], positions: PendingPosition[] = []): MediaItem[] {
-  const edits = new Map<string, PendingEdit[]>();
+  const groups = PendingWork.group(pending, positions);
   const changedCounts = new Set<string>(), playedSeries = new Set<string>();
-  pending.forEach((edit: PendingEdit) => { const values = edits.get(edit.id) ?? []; values.push(edit); edits.set(edit.id, values); });
   pending.filter((edit: PendingEdit) => edit.field === 'played').forEach((edit: PendingEdit) => {
-    const edited = edit.item ?? items.find((item: MediaItem) => item.Id === edit.id);
-    changedCounts.add(edit.id);
-    if (edited?.SeriesId) { changedCounts.add(edited.SeriesId); }
-    if (edited?.SeasonId) { changedCounts.add(edited.SeasonId); }
-    if (edited?.Type === 'Series') { playedSeries.add(edit.id); }
+    const edited = edit.item ?? items.find((item: MediaItem) => MediaIdentity.same(item.Id, edit.id));
+    changedCounts.add(MediaIdentity.key(edit.id));
+    if (edited?.SeriesId) { changedCounts.add(MediaIdentity.key(edited.SeriesId)); }
+    if (edited?.SeasonId) { changedCounts.add(MediaIdentity.key(edited.SeasonId)); }
+    if (edited?.Type === 'Series') { playedSeries.add(MediaIdentity.key(edit.id)); }
   });
   return items.map((item: MediaItem) => {
-    const position = positions.find((p: PendingPosition) => p.id === item.Id);
+    const key = MediaIdentity.key(item.Id), work = groups.get(key), position = work?.position;
     // A partial cache cannot recompute a server aggregate after a played edit.
     const countUnknown = item.UserData?.UnplayedItemCount != undefined &&
       (item.Type === 'Series' || item.Type === 'Season') &&
-      (changedCounts.has(item.Id) || (item.Type === 'Season' && playedSeries.has(item.SeriesId ?? '')));
-    if (!edits.has(item.Id) && !position && !countUnknown) { return item; }
+      (changedCounts.has(key) || (item.Type === 'Season' && playedSeries.has(MediaIdentity.key(item.SeriesId ?? ''))));
+    if (!work && !countUnknown) { return item; }
     const copy = JSON.parse(JSON.stringify(item)) as MediaItem; copy.UserData = copy.UserData ?? {};
     if (countUnknown) { copy.UserData.UnplayedItemCount = undefined; }
     if (position) { copy.UserData.PlaybackPositionTicks = position.ticks; copy.UserData.LastPlayedDate = position.item.UserData?.LastPlayedDate; }
-    (edits.get(item.Id) ?? []).forEach((edit: PendingEdit) => {
-      if (edit.field === 'favorite') { copy.UserData!.IsFavorite = edit.value; } else { copy.UserData!.Played = edit.value; }
-    });
+    if (work?.favorite) { copy.UserData.IsFavorite = work.favorite.value; }
+    if (work?.played) { copy.UserData.Played = work.played.value; }
     return copy;
   });
 }
-export function actorProfiles(items: MediaItem[], follows: Follow[] = []): ActorProfile[] {
+export function actorProfiles(items: MediaItem[], follows: Follow[] = [], personCache?: CatalogPersonState): ActorProfile[] {
   const actors = new Map<string, ActorProfile>();
-  uniqueWorks(items).filter((item: MediaItem) => ['Movie', 'Series'].includes(item.Type)).forEach((work: MediaItem) => {
+  const people = personCache === undefined ? undefined : new CatalogPeople(personCache);
+  const profile = (person: Person): ActorProfile => ({ person: person, works: [], watched: 0, unplayed: 0, favorite: 0, playCount: 0, lastViewed: 0, tags: [], followed: false, newCount: 0 });
+  people?.persons().forEach((person: Person) => actors.set(MediaIdentity.key(person.Id), profile(person)));
+  uniqueWorks(people ? people.visibleItems(items) : items).filter((item: MediaItem) => ['Movie', 'Series'].includes(item.Type)).forEach((work: MediaItem) => {
     const seen = new Set<string>();
-    (work.People ?? []).filter((p: Person) => p.Type === 'Actor').forEach((p: Person) => {
-      if (seen.has(p.Id)) { return; } seen.add(p.Id);
-      let actor = actors.get(p.Id);
-      if (!actor) { actor = { person: p, works: [], watched: 0, unplayed: 0, favorite: 0, playCount: 0, lastViewed: 0, tags: [], followed: false, newCount: 0 }; actors.set(p.Id, actor); }
+    (people ? people.actorsFor(work) : (work.People ?? []).filter((p: Person) => p.Type === 'Actor')).forEach((p: Person) => {
+      if (seen.has(MediaIdentity.key(p.Id))) { return; } seen.add(MediaIdentity.key(p.Id));
+      let actor = actors.get(MediaIdentity.key(p.Id));
+      if (!actor) { actor = profile(p); actors.set(MediaIdentity.key(p.Id), actor); }
       actor.works.push(work);
     });
   });
@@ -133,8 +189,10 @@ export function actorProfiles(items: MediaItem[], follows: Follow[] = []): Actor
     const minimum = ActorProfileRules.minimumSupport(actor.works.length);
     actor.tags = Array.from(supporting.values()).filter((tag: ActorTag) => tag.works.length >= minimum)
       .sort((a: ActorTag, b: ActorTag) => b.works.length - a.works.length || a.key.localeCompare(b.key)).slice(0, ActorProfileRules.maximumTags);
-    const follow = follows.find((f: Follow) => f.id === actor.person.Id); actor.followed = !!follow;
-    actor.newCount = follow ? actor.works.filter((w: MediaItem) => !follow.acknowledged.includes(w.Id)).length : 0;
+    const matchingFollows = follows.filter((follow: Follow) => MediaIdentity.same(follow.id, actor.person.Id));
+    const acknowledged = new Set<string>(matchingFollows.flatMap((follow: Follow) => follow.acknowledged.map((id: string) => MediaIdentity.key(id))));
+    actor.followed = matchingFollows.length > 0;
+    actor.newCount = actor.followed ? actor.works.filter((work: MediaItem) => !acknowledged.has(MediaIdentity.key(work.Id))).length : 0;
   });
   return Array.from(actors.values());
 }
@@ -185,26 +243,29 @@ export function filterFavorites(items: MediaItem[], filter: FavoriteFilter): Med
     return filter.order === 'nameDesc' ? -name(a, b) : name(a, b);
   });
 }
-export function discovery(items: MediaItem[], signals: MediaItem[], follows: Follow[], people: Person[] = []): Discovery[] {
-  const followed = new Set(follows.map((f: Follow) => f.id));
+export function discovery(items: MediaItem[], signals: MediaItem[], follows: Follow[], people: Person[] = [], personCache?: CatalogPersonState): Discovery[] {
+  const authority = personCache === undefined ? undefined : new CatalogPeople(personCache);
+  const followed = new Set(follows.map((f: Follow) => MediaIdentity.key(f.id)));
   const candidates = uniqueWorks(items).filter((i: MediaItem) => i.UserData?.Played !== true && ['Movie', 'Series'].includes(i.Type));
-  const candidateIds = new Set(candidates.map((i: MediaItem) => i.Id));
+  const candidateIds = new Set(candidates.map((i: MediaItem) => MediaIdentity.key(i.Id)));
   const cached = new Map<string, MediaItem>();
   const genres = new Set<string>();
   const rawGenreKey = (value: string): string => catalogLowercase(catalogTrim(value));
-  signals.forEach((i: MediaItem) => {
+  (authority ? authority.visibleItems(signals) : signals).forEach((i: MediaItem) => {
     if (!['Movie', 'Series'].includes(i.Type)) { return; }
-    if (candidateIds.has(i.Id) && !cached.has(i.Id)) { cached.set(i.Id, i); }
+    if (candidateIds.has(MediaIdentity.key(i.Id)) && !cached.has(MediaIdentity.key(i.Id))) { cached.set(MediaIdentity.key(i.Id), i); }
     if (i.UserData?.IsFavorite) { (i.Genres ?? []).forEach((g: string) => genres.add(rawGenreKey(g))); }
   });
   const personNames = new Map<string, string>();
-  people.forEach((p: Person) => { if (followed.has(p.Id)) { personNames.set(p.Id, p.Name); } });
+  (authority ? authority.persons() : people).forEach((p: Person) => { if (followed.has(MediaIdentity.key(p.Id))) { personNames.set(MediaIdentity.key(p.Id), p.Name); } });
   return rankDiscoveries(candidates.map((i: MediaItem): Discovery => {
     // Online credits match followed IDs across roles. Only an empty result uses the cached Actor profile.
-    let names = Array.from(new Set((i.People ?? []).filter((p: Person) => followed.has(p.Id)).map((p: Person) => p.Name)));
+    let names = Array.from(new Set((i.People ?? []).filter((p: Person) => followed.has(MediaIdentity.key(p.Id))).map((p: Person) => p.Name)));
     if (!names.length) {
-      const credits = (cached.get(i.Id)?.People ?? []).filter((p: Person) => p.Type === 'Actor' && followed.has(p.Id));
-      names = Array.from(new Set(credits.map((p: Person) => personNames.get(p.Id) ?? p.Name)));
+      const work = cached.get(MediaIdentity.key(i.Id));
+      const credits = (authority ? (work ? authority.actorsFor(work) : []) : (work?.People ?? []).filter((p: Person) => p.Type === 'Actor'))
+        .filter((p: Person) => followed.has(MediaIdentity.key(p.Id)));
+      names = Array.from(new Set(credits.map((p: Person) => personNames.get(MediaIdentity.key(p.Id)) ?? p.Name)));
     }
     // The fixed Android baseline scores raw repeated genre entries, independently of display aliases.
     const matching = (i.Genres ?? []).filter((g: string) => genres.has(rawGenreKey(g)));
@@ -213,7 +274,7 @@ export function discovery(items: MediaItem[], signals: MediaItem[], follows: Fol
 }
 
 export function rankDiscoveries(values: Discovery[], compareIdentity: (left: string, right: string) => number =
-  (left: string, right: string): number => left.localeCompare(right)): Discovery[] {
+  (left: string, right: string): number => MediaIdentity.key(left).localeCompare(MediaIdentity.key(right))): Discovery[] {
   return [...values].sort((a: Discovery, b: Discovery) => b.score - a.score ||
     (Date.parse(b.item.DateCreated ?? '') || 0) - (Date.parse(a.item.DateCreated ?? '') || 0) ||
     compareIdentity(a.item.Id, b.item.Id)).slice(0, DiscoveryRules.maximumResults);

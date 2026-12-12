@@ -25,8 +25,9 @@ for (const [width, height, scale] of [[320,640,1],[360,740,2],[760,280,1],[760,2
 test('clear remains available for a filtered-empty list with a stale summary index', async () => {
   const f = form({ profiles: [], actorQuery: 'no-name-matches' }); A.snapshot.actors = [];
   f.view.refreshActors(); assert.equal(f.view.profiles.length, 0); assert.equal(f.view.actorIndexPresent, true);
+  const rawPeople = JSON.stringify(A.snapshot.items[0].People);
   button(f, 'actor_clear_cache').attrs.onClick[0](); await lastDialog(f).buttons[1].action();
-  assert.equal(f.view.actorIndexPresent, false); assert.equal(A.snapshot.items[0].People.length, 0);
+  assert.equal(f.view.actorIndexPresent, false); assert.equal(f.view.profiles.length, 0); assert.equal(JSON.stringify(A.snapshot.items[0].People), rawPeople); assert.deepEqual(A.snapshot.personCache.people, []); assert.deepEqual(A.snapshot.personCache.credits, []);
 });
 test('actual single remove button opens confirmation and cancel leaves the index unchanged', async () => {
   const f = form(); button(f, 'remove').attrs.onClick[0](); const dialog = lastDialog(f); assert.ok(dialog);
@@ -59,8 +60,8 @@ test('a newer confirmation invalidates an older actor selection', async () => {
   await first.buttons[1].action(); assert.deepEqual(ids(), ['a','b']); await second.buttons[1].action(); assert.deepEqual(ids(), ['a']);
 });
 test('a write failure keeps the visible profiles and exposes the localized error identity', async () => {
-  const f=form(), local=A.local, original=local.saveSnapshot; local.saveSnapshot=()=>{throw Error('disk full')};
-  try {button(f,'remove').attrs.onClick[0]();await lastDialog(f).buttons[1].action();}finally{local.saveSnapshot=original;}
+  const f=form(), local=A.local, original=local.saveCatalogSnapshot; local.saveCatalogSnapshot=()=>{throw Error('disk full')};
+  try {button(f,'remove').attrs.onClick[0]();await lastDialog(f).buttons[1].action();}finally{local.saveCatalogSnapshot=original;}
   assert.deepEqual(ids(),['a','b']);assert.equal(f.view.profiles.length,2);assert.equal(f.view.message,'sync_cache_write_failed');assert.equal(f.view.actorRemoving,false);
 });
 test('duplicate confirmation callbacks cannot enqueue two writes', async () => {

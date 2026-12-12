@@ -106,7 +106,20 @@ export class ActorSummary {
   playCount: number = 0;
   itemCount: number = 0;
 }
+// Account-owned canonical metadata is separate from each work's remote People payload.
+export interface CatalogCredit { personId: string; itemId: string; itemType: string; role?: string }
+export interface CatalogItemFingerprint { itemId: string; signature: string }
+export interface CatalogPersonInput { item: MediaItem; signature: string }
+export class CatalogPersonState {
+  static readonly formatVersion: number = 1;
+  version: number = CatalogPersonState.formatVersion;
+  people: Person[] = [];
+  credits: CatalogCredit[] = [];
+  fingerprints: CatalogItemFingerprint[] = [];
+  catalogComplete?: boolean;
+}
 export class LibrarySnapshot {
+  personCache?: CatalogPersonState;
   syncedAt: number = 0;
   items: MediaItem[] = [];
   actors: ActorSummary[] = [];

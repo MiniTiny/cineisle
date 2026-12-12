@@ -1,3 +1,6 @@
+import { CatalogDtoDate, CatalogZoneOffset } from '../api/CatalogDtoDate';
+import { CatalogDtoWire } from '../api/CatalogDtoWire';
+import { CatalogPageTransport, CatalogWirePage } from '../api/CatalogPageTransport';
 import { validSubtitleFormat } from '../utils/SubtitleFormat';
 import { DiscoveryRules } from '../utils/DiscoveryRules';
 import { TrickplayTransport } from '../api/TrickplayTransport';
@@ -12,13 +15,17 @@ import { normalizeServer, secondsToTicks } from '../utils/Protocol';
 import { RewatchRecommendations } from './RewatchRecommendations';
 import { RewatchRules } from '../utils/RewatchRules';
 import { HomeFeedRequests, NextUpRequests, EpisodeQueueRequests } from '../utils/FeedRequests';
-import { NativeHttpTransport } from '../api/NativeHttpTransport';
+import { NativeHttpTransport, validateNumbers } from '../api/NativeHttpTransport';
 import { HttpRequestBudget } from '../api/HttpRequestBudget';
 import { PosterTransport } from '../api/PosterTransport';
 import { PosterTarget, PosterTransfer } from '../utils/PosterOptions';
 import { ApiTransport, JellyfinApi, getItemsFromQuery } from '../api/generated/JellyfinApi';
 import { BaseItemKind, ImageType, ItemFields, MediaType, PlayMethod, RecommendationDto, AuthenticationResult, PublicSystemInfo, QuickConnectResult } from '../api/generated/Models';
 import { itemPage, listItems, mediaItem, mediaItems, playbackInfo } from '../api/DomainMapping';
+
+export interface CatalogCalendar { zone: string; offsetAt: CatalogZoneOffset }
+
+export interface CatalogItemsPage extends ItemsResult { fingerprintInputs: string[] }
 
 export interface PublicUser { id: string; name: string }
 
@@ -34,6 +41,7 @@ export class JellyfinClient {
   private transport: NativeHttpTransport;
   private api: JellyfinApi;
   private versionResolved: boolean = false;
+  private negotiatedVersion: string = '';
   private versionRequest?: Promise<void>;
   constructor(session: Session, serverVersion: string = '', budget?: HttpRequestBudget) {
     this.session = session;
@@ -43,7 +51,7 @@ export class JellyfinClient {
   }
 
   private useServerVersion(version: string): void {
-    this.api.setServerVersion(version);
+    this.api.setServerVersion(version); this.negotiatedVersion = version;
     this.versionResolved = true;
   }
 
@@ -175,6 +183,22 @@ export class JellyfinClient {
     options.userId = this.session.userId;
     await this.ready();
     return itemPage(await this.api.getItems(options));
+  }
+
+  async catalogPage(params: QueryParam[], calendar: CatalogCalendar): Promise<CatalogItemsPage> {
+    const options = getItemsFromQuery([{ key: 'Fields', value: 'People,Genres,Overview,DateCreated' },
+      { key: 'Recursive', value: 'true' }, ...params]);
+    options.userId = this.session.userId; await this.ready();
+    const api = new JellyfinApi(new CatalogPageTransport(this.transport, new CatalogDtoWire(new CatalogDtoDate(calendar.zone, calendar.offsetAt))));
+    api.setServerVersion(this.negotiatedVersion);
+    const page = await api.getItems(options) as CatalogWirePage;
+    // Fixed Android catalog projections use empty names for nullable item/person names.
+    page.Items.forEach((item) => { item.Name = item.Name ?? ''; item.People?.forEach((person) => { person.Name = person.Name ?? ''; }); });
+    const mapped = itemPage(page);
+    // Signatures retain full SDK64-bit values; UI media models still require exactly representable numbers.
+    validateNumbers(mapped.Items);
+    if (!Array.isArray(page.fingerprintInputs) || page.fingerprintInputs.length !== mapped.Items.length) { throw new Error('api_response_invalid'); }
+    return { Items: mapped.Items, TotalRecordCount: mapped.TotalRecordCount, fingerprintInputs: page.fingerprintInputs };
   }
 
   async detail(id: string): Promise<MediaItem> {

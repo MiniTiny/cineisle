@@ -50,6 +50,8 @@ function render(name,overrides={},scale=1){
   if(id.endsWith('/MediaGridDataSource')){const e={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync('entry/src/main/ets/components/MediaGridDataSource.ts','utf8'),{compilerOptions:options}).outputText,e);return e.exports;}
   if(id.endsWith('/ThirdPartyNotices')){if(id.includes('/service/'))return {ThirdPartyNotices:overrides.noticesService||{async catalogue(){events.push(['noticeCatalogue']);return[]},async read(){throw Error('third_party_unavailable')}}};const e={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync('entry/src/main/ets/utils/ThirdPartyNotices.ts','utf8'),{compilerOptions:options}).outputText,e);return e.exports;}
   if(id.endsWith('/CachedRecommendations'))return require('./feature-regression.test.cjs').load('utils/CachedRecommendations.ts');
+  if(id.endsWith('/CatalogPeople'))return require('./feature-regression.test.cjs').load('utils/CatalogPeople.ts');
+  if(id.endsWith('/MediaIdentity'))return require('./feature-regression.test.cjs').load('utils/MediaIdentity.ts');
   if(id.endsWith('/LockPolicy'))return require('./feature-regression.test.cjs').load('utils/LockPolicy.ts');
   if(id.endsWith('/CatalogPresentation'))return require('./feature-regression.test.cjs').load('utils/CatalogPresentation.ts');
   if(id.endsWith('/CatalogWork'))return {CatalogWork:overrides.catalogWork||{issue:'',cleanupFailed:()=>false}};
@@ -121,7 +123,7 @@ function render(name,overrides={},scale=1){
   if(id.endsWith('/MediaDates'))return require('./feature-regression.test.cjs').load('service/MediaDates.ets');
  if(id.includes('DetailPresentation')){const e={exports:{},require:dep=>dep.endsWith('/JellyfinTime')?c.require('../utils/JellyfinTime'):({text:(key,...args)=>[key,...args].join(':')})};vm.runInNewContext(ts.transpileModule(fs.readFileSync('entry/src/main/ets/utils/DetailPresentation.ets','utf8'),{compilerOptions:options}).outputText,e);return e.exports;}
   if(id.includes('DeviceOptions')){const e={exports:{},require:()=>({})};vm.runInNewContext(ts.transpileModule(fs.readFileSync('entry/src/main/ets/utils/DeviceOptions.ts','utf8'),{compilerOptions:options}).outputText,e);return e.exports;}
-  if(id.includes('Browse')){const e={exports:{},require:()=>({})};vm.runInNewContext(ts.transpileModule(fs.readFileSync('entry/src/main/ets/utils/Browse.ts','utf8'),{compilerOptions:options}).outputText,e);return e.exports;}
+  if(id.includes('Browse')){const e={exports:{},require:c.require};vm.runInNewContext(ts.transpileModule(fs.readFileSync('entry/src/main/ets/utils/Browse.ts','utf8'),{compilerOptions:options}).outputText,e);return e.exports;}
   if(id.includes('UiLayout'))return require('./ui-layout-fixture.cjs');
   if(id.includes('DownloadOverview')){const e={exports:{},require:()=>({})};vm.runInNewContext(ts.transpileModule(fs.readFileSync('entry/src/main/ets/utils/DownloadOverview.ts','utf8'),{compilerOptions:options}).outputText,e);return e.exports;}
   if(id.endsWith('/OfflineDetails'))return require('./feature-regression.test.cjs').load('utils/OfflineDetails.ts');

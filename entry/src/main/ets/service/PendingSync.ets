@@ -8,13 +8,12 @@ import { SessionStore } from './SessionStore';
 import { LocalStore } from './LocalStore';
 import { ExperienceStore } from './ExperienceStore';
 import { JellyfinClient } from './JellyfinClient';
-import { ExperienceState, PendingEdit, PendingPosition, connectionFailure } from '../utils/Experience';
+import { ExperienceState, PendingEdit, PendingPosition, PendingWork, connectionFailure } from '../utils/Experience';
 import { sessionKey } from '../utils/Accounts';
 import { failureCode } from '../utils/Failures';
 import { SyncRetryPolicy, SyncSchedule } from '../utils/SyncPolicy';
 
 export interface SyncOwner { client: JellyfinClient; local: LocalStore; store: ExperienceStore }
-interface ItemSyncIntent { id: string; position?: PendingPosition; played?: PendingEdit; favorite?: PendingEdit }
 // The OS stores only a fixed job identity. Credentials remain in Asset, intents in account-private files.
 export class PendingSync {
   // Literal StorageLink subscribers are checked against this publisher contract.
@@ -144,41 +143,29 @@ export class PendingSync {
     if (!await allowed()) { return; }
     store.settleLocalEdits();
     const initial = store.snapshot();
-    const ids = Array.from(new Set<string>([...initial.positions.map((p: PendingPosition) => p.id), ...initial.pending.map((p: PendingEdit) => p.id)]));
+    const ids = Array.from(PendingWork.group(initial.pending, initial.positions).keys());
     for (const id of ids) {
-      const intent = PendingSync.itemIntent(store.snapshot(), id);
-      if (!intent.position && !intent.played && !intent.favorite) { continue; }
+      const intent = PendingWork.read(store.snapshot(), id);
+      if (!intent || intent.edits.some((edit: PendingEdit) => edit.localOnly === true)) { continue; }
       let stale = false;
       // Frozen Android sync applies played, favorite, then position. Marking unplayed resets the server position.
       for (const edit of [intent.played, intent.favorite]) {
-        if (!edit || edit.localOnly === true) { continue; }
+        if (!edit) { continue; }
         if (!await allowed()) { return; }
-        if (!PendingSync.sameIntent(store.snapshot(), intent)) { stale = true; break; }
-        if (edit.field === 'played') { await client.played(id, edit.value); } else { await client.favorite(id, edit.value); }
+        if (!intent.matches(store.snapshot())) { stale = true; break; }
+        if (edit.field === 'played') { await client.played(edit.id, edit.value); } else { await client.favorite(edit.id, edit.value); }
         if (!await allowed()) { return; }
-        if (!PendingSync.sameIntent(store.snapshot(), intent)) { stale = true; break; }
+        if (!intent.matches(store.snapshot())) { stale = true; break; }
       }
       if (stale) { continue; }
       if (intent.position) {
         if (!await allowed()) { return; }
-        if (!PendingSync.sameIntent(store.snapshot(), intent)) { continue; }
-        await client.offlinePosition(id, intent.position.ticks);
+        if (!intent.matches(store.snapshot())) { continue; }
+        await client.offlinePosition(intent.position.id, intent.position.ticks);
         if (!await allowed()) { return; }
       }
       // Keep the whole item pending on partial failure or a concurrent edit, as Android's snapshot acknowledgement does.
-      store.acknowledge(id, (next: ExperienceState): boolean => PendingSync.sameIntent(next, intent));
+      store.acknowledgeReplay(intent);
     }
-  }
-  private static itemIntent(state: ExperienceState, id: string): ItemSyncIntent {
-    return { id: id, position: state.positions.find((p: PendingPosition) => p.id === id),
-      played: state.pending.find((p: PendingEdit) => p.id === id && p.field === 'played'),
-      favorite: state.pending.find((p: PendingEdit) => p.id === id && p.field === 'favorite') };
-  }
-  private static sameIntent(state: ExperienceState, intent: ItemSyncIntent): boolean {
-    const latest = PendingSync.itemIntent(state, intent.id);
-    return latest.position?.revision === intent.position?.revision && latest.position?.ticks === intent.position?.ticks &&
-      latest.played?.revision === intent.played?.revision && latest.played?.value === intent.played?.value &&
-      latest.played?.localOnly === intent.played?.localOnly && latest.favorite?.revision === intent.favorite?.revision &&
-      latest.favorite?.value === intent.favorite?.value && latest.favorite?.localOnly === intent.favorite?.localOnly;
   }
 }

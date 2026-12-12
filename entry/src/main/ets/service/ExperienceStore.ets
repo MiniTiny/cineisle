@@ -1,5 +1,6 @@
+import { MediaIdentity } from '../utils/MediaIdentity';
 import { SearchHistoryRules } from '../utils/SearchHistory';
-import { ExperienceState, Follow, PendingEdit, PendingPosition, applyPending } from '../utils/Experience';
+import { ExperienceState, Follow, PendingEdit, PendingPosition, PendingWork, applyPending } from '../utils/Experience';
 import { MediaItem } from '../model/Models';
 import { rankActors } from '../utils/Protocol';
 import { validMediaItem } from '../utils/Cache';
@@ -74,25 +75,31 @@ export class ExperienceStore {
   }
   acknowledgeActorWorks(personId: string, workIds: string[], allowed: () => boolean = () => true): boolean {
     if (!allowed() || !personId.trim() || !workIds.length || workIds.some((id: string) => !id.trim())) { return false; }
-    const ids = Array.from(new Set(workIds));
-    const needsUpdate = (follow: Follow | undefined): boolean => {
-      if (!follow) { return false; }
-      const previous = new Set(follow.acknowledged);
-      return previous.size !== ids.length || ids.some((id: string) => !previous.has(id));
+    const ids = workIds.filter((id: string, index: number) => workIds.findIndex((other: string) => MediaIdentity.same(id, other)) === index);
+    const group = (state: ExperienceState): Follow[] => state.follows.filter((follow: Follow) => MediaIdentity.same(follow.id, personId));
+    const needsUpdate = (follows: Follow[]): boolean => {
+      if (!follows.length) { return false; }
+      const previous = new Set<string>(follows.flatMap((follow: Follow) => follow.acknowledged.map((id: string) => MediaIdentity.key(id))));
+      return previous.size !== ids.length || ids.some((id: string) => !previous.has(MediaIdentity.key(id)));
     };
-    if (!needsUpdate(this.snapshot().follows.find((follow: Follow) => follow.id === personId))) { return false; }
+    if (!needsUpdate(group(this.snapshot()))) { return false; }
     let changed = false;
     try {
       this.update((next: ExperienceState) => {
-        // Recheck the latest follow under LocalStore's account file lock; never recreate an unfollowed actor.
-        const follow = next.follows.find((value: Follow) => value.id === personId);
-        if (follow && needsUpdate(follow)) { follow.acknowledged = ids; changed = true; }
-      }, (next: ExperienceState): boolean => allowed() && needsUpdate(next.follows.find((follow: Follow) => follow.id === personId)));
+        // Recheck the complete alias group under the existing lock; never recreate an unfollowed actor.
+        const follows = group(next);
+        if (needsUpdate(follows)) { follows.forEach((follow: Follow) => { follow.acknowledged = ids; }); changed = true; }
+      }, (next: ExperienceState): boolean => allowed() && needsUpdate(group(next)));
     } catch (e) { throw new AppFailure('sync_cache_write_failed', 'storage'); }
     return changed;
   }
   acknowledge(id: string, matches: (state: ExperienceState) => boolean, field?: string): void {
     this.commitMirrors(id, matches, true, field);
+  }
+  acknowledgeReplay(work: PendingWork): void {
+    const ids = new Set<string>([...work.edits.map((edit: PendingEdit) => edit.id), ...work.positions.map((p: PendingPosition) => p.id)]);
+    // All raw IDs and revisions, including superseded entries, must still match under the account lock.
+    this.commitMirrors(work.id, (state: ExperienceState): boolean => work.matches(state), true, undefined, ids);
   }
   settleLocalEdits(): void {
     for (const edit of this.snapshot().pending.filter((p: PendingEdit) => p.localOnly === true)) {
@@ -104,20 +111,20 @@ export class ExperienceStore {
     this.commitMirrors(id, (next: ExperienceState): boolean => next.pending.some((p: PendingEdit) =>
       p.id === id && p.field === field && p.revision === revision), false, field);
   }
-  private commitMirrors(id: string, matches: (state: ExperienceState) => boolean, acknowledge: boolean, field?: string): void {
+  private commitMirrors(id: string, matches: (state: ExperienceState) => boolean, acknowledge: boolean, field?: string, ids: Set<string> = new Set<string>([id])): void {
     let pending: PendingEdit[] = []; let positions: PendingPosition[] = [];
     try {
       this.update((next: ExperienceState) => {
         if (!matches(next)) { return; }
-        pending = next.pending.filter((p: PendingEdit) => p.id === id);
-        positions = next.positions.filter((p: PendingPosition) => p.id === id);
+        pending = next.pending.filter((p: PendingEdit) => ids.has(p.id));
+        positions = next.positions.filter((p: PendingPosition) => ids.has(p.id));
         if (!pending.length && !positions.length) { return; }
-        this.mergeIntentItems(next, id);
+        if (!acknowledge || field !== undefined) { this.mergeIntentItems(next, id); }
         // The durable intent remains the recovery journal until every mirror and the acknowledgement are saved.
         this.materialize(id, pending, positions);
         if (acknowledge) {
-          next.pending = next.pending.filter((p: PendingEdit) => p.id !== id || (field !== undefined && p.field !== field));
-          if (field === undefined) { next.positions = next.positions.filter((p: PendingPosition) => p.id !== id); }
+          next.pending = next.pending.filter((p: PendingEdit) => !ids.has(p.id) || (field !== undefined && p.field !== field));
+          if (field === undefined) { next.positions = next.positions.filter((p: PendingPosition) => !ids.has(p.id)); }
         }
       });
     } catch (e) { throw new AppFailure('sync_cache_write_failed', 'storage'); }
@@ -131,14 +138,16 @@ export class ExperienceStore {
   }
   private materialize(id: string, pending: PendingEdit[], positions: PendingPosition[]): void {
     const snapshot = this.local.snapshot();
-    if (!snapshot.items.some((item: MediaItem) => item.Id === id)) {
+    if (!snapshot.items.some((item: MediaItem) => MediaIdentity.same(item.Id, id))) {
       let seed: MediaItem | undefined = undefined; let revision = -1;
       positions.forEach((p: PendingPosition) => { if (p.revision > revision && validMediaItem(p.item)) { seed = p.item; revision = p.revision; } });
       pending.forEach((p: PendingEdit) => { if (p.item && p.revision > revision && validMediaItem(p.item)) { seed = p.item; revision = p.revision; } });
       if (seed) { snapshot.items.push(seed); }
     }
-    snapshot.items = applyPending(snapshot.items, pending, positions); snapshot.actors = rankActors(snapshot.items);
-    this.local.saveSnapshot(snapshot);
+    const previousItems = snapshot.items;
+    snapshot.items = applyPending(snapshot.items, pending, positions); snapshot.actors = rankActors(snapshot.items, snapshot.personCache);
+    const changedIds = snapshot.items.filter((item: MediaItem, index: number) => item !== previousItems[index]).map((item: MediaItem) => item.Id);
+    this.local.saveSnapshot(snapshot, changedIds);
     const records = this.local.downloads();
     records.forEach((record) => { record.item = applyPending([record.item], pending, positions)[0]; });
     this.local.saveDownloads(records);

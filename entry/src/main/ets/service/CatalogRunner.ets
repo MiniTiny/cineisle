@@ -163,6 +163,8 @@ export class CatalogRunner {
       });
       if (!initialized) { throw new CatalogScanDeferred(); }
       await CatalogScanner.current(store, options.requestId, context, state);
+      state = store.prepareTyped(options.requestId, options.now(), current);
+      await CatalogScanner.current(store, options.requestId, context, state);
       const source = options.session;
       const session = new Session();
       session.server = source.server; session.serverId = source.serverId; session.userId = source.userId;
@@ -208,7 +210,7 @@ export class CatalogRunner {
         }
       }
       const outcome = new CatalogRunOutcome(state);
-      if (!(error instanceof CatalogScanDeferred) || task.progressError) { outcome.error = error; }
+      if (!(error instanceof CatalogScanDeferred) || task.progressError) { outcome.error = error as Error; }
       return outcome;
     }
   }
