@@ -1,0 +1,251 @@
+// Real page methods, SDK-built controls, isolated account files and the HTTP fixture.
+const f = require('./home-contract-fixture.cjs');
+const { assert, h, A, response, page, view, media, client, settle } = f;
+const { LocalStore } = h.load('service/LocalStore.ets');
+const { AppLock } = h.load('service/AppLock.ets');
+const network = h.load('utils/NetworkOptions.ts');
+const { NetworkPolicy, NetworkOptions } = network;
+const { render, flat, button } = require('./brand-forms.test.cjs');
+const tests = [], test = (name, run) => tests.push({ name, action: async check => {
+  NetworkPolicy.publish(new NetworkOptions()); NetworkPolicy.networkAvailable = undefined;
+  try { await run(check); } finally { NetworkPolicy.networkAvailable = undefined; NetworkPolicy.publish(new NetworkOptions()); }
+}});
+const date = n => new Date(Date.UTC(2026, 0, n)).toISOString();
+const item = (id, day, ticks = 0) => ({ ...media(id), DateCreated: date(day), UserData: {
+  PlaybackPositionTicks: ticks, Played: false, LastPlayedDate: date(day) } });
+const episode = (id, n, ticks = 0) => ({ ...item(id, n, ticks), Type: 'Episode',
+  SeriesId: 'show', SeasonId: 'season', SeriesName: 'Show', ParentIndexNumber: 1, IndexNumber: n });
+const stale = [{ id: 'resume', kind: 'resume', libraryId: '', name: '', items: [item('stale', 1, 30)] }];
+const fail = () => response({}, 503);
+const rows = p => Array.from(p.homeSections, s => [s.id, ...Array.from(s.items, i => i.Id)]);
+const expected = [['resume', 'watch', 'started'], ['nextup', 'first'], ['library-lib', 'watch', 'show']];
+const latest = id => response([item(id, 25)]);
+const pop = (version = '10.10.0', library = 'lib') => {
+  const c = client(version);
+  const items = [item('watch', 6, 90), { ...item('show', 1), Type: 'Series' },
+    episode('started', 2, 5), episode('first', 3), episode('later', 4)];
+  A.snapshot = h.snapshot(items, [view(library, 'tvshows')], [{ libraryId: library, itemIds: items.map(i => i.Id) }]);
+  A.local.saveSnapshot(A.snapshot); A.local.saveHome(stale);
+  return c;
+};
+function ui(scale = 1) {
+  const routes = [];
+  const tree = render('Index', { appService: A, appLock: AppLock, networkOptionsModule: network, realMediaCard: true, ready: true,
+    signedIn: true, tab: 1, discoveryVisible: true, router: { pushUrl: async route => routes.push(route) } }, scale);
+  return { tree, p: tree.view, routes };
+}
+const redraw = tree => { tree.roots.length = 0; tree.view.initialRender(); return flat(tree.roots); };
+function plays(tree) {
+  // The fixture defers nested ListItem builders while an outer ListItem renders.
+  // Revisit the actual SDK-created shelves once the outer list has unwound.
+  const start = tree.childViews.length;
+  redraw(tree);
+  const shelves = tree.childViews.slice(start).filter(child => ['resume', 'nextup'].includes(child.section?.kind));
+  tree.roots.length = 0;
+  for (const shelf of shelves) shelf.initialRender();
+  return flat(tree.roots).filter(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === 'app.string.play');
+}
+function auto(enabled) { const policy = new NetworkOptions(); policy.autoCache = enabled; NetworkPolicy.publish(policy); }
+
+for (const version of ['10.8.13', '10.10.0']) for (const mode of ['manual', 'disconnected', '503']) {
+  test('catalog wins over a stale saved homepage ' + version + ' ' + mode, async check => {
+    const c = pop(version); f.provider(fail);
+    if (mode === 'manual') { auto(false); A.experience.update(s => { s.offline = true; }); }
+    if (mode === 'disconnected') NetworkPolicy.networkAvailable = () => false;
+    const p = h.page({ tab: 1 }); await p.load();
+    const calls = f.requests().map(r => r.phase), saved = new LocalStore(h.context, c.session).home();
+    check(() => {
+      assert.deepEqual(rows(p), expected); assert.equal(p.usingCache, true); assert.equal(p.busy, false);
+      assert.deepEqual(p.resume.map(i => i.Id), ['watch', 'started']); assert.deepEqual(saved, stale);
+      assert.deepEqual(calls, mode === '503' ? ['resume', 'nextup', 'views'] : []);
+      assert.deepEqual(p.homeFailures.map(r => r.id).sort(), mode === '503' ? ['libraries', 'nextup', 'resume'] : []);
+    });
+  });
+}
+test('fresh authoritative empty catalog retires a saved preview without deleting its file on error', async check => {
+  const c = pop(); A.snapshot = h.snapshot([]); A.local.saveSnapshot(A.snapshot); f.provider(fail);
+  const p = h.page({ tab: 1 }); await p.load();
+  check(() => { assert.deepEqual(rows(p), []); assert.equal(p.usingCache, false);
+    assert.deepEqual(new LocalStore(h.context, c.session).home(), stale); });
+});
+test('no synchronized directory keeps the last online preview as a compatibility fallback', async check => {
+  client(); A.local.saveHome(stale); f.provider(fail);
+  const p = h.page({ tab: 1 }); await p.load();
+  check(() => { assert.deepEqual(rows(p), [['resume', 'stale']]); assert.equal(p.usingCache, true); });
+});
+test('auto-cache off suppresses both catalog and saved previews, preserving successful online sections', async check => {
+  const c = pop(); auto(false);
+  f.provider(phase => phase === 'resume' ? response(page([item('online', 11, 9)])) : fail());
+  const p = h.page({ tab: 1 }); await p.load();
+  check(() => { assert.deepEqual(rows(p), [['resume', 'online']]); assert.equal(p.usingCache, false);
+    assert.equal(p.homeFailures.length, 2); assert.deepEqual(new LocalStore(h.context, c.session).home(), stale); });
+});
+test('rebuilding the page from an isolated account store reselects pending rows and leaves raw records intact', async check => {
+  const c = pop(), old = A.snapshot.items.find(i => i.Id === 'watch'), episode = A.snapshot.items.find(i => i.Id === 'first');
+  A.experience.update(s => {
+    s.offline = true;
+    s.positions.push({ id: old.Id, item: old, revision: 2, ticks: 0 },
+      { id: episode.Id, item: episode, revision: 3, ticks: 88, viewedAt: Date.parse(date(27)) });
+  });
+  h.activate('other'); h.activate('a');
+  const p = h.page({ tab: 1 }); await p.load();
+  const cold = new LocalStore(h.context, c.session);
+  check(() => {
+    assert.deepEqual(rows(p), [['resume', 'first', 'started'], ['nextup', 'later'], ['library-lib', 'watch', 'show']]);
+    assert.equal(p.resume[0].UserData.PlaybackPositionTicks, 88); assert.equal(cold.experience().positions.length, 2);
+    assert.equal(cold.snapshot().items.find(i => i.Id === 'watch').UserData.PlaybackPositionTicks, 90);
+    assert.deepEqual(cold.home(), stale); assert.equal(f.requests().length, 0);
+  });
+});
+test('partial results then successful retry keep the last complete file until all live results finish', async check => {
+  const c = pop(); let first = true;
+  f.provider(phase => phase === 'views' ? response(page([view('lib', 'tvshows')])) :
+    phase === 'latest' ? latest('recent') : phase === 'resume' ? response(page([])) :
+    first ? fail() : response(page([episode('new', 4)])));
+  const p = h.page({ tab: 1 }); await p.load();
+  const mixed = rows(p), flags = [p.usingCache, p.homeLoader.isCached('nextup'), p.homeLoader.isCached('library-lib')];
+  const saved = new LocalStore(h.context, c.session).home(); first = false; p.homeLoader.retry('nextup'); await settle();
+  check(() => {
+    assert.deepEqual(mixed, [['nextup', 'first'], ['library-lib', 'recent']]); assert.deepEqual(flags, [true, true, false]);
+    assert.deepEqual(saved, stale); assert.deepEqual(rows(p), [['nextup', 'new'], ['library-lib', 'recent']]);
+    assert.equal(p.usingCache, false); assert.equal(p.homeFailures.length, 0);
+    assert.deepEqual(rows({ homeSections: new LocalStore(h.context, c.session).home() }), rows(p));
+    assert.equal(f.requests().filter(r => r.phase === 'nextup').length, 2);
+  });
+});
+test('successful empty results remove cached sections and the stale online file is replaced with empty results', async check => {
+  const c = pop(); f.provider(() => response(page([]))); const p = h.page({ tab: 1 }); await p.load();
+  check(() => { assert.deepEqual(rows(p), []); assert.deepEqual(new LocalStore(h.context, c.session).home(), []);
+    assert.equal(p.usingCache, false); assert.deepEqual(p.resume, []); });
+});
+test('online library UUID aliases retain the matching preview on latest failure without duplicating it', async check => {
+  const id = '000000000000000000000000000000ab', online = '00000000-0000-0000-0000-0000000000AB';
+  pop('10.10.0', id); f.provider(phase => phase === 'views' ? response(page([view(online, 'tvshows')])) :
+    phase === 'latest' ? fail() : response(page([])));
+  const p = h.page({ tab: 1 }); await p.load();
+  check(() => { assert.deepEqual(rows(p), [['library-' + online, 'watch', 'show']]); assert.equal(p.usingCache, true);
+    assert.equal(p.homeFailures[0].id, 'library-' + online); assert.equal(f.requests().filter(r => r.phase === 'latest').length, 1); });
+});
+test('current views supply a renamed library title even if its latest request fails', async check => {
+  pop(); f.provider(phase => phase === 'views' ? response(page([{ ...view('lib', 'tvshows'), Name: 'Renamed' }])) :
+    phase === 'latest' ? fail() : response(page([])));
+  const p = h.page({ tab: 1 }); await p.load();
+  check(() => { assert.deepEqual(rows(p), [['library-lib', 'watch', 'show']]); assert.equal(p.homeSections[0].name, 'Renamed');
+    assert.equal(p.homeLoader.isCached('library-lib'), true); assert.equal(p.homeFailures[0].name, 'Renamed'); });
+});
+for (const status of [401, 403]) test(status + ' during cached preview clears the page and does not persist an unverified preview', async check => {
+  const c = pop(), gate = h.deferred(), late = h.deferred();
+  f.provider(phase => phase === 'resume' ? gate.promise : phase === 'nextup' ? late.promise : fail());
+  const p = h.page({ tab: 1 }), op = p.load(); await settle();
+  const initial = rows(p), disk = new LocalStore(h.context, c.session).home();
+  gate.resolve(response({}, status)); await op; late.resolve(response(page([episode('late', 1)]))); await settle();
+  check(() => { assert.deepEqual(initial, expected); assert.deepEqual(disk, stale); assert.deepEqual(rows(p), []);
+    assert.equal(p.homeError, status === 401 ? 'login_expired' : 'permission_denied');
+    assert.deepEqual(new LocalStore(h.context, c.session).home(), stale); assert.equal(p.usingCache, false); });
+});
+test('a new manual load retires old errors and a detached response cannot restore another account', async check => {
+  pop(); f.provider(fail); const p = h.page({ tab: 1 }); await p.load();
+  const count = p.homeFailures.length;
+  A.experience.update(s => { s.offline = true; }); await p.load();
+  const manual = rows(p), errors = p.homeFailures.length;
+  A.experience.update(s => { s.offline = false; });
+  const gate = h.deferred(); f.provider(() => gate.promise);
+  const op = p.load(); await settle(); h.activate('other'); p.resetAccountState();
+  gate.resolve(response(page([media('late')]))); await op;
+  check(() => { assert.equal(count, 3); assert.deepEqual(manual, expected); assert.equal(errors, 0);
+    assert.deepEqual(rows(p), []); assert.deepEqual(A.local.home(), []); });
+});
+test('SDK home view-all retains library scope and full offline browsing beyond the first twenty cards', async check => {
+  pop(); const films = Array.from({ length: 32 }, (_, n) => item('movie-' + n, n + 1));
+  A.snapshot = h.snapshot(films, [view('lib', 'movies')], [{ libraryId: 'lib', itemIds: films.map(i => i.Id) }]);
+  A.experience.update(s => { s.offline = true; });
+  const { tree, p } = ui(2); await p.load(); redraw(tree);
+  const shelf = rows(p); button(tree, 'view_all').attrs.onClick[0](); await settle();
+  check(() => { assert.equal(shelf[0].length, 21); assert.equal(shelf[0][1], 'movie-31');
+    assert.equal(p.parentId, 'lib'); assert.equal(p.items.length, 32); assert.equal(f.requests().length, 0); });
+});
+test('SDK mixed home routes the live resume card online and keeps a cached episode local', async check => {
+  pop(); let info = 0;
+  f.provider((phase, url) => {
+    if (url.pathname.endsWith('/PlaybackInfo')) { ++info; return response({ MediaSources: [{ Id: 'source' }] }); }
+    if (phase === 'resume') return response(page([item('live', 18, 60)]));
+    if (phase === 'views') return response(page([]));
+    return fail();
+  });
+  const { tree, p, routes } = ui(); await p.load(); const buttons = plays(tree);
+  assert.equal(buttons.length, 2);
+  buttons[0].attrs.onClick[0](); await settle(); buttons[1].attrs.onClick[0](); await settle();
+  check(() => { assert.equal(info, 1); assert.equal(routes.length, 1); assert.equal(routes[0].params.item.Id, 'live');
+    assert.equal(p.message, 'next_not_downloaded'); assert.equal(p.usingCache, true); });
+});
+test('SDK quick play cannot open a route after the owning page is hidden', async check => {
+  pop(); const info = h.deferred(); let requests = 0;
+  f.provider((phase, url) => {
+    if (url.pathname.endsWith('/PlaybackInfo')) { ++requests; return info.promise; }
+    return response(page(phase === 'resume' ? [item('live', 12, 88)] : []));
+  });
+  const { tree, p, routes } = ui(); await p.load();
+  plays(tree)[0].attrs.onClick[0](); await settle();
+  p.onPageHide(); info.resolve(response({ MediaSources: [{ Id: 'source' }] })); await settle();
+  check(() => { assert.equal(requests, 1); assert.deepEqual(routes, []); });
+});
+test('SDK cached shelf view-all resolves the library across ID spellings after a latest failure', async check => {
+  const id = '000000000000000000000000000000ab', server = '00000000-0000-0000-0000-0000000000AB';
+  pop('10.10.0', id);
+  f.provider((phase, url) => {
+    if (url.pathname.endsWith('/Items')) return fail();
+    if (phase === 'views') return response(page([view(server, 'tvshows')]));
+    return phase === 'latest' ? fail() : response(page([]));
+  });
+  const { tree, p } = ui(); await p.load(); redraw(tree);
+  button(tree, 'view_all').attrs.onClick[0](); await settle();
+  check(() => { assert.equal(p.parentId, server); assert.equal(p.usingCache, true);
+    assert.deepEqual(Array.from(p.items, i => i.Id).sort(), ['show', 'watch']); });
+});
+for (const cause of ['new account', 'authorization failure', 'new generation', 'replaced section']) {
+  test('stale SDK play buttons cannot reach playback after ' + cause, async check => {
+    pop(); const gate = h.deferred(); let info = 0;
+    f.provider((phase, url) => {
+      if (url.pathname.endsWith('/PlaybackInfo')) { info++; return response({ MediaSources: [{ Id: 'source' }] }); }
+      return phase === 'resume' ? gate.promise : response(page([]));
+    });
+    const { tree, p, routes } = ui(); const op = p.load(); await settle();
+    const captured = plays(tree)[0]; assert.ok(captured);
+    if (cause === 'new account') { h.activate('other'); p.resetAccountState(); }
+    if (cause === 'new generation') {
+      f.provider(phase => response(page(phase === 'resume' ? [item('watch', 10, 22)] : [])));
+      await p.load(); assert.equal(p.resume[0].Id, 'watch');
+    }
+    gate.resolve(cause === 'authorization failure' ? response({}, 403) : response(page([item('other-item', 9, 90)])));
+    await op; await settle();
+    const before = f.requests().length, message = p.message;
+    captured.attrs.onClick[0](); await settle();
+    check(() => { assert.equal(f.requests().length, before); assert.equal(info, 0); assert.deepEqual(routes, []); assert.equal(p.message, message); });
+  });
+}
+test('SDK fresh library control works while a prior generation with identical contents is inert', async check => {
+  pop(); A.experience.update(s => { s.offline = true; });
+  const { tree, p } = ui(); await p.load(); redraw(tree);
+  const old = button(tree, 'view_all').attrs.onClick[0];
+  await p.load(); redraw(tree); const live = button(tree, 'view_all').attrs.onClick[0];
+  old(); await settle(); const former = [p.tab, p.parentId, p.mode];
+  live(); await settle();
+  check(() => { assert.deepEqual(former, [1, '', '']); assert.equal(p.parentId, 'lib');
+    assert.equal(p.items.length, 2); assert.equal(f.requests().length, 0); });
+});
+test('SDK late PlaybackInfo cannot open a player after another home request denies access', async check => {
+  pop(); const info = h.deferred(), next = h.deferred(); let requests = 0;
+  f.provider((phase, url) => {
+    if (url.pathname.endsWith('/PlaybackInfo')) { ++requests; return info.promise; }
+    if (phase === 'nextup') return next.promise;
+    return response(page(phase === 'resume' ? [item('live', 14, 7)] : []));
+  });
+  const { tree, p, routes } = ui(); const op = p.load(); await settle();
+  plays(tree)[0].attrs.onClick[0](); await settle();
+  next.resolve(response({}, 403)); await op; const message = p.message;
+  info.resolve(response({ MediaSources: [{ Id: 'source' }] })); await settle();
+  check(() => { assert.equal(requests, 1); assert.equal(p.homeError, 'permission_denied'); assert.equal(p.message, message);
+    assert.deepEqual(rows(p), []); assert.deepEqual(routes, []); });
+});
+if (require.main === module) f.run(tests).catch(error => { console.error(error); process.exitCode = 1; });
+module.exports = tests;

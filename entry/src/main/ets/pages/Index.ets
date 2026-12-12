@@ -322,6 +322,14 @@ struct Index {
       .catch((error: Error) => { if (allowed()) { this.message = errorText(error); } });
   }
 
+  private showHome(sections: HomeSection[]): void {
+    this.homeSections = sections;
+    this.resume = sections.find((section: HomeSection) => section.kind === 'resume')?.items ?? [];
+    this.items = sections.filter((section: HomeSection) => section.kind === 'latest' || section.kind === 'cached')
+      .flatMap((section: HomeSection) => section.items);
+    this.total = this.items.length;
+  }
+
   private useCache(): void {
     const recommendation = this.tab === MainTab.Discover && !this.mode && !this.parentId && !this.personId;
     if (!AppService.snapshot.syncedAt) {
@@ -329,7 +337,9 @@ struct Index {
       if (recommendation) { this.discoveries = []; }
       return;
     }
-    if (recommendation) {
+    if (this.tab === MainTab.Home && !this.mode) {
+      this.showHome(cachedHome(AppService.snapshot, AppService.experience?.snapshot()));
+    } else if (recommendation) {
       const feed = CachedRecommendations.select(AppService.snapshot, AppService.experience?.snapshot(), this.discover);
       this.items = feed.items; this.discoveries = feed.discoveries; this.total = feed.items.length;
     } else if (this.tab === MainTab.Library && (!this.mode || this.mode === 'offline-library') && !this.parentId) {
@@ -344,8 +354,7 @@ struct Index {
       this.items = cachedItems(AppService.snapshot, this.mode, this.searchQuery || this.search, this.parentId, this.personId, this.librarySort, this.libraryDescending, this.searchType);
       this.total = this.items.length;
     }
-    this.resume = [];
-    if (this.tab === MainTab.Home && !this.mode) { this.homeSections = cachedHome(AppService.snapshot); }
+    if (this.tab !== MainTab.Home || this.mode) { this.resume = []; }
     this.usingCache = true;
     this.message += ' · ' + getContext(this).resourceManager.getStringSync($r('app.string.offline_cache').id);
   }
@@ -355,6 +364,8 @@ struct Index {
     // A fresh standalone entry shows the existing form/history without a blank server query or home load.
     if (this.searchOnly && !this.searchQuery) { return; }
     this.homeLoader?.cancel();
+    this.homeLoader = undefined;
+    this.homeFailures = [];
     const version = ++this.generation;
     const client = AppService.client;
     const browseAllowed = client ? this.browseAction(version, client) : () => false;
@@ -391,21 +402,26 @@ struct Index {
         const items = this.discover ? this.discoveries.map((d: Discovery) => d.item) : candidates;
         this.items = items; this.total = items.length;
       } else {
-        const stored = AppService.local?.home() ?? [];
-        const preview = NetworkPolicy.cacheAllowed() ? (stored.length ? stored : cachedHome(AppService.snapshot)) : [];
+        if (NetworkPolicy.cacheRequired() && AppService.snapshot.syncedAt) { this.useCache(); return; }
+        // A completed catalog, including an empty one, supersedes an older saved online feed.
+        const preview = NetworkPolicy.cacheAllowed() ? (AppService.snapshot.syncedAt ?
+          cachedHome(AppService.snapshot, AppService.experience?.snapshot()) : AppService.local?.home() ?? []) : [];
         this.homeLoader = new ProgressiveHome(client, (value: HomeUpdate) => {
           if (!this.current(version, client)) { return; }
-            this.homeSections = value.sections.map((section: HomeSection): HomeSection => ({ id: section.id, kind: section.kind, name: section.name, libraryId: section.libraryId, collectionType: section.collectionType, items: applyPending(section.items, AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []) }));
+          const state = AppService.experience?.snapshot();
+          this.showHome(value.sections.map((section: HomeSection): HomeSection => ({
+            id: section.id, kind: section.kind, name: section.name, libraryId: section.libraryId,
+            collectionType: section.collectionType, items: applyPending(section.items, state?.pending ?? [], state?.positions ?? [])
+          })));
           this.homeFailures = value.failures; this.busy = value.busy; this.usingCache = value.cached;
-          this.resume = this.homeSections.find((section: HomeSection) => section.kind === 'resume')?.items ?? [];
-          this.items = this.homeSections.filter((section: HomeSection) => section.kind === 'latest').flatMap((section: HomeSection) => section.items);
-          this.total = this.items.length;
-            if (value.error) {
-              this.homeError = value.error.message;
-              this.message = errorText(value.error);
-              if (this.homeActionCurrent(version, client)) { this.homeScroller.scrollTo({ xOffset: 0, yOffset: 0 }); }
-              if (this.homeError === 'login_expired') { this.reauthenticateHome(version, client); }
-            } else if (!value.busy) { try { AppService.local?.saveHome(this.homeSections); } catch (e) { this.cacheMessage = errorText(e as Error); } }
+          if (value.error) {
+            this.homeError = value.error.message;
+            this.message = errorText(value.error);
+            if (this.homeActionCurrent(version, client)) { this.homeScroller.scrollTo({ xOffset: 0, yOffset: 0 }); }
+            if (this.homeError === 'login_expired') { this.reauthenticateHome(version, client); }
+          } else if (!value.busy && !value.cached && !value.failures.length) {
+            try { AppService.local?.saveHome(this.homeSections); } catch (e) { this.cacheMessage = errorText(e as Error); }
+          }
         });
         await this.homeLoader.start(preview);
       }
@@ -880,9 +896,43 @@ struct Index {
     catch (e) { this.message = errorText(e as Error); }
     this.refreshActors();
   }
-  private async quickPlay(item: MediaItem): Promise<void> {
-    try { router.pushUrl({ url: AppRoutes.player, params: await AppService.detailPlayback(item, '', this.usingCache) }); }
-    catch (e) { this.message = errorText(e as Error); }
+  private currentShelf(id: string): () => HomeSection | undefined {
+    const version = this.generation;
+    const client = this.sessionClient;
+    return (): HomeSection | undefined => {
+      if (!client || !this.homeActionCurrent(version, client) || this.homeError) { return undefined; }
+      return this.homeSections.find((section: HomeSection) => section.id === id);
+    };
+  }
+  private homeCard(id: string, play: boolean): (item: MediaItem) => void {
+    const shelf = this.currentShelf(id);
+    return (item: MediaItem): void => {
+      const current = shelf()?.items.find((row: MediaItem) => row.Id === item.Id);
+      if (!current) { return; }
+      if (play) { this.quickPlay(current, id); } else { this.open(current); }
+    };
+  }
+  private homeLibrary(id: string): () => void {
+    const shelf = this.currentShelf(id);
+    return (): void => {
+      const current = shelf();
+      if (current?.libraryId) { this.openLibrary(current); }
+    };
+  }
+  private async quickPlay(item: MediaItem, sectionId: string = ''): Promise<void> {
+    const client = this.sessionClient;
+    const version = this.generation;
+    if (!client || !this.homeActionCurrent(version, client) || this.homeError) { return; }
+    const shelf = this.currentShelf(sectionId);
+    const allowed = (): boolean => sectionId ? !!shelf()?.items.some((row: MediaItem) => row.Id === item.Id) :
+      this.homeActionCurrent(version, client) && !this.homeError;
+    const offline = this.offline || (this.homeLoader?.isCached(sectionId) ?? this.usingCache);
+    try {
+      const route = await AppService.detailPlayback(item, '', offline);
+      if (allowed()) { router.pushUrl({ url: AppRoutes.player, params: route }); }
+    } catch (e) {
+      if (allowed()) { this.message = errorText(e as Error); }
+    }
   }
   private searchAllowed(): boolean {
     return this.discoveryVisible && this.signedIn && !this.locked && AppLock.permit() &&
@@ -1158,10 +1208,10 @@ struct Index {
 
       ForEach(this.homeSections, (section: HomeSection) => {
         ListItem() {
-          HomeShelf({ section: section, onPlay: (item: MediaItem) => this.quickPlay(item), onSelect: (item: MediaItem) => this.open(item),
-            onLibrary: (selected: HomeSection) => this.openLibrary(selected) })
+          HomeShelf({ section: section, onPlay: this.homeCard(section.id, true), onSelect: this.homeCard(section.id, false),
+            onLibrary: this.homeLibrary(section.id) })
         }
-      }, (section: HomeSection) => `${section.id}|${JSON.stringify(section)}`)
+      }, (section: HomeSection) => `${section.id}|${this.generation}|${JSON.stringify(section)}`)
         if (!this.busy && !this.homeError && this.homeSections.length === 0) { ListItem() {
         BrandState({ label: $r('app.string.no_items'), icon: $r('app.media.nav_home_active') })
       } }

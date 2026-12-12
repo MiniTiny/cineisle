@@ -1,5 +1,6 @@
 import { HomeSection, MediaItem } from '../model/Models';
 import { JellyfinClient } from './JellyfinClient';
+import { MediaIdentity } from '../utils/MediaIdentity';
 import { NetworkPolicy } from '../utils/NetworkOptions';
 import { authorizationFailure } from '../utils/Experience';
 import { supportsHomeLibrary } from './HomeFeed';
@@ -20,17 +21,39 @@ export class ProgressiveHome {
   private queue: HomeRequest[] = [];
   private active: number = 0;
   private alive: boolean = true;
-  private cached: boolean = false;
+  private cachedIds: Set<string> = new Set<string>();
   private complete: (() => void) | undefined = undefined;
   private client: JellyfinClient;
   private publish: (value: HomeUpdate) => void;
   constructor(client: JellyfinClient, publish: (value: HomeUpdate) => void) { this.client = client; this.publish = publish; }
 
   cancel(): void { this.alive = false; this.queue = []; this.complete?.(); this.complete = undefined; }
+  isCached(id: string): boolean { return this.cachedIds.has(id); }
+
+  private reconcileLibraries(libraries: MediaItem[]): void {
+    const byKey = new Map<string, MediaItem>();
+    libraries.forEach((library: MediaItem) => byKey.set(MediaIdentity.key(library.Id), library));
+    this.sections.delete('cached');
+    this.cachedIds.delete('cached');
+    Array.from(this.sections.values()).forEach((section: HomeSection) => {
+      if (!section.libraryId) { return; }
+      const library = byKey.get(MediaIdentity.key(section.libraryId));
+      if (library && section.libraryId === library.Id && section.name === library.Name &&
+        section.collectionType === library.CollectionType) { return; }
+      this.sections.delete(section.id);
+      const cached = this.cachedIds.delete(section.id);
+      if (!library) { return; }
+      const id = 'library-' + library.Id;
+      this.sections.set(id, { id: id, kind: section.kind, libraryId: library.Id, name: library.Name,
+        collectionType: library.CollectionType, items: section.items });
+      if (cached) { this.cachedIds.add(id); }
+    });
+  }
+
   private emit(): void {
     if (!this.alive) { return; }
     this.publish({ sections: this.requests.map((r: HomeRequest) => this.sections.get(r.id)).filter((s: HomeSection | undefined) => !!s) as HomeSection[],
-      failures: Array.from(this.errors.values()), busy: this.pending.size > 0, cached: this.cached });
+      failures: Array.from(this.errors.values()), busy: this.pending.size > 0, cached: this.cachedIds.size > 0 });
   }
   start(preview: HomeSection[]): Promise<void> {
     if (!NetworkPolicy.cacheAllowed()) { preview = []; }
@@ -41,11 +64,14 @@ export class ProgressiveHome {
       { id: 'libraries', kind: '', name: '', libraryId: '', fetch: () => this.client.libraries() }
     ];
     this.requests = [...this.initialRequests];
-    preview.forEach((section: HomeSection) => this.sections.set(section.id, section));
+    preview.forEach((section: HomeSection) => {
+      this.sections.set(section.id, section);
+      this.cachedIds.add(section.id);
+    });
     // Cached latest shelves keep their position until the current views response establishes order.
     preview.filter((s: HomeSection) => s.libraryId).forEach((s: HomeSection) => this.requests.push({ id: s.id, kind: s.kind, name: s.name, libraryId: s.libraryId, collectionType: s.collectionType, fetch: () => this.client.latest(s.libraryId, HomeFeedRequests.latestLimit(s.libraryId)) }));
     preview.filter((s: HomeSection) => s.id === 'cached').forEach((s: HomeSection) => this.requests.push({ id: s.id, kind: s.kind, name: s.name, libraryId: '', fetch: async () => [] }));
-    this.cached = preview.length > 0; this.emit();
+    // The first enqueue publishes a busy preview. It must never be saved as a completed response.
     this.initialRequests.forEach((r: HomeRequest) => this.enqueue(r));
     return finished;
   }
@@ -66,8 +92,7 @@ export class ProgressiveHome {
       const items = await request.fetch(); if (!this.alive) { return; }
       if (request.id === 'libraries') {
         const libraries = items.filter(supportsHomeLibrary);
-        const ids = new Set(libraries.map((i: MediaItem) => 'library-' + i.Id));
-        this.sections.forEach((s: HomeSection, id: string) => { if (s.libraryId && !ids.has(id)) { this.sections.delete(id); } });
+        this.reconcileLibraries(libraries);
         this.requests = [...this.initialRequests];
         libraries.forEach((i: MediaItem) => {
           const next: HomeRequest = { id: 'library-' + i.Id, kind: 'latest', name: i.Name, libraryId: i.Id, collectionType: i.CollectionType, fetch: () => this.client.latest(i.Id, HomeFeedRequests.latestLimit(i.Id)) };
@@ -76,12 +101,13 @@ export class ProgressiveHome {
       } else if (items.length) {
         this.sections.set(request.id, { id: request.id, kind: request.kind, name: request.name, libraryId: request.libraryId, collectionType: request.collectionType, items: items });
       } else { this.sections.delete(request.id); }
+      this.cachedIds.delete(request.id);
       this.errors.delete(request.id);
     } catch (e) {
       if (!this.alive) { return; }
       const error = e as Error;
       if (authorizationFailure(error)) {
-        this.sections.clear(); this.errors.clear(); this.pending.clear(); this.cached = false;
+        this.sections.clear(); this.errors.clear(); this.pending.clear(); this.cachedIds.clear();
           this.cancel();
           // Authorization ends this loader; a section retry cannot revive it.
           this.publish({ sections: [], failures: [], busy: false, cached: false, error: error });
@@ -90,7 +116,6 @@ export class ProgressiveHome {
       this.errors.set(request.id, { id: request.id, name: request.name, message: error.message });
     } finally {
       --this.active; this.pending.delete(request.id);
-      if (this.pending.size === 0 && this.errors.size === 0) { this.cached = false; }
       this.emit(); this.drain();
       if (this.alive && this.pending.size === 0) { this.complete?.(); this.complete = undefined; }
     }
