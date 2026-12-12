@@ -32,6 +32,7 @@ export interface PlayerView {
   interrupted?: () => void;
   frame?: (ready: boolean) => void;
   closed?: (status: PlaybackStatus) => void;
+  reportStop?: (status: PlaybackStatus, transmit: () => Promise<void>) => Promise<void>;
   styledSubtitle?: (frame: StyledSubtitleFrame | undefined) => void;
   createStyledSubtitle?: (document: string, publish: (frame: StyledSubtitleFrame | undefined) => void, failure: () => void) => Promise<StyledSubtitleSession>;
 }
@@ -121,6 +122,10 @@ export class PlaybackController {
     if (this.route.offline || !this.client) { return; }
     const generation = this.generation; const client = this.client;
     const report: PendingReport = { route: this.route, position: this.position, paused: this.paused };
+    const status = event === 'Stopped' ? this.snapshot() : undefined;
+    if (status && status.checkpoint === undefined && this.finalCheckpoint !== undefined) {
+      status.checkpoint = this.finalCheckpoint; status.duration = this.finalDuration;
+    }
     if (event === 'Progress') {
       const pending = this.pendingProgress.get(generation);
       if (pending) { pending.position = report.position; pending.paused = report.paused; return; }
@@ -129,7 +134,11 @@ export class PlaybackController {
     // Capture identity before enqueueing, so old stop/progress cannot be attributed to a new source.
     this.reports = this.reports.then(async () => {
       if (event === 'Progress') { this.pendingProgress.delete(generation); }
-      try { await client.report(event, report.route.item.Id, report.route.mediaSourceId, report.route.playSessionId, report.position / JellyfinTime.millisecondsPerSecond, report.paused);
+      try {
+        const transmit = (): Promise<void> => client.report(event, report.route.item.Id, report.route.mediaSourceId,
+          report.route.playSessionId, report.position / JellyfinTime.millisecondsPerSecond, report.paused);
+        if (status && this.view.reportStop) { await this.view.reportStop(status, transmit); }
+        else { await transmit(); }
         if (generation === this.generation) { this.view.reportError(false); }
       } catch (e) { if (generation === this.generation) { this.view.reportError(true); } }
     });

@@ -29,8 +29,8 @@ export class ExperienceStore {
     for (const position of state.positions) {
       const previous = previousPositions?.find((value: PendingPosition) => value.id === position.id);
       const known = tracking.edits.some((value: CatalogEditStamp) => value.id === position.id && value.field === 'position');
-      if (!known || (previousPositions !== undefined && (!previous || previous.revision !== position.revision || previous.ticks !== position.ticks))) {
-        rememberCatalogEdit(tracking, position.id, 'position', position.ticks, position.revision, position.item);
+      if (!known || (previousPositions !== undefined && (!previous || previous.revision !== position.revision || previous.ticks !== position.ticks || previous.viewedAt !== position.viewedAt))) {
+        rememberCatalogEdit(tracking, position.id, 'position', position.ticks, position.revision, position.item, position.viewedAt);
       }
     }
   }
@@ -46,7 +46,7 @@ export class ExperienceStore {
         const previousEdits = tracking ? state.pending.map((edit: PendingEdit): PendingEdit =>
           ({ id: edit.id, field: edit.field, value: edit.value, revision: edit.revision })) : undefined;
         const previousPositions = tracking ? state.positions.map((position: PendingPosition): PendingPosition =>
-          ({ id: position.id, ticks: position.ticks, revision: position.revision, item: position.item })) : undefined;
+          ({ id: position.id, ticks: position.ticks, revision: position.revision, item: position.item, viewedAt: position.viewedAt })) : undefined;
         this.captureCatalog(state);
         change(state);
         this.captureCatalog(state, previousEdits, previousPositions);
@@ -101,6 +101,31 @@ export class ExperienceStore {
     // All raw IDs and revisions, including superseded entries, must still match under the account lock.
     this.commitMirrors(work.id, (state: ExperienceState): boolean => work.matches(state), true, undefined, ids);
   }
+  retainPosition(id: string, revision: number): void {
+    let pending: PendingEdit[] = []; let positions: PendingPosition[] = [];
+    // Checkpoint saves retain their original storage failure identity; synchronization ACKs classify it separately.
+    this.update((next: ExperienceState) => {
+      if (!next.positions.some((p: PendingPosition) => p.id === id && p.revision === revision)) { return; }
+      this.mergeIntentItems(next, id);
+      pending = next.pending.filter((p: PendingEdit) => MediaIdentity.same(p.id, id));
+      positions = next.positions.filter((p: PendingPosition) => p.id === id);
+      this.materialize(id, pending, positions, false);
+    });
+    if (pending.length || positions.length) {
+      try { this.acknowledged?.(pending, positions); } catch (_) { /* The retained journal and catalog/download mirrors are already durable. */ }
+    }
+  }
+  acknowledgePlayback(saved: PendingPosition, played?: boolean): void {
+    // A stop owns only its exact position and optional played edit, never a concurrent favorite.
+    this.commitMirrors(saved.id, (next: ExperienceState): boolean => {
+      const work = PendingWork.read(next, saved.id);
+      if (!work || work.positions.length !== 1 || !PendingWork.samePosition(work.positions[0], saved)) { return false; }
+      if (played === undefined) { return true; }
+      const edits = work.edits.filter((p: PendingEdit) => p.field === 'played');
+      return edits.length === 1 && edits[0].id === saved.id && edits[0].revision === saved.revision &&
+        edits[0].value === played && edits[0].localOnly !== true;
+    }, true, played === undefined ? undefined : 'played', new Set<string>([saved.id]), true);
+  }
   settleLocalEdits(): void {
     for (const edit of this.snapshot().pending.filter((p: PendingEdit) => p.localOnly === true)) {
       this.acknowledge(edit.id, (next: ExperienceState): boolean => next.pending.some((p: PendingEdit) =>
@@ -111,20 +136,22 @@ export class ExperienceStore {
     this.commitMirrors(id, (next: ExperienceState): boolean => next.pending.some((p: PendingEdit) =>
       p.id === id && p.field === field && p.revision === revision), false, field);
   }
-  private commitMirrors(id: string, matches: (state: ExperienceState) => boolean, acknowledge: boolean, field?: string, ids: Set<string> = new Set<string>([id])): void {
+  private commitMirrors(id: string, matches: (state: ExperienceState) => boolean, acknowledge: boolean, field?: string,
+    ids: Set<string> = new Set<string>([id]), playback: boolean = false): void {
     let pending: PendingEdit[] = []; let positions: PendingPosition[] = [];
     try {
       this.update((next: ExperienceState) => {
         if (!matches(next)) { return; }
-        pending = next.pending.filter((p: PendingEdit) => ids.has(p.id));
+        const selected = (edit: PendingEdit): boolean => ids.has(edit.id) && (!playback || edit.field === field);
+        pending = next.pending.filter(selected);
         positions = next.positions.filter((p: PendingPosition) => ids.has(p.id));
         if (!pending.length && !positions.length) { return; }
         if (!acknowledge || field !== undefined) { this.mergeIntentItems(next, id); }
         // The durable intent remains the recovery journal until every mirror and the acknowledgement are saved.
         this.materialize(id, pending, positions);
         if (acknowledge) {
-          next.pending = next.pending.filter((p: PendingEdit) => !ids.has(p.id) || (field !== undefined && p.field !== field));
-          if (field === undefined) { next.positions = next.positions.filter((p: PendingPosition) => !ids.has(p.id)); }
+          next.pending = next.pending.filter((p: PendingEdit) => !selected(p) || (field !== undefined && p.field !== field));
+          if (field === undefined || playback) { next.positions = next.positions.filter((p: PendingPosition) => !ids.has(p.id)); }
         }
       });
     } catch (e) { throw new AppFailure('sync_cache_write_failed', 'storage'); }
@@ -136,7 +163,7 @@ export class ExperienceStore {
     next.positions.forEach((p: PendingPosition) => { if (p.id === id) { p.item = applyPending([p.item], next.pending, next.positions)[0]; } });
     next.pending.forEach((p: PendingEdit) => { if (p.id === id && p.item) { p.item = applyPending([p.item], next.pending, next.positions)[0]; } });
   }
-  private materialize(id: string, pending: PendingEdit[], positions: PendingPosition[]): void {
+  private materialize(id: string, pending: PendingEdit[], positions: PendingPosition[], includeHome: boolean = true): void {
     const snapshot = this.local.snapshot();
     if (!snapshot.items.some((item: MediaItem) => MediaIdentity.same(item.Id, id))) {
       let seed: MediaItem | undefined = undefined; let revision = -1;
@@ -151,9 +178,13 @@ export class ExperienceStore {
     const records = this.local.downloads();
     records.forEach((record) => { record.item = applyPending([record.item], pending, positions)[0]; });
     this.local.saveDownloads(records);
-    const sections = this.local.home();
-    sections.forEach((section) => { section.items = applyPending(section.items, pending, positions); });
-    this.local.saveHome(sections);
+    // A checkpoint retains its journal; readers overlay it without rewriting the saved server home.
+    // Confirmation repairs every mirror before the corresponding journal entries can be removed.
+    if (includeHome) {
+      const sections = this.local.home();
+      sections.forEach((section) => { section.items = applyPending(section.items, pending, positions); });
+      this.local.saveHome(sections);
+    }
   }
   search(term: string, allowed?: () => boolean): void {
     const value = term.trim().slice(0, SearchHistoryRules.maxTermCodeUnits); if (!value) { return; }

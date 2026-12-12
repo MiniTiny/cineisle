@@ -46,6 +46,7 @@ import { offlineEpisodes } from '../utils/OfflineEpisodes';
 import { PlaybackPreferenceStore } from './PlaybackPreferenceStore';
 import { EnginePreferences } from './EnginePreferences';
 import { offlineStopState } from '../utils/OfflinePlayback';
+import { CachedPlaybackHistory } from '../utils/CachedPlaybackHistory';
 import { ServerProfile, sessionKey, addresses } from '../utils/Accounts';
 import { ExperienceStore } from './ExperienceStore';
 import { PendingSync, SyncOwner } from './PendingSync';
@@ -829,28 +830,66 @@ export class AppService {
     AppService.persistOfflinePosition(item, completed ? 0 : position);
   }
   static recordOfflineStop(item: MediaItem, position: number, duration: number): void {
-    const stopped = offlineStopState(position, duration);
-    if (!stopped) { AppService.persistOfflinePosition(item, position); return; }
-    AppService.persistOfflinePosition(item, stopped.position, stopped.played);
+    AppService.persistStoppedPosition(item, position, duration);
   }
-  private static persistOfflinePosition(item: MediaItem, position: number, played?: boolean): void {
+  private static persistStoppedPosition(item: MediaItem, position: number, duration: number): PendingPosition | undefined {
+    const stopped = offlineStopState(position, duration);
+    // Capture viewing from the confirmed raw checkpoint, before short/completed playback normalizes it to zero.
+    const viewedAt = Number.isFinite(position) && position > 0 ? Date.now() : undefined;
+    return AppService.persistOfflinePosition(item, stopped?.position ?? position, stopped?.played, viewedAt);
+  }
+  static async reportPlaybackStop(client: JellyfinClient, item: MediaItem, position: number, duration: number,
+    transmit: () => Promise<void>): Promise<void> {
+    const local = AppService.local, store = AppService.experience;
+    const current = (): boolean => client === AppService.client && local === AppService.local && store === AppService.experience;
+    if (!local || !store || !current()) { await transmit(); return; }
+    // PendingSync cannot replay this intent while the original stop is still awaiting a response.
+    await local.transfer(async () => {
+      if (!current()) { await transmit(); return; }
+      let saved: PendingPosition | undefined;
+      let storageError: Error | undefined;
+      try { saved = AppService.persistStoppedPosition(item, position, duration); }
+      catch (e) { storageError = e as Error; }
+      await transmit();
+      if (storageError) { throw storageError; }
+      if (current() && saved) {
+        store.acknowledgePlayback(saved, offlineStopState(position, duration)?.played);
+      }
+    });
+  }
+  private static persistOfflinePosition(item: MediaItem, position: number, played?: boolean, viewedAt?: number): PendingPosition | undefined {
     const store = AppService.experience; const local = AppService.local; if (!store || !local || !Number.isFinite(position) || position < 0) { return; }
     const pending = store.snapshot();
-    const copy = applyPending([JSON.parse(JSON.stringify(AppService.snapshot.items.find((i: MediaItem) => MediaIdentity.same(i.Id, item.Id)) ?? item)) as MediaItem], pending.pending, pending.positions)[0];
+    const copy = applyPending([JSON.parse(JSON.stringify(local.snapshot().items.find((i: MediaItem) => MediaIdentity.same(i.Id, item.Id)) ?? item)) as MediaItem], pending.pending, pending.positions)[0];
     const targetId = copy.Id;
     copy.UserData = copy.UserData ?? {}; const ticks = Math.round(position * JellyfinTime.ticksPerMillisecond); if (!Number.isSafeInteger(ticks)) { throw new Error('api_numeric_range'); }
-    copy.UserData.PlaybackPositionTicks = ticks; copy.UserData.LastPlayedDate = new Date().toISOString();
+    copy.UserData.PlaybackPositionTicks = ticks;
+    if (viewedAt !== undefined) {
+      copy.UserData.LastPlayedDate = CachedPlaybackHistory.latestDate(copy.UserData.LastPlayedDate, new Date(viewedAt).toISOString());
+    }
     if (played !== undefined) { copy.UserData.Played = played; }
     const revision = AppService.editRevision = Math.max(Date.now(), AppService.editRevision + 1);
+    const saved: PendingPosition = { id: targetId, ticks: ticks, revision: revision, item: copy, viewedAt: viewedAt };
     store.update((next: ExperienceState) => {
-      next.positions = next.positions.filter((p: PendingPosition) => !MediaIdentity.same(p.id, targetId)); next.positions.push({ id: targetId, ticks: ticks, revision: revision, item: copy });
+      // Alias spellings share a viewing history. A checkpoint must not drop an earlier confirmed stop.
+      for (const previous of next.positions) {
+        if (MediaIdentity.same(previous.id, targetId) && previous.viewedAt !== undefined) {
+          saved.viewedAt = Math.max(saved.viewedAt ?? 0, previous.viewedAt);
+        }
+      }
+      next.positions = next.positions.filter((p: PendingPosition) => !MediaIdentity.same(p.id, targetId));
+      next.positions.push(saved);
       if (played !== undefined) { next.pending = next.pending.filter((p: PendingEdit) => !MediaIdentity.same(p.id, targetId) || p.field !== 'played'); next.pending.push({ id: targetId, field: 'played', value: played, revision: revision, item: copy }); }
       next.syncAttempts = 0; next.syncNextAt = 0; next.syncBlocked = false;
     });
     if (played !== undefined && AppService.client) { AppService.latestEdits.set(AppService.mutationKey(AppService.client, targetId, 'played'), revision); }
-    AppService.snapshot.items = [copy, ...AppService.snapshot.items.filter((i: MediaItem) => !MediaIdentity.same(i.Id, targetId))];
-    AppService.snapshot.actors = rankActors(AppService.snapshot.items, AppService.snapshot.personCache); local.saveSnapshot(AppService.snapshot, [targetId]);
-    AppService.downloads.forEach((r: DownloadRecord) => { if (MediaIdentity.same(r.id, targetId)) { r.item = JSON.parse(JSON.stringify(copy)) as MediaItem; r.item.Id = r.id; } }); local.saveDownloads(AppService.downloads);
+    // Retain the checkpoint journal and materialize catalog/download recency; confirmation repairs home before ACK.
+    store.retainPosition(targetId, revision);
+    AppService.snapshot = local.snapshot();
+    const latest = store.snapshot();
+    AppService.downloads.forEach((record: DownloadRecord) => { record.item = applyPending([record.item], latest.pending, latest.positions)[0]; });
+    local.saveDownloads(AppService.downloads);
+    return saved;
   }
   static async removeActorCache(personId?: string, allowed: () => boolean = (): boolean => true): Promise<void> {
     // Only an omitted ID means all actors. Invalid single selections must never clear the index.

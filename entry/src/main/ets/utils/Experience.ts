@@ -13,9 +13,10 @@ import { PlayerOptions, validPlayerOptions } from './PlayerOptions';
 export { connectionFailure, authorizationFailure } from './Failures';
 import { SyncRetryPolicy } from './SyncPolicy';
 import { CatalogEditTracking } from './CatalogEdits';
+import { CachedPlaybackHistory } from './CachedPlaybackHistory';
 
 export interface PendingEdit { id: string; field: string; value: boolean; revision: number; item?: MediaItem; localOnly?: boolean }
-export interface PendingPosition { id: string; ticks: number; revision: number; item: MediaItem }
+export interface PendingPosition { id: string; ticks: number; revision: number; item: MediaItem; viewedAt?: number }
 export interface Follow { id: string; acknowledged: string[] }
 export class ExperienceState {
   // Optional task-scoped journal. Its corruption must not discard the independent user-edit outbox.
@@ -114,6 +115,12 @@ export class PendingWork {
     return PendingWork.group(edits, positions).get(MediaIdentity.key(id));
   }
 
+  static samePosition(position: PendingPosition, expected: PendingPosition): boolean {
+    return position.id === expected.id && position.revision === expected.revision && position.ticks === expected.ticks &&
+      position.viewedAt === expected.viewedAt && position.item.Type === expected.item.Type &&
+      position.item.SeriesId === expected.item.SeriesId && position.item.UserData?.LastPlayedDate === expected.item.UserData?.LastPlayedDate;
+  }
+
   matches(state: ExperienceState): boolean {
     const current = PendingWork.read(state, this.id);
     if (!current || current.edits.length !== this.edits.length || current.positions.length !== this.positions.length) { return false; }
@@ -122,14 +129,23 @@ export class PendingWork {
       return edit.id === expected.id && edit.field === expected.field && edit.revision === expected.revision &&
         edit.value === expected.value && edit.localOnly === expected.localOnly;
     }) && current.positions.every((position: PendingPosition, index: number) => {
-      const expected = this.positions[index];
-      return position.id === expected.id && position.revision === expected.revision && position.ticks === expected.ticks;
+      return PendingWork.samePosition(position, this.positions[index]);
     });
   }
 }
 
 export function applyPending(items: MediaItem[], pending: PendingEdit[], positions: PendingPosition[] = []): MediaItem[] {
   const groups = PendingWork.group(pending, positions);
+  const viewed = new Map<string, number>(), seriesViewed = new Map<string, number>();
+  positions.forEach((position: PendingPosition) => {
+    if (position.viewedAt === undefined || !CachedPlaybackHistory.validViewedAt(position.viewedAt)) { return; }
+    const key = MediaIdentity.key(position.id);
+    viewed.set(key, Math.max(viewed.get(key) ?? 0, position.viewedAt));
+    if (position.item.Type === 'Episode' && position.item.SeriesId) {
+      const parent = MediaIdentity.key(position.item.SeriesId);
+      seriesViewed.set(parent, Math.max(seriesViewed.get(parent) ?? 0, position.viewedAt));
+    }
+  });
   const changedCounts = new Set<string>(), playedSeries = new Set<string>();
   pending.filter((edit: PendingEdit) => edit.field === 'played').forEach((edit: PendingEdit) => {
     const edited = edit.item ?? items.find((item: MediaItem) => MediaIdentity.same(item.Id, edit.id));
@@ -144,10 +160,17 @@ export function applyPending(items: MediaItem[], pending: PendingEdit[], positio
     const countUnknown = item.UserData?.UnplayedItemCount != undefined &&
       (item.Type === 'Series' || item.Type === 'Season') &&
       (changedCounts.has(key) || (item.Type === 'Season' && playedSeries.has(MediaIdentity.key(item.SeriesId ?? ''))));
-    if (!work && !countUnknown) { return item; }
+    const viewedAt = Math.max(viewed.get(key) ?? -1, item.Type === 'Series' ? seriesViewed.get(key) ?? -1 : -1);
+    if (!work && !countUnknown && viewedAt < 0) { return item; }
     const copy = JSON.parse(JSON.stringify(item)) as MediaItem; copy.UserData = copy.UserData ?? {};
     if (countUnknown) { copy.UserData.UnplayedItemCount = undefined; }
-    if (position) { copy.UserData.PlaybackPositionTicks = position.ticks; copy.UserData.LastPlayedDate = position.item.UserData?.LastPlayedDate; }
+    if (position) {
+      copy.UserData.PlaybackPositionTicks = position.ticks;
+      copy.UserData.LastPlayedDate = CachedPlaybackHistory.latestDate(copy.UserData.LastPlayedDate, position.item.UserData?.LastPlayedDate);
+    }
+    if (viewedAt >= 0) {
+      copy.UserData.LastPlayedDate = CachedPlaybackHistory.latestDate(copy.UserData.LastPlayedDate, new Date(viewedAt).toISOString());
+    }
     if (work?.favorite) { copy.UserData.IsFavorite = work.favorite.value; }
     if (work?.played) { copy.UserData.Played = work.played.value; }
     return copy;
@@ -296,6 +319,6 @@ export function validExperience(value: ExperienceState): boolean {
     typeof value.offline === 'boolean' && typeof value.showTags === 'boolean' && typeof value.followedOnly === 'boolean' && typeof value.sourcePreference === 'string' && typeof value.rememberDownloadSource === 'boolean' &&
     typeof value.favoriteQuery === 'string' && typeof value.favoriteGenre === 'string' && typeof value.favoriteUnwatched === 'boolean' && favoriteCategories.some((choice: FavoriteChoice) => choice.value === value.favoriteCategory) && favoriteOrders.some((choice: FavoriteChoice) => choice.value === value.favoriteOrder) &&
     Array.isArray(value.follows) && value.follows.every((f: Follow) => !!f && typeof f.id === 'string' && Array.isArray(f.acknowledged) && f.acknowledged.every((id: string) => typeof id === 'string')) &&
-    Array.isArray(value.positions) && value.positions.every((p: PendingPosition) => !!p && typeof p.id === 'string' && Number.isSafeInteger(p.ticks) && p.ticks >= 0 && Number.isSafeInteger(p.revision) && !!p.item && p.item.Id === p.id) &&
+    Array.isArray(value.positions) && value.positions.every((p: PendingPosition) => !!p && typeof p.id === 'string' && Number.isSafeInteger(p.ticks) && p.ticks >= 0 && Number.isSafeInteger(p.revision) && !!p.item && p.item.Id === p.id && (p.viewedAt === undefined || CachedPlaybackHistory.validViewedAt(p.viewedAt))) &&
     Array.isArray(value.pending) && value.pending.every((e: PendingEdit) => !!e && typeof e.id === 'string' && ['favorite', 'played'].includes(e.field) && typeof e.value === 'boolean' && (e.localOnly === undefined || typeof e.localOnly === 'boolean') && Number.isSafeInteger(e.revision) && (e.item === undefined || (!!e.item && e.item.Id === e.id && typeof e.item.Name === 'string' && typeof e.item.Type === 'string')));
 }
