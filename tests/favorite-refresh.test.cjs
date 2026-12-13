@@ -1,0 +1,224 @@
+// Real refresh, REST mapping and account files. HTTP and system file locks use host adapters.
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
+const h = require('./feature-regression.test.cjs');
+const { AppService: A } = h.load('service/AppService.ets');
+const { Favorites } = h.load('pages/Favorites.ets');
+const { AppLock } = h.load('service/AppLock.ets');
+const { LocalStore } = h.load('service/LocalStore.ets');
+const { NetworkPolicy, NetworkOptions } = h.load('utils/NetworkOptions.ts');
+const tests = [], test = (name, run) => tests.push([name, run]);
+const plain = value => JSON.parse(JSON.stringify(value));
+const first = '1a0759abbc3d4aa88113ceee812b5571';
+const alias = '1A0759AB-BC3D-4AA8-8113-CEEE812B5571';
+const second = 'a71bbceb693f40c4959e6ab160e79e4c';
+const secondAlias = 'a71bbceb-693f-40c4-959e-6ab160e79e4c';
+const history = { Played: false, PlayCount: 3, PlaybackPositionTicks: 4550000, LastPlayedDate: '2026-05-05T03:45:08.123Z' };
+const movie = (id, favorite = true) => ({ ...h.film(id), Name: 'Remote ' + id, UserData: { IsFavorite: favorite } });
+const page = (items, total = items.length) => h.response({ Items: items, TotalRecordCount: total });
+const ids = items => Array.from(items, item => item.Id);
+const bytes = (local, file = 'library') => fs.readFileSync(path.join(local.directory, file + '.json'), 'utf8');
+const disk = () => new LocalStore(h.context, A.client.session).snapshot();
+function setup(typed, missing = false) {
+  h.reset(); NetworkPolicy.publish(new NetworkOptions()); NetworkPolicy.networkAvailable = undefined;
+  const client = h.activate('owner');
+  const one = { ...movie(first), Name: 'Cached', UserData: { IsFavorite: false, ...history } };
+  if (missing) delete one.UserData;
+  const items = [one, movie(second)], library = h.library('catalog');
+  A.snapshot = h.snapshot(items, [library], [{ libraryId: library.Id, itemIds: ids(items) }]);
+  if (typed) A.snapshot.personCache = { version: 1, catalogComplete: true, people: [], credits: [],
+    fingerprints: items.map((item, i) => ({ itemId: item.Id, signature: String(i + 1).repeat(64) })) };
+  A.local.saveSnapshot(A.snapshot);
+  const view = Object.assign(new Favorites(), { client, visible: true, locked: false });
+  return { view, client, local: A.local, initial: plain(A.snapshot), original: bytes(A.local) };
+}
+async function startWaiting(typed) {
+  const data = setup(typed), started = h.deferred(), reply = h.deferred();
+  data.client.items = async () => { started.resolve(); return reply.promise; };
+  const done = data.view.refresh(); await started.promise;
+  return { ...data, finish: async items => { reply.resolve({ Items: items, TotalRecordCount: items.length }); await done; } };
+}
+
+for (const typed of [false, true]) {
+  const label = typed ? 'indexed' : 'flat';
+  for (const id of [first, alias]) test(label + ' keeps identity, metadata and play history ' + id, async () => {
+    const { view, initial } = setup(typed);
+    h.queue.push(page([movie(id), movie('new')]));
+    await view.refresh();
+    assert.equal(view.message, ''); assert.equal(view.preview, false);
+    assert.equal(view.all.length, 2); assert.equal(view.all[0].Name, 'Remote ' + id);
+    const stored = disk();
+    assert.deepEqual(plain(stored), plain(A.snapshot));
+    assert.deepEqual(ids(stored.items), typed ? [first, second] : [first, second, 'new']);
+    assert.deepEqual(stored.items[0], { ...initial.items[0], UserData: { IsFavorite: true, ...history } });
+    assert.equal(stored.items[1].UserData.IsFavorite, false);
+    assert.deepEqual(stored.memberships, initial.memberships); assert.deepEqual(stored.personCache, initial.personCache);
+    h.activate('owner'); A.experience.update(s => { s.offline = true; });
+    const cold = Object.assign(new Favorites(), { client: A.client }); await cold.refresh();
+    assert.deepEqual(ids(cold.all), typed ? [first] : [first, 'new']); assert.equal(h.requests.length, 1);
+  });
+
+  test(label + ' creates only the missing favorite field', async () => {
+    const { view } = setup(typed, true); h.queue.push(page([movie(first)])); await view.refresh();
+    assert.deepEqual(disk().items[0].UserData, { IsFavorite: true }); assert.deepEqual(ids(view.all), [first]);
+  });
+
+  for (const error of ['oversized', 'same page alias', 'later alias', 'later exact', 'total changed', 'gap']) {
+    test(label + ' rejects ' + error + ' before replacing existing favorites', async () => {
+      const { client, view, initial, original, local } = setup(typed);
+      const full = [movie(first), ...Array.from({ length: 199 }, (_, i) => movie('m-' + i))];
+      if (error === 'oversized') h.queue.push(page([...full, movie('overflow')]));
+      else if (error === 'same page alias') h.queue.push(page([movie(first), movie(alias)]));
+      else {
+        h.queue.push(page(full, 201), page(error === 'gap' ? [] : [movie(error === 'later alias' ? alias : first)], error === 'total changed' ? 202 : 201));
+      }
+      const requests = h.queue.length; const previews = [];
+      const load = client.items.bind(client);
+      client.items = async params => { previews.push(view.visibleItems.length); return load(params); };
+      await view.refresh();
+      assert.equal(h.requests.length, requests); assert.equal(h.queue.length, 0);
+      if (requests === 2) assert.equal(previews[1], 200);
+      assert.ok(view.message); assert.equal(view.all.length, 0); assert.equal(view.visibleItems.length, 0);
+      assert.deepEqual(plain(A.snapshot), initial); assert.equal(bytes(local), original);
+      assert.deepEqual(plain(disk()), initial);
+    });
+  }
+
+  test(label + ' includes pending additions once and excludes newer removals across ID spellings', async () => {
+    const { view, local, finish } = await startWaiting(typed);
+    A.experience.update(state => {
+      state.pending = [
+        { id: alias, field: 'favorite', value: true, revision: 6 },
+        { id: first, field: 'favorite', value: false, revision: 2 },
+        { id: secondAlias, field: 'favorite', value: false, revision: 7 }
+      ];
+    });
+    const pending = bytes(local, 'experience');
+    await finish([movie(second)]);
+    assert.deepEqual(ids(view.all), [first]); assert.equal(view.all[0].UserData.IsFavorite, true);
+    assert.deepEqual(disk().items.map(x => x.UserData.IsFavorite), [true, false]);
+    assert.equal(bytes(local, 'experience'), pending);
+    A.client.items = async () => ({ Items: [movie(alias)], TotalRecordCount: 1 });
+    await view.refresh(); assert.equal(view.all.length, 1); assert.equal(bytes(local, 'experience'), pending);
+  });
+
+  test(label + ' reads the latest locked catalog rather than the snapshot used for the first preview', async () => {
+    const { view, local, finish } = await startWaiting(typed);
+    const latest = local.snapshot(); latest.items[0].UserData.PlaybackPositionTicks = 99999123;
+    latest.items[0].Name = 'External edit'; latest.syncedAt = 87; local.saveCatalogSnapshot(latest);
+    await finish([movie(alias)]);
+    const persisted = disk();
+    assert.equal(view.message, ''); assert.equal(persisted.syncedAt, 87);
+    assert.equal(persisted.items[0].Name, 'External edit'); assert.equal(persisted.items[0].UserData.PlaybackPositionTicks, 99999123);
+    assert.equal(persisted.items[0].UserData.IsFavorite, true); assert.deepEqual(plain(A.snapshot), plain(persisted));
+  });
+
+  test(label + ' a failed atomic replace leaves the public snapshot and original file untouched', async () => {
+    const { view, initial, original, local } = setup(typed), platform = h.platform.get('@ohos.file.fs');
+    const rename = platform.renameSync; let intercepted = 0;
+    platform.renameSync = (src, dest) => {
+      if (dest === path.join(local.directory, 'library.json')) { intercepted++; throw Error('write failed'); }
+      return rename(src, dest);
+    };
+    try { h.queue.push(page([movie(alias)])); await view.refresh(); }
+    finally { platform.renameSync = rename; }
+    assert.equal(intercepted, 1); assert.ok(view.message); assert.equal(view.preview, true);
+    assert.equal(bytes(local), original); assert.deepEqual(plain(A.snapshot), initial);
+    h.queue.push(page([movie(alias)])); await view.refresh();
+    assert.equal(view.message, ''); assert.equal(disk().items[0].UserData.IsFavorite, true);
+  });
+}
+
+test('real SDK page follows actual offsets through 201 entries including a short first page', async () => {
+  const { client } = setup(true);
+  const { render } = require('./brand-forms.test.cjs');
+  const ui = render('Favorites', { appService: A, appLock: AppLock, experienceStore: A.experience, client, realMediaCard: true });
+  const rows = [movie(alias), ...Array.from({ length: 200 }, (_, i) => movie('m-' + i))];
+  h.queue.push(page(rows.slice(0, 37), 201), page(rows.slice(37), 201));
+  await ui.view.refresh();
+  assert.equal(ui.view.all.length, 201); assert.equal(ui.view.visibleItems.length, 201); assert.equal(ui.view.message, '');
+  assert.deepEqual(h.requests.map(({ url }) => {
+    const q = new URL(url).searchParams; return [q.get('startIndex'), q.get('limit'), q.get('filters')];
+  }), [['0', '200', 'IsFavorite'], ['37', '200', 'IsFavorite']]);
+  assert.equal(disk().items[0].UserData.PlaybackPositionTicks, history.PlaybackPositionTicks);
+});
+
+for (const cause of ['hide', 'switch', 'newer response']) test('discard late results after ' + cause, async () => {
+  const { view, local, finish, original } = await startWaiting(true);
+  if (cause === 'hide') view.onPageHide();
+  if (cause === 'switch') h.activate('other');
+  if (cause === 'newer response') {
+    A.client.items = async () => ({ Items: [], TotalRecordCount: 0 });
+    await view.refresh(); assert.equal(view.message, ''); assert.equal(view.visibleItems.length, 0);
+  }
+  const beforeReply = bytes(local); await finish([movie(first)]);
+  assert.equal(bytes(local), beforeReply);
+  if (cause === 'newer response') {
+    assert.notEqual(beforeReply, original); assert.equal(view.visibleItems.length, 0);
+    assert.deepEqual(disk().items.map(x => x.UserData.IsFavorite), [false, false]);
+  } else assert.equal(beforeReply, original);
+  if (cause === 'switch') assert.equal(disk().items.length, 0);
+});
+
+test('raw non-UUID IDs stay distinct, with alias validation scoped to favorites', async () => {
+  const { view } = setup(false); h.queue.push(page([movie('key'), movie('KEY')]));
+  await view.refresh(); assert.deepEqual(ids(view.all), ['key', 'KEY']);
+  h.queue.push(page([movie(first), movie(alias)]));
+  assert.deepEqual(ids(await A.allItems([{ key: 'ParentId', value: 'box' }])), [first, alias]);
+});
+
+test('A pending position and an unsynced seed survive publication without entering the complete catalog', async () => {
+  const { local } = setup(true);
+  const extra = movie('unsynced');
+  A.experience.update(s => {
+    s.positions = [{ id: alias, item: movie(alias), revision: 11, ticks: 9800000 }];
+    s.pending = [{ id: extra.Id, item: extra, revision: 12, field: 'favorite', value: true }];
+  });
+  const next = h.activate('owner'), view = Object.assign(new Favorites(), { client: next });
+  const intent = bytes(local, 'experience');
+  assert.equal(A.snapshot.items[0].UserData.PlaybackPositionTicks, 9800000);
+  assert.ok(A.snapshot.items.some(x => x.Id === extra.Id));
+  h.queue.push(page([movie(first)])); await view.refresh();
+  assert.deepEqual(ids(view.all), [first, extra.Id]);
+  assert.equal(view.all[0].UserData.PlaybackPositionTicks, 9800000);
+  assert.equal(A.snapshot.items[0].UserData.PlaybackPositionTicks, 9800000);
+  assert.ok(A.snapshot.items.some(x => x.Id === extra.Id));
+  assert.deepEqual(ids(disk().items), [first, second]);
+  assert.equal(disk().items[0].UserData.PlaybackPositionTicks, history.PlaybackPositionTicks);
+  assert.equal(bytes(local, 'experience'), intent);
+});
+
+test('storage errors with a numeric HTTP string do not trigger authorization recovery', async () => {
+  const { view, original, local } = setup(true);
+  const platform = h.platform.get('@ohos.file.fs'), rename = platform.renameSync;
+  platform.renameSync = (src, dest) => {
+    if (dest === path.join(local.directory, 'library.json')) throw Error('network storage 403');
+    return rename(src, dest);
+  };
+  try { h.queue.push(page([movie(alias)])); await view.refresh(); }
+  finally { platform.renameSync = rename; }
+  assert.equal(view.authorizationFailed, false); assert.ok(view.message);
+  assert.equal(bytes(local), original); assert.equal(view.visibleItems.length, 0);
+});
+
+test('equivalent spelling in the response retains the selection of the current row', async () => {
+  const { view } = setup(true);
+  view.selected = [second]; view.selection = true;
+  h.queue.push(page([movie(secondAlias)])); await view.refresh();
+  assert.equal(view.visibleItems.length, 1);
+  assert.deepEqual(Array.from(view.selected), [view.visibleItems[0].Id]);
+});
+
+test('an invalid orphan edit cannot add an unreadable record to a flat catalog', async () => {
+  const { view, local } = setup(false);
+  const invalid = { ...movie('orphan'), ProductionYear: 'not-a-number', People: [null] };
+  A.experience.update(s => { s.pending = [{ id: invalid.Id, item: invalid, revision: 3, field: 'favorite', value: true }]; });
+  const intent = bytes(local, 'experience');
+  h.queue.push(page([movie(first)])); await view.refresh();
+  assert.deepEqual(ids(view.all), [first]); assert.deepEqual(ids(disk().items), [first, second]);
+  assert.equal(bytes(local, 'experience'), intent);
+});
+
+(async () => {
+  for (const [name, run] of tests) { await run(); console.log('PASS ' + name); }
+  console.log(tests.length + ' favorite refresh tests passed. Host SDK and temporary files only.');
+})().catch(e => { console.error(e); process.exitCode = 1; });

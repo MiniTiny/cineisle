@@ -1,3 +1,4 @@
+import { MediaIdentity } from '../utils/MediaIdentity';
 import { AppRoutes, SearchRoute } from '../utils/Navigation';
 import { favoriteCategories, favoriteOrders, FavoriteChoice, defaultFavoriteCategory, defaultFavoriteOrder } from '../utils/FavoriteOptions';
 import { UiPalette } from '../utils/UiPalette';
@@ -15,7 +16,7 @@ import { AppService } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
 import { NetworkPolicy } from '../utils/NetworkOptions';
 import { JellyfinClient } from '../service/JellyfinClient';
-import { ExperienceState, FavoriteFilter, filterFavorites, favoriteGenres, applyPending, connectionFailure, authorizationFailure } from '../utils/Experience';
+import { ExperienceState, FavoriteFilter, filterFavorites, favoriteGenres, connectionFailure, authorizationFailure } from '../utils/Experience';
 import { errorText, text } from '../utils/Strings';
 import { MediaCard } from '../components/MediaCard';
 import { MediaGridDataSource } from '../components/MediaGridDataSource';
@@ -100,8 +101,16 @@ struct Favorites {
     if (save && changed) { this.selected = []; }
     this.appliedFilter = key;
     this.visibleItems = filterFavorites(this.all, filter);
-    const visibleIds = new Set(this.visibleItems.map((item: MediaItem) => item.Id));
-    this.selected = this.selected.filter((id: string) => visibleIds.has(id));
+    if (this.selected.length) {
+      const visible = new Map<string, string>();
+      this.visibleItems.forEach((item: MediaItem) => visible.set(MediaIdentity.key(item.Id), item.Id));
+      const retained: string[] = [];
+      this.selected.forEach((id: string) => {
+        const active = visible.get(MediaIdentity.key(id));
+        if (active) { retained.push(active); }
+      });
+      this.selected = retained;
+    }
     // Data refresh and returning from details keep the current viewport; only changed filters reset it.
     if (changed) { this.scroller.scrollTo({ xOffset: 0, yOffset: 0 }); }
     if (save) {
@@ -120,33 +129,27 @@ struct Favorites {
     this.all = (!this.authorizationFailed || offline) && NetworkPolicy.cacheAllowed(offline) ? AppService.snapshot.items.filter((i: MediaItem) => i.UserData?.IsFavorite === true) : []; this.filter(false);
     if (offline) { this.authorizationFailed = false; this.message = ''; this.preview = false; this.busy = false; return; }
     try {
-      const online = await AppService.allItems([{ key: 'IncludeItemTypes', value: 'Movie,Series,Episode' }, { key: 'Filters', value: 'IsFavorite' },
-        { key: 'SortBy', value: 'SortName' }, { key: 'SortOrder', value: 'Ascending' }], (items: MediaItem[]) => {
-            if (this.current(revision) && !this.authorizationFailed) { this.all = applyPending(items, AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []).filter((i: MediaItem) => i.UserData?.IsFavorite); this.filter(false); }
-        });
+      const favorites = await AppService.refreshFavorites((): boolean => this.current(revision), (items: MediaItem[]) => {
+        if (!this.authorizationFailed) {
+          this.all = items;
+          this.filter(false);
+        }
+      });
       if (!this.current(revision)) { return; }
-      this.all = applyPending(online, AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []).filter((i: MediaItem) => i.UserData?.IsFavorite === true);
-      const pendingFavorites = new Set((AppService.experience?.snapshot().pending ?? [])
-        .filter((edit) => edit.field === 'favorite' && edit.value).map((edit) => edit.id));
-      const pending = AppService.snapshot.items.filter((i: MediaItem) => i.UserData?.IsFavorite && pendingFavorites.has(i.Id));
-      const onlineIds = new Set(this.all.map((item: MediaItem) => item.Id));
-      this.all = [...this.all, ...pending.filter((i: MediaItem) => !onlineIds.has(i.Id))];
-      // Complete refresh reconciles favorites, while retaining cached catalog and offline edits.
-      const ids = new Set(this.all.map((i: MediaItem) => i.Id));
-      AppService.snapshot.items.forEach((i: MediaItem) => { if (i.UserData) { i.UserData.IsFavorite = ids.has(i.Id); } });
-      const cachedIds = new Set(AppService.snapshot.items.map((item: MediaItem) => item.Id));
-      this.all.forEach((i: MediaItem) => { if (!cachedIds.has(i.Id)) { AppService.snapshot.items.push(i); cachedIds.add(i.Id); } });
-        AppService.local?.saveSnapshot(AppService.snapshot); this.preview = false; this.filter(false);
-        this.authorizationFailed = false; this.message = '';
+      this.all = favorites;
+      this.preview = false;
+      this.filter(false);
+      this.authorizationFailed = false;
+      this.message = '';
     } catch (e) {
       if (!this.current(revision)) { return; }
       if (!connectionFailure(e as Error)) { this.all = []; this.visibleItems = []; }
       this.message = errorText(e as Error);
-        if (authorizationFailure(e as Error)) {
-          this.authorizationFailed = true;
-          this.genres = []; this.selected = []; this.selection = false;
-          if ((e as Error).message === 'login_expired') { this.reauthenticate(revision); }
-        }
+      if (authorizationFailure(e as Error)) {
+        this.authorizationFailed = true;
+        this.genres = []; this.selected = []; this.selection = false;
+        if ((e as Error).message === 'login_expired') { this.reauthenticate(revision); }
+      }
     } finally { if (this.current(revision)) { this.busy = false; } }
   }
   private choose(item: MediaItem): void {
