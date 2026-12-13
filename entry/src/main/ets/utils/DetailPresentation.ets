@@ -1,3 +1,4 @@
+import { MediaIdentity } from './MediaIdentity';
 import { MediaItem, MediaLink, MediaSource, MediaStream, Person } from '../model/Models';
 import { text } from './Strings';
 import { JellyfinTime } from './JellyfinTime';
@@ -97,7 +98,7 @@ export function orderedChildren(items: MediaItem[]): MediaItem[] {
   return [...items].sort((a: MediaItem, b: MediaItem) => (a.IndexNumber ?? Number.MAX_SAFE_INTEGER) - (b.IndexNumber ?? Number.MAX_SAFE_INTEGER) || a.Name.localeCompare(b.Name));
 }
 export function firstEpisode(items: MediaItem[], seriesId: string, seasonId: string = ''): MediaItem | undefined {
-  const episodes = items.filter((item: MediaItem) => item.Type === 'Episode' && item.SeriesId === seriesId && (!seasonId || item.SeasonId === seasonId));
+  const episodes = items.filter((item: MediaItem) => item.Type === 'Episode' && MediaIdentity.same(item.SeriesId, seriesId) && (!seasonId || MediaIdentity.same(item.SeasonId, seasonId)));
   if (!episodes.length) { return undefined; }
   if (!episodes.every((item: MediaItem) => Number.isSafeInteger(item.IndexNumber) && (item.IndexNumber ?? -1) >= 0 &&
     (seasonId || (Number.isSafeInteger(item.ParentIndexNumber) && (item.ParentIndexNumber ?? -1) >= 0)))) { throw new Error('episode_order_unknown'); }

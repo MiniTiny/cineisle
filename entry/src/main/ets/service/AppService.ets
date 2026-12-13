@@ -1,3 +1,5 @@
+import { AppFailure } from '../utils/Failures';
+import { CachedCatalog } from '../utils/CachedCatalog';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { CatalogPeople } from '../utils/CatalogPeople';
 import { JellyfinTime } from '../utils/JellyfinTime';
@@ -54,7 +56,7 @@ import { CatalogWork } from './CatalogWork';
 import { CatalogRunner } from './CatalogRunner';
 import { CatalogSyncStore } from './CatalogSyncStore';
 import { CatalogSyncState, CatalogSyncPhase, activeCatalogSync } from '../utils/CatalogSync';
-import { ExperienceState, PendingEdit, PendingPosition, applyPending, connectionFailure, uniqueWorks } from '../utils/Experience';
+import { ExperienceState, PendingEdit, PendingPosition, applyPending, authorizationFailure, connectionFailure, uniqueWorks } from '../utils/Experience';
 
 interface PreparedAccount { local: LocalStore; snapshot: LibrarySnapshot; records: DownloadRecord[]; experience: ExperienceStore }
 export interface DownloadOutcome { preferenceSaved: boolean }
@@ -373,7 +375,8 @@ export class AppService {
     if (item.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
     offlineOnly = offlineOnly || (AppService.experience?.snapshot().offline ?? false);
     const route = new PlaybackRoute(); route.item = item;
-    const record = AppService.downloads.find((record: DownloadRecord) => record.id === item.Id && record.state === 'complete' &&
+    const record = AppService.downloads.find((record: DownloadRecord) =>
+      (offlineOnly ? MediaIdentity.same(record.id, item.Id) : record.id === item.Id) && record.state === 'complete' &&
       (!sourceId || record.mediaSourceId === sourceId) && fs.accessSync(record.path));
     if (record) { const local = AppService.downloadPlayback(record); local.item = item; return local; }
     if (offlineOnly) { throw new Error('next_not_downloaded'); }
@@ -417,6 +420,26 @@ export class AppService {
     return episodes;
   }
 
+  static canUseCachedNextUp(error: Error): boolean {
+    // Android's scoped read rejects all HTTP 4xx, including a server's 408 response.
+    // A transport timeout without a response is still a connection failure.
+    const status = error instanceof AppFailure ? error.status : undefined;
+    if (status !== undefined && status >= 400 && status < 500) { return false; }
+    return !!AppService.snapshot.syncedAt && NetworkPolicy.cacheAllowed() &&
+      !authorizationFailure(error) && connectionFailure(error);
+  }
+
+  private static offlineStart(item: MediaItem, seriesId: string, seasonId: string): MediaItem | undefined {
+    const items = CachedCatalog.items(AppService.snapshot, AppService.experience?.snapshot());
+    const current = items.find((row: MediaItem) => MediaIdentity.same(row.Id, item.Id));
+    if (current?.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
+    if (item.Type === 'Series' && AppService.snapshot.syncedAt) {
+      const next = CachedCatalog.seriesNextUp(items, seriesId);
+      if (next) { return next; }
+    }
+    return firstEpisode(offlineEpisodes(items, AppService.downloads), seriesId, seasonId);
+  }
+
   static async detailPlayback(item: MediaItem, sourceId: string = '', offline: boolean = false, restart: boolean = false, downloadPath: string = ''): Promise<PlaybackRoute> {
     const client = AppService.client;
     if (item.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
@@ -424,15 +447,35 @@ export class AppService {
     if (item.Type === 'Series' || item.Type === 'Season') {
       const seriesId = item.Type === 'Series' ? item.Id : item.SeriesId ?? '';
       if (!seriesId) { throw new Error('episode_order_unknown'); }
-      const next = !offline && item.Type === 'Series' ? await AppService.requireClient().nextUp(seriesId, NextUpRequests.limit(seriesId)) : [];
-      if (client !== AppService.client) { throw new Error('login_required'); }
-      if (next.length && (next[0].Type !== 'Episode' || next[0].SeriesId !== seriesId)) { throw new Error('episode_queue_failed'); }
-      target = next[0] ?? firstEpisode(offline ? offlineEpisodes(AppService.snapshot.items, AppService.downloads) : await AppService.seriesEpisodes(seriesId), seriesId, item.Type === 'Season' ? item.Id : '')!;
-      if (!target) { throw new Error('no_playable_episode'); }
+      offline = offline || (AppService.experience?.snapshot().offline ?? false) || NetworkPolicy.cacheRequired();
+      let episode: MediaItem | undefined = undefined;
+      if (item.Type === 'Series' && !offline) {
+        try {
+          const next = await AppService.requireClient().nextUp(seriesId, NextUpRequests.limit(seriesId));
+          if (client !== AppService.client) { throw new Error('login_required'); }
+          if (next.some((value: MediaItem) => value.Type !== 'Episode' || !MediaIdentity.same(value.SeriesId, seriesId))) {
+            throw new Error('episode_queue_failed');
+          }
+          episode = next[0];
+        } catch (e) {
+          if (client !== AppService.client) { throw new Error('login_required'); }
+          const error = e as Error;
+          if (!AppService.canUseCachedNextUp(error)) { throw error; }
+          offline = true;
+        }
+      }
+      const seasonId = item.Type === 'Season' ? item.Id : '';
+      if (offline) {
+        episode = AppService.offlineStart(item, seriesId, seasonId);
+      } else if (!episode) {
+        episode = firstEpisode(await AppService.seriesEpisodes(seriesId), seriesId, seasonId);
+      }
+      if (!episode) { throw new Error('no_playable_episode'); }
+      target = episode;
     }
     if (client !== AppService.client) { throw new Error('login_required'); }
     if (target.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
-    const chosen = downloadPath ? AppService.downloads.find((record: DownloadRecord) => record.path === downloadPath && record.id === target.Id) : undefined;
+    const chosen = downloadPath ? AppService.downloads.find((record: DownloadRecord) => record.path === downloadPath && MediaIdentity.same(record.id, target.Id)) : undefined;
     if (downloadPath && !chosen) { throw new Error('next_not_downloaded'); }
     const result = chosen ? AppService.downloadPlayback(chosen) : await AppService.playback(target, sourceId, offline);
     if (chosen) { result.item = target; }

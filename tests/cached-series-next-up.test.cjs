@@ -1,0 +1,218 @@
+// Exercise the actual detail, catalog and playback entry points. File contents are fixtures, not decodable media.
+const fs = require('node:fs'), path = require('node:path');
+const f = require('./catalog-contract-fixture.cjs').make('cached-series-next-up');
+const { h, A, assert, response, page, observed } = f;
+const { loadDetail } = h.load('service/DetailData.ets');
+const { cachedHome } = h.load('service/HomeFeed.ets');
+const { NetworkPolicy, NetworkOptions } = h.load('utils/NetworkOptions.ts');
+const { AppFailure } = h.load('utils/Failures.ts');
+const tests = [], test = (name, run) => tests.push({ name, action: async check => {
+  NetworkPolicy.publish(new NetworkOptions()); NetworkPolicy.networkAvailable = undefined;
+  try { await run(check); } finally { NetworkPolicy.networkAvailable = undefined; NetworkPolicy.publish(new NetworkOptions()); }
+}});
+const show = { Id: 'show', Name: 'Series', Type: 'Series' };
+const season = { Id: 'one', Name: 'Season one', Type: 'Season', SeriesId: show.Id, IndexNumber: 1 };
+const date = time => new Date(Date.UTC(2025, 0, 1, 0, 0, time)).toISOString();
+const ep = (n, extra = {}) => ({ Id: 'e' + n, Name: 'Episode ' + n, Type: 'Episode', SeriesId: show.Id,
+  SeasonId: season.Id, ParentIndexNumber: 1, IndexNumber: n, DateCreated: date(n),
+  UserData: { Played: false, PlaybackPositionTicks: 0 }, ...extra });
+const watched = () => ep(1, { UserData: { Played: true } });
+const started = () => ep(2, { UserData: { Played: false, PlaybackPositionTicks: 39 } });
+const initial = () => [watched(), started(), ep(3), ep(4)];
+function catalog(episodes = initial(), offline = true, version = '10.10.0', parent = show) {
+  const c = f.client(version);
+  A.snapshot = h.snapshot([parent, season, ...episodes]);
+  if (offline) A.experience.update(s => { s.offline = true; });
+  return c;
+}
+function local(item, source = 'main', state = 'complete') {
+  const file = path.join(A.local.directory, item.Id + '-' + source + '.mp4');
+  fs.writeFileSync(file, item.Id);
+  const record = { id: item.Id, path: file, mediaSourceId: source, item, state, progress: 1 };
+  A.downloads.push(record); return record;
+}
+function online(next) {
+  f.provider(url => {
+    if (url.pathname.endsWith('/Items/show')) return response({ ...show, Name: 'Live' });
+    if (url.pathname.endsWith('/Seasons')) return response(page([season]));
+    if (url.pathname.endsWith('/NextUp')) return next(url);
+    if (url.pathname.endsWith('/PlaybackInfo')) return response({ MediaSources: [{ Id: 'live' }] });
+    assert.fail('unexpected HTTP path ' + url.pathname);
+  });
+}
+const nextId = async c => (await loadDetail(c, show.Id)).nextUp?.Id;
+const requests = () => f.requests().map(r => r.url.pathname.split('/').pop());
+for (const size of [199, 200, 201]) test('scope series before limiting ' + size + ' episodes', async check => {
+  const episodes = Array.from({ length: size }, (_, i) => ep(size - i, { DateCreated: date(500 - i) }));
+  const other = Array.from({ length: 220 }, (_, i) => ep(i + 900, { SeriesId: 'other', SeasonId: 'other-season' }));
+  const c = catalog([...other, ...episodes]);
+  const home = cachedHome(A.snapshot).find(r => r.id === 'nextup').items;
+  const id = await nextId(c);
+  check(() => { assert.deepEqual(home.map(i => i.SeriesId), ['other']); assert.equal(id, size === 201 ? 'e2' : 'e1');
+    assert.deepEqual(requests(), []); });
+});
+test('played episodes are filtered before the window, in-progress and unmappable episodes still occupy slots', async check => {
+  const eps = Array.from({ length: 199 }, (_, i) => ep(i + 10, { UserData: { PlaybackPositionTicks: 1 } }));
+  const broken = ep(9, { SeasonId: undefined });
+  const c = catalog([...eps, broken, ep(1)]);
+  const before = await nextId(c); broken.UserData.Played = true; const after = await nextId(c);
+  check(() => { assert.equal(before, undefined); assert.equal(after, 'e1'); });
+});
+test('stable date and canonical ID order break ties after season and episode numbers', async check => {
+  const tie = n => ep(n, { IndexNumber: 5, DateCreated: date(5) });
+  const c = catalog([tie(3), tie(2), ep(1, { ParentIndexNumber: 2 }), ep(4, { IndexNumber: 5, DateCreated: date(4) })]);
+  const id = await nextId(c); check(() => assert.equal(id, 'e2'));
+});
+test('a removed fingerprint cannot supply a candidate, including through the play button', async check => {
+  const c = catalog();
+  A.snapshot.personCache = { version: 1, catalogComplete: true, people: [], credits: [],
+    fingerprints: [show.Id, 'one', 'e1', 'e2', 'e4'].map(itemId => ({ itemId, signature: 'a'.repeat(64) })) };
+  local(ep(3)); local(ep(4));
+  const id = await nextId(c), route = await A.detailPlayback(show, '', true);
+  check(() => { assert.equal(id, 'e4'); assert.equal(route.item.Id, id); assert.deepEqual(requests(), []); });
+});
+test('watched and pending positions are applied before selection, a later click rereads current edits', async check => {
+  const c = catalog(); local(ep(3)); local(ep(4));
+  const before = JSON.stringify(A.snapshot), first = await nextId(c);
+  A.experience.update(s => { s.positions.push({ id: 'e3', item: ep(3), revision: 2, ticks: 300 }); });
+  const route = await A.detailPlayback(show, '', true), later = await nextId(c);
+  A.experience.update(s => {
+    s.pending.push({ id: 'e4', item: ep(4), field: 'played', value: true, revision: 3 });
+    s.positions.push({ id: 'e2', item: started(), revision: 4, ticks: 0 });
+  });
+  const changed = await nextId(c);
+  check(() => { assert.equal(first, 'e3'); assert.equal(route.item.Id, 'e4'); assert.equal(later, 'e4');
+    assert.equal(changed, 'e2'); assert.equal(JSON.stringify(A.snapshot), before); assert.deepEqual(requests(), []); });
+});
+test('alias spellings select the same series and owned local file, retaining catalog metadata', async check => {
+  const parent = { ...show, Id: '00000000-0000-0000-0000-0000000000AB' };
+  const item = ep(3, { Id: '00000000-0000-0000-0000-0000000000CD', SeriesId: '000000000000000000000000000000ab' });
+  const c = catalog([item], true, '10.10.0', parent);
+  const file = local({ ...item, Id: '000000000000000000000000000000cd', Name: 'Old' });
+  const detail = await loadDetail(c, item.SeriesId), route = await A.detailPlayback(parent, '', true);
+  check(() => { assert.equal(detail.nextUp.Id, item.Id); assert.equal(route.item.Name, item.Name);
+    assert.equal(route.filePath, file.path); assert.equal(route.offline, true); assert.deepEqual(requests(), []); });
+});
+test('no untouched episode leaves no card and retains the existing first-episode action', async check => {
+  const c = catalog([started(), watched()]); local(started()); local(watched());
+  const id = await nextId(c), route = await A.detailPlayback(show, '', true);
+  check(() => { assert.equal(id, undefined); assert.equal(route.item.Id, 'e1'); assert.deepEqual(requests(), []); });
+});
+test('season playback remains scoped to the season and starts with its first episode', async check => {
+  const c = catalog(); local(watched()); local(ep(3));
+  const detail = await loadDetail(c, season.Id), route = await A.detailPlayback(season, '', true);
+  check(() => { assert.equal(detail.nextUp, undefined); assert.equal(route.item.Id, 'e1'); assert.deepEqual(requests(), []); });
+});
+test('download metadata without a synchronized catalog supplies no next-up card', async check => {
+  const c = f.client(); A.experience.update(s => { s.offline = true; });
+  const record = local(ep(4)); record.parents = { series: show, season };
+  const detail = await loadDetail(c, show.Id), route = await A.detailPlayback(show, '', true);
+  check(() => { assert.equal(detail.nextUp, undefined); assert.equal(route.item.Id, 'e4');
+    assert.equal(A.snapshot.syncedAt, 0); assert.deepEqual(requests(), []); });
+});
+for (const cause of ['absent', 'queued', 'removed file', 'catalog denies', 'download denies']) {
+  test('do not substitute a different episode when ' + cause, async check => {
+    const items = initial();
+    if (cause === 'catalog denies') items[2].PlayAccess = 'None';
+    const c = catalog(items); local(watched()); local(ep(4));
+    if (cause !== 'absent') {
+      const r = local(cause === 'download denies' ? ep(3, { PlayAccess: 'None' }) : ep(3),
+        'main', cause === 'queued' ? 'queued' : 'complete');
+      if (cause === 'removed file') fs.unlinkSync(r.path);
+    }
+    const id = await nextId(c), route = await observed(A.detailPlayback(show, '', true));
+    check(() => { assert.equal(id, 'e3'); assert.equal(route.error?.message,
+      cause.endsWith('denies') ? 'play_not_allowed' : 'next_not_downloaded'); assert.deepEqual(requests(), []); });
+  });
+}
+test('a requested version and restart apply to the selected episode only', async check => {
+  catalog(); local(ep(3), 'a'); const chosen = local(ep(3), 'b'); local(watched(), 'b');
+  const route = await A.detailPlayback(show, 'b', true, true);
+  const wrong = await observed(A.detailPlayback(show, '', true, false, A.downloads.at(-1).path));
+  check(() => { assert.equal(route.filePath, chosen.path); assert.equal(route.mediaSourceId, 'b');
+    assert.equal(wrong.error?.message, 'next_not_downloaded'); assert.deepEqual(requests(), []); });
+});
+for (const version of ['10.8.13', '10.10.0']) {
+  test(version + ' live NextUp outranks cached rows and retains the scoped request limit', async check => {
+    const c = catalog(initial(), false, version); local(ep(3)); online(() => response(page([ep(7)])));
+    const detail = await loadDetail(c, 'show'), route = await A.detailPlayback(detail.item);
+    const calls = f.requests().filter(r => r.url.pathname.endsWith('/NextUp'));
+    check(() => { assert.equal(detail.nextUp.Id, 'e7'); assert.equal(detail.offline, false); assert.equal(route.item.Id, 'e7');
+      assert.equal(route.mediaSourceId, 'live'); assert.equal(calls.length, 2);
+      for (const { url } of calls) { assert.equal(url.searchParams.get('seriesId'), 'show'); assert.equal(url.searchParams.get('limit'), '1'); }
+    });
+  });
+  test(version + ' offline detail on 503 exposes the cached target and the warning', async check => {
+    const c = catalog(initial(), false, version); local(ep(3)); f.provider(() => response({}, 503));
+    const detail = await loadDetail(c, 'show'), route = await A.detailPlayback(detail.item, '', detail.offline);
+    check(() => { assert.equal(detail.offline, true); assert.ok(detail.warning); assert.equal(detail.nextUp.Id, 'e3');
+      assert.equal(route.item.Id, 'e3'); assert.equal(route.offline, true); assert.deepEqual(requests(), ['show']); });
+  });
+  test(version + ' failing NextUp only preserves live metadata and plays locally', async check => {
+    const c = catalog(initial(), false, version); local(ep(3)); online(() => response({}, 503));
+    const detail = await loadDetail(c, 'show'), route = await A.detailPlayback(detail.item);
+    check(() => { assert.equal(detail.offline, false); assert.equal(detail.item.Name, 'Live'); assert.ok(detail.warning);
+      assert.equal(detail.children[0].Id, season.Id); assert.equal(detail.nextUp.Id, 'e3'); assert.equal(route.item.Id, 'e3');
+      assert.equal(route.offline, true); assert.deepEqual(requests(), ['show', 'Seasons', 'NextUp', 'NextUp']); });
+  });
+}
+for (const status of [401, 403, 404, 429]) test('no cached NextUp or playback after HTTP ' + status, async check => {
+  const c = catalog(initial(), false); local(ep(3)); online(() => response({}, status));
+  const detail = await observed(loadDetail(c, 'show')), route = await observed(A.detailPlayback(show));
+  check(() => {
+    if (status === 401 || status === 403) assert.equal(detail.error?.message, status === 401 ? 'login_expired' : 'permission_denied');
+    else { assert.ok(detail.value.warning); assert.equal(detail.value.nextUp, undefined); }
+    assert.ok(route.error); assert.deepEqual(requests(), ['show', 'Seasons', 'NextUp', 'NextUp']);
+  });
+});
+test('a successful empty NextUp does not bring back old episodes', async check => {
+  const c = catalog(initial(), false); online(() => response(page([])));
+  const detail = await loadDetail(c, 'show');
+  check(() => { assert.equal(detail.nextUp, undefined); assert.equal(detail.warning, ''); });
+});
+for (const code of ['storage', 'response']) test('typed ' + code + ' errors mentioning network never load cached NextUp', async check => {
+  const c = catalog(initial(), false); local(ep(3)); online(() => response(page([])));
+  c.nextUp = async () => { throw new AppFailure('invalid', code, 'network error'); };
+  const detail = await loadDetail(c, 'show'), route = await observed(A.detailPlayback(show));
+  check(() => { assert.equal(detail.nextUp, undefined); assert.ok(detail.warning); assert.equal(route.error.category, code); });
+});
+test('auto-cache preference gates fallback but never stops manual offline selection', async check => {
+  const c = catalog(initial(), false); local(ep(3)); const options = new NetworkOptions(); options.autoCache = false;
+  NetworkPolicy.publish(options); online(() => response({}, 503));
+  const detail = await loadDetail(c, 'show'), route = await observed(A.detailPlayback(show));
+  A.experience.update(s => { s.offline = true; });
+  const cached = await loadDetail(c, 'show'), play = await A.detailPlayback(show);
+  check(() => { assert.equal(detail.nextUp, undefined); assert.ok(route.error); assert.equal(cached.nextUp.Id, 'e3');
+    assert.equal(play.item.Id, 'e3'); assert.deepEqual(requests(), ['show', 'Seasons', 'NextUp', 'NextUp']); });
+});
+test('confirmed network loss makes no HTTP request', async check => {
+  const c = catalog(initial(), false); local(ep(3)); NetworkPolicy.networkAvailable = () => false;
+  const detail = await loadDetail(c, 'show'), route = await A.detailPlayback(show);
+  check(() => { assert.equal(detail.nextUp.Id, 'e3'); assert.equal(route.item.Id, 'e3'); assert.deepEqual(requests(), []); });
+});
+for (const action of ['detail', 'play']) for (const late of ['success', 'failure']) {
+  test(action + ' rejects late NextUp ' + late + ' after switching account', async check => {
+    const c = catalog(initial(), false), gate = h.deferred(); online(() => gate.promise);
+    const task = observed(action === 'detail' ? loadDetail(c, 'show') : A.detailPlayback(show)); await f.settle();
+    assert.equal(requests().at(-1), 'NextUp');
+    h.activate('other'); A.snapshot = h.snapshot([show, ep(9)]); local(ep(9));
+    gate.resolve(late === 'success' ? response(page([ep(3)])) : response({}, 503));
+    const result = await task;
+    check(() => { assert.equal(result.error?.message, 'login_required'); assert.equal(A.snapshot.items[1].Id, 'e9');
+      assert.equal(requests().filter(name => name === 'NextUp').length, 1); });
+  });
+}
+test('a concrete 408 response is not a connection timeout for scoped NextUp', async check => {
+  const c = catalog(initial(), false); local(ep(3)); online(() => response({}, 408));
+  const detail = await loadDetail(c, 'show'), route = await observed(A.detailPlayback(show));
+  check(() => { assert.ok(detail.warning); assert.equal(detail.nextUp, undefined); assert.equal(route.error?.status, 408); });
+});
+test('transport timeout without an HTTP response can recover the scoped candidate', async check => {
+  const c = catalog(initial(), false); local(ep(3)); online(() => response(page([])));
+  c.nextUp = async () => { throw new AppFailure('network_failed', 'network'); };
+  const detail = await loadDetail(c, 'show'), route = await A.detailPlayback(show);
+  check(() => { assert.ok(detail.warning); assert.equal(detail.nextUp.Id, 'e3'); assert.equal(route.item.Id, 'e3');
+    assert.equal(route.offline, true); assert.deepEqual(requests(), ['show', 'Seasons']); });
+});
+if (require.main === module) f.run(tests).catch(error => { console.error(error); process.exitCode = 1; });
+module.exports = tests;
