@@ -1,4 +1,4 @@
-import { AppFailure } from '../utils/Failures';
+import { detailConnectionFailure } from '../utils/Failures';
 import { CachedCatalog } from '../utils/CachedCatalog';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { CatalogPeople } from '../utils/CatalogPeople';
@@ -56,7 +56,7 @@ import { CatalogWork } from './CatalogWork';
 import { CatalogRunner } from './CatalogRunner';
 import { CatalogSyncStore } from './CatalogSyncStore';
 import { CatalogSyncState, CatalogSyncPhase, activeCatalogSync } from '../utils/CatalogSync';
-import { ExperienceState, PendingEdit, PendingPosition, applyPending, authorizationFailure, connectionFailure, uniqueWorks } from '../utils/Experience';
+import { ExperienceState, PendingEdit, PendingPosition, applyPending, connectionFailure, uniqueWorks } from '../utils/Experience';
 
 interface PreparedAccount { local: LocalStore; snapshot: LibrarySnapshot; records: DownloadRecord[]; experience: ExperienceStore }
 export interface DownloadOutcome { preferenceSaved: boolean }
@@ -425,12 +425,7 @@ export class AppService {
   }
 
   static canUseCachedNextUp(error: Error): boolean {
-    // Android's scoped read rejects all HTTP 4xx, including a server's 408 response.
-    // A transport timeout without a response is still a connection failure.
-    const status = error instanceof AppFailure ? error.status : undefined;
-    if (status !== undefined && status >= 400 && status < 500) { return false; }
-    return !!AppService.snapshot.syncedAt && NetworkPolicy.cacheAllowed() &&
-      !authorizationFailure(error) && connectionFailure(error);
+    return !!AppService.snapshot.syncedAt && NetworkPolicy.cacheAllowed() && detailConnectionFailure(error);
   }
 
   private static offlineStart(item: MediaItem, seriesId: string, seasonId: string): MediaItem | undefined {

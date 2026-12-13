@@ -32,6 +32,19 @@ export function authorizationFailure(error: Error): boolean {
   return /\b(401|403)\b|http_(401|403)|login_expired|permission_denied/.test(error.message);
 }
 
+// Detail reads follow the Android repository. An HTTP 408 response is a client
+// error here, while a transport timeout without a response can use the cache.
+export function detailConnectionFailure(error: Error): boolean {
+  if (authorizationFailure(error) || (error instanceof AppFailure && error.category === 'storage')) { return false; }
+  let status = (error as HttpError).status;
+  if (status === undefined && !(error instanceof AppFailure)) {
+    const legacy = /^http[ _](\d{3})$/i.exec(error.message);
+    if (legacy) { status = Number(legacy[1]); }
+  }
+  if (status !== undefined) { return Number.isInteger(status) && status >= 500 && status <= 599; }
+  return connectionFailure(error);
+}
+
 // Endpoint recovery is deliberately narrower than the sync/offline policy.
 export function endpointRecoveryFailure(error: Error): boolean {
   const code = error instanceof AppFailure ? error.failureCode : error.message;

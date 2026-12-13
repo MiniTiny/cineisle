@@ -207,10 +207,17 @@ test('season details have sorted episodes and do not request series next-up', as
   const { p, client } = await detail(season(1)); client.children = async () => [episode(3), episode(1)]; client.nextUp = async () => { throw new Error('unexpected_next_up'); };
   await p.refresh(); assert.deepEqual(ids(p.children), ['episode-1-1', 'episode-1-3']); assert.equal(p.nextUp, undefined); assert.equal(p.message, '');
 });
-test('auxiliary request failure retains fresh metadata with a warning and cached children', async () => {
+test('connection failure retains fresh metadata, both warnings and cached children', async () => {
+  const { p, client } = await detail(show({ Overview: 'Fresh overview' })); AppService.snapshot = snapshot([season(1)]);
+  client.children = async () => { throw new Error('network_failed'); }; client.nextUp = async () => { throw new Error('next_failed'); };
+  await p.refresh();
+  assert.equal(p.item.Overview, 'Fresh overview'); assert.deepEqual(ids(p.children), ['season-1']);
+  assert.equal(p.usingCache, false); assert.equal(p.message, labels.get('network_failed') + ' · next_failed');
+});
+test('unclassified auxiliary failures keep fresh metadata and warnings without cached children', async () => {
   const { p, client } = await detail(show({ Overview: 'Fresh overview' })); AppService.snapshot = snapshot([season(1)]);
   client.children = async () => { throw new Error('children_failed'); }; client.nextUp = async () => { throw new Error('next_failed'); };
-  await p.refresh(); assert.equal(p.item.Overview, 'Fresh overview'); assert.deepEqual(ids(p.children), ['season-1']); assert.equal(p.usingCache, false); assert.match(p.message, /children_failed.*next_failed/);
+  await p.refresh(); assert.equal(p.item.Overview, 'Fresh overview'); assert.deepEqual(ids(p.children), []); assert.equal(p.usingCache, false); assert.match(p.message, /children_failed.*next_failed/);
 });
 test('offline fallback includes only seasons belonging to the cached series', async () => {
   const { p, client } = await detail(show()); AppService.snapshot = snapshot([show(), season(2), season(1), season(0, { SeriesId: 'other' }), episode(1)]);

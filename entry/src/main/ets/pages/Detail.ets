@@ -138,6 +138,10 @@ struct Detail {
         if (!this.current(token, client)) { return; }
       }
       this.item = result.item; this.childrenRevision++; this.children = result.children; this.nextUp = result.nextUp;
+      if (this.children.length === 0) {
+        this.selectedEpisodes = [];
+        this.selectingEpisodes = false;
+      }
       this.downloadSources = sources;
       this.usingCache = result.offline; this.loaded = true; this.message = result.warning;
       this.authorizationFailed = false;
