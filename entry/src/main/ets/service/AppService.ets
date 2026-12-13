@@ -174,6 +174,13 @@ export class AppService {
     await CatalogWork.repair(client.session, token, (): boolean => allowed() && client === AppService.client);
   }
 
+  private static restoreIntents(snapshot: LibrarySnapshot, state: ExperienceState): void {
+    const seeds = [...state.pending.map((p: PendingEdit) => p.item), ...state.positions.map((p: PendingPosition) => p.item)]
+      .filter((item: MediaItem | undefined) => !!item && validMediaItem(item)) as MediaItem[];
+    // Catalog IDs take precedence over intent seeds. Use the same revision selection as publication.
+    snapshot.items = applyPending(uniqueWorks([...snapshot.items, ...seeds]), state.pending, state.positions);
+  }
+
   private static prepareClient(client: JellyfinClient): PreparedAccount {
     const local = new LocalStore(AppService.context, client.session);
     const experience = new ExperienceStore(local); experience.settleLocalEdits();
@@ -186,10 +193,7 @@ export class AppService {
     });
     local.saveDownloads(records);
     const state = experience.snapshot();
-    const seeds = [...state.pending.map((p: PendingEdit) => p.item), ...state.positions.map((p: PendingPosition) => p.item)]
-      .filter((item: MediaItem | undefined) => !!item && validMediaItem(item)) as MediaItem[];
-    // Catalog IDs take precedence over intent seeds. Use the same revision selection as publication.
-    snapshot.items = applyPending(uniqueWorks([...snapshot.items, ...seeds]), state.pending, state.positions);
+    AppService.restoreIntents(snapshot, state);
     return { local: local, snapshot: snapshot, records: records, experience: experience };
   }
 
@@ -801,7 +805,31 @@ export class AppService {
     } finally { AppService.pumping = false; }
   }
 
+  static async refreshFavorites(current: () => boolean, preview: (items: MediaItem[]) => void): Promise<MediaItem[]> {
+    const client = AppService.requireClient();
+    const local = AppService.local;
+    if (!local) { throw new Error('login_required'); }
+    const active = (): boolean => client === AppService.client && local === AppService.local && current();
+    const online = await AppService.allItems([
+      { key: 'IncludeItemTypes', value: 'Movie,Series,Episode' }, { key: 'Filters', value: 'IsFavorite' },
+      { key: 'SortBy', value: 'SortName' }, { key: 'SortOrder', value: 'Ascending' }
+    ], (items: MediaItem[]) => {
+      if (!active()) { return; }
+      const state = AppService.experience?.snapshot();
+      preview(applyPending(items, state?.pending ?? [], state?.positions ?? [])
+        .filter((item: MediaItem) => item.UserData?.IsFavorite === true));
+    });
+    if (!active()) { throw new Error('login_required'); }
+    const result = local.saveFavorites(online, active);
+    if (!active()) { throw new Error('login_required'); }
+    // Preserve the same unacknowledged progress and item seeds that a cold start sees.
+    AppService.restoreIntents(result.snapshot, result.state);
+    AppService.snapshot = result.snapshot;
+    return result.favorites;
+  }
+
   static async allItems(params: QueryParam[], onPage?: (items: MediaItem[]) => void): Promise<MediaItem[]> {
+    const favorites = params.some((param: QueryParam) => param.key === 'Filters' && param.value === 'IsFavorite');
     const client = AppService.requireClient(); const items: MediaItem[] = []; const seen = new Set<string>(); let total = -1;
     while (true) {
       const page = await client.items([...params, { key: 'StartIndex', value: String(items.length) }, { key: 'Limit', value: String(BrowseRequestLimits.allItemsPageItems) }]);
@@ -809,7 +837,14 @@ export class AppService {
       if (!page || !Array.isArray(page.Items) || !Number.isSafeInteger(page.TotalRecordCount) || page.TotalRecordCount < 0) { throw new Error('sync_incomplete'); }
       if (total >= 0 && page.TotalRecordCount !== total) { throw new Error('sync_incomplete'); } total = page.TotalRecordCount;
       if (!page.Items.length && items.length < total || items.length + page.Items.length > total) { throw new Error('sync_incomplete'); }
-      for (const item of page.Items) { if (!validMediaItem(item) || seen.has(item.Id)) { throw new Error('sync_incomplete'); } seen.add(item.Id); items.push(item); }
+      if (favorites && page.Items.length > BrowseRequestLimits.allItemsPageItems) { throw new Error('sync_incomplete'); }
+      for (const item of page.Items) {
+        if (!validMediaItem(item)) { throw new Error('sync_incomplete'); }
+        const key = favorites ? MediaIdentity.key(item.Id) : item.Id;
+        if (seen.has(key)) { throw new Error('sync_incomplete'); }
+        seen.add(key);
+        items.push(item);
+      }
       onPage?.([...items]); if (items.length === total) { return items; }
     }
   }

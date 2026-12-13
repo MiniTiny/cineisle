@@ -1,3 +1,4 @@
+import { FavoriteRefresh, reconcileFavorites } from '../utils/FavoriteRefresh';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { CatalogPeople } from '../utils/CatalogPeople';
 import { IntroEntry, validIntroEntries } from '../utils/Intro';
@@ -79,6 +80,27 @@ export class LocalStore {
       if (current.personCache !== undefined) { snapshot.personCache = current.personCache; }
       return snapshot;
     });
+  }
+  saveFavorites(online: MediaItem[], current: () => boolean): FavoriteRefresh {
+    let result: FavoriteRefresh | undefined = undefined;
+    // Match catalog publication's lock order. Pending edits and the latest disk snapshot
+    // can both have changed while the server was paging.
+    try {
+      this.lockExperience((state: ExperienceState) => {
+        let favorites: MediaItem[] = [];
+        const snapshot = this.updateSnapshot((catalog: LibrarySnapshot): LibrarySnapshot => {
+          if (!current()) { throw new Error('login_required'); }
+          favorites = reconcileFavorites(catalog, online, state);
+          return catalog;
+        });
+        result = { snapshot: snapshot, favorites: favorites, state: state };
+      }, false);
+    } catch (e) {
+      if (!current()) { throw new Error('login_required'); }
+      throw new AppFailure('sync_cache_write_failed', 'storage');
+    }
+    if (!result) { throw new AppFailure('sync_cache_write_failed', 'storage'); }
+    return result;
   }
   saveCatalogSnapshot(snapshot: LibrarySnapshot): void { this.updateSnapshot(() => snapshot); }
   removeSnapshotItem(id: string, legacySnapshot?: LibrarySnapshot): LibrarySnapshot {

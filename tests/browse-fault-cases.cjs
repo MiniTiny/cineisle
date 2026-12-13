@@ -10,8 +10,8 @@ for(const [id,old,replacement,name]of [
  ['total-drift',"if (total >= 0 && page.TotalRecordCount !== total) { throw new Error('sync_incomplete'); } total = page.TotalRecordCount;","total = page.TotalRecordCount;",'changing-total'],
  ['missing-gap',"if (!page.Items.length && items.length < total || items.length + page.Items.length > total)","if (items.length + page.Items.length > total)",'gap'],
  ['overflow',"if (!page.Items.length && items.length < total || items.length + page.Items.length > total)","if (!page.Items.length && items.length < total)",'overflow'],
- ['duplicate',"!validMediaItem(item) || seen.has(item.Id)","!validMediaItem(item)",'duplicate-in-page'],
- ['bad-item',"!validMediaItem(item) || seen.has(item.Id)","seen.has(item.Id)",'invalid-item']
+ ['duplicate',"if (seen.has(key)) { throw new Error('sync_incomplete'); }","",'duplicate-in-page'],
+ ['bad-item',"if (!validMediaItem(item)) { throw new Error('sync_incomplete'); }","",'invalid-item']
 ])add(id,service,old,replacement,'browse allItems independent '+name);
 const controls=[
  {name:'browse allItems actual 201',phase:'request',requiredCalls:{'http-create':1}},
