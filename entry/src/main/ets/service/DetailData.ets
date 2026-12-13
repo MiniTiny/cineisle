@@ -5,7 +5,8 @@ import { DownloadRecord, MediaItem, MediaSource } from '../model/Models';
 import { AppService } from './AppService';
 import { JellyfinClient } from './JellyfinClient';
 import { errorText } from '../utils/Strings';
-import { applyPending, connectionFailure, authorizationFailure } from '../utils/Experience';
+import { applyPending } from '../utils/Experience';
+import { authorizationFailure, detailConnectionFailure } from '../utils/Failures';
 import { orderedChildren } from '../utils/DetailPresentation';
 import { NetworkPolicy } from '../utils/NetworkOptions';
 import { NextUpRequests } from '../utils/FeedRequests';
@@ -41,11 +42,18 @@ export function localDetailRoute(item: MediaItem): DetailRoute {
   }
   return { item: JSON.parse(JSON.stringify(current)) as MediaItem };
 }
+function belongsToParent(parent: MediaItem, child: MediaItem): boolean {
+  if (parent.Type === 'Series') {
+    return child.Type === 'Season' && MediaIdentity.same(child.SeriesId, parent.Id);
+  }
+  return parent.Type === 'Season' && child.Type === 'Episode' &&
+    MediaIdentity.same(child.SeasonId, parent.Id) && MediaIdentity.same(child.SeriesId, parent.SeriesId);
+}
+
 function cachedChildren(item: MediaItem): MediaItem[] {
   const state = AppService.experience?.snapshot();
   const items = applyPending(offlineDetailItems(AppService.snapshot.items, AppService.downloads), state?.pending ?? [], state?.positions ?? []);
-  return orderedChildren(items.filter((value: MediaItem) => item.Type === 'Series' ?
-    value.Type === 'Season' && MediaIdentity.same(value.SeriesId, item.Id) : item.Type === 'Season' ? value.Type === 'Episode' && MediaIdentity.same(value.SeasonId, item.Id) : false));
+  return orderedChildren(items.filter((value: MediaItem) => belongsToParent(item, value)));
 }
 function cachedDetail(id: string, warning: string, downloadPath: string): DetailContent | undefined {
   const people = AppService.snapshot.personCache === undefined ? undefined : new CatalogPeople(AppService.snapshot.personCache);
@@ -74,7 +82,7 @@ export async function loadDetail(client: JellyfinClient, id: string, downloadPat
     if (!MediaIdentity.same(item.Id, id)) { throw new Error('api_response_invalid'); }
   } catch (e) {
     if (client !== AppService.client) { throw new Error('login_required'); }
-    if (!NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false) || !connectionFailure(e as Error)) { throw e as Error; }
+    if (!NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false) || !detailConnectionFailure(e as Error)) { throw e as Error; }
     const cached = cachedDetail(id, errorText(e as Error), downloadPath);
     if (!cached) { throw e as Error; }
     return cached;
@@ -85,12 +93,21 @@ export async function loadDetail(client: JellyfinClient, id: string, downloadPat
   if (item.Type === 'Series' || item.Type === 'Season') {
     try {
       const children = await client.children(item);
-      if (new Set(children.map((value: MediaItem) => value.Id)).size !== children.length) { throw new Error('episode_queue_failed'); }
-      if (children.some((value: MediaItem) => item.Type === 'Series' ? value.Type !== 'Season' || !MediaIdentity.same(value.SeriesId, item.Id) :
-        value.Type !== 'Episode' || !MediaIdentity.same(value.SeasonId, item.Id) || !MediaIdentity.same(value.SeriesId, item.SeriesId))) { throw new Error('episode_queue_failed'); }
+      if (client !== AppService.client) { throw new Error('login_required'); }
+      const ids = new Set(children.map((value: MediaItem) => MediaIdentity.key(value.Id)));
+      if (ids.size !== children.length || children.some((value: MediaItem) => !belongsToParent(item, value))) {
+        throw new Error('episode_queue_failed');
+      }
       result.children = orderedChildren(children);
+    } catch (e) {
+      if (client !== AppService.client) { throw new Error('login_required'); }
+      const error = e as Error;
+      if (authorizationFailure(error)) { throw error; }
+      result.warning = errorText(error);
+      if (NetworkPolicy.cacheAllowed() && detailConnectionFailure(error)) {
+        result.children = cachedChildren(item);
+      }
     }
-    catch (e) { if (authorizationFailure(e as Error)) { throw e as Error; } result.warning = errorText(e as Error); if (client === AppService.client && NetworkPolicy.cacheAllowed()) { result.children = cachedChildren(item); } }
   }
   if (client !== AppService.client) { throw new Error('login_required'); }
   if (item.Type === 'Series') {

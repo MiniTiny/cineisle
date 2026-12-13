@@ -384,6 +384,12 @@ node tests/poster-cache-ui.test.cjs
 
 运行`node tests/detail-regression.test.cjs`，验证电影/剧/季在关闭自动缓存时仍能手动读取本账户资料且无错误提示、子项范围与排序、缓存缺失的中文提示及禁止播放、旧客户端拒绝、新账户隔离、自动网络失败警告和401/403拒绝回退。原生页面需分别验证缓存成功和缓存缺失，核对缓存提示与红色错误不混用；合成账户/资料准备不作为真实同步或服务验收。
 
+## 详情和子项的缓存回退
+
+运行 `node tests/detail-cache-fallback.test.cjs` 和 `node tests/detail-regression.test.cjs`，同时复跑详情授权、下载父级、下一集、网络偏好与错误分类专项。核对收到 HTTP 408 和未收到响应的超时、其他 4xx、5xx、权限拒绝、无效父级、重复 UUID、有效空结果、手动离线、账户切换与重叠刷新。验证请求数量、原始警告、子项清空后的旧卡片和批量勾选。
+
+设备上打开已同步的剧集及季，先断网再恢复，分别开关自动缓存。核对下载补充的单集与排序，手动离线时不发起请求。使用受控服务端响应区分 HTTP 错误与连接中断，另行核对真实 Jellyfin 的账户切换及授权恢复。
+
 ## 剧集详情的离线下一集
 
 运行 `node tests/cached-series-next-up.test.cjs` 和 `node tests/cached-series-page.test.cjs`，同时复跑 detail-regression、cached-home、cached-home-page、home-contract、episode-contract、download-parent-details、offline-download-queue 和 multi-version。
