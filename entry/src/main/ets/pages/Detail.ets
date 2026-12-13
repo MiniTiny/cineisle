@@ -1,3 +1,4 @@
+import { MediaIdentity } from '../utils/MediaIdentity';
 import { PosterImagePolicy } from '../utils/PosterOptions';
 import { AppRoutes } from '../utils/Navigation';
 import { UiPalette } from '../utils/UiPalette';
@@ -86,7 +87,7 @@ struct Detail {
     this.downloadPath = params.downloadPath ?? '';
     if (this.downloadPath) {
       this.offlinePath = this.downloadPath;
-      this.sourceId = AppService.downloads.find((record: DownloadRecord) => record.id === this.item.Id && record.path === this.downloadPath)?.mediaSourceId ?? '';
+      this.sourceId = AppService.downloads.find((record: DownloadRecord) => MediaIdentity.same(record.id, this.item.Id) && record.path === this.downloadPath)?.mediaSourceId ?? '';
     }
     await this.refresh();
   }
@@ -165,10 +166,10 @@ struct Detail {
     }
     finally { if (this.visible && token === this.generation) { this.busy = false; } }
   }
-  private localRecords(): DownloadRecord[] { return AppService.downloads.filter((record: DownloadRecord) => record.id === this.item.Id && record.state === 'complete'); }
+  private localRecords(): DownloadRecord[] { return AppService.downloads.filter((record: DownloadRecord) => MediaIdentity.same(record.id, this.item.Id) && record.state === 'complete'); }
   private selectOfflineVersion(record: DownloadRecord): void {
     if (this.busy || this.deleted || !this.usingCache || !this.visible || this.locked || !AppLock.permit() || this.pageClient !== AppService.client ||
-      !AppService.downloads.includes(record) || record.id !== this.item.Id || record.state !== 'complete') { return; }
+      !AppService.downloads.includes(record) || !MediaIdentity.same(record.id, this.item.Id) || record.state !== 'complete') { return; }
     this.offlinePath = record.path;
     if (this.downloadPath) { this.downloadPath = record.path; }
     this.updateDownload();
@@ -180,7 +181,8 @@ struct Detail {
     const item = JSON.parse(JSON.stringify(this.item)) as MediaItem; item.MediaSources = record.item.MediaSources; return item;
   }
   private record(): DownloadRecord | undefined {
-    const records = AppService.downloads.filter((record: DownloadRecord) => record.id === this.item.Id);
+    const records = AppService.downloads.filter((record: DownloadRecord) =>
+      this.usingCache ? MediaIdentity.same(record.id, this.item.Id) : record.id === this.item.Id);
     if (this.usingCache) {
       if (this.offlinePath) { return records.find((record: DownloadRecord) => record.path === this.offlinePath); }
       return records.find((record: DownloadRecord) => record.state === 'complete') ?? records[0];
@@ -546,7 +548,9 @@ struct Detail {
           if (this.nextUp) {
             Column({ space: 12 }) {
               BrandHeading({ label: $r('app.string.next_up'), icon: $r('app.media.player_next') })
-              MediaCard({ item: this.nextUp, wide: true, onSelect: (item: MediaItem) => this.openChild(item) }).width('100%')
+              ForEach([this.nextUp], (episode: MediaItem) => {
+                MediaCard({ item: episode, wide: true, onSelect: this.childNavigation(episode) }).width('100%')
+              }, (episode: MediaItem) => `${episode.Id}:${this.childrenRevision}`)
             }.width('100%').padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).alignItems(HorizontalAlign.Start)
           }
           this.childrenPanel()

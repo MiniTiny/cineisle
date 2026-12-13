@@ -215,7 +215,7 @@ test('auxiliary request failure retains fresh metadata with a warning and cached
 test('offline fallback includes only seasons belonging to the cached series', async () => {
   const { p, client } = await detail(show()); AppService.snapshot = snapshot([show(), season(2), season(1), season(0, { SeriesId: 'other' }), episode(1)]);
   client.detail = async () => { throw new Error('offline'); }; await p.refresh();
-  assert.equal(p.usingCache, true); assert.deepEqual(ids(p.children), ['season-1', 'season-2']); assert.equal(p.nextUp, undefined);
+  assert.equal(p.usingCache, true); assert.deepEqual(ids(p.children), ['season-1', 'season-2']); assert.equal(p.nextUp.Id, 'episode-1-1');
 });
 for (const item of [movie(), show(), season(1)]) test('manual offline is successful cached detail without an error: ' + item.Type, async () => {
   const { p, client } = await detail(item); const { NetworkPolicy, NetworkOptions } = load('utils/NetworkOptions.ts');
@@ -227,7 +227,8 @@ for (const item of [movie(), show(), season(1)]) test('manual offline is success
     await p.refresh();
     assert.equal(p.loaded, true); assert.equal(p.usingCache, true); assert.equal(p.message, ''); assert.equal(p.busy, false);
     assert.deepEqual(ids(p.children), item.Type === 'Series' ? ['season-1', 'season-2'] : item.Type === 'Season' ? ['episode-1-1', 'episode-1-2'] : []);
-    assert.equal(p.nextUp, undefined);
+    if (item.Type === 'Series') { assert.equal(p.nextUp.Id, 'episode-1-1'); }
+    else { assert.equal(p.nextUp, undefined); }
   } finally { NetworkPolicy.publish(new NetworkOptions()); }
 });
 test('missing manual offline detail fails with a localized message and stays unplayable', async () => {

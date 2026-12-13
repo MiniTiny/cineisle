@@ -1,3 +1,4 @@
+import { CachedCatalog } from '../utils/CachedCatalog';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { CatalogPeople } from '../utils/CatalogPeople';
 import { DownloadRecord, MediaItem, MediaSource } from '../model/Models';
@@ -48,12 +49,17 @@ function cachedChildren(item: MediaItem): MediaItem[] {
 }
 function cachedDetail(id: string, warning: string, downloadPath: string): DetailContent | undefined {
   const people = AppService.snapshot.personCache === undefined ? undefined : new CatalogPeople(AppService.snapshot.personCache);
-  const cached = applyPending(people ? people.visibleItems(AppService.snapshot.items) : AppService.snapshot.items, AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []).find((value: MediaItem) => MediaIdentity.same(value.Id, id));
+  const state = AppService.experience?.snapshot();
+  const items = CachedCatalog.items(AppService.snapshot, state, people);
+  const cached = items.find((value: MediaItem) => MediaIdentity.same(value.Id, id));
   const parent = !cached ? offlineDetailItems([], AppService.downloads).find((value: MediaItem) => MediaIdentity.same(value.Id, id) && (value.Type === 'Series' || value.Type === 'Season')) : undefined;
   const download = !cached && !parent ? detailDownload(id, downloadPath) : undefined;
   const stored = parent ?? download?.item;
-  const item = cached ?? (stored ? applyPending([JSON.parse(JSON.stringify(stored)) as MediaItem], AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? [])[0] : undefined);
-  return item ? { item: cached && people ? people.cachedView(item) : item, children: cachedChildren(item), offline: true, warning: warning } : undefined;
+  const item = cached ?? (stored ? applyPending([JSON.parse(JSON.stringify(stored)) as MediaItem], state?.pending ?? [], state?.positions ?? [])[0] : undefined);
+  if (!item) { return undefined; }
+  const next = item.Type === 'Series' && AppService.snapshot.syncedAt ? CachedCatalog.seriesNextUp(items, item.Id) : undefined;
+  return { item: cached && people ? people.cachedView(item) : item, children: cachedChildren(item), nextUp: next,
+    offline: true, warning: warning };
 }
 export async function loadDetail(client: JellyfinClient, id: string, downloadPath: string = ''): Promise<DetailContent> {
   if (client !== AppService.client) { throw new Error('login_required'); }
@@ -92,7 +98,16 @@ export async function loadDetail(client: JellyfinClient, id: string, downloadPat
       const next = await client.nextUp(item.Id, NextUpRequests.limit(item.Id));
       if (next.some((value: MediaItem) => value.Type !== 'Episode' || !MediaIdentity.same(value.SeriesId, item.Id))) { throw new Error('episode_queue_failed'); }
       result.nextUp = next[0];
-    } catch (e) { if (authorizationFailure(e as Error)) { throw e as Error; } result.warning = [result.warning, errorText(e as Error)].filter((value: string) => !!value).join(' · '); }
+    } catch (e) {
+      if (client !== AppService.client) { throw new Error('login_required'); }
+      const error = e as Error;
+      if (authorizationFailure(error)) { throw error; }
+      result.warning = [result.warning, errorText(error)].filter((value: string) => !!value).join(' · ');
+      if (AppService.canUseCachedNextUp(error)) {
+        const items = CachedCatalog.items(AppService.snapshot, AppService.experience?.snapshot());
+        result.nextUp = CachedCatalog.seriesNextUp(items, item.Id);
+      }
+    }
   }
   if (client !== AppService.client) { throw new Error('login_required'); }
   return result;
