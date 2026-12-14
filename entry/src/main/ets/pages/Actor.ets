@@ -17,6 +17,7 @@ import { AppService } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
 import { JellyfinClient } from '../service/JellyfinClient';
 import { errorText, text } from '../utils/Strings';
+import { mediaReadConnectionFailure } from '../utils/Failures';
 import { NetworkPolicy } from '../utils/NetworkOptions';
 import { MediaCard } from '../components/MediaCard';
 
@@ -41,6 +42,7 @@ struct Actor {
   @State busy: boolean = false;
   @State biographyLoading: boolean = false;
   @State authorizationFailed: boolean = false;
+  @State readFailed: boolean = false;
   @State message: string = '';
   @State acknowledgementMessage: string = '';
   // Callback ownership must refresh even when returning with unchanged works and follow state.
@@ -60,7 +62,7 @@ struct Actor {
   onPageShow(): void {
     this.visible = true;
     if (this.client && this.client !== AppService.client) { this.clear(); router.back(); return; }
-    if (!this.busy) {
+    if (!this.busy && !this.unavailable()) {
       this.works = applyPending(this.works.map((item: MediaItem): MediaItem => {
         const cached = NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false) ? AppService.snapshot.items.find((value: MediaItem) => MediaIdentity.same(value.Id, item.Id)) : undefined;
         if (!cached) { return item; }
@@ -71,21 +73,31 @@ struct Actor {
     }
   }
   onPageHide(): void { this.visible = false; ++this.tagEvidenceRevision; ++this.revision; this.busy = false; this.biographyLoading = false; }
-  private clear(): void { ++this.revision; this.authorizationFailed = false; this.worksReady = false; this.usingCachedWorks = false; this.peopleSource = undefined; this.peopleIndex = undefined; this.works = []; this.profile = undefined; this.overview = ''; this.acknowledgementMessage = ''; this.biographyLoading = false; this.busy = false; }
+  private clearContent(): void {
+    ++this.actionRevision; ++this.tagEvidenceRevision;
+    this.worksReady = false; this.usingCachedWorks = false;
+    this.peopleSource = undefined; this.peopleIndex = undefined;
+    this.works = []; this.profile = undefined; this.overview = ''; this.acknowledgementMessage = '';
+  }
+  private clear(): void {
+    ++this.revision; this.clearContent(); this.authorizationFailed = false; this.readFailed = false;
+    this.biographyLoading = false; this.busy = false;
+  }
+  private unavailable(): boolean { return this.authorizationFailed || this.readFailed; }
   private current(revision: number): boolean { return revision === this.revision && this.client === AppService.client; }
-  private canAct(): boolean { return this.visible && !this.authorizationFailed && !this.locked && this.client !== undefined && AppLock.permit() && this.client === AppService.client; }
+  private canAct(): boolean { return this.visible && !this.unavailable() && !this.locked && this.client !== undefined && AppLock.permit() && this.client === AppService.client; }
   private canRecover(revision: number, client: JellyfinClient): boolean {
     return this.visible && !this.locked && AppLock.permit() && this.current(revision) && this.client === client;
   }
-  private authorizationRetry(): () => void {
+  private retryAction(): () => void {
     const revision = this.revision; const client = this.client; const id = this.person.Id;
     return () => {
-      if (client && this.canRecover(revision, client) && this.person.Id === id && this.authorizationFailed && !this.busy && !this.biographyLoading) { this.retry(); }
+      if (client && this.canRecover(revision, client) && this.person.Id === id) { this.retry(); }
     };
   }
   private authorizationError(error: Error): void {
-    this.clear();
-    this.authorizationFailed = true;
+    this.clearContent();
+    this.authorizationFailed = true; this.readFailed = false;
     this.message = errorText(error);
     const client = this.client; const revision = this.revision;
     if (error.message !== 'login_expired' || !client || !this.canRecover(revision, client)) { return; }
@@ -143,37 +155,61 @@ struct Actor {
       .find((value: ActorProfile) => MediaIdentity.same(value.person.Id, this.person.Id));
   }
   private async refresh(): Promise<void> {
-    const revision = ++this.revision; const client = AppService.requireClient();
+    const client = this.client;
+    if (!client || client !== AppService.client) { return; }
+    const revision = ++this.revision;
     this.busy = true; this.biographyLoading = true; this.acknowledgementMessage = ''; this.worksReady = false;
-    const recovering = this.authorizationFailed; let failed = false;
+    const recovering = this.unavailable();
     if (!recovering) { this.message = ''; }
     this.usingCachedWorks = NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false);
     this.works = this.usingCachedWorks ? this.cachedWorks() : []; this.describe();
-    if (AppService.experience?.snapshot().offline) { this.authorizationFailed = false; this.message = ''; this.worksReady = true; this.busy = false; this.biographyLoading = false; this.acknowledgeWorks(); return; }
+    if (AppService.experience?.snapshot().offline) {
+      this.authorizationFailed = false; this.readFailed = false; this.message = ''; this.worksReady = true;
+      this.busy = false; this.biographyLoading = false; this.acknowledgeWorks(); return;
+    }
+    // Keep both loaders alive for completion and a possible authorization error.
+    // Once rejected, the sibling can no longer publish or acknowledge credits.
+    let failure: Error | undefined = undefined;
+    const rejected = (): boolean => failure !== undefined && !mediaReadConnectionFailure(failure);
+    const fail = (error: Error): void => {
+      if (!this.current(revision) || (failure && authorizationFailure(failure))) { return; }
+      if (authorizationFailure(error)) { failure = error; this.authorizationError(error); return; }
+      if (rejected()) { return; }
+      failure = error;
+      if (rejected()) { this.clearContent(); this.readFailed = true; }
+      this.message = errorText(error);
+    };
     const biography = async (): Promise<void> => {
-      try { const item = await client.detail(this.person.Id); if (this.current(revision)) { this.person = { Id: item.Id, Name: item.Name }; this.overview = item.Overview ?? ''; } }
-      catch (e) { if (this.current(revision)) { failed = true; if (authorizationFailure(e as Error)) { this.authorizationError(e as Error); } else { this.message = errorText(e as Error); } } }
+      try {
+        const item = await client.detail(this.person.Id);
+        if (this.current(revision) && !rejected()) {
+          this.person = { Id: item.Id, Name: item.Name }; this.overview = item.Overview ?? '';
+        }
+      } catch (e) { fail(e as Error); }
       finally { if (this.current(revision)) { this.biographyLoading = false; } }
     };
     const credits = async (): Promise<void> => {
       try {
         if (!this.works.length) {
           const works = await AppService.allItems([{ key: 'PersonIds', value: this.person.Id }, { key: 'IncludeItemTypes', value: 'Movie,Series' }]);
-          if (!this.current(revision)) { return; }
+          if (!this.current(revision) || rejected()) { return; }
           this.usingCachedWorks = false;
           this.works = applyPending(works, AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []); this.describe();
         }
-        if (this.current(revision)) {
+        if (this.current(revision) && !rejected()) {
           this.worksReady = true; this.acknowledgeWorks();
         }
-      } catch (e) { if (this.current(revision)) { failed = true; if (authorizationFailure(e as Error)) { this.authorizationError(e as Error); } else { this.message = errorText(e as Error); } } }
+      } catch (e) { fail(e as Error); }
       finally { if (this.current(revision)) { this.busy = false; } }
     };
     await Promise.all([biography(), credits()]);
-    if (this.current(revision) && !failed) {
-      this.authorizationFailed = false; this.message = '';
-      if (recovering) { this.acknowledgeWorks(); }
+    if (!this.current(revision)) { return; }
+    if (failure) {
+      if (recovering && !rejected()) { this.clearContent(); }
+      return;
     }
+    this.authorizationFailed = false; this.readFailed = false; this.message = '';
+    if (recovering) { this.acknowledgeWorks(); }
   }
   private follow(): void {
     if (!this.canAct()) { return; }
@@ -204,13 +240,13 @@ struct Actor {
   private currentTagLabel(): string { const tag = this.profile?.tags.find((t: ActorTag) => t.key === this.tag); return tag ? this.tagName(tag) : text('all_tags'); }
   private tagName(tag: ActorTag): string { return actorTagTitle(tag); }
   private clearTag(): void {
-    if (!this.visible || this.authorizationFailed || this.locked || !this.client || !this.current(this.revision)) { return; }
+    if (!this.visible || this.unavailable() || this.locked || !this.client || !this.current(this.revision)) { return; }
     ++this.tagEvidenceRevision; this.tag = '';
   }
   private explainTag(selected: ActorTag): void {
     const profile = this.profile;
     const tag = profile?.tags.find((t: ActorTag) => t.key === selected.key);
-    if (!profile || !tag || !this.visible || this.authorizationFailed || this.locked || !this.client || !this.current(this.revision)) { return; }
+    if (!profile || !tag || !this.visible || this.unavailable() || this.locked || !this.client || !this.current(this.revision)) { return; }
     const revision = this.revision; const evidenceRevision = ++this.tagEvidenceRevision;
     const works = this.works;
     showBrandDialog(() => this.getUIContext(), {
@@ -262,18 +298,18 @@ struct Actor {
       if (this.message || this.acknowledgementMessage) {
         Text(this.feedback()).fontColor(this.palette.danger).fontSize(12)
         BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'),
-          available: !this.busy && !this.biographyLoading, onSelect: () => this.retry() }).id('actorRetry')
+          available: !this.busy && !this.biographyLoading, onSelect: this.retryAction() }).id('actorRetry')
       }
       if (this.busy && !this.biographyLoading) { BrandState({ label: $r('app.string.loading'), loading: true }) }
       }.width('100%').alignItems(HorizontalAlign.Start).padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
   }
   @Builder
-  private authorizationPanel() {
+  private failurePanel() {
     Scroll() {
       Column({ space: 16 }) {
         if (this.busy || this.biographyLoading) { BrandState({ label: $r('app.string.loading'), loading: true }) }
         Text(this.message).fontColor(this.palette.danger).fontSize(14).width('100%')
-        BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), available: !this.busy && !this.biographyLoading, onSelect: this.authorizationRetry() })
+        BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), available: !this.busy && !this.biographyLoading, onSelect: this.retryAction() }).id('actorFailureRetry')
       }.width('100%').padding(20)
     }.width('100%').layoutWeight(1)
   }
@@ -296,10 +332,10 @@ struct Actor {
   build() {
     Column() {
       if (this.locked) { PinGate() }
-      else if (this.authorizationFailed) {
+      else if (this.unavailable()) {
         Column({ space: 10 }) {
           BrandHeader({ label: this.person.Name, onBack: () => router.back() })
-          this.authorizationPanel()
+          this.failurePanel()
         }.padding(16).width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
       }
       else {
