@@ -125,7 +125,7 @@ test('actor works render before biography and scoped online fallback excludes ep
   bio.resolve({ Id: 'person', Name: 'Actor', Overview: 'Biography', Type: 'Person' }); await op; assert.equal(p.overview, 'Biography');
 });
 test('actor cached works avoid catalog request; opening acknowledges followed new works', async () => {
-  const client = h.activate(); AppService.snapshot.items = [film('a'), film('b')]; configure(s => s.follows = [{ id: 'person', acknowledged: ['a'] }]); client.detail = async () => film('person'); client.items = async () => { throw Error('must use scoped cache'); };
+  const client = h.activate(); AppService.snapshot.items = [film('a'), film('b')]; configure(s => s.follows = [{ id: 'person', acknowledged: ['a'] }]); client.detail = async () => ({ Id: 'person', Name: 'Actor', Type: 'Person' }); client.items = async () => { throw Error('must use scoped cache'); };
   const p = new Actor(); p.person = actor; p.client = client; p.locked = false; const loading = p.refresh(); p.onPageShow(); await loading; assert.equal(p.works.length, 2); assert.deepEqual(state().follows[0].acknowledged, ['a', 'b']);
 });
 test('actor permission rejection clears cached works and late biography', async () => {

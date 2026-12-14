@@ -1,6 +1,19 @@
 import { BaseItemDto, BaseItemDtoQueryResult, BaseItemPerson, MediaSourceInfo, MediaStream as StreamDto, MediaUrl, PlaybackInfoResponse } from './generated/Models';
-import { ItemsResult, MediaLink, MediaItem, MediaSource, MediaStream, Person, PlaybackInfo } from '../model/Models';
+import { ImageTags, ItemsResult, MediaLink, MediaItem, MediaSource, MediaStream, Person, PlaybackInfo } from '../model/Models';
 import { validMediaItem, validMediaSource, validStream } from '../utils/Cache';
+
+function imageTags(dto: BaseItemDto): ImageTags | undefined {
+  const tags = dto.ImageTags;
+  if (dto.Type === 'Person' && tags != undefined) {
+    if (typeof tags !== 'object' || Array.isArray(tags) ||
+      Object.values(tags).some((value: string) => typeof value !== 'string')) {
+      throw new Error('api_response_invalid');
+    }
+    // Only an absent or empty map permits the cast portrait fallback.
+    if (Object.keys(tags).length === 0) { return undefined; }
+  }
+  return tags ? { Primary: tags['Primary'] ?? undefined } : undefined;
+}
 
 // Cache/UI domain models require identities. Wire DTOs retain OpenAPI optional/nullable fields.
 export function mediaItem(dto: BaseItemDto): MediaItem {
@@ -19,7 +32,7 @@ export function mediaItem(dto: BaseItemDto): MediaItem {
     SeriesId: dto.SeriesId ?? undefined, SeriesName: dto.SeriesName ?? undefined, SeasonId: dto.SeasonId ?? undefined,
     IndexNumber: dto.IndexNumber ?? undefined, IndexNumberEnd: dto.IndexNumberEnd ?? undefined,
     ParentIndexNumber: dto.ParentIndexNumber ?? undefined,
-    ImageTags: dto.ImageTags ? { Primary: dto.ImageTags['Primary'] ?? undefined } : undefined,
+    ImageTags: imageTags(dto),
     BackdropImageTags: dto.BackdropImageTags ?? undefined,
     UserData: dto.UserData ? {
       IsFavorite: dto.UserData.IsFavorite ?? undefined, Played: dto.UserData.Played ?? undefined,

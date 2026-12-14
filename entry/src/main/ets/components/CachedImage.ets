@@ -14,6 +14,7 @@ export struct CachedImage {
   @Prop @Watch('reload') tag: string = '';
   @Prop @Watch('reload') backdrop: boolean = false;
   @Prop @Watch('reload') pixelWidth: number = PosterImagePolicy.mediumWidthPx;
+  @Prop reuseOfflineThumbnail: boolean = false;
   @Prop placeholder: Resource = $r('app.media.poster_placeholder');
   @Prop radius: number = 8;
   @Prop label: string = '';
@@ -38,19 +39,26 @@ export struct CachedImage {
   private lockChanged(): void { if (this.locked) { this.reset(); } else { this.reload(); } }
   private visibleArea(visible: boolean): void { if (this.visible === visible) { return; } this.visible = visible; if (visible) { this.reload(); } else { this.reset(); this.releaseRetired(); } }
   private reload(): void { this.reset(); const revision = this.revision; if (this.allowed(revision)) { this.load(revision); } }
-  private async load(revision: number): Promise<void> {
+  private async load(revision: number, thumbnail: boolean = false): Promise<void> {
     const client = this.owner; const cache = AppService.posters;
     if (!client || !cache || !this.imageId || !this.allowed(revision)) { return; }
-    const target: PosterTarget = { id: this.imageId, tag: this.tag, backdrop: this.backdrop, width: this.pixelWidth };
+    const target: PosterTarget = { id: this.imageId, tag: this.tag, backdrop: this.backdrop,
+      width: thumbnail ? PosterImagePolicy.smallWidthPx : this.pixelWidth };
     let data: PosterData | undefined;
     try {
       const ticket = cache.request(client.session.serverId + '\u0000' + client.session.userId, target,
-        (allowed: () => boolean) => client.poster(target, allowed), () => !(AppService.experience?.snapshot().offline ?? false), () => this.allowed(revision));
+        (allowed: () => boolean) => client.poster(target, allowed), () => !thumbnail && !(AppService.experience?.snapshot().offline ?? false), () => this.allowed(revision));
       this.ticket = ticket; data = await ticket.result;
       const bitmap = await decodePoster(data.bytes, this.pixelWidth, () => this.allowed(revision));
       if (!this.allowed(revision)) { await bitmap.release(); return; }
       this.bitmap = bitmap; this.source = bitmap;
     } catch (e) {
+      // A missing offline portrait can reuse the list thumbnail. Never fetch it over the network.
+      if (!thumbnail && this.reuseOfflineThumbnail && this.pixelWidth > PosterImagePolicy.smallWidthPx &&
+        !data && (e as Error).message === 'poster_missing' && this.allowed(revision) && AppService.experience?.snapshot().offline) {
+        await this.load(revision, true);
+        return;
+      }
       if (data && (e as Error).message !== 'poster_cancelled') { cache.forget(data.key); }
       if (this.allowed(revision)) { this.source = this.placeholder; }
     }
