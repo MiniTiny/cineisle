@@ -13,6 +13,26 @@
       "value": "Temat na podstawie słów kluczowych w opisach %d z %d dzieł w tej bibliotece. Bez wnioskowania o roli lub osobowości aktora."
     },
     {
+      "name": "actor_roles",
+      "value": "Role w tej bibliotece"
+    },
+    {
+      "name": "actor_roles_source",
+      "value": "Role według informacji o obsadzie z serwera"
+    },
+    {
+      "name": "actor_roles_empty",
+      "value": "Brak wiarygodnych informacji o rolach"
+    },
+    {
+      "name": "actor_overview_expand",
+      "value": "Pokaż pełną biografię"
+    },
+    {
+      "name": "actor_overview_collapse",
+      "value": "Zwiń biografię"
+    },
+    {
       "name": "actor_clear_cache",
       "value": "Wyczyść lokalny indeks aktorów"
     },

@@ -13,6 +13,26 @@
       "value": "Kulcsszavakon alapuló téma a könyvtár %d alkotásának leírásában, összesen %d alkotásból. Nem következtet a színész szerepére vagy személyiségére."
     },
     {
+      "name": "actor_roles",
+      "value": "Szerepek ebben a médiatárban"
+    },
+    {
+      "name": "actor_roles_source",
+      "value": "Szerepek a kiszolgáló által megadott szereposztás alapján"
+    },
+    {
+      "name": "actor_roles_empty",
+      "value": "Nincs megbízható adat a szerepekről"
+    },
+    {
+      "name": "actor_overview_expand",
+      "value": "Teljes életrajz megjelenítése"
+    },
+    {
+      "name": "actor_overview_collapse",
+      "value": "Életrajz összecsukása"
+    },
+    {
       "name": "actor_clear_cache",
       "value": "Helyi színészindex törlése"
     },

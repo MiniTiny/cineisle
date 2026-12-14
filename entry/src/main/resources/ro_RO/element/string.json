@@ -13,6 +13,26 @@
       "value": "Temă bazată pe cuvinte-cheie din descrierile a %d din %d opere din această bibliotecă. Fără deducții despre rolul sau personalitatea actorului."
     },
     {
+      "name": "actor_roles",
+      "value": "Roluri în această bibliotecă"
+    },
+    {
+      "name": "actor_roles_source",
+      "value": "Roluri conform distribuției furnizate de server"
+    },
+    {
+      "name": "actor_roles_empty",
+      "value": "Nu există informații de încredere despre roluri"
+    },
+    {
+      "name": "actor_overview_expand",
+      "value": "Arată biografia completă"
+    },
+    {
+      "name": "actor_overview_collapse",
+      "value": "Restrânge biografia"
+    },
+    {
       "name": "actor_clear_cache",
       "value": "Golește indexul local al actorilor"
     },

@@ -13,6 +13,26 @@
       "value": "来自本媒体库 %d/%d 部作品简介的题材关键词，不推断演员的角色或性格。"
     },
     {
+      "name": "actor_roles",
+      "value": "本媒体库中的角色"
+    },
+    {
+      "name": "actor_roles_source",
+      "value": "以下角色来自服务器提供的演职员信息"
+    },
+    {
+      "name": "actor_roles_empty",
+      "value": "暂无可靠的角色信息"
+    },
+    {
+      "name": "actor_overview_expand",
+      "value": "展开简介"
+    },
+    {
+      "name": "actor_overview_collapse",
+      "value": "收起简介"
+    },
+    {
       "name": "actor_clear_cache",
       "value": "清空本机演员索引"
     },

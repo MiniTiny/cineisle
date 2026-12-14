@@ -13,6 +13,26 @@
       "value": "Téma podľa kľúčových slov v opisoch %d z %d diel v tejto knižnici. Bez vyvodzovania roly alebo osobnosti herca."
     },
     {
+      "name": "actor_roles",
+      "value": "Roly v tejto knižnici"
+    },
+    {
+      "name": "actor_roles_source",
+      "value": "Roly podľa obsadenia zo servera"
+    },
+    {
+      "name": "actor_roles_empty",
+      "value": "Nie sú k dispozícii spoľahlivé údaje o rolách"
+    },
+    {
+      "name": "actor_overview_expand",
+      "value": "Zobraziť celý životopis"
+    },
+    {
+      "name": "actor_overview_collapse",
+      "value": "Zbaliť životopis"
+    },
+    {
       "name": "actor_clear_cache",
       "value": "Vymazať miestny register hercov"
     },

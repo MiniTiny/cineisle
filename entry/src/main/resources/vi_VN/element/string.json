@@ -13,6 +13,26 @@
       "value": "Chủ đề dựa trên từ khóa trong phần giới thiệu của %d trong số %d tác phẩm trong thư viện này. Không suy luận về vai diễn hay tính cách của diễn viên."
     },
     {
+      "name": "actor_roles",
+      "value": "Vai diễn trong thư viện này"
+    },
+    {
+      "name": "actor_roles_source",
+      "value": "Vai diễn theo danh sách diễn viên do máy chủ cung cấp"
+    },
+    {
+      "name": "actor_roles_empty",
+      "value": "Chưa có thông tin đáng tin cậy về vai diễn"
+    },
+    {
+      "name": "actor_overview_expand",
+      "value": "Xem toàn bộ tiểu sử"
+    },
+    {
+      "name": "actor_overview_collapse",
+      "value": "Thu gọn tiểu sử"
+    },
+    {
       "name": "actor_clear_cache",
       "value": "Xóa chỉ mục diễn viên cục bộ"
     },

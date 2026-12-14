@@ -13,6 +13,26 @@
       "value": "Thème fondé sur les mots-clés des résumés de %d œuvres sur %d dans cette médiathèque. Aucune déduction sur le rôle ou la personnalité de l’acteur."
     },
     {
+      "name": "actor_roles",
+      "value": "Rôles dans cette médiathèque"
+    },
+    {
+      "name": "actor_roles_source",
+      "value": "Rôles issus des informations de distribution fournies par le serveur"
+    },
+    {
+      "name": "actor_roles_empty",
+      "value": "Aucune information fiable sur les rôles"
+    },
+    {
+      "name": "actor_overview_expand",
+      "value": "Afficher la biographie complète"
+    },
+    {
+      "name": "actor_overview_collapse",
+      "value": "Réduire la biographie"
+    },
+    {
       "name": "actor_clear_cache",
       "value": "Vider l’index local des acteurs"
     },

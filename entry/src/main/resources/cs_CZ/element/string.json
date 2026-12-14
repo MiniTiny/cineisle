@@ -13,6 +13,26 @@
       "value": "Téma podle klíčových slov v popisech %d z %d děl v této knihovně. Bez vyvozování role nebo osobnosti herce."
     },
     {
+      "name": "actor_roles",
+      "value": "Role v této knihovně"
+    },
+    {
+      "name": "actor_roles_source",
+      "value": "Role podle obsazení uvedeného na serveru"
+    },
+    {
+      "name": "actor_roles_empty",
+      "value": "Nejsou k dispozici spolehlivé údaje o rolích"
+    },
+    {
+      "name": "actor_overview_expand",
+      "value": "Zobrazit celý životopis"
+    },
+    {
+      "name": "actor_overview_collapse",
+      "value": "Sbalit životopis"
+    },
+    {
       "name": "actor_clear_cache",
       "value": "Vymazat místní rejstřík herců"
     },

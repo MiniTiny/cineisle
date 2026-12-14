@@ -13,6 +13,26 @@
       "value": "Tema na podlagi ključnih besed v opisih %d od %d del v tej knjižnici. Brez sklepanja o igralčevi vlogi ali osebnosti."
     },
     {
+      "name": "actor_roles",
+      "value": "Vloge v tej knjižnici"
+    },
+    {
+      "name": "actor_roles_source",
+      "value": "Vloge glede na igralsko zasedbo s strežnika"
+    },
+    {
+      "name": "actor_roles_empty",
+      "value": "Ni zanesljivih podatkov o vlogah"
+    },
+    {
+      "name": "actor_overview_expand",
+      "value": "Prikaži celoten življenjepis"
+    },
+    {
+      "name": "actor_overview_collapse",
+      "value": "Strni življenjepis"
+    },
+    {
       "name": "actor_clear_cache",
       "value": "Počisti lokalni indeks igralcev"
     },

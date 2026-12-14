@@ -13,6 +13,26 @@
       "value": "Tema baserat på nyckelord i beskrivningarna för %d av %d verk i det här biblioteket. Inga slutsatser om skådespelarens roll eller personlighet."
     },
     {
+      "name": "actor_roles",
+      "value": "Roller i det här biblioteket"
+    },
+    {
+      "name": "actor_roles_source",
+      "value": "Roller enligt rollistorna från servern"
+    },
+    {
+      "name": "actor_roles_empty",
+      "value": "Ingen tillförlitlig information om roller finns"
+    },
+    {
+      "name": "actor_overview_expand",
+      "value": "Visa hela biografin"
+    },
+    {
+      "name": "actor_overview_collapse",
+      "value": "Fäll ihop biografin"
+    },
+    {
       "name": "actor_clear_cache",
       "value": "Rensa lokalt skådespelarindex"
     },
