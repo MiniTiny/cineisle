@@ -265,6 +265,14 @@
       "value": "¿Descargar el vídeo original? Puede ocupar mucho espacio. Solo se usarán redes sin límite de datos."
     },
     {
+      "name": "download_mobile_confirm",
+      "value": "¿Descargar el vídeo original? Puede ocupar mucho espacio. Se permiten los datos móviles y las redes de uso medido sin itinerancia."
+    },
+    {
+      "name": "download_roaming_confirm",
+      "value": "¿Descargar el vídeo original? Puede ocupar mucho espacio. Se permiten los datos móviles y las redes de uso medido, incluso en itinerancia."
+    },
+    {
       "name": "download",
       "value": "Descargar"
     },

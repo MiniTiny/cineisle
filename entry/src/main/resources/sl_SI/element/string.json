@@ -265,6 +265,14 @@
       "value": "Prenesem izvirni video? Lahko zasede veliko prostora. Uporabljena bodo le omrežja brez merjenja prenosa podatkov."
     },
     {
+      "name": "download_mobile_confirm",
+      "value": "Prenesem izvirni video? Lahko zasede veliko prostora. Mobilna in plačljiva omrežja so dovoljena brez gostovanja."
+    },
+    {
+      "name": "download_roaming_confirm",
+      "value": "Prenesem izvirni video? Lahko zasede veliko prostora. Mobilna in plačljiva omrežja so dovoljena tudi med gostovanjem."
+    },
+    {
       "name": "download",
       "value": "Prenesi"
     },

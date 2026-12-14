@@ -17,7 +17,27 @@ test('media source switch changes current selection and real displayed metadata'
 test('continue and restart pass selected source and intent to the business entry',async()=>{for(const restart of [false,true]){const f=page({sourceId:'second'});await button(f,restart?'start_over':'continue_play').attrs.onClick[0]();assert.deepEqual(f.events.find(e=>e[0]==='detailPlayback'),['detailPlayback','movie','second',false,restart]);assert.equal(f.events.find(e=>e[0]==='route')[1],'pages/Player')}});
 test('favorite and watched callbacks update distinct flags',async()=>{for(const [key,field,favorite] of [['unfavorite','IsFavorite',true],['mark_unplayed','Played',false]]){const f=page();await button(f,key).attrs.onClick[0]();assert.equal(f.view.item.UserData[field],false);assert.equal(f.events.find(e=>e[0]==='edit')[3],favorite)}});
 test('busy and deleted pages disable actions and duplicate writes',async()=>{for(const props of [{busy:true},{deleted:true}]){const f=page(props);for(const key of ['continue_play','start_over','trailer','unfavorite','mark_unplayed','server_delete'])assert.equal(button(f,key).attrs.enabled[0],false);await f.view.setFlag(true);assert.equal(f.events.length,0)}});
-test('explicit-source download and server delete retain confirmation before business side effects',async()=>{for(const [key,operation]of [['download','download'],['server_delete','deleteMedia']]){const f=page(key==='download'?{sourceId:'first'}:{});button(f,key).attrs.onClick[0]();const d=f.events.at(-1)[1];assert.equal(f.events.at(-1)[0],'dialog');d.primaryButton.action();assert.ok(!f.events.some(e=>e[0]===operation));await d.secondaryButton.action();assert.ok(f.events.some(e=>e[0]===operation))}});
+test('explicit-source download and server delete require a fresh confirmation after cancel',async()=>{
+  for(const [key,operation] of [['download','download'],['server_delete','deleteMedia']]){
+    const f=page(key==='download'?{sourceId:'first'}:{});
+    const open=()=>{
+      button(f,key).attrs.onClick[0]();
+      assert.equal(f.events.at(-1)[0],'dialog');
+      return f.events.at(-1)[1];
+    };
+    const canceled=open();
+    canceled.primaryButton.action();
+    assert.ok(!f.events.some(e=>e[0]===operation));
+    if(key==='download'){
+      await canceled.secondaryButton.action();
+      assert.ok(!f.events.some(e=>e[0]===operation));
+    }
+    const current=open();
+    assert.notEqual(current,canceled);
+    await current.secondaryButton.action();
+    assert.equal(f.events.filter(e=>e[0]===operation).length,1);
+  }
+});
 test('explicit-source download/delete confirmations use brand colors and keep their actions',()=>{for(const [key,color]of [['download','app.color.brand_accent'],['server_delete','app.color.brand_danger']]){const f=page(key==='download'?{sourceId:'first'}:{});button(f,key).attrs.onClick[0]();const dialog=f.events.at(-1)[1];assert.equal(f.normalize(dialog.primaryButton.fontColor),'app.color.brand_accent');assert.equal(f.normalize(dialog.secondaryButton.fontColor),color);assert.equal(typeof dialog.secondaryButton.action,'function')}});
 test('remove-download state is destructive and keeps its existing record identity',async()=>{const record={id:'movie',item:movie,path:'/fixture/first.mp4',state:'complete',mediaSourceId:'first'},f=page({records:[record]});const b=button(f,'remove_download');assert.equal(images(b)[0].args[0],'app.media.detail_remove');assert.equal(flat(b.children).find(n=>n.type==='Text').attrs.fontColor[0],'app.color.brand_danger');b.attrs.onClick[0]();await f.events.at(-1)[1].secondaryButton.action();assert.deepEqual(f.events.find(e=>e[0]==='removeDownload'),['removeDownload','movie'])});
 test('offline cached media hides online source/deletion and preserves local play route',async()=>{const f=page({usingCache:true,sourceId:'second',records:[{id:'movie',item:movie,path:'/fixture/first.mp4',state:'complete',mediaSourceId:'first'}]});assert.equal(button(f,'server_delete'),undefined);assert.ok(!flat(f.roots).some(n=>n.type==='Button'&&n.attrs.accessibilityText?.[0]==='兼容版本'));await button(f,'continue_play').attrs.onClick[0]();assert.deepEqual(f.events.find(e=>e[0]==='detailPlayback'),['detailPlayback','movie','',true,false])});

@@ -265,6 +265,14 @@
       "value": "将下载原始视频文件，可能占用较多存储空间。仅使用非计费网络。"
     },
     {
+      "name": "download_mobile_confirm",
+      "value": "将下载原始视频文件，可能占用较多存储空间。允许蜂窝与计费网络，禁止漫游。"
+    },
+    {
+      "name": "download_roaming_confirm",
+      "value": "将下载原始视频文件，可能占用较多存储空间。允许蜂窝、计费网络和漫游。"
+    },
+    {
       "name": "download",
       "value": "下载"
     },

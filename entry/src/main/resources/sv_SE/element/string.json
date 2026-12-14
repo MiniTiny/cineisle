@@ -265,6 +265,14 @@
       "value": "Hämta originalvideon? Den kan kräva mycket lagringsutrymme. Endast anslutningar utan datagräns används."
     },
     {
+      "name": "download_mobile_confirm",
+      "value": "Hämta originalvideon? Den kan kräva mycket lagringsutrymme. Mobilnät och nätverk med datapriser tillåts utan roaming."
+    },
+    {
+      "name": "download_roaming_confirm",
+      "value": "Hämta originalvideon? Den kan kräva mycket lagringsutrymme. Mobilnät och nätverk med datapriser tillåts även vid roaming."
+    },
+    {
       "name": "download",
       "value": "Hämta"
     },
