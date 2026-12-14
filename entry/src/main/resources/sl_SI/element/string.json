@@ -1069,6 +1069,18 @@
       "value": "Prenesi to sezono"
     },
     {
+      "name": "select_none",
+      "value": "Prekliči izbor"
+    },
+    {
+      "name": "batch_download_mobile_confirm",
+      "value": "Prenesem izbrane epizode (%d)? Mobilna in plačljiva omrežja so dovoljena brez gostovanja. Obstoječa opravila bodo preskočena."
+    },
+    {
+      "name": "batch_download_roaming_confirm",
+      "value": "Prenesem izbrane epizode (%d)? Mobilna in plačljiva omrežja so dovoljena tudi med gostovanjem. Obstoječa opravila bodo preskočena."
+    },
+    {
       "name": "batch_download_confirm",
       "value": "Prenesem izbrane epizode prek Wi-Fi (število: %d)? Obstoječa opravila bodo preskočena."
     },

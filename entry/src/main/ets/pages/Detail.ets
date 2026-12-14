@@ -2,6 +2,7 @@ import { MediaIdentity } from '../utils/MediaIdentity';
 import { PosterImagePolicy } from '../utils/PosterOptions';
 import { AppRoutes } from '../utils/Navigation';
 import { UiPalette } from '../utils/UiPalette';
+import { downloadNetwork, DownloadNetwork } from '../utils/Downloads';
 import { downloadVersion } from '../utils/DownloadIdentity';
 import { downloadFailureText } from '../utils/DownloadFailureText';
 import { downloadActivityText } from '../utils/DownloadActivityText';
@@ -40,7 +41,7 @@ struct Detail {
   @StorageLink('cineIsleFontScale') fontScale: number = 1;
   @State viewportWidth: number = 360;
   @State viewportHeight: number = 800;
-  @StorageLink('cineIsleLocked') locked: boolean = true;
+  @StorageLink('cineIsleLocked') @Watch('batchLockChanged') locked: boolean = true;
   @State item: MediaItem = { Id: '', Name: '', Type: '' };
   @State children: MediaItem[] = [];
   @State childrenRevision: number = 0;
@@ -61,6 +62,7 @@ struct Detail {
   @State downloadChoiceId: string = '';
   @State downloadSources: MediaSource[] | undefined = undefined;
   private downloadPresentation: number = 0;
+  private batchPresentation: number = 0;
   private visible: boolean = true;
   private generation: number = 0;
   private pageClient: JellyfinClient | undefined = undefined;
@@ -93,6 +95,7 @@ struct Detail {
   }
   private clearPage(): void {
     this.downloadRefreshVisible = false; this.stopDownloadRefresh();
+    this.selectingEpisodes = false; this.selectedEpisodes = [];
     this.generation++; this.loaded = false; this.authorizationFailed = false; this.busy = false;
     this.item = { Id: '', Name: '', Type: '' }; this.children = []; this.nextUp = undefined; this.downloadState = ''; this.preferredDownloadName = ''; this.useDownloadDefaults = true; this.downloadChoiceId = ''; this.downloadSources = undefined; this.sourceId = ''; this.offlinePath = ''; this.downloadPath = '';
   }
@@ -138,9 +141,10 @@ struct Detail {
         if (!this.current(token, client)) { return; }
       }
       this.item = result.item; this.childrenRevision++; this.children = result.children; this.nextUp = result.nextUp;
-      if (this.children.length === 0) {
-        this.selectedEpisodes = [];
-        this.selectingEpisodes = false;
+      if (this.selectingEpisodes) {
+        const eligible = result.offline ? [] : this.downloadableEpisodes();
+        this.selectingEpisodes = eligible.length > 0;
+        this.selectedEpisodes = this.chosenEpisodes(eligible).map((episode: MediaItem) => episode.Id);
       }
       this.downloadSources = sources;
       this.usingCache = result.offline; this.loaded = true; this.message = result.warning;
@@ -400,17 +404,98 @@ struct Detail {
     if (this.visible && !this.authorizationFailed && this.pageClient === AppService.client) { router.pushUrl({ url: AppRoutes.actor, params: { personId: person.Id, personName: person.Name } }); }
   }
 
+  private batchLockChanged(): void {
+    if (this.locked) { this.batchPresentation++; }
+  }
+  private canSelectEpisodes(): boolean {
+    return this.loaded && !this.busy && !this.usingCache && !this.deleted && this.item.Type === 'Season' && this.canAct();
+  }
+  private downloadableEpisode(child: MediaItem): boolean {
+    return child.Type === 'Episode' && child.CanDownload === true && !!child.Id &&
+      (!child.SeasonId || MediaIdentity.same(child.SeasonId, this.item.Id));
+  }
+  private downloadableEpisodes(): MediaItem[] {
+    if (this.item.Type !== 'Season') { return []; }
+    const seen = new Set<string>();
+    return this.children.filter((child: MediaItem) => {
+      if (!this.downloadableEpisode(child)) { return false; }
+      const id = MediaIdentity.key(child.Id);
+      if (seen.has(id)) { return false; }
+      seen.add(id);
+      return true;
+    });
+  }
+  private chosenEpisodes(eligible: MediaItem[]): MediaItem[] {
+    const selected = new Set<string>(this.selectedEpisodes);
+    return eligible.filter((child: MediaItem) => selected.has(child.Id));
+  }
+  private toggleEpisodeSelection(): void {
+    if (!this.canSelectEpisodes() || !this.downloadableEpisodes().length) { return; }
+    this.batchPresentation++;
+    this.selectingEpisodes = !this.selectingEpisodes;
+    this.selectedEpisodes = [];
+  }
+  private allEpisodesSelected(eligible: MediaItem[]): boolean {
+    return eligible.length > 0 && eligible.length === this.selectedEpisodes.length &&
+      this.chosenEpisodes(eligible).length === eligible.length;
+  }
+  private selectAllEpisodes(): void {
+    if (!this.selectingEpisodes || !this.canSelectEpisodes()) { return; }
+    const eligible = this.downloadableEpisodes();
+    this.batchPresentation++;
+    this.selectedEpisodes = this.allEpisodesSelected(eligible) ? [] : eligible.map((child: MediaItem) => child.Id);
+  }
+  private episodeSelection(child: MediaItem): (value: boolean) => void {
+    const revision = this.childrenRevision;
+    const id = child.Id;
+    return (value: boolean): void => {
+      if (revision !== this.childrenRevision || !this.selectingEpisodes || !this.canSelectEpisodes() ||
+        this.selectedEpisodes.includes(id) === value ||
+        !this.downloadableEpisodes().some((episode: MediaItem) => episode.Id === id)) { return; }
+      this.batchPresentation++;
+      this.selectedEpisodes = value ? [...this.selectedEpisodes, id] : this.selectedEpisodes.filter((current: string) => current !== id);
+    };
+  }
+  private batchNetwork(): DownloadNetwork {
+    const preference = AppService.experience?.snapshot();
+    return downloadNetwork(preference?.downloadMobile, preference?.downloadRoaming);
+  }
   private batchEpisodes(): void {
-    if (this.authorizationFailed) { return; }
-    const chosen = this.children.filter((item: MediaItem) => this.selectedEpisodes.includes(item.Id));
-    const client = this.pageClient; const token = this.generation;
-    showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: $r('app.string.batch_download'), message: text('batch_download_confirm', chosen.length),
-      buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: text('cancel'), fontColor: this.palette.accent, action: () => {} }, { value: text('download'), fontColor: this.palette.accent, action: async () => {
-        if (!client || !this.current(token, client) || this.busy) { return; }
+    const client = this.pageClient;
+    if (!client || !this.selectingEpisodes || !this.canSelectEpisodes()) { return; }
+    const ids = this.chosenEpisodes(this.downloadableEpisodes()).map((child: MediaItem) => child.Id);
+    if (!ids.length || ids.length !== this.selectedEpisodes.length) { return; }
+    const token = this.generation;
+    const season = this.item.Id;
+    const revision = this.childrenRevision;
+    const owner = AppService.experience;
+    const network = this.batchNetwork();
+    const message = network.roaming ? text('batch_download_roaming_confirm', ids.length) :
+      network.mobile ? text('batch_download_mobile_confirm', ids.length) : text('batch_download_confirm', ids.length);
+    const presentation = ++this.batchPresentation;
+    showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: $r('app.string.batch_download'), message: message,
+      buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: text('cancel'), fontColor: this.palette.accent, action: () => { if (presentation === this.batchPresentation) { this.batchPresentation++; } } }, { value: text('download'), fontColor: this.palette.accent, action: async () => {
+        if (presentation !== this.batchPresentation) { return; }
+        this.batchPresentation++;
+        if (!this.current(token, client) || !this.selectingEpisodes || !this.canSelectEpisodes() ||
+          this.item.Id !== season || this.childrenRevision !== revision || owner !== AppService.experience) { return; }
+        const currentNetwork = this.batchNetwork();
+        if (currentNetwork.mobile !== network.mobile || currentNetwork.roaming !== network.roaming) { return; }
+        const chosen = this.chosenEpisodes(this.downloadableEpisodes());
+        if (this.selectedEpisodes.length !== ids.length || chosen.length !== ids.length ||
+          chosen.some((child: MediaItem, index: number) => child.Id !== ids[index])) { return; }
         this.busy = true;
-        try { const failures = await AppService.batchDownload(chosen); if (this.current(token, client)) { this.message = text('batch_result', chosen.length - failures.length, failures.length); this.selectedEpisodes = failures; } }
-        catch (e) { if (this.current(token, client)) { this.message = errorText(e as Error); } }
-        finally { if (this.current(token, client)) { this.busy = false; } }
+        try {
+          const failures = await AppService.batchDownload(chosen);
+          if (this.canRecover(token, client) && owner === AppService.experience && revision === this.childrenRevision) {
+            this.message = text('batch_result', chosen.length - failures.length, failures.length);
+            this.selectedEpisodes = failures;
+          }
+        } catch (e) {
+          if (this.canRecover(token, client) && owner === AppService.experience && revision === this.childrenRevision) {
+            this.message = errorText(e as Error);
+          }
+        } finally { if (this.current(token, client)) { this.busy = false; } }
       } }] }, this.viewportWidth, this.viewportHeight);
   }
   private actionWidth(): string { return this.viewportWidth < 400 || this.fontScale > 1.2 ? '100%' : '48%'; }
@@ -437,11 +522,11 @@ struct Detail {
             }, (child: MediaItem) => `${child.Id}:${child.Name}:${child.UserData?.Played}:${child.ImageTags?.Primary}:${child.ProductionYear}:${child.CommunityRating}:${child.SeriesName}:${child.ParentIndexNumber}:${child.IndexNumber}:${child.IndexNumberEnd}:${child.UserData?.UnplayedItemCount}:${this.childrenRevision}`)
           }.listDirection(Axis.Horizontal).height(UiLayout.shelfHeight(this.viewportWidth - 32, this.fontScale, false)).width('100%')
         } else {
-          if (!this.usingCache) {
+          if (!this.usingCache && this.downloadableEpisodes().length > 0) {
             Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
-              DetailAction({ label: this.selectingEpisodes ? $r('app.string.cancel') : $r('app.string.batch_download'), icon: this.selectingEpisodes ? $r('app.media.menu_cancel') : $r('app.media.detail_download'), available: !this.busy && !this.deleted, onSelect: () => { this.selectingEpisodes = !this.selectingEpisodes; this.selectedEpisodes = []; } }).width(this.actionWidth()).margin({ bottom: 8 })
+              DetailAction({ label: this.selectingEpisodes ? $r('app.string.cancel') : $r('app.string.batch_download'), icon: this.selectingEpisodes ? $r('app.media.menu_cancel') : $r('app.media.detail_download'), available: !this.busy && !this.deleted, onSelect: () => this.toggleEpisodeSelection() }).width(this.actionWidth()).margin({ bottom: 8 })
               if (this.selectingEpisodes) {
-                DetailAction({ label: $r('app.string.select_all'), icon: $r('app.media.nav_check_active'), available: !this.busy && !this.deleted, onSelect: () => { this.selectedEpisodes = this.children.filter((i: MediaItem) => i.CanDownload === true).map((i: MediaItem) => i.Id); } }).width(this.actionWidth()).margin({ bottom: 8 })
+                DetailAction({ label: this.allEpisodesSelected(this.downloadableEpisodes()) ? $r('app.string.select_none') : $r('app.string.select_all'), icon: $r('app.media.nav_check_active'), available: !this.busy && !this.deleted, onSelect: () => this.selectAllEpisodes() }).width(this.actionWidth()).margin({ bottom: 8 })
                 DetailAction({ label: $r('app.string.download'), icon: $r('app.media.detail_download'), primary: true, available: !this.busy && !this.deleted && this.selectedEpisodes.length > 0, onSelect: () => this.batchEpisodes() }).width(this.actionWidth()).margin({ bottom: 8 })
               }
             }.width('100%')
@@ -450,7 +535,7 @@ struct Detail {
             Column({ space: 8 }) {
               if (this.selectingEpisodes) {
                 Row({ space: 8 }) {
-                  Checkbox().select(this.selectedEpisodes.includes(child.Id)).selectedColor(this.palette.action).enabled(!this.busy && !this.deleted && child.CanDownload === true).onChange((value: boolean) => { if (value && !this.selectedEpisodes.includes(child.Id)) { this.selectedEpisodes = [...this.selectedEpisodes, child.Id]; } else if (!value) { this.selectedEpisodes = this.selectedEpisodes.filter((id: string) => id !== child.Id); } })
+                  Checkbox().select(this.selectedEpisodes.includes(child.Id)).selectedColor(this.palette.action).enabled(!this.busy && !this.deleted && this.downloadableEpisode(child)).onChange(this.episodeSelection(child))
                     Text(episodeTitle(child, text)).fontSize(14).fontColor(this.palette.foreground).layoutWeight(1)
                 }.width('100%')
               }

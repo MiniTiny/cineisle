@@ -1069,6 +1069,18 @@
       "value": "Transferir esta temporada"
     },
     {
+      "name": "select_none",
+      "value": "Desmarcar tudo"
+    },
+    {
+      "name": "batch_download_mobile_confirm",
+      "value": "Transferir %d episódios? São permitidas redes móveis e ligações com tráfego limitado sem roaming. As tarefas existentes serão ignoradas."
+    },
+    {
+      "name": "batch_download_roaming_confirm",
+      "value": "Transferir %d episódios? São permitidas redes móveis e ligações com tráfego limitado, mesmo em roaming. As tarefas existentes serão ignoradas."
+    },
+    {
       "name": "batch_download_confirm",
       "value": "Transferir os %d episódios selecionados por Wi-Fi? As tarefas existentes serão ignoradas."
     },

@@ -1069,6 +1069,18 @@
       "value": "批量下载本季"
     },
     {
+      "name": "select_none",
+      "value": "取消全选"
+    },
+    {
+      "name": "batch_download_mobile_confirm",
+      "value": "下载所选 %d 集？允许蜂窝与计费网络，禁止漫游。已存在的任务将跳过"
+    },
+    {
+      "name": "batch_download_roaming_confirm",
+      "value": "下载所选 %d 集？允许蜂窝、计费网络和漫游。已存在的任务将跳过"
+    },
+    {
       "name": "batch_download_confirm",
       "value": "在 Wi-Fi 下下载所选 %d 集？已存在的任务将跳过"
     },

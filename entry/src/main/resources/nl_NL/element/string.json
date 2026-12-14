@@ -1069,6 +1069,18 @@
       "value": "Dit seizoen downloaden"
     },
     {
+      "name": "select_none",
+      "value": "Alles deselecteren"
+    },
+    {
+      "name": "batch_download_mobile_confirm",
+      "value": "%d afleveringen downloaden? Mobiele en betaalde netwerken met datalimiet zijn toegestaan zonder roaming. Bestaande taken worden overgeslagen."
+    },
+    {
+      "name": "batch_download_roaming_confirm",
+      "value": "%d afleveringen downloaden? Mobiele en betaalde netwerken met datalimiet zijn toegestaan, ook bij roaming. Bestaande taken worden overgeslagen."
+    },
+    {
       "name": "batch_download_confirm",
       "value": "De geselecteerde %d afleveringen via Wi-Fi downloaden? Bestaande taken worden overgeslagen."
     },

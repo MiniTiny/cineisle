@@ -1069,6 +1069,18 @@
       "value": "批次下載本季"
     },
     {
+      "name": "select_none",
+      "value": "取消全選"
+    },
+    {
+      "name": "batch_download_mobile_confirm",
+      "value": "下載所選 %d 集？允許行動數據與計費網路，禁止漫遊。已存在的任務將跳過"
+    },
+    {
+      "name": "batch_download_roaming_confirm",
+      "value": "下載所選 %d 集？允許行動數據、計費網路和漫遊。已存在的任務將跳過"
+    },
+    {
       "name": "batch_download_confirm",
       "value": "在 Wi-Fi 下下載所選 %d 集？已存在的任務將跳過"
     },

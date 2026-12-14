@@ -1069,6 +1069,18 @@
       "value": "Descarcă acest sezon"
     },
     {
+      "name": "select_none",
+      "value": "Deselectează tot"
+    },
+    {
+      "name": "batch_download_mobile_confirm",
+      "value": "Descarci %d episoade? Sunt permise rețelele mobile și cele tarifate în funcție de trafic, fără roaming. Sarcinile existente vor fi omise."
+    },
+    {
+      "name": "batch_download_roaming_confirm",
+      "value": "Descarci %d episoade? Sunt permise rețelele mobile și cele tarifate în funcție de trafic, inclusiv în roaming. Sarcinile existente vor fi omise."
+    },
+    {
       "name": "batch_download_confirm",
       "value": "Descarci cele %d episoade selectate prin Wi-Fi? Sarcinile existente vor fi omise."
     },

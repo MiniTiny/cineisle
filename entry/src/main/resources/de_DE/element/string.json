@@ -1069,6 +1069,18 @@
       "value": "Diese Staffel herunterladen"
     },
     {
+      "name": "select_none",
+      "value": "Alle abwählen"
+    },
+    {
+      "name": "batch_download_mobile_confirm",
+      "value": "%d Folgen herunterladen? Mobilfunk und getaktete Verbindungen sind erlaubt, Roaming ist aus. Vorhandene Aufgaben werden übersprungen."
+    },
+    {
+      "name": "batch_download_roaming_confirm",
+      "value": "%d Folgen herunterladen? Mobilfunk und getaktete Verbindungen sind auch beim Roaming erlaubt. Vorhandene Aufgaben werden übersprungen."
+    },
+    {
       "name": "batch_download_confirm",
       "value": "Die ausgewählten %d Folgen über Wi-Fi herunterladen? Vorhandene Aufgaben werden übersprungen."
     },

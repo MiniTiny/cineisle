@@ -1069,6 +1069,18 @@
       "value": "이 시즌 다운로드"
     },
     {
+      "name": "select_none",
+      "value": "모두 선택 해제"
+    },
+    {
+      "name": "batch_download_mobile_confirm",
+      "value": "에피소드 %d개를 다운로드할까요? 모바일 및 종량제 네트워크를 허용하고 로밍은 차단합니다. 기존 작업은 건너뜁니다."
+    },
+    {
+      "name": "batch_download_roaming_confirm",
+      "value": "에피소드 %d개를 다운로드할까요? 로밍 중에도 모바일 및 종량제 네트워크를 허용합니다. 기존 작업은 건너뜁니다."
+    },
+    {
       "name": "batch_download_confirm",
       "value": "선택한 에피소드 %d개를 Wi-Fi로 다운로드할까요? 기존 작업은 건너뜁니다."
     },
