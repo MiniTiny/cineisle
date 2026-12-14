@@ -1,4 +1,4 @@
-import { detailConnectionFailure } from '../utils/Failures';
+import { mediaReadConnectionFailure } from '../utils/Failures';
 import { CachedCatalog } from '../utils/CachedCatalog';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { CatalogPeople } from '../utils/CatalogPeople';
@@ -56,7 +56,7 @@ import { CatalogWork } from './CatalogWork';
 import { CatalogRunner } from './CatalogRunner';
 import { CatalogSyncStore } from './CatalogSyncStore';
 import { CatalogSyncState, CatalogSyncPhase, activeCatalogSync } from '../utils/CatalogSync';
-import { ExperienceState, PendingEdit, PendingPosition, applyPending, connectionFailure, uniqueWorks } from '../utils/Experience';
+import { ExperienceState, PendingEdit, PendingPosition, PendingWork, applyPending, connectionFailure, uniqueWorks } from '../utils/Experience';
 
 interface PreparedAccount { local: LocalStore; snapshot: LibrarySnapshot; records: DownloadRecord[]; experience: ExperienceStore }
 export interface DownloadOutcome { preferenceSaved: boolean }
@@ -425,7 +425,7 @@ export class AppService {
   }
 
   static canUseCachedNextUp(error: Error): boolean {
-    return !!AppService.snapshot.syncedAt && NetworkPolicy.cacheAllowed() && detailConnectionFailure(error);
+    return !!AppService.snapshot.syncedAt && NetworkPolicy.cacheAllowed() && mediaReadConnectionFailure(error);
   }
 
   private static offlineStart(item: MediaItem, seriesId: string, seasonId: string): MediaItem | undefined {
@@ -798,6 +798,24 @@ export class AppService {
         }
       }
     } finally { AppService.pumping = false; }
+  }
+
+  static cachedFavorites(state: ExperienceState | undefined): MediaItem[] {
+    let items = CachedCatalog.items(AppService.snapshot);
+    if (state && (state.pending.length || state.positions.length)) {
+      // A local favorite may predate its first catalog sync. Catalog metadata wins for known IDs.
+      const seeds: MediaItem[] = [];
+      PendingWork.group(state.pending, []).forEach((work: PendingWork, key: string) => {
+        const edit = work.favorite;
+        if (edit?.value && edit.item && validMediaItem(edit.item) && MediaIdentity.key(edit.item.Id) === key) {
+          seeds.push(edit.item);
+        }
+      });
+      if (seeds.length) { items = uniqueWorks([...items, ...seeds]); }
+      items = applyPending(items, state.pending, state.positions);
+    }
+    return items.filter((item: MediaItem) => item.UserData?.IsFavorite === true &&
+      (item.Type === 'Movie' || item.Type === 'Series' || item.Type === 'Episode'));
   }
 
   static async refreshFavorites(current: () => boolean, preview: (items: MediaItem[]) => void): Promise<MediaItem[]> {

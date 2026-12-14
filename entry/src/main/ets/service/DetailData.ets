@@ -6,7 +6,7 @@ import { AppService } from './AppService';
 import { JellyfinClient } from './JellyfinClient';
 import { errorText } from '../utils/Strings';
 import { applyPending } from '../utils/Experience';
-import { authorizationFailure, detailConnectionFailure } from '../utils/Failures';
+import { authorizationFailure, mediaReadConnectionFailure } from '../utils/Failures';
 import { orderedChildren } from '../utils/DetailPresentation';
 import { NetworkPolicy } from '../utils/NetworkOptions';
 import { NextUpRequests } from '../utils/FeedRequests';
@@ -82,7 +82,7 @@ export async function loadDetail(client: JellyfinClient, id: string, downloadPat
     if (!MediaIdentity.same(item.Id, id)) { throw new Error('api_response_invalid'); }
   } catch (e) {
     if (client !== AppService.client) { throw new Error('login_required'); }
-    if (!NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false) || !detailConnectionFailure(e as Error)) { throw e as Error; }
+    if (!NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false) || !mediaReadConnectionFailure(e as Error)) { throw e as Error; }
     const cached = cachedDetail(id, errorText(e as Error), downloadPath);
     if (!cached) { throw e as Error; }
     return cached;
@@ -104,7 +104,7 @@ export async function loadDetail(client: JellyfinClient, id: string, downloadPat
       const error = e as Error;
       if (authorizationFailure(error)) { throw error; }
       result.warning = errorText(error);
-      if (NetworkPolicy.cacheAllowed() && detailConnectionFailure(error)) {
+      if (NetworkPolicy.cacheAllowed() && mediaReadConnectionFailure(error)) {
         result.children = cachedChildren(item);
       }
     }
