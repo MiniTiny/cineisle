@@ -49,6 +49,7 @@ function render(name,overrides={},scale=1){
  c.require=id=>{
   if(id.endsWith('/MediaGridDataSource')){const e={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync('entry/src/main/ets/components/MediaGridDataSource.ts','utf8'),{compilerOptions:options}).outputText,e);return e.exports;}
   if(id.endsWith('/ThirdPartyNotices')){if(id.includes('/service/'))return {ThirdPartyNotices:overrides.noticesService||{async catalogue(){events.push(['noticeCatalogue']);return[]},async read(){throw Error('third_party_unavailable')}}};const e={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync('entry/src/main/ets/utils/ThirdPartyNotices.ts','utf8'),{compilerOptions:options}).outputText,e);return e.exports;}
+  if(id.endsWith('/DiscoveryRules'))return require('./feature-regression.test.cjs').load('utils/DiscoveryRules.ts');
   if(id.endsWith('/CachedRecommendations'))return require('./feature-regression.test.cjs').load('utils/CachedRecommendations.ts');
   if(id.endsWith('/CatalogPeople'))return require('./feature-regression.test.cjs').load('utils/CatalogPeople.ts');
   if(id.endsWith('/MediaIdentity'))return require('./feature-regression.test.cjs').load('utils/MediaIdentity.ts');

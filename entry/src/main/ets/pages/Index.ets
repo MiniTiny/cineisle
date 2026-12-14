@@ -23,7 +23,7 @@ import { DiscoveredServer } from '../utils/ServerDiscovery';
 import { NetworkPolicy } from '../utils/NetworkOptions';
 import { CatalogSyncState } from '../utils/CatalogSync';
 import { CatalogMenuAction, CatalogTaskView, catalogTaskView } from '../utils/CatalogPresentation';
-import { failureCode } from '../utils/Failures';
+import { authorizationFailure, failureCode, mediaReadConnectionFailure } from '../utils/Failures';
 import { CatalogWork } from '../service/CatalogWork';
 import common from '@ohos.app.ability.common';
 import router from '@ohos.router';
@@ -39,7 +39,7 @@ import { JellyfinClient } from '../service/JellyfinClient';
 import { BrowseRequestLimits, browseParams, cachedItems, librarySortFields, searchTypes, searchPage } from '../utils/Browse';
 
 import { ProgressiveHome, HomeFailure, HomeUpdate } from '../service/ProgressiveHome';
-import { ActorProfile, ActorTag, Discovery, ExperienceState, actorProfiles, sortActors, discovery, applyPending, connectionFailure, authorizationFailure } from '../utils/Experience';
+import { ActorProfile, ActorTag, Discovery, ExperienceState, actorProfiles, sortActors, discovery, applyPending } from '../utils/Experience';
 
 interface PersonRoute { personId?: string; personName?: string }
 
@@ -435,7 +435,10 @@ struct Index {
         if (this.browseError === 'login_expired') { this.reauthenticateCurrent(client, browseAllowed); }
         return;
       }
-      if (!NetworkPolicy.cacheAllowed(this.offline) || !connectionFailure(e as Error)) { this.homeSections = []; return; }
+      if (!NetworkPolicy.cacheAllowed(this.offline) || !mediaReadConnectionFailure(e as Error)) {
+        this.homeSections = [];
+        return;
+      }
       try { this.useCache(); }
       catch (cacheError) { this.message += ' · ' + errorText(cacheError as Error); this.items = []; this.total = 0; }
     } finally { if (version === this.generation && AppService.client === client) { this.busy = false; } }
@@ -656,6 +659,10 @@ struct Index {
     }.width('100%').height('100%').align(Alignment.TopStart)
   }
 
+  private showEmptyBrowseResult(count: number): boolean {
+    return count === 0 && !this.busy && (!this.message || this.usingCache);
+  }
+
   @Builder
   private statusPanel() {
     Column({ space: 8 }) {
@@ -717,7 +724,7 @@ struct Index {
           }.width('100%')
         }
           .columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
-        if (this.items.length === 0 && !this.busy && (!this.message || this.usingCache)) {
+        if (this.showEmptyBrowseResult(this.items.length)) {
           GridItem() { BrandState({ label: $r('app.string.no_items'), icon: $r('app.media.nav_search_active') }) }
             .columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
         }
@@ -787,7 +794,7 @@ struct Index {
         GridItem() { this.recommendFilters() }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
       }
 
-      if (this.items.length === 0 && !this.busy) {
+      if (this.showEmptyBrowseResult(this.items.length)) {
         GridItem() { BrandState({ label: $r('app.string.no_items'), icon: this.tab === MainTab.Discover ? $r('app.media.nav_star_active') : $r('app.media.nav_library_active') }) }
           .columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
       }
@@ -823,7 +830,7 @@ struct Index {
             .accessibilityText(library.Name).onClick(() => { this.collectionType = library.CollectionType ?? ''; this.parentId = library.Id; this.sectionTitle = library.Name; this.mode = 'library'; this.load(); })
         }
       }, (library: MediaItem) => `${library.Id}|${library.Name}|${library.CollectionType}`)
-      if (!this.libraries.length && !this.busy) { ListItem() {
+      if (this.showEmptyBrowseResult(this.libraries.length)) { ListItem() {
         BrandState({ label: $r('app.string.no_items'), icon: $r('app.media.nav_library_active') })
       } }
     }.layoutWeight(1).width('100%')
