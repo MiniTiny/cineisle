@@ -63,6 +63,7 @@ export function cachedItems(snapshot: LibrarySnapshot, mode: string, search: str
   if (mode === 'search') {
     const term = search.trim().toLocaleLowerCase();
     items = items.filter((item: MediaItem) => item.Name.toLocaleLowerCase().includes(term) && (!searchTypes.slice(1).includes(searchType) || item.Type === searchType));
+    return sortCachedSearch(items);
   }
   const field = (mode === 'library' || mode === 'offline-library') && librarySortFields.includes(sort) ? sort : 'SortName';
   const direction = (mode === 'library' || mode === 'offline-library') && descending ? -1 : 1;
@@ -75,6 +76,56 @@ export function cachedItems(snapshot: LibrarySnapshot, mode: string, search: str
     // Missing metadata remains last in either direction; stable identity breaks ties.
     if (left === undefined || right === undefined) { return left === right ? a.Id.localeCompare(b.Id) : left === undefined ? 1 : -1; }
     return direction * (left - right) || a.Id.localeCompare(b.Id);
+  });
+}
+
+// CachedMediaBrowser orders names with SQLite NOCASE. Only ASCII A-Z fold.
+function searchNameCode(code: number): number {
+  return code >= 0x41 && code <= 0x5A ? code + 0x20 : code;
+}
+
+function utf8SuffixLength(text: string, start: number): number {
+  let bytes = 0;
+  for (let i = start; i < text.length;) {
+    const code = text.codePointAt(i)!;
+    bytes += code <= 0x7F ? 1 : code <= 0x7FF ? 2 : code <= 0xFFFF ? 3 : 4;
+    i += code > 0xFFFF ? 2 : 1;
+  }
+  return bytes;
+}
+
+function compareSearchNames(left: string, right: string): number {
+  if (left === right) { return 0; }
+  // UTF-8 byte order follows code points, including characters outside the BMP.
+  const common = Math.min(left.length, right.length);
+  for (let i = 0; i < common;) {
+    const a = searchNameCode(left.codePointAt(i)!);
+    const b = searchNameCode(right.codePointAt(i)!);
+    if (a !== b) { return a - b; }
+    // At a shared NUL SQLite stops comparing content and breaks ties by byte length.
+    if (a === 0) { return utf8SuffixLength(left, i + 1) - utf8SuffixLength(right, i + 1); }
+    i += a > 0xFFFF ? 2 : 1;
+  }
+  return left.length - right.length;
+}
+
+function sortCachedSearch(items: MediaItem[]): MediaItem[] {
+  // Room stores UUIDs as canonical text. Resolve ties once per ID without rewriting the cache.
+  const keys = new Map<string, string>();
+  const key = (id: string): string => {
+    let value = keys.get(id);
+    if (value === undefined) {
+      value = MediaIdentity.key(id);
+      keys.set(id, value);
+    }
+    return value;
+  };
+  return items.sort((a: MediaItem, b: MediaItem) => {
+    const order = compareSearchNames(a.Name, b.Name);
+    if (order !== 0) { return order; }
+    const left = key(a.Id);
+    const right = key(b.Id);
+    return left < right ? -1 : left > right ? 1 : 0;
   });
 }
 
