@@ -265,6 +265,14 @@
       "value": "Stáhnout původní video? Může zabrat hodně místa. Použijí se pouze sítě bez měření objemu dat."
     },
     {
+      "name": "download_mobile_confirm",
+      "value": "Stáhnout původní video? Může zabrat hodně místa. Mobilní a zpoplatněné sítě jsou povoleny bez roamingu."
+    },
+    {
+      "name": "download_roaming_confirm",
+      "value": "Stáhnout původní video? Může zabrat hodně místa. Mobilní a zpoplatněné sítě jsou povoleny i v roamingu."
+    },
+    {
       "name": "download",
       "value": "Stáhnout"
     },

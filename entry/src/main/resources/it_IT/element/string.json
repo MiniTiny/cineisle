@@ -265,6 +265,14 @@
       "value": "Scaricare il video originale? Potrebbe occupare molto spazio. Verranno usate solo reti senza limiti di consumo."
     },
     {
+      "name": "download_mobile_confirm",
+      "value": "Scaricare il video originale? Potrebbe occupare molto spazio. Sono consentite reti mobili e a consumo senza roaming."
+    },
+    {
+      "name": "download_roaming_confirm",
+      "value": "Scaricare il video originale? Potrebbe occupare molto spazio. Sono consentite reti mobili e a consumo anche in roaming."
+    },
+    {
       "name": "download",
       "value": "Scarica"
     },

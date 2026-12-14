@@ -8,11 +8,13 @@ import { BrandButton } from './BrandButton';
 export interface DownloadVersionChoice { id: string; label: string; ordinal: string }
 export interface DownloadVersionDialogOptions {
   choices: DownloadVersionChoice[];
+  notice: Resource;
   onSelect: (id: string) => Promise<void>;
   onCancel: () => void;
 }
 interface DownloadVersionDialogData {
   choices: DownloadVersionChoice[];
+  notice: Resource;
   width: number;
   height: number;
   choose: (index: number) => void;
@@ -31,6 +33,7 @@ export struct DownloadVersionDialog {
       Column({ space: 12 }) {
         Text($r('app.string.download_choose_version')).fontSize(16).fontWeight(FontWeight.Bold)
           .fontColor(this.palette.foreground).width('100%')
+        Text(this.data.notice).fontSize(14).fontColor(this.palette.foreground).width('100%')
         ForEach(this.data.choices, (choice: DownloadVersionChoice, index: number) => {
           Button() {
             Row({ space: 12 }) {
@@ -74,7 +77,8 @@ export function showDownloadVersionDialog(context: () => UIContext, options: Dow
     if (!closing) { cancel(); }
     setTimeout(() => content.dispose(), 0);
   };
-  const data: DownloadVersionDialogData = { choices: choices, width: width, height: height, release: release,
+  const data: DownloadVersionDialogData = { choices: choices, notice: options.notice,
+    width: width, height: height, release: release,
     choose: (index: number) => {
       if (closing || released || !Number.isInteger(index) || index < -1 || index >= choices.length) { return; }
       closing = true;

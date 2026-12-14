@@ -265,6 +265,14 @@
       "value": "Tải video gốc xuống? Tệp có thể chiếm nhiều dung lượng. Ứng dụng chỉ sử dụng mạng không tính phí theo lưu lượng."
     },
     {
+      "name": "download_mobile_confirm",
+      "value": "Tải video gốc xuống? Tệp có thể chiếm nhiều dung lượng. Cho phép mạng di động và mạng tính phí theo lưu lượng, không cho phép chuyển vùng."
+    },
+    {
+      "name": "download_roaming_confirm",
+      "value": "Tải video gốc xuống? Tệp có thể chiếm nhiều dung lượng. Cho phép mạng di động và mạng tính phí theo lưu lượng, kể cả khi chuyển vùng."
+    },
+    {
       "name": "download",
       "value": "Tải xuống"
     },

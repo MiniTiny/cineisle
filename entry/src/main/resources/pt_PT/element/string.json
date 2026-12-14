@@ -265,6 +265,14 @@
       "value": "Transferir o vídeo original? Pode ocupar bastante espaço. Serão usadas apenas redes sem tráfego limitado."
     },
     {
+      "name": "download_mobile_confirm",
+      "value": "Transferir o vídeo original? Pode ocupar bastante espaço. São permitidas redes móveis e ligações com tráfego limitado sem roaming."
+    },
+    {
+      "name": "download_roaming_confirm",
+      "value": "Transferir o vídeo original? Pode ocupar bastante espaço. São permitidas redes móveis e ligações com tráfego limitado, mesmo em roaming."
+    },
+    {
       "name": "download",
       "value": "Transferir"
     },

@@ -41,7 +41,7 @@ struct Detail {
   @StorageLink('cineIsleFontScale') fontScale: number = 1;
   @State viewportWidth: number = 360;
   @State viewportHeight: number = 800;
-  @StorageLink('cineIsleLocked') @Watch('batchLockChanged') locked: boolean = true;
+  @StorageLink('cineIsleLocked') @Watch('downloadLockChanged') locked: boolean = true;
   @State item: MediaItem = { Id: '', Name: '', Type: '' };
   @State children: MediaItem[] = [];
   @State childrenRevision: number = 0;
@@ -299,11 +299,46 @@ struct Detail {
     catch (e) { if (this.current(token, client)) { this.message = text('trailer_failed'); } }
     finally { if (this.current(token, client)) { this.busy = false; } }
   }
+  private downloadLockChanged(): void {
+    if (this.locked) {
+      this.downloadPresentation++;
+      this.batchPresentation++;
+    }
+  }
+  private currentDownloadNetwork(): DownloadNetwork {
+    const preference = AppService.experience?.snapshot();
+    return downloadNetwork(preference?.downloadMobile, preference?.downloadRoaming);
+  }
+  private matchesDownloadNetwork(network: DownloadNetwork): boolean {
+    const current = this.currentDownloadNetwork();
+    return current.mobile === network.mobile && current.roaming === network.roaming;
+  }
+  private downloadNotice(network: DownloadNetwork): Resource {
+    if (network.roaming) { return $r('app.string.download_roaming_confirm'); }
+    return network.mobile ? $r('app.string.download_mobile_confirm') : $r('app.string.download_confirm');
+  }
   private download(): void {
-    if (!this.visible || this.locked || !AppLock.permit() || this.pageClient !== AppService.client || this.busy || !this.canDownload() || this.deleted) { return; }
-    const token = this.generation; const client = AppService.requireClient(); const item = this.item;
+    if (!this.canAct() || this.busy || this.deleted || !this.canDownload()) { return; }
+    const token = this.generation;
+    const client = AppService.requireClient();
+    const owner = AppService.experience;
+    const itemId = this.item.Id;
+    const itemType = this.item.Type;
+    const record = this.downloadRecord();
+    const sourceId = this.downloadSource()?.Id ?? '';
+    const network = this.currentDownloadNetwork();
     const presentation = ++this.downloadPresentation;
-    const record = this.downloadRecord(); const sourceId = this.downloadSource()?.Id ?? '';
+    const cancel = (): void => {
+      if (presentation === this.downloadPresentation) { this.downloadPresentation++; }
+    };
+    // A closed dialog can authorize one action, only for the item and network it showed.
+    const accept = (): boolean => {
+      if (presentation !== this.downloadPresentation) { return false; }
+      this.downloadPresentation++;
+      if (!this.current(token, client) || owner !== AppService.experience || !this.canAct() ||
+        this.busy || this.deleted || this.item.Id !== itemId || this.item.Type !== itemType) { return false; }
+      return !!record || (this.loaded && !this.usingCache && this.item.CanDownload === true && this.matchesDownloadNetwork(network));
+    };
     const sources = this.downloadSources ?? this.item.MediaSources;
     if (this.downloadNeedsChoice()) {
       const requestedSource = this.sourceId; const requestedChoice = this.downloadChoiceId;
@@ -312,41 +347,39 @@ struct Detail {
           ordinal: text('source_number', index + 1) };
         return choice;
       });
-      showDownloadVersionDialog(() => this.getUIContext(), { choices: choices,
-        onCancel: () => { if (presentation === this.downloadPresentation) { this.downloadPresentation++; } },
+      showDownloadVersionDialog(() => this.getUIContext(), {
+        choices: choices, notice: this.downloadNotice(network), onCancel: cancel,
         onSelect: async (id: string) => {
-          if (presentation !== this.downloadPresentation || !this.current(token, client) || this.locked || !AppLock.permit() ||
-            this.busy || this.deleted || this.sourceId !== requestedSource || this.downloadChoiceId !== requestedChoice ||
+          if (!accept() || this.sourceId !== requestedSource || this.downloadChoiceId !== requestedChoice ||
+            !choices.some((choice: DownloadVersionChoice) => choice.id === id) ||
             !chooseDownloadSource(this.downloadSources ?? this.item.MediaSources, id)) { return; }
-          this.downloadPresentation++;
           this.downloadChoiceId = id; this.updateDownload();
           if (this.downloadRecord()) { this.message = text('download_exists'); return; }
-          await this.performDownload(item, undefined, id, token, client);
+          await this.performDownload(undefined, id, token, client, network);
         } }, this.viewportWidth, this.viewportHeight);
       return;
     }
     if (!record && !sourceId) { this.message = text('no_download_source'); return; }
-    showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: record ? $r('app.string.remove_download') : $r('app.string.download_wifi'),
-      message: record ? $r('app.string.remove_download_confirm') : $r('app.string.download_confirm'),
-      buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: $r('app.string.cancel'), fontColor: this.palette.accent, action: () => {} }, { value: record ? $r('app.string.remove') : $r('app.string.download'), fontColor: record ? this.palette.danger : this.palette.accent, action: async () => {
-        if (presentation !== this.downloadPresentation) { return; }
-        this.downloadPresentation++;
-        await this.performDownload(item, record, sourceId, token, client);
+    showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: record ? $r('app.string.remove_download') : network.mobile ? $r('app.string.download') : $r('app.string.download_wifi'),
+      message: record ? $r('app.string.remove_download_confirm') : this.downloadNotice(network),
+      buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: $r('app.string.cancel'), fontColor: this.palette.accent, action: cancel }, { value: record ? $r('app.string.remove') : $r('app.string.download'), fontColor: record ? this.palette.danger : this.palette.accent, action: async () => {
+        if (accept()) { await this.performDownload(record, sourceId, token, client, network); }
       } }]
     }, this.viewportWidth, this.viewportHeight);
   }
-  private async performDownload(item: MediaItem, record: DownloadRecord | undefined, sourceId: string,
-    token: number, client: JellyfinClient): Promise<void> {
-    if (!this.current(token, client) || this.locked || !AppLock.permit() || this.busy || this.deleted || !this.canDownload() ||
+  private async performDownload(record: DownloadRecord | undefined, sourceId: string,
+    token: number, client: JellyfinClient, network: DownloadNetwork): Promise<void> {
+    if (!this.current(token, client) || !this.canAct() || this.busy || this.deleted || !this.canDownload() ||
       this.downloadRecord() !== record || (this.downloadSource()?.Id ?? '') !== sourceId) { return; }
     this.busy = true; this.message = '';
     try {
       if (record) { await AppService.removeDownload(record); }
       else {
-        const outcome = await AppService.download(item, sourceId);
-        if (outcome && !outcome.preferenceSaved && this.current(token, client)) { this.message = text('download_choice_save_failed'); }
+        // Admission may wait for another transfer or a PlaybackInfo request.
+        const outcome = await AppService.download(this.item, sourceId, network);
+        if (outcome && !outcome.preferenceSaved && this.canRecover(token, client)) { this.message = text('download_choice_save_failed'); }
       }
-    } catch (e) { if (this.current(token, client)) { this.message = errorText(e as Error); } }
+    } catch (e) { if (this.canRecover(token, client)) { this.message = errorText(e as Error); } }
     finally { if (this.current(token, client)) { this.busy = false; this.updateDownload(); } }
   }
   private deleteMedia(): void {
@@ -404,9 +437,6 @@ struct Detail {
     if (this.visible && !this.authorizationFailed && this.pageClient === AppService.client) { router.pushUrl({ url: AppRoutes.actor, params: { personId: person.Id, personName: person.Name } }); }
   }
 
-  private batchLockChanged(): void {
-    if (this.locked) { this.batchPresentation++; }
-  }
   private canSelectEpisodes(): boolean {
     return this.loaded && !this.busy && !this.usingCache && !this.deleted && this.item.Type === 'Season' && this.canAct();
   }
@@ -456,10 +486,6 @@ struct Detail {
       this.selectedEpisodes = value ? [...this.selectedEpisodes, id] : this.selectedEpisodes.filter((current: string) => current !== id);
     };
   }
-  private batchNetwork(): DownloadNetwork {
-    const preference = AppService.experience?.snapshot();
-    return downloadNetwork(preference?.downloadMobile, preference?.downloadRoaming);
-  }
   private batchEpisodes(): void {
     const client = this.pageClient;
     if (!client || !this.selectingEpisodes || !this.canSelectEpisodes()) { return; }
@@ -469,7 +495,7 @@ struct Detail {
     const season = this.item.Id;
     const revision = this.childrenRevision;
     const owner = AppService.experience;
-    const network = this.batchNetwork();
+    const network = this.currentDownloadNetwork();
     const message = network.roaming ? text('batch_download_roaming_confirm', ids.length) :
       network.mobile ? text('batch_download_mobile_confirm', ids.length) : text('batch_download_confirm', ids.length);
     const presentation = ++this.batchPresentation;
@@ -479,8 +505,7 @@ struct Detail {
         this.batchPresentation++;
         if (!this.current(token, client) || !this.selectingEpisodes || !this.canSelectEpisodes() ||
           this.item.Id !== season || this.childrenRevision !== revision || owner !== AppService.experience) { return; }
-        const currentNetwork = this.batchNetwork();
-        if (currentNetwork.mobile !== network.mobile || currentNetwork.roaming !== network.roaming) { return; }
+        if (!this.matchesDownloadNetwork(network)) { return; }
         const chosen = this.chosenEpisodes(this.downloadableEpisodes());
         if (this.selectedEpisodes.length !== ids.length || chosen.length !== ids.length ||
           chosen.some((child: MediaItem, index: number) => child.Id !== ids[index])) { return; }

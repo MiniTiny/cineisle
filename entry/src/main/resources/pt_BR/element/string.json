@@ -265,6 +265,14 @@
       "value": "Baixar o vídeo original? Ele pode ocupar bastante espaço. Serão usadas apenas redes sem tarifação por consumo."
     },
     {
+      "name": "download_mobile_confirm",
+      "value": "Baixar o vídeo original? Ele pode ocupar bastante espaço. Redes móveis e conexões limitadas são permitidas sem roaming."
+    },
+    {
+      "name": "download_roaming_confirm",
+      "value": "Baixar o vídeo original? Ele pode ocupar bastante espaço. Redes móveis e conexões limitadas são permitidas até em roaming."
+    },
+    {
       "name": "download",
       "value": "Baixar"
     },

@@ -265,6 +265,14 @@
       "value": "Letölti az eredeti videót? Jelentős tárhelyet foglalhat. A letöltés csak forgalmi díj nélküli hálózaton indul el."
     },
     {
+      "name": "download_mobile_confirm",
+      "value": "Letölti az eredeti videót? Jelentős tárhelyet foglalhat. A mobilhálózatok és a forgalmi díjas hálózatok használata barangolás nélkül engedélyezett."
+    },
+    {
+      "name": "download_roaming_confirm",
+      "value": "Letölti az eredeti videót? Jelentős tárhelyet foglalhat. A mobilhálózatok és a forgalmi díjas hálózatok használata barangoláskor is engedélyezett."
+    },
+    {
       "name": "download",
       "value": "Letöltés"
     },

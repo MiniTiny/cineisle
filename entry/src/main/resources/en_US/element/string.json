@@ -265,6 +265,14 @@
       "value": "Download the original video? It may use substantial storage. Only unmetered networks will be used."
     },
     {
+      "name": "download_mobile_confirm",
+      "value": "Download the original video? It may use substantial storage. Cellular and metered networks are allowed, with roaming off."
+    },
+    {
+      "name": "download_roaming_confirm",
+      "value": "Download the original video? It may use substantial storage. Cellular and metered networks are allowed, including when roaming."
+    },
+    {
       "name": "download",
       "value": "Download"
     },

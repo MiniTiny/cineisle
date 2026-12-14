@@ -265,6 +265,14 @@
       "value": "Descarci fișierul video original? Poate ocupa mult spațiu. Vor fi folosite doar rețele fără tarifare în funcție de trafic."
     },
     {
+      "name": "download_mobile_confirm",
+      "value": "Descarci fișierul video original? Poate ocupa mult spațiu. Sunt permise rețelele mobile și cele tarifate în funcție de trafic, fără roaming."
+    },
+    {
+      "name": "download_roaming_confirm",
+      "value": "Descarci fișierul video original? Poate ocupa mult spațiu. Sunt permise rețelele mobile și cele tarifate în funcție de trafic, inclusiv în roaming."
+    },
+    {
       "name": "download",
       "value": "Descarcă"
     },

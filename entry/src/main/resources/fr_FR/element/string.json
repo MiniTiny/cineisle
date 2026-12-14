@@ -265,6 +265,14 @@
       "value": "Télécharger la vidéo originale ? Elle peut occuper beaucoup d’espace. Seuls les réseaux non facturés au volume seront utilisés."
     },
     {
+      "name": "download_mobile_confirm",
+      "value": "Télécharger la vidéo originale ? Elle peut occuper beaucoup d’espace. Données mobiles et réseaux facturés à l’usage autorisés hors itinérance."
+    },
+    {
+      "name": "download_roaming_confirm",
+      "value": "Télécharger la vidéo originale ? Elle peut occuper beaucoup d’espace. Données mobiles et réseaux facturés à l’usage autorisés, même en itinérance."
+    },
+    {
       "name": "download",
       "value": "Télécharger"
     },

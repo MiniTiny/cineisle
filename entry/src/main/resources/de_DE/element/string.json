@@ -265,6 +265,14 @@
       "value": "Das Originalvideo herunterladen? Es kann viel Speicherplatz benötigen. Es werden nur nicht getaktete Netzwerke verwendet."
     },
     {
+      "name": "download_mobile_confirm",
+      "value": "Das Originalvideo herunterladen? Es kann viel Speicherplatz benötigen. Mobilfunk und getaktete Verbindungen sind erlaubt, Roaming ist aus."
+    },
+    {
+      "name": "download_roaming_confirm",
+      "value": "Das Originalvideo herunterladen? Es kann viel Speicherplatz benötigen. Mobilfunk und getaktete Verbindungen sind auch beim Roaming erlaubt."
+    },
+    {
       "name": "download",
       "value": "Herunterladen"
     },

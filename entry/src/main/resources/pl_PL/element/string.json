@@ -265,6 +265,14 @@
       "value": "Pobrać oryginalny plik wideo? Może zająć dużo miejsca. Pobieranie będzie korzystać wyłącznie z sieci bez limitu danych."
     },
     {
+      "name": "download_mobile_confirm",
+      "value": "Pobrać oryginalny plik wideo? Może zająć dużo miejsca. Dozwolone są sieci komórkowe i taryfowe bez roamingu."
+    },
+    {
+      "name": "download_roaming_confirm",
+      "value": "Pobrać oryginalny plik wideo? Może zająć dużo miejsca. Dozwolone są sieci komórkowe i taryfowe, także w roamingu."
+    },
+    {
       "name": "download",
       "value": "Pobierz"
     },

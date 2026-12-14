@@ -265,6 +265,14 @@
       "value": "De oorspronkelijke video downloaden? Dit kan veel opslagruimte gebruiken. Alleen netwerken zonder datalimiet worden gebruikt."
     },
     {
+      "name": "download_mobile_confirm",
+      "value": "De oorspronkelijke video downloaden? Dit kan veel opslagruimte gebruiken. Mobiele en betaalde netwerken met datalimiet zijn toegestaan zonder roaming."
+    },
+    {
+      "name": "download_roaming_confirm",
+      "value": "De oorspronkelijke video downloaden? Dit kan veel opslagruimte gebruiken. Mobiele en betaalde netwerken met datalimiet zijn toegestaan, ook bij roaming."
+    },
+    {
       "name": "download",
       "value": "Downloaden"
     },

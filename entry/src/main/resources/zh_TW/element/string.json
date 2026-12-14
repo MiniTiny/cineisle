@@ -265,6 +265,14 @@
       "value": "將下載原始視訊檔案，可能佔用較多儲存空間。僅使用非計費網路。"
     },
     {
+      "name": "download_mobile_confirm",
+      "value": "將下載原始視訊檔案，可能佔用較多儲存空間。允許行動數據與計費網路，禁止漫遊。"
+    },
+    {
+      "name": "download_roaming_confirm",
+      "value": "將下載原始視訊檔案，可能佔用較多儲存空間。允許行動數據、計費網路和漫遊。"
+    },
+    {
       "name": "download",
       "value": "下載"
     },
