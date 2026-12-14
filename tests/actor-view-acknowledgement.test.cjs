@@ -47,9 +47,12 @@ test('a page belonging to a previous client cannot acknowledge the replacement a
   assert.equal(bytes(), next); assert.equal(old.experience().follows[0].acknowledged.length, 1);
 });
 test('unwatched and tag filters do not hide works from the view acknowledgement', async () => {
-  const f = seed(true, [{ ...work('old'), UserData: { Played: true } }, work('new')]);
-  f.page.unwatched = true; f.page.tag = 'missing'; await open(f.page);
-  assert.equal(f.page.shown().length, 0); assert.deepEqual(ack(), ['old', 'new']);
+  const watched = ['old', 'second', 'third'].map(id => ({ ...work(id), Genres: ['Crime'], UserData: { Played: true } }));
+  const f = seed(true, [...watched, work('new')]);
+  f.page.unwatched = true; f.page.tag = 'genre:crime'; await open(f.page);
+  assert.equal(f.page.currentTagLabel(), 'Crime'); assert.equal(f.page.shown().length, 0);
+  assert.deepEqual(ack(), ['old', 'second', 'third', 'new']);
+  f.page.clearTag(); assert.deepEqual(Array.from(f.page.shown(), item => item.Id), ['new']);
 });
 for (const kind of ['empty', 'episode-only']) test(kind + ' cache does not erase historical acknowledged IDs', async () => {
   const f = seed(true, kind === 'empty' ? [] : [work('episode', 'Episode')]);

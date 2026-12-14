@@ -12,7 +12,7 @@ import { UiLayout } from '../utils/UiLayout';
 import { PinGate } from '../components/PinGate';
 import router from '@ohos.router';
 import { CatalogPersonState, MediaItem, Person } from '../model/Models';
-import { ActorProfile, ActorTag, ExperienceState, actorProfiles, applyPending, authorizationFailure } from '../utils/Experience';
+import { ActorProfile, ActorTag, ExperienceState, actorProfiles, applyPending, authorizationFailure, uniqueWorks } from '../utils/Experience';
 import { AppService } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
 import { JellyfinClient } from '../service/JellyfinClient';
@@ -232,12 +232,29 @@ struct Actor {
     try { await router.pushUrl({ url: AppRoutes.detail, params: { item: current } }); }
     catch (e) { if (this.current(revision) && this.canAct()) { this.message = errorText(e as Error); } }
   }
-  private shown(): MediaItem[] {
-    const ids = this.tag ? new Set(this.profile?.tags.find((t: ActorTag) => t.key === this.tag)?.works.map((i: MediaItem) => i.Id) ?? []) : undefined;
-    return this.works.filter((i: MediaItem) => (!this.unwatched || !i.UserData?.Played) && (!ids || ids.has(i.Id)))
-      .sort((a: MediaItem, b: MediaItem) => Number(!!a.UserData?.Played) - Number(!!b.UserData?.Played) || (b.UserData?.PlaybackPositionTicks ?? 0) - (a.UserData?.PlaybackPositionTicks ?? 0) || a.Id.localeCompare(b.Id));
+  private selectedTag(): ActorTag | undefined {
+    return this.profile?.tags.find((tag: ActorTag) => tag.key === this.tag);
   }
-  private currentTagLabel(): string { const tag = this.profile?.tags.find((t: ActorTag) => t.key === this.tag); return tag ? this.tagName(tag) : text('all_tags'); }
+  private matchingWorks(): MediaItem[] {
+    // Retain the selection across catalog refreshes, but only filter on current evidence.
+    const tag = this.selectedTag();
+    const ids = tag ? new Set(tag.works.map((item: MediaItem) => MediaIdentity.key(item.Id))) : undefined;
+    return uniqueWorks(this.works).filter((item: MediaItem) =>
+      (item.Type === 'Movie' || item.Type === 'Series') && (!this.unwatched || !item.UserData?.Played) &&
+      (!ids || ids.has(MediaIdentity.key(item.Id))));
+  }
+  private shown(type?: string): MediaItem[] {
+    const items = this.matchingWorks();
+    const group = type ? items.filter((item: MediaItem) => item.Type === type) : items;
+    // A tie keeps the repository order, including across page boundaries.
+    return group.sort((a: MediaItem, b: MediaItem) =>
+      Number(!!a.UserData?.Played) - Number(!!b.UserData?.Played) ||
+      (b.UserData?.PlaybackPositionTicks ?? 0) - (a.UserData?.PlaybackPositionTicks ?? 0));
+  }
+  private currentTagLabel(): string {
+    const tag = this.selectedTag();
+    return tag ? this.tagName(tag) : text('all_tags');
+  }
   private tagName(tag: ActorTag): string { return actorTagTitle(tag); }
   private clearTag(): void {
     if (!this.visible || this.unavailable() || this.locked || !this.client || !this.current(this.revision)) { return; }
@@ -286,13 +303,13 @@ struct Actor {
       }.width('100%')
         BrandHeading({ label: $r('app.string.actor_tags'), icon: $r('app.media.nav_star_active') })
         Text(this.currentTagLabel()).fontColor(this.palette.accent).fontSize(14).width('100%')
-        BrandButton({ label: $r('app.string.all_tags'), icon: $r('app.media.menu_cancel'), primary: !this.tag, onSelect: () => this.clearTag() })
+        BrandButton({ label: $r('app.string.all_tags'), icon: $r('app.media.menu_cancel'), primary: !this.selectedTag(), onSelect: () => this.clearTag() })
         ForEach(this.profile?.tags ?? [], (evidence: ActorTag) => {
           BrandButton({ label: this.tagName(evidence), icon: $r('app.media.nav_star_active'), compact: true,
             primary: this.tag === evidence.key, onSelect: () => this.explainTag(evidence) })
         }, (evidence: ActorTag) => JSON.stringify([evidence.key, evidence.title]))
-      if (this.tag) {
-        Text($r('app.string.tag_evidence', this.profile?.tags.find((t: ActorTag) => t.key === this.tag)?.works.length ?? 0)).fontColor(this.palette.muted).fontSize(12)
+      if (this.selectedTag()) {
+        Text($r('app.string.tag_evidence', this.selectedTag()?.works.length ?? 0)).fontColor(this.palette.muted).fontSize(12)
       }
       Text($r('app.string.actor_tag_boundary')).fontColor(this.palette.muted).fontSize(11)
       if (this.message || this.acknowledgementMessage) {
@@ -314,19 +331,24 @@ struct Actor {
     }.width('100%').layoutWeight(1)
   }
   @Builder
+  private creditSection(type: string, title: Resource) {
+    ForEach(this.shown(type), (item: MediaItem, index: number) => {
+      ListItem() {
+        Column({ space: 8 }) {
+          if (index === 0) { BrandHeading({ label: title, icon: $r('app.media.nav_library_active') }) }
+          MediaCard({ item: item, wide: true, onSelect: this.ownedAction(() => this.openWork(item)) })
+          if (this.role(item)) { Text($r('app.string.credit_role', this.role(item))).fontColor(this.palette.muted).fontSize(13) }
+        }
+      }
+    }, (item: MediaItem, index: number) => `${this.revision}|${index === 0}|${item.Id}|${JSON.stringify(item)}`)
+  }
+  @Builder
   credits() {
     List({ space: 14 }) {
       ListItem() { this.filtersPanel() }
-
-      if (!this.busy && !this.shown().length) { ListItem() { BrandState({ label: $r('app.string.no_items'), icon: $r('app.media.nav_library_active') }) } }
-      ForEach(this.shown(), (item: MediaItem) => {
-        ListItem() {
-          Column({ space: 8 }) {
-            MediaCard({ item: item, wide: true, onSelect: this.ownedAction(() => this.openWork(item)) })
-            if (this.role(item)) { Text($r('app.string.credit_role', this.role(item))).fontColor(this.palette.muted).fontSize(13) }
-          }
-        }
-      }, (item: MediaItem) => `${this.revision}|${item.Id}|${JSON.stringify(item)}`)
+      if (!this.busy && !this.matchingWorks().length) { ListItem() { BrandState({ label: $r('app.string.no_items'), icon: $r('app.media.nav_library_active') }) } }
+      this.creditSection('Movie', $r('app.string.media_movie'))
+      this.creditSection('Series', $r('app.string.media_series'))
     }.layoutWeight(1).width('100%')
   }
   build() {
