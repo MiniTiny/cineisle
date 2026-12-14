@@ -19,6 +19,7 @@ import { JellyfinClient } from '../service/JellyfinClient';
 import { errorText, text } from '../utils/Strings';
 import { mediaReadConnectionFailure } from '../utils/Failures';
 import { NetworkPolicy } from '../utils/NetworkOptions';
+import { CachedImage } from '../components/CachedImage';
 import { MediaCard } from '../components/MediaCard';
 
 interface ActorRoute { personId: string; personName: string }
@@ -48,7 +49,8 @@ struct Actor {
   @State acknowledgementMessage: string = '';
   // Callback ownership must refresh even when returning with unchanged works and follow state.
   @State revision: number = 0;
-  private visible: boolean = false;
+  @State visible: boolean = false;
+  @State detailLoaded: boolean = false;
   private worksReady: boolean = false;
   private usingCachedWorks: boolean = false;
   private peopleSource: CatalogPersonState | undefined = undefined;
@@ -76,6 +78,7 @@ struct Actor {
   onPageHide(): void { this.visible = false; ++this.tagEvidenceRevision; ++this.revision; this.busy = false; this.biographyLoading = false; }
   private clearContent(): void {
     ++this.actionRevision; ++this.tagEvidenceRevision;
+    this.detailLoaded = false;
     this.worksReady = false; this.usingCachedWorks = false;
     this.peopleSource = undefined; this.peopleIndex = undefined;
     this.works = []; this.profile = undefined; this.overview = ''; this.overviewExpanded = false; this.acknowledgementMessage = '';
@@ -166,6 +169,7 @@ struct Actor {
     this.usingCachedWorks = NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false);
     this.works = this.usingCachedWorks ? this.cachedWorks() : []; this.describe();
     if (AppService.experience?.snapshot().offline) {
+      this.detailLoaded = false;
       this.authorizationFailed = false; this.readFailed = false; this.message = ''; this.worksReady = true;
       this.busy = false; this.biographyLoading = false; this.acknowledgeWorks(); return;
     }
@@ -185,7 +189,12 @@ struct Actor {
       try {
         const item = await client.detail(this.person.Id);
         if (this.current(revision) && !rejected()) {
-          this.person = { Id: item.Id, Name: item.Name };
+          if (item.Type !== 'Person' || !MediaIdentity.same(item.Id, this.person.Id)) {
+            throw new Error('api_response_invalid');
+          }
+          this.person = { Id: item.Id, Name: item.Name,
+            PrimaryImageTag: item.ImageTags ? (item.ImageTags.Primary ?? '') : undefined };
+          this.detailLoaded = true;
           const overview = item.Overview ?? '';
           if (this.overview !== overview) { this.overviewExpanded = false; }
           this.overview = overview;
@@ -328,19 +337,52 @@ struct Actor {
         if (this.overview.trim()) { this.overviewExpanded = !this.overviewExpanded; }
       }) })
   }
+  private hasPortrait(): boolean {
+    if (!this.visible || !this.client || this.client !== AppService.client || !this.person.Id) { return false; }
+    return this.detailLoaded || (this.profile !== undefined && MediaIdentity.same(this.profile.person.Id, this.person.Id));
+  }
+  private portraitPerson(): Person {
+    const actor = this.profile?.person;
+    if (actor && MediaIdentity.same(actor.Id, this.person.Id) &&
+      (!this.detailLoaded || (this.person.PrimaryImageTag === undefined && actor.PrimaryImageTag !== undefined))) {
+      return actor;
+    }
+    return this.person;
+  }
+  @Builder
+  private portraitImage(wide: boolean) {
+    Column() {
+      CachedImage({ imageId: this.portraitPerson().Id, tag: this.portraitPerson().PrimaryImageTag ?? '',
+        label: this.person.Name, placeholder: $r('app.media.nav_user_active'), reuseOfflineThumbnail: true })
+        .width('100%').height('100%')
+    }.width(wide ? 176 : 220).constraintSize({ maxWidth: '100%' })
+      .aspectRatio(wide ? 176 / 274 : 220 / 345).flexShrink(0)
+  }
+  @Builder
+  private profileActions() {
+    BrandHeading({ label: $r('app.string.actor_profile'), icon: $r('app.media.nav_user_active') })
+    ForEach([this.revision], (_revision: number) => {
+      BrandButton({ label: this.followed ? $r('app.string.unfollow') : $r('app.string.follow'), icon: this.followed ? $r('app.media.detail_heart_filled') : $r('app.media.detail_heart'), primary: this.followed, onSelect: this.ownedAction(() => this.follow()) })
+      if (this.profile) {
+        BrandButton({ label: $r('app.string.actor_roles'), icon: $r('app.media.detail_film'), compact: true,
+          onSelect: this.ownedAction(() => this.showRoles()) })
+      }
+      if (this.biographyLoading) { BrandState({ label: $r('app.string.biography_loading'), loading: true }) }
+      if (this.overview.trim()) { this.biographyPanel() }
+    }, (revision: number) => revision.toString())
+  }
   @Builder
   private filtersPanel() {
       Column({ space: 12 }) {
-      BrandHeading({ label: $r('app.string.actor_profile'), icon: $r('app.media.nav_user_active') })
-      ForEach([this.revision], (_revision: number) => {
-        BrandButton({ label: this.followed ? $r('app.string.unfollow') : $r('app.string.follow'), icon: this.followed ? $r('app.media.detail_heart_filled') : $r('app.media.detail_heart'), primary: this.followed, onSelect: this.ownedAction(() => this.follow()) })
-        if (this.profile) {
-          BrandButton({ label: $r('app.string.actor_roles'), icon: $r('app.media.detail_film'), compact: true,
-            onSelect: this.ownedAction(() => this.showRoles()) })
-        }
-        if (this.biographyLoading) { BrandState({ label: $r('app.string.biography_loading'), loading: true }) }
-        if (this.overview.trim()) { this.biographyPanel() }
-      }, (revision: number) => revision.toString())
+      if (this.hasPortrait() && this.viewportWidth >= 600) {
+        Row({ space: 16 }) {
+          this.portraitImage(true)
+          Column({ space: 12 }) { this.profileActions() }.layoutWeight(1)
+        }.alignItems(VerticalAlign.Top).width('100%')
+      } else {
+        if (this.hasPortrait()) { this.portraitImage(false) }
+        this.profileActions()
+      }
       BrandHeading({ label: $r('app.string.actor_credits'), icon: $r('app.media.nav_library_active') })
       Row({ space: 8 }) {
         Checkbox().select(this.unwatched).selectedColor(this.palette.action).onChange((v: boolean) => { this.unwatched = v; })
