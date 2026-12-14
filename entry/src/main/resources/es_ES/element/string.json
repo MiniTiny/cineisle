@@ -13,6 +13,26 @@
       "value": "Tema basado en palabras clave de las sinopsis de %d de las %d obras de esta biblioteca. No se deduce el papel ni la personalidad del actor."
     },
     {
+      "name": "actor_roles",
+      "value": "Papeles en esta biblioteca"
+    },
+    {
+      "name": "actor_roles_source",
+      "value": "Papeles según el reparto facilitado por el servidor"
+    },
+    {
+      "name": "actor_roles_empty",
+      "value": "No hay información fiable sobre los papeles"
+    },
+    {
+      "name": "actor_overview_expand",
+      "value": "Ver biografía completa"
+    },
+    {
+      "name": "actor_overview_collapse",
+      "value": "Contraer biografía"
+    },
+    {
       "name": "actor_clear_cache",
       "value": "Vaciar el índice local de actores"
     },

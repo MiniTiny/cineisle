@@ -13,6 +13,26 @@
       "value": "Keyword-based theme in %d of %d work overviews in this library. No inference about the actor’s role or personality."
     },
     {
+      "name": "actor_roles",
+      "value": "Roles in this library"
+    },
+    {
+      "name": "actor_roles_source",
+      "value": "Roles from cast credits supplied by the server"
+    },
+    {
+      "name": "actor_roles_empty",
+      "value": "No reliable role information available"
+    },
+    {
+      "name": "actor_overview_expand",
+      "value": "Show full biography"
+    },
+    {
+      "name": "actor_overview_collapse",
+      "value": "Collapse biography"
+    },
+    {
       "name": "actor_clear_cache",
       "value": "Clear local actor index"
     },

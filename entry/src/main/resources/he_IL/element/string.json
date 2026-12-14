@@ -13,6 +13,26 @@
       "value": "נושא המבוסס על מילות מפתח בתקצירים של %d מתוך %d יצירות בספרייה זו. ללא הסקת מסקנות על תפקיד השחקן או אישיותו."
     },
     {
+      "name": "actor_roles",
+      "value": "תפקידים בספרייה זו"
+    },
+    {
+      "name": "actor_roles_source",
+      "value": "התפקידים מבוססים על רשימות השחקנים שסיפק השרת"
+    },
+    {
+      "name": "actor_roles_empty",
+      "value": "אין מידע מהימן על התפקידים"
+    },
+    {
+      "name": "actor_overview_expand",
+      "value": "הצגת הביוגרפיה המלאה"
+    },
+    {
+      "name": "actor_overview_collapse",
+      "value": "צמצום הביוגרפיה"
+    },
+    {
       "name": "actor_clear_cache",
       "value": "ניקוי אינדקס השחקנים המקומי"
     },

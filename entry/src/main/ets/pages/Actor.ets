@@ -34,6 +34,7 @@ struct Actor {
   @StorageLink('cineIsleLocked') @Watch('lockChanged') locked: boolean = true;
   @State person: Person = { Id: '', Name: '' };
   @State overview: string = '';
+  @State overviewExpanded: boolean = false;
   @State works: MediaItem[] = [];
   @State followed: boolean = false;
   @State profile: ActorProfile | undefined = undefined;
@@ -77,7 +78,7 @@ struct Actor {
     ++this.actionRevision; ++this.tagEvidenceRevision;
     this.worksReady = false; this.usingCachedWorks = false;
     this.peopleSource = undefined; this.peopleIndex = undefined;
-    this.works = []; this.profile = undefined; this.overview = ''; this.acknowledgementMessage = '';
+    this.works = []; this.profile = undefined; this.overview = ''; this.overviewExpanded = false; this.acknowledgementMessage = '';
   }
   private clear(): void {
     ++this.revision; this.clearContent(); this.authorizationFailed = false; this.readFailed = false;
@@ -109,9 +110,10 @@ struct Actor {
     else { this.acknowledgeWorks(); }
   }
   private ownedAction(action: () => void): () => void {
-    const revision = this.revision; const actionRevision = this.actionRevision;
+    const revision = this.revision; const actionRevision = this.actionRevision; const personId = this.person.Id;
     return (): void => {
-      if (!this.canAct() || !this.current(revision) || actionRevision !== this.actionRevision) { return; }
+      if (!this.canAct() || !this.current(revision) || actionRevision !== this.actionRevision ||
+        !MediaIdentity.same(personId, this.person.Id)) { return; }
       action();
     };
   }
@@ -183,7 +185,10 @@ struct Actor {
       try {
         const item = await client.detail(this.person.Id);
         if (this.current(revision) && !rejected()) {
-          this.person = { Id: item.Id, Name: item.Name }; this.overview = item.Overview ?? '';
+          this.person = { Id: item.Id, Name: item.Name };
+          const overview = item.Overview ?? '';
+          if (this.overview !== overview) { this.overviewExpanded = false; }
+          this.overview = overview;
         }
       } catch (e) { fail(e as Error); }
       finally { if (this.current(revision)) { this.biographyLoading = false; } }
@@ -283,9 +288,45 @@ struct Actor {
     }, this.viewportWidth, this.viewportHeight);
   }
   private role(item: MediaItem): string {
-    if (this.usingCachedWorks && this.peopleIndex) { return this.peopleIndex.creditsFor(item).find((credit) => MediaIdentity.same(credit.personId, this.person.Id))?.role ?? ''; }
-    const roles = (item.People ?? []).filter((p: Person) => MediaIdentity.same(p.Id, this.person.Id) && p.Role).map((p: Person) => p.Role ?? '');
+    if (this.usingCachedWorks && this.peopleIndex) {
+      return this.peopleIndex.creditsFor(item).find((credit) => MediaIdentity.same(credit.personId, this.person.Id))?.role?.trim() ?? '';
+    }
+    const roles = (item.People ?? []).filter((p: Person) => p.Type === 'Actor' && MediaIdentity.same(p.Id, this.person.Id))
+      .map((p: Person) => p.Role?.trim() ?? '').filter((role: string) => role.length > 0);
     return Array.from(new Set(roles)).join('、');
+  }
+  private showRoles(): void {
+    const profile = this.profile;
+    if (!profile || !MediaIdentity.same(profile.person.Id, this.person.Id)) { return; }
+    // The role list belongs to the whole profile, independent of the visible credit filters.
+    const lines: string[] = [];
+    profile.works.forEach((work: MediaItem) => {
+      const role = this.role(work);
+      if (role) { lines.push(work.Name + ' — ' + role); }
+    });
+    showBrandDialog(() => this.getUIContext(), {
+      backgroundColor: this.amoled ? this.palette.amoledBackground : this.palette.raised,
+      backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20,
+      title: $r('app.string.actor_roles'),
+      message: lines.length ? text('actor_roles_source') + '\n\n' + lines.join('\n') : text('actor_roles_empty'),
+      confirm: { value: $r('app.string.ok'), fontColor: this.palette.accent, action: () => {} }
+    }, this.viewportWidth, this.viewportHeight);
+  }
+  @Builder
+  private biographyPanel() {
+    if (this.overviewExpanded) {
+      Text(this.overview).fontColor(this.palette.foreground).fontSize(14).width('100%')
+    } else {
+      Stack({ alignContent: Alignment.TopStart }) {
+        Text(this.overview).fontColor(this.palette.foreground).fontSize(14).width('100%').maxLines(4)
+        Column().width('100%').height('100%').hitTestBehavior(HitTestMode.None)
+          .linearGradient({ angle: 180, colors: [[Color.Transparent, 0.65], [this.amoled ? this.palette.amoledBackground : this.palette.raised, 1]] })
+      }.width('100%').height(72 * this.fontScale).clip(true)
+    }
+    BrandButton({ label: this.overviewExpanded ? $r('app.string.actor_overview_collapse') : $r('app.string.actor_overview_expand'),
+      icon: $r('app.media.nav_more_active'), compact: true, onSelect: this.ownedAction(() => {
+        if (this.overview.trim()) { this.overviewExpanded = !this.overviewExpanded; }
+      }) })
   }
   @Builder
   private filtersPanel() {
@@ -293,9 +334,13 @@ struct Actor {
       BrandHeading({ label: $r('app.string.actor_profile'), icon: $r('app.media.nav_user_active') })
       ForEach([this.revision], (_revision: number) => {
         BrandButton({ label: this.followed ? $r('app.string.unfollow') : $r('app.string.follow'), icon: this.followed ? $r('app.media.detail_heart_filled') : $r('app.media.detail_heart'), primary: this.followed, onSelect: this.ownedAction(() => this.follow()) })
+        if (this.profile) {
+          BrandButton({ label: $r('app.string.actor_roles'), icon: $r('app.media.detail_film'), compact: true,
+            onSelect: this.ownedAction(() => this.showRoles()) })
+        }
+        if (this.biographyLoading) { BrandState({ label: $r('app.string.biography_loading'), loading: true }) }
+        if (this.overview.trim()) { this.biographyPanel() }
       }, (revision: number) => revision.toString())
-      if (this.biographyLoading) { BrandState({ label: $r('app.string.biography_loading'), loading: true }) }
-      if (this.overview) { Text(this.overview).fontColor(this.palette.foreground).fontSize(14).width('100%') }
       BrandHeading({ label: $r('app.string.actor_credits'), icon: $r('app.media.nav_library_active') })
       Row({ space: 8 }) {
         Checkbox().select(this.unwatched).selectedColor(this.palette.action).onChange((v: boolean) => { this.unwatched = v; })

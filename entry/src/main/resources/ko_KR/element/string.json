@@ -13,6 +13,26 @@
       "value": "이 라이브러리의 %d개 작품(전체 %d개) 소개에서 찾은 키워드 기반 주제입니다. 배우의 배역이나 성격을 추론하지 않습니다."
     },
     {
+      "name": "actor_roles",
+      "value": "이 라이브러리의 배역"
+    },
+    {
+      "name": "actor_roles_source",
+      "value": "서버에서 제공한 출연진 정보에 따른 배역입니다"
+    },
+    {
+      "name": "actor_roles_empty",
+      "value": "신뢰할 수 있는 배역 정보가 없습니다"
+    },
+    {
+      "name": "actor_overview_expand",
+      "value": "약력 전체 보기"
+    },
+    {
+      "name": "actor_overview_collapse",
+      "value": "약력 접기"
+    },
+    {
       "name": "actor_clear_cache",
       "value": "로컬 배우 색인 비우기"
     },

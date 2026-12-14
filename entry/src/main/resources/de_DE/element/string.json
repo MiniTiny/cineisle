@@ -13,6 +13,26 @@
       "value": "Thema anhand von Schlüsselwörtern in den Beschreibungen von %d der %d Werke dieser Mediathek. Keine Rückschlüsse auf die Rolle oder Persönlichkeit des Schauspielers."
     },
     {
+      "name": "actor_roles",
+      "value": "Rollen in dieser Mediathek"
+    },
+    {
+      "name": "actor_roles_source",
+      "value": "Rollen laut Besetzungsangaben des Servers"
+    },
+    {
+      "name": "actor_roles_empty",
+      "value": "Keine verlässlichen Rollenangaben verfügbar"
+    },
+    {
+      "name": "actor_overview_expand",
+      "value": "Ganze Biografie anzeigen"
+    },
+    {
+      "name": "actor_overview_collapse",
+      "value": "Biografie einklappen"
+    },
+    {
       "name": "actor_clear_cache",
       "value": "Lokalen Schauspielerindex leeren"
     },

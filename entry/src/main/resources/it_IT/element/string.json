@@ -13,6 +13,26 @@
       "value": "Tema basato su parole chiave nelle trame di %d opere su %d in questa raccolta. Nessuna deduzione sul ruolo o sulla personalità dell’attore."
     },
     {
+      "name": "actor_roles",
+      "value": "Ruoli in questa libreria"
+    },
+    {
+      "name": "actor_roles_source",
+      "value": "Ruoli in base al cast fornito dal server"
+    },
+    {
+      "name": "actor_roles_empty",
+      "value": "Nessuna informazione attendibile sui ruoli"
+    },
+    {
+      "name": "actor_overview_expand",
+      "value": "Mostra biografia completa"
+    },
+    {
+      "name": "actor_overview_collapse",
+      "value": "Comprimi biografia"
+    },
+    {
       "name": "actor_clear_cache",
       "value": "Svuota l’indice locale degli attori"
     },

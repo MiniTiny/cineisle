@@ -13,6 +13,26 @@
       "value": "Thema op basis van trefwoorden in de beschrijvingen van %d van de %d werken in deze bibliotheek. Geen afleiding over de rol of persoonlijkheid van de acteur."
     },
     {
+      "name": "actor_roles",
+      "value": "Rollen in deze bibliotheek"
+    },
+    {
+      "name": "actor_roles_source",
+      "value": "Rollen volgens de castgegevens van de server"
+    },
+    {
+      "name": "actor_roles_empty",
+      "value": "Geen betrouwbare rolinformatie beschikbaar"
+    },
+    {
+      "name": "actor_overview_expand",
+      "value": "Volledige biografie tonen"
+    },
+    {
+      "name": "actor_overview_collapse",
+      "value": "Biografie inklappen"
+    },
+    {
       "name": "actor_clear_cache",
       "value": "Lokale acteursindex wissen"
     },
