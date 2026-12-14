@@ -78,6 +78,12 @@ CINEISLE_UI_CAPTURE_DIR=.local/ui-captures python3 tests/brand-forms-emulator.te
 
 `node tests/brand-library.test.cjs` 使用本机ArkUI编译器执行实际收藏/下载/媒体库页面及共享组件。覆盖筛选重置与持久化、类型/排序、多选与取消、忙碌禁用、取消收藏确认、三类下载状态、移除确认、重试、离线播放参数、列表内空状态、媒体库路由及分页追加；已加入全套回归。
 
+**收藏分页失败与勾选恢复**
+
+执行 `node tests/favorite-page-recovery.test.cjs`，复跑 favorite-refresh、favorite-selection、favorite-grid、catalog-authorization-recovery、network-preferences 与 detail-cache-fallback。覆盖首尾页 4xx 和 5xx、超时、缓存偏好切换、待回传修改、跨页勾选、真实筛选控件、账户切换、授权恢复及重叠刷新。检查失败时未写入目录，预览不能成为最终列表。
+
+设备验收时准备超过 200 项收藏，勾选第二页条目再点击刷新。分别验证完整结果、网络中断、自动缓存开关和筛选变更。配合受控服务端区分超时及 HTTP 408，另行核对真实 Jellyfin 的分页顺序和权限恢复。
+
 **收藏刷新与媒体身份**
 
 执行 `node tests/favorite-refresh.test.cjs`，并复跑 browse-contract、favorite-selection、favorite-grid、catalog-authorization-recovery 和 network-preferences。分别准备旧平面缓存和完整索引目录，用同一 UUID 的紧凑与带分隔符写法验证合法短页、201 项跨页、超大单页、重复、总数变化、空页和真正空结果。确认失败时旧目录和内存快照保持一致，成功时保留播放位置、播放次数、勾选、待同步修改及媒体库归属。覆盖并发修改、迟到请求、账户切换、写入失败、重试和冷恢复。

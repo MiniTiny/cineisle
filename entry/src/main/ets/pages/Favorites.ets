@@ -16,7 +16,8 @@ import { AppService } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
 import { NetworkPolicy } from '../utils/NetworkOptions';
 import { JellyfinClient } from '../service/JellyfinClient';
-import { ExperienceState, FavoriteFilter, filterFavorites, favoriteGenres, connectionFailure, authorizationFailure } from '../utils/Experience';
+import { ExperienceState, FavoriteFilter, filterFavorites, favoriteGenres } from '../utils/Experience';
+import { authorizationFailure, mediaReadConnectionFailure } from '../utils/Failures';
 import { errorText, text } from '../utils/Strings';
 import { MediaCard } from '../components/MediaCard';
 import { MediaGridDataSource } from '../components/MediaGridDataSource';
@@ -52,6 +53,7 @@ struct Favorites {
   private searchOpening: boolean = false;
   @State searchRevision: number = 0;
   private appliedFilter: string = '';
+  private usingCache: boolean = false;
   private scroller: Scroller = new Scroller();
   private mediaSource: MediaGridDataSource = new MediaGridDataSource();
   private gridDataChanged(): void { this.mediaSource.replace(this.visibleItems); }
@@ -95,13 +97,18 @@ struct Favorites {
   private filter(save: boolean = true): void {
     if (save && !this.canAct()) { return; }
     this.genres = favoriteGenres(this.all, this.category);
-    if (this.genre && !this.preview && !this.genres.includes(this.genre)) { this.genre = ''; }
+    if (this.genre && !this.preview && !this.genres.includes(this.genre)) {
+      // Missing from a local subset does not mean that the chosen genre disappeared online.
+      if (this.usingCache) { this.genres = [...this.genres, this.genre]; }
+      else { this.genre = ''; }
+    }
     const filter: FavoriteFilter = { category: this.category, genre: this.genre, query: this.query, unwatched: this.unwatched, order: this.order };
     const key = JSON.stringify(filter); const changed = key !== this.appliedFilter;
     if (save && changed) { this.selected = []; }
     this.appliedFilter = key;
     this.visibleItems = filterFavorites(this.all, filter);
-    if (this.selected.length) {
+    // Later pages may still contain selected IDs. Filter changes above always clear selection.
+    if (!this.preview && this.selected.length) {
       const visible = new Map<string, string>();
       this.visibleItems.forEach((item: MediaItem) => visible.set(MediaIdentity.key(item.Id), item.Id));
       const retained: string[] = [];
@@ -123,12 +130,23 @@ struct Favorites {
     }
   }
   private async refresh(): Promise<void> {
-    const revision = ++this.revision; this.busy = true; this.preview = true;
+    if (this.client !== AppService.client) { return; }
+    const revision = ++this.revision;
+    this.busy = true;
     if (!this.authorizationFailed) { this.message = ''; }
-    const offline = AppService.experience?.snapshot().offline ?? false;
-    this.all = (!this.authorizationFailed || offline) && NetworkPolicy.cacheAllowed(offline) ? AppService.snapshot.items.filter((i: MediaItem) => i.UserData?.IsFavorite === true) : []; this.filter(false);
-    if (offline) { this.authorizationFailed = false; this.message = ''; this.preview = false; this.busy = false; return; }
     try {
+      const state = AppService.experience?.snapshot();
+      const offline = state?.offline ?? false;
+      this.preview = !offline;
+      this.usingCache = offline;
+      this.all = (!this.authorizationFailed || offline) && NetworkPolicy.cacheAllowed(offline) ?
+        AppService.cachedFavorites(state) : [];
+      this.filter(false);
+      if (offline) {
+        this.authorizationFailed = false;
+        this.message = '';
+        return;
+      }
       const favorites = await AppService.refreshFavorites((): boolean => this.current(revision), (items: MediaItem[]) => {
         if (!this.authorizationFailed) {
           this.all = items;
@@ -143,12 +161,28 @@ struct Favorites {
       this.message = '';
     } catch (e) {
       if (!this.current(revision)) { return; }
-      if (!connectionFailure(e as Error)) { this.all = []; this.visibleItems = []; }
-      this.message = errorText(e as Error);
-      if (authorizationFailure(e as Error)) {
+      const error = e as Error;
+      this.message = errorText(error);
+      // Discard the remote preview. A retry after an authorization failure must stay hidden.
+      if (!this.authorizationFailed && NetworkPolicy.cacheAllowed() && mediaReadConnectionFailure(error)) {
+        try {
+          this.all = AppService.cachedFavorites(AppService.experience?.snapshot());
+          this.preview = false;
+          this.usingCache = true;
+          this.filter(false);
+          return;
+        } catch (cacheError) {
+          this.message = errorText(cacheError as Error);
+        }
+      }
+      this.all = [];
+      this.visibleItems = [];
+      this.genres = [];
+      this.selected = [];
+      if (authorizationFailure(error)) {
         this.authorizationFailed = true;
-        this.genres = []; this.selected = []; this.selection = false;
-        if ((e as Error).message === 'login_expired') { this.reauthenticate(revision); }
+        this.selection = false;
+        if (error.message === 'login_expired') { this.reauthenticate(revision); }
       }
     } finally { if (this.current(revision)) { this.busy = false; } }
   }
