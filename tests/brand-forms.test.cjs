@@ -114,6 +114,7 @@ function render(name,overrides={},scale=1){
   if((id.startsWith('../components/')||id.startsWith('./Brand')||id==='./MediaCard'||id==='./CachedImage'||id==='./RichCaption'||id==='./NativeCaption'||id==='./PositionedCaption'||id==='./WebVttCaption'))return {...c.Components,MediaCard:overrides.realMediaCard?c.Components.MediaCard:class{constructor(_,props){this.props=props}initialRender(){events.push(['card',this.props.item.Id])}}};
   if(id.endsWith('/ActorTagEvidence')){const e={exports:{},require:c.require};vm.runInNewContext(ts.transpileModule(fs.readFileSync('entry/src/main/ets/utils/ActorTagEvidence.ets','utf8'),{compilerOptions:options}).outputText,e);return e.exports;}
   if(id.includes('Models'))return {PlaybackRoute:class{constructor(){this.item={Id:'a',Name:'Island',Type:'Episode'};this.sources=[];this.offline=false}}};if(id.includes('PlaybackPreferences'))return require('./player-regression.test.cjs').load('utils/PlaybackPreferences.ts');
+  if(id.endsWith('/Downloads'))return require('./feature-regression.test.cjs').load('utils/Downloads.ts');
   if(id.endsWith('/DownloadSource'))return require('./feature-regression.test.cjs').load('utils/DownloadSource.ts');
   if(id.endsWith('/DownloadFailure'))return require('./feature-regression.test.cjs').load('utils/DownloadFailure.ts');
   if(id.endsWith('/DownloadActivity'))return require('./feature-regression.test.cjs').load('utils/DownloadActivity.ts');

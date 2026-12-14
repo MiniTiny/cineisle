@@ -1069,6 +1069,18 @@
       "value": "Tải mùa này"
     },
     {
+      "name": "select_none",
+      "value": "Bỏ chọn tất cả"
+    },
+    {
+      "name": "batch_download_mobile_confirm",
+      "value": "Tải %d tập? Cho phép mạng di động và mạng tính phí theo lưu lượng, không cho phép chuyển vùng. Các tác vụ đã có sẽ được bỏ qua."
+    },
+    {
+      "name": "batch_download_roaming_confirm",
+      "value": "Tải %d tập? Cho phép mạng di động và mạng tính phí theo lưu lượng, kể cả khi chuyển vùng. Các tác vụ đã có sẽ được bỏ qua."
+    },
+    {
       "name": "batch_download_confirm",
       "value": "Tải %d tập đã chọn qua Wi-Fi? Các tác vụ đã có sẽ được bỏ qua."
     },

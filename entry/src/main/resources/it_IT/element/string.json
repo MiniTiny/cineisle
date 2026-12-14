@@ -1069,6 +1069,18 @@
       "value": "Scarica questa stagione"
     },
     {
+      "name": "select_none",
+      "value": "Deseleziona tutto"
+    },
+    {
+      "name": "batch_download_mobile_confirm",
+      "value": "Scaricare %d episodi? Sono consentite reti mobili e a consumo senza roaming. Le attività esistenti verranno ignorate."
+    },
+    {
+      "name": "batch_download_roaming_confirm",
+      "value": "Scaricare %d episodi? Sono consentite reti mobili e a consumo anche in roaming. Le attività esistenti verranno ignorate."
+    },
+    {
       "name": "batch_download_confirm",
       "value": "Scaricare i %d episodi selezionati tramite Wi-Fi? Le attività esistenti verranno ignorate."
     },

@@ -1069,6 +1069,18 @@
       "value": "Stáhnout tuto řadu"
     },
     {
+      "name": "select_none",
+      "value": "Zrušit výběr"
+    },
+    {
+      "name": "batch_download_mobile_confirm",
+      "value": "Stáhnout vybrané epizody (%d)? Mobilní a zpoplatněné sítě jsou povoleny bez roamingu. Existující úlohy budou přeskočeny."
+    },
+    {
+      "name": "batch_download_roaming_confirm",
+      "value": "Stáhnout vybrané epizody (%d)? Mobilní a zpoplatněné sítě jsou povoleny i v roamingu. Existující úlohy budou přeskočeny."
+    },
+    {
       "name": "batch_download_confirm",
       "value": "Stáhnout vybraných %d epizod přes Wi-Fi? Existující úlohy budou přeskočeny."
     },

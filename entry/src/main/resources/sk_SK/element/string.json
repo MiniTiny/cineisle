@@ -1069,6 +1069,18 @@
       "value": "Stiahnuť túto sériu"
     },
     {
+      "name": "select_none",
+      "value": "Zrušiť výber"
+    },
+    {
+      "name": "batch_download_mobile_confirm",
+      "value": "Stiahnuť vybrané epizódy (%d)? Mobilné a spoplatnené siete sú povolené bez roamingu. Existujúce úlohy sa preskočia."
+    },
+    {
+      "name": "batch_download_roaming_confirm",
+      "value": "Stiahnuť vybrané epizódy (%d)? Mobilné a spoplatnené siete sú povolené aj v roamingu. Existujúce úlohy sa preskočia."
+    },
+    {
       "name": "batch_download_confirm",
       "value": "Stiahnuť vybrané epizódy cez Wi-Fi (počet: %d)? Existujúce úlohy sa preskočia."
     },

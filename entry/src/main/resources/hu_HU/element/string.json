@@ -1069,6 +1069,18 @@
       "value": "Évad letöltése"
     },
     {
+      "name": "select_none",
+      "value": "Kijelölés törlése"
+    },
+    {
+      "name": "batch_download_mobile_confirm",
+      "value": "Letölt %d epizódot? A mobilhálózatok és a forgalmi díjas hálózatok használata barangolás nélkül engedélyezett. A már létező feladatokat az alkalmazás kihagyja."
+    },
+    {
+      "name": "batch_download_roaming_confirm",
+      "value": "Letölt %d epizódot? A mobilhálózatok és a forgalmi díjas hálózatok használata barangoláskor is engedélyezett. A már létező feladatokat az alkalmazás kihagyja."
+    },
+    {
       "name": "batch_download_confirm",
       "value": "Letölti a kijelölt %d epizódot Wi-Fi-n? A már létező feladatokat az alkalmazás kihagyja."
     },

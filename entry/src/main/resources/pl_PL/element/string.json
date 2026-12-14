@@ -1069,6 +1069,18 @@
       "value": "Pobierz ten sezon"
     },
     {
+      "name": "select_none",
+      "value": "Odznacz wszystko"
+    },
+    {
+      "name": "batch_download_mobile_confirm",
+      "value": "Pobrać wybrane odcinki (%d)? Dozwolone są sieci komórkowe i taryfowe bez roamingu. Istniejące zadania zostaną pominięte."
+    },
+    {
+      "name": "batch_download_roaming_confirm",
+      "value": "Pobrać wybrane odcinki (%d)? Dozwolone są sieci komórkowe i taryfowe, także w roamingu. Istniejące zadania zostaną pominięte."
+    },
+    {
       "name": "batch_download_confirm",
       "value": "Pobrać wybrane odcinki (%d) przez Wi-Fi? Istniejące zadania zostaną pominięte."
     },

@@ -1069,6 +1069,18 @@
       "value": "Télécharger cette saison"
     },
     {
+      "name": "select_none",
+      "value": "Tout désélectionner"
+    },
+    {
+      "name": "batch_download_mobile_confirm",
+      "value": "Télécharger %d épisodes ? Données mobiles et réseaux facturés à l’usage autorisés hors itinérance. Les tâches existantes seront ignorées."
+    },
+    {
+      "name": "batch_download_roaming_confirm",
+      "value": "Télécharger %d épisodes ? Données mobiles et réseaux facturés à l’usage autorisés, même en itinérance. Les tâches existantes seront ignorées."
+    },
+    {
       "name": "batch_download_confirm",
       "value": "Télécharger les %d épisodes sélectionnés en Wi-Fi ? Les tâches existantes seront ignorées."
     },

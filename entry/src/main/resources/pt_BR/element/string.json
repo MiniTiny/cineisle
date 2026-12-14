@@ -1069,6 +1069,18 @@
       "value": "Baixar esta temporada"
     },
     {
+      "name": "select_none",
+      "value": "Desmarcar tudo"
+    },
+    {
+      "name": "batch_download_mobile_confirm",
+      "value": "Baixar %d episódios? Redes móveis e conexões limitadas são permitidas sem roaming. As tarefas existentes serão ignoradas."
+    },
+    {
+      "name": "batch_download_roaming_confirm",
+      "value": "Baixar %d episódios? Redes móveis e conexões limitadas são permitidas até em roaming. As tarefas existentes serão ignoradas."
+    },
+    {
       "name": "batch_download_confirm",
       "value": "Baixar os %d episódios selecionados por Wi-Fi? As tarefas existentes serão ignoradas."
     },

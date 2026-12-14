@@ -1069,6 +1069,18 @@
       "value": "Hämta den här säsongen"
     },
     {
+      "name": "select_none",
+      "value": "Avmarkera alla"
+    },
+    {
+      "name": "batch_download_mobile_confirm",
+      "value": "Hämta %d avsnitt? Mobilnät och nätverk med datapriser tillåts utan roaming. Befintliga uppgifter hoppas över."
+    },
+    {
+      "name": "batch_download_roaming_confirm",
+      "value": "Hämta %d avsnitt? Mobilnät och nätverk med datapriser tillåts även vid roaming. Befintliga uppgifter hoppas över."
+    },
+    {
       "name": "batch_download_confirm",
       "value": "Hämta de valda %d avsnitten via Wi-Fi? Befintliga uppgifter hoppas över."
     },

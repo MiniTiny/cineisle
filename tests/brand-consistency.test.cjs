@@ -55,7 +55,7 @@ const cases = [
  ['logout',()=>{const f=index({tab:4});button(f,'change_account').attrs.onClick[0]();return f;}],
  ['server delete',()=>{const f=render('Detail',{busy:false,loaded:true,usingCache:false,item:{Id:'a',Name:'A',Type:'Movie',CanDelete:true}});f.view.deleteMedia();return f;}],
  ['download confirmation',()=>{const f=render('Detail',{busy:false,loaded:true,usingCache:false,item:{Id:'a',Name:'A',Type:'Movie',CanDownload:true,MediaSources:[{Id:'s'}]}});f.view.download();return f;}],
- ['batch download',()=>{const f=render('Detail',{busy:false,item:{Id:'s',Name:'S',Type:'Season'},children:[{Id:'a',Name:'A'}],selectedEpisodes:['a']});f.view.batchEpisodes();return f;}],
+ ['batch download',()=>{const f=render('Detail',{loaded:true,busy:false,selectingEpisodes:true,item:{Id:'s',Name:'S',Type:'Season'},children:[{Id:'a',Name:'A',Type:'Episode',CanDownload:true}],selectedEpisodes:['a']});f.view.batchEpisodes();return f;}],
 ];
 for (const [name,create] of cases) test(name+' retains native confirmation, palette and cancellation without writes',async()=>{
   const f=create(),d=f.events.find(e=>e[0]==='dialog')?.[1];assert.ok(d);assert.equal(d.nativeOptions.buttons.length,2);assert.equal(d.nativeOptions.primaryButton,undefined);assert.equal(d.nativeOptions.buttons[0].defaultFocus,true);

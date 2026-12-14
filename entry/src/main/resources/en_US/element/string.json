@@ -1069,6 +1069,18 @@
       "value": "Download this season"
     },
     {
+      "name": "select_none",
+      "value": "Deselect all"
+    },
+    {
+      "name": "batch_download_mobile_confirm",
+      "value": "Download %d episodes? Cellular and metered networks are allowed, with roaming off. Existing tasks will be skipped."
+    },
+    {
+      "name": "batch_download_roaming_confirm",
+      "value": "Download %d episodes? Cellular and metered networks are allowed, including when roaming. Existing tasks will be skipped."
+    },
+    {
       "name": "batch_download_confirm",
       "value": "Download the selected %d episodes over Wi-Fi? Existing tasks will be skipped."
     },
