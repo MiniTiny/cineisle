@@ -84,6 +84,7 @@ struct Index {
   @State searchOnly: boolean = false;
   @State searchHistoryError: string = '';
   @State searchRevision: number = 0;
+  @State searchRetryGeneration: number = 0;
   @State searchFocused: boolean = false;
   @State libraries: MediaItem[] = [];
   @State actors: ActorSummary[] = [];
@@ -192,7 +193,7 @@ struct Index {
     } catch (e) { this.message = errorText(e as Error); this.ready = true; }
   }
 
-  onPageHide(): void { ++this.dataActionRevision; ++this.searchRevision; this.discoveryVisible = false; ++this.actorTagRevision; ++this.actorRemovalRevision; this.actorRemoving = false; ++this.loginRevision; if (this.mode === 'search') { ++this.generation; this.busy = false; } this.homeLoader?.cancel(); AppService.unsubscribeDownloads(this.downloadChanged); AppService.unsubscribeAccount(this.accountChanged); }
+  onPageHide(): void { ++this.dataActionRevision; ++this.searchRevision; this.discoveryVisible = false; ++this.actorTagRevision; ++this.actorRemovalRevision; this.actorRemoving = false; ++this.loginRevision; if (this.mode === 'search') { ++this.generation; this.searchRetryGeneration = 0; this.busy = false; } this.homeLoader?.cancel(); AppService.unsubscribeDownloads(this.downloadChanged); AppService.unsubscribeAccount(this.accountChanged); }
 
   onPageShow(): void {
     this.discoveryVisible = true;
@@ -252,6 +253,7 @@ struct Index {
   private resetAccountState(): void {
     ++this.dataActionRevision;
     ++this.searchRevision;
+    this.searchRetryGeneration = 0;
     ++this.homeDownloadRevision;
     ++this.actorTagRevision;
     ++this.actorRemovalRevision; this.actorRemoving = false; this.actorIndexPresent = false;
@@ -301,6 +303,18 @@ struct Index {
     const client = AppService.client;
     const allowed = client ? this.browseAction(this.generation, client) : () => false;
     return () => { if (allowed() && this.browseError && !this.busy) { this.load(); } };
+  }
+  private searchRetryAction(version: number): () => void {
+    const client = this.sessionClient;
+    const revision = this.searchRevision;
+    const allowed = client ? this.browseAction(version, client) : () => false;
+    return () => {
+      if (!this.searchOnly || !this.signedIn || !this.searchQuery || this.busy || this.searchRetryGeneration !== version ||
+        this.searchRevision !== revision || !allowed()) { return; }
+      // Reuse the submitted query and type. The editable draft and history belong to performSearch.
+      this.getUIContext().getFocusController().clearFocus(); this.searchFocused = false;
+      this.load();
+    };
   }
   private homeRetry(failure?: HomeFailure): () => void {
     const version = this.generation;
@@ -367,6 +381,7 @@ struct Index {
     this.homeLoader = undefined;
     this.homeFailures = [];
     const version = ++this.generation;
+    this.searchRetryGeneration = 0;
     const client = AppService.client;
     const browseAllowed = client ? this.browseAction(version, client) : () => false;
     this.busy = true; this.message = '';
@@ -435,12 +450,16 @@ struct Index {
         if (this.browseError === 'login_expired') { this.reauthenticateCurrent(client, browseAllowed); }
         return;
       }
-      if (!NetworkPolicy.cacheAllowed(this.offline) || !mediaReadConnectionFailure(e as Error)) {
+      if (NetworkPolicy.cacheAllowed(this.offline) && mediaReadConnectionFailure(e as Error)) {
+        try { this.useCache(); }
+        catch (cacheError) { this.message += ' · ' + errorText(cacheError as Error); this.items = []; this.total = 0; }
+      } else {
         this.homeSections = [];
-        return;
       }
-      try { this.useCache(); }
-      catch (cacheError) { this.message += ' · ' + errorText(cacheError as Error); this.items = []; this.total = 0; }
+      if (this.searchOnly && this.mode === 'search' && this.searchQuery && !this.offline && !this.usingCache &&
+        !authorizationFailure(e as Error) && browseAllowed()) {
+        this.searchRetryGeneration = version;
+      }
     } finally { if (version === this.generation && AppService.client === client) { this.busy = false; } }
   }
 
@@ -555,6 +574,7 @@ struct Index {
     }
   }
   private catalogUpdated(): void {
+    if (this.locked && this.searchOnly) { ++this.searchRevision; }
     if (!this.discoveryVisible || !this.ready || this.locked || !AppLock.permit() || this.sessionClient !== AppService.client) { return; }
     this.refreshCatalog();
     if (this.lastSyncedAt !== AppService.snapshot.syncedAt) { this.lastSyncedAt = AppService.snapshot.syncedAt; this.refreshActors(); }
@@ -695,6 +715,12 @@ struct Index {
             selected: Math.max(0, searchTypes.indexOf(this.searchType)), onSelect: (index: number) => this.changeSearchType(index) })
           if (this.busy) { BrandState({ label: $r('app.string.loading'), loading: true }) }
           if (this.message) { Text(this.message).fontSize(12).fontColor(this.palette.danger).width('100%') }
+          if (this.searchRetryGeneration > 0) {
+            Text($r('app.string.search_results_for', this.searchQuery)).fontSize(14).fontColor(this.palette.foreground).width('100%')
+            ForEach([this.searchRetryGeneration], (version: number) => {
+              BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), available: !this.busy, onSelect: this.searchRetryAction(version) })
+            }, (version: number) => String(version))
+          }
           if (this.cacheMessage) { Text(this.cacheMessage).fontSize(12).fontColor(this.palette.warm).width('100%') }
         }.width('100%').padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
       }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
@@ -711,7 +737,7 @@ struct Index {
           }.width('100%').padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
         }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
       }
-      if (this.mode === 'search') {
+      if (this.mode === 'search' && !this.searchRetryGeneration) {
         GridItem() {
           Column({ space: 8 }) {
             BrandHeading({ label: $r('app.string.search_results'), icon: $r('app.media.detail_film') })
