@@ -42,7 +42,11 @@ for (const reason of ['hidden', 'hide-return', 'PIN', 'PIN-return', 'permit', 'r
     if (reason === 'PIN-return') { f.view.locked = false; if (f.view.lockChanged) f.view.lockChanged(); }
     if (reason === 'permit') f.AppLock.permit = () => false;
     if (reason === 'reload') ++f.view.revision;
-    if (reason === 'filtered') f.view.tag = 'missing';
+    if (reason === 'filtered') {
+      f.view.works = [...works, ...['one', 'two', 'three'].map(Id => ({ ...works[0], Id, Genres: ['Crime'] }))];
+      f.view.profile = actorProfiles(f.view.works)[0]; f.view.tag = 'genre:crime';
+      assert.deepEqual(Array.from(f.view.shown(), item => item.Id), ['one', 'two', 'three']);
+    }
     click(); assert.equal(f.events.some(e => e[0] === 'route'), false);
   });
 }
