@@ -49,7 +49,9 @@ struct Accounts {
   private top(): void { if (this.visible) { this.scroller.scrollTo({ xOffset: 0, yOffset: 0 }); } }
   private toggleAdding(): void { this.removalRevision++; this.cancelQuick(); this.adding = !this.adding; this.quickEntry = false; this.password = ''; this.top(); }
   private endEditing(): void { this.removalRevision++; this.editingId = ''; this.top(); }
-  private quick: QuickConnectLogin = new QuickConnectLogin();
+  private loginRevision: number = 0;
+  private loginPending: boolean = false;
+  private quick: QuickConnectLogin = new QuickConnectLogin(() => this.canLogin());
   private timer: number = -1;
   private revision: number = 0;
   private removalRevision: number = 0;
@@ -57,7 +59,12 @@ struct Accounts {
   private switching: boolean = false;
   private switchRevision: number = 0;
   private removalLockChanged(): void {
-    if (this.locked) { this.removalRevision++; this.switchRevision++; }
+    if (this.locked) {
+      this.removalRevision++;
+      this.switchRevision++;
+      this.cancelQuick();
+      this.password = '';
+    }
   }
   @State visible: boolean = false;
   private addressClient: JellyfinClient | undefined = undefined;
@@ -100,31 +107,104 @@ struct Accounts {
     await router.replaceUrl({ url: AppRoutes.index });
     if (!selected || (AppService.client === selected && AppLock.permit())) { router.clear(); }
   }
+  private canLogin(): boolean {
+    return this.visible && !this.locked && AppLock.permit() && this.addressClient === AppService.client;
+  }
+
+  private loginVisible(revision: number): boolean {
+    return revision === this.loginRevision && this.visible && !this.locked && AppLock.permit();
+  }
+
+  private beginLogin(): number {
+    this.busy = true;
+    this.loginPending = true;
+    this.message = '';
+    return this.loginRevision;
+  }
+
+  private finishLogin(revision: number): void {
+    if (revision !== this.loginRevision) { return; }
+    this.loginPending = false;
+    this.busy = false;
+    if (this.quickCode) {
+      if (this.canLogin()) { this.schedule(); }
+      else { this.cancelQuick(); }
+    }
+  }
+
   private async login(): Promise<void> {
-    if (this.busy || this.quickCode) { return; } this.busy = true; this.message = ''; const revision = this.revision;
-    try { await AppService.login(this.server, this.username, this.password, () => this.visible && revision === this.revision && !this.locked, this.discoveredId); if (revision === this.revision && this.visible) { await this.openHome(); } }
-    catch (e) { if (revision === this.revision) { this.message = errorText(e as Error); } }
-    finally { this.password = ''; if (revision === this.revision) { this.busy = false; } }
+    if (this.busy || this.quickCode || !this.canLogin()) { return; }
+    const revision = this.beginLogin();
+    const allowed = (): boolean => revision === this.loginRevision && this.canLogin();
+    let selected: JellyfinClient | undefined = undefined;
+    try {
+      selected = await AppService.login(this.server, this.username, this.password, allowed, this.discoveredId);
+      if (this.loginVisible(revision) && selected === AppService.client) { await this.openHome(selected); }
+    } catch (e) {
+      if (selected ? this.loginVisible(revision) && selected === AppService.client : allowed()) {
+        this.message = errorText(e as Error);
+      }
+    } finally {
+      if (revision === this.loginRevision) { this.password = ''; }
+      this.finishLogin(revision);
+    }
   }
+
   private async startQuick(): Promise<void> {
-    if (this.busy) { return; } this.cancelQuick(); this.busy = true; this.message = ''; this.password = ''; const revision = this.revision;
-    try { const profile = this.servers.find((s: ServerProfile) => s.addresses.includes(this.server.trim().replace(/\/+$/, ''))); if (this.discoveredId && profile && this.discoveredId !== profile.id) { throw new Error('server_identity_mismatch'); } const code = await this.quick.begin(this.server, this.discoveredId || profile?.id || '', profile?.addresses ?? []); if (revision !== this.revision || !this.visible) { this.quick.cancel(); return; } this.quickCode = code; this.top(); this.schedule(); }
-    catch (e) { if (revision === this.revision && (e as Error).message !== 'quick_connect_cancelled') { this.message = errorText(e as Error); } }
-    finally { if (revision === this.revision) { this.busy = false; } }
+    if (this.busy || this.quickCode || !this.canLogin()) { return; }
+    this.cancelQuick();
+    const revision = this.beginLogin();
+    this.password = '';
+    try {
+      const profile = this.servers.find((s: ServerProfile) => s.addresses.includes(this.server.trim().replace(/\/+$/, '')));
+      if (this.discoveredId && profile && this.discoveredId !== profile.id) { throw new Error('server_identity_mismatch'); }
+      const code = await this.quick.begin(this.server, this.discoveredId || profile?.id || '', profile?.addresses ?? []);
+      if (revision !== this.loginRevision) { return; }
+      if (!this.canLogin()) { this.cancelQuick(); return; }
+      this.quickCode = code;
+      this.top();
+    } catch (e) {
+      if (revision === this.loginRevision && this.canLogin() && (e as Error).message !== 'quick_connect_cancelled') {
+        this.message = errorText(e as Error);
+      }
+    } finally { this.finishLogin(revision); }
   }
-  private schedule(): void { if (this.timer >= 0) { clearTimeout(this.timer); } if (this.visible && this.quickCode) { this.timer = setTimeout(() => this.checkQuick(), QuickConnectLogin.pollIntervalMs); } }
-  private cancelQuick(): void { if (this.timer >= 0) { clearTimeout(this.timer); this.timer = -1; } this.quick.cancel(); this.quickCode = ''; }
+
+  private schedule(): void {
+    if (this.timer >= 0) { clearTimeout(this.timer); }
+    const revision = this.loginRevision;
+    this.timer = setTimeout(() => revision === this.loginRevision && this.checkQuick(), QuickConnectLogin.pollIntervalMs);
+  }
+
+  private cancelQuick(): void {
+    ++this.loginRevision;
+    if (this.timer >= 0) { clearTimeout(this.timer); this.timer = -1; }
+    this.quick.cancel();
+    this.quickCode = '';
+    if (this.loginPending) { this.loginPending = false; this.busy = false; }
+  }
+
   private async checkQuick(): Promise<void> {
-    if (!this.quickCode || this.busy || !this.visible || this.locked) { this.schedule(); return; }
-    this.busy = true; const revision = this.revision;
+    if (!this.quickCode || this.busy) { return; }
+    if (!this.canLogin()) { this.cancelQuick(); return; }
+    if (this.timer >= 0) { clearTimeout(this.timer); this.timer = -1; }
+    const revision = this.beginLogin();
+    const allowed = (): boolean => revision === this.loginRevision && this.canLogin();
+    let selected: JellyfinClient | undefined = undefined;
     try {
       const client = await this.quick.poll();
-      if (revision !== this.revision || !this.visible) { return; }
-      if (client) { this.quickCode = ''; await AppService.loginQuick(client); if (revision === this.revision && this.visible) { await this.openHome(); } }
+      if (!client || !allowed()) { return; }
+      this.quickCode = '';
+      selected = await AppService.loginQuick(client, allowed);
+      if (this.loginVisible(revision) && selected === AppService.client) { await this.openHome(selected); }
     } catch (e) {
-      if (revision === this.revision) { this.message = errorText(e as Error); if (!connectionFailure(e as Error)) { this.cancelQuick(); } }
-    } finally { if (revision === this.revision) { this.busy = false; this.schedule(); } }
+      if (selected ? this.loginVisible(revision) && selected === AppService.client : allowed()) {
+        this.message = errorText(e as Error);
+        if (!connectionFailure(e as Error)) { this.cancelQuick(); }
+      }
+    } finally { this.finishLogin(revision); }
   }
+
   private switchAction(account: AccountSummary): () => void {
     const revision = this.revision;
     const owner = this.addressClient;
@@ -260,7 +340,7 @@ struct Accounts {
     this.username = ''; this.password = ''; this.serverName = server.name; this.message = '';
   }
   private changeServer(value: string): void {
-    if (value !== this.server) { ++this.revision; this.discoveredId = ''; this.username = ''; this.password = ''; this.serverName = ''; }
+    if (value !== this.server) { ++this.revision; this.cancelQuick(); this.discoveredId = ''; this.username = ''; this.password = ''; this.serverName = ''; }
     this.server = value;
   }
   private removeServer(): void {

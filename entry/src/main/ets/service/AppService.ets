@@ -227,25 +227,50 @@ export class AppService {
     PendingSync.wake();
     CatalogWork.wake();
   }
-  private static async acceptClient(client: JellyfinClient, allowed: () => boolean = () => true): Promise<void> {
-    if (!allowed() || !AppLock.permit()) { throw new Error('login_cancelled'); }
-    const server = (await SessionStore.servers()).find((s: ServerProfile) => s.id === client.session.serverId);
-    if (server) { client.session.addresses = addresses(Array.from(new Set([...server.addresses, client.session.server]))); client.session.serverName = server.name; }
-    const data = AppService.prepareClient(client); await AppService.closePlayback?.();
-    if (!allowed() || !AppLock.permit()) { throw new Error('login_cancelled'); }
-    await SessionStore.save(client.session); AppService.useClient(client, data);
-  }
-  static async login(server: string, name: string, password: string, allowed: () => boolean = () => true, expectedServerId: string = ''): Promise<void> {
+  private static async authenticate(allowed: () => boolean,
+    obtain: (servers: ServerProfile[], current: () => boolean) => Promise<JellyfinClient>): Promise<JellyfinClient> {
+    const owner = AppService.client;
+    const current = (): boolean => owner === AppService.client && AppLock.permit() && allowed();
+    const check = (): void => { if (!current()) { throw new Error('login_cancelled'); } };
+    let selected: JellyfinClient | undefined = undefined;
     await AppService.accountOperation(async () => {
-      const target = (await SessionStore.servers()).find((s: ServerProfile) => s.addresses.includes(server.trim().replace(/\/+$/, '')));
-      if (expectedServerId && target && expectedServerId !== target.id) { throw new Error('server_identity_mismatch'); }
-      await AppService.acceptClient(await JellyfinClient.login(server, name, password, expectedServerId || target?.id || '', target?.addresses ?? [], allowed), allowed);
+      const login = await SessionStore.prepareLogin(check);
+      check();
+      const client = await obtain(login.servers, current);
+      await login.verify();
+      check();
+      const server = login.servers.find((s: ServerProfile) => s.id === client.session.serverId);
+      if (server) {
+        client.session.addresses = addresses(Array.from(new Set([...server.addresses, client.session.server])));
+        client.session.serverName = server.name;
+      }
+      const data = AppService.prepareClient(client);
+      await AppService.closePlayback?.();
+      await login.commit(client.session);
+      // The credential root is committed, but old-part cleanup may have outlived this client.
+      if (owner !== AppService.client) { throw new Error('login_cancelled'); }
+      AppService.useClient(client, data);
+      selected = client;
     });
-    await AppService.restoreDownloads(); await AppService.pumpDownloads();
+    if (!selected || selected !== AppService.client) { throw new Error('login_cancelled'); }
+    if (AppLock.permit()) { await AppService.restoreDownloads(); }
+    if (selected === AppService.client && AppLock.permit()) { await AppService.pumpDownloads(); }
+    return selected;
   }
-  static async loginQuick(client: JellyfinClient): Promise<void> {
-    await AppService.accountOperation(async () => AppService.acceptClient(client)); await AppService.restoreDownloads(); await AppService.pumpDownloads();
+
+  static async login(server: string, name: string, password: string, allowed: () => boolean = () => true,
+    expectedServerId: string = ''): Promise<JellyfinClient> {
+    return AppService.authenticate(allowed, async (servers: ServerProfile[], current: () => boolean) => {
+      const target = servers.find((s: ServerProfile) => s.addresses.includes(server.trim().replace(/\/+$/, '')));
+      if (expectedServerId && target && expectedServerId !== target.id) { throw new Error('server_identity_mismatch'); }
+      return JellyfinClient.login(server, name, password, expectedServerId || target?.id || '', target?.addresses ?? [], current);
+    });
   }
+
+  static async loginQuick(client: JellyfinClient, allowed: () => boolean = () => true): Promise<JellyfinClient> {
+    return AppService.authenticate(allowed, async () => client);
+  }
+
   static async switchAccount(key: string, allowed: () => boolean = (): boolean => true,
     displayed?: AccountSummary): Promise<JellyfinClient> {
     const owner = AppService.client;

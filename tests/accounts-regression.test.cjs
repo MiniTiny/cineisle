@@ -148,7 +148,13 @@ test('all failed GET addresses terminate after a bounded attempt per address', a
  const s={...session(),addresses:['https://one.invalid/jellyfin','https://backup.invalid','https://third.invalid']};h.queue.push(network(),info(),network(),info(),network());await assert.rejects(new NativeHttpTransport(s).request('/Items','GET',[],''),/network_failed/);assert.equal(h.requests.length,5);
 });
 test('a cancelled password-login page cannot commit a late credential response', async () => {
- const d=h.deferred();const login=JellyfinClient.login;JellyfinClient.login=()=>d.promise;try {const action=AppService.login('https://one.invalid','a','fixture',()=>false);await settle();d.resolve(new JellyfinClient(session(),'10.10.0'));await assert.rejects(action,/login_cancelled/);assert.equal(await saved(),undefined);assert.equal(AppService.client,undefined)}finally{JellyfinClient.login=login}
+ const d=h.deferred();const login=JellyfinClient.login;let allowed=true,started=false;
+ JellyfinClient.login=()=>{started=true;return d.promise};
+ try {
+  const action=AppService.login('https://one.invalid','a','fixture',()=>allowed);
+  await settle();assert.equal(started,true);allowed=false;d.resolve(new JellyfinClient(session(),'10.10.0'));
+  await assert.rejects(action,/login_cancelled/);assert.equal(await saved(),undefined);assert.equal(AppService.client,undefined);
+ }finally{JellyfinClient.login=login}
 });
 test('PIN relock while authenticating prevents late account commit', async () => {
  const d=h.deferred();const login=JellyfinClient.login;JellyfinClient.login=()=>d.promise;try {const action=AppService.login('https://one.invalid','a','fixture');await settle();AppLock.locked=true;d.resolve(new JellyfinClient(session(),'10.10.0'));await assert.rejects(action,/login_cancelled/);assert.equal(await saved(),undefined)}finally{JellyfinClient.login=login}

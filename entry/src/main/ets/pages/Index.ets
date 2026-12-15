@@ -64,6 +64,7 @@ struct Index {
   @State discoveryVisible: boolean = false;
   private discoveredId: string = '';
   private loginRevision: number = 0;
+  private loginPending: boolean = false;
   @State busy: boolean = false;
   @State message: string = '';
   @State tab: number = MainTab.Home;
@@ -195,7 +196,7 @@ struct Index {
     } catch (e) { this.message = errorText(e as Error); this.ready = true; }
   }
 
-  onPageHide(): void { ++this.dataActionRevision; ++this.searchRevision; this.discoveryVisible = false; ++this.actorTagRevision; ++this.actorRemovalRevision; this.actorRemoving = false; ++this.loginRevision; if (this.mode === 'search') { ++this.generation; this.searchRetryGeneration = 0; this.busy = false; } this.homeLoader?.cancel(); AppService.unsubscribeDownloads(this.downloadChanged); AppService.unsubscribeAccount(this.accountChanged); }
+  onPageHide(): void { ++this.dataActionRevision; ++this.searchRevision; this.discoveryVisible = false; ++this.actorTagRevision; ++this.actorRemovalRevision; this.actorRemoving = false; this.cancelLogin(); if (this.mode === 'search') { ++this.generation; this.searchRetryGeneration = 0; this.busy = false; } this.homeLoader?.cancel(); AppService.unsubscribeDownloads(this.downloadChanged); AppService.unsubscribeAccount(this.accountChanged); }
 
   onPageShow(): void {
     this.discoveryVisible = true;
@@ -206,16 +207,32 @@ struct Index {
     if (this.ready && this.signedIn && !this.busy) { this.load(); }
   }
 
+  private cancelLogin(): void {
+    ++this.loginRevision;
+    this.password = '';
+    if (this.loginPending) { this.loginPending = false; this.busy = false; }
+  }
+
   private async login(): Promise<void> {
-    if (this.busy || !this.server.trim() || !this.username.trim()) { return; }
-    this.busy = true; this.message = '';
+    const revision = this.loginRevision;
+    const owner = this.sessionClient;
+    const visible = (): boolean => revision === this.loginRevision && this.discoveryVisible && !this.locked && AppLock.permit();
+    const allowed = (): boolean => visible() && owner === AppService.client && owner === this.sessionClient;
+    if (this.busy || !this.ready || !this.server.trim() || !this.username.trim() || !allowed()) { return; }
+    this.busy = true;
+    this.loginPending = true;
+    this.message = '';
     try {
-      const revision = this.loginRevision;
-      if (this.discoveredId) { await AppService.login(this.server, this.username, this.password, () => this.discoveryVisible && !this.locked && revision === this.loginRevision, this.discoveredId); }
-      else { await AppService.login(this.server, this.username, this.password); }
-      this.password = ''; this.resetAccountState();
+      const selected = await AppService.login(this.server, this.username, this.password, allowed, this.discoveredId);
+      // The account listener may have already reset the page and started the home load.
+      if (!visible() || selected !== AppService.client) { return; }
+      this.resetAccountState();
       await this.load();
-    } catch (e) { this.message = errorText(e as Error); this.busy = false; }
+    } catch (e) {
+      if (allowed()) { this.message = errorText(e as Error); }
+    } finally {
+      if (revision === this.loginRevision && this.loginPending) { this.loginPending = false; this.busy = false; }
+    }
   }
 
   private selectDiscovered(server: DiscoveredServer): void {
@@ -224,7 +241,7 @@ struct Index {
     this.username = ''; this.password = ''; this.message = '';
   }
   private changeServer(value: string): void {
-    if (value !== this.server) { ++this.loginRevision; this.discoveredId = ''; this.username = ''; this.password = ''; }
+    if (value !== this.server) { this.cancelLogin(); this.discoveredId = ''; this.username = ''; this.password = ''; }
     this.server = value;
   }
   private openQuick(): void {
@@ -259,7 +276,7 @@ struct Index {
     ++this.homeDownloadRevision;
     ++this.actorTagRevision;
     ++this.actorRemovalRevision; this.actorRemoving = false; this.actorIndexPresent = false;
-    this.discoveredId = ''; ++this.loginRevision;
+    this.discoveredId = ''; this.cancelLogin();
     this.homeLoader?.cancel(); this.homeLoader = undefined;
     this.profiles = []; this.discoveries = []; this.homeFailures = []; this.homeError = ''; this.browseError = ''; this.actorQuery = ''; this.actorTag = ''; this.password = '';
     this.generation++; this.sessionClient = AppService.client; this.signedIn = this.sessionClient !== undefined;
@@ -621,7 +638,7 @@ struct Index {
     }
   }
   private catalogUpdated(): void {
-    if (this.locked) { ++this.logoutRevision; }
+    if (this.locked) { ++this.logoutRevision; this.cancelLogin(); }
     if (this.locked && this.searchOnly) { ++this.searchRevision; }
     if (!this.discoveryVisible || !this.ready || this.locked || !AppLock.permit() || this.sessionClient !== AppService.client) { return; }
     this.refreshCatalog();

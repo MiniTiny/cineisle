@@ -135,7 +135,7 @@ const tests = [];
 function test(name, fn) { tests.push([name, fn]); }
 
 test('F1 login clears all prior account view state before loading the new account', async () => {
-  activate(); const p = page({ server: session('b').server, username: 'b', password: 'mock-password',
+  activate(); const p = page({ discoveryVisible: true, locked: false, server: session('b').server, username: 'b', password: 'mock-password',
     libraries: [library('old')], actors: [{}], downloads: [{}], items: [film('old')],
     resume: [film('old')], mode: 'library', parentId: 'old', personId: 'old', search: 'old',
     sectionTitle: 'old', syncMessage: 'old', usingCache: true });
