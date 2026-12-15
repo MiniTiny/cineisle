@@ -47,8 +47,8 @@ test('all three favorites popup choices have persistent captions, brand colors a
   const empty=render('Favorites');assert.equal(flat(empty.roots).filter(n=>n.type==='Select')[1].attrs.enabled[0],false);
 });
 const cases = [
- ['account removal',()=>{const f=render('Accounts',{accounts:[{key:'a',userName:'A'}]});button(f,'remove_saved_account').attrs.onClick[0]();return f;}],
- ['server removal',()=>{const f=render('Accounts',{editingId:'server'});button(f,'remove_saved_server').attrs.onClick[0]();return f;}],
+ ['account removal',()=>{const f=render('Accounts',{accounts:[{key:'one_a',userName:'A',serverName:'Island',address:'https://one.invalid',active:false}]});button(f,'remove_saved_account').attrs.onClick[0]();return f;}],
+ ['server removal',()=>{const f=render('Accounts',{editingId:'server',servers:[{id:'server',name:'Island',preferred:'https://one.invalid',addresses:['https://one.invalid']}]});button(f,'remove_saved_server').attrs.onClick[0]();return f;}],
  ['credential reset',()=>{const f=render('Accounts');button(f,'reset_saved_accounts').attrs.onClick[0]();return f;}],
  ['favorite removal',()=>{const f=render('Favorites',{all:[{Id:'a'}],selection:true,selected:['a']});button(f,'batch_unfavorite').attrs.onClick[0]();return f;}],
  ['download removal',()=>{const f=render('Downloads',{visible:true,category:'complete',records:[{id:'a',path:'/fixture/a.mp4',item:{Id:'a',Name:'A',Type:'Movie'},state:'complete'}]});f.view.client=f.AppService.client;button(f,'remove_download').attrs.onClick[0]();return f;}],

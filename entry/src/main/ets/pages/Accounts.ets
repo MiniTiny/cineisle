@@ -29,7 +29,7 @@ struct Accounts {
   @StorageLink('cineIsleFontScale') fontScale: number = 1;
   @State viewportWidth: number = 360;
   @State viewportHeight: number = 800;
-  @StorageLink('cineIsleLocked') locked: boolean = true;
+  @StorageLink('cineIsleLocked') @Watch('removalLockChanged') locked: boolean = true;
   @State accounts: AccountSummary[] = [];
   @State servers: ServerProfile[] = [];
   @State adding: boolean = false;
@@ -46,11 +46,16 @@ struct Accounts {
   @State addressText: string = '';
   private scroller: Scroller = new Scroller();
   private top(): void { if (this.visible) { this.scroller.scrollTo({ xOffset: 0, yOffset: 0 }); } }
-  private toggleAdding(): void { this.cancelQuick(); this.adding = !this.adding; this.quickEntry = false; this.password = ''; this.top(); }
-  private endEditing(): void { this.editingId = ''; this.top(); }
+  private toggleAdding(): void { this.removalRevision++; this.cancelQuick(); this.adding = !this.adding; this.quickEntry = false; this.password = ''; this.top(); }
+  private endEditing(): void { this.removalRevision++; this.editingId = ''; this.top(); }
   private quick: QuickConnectLogin = new QuickConnectLogin();
   private timer: number = -1;
   private revision: number = 0;
+  private removalRevision: number = 0;
+  private removing: boolean = false;
+  private removalLockChanged(): void {
+    if (this.locked) { this.removalRevision++; }
+  }
   @State visible: boolean = false;
   private addressClient: JellyfinClient | undefined = undefined;
   private discoveredId: string = '';
@@ -69,13 +74,24 @@ struct Accounts {
     this.reload();
   }
   onPageShow(): void { this.addressClient = AppService.client; this.visible = true; this.reload(); }
-  onPageHide(): void { this.addressClient = undefined; this.visible = false; this.cancelQuick(); this.password = ''; ++this.revision; }
+  onPageHide(): void {
+    this.addressClient = undefined; this.visible = false; this.cancelQuick(); this.password = '';
+    this.revision++;
+    this.removalRevision++;
+    if (this.removing) { this.removing = false; this.busy = false; }
+  }
   aboutToDisappear(): void { this.onPageHide(); }
   onBackPress(): boolean { if (this.quickCode) { this.cancelQuick(); this.top(); return true; } return false; }
   private async reload(): Promise<void> {
     const revision = this.revision;
-    try { const accounts = await SessionStore.list(); const servers = await SessionStore.servers(); if (revision === this.revision) { this.accounts = accounts; this.servers = servers; } }
-    catch (e) { this.message = errorText(e as Error); }
+    const client = AppService.client;
+    const current = (): boolean => revision === this.revision && client === AppService.client;
+    try {
+      const accounts = await SessionStore.list();
+      if (!current()) { return; }
+      const servers = await SessionStore.servers();
+      if (current()) { this.accounts = accounts; this.servers = servers; }
+    } catch (e) { if (current()) { this.message = errorText(e as Error); } }
   }
   private async openHome(): Promise<void> { await router.replaceUrl({ url: AppRoutes.index }); router.clear(); }
   private async login(): Promise<void> {
@@ -109,14 +125,69 @@ struct Accounts {
     catch (e) { if (revision === this.revision) { this.message = errorText(e as Error); if (['login_expired', 'permission_denied'].includes((e as Error).message)) { this.adding = true; this.discoveredId = ''; this.password = ''; this.serverName = ''; this.server = account.address; this.username = account.userName; this.top(); } } }
     finally { if (revision === this.revision) { this.busy = false; } }
   }
-  private remove(account: AccountSummary): void {
-    const revision = this.revision;
-    showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: text('remove_saved_account'), message: text('remove_account_confirm'), buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: text('cancel'), fontColor: this.palette.accent, action: () => {} }, { value: text('confirm'), fontColor: this.palette.danger, action: async () => {
-      if (this.busy || revision !== this.revision || !this.visible) { return; } this.busy = true;
-      try { await AppService.removeAccount(account.key); await this.reload(); } catch (e) { this.message = errorText(e as Error); } finally { this.busy = false; }
-    } }] }, this.viewportWidth, this.viewportHeight);
+  private removalName(value: string, fallback: string): string {
+    // Keep a saved display name on one line, separate from the retention warning.
+    return value.replace(/[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069]/g, ' ').trim() || fallback;
   }
-  private editServer(server: ServerProfile): void { this.editingId = server.id; this.serverName = server.name; this.addressText = server.addresses.join('\n'); this.adding = false; this.message = ''; this.top(); }
+  private confirmRemoval(title: string, message: string, matches: () => boolean,
+    execute: (allowed: () => boolean) => Promise<void>, closeEditor: boolean): void {
+    const revision = this.revision;
+    const client = AppService.client;
+    const visible = (): boolean => this.visible && revision === this.revision && !this.locked && AppLock.permit();
+    const current = (): boolean => visible() && this.addressClient === client && AppService.client === client && matches();
+    if (this.busy || !current()) { return; }
+    const prompt = ++this.removalRevision;
+    const cancel = (): void => {
+      if (this.removalRevision === prompt) { this.removalRevision++; }
+    };
+    const confirm = async (): Promise<void> => {
+      if (this.removalRevision !== prompt) { return; }
+      const request = ++this.removalRevision;
+      const allowed = (): boolean => request === this.removalRevision && current();
+      if (this.busy || !allowed()) { return; }
+      this.busy = true;
+      this.removing = true;
+      try {
+        await execute(allowed);
+        // Server removal and reset can intentionally sign out the original client.
+        if (request !== this.removalRevision || !visible() ||
+          (AppService.client !== client && !(closeEditor && !AppService.client))) { return; }
+        this.addressClient = AppService.client;
+        this.message = '';
+        if (closeEditor) { this.endEditing(); }
+        await this.reload();
+      } catch (e) {
+        if (allowed()) { this.message = errorText(e as Error); }
+      } finally {
+        if (revision === this.revision) { this.removing = false; this.busy = false; }
+      }
+    };
+    showBrandDialog(() => this.getUIContext(), {
+      width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined,
+      height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined,
+      backgroundColor: this.amoled ? this.palette.amoledBackground : this.palette.raised,
+      backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: title, message: message,
+      buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ?
+        DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL,
+      buttons: [
+        { defaultFocus: true, value: text('cancel'), fontColor: this.palette.accent, action: cancel },
+        { value: text('confirm'), fontColor: this.palette.danger, action: confirm }
+      ]
+    }, this.viewportWidth, this.viewportHeight);
+  }
+  private remove(account: AccountSummary): void {
+    if (account.active) { return; }
+    const saved: AccountSummary = { key: account.key, userId: account.userId, serverId: account.serverId,
+      userName: account.userName, serverName: account.serverName, address: account.address, active: account.active };
+    const matches = (): boolean => !this.editingId && !this.adding && this.accounts.some((row: AccountSummary) =>
+      !row.active && row.key === saved.key && row.userName === saved.userName && row.serverName === saved.serverName &&
+      row.address === saved.address);
+    const message = text('remove_account_confirm', this.removalName(saved.userName, text('account_unnamed')),
+      this.removalName(saved.serverName, saved.address));
+    this.confirmRemoval(text('remove_saved_account'), message, matches,
+      (allowed: () => boolean) => AppService.removeAccount(saved.key, allowed, saved), false);
+  }
+  private editServer(server: ServerProfile): void { this.removalRevision++; this.editingId = server.id; this.serverName = server.name; this.addressText = server.addresses.join('\n'); this.adding = false; this.message = ''; this.top(); }
   private async switchAddress(server: ServerProfile, index: number): Promise<void> {
     const client = AppService.client;
     const saved = (): boolean => this.servers.some((value: ServerProfile) => value.id === server.id &&
@@ -157,18 +228,20 @@ struct Accounts {
     this.server = value;
   }
   private removeServer(): void {
-    const id = this.editingId; const revision = this.revision;
-    showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: text('remove_saved_server'), message: text('remove_server_confirm'), buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: text('cancel'), fontColor: this.palette.accent, action: () => {} }, { value: text('confirm'), fontColor: this.palette.danger, action: async () => {
-      if (this.busy || revision !== this.revision || !this.visible) { return; } this.busy = true;
-      try { await AppService.removeServer(id); this.endEditing(); await this.reload(); } catch (e) { this.message = errorText(e as Error); } finally { this.busy = false; }
-    } }] }, this.viewportWidth, this.viewportHeight);
+    const server = this.servers.find((value: ServerProfile) => value.id === this.editingId);
+    if (!server) { return; }
+    // The editable fields may contain an unsaved name or address.
+    const saved: ServerProfile = { id: server.id, name: server.name, preferred: server.preferred,
+      addresses: [...server.addresses] };
+    const matches = (): boolean => this.editingId === saved.id && this.servers.some((row: ServerProfile) =>
+      row.id === saved.id && row.name === saved.name && row.preferred === saved.preferred &&
+      row.addresses.length === saved.addresses.length && row.addresses.every((value: string, i: number) => value === saved.addresses[i]));
+    this.confirmRemoval(text('remove_saved_server'), text('remove_server_confirm', this.removalName(saved.name, saved.preferred)),
+      matches, (allowed: () => boolean) => AppService.removeServer(saved.id, allowed, saved), true);
   }
   private resetAccounts(): void {
-    const revision = this.revision;
-    showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: text('reset_saved_accounts'), message: text('reset_accounts_confirm'), buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: text('cancel'), fontColor: this.palette.accent, action: () => {} }, { value: text('confirm'), fontColor: this.palette.danger, action: async () => {
-      if (this.busy || revision !== this.revision || !this.visible) { return; } this.busy = true;
-      try { await AppService.resetAccounts(); this.message = ''; this.endEditing(); await this.reload(); } catch (e) { this.message = errorText(e as Error); } finally { this.busy = false; }
-    } }] }, this.viewportWidth, this.viewportHeight);
+    this.confirmRemoval(text('reset_saved_accounts'), text('reset_accounts_confirm'),
+      (): boolean => !this.quickCode && !this.quickEntry, (allowed: () => boolean) => AppService.resetAccounts(allowed), true);
   }
   @Builder
   private fieldCaption(label: Resource) {
@@ -242,7 +315,7 @@ struct Accounts {
         Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
           Column() { BrandButton({ label: $r('app.string.switch_account'), icon: $r('app.media.menu_login'), primary: true, available: !this.busy && !account.active, onSelect: () => this.select(account) }) }
             .width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
-          Column() { BrandButton({ label: $r('app.string.remove_saved_account'), icon: $r('app.media.detail_remove'), destructive: true, available: !this.busy, onSelect: () => this.remove(account) }) }
+          Column() { BrandButton({ label: $r('app.string.remove_saved_account'), icon: $r('app.media.detail_remove'), destructive: true, available: !this.busy && !account.active, onSelect: () => this.remove(account) }) }
             .width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
         }.width('100%')
       }.width('100%').padding(16).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20)

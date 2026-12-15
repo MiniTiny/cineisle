@@ -1206,7 +1206,7 @@
     },
     {
       "name": "remove_account_confirm",
-      "value": "Remover somente as credenciais salvas neste dispositivo? O cache, as alterações offline e os downloads desta conta serão mantidos. O conteúdo do servidor não será excluído."
+      "value": "%s · %s\nRemover somente as credenciais salvas neste dispositivo? O cache, as alterações offline e os downloads desta conta serão mantidos. O conteúdo do servidor não será excluído."
     },
     {
       "name": "remove_saved_server",
@@ -1214,7 +1214,7 @@
     },
     {
       "name": "remove_server_confirm",
-      "value": "Remover este servidor e todas as suas credenciais salvas neste dispositivo? Os dados em cache e os downloads serão mantidos. O conteúdo do servidor não será excluído."
+      "value": "%s\nRemover este servidor e todas as suas credenciais salvas neste dispositivo? Os dados em cache e os downloads serão mantidos. O conteúdo do servidor não será excluído."
     },
     {
       "name": "save_server_only",

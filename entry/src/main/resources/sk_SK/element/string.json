@@ -1206,7 +1206,7 @@
     },
     {
       "name": "remove_account_confirm",
-      "value": "Odstrániť iba miestne uložené prihlasovacie údaje? Vyrovnávacia pamäť, zmeny vykonané offline a stiahnuté súbory tohto účtu zostanú zachované. Obsah servera sa neodstráni."
+      "value": "%s · %s\nOdstrániť iba miestne uložené prihlasovacie údaje? Vyrovnávacia pamäť, zmeny vykonané offline a stiahnuté súbory tohto účtu zostanú zachované. Obsah servera sa neodstráni."
     },
     {
       "name": "remove_saved_server",
@@ -1214,7 +1214,7 @@
     },
     {
       "name": "remove_server_confirm",
-      "value": "Odstrániť tento server aj všetky jeho miestne uložené prihlasovacie údaje? Údaje vo vyrovnávacej pamäti a stiahnuté súbory zostanú zachované. Obsah servera sa neodstráni."
+      "value": "%s\nOdstrániť tento server aj všetky jeho miestne uložené prihlasovacie údaje? Údaje vo vyrovnávacej pamäti a stiahnuté súbory zostanú zachované. Obsah servera sa neodstráni."
     },
     {
       "name": "save_server_only",

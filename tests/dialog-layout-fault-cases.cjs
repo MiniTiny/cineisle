@@ -30,11 +30,11 @@ const recipes = [
 ].map(([id,file,old,replacement,name,phase]) => ({id,file,old,replacement,name,phase:phase||'content-create'}));
 // Select a unique production call line, then mutate one consumer within that line.
 const consumers = [
- ['account-remove','Accounts',"title: text('remove_saved_account')"],
- ['server-remove','Accounts',"title: text('remove_saved_server')"],
- ['accounts-reset','Accounts',"title: text('reset_saved_accounts')"],
+ ['account-remove','Accounts',null],
+ ['server-remove','Accounts',null],
+ ['accounts-reset','Accounts',null],
  ['detail-download','Detail','title: record ?'],
- ['detail-delete','Detail',"title: $r('app.string.server_delete')"],
+ ['detail-delete','Detail',null],
  ['detail-batch','Detail',"title: $r('app.string.batch_download')"],
  ['downloads-remove','Downloads',"title: $r('app.string.remove_download')"],
  ['favorites-remove','Favorites',"title: $r('app.string.batch_unfavorite')"],
@@ -46,7 +46,11 @@ const consumers = [
 for(const [id,page,line] of consumers)for(const [property,old,replacement] of [
  ['width','UiLayout.dialogWidth(this.viewportWidth)','UiLayout.dialogWidth(this.viewportWidth) - 1'],
  ['height','UiLayout.dialogHeightPercent()',"'89%'"]
-])recipes.push({id:id+'-'+property,file:'entry/src/main/ets/pages/'+page+'.ets',line,old,replacement,name:'entry '+id,phase:'content-create'});
+]){
+ // The three credential actions share one dialog. Its dimensions and the movie dialog's are on separate lines.
+ const anchor=line??('      '+property+': UiLayout.compactDialog');
+ recipes.push({id:id+'-'+property,file:'entry/src/main/ets/pages/'+page+'.ets',line:anchor,old,replacement,name:'entry '+id,phase:'content-create'});
+}
 // Each real page and the independent export must detect a confirmed action lost
 // when the lifecycle release races the pending close continuation.
 for (const [id] of consumers.filter(([id]) => id !== 'index-reason')) recipes.push({

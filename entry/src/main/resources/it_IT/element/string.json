@@ -1206,7 +1206,7 @@
     },
     {
       "name": "remove_account_confirm",
-      "value": "Rimuovere solo le credenziali salvate localmente? La cache, le modifiche offline e i download di questo account verranno conservati. I contenuti sul server non verranno eliminati."
+      "value": "%s · %s\nRimuovere solo le credenziali salvate localmente? La cache, le modifiche offline e i download di questo account verranno conservati. I contenuti sul server non verranno eliminati."
     },
     {
       "name": "remove_saved_server",
@@ -1214,7 +1214,7 @@
     },
     {
       "name": "remove_server_confirm",
-      "value": "Rimuovere questo server e tutte le relative credenziali salvate localmente? I dati nella cache e i download verranno conservati. I contenuti sul server non verranno eliminati."
+      "value": "%s\nRimuovere questo server e tutte le relative credenziali salvate localmente? I dati nella cache e i download verranno conservati. I contenuti sul server non verranno eliminati."
     },
     {
       "name": "save_server_only",

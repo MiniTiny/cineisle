@@ -1206,7 +1206,7 @@
     },
     {
       "name": "remove_account_confirm",
-      "value": "Elimini doar datele de autentificare salvate pe dispozitiv? Memoria cache, modificările offline și descărcările acestui cont vor fi păstrate. Conținutul de pe server nu va fi șters."
+      "value": "%s · %s\nElimini doar datele de autentificare salvate pe dispozitiv? Memoria cache, modificările offline și descărcările acestui cont vor fi păstrate. Conținutul de pe server nu va fi șters."
     },
     {
       "name": "remove_saved_server",
@@ -1214,7 +1214,7 @@
     },
     {
       "name": "remove_server_confirm",
-      "value": "Elimini acest server și toate datele sale de autentificare salvate pe dispozitiv? Datele din memoria cache și descărcările vor fi păstrate. Conținutul de pe server nu va fi șters."
+      "value": "%s\nElimini acest server și toate datele sale de autentificare salvate pe dispozitiv? Datele din memoria cache și descărcările vor fi păstrate. Conținutul de pe server nu va fi șters."
     },
     {
       "name": "save_server_only",

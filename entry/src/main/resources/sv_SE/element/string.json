@@ -1206,7 +1206,7 @@
     },
     {
       "name": "remove_account_confirm",
-      "value": "Ta endast bort de lokalt sparade inloggningsuppgifterna? Kontots cache, offlineändringar och hämtningar behålls. Serverinnehåll tas inte bort."
+      "value": "%s · %s\nTa endast bort de lokalt sparade inloggningsuppgifterna? Kontots cache, offlineändringar och hämtningar behålls. Serverinnehåll tas inte bort."
     },
     {
       "name": "remove_saved_server",
@@ -1214,7 +1214,7 @@
     },
     {
       "name": "remove_server_confirm",
-      "value": "Ta bort servern och alla dess lokalt sparade inloggningsuppgifter? Cachade data och hämtningar behålls. Serverinnehåll tas inte bort."
+      "value": "%s\nTa bort servern och alla dess lokalt sparade inloggningsuppgifter? Cachade data och hämtningar behålls. Serverinnehåll tas inte bort."
     },
     {
       "name": "save_server_only",

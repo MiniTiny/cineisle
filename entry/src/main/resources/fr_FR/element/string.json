@@ -1206,7 +1206,7 @@
     },
     {
       "name": "remove_account_confirm",
-      "value": "Supprimer uniquement les identifiants enregistrés localement ? Le cache, les modifications hors ligne et les téléchargements de ce compte seront conservés. Le contenu du serveur ne sera pas supprimé."
+      "value": "%s · %s\nSupprimer uniquement les identifiants enregistrés localement ? Le cache, les modifications hors ligne et les téléchargements de ce compte seront conservés. Le contenu du serveur ne sera pas supprimé."
     },
     {
       "name": "remove_saved_server",
@@ -1214,7 +1214,7 @@
     },
     {
       "name": "remove_server_confirm",
-      "value": "Supprimer ce serveur et tous ses identifiants locaux ? Les données en cache et les téléchargements seront conservés. Le contenu du serveur ne sera pas supprimé."
+      "value": "%s\nSupprimer ce serveur et tous ses identifiants locaux ? Les données en cache et les téléchargements seront conservés. Le contenu du serveur ne sera pas supprimé."
     },
     {
       "name": "save_server_only",

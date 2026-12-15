@@ -1206,7 +1206,7 @@
     },
     {
       "name": "remove_account_confirm",
-      "value": "Usunąć wyłącznie lokalnie zapisane dane logowania? Pamięć podręczna, zmiany offline i pobrane pliki tego konta zostaną zachowane. Zawartość serwera nie zostanie usunięta."
+      "value": "%s · %s\nUsunąć wyłącznie lokalnie zapisane dane logowania? Pamięć podręczna, zmiany offline i pobrane pliki tego konta zostaną zachowane. Zawartość serwera nie zostanie usunięta."
     },
     {
       "name": "remove_saved_server",
@@ -1214,7 +1214,7 @@
     },
     {
       "name": "remove_server_confirm",
-      "value": "Usunąć ten serwer i wszystkie jego lokalnie zapisane dane logowania? Pamięć podręczna i pobrane pliki zostaną zachowane. Zawartość serwera nie zostanie usunięta."
+      "value": "%s\nUsunąć ten serwer i wszystkie jego lokalnie zapisane dane logowania? Pamięć podręczna i pobrane pliki zostaną zachowane. Zawartość serwera nie zostanie usunięta."
     },
     {
       "name": "save_server_only",

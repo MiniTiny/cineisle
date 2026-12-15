@@ -59,7 +59,8 @@ test('sign-out removes only the current credential and retains saved servers', a
  await SessionStore.save(session());await SessionStore.save(session('one','b'));await SessionStore.clear();assert.equal(await saved(),undefined);assert.deepEqual((await SessionStore.list()).map(x=>x.userId),['a']);assert.equal((await SessionStore.servers()).length,1);
 });
 test('removing a nonactive account preserves the selected account', async () => {
- await SessionStore.save(session());await SessionStore.save(session('one','b'));await SessionStore.remove('one_a');assert.equal((await saved()).userId,'b');await SessionStore.remove('one_b');assert.equal(await saved(),undefined);
+ await SessionStore.save(session());await SessionStore.save(session('one','b'));await SessionStore.remove('one_a');assert.equal((await saved()).userId,'b');await assert.rejects(SessionStore.remove('one_b'),/active_account/);
+ assert.equal((await saved()).userId,'b');await SessionStore.clear();assert.equal(await saved(),undefined);
 });
 test('removing a server removes all its credentials and preserves other servers', async () => {
  await SessionStore.save(session());await SessionStore.save(session('one','b'));await SessionStore.save(session('two','a','https://two.invalid'));await SessionStore.removeServer('one');assert.equal((await SessionStore.list()).length,1);assert.equal((await saved()).serverId,'two');

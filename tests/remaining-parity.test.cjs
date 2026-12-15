@@ -74,7 +74,7 @@ test('OS stop cancels subsequent sends and preserves unknown outcomes',async()=>
  const c=await account();queue();const gate=h.deferred();c.favorite=()=>gate.promise;configure();const work=PendingSync.run();await new Promise(setImmediate);PendingSync.stop();gate.resolve();await work;assert.equal(AppService.experience.snapshot().pending.length,1);
 });
 test('removing credentials while a response is pending cannot acknowledge or send more',async()=>{
- const c=await account();queue();const gate=h.deferred();c.favorite=()=>gate.promise;configure();const work=PendingSync.run();await new Promise(setImmediate);await SessionStore.remove((await SessionStore.list())[0].key);gate.resolve();await work;assert.equal(AppService.experience.snapshot().pending.length,1);
+ const c=await account();queue();const gate=h.deferred();c.favorite=()=>gate.promise;configure();const work=PendingSync.run();await new Promise(setImmediate);await SessionStore.clear();assert.equal((await SessionStore.list()).length,0);gate.resolve();await work;assert.equal(AppService.experience.snapshot().pending.length,1);
 });
 test('connection retry metadata survives cold store reconstruction and stops after five attempts',async()=>{
  const c=await account();queue();let calls=0;c.favorite=async()=>{calls++;throw Error('network_failed')};configure();const original=Date.now;let now=original();Date.now=()=>now;

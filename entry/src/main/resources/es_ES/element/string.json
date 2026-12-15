@@ -1206,7 +1206,7 @@
     },
     {
       "name": "remove_account_confirm",
-      "value": "¿Eliminar solo las credenciales guardadas localmente? Se conservarán la caché, los cambios sin conexión y las descargas de esta cuenta. No se eliminará el contenido del servidor."
+      "value": "%s · %s\n¿Eliminar solo las credenciales guardadas localmente? Se conservarán la caché, los cambios sin conexión y las descargas de esta cuenta. No se eliminará el contenido del servidor."
     },
     {
       "name": "remove_saved_server",
@@ -1214,7 +1214,7 @@
     },
     {
       "name": "remove_server_confirm",
-      "value": "¿Eliminar este servidor y todas sus credenciales guardadas localmente? Se conservarán la caché y las descargas. No se eliminará el contenido del servidor."
+      "value": "%s\n¿Eliminar este servidor y todas sus credenciales guardadas localmente? Se conservarán la caché y las descargas. No se eliminará el contenido del servidor."
     },
     {
       "name": "save_server_only",

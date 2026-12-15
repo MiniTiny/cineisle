@@ -58,8 +58,8 @@ const movie = { Id: 'movie', Name: 'Movie', Type: 'Movie', CanDownload: true, Ca
 const episode = { ...movie, Id: 'episode', Type: 'Episode' };
 const record = { id: 'movie', path: '/fixture/movie', state: 'complete', progress: 1, item: movie };
 const entries = [
-  ['account-remove', 'Accounts', 'remove_saved_account', { accounts: [{ key: 'saved', userName: 'Saved', active: false }] }, 'remove'],
-  ['server-remove', 'Accounts', 'remove_saved_server', { editingId: 'server' }, 'removeServer'],
+  ['account-remove', 'Accounts', 'remove_saved_account', { accounts: [{ key: 'one_saved', userName: 'Saved', serverName: 'Island', address: 'https://one.invalid', active: false }] }, 'remove'],
+  ['server-remove', 'Accounts', 'remove_saved_server', { editingId: 'server', servers: [{id:'server',name:'Island',preferred:'https://one.invalid',addresses:['https://one.invalid']}] }, 'removeServer'],
   ['accounts-reset', 'Accounts', 'reset_saved_accounts', {}, 'reset'],
   ['detail-download', 'Detail', 'download', { item: movie, loaded: true }, 'download'],
   ['detail-delete', 'Detail', 'server_delete', { item: movie, loaded: true }, 'deleteMedia'],
