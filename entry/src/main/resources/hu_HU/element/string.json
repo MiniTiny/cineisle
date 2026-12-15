@@ -1197,6 +1197,10 @@
       "value": "Jelenlegi fiók"
     },
     {
+      "name": "server_continue_as",
+      "value": "Folytatás %s néven"
+    },
+    {
       "name": "switch_account",
       "value": "Váltás"
     },

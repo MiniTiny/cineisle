@@ -1197,6 +1197,10 @@
       "value": "Trenutni račun"
     },
     {
+      "name": "server_continue_as",
+      "value": "Nadaljuj kot %s"
+    },
+    {
       "name": "switch_account",
       "value": "Preklopi"
     },

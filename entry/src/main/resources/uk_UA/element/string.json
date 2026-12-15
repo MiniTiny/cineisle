@@ -1197,6 +1197,10 @@
       "value": "Поточний обліковий запис"
     },
     {
+      "name": "server_continue_as",
+      "value": "Продовжити як %s"
+    },
+    {
       "name": "switch_account",
       "value": "Перемкнути"
     },

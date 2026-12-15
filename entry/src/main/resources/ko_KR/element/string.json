@@ -1197,6 +1197,10 @@
       "value": "현재 계정"
     },
     {
+      "name": "server_continue_as",
+      "value": "%s 계정으로 계속하기"
+    },
+    {
       "name": "switch_account",
       "value": "전환"
     },

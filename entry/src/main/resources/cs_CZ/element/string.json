@@ -1197,6 +1197,10 @@
       "value": "Aktuální účet"
     },
     {
+      "name": "server_continue_as",
+      "value": "Pokračovat jako %s"
+    },
+    {
       "name": "switch_account",
       "value": "Přepnout"
     },

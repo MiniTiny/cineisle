@@ -1197,6 +1197,10 @@
       "value": "החשבון הנוכחי"
     },
     {
+      "name": "server_continue_as",
+      "value": "המשך בתור %s"
+    },
+    {
       "name": "switch_account",
       "value": "החלפה"
     },
