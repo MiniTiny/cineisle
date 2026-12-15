@@ -150,7 +150,7 @@
     },
     {
       "name": "remove_download_confirm",
-      "value": "¿Eliminar el archivo de video local y cancelar cualquier tarea de descarga en curso?"
+      "value": "Se eliminarán de este dispositivo el registro de la descarga y sus archivos."
     },
     {
       "name": "cancel",

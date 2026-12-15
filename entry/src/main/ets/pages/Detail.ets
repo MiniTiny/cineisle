@@ -3,7 +3,7 @@ import { PosterImagePolicy } from '../utils/PosterOptions';
 import { AppRoutes } from '../utils/Navigation';
 import { UiPalette } from '../utils/UiPalette';
 import { downloadNetwork, DownloadNetwork } from '../utils/Downloads';
-import { downloadVersion } from '../utils/DownloadIdentity';
+import { canStopDownload, downloadRemovalGuard, downloadVersion } from '../utils/DownloadIdentity';
 import { downloadFailureText } from '../utils/DownloadFailureText';
 import { downloadActivityText } from '../utils/DownloadActivityText';
 import { downloadRefreshIntervalMs } from '../utils/DownloadRefresh';
@@ -57,6 +57,7 @@ struct Detail {
   @State sourceId: string = '';
   @State offlinePath: string = '';
   @State downloadState: string = '';
+  @State private downloadActive: boolean = false;
   @State preferredDownloadName: string = '';
   @State useDownloadDefaults: boolean = true;
   @State downloadChoiceId: string = '';
@@ -205,6 +206,7 @@ struct Detail {
     this.preferredDownloadName = preference?.sourcePreference ?? '';
     this.useDownloadDefaults = preference?.rememberDownloadSource ?? true;
     const record = this.downloadRecord();
+    this.downloadActive = canStopDownload(record);
     this.updateDownloadRefresh(record);
     this.downloadState = !record ? '' : record.state === 'complete' ? text('download_complete') :
       record.state === 'queued' ? text('download_queued') :
@@ -326,6 +328,8 @@ struct Detail {
     const itemType = this.item.Type;
     const record = this.downloadRecord();
     const sourceId = this.downloadSource()?.Id ?? '';
+    const stopping = canStopDownload(record);
+    const unchanged = record ? downloadRemovalGuard(record) : undefined;
     const network = this.currentDownloadNetwork();
     const presentation = ++this.actionPresentation;
     const cancel = (): void => {
@@ -337,7 +341,7 @@ struct Detail {
       this.actionPresentation++;
       if (!this.current(token, client) || owner !== AppService.experience || !this.canAct() ||
         this.busy || this.deleted || this.item.Id !== itemId || this.item.Type !== itemType) { return false; }
-      return !!record || (this.loaded && !this.usingCache && this.item.CanDownload === true && this.matchesDownloadNetwork(network));
+      return unchanged ? unchanged() : (this.loaded && !this.usingCache && this.item.CanDownload === true && this.matchesDownloadNetwork(network));
     };
     const sources = this.downloadSources ?? this.item.MediaSources;
     if (this.downloadNeedsChoice()) {
@@ -360,9 +364,9 @@ struct Detail {
       return;
     }
     if (!record && !sourceId) { this.message = text('no_download_source'); return; }
-    showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: record ? $r('app.string.remove_download') : network.mobile ? $r('app.string.download') : $r('app.string.download_wifi'),
+    showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: stopping ? $r('app.string.stop_download') : record ? $r('app.string.remove_download') : network.mobile ? $r('app.string.download') : $r('app.string.download_wifi'),
       message: record ? $r('app.string.remove_download_confirm') : this.downloadNotice(network),
-      buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: $r('app.string.cancel'), fontColor: this.palette.accent, action: cancel }, { value: record ? $r('app.string.remove') : $r('app.string.download'), fontColor: record ? this.palette.danger : this.palette.accent, action: async () => {
+      buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: $r('app.string.cancel'), fontColor: this.palette.accent, action: cancel }, { value: stopping ? $r('app.string.stop_download') : record ? $r('app.string.remove') : $r('app.string.download'), fontColor: record ? this.palette.danger : this.palette.accent, action: async () => {
         if (accept()) { await this.performDownload(record, sourceId, token, client, network); }
       } }]
     }, this.viewportWidth, this.viewportHeight);
@@ -660,7 +664,8 @@ struct Detail {
                 icon: this.item.UserData?.IsFavorite ? $r('app.media.detail_heart_filled') : $r('app.media.detail_heart'), primary: this.item.UserData?.IsFavorite ?? false,
                 available: this.loaded && !this.busy && !this.deleted, onSelect: () => this.setFlag(true) }).width(this.actionWidth()).margin({ bottom: 8 })
               if (this.canDownload()) {
-              DetailAction({ label: this.downloadRecord() ? $r('app.string.remove_download') : $r('app.string.download'),
+              DetailAction({ label: this.downloadRecord() ? (this.downloadActive || canStopDownload(this.downloadRecord()) ?
+                  $r('app.string.stop_download') : $r('app.string.remove_download')) : $r('app.string.download'),
                   icon: this.downloadRecord() ? $r('app.media.detail_remove') : $r('app.media.detail_download'), destructive: !!this.downloadRecord(), available: !this.busy && !this.deleted, onSelect: () => this.download() }).width(this.actionWidth()).margin({ bottom: 8 })
               }
               if (this.canDeleteMovie()) {

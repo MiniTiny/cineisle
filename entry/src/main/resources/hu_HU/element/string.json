@@ -150,7 +150,7 @@
     },
     {
       "name": "remove_download_confirm",
-      "value": "Törli a helyi videófájlt, és megszakítja az esetleg folyamatban lévő letöltést?"
+      "value": "A letöltési bejegyzés és a hozzá tartozó fájlok törlődnek erről az eszközről."
     },
     {
       "name": "cancel",

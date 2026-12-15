@@ -150,7 +150,7 @@
     },
     {
       "name": "remove_download_confirm",
-      "value": "Delete the local video file and cancel any running download task?"
+      "value": "呢部裝置上嘅下載記錄同相關檔案將會被移除。"
     },
     {
       "name": "cancel",

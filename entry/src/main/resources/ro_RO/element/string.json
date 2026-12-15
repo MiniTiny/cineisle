@@ -150,7 +150,7 @@
     },
     {
       "name": "remove_download_confirm",
-      "value": "Ștergi fișierul video local și anulezi orice descărcare în curs?"
+      "value": "Înregistrarea descărcării și fișierele asociate vor fi eliminate de pe acest dispozitiv."
     },
     {
       "name": "cancel",

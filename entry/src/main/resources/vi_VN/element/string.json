@@ -150,7 +150,7 @@
     },
     {
       "name": "remove_download_confirm",
-      "value": "Xóa tệp video trên thiết bị và hủy tác vụ tải xuống đang chạy?"
+      "value": "Mục tải xuống này và các tệp liên quan sẽ bị xóa khỏi thiết bị."
     },
     {
       "name": "cancel",

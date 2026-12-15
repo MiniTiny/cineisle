@@ -11,7 +11,7 @@ import { TrickplayNetwork } from './TrickplayNetwork';
 import { BIF_LIMIT, BifTicket } from '../utils/Bif';
 import { IntroRepository } from './IntroRepository';
 import util from '@ohos.util';
-import { DownloadMetadataLimits, downloadKey, downloadStem, sameDownload } from '../utils/DownloadIdentity';
+import { DownloadMetadataLimits, downloadKey, downloadRemovalGuard, downloadStem, sameDownload } from '../utils/DownloadIdentity';
 import background from '@ohos.resourceschedule.backgroundTaskManager';
 import { BackgroundLease } from './BackgroundLease';
 import common from '@ohos.app.ability.common';
@@ -851,20 +851,23 @@ export class AppService {
 
   static async retryDownload(record: DownloadRecord): Promise<void> {
     if (!['failed', 'interrupted', 'missing'].includes(record.state)) { throw new Error('download_exists'); }
+    const unchanged = downloadRemovalGuard(record);
     const item = record.item; const source = record.mediaSourceId ?? '';
     const client = AppService.requireClient();
     const latest = await client.detail(item.Id);
     if (client !== AppService.client || !AppService.downloads.includes(record)) { throw new Error('login_required'); }
+    if (!unchanged()) { throw new Error('download_exists'); }
     if (source) {
       try {
         const info = await client.playbackInfo(item.Id);
         if (client !== AppService.client || !AppService.downloads.includes(record)) { throw new Error('login_required'); }
         if (!info.MediaSources?.some((value: MediaSource) => value.Id === source)) { throw new Error('no_download_source'); }
       } catch (e) {
-        if (client === AppService.client && AppService.downloads.includes(record)) { record.state = 'failed'; record.failure = (e as Error).message; record.failureKind = undefined; record.activity = undefined; AppService.local?.saveDownloads(AppService.downloads); AppService.notifyDownloads(); }
+        if (client === AppService.client && AppService.downloads.includes(record) && unchanged()) { record.state = 'failed'; record.failure = (e as Error).message; record.failureKind = undefined; record.activity = undefined; AppService.local?.saveDownloads(AppService.downloads); AppService.notifyDownloads(); }
         throw e as Error;
       }
     }
+    if (!unchanged()) { throw new Error('download_exists'); }
     await AppService.removeDownload(record);
     try { await AppService.download(latest, source); }
     catch (e) {
@@ -1251,14 +1254,17 @@ export class AppService {
     const client = AppService.requireClient(); const local = AppService.local;
     if (!AppService.downloads.includes(record)) { throw new Error('login_required'); }
     const wasActive = record.state === 'downloading';
+    const unchanged = downloadRemovalGuard(record);
+    const key = downloadKey(record);
+    const task = AppService.tasks.get(key);
     DownloadObservations.invalidate(record);
-    if (record.agentId && !['complete', 'missing'].includes(record.state)) { await PersistentDownload.remove(record); }
-    const task = AppService.tasks.get(downloadKey(record));
-    if (task) {
-      if (!await task.delete()) { throw new Error('cancel_download_failed'); }
-      AppService.tasks.delete(downloadKey(record));
-    }
+    if (record.agentId && !['complete', 'missing'].includes(record.state)) {
+      await PersistentDownload.remove(record);
+    } else if (task && !await task.delete()) { throw new Error('cancel_download_failed'); }
     if (client !== AppService.client || local !== AppService.local || !AppService.downloads.includes(record)) { throw new Error('login_required'); }
+    // A completion or task replacement can win the race with platform cancellation.
+    if (!unchanged() || AppService.tasks.get(key) !== task) { throw new Error('cancel_download_failed'); }
+    if (task) { AppService.tasks.delete(key); }
     AppService.downloads = AppService.downloads.filter((item: DownloadRecord) => item !== record);
     OfflineSubtitles.remove(record);
     if (fs.accessSync(record.path)) { fs.unlinkSync(record.path); }

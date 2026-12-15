@@ -150,7 +150,7 @@
     },
     {
       "name": "remove_download_confirm",
-      "value": "Die lokale Videodatei löschen und einen laufenden Download abbrechen?"
+      "value": "Der Download-Eintrag und die zugehörigen Dateien werden von diesem Gerät entfernt."
     },
     {
       "name": "cancel",

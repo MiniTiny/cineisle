@@ -150,7 +150,7 @@
     },
     {
       "name": "remove_download_confirm",
-      "value": "將刪除本機視訊檔案並取消正在進行的任務。"
+      "value": "將從本機移除此下載記錄及相關檔案。"
     },
     {
       "name": "cancel",

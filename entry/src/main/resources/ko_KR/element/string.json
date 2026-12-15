@@ -150,7 +150,7 @@
     },
     {
       "name": "remove_download_confirm",
-      "value": "로컬 동영상 파일을 삭제하고 진행 중인 다운로드 작업을 취소할까요?"
+      "value": "이 기기에서 다운로드 기록과 관련 파일을 삭제합니다."
     },
     {
       "name": "cancel",

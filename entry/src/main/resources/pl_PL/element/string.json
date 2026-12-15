@@ -150,7 +150,7 @@
     },
     {
       "name": "remove_download_confirm",
-      "value": "Usunąć lokalny plik wideo i anulować trwające pobieranie?"
+      "value": "Wpis pobierania i powiązane z nim pliki zostaną usunięte z tego urządzenia."
     },
     {
       "name": "cancel",

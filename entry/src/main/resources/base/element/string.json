@@ -150,7 +150,7 @@
     },
     {
       "name": "remove_download_confirm",
-      "value": "将删除本机视频文件并取消正在进行的任务。"
+      "value": "将从本机移除这条下载记录及相关文件。"
     },
     {
       "name": "cancel",

@@ -150,7 +150,7 @@
     },
     {
       "name": "remove_download_confirm",
-      "value": "Izbrišem lokalno videodatoteko in prekličem morebitni prenos v teku?"
+      "value": "Zapis o prenosu in povezane datoteke bodo odstranjeni iz te naprave."
     },
     {
       "name": "cancel",

@@ -150,7 +150,7 @@
     },
     {
       "name": "remove_download_confirm",
-      "value": "Het lokale videobestand verwijderen en een eventuele actieve downloadtaak annuleren?"
+      "value": "Deze download en de bijbehorende bestanden worden van dit apparaat verwijderd."
     },
     {
       "name": "cancel",

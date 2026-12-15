@@ -6,7 +6,7 @@ import { actorTagTitle, actorTagEvidence } from '../utils/ActorTagEvidence';
 import { DiscoveryRules } from '../utils/DiscoveryRules';
 import { CachedRecommendations } from '../utils/CachedRecommendations';
 import { UiPalette } from '../utils/UiPalette';
-import { downloadVersion } from '../utils/DownloadIdentity';
+import { canStopDownload, downloadRemovalGuard, downloadVersion } from '../utils/DownloadIdentity';
 import { unfinishedDownloadCount } from '../utils/DownloadOverview';
 import { showBrandDialog } from '../components/CompactDialog';
 import { BrandState } from '../components/BrandState';
@@ -118,6 +118,7 @@ struct Index {
   @State pendingCount: number = 0;
   @State syncMessage: string = '';
   @State dataActionRevision: number = 0;
+  private removalRevision: number = 0;
   private manualSyncRevision: number = 0;
   private logoutRevision: number = 0;
   private logoutPending: boolean = false;
@@ -638,7 +639,7 @@ struct Index {
     }
   }
   private catalogUpdated(): void {
-    if (this.locked) { ++this.logoutRevision; this.cancelLogin(); }
+    if (this.locked) { ++this.removalRevision; ++this.logoutRevision; this.cancelLogin(); }
     if (this.locked && this.searchOnly) { ++this.searchRevision; }
     if (!this.discoveryVisible || !this.ready || this.locked || !AppLock.permit() || this.sessionClient !== AppService.client) { return; }
     this.refreshCatalog();
@@ -1165,6 +1166,26 @@ struct Index {
 
   }
 
+  private confirmDownloadRemoval(record: DownloadRecord): void {
+    const client = this.sessionClient; const version = this.generation; const page = this.dataActionRevision;
+    const current = (): boolean => client !== undefined && this.pageActionCurrent(version, client) &&
+      page === this.dataActionRevision && this.mode === 'downloads';
+    if (!current() || this.busy || !AppService.downloads.includes(record)) { return; }
+    const stopping = canStopDownload(record);
+    const unchanged = downloadRemovalGuard(record);
+    const revision = ++this.removalRevision;
+    const dismiss = (): void => { if (revision === this.removalRevision) { this.removalRevision++; } };
+    showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: stopping ? $r('app.string.stop_download') : $r('app.string.remove_download'), message: $r('app.string.remove_download_confirm'),
+      buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: $r('app.string.cancel'), fontColor: this.palette.accent, action: dismiss }, { value: stopping ? $r('app.string.stop_download') : $r('app.string.remove'), fontColor: this.palette.danger, action: async () => {
+        if (revision !== this.removalRevision) { return; }
+        dismiss();
+        if (!current() || this.busy || !unchanged() || !AppService.downloads.includes(record)) { return; }
+        try { await AppService.removeDownload(record); if (current()) { this.downloads = [...AppService.downloads]; } }
+        catch (e) { if (current()) { this.message = errorText(e as Error); } }
+      } }]
+    }, this.viewportWidth, this.viewportHeight);
+  }
+
   @Builder
   downloadsPanel() {
     List({ space: 12 }) {
@@ -1181,17 +1202,13 @@ struct Index {
               Column() { BrandButton({ label: $r('app.string.play'), icon: $r('app.media.detail_play'), primary: true, available: record.state === 'complete' && !this.busy, onSelect: async () => {
                 try { router.pushUrl({ url: AppRoutes.player, params: AppService.downloadPlayback(record) }); } catch (e) { this.message = errorText(e as Error); }
               } }) }.width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8, right: '2%' })
-              Column() { BrandButton({ label: $r('app.string.remove_download'), icon: $r('app.media.detail_remove'), destructive: true, available: !this.busy, onSelect: () => {
-                showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: $r('app.string.remove_download'), message: $r('app.string.remove_download_confirm'),
-                  buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: $r('app.string.cancel'), fontColor: this.palette.accent, action: () => {} }, { value: $r('app.string.remove'), fontColor: this.palette.danger, action: async () => {
-                    try { await AppService.removeDownload(record); this.downloads = [...AppService.downloads]; } catch (e) { this.message = errorText(e as Error); }
-                  } }]
-                }, this.viewportWidth, this.viewportHeight);
+              Column() { BrandButton({ label: canStopDownload(record) ? $r('app.string.stop_download') : $r('app.string.remove_download'), icon: $r('app.media.detail_remove'), destructive: true, available: !this.busy, onSelect: () => {
+                this.confirmDownloadRemoval(record);
               } }) }.width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
             }
           }.padding(16).width('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(14)
         }
-      }, (record: DownloadRecord) => record.path)
+      }, (record: DownloadRecord) => JSON.stringify([record.path, record.state]))
       if (this.downloads.length === 0) { ListItem() { BrandState({ label: $r('app.string.no_downloads'), icon: $r('app.media.menu_offline') }) } }
     }.layoutWeight(1).width('100%')
   }
