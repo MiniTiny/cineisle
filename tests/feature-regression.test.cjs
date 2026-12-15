@@ -148,9 +148,9 @@ test('F1 login clears all prior account view state before loading the new accoun
   assert.equal(p.usingCache, false);
 });
 test('F1 logout clears page metadata as well as the service account', async () => {
-  activate(); const p = page({ libraries: [library('private')], actors: [{}], resume: [film('old')],
+  activate(); const p = page({ discoveryVisible: true, libraries: [library('private')], actors: [{}], resume: [film('old')],
     downloads: [{}], syncMessage: 'old', sectionTitle: 'old', total: 10 });
-  await p.logout(); assert.equal(p.signedIn, false); assert.equal(AppService.client, undefined);
+  await p.logout(() => true); assert.equal(p.signedIn, false); assert.equal(AppService.client, undefined);
   for (const field of ['libraries', 'actors', 'resume', 'downloads', 'items', 'homeSections']) assert.equal(p[field].length, 0);
   assert.equal(p.syncMessage, ''); assert.equal(p.sectionTitle, ''); assert.equal(p.total, 0);
 });
@@ -182,7 +182,7 @@ test('10.8 synced 23 movies appear when the actual movie library page publishes 
 });
 test('F1 blocked logout preserves the active account and its page state', async () => {
   const client = activate(); AppService.syncing = true;
-  const p = page({ libraries: [library('current')] }); await p.logout();
+  const p = page({ libraries: [library('current')] }); await p.logout(() => true);
   assert.equal(AppService.client, client); assert.equal(p.signedIn, true); assert.deepEqual(ids(p.libraries), ['current']);
   assert.match(p.message, /tasks_active/);
 });
