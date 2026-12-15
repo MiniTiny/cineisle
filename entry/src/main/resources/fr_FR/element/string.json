@@ -1197,6 +1197,10 @@
       "value": "Compte actuel"
     },
     {
+      "name": "server_continue_as",
+      "value": "Continuer en tant que %s"
+    },
+    {
       "name": "switch_account",
       "value": "Changer"
     },

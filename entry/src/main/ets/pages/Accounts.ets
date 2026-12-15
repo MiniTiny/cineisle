@@ -19,7 +19,7 @@ import { JellyfinClient } from '../service/JellyfinClient';
 import { QuickConnectLogin } from '../service/QuickConnectLogin';
 import { connectionFailure } from '../utils/Experience';
 import { failureCode } from '../utils/Failures';
-import { AccountSummary, ServerProfile, canRemoveAddress, sameServerProfile } from '../utils/Accounts';
+import { AccountSummary, ServerProfile, canRemoveAddress, sameServerProfile, serverSelection } from '../utils/Accounts';
 import { text, errorText } from '../utils/Strings';
 interface AccountsRoute { server?: string; quick?: boolean; expectedServerId?: string; reauthenticateUserId?: string }
 @Entry
@@ -218,30 +218,40 @@ struct Accounts {
     } finally { this.finishLogin(revision); }
   }
 
-  private switchAction(account: AccountSummary): () => void {
+  private switchAction(account: AccountSummary, server?: ServerProfile): () => void {
     const revision = this.revision;
     const owner = this.addressClient;
     const saved: AccountSummary = { key: account.key, userId: account.userId, serverId: account.serverId,
-      userName: account.userName, serverName: account.serverName, address: account.address, active: account.active };
+      userName: account.userName, serverName: account.serverName, address: account.address, active: account.active,
+      remembered: !!server && !account.active };
     return async () => {
-      if (revision === this.revision && owner === this.addressClient) { await this.select(saved); }
+      if (revision === this.revision && owner === this.addressClient) { await this.select(saved, server); }
     };
   }
-  private async select(account: AccountSummary): Promise<void> {
+  private async select(account: AccountSummary, server?: ServerProfile): Promise<void> {
     const revision = this.revision;
     const owner = this.addressClient;
     const request = this.switchRevision;
     const visible = (): boolean => revision === this.revision && request === this.switchRevision &&
       this.visible && !this.locked && AppLock.permit() && !this.adding && !this.editingId;
     const current = (): boolean => visible() && owner === AppService.client && owner === this.addressClient &&
-      this.accounts.some((row: AccountSummary) => !row.active && row.key === account.key &&
+      (!server || this.servers.some((value: ServerProfile) => sameServerProfile(value, server))) &&
+      this.accounts.some((row: AccountSummary) => row.active === account.active && row.key === account.key &&
+        (!account.remembered || row.remembered) &&
         row.userId === account.userId && row.serverId === account.serverId && row.userName === account.userName &&
         row.serverName === account.serverName && row.address === account.address);
-    if (this.busy || account.active || !current()) { return; }
+    if (this.busy || (account.active && !server) || !current()) { return; }
     this.busy = true; this.switching = true; this.message = ''; this.removalRevision++;
     let selected: JellyfinClient | undefined = undefined;
     try {
-      selected = await AppService.switchAccount(account.key, current, account);
+      if (account.active) {
+        if (!owner || owner.session.serverId !== account.serverId || owner.session.userId !== account.userId ||
+          !(await SessionStore.matchesActive(owner.session))) { throw new Error('account_switching'); }
+        if (!current()) { return; }
+        selected = owner;
+      } else {
+        selected = await AppService.switchAccount(account.key, current, account);
+      }
       if (selected && visible() && AppService.client === selected) { await this.openHome(selected); }
     } catch (e) {
       if (selected ? !visible() || selected !== AppService.client : !current()) { return; }
@@ -561,6 +571,11 @@ struct Accounts {
           Text(server.name || server.preferred).fontColor(this.palette.foreground).fontSize(16).fontWeight(FontWeight.Medium).layoutWeight(1)
         }.width('100%')
         Text(server.addresses.join('\n')).fontColor(this.palette.muted).fontSize(12).width('100%')
+        ForEach(serverSelection(server, this.accounts), (account: AccountSummary) => {
+          BrandButton({ label: text('server_continue_as', account.userName || text('account_unnamed')),
+            icon: $r('app.media.nav_user_active'), primary: true, available: !this.busy,
+            onSelect: this.switchAction(account, server) })
+        }, (account: AccountSummary) => this.revision.toString() + JSON.stringify(account))
         if (AppService.client === this.addressClient && AppService.client?.session.serverId === server.id && server.addresses.length > 1) {
           BrandChoice({ label: $r('app.string.current_server_address'), icon: $r('app.media.menu_server'),
             choices: server.addresses.map((address: string): SelectOption => ({ value: address })),
@@ -568,13 +583,14 @@ struct Accounts {
             available: !this.busy, onSelect: (index: number) => this.switchAddress(server, index) }).id('serverAddressChoice')
         }
         Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
-          Column() { BrandButton({ label: $r('app.string.login'), icon: $r('app.media.menu_login'), primary: true, available: !this.busy, onSelect: () => { this.changeServer(server.preferred); this.discoveredId = server.id; this.username = ''; this.adding = true; this.top(); } }) }
+          Column() { BrandButton({ label: $r('app.string.login'), icon: $r('app.media.menu_login'), primary: !serverSelection(server, this.accounts).length, available: !this.busy, onSelect: () => { this.changeServer(server.preferred); this.discoveredId = server.id; this.username = ''; this.adding = true; this.top(); } }) }
             .width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
           Column() { BrandButton({ label: $r('app.string.manage_addresses'), icon: $r('app.media.menu_settings'), available: !this.busy, onSelect: () => this.editServer(server) }) }
             .width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
         }.width('100%')
       }.padding(16).width('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20)
-    }, (server: ServerProfile) => JSON.stringify(server))
+    }, (server: ServerProfile) => this.revision.toString() + JSON.stringify(server) +
+      JSON.stringify(serverSelection(server, this.accounts)))
   }
 
   build() {

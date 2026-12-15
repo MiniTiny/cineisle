@@ -4,7 +4,7 @@ import util from '@ohos.util';
 import { BusinessError } from '@ohos.base';
 import { Session } from '../model/Models';
 import { ProductIdentity } from '../utils/ProductIdentity';
-import { AccountVault, AccountSummary, ServerProfile, emptyVault, addresses, sameServerProfile, validSession, validateVault, sessionKey, withAddresses } from '../utils/Accounts';
+import { AccountVault, AccountSummary, ServerProfile, emptyVault, addresses, sameServerProfile, validSession, validateVault, sessionKey, withAddresses, activateAccount, rememberedAccounts } from '../utils/Accounts';
 export interface AccountLogin {
   servers: ServerProfile[];
   verify: () => Promise<void>;
@@ -65,12 +65,26 @@ export class SessionStore {
       const parts: Uint8Array[] = []; let size = 0;
       for (let i = 0; i < index.parts; i++) { const bytes = await SessionStore.read(SessionStore.part(index, i)); if (!bytes || !bytes.length || bytes.length > AccountVaultFormat.maxPartBytes) { throw new Error('session_read_failed'); } parts.push(bytes); size += bytes.length; }
       const joined = new Uint8Array(size); let offset = 0; parts.forEach((part: Uint8Array) => { joined.set(part, offset); offset += part.length; });
-      const vault = JSON.parse(new util.TextDecoder().decodeToString(joined)) as AccountVault; validateVault(vault); vault.accounts = vault.accounts.map(SessionStore.credential); return vault;
+      const vault = JSON.parse(new util.TextDecoder().decodeToString(joined)) as AccountVault;
+      validateVault(vault);
+      vault.accounts = vault.accounts.map(SessionStore.credential);
+      // A stale or ambiguous optional shortcut cannot select a user or invalidate credentials.
+      const remembered = rememberedAccounts(vault);
+      vault.remembered = remembered.length ? remembered : undefined;
+      return vault;
     } catch (e) { if ((e as Error).message === 'session_save_failed') { throw e as Error; } throw new Error('session_read_failed'); }
   }
   private static async writeVault(vault: AccountVault, beforeWrite: () => void = () => {}): Promise<void> {
     if (vault.servers.length > AccountLimits.maxServers || vault.accounts.length > AccountLimits.maxAccounts) { throw new Error('account_store_full'); }
-    validateVault(vault); const bytes = new util.TextEncoder().encodeInto(JSON.stringify(vault)); if (bytes.length > AccountVaultFormat.maxBytes) { throw new Error('account_store_full'); }
+    validateVault(vault);
+    const encoder = new util.TextEncoder();
+    let bytes = encoder.encodeInto(JSON.stringify(vault));
+    // Keep the existing credential capacity. Evict the oldest shortcut first under byte pressure.
+    while (bytes.length > AccountVaultFormat.maxBytes && vault.remembered?.length) {
+      vault.remembered = vault.remembered.length > 1 ? vault.remembered.slice(1) : undefined;
+      bytes = encoder.encodeInto(JSON.stringify(vault));
+    }
+    if (bytes.length > AccountVaultFormat.maxBytes) { throw new Error('account_store_full'); }
     const oldRoot = await SessionStore.read(ProductIdentity.SESSION_ALIAS);
     let old: VaultIndex | undefined = undefined;
     if (oldRoot) { try { const value = JSON.parse(new util.TextDecoder().decodeToString(oldRoot)) as VaultIndex; if (SessionStore.index(value)) { old = value; } } catch (e) {} }
@@ -105,7 +119,28 @@ export class SessionStore {
     if (old && old.generation !== index.generation) { for (let n = 0; n < old.parts; n++) { try { await SessionStore.removeAsset(SessionStore.part(old, n)); } catch (ignored) {} } }
   }
   static load(): Promise<Session | undefined> { return SessionStore.run(async () => { const vault = await SessionStore.readVault(); const active = vault.accounts.find((s: Session) => sessionKey(s) === vault.active); return active ? withAddresses(active, vault) : undefined; }); }
-  static list(): Promise<AccountSummary[]> { return SessionStore.run(async () => { const vault = await SessionStore.readVault(); return vault.accounts.map((s: Session): AccountSummary => ({ key: sessionKey(s), serverId: s.serverId, userId: s.userId, userName: s.userName, serverName: vault.servers.find((v: ServerProfile) => v.id === s.serverId)!.name, address: withAddresses(s, vault).server, active: sessionKey(s) === vault.active })); }); }
+  static list(): Promise<AccountSummary[]> {
+    return SessionStore.run(async () => {
+      const vault = await SessionStore.readVault();
+      return vault.accounts.map((entry: Session): AccountSummary => {
+        const key = sessionKey(entry);
+        const profile = vault.servers.find((value: ServerProfile) => value.id === entry.serverId)!;
+        return { key: key, serverId: entry.serverId, userId: entry.userId, userName: entry.userName,
+          serverName: profile.name, address: profile.preferred, active: key === vault.active,
+          remembered: vault.remembered?.includes(key) };
+      });
+    });
+  }
+
+  static matchesActive(session: Session): Promise<boolean> {
+    return SessionStore.run(async () => {
+      const vault = await SessionStore.readVault(false);
+      if (vault.active !== sessionKey(session)) { return false; }
+      const saved = vault.accounts.find((row: Session) => sessionKey(row) === vault.active);
+      return !!saved && saved.deviceId === session.deviceId && saved.token === session.token;
+    });
+  }
+
   static servers(migrateLegacy: boolean = true): Promise<ServerProfile[]> {
     return SessionStore.run(async () => (await SessionStore.readVault(migrateLegacy)).servers);
   }
@@ -176,6 +211,7 @@ export class SessionStore {
       if (!entry) { throw new Error('account_not_found'); }
       const session = withAddresses(entry, vault);
       if (displayed && (displayed.key !== key || displayed.active || vault.active === key ||
+        (displayed.remembered && !vault.remembered?.includes(key)) ||
         displayed.userId !== session.userId || displayed.serverId !== session.serverId ||
         displayed.userName !== session.userName || displayed.serverName !== session.serverName ||
         displayed.address !== session.server)) { throw new Error('account_not_found'); }
@@ -198,7 +234,7 @@ export class SessionStore {
           account.server = session.server;
           server.preferred = session.server;
           latest.accounts = [...latest.accounts.filter((value: Session) => sessionKey(value) !== key), account];
-          latest.active = key;
+          activateAccount(latest, key);
           await SessionStore.writeVault(latest, check);
         })
       };
@@ -211,7 +247,8 @@ export class SessionStore {
     if (!server) { server = { id: session.serverId, name: session.serverName ?? '', addresses: addresses(session.addresses ?? [session.server]), preferred: session.server }; vault.servers.push(server); }
     else { server.addresses = addresses(Array.from(new Set([...server.addresses, ...(session.addresses ?? [session.server]), session.server]))); server.preferred = session.server; }
     const copy = SessionStore.credential(session);
-    vault.accounts = [...vault.accounts.filter((s: Session) => sessionKey(s) !== sessionKey(copy)), copy]; vault.active = sessionKey(copy);
+    vault.accounts = [...vault.accounts.filter((s: Session) => sessionKey(s) !== sessionKey(copy)), copy];
+    activateAccount(vault, sessionKey(copy));
   }
 
   static save(session: Session): Promise<void> {
@@ -222,7 +259,13 @@ export class SessionStore {
       await SessionStore.writeVault(vault);
     });
   }
-  static select(key: string): Promise<void> { return SessionStore.run(async () => { const vault = await SessionStore.readVault(); if (!vault.accounts.some((s: Session) => sessionKey(s) === key)) { throw new Error('account_not_found'); } vault.active = key; await SessionStore.writeVault(vault); }); }
+  static select(key: string): Promise<void> {
+    return SessionStore.run(async () => {
+      const vault = await SessionStore.readVault();
+      activateAccount(vault, key);
+      await SessionStore.writeVault(vault);
+    });
+  }
   // A repeated add and an explicit full edit have different semantics. Both are based
   // on one credential generation, without holding the Asset queue during HTTP.
   static prepareServerChange(check: () => void): Promise<ServerChange> {
@@ -306,6 +349,7 @@ export class SessionStore {
         saved.serverId !== account.serverId || saved.userName !== account.userName ||
         saved.serverName !== server?.name || saved.address !== server?.preferred)) { throw new Error('account_not_found'); }
       vault.accounts = vault.accounts.filter((value: Session) => sessionKey(value) !== key);
+      vault.remembered = vault.remembered?.filter((savedKey: string) => savedKey !== key);
       await SessionStore.writeVault(vault, check);
     });
   }
@@ -320,6 +364,8 @@ export class SessionStore {
       }
       vault.servers = vault.servers.filter((value: ServerProfile) => value.id !== id);
       vault.accounts = vault.accounts.filter((value: Session) => value.serverId !== id);
+      vault.remembered = vault.remembered?.filter((key: string) =>
+        vault.accounts.some((value: Session) => sessionKey(value) === key));
       if (!vault.accounts.some((value: Session) => sessionKey(value) === vault.active)) { vault.active = ''; }
       await SessionStore.writeVault(vault, check);
     });

@@ -2,10 +2,41 @@ import { AccountVaultFormat, AccountLimits } from './AccountFormat';
 import { Session } from '../model/Models';
 import { accountKey, normalizeServer } from './Protocol';
 export interface ServerProfile { id: string; name: string; addresses: string[]; preferred: string }
-export interface AccountSummary { key: string; serverId: string; userId: string; userName: string; serverName: string; address: string; active: boolean }
-export interface AccountVault { version: number; servers: ServerProfile[]; accounts: Session[]; active: string }
+export interface AccountSummary { key: string; serverId: string; userId: string; userName: string; serverName: string; address: string; active: boolean; remembered?: boolean }
+export interface AccountVault { version: number; servers: ServerProfile[]; accounts: Session[]; active: string; remembered?: string[] }
 export function emptyVault(): AccountVault { return { version: AccountVaultFormat.version, servers: [], accounts: [], active: '' }; }
 export function sessionKey(session: Session): string { return accountKey(session.serverId, session.userId); }
+// Only inactive servers need a separate selection. Older vaults have no such record.
+export function rememberedAccounts(vault: AccountVault): string[] {
+  const keys = vault.remembered;
+  if (!Array.isArray(keys) || keys.length > vault.servers.length) { return []; }
+  const active = vault.accounts.find((row: Session) => sessionKey(row) === vault.active);
+  const seen = new Set<string>();
+  for (const key of keys) {
+    const account = vault.accounts.find((row: Session) => sessionKey(row) === key);
+    if (!account || account.serverId === active?.serverId || seen.has(account.serverId)) { return []; }
+    seen.add(account.serverId);
+  }
+  return keys;
+}
+
+export function activateAccount(vault: AccountVault, key: string): void {
+  const next = vault.accounts.find((row: Session) => sessionKey(row) === key);
+  if (!next) { throw new Error('account_not_found'); }
+  const previous = vault.accounts.find((row: Session) => sessionKey(row) === vault.active);
+  const retained = (vault.remembered ?? []).filter((saved: string) =>
+    !vault.accounts.some((row: Session) => row.serverId === next.serverId && sessionKey(row) === saved));
+  if (previous && previous.serverId !== next.serverId) { retained.push(vault.active); }
+  vault.remembered = retained.length ? retained : undefined;
+  vault.active = key;
+}
+
+export function serverSelection(server: ServerProfile, accounts: AccountSummary[]): AccountSummary[] {
+  const rows = accounts.filter((row: AccountSummary) => row.serverId === server.id && (row.active || row.remembered));
+  if (rows.length !== 1 || rows[0].address !== server.preferred || rows[0].serverName !== server.name) { return []; }
+  return rows;
+}
+
 export function addresses(values: string[]): string[] {
   if (!Array.isArray(values) || !values.length || values.length > AccountLimits.maxAddresses || values.some((v: string) => typeof v !== 'string' || v.length > AccountLimits.maxAddressCodeUnits)) { throw new Error('invalid_server'); }
   return Array.from(new Set(values.map(normalizeServer)));
