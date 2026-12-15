@@ -1037,23 +1037,36 @@ export class AppService {
     PendingSync.wake();
   }
 
-  static async deleteMedia(item: MediaItem): Promise<void> {
-    if (item.Type !== 'Movie') { throw new Error('delete_not_allowed'); }
+  static async deleteMedia(item: MediaItem, allowed: () => boolean = (): boolean => true): Promise<void> {
+    const id = item.Id;
+    if (item.Type !== 'Movie' || typeof id !== 'string' || !id.trim()) { throw new Error('delete_not_allowed'); }
     const client = AppService.requireClient();
-    // Permission can change after the page opens. Never authorize from a cached CanDelete flag.
-    const latest = await client.detail(item.Id);
-    if (client !== AppService.client) { throw new Error('login_required'); }
-    if (latest.Id !== item.Id || latest.Type !== 'Movie' || latest.CanDelete !== true) { throw new Error('delete_not_allowed'); }
-    await client.removeItem(item.Id);
-    if (client !== AppService.client) { throw new Error('login_required'); }
-    // The file transaction reads the latest published catalog, retaining canonical people while dropping this catalog identity.
-    try {
-      if (AppService.local) { AppService.snapshot = AppService.local.removeSnapshotItem(item.Id, AppService.snapshot); }
-      else {
-        AppService.snapshot.items = AppService.snapshot.items.filter((value: MediaItem) => value.Id !== item.Id);
-        AppService.snapshot.actors = rankActors(AppService.snapshot.items, AppService.snapshot.personCache);
-      }
-    } catch (e) { throw new Error('media_deleted_cache_failed'); }
+    const local = AppService.local;
+    const key = AppService.mutationKey(client, id, 'delete');
+    // Account switching observes active mutations. Never queue a second destructive write for the same movie.
+    if (AppService.mutations.has(key)) { throw new Error('tasks_active'); }
+    const check = (): void => {
+      if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
+      if (AppService.accountBusy) { throw new Error('account_switching'); }
+      if (!AppLock.permit()) { throw new Error('lock_pin_wrong'); }
+      if (item.Id !== id || item.Type !== 'Movie' || !allowed()) { throw new Error('delete_not_allowed'); }
+    };
+    await AppService.mutation(key, async () => {
+      check();
+      const latest = await client.detail(id);
+      check();
+      if (latest.Id !== id || latest.Type !== 'Movie' || latest.CanDelete !== true) { throw new Error('delete_not_allowed'); }
+      await client.removeItem(id, check);
+      // After a confirmed DELETE, reconcile its original catalog even if the page has gone away.
+      if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
+      try {
+        if (local) { AppService.snapshot = local.removeSnapshotItem(id, AppService.snapshot); }
+        else {
+          AppService.snapshot.items = AppService.snapshot.items.filter((value: MediaItem) => value.Id !== id);
+          AppService.snapshot.actors = rankActors(AppService.snapshot.items, AppService.snapshot.personCache);
+        }
+      } catch (e) { throw new Error('media_deleted_cache_failed'); }
+    });
   }
 
   static async removeDownload(record: DownloadRecord): Promise<void> {

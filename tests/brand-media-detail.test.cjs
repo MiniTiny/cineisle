@@ -28,10 +28,8 @@ test('explicit-source download and server delete require a fresh confirmation af
     const canceled=open();
     canceled.primaryButton.action();
     assert.ok(!f.events.some(e=>e[0]===operation));
-    if(key==='download'){
-      await canceled.secondaryButton.action();
-      assert.ok(!f.events.some(e=>e[0]===operation));
-    }
+    await canceled.secondaryButton.action();
+    assert.ok(!f.events.some(e=>e[0]===operation));
     const current=open();
     assert.notEqual(current,canceled);
     await current.secondaryButton.action();

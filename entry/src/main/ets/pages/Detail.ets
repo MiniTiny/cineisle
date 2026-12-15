@@ -41,7 +41,7 @@ struct Detail {
   @StorageLink('cineIsleFontScale') fontScale: number = 1;
   @State viewportWidth: number = 360;
   @State viewportHeight: number = 800;
-  @StorageLink('cineIsleLocked') @Watch('downloadLockChanged') locked: boolean = true;
+  @StorageLink('cineIsleLocked') @Watch('actionLockChanged') locked: boolean = true;
   @State item: MediaItem = { Id: '', Name: '', Type: '' };
   @State children: MediaItem[] = [];
   @State childrenRevision: number = 0;
@@ -61,7 +61,7 @@ struct Detail {
   @State useDownloadDefaults: boolean = true;
   @State downloadChoiceId: string = '';
   @State downloadSources: MediaSource[] | undefined = undefined;
-  private downloadPresentation: number = 0;
+  private actionPresentation: number = 0;
   private batchPresentation: number = 0;
   private visible: boolean = true;
   private generation: number = 0;
@@ -299,9 +299,9 @@ struct Detail {
     catch (e) { if (this.current(token, client)) { this.message = text('trailer_failed'); } }
     finally { if (this.current(token, client)) { this.busy = false; } }
   }
-  private downloadLockChanged(): void {
+  private actionLockChanged(): void {
     if (this.locked) {
-      this.downloadPresentation++;
+      this.actionPresentation++;
       this.batchPresentation++;
     }
   }
@@ -327,14 +327,14 @@ struct Detail {
     const record = this.downloadRecord();
     const sourceId = this.downloadSource()?.Id ?? '';
     const network = this.currentDownloadNetwork();
-    const presentation = ++this.downloadPresentation;
+    const presentation = ++this.actionPresentation;
     const cancel = (): void => {
-      if (presentation === this.downloadPresentation) { this.downloadPresentation++; }
+      if (presentation === this.actionPresentation) { this.actionPresentation++; }
     };
     // A closed dialog can authorize one action, only for the item and network it showed.
     const accept = (): boolean => {
-      if (presentation !== this.downloadPresentation) { return false; }
-      this.downloadPresentation++;
+      if (presentation !== this.actionPresentation) { return false; }
+      this.actionPresentation++;
       if (!this.current(token, client) || owner !== AppService.experience || !this.canAct() ||
         this.busy || this.deleted || this.item.Id !== itemId || this.item.Type !== itemType) { return false; }
       return !!record || (this.loaded && !this.usingCache && this.item.CanDownload === true && this.matchesDownloadNetwork(network));
@@ -382,21 +382,58 @@ struct Detail {
     } catch (e) { if (this.canRecover(token, client)) { this.message = errorText(e as Error); } }
     finally { if (this.current(token, client)) { this.busy = false; this.updateDownload(); } }
   }
+  private canDeleteMovie(): boolean {
+    return this.loaded && !this.usingCache && this.item.Type === 'Movie' && this.item.CanDelete === true &&
+      typeof this.item.Id === 'string' && this.item.Id.trim().length > 0;
+  }
   private deleteMedia(): void {
-    if (!this.loaded || this.busy || this.usingCache || this.deleted || this.item.Type !== 'Movie' || this.item.CanDelete !== true) { return; }
-    const token = this.generation; const client = AppService.requireClient(); const item = this.item;
-    showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: $r('app.string.server_delete'), message: $r('app.string.server_delete_confirm'),
-      buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: $r('app.string.cancel'), fontColor: this.palette.accent, action: () => {} }, { value: $r('app.string.server_delete'), fontColor: this.palette.danger, action: async () => {
-        if (!this.current(token, client) || this.busy || this.deleted) { return; }
-        this.busy = true; this.message = '';
-        try { await AppService.deleteMedia(item); if (this.current(token, client)) { this.deleted = true; router.back(); } }
-        catch (e) {
-          if (this.current(token, client)) {
-            if ((e as Error).message === 'media_deleted_cache_failed') { this.deleted = true; }
-            this.message = errorText(e as Error);
-          }
-        } finally { if (this.current(token, client)) { this.busy = false; } }
-      } }]
+    const client = this.pageClient;
+    if (!client || !this.canAct() || this.busy || this.deleted || !this.canDeleteMovie()) { return; }
+    const token = this.generation;
+    const local = AppService.local;
+    const item = this.item;
+    const id = item.Id;
+    const presentation = ++this.actionPresentation;
+    const ownsMovie = (): boolean => this.current(token, client) && local === AppService.local &&
+      this.item.Id === id && this.item.Type === 'Movie';
+    const cancel = (): void => {
+      if (this.actionPresentation === presentation) { this.actionPresentation++; }
+    };
+    const confirm = async (): Promise<void> => {
+      if (this.actionPresentation !== presentation) { return; }
+      // Consume this prompt once. A lock or another prompt also invalidates a pending permission check.
+      const request = ++this.actionPresentation;
+      const allowed = (): boolean => this.actionPresentation === request && ownsMovie() &&
+        !this.deleted && this.canDeleteMovie() && this.canAct();
+      if (this.busy || !allowed()) { return; }
+      this.busy = true;
+      this.message = '';
+      try {
+        await AppService.deleteMedia(item, allowed);
+        if (ownsMovie()) {
+          const navigate = allowed();
+          this.deleted = true;
+          if (navigate) { router.back(); }
+        }
+      } catch (e) {
+        if (allowed()) { this.message = errorText(e as Error); }
+        if (ownsMovie() && (e as Error).message === 'media_deleted_cache_failed') { this.deleted = true; }
+      } finally {
+        if (this.current(token, client)) { this.busy = false; }
+      }
+    };
+    showBrandDialog(() => this.getUIContext(), {
+      width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined,
+      height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined,
+      backgroundColor: this.amoled ? this.palette.amoledBackground : this.palette.raised,
+      backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20,
+      title: $r('app.string.server_delete'), message: $r('app.string.server_delete_confirm'),
+      buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ?
+        DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL,
+      buttons: [
+        { defaultFocus: true, value: $r('app.string.cancel'), fontColor: this.palette.accent, action: cancel },
+        { value: $r('app.string.server_delete'), fontColor: this.palette.danger, action: confirm }
+      ]
     }, this.viewportWidth, this.viewportHeight);
   }
   private childNavigation(child: MediaItem): (item: MediaItem) => void {
@@ -626,7 +663,7 @@ struct Detail {
               DetailAction({ label: this.downloadRecord() ? $r('app.string.remove_download') : $r('app.string.download'),
                   icon: this.downloadRecord() ? $r('app.media.detail_remove') : $r('app.media.detail_download'), destructive: !!this.downloadRecord(), available: !this.busy && !this.deleted, onSelect: () => this.download() }).width(this.actionWidth()).margin({ bottom: 8 })
               }
-              if (this.loaded && !this.usingCache && this.item.Type === 'Movie' && this.item.CanDelete === true) {
+              if (this.canDeleteMovie()) {
                 DetailAction({ label: $r('app.string.server_delete'), icon: $r('app.media.detail_trash'), destructive: true,
                   available: !this.busy && !this.deleted, onSelect: () => this.deleteMedia() }).width(this.actionWidth()).margin({ bottom: 8 })
               }

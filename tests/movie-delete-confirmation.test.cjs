@@ -1,0 +1,298 @@
+// ArkUI callbacks, AppService, generated Jellyfin routes and real isolated LocalStore files.
+// feature-regression supplies a queue-backed HTTP adapter. No network or server media is used.
+const assert = require('node:assert/strict');
+const h = require('./feature-regression.test.cjs');
+const { render, button } = require('./brand-forms.test.cjs');
+const { AppService: A } = h.load('service/AppService.ets');
+const { AppLock } = h.load('service/AppLock.ets');
+const strings = h.load('utils/Strings.ets');
+const settle = () => new Promise(resolve => setImmediate(resolve));
+const movie = () => ({ ...h.film('movie'), CanDelete: true, CanDownload: true, MediaSources: [{ Id: 'one' }] });
+const removed = { responseCode: 204, result: '' };
+const methods = () => h.requests.map(r => r.options.method);
+const ids = snapshot => Array.from(snapshot.items, item => item.Id);
+const tests = [];
+function test(name, action) { tests.push({ name, action }); }
+
+function page() {
+  const ui = render('Detail', { appService: A, appLock: AppLock, strings, item: movie(), loaded: true,
+    busy: false, locked: false, pageClient: A.client, viewportWidth: 400, viewportHeight: 800 });
+  const view = ui.view;
+  const dialogs = () => ui.events.filter(e => e[0] === 'dialog');
+  const open = () => {
+    const count = dialogs().length;
+    button(ui, 'server_delete').attrs.onClick[0]();
+    assert.equal(dialogs().length, count + 1);
+    const d = dialogs().at(-1)[1];
+    return { confirm: d.secondaryButton.action, cancel: d.primaryButton.action };
+  };
+  return { ui, view, open, dialogs, back: () => ui.events.filter(e => e[0] === 'back').length };
+}
+function sameCatalog(local) {
+  assert.deepEqual(ids(local.snapshot()), ['movie', 'other']);
+}
+function lockCycle(p) {
+  p.view.locked = true;
+  p.view.actionLockChanged();
+  p.view.locked = false;
+}
+const invalidate = [
+  ['hide', p => p.view.onPageHide()],
+  ['hide then show again', p => { p.view.onPageHide(); p.view.visible = true; }],
+  ['app lock', p => { p.view.locked = true; }],
+  ['lock then unlock', lockCycle],
+  ['service lock', () => { AppLock.locked = true; }],
+  ['another movie', p => { p.view.item = h.film('other'); }],
+  ['in-place id change', p => { p.view.item.Id = 'other'; }],
+  ['in-place type change', p => { p.view.item.Type = 'Episode'; }],
+  ['cached detail', p => { p.view.usingCache = true; }],
+  ['permission revoked', p => { p.view.item.CanDelete = false; }],
+  ['authorization failure', p => { p.view.authorizationFailed = true; }],
+  ['unloaded', p => { p.view.loaded = false; }],
+  ['account replacement', () => { h.activate('other'); }],
+  ['store replacement', () => { A.local = undefined; }]
+];
+for (const [name, change] of invalidate) {
+  test('expired prompt before confirmation, ' + name, async (p, local) => {
+    const d = p.open();
+    change(p);
+    h.queue.push(h.response(movie()), removed);
+    await d.confirm();
+    assert.deepEqual(methods(), []);
+    assert.equal(p.back(), 0);
+    assert.equal(p.view.deleted, false);
+    sameCatalog(local);
+  });
+  test('expired while rechecking permissions, ' + name, async (p, local) => {
+    const gate = h.deferred();
+    h.queue.push(gate.promise, removed);
+    const pending = p.open().confirm();
+    await settle();
+    assert.deepEqual(methods(), ['GET']);
+    change(p);
+    p.view.message = 'new state';
+    gate.resolve(h.response(movie()));
+    await pending;
+    assert.deepEqual(methods(), ['GET']);
+    assert.equal(p.back(), 0);
+    assert.equal(p.view.deleted, false);
+    assert.equal(p.view.message, 'new state');
+    sameCatalog(local);
+  });
+}
+for (const [name, change, enabled] of [
+  ['hidden', p => p.view.onPageHide(), false],
+  ['page resumed', p => { p.view.onPageHide(); p.view.visible = true; }, true],
+  ['locked', p => { p.view.locked = true; }, false],
+  ['unlocked', lockCycle, true],
+  ['lock service denied', () => { AppLock.locked = true; }, false]
+]) {
+  test('new confirmation eligibility, ' + name, async p => {
+    change(p);
+    if (enabled) { p.open().cancel(); }
+    else {
+      p.view.deleteMedia();
+      assert.equal(p.dialogs().length, 0);
+    }
+    assert.deepEqual(methods(), []);
+  });
+}
+test('cancel, late callbacks and replacement are isolated from a new dialog', async (p, local) => {
+  const canceled = p.open();
+  canceled.cancel();
+  h.queue.push(h.response(movie()), removed);
+  await canceled.confirm();
+  assert.deepEqual(methods(), []);
+  const old = p.open(), next = p.open();
+  old.cancel();
+  await old.confirm();
+  assert.deepEqual(methods(), []);
+  sameCatalog(local);
+  await next.confirm();
+  assert.deepEqual(methods(), ['GET', 'DELETE']);
+  assert.equal(p.back(), 1);
+});
+test('a newer download prompt supersedes deletion', async p => {
+  const d = p.open();
+  button(p.ui, 'download').attrs.onClick[0]();
+  assert.equal(p.dialogs().length, 2);
+  h.queue.push(h.response(movie()), removed);
+  await d.confirm();
+  assert.deepEqual(methods(), []);
+});
+test('only the confirmed movie is removed and the page returns once', async (p, local) => {
+  h.queue.push(h.response(movie()), removed);
+  const d = p.open();
+  await Promise.all([d.confirm(), d.confirm()]);
+  await d.confirm();
+  assert.deepEqual(methods(), ['GET', 'DELETE']);
+  assert.deepEqual(h.requests.map(r => new URL(r.url).pathname), ['/jellyfin/Items/movie', '/jellyfin/Items/movie']);
+  assert.deepEqual(ids(local.snapshot()), ['other']);
+  assert.equal(p.back(), 1);
+  assert.equal(p.view.deleted, true);
+  assert.equal(p.view.busy, false);
+});
+for (const [name, response, expected = 'delete_not_allowed:'] of [
+  ['revoked', { CanDelete: false }], ['missing', { CanDelete: undefined }],
+  ['wrong permission type', { CanDelete: 'true' }, 'api_response_invalid:'], ['wrong target', { Id: 'other' }], ['wrong kind', { Type: 'Episode' }]
+]) {
+  test('server permission response, ' + name, async (p, local) => {
+    h.queue.push(h.response({ ...movie(), ...response }), removed);
+    const d = p.open();
+    await d.confirm();
+    await d.confirm();
+    assert.deepEqual(methods(), ['GET']);
+    assert.equal(p.view.message, expected);
+    assert.equal(p.view.deleted, false);
+    sameCatalog(local);
+  });
+}
+for (const stage of ['read', 'write']) {
+  test('no replay on uncertain ' + stage + ', fresh confirmation can retry', async (p, local) => {
+    const d = p.open();
+    if (stage === 'write') h.queue.push(h.response(movie()));
+    h.queue.push(new Error('offline'), h.response(movie()), removed);
+    await d.confirm();
+    assert.ok(p.view.message);
+    await d.confirm();
+    const expected = stage === 'write' ? ['GET', 'DELETE'] : ['GET'];
+    assert.deepEqual(methods(), expected);
+    sameCatalog(local);
+    assert.equal(p.back(), 0);
+    await p.open().confirm();
+    assert.deepEqual(methods(), [...expected, 'GET', 'DELETE']);
+    assert.equal(p.back(), 1);
+  });
+}
+for (const [name, change] of [['lock cycle', lockCycle], ['hide', p => p.view.onPageHide()], ['account switch', () => h.activate('other')]]) {
+  test('last check after client readiness, ' + name, async (p, local, client) => {
+    const gate = h.deferred();
+    const ready = client.ready.bind(client);
+    let waits = 0;
+    client.ready = async () => { await ready(); if (++waits === 2) await gate.promise; };
+    h.queue.push(h.response(movie()), removed);
+    const pending = p.open().confirm();
+    await settle();
+    assert.equal(waits, 2);
+    assert.deepEqual(methods(), ['GET']);
+    change(p);
+    gate.resolve();
+    await pending;
+    assert.deepEqual(methods(), ['GET']);
+    sameCatalog(local);
+    assert.equal(p.back(), 0);
+  });
+}
+test('overlapping pages cannot enqueue a second deletion or switch account mid-write', async p => {
+  const other = page(), gate = h.deferred();
+  h.queue.push(h.response(movie()), gate.promise, h.response(movie()), removed);
+  const pending = p.open().confirm();
+  await settle();
+  assert.deepEqual(methods(), ['GET', 'DELETE']);
+  const second = other.open().confirm();
+  await settle();
+  const switching = A.logout().then(() => '', e => e.message);
+  const failure = await switching;
+  gate.resolve(removed);
+  await Promise.all([pending, second]);
+  assert.equal(failure, 'tasks_active');
+  assert.deepEqual(methods(), ['GET', 'DELETE']);
+  assert.equal(p.back(), 1);
+  assert.equal(other.back(), 0);
+  assert.equal(other.view.deleted, false);
+  assert.equal(other.view.busy, false);
+  assert.equal(A.mutations.size, 0);
+});
+for (const [name, change] of [['lock', lockCycle], ['leave', p => p.view.onPageHide()], ['replace movie', p => { p.view.item = h.film('other'); }]]) {
+  test('write already sent before ' + name + ' cleans the original catalog without navigation', async (p, local) => {
+    const gate = h.deferred();
+    h.queue.push(h.response(movie()), gate.promise);
+    const pending = p.open().confirm();
+    await settle();
+    assert.deepEqual(methods(), ['GET', 'DELETE']);
+    change(p);
+    gate.resolve(removed);
+    await pending;
+    assert.deepEqual(ids(local.snapshot()), ['other']);
+    assert.equal(p.back(), 0);
+    assert.equal(p.view.deleted, name === 'lock');
+    assert.equal(p.view.busy, false);
+  });
+}
+test('confirmed removal with failed cache write is terminal and reported once', async (p, local) => {
+  local.removeSnapshotItem = () => { throw new Error('disk'); };
+  h.queue.push(h.response(movie()), removed);
+  const d = p.open();
+  await d.confirm();
+  await d.confirm();
+  p.view.deleteMedia();
+  assert.deepEqual(methods(), ['GET', 'DELETE']);
+  assert.equal(p.dialogs().length, 1);
+  assert.equal(p.view.deleted, true);
+  assert.match(p.view.message, /media_deleted_cache_failed/);
+  assert.equal(p.back(), 0);
+});
+
+test('a late success never updates a replacement account catalog', async (p, local) => {
+  const gate = h.deferred();
+  h.queue.push(h.response(movie()), gate.promise);
+  const pending = p.open().confirm();
+  await settle();
+  assert.deepEqual(methods(), ['GET', 'DELETE']);
+  h.activate('other');
+  A.snapshot = h.snapshot([movie(), h.film('other')]);
+  A.local.saveSnapshot(A.snapshot);
+  assert.notEqual(A.local, local);
+  gate.resolve(removed);
+  await pending;
+  sameCatalog(A.local);
+  assert.equal(p.back(), 0);
+  assert.equal(p.view.deleted, false);
+});
+test('in-place changes after dispatch cannot redirect cache removal', async (p, local) => {
+  const gate = h.deferred();
+  h.queue.push(h.response(movie()), gate.promise);
+  const pending = p.open().confirm();
+  await settle();
+  assert.deepEqual(methods(), ['GET', 'DELETE']);
+  p.view.item.Id = 'other';
+  gate.resolve(removed);
+  await pending;
+  assert.deepEqual(ids(local.snapshot()), ['other']);
+  assert.equal(p.back(), 0);
+  assert.equal(p.view.deleted, false);
+});
+test('stale permission failures cannot overwrite new page feedback', async p => {
+  const gate = h.deferred();
+  h.queue.push(gate.promise);
+  const pending = p.open().confirm();
+  await settle();
+  assert.deepEqual(methods(), ['GET']);
+  lockCycle(p);
+  p.view.message = 'new feedback';
+  gate.resolve({ responseCode: 403, result: '' });
+  await pending;
+  assert.equal(p.view.message, 'new feedback');
+  assert.equal(p.view.busy, false);
+  assert.equal(p.back(), 0);
+});
+
+async function main() {
+  strings.initializeStrings(h.context.resourceManager);
+  for (const { name, action } of tests) {
+    h.reset();
+    const client = h.activate(), local = A.local;
+    A.snapshot = h.snapshot([movie(), h.film('other')]);
+    local.saveSnapshot(A.snapshot);
+    const p = page();
+    try {
+      await action(p, local, client);
+      console.log('PASS ' + name);
+    } finally {
+      p.view.onPageHide();
+      await settle();
+    }
+  }
+  console.log(tests.length + ' movie delete confirmation tests passed. Network, lock and device behavior are fixtures.');
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });

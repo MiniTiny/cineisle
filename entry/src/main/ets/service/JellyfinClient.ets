@@ -266,8 +266,9 @@ export class JellyfinClient {
     else { await this.api.markUnplayedItem({ itemId: id, userId: this.session.userId }); }
   }
 
-  async removeItem(id: string): Promise<void> {
+  async removeItem(id: string, beforeSend?: () => void): Promise<void> {
     await this.ready();
+    beforeSend?.();
     return this.api.deleteItem({ itemId: id });
   }
 
