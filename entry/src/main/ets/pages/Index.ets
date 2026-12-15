@@ -62,7 +62,7 @@ struct Index {
   @State username: string = '';
   @State password: string = '';
   @State discoveryVisible: boolean = false;
-  private discoveredId: string = '';
+  @State private discoveredId: string = '';
   private loginRevision: number = 0;
   private loginPending: boolean = false;
   @State busy: boolean = false;
@@ -720,13 +720,18 @@ struct Index {
           ServerDiscoveryPicker({ address: this.server, active: this.discoveryVisible && !this.signedIn,
             available: this.ready && !this.busy && !this.locked, onSelect: (server: DiscoveredServer) => this.selectDiscovered(server) })
           Text($r('app.string.username')).fontSize(12).fontColor(this.palette.muted).width('100%')
-            PublicUserPicker({ server: this.server, available: this.ready && !this.busy && !this.locked,
-              onSelect: (name: string) => { this.username = name; this.password = ''; focusControl.requestFocus('index-login-password'); } })
+          PublicUserPicker({ server: this.server, expectedServerId: this.discoveredId, active: this.discoveryVisible && !this.signedIn,
+            available: this.ready && !this.busy && !this.locked,
+            current: (address: string, id: string) => this.discoveryVisible && this.ready && !this.signedIn && !this.busy &&
+              !this.locked && AppLock.permit() && this.sessionClient === AppService.client &&
+              this.server === address && this.discoveredId === id,
+            onSelect: (name: string) => { this.username = name; this.password = ''; focusControl.requestFocus('index-login-password'); } })
           TextInput({ text: this.username, placeholder: $r('app.string.username') }).height(UiLayout.buttonHeight(this.fontScale)).fontSize(14).onChange((value: string) => { this.username = value; })
             .fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).enabled(!this.busy)
           Text($r('app.string.password')).fontSize(12).fontColor(this.palette.muted).width('100%')
-            TextInput({ text: this.password, placeholder: $r('app.string.password') }).id('index-login-password').height(UiLayout.buttonHeight(this.fontScale)).fontSize(14).type(InputType.Password)
+          TextInput({ text: this.password, placeholder: $r('app.string.password') }).id('index-login-password').height(UiLayout.buttonHeight(this.fontScale)).fontSize(14).type(InputType.Password)
             .onChange((value: string) => { this.password = value; }).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).enabled(!this.busy)
+            .enterKeyType(EnterKeyType.Go).onSubmit((key: EnterKeyType) => { if (key === EnterKeyType.Go && !this.signedIn) { this.login(); } })
           Text($r('app.string.https_hint')).fontSize(12).fontColor(this.palette.muted).width('100%')
           if (this.message) { Text(this.message).fontColor(this.palette.danger).fontSize(13).width('100%') }
           if (this.busy || !this.ready) { BrandState({ label: $r('app.string.loading'), loading: true }) }
