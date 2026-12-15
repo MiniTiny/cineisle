@@ -18,6 +18,7 @@ import { SessionStore } from '../service/SessionStore';
 import { JellyfinClient } from '../service/JellyfinClient';
 import { QuickConnectLogin } from '../service/QuickConnectLogin';
 import { connectionFailure } from '../utils/Experience';
+import { failureCode } from '../utils/Failures';
 import { AccountSummary, ServerProfile } from '../utils/Accounts';
 import { text, errorText } from '../utils/Strings';
 interface AccountsRoute { server?: string; quick?: boolean; expectedServerId?: string; reauthenticateUserId?: string }
@@ -53,8 +54,10 @@ struct Accounts {
   private revision: number = 0;
   private removalRevision: number = 0;
   private removing: boolean = false;
+  private switching: boolean = false;
+  private switchRevision: number = 0;
   private removalLockChanged(): void {
-    if (this.locked) { this.removalRevision++; }
+    if (this.locked) { this.removalRevision++; this.switchRevision++; }
   }
   @State visible: boolean = false;
   private addressClient: JellyfinClient | undefined = undefined;
@@ -78,7 +81,7 @@ struct Accounts {
     this.addressClient = undefined; this.visible = false; this.cancelQuick(); this.password = '';
     this.revision++;
     this.removalRevision++;
-    if (this.removing) { this.removing = false; this.busy = false; }
+    if (this.removing || this.switching) { this.removing = false; this.switching = false; this.busy = false; }
   }
   aboutToDisappear(): void { this.onPageHide(); }
   onBackPress(): boolean { if (this.quickCode) { this.cancelQuick(); this.top(); return true; } return false; }
@@ -93,7 +96,10 @@ struct Accounts {
       if (current()) { this.accounts = accounts; this.servers = servers; }
     } catch (e) { if (current()) { this.message = errorText(e as Error); } }
   }
-  private async openHome(): Promise<void> { await router.replaceUrl({ url: AppRoutes.index }); router.clear(); }
+  private async openHome(selected?: JellyfinClient): Promise<void> {
+    await router.replaceUrl({ url: AppRoutes.index });
+    if (!selected || (AppService.client === selected && AppLock.permit())) { router.clear(); }
+  }
   private async login(): Promise<void> {
     if (this.busy || this.quickCode) { return; } this.busy = true; this.message = ''; const revision = this.revision;
     try { await AppService.login(this.server, this.username, this.password, () => this.visible && revision === this.revision && !this.locked, this.discoveredId); if (revision === this.revision && this.visible) { await this.openHome(); } }
@@ -119,11 +125,41 @@ struct Accounts {
       if (revision === this.revision) { this.message = errorText(e as Error); if (!connectionFailure(e as Error)) { this.cancelQuick(); } }
     } finally { if (revision === this.revision) { this.busy = false; this.schedule(); } }
   }
+  private switchAction(account: AccountSummary): () => void {
+    const revision = this.revision;
+    const owner = this.addressClient;
+    const saved: AccountSummary = { key: account.key, userId: account.userId, serverId: account.serverId,
+      userName: account.userName, serverName: account.serverName, address: account.address, active: account.active };
+    return async () => {
+      if (revision === this.revision && owner === this.addressClient) { await this.select(saved); }
+    };
+  }
   private async select(account: AccountSummary): Promise<void> {
-    if (this.busy) { return; } this.busy = true; this.message = ''; const revision = this.revision;
-    try { await AppService.switchAccount(account.key); if (revision === this.revision && this.visible) { await this.openHome(); } }
-    catch (e) { if (revision === this.revision) { this.message = errorText(e as Error); if (['login_expired', 'permission_denied'].includes((e as Error).message)) { this.adding = true; this.discoveredId = ''; this.password = ''; this.serverName = ''; this.server = account.address; this.username = account.userName; this.top(); } } }
-    finally { if (revision === this.revision) { this.busy = false; } }
+    const revision = this.revision;
+    const owner = this.addressClient;
+    const request = this.switchRevision;
+    const visible = (): boolean => revision === this.revision && request === this.switchRevision &&
+      this.visible && !this.locked && AppLock.permit() && !this.adding && !this.editingId;
+    const current = (): boolean => visible() && owner === AppService.client && owner === this.addressClient &&
+      this.accounts.some((row: AccountSummary) => !row.active && row.key === account.key &&
+        row.userId === account.userId && row.serverId === account.serverId && row.userName === account.userName &&
+        row.serverName === account.serverName && row.address === account.address);
+    if (this.busy || account.active || !current()) { return; }
+    this.busy = true; this.switching = true; this.message = ''; this.removalRevision++;
+    let selected: JellyfinClient | undefined = undefined;
+    try {
+      selected = await AppService.switchAccount(account.key, current, account);
+      if (selected && visible() && AppService.client === selected) { await this.openHome(selected); }
+    } catch (e) {
+      if (selected ? !visible() || selected !== AppService.client : !current()) { return; }
+      this.message = errorText(e as Error);
+      if (!selected && ['login_expired', 'permission_denied'].includes(failureCode(e as Error))) {
+        this.adding = true; this.discoveredId = ''; this.password = ''; this.serverName = '';
+        this.server = account.address; this.username = account.userName; this.top();
+      }
+    } finally {
+      if (revision === this.revision) { this.switching = false; this.busy = false; }
+    }
   }
   private removalName(value: string, fallback: string): string {
     // Keep a saved display name on one line, separate from the retention warning.
@@ -313,13 +349,13 @@ struct Accounts {
           Row({ space: 6 }) { Image($r('app.media.nav_check_active')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(16).height(16).accessibilityLevel('no'); Text($r('app.string.active_account')).fontColor(this.palette.accent).fontSize(12) }.width('100%')
         }
         Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
-          Column() { BrandButton({ label: $r('app.string.switch_account'), icon: $r('app.media.menu_login'), primary: true, available: !this.busy && !account.active, onSelect: () => this.select(account) }) }
+          Column() { BrandButton({ label: $r('app.string.switch_account'), icon: $r('app.media.menu_login'), primary: true, available: !this.busy && !account.active, onSelect: this.switchAction(account) }) }
             .width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
           Column() { BrandButton({ label: $r('app.string.remove_saved_account'), icon: $r('app.media.detail_remove'), destructive: true, available: !this.busy && !account.active, onSelect: () => this.remove(account) }) }
             .width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
         }.width('100%')
       }.width('100%').padding(16).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20)
-    }, (account: AccountSummary) => JSON.stringify(account))
+    }, (account: AccountSummary) => this.revision.toString() + JSON.stringify(account))
   }
 
   @Builder

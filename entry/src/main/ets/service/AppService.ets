@@ -246,13 +246,40 @@ export class AppService {
   static async loginQuick(client: JellyfinClient): Promise<void> {
     await AppService.accountOperation(async () => AppService.acceptClient(client)); await AppService.restoreDownloads(); await AppService.pumpDownloads();
   }
-  static async switchAccount(key: string): Promise<void> {
+  static async switchAccount(key: string, allowed: () => boolean = (): boolean => true,
+    displayed?: AccountSummary): Promise<JellyfinClient> {
+    const owner = AppService.client;
+    let selected: JellyfinClient | undefined = undefined;
+    const check = (): void => {
+      if (AppService.client !== owner || !allowed()) { throw new Error('account_switching'); }
+      if (!AppLock.permit()) { throw new Error('lock_pin_wrong'); }
+    };
     await AppService.accountOperation(async () => {
-      const session = await SessionStore.get(key); const client = new JellyfinClient(session); const data = AppService.prepareClient(client);
-      if (!data.experience.snapshot().offline) { try { await client.validateAccount(); } catch (e) { if (!NetworkPolicy.cacheAllowed() || !connectionFailure(e as Error)) { throw e as Error; } } }
-      await AppService.closePlayback?.(); await SessionStore.save(client.session); AppService.useClient(client, data);
+      const choice = await SessionStore.prepareSwitch(key, check, displayed);
+      check();
+      const client = new JellyfinClient(choice.session);
+      const data = AppService.prepareClient(client);
+      if (!data.experience.snapshot().offline) {
+        try { await client.validateAccount(choice.verify); }
+        catch (e) {
+          // An obsolete 401 must not send a different account back to the login form.
+          await choice.verify();
+          if (!NetworkPolicy.cacheAllowed() || !connectionFailure(e as Error)) { throw e as Error; }
+        }
+      }
+      await choice.verify();
+      check();
+      await AppService.closePlayback?.();
+      await choice.commit();
+      // The root is committed. A replacement client may already own the page during old-part cleanup.
+      if (AppService.client !== owner) { throw new Error('account_switching'); }
+      AppService.useClient(client, data);
+      selected = client;
     });
-    await AppService.restoreDownloads(); await AppService.pumpDownloads();
+    if (!selected || selected !== AppService.client) { throw new Error('account_switching'); }
+    await AppService.restoreDownloads();
+    if (selected === AppService.client) { await AppService.pumpDownloads(); }
+    return selected;
   }
   static async logout(allowed: () => boolean = (): boolean => true): Promise<void> {
     const client = AppService.client;

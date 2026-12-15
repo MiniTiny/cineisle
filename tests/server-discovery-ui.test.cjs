@@ -54,7 +54,10 @@ test('parent page hide disables discovery even when the page is cached', () => {
  const index = render('Index', { ready: true, discoveryVisible: true }); index.AppService.unsubscribeDownloads = index.AppService.unsubscribeAccount = () => {}; index.view.onPageHide(); assert.equal(index.view.discoveryVisible, false);
 });
 test('expired saved account opens its login form without remaining busy or keeping stale discovery identity', async () => {
- const f = render('Accounts', { discoveredId: 'stale', password: 'old' }); f.AppService.switchAccount = async () => { throw Error('login_expired'); };
- await f.view.select({ key: 'saved', address: candidate.address, userName: 'Fixture' }); assert.equal(f.view.busy, false); assert.equal(f.view.adding, true); assert.equal(f.view.server, candidate.address); assert.equal(f.view.discoveredId, ''); assert.equal(f.view.password, '');
+ const saved = { key: 'saved_b', serverId: 'saved', userId: 'b', address: candidate.address,
+   userName: 'Fixture', serverName: 'Saved', active: false };
+ const f = render('Accounts', { accounts: [saved], discoveredId: 'stale', password: 'old' });
+ f.AppService.switchAccount = async () => { throw Error('login_expired'); };
+ await f.view.select(saved); assert.equal(f.view.busy, false); assert.equal(f.view.adding, true); assert.equal(f.view.server, candidate.address); assert.equal(f.view.discoveredId, ''); assert.equal(f.view.password, '');
 });
 (async () => { for (const [name, fn] of tests) { await fn(); console.log('PASS ' + name); } console.log(`${tests.length} discovery UI regressions passed. SDK callbacks do not prove native geometry or real LAN routing.`); })().catch(e => { console.error(e); process.exitCode = 1; });

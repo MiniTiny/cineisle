@@ -146,9 +146,17 @@ export class JellyfinClient {
     const result = await this.api.authenticateWithQuickConnect({ body: { Secret: secret } });
     this.acceptAuthentication({ Id: this.session.serverId, ServerName: this.session.serverName }, result);
   }
-  async validateAccount(): Promise<void> {
-    await this.ready(); const user = await this.api.getCurrentUser(); if (user?.Id !== this.session.userId || (user.Name != null && typeof user.Name !== 'string')) { throw new Error('login_response_invalid'); }
-    this.session.userName = user.Name ?? this.session.userName;
+  async validateAccount(admit?: () => Promise<void>): Promise<void> {
+    // Saved-account validation owns a private client until it is installed. Drop the page guard before reuse.
+    this.transport.admitRead = admit;
+    try {
+      await this.ready();
+      const user = await this.api.getCurrentUser();
+      if (user?.Id !== this.session.userId || (user.Name != null && typeof user.Name !== 'string')) {
+        throw new Error('login_response_invalid');
+      }
+      this.session.userName = user.Name ?? this.session.userName;
+    } finally { this.transport.admitRead = undefined; }
   }
 
   trickplay(id: string, allowed: () => boolean): BifTransfer { return new TrickplayTransport(this.session).fetch(id, allowed); }

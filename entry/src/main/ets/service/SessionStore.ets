@@ -5,6 +5,12 @@ import { BusinessError } from '@ohos.base';
 import { Session } from '../model/Models';
 import { ProductIdentity } from '../utils/ProductIdentity';
 import { AccountVault, AccountSummary, ServerProfile, emptyVault, addresses, validSession, validateVault, sessionKey, withAddresses } from '../utils/Accounts';
+export interface SavedAccountSwitch {
+  session: Session;
+  verify: () => Promise<void>;
+  commit: () => Promise<void>;
+}
+
 interface VaultIndex { version: number; generation: string; parts: number }
 // Credentials remain in Asset. Each part is <=1000 bytes; the small root is committed last.
 export class SessionStore {
@@ -33,8 +39,8 @@ export class SessionStore {
     try { await asset.remove(attrs); } catch (e) { if ((e as BusinessError).code !== asset.ErrorCode.NOT_FOUND) { throw new Error('session_clear_failed'); } }
   }
   private static index(value: VaultIndex): boolean { return !!value && value.version === AccountVaultFormat.version && typeof value.generation === 'string' && /^[a-zA-Z0-9-]+$/.test(value.generation) && Number.isInteger(value.parts) && value.parts > 0 && value.parts <= AccountVaultFormat.maxParts; }
-  private static async readVault(migrateLegacy: boolean = true): Promise<AccountVault> {
-    const root = await SessionStore.read(ProductIdentity.SESSION_ALIAS); if (!root) { return emptyVault(); }
+  private static async readVault(migrateLegacy: boolean = true, snapshot?: Uint8Array): Promise<AccountVault> {
+    const root = snapshot ?? await SessionStore.read(ProductIdentity.SESSION_ALIAS); if (!root) { return emptyVault(); }
     try {
       const index = JSON.parse(new util.TextDecoder().decodeToString(root)) as VaultIndex;
       if (!SessionStore.index(index)) {
@@ -91,6 +97,57 @@ export class SessionStore {
   static list(): Promise<AccountSummary[]> { return SessionStore.run(async () => { const vault = await SessionStore.readVault(); return vault.accounts.map((s: Session): AccountSummary => ({ key: sessionKey(s), serverId: s.serverId, userId: s.userId, userName: s.userName, serverName: vault.servers.find((v: ServerProfile) => v.id === s.serverId)!.name, address: withAddresses(s, vault).server, active: sessionKey(s) === vault.active })); }); }
   static servers(): Promise<ServerProfile[]> { return SessionStore.run(async () => (await SessionStore.readVault()).servers); }
   static get(key: string): Promise<Session> { return SessionStore.run(async () => { const vault = await SessionStore.readVault(); const session = vault.accounts.find((s: Session) => sessionKey(s) === key); if (!session) { throw new Error('account_not_found'); } return withAddresses(session, vault); }); }
+  // Keep the immutable root private. It is a generation index, or the original legacy bytes.
+  // Each check rejoins the same serialized queue without holding it across network or playback waits.
+  static prepareSwitch(key: string, check: () => void, displayed?: AccountSummary): Promise<SavedAccountSwitch> {
+    return SessionStore.run(async () => {
+      check();
+      const root = await SessionStore.read(ProductIdentity.SESSION_ALIAS);
+      check();
+      if (!root) { throw new Error('account_not_found'); }
+      const vault = await SessionStore.readVault(false, root);
+      check();
+      const entry = vault.accounts.find((value: Session) => sessionKey(value) === key);
+      if (!entry) { throw new Error('account_not_found'); }
+      const session = withAddresses(entry, vault);
+      if (displayed && (displayed.key !== key || displayed.active || vault.active === key ||
+        displayed.userId !== session.userId || displayed.serverId !== session.serverId ||
+        displayed.userName !== session.userName || displayed.serverName !== session.serverName ||
+        displayed.address !== session.server)) { throw new Error('account_not_found'); }
+      const verifyRoot = async (): Promise<void> => {
+        check();
+        const current = await SessionStore.read(ProductIdentity.SESSION_ALIAS);
+        check();
+        if (!current || current.length !== root.length || !current.every((v: number, i: number) => v === root[i])) {
+          throw new Error('account_switching');
+        }
+      };
+      const result: SavedAccountSwitch = {
+        session: session,
+        verify: () => SessionStore.run(verifyRoot),
+        commit: () => SessionStore.run(async () => {
+          await verifyRoot();
+          const latest = await SessionStore.readVault(false, root);
+          check();
+          const account = latest.accounts.find((value: Session) => sessionKey(value) === key);
+          const server = latest.servers.find((value: ServerProfile) => value.id === session.serverId);
+          if (!account || !server || sessionKey(session) !== key || account.token !== session.token ||
+            account.deviceId !== session.deviceId || !server.addresses.includes(session.server)) {
+            throw new Error('account_not_found');
+          }
+          // Validation may refresh the name or recover a different known address, never the credentials.
+          account.userName = session.userName;
+          account.server = session.server;
+          server.preferred = session.server;
+          latest.accounts = [...latest.accounts.filter((value: Session) => sessionKey(value) !== key), account];
+          latest.active = key;
+          await SessionStore.writeVault(latest, check);
+        })
+      };
+      return result;
+    });
+  }
+
   static save(session: Session): Promise<void> {
     return SessionStore.run(async () => {
       if (!validSession(session)) { throw new Error('login_response_invalid'); } const vault = await SessionStore.readVault();
