@@ -133,7 +133,7 @@ for (const agent of [true, false]) {
     ['account switch', () => h.activate('other')],
     ['PIN gate', p => { p.view.locked = true; }],
     ['lock service', () => { AppLock.locked = true; }],
-    ['lock then unlock', p => { p.view.locked = true; p.view.downloadLockChanged(); p.view.locked = false; }],
+    ['lock then unlock', p => { p.view.locked = true; p.view.actionLockChanged(); p.view.locked = false; }],
     ['revoked permission', p => { p.view.children[0].CanDownload = false; }],
     ['changed episode', p => { p.view.children[0] = episode('e3'); p.view.selectedEpisodes = ['e3', 'e2']; }],
     ['changed selection', p => { p.view.selectedEpisodes = ['e2']; }],

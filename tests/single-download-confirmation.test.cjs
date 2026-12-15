@@ -92,7 +92,7 @@ for (const agent of [true, false]) {
       ['session switch', () => h.activate('other')],
       ['leaving the page', p => p.view.onPageHide()],
       ['PIN lock', p => { p.view.locked = true; }],
-      ['lock then unlock', p => { p.view.locked = true; p.view.downloadLockChanged?.(); p.view.locked = false; }],
+      ['lock then unlock', p => { p.view.locked = true; p.view.actionLockChanged(); p.view.locked = false; }],
       ['superseded prompt', p => p.open()]
     ]) test(prefix + 'rejects stale confirmation after ' + label, async check => {
       const p = page(agent, mode);
