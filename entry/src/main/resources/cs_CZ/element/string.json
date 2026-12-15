@@ -150,7 +150,7 @@
     },
     {
       "name": "remove_download_confirm",
-      "value": "Odstranit místní videosoubor a zrušit případnou probíhající úlohu stahování?"
+      "value": "Z tohoto zařízení se odstraní záznam o stažení a související soubory."
     },
     {
       "name": "cancel",

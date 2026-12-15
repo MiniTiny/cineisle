@@ -150,7 +150,7 @@
     },
     {
       "name": "remove_download_confirm",
-      "value": "Delete the local video file and cancel any running download task?"
+      "value": "This download and its files will be removed from this device."
     },
     {
       "name": "cancel",

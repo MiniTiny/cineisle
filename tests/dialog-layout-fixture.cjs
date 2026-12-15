@@ -68,7 +68,7 @@ const entries = [
   ['favorites-remove', 'Favorites', 'batch_unfavorite', { all: [movie], visibleItems: [movie], selected: ['movie'], selection: true }, 'edit'],
   ['posters-clear', 'Settings', 'poster_cache_clear', { deviceVisible: true, posterKnown: true }, 'posterClear'],
   ['index-reason', 'Index', null, { signedIn: true, tab: 0, discover: true, discoveryVisible: true, items: [movie], discoveries: [{ item: movie, actors: ['Actor'], genres: ['Genre'] }] }, null],
-  ['index-remove', 'Index', 'remove_download', { signedIn: true, mode: 'downloads', downloads: [record] }, 'removeDownload'],
+  ['index-remove', 'Index', 'remove_download', { signedIn: true, mode: 'downloads', downloads: [record], records: [record] }, 'removeDownload'],
   ['index-logout', 'Index', 'change_account', { ready: true, signedIn: true, tab: 4 }, 'logout']
 ].map(([id, page, label, props, action]) => ({ id, page, label, props, action }));
 function makePage(entry, width, height, options = {}) {

@@ -1,6 +1,6 @@
 import { AppRoutes, SearchRoute } from '../utils/Navigation';
 import { UiPalette } from '../utils/UiPalette';
-import { downloadVersion } from '../utils/DownloadIdentity';
+import { canStopDownload, downloadRemovalGuard, downloadVersion } from '../utils/DownloadIdentity';
 import { episodeTitle } from '../utils/MediaPresentation';
 import { downloadFailureText } from '../utils/DownloadFailureText';
 import { DownloadActivity } from '../utils/DownloadActivity';
@@ -34,7 +34,7 @@ struct Downloads {
   @StorageLink('cineIsleFontScale') fontScale: number = 1;
   @State viewportWidth: number = 360;
   @State viewportHeight: number = 800;
-  @StorageLink('cineIsleLocked') locked: boolean = true;
+  @StorageLink('cineIsleLocked') @Watch('invalidateRemoval') locked: boolean = true;
   @State records: DownloadRecord[] = [];
   @State category: DownloadCategory = 'active';
   @State message: string = '';
@@ -49,6 +49,8 @@ struct Downloads {
   private categoryChosen: boolean = false;
   @State recordsRevision: number = 0;
   private actionRevision: number = 0;
+  private removalRevision: number = 0;
+  private invalidateRemoval(): void { ++this.removalRevision; }
   private recordOwners: Map<string, DownloadRecord> = new Map<string, DownloadRecord>();
   private recordVersions: Map<string, number> = new Map<string, number>();
   private generation: number = 0;
@@ -105,6 +107,7 @@ struct Downloads {
   }
   private selectCategory(category: DownloadCategory): void {
     if (!this.visible || this.locked || !AppLock.permit() || this.client !== AppService.client) { return; }
+    this.invalidateRemoval();
     this.category = category;
     this.categoryChosen = true;
   }
@@ -240,13 +243,19 @@ struct Downloads {
     finally { this.finishRecord(key); this.changed(); }
   }
   private remove(record: DownloadRecord, cancel: boolean): void {
-    if (!this.currentRecord(record) || ['downloading', 'queued'].includes(record.state) !== cancel) { return; }
+    if (!this.currentRecord(record) || canStopDownload(record) !== cancel) { return; }
     const client = this.client;
-    const state = record.state;
+    const unchanged = downloadRemovalGuard(record);
     const generation = this.generation;
-    showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: $r('app.string.remove_download'), message: $r('app.string.remove_download_confirm'),
-      buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: $r('app.string.cancel'), fontColor: this.palette.accent, action: () => {} }, { value: $r('app.string.remove'), fontColor: this.palette.danger, action: async () => {
-          if (generation !== this.generation || client !== this.client || record.state !== state || !this.currentRecord(record)) { return; }
+    const revision = ++this.removalRevision;
+    const dismiss = (): void => {
+      if (revision === this.removalRevision) { this.invalidateRemoval(); }
+    };
+    showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: cancel ? $r('app.string.stop_download') : $r('app.string.remove_download'), message: $r('app.string.remove_download_confirm'),
+      buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: $r('app.string.cancel'), fontColor: this.palette.accent, action: dismiss }, { value: cancel ? $r('app.string.stop_download') : $r('app.string.remove'), fontColor: this.palette.danger, action: async () => {
+          if (revision !== this.removalRevision) { return; }
+          this.invalidateRemoval();
+          if (generation !== this.generation || client !== this.client || !unchanged() || !this.currentRecord(record)) { return; }
           const key = this.beginRecord(record);
           try { await AppService.removeDownload(record); this.changed(); }
           catch (e) { if (generation === this.generation && this.currentPage()) { this.message = errorText(e as Error); } }
@@ -282,7 +291,7 @@ struct Downloads {
         } else if (!['downloading', 'queued'].includes(record.state)) {
           BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), primary: true, available: !this.recordBusy(record), onSelect: () => this.retry(record) })
         }
-        if (['downloading', 'queued'].includes(record.state)) {
+        if (canStopDownload(record)) {
           BrandButton({ label: $r('app.string.stop_download'), icon: $r('app.media.menu_cancel'), available: !this.recordBusy(record), onSelect: () => this.remove(record, true) })
         } else {
           BrandButton({ label: $r('app.string.remove_download'), icon: $r('app.media.detail_remove'), destructive: true, available: !this.recordBusy(record), onSelect: () => this.remove(record, false) })

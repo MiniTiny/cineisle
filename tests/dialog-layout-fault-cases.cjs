@@ -33,14 +33,14 @@ const consumers = [
  ['account-remove','Accounts',null],
  ['server-remove','Accounts',null],
  ['accounts-reset','Accounts',null],
- ['detail-download','Detail','title: record ?'],
+ ['detail-download','Detail','title: stopping ?'],
  ['detail-delete','Detail',null],
  ['detail-batch','Detail',"title: $r('app.string.batch_download')"],
- ['downloads-remove','Downloads',"title: $r('app.string.remove_download')"],
+ ['downloads-remove','Downloads',"title: cancel ? $r('app.string.stop_download')"],
  ['favorites-remove','Favorites',"title: $r('app.string.batch_unfavorite')"],
  ['posters-clear','Settings','showBrandDialog(() => this.getUIContext(), { width:'],
  ['index-reason','Index','title: title, message: message'],
- ['index-remove','Index',"title: $r('app.string.remove_download')"],
+ ['index-remove','Index',"title: stopping ? $r('app.string.stop_download')"],
  ['index-logout','Index',"title: $r('app.string.change_account')"]
 ];
 for(const [id,page,line] of consumers)for(const [property,old,replacement] of [

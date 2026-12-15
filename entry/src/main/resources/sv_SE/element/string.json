@@ -150,7 +150,7 @@
     },
     {
       "name": "remove_download_confirm",
-      "value": "Ta bort den lokala videofilen och avbryta en eventuell pågående hämtning?"
+      "value": "Hämtningsposten och tillhörande filer tas bort från den här enheten."
     },
     {
       "name": "cancel",

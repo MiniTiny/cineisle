@@ -150,7 +150,7 @@
     },
     {
       "name": "remove_download_confirm",
-      "value": "Supprimer le fichier vidéo local et annuler son téléchargement s’il est en cours ?"
+      "value": "Cette entrée et les fichiers téléchargés associés seront supprimés de cet appareil."
     },
     {
       "name": "cancel",

@@ -150,7 +150,7 @@
     },
     {
       "name": "remove_download_confirm",
-      "value": "Eliminar o ficheiro de vídeo local e cancelar qualquer tarefa de transferência em curso?"
+      "value": "O registo da transferência e os ficheiros associados serão eliminados deste dispositivo."
     },
     {
       "name": "cancel",
