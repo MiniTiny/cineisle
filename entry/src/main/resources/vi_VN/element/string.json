@@ -1206,7 +1206,7 @@
     },
     {
       "name": "remove_account_confirm",
-      "value": "Chỉ xóa thông tin đăng nhập đã lưu trên thiết bị? Bộ nhớ đệm, thay đổi ngoại tuyến và bản tải xuống của tài khoản này sẽ được giữ lại. Nội dung trên máy chủ sẽ không bị xóa."
+      "value": "%s · %s\nChỉ xóa thông tin đăng nhập đã lưu trên thiết bị? Bộ nhớ đệm, thay đổi ngoại tuyến và bản tải xuống của tài khoản này sẽ được giữ lại. Nội dung trên máy chủ sẽ không bị xóa."
     },
     {
       "name": "remove_saved_server",
@@ -1214,7 +1214,7 @@
     },
     {
       "name": "remove_server_confirm",
-      "value": "Xóa máy chủ này và toàn bộ thông tin đăng nhập liên quan đã lưu trên thiết bị? Dữ liệu bộ nhớ đệm và bản tải xuống sẽ được giữ lại. Nội dung trên máy chủ sẽ không bị xóa."
+      "value": "%s\nXóa máy chủ này và toàn bộ thông tin đăng nhập liên quan đã lưu trên thiết bị? Dữ liệu bộ nhớ đệm và bản tải xuống sẽ được giữ lại. Nội dung trên máy chủ sẽ không bị xóa."
     },
     {
       "name": "save_server_only",

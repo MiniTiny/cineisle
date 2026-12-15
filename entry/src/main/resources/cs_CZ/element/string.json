@@ -1206,7 +1206,7 @@
     },
     {
       "name": "remove_account_confirm",
-      "value": "Odstranit pouze místně uložené přihlašovací údaje? Mezipaměť tohoto účtu, offline změny a stažené soubory zůstanou zachovány. Obsah serveru nebude odstraněn."
+      "value": "%s · %s\nOdstranit pouze místně uložené přihlašovací údaje? Mezipaměť tohoto účtu, offline změny a stažené soubory zůstanou zachovány. Obsah serveru nebude odstraněn."
     },
     {
       "name": "remove_saved_server",
@@ -1214,7 +1214,7 @@
     },
     {
       "name": "remove_server_confirm",
-      "value": "Odebrat tento server a všechny jeho místně uložené přihlašovací údaje? Data v mezipaměti a stažené soubory zůstanou zachovány. Obsah serveru nebude odstraněn."
+      "value": "%s\nOdebrat tento server a všechny jeho místně uložené přihlašovací údaje? Data v mezipaměti a stažené soubory zůstanou zachovány. Obsah serveru nebude odstraněn."
     },
     {
       "name": "save_server_only",

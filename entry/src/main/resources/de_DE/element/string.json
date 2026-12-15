@@ -1206,7 +1206,7 @@
     },
     {
       "name": "remove_account_confirm",
-      "value": "Nur die lokal gespeicherten Zugangsdaten entfernen? Cache, Offline-Änderungen und Downloads dieses Kontos bleiben erhalten. Serverinhalte werden nicht gelöscht."
+      "value": "%s · %s\nNur die lokal gespeicherten Zugangsdaten entfernen? Cache, Offline-Änderungen und Downloads dieses Kontos bleiben erhalten. Serverinhalte werden nicht gelöscht."
     },
     {
       "name": "remove_saved_server",
@@ -1214,7 +1214,7 @@
     },
     {
       "name": "remove_server_confirm",
-      "value": "Diesen Server und alle zugehörigen lokal gespeicherten Zugangsdaten entfernen? Cache-Daten und Downloads bleiben erhalten. Serverinhalte werden nicht gelöscht."
+      "value": "%s\nDiesen Server und alle zugehörigen lokal gespeicherten Zugangsdaten entfernen? Cache-Daten und Downloads bleiben erhalten. Serverinhalte werden nicht gelöscht."
     },
     {
       "name": "save_server_only",

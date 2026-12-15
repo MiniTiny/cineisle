@@ -1206,7 +1206,7 @@
     },
     {
       "name": "remove_account_confirm",
-      "value": "Alleen de lokaal opgeslagen aanmeldgegevens verwijderen? De cache, offlinewijzigingen en downloads van dit account blijven behouden. Serverinhoud wordt niet verwijderd."
+      "value": "%s · %s\nAlleen de lokaal opgeslagen aanmeldgegevens verwijderen? De cache, offlinewijzigingen en downloads van dit account blijven behouden. Serverinhoud wordt niet verwijderd."
     },
     {
       "name": "remove_saved_server",
@@ -1214,7 +1214,7 @@
     },
     {
       "name": "remove_server_confirm",
-      "value": "Deze server en alle lokaal opgeslagen aanmeldgegevens ervan verwijderen? Cachegegevens en downloads blijven behouden. Serverinhoud wordt niet verwijderd."
+      "value": "%s\nDeze server en alle lokaal opgeslagen aanmeldgegevens ervan verwijderen? Cachegegevens en downloads blijven behouden. Serverinhoud wordt niet verwijderd."
     },
     {
       "name": "save_server_only",

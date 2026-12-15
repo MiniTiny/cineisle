@@ -1206,7 +1206,7 @@
     },
     {
       "name": "remove_account_confirm",
-      "value": "Odstranim samo podatke za prijavo, shranjene v napravi? Predpomnilnik, spremembe brez povezave in prenosi tega računa bodo ohranjeni. Vsebina na strežniku ne bo izbrisana."
+      "value": "%s · %s\nOdstranim samo podatke za prijavo, shranjene v napravi? Predpomnilnik, spremembe brez povezave in prenosi tega računa bodo ohranjeni. Vsebina na strežniku ne bo izbrisana."
     },
     {
       "name": "remove_saved_server",
@@ -1214,7 +1214,7 @@
     },
     {
       "name": "remove_server_confirm",
-      "value": "Odstranim ta strežnik in vse njegove podatke za prijavo, shranjene v napravi? Predpomnjeni podatki in prenosi bodo ohranjeni. Vsebina na strežniku ne bo izbrisana."
+      "value": "%s\nOdstranim ta strežnik in vse njegove podatke za prijavo, shranjene v napravi? Predpomnjeni podatki in prenosi bodo ohranjeni. Vsebina na strežniku ne bo izbrisana."
     },
     {
       "name": "save_server_only",

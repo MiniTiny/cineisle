@@ -57,11 +57,33 @@ export class SessionStore {
     let old: VaultIndex | undefined = undefined;
     if (oldRoot) { try { const value = JSON.parse(new util.TextDecoder().decodeToString(oldRoot)) as VaultIndex; if (SessionStore.index(value)) { old = value; } } catch (e) {} }
     const index: VaultIndex = { version: AccountVaultFormat.version, generation: util.generateRandomUUID(), parts: Math.ceil(bytes.length / AccountVaultFormat.maxPartBytes) }; let written = 0;
+    let published = false;
     try {
-      for (let n = 0; n < index.parts; n++) { beforeWrite(); await SessionStore.put(SessionStore.part(index, n), bytes.slice(n * AccountVaultFormat.maxPartBytes, (n + 1) * AccountVaultFormat.maxPartBytes)); written++; }
+      for (let n = 0; n < index.parts; n++) {
+        beforeWrite();
+        await SessionStore.put(SessionStore.part(index, n), bytes.slice(n * AccountVaultFormat.maxPartBytes, (n + 1) * AccountVaultFormat.maxPartBytes));
+        written++;
+      }
       beforeWrite();
       await SessionStore.put(ProductIdentity.SESSION_ALIAS, new util.TextEncoder().encodeInto(JSON.stringify(index)));
-    } catch (e) { for (let n = 0; n < written; n++) { try { await SessionStore.removeAsset(SessionStore.part(index, n)); } catch (ignored) {} } throw e as Error; }
+      published = true;
+      // An operation can expire while Asset acknowledges the root. Old parts still exist here.
+      try { beforeWrite(); }
+      catch (e) {
+        if (oldRoot) { await SessionStore.put(ProductIdentity.SESSION_ALIAS, oldRoot); }
+        else { await SessionStore.removeAsset(ProductIdentity.SESSION_ALIAS); }
+        published = false;
+        throw e as Error;
+      }
+    } catch (e) {
+      // If restoration itself failed, the root may still refer to the new parts.
+      if (!published) {
+        for (let n = 0; n < written; n++) {
+          try { await SessionStore.removeAsset(SessionStore.part(index, n)); } catch (ignored) {}
+        }
+      }
+      throw e as Error;
+    }
     if (old && old.generation !== index.generation) { for (let n = 0; n < old.parts; n++) { try { await SessionStore.removeAsset(SessionStore.part(old, n)); } catch (ignored) {} } }
   }
   static load(): Promise<Session | undefined> { return SessionStore.run(async () => { const vault = await SessionStore.readVault(); const active = vault.accounts.find((s: Session) => sessionKey(s) === vault.active); return active ? withAddresses(active, vault) : undefined; }); }
@@ -99,14 +121,54 @@ export class SessionStore {
       if (!allowed()) { await SessionStore.writeVault(previous); throw new Error('server_address_cancelled'); }
     });
   }
-  static remove(key: string): Promise<void> { return SessionStore.run(async () => { const vault = await SessionStore.readVault(); vault.accounts = vault.accounts.filter((s: Session) => sessionKey(s) !== key); if (vault.active === key) { vault.active = ''; } await SessionStore.writeVault(vault); }); }
-  static removeServer(id: string): Promise<void> { return SessionStore.run(async () => { const vault = await SessionStore.readVault(); vault.servers = vault.servers.filter((s: ServerProfile) => s.id !== id); vault.accounts = vault.accounts.filter((s: Session) => s.serverId !== id); if (!vault.accounts.some((s: Session) => sessionKey(s) === vault.active)) { vault.active = ''; } await SessionStore.writeVault(vault); }); }
-  static clear(): Promise<void> { return SessionStore.run(async () => { const vault = await SessionStore.readVault(); vault.accounts = vault.accounts.filter((s: Session) => sessionKey(s) !== vault.active); vault.active = ''; await SessionStore.writeVault(vault); }); }
-  static reset(): Promise<void> {
+  static remove(key: string, check: () => void = () => {}, saved?: AccountSummary): Promise<void> {
     return SessionStore.run(async () => {
+      check();
+      const vault = await SessionStore.readVault();
+      check();
+      // Only the explicit logout path may remove the current user individually.
+      if (vault.active === key) { throw new Error('active_account'); }
+      const account = vault.accounts.find((value: Session) => sessionKey(value) === key);
+      if (!account) { throw new Error('account_not_found'); }
+      const server = vault.servers.find((value: ServerProfile) => value.id === account.serverId);
+      if (saved && (saved.key !== key || saved.active || saved.userId !== account.userId ||
+        saved.serverId !== account.serverId || saved.userName !== account.userName ||
+        saved.serverName !== server?.name || saved.address !== server?.preferred)) { throw new Error('account_not_found'); }
+      vault.accounts = vault.accounts.filter((value: Session) => sessionKey(value) !== key);
+      await SessionStore.writeVault(vault, check);
+    });
+  }
+  static removeServer(id: string, check: () => void = () => {}, saved?: ServerProfile): Promise<void> {
+    return SessionStore.run(async () => {
+      check();
+      const vault = await SessionStore.readVault();
+      check();
+      const server = vault.servers.find((value: ServerProfile) => value.id === id);
+      if (!server || (saved && (saved.id !== id || saved.name !== server.name || saved.preferred !== server.preferred ||
+        saved.addresses.length !== server.addresses.length ||
+        !saved.addresses.every((value: string, i: number) => server.addresses[i] === value)))) {
+        throw new Error('invalid_server');
+      }
+      vault.servers = vault.servers.filter((value: ServerProfile) => value.id !== id);
+      vault.accounts = vault.accounts.filter((value: Session) => value.serverId !== id);
+      if (!vault.accounts.some((value: Session) => sessionKey(value) === vault.active)) { vault.active = ''; }
+      await SessionStore.writeVault(vault, check);
+    });
+  }
+  static clear(): Promise<void> { return SessionStore.run(async () => { const vault = await SessionStore.readVault(); vault.accounts = vault.accounts.filter((s: Session) => sessionKey(s) !== vault.active); vault.active = ''; await SessionStore.writeVault(vault); }); }
+  static reset(check: () => void = () => {}): Promise<void> {
+    return SessionStore.run(async () => {
+      check();
       const bytes = await SessionStore.read(ProductIdentity.SESSION_ALIAS); let index: VaultIndex | undefined = undefined;
       if (bytes) { try { const value = JSON.parse(new util.TextDecoder().decodeToString(bytes)) as VaultIndex; if (SessionStore.index(value)) { index = value; } } catch (e) {} }
+      check();
       await SessionStore.removeAsset(ProductIdentity.SESSION_ALIAS);
+      // Reset can repair an unreadable vault. Preserve the original bytes on late cancellation.
+      try { check(); }
+      catch (e) {
+        if (bytes) { await SessionStore.put(ProductIdentity.SESSION_ALIAS, bytes); }
+        throw e as Error;
+      }
       if (index) { for (let n = 0; n < index.parts; n++) { try { await SessionStore.removeAsset(SessionStore.part(index, n)); } catch (e) {} } }
     });
   }

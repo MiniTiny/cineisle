@@ -1206,7 +1206,7 @@
     },
     {
       "name": "remove_account_confirm",
-      "value": "Remove only the locally saved credentials? This account's cache, offline changes and downloads will remain. Server content will not be deleted."
+      "value": "%s · %s\nRemove only the locally saved credentials? This account's cache, offline changes and downloads will remain. Server content will not be deleted."
     },
     {
       "name": "remove_saved_server",
@@ -1214,7 +1214,7 @@
     },
     {
       "name": "remove_server_confirm",
-      "value": "Remove this server and all of its locally saved credentials? Cached data and downloads will remain. Server content will not be deleted."
+      "value": "%s\nRemove this server and all of its locally saved credentials? Cached data and downloads will remain. Server content will not be deleted."
     },
     {
       "name": "save_server_only",

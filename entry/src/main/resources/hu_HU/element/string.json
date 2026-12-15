@@ -1206,7 +1206,7 @@
     },
     {
       "name": "remove_account_confirm",
-      "value": "Csak a helyben mentett bejelentkezési adatokat távolítja el? A fiók gyorsítótára, offline módosításai és letöltései megmaradnak. A kiszolgáló tartalma nem törlődik."
+      "value": "%s · %s\nCsak a helyben mentett bejelentkezési adatokat távolítja el? A fiók gyorsítótára, offline módosításai és letöltései megmaradnak. A kiszolgáló tartalma nem törlődik."
     },
     {
       "name": "remove_saved_server",
@@ -1214,7 +1214,7 @@
     },
     {
       "name": "remove_server_confirm",
-      "value": "Eltávolítja ezt a kiszolgálót és az összes hozzá tartozó helyi bejelentkezési adatot? A gyorsítótárazott adatok és a letöltések megmaradnak. A kiszolgáló tartalma nem törlődik."
+      "value": "%s\nEltávolítja ezt a kiszolgálót és az összes hozzá tartozó helyi bejelentkezési adatot? A gyorsítótárazott adatok és a letöltések megmaradnak. A kiszolgáló tartalma nem törlődik."
     },
     {
       "name": "save_server_only",

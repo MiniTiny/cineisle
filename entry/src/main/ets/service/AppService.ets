@@ -49,7 +49,7 @@ import { PlaybackPreferenceStore } from './PlaybackPreferenceStore';
 import { EnginePreferences } from './EnginePreferences';
 import { offlineStopState } from '../utils/OfflinePlayback';
 import { CachedPlaybackHistory } from '../utils/CachedPlaybackHistory';
-import { ServerProfile, sessionKey, addresses } from '../utils/Accounts';
+import { AccountSummary, ServerProfile, sessionKey, addresses } from '../utils/Accounts';
 import { ExperienceStore } from './ExperienceStore';
 import { PendingSync, SyncOwner } from './PendingSync';
 import { CatalogWork } from './CatalogWork';
@@ -255,12 +255,33 @@ export class AppService {
     await AppService.restoreDownloads(); await AppService.pumpDownloads();
   }
   static async logout(): Promise<void> { await AppService.accountOperation(async () => { await AppService.closePlayback?.(); await SessionStore.clear(); AppService.clearClient(); }); }
-  static async resetAccounts(): Promise<void> { await AppService.accountOperation(async () => { await AppService.closePlayback?.(); await SessionStore.reset(); AppService.clearClient(); }); }
-  static async removeAccount(key: string): Promise<void> {
-    await AppService.accountOperation(async () => { const active = AppService.client && sessionKey(AppService.client.session) === key; if (active) { await AppService.closePlayback?.(); } await SessionStore.remove(key); if (active) { AppService.clearClient(); } });
+  private static async removeCredentials(signOut: boolean, allowed: () => boolean,
+    change: (check: () => void) => Promise<void>): Promise<void> {
+    const client = AppService.client;
+    const check = (): void => {
+      if (client !== AppService.client) { throw new Error('account_switching'); }
+      if (!AppLock.permit()) { throw new Error('lock_pin_wrong'); }
+      if (!allowed()) { throw new Error('account_removal_cancelled'); }
+    };
+    await AppService.accountOperation(async () => {
+      check();
+      if (signOut) { await AppService.closePlayback?.(); check(); }
+      await change(check);
+      if (signOut && client === AppService.client) { AppService.clearClient(); }
+    });
   }
-  static async removeServer(id: string): Promise<void> {
-    await AppService.accountOperation(async () => { const active = AppService.client?.session.serverId === id; if (active) { await AppService.closePlayback?.(); } await SessionStore.removeServer(id); if (active) { AppService.clearClient(); } });
+  static async resetAccounts(allowed: () => boolean = (): boolean => true): Promise<void> {
+    await AppService.removeCredentials(true, allowed, (check: () => void) => SessionStore.reset(check));
+  }
+  static async removeAccount(key: string, allowed: () => boolean = (): boolean => true, saved?: AccountSummary): Promise<void> {
+    await AppService.removeCredentials(false, allowed, async (check: () => void) => {
+      if (AppService.client && sessionKey(AppService.client.session) === key) { throw new Error('active_account'); }
+      await SessionStore.remove(key, check, saved);
+    });
+  }
+  static async removeServer(id: string, allowed: () => boolean = (): boolean => true, saved?: ServerProfile): Promise<void> {
+    const active = AppService.client?.session.serverId === id;
+    await AppService.removeCredentials(active, allowed, (check: () => void) => SessionStore.removeServer(id, check, saved));
   }
   static async saveServer(id: string, name: string, inputs: string[]): Promise<void> {
     await AppService.accountOperation(async () => {
