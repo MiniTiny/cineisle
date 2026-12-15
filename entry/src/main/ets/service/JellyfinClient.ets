@@ -104,12 +104,17 @@ export class JellyfinClient {
     session.server = normalizeServer(server); session.serverId = expectedServerId; session.addresses = addresses(Array.from(new Set([session.server, ...candidates])));
     session.deviceId = util.generateRandomUUID();
     const client = new JellyfinClient(session);
-    const info = await client.api.getPublicSystemInfo();
-    client.useServerVersion(info?.Version ?? '');
-    if (expectedServerId && info?.Id !== expectedServerId) { throw new Error('server_identity_mismatch'); }
-    if (!allowed()) { throw new Error('account_cancelled'); }
-    const result = await client.api.authenticateUserByName({ body: { Username: name.trim(), Pw: password } });
-    client.acceptAuthentication(info, result);
+    client.transport.admitRead = async (): Promise<void> => {
+      if (!allowed()) { throw new Error('account_cancelled'); }
+    };
+    try {
+      const info = await client.api.getPublicSystemInfo();
+      client.useServerVersion(info?.Version ?? '');
+      if (expectedServerId && info?.Id !== expectedServerId) { throw new Error('server_identity_mismatch'); }
+      if (!allowed()) { throw new Error('account_cancelled'); }
+      const result = await client.api.authenticateUserByName({ body: { Username: name.trim(), Pw: password } });
+      client.acceptAuthentication(info, result);
+    } finally { client.transport.admitRead = undefined; }
     return client;
   }
 
@@ -120,8 +125,14 @@ export class JellyfinClient {
     this.session.serverId = info.Id; this.session.userId = result.User.Id; this.session.userName = result.User.Name ?? '';
     this.session.token = result.AccessToken; this.session.serverName = info.ServerName ?? ''; this.session.addresses = [this.session.server];
   }
-  static async quickClient(server: string, expectedServerId: string = '', candidates: string[] = []): Promise<JellyfinClient> {
+  static async quickClient(server: string, expectedServerId: string = '', candidates: string[] = [],
+    allowed?: () => boolean): Promise<JellyfinClient> {
     const session = new Session(); session.server = normalizeServer(server); session.serverId = expectedServerId; session.addresses = addresses(Array.from(new Set([session.server, ...candidates]))); session.deviceId = util.generateRandomUUID(); const client = new JellyfinClient(session);
+    if (allowed) {
+      client.transport.admitRead = async (): Promise<void> => {
+        if (!allowed()) { throw new Error('quick_connect_cancelled'); }
+      };
+    }
     const info = await client.api.getPublicSystemInfo();
     if (typeof info?.Id !== 'string' || !/^[a-zA-Z0-9-]+$/.test(info.Id)) { throw new Error('login_response_invalid'); }
     if (expectedServerId && info.Id !== expectedServerId) { throw new Error('server_identity_mismatch'); }
@@ -145,6 +156,8 @@ export class JellyfinClient {
   async quickAuthenticate(secret: string): Promise<void> {
     const result = await this.api.authenticateWithQuickConnect({ body: { Secret: secret } });
     this.acceptAuthentication({ Id: this.session.serverId, ServerName: this.session.serverName }, result);
+    // The authenticated client may outlive the pairing controller and its page.
+    this.transport.admitRead = undefined;
   }
   async validateAccount(admit?: () => Promise<void>): Promise<void> {
     // Saved-account validation owns a private client until it is installed. Drop the page guard before reuse.

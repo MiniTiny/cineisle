@@ -5,6 +5,12 @@ import { BusinessError } from '@ohos.base';
 import { Session } from '../model/Models';
 import { ProductIdentity } from '../utils/ProductIdentity';
 import { AccountVault, AccountSummary, ServerProfile, emptyVault, addresses, validSession, validateVault, sessionKey, withAddresses } from '../utils/Accounts';
+export interface AccountLogin {
+  servers: ServerProfile[];
+  verify: () => Promise<void>;
+  commit: (session: Session) => Promise<void>;
+}
+
 export interface SavedAccountSwitch {
   session: Session;
   verify: () => Promise<void>;
@@ -97,6 +103,40 @@ export class SessionStore {
   static list(): Promise<AccountSummary[]> { return SessionStore.run(async () => { const vault = await SessionStore.readVault(); return vault.accounts.map((s: Session): AccountSummary => ({ key: sessionKey(s), serverId: s.serverId, userId: s.userId, userName: s.userName, serverName: vault.servers.find((v: ServerProfile) => v.id === s.serverId)!.name, address: withAddresses(s, vault).server, active: sessionKey(s) === vault.active })); }); }
   static servers(): Promise<ServerProfile[]> { return SessionStore.run(async () => (await SessionStore.readVault()).servers); }
   static get(key: string): Promise<Session> { return SessionStore.run(async () => { const vault = await SessionStore.readVault(); const session = vault.accounts.find((s: Session) => sessionKey(s) === key); if (!session) { throw new Error('account_not_found'); } return withAddresses(session, vault); }); }
+  private static async verifyRoot(root: Uint8Array | undefined, check: () => void): Promise<void> {
+    check();
+    const current = await SessionStore.read(ProductIdentity.SESSION_ALIAS);
+    check();
+    if (!current && !root) { return; }
+    if (!root || !current || current.length !== root.length || !current.every((v: number, i: number) => v === root[i])) {
+      throw new Error('account_switching');
+    }
+  }
+
+  // Login can begin with no saved accounts. Do not migrate legacy credentials until the login commits.
+  static prepareLogin(check: () => void): Promise<AccountLogin> {
+    return SessionStore.run(async () => {
+      check();
+      const root = await SessionStore.read(ProductIdentity.SESSION_ALIAS);
+      check();
+      const servers = root ? (await SessionStore.readVault(false, root)).servers : [];
+      check();
+      const login: AccountLogin = {
+        servers: servers,
+        verify: () => SessionStore.run(() => SessionStore.verifyRoot(root, check)),
+        commit: (session: Session) => SessionStore.run(async () => {
+          await SessionStore.verifyRoot(root, check);
+          const vault = root ? await SessionStore.readVault(false, root) : emptyVault();
+          check();
+          if (!validSession(session)) { throw new Error('login_response_invalid'); }
+          SessionStore.addCredential(vault, session);
+          await SessionStore.writeVault(vault, check);
+        })
+      };
+      return login;
+    });
+  }
+
   // Keep the immutable root private. It is a generation index, or the original legacy bytes.
   // Each check rejoins the same serialized queue without holding it across network or playback waits.
   static prepareSwitch(key: string, check: () => void, displayed?: AccountSummary): Promise<SavedAccountSwitch> {
@@ -114,14 +154,7 @@ export class SessionStore {
         displayed.userId !== session.userId || displayed.serverId !== session.serverId ||
         displayed.userName !== session.userName || displayed.serverName !== session.serverName ||
         displayed.address !== session.server)) { throw new Error('account_not_found'); }
-      const verifyRoot = async (): Promise<void> => {
-        check();
-        const current = await SessionStore.read(ProductIdentity.SESSION_ALIAS);
-        check();
-        if (!current || current.length !== root.length || !current.every((v: number, i: number) => v === root[i])) {
-          throw new Error('account_switching');
-        }
-      };
+      const verifyRoot = (): Promise<void> => SessionStore.verifyRoot(root, check);
       const result: SavedAccountSwitch = {
         session: session,
         verify: () => SessionStore.run(verifyRoot),
@@ -148,14 +181,20 @@ export class SessionStore {
     });
   }
 
+  private static addCredential(vault: AccountVault, session: Session): void {
+    let server = vault.servers.find((s: ServerProfile) => s.id === session.serverId);
+    if (!server) { server = { id: session.serverId, name: session.serverName ?? '', addresses: addresses(session.addresses ?? [session.server]), preferred: session.server }; vault.servers.push(server); }
+    else { server.addresses = addresses(Array.from(new Set([...server.addresses, ...(session.addresses ?? [session.server]), session.server]))); server.preferred = session.server; }
+    const copy = SessionStore.credential(session);
+    vault.accounts = [...vault.accounts.filter((s: Session) => sessionKey(s) !== sessionKey(copy)), copy]; vault.active = sessionKey(copy);
+  }
+
   static save(session: Session): Promise<void> {
     return SessionStore.run(async () => {
-      if (!validSession(session)) { throw new Error('login_response_invalid'); } const vault = await SessionStore.readVault();
-      let server = vault.servers.find((s: ServerProfile) => s.id === session.serverId);
-      if (!server) { server = { id: session.serverId, name: session.serverName ?? '', addresses: addresses(session.addresses ?? [session.server]), preferred: session.server }; vault.servers.push(server); }
-      else { server.addresses = addresses(Array.from(new Set([...server.addresses, ...(session.addresses ?? [session.server]), session.server]))); server.preferred = session.server; }
-      const copy = SessionStore.credential(session);
-      vault.accounts = [...vault.accounts.filter((s: Session) => sessionKey(s) !== sessionKey(copy)), copy]; vault.active = sessionKey(copy); await SessionStore.writeVault(vault);
+      if (!validSession(session)) { throw new Error('login_response_invalid'); }
+      const vault = await SessionStore.readVault();
+      SessionStore.addCredential(vault, session);
+      await SessionStore.writeVault(vault);
     });
   }
   static select(key: string): Promise<void> { return SessionStore.run(async () => { const vault = await SessionStore.readVault(); if (!vault.accounts.some((s: Session) => sessionKey(s) === key)) { throw new Error('account_not_found'); } vault.active = key; await SessionStore.writeVault(vault); }); }
