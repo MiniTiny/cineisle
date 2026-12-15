@@ -10,6 +10,19 @@ export function addresses(values: string[]): string[] {
   if (!Array.isArray(values) || !values.length || values.length > AccountLimits.maxAddresses || values.some((v: string) => typeof v !== 'string' || v.length > AccountLimits.maxAddressCodeUnits)) { throw new Error('invalid_server'); }
   return Array.from(new Set(values.map(normalizeServer)));
 }
+export function sameServerProfile(a: ServerProfile, b: ServerProfile): boolean {
+  return a.id === b.id && a.name === b.name && a.preferred === b.preferred &&
+    a.addresses.length === b.addresses.length && a.addresses.every((value: string, i: number) => value === b.addresses[i]);
+}
+
+export function addVerifiedAddress(servers: ServerProfile[], id: string, name: string, address: string): ServerProfile {
+  const saved = servers.find((value: ServerProfile) => value.id === id);
+  if (!saved) { return { id: id, name: name, addresses: [address], preferred: address }; }
+  if (saved.addresses.includes(address)) { return saved; }
+  if (saved.addresses.length >= AccountLimits.maxAddresses) { throw new Error('server_address_limit'); }
+  return { id: id, name: saved.name, addresses: [...saved.addresses, address], preferred: saved.preferred };
+}
+
 export function validSession(session: Session): boolean {
   try {
     return !!session && typeof session.server === 'string' && normalizeServer(session.server) === session.server && !!sessionKey(session) &&

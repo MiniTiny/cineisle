@@ -49,7 +49,7 @@ import { PlaybackPreferenceStore } from './PlaybackPreferenceStore';
 import { EnginePreferences } from './EnginePreferences';
 import { offlineStopState } from '../utils/OfflinePlayback';
 import { CachedPlaybackHistory } from '../utils/CachedPlaybackHistory';
-import { AccountSummary, ServerProfile, sessionKey, addresses } from '../utils/Accounts';
+import { AccountSummary, ServerProfile, sessionKey, addresses, addVerifiedAddress, sameServerProfile } from '../utils/Accounts';
 import { ExperienceStore } from './ExperienceStore';
 import { PendingSync, SyncOwner } from './PendingSync';
 import { CatalogWork } from './CatalogWork';
@@ -345,21 +345,77 @@ export class AppService {
     const active = AppService.client?.session.serverId === id;
     await AppService.removeCredentials(active, allowed, (check: () => void) => SessionStore.removeServer(id, check, saved));
   }
-  static async saveServer(id: string, name: string, inputs: string[]): Promise<void> {
-    await AppService.accountOperation(async () => {
-      const list = addresses(inputs); const client = AppService.client;
-      let replacement: JellyfinClient | undefined = undefined; let prepared: PreparedAccount | undefined = undefined;
-      if (client?.session.serverId === id && !list.includes(client.session.server)) {
-        const info = await JellyfinClient.inspectServer(list[0]); if (info.Id !== id) { throw new Error('server_identity_mismatch'); }
-        const session = JSON.parse(JSON.stringify(client.session)) as Session; session.server = list[0]; session.addresses = list; session.serverName = name;
-        replacement = new JellyfinClient(session, info.Version ?? ''); prepared = AppService.prepareClient(replacement);
+  private static serverChangeCheck(client: JellyfinClient | undefined, allowed: () => boolean): () => void {
+    const endpoint = client?.session.server;
+    return (): void => {
+      if (client !== AppService.client || client?.session.server !== endpoint || !AppLock.permit() || !allowed()) {
+        throw new Error('server_address_cancelled');
       }
-      const profile: ServerProfile = { id: id, name: name, addresses: list, preferred: client?.session.serverId === id && list.includes(client.session.server) ? client.session.server : list[0] };
-      await SessionStore.updateServer(profile);
-      if (replacement && prepared) { AppService.useClient(replacement, prepared); }
-      else if (client?.session.serverId === id) { client.session.addresses = list; client.session.serverName = name; }
+    };
+  }
+
+  static async addServerAddress(input: string, expectedId: string, allowed: () => boolean): Promise<void> {
+    await AppService.accountOperation(async () => {
+      const client = AppService.client;
+      const check = AppService.serverChangeCheck(client, allowed);
+      const address = addresses([input])[0];
+      const change = await SessionStore.prepareServerChange(check);
+      check();
+      const known = change.servers.find((s: ServerProfile) => s.addresses.includes(address));
+      if (known && expectedId && known.id !== expectedId) { throw new Error('server_identity_mismatch'); }
+      const info = await JellyfinClient.inspectServer(address);
+      check();
+      if (expectedId && info.Id !== expectedId) { throw new Error('server_identity_mismatch'); }
+      if (known && info.Id !== known.id) { throw new Error('server_address_conflict'); }
+      const updated = addVerifiedAddress(change.servers, info.Id!, info.ServerName ?? '', address);
+      const saved = await change.commit(updated);
+      // The root is committed. Refresh fallbacks without selecting the new endpoint or restarting playback.
+      if (client && client === AppService.client && client.session.serverId === saved.id) {
+        client.session.addresses = [...saved.addresses];
+      }
     });
   }
+
+  static async saveServer(id: string, name: string, inputs: string[], allowed: () => boolean = () => true,
+    original?: ServerProfile): Promise<JellyfinClient | undefined> {
+    const client = AppService.client;
+    let selected = client;
+    await AppService.accountOperation(async () => {
+      const check = AppService.serverChangeCheck(client, allowed);
+      const list = addresses(inputs);
+      const change = await SessionStore.prepareServerChange(check);
+      check();
+      const previous = change.servers.find((s: ServerProfile) => s.id === id);
+      if (!previous || (original && !sameServerProfile(original, previous))) { throw new Error('account_switching'); }
+      let replacement: JellyfinClient | undefined = undefined;
+      let prepared: PreparedAccount | undefined = undefined;
+      if (client?.session.serverId === id && !list.includes(client.session.server)) {
+        const info = await JellyfinClient.inspectServer(list[0]);
+        check();
+        if (info.Id !== id) { throw new Error('server_identity_mismatch'); }
+        const session = JSON.parse(JSON.stringify(client.session)) as Session;
+        session.server = list[0];
+        session.addresses = list;
+        session.serverName = name;
+        replacement = new JellyfinClient(session, info.Version ?? '');
+        prepared = AppService.prepareClient(replacement);
+      }
+      const current = client?.session.serverId === id ? client.session.server : previous.preferred;
+      const saved = await change.commit({ id: id, name: name, addresses: list,
+        preferred: list.includes(current) ? current : list[0] });
+      if (client !== AppService.client) { throw new Error('server_address_cancelled'); }
+      if (replacement && prepared) {
+        replacement.session.serverName = saved.name;
+        selected = replacement;
+        AppService.useClient(replacement, prepared);
+      } else if (client?.session.serverId === id) {
+        client.session.addresses = [...saved.addresses];
+        client.session.serverName = saved.name;
+      }
+    });
+    return selected;
+  }
+
   static async switchServerAddress(serverId: string, address: string, allowed: () => boolean = () => true): Promise<JellyfinClient> {
     const client = AppService.requireClient();
     let selected = client;

@@ -107,7 +107,7 @@ test('Quick Connect uses selected ID and never initializes against a changed ser
  h.queue.push(info('other')); await page.startQuick(); assert.equal(page.quickCode, ''); assert.equal(page.message, 'server_identity_mismatch'); assert.equal(h.requests.length, 1); assert.equal(h.assets.size, 0);
 });
 test('saving a discovered server rechecks ID and refuses a changed target', async () => {
- const page = Object.assign(new Accounts(), { visible: true, locked: false, server: candidate.address, discoveredId: 'island' });
+ const page = Object.assign(new Accounts(), { visible: true, locked: false, adding: true, server: candidate.address, discoveredId: 'island' });
  h.queue.push(info('other')); await page.saveServer(); assert.equal(page.message, 'server_identity_mismatch'); assert.equal((await SessionStore.servers()).length, 0);
 });
 test('password login accepts matching rediscovery only after public identity negotiation', async () => {
