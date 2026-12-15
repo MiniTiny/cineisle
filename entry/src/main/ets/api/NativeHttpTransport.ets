@@ -28,6 +28,7 @@ export class NativeHttpTransport implements ApiTransport {
   private pending: Set<() => void> = new Set<() => void>();
   private probes: Set<NativeHttpTransport> = new Set<NativeHttpTransport>();
   endpointChanged: ((address: string) => void) | undefined = undefined;
+  admitRead: (() => Promise<void>) | undefined = undefined;
   constructor(session: Session, budget?: HttpRequestBudget) { this.session = session; this.budget = budget; }
 
   // Only the owner of this transport can close its requests and anonymous recovery probes.
@@ -118,6 +119,7 @@ export class NativeHttpTransport implements ApiTransport {
       this.remaining();
       const anonymous = new Session(); anonymous.server = candidate; anonymous.deviceId = this.session.deviceId;
       const probe = new NativeHttpTransport(anonymous, this.budget);
+      probe.admitRead = this.admitRead;
       this.probes.add(probe);
       try {
         const response = await probe.at(candidate, '/System/Info/Public', 'GET', [], '', 'application/json', policy);
@@ -132,6 +134,7 @@ export class NativeHttpTransport implements ApiTransport {
   }
   private async at(address: string, path: string, method: string, params: ApiQuery[], body: string, accept: string, policy: NetworkOptions): Promise<string> {
     if (this.budget?.admit) { await this.admission(); }
+    if (this.admitRead) { await this.admitRead(); }
     const remaining = this.remaining();
     const duration = Math.min(policy.requestMs, this.budget?.requestCapMs ?? policy.requestMs, remaining);
     const budgetLimited = !!this.budget && remaining <= Math.min(policy.requestMs, this.budget.requestCapMs);
