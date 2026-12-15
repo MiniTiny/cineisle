@@ -19,7 +19,7 @@ import { JellyfinClient } from '../service/JellyfinClient';
 import { QuickConnectLogin } from '../service/QuickConnectLogin';
 import { connectionFailure } from '../utils/Experience';
 import { failureCode } from '../utils/Failures';
-import { AccountSummary, ServerProfile } from '../utils/Accounts';
+import { AccountSummary, ServerProfile, canRemoveAddress, sameServerProfile } from '../utils/Accounts';
 import { text, errorText } from '../utils/Strings';
 interface AccountsRoute { server?: string; quick?: boolean; expectedServerId?: string; reauthenticateUserId?: string }
 @Entry
@@ -259,7 +259,8 @@ struct Accounts {
     return value.replace(/[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069]/g, ' ').trim() || fallback;
   }
   private confirmRemoval(title: string, message: string, matches: () => boolean,
-    execute: (allowed: () => boolean) => Promise<void>, closeEditor: boolean): void {
+    execute: (allowed: () => boolean) => Promise<void>, closeEditor: boolean,
+    confirmLabel: string = text('confirm')): void {
     const revision = this.revision;
     const client = AppService.client;
     const visible = (): boolean => this.visible && revision === this.revision && !this.locked && AppLock.permit();
@@ -300,7 +301,7 @@ struct Accounts {
         DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL,
       buttons: [
         { defaultFocus: true, value: text('cancel'), fontColor: this.palette.accent, action: cancel },
-        { value: text('confirm'), fontColor: this.palette.danger, action: confirm }
+        { value: confirmLabel, fontColor: this.palette.danger, action: confirm }
       ]
     }, this.viewportWidth, this.viewportHeight);
   }
@@ -420,6 +421,27 @@ struct Accounts {
     if (value !== this.server) { ++this.revision; this.cancelQuick(); this.discoveredId = ''; this.username = ''; this.password = ''; this.serverName = ''; }
     this.server = value;
   }
+  private removableAddresses(): string[] {
+    const server = this.originalServer;
+    if (!server || this.editingId !== server.id) { return []; }
+    return server.addresses.filter((address: string) => canRemoveAddress(server, address, this.addressClient?.session));
+  }
+  private matchesEditor(server: ServerProfile | undefined): boolean {
+    return !!server && this.originalServer === server && !this.adding && this.editingId === server.id &&
+      this.addressText === server.addresses.join('\n') && this.serverName === server.name &&
+      this.servers.some((row: ServerProfile) => sameServerProfile(row, server));
+  }
+  private addressRemovalAction(address: string): () => void {
+    const server = this.originalServer;
+    const revision = this.revision;
+    return () => {
+      if (!server) { return; }
+      const matches = (): boolean => revision === this.revision && this.matchesEditor(server) &&
+        canRemoveAddress(server, address, this.addressClient?.session);
+      this.confirmRemoval(text('server_address_label'), address, matches,
+        (allowed: () => boolean) => AppService.removeServerAddress(server, address, allowed), true, text('remove'));
+    };
+  }
   private removeServer(): void {
     const server = this.servers.find((value: ServerProfile) => value.id === this.editingId);
     if (!server) { return; }
@@ -487,6 +509,14 @@ struct Accounts {
       TextArea({ text: this.addressText, placeholder: $r('app.string.addresses_hint') }).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).height(Math.min(160 * this.fontScale, Math.max(80, this.viewportHeight * 0.4))).enabled(!this.busy).onChange((v: string) => { this.addressText = v; })
       Text($r('app.string.addresses_hint')).fontColor(this.palette.muted).fontSize(12).width('100%')
       BrandButton({ label: $r('app.string.save'), icon: $r('app.media.menu_save'), primary: true, available: !this.busy, onSelect: this.saveAction(this.editingId) })
+      ForEach(this.removableAddresses(), (address: string) => {
+        Column({ space: 8 }) {
+          Text(address).fontColor(this.palette.foreground).fontSize(14).width('100%')
+          BrandButton({ label: $r('app.string.remove'), icon: $r('app.media.detail_remove'),
+            destructive: true, available: !this.busy && this.matchesEditor(this.originalServer),
+            onSelect: this.addressRemovalAction(address) })
+        }.width('100%').padding(12).backgroundColor(this.palette.selected).borderRadius(16)
+      }, (address: string) => this.revision.toString() + address)
       BrandButton({ label: $r('app.string.remove_saved_server'), icon: $r('app.media.detail_remove'), destructive: true, available: !this.busy, onSelect: () => this.removeServer() })
       BrandButton({ label: $r('app.string.cancel'), icon: $r('app.media.menu_cancel'), available: !this.busy, onSelect: () => this.endEditing() })
     }.width('100%').padding(16).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20)

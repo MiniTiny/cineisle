@@ -36,7 +36,7 @@ import { DownloadedMedia } from './DownloadedMedia';
 import { loadDownloadParents } from './DownloadParents';
 import { DownloadNetworkGuard } from './DownloadNetworkGuard';
 import { DownloadNetwork, downloadNetwork } from '../utils/Downloads';
-import { SessionStore } from './SessionStore';
+import { ServerChange, SessionStore } from './SessionStore';
 import { LocalStore } from './LocalStore';
 import { SyncRetryPolicy } from '../utils/SyncPolicy';
 import { initializeStrings, text } from '../utils/Strings';
@@ -49,7 +49,7 @@ import { PlaybackPreferenceStore } from './PlaybackPreferenceStore';
 import { EnginePreferences } from './EnginePreferences';
 import { offlineStopState } from '../utils/OfflinePlayback';
 import { CachedPlaybackHistory } from '../utils/CachedPlaybackHistory';
-import { AccountSummary, ServerProfile, sessionKey, addresses, addVerifiedAddress, sameServerProfile } from '../utils/Accounts';
+import { AccountSummary, ServerProfile, sessionKey, addresses, addVerifiedAddress, canRemoveAddress, sameServerProfile } from '../utils/Accounts';
 import { ExperienceStore } from './ExperienceStore';
 import { PendingSync, SyncOwner } from './PendingSync';
 import { CatalogWork } from './CatalogWork';
@@ -376,6 +376,44 @@ export class AppService {
     });
   }
 
+  private static async commitAddressList(change: ServerChange, profile: ServerProfile,
+    client: JellyfinClient | undefined): Promise<ServerProfile> {
+    if (!client || client.session.serverId !== profile.id) { return change.commit(profile); }
+    // A public identity probe can finish while Asset is acknowledging the new root.
+    // Suspend removed routes immediately. New routes enter recovery only after commit.
+    const previous = client.session.addresses;
+    const retained = previous?.filter((value: string) => profile.addresses.includes(value));
+    if (retained && retained.length !== previous?.length) {
+      client.session.addresses = retained.length ? retained : [client.session.server];
+    }
+    try {
+      const saved = await change.commit(profile);
+      if (saved.addresses.includes(client.session.server)) {
+        client.session.addresses = [...saved.addresses];
+      }
+      return saved;
+    } catch (e) {
+      client.session.addresses = previous;
+      throw e as Error;
+    }
+  }
+
+  static async removeServerAddress(original: ServerProfile, address: string, allowed: () => boolean): Promise<void> {
+    const client = AppService.client;
+    await AppService.accountOperation(async () => {
+      const check = AppService.serverChangeCheck(client, allowed);
+      const change = await SessionStore.prepareServerChange(check);
+      check();
+      const saved = change.servers.find((value: ServerProfile) => value.id === original.id);
+      if (!saved || !sameServerProfile(saved, original)) { throw new Error('account_switching'); }
+      if (!canRemoveAddress(saved, address, client?.session)) { throw new Error('server_address_cancelled'); }
+      const remaining = saved.addresses.filter((value: string) => value !== address);
+      await AppService.commitAddressList(change, {
+        id: saved.id, name: saved.name, preferred: saved.preferred, addresses: remaining
+      }, client);
+    });
+  }
+
   static async saveServer(id: string, name: string, inputs: string[], allowed: () => boolean = () => true,
     original?: ServerProfile): Promise<JellyfinClient | undefined> {
     const client = AppService.client;
@@ -401,15 +439,16 @@ export class AppService {
         prepared = AppService.prepareClient(replacement);
       }
       const current = client?.session.serverId === id ? client.session.server : previous.preferred;
-      const saved = await change.commit({ id: id, name: name, addresses: list,
-        preferred: list.includes(current) ? current : list[0] });
+      const saved = await AppService.commitAddressList(change, {
+        id: id, name: name, addresses: list, preferred: list.includes(current) ? current : list[0]
+      }, client);
       if (client !== AppService.client) { throw new Error('server_address_cancelled'); }
       if (replacement && prepared) {
+        client?.closeRequests(new Error('server_address_cancelled'));
         replacement.session.serverName = saved.name;
         selected = replacement;
         AppService.useClient(replacement, prepared);
       } else if (client?.session.serverId === id) {
-        client.session.addresses = [...saved.addresses];
         client.session.serverName = saved.name;
       }
     });

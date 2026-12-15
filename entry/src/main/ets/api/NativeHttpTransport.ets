@@ -117,6 +117,8 @@ export class NativeHttpTransport implements ApiTransport {
     if (this.session.server !== failed) { return this.session.server; }
     for (const candidate of candidates.filter((v: string) => v !== failed)) {
       this.remaining();
+      // An address can be removed while an earlier fallback or this identity probe is pending.
+      if (!this.session.addresses?.includes(candidate)) { continue; }
       const anonymous = new Session(); anonymous.server = candidate; anonymous.deviceId = this.session.deviceId;
       const probe = new NativeHttpTransport(anonymous, this.budget);
       probe.admitRead = this.admitRead;
@@ -125,7 +127,7 @@ export class NativeHttpTransport implements ApiTransport {
         const response = await probe.at(candidate, '/System/Info/Public', 'GET', [], '', 'application/json', policy);
         this.remaining();
         const info = parseJson(response) as PublicSystemInfo;
-        if (info?.Id !== this.session.serverId) { continue; }
+        if (info?.Id !== this.session.serverId || !this.session.addresses?.includes(candidate)) { continue; }
         this.session.server = candidate; this.endpointChanged?.(candidate); return candidate;
       } catch (e) { this.remaining(); /* No credentials reach an unverified backup address. */ }
       finally { this.probes.delete(probe); }
