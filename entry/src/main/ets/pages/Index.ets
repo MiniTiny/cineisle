@@ -118,6 +118,8 @@ struct Index {
   @State syncMessage: string = '';
   @State dataActionRevision: number = 0;
   private manualSyncRevision: number = 0;
+  private logoutRevision: number = 0;
+  private logoutPending: boolean = false;
   @StorageLink('cineIsleSyncIssue') syncIssue: string = '';
   @State syncing: boolean = false;
   @State catalogTask: CatalogSyncState | undefined = undefined;
@@ -275,9 +277,53 @@ struct Index {
     if (this.discoveryVisible) { this.observeDownloads(); }
   }
 
-  private async logout(): Promise<void> {
-    try { await AppService.logout(); this.password = ''; this.resetAccountState(); }
-    catch (e) { this.message = errorText(e as Error); }
+  private logoutAction(): () => void {
+    const revision = this.dataActionRevision;
+    const client = this.sessionClient;
+    return (): void => {
+      if (!client || this.syncing || this.logoutPending || !this.dataActionCurrent(revision, client)) { return; }
+      const generation = this.generation;
+      const session = client.session;
+      const user = session.userId;
+      const server = session.serverId;
+      const prompt = ++this.logoutRevision;
+      const cancel = (): void => {
+        if (this.logoutRevision === prompt) { ++this.logoutRevision; }
+      };
+      const confirm = async (): Promise<void> => {
+        if (this.logoutRevision !== prompt) { return; }
+        const request = ++this.logoutRevision;
+        const allowed = (): boolean => request === this.logoutRevision && generation === this.generation &&
+          this.dataActionCurrent(revision, client) && client.session === session &&
+          session.userId === user && session.serverId === server;
+        if (!allowed()) { return; }
+        this.logoutPending = true;
+        try { await this.logout(allowed); }
+        finally { this.logoutPending = false; }
+      };
+      showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: $r('app.string.change_account'), message: $r('app.string.logout_confirm'),
+        buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ?
+          DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL,
+        buttons: [
+          { defaultFocus: true, value: $r('app.string.cancel'), fontColor: this.palette.accent, action: cancel },
+          { value: $r('app.string.logout'), fontColor: this.palette.danger, action: confirm }
+        ]
+      }, this.viewportWidth, this.viewportHeight);
+    };
+  }
+
+  private async logout(allowed: () => boolean): Promise<void> {
+    const revision = this.dataActionRevision;
+    const client = this.sessionClient;
+    try {
+      await AppService.logout(allowed);
+      // The account listener may already have reset a visible page.
+      if (this.discoveryVisible && revision === this.dataActionRevision && this.sessionClient === client && !AppService.client) {
+        this.resetAccountState();
+      }
+    } catch (e) {
+      if (allowed()) { this.message = errorText(e as Error); }
+    }
   }
 
   private current(version: number, client: JellyfinClient): boolean {
@@ -464,6 +510,7 @@ struct Index {
   }
 
   private switchTab(index: number): void {
+    if (index !== this.tab) { ++this.logoutRevision; }
     try { AppService.experience?.update((state: ExperienceState) => { state.tab = storedTab(index); }); } catch (e) { this.message = errorText(e as Error); }
     this.tab = index; this.mode = ''; this.parentId = ''; this.personId = ''; this.search = ''; this.searchQuery = ''; this.searchType = ''; this.searchExpanded = false; this.searchFocused = false;
     this.collectionType = '';
@@ -574,6 +621,7 @@ struct Index {
     }
   }
   private catalogUpdated(): void {
+    if (this.locked) { ++this.logoutRevision; }
     if (this.locked && this.searchOnly) { ++this.searchRevision; }
     if (!this.discoveryVisible || !this.ready || this.locked || !AppLock.permit() || this.sessionClient !== AppService.client) { return; }
     this.refreshCatalog();
@@ -1206,11 +1254,9 @@ struct Index {
             .fontSize(12).fontColor(this.palette.muted).width('100%').padding({ left: 4 })
           if (this.syncMessage) { Text(this.syncMessage).fontSize(13).fontColor(this.palette.muted).width('100%') }
         }.width('100%')
-        this.menuAction($r('app.string.change_account'), $r('app.media.menu_logout'), () => {
-          showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: $r('app.string.change_account'), message: $r('app.string.logout_confirm'),
-            buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: $r('app.string.cancel'), fontColor: this.palette.accent, action: () => {} }, { value: $r('app.string.logout'), fontColor: this.palette.danger, action: async () => { await this.logout(); } }]
-          }, this.viewportWidth, this.viewportHeight);
-        }, true, true)
+        ForEach([this.dataActionRevision], (_revision: number) => {
+          this.menuAction($r('app.string.change_account'), $r('app.media.menu_logout'), this.logoutAction(), true, true)
+        }, (revision: number) => String(revision))
         Text($r('app.string.version')).fontSize(12).fontColor(this.palette.muted).width('100%').textAlign(TextAlign.Center)
       }.width('100%').padding({ top: 8, bottom: 18 })
     }.width('100%').layoutWeight(1).align(Alignment.TopStart)

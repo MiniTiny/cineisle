@@ -254,7 +254,17 @@ export class AppService {
     });
     await AppService.restoreDownloads(); await AppService.pumpDownloads();
   }
-  static async logout(): Promise<void> { await AppService.accountOperation(async () => { await AppService.closePlayback?.(); await SessionStore.clear(); AppService.clearClient(); }); }
+  static async logout(allowed: () => boolean = (): boolean => true): Promise<void> {
+    const client = AppService.client;
+    if (!client) { return; }
+    const session = client.session;
+    const key = sessionKey(session);
+    const token = session.token;
+    const device = session.deviceId;
+    const current = (): boolean => allowed() && client.session === session && sessionKey(session) === key &&
+      session.token === token && session.deviceId === device;
+    await AppService.removeCredentials(true, current, (check: () => void) => SessionStore.clear(session, check));
+  }
   private static async removeCredentials(signOut: boolean, allowed: () => boolean,
     change: (check: () => void) => Promise<void>): Promise<void> {
     const client = AppService.client;

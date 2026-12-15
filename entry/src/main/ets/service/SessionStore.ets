@@ -33,7 +33,7 @@ export class SessionStore {
     try { await asset.remove(attrs); } catch (e) { if ((e as BusinessError).code !== asset.ErrorCode.NOT_FOUND) { throw new Error('session_clear_failed'); } }
   }
   private static index(value: VaultIndex): boolean { return !!value && value.version === AccountVaultFormat.version && typeof value.generation === 'string' && /^[a-zA-Z0-9-]+$/.test(value.generation) && Number.isInteger(value.parts) && value.parts > 0 && value.parts <= AccountVaultFormat.maxParts; }
-  private static async readVault(): Promise<AccountVault> {
+  private static async readVault(migrateLegacy: boolean = true): Promise<AccountVault> {
     const root = await SessionStore.read(ProductIdentity.SESSION_ALIAS); if (!root) { return emptyVault(); }
     try {
       const index = JSON.parse(new util.TextDecoder().decodeToString(root)) as VaultIndex;
@@ -42,7 +42,8 @@ export class SessionStore {
         if (!validSession(old)) { throw new Error('session_read_failed'); }
         const vault = emptyVault(); vault.accounts = [SessionStore.credential(old)]; vault.active = sessionKey(old);
         vault.servers = [{ id: old.serverId, name: old.serverName ?? '', addresses: addresses(old.addresses ?? [old.server]), preferred: old.server }];
-        await SessionStore.writeVault(vault); return vault;
+        if (migrateLegacy) { await SessionStore.writeVault(vault); }
+        return vault;
       }
       const parts: Uint8Array[] = []; let size = 0;
       for (let i = 0; i < index.parts; i++) { const bytes = await SessionStore.read(SessionStore.part(index, i)); if (!bytes || !bytes.length || bytes.length > AccountVaultFormat.maxPartBytes) { throw new Error('session_read_failed'); } parts.push(bytes); size += bytes.length; }
@@ -155,7 +156,24 @@ export class SessionStore {
       await SessionStore.writeVault(vault, check);
     });
   }
-  static clear(): Promise<void> { return SessionStore.run(async () => { const vault = await SessionStore.readVault(); vault.accounts = vault.accounts.filter((s: Session) => sessionKey(s) !== vault.active); vault.active = ''; await SessionStore.writeVault(vault); }); }
+  static clear(expected?: Session, check: () => void = () => {}): Promise<void> {
+    return SessionStore.run(async () => {
+      check();
+      // A cancelled logout must not migrate legacy credentials just by reading them.
+      const vault = await SessionStore.readVault(false);
+      check();
+      if (!vault.active) { return; }
+      // A renewed login can reuse the same server and user IDs.
+      const active = vault.accounts.find((value: Session) => sessionKey(value) === vault.active);
+      if (expected && (!active || vault.active !== sessionKey(expected) ||
+        active.token !== expected.token || active.deviceId !== expected.deviceId)) {
+        throw new Error('account_switching');
+      }
+      vault.accounts = vault.accounts.filter((value: Session) => sessionKey(value) !== vault.active);
+      vault.active = '';
+      await SessionStore.writeVault(vault, check);
+    });
+  }
   static reset(check: () => void = () => {}): Promise<void> {
     return SessionStore.run(async () => {
       check();
