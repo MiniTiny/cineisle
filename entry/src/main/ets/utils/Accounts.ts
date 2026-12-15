@@ -15,6 +15,11 @@ export function sameServerProfile(a: ServerProfile, b: ServerProfile): boolean {
     a.addresses.length === b.addresses.length && a.addresses.every((value: string, i: number) => value === b.addresses[i]);
 }
 
+export function canRemoveAddress(server: ServerProfile, address: string, session?: Session): boolean {
+  return server.addresses.length > 1 && server.addresses.includes(address) && server.preferred !== address &&
+    (session?.serverId !== server.id || session.server !== address);
+}
+
 export function addVerifiedAddress(servers: ServerProfile[], id: string, name: string, address: string): ServerProfile {
   const saved = servers.find((value: ServerProfile) => value.id === id);
   if (!saved) { return { id: id, name: name, addresses: [address], preferred: address }; }
