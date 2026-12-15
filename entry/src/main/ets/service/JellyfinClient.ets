@@ -32,7 +32,7 @@ export interface PublicUser { id: string; name: string }
 // Core wire operations use pinned OpenAPI; optional plugin adapters keep their own explicit contracts.
 export class JellyfinClient {
   private static readonly maximumPublicUsers: number = 1000;
-  private static readonly maximumPublicNameCodeUnits: number = 256;
+  static readonly maximumPublicNameCodeUnits: number = 256;
   private static readonly maximumDeviceResponseNameCodeUnits: number = 1024;
   private static readonly defaultPrimaryImageWidthPx: number = 360;
   private static readonly defaultBackdropImageWidthPx: number = 960;

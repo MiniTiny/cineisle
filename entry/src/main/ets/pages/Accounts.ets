@@ -68,7 +68,7 @@ struct Accounts {
   }
   @State visible: boolean = false;
   private addressClient: JellyfinClient | undefined = undefined;
-  private discoveredId: string = '';
+  @State private discoveredId: string = '';
   aboutToAppear(): void {
     this.addressClient = AppService.client;
     const route = router.getParams() as AccountsRoute;
@@ -133,7 +133,8 @@ struct Accounts {
   }
 
   private async login(): Promise<void> {
-    if (this.busy || this.quickCode || !this.canLogin()) { return; }
+    if (this.busy || this.quickCode || this.quickEntry || !this.adding || !this.server.trim() ||
+      !this.username.trim() || !this.canLogin()) { return; }
     const revision = this.beginLogin();
     const allowed = (): boolean => revision === this.loginRevision && this.canLogin();
     let selected: JellyfinClient | undefined = undefined;
@@ -234,7 +235,7 @@ struct Accounts {
       if (selected ? !visible() || selected !== AppService.client : !current()) { return; }
       this.message = errorText(e as Error);
       if (!selected && ['login_expired', 'permission_denied'].includes(failureCode(e as Error))) {
-        this.adding = true; this.discoveredId = ''; this.password = ''; this.serverName = '';
+        this.adding = true; this.discoveredId = account.serverId; this.password = ''; this.serverName = '';
         this.server = account.address; this.username = account.userName; this.top();
       }
     } finally {
@@ -382,12 +383,16 @@ struct Accounts {
         BrandButton({ label: $r('app.string.quick_connect_login'), icon: $r('app.media.menu_quick'), primary: true, available: !this.busy && !!this.server.trim(), onSelect: () => this.startQuick() })
         BrandButton({ label: $r('app.string.login'), icon: $r('app.media.menu_login'), available: !this.busy, onSelect: () => { this.quickEntry = false; this.message = ''; this.top(); } })
       } else {
-          PublicUserPicker({ server: this.server, available: !this.busy && !this.locked,
-            onSelect: (name: string) => { this.username = name; this.password = ''; focusControl.requestFocus('account-login-password'); } })
+        PublicUserPicker({ server: this.server, expectedServerId: this.discoveredId, active: this.visible && this.adding,
+          available: !this.busy && !this.locked,
+          current: (address: string, id: string) => this.canLogin() && this.adding && !this.quickCode && !this.quickEntry &&
+            !this.busy && this.server === address && this.discoveredId === id,
+          onSelect: (name: string) => { this.username = name; this.password = ''; focusControl.requestFocus('account-login-password'); } })
         this.fieldCaption($r('app.string.username'))
         TextInput({ text: this.username, placeholder: $r('app.string.username') }).height(UiLayout.buttonHeight(this.fontScale)).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).enabled(!this.busy).onChange((v: string) => { this.username = v; })
         this.fieldCaption($r('app.string.password'))
-          TextInput({ text: this.password, placeholder: $r('app.string.password') }).id('account-login-password').height(UiLayout.buttonHeight(this.fontScale)).type(InputType.Password).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).enabled(!this.busy).onChange((v: string) => { this.password = v; })
+        TextInput({ text: this.password, placeholder: $r('app.string.password') }).id('account-login-password').height(UiLayout.buttonHeight(this.fontScale)).type(InputType.Password).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).enabled(!this.busy).onChange((v: string) => { this.password = v; })
+          .enterKeyType(EnterKeyType.Go).onSubmit((key: EnterKeyType) => { if (key === EnterKeyType.Go) { this.login(); } })
         BrandButton({ label: $r('app.string.login'), icon: $r('app.media.menu_login'), primary: true, available: !this.busy && !!this.server.trim() && !!this.username.trim(), onSelect: () => this.login() })
         BrandButton({ label: $r('app.string.quick_connect_login'), icon: $r('app.media.menu_quick'), available: !this.busy && !!this.server.trim(), onSelect: () => this.startQuick() })
         BrandButton({ label: $r('app.string.save_server_only'), icon: $r('app.media.menu_server'), available: !this.busy && !!this.server.trim(), onSelect: () => this.saveServer() })

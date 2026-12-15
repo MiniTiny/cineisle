@@ -101,7 +101,27 @@ export class SessionStore {
   }
   static load(): Promise<Session | undefined> { return SessionStore.run(async () => { const vault = await SessionStore.readVault(); const active = vault.accounts.find((s: Session) => sessionKey(s) === vault.active); return active ? withAddresses(active, vault) : undefined; }); }
   static list(): Promise<AccountSummary[]> { return SessionStore.run(async () => { const vault = await SessionStore.readVault(); return vault.accounts.map((s: Session): AccountSummary => ({ key: sessionKey(s), serverId: s.serverId, userId: s.userId, userName: s.userName, serverName: vault.servers.find((v: ServerProfile) => v.id === s.serverId)!.name, address: withAddresses(s, vault).server, active: sessionKey(s) === vault.active })); }); }
-  static servers(): Promise<ServerProfile[]> { return SessionStore.run(async () => (await SessionStore.readVault()).servers); }
+  static servers(migrateLegacy: boolean = true): Promise<ServerProfile[]> {
+    return SessionStore.run(async () => (await SessionStore.readVault(migrateLegacy)).servers);
+  }
+
+  static loginNames(serverId: string, address: string, endpoint: string): Promise<Map<string, string>> {
+    return SessionStore.run(async () => {
+      const vault = await SessionStore.readVault(false);
+      const server = vault.servers.find((s: ServerProfile) => s.id === serverId);
+      if (!server || !server.addresses.includes(address) || !server.addresses.includes(endpoint)) {
+        throw new Error('server_identity_mismatch');
+      }
+      const names = new Map<string, string>();
+      for (const account of vault.accounts) {
+        if (account.serverId === serverId && typeof account.userId === 'string') {
+          names.set(account.userId, account.userName);
+        }
+      }
+      return names;
+    });
+  }
+
   static get(key: string): Promise<Session> { return SessionStore.run(async () => { const vault = await SessionStore.readVault(); const session = vault.accounts.find((s: Session) => sessionKey(s) === key); if (!session) { throw new Error('account_not_found'); } return withAddresses(session, vault); }); }
   private static async verifyRoot(root: Uint8Array | undefined, check: () => void): Promise<void> {
     check();

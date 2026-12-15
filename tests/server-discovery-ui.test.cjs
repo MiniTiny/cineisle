@@ -58,6 +58,6 @@ test('expired saved account opens its login form without remaining busy or keepi
    userName: 'Fixture', serverName: 'Saved', active: false };
  const f = render('Accounts', { accounts: [saved], discoveredId: 'stale', password: 'old' });
  f.AppService.switchAccount = async () => { throw Error('login_expired'); };
- await f.view.select(saved); assert.equal(f.view.busy, false); assert.equal(f.view.adding, true); assert.equal(f.view.server, candidate.address); assert.equal(f.view.discoveredId, ''); assert.equal(f.view.password, '');
+ await f.view.select(saved); assert.equal(f.view.busy, false); assert.equal(f.view.adding, true); assert.equal(f.view.server, candidate.address); assert.equal(f.view.discoveredId, saved.serverId); assert.equal(f.view.password, '');
 });
 (async () => { for (const [name, fn] of tests) { await fn(); console.log('PASS ' + name); } console.log(`${tests.length} discovery UI regressions passed. SDK callbacks do not prove native geometry or real LAN routing.`); })().catch(e => { console.error(e); process.exitCode = 1; });
