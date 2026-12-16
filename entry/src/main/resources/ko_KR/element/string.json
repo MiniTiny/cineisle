@@ -2683,6 +2683,14 @@
     {
       "name": "search_error_report",
       "value": "CineIsle\n검색 유형: %s\n%s"
+    },
+    {
+      "name": "read_error_unknown",
+      "value": "알 수 없는 이유로 불러오지 못했습니다."
+    },
+    {
+      "name": "read_error_report",
+      "value": "CineIsle · 오류 보고서\n%s\n%s"
     }
   ]
 }

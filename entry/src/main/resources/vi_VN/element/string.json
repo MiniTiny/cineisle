@@ -2683,6 +2683,14 @@
     {
       "name": "search_error_report",
       "value": "CineIsle\nLoại tìm kiếm: %s\n%s"
+    },
+    {
+      "name": "read_error_unknown",
+      "value": "Không thể tải nội dung vì lý do không xác định."
+    },
+    {
+      "name": "read_error_report",
+      "value": "CineIsle · Báo cáo lỗi\n%s\n%s"
     }
   ]
 }

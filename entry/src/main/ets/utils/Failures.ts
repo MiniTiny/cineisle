@@ -52,3 +52,25 @@ export function endpointRecoveryFailure(error: Error): boolean {
 }
 
 export function failureCode(error: Error): string { return error instanceof AppFailure ? error.failureCode : error.message; }
+
+// A read preview can outlive its request. Keep only a known reason or a validated response status.
+export class ReadFailure {
+  readonly code: string;
+  readonly status?: number;
+
+  constructor(error: Error) {
+    if (error instanceof AppFailure) {
+      if (error.category === 'network') { this.code = 'network_failed'; return; }
+      const status = error.status;
+      if (error.category === 'response' && error.failureCode === 'http_failed' &&
+        status !== undefined && Number.isInteger(status) && status >= 400 && status <= 599) {
+        this.code = 'http_failed';
+        this.status = status;
+        return;
+      }
+    }
+    const code = failureCode(error);
+    this.code = code === 'network_failed' || code === 'api_response_invalid' || code === 'api_numeric_range' ||
+      code === 'api_parameter_invalid' ? code : '';
+  }
+}

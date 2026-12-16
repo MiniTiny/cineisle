@@ -2683,6 +2683,14 @@
     {
       "name": "search_error_report",
       "value": "CineIsle\nТип търсене: %s\n%s"
+    },
+    {
+      "name": "read_error_unknown",
+      "value": "Зареждането не бе успешно по неизвестна причина."
+    },
+    {
+      "name": "read_error_report",
+      "value": "CineIsle · Отчет за грешка\n%s\n%s"
     }
   ]
 }

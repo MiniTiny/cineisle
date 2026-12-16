@@ -1,3 +1,5 @@
+import { ReadErrorActions } from '../components/ReadErrorActions';
+import { ReadArea, ReadErrorReport } from '../utils/ReadErrorReport';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { CatalogPeople } from '../utils/CatalogPeople';
 import { AppRoutes } from '../utils/Navigation';
@@ -17,7 +19,7 @@ import { AppService } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
 import { JellyfinClient } from '../service/JellyfinClient';
 import { errorText, text } from '../utils/Strings';
-import { mediaReadConnectionFailure } from '../utils/Failures';
+import { ReadFailure, mediaReadConnectionFailure } from '../utils/Failures';
 import { NetworkPolicy } from '../utils/NetworkOptions';
 import { CachedImage } from '../components/CachedImage';
 import { MediaCard } from '../components/MediaCard';
@@ -46,6 +48,8 @@ struct Actor {
   @State authorizationFailed: boolean = false;
   @State readFailed: boolean = false;
   @State message: string = '';
+  @State private readReport: ReadErrorReport | undefined = undefined;
+  @State private readVisit: number = 0;
   @State acknowledgementMessage: string = '';
   // Callback ownership must refresh even when returning with unchanged works and follow state.
   @State revision: number = 0;
@@ -75,7 +79,7 @@ struct Actor {
       this.describe(); this.acknowledgeWorks();
     }
   }
-  onPageHide(): void { this.visible = false; ++this.tagEvidenceRevision; ++this.revision; this.busy = false; this.biographyLoading = false; }
+  onPageHide(): void { ++this.readVisit; this.visible = false; ++this.tagEvidenceRevision; ++this.revision; this.busy = false; this.biographyLoading = false; }
   private clearContent(): void {
     ++this.actionRevision; ++this.tagEvidenceRevision;
     this.detailLoaded = false;
@@ -84,6 +88,7 @@ struct Actor {
     this.works = []; this.profile = undefined; this.overview = ''; this.overviewExpanded = false; this.acknowledgementMessage = '';
   }
   private clear(): void {
+    this.readReport = undefined;
     ++this.revision; this.clearContent(); this.authorizationFailed = false; this.readFailed = false;
     this.biographyLoading = false; this.busy = false;
   }
@@ -159,10 +164,21 @@ struct Actor {
     this.profile = actorProfiles(this.works, state?.follows ?? [], this.usingCachedWorks ? AppService.snapshot.personCache : undefined)
       .find((value: ActorProfile) => MediaIdentity.same(value.person.Id, this.person.Id));
   }
+  private readFailureAccess(): () => boolean {
+    const client = this.client;
+    const revision = this.revision;
+    const visit = this.readVisit;
+    const report = this.readReport;
+    const id = this.person.Id;
+    return () => !!client && !!report && report === this.readReport && visit === this.readVisit &&
+      this.canRecover(revision, client) && !this.busy && !this.authorizationFailed && this.person.Id === id && !this.biographyLoading;
+  }
+
   private async refresh(): Promise<void> {
     const client = this.client;
     if (!client || client !== AppService.client) { return; }
     const revision = ++this.revision;
+    this.readReport = undefined;
     this.busy = true; this.biographyLoading = true; this.acknowledgementMessage = ''; this.worksReady = false;
     const recovering = this.unavailable();
     if (!recovering) { this.message = ''; }
@@ -219,6 +235,9 @@ struct Actor {
     await Promise.all([biography(), credits()]);
     if (!this.current(revision)) { return; }
     if (failure) {
+      if (!this.authorizationFailed && !authorizationFailure(failure)) {
+        this.readReport = new ReadErrorReport(new ReadFailure(failure), ReadArea.Actor);
+      }
       if (recovering && !rejected()) { this.clearContent(); }
       return;
     }
@@ -403,6 +422,12 @@ struct Actor {
         Text(this.feedback()).fontColor(this.palette.danger).fontSize(12)
         BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'),
           available: !this.busy && !this.biographyLoading, onSelect: this.retryAction() }).id('actorRetry')
+        if (this.readReport && !this.busy && !this.biographyLoading) {
+          ForEach([this.readReport], (report: ReadErrorReport) => {
+            ReadErrorActions({ viewportWidth: this.viewportWidth, viewportHeight: this.viewportHeight,
+              report: report, current: this.readFailureAccess() })
+          }, () => String(this.revision) + '-' + String(this.readVisit))
+        }
       }
       if (this.busy && !this.biographyLoading) { BrandState({ label: $r('app.string.loading'), loading: true }) }
       }.width('100%').alignItems(HorizontalAlign.Start).padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
@@ -414,6 +439,12 @@ struct Actor {
         if (this.busy || this.biographyLoading) { BrandState({ label: $r('app.string.loading'), loading: true }) }
         Text(this.message).fontColor(this.palette.danger).fontSize(14).width('100%')
         BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), available: !this.busy && !this.biographyLoading, onSelect: this.retryAction() }).id('actorFailureRetry')
+        if (this.readReport && !this.busy && !this.biographyLoading) {
+          ForEach([this.readReport], (report: ReadErrorReport) => {
+            ReadErrorActions({ viewportWidth: this.viewportWidth, viewportHeight: this.viewportHeight,
+              report: report, current: this.readFailureAccess() })
+          }, () => String(this.revision) + '-' + String(this.readVisit))
+        }
       }.width('100%').padding(20)
     }.width('100%').layoutWeight(1)
   }

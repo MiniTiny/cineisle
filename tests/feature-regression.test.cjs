@@ -80,6 +80,7 @@ function load(relative) {
   const module = { exports: {} }; modules.set(file, module);
   const localRequire = id => {
     if(id.endsWith('/DownloadVersionDialog'))return {showDownloadVersionDialog:(_context,options)=>{ global.AlertDialog?.show(options); }};
+    if(id.endsWith('/ReadErrorActions'))return {}; // UI components execute in the SDK renderer.
     if(id.endsWith('/CompactDialog'))return {showBrandDialog:(_context,options)=>{ global.AlertDialog?.show(options); }};
     if (platform.has(id)) return platform.get(id);
     if (!id.startsWith('.')) throw new Error('Unexpected dependency ' + id);

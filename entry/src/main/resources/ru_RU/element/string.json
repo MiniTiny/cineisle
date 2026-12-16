@@ -2683,6 +2683,14 @@
     {
       "name": "search_error_report",
       "value": "CineIsle\nТип поиска: %s\n%s"
+    },
+    {
+      "name": "read_error_unknown",
+      "value": "Не удалось загрузить данные по неизвестной причине."
+    },
+    {
+      "name": "read_error_report",
+      "value": "CineIsle · Отчёт об ошибке\n%s\n%s"
     }
   ]
 }

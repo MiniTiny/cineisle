@@ -2683,6 +2683,14 @@
     {
       "name": "search_error_report",
       "value": "CineIsle\nTipo de pesquisa: %s\n%s"
+    },
+    {
+      "name": "read_error_unknown",
+      "value": "O carregamento falhou por um motivo desconhecido."
+    },
+    {
+      "name": "read_error_report",
+      "value": "CineIsle · Relatório de erro\n%s\n%s"
     }
   ]
 }

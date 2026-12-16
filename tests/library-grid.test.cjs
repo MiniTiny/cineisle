@@ -38,6 +38,7 @@ function compile(method, call, home = false, detail = false) {
   validation.resetValidateUiSyntax(); ui.resetLog();
   validation.componentCollection.customComponents.add('MediaCard');
   validation.componentCollection.customComponents.add('HomeShelf');
+  validation.componentCollection.customComponents.add('ReadErrorActions');
   for(const n of ['BrandState','BrandButton','BrandHeading','BrandChoice','DetailAction']) validation.componentCollection.customComponents.add(n);
   const detailMethods = detail ? ['childNavigation', 'downloadableEpisode', 'downloadableEpisodes'].map(name =>
     detailPage.members.find(n => n.name?.getText(detailSource) === name).getText(detailSource)).join('\n') : '';

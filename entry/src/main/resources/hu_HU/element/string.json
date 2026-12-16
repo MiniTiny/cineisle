@@ -2683,6 +2683,14 @@
     {
       "name": "search_error_report",
       "value": "CineIsle\nKeresés típusa: %s\n%s"
+    },
+    {
+      "name": "read_error_unknown",
+      "value": "A betöltés ismeretlen okból nem sikerült."
+    },
+    {
+      "name": "read_error_report",
+      "value": "CineIsle · Hibajelentés\n%s\n%s"
     }
   ]
 }

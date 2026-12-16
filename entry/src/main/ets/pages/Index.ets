@@ -1,3 +1,4 @@
+import { UIContext } from '@ohos.arkui.UIContext';
 import { PosterImagePolicy } from '../utils/PosterOptions';
 import { AppRoutes, MainTab, SearchRoute, storedTab, tabSelected } from '../utils/Navigation';
 import { BrowseChoice, librarySortChoices, searchTypeChoices } from '../utils/Browse';
@@ -9,7 +10,8 @@ import { UiPalette } from '../utils/UiPalette';
 import { canStopDownload, downloadRemovalGuard, downloadVersion } from '../utils/DownloadIdentity';
 import { unfinishedDownloadCount } from '../utils/DownloadOverview';
 import { SearchErrorReport } from '../utils/SearchErrorReport';
-import { SearchErrorShare } from '../service/SearchErrorShare';
+import { ReadArea, ReadErrorReport } from '../utils/ReadErrorReport';
+import { ReadErrorActions } from '../components/ReadErrorActions';
 import { showBrandDialog } from '../components/CompactDialog';
 import { BrandState } from '../components/BrandState';
 import { CachedImage } from '../components/CachedImage';
@@ -25,7 +27,7 @@ import { DiscoveredServer } from '../utils/ServerDiscovery';
 import { NetworkPolicy } from '../utils/NetworkOptions';
 import { CatalogSyncState } from '../utils/CatalogSync';
 import { CatalogMenuAction, CatalogTaskView, catalogTaskView } from '../utils/CatalogPresentation';
-import { authorizationFailure, failureCode, mediaReadConnectionFailure } from '../utils/Failures';
+import { ReadFailure, authorizationFailure, failureCode, mediaReadConnectionFailure } from '../utils/Failures';
 import { CatalogWork } from '../service/CatalogWork';
 import common from '@ohos.app.ability.common';
 import router from '@ohos.router';
@@ -90,7 +92,7 @@ struct Index {
   @State searchRetryGeneration: number = 0;
   @State private searchShareFailed: boolean = false;
   private searchErrorReport: SearchErrorReport | undefined = undefined;
-  private searchDialogRevision: number = 0;
+  @State private libraryReport: ReadErrorReport | undefined = undefined;
   @State searchFocused: boolean = false;
   @State libraries: MediaItem[] = [];
   @State actors: ActorSummary[] = [];
@@ -279,6 +281,7 @@ struct Index {
     ++this.dataActionRevision;
     ++this.searchRevision;
     this.clearSearchFailure();
+    this.libraryReport = undefined;
     ++this.homeDownloadRevision;
     ++this.actorTagRevision;
     ++this.actorRemovalRevision; this.actorRemoving = false; this.actorIndexPresent = false;
@@ -377,7 +380,6 @@ struct Index {
     this.searchRetryGeneration = 0;
     this.searchErrorReport = undefined;
     this.searchShareFailed = false;
-    ++this.searchDialogRevision;
   }
   private searchFailureAccess(version: number): () => boolean {
     const client = this.sessionClient;
@@ -395,44 +397,31 @@ struct Index {
       this.load();
     };
   }
-  private searchDetailsAction(version: number): () => void {
-    const current = this.searchFailureAccess(version);
-    const report = this.searchErrorReport;
-    return () => {
-      if (!report || !current() || report !== this.searchErrorReport) { return; }
-      this.getUIContext().getFocusController().clearFocus();
-      this.searchFocused = false;
-      this.searchShareFailed = false;
-      const dialog = ++this.searchDialogRevision;
-      const dismiss = (): void => {
-        if (dialog === this.searchDialogRevision) { ++this.searchDialogRevision; }
-      };
-      const share = async (): Promise<void> => {
-        if (dialog !== this.searchDialogRevision || !current() || report !== this.searchErrorReport) { return; }
-        const attempt = ++this.searchDialogRevision;
-        try {
-          const context = this.getUIContext().getHostContext();
-          if (!context) { this.searchShareFailed = true; return; }
-          await SearchErrorShare.show(context as common.UIAbilityContext, report);
-        } catch (_) {
-          if (current() && attempt === this.searchDialogRevision) { this.searchShareFailed = true; }
-        }
-      };
-      showBrandDialog(() => this.getUIContext(), {
-        width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined,
-        height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined,
-        backgroundColor: this.amoled ? this.palette.amoledBackground : this.palette.raised,
-        backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20,
-        title: $r('app.string.error_details'), message: report.content,
-        buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ?
-          DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL,
-        buttons: [
-          { defaultFocus: true, value: $r('app.string.ok'), fontColor: this.palette.accent, action: dismiss },
-          { value: $r('app.string.share_error_details'), fontColor: this.palette.accent, action: share }
-        ]
-      }, this.viewportWidth, this.viewportHeight);
-    };
+  private prepareSearchReport(): UIContext {
+    const ui = this.getUIContext();
+    ui.getFocusController().clearFocus();
+    this.searchFocused = false;
+    return ui;
   }
+
+  private libraryFailureAccess(version: number): () => boolean {
+    const client = this.sessionClient;
+    const allowed = client ? this.browseAction(version, client) : () => false;
+    const page = this.dataActionRevision;
+    const report = this.libraryReport;
+    return () => !!report && report === this.libraryReport && page === this.dataActionRevision &&
+      !this.busy && !this.offline && !this.browseError && allowed();
+  }
+
+  private homeFailureAccess(failure: HomeFailure): () => boolean {
+    const version = this.generation;
+    const client = this.sessionClient;
+    const loader = this.homeLoader;
+    const page = this.dataActionRevision;
+    return () => !!client && page === this.dataActionRevision && loader === this.homeLoader &&
+      this.homeActionCurrent(version, client) && this.homeFailures.includes(failure);
+  }
+
   private homeRetry(failure?: HomeFailure): () => void {
     const version = this.generation;
     const client = AppService.client;
@@ -499,6 +488,7 @@ struct Index {
     this.homeFailures = [];
     const version = ++this.generation;
     this.clearSearchFailure();
+    this.libraryReport = undefined;
     const client = AppService.client;
     const browseAllowed = client ? this.browseAction(version, client) : () => false;
     this.busy = true; this.message = '';
@@ -572,6 +562,11 @@ struct Index {
         catch (cacheError) { this.message += ' · ' + errorText(cacheError as Error); this.items = []; this.total = 0; }
       } else {
         this.homeSections = [];
+      }
+      if (this.tab === MainTab.Library && (!this.mode || this.mode === 'library') &&
+        !this.offline && !this.usingCache && !authorizationFailure(e as Error) && browseAllowed()) {
+        this.libraryReport = new ReadErrorReport(new ReadFailure(e as Error),
+          this.mode === 'library' ? ReadArea.Library : ReadArea.Libraries);
       }
       if (this.searchOnly && this.mode === 'search' && this.searchQuery && !this.offline && !this.usingCache &&
         !authorizationFailure(e as Error) && browseAllowed()) {
@@ -845,10 +840,10 @@ struct Index {
           if (this.searchRetryGeneration > 0) {
             Text($r('app.string.search_results_for', this.searchQuery)).fontSize(14).fontColor(this.palette.foreground).width('100%')
             ForEach([this.searchRetryGeneration], (version: number) => {
-              Column({ space: 10 }) {
-                BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), available: !this.busy, onSelect: this.searchRetryAction(version) })
-                BrandButton({ label: $r('app.string.error_details'), icon: $r('app.media.nav_more_muted'), available: !this.busy, onSelect: this.searchDetailsAction(version) })
-              }.width('100%')
+              ReadErrorActions({ viewportWidth: this.viewportWidth, viewportHeight: this.viewportHeight,
+                report: this.searchErrorReport, current: this.searchFailureAccess(version),
+                retry: this.searchRetryAction(version), prepare: () => this.prepareSearchReport(),
+                feedback: (failed: boolean) => { this.searchShareFailed = failed; } })
             }, (version: number) => String(version) + '-' + String(this.searchRevision))
             if (this.searchShareFailed) { Text($r('app.string.share_open_failed')).fontSize(12).fontColor(this.palette.danger).width('100%') }
           }
@@ -909,7 +904,14 @@ struct Index {
     Scroll() {
       Column({ space: 16 }) {
         this.statusPanel()
-        BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), available: !this.busy, onSelect: this.browseRetry() })
+        if (this.libraryReport && !this.busy) {
+          ForEach([this.generation], (version: number) => {
+            ReadErrorActions({ viewportWidth: this.viewportWidth, viewportHeight: this.viewportHeight,
+              report: this.libraryReport, current: this.libraryFailureAccess(version), retry: () => { this.load(); } })
+          }, (version: number) => String(version) + '-' + String(this.dataActionRevision))
+        } else if (this.browseError) {
+          BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), available: !this.busy, onSelect: this.browseRetry() })
+        }
       }.width('100%').padding(20)
     }.width('100%').layoutWeight(1)
   }
@@ -1379,9 +1381,11 @@ struct Index {
     ForEach(this.homeFailures, (failure: HomeFailure) => {
       Column({ space: 8 }) {
         Text(failure.name || $r('app.string.home_section_failed')).width('100%').fontSize(12).fontColor(this.palette.danger)
-          BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), onSelect: this.homeRetry(failure) })
+        ReadErrorActions({ viewportWidth: this.viewportWidth, viewportHeight: this.viewportHeight,
+          report: ReadErrorReport.home(failure.reason, failure.id), current: this.homeFailureAccess(failure),
+          retry: this.homeRetry(failure) })
       }.width('100%').padding({ left: 20, right: 20 })
-    }, (failure: HomeFailure) => failure.id)
+    }, (failure: HomeFailure) => JSON.stringify([this.generation, this.dataActionRevision, failure.id, failure.attempt]))
       }.width('100%') }
 
       ForEach(this.homeSections, (section: HomeSection) => {
@@ -1390,7 +1394,7 @@ struct Index {
             onLibrary: this.homeLibrary(section.id) })
         }
       }, (section: HomeSection) => `${section.id}|${this.generation}|${JSON.stringify(section)}`)
-        if (!this.busy && !this.homeError && this.homeSections.length === 0) { ListItem() {
+        if (!this.busy && !this.homeError && !this.homeFailures.length && this.homeSections.length === 0) { ListItem() {
         BrandState({ label: $r('app.string.no_items'), icon: $r('app.media.nav_home_active') })
       } }
     }.width('100%').layoutWeight(1).padding({ top: 8, bottom: 16 }).scrollBar(BarState.Off)
@@ -1446,7 +1450,7 @@ struct Index {
             BrandHeader({ label: this.sectionTitle || (this.mode === 'favorites' ? $r('app.string.favorites') : this.mode === 'downloads' ? $r('app.string.downloads') : $r('app.string.search_results')), searchable: this.mode !== 'downloads' && this.mode !== 'search', onSearch: () => { this.toggleSearch(); }, refreshable: true, available: !this.busy, onRefresh: () => this.load(), onBack: () => this.switchTab(this.tab) })
           }.width('100%').padding({ left: 16, right: 16, bottom: 8 })
         }
-        if (this.browseError && (!this.searchExpanded || this.mode === 'search')) { this.browseFailurePanel() }
+        if ((this.browseError || this.libraryReport) && (!this.searchExpanded || this.mode === 'search')) { this.browseFailurePanel() }
         else if (this.searchExpanded || this.mode === 'search') { this.searchPanel() }
         else {
         if (this.tab === MainTab.Home && !this.mode) { this.homePanel() }

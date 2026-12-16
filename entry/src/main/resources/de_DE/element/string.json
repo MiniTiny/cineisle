@@ -2683,6 +2683,14 @@
     {
       "name": "search_error_report",
       "value": "CineIsle\nSuchtyp: %s\n%s"
+    },
+    {
+      "name": "read_error_unknown",
+      "value": "Das Laden ist aus unbekanntem Grund fehlgeschlagen."
+    },
+    {
+      "name": "read_error_report",
+      "value": "CineIsle · Fehlerbericht\n%s\n%s"
     }
   ]
 }
