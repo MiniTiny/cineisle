@@ -2663,6 +2663,26 @@
     {
       "name": "sync_summary_legacy",
       "value": "Sincronización de la caché: %s\nEsta caché anterior no guarda cantidades por categoría. Completa una sincronización total para registrarlas."
+    },
+    {
+      "name": "error_details",
+      "value": "Detalles del error"
+    },
+    {
+      "name": "share_error_details",
+      "value": "Compartir detalles"
+    },
+    {
+      "name": "share_open_failed",
+      "value": "No se pudo abrir el panel para compartir. Inténtalo más tarde."
+    },
+    {
+      "name": "search_error_unknown",
+      "value": "La búsqueda falló por un motivo desconocido."
+    },
+    {
+      "name": "search_error_report",
+      "value": "CineIsle\nTipo de búsqueda: %s\n%s"
     }
   ]
 }

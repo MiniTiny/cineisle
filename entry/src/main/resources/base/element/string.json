@@ -2663,6 +2663,26 @@
     {
       "name": "sync_summary_legacy",
       "value": "缓存同步时间：%s\n这份旧缓存未记录分项数量，完成一次完整同步后即可查看。"
+    },
+    {
+      "name": "error_details",
+      "value": "错误详情"
+    },
+    {
+      "name": "share_error_details",
+      "value": "分享错误详情"
+    },
+    {
+      "name": "share_open_failed",
+      "value": "无法打开系统分享面板，请稍后重试。"
+    },
+    {
+      "name": "search_error_unknown",
+      "value": "搜索失败，原因未知。"
+    },
+    {
+      "name": "search_error_report",
+      "value": "CineIsle\n搜索类型：%s\n%s"
     }
   ]
 }

@@ -2663,6 +2663,26 @@
     {
       "name": "sync_summary_legacy",
       "value": "Sincronizare cache: %s\nCache-ul vechi nu conține numărul pe categorii. Finalizează o sincronizare completă pentru a-l salva."
+    },
+    {
+      "name": "error_details",
+      "value": "Detalii despre eroare"
+    },
+    {
+      "name": "share_error_details",
+      "value": "Distribuie detaliile"
+    },
+    {
+      "name": "share_open_failed",
+      "value": "Panoul de partajare nu a putut fi deschis. Încearcă din nou mai târziu."
+    },
+    {
+      "name": "search_error_unknown",
+      "value": "Căutarea a eșuat dintr-un motiv necunoscut."
+    },
+    {
+      "name": "search_error_report",
+      "value": "CineIsle\nTip de căutare: %s\n%s"
     }
   ]
 }

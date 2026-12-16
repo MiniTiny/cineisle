@@ -2663,6 +2663,26 @@
     {
       "name": "sync_summary_legacy",
       "value": "Синхронізація кешу: %s\nСтарий кеш не містить кількості за категоріями. Виконайте повну синхронізацію, щоб зберегти її."
+    },
+    {
+      "name": "error_details",
+      "value": "Відомості про помилку"
+    },
+    {
+      "name": "share_error_details",
+      "value": "Поділитися відомостями"
+    },
+    {
+      "name": "share_open_failed",
+      "value": "Не вдалося відкрити меню спільного доступу. Спробуйте пізніше."
+    },
+    {
+      "name": "search_error_unknown",
+      "value": "Пошук не вдався з невідомої причини."
+    },
+    {
+      "name": "search_error_report",
+      "value": "CineIsle\nТип пошуку: %s\n%s"
     }
   ]
 }

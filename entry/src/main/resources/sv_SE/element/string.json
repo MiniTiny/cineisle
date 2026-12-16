@@ -2663,6 +2663,26 @@
     {
       "name": "sync_summary_legacy",
       "value": "Cachen synkroniserades: %s\nDen äldre cachen saknar antal per kategori. Kör en fullständig synkronisering för att spara dem."
+    },
+    {
+      "name": "error_details",
+      "value": "Felinformation"
+    },
+    {
+      "name": "share_error_details",
+      "value": "Dela felinformation"
+    },
+    {
+      "name": "share_open_failed",
+      "value": "Det gick inte att öppna delningsmenyn. Försök igen senare."
+    },
+    {
+      "name": "search_error_unknown",
+      "value": "Sökningen misslyckades av okänd anledning."
+    },
+    {
+      "name": "search_error_report",
+      "value": "CineIsle\nSöktyp: %s\n%s"
     }
   ]
 }

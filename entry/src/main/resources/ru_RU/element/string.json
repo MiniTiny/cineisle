@@ -2663,6 +2663,26 @@
     {
       "name": "sync_summary_legacy",
       "value": "Синхронизация кэша: %s\nВ старом кэше нет количества по категориям. Выполните полную синхронизацию, чтобы сохранить его."
+    },
+    {
+      "name": "error_details",
+      "value": "Сведения об ошибке"
+    },
+    {
+      "name": "share_error_details",
+      "value": "Поделиться сведениями"
+    },
+    {
+      "name": "share_open_failed",
+      "value": "Не удалось открыть меню обмена. Повторите попытку позже."
+    },
+    {
+      "name": "search_error_unknown",
+      "value": "Поиск не выполнен по неизвестной причине."
+    },
+    {
+      "name": "search_error_report",
+      "value": "CineIsle\nТип поиска: %s\n%s"
     }
   ]
 }

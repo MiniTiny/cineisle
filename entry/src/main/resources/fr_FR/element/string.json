@@ -2663,6 +2663,26 @@
     {
       "name": "sync_summary_legacy",
       "value": "Synchronisation du cache : %s\nCet ancien cache ne contient pas de décompte par catégorie. Effectuez une synchronisation complète pour l’enregistrer."
+    },
+    {
+      "name": "error_details",
+      "value": "Détails de l’erreur"
+    },
+    {
+      "name": "share_error_details",
+      "value": "Partager les détails"
+    },
+    {
+      "name": "share_open_failed",
+      "value": "Impossible d’ouvrir le menu de partage. Réessayez plus tard."
+    },
+    {
+      "name": "search_error_unknown",
+      "value": "La recherche a échoué pour une raison inconnue."
+    },
+    {
+      "name": "search_error_report",
+      "value": "CineIsle\nType de recherche : %s\n%s"
     }
   ]
 }

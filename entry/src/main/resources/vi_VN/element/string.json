@@ -2663,6 +2663,26 @@
     {
       "name": "sync_summary_legacy",
       "value": "Thời gian đồng bộ bộ nhớ đệm: %s\nBộ nhớ đệm cũ chưa lưu số lượng theo loại. Hãy hoàn tất một lần đồng bộ đầy đủ để ghi lại."
+    },
+    {
+      "name": "error_details",
+      "value": "Chi tiết lỗi"
+    },
+    {
+      "name": "share_error_details",
+      "value": "Chia sẻ chi tiết lỗi"
+    },
+    {
+      "name": "share_open_failed",
+      "value": "Không thể mở bảng chia sẻ. Hãy thử lại sau."
+    },
+    {
+      "name": "search_error_unknown",
+      "value": "Tìm kiếm không thành công vì lý do không xác định."
+    },
+    {
+      "name": "search_error_report",
+      "value": "CineIsle\nLoại tìm kiếm: %s\n%s"
     }
   ]
 }

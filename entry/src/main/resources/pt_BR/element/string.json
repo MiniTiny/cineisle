@@ -2663,6 +2663,26 @@
     {
       "name": "sync_summary_legacy",
       "value": "Sincronização do cache: %s\nEste cache antigo não contém contagens por categoria. Conclua uma sincronização completa para salvá-las."
+    },
+    {
+      "name": "error_details",
+      "value": "Detalhes do erro"
+    },
+    {
+      "name": "share_error_details",
+      "value": "Compartilhar detalhes"
+    },
+    {
+      "name": "share_open_failed",
+      "value": "Não foi possível abrir o painel de compartilhamento. Tente novamente mais tarde."
+    },
+    {
+      "name": "search_error_unknown",
+      "value": "A pesquisa falhou por um motivo desconhecido."
+    },
+    {
+      "name": "search_error_report",
+      "value": "CineIsle\nTipo de pesquisa: %s\n%s"
     }
   ]
 }
