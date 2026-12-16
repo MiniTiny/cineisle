@@ -2699,6 +2699,10 @@
     {
       "name": "favorites_refresh_retry",
       "value": "No se han actualizado los favoritos · Reintentar"
+    },
+    {
+      "name": "login_rejected",
+      "value": "Usuario o contraseña incorrectos. Vuelve a intentarlo."
     }
   ]
 }

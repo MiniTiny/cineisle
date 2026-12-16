@@ -2699,6 +2699,10 @@
     {
       "name": "favorites_refresh_retry",
       "value": "Actualizarea favoritelor a eșuat · Reîncearcă"
+    },
+    {
+      "name": "login_rejected",
+      "value": "Nume de utilizator sau parolă incorectă. Încearcă din nou."
     }
   ]
 }

@@ -144,12 +144,19 @@ for (const accepted of [true, false]) test('original reauthentication login ' + 
   const password = flat(ui.roots).find(n => n.type === 'TextInput' && n.attrs.id?.[0] === 'account-login-password');
   assert.ok(password); password.attrs.onChange[0]('synthetic-password'); invoke(button(ui, 'login')); await settle();
   const accounts = await SessionStore.list(), current = await SessionStore.load();
+  // The contract runner evaluates assertions after the page has been hidden.
+  const rejected = ui.view.loginRejected;
+  const inline = flat(redraw(ui).roots).some(n => n.type === 'Text' && n.args[0] === 'app.string.login_rejected');
+  const cleared = ui.view.password === '';
   check(() => {
-    assert.equal(ui.view.password, ''); assert.equal(ui.view.busy, false); assert.equal(accounts.length, 1);
+    assert.ok(cleared); assert.equal(ui.view.password, ''); assert.equal(ui.view.busy, false); assert.equal(accounts.length, 1);
     assert.equal(current.serverId, 'server'); assert.equal(current.userId, 'a'); assert.equal(A.client === c, !accepted);
     assert.equal(current.token === c.session.token, !accepted); assert.deepEqual(contents(local), files);
     assert.equal(JSON.stringify(A.experience.snapshot().pending), pending); assert.deepEqual(A.experience.snapshot().searches, ['kept search']);
-    assert.deepEqual(routes, accepted ? ['pages/Index', 'clear'] : []); assert.equal(ui.view.message, accepted ? '' : 'login_expired');
+    assert.deepEqual(routes, accepted ? ['pages/Index', 'clear'] : []); assert.equal(ui.view.message, '');
+    assert.equal(rejected, !accepted);
+    assert.equal(inline, !accepted);
+    assert.equal(ui.view.loginRejected, false);
     assert.deepEqual(f.requests().map(v => v.url.pathname), ['/jellyfin/System/Info/Public', '/jellyfin/Users/AuthenticateByName']);
   });
   ui.view.onPageHide();

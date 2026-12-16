@@ -10,6 +10,7 @@ import { IntroTicket } from '../utils/Intro';
 import util from '@ohos.util';
 import { ItemsResult, MediaItem, PlaybackInfo, QueryParam, Session } from '../model/Models';
 import { addresses } from '../utils/Accounts';
+import { AppFailure } from '../utils/Failures';
 import { deviceNameValue } from '../utils/DeviceOptions';
 import { normalizeServer, secondsToTicks } from '../utils/Protocol';
 import { RewatchRecommendations } from './RewatchRecommendations';
@@ -112,7 +113,16 @@ export class JellyfinClient {
       client.useServerVersion(info?.Version ?? '');
       if (expectedServerId && info?.Id !== expectedServerId) { throw new Error('server_identity_mismatch'); }
       if (!allowed()) { throw new Error('account_cancelled'); }
-      const result = await client.api.authenticateUserByName({ body: { Username: name.trim(), Pw: password } });
+      let result: AuthenticationResult;
+      try {
+        result = await client.api.authenticateUserByName({ body: { Username: name.trim(), Pw: password } });
+      } catch (e) {
+        // Only this POST can report a rejected password submission.
+        if (e instanceof AppFailure && e.category === 'authorization' && e.failureCode === 'login_expired') {
+          throw new AppFailure('login_rejected', 'authorization');
+        }
+        throw e as Error;
+      }
       client.acceptAuthentication(info, result);
     } finally { client.transport.admitRead = undefined; }
     return client;

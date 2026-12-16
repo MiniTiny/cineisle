@@ -2699,6 +2699,10 @@
     {
       "name": "favorites_refresh_retry",
       "value": "Obľúbené sa nepodarilo obnoviť · Skúsiť znova"
+    },
+    {
+      "name": "login_rejected",
+      "value": "Nesprávne meno používateľa alebo heslo. Skúste to znova."
     }
   ]
 }

@@ -135,7 +135,8 @@ for (const kind of ['password', 'quick']) {
     p.respond(denied());
     await p.submit();
     unchanged(p);
-    assert.ok(p.view.message);
+    assert.equal(p.view.loginRejected, kind === 'password');
+    assert.equal(p.view.message, kind === 'password' ? '' : 'quick_connect_expired');
     assert.equal(p.view.password, '');
     assert.deepEqual(p.steps, []);
   });

@@ -2699,6 +2699,10 @@
     {
       "name": "favorites_refresh_retry",
       "value": "A kedvencek frissítése sikertelen · Újra"
+    },
+    {
+      "name": "login_rejected",
+      "value": "Hibás felhasználónév vagy jelszó. Próbáld újra."
     }
   ]
 }

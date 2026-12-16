@@ -2699,6 +2699,10 @@
     {
       "name": "favorites_refresh_retry",
       "value": "Osvežitev priljubljenih ni uspela · Poskusi znova"
+    },
+    {
+      "name": "login_rejected",
+      "value": "Napačno uporabniško ime ali geslo. Poskusite znova."
     }
   ]
 }

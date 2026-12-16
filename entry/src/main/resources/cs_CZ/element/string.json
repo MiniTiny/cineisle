@@ -2699,6 +2699,10 @@
     {
       "name": "favorites_refresh_retry",
       "value": "Oblíbené nelze aktualizovat · Zkusit znovu"
+    },
+    {
+      "name": "login_rejected",
+      "value": "Nesprávné uživatelské jméno nebo heslo. Zkuste to znovu."
     }
   ]
 }

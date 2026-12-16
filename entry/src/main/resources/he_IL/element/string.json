@@ -2699,6 +2699,10 @@
     {
       "name": "favorites_refresh_retry",
       "value": "עדכון המועדפים נכשל · ניסיון חוזר"
+    },
+    {
+      "name": "login_rejected",
+      "value": "שם המשתמש או הסיסמה שגויים. נסו שוב."
     }
   ]
 }

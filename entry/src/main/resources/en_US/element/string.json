@@ -2699,6 +2699,10 @@
     {
       "name": "favorites_refresh_retry",
       "value": "Could not refresh favorites · Retry"
+    },
+    {
+      "name": "login_rejected",
+      "value": "Incorrect username or password. Please try again."
     }
   ]
 }

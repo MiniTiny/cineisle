@@ -2699,6 +2699,10 @@
     {
       "name": "favorites_refresh_retry",
       "value": "Nie udało się odświeżyć ulubionych · Ponów"
+    },
+    {
+      "name": "login_rejected",
+      "value": "Nieprawidłowa nazwa użytkownika lub hasło. Spróbuj ponownie."
     }
   ]
 }
