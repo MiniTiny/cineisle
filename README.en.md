@@ -45,7 +45,7 @@ The Chinese name, 映屿, evokes an island of images that belongs to you. CineIs
 ./scripts/build.sh
 ```
 
-Before the first build, the script checks the generated OpenAPI client and original icons for drift.
+Before building, the script checks the generated OpenAPI client and original icons for drift, then prepares the pinned native ASS subtitle rendering dependencies. This requires Python 3.12 or later and `gperf` on the host; the first build requires internet access to download source archives. See the [ASS subtitle guide](docs/ASS_SUBTITLES.md) for dependency sources, caching, and offline checks.
 
 The generated package is located at `entry/build/default/outputs/default/entry-default-unsigned.hap`.
 

@@ -1,6 +1,6 @@
 // Explicit platform fixtures shared by playback tests. No native window/session claim.
 const assert = require('node:assert/strict');
-const state = { sessions: [], windows: [], nodes: [], calls: [], capabilities: {}, enabled: true,
+const state = { sessions: [], windows: [], nodes: [], calls: [], capabilities: { 'SystemCapability.Multimedia.Audio.Volume': false }, enabled: true,
   context: { abilityInfo: { bundleName: 'com.cineisle.app', name: 'EntryAbility' } } };
 class Session {
   constructor() { this.handlers = {}; this.metadata = []; this.states = []; this.destroyed = 0; this.activations = 0; }
@@ -35,12 +35,16 @@ class Window {
   setPiPControlEnabled(type, enabled) { (this.enabled ||= {})[type] = enabled; }
   async startPiP() { if (state.startPiPWait) await state.startPiPWait; if (state.failPiP) throw new Error('pip rejected'); this.started++;
     this.uiContext = state.uiContext(); this.captionNode = this.config.customUIController?.makeNode(this.uiContext); await this.emit('stateChange', 2); }
+  async autoEnter() { if (!this.auto) return; this.autoStarted=(this.autoStarted||0)+1; this.uiContext=state.uiContext(); this.captionNode=this.config.customUIController?.makeNode(this.uiContext); await this.emit('stateChange',2); }
   async stopPiP() { if (state.failStopPiP) throw new Error('stop PiP failed'); this.stopped++; this.config.customUIController?.aboutToDisappear(); await this.emit('stateChange', 4); }
 }
 state.install = platform => {
+  platform.set('@ohos.multimedia.avVolumePanel', { AVVolumePanel: class {} });
   platform.set('@ohos.arkui.node', { NodeController: class {}, BuilderNode });
   platform.set('@ohos.arkui.UIContext', {});
-  platform.set('@ohos.multimedia.audio', { StreamUsage: { STREAM_USAGE_MOVIE: 10 }, InterruptHint: { INTERRUPT_HINT_PAUSE: 2, INTERRUPT_HINT_STOP: 3, INTERRUPT_HINT_RESUME: 1 } });
+  platform.set('@ohos.multimedia.audio', { StreamUsage: { STREAM_USAGE_MOVIE: 10 },
+    InterruptType: { INTERRUPT_TYPE_BEGIN: 1, INTERRUPT_TYPE_END: 2 }, InterruptForceType: { INTERRUPT_FORCE: 0, INTERRUPT_SHARE: 1 },
+    InterruptHint: { INTERRUPT_HINT_PAUSE: 2, INTERRUPT_HINT_STOP: 3, INTERRUPT_HINT_RESUME: 1 } });
   platform.set('@ohos.multimedia.avsession', { PlaybackState: { PLAYBACK_STATE_BUFFERING: 11, PLAYBACK_STATE_PLAY: 2,
     PLAYBACK_STATE_PAUSE: 3, PLAYBACK_STATE_PREPARE: 1, PLAYBACK_STATE_COMPLETED: 7, PLAYBACK_STATE_STOP: 6, PLAYBACK_STATE_ERROR: 9 },
     async createAVSession(context, tag, type) { state.calls.push(['session', type]); if (state.sessionWait) await state.sessionWait; const session = new Session(); session.tag = tag; session.context = context; state.sessions.push(session); return session; } });
@@ -53,15 +57,16 @@ state.install = platform => {
     VideoPlayControlGroup: { VIDEO_PREVIOUS_NEXT: 101, FAST_FORWARD_BACKWARD: 102 },
     PiPControlType: { VIDEO_PLAY_PAUSE: 0, VIDEO_PREVIOUS: 1, VIDEO_NEXT: 2 }, PiPControlStatus: { PLAY: 1, PAUSE: 0 },
     PiPState: { STARTED: 2, STOPPED: 4, ABOUT_TO_RESTORE: 5, ERROR: 6 },
-    async create(config) { if (state.createPiPWait) await state.createPiPWait; const window = new Window(config); state.windows.push(window); return window; } });
+    async create(config) { state.calls.push(['pipCreate']); assert.ok(!(config.controlGroups?.includes(101)&&config.controlGroups?.includes(102)), 'SDK PiP groups are mutually exclusive'); if(state.failCreatePiP)throw Object.assign(Error('invalid PiP configuration'),{code:401}); if (state.createPiPWait) await state.createPiPWait; const window = new Window(config); state.windows.push(window); return window; } });
   platform.set('@ohos.app.ability.UIAbility', class {});
   platform.set('@ohos.app.ability.ConfigurationConstant', { ColorMode: { COLOR_MODE_DARK: 0 }, Direction: { DIRECTION_VERTICAL:0,DIRECTION_HORIZONTAL:1,DIRECTION_NOT_SET:-1 } });
   platform.set('@ohos.window', {});
 };
 state.reset = () => {
-  for (const key of ['sessionWait', 'metadataWait', 'taskWait', 'createPiPWait', 'startPiPWait', 'failSession', 'failWant', 'failTask', 'failStopTask', 'failPiP', 'failStopPiP', 'failDestroySession', 'failNodeBuild', 'failNodeUpdate', 'failNodeDispose', 'scope']) delete state[key];
+  for (const key of ['failCreatePiP', 'sessionWait', 'metadataWait', 'taskWait', 'createPiPWait', 'startPiPWait', 'failSession', 'failWant', 'failTask', 'failStopTask', 'failPiP', 'failStopPiP', 'failDestroySession', 'failNodeBuild', 'failNodeUpdate', 'failNodeDispose', 'scope']) delete state[key];
   state.nodes.length = 0;
   state.sessions.length = 0; state.windows.length = 0; state.calls.length = 0; state.taskActive = false;
   state.enabled = true; for (const key of Object.keys(state.capabilities)) delete state.capabilities[key];
+  state.capabilities['SystemCapability.Multimedia.Audio.Volume'] = false;
 };
 module.exports = state;

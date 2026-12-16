@@ -1,0 +1,2091 @@
+{
+  "basis": "Actual Android API34 Configuration contexts using fixed225fba7 Chinese/base core and player resources; not OS selector reachability. 89 boundary rows additionally matched all394 strings against independent canonical contexts.",
+  "baseline": "225fba7cb5ad68865986a96e4b62d883c1d987a0",
+  "referenceRuns": [
+    {
+      "source": "chinese-region-survey-20261205-f54c0c2",
+      "resultSha256": "9136947b156347d002184669151d07fa558dc389d243196d32af24b22aadd6c3",
+      "installedApkBindingSha256": "3685772db4f97c1356f2bc367bf342091afda92d3c1631b2d42ab079049cbbc4",
+      "rawRows": 280
+    },
+    {
+      "source": "chinese-locale-boundaries-20261205-f54c0c2",
+      "resultSha256": "e5dfb950434ac97872f547ba1ab1382a0be3cecb1bf1a573214113617757b659",
+      "installedApkBindingSha256": "88c62d961a9a23bcb487b034c65ae1ad4df45a4760ccbdc101ef7d83c0d56590",
+      "rawRows": 89
+    }
+  ],
+  "combinedRawRows": 369,
+  "cases": [
+    {
+      "input": "zh",
+      "normalized": "zh",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-CN",
+      "normalized": "zh-CN",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-SG",
+      "normalized": "zh-SG",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-TW",
+      "normalized": "zh-TW",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-HK",
+      "normalized": "zh-HK",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-MO",
+      "normalized": "zh-MO",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-AU",
+      "normalized": "zh-AU",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-CA",
+      "normalized": "zh-CA",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-US",
+      "normalized": "zh-US",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-MY",
+      "normalized": "zh-MY",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-001",
+      "normalized": "zh-001",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-419",
+      "normalized": "zh-419",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-Hans",
+      "normalized": "zh-Hans",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-Hans-AU",
+      "normalized": "zh-Hans-AU",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-Hans-TW",
+      "normalized": "zh-Hans-TW",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-Hant",
+      "normalized": "zh-Hant",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-Hant-CN",
+      "normalized": "zh-Hant-CN",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-Hant-SG",
+      "normalized": "zh-Hant-SG",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-Latn-CN",
+      "normalized": "zh-Latn-CN",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-Cyrl-HK",
+      "normalized": "zh-Cyrl-HK",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-Arab",
+      "normalized": "zh-Arab",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-Zzzz",
+      "normalized": "zh-Zzzz",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-x-fixture",
+      "normalized": "zh-x-fixture",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-u-nu-latn",
+      "normalized": "zh-u-nu-latn",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-Hans-CN-u-nu-latn",
+      "normalized": "zh-Hans-CN-u-nu-latn",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-Hant-TW-x-fixture",
+      "normalized": "zh-Hant-TW-x-fixture",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "en-CN",
+      "normalized": "en-CN",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-AD",
+      "normalized": "zh-AD",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-AE",
+      "normalized": "zh-AE",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-AF",
+      "normalized": "zh-AF",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-AG",
+      "normalized": "zh-AG",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-AI",
+      "normalized": "zh-AI",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-AL",
+      "normalized": "zh-AL",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-AM",
+      "normalized": "zh-AM",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-AO",
+      "normalized": "zh-AO",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-AQ",
+      "normalized": "zh-AQ",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-AR",
+      "normalized": "zh-AR",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-AS",
+      "normalized": "zh-AS",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-AT",
+      "normalized": "zh-AT",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-AW",
+      "normalized": "zh-AW",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-AX",
+      "normalized": "zh-AX",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-AZ",
+      "normalized": "zh-AZ",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-BA",
+      "normalized": "zh-BA",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-BB",
+      "normalized": "zh-BB",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-BD",
+      "normalized": "zh-BD",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-BE",
+      "normalized": "zh-BE",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-BF",
+      "normalized": "zh-BF",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-BG",
+      "normalized": "zh-BG",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-BH",
+      "normalized": "zh-BH",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-BI",
+      "normalized": "zh-BI",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-BJ",
+      "normalized": "zh-BJ",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-BL",
+      "normalized": "zh-BL",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-BM",
+      "normalized": "zh-BM",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-BN",
+      "normalized": "zh-BN",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-BO",
+      "normalized": "zh-BO",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-BQ",
+      "normalized": "zh-BQ",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-BR",
+      "normalized": "zh-BR",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-BS",
+      "normalized": "zh-BS",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-BT",
+      "normalized": "zh-BT",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-BV",
+      "normalized": "zh-BV",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-BW",
+      "normalized": "zh-BW",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-BY",
+      "normalized": "zh-BY",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-BZ",
+      "normalized": "zh-BZ",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-CC",
+      "normalized": "zh-CC",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-CD",
+      "normalized": "zh-CD",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-CF",
+      "normalized": "zh-CF",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-CG",
+      "normalized": "zh-CG",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-CH",
+      "normalized": "zh-CH",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-CI",
+      "normalized": "zh-CI",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-CK",
+      "normalized": "zh-CK",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-CL",
+      "normalized": "zh-CL",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-CM",
+      "normalized": "zh-CM",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-CO",
+      "normalized": "zh-CO",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-CR",
+      "normalized": "zh-CR",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-CU",
+      "normalized": "zh-CU",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-CV",
+      "normalized": "zh-CV",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-CW",
+      "normalized": "zh-CW",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-CX",
+      "normalized": "zh-CX",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-CY",
+      "normalized": "zh-CY",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-CZ",
+      "normalized": "zh-CZ",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-DE",
+      "normalized": "zh-DE",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-DG",
+      "normalized": "zh-DG",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-DJ",
+      "normalized": "zh-DJ",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-DK",
+      "normalized": "zh-DK",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-DM",
+      "normalized": "zh-DM",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-DO",
+      "normalized": "zh-DO",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-DZ",
+      "normalized": "zh-DZ",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-EA",
+      "normalized": "zh-EA",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-EC",
+      "normalized": "zh-EC",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-EE",
+      "normalized": "zh-EE",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-EG",
+      "normalized": "zh-EG",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-EH",
+      "normalized": "zh-EH",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-ER",
+      "normalized": "zh-ER",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-ES",
+      "normalized": "zh-ES",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-ET",
+      "normalized": "zh-ET",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-FI",
+      "normalized": "zh-FI",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-FJ",
+      "normalized": "zh-FJ",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-FK",
+      "normalized": "zh-FK",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-FM",
+      "normalized": "zh-FM",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-FO",
+      "normalized": "zh-FO",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-FR",
+      "normalized": "zh-FR",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-GA",
+      "normalized": "zh-GA",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-GB",
+      "normalized": "zh-GB",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-GD",
+      "normalized": "zh-GD",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-GE",
+      "normalized": "zh-GE",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-GF",
+      "normalized": "zh-GF",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-GG",
+      "normalized": "zh-GG",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-GH",
+      "normalized": "zh-GH",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-GI",
+      "normalized": "zh-GI",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-GL",
+      "normalized": "zh-GL",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-GM",
+      "normalized": "zh-GM",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-GN",
+      "normalized": "zh-GN",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-GP",
+      "normalized": "zh-GP",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-GQ",
+      "normalized": "zh-GQ",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-GR",
+      "normalized": "zh-GR",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-GS",
+      "normalized": "zh-GS",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-GT",
+      "normalized": "zh-GT",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-GU",
+      "normalized": "zh-GU",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-GW",
+      "normalized": "zh-GW",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-GY",
+      "normalized": "zh-GY",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-HM",
+      "normalized": "zh-HM",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-HN",
+      "normalized": "zh-HN",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-HR",
+      "normalized": "zh-HR",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-HT",
+      "normalized": "zh-HT",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-HU",
+      "normalized": "zh-HU",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-IC",
+      "normalized": "zh-IC",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-ID",
+      "normalized": "zh-ID",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-IE",
+      "normalized": "zh-IE",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-IL",
+      "normalized": "zh-IL",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-IM",
+      "normalized": "zh-IM",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-IN",
+      "normalized": "zh-IN",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-IO",
+      "normalized": "zh-IO",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-IQ",
+      "normalized": "zh-IQ",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-IR",
+      "normalized": "zh-IR",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-IS",
+      "normalized": "zh-IS",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-IT",
+      "normalized": "zh-IT",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-JE",
+      "normalized": "zh-JE",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-JM",
+      "normalized": "zh-JM",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-JO",
+      "normalized": "zh-JO",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-JP",
+      "normalized": "zh-JP",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-KE",
+      "normalized": "zh-KE",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-KG",
+      "normalized": "zh-KG",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-KH",
+      "normalized": "zh-KH",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-KI",
+      "normalized": "zh-KI",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-KM",
+      "normalized": "zh-KM",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-KN",
+      "normalized": "zh-KN",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-KP",
+      "normalized": "zh-KP",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-KR",
+      "normalized": "zh-KR",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-KW",
+      "normalized": "zh-KW",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-KY",
+      "normalized": "zh-KY",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-KZ",
+      "normalized": "zh-KZ",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-LA",
+      "normalized": "zh-LA",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-LB",
+      "normalized": "zh-LB",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-LC",
+      "normalized": "zh-LC",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-LI",
+      "normalized": "zh-LI",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-LK",
+      "normalized": "zh-LK",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-LR",
+      "normalized": "zh-LR",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-LS",
+      "normalized": "zh-LS",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-LT",
+      "normalized": "zh-LT",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-LU",
+      "normalized": "zh-LU",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-LV",
+      "normalized": "zh-LV",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-LY",
+      "normalized": "zh-LY",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-MA",
+      "normalized": "zh-MA",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-MC",
+      "normalized": "zh-MC",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-MD",
+      "normalized": "zh-MD",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-ME",
+      "normalized": "zh-ME",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-MF",
+      "normalized": "zh-MF",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-MG",
+      "normalized": "zh-MG",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-MH",
+      "normalized": "zh-MH",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-MK",
+      "normalized": "zh-MK",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-ML",
+      "normalized": "zh-ML",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-MM",
+      "normalized": "zh-MM",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-MN",
+      "normalized": "zh-MN",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-MP",
+      "normalized": "zh-MP",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-MQ",
+      "normalized": "zh-MQ",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-MR",
+      "normalized": "zh-MR",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-MS",
+      "normalized": "zh-MS",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-MT",
+      "normalized": "zh-MT",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-MU",
+      "normalized": "zh-MU",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-MV",
+      "normalized": "zh-MV",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-MW",
+      "normalized": "zh-MW",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-MX",
+      "normalized": "zh-MX",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-MZ",
+      "normalized": "zh-MZ",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-NA",
+      "normalized": "zh-NA",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-NC",
+      "normalized": "zh-NC",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-NE",
+      "normalized": "zh-NE",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-NF",
+      "normalized": "zh-NF",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-NG",
+      "normalized": "zh-NG",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-NI",
+      "normalized": "zh-NI",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-NL",
+      "normalized": "zh-NL",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-NO",
+      "normalized": "zh-NO",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-NP",
+      "normalized": "zh-NP",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-NR",
+      "normalized": "zh-NR",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-NU",
+      "normalized": "zh-NU",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-NZ",
+      "normalized": "zh-NZ",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-OM",
+      "normalized": "zh-OM",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-PA",
+      "normalized": "zh-PA",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-PE",
+      "normalized": "zh-PE",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-PF",
+      "normalized": "zh-PF",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-PG",
+      "normalized": "zh-PG",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-PH",
+      "normalized": "zh-PH",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-PK",
+      "normalized": "zh-PK",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-PL",
+      "normalized": "zh-PL",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-PM",
+      "normalized": "zh-PM",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-PN",
+      "normalized": "zh-PN",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-PR",
+      "normalized": "zh-PR",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-PS",
+      "normalized": "zh-PS",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-PT",
+      "normalized": "zh-PT",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-PW",
+      "normalized": "zh-PW",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-PY",
+      "normalized": "zh-PY",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-QA",
+      "normalized": "zh-QA",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-RE",
+      "normalized": "zh-RE",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-RO",
+      "normalized": "zh-RO",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-RS",
+      "normalized": "zh-RS",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-RU",
+      "normalized": "zh-RU",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-RW",
+      "normalized": "zh-RW",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-SA",
+      "normalized": "zh-SA",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-SB",
+      "normalized": "zh-SB",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-SC",
+      "normalized": "zh-SC",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-SD",
+      "normalized": "zh-SD",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-SE",
+      "normalized": "zh-SE",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-SH",
+      "normalized": "zh-SH",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-SI",
+      "normalized": "zh-SI",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-SJ",
+      "normalized": "zh-SJ",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-SK",
+      "normalized": "zh-SK",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-SL",
+      "normalized": "zh-SL",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-SM",
+      "normalized": "zh-SM",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-SN",
+      "normalized": "zh-SN",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-SO",
+      "normalized": "zh-SO",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-SR",
+      "normalized": "zh-SR",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-SS",
+      "normalized": "zh-SS",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-ST",
+      "normalized": "zh-ST",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-SV",
+      "normalized": "zh-SV",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-SX",
+      "normalized": "zh-SX",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-SY",
+      "normalized": "zh-SY",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-SZ",
+      "normalized": "zh-SZ",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-TC",
+      "normalized": "zh-TC",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-TD",
+      "normalized": "zh-TD",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-TF",
+      "normalized": "zh-TF",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-TG",
+      "normalized": "zh-TG",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-TH",
+      "normalized": "zh-TH",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-TJ",
+      "normalized": "zh-TJ",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-TK",
+      "normalized": "zh-TK",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-TL",
+      "normalized": "zh-TL",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-TM",
+      "normalized": "zh-TM",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-TN",
+      "normalized": "zh-TN",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-TO",
+      "normalized": "zh-TO",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-TR",
+      "normalized": "zh-TR",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-TT",
+      "normalized": "zh-TT",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-TV",
+      "normalized": "zh-TV",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-TZ",
+      "normalized": "zh-TZ",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-UA",
+      "normalized": "zh-UA",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-UG",
+      "normalized": "zh-UG",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-UM",
+      "normalized": "zh-UM",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-UY",
+      "normalized": "zh-UY",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-UZ",
+      "normalized": "zh-UZ",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-VA",
+      "normalized": "zh-VA",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-VC",
+      "normalized": "zh-VC",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-VE",
+      "normalized": "zh-VE",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-VG",
+      "normalized": "zh-VG",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-VI",
+      "normalized": "zh-VI",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-VN",
+      "normalized": "zh-VN",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-VU",
+      "normalized": "zh-VU",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-WF",
+      "normalized": "zh-WF",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-WS",
+      "normalized": "zh-WS",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-XK",
+      "normalized": "zh-XK",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-YE",
+      "normalized": "zh-YE",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-YT",
+      "normalized": "zh-YT",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-ZA",
+      "normalized": "zh-ZA",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-ZM",
+      "normalized": "zh-ZM",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-ZW",
+      "normalized": "zh-ZW",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-XA",
+      "normalized": "zh-XA",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-XB",
+      "normalized": "zh-XB",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-1996",
+      "normalized": "zh-1996",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-1901",
+      "normalized": "zh-1901",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-fonipa",
+      "normalized": "zh-fonipa",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-oxendict",
+      "normalized": "zh-oxendict",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-rozaj",
+      "normalized": "zh-rozaj",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-hantx",
+      "normalized": "zh-hantx",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-unknown",
+      "normalized": "zh-unknown",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-US-1996",
+      "normalized": "zh-US-1996",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-TW-fonipa",
+      "normalized": "zh-TW-fonipa",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-Hans-TW-fonipa",
+      "normalized": "zh-Hans-TW-fonipa",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-Hant-US-fonipa",
+      "normalized": "zh-Hant-US-fonipa",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-u-ca-chinese",
+      "normalized": "zh-u-ca-chinese",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-t-en-us",
+      "normalized": "zh-t-en-us",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-x-private",
+      "normalized": "zh-x-private",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-x-hant",
+      "normalized": "zh-x-hant",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-x-us",
+      "normalized": "zh-x-us",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-Hans-u-nu-hanidec",
+      "normalized": "zh-Hans-u-nu-hanidec",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-Hant-u-nu-latn",
+      "normalized": "zh-Hant-u-nu-latn",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-CN-x-hant",
+      "normalized": "zh-CN-x-hant",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-HK-x-hans",
+      "normalized": "zh-HK-x-hans",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-CA-u-rg-twzzzz",
+      "normalized": "zh-CA-u-rg-twzzzz",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-US-u-rg-cnzzzz",
+      "normalized": "zh-US-u-rg-cnzzzz",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-Hans-001",
+      "normalized": "zh-Hans-001",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-Hant-001",
+      "normalized": "zh-Hant-001",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-Hans-CN",
+      "normalized": "zh-Hans-CN",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-Hans-TW-u-nu-latn",
+      "normalized": "zh-Hans-TW-u-nu-latn",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-Hans-HK",
+      "normalized": "zh-Hans-HK",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-Hans-HK-u-nu-latn",
+      "normalized": "zh-Hans-HK-u-nu-latn",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-Hans-US",
+      "normalized": "zh-Hans-US",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-Hans-US-u-nu-latn",
+      "normalized": "zh-Hans-US-u-nu-latn",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-Hans-AU-u-nu-latn",
+      "normalized": "zh-Hans-AU-u-nu-latn",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-Hans-CA",
+      "normalized": "zh-Hans-CA",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-Hans-CA-u-nu-latn",
+      "normalized": "zh-Hans-CA-u-nu-latn",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-Hans-001-u-nu-latn",
+      "normalized": "zh-Hans-001-u-nu-latn",
+      "expected": "zh-CN",
+      "androidLogin": "登录"
+    },
+    {
+      "input": "zh-Hant-CN-u-nu-latn",
+      "normalized": "zh-Hant-CN-u-nu-latn",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-Hant-TW",
+      "normalized": "zh-Hant-TW",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-Hant-TW-u-nu-latn",
+      "normalized": "zh-Hant-TW-u-nu-latn",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-Hant-HK",
+      "normalized": "zh-Hant-HK",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-Hant-HK-u-nu-latn",
+      "normalized": "zh-Hant-HK-u-nu-latn",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-Hant-US",
+      "normalized": "zh-Hant-US",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-Hant-US-u-nu-latn",
+      "normalized": "zh-Hant-US-u-nu-latn",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-Hant-AU",
+      "normalized": "zh-Hant-AU",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-Hant-AU-u-nu-latn",
+      "normalized": "zh-Hant-AU-u-nu-latn",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-Hant-CA",
+      "normalized": "zh-Hant-CA",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-Hant-CA-u-nu-latn",
+      "normalized": "zh-Hant-CA-u-nu-latn",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-Hant-001-u-nu-latn",
+      "normalized": "zh-Hant-001-u-nu-latn",
+      "expected": "zh-TW",
+      "androidLogin": "登入"
+    },
+    {
+      "input": "zh-Latn-CN-u-nu-latn",
+      "normalized": "zh-Latn-CN-u-nu-latn",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-Latn-TW",
+      "normalized": "zh-Latn-TW",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-Latn-TW-u-nu-latn",
+      "normalized": "zh-Latn-TW-u-nu-latn",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-Latn-HK",
+      "normalized": "zh-Latn-HK",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-Latn-HK-u-nu-latn",
+      "normalized": "zh-Latn-HK-u-nu-latn",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-Latn-US",
+      "normalized": "zh-Latn-US",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-Latn-US-u-nu-latn",
+      "normalized": "zh-Latn-US-u-nu-latn",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-Latn-AU",
+      "normalized": "zh-Latn-AU",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-Latn-AU-u-nu-latn",
+      "normalized": "zh-Latn-AU-u-nu-latn",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-Latn-CA",
+      "normalized": "zh-Latn-CA",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-Latn-CA-u-nu-latn",
+      "normalized": "zh-Latn-CA-u-nu-latn",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-Latn-001",
+      "normalized": "zh-Latn-001",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-Latn-001-u-nu-latn",
+      "normalized": "zh-Latn-001-u-nu-latn",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-Cyrl-CN",
+      "normalized": "zh-Cyrl-CN",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-Cyrl-CN-u-nu-latn",
+      "normalized": "zh-Cyrl-CN-u-nu-latn",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-Cyrl-TW",
+      "normalized": "zh-Cyrl-TW",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-Cyrl-TW-u-nu-latn",
+      "normalized": "zh-Cyrl-TW-u-nu-latn",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-Cyrl-HK-u-nu-latn",
+      "normalized": "zh-Cyrl-HK-u-nu-latn",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-Cyrl-US",
+      "normalized": "zh-Cyrl-US",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-Cyrl-US-u-nu-latn",
+      "normalized": "zh-Cyrl-US-u-nu-latn",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-Cyrl-AU",
+      "normalized": "zh-Cyrl-AU",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-Cyrl-AU-u-nu-latn",
+      "normalized": "zh-Cyrl-AU-u-nu-latn",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-Cyrl-CA",
+      "normalized": "zh-Cyrl-CA",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-Cyrl-CA-u-nu-latn",
+      "normalized": "zh-Cyrl-CA-u-nu-latn",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-Cyrl-001",
+      "normalized": "zh-Cyrl-001",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    },
+    {
+      "input": "zh-Cyrl-001-u-nu-latn",
+      "normalized": "zh-Cyrl-001-u-nu-latn",
+      "expected": "en-US",
+      "androidLogin": "Login"
+    }
+  ]
+}

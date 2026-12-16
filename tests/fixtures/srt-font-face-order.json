@@ -1,0 +1,618 @@
+{
+  "baseline": "225fba7cb5ad68865986a96e4b62d883c1d987a0",
+  "androidApi": 34,
+  "media3": "1.2.1",
+  "media3CaptureSha256": "086382c7d9e2731aa4293d1a5992079b663cdb7cccf0c26ae5d4b61a026e2343",
+  "cases": [
+    {
+      "id": "known-serif",
+      "html": "A<font face=\"serif\">B</font>C",
+      "text": "ABC",
+      "android": [
+        {
+          "family": "",
+          "baselineFamilies": []
+        },
+        {
+          "family": "serif",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        }
+      ]
+    },
+    {
+      "id": "known-mono",
+      "html": "A<tt>B</tt>C",
+      "text": "ABC",
+      "android": [
+        {
+          "family": "",
+          "baselineFamilies": []
+        },
+        {
+          "family": "monospace",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        }
+      ]
+    },
+    {
+      "id": "case",
+      "html": "A<font face=\"SERIF\">B</font>C",
+      "text": "ABC",
+      "android": [
+        {
+          "family": "",
+          "baselineFamilies": []
+        },
+        {
+          "family": "SERIF",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        }
+      ]
+    },
+    {
+      "id": "space",
+      "html": "A<font face=\" serif \">B</font>C",
+      "text": "ABC",
+      "android": [
+        {
+          "family": "",
+          "baselineFamilies": []
+        },
+        {
+          "family": " serif ",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        }
+      ],
+      "harmonyFamilyAtIndex1": "serif"
+    },
+    {
+      "id": "empty",
+      "html": "A<font face=\"\">B</font>C",
+      "text": "ABC",
+      "android": [
+        {
+          "family": "",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        }
+      ]
+    },
+    {
+      "id": "whitespace",
+      "html": "A<font face=\"   \">B</font>C",
+      "text": "ABC",
+      "android": [
+        {
+          "family": "",
+          "baselineFamilies": []
+        },
+        {
+          "family": "   ",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        }
+      ],
+      "harmonyFamilyAtIndex1": ""
+    },
+    {
+      "id": "unknown",
+      "html": "A<font face=\"No Such Typeface\">B</font>C",
+      "text": "ABC",
+      "android": [
+        {
+          "family": "",
+          "baselineFamilies": []
+        },
+        {
+          "family": "No Such Typeface",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        }
+      ]
+    },
+    {
+      "id": "comma",
+      "html": "A<font face=\"serif,monospace\">B</font>C",
+      "text": "ABC",
+      "android": [
+        {
+          "family": "",
+          "baselineFamilies": []
+        },
+        {
+          "family": "serif,monospace",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        }
+      ]
+    },
+    {
+      "id": "quoted",
+      "html": "A<font face=\"&quot;serif&quot;\">B</font>C",
+      "text": "ABC",
+      "android": [
+        {
+          "family": "",
+          "baselineFamilies": []
+        },
+        {
+          "family": "\"serif\"",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        }
+      ],
+      "harmonyFamilyAtIndex1": ""
+    },
+    {
+      "id": "path",
+      "html": "A<font face=\"serif/monospace\">B</font>C",
+      "text": "ABC",
+      "android": [
+        {
+          "family": "",
+          "baselineFamilies": []
+        },
+        {
+          "family": "serif/monospace",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        }
+      ],
+      "harmonyFamilyAtIndex1": ""
+    },
+    {
+      "id": "entity",
+      "html": "A<font face=\"ser&#105;f\">B</font>C",
+      "text": "ABC",
+      "android": [
+        {
+          "family": "",
+          "baselineFamilies": []
+        },
+        {
+          "family": "serif",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        }
+      ]
+    },
+    {
+      "id": "case-attr",
+      "html": "A<FONT FACE=\"serif\">B</FONT>C",
+      "text": "ABC",
+      "android": [
+        {
+          "family": "",
+          "baselineFamilies": []
+        },
+        {
+          "family": "serif",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        }
+      ]
+    },
+    {
+      "id": "doubled",
+      "html": "A<font face=\"serif\" face=\"monospace\">B</font>C",
+      "text": "ABC",
+      "android": [
+        {
+          "family": "",
+          "baselineFamilies": []
+        },
+        {
+          "family": "monospace",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        }
+      ]
+    },
+    {
+      "id": "css-span",
+      "html": "A<span style=\"font-family: serif\">B</span>C",
+      "text": "ABC",
+      "android": [
+        {
+          "family": "",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        }
+      ]
+    },
+    {
+      "id": "css-font",
+      "html": "A<font style=\"font-family: serif\">B</font>C",
+      "text": "ABC",
+      "android": [
+        {
+          "family": "",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        }
+      ]
+    },
+    {
+      "id": "font-and-css",
+      "html": "A<font face=\"serif\" style=\"font-family: monospace\">B</font>C",
+      "text": "ABC",
+      "android": [
+        {
+          "family": "",
+          "baselineFamilies": []
+        },
+        {
+          "family": "serif",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        }
+      ]
+    },
+    {
+      "id": "nested-face",
+      "html": "A<font face=\"serif\">B<font face=\"monospace\">C</font>D</font>E",
+      "text": "ABCDE",
+      "android": [
+        {
+          "family": "",
+          "baselineFamilies": []
+        },
+        {
+          "family": "serif",
+          "baselineFamilies": []
+        },
+        {
+          "family": "serif",
+          "baselineFamilies": []
+        },
+        {
+          "family": "serif",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        }
+      ]
+    },
+    {
+      "id": "nested-tt",
+      "html": "A<font face=\"serif\">B<tt>C</tt>D</font>E",
+      "text": "ABCDE",
+      "android": [
+        {
+          "family": "",
+          "baselineFamilies": []
+        },
+        {
+          "family": "serif",
+          "baselineFamilies": []
+        },
+        {
+          "family": "serif",
+          "baselineFamilies": []
+        },
+        {
+          "family": "serif",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        }
+      ]
+    },
+    {
+      "id": "tt-nested-face",
+      "html": "A<tt>B<font face=\"serif\">C</font>D</tt>E",
+      "text": "ABCDE",
+      "android": [
+        {
+          "family": "",
+          "baselineFamilies": []
+        },
+        {
+          "family": "monospace",
+          "baselineFamilies": []
+        },
+        {
+          "family": "monospace",
+          "baselineFamilies": []
+        },
+        {
+          "family": "monospace",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        }
+      ]
+    },
+    {
+      "id": "empty-nested",
+      "html": "A<font face=\"serif\">B<font face=\"\">C</font>D</font>E",
+      "text": "ABCDE",
+      "android": [
+        {
+          "family": "",
+          "baselineFamilies": []
+        },
+        {
+          "family": "serif",
+          "baselineFamilies": []
+        },
+        {
+          "family": "serif",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        }
+      ]
+    },
+    {
+      "id": "quoted-nested",
+      "html": "A<font face=\"serif\">B<font face=\"&quot;monospace&quot;\">C</font>D</font>E",
+      "text": "ABCDE",
+      "android": [
+        {
+          "family": "",
+          "baselineFamilies": []
+        },
+        {
+          "family": "serif",
+          "baselineFamilies": []
+        },
+        {
+          "family": "serif",
+          "baselineFamilies": []
+        },
+        {
+          "family": "serif",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        }
+      ]
+    },
+    {
+      "id": "baseline",
+      "html": "A<font face=\"serif\"><sup>B</sup>C</font>D",
+      "text": "ABCD",
+      "android": [
+        {
+          "family": "",
+          "baselineFamilies": []
+        },
+        {
+          "family": "serif",
+          "baselineFamilies": [
+            ""
+          ]
+        },
+        {
+          "family": "serif",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        }
+      ]
+    },
+    {
+      "id": "overlap",
+      "html": "A<font face=\"serif\">B<tt>C</font>D</tt>E",
+      "text": "ABCDE",
+      "android": [
+        {
+          "family": "",
+          "baselineFamilies": []
+        },
+        {
+          "family": "serif",
+          "baselineFamilies": []
+        },
+        {
+          "family": "serif",
+          "baselineFamilies": []
+        },
+        {
+          "family": "monospace",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        }
+      ]
+    },
+    {
+      "id": "legacy-inline-fixture",
+      "html": "<FONT COLOR=\"#00ff00\" FACE=\"Times New Roman\">A&#39;<font color=\"blue\">B</font>C</FONT>",
+      "text": "A'BC",
+      "android": [
+        {
+          "family": "Times New Roman",
+          "baselineFamilies": []
+        },
+        {
+          "family": "Times New Roman",
+          "baselineFamilies": []
+        },
+        {
+          "family": "Times New Roman",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        }
+      ]
+    },
+    {
+      "id": "missing-face-baseline",
+      "html": "<font face=\"serif\">A<font>B</font><sup>C</sup>D</font>",
+      "text": "ABCD",
+      "android": [
+        {
+          "family": "serif",
+          "baselineFamilies": []
+        },
+        {
+          "family": "serif",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": [
+            ""
+          ]
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        }
+      ]
+    },
+    {
+      "id": "mono-baseline",
+      "html": "<sup><tt>A</tt></sup>",
+      "text": "A",
+      "android": [
+        {
+          "family": "monospace",
+          "baselineFamilies": [
+            "monospace"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nested-before-baseline",
+      "html": "<sup><font face=\"serif\">A<tt>B</tt>C</font></sup>",
+      "text": "ABC",
+      "android": [
+        {
+          "family": "serif",
+          "baselineFamilies": [
+            "serif"
+          ]
+        },
+        {
+          "family": "serif",
+          "baselineFamilies": [
+            "serif"
+          ]
+        },
+        {
+          "family": "serif",
+          "baselineFamilies": [
+            "serif"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "face-mark-outlives-child",
+      "html": "<font face=\"serif\">A<font>B<sup>C</sup>D</font>E</font>",
+      "text": "ABCDE",
+      "android": [
+        {
+          "family": "serif",
+          "baselineFamilies": []
+        },
+        {
+          "family": "serif",
+          "baselineFamilies": []
+        },
+        {
+          "family": "serif",
+          "baselineFamilies": [
+            ""
+          ]
+        },
+        {
+          "family": "serif",
+          "baselineFamilies": []
+        },
+        {
+          "family": "",
+          "baselineFamilies": []
+        }
+      ]
+    }
+  ]
+}

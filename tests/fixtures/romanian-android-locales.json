@@ -1,0 +1,1068 @@
+{
+  "baseline": "225fba7cb5ad68865986a96e4b62d883c1d987a0",
+  "androidApi": 34,
+  "actualResultSha256": "8d3326fa1d528e3b8728fb45d37bddf84b2b8c37941d601892afbf0503e023ed",
+  "scope": "Romanian core and default player resources; Hungarian and Russian omitted from portable expectations because their packs are outside this probe.",
+  "cases": [
+    {
+      "system": "en-US",
+      "expected": "en-US"
+    },
+    {
+      "system": "ro",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-RO",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-MD",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-Latn",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-Latn-RO",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-Latn-MD",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-001",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-AX",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-Cyrl-MD",
+      "expected": "en-US"
+    },
+    {
+      "system": "ro-Arab-RO",
+      "expected": "en-US"
+    },
+    {
+      "system": "mo-MD",
+      "expected": "en-US"
+    },
+    {
+      "system": "ro-AD",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-AE",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-AF",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-AG",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-AI",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-AL",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-AM",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-AO",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-AQ",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-AR",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-AS",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-AT",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-AU",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-AW",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-AX",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-AZ",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-BA",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-BB",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-BD",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-BE",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-BF",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-BG",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-BH",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-BI",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-BJ",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-BL",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-BM",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-BN",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-BO",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-BQ",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-BR",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-BS",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-BT",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-BV",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-BW",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-BY",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-BZ",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-CA",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-CC",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-CD",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-CF",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-CG",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-CH",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-CI",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-CK",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-CL",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-CM",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-CN",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-CO",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-CR",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-CU",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-CV",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-CW",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-CX",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-CY",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-CZ",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-DE",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-DG",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-DJ",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-DK",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-DM",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-DO",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-DZ",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-EA",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-EC",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-EE",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-EG",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-EH",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-ER",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-ES",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-ET",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-FI",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-FJ",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-FK",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-FM",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-FO",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-FR",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-GA",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-GB",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-GD",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-GE",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-GF",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-GG",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-GH",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-GI",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-GL",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-GM",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-GN",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-GP",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-GQ",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-GR",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-GS",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-GT",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-GU",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-GW",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-GY",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-HK",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-HM",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-HN",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-HR",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-HT",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-HU",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-IC",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-ID",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-IE",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-IL",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-IM",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-IN",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-IO",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-IQ",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-IR",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-IS",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-IT",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-JE",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-JM",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-JO",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-JP",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-KE",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-KG",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-KH",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-KI",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-KM",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-KN",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-KP",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-KR",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-KW",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-KY",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-KZ",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-LA",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-LB",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-LC",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-LI",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-LK",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-LR",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-LS",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-LT",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-LU",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-LV",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-LY",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-MA",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-MC",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-MD",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-ME",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-MF",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-MG",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-MH",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-MK",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-ML",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-MM",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-MN",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-MO",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-MP",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-MQ",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-MR",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-MS",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-MT",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-MU",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-MV",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-MW",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-MX",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-MY",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-MZ",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-NA",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-NC",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-NE",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-NF",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-NG",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-NI",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-NL",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-NO",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-NP",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-NR",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-NU",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-NZ",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-OM",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-PA",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-PE",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-PF",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-PG",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-PH",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-PK",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-PL",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-PM",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-PN",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-PR",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-PS",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-PT",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-PW",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-PY",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-QA",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-RE",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-RO",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-RS",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-RU",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-RW",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-SA",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-SB",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-SC",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-SD",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-SE",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-SG",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-SH",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-SI",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-SJ",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-SK",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-SL",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-SM",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-SN",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-SO",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-SR",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-SS",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-ST",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-SV",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-SX",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-SY",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-SZ",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-TC",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-TD",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-TF",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-TG",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-TH",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-TJ",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-TK",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-TL",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-TM",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-TN",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-TO",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-TR",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-TT",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-TV",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-TW",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-TZ",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-UA",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-UG",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-UM",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-US",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-UY",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-UZ",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-VA",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-VC",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-VE",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-VG",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-VI",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-VN",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-VU",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-WF",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-WS",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-XK",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-YE",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-YT",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-ZA",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-ZM",
+      "expected": "ro-RO"
+    },
+    {
+      "system": "ro-ZW",
+      "expected": "ro-RO"
+    }
+  ]
+}

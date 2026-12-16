@@ -1,3 +1,6 @@
+import { DownloadNetwork } from '../utils/Downloads';
+import { DownloadFailureKind } from '../utils/DownloadFailure';
+import { DownloadActivity } from '../utils/DownloadActivity';
 // UI/cache domain models. Jellyfin wire DTOs are generated under api/generated.
 export class Session {
   server: string = '';
@@ -14,6 +17,7 @@ export interface UserData {
   IsFavorite?: boolean;
   Played?: boolean;
   PlayCount?: number;
+  UnplayedItemCount?: number;
   PlaybackPositionTicks?: number;
   LastPlayedDate?: string;
 }
@@ -33,6 +37,7 @@ export interface MediaItem {
   DateCreated?: string;
   CollectionType?: string;
   OriginalTitle?: string;
+  SortName?: string;
   OfficialRating?: string;
   Genres?: string[];
   PremiereDate?: string;
@@ -45,11 +50,13 @@ export interface MediaItem {
   MediaStreams?: MediaStream[];
   ProductionYear?: number;
   CommunityRating?: number;
+  CriticRating?: number;
   RunTimeTicks?: number;
   SeriesId?: string;
   SeriesName?: string;
   SeasonId?: string;
   IndexNumber?: number;
+  IndexNumberEnd?: number;
   ParentIndexNumber?: number;
   ImageTags?: ImageTags;
   BackdropImageTags?: string[];
@@ -68,8 +75,18 @@ export class PlaybackRoute {
   offline: boolean = false;
   filePath: string = '';
   sources: MediaSource[] = [];
+  subtitles: DownloadSubtitle[] = [];
 }
+export interface DownloadSubtitle { index: number; title: string; language: string; path: string; state: string; format?: string }
+export interface DownloadParents { series: MediaItem; season: MediaItem }
 export class DownloadRecord {
+  parents?: DownloadParents;
+  fileId?: string;
+  sourceName?: string;
+  network?: DownloadNetwork;
+  expectedSize?: number;
+  subtitles?: DownloadSubtitle[];
+  subtitleState?: string;
   mediaSourceId?: string;
   id: string = '';
   item: MediaItem = { Id: '', Name: '', Type: '' };
@@ -79,6 +96,8 @@ export class DownloadRecord {
   agentId?: string;
   taskId?: number;
   failure?: string;
+  failureKind?: DownloadFailureKind;
+  activity?: DownloadActivity;
   received?: number;
   total?: number;
 }
@@ -87,7 +106,20 @@ export class ActorSummary {
   playCount: number = 0;
   itemCount: number = 0;
 }
+// Account-owned canonical metadata is separate from each work's remote People payload.
+export interface CatalogCredit { personId: string; itemId: string; itemType: string; role?: string }
+export interface CatalogItemFingerprint { itemId: string; signature: string }
+export interface CatalogPersonInput { item: MediaItem; signature: string }
+export class CatalogPersonState {
+  static readonly formatVersion: number = 1;
+  version: number = CatalogPersonState.formatVersion;
+  people: Person[] = [];
+  credits: CatalogCredit[] = [];
+  fingerprints: CatalogItemFingerprint[] = [];
+  catalogComplete?: boolean;
+}
 export class LibrarySnapshot {
+  personCache?: CatalogPersonState;
   syncedAt: number = 0;
   items: MediaItem[] = [];
   actors: ActorSummary[] = [];
@@ -97,6 +129,6 @@ export class LibrarySnapshot {
 
 export interface LibraryMembership { libraryId: string; itemIds: string[] }
 
-export interface HomeSection { id: string; kind: string; name: string; libraryId: string; items: MediaItem[] }
+export interface HomeSection { id: string; kind: string; name: string; libraryId: string; items: MediaItem[]; collectionType?: string }
 
 export interface MediaLink { Name?: string; Url?: string }

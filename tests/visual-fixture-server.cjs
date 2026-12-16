@@ -9,6 +9,8 @@ const userId = id(9), sourceId = id(10);
 const stream = [{ Type: 'Video', Index: 0, Codec: 'h264', Width: 1920, Height: 1080, BitDepth: 8 },
   { Type: 'Audio', Index: 1, Codec: 'aac', Language: 'zho', DisplayTitle: '中文 · AAC · Stereo', Channels: 2 },
   { Type: 'Subtitle', Index: 2, Codec: 'srt', Language: 'eng', DisplayTitle: 'English · SRT', IsExternal: true }];
+const posterFile=process.env.CINEISLE_VISUAL_POSTER_IMAGE;
+const posterImage=posterFile?fs.readFileSync(posterFile):undefined;
 const videoFile=process.env.CINEISLE_VISUAL_VIDEO;
 const videoSize=videoFile?fs.statSync(videoFile).size:0;
 if(videoFile)stream.splice(2,0,{Type:'Audio',Index:2,Codec:'aac',Language:'eng',DisplayTitle:'English · AAC · Mono'});
@@ -36,8 +38,15 @@ const actorId = id(50); const person = item(actorId, '潮汐 · 演员测试', '
 const cast = [{ Id: actorId, Name: person.Name, Type: 'Actor', Role: '侦探' }];
 movie.People = cast; movie.Genres = ['犯罪', '悬疑']; show.People = cast; show.Genres = ['Crime'];
 const extraMovie = item(id(51), '岛屿谜案 · 新发现', 'Movie', { People: cast, Genres: ['Crime'], CanDownload: true, MediaSources: [source], UserData: { IsFavorite: true, Played: false } });
-const catalog = [movie, show, extraMovie, season, episode];
-const data = new Map([...catalog, person, ...libraries].map(x => [x.Id, x]));
+const episodes = process.env.CINEISLE_VISUAL_EPISODES === '2' ? [episode, { ...episode, Id: id(73), Name: '潮汐的回响 · 第二集', IndexNumber: 2 }] : [episode];
+const catalog = [movie, show, extraMovie, season, ...episodes];
+const searchCount = Math.max(0, Math.min(180, Number(process.env.CINEISLE_VISUAL_SEARCH_ITEMS) || 0));
+const searchCatalog = Array.from({ length: searchCount }, (_, n) => item(id(1000 + n), `Island ${String(n).padStart(3, '0')}`, ['Movie', 'Series', 'Episode'][n % 3]));
+const deviceNames = new Map();
+const boxId=id(70), boxesId=id(71), box=item(boxId,'光影与潮汐 · 合集回归','BoxSet');
+if(process.env.CINEISLE_VISUAL_COLLECTIONS==='1')libraries.push(item(boxesId,'合集 · UI 测试','CollectionFolder',{CollectionType:'boxsets'}));
+const data = new Map([...catalog, ...searchCatalog, person, ...libraries].map(x => [x.Id, x]));
+if(process.env.CINEISLE_VISUAL_COLLECTIONS==='1')data.set(boxId,box);
 const page = Items => ({ Items, TotalRecordCount: Items.length, StartIndex: 0 });
 const routes = [];
 const server = http.createServer((req, res) => {
@@ -46,28 +55,61 @@ const server = http.createServer((req, res) => {
   routes.push({ method: req.method, path: p }); // No headers, query strings, login body or credentials.
   let result;
   if (p === '/System/Info/Public') result = { Id: id(20), ServerName: 'CineIsle Visual Fixture', Version: '10.10.0' };
+  else if (p === '/Devices/Options' && process.env.CINEISLE_VISUAL_DEVICE_OPTIONS === '1') {
+    if (process.env.CINEISLE_VISUAL_DEVICE_DENIED === '1') { res.writeHead(403); res.end(); return; }
+    const deviceId = q.get('id');
+    if (!deviceId) { res.writeHead(400); res.end(); return; }
+    if (req.method === 'GET') result = { Id: 0, DeviceId: deviceId, CustomName: deviceNames.get(deviceId) ?? 'Fixture room' };
+    else if (req.method === 'POST') {
+      let body = ''; req.on('data', chunk => { body += chunk.toString(); if (body.length > 4096) req.destroy(); });
+      req.on('end', () => {
+        try {
+          const value = JSON.parse(body);
+          if (typeof value?.CustomName !== 'string' || Object.keys(value).some(key => key !== 'CustomName')) throw new Error('invalid fixture DTO');
+          deviceNames.set(deviceId, value.CustomName);
+          // Deliberately mutate then fail to verify an unknown write outcome is never replayed.
+          res.writeHead(process.env.CINEISLE_VISUAL_DEVICE_FAIL_AFTER_WRITE === '1' ? 503 : 204); res.end();
+        } catch (e) { res.writeHead(400); res.end(); }
+      }); return;
+    }
+  }
+  else if (p === '/Users/Me') result = { Id: userId, Name: 'UI 测试', Configuration: { EnableNextEpisodeAutoPlay: process.env.CINEISLE_VISUAL_AUTONEXT === '1' } };
+  else if (p === '/Users/Public') result = [{ Id: userId, Name: 'UI 测试', ServerId: id(20) }, { Id: id(90), Name: '公开用户 · 合成测试', ServerId: id(20) }];
   else if (p === '/QuickConnect/Enabled') result = true;
   else if (p === '/QuickConnect/Initiate' || p === '/QuickConnect/Connect') result = { Code: '246810', Secret: 'local-layout-quick-secret', Authenticated: false };
   else if (p === '/Users/AuthenticateByName') result = { User: { Id: userId, Name: 'UI 测试', Policy: { EnableContentDeletion: true } }, AccessToken: 'local-fixture-token' };
   else if (p.endsWith('/Views') || p === '/UserViews') result = page(libraries);
   else if (p === '/Shows/NextUp') result = page([episode]);
   else if (p.endsWith('/Seasons')) result = page([season]);
-  else if (p.endsWith('/Episodes')) result = page([episode]);
+  else if (p.endsWith('/Episodes')) { const start=Number(q.get('startindex')||0),limit=Number(q.get('limit')||episodes.length); result={Items:episodes.slice(start,start+limit),TotalRecordCount:episodes.length,StartIndex:start}; }
   else if (p.endsWith('/Items/Resume') || p === '/UserItems/Resume') result = page([movie]);
-  else if (p.endsWith('/Items/Latest')) result = q.get('parentid') === showsId ? [show] : q.get('parentid') === moviesId ? [movie] : [movie, show];
+  else if (p.endsWith('/Items/Latest')) result = q.get('parentid') === boxesId ? [box] : q.get('parentid') === showsId ? [show] : q.get('parentid') === moviesId ? [movie] : [movie, show];
   else if (p === '/Movies/Recommendations') result = process.env.CINEISLE_VISUAL_EMPTY_CATALOG === '1' ? [] : [{ Items: [movie] }];
   else if (p === '/Persons') result = page([]);
   else if (p.endsWith('/PlaybackInfo')) result = { MediaSources: videoFile?[source,{...source,Id:id(11),Name:'备用媒体源 · 同一测试视频'}]:[source], PlaySessionId: id(21) };
   else if (/\/(?:User)?(FavoriteItems|PlayedItems)\//.test(p) || /\/Sessions\/Playing/.test(p)) { res.writeHead(204); res.end(); return; }
   else if (p === '/Items' || p === `/Users/${userId}/Items`) {
     let items = q.get('parentid') === showsId ? [show, season, episode] : q.get('parentid') === moviesId ? [movie, extraMovie] : catalog;
+    if (searchCount && q.get('searchterm')) items = searchCatalog;
+    if(process.env.CINEISLE_VISUAL_COLLECTIONS==='1' && q.get('parentid')===boxesId)items=[box];
+    if(process.env.CINEISLE_VISUAL_COLLECTIONS==='1' && q.get('parentid')===boxId)items=[movie,show,episode];
     if (q.get('personids')) items = items.filter(x => x.People.some(p => p.Id === q.get('personids')));
     if (q.get('filters') === 'IsFavorite') items = items.filter(x => x.UserData.IsFavorite);
+    if (q.get('filters') === 'IsUnplayed') items = items.filter(x => !x.UserData.Played);
     if (q.get('searchterm')) items = items.filter(x => x.Name.includes(q.get('searchterm')));
     if (q.get('includeitemtypes')) items = items.filter(x => q.get('includeitemtypes').split(',').includes(x.Type));
     if (process.env.CINEISLE_VISUAL_EMPTY_CATALOG === '1') items = [];
+    const sort = q.get('sortby'); const direction = q.get('sortorder') === 'Descending' ? -1 : 1;
+    if (sort) items = [...items].sort((a,b) => {
+      const value = item => sort === 'DatePlayed' ? item.UserData.LastPlayedDate : sort === 'SortName' ? item.SortName ?? item.Name : item[sort];
+      const left = value(a), right = value(b);
+      return direction * (typeof left === 'number' && typeof right === 'number' ? left-right : String(left ?? '').localeCompare(String(right ?? '')));
+    });
     const start = Number(q.get('startindex') || 0), limit = Number(q.get('limit') || items.length); result = { Items: items.slice(start, start + limit), TotalRecordCount: items.length, StartIndex: start };
-  } else if (/\/Images\//.test(p)) { res.writeHead(404); res.end(); return; }
+  } else if (/\/Images\//.test(p)) {
+    if(posterImage){res.writeHead(200,{'Content-Type':'image/jpeg','Content-Length':posterImage.length});res.end(posterImage);return;}
+    res.writeHead(404);res.end();return;
+  }
   else if (/\/Subtitles\/\d+\/Stream\.srt$/.test(p) && videoFile) {
     res.writeHead(200,{'Content-Type':'text/plain'});res.end('1\n00:00:00,000 --> 00:10:00,000\n映屿 · 字幕布局验证\n');return;
   }

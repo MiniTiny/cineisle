@@ -5,8 +5,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
-const sdk = process.env.DEVECO_CONTENTS || '/Applications/DevEco-Studio.app/Contents';
-const loader = path.join(sdk, 'sdk/default/openharmony/ets/build-tools/ets-loader');
+const sdk = require('./deveco-runtime.cjs').contents;
+const loader = require('./deveco-runtime.cjs').etsLoader;
 const ts = require(path.join(loader, 'node_modules/typescript'));
 const ui = require(path.join(loader, 'lib/process_ui_syntax'));
 const main = require(path.join(loader, 'main'));
@@ -38,11 +38,18 @@ function compile(method, call, home = false, detail = false) {
   validation.resetValidateUiSyntax(); ui.resetLog();
   validation.componentCollection.customComponents.add('MediaCard');
   validation.componentCollection.customComponents.add('HomeShelf');
-  for(const n of ['BrandState','BrandButton','BrandHeading','DetailAction']) validation.componentCollection.customComponents.add(n);
-  const state = detail ? "@State children: MediaItem[] = [];\n@State item: MediaItem = { Id: 'show', Type: 'Series' };" : home ? '@State homeSections: HomeSection[] = []; @State homeFailures: Object[] = []; @State usingCache: boolean = false;\n@State busy: boolean = false;' : '@State items: MediaItem[] = [];';
-  const text = `interface HomeSection { id: string; items: MediaItem[] }\ninterface MediaItem { Id: string; Type?: string; Name?: string; UserData?: Object }\n@Component\nstruct GridProbe {\n@State fontScale: number = 1; @State viewportWidth: number = 360; @State viewportHeight: number = 800;\n@State message: string = ''; @State cacheMessage: string = ''; @State total: number = 0; @State tab: number = 1; @State mode: string = ''; @State landscape: boolean = false; @State discover: boolean = true;\n${state}\n${page.members.filter(n=>['menuAction','menuHeading','statusPanel'].includes(n.name?.getText(source))).map(n=>n.getText(source)).join('\n')}\n${method}\n${page.members.find(n=>n.name?.getText(source)==='recommendFilters').getText(source)}\nprivate open(item: MediaItem): void {}\nprivate actionWidth(): string { return '100%'; }\nprivate openChild(item: MediaItem): void {}\nprivate openLibrary(section: HomeSection): void {}\nbuild() { ${call} }\n}`;
+  validation.componentCollection.customComponents.add('ReadErrorActions');
+  for(const n of ['BrandState','BrandButton','BrandHeading','BrandChoice','DetailAction']) validation.componentCollection.customComponents.add(n);
+  const detailMethods = detail ? ['childNavigation', 'downloadableEpisode', 'downloadableEpisodes'].map(name =>
+    detailPage.members.find(n => n.name?.getText(detailSource) === name).getText(detailSource)).join('\n') : '';
+  const state = detail ? "@State children: MediaItem[] = [];\n@State childrenRevision: number = 0;\n@State item: MediaItem = { Id: 'show', Type: 'Series' };" : home ?
+    page.members.filter(n => ['homeSections', 'homeFailures', 'usingCache', 'busy', 'generation',
+      'currentShelf', 'homeCard', 'homeLibrary'].includes(n.name?.getText(source))).map(n => n.getText(source)).join('\n') : page.members.filter(n => ['items', 'busy', 'usingCache', 'showEmptyBrowseResult', 'mediaSource', 'mediaItemsChanged', 'searchSources', 'searchSource', 'recentSearches', 'search', 'searchQuery', 'searchType', 'searchFocused', 'searchRevision', 'searchHistoryError'].includes(n.name?.getText(source))).map(n => n.getText(source)).join('\n');
+  const text = `interface HomeSection { id: string; items: MediaItem[] }\ninterface MediaItem { Id: string; Type?: string; Name?: string; UserData?: Object }\n@Component\nstruct GridProbe {\n@State palette: UiPalette = new UiPalette();\n@State fontScale: number = 1; @State homeDownloadCount: number = 0; @State homeDownloadRevision: number = 0; private sessionClient: Object | undefined = undefined; @State discoveryVisible: boolean = false; @State locked: boolean = true; @State viewportWidth: number = 360; @State viewportHeight: number = 800;\n@State message: string = ''; @State cacheMessage: string = ''; @State total: number = 0; @State tab: number = 1; @State mode: string = ''; @State landscape: boolean = false; @State discover: boolean = true;\n${state}\n${page.members.filter(n=>['menuAction','menuHeading','statusPanel','libraryFilters','homeDownloadLabel','homeDownloadAction'].includes(n.name?.getText(source))).map(n=>n.getText(source)).join('\n')}\n${method.includes('this.clearSearchHistoryAction()') ? page.members.find(n=>n.name?.getText(source)==='clearSearchHistoryAction').getText(source) : ''}\n${method}\n${page.members.find(n=>n.name?.getText(source)==='recommendFilters').getText(source)}\nprivate open(item: MediaItem): void {}\nprivate actionWidth(): string { return '100%'; }\n${detailMethods}\nprivate openChild(item: MediaItem, revision?: number): void {}\nprivate openLibrary(section: HomeSection): void {}\nbuild() { ${call} }\n}`;
   const input = ts.createSourceFile(path.join(root, 'GridProbe.ets'), text, ts.ScriptTarget.Latest, true, ts.ScriptKind.ETS, options);
   assert.equal(input.parseDiagnostics.length, 0);
+  const probe = input.statements.find(node => ts.isStructDeclaration(node));
+  validation.classMethodCollection.set(input.fileName, new Map([['GridProbe', new Set(probe.members.filter(ts.isMethodDeclaration).map(node => node.name.getText(input)))]]));
   const transformed = ts.transform(input, [ui.processUISyntax(null, true)], options);
   assert.deepEqual(ui.transformLog.errors.filter(e => e.type === 'ERROR'), []);
   const printed = ts.createPrinter().printFile(transformed.transformed[0]); transformed.dispose();
@@ -52,16 +59,38 @@ const detailSource = ts.createSourceFile(path.join(root, 'entry/src/main/ets/pag
 const detailPage = detailSource.statements.find(node => ts.isStructDeclaration(node) && node.name.text === 'Detail');
 const detail = compile(detailPage.members.find(node => node.name?.getText(detailSource) === 'childrenPanel').getText(detailSource), 'this.childrenPanel()', false, true);
 const current = compile(builder.getText(source), calls[0]);
+// The grid-only probe retains the real history callback factory needed during construction.
+// Search actions and persistence execute in the full-page global-search-entry suite.
+const search = compile(page.members.find(node => node.name?.getText(source) === 'searchPanel').getText(source), 'this.searchPanel()');
 const control = compile(builder.getText(source).replace('mediaGrid()', 'mediaGrid(data: MediaItem[])')
-  .replace('ForEach(this.items,', 'ForEach(data,'), 'this.mediaGrid(this.items)');
+  .replace('LazyForEach(this.mediaSource,', 'ForEach(data,'), 'this.mediaGrid(this.items)');
 const home = compile(page.members.find(node => node.name?.getText(source) === 'homePanel').getText(source), 'this.homePanel()', true);
-function fixture(code) {
-  let active;
-  const created = [], spans = [];
+// The copied menu builder retains its real default-argument enum dependency.
+const catalogSourceFile = path.join(root, 'entry/src/main/ets/utils/CatalogPresentation.ts');
+const catalogSource = ts.createSourceFile(catalogSourceFile, fs.readFileSync(catalogSourceFile, 'utf8'), ts.ScriptTarget.Latest, true);
+const catalogEnum = catalogSource.statements.find(node => ts.isEnumDeclaration(node) && node.name.text === 'CatalogMenuAction');
+assert.ok(catalogEnum, 'actual menu action declaration is required');
+const catalog = { exports: {} };
+vm.runInNewContext(ts.transpileModule(catalogEnum.getText(catalogSource), { compilerOptions: options }).outputText, catalog);
+const identity = { exports: {} };
+vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(root, 'entry/src/main/ets/utils/MediaIdentity.ts'), 'utf8'), { compilerOptions: options }).outputText, identity);
+const mediaSourceModule = { exports: {} };
+vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(root, 'entry/src/main/ets/components/MediaGridDataSource.ts'), 'utf8'), { compilerOptions: options }).outputText, mediaSourceModule);
+const browseModule = { exports: {}, require: () => ({}) };
+vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(root, 'entry/src/main/ets/utils/Browse.ts'), 'utf8'), { compilerOptions: options }).outputText, browseModule);
+function fixture(code, window = { first: 0, count: Infinity }) {
+  let active, renderingList;
+  // Structural control keys are not media. Retain only lists that actually constructed cards/shelves.
+  const cardLists = new Set();
+  const created = [], spans = [], captions = new Map(), buttonValues = new Map(), routes = [];
+  const service = { client: { session: { userId: 'a' } } };
+  const button = new Proxy({}, { get: (_, action) => (...args) => { if (!active) return; const value = buttonValues.get(active.id) || {}; if (action === 'accessibilityText' || action === 'onClick') value[action] = args[0]; buttonValues.set(active.id, value); } });
+  const textComponent = new Proxy({}, { get: (_, action) => (...args) => { if (active && action === 'create') captions.set(active.id, args[0]); } });
   const gridItem = new Proxy({}, {get:(_,name)=>(...args)=>{if(name==='create')spans.push({});else if(spans.length)spans.at(-1)[name]=args[0]}});
   class View {
-    constructor() { this.callbacks = new Map(); this.dirty = new Set(); this.lists = new Map(); this.nextId = 1; this.branches = new Map(); }
+    constructor() { this.callbacks = new Map(); this.dirty = new Set(); this.lists = new Map(); this.nextId = 1; this.branches = new Map(); this.watches = new Map(); }
     finalizeConstruction() {}
+    declareWatch(name, callback) { this.watches.set(name, callback); }
     observeComponentCreation2(fn) {
       const id = this.nextId++; this.callbacks.set(id, fn); this.observe(id, true);
     }
@@ -69,38 +98,74 @@ function fixture(code) {
     forEachUpdateFunction(id, items, generate, key) {
       const before = new Set(this.lists.get(id) || []), next = items.map(key);
       assert.equal(new Set(next).size, next.length); this.lists.set(id, next);
-      items.forEach(item => { if (!before.has(key(item))) generate(item); });
+      const previous = renderingList; renderingList = id;
+      try { items.forEach(item => { if (!before.has(key(item))) generate(item); }); }
+      finally { renderingList = previous; }
     }
     updateDirtyElements() { const dirty = [...this.dirty]; this.dirty.clear(); dirty.forEach(id => this.observe(id, false)); }
     ifElseBranchUpdateFunction(branch, build) {
       const id = active.id, before = this.branches.get(id);
       if (before?.branch === branch) return;
-      if (before) for (const child of before.children) { this.callbacks.delete(child); this.dirty.delete(child); this.lists.delete(child); }
+      if (before) for (const child of before.children) {
+        const item = lazy.get(child);
+        if (item) { item.source.unregisterDataChangeListener(item.listener); lazy.delete(child); }
+        this.callbacks.delete(child); this.dirty.delete(child); this.lists.delete(child); this.branches.delete(child);
+      }
       const start = this.nextId; build(); this.branches.set(id, { branch, children: Array.from({ length: this.nextId - start }, (_, n) => start + n) });
     }
     updateStateVarsOfChildByElmtId() {}
-    static create(card) { if(card.item||card.section)created.push(card.item?.Id ?? card.section.id); }
+    static create(card) {
+      if (card.item || card.section) {
+        created.push(card.item?.Id ?? card.section.id);
+        if (renderingList !== undefined) cardLists.add(renderingList);
+      }
+    }
   }
   class Observed {
-    constructor(value, owner) { this.value = value; this.owner = owner; this.dependencies = new Set(); }
+    constructor(value, owner, name) { this.value = value; this.owner = owner; this.name = name; this.dependencies = new Set(); }
     get() { if (active?.owner === this.owner) this.dependencies.add(active.id); return this.value; }
-    set(value) { this.value = value; this.dependencies.forEach(id => this.owner.dirty.add(id)); }
+    set(value) { this.value = value; this.dependencies.forEach(id => this.owner.dirty.add(id)); this.owner.watches.get(this.name)?.call(this.owner); }
     purgeDependencyOnElmtId(id) { this.dependencies.delete(id); }
     aboutToBeDeleted() {}
   }
   const component = new Proxy({}, { get: () => () => {} });
+  // Independent viewport consumer for the real SDK-generated LazyForEach call.
+  // It requests only its explicit window; native layout/memory are validated separately.
+  const lazy = new Map();
+  const lazyComponent = {
+    create(id, owner, source, generate, key) {
+      // The SDK reuses a declaration ID inside type groups; the creation observer
+      // supplies the actual element identity for each instantiated group.
+      const elementId = active?.id ?? id;
+      const previous = lazy.get(elementId);
+      if (previous) previous.source.unregisterDataChangeListener(previous.listener);
+      const render = () => {
+        const end = Math.min(source.totalCount(), window.first + window.count), values = [];
+        for (let i = window.first; i < end; ++i) values.push(source.getData(i));
+        owner.forEachUpdateFunction(elementId, values, generate, key);
+      };
+      const listener = { onDataReloaded: render };
+      lazy.set(elementId, { source, listener, render }); source.registerDataChangeListener(listener); render();
+    },
+    pop() {}
+  };
   let renderingListItem = false;
   const listItem = new Proxy({}, { get: (target, name) => name === 'create' ? (render) => {
     if (typeof render === 'function' && !renderingListItem) { renderingListItem = true; try { render(active.id, true); } finally { renderingListItem = false; } }
   } : () => {} });
-  const context = { UiLayout: require('./ui-layout-fixture.cjs').UiLayout, ViewStackProcessor: component, __Common__: component, ViewPU: View, ObservedPropertyObjectPU: Observed, ObservedObject: { GetRawObject: value => value }, Column:component, Row: component, Flex:component, Button: component, Checkbox: component, Grid: component, GridItem: gridItem, ForEach: component, List: component, ListItem: listItem, Text: component, If: component,
+  const pe={exports:{},require:()=>({}),$r:id=>({id})};vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(root,'entry/src/main/ets/utils/UiPalette.ets'),'utf8'),{compilerOptions:options}).outputText,pe);
+  const navigation = { exports: {} };
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(root, 'entry/src/main/ets/utils/Navigation.ts'), 'utf8'), { compilerOptions: options }).outputText, navigation);
+  const context = { ...identity.exports, ...navigation.exports, ...catalog.exports, AppService: service, AppLock: { permit: () => true }, router: { pushUrl: value => routes.push(value) }, text: (key, ...args) => key === 'downloads' ? 'Downloads' : args[0] + ' (' + args[1] + ')', UiPalette:pe.exports.UiPalette, UiLayout: require('./ui-layout-fixture.cjs').UiLayout, ViewStackProcessor: component, __Common__: component, ViewPU: View, ObservedPropertyObjectPU: Observed, ObservedObject: { GetRawObject: value => value }, Column:component, Row: component, Flex:component, Button: button, Checkbox: component, Grid: component, GridItem: gridItem, ForEach: component, List: component, ListItem: listItem, Text: textComponent, If: component,
     HorizontalAlign:{Start:1},FlexWrap: { Wrap:1 }, TextOverflow:{Clip:2,Ellipsis:1},ButtonType:{Normal:1},FontWeight:{Medium:500},FlexAlign:{Center:1,SpaceBetween:2},TextAlign:{Start:1},HitTestMode:{None:1},Image:component, Axis: { Horizontal: 0 }, BarState: { Off: 0 }, ObservedPropertySimplePU: Observed, $r: id => ({ id }),
+    LazyForEach: lazyComponent, MediaGridDataSource: mediaSourceModule.exports.MediaGridDataSource, searchTypes: browseModule.exports.searchTypes, searchTypeChoices: browseModule.exports.searchTypeChoices,
+    TextInput: component, EnterKeyType: { Search: 1 }, BrandChoice: class { constructor() {} },
     MediaCard: class { constructor(parent, params) { this.item = params.item; } },
     BrandState: class {constructor(parent,params){}}, DetailAction: class {constructor(parent,params){}}, BrandButton: class { constructor(parent, params) {} }, BrandHeading: class { constructor(parent, params) {} },
     HomeShelf: class { constructor(parent, params) { this.section = params.section; } } };
   vm.createContext(context); vm.runInContext(code + '\nthis.Probe = GridProbe;', context);
-  const view = new context.Probe(undefined, {}); view.initialRender();
-  return { view, created, spans, visible: () => [...view.lists.values()].flat().map(key => key.split('|')[0]), update(items) { if ('children' in view) view.children = items; else if ('homeSections' in view) view.homeSections = items; else view.items = items; view.rerender(); } };
+  const view = new context.Probe(undefined, {}); view.sessionClient = service.client; view.discoveryVisible = true; view.locked = false; view.initialRender();
+  return { view, created, spans, service, routes, captions: () => [...captions.values()], buttons: () => [...buttonValues.values()], visible: () => [...view.lists.entries()].filter(([id]) => cardLists.has(id)).flatMap(([, keys]) => keys).map(key => key.split('|')[0]), scrollTo(first) { window.first = first; lazy.forEach(value => value.render()); }, update(items) { if ('children' in view) view.children = items; else if ('homeSections' in view) view.homeSections = items; else view.items = items; view.rerender(); } };
 }
 const movies = (count, prefix = 'movie') => Array.from({ length: count }, (_, n) => ({ Id: `${prefix}-${n}`, Name: `Movie ${n}`, Type: 'Movie' }));
 const tests = [
@@ -135,13 +200,50 @@ tests.push(['short landscape recommendation controls occupy one complete grid ro
 tests.push(['keyboard-like portrait height changes keep recommendations in a full-span grid row', () => {
  const f=fixture(current);f.view.tab=0;f.view.viewportHeight=280;f.view.landscape=false;f.view.rerender();assert.ok(f.spans.some(s=>s.columnStart===0));
 }]);
-module.exports = { createGrid: () => fixture(current), createHome: () => fixture(home), createDetail: () => fixture(detail) };
+module.exports = { createGrid: window => fixture(current, window), createSearch: window => fixture(search, window), createHome: () => fixture(home), createDetail: () => fixture(detail) };
+tests.push(['a broad40000-result search creates only its visible movie window without truncating results', () => {
+  const f = fixture(search, { first: 0, count: 12 }); f.view.mode = 'search'; f.view.rerender();
+  const data = movies(40000); f.update(data);
+  assert.equal(f.view.searchSource('Movie').totalCount(), 40000); assert.equal(f.created.length, 12);
+  assert.deepEqual(f.visible().filter(id => id.startsWith('movie-')), data.slice(0, 12).map(item => item.Id));
+  f.scrollTo(39988); assert.equal(f.created.length, 24);
+  assert.deepEqual(f.visible().filter(id => id.startsWith('movie-')), data.slice(-12).map(item => item.Id));
+}]);
+tests.push(['search type sections update metadata and remove prior account and type sources', () => {
+  const f = fixture(search, { first: 0, count: 3 }); f.view.mode = 'search'; f.view.rerender();
+  const data = ['Movie', 'Series', 'Episode'].flatMap(Type => movies(5, Type.toLowerCase()).map(item => ({ ...item, Type })));
+  f.update(data); assert.equal(f.created.length, 9);
+  assert.deepEqual(['Movie', 'Series', 'Episode'].map(type => f.view.searchSource(type).totalCount()), [5, 5, 5]);
+  f.update([{ ...data[0], Name: 'Changed', UserData: { Played: true } }]);
+  assert.equal(f.view.searchSource('Movie').getData(0).Name, 'Changed');
+  assert.deepEqual(['Movie', 'Series', 'Episode'].map(type => f.view.searchSource(type).totalCount()), [1, 0, 0]);
+  f.update([]); assert.equal(f.created.length, 10);
+  f.update([{ Id: 'account-b', Name: 'New account', Type: 'Series' }]);
+  assert.deepEqual(f.visible().filter(id => !['Movie', 'Series', 'Episode'].includes(id)), ['account-b']);
+}]);
+tests.push(['40000 cached records retain the last item while only the explicit viewport creates cards', () => {
+  const f = fixture(current, { first: 0, count: 12 }), data = movies(40000);
+  f.update(data); assert.equal(f.view.mediaSource.totalCount(), 40000);
+  assert.deepEqual(f.visible(), data.slice(0, 12).map(item => item.Id)); assert.equal(f.created.length, 12);
+  f.scrollTo(39988); assert.deepEqual(f.visible(), data.slice(39988).map(item => item.Id)); assert.equal(f.created.length, 24);
+  f.scrollTo(0); f.update([...data].reverse()); assert.deepEqual(f.visible(), data.slice(-12).reverse().map(item => item.Id));
+  f.update([]); assert.deepEqual(f.visible(), []); assert.equal(f.view.mediaSource.totalCount(), 0);
+  f.update(movies(1, 'new-account')); assert.deepEqual(f.visible(), ['new-account-0']);
+}]);
 tests.push(['same movie identity republishes changed watched/metadata into a new card', () => { const f = fixture(current); const first = movies(1); f.update(first); f.update([{ ...first[0], Name: 'Changed', UserData: { Played: true } }]); assert.deepEqual(f.visible(), ['movie-0']); assert.equal(f.created.length, 2); }]);
 const sections = ids => ids.map(id => ({ id, kind: 'latest', name: id, libraryId: id, items: movies(1, id) }));
 tests.push(
   ['home SDK observer renders shelves from an initially empty state', () => {
     const f = fixture(home); f.update(sections(['resume', 'nextup', 'library-films']));
     assert.deepEqual(f.visible(), ['resume', 'nextup', 'library-films']);
+  }],
+  ['home SDK observer rebinds identical shelves after a new load without duplicating visible rows', () => {
+    const f = fixture(home); f.update(sections(['resume', 'library-a']));
+    f.update(sections(['resume', 'library-a']));
+    assert.deepEqual(f.created, ['resume', 'library-a']);
+    ++f.view.generation; f.view.rerender();
+    assert.deepEqual(f.visible(), ['resume', 'library-a']);
+    assert.deepEqual(f.created, ['resume', 'library-a', 'resume', 'library-a']);
   }],
   ['home SDK observer replaces refreshed shelves and removes empty ones', () => {
     const f = fixture(home); f.update(sections(['library-a', 'library-b'])); f.update(sections(['library-b', 'library-c']));
@@ -162,7 +264,10 @@ tests.push(
     f.update([]); assert.deepEqual(f.visible(), []);
   }],
   ['detail SDK observer updates episode children after season selection', () => {
-    const f = fixture(detail); f.view.item = { Id: 'selected', Type: 'Season' }; f.update(movies(2, 'episode'));
+    const f = fixture(detail); f.view.item = { Id: 'selected', Type: 'Season' };
+    const episodes = movies(2, 'episode').map((item, i) => ({ ...item, Type: 'Episode', SeasonId: 'selected', CanDownload: i === 0 }));
+    f.update(episodes);
+    assert.deepEqual(Array.from(f.view.downloadableEpisodes(), row => row.Id), [episodes[0].Id]);
     assert.equal(f.visible().length, 2); assert.match(f.visible()[0], /episode/); f.update([]); assert.deepEqual(f.visible(), []);
   }]
 );
@@ -170,6 +275,23 @@ tests.push(['detail refresh with the same identity updates played status and pos
   const f = fixture(detail); const before = seasons(1); f.update(before); const first = f.visible()[0];
   f.update(before.map(item => ({ ...item, UserData: { Played: true }, ImageTags: { Primary: 'new-tag' } })));
   assert.notEqual(f.visible()[0], first); assert.match(f.visible()[0], /true:new-tag/); assert.equal(f.created.length, 2);
+}]);
+tests.push(['Home task caption and accessibility update through SDK dirty observers without rebuilding the page', () => {
+  const f = fixture(home); f.view.homeDownloadCount = 4; f.view.rerender();
+  assert.ok(f.captions().includes('Downloads (4)')); assert.ok(f.buttons().some(b => b.accessibilityText === 'Downloads (4)'));
+  f.view.homeDownloadCount = 3; f.view.rerender();
+  assert.ok(f.captions().includes('Downloads (3)')); assert.ok(!f.captions().includes('Downloads (4)'));
+  assert.ok(f.buttons().some(b => b.accessibilityText === 'Downloads (3)'));
+  f.view.homeDownloadCount = 0; f.view.rerender(); assert.ok(!f.captions().some(v => typeof v === 'string' && v.startsWith('Downloads (')));
+}]);
+tests.push(['Home current-account click is rebound even when two accounts have the same count', () => {
+  const f = fixture(home); f.view.homeDownloadCount = 2; f.view.rerender();
+  const old = f.buttons().find(b => b.accessibilityText === 'Downloads (2)').onClick;
+  old(); assert.equal(f.routes.length, 1);
+  f.service.client = { session: { userId: 'b' } }; f.view.sessionClient = f.service.client; ++f.view.homeDownloadRevision; f.view.rerender();
+  old(); assert.equal(f.routes.length, 1);
+  const current = f.buttons().find(b => b.accessibilityText === 'Downloads (2)').onClick;
+  assert.notEqual(current, old); current(); assert.equal(f.routes.length, 2); assert.equal(f.routes.at(-1).url, 'pages/Downloads');
 }]);
 if (require.main === module) {
   for (const [name, test] of tests) { test(); console.log('PASS ' + name); }

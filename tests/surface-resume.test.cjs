@@ -1,0 +1,132 @@
+// Actual controller and SDK-compiled Surface callback; AVPlayer/IO are explicit fixtures.
+const assert = require('node:assert/strict');
+const h = require('./player-regression.test.cjs');
+const { render, flat } = require('./brand-forms.test.cjs');
+const tests = [], owners = [], test = (name, run) => tests.push([name, run]);
+function rig() { const r = h.rig(); owners.push(r.c); return r; }
+function item(start = 1600) { return h.route(h.episode('e1', 1, 1, { UserData: { PlaybackPositionTicks: start * 10000 } })); }
+function seeks(player) { return player.calls.filter(x => x[0] === 'seek').map(x => x[1]); }
+function plays(player) { return player.calls.filter(x => x[0] === 'play').length; }
+async function loaded(route = item()) { const r = rig(); await r.c.open(route, 'original'); await h.settle(); return { ...r, route, native: h.nativePlayers.at(-1) }; }
+
+test('the actual Surface onLoad keeps the current confirmed position and privacy pause instead of route metadata', async () => {
+  const r = await loaded(); r.native.emit('timeUpdate', 31000); await r.c.pausePlayback();
+  const f = render('Player', { alive: true, locked: false, state: 'paused', route: r.route, controller: r.c });
+  f.view.surface.getXComponentSurfaceId = () => 'unlocked-surface';
+  flat(f.roots).find(n => n.type === 'XComponent').attrs.onLoad[0](); await h.settle();
+  const native = h.nativePlayers.at(-1);
+  assert.deepEqual(seeks(native), [31000]); assert.equal(plays(native), 0);
+  assert.equal(native.surfaceId, 'unlocked-surface'); assert.equal(r.c.snapshot().position, 31000);
+});
+test('the first Surface still uses the saved media position and normal play default', async () => {
+  const r = rig(); await r.c.openSurface(item(7000), 'initial'); await h.settle();
+  assert.deepEqual(seeks(h.nativePlayers[0]), [7000]); assert.equal(plays(h.nativePlayers[0]), 1);
+});
+test('a playing Surface rebind keeps the current position and playing intent', async () => {
+  const r = await loaded(); r.native.emit('timeUpdate', 33000);
+  await r.c.openSurface(r.route, 'recreated'); await h.settle();
+  assert.deepEqual(seeks(h.nativePlayers.at(-1)), [33000]); assert.equal(plays(h.nativePlayers.at(-1)), 1);
+});
+test('a pause requested before its native acknowledgement still prevents playback after a Surface rebuild', async () => {
+  const r = await loaded(), gate = h.deferred(); r.native.emit('timeUpdate', 31000);
+  r.native.pause = async () => { r.native.calls.push(['pause']); await gate.promise; r.native.change('paused'); };
+  const pausing = r.c.pausePlayback();
+  try {
+    await r.c.openSurface(r.route, 'new'); await h.settle(); assert.equal(plays(h.nativePlayers.at(-1)), 0);
+  } finally { gate.resolve(); await pausing; }
+});
+test('a pending seek remains the requested target while a new Surface is prepared', async () => {
+  const r = await loaded(); r.native.emit('timeUpdate', 31000);
+  r.native.seek = ms => r.native.calls.push(['seek', ms]); r.c.seek(44000);
+  assert.equal(r.c.snapshot().checkpoint, 31000);
+  await r.c.openSurface(r.route, 'new'); await h.settle();
+  assert.deepEqual(seeks(h.nativePlayers.at(-1)), [44000]); assert.equal(r.c.snapshot().checkpoint, 44000);
+});
+test('an unconfirmed initial resume survives a second Surface while the first factory is pending', async () => {
+  const r = rig(), route = item(23000), gate = h.deferred(), late = new h.NativePlayer(); h.nativeQueue.push(gate.promise);
+  const initial = r.c.openSurface(route, 'first'); await h.settle();
+  try {
+    await r.c.openSurface(route, 'second'); await h.settle();
+    const active = h.nativePlayers.find(p => p.surfaceId === 'second'); assert.ok(active);
+    assert.deepEqual(seeks(active), [23000]); assert.equal(plays(active), 1);
+  } finally { gate.resolve(late); await initial; }
+  assert.equal(late.calls.filter(x => x[0] === 'release').length, 1);
+});
+test('a pending paused load retains its target and pause across a Surface replacement', async () => {
+  const r = rig(), route = item(), gate = h.deferred(), late = new h.NativePlayer(); h.nativeQueue.push(gate.promise);
+  const initial = r.c.open(route, 'first', 23000, true); await h.settle();
+  try {
+    await r.c.openSurface(route, 'second'); await h.settle();
+    const active = h.nativePlayers.find(p => p.surfaceId === 'second'); assert.deepEqual(seeks(active), [23000]); assert.equal(plays(active), 0);
+  } finally { gate.resolve(late); await initial; }
+});
+test('a new item or a new route object keeps its own explicit entry position', async () => {
+  for (const sameIds of [false, true]) {
+    const r = await loaded(); r.native.emit('timeUpdate', 31000); await r.c.pausePlayback();
+    const target = sameIds ? item(9000) : h.route(h.episode('e2', 1, 2, { UserData: { PlaybackPositionTicks: 90000000 } }));
+    await r.c.openSurface(target, 'other'); await h.settle();
+    assert.deepEqual(seeks(h.nativePlayers.at(-1)), [9000]); assert.equal(plays(h.nativePlayers.at(-1)), 1); await r.c.close();
+  }
+});
+test('Surface readiness never retries an errored owner but the explicit retry still works', async () => {
+  const r = await loaded(); r.native.emit('timeUpdate', 31000); r.native.change('error'); await h.settle();
+  const before = h.nativePlayers.length; await r.c.openSurface(r.route, 'automatic'); await h.settle();
+  assert.equal(h.nativePlayers.length, before); assert.equal(r.c.snapshot().state, 'error');
+  await r.c.retry('explicit'); await h.settle(); assert.deepEqual(seeks(h.nativePlayers.at(-1)), [31000]);
+});
+test('a finalized owner cannot be revived by a late same-route Surface callback', async () => {
+  const r = await loaded(); await r.c.close(); const count = h.nativePlayers.length;
+  await r.c.openSurface(r.route, 'late'); await h.settle(); assert.equal(h.nativePlayers.length, count);
+  await r.c.open(r.route, 'explicit-replay'); await h.settle(); assert.deepEqual(seeks(h.nativePlayers.at(-1)), [1600]);
+});
+test('a completed Surface is prepared paused while its completed checkpoint stays durable', async () => {
+  const r = await loaded(); r.native.change('completed'); await h.settle();
+  await r.c.openSurface(r.route, 'completed-surface'); await h.settle();
+  assert.equal(plays(h.nativePlayers.at(-1)), 0); assert.equal(r.c.snapshot().checkpoint, 60000);
+  assert.equal(r.c.snapshot().checkpointCompleted, true);
+  await r.c.play(); await h.settle(); assert.equal(r.c.snapshot().checkpointCompleted, true);
+  h.nativePlayers.at(-1).emit('timeUpdate', 1000); assert.equal(r.c.snapshot().checkpointCompleted, false);
+});
+test('overlapping Surface replacements preserve playing intent and publish only the newest Surface', async () => {
+  const r = await loaded(), gate = h.deferred(); r.native.emit('timeUpdate', 31000); r.native.releaseWait = gate.promise;
+  const first = r.c.openSurface(r.route, 'superseded'), second = r.c.openSurface(r.route, 'latest');
+  gate.resolve(); await Promise.all([first, second]); await h.settle();
+  assert.equal(h.nativePlayers.filter(p => p.surfaceId === 'superseded').length, 0);
+  const active = h.nativePlayers.find(p => p.surfaceId === 'latest'); assert.deepEqual(seeks(active), [31000]); assert.equal(plays(active), 1);
+});
+test('a new pause while the prior engine releases wins over the captured playing state', async () => {
+  const r = await loaded(), gate = h.deferred(); r.native.emit('timeUpdate', 31000); r.native.releaseWait = gate.promise;
+  const reopening = r.c.openSurface(r.route, 'latest'); await r.c.pausePlayback(); gate.resolve(); await reopening; await h.settle();
+  assert.deepEqual(seeks(h.nativePlayers.at(-1)), [31000]); assert.equal(plays(h.nativePlayers.at(-1)), 0);
+});
+test('a final close cancels a Surface replacement already waiting for release', async () => {
+  const r = await loaded(), gate = h.deferred(); r.native.releaseWait = gate.promise;
+  const reopening = r.c.openSurface(r.route, 'cancelled'), closing = r.c.close(); gate.resolve();
+  await Promise.all([reopening, closing]); await h.settle(); assert.equal(h.nativePlayers.length, 1); assert.equal(r.c.snapshot().state, 'released');
+});
+test('old media stop reports keep the old identity during a pending new-route load', async () => {
+  const r = await loaded(), gate = h.deferred(); r.native.emit('timeUpdate', 31000); r.native.releaseWait = gate.promise;
+  const next = h.route(h.episode('e2', 1, 2)), opening = r.c.openSurface(next, 'next');
+  assert.equal(r.c.snapshot().route.item.Id, 'e2'); assert.equal(r.c.snapshot().position, 0); assert.equal(r.c.snapshot().checkpoint, undefined);
+  gate.resolve(); await opening; await h.settle();
+  const stops = r.values.reports.filter(x => x[0] === 'Stopped'); assert.equal(stops.length, 1);
+  assert.equal(stops[0][1], 'e1'); assert.equal(stops[0][2], 'source-a'); assert.equal(stops[0][4], 31);
+});
+test('an audio-interrupted Surface stays paused and a late gain cannot start its replacement', async () => {
+  const audio = h.platform.get('@ohos.multimedia.audio');
+  Object.assign(audio, { InterruptType: { INTERRUPT_TYPE_BEGIN: 1, INTERRUPT_TYPE_END: 2 }, InterruptForceType: { INTERRUPT_FORCE: 0, INTERRUPT_SHARE: 1 } });
+  const r = await loaded(); r.native.emit('timeUpdate', 31000); r.native.change('paused');
+  r.native.emit('audioInterrupt', { eventType: 1, forceType: 0, hintType: 2 }); await h.settle();
+  await r.c.openSurface(r.route, 'after-interruption'); await h.settle();
+  const replacement = h.nativePlayers.at(-1); assert.equal(plays(replacement), 0); assert.deepEqual(seeks(replacement), [31000]);
+  r.native.emit('audioInterrupt', { eventType: 2, forceType: 1, hintType: 1 }); await h.settle(); assert.equal(plays(replacement), 0);
+});
+
+(async () => {
+  for (const [name, run] of tests) {
+    h.reset();
+    try { await run(); await h.settle(); console.log('PASS ' + name); }
+    finally { for (const owner of owners.splice(0)) await owner.close(); await h.settle(); }
+  }
+  console.log(`${tests.length} Surface resume regressions passed. SDK/platform fixtures do not prove native position, rendering or PiP.`);
+})().catch(error => { console.error(error); process.exitCode = 1; });

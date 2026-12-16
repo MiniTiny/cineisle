@@ -24,7 +24,19 @@ test('home, recommendation, library and search empties use their own original se
   }
 });
 test('actor credits show a real filtered empty only after loading stops', () => {
-  for(const busy of [true,false]){const f=render('Actor',{person:{Id:'p',Name:'Person'},busy,works:[]});assert.equal(!!text(f,'no_items'),!busy);assert.equal(text(f,'no_filter_matches'),undefined);}
+  const person = { Id: 'p', Name: 'Person' };
+  const watched = { Id: 'w', Name: 'Film', Type: 'Movie', UserData: { Played: true } };
+  for (const [state, empty] of [
+    [{ busy: true }, false],
+    [{ worksReady: true }, true],
+    [{ message: 'credits failed' }, false],
+    [{ worksReady: true, works: [watched], unwatched: true }, true]
+  ]) {
+    const actor = render('Actor', { person, detailLoaded: true, works: [], ...state });
+    assert.equal(!!text(actor, 'no_items'), empty);
+    assert.equal(text(actor, 'no_filter_matches'), undefined);
+    if (state.message) assert.ok(button(actor, 'retry'));
+  }
   const f=index({tab:3,syncedAt:1,profiles:[]});assert.ok(image(f,'nav_user_active'));assert.ok(text(f,'no_filter_matches'));
 });
 test('saved account/server, download and favorite empty states share the original card treatment', () => {
@@ -47,15 +59,15 @@ test('all three favorites popup choices have persistent captions, brand colors a
   const empty=render('Favorites');assert.equal(flat(empty.roots).filter(n=>n.type==='Select')[1].attrs.enabled[0],false);
 });
 const cases = [
- ['account removal',()=>{const f=render('Accounts',{accounts:[{key:'a',userName:'A'}]});button(f,'remove_saved_account').attrs.onClick[0]();return f;}],
- ['server removal',()=>{const f=render('Accounts',{editingId:'server'});button(f,'remove_saved_server').attrs.onClick[0]();return f;}],
+ ['account removal',()=>{const f=render('Accounts',{accounts:[{key:'one_a',userName:'A',serverName:'Island',address:'https://one.invalid',active:false}]});button(f,'remove_saved_account').attrs.onClick[0]();return f;}],
+ ['server removal',()=>{const f=render('Accounts',{editingId:'server',servers:[{id:'server',name:'Island',preferred:'https://one.invalid',addresses:['https://one.invalid']}]});button(f,'remove_saved_server').attrs.onClick[0]();return f;}],
  ['credential reset',()=>{const f=render('Accounts');button(f,'reset_saved_accounts').attrs.onClick[0]();return f;}],
  ['favorite removal',()=>{const f=render('Favorites',{all:[{Id:'a'}],selection:true,selected:['a']});button(f,'batch_unfavorite').attrs.onClick[0]();return f;}],
- ['download removal',()=>{const f=render('Downloads',{category:'complete',records:[{id:'a',item:{Id:'a',Name:'A'},state:'complete'}]});button(f,'remove_download').attrs.onClick[0]();return f;}],
+ ['download removal',()=>{const f=render('Downloads',{visible:true,category:'complete',records:[{id:'a',path:'/fixture/a.mp4',item:{Id:'a',Name:'A',Type:'Movie'},state:'complete'}]});f.view.client=f.AppService.client;button(f,'remove_download').attrs.onClick[0]();return f;}],
  ['logout',()=>{const f=index({tab:4});button(f,'change_account').attrs.onClick[0]();return f;}],
  ['server delete',()=>{const f=render('Detail',{busy:false,loaded:true,usingCache:false,item:{Id:'a',Name:'A',Type:'Movie',CanDelete:true}});f.view.deleteMedia();return f;}],
  ['download confirmation',()=>{const f=render('Detail',{busy:false,loaded:true,usingCache:false,item:{Id:'a',Name:'A',Type:'Movie',CanDownload:true,MediaSources:[{Id:'s'}]}});f.view.download();return f;}],
- ['batch download',()=>{const f=render('Detail',{busy:false,item:{Id:'s',Name:'S',Type:'Season'},children:[{Id:'a',Name:'A'}],selectedEpisodes:['a']});f.view.batchEpisodes();return f;}],
+ ['batch download',()=>{const f=render('Detail',{loaded:true,busy:false,selectingEpisodes:true,item:{Id:'s',Name:'S',Type:'Season'},children:[{Id:'a',Name:'A',Type:'Episode',CanDownload:true}],selectedEpisodes:['a']});f.view.batchEpisodes();return f;}],
 ];
 for (const [name,create] of cases) test(name+' retains native confirmation, palette and cancellation without writes',async()=>{
   const f=create(),d=f.events.find(e=>e[0]==='dialog')?.[1];assert.ok(d);assert.equal(d.nativeOptions.buttons.length,2);assert.equal(d.nativeOptions.primaryButton,undefined);assert.equal(d.nativeOptions.buttons[0].defaultFocus,true);
@@ -65,7 +77,7 @@ for (const [name,create] of cases) test(name+' retains native confirmation, pale
   await d.primaryButton.action();assert.ok(!f.events.some(e=>['edit','remove','removeServer','reset','removeDownload','deleteMedia','download','batchDownload','login'].includes(e[0])));
 });
 test('recommendation explanation keeps its actual reason and a themed native acknowledgment',()=>{
-  const f=index({tab:0,discoveries:[{item:{Id:'a'},actors:['Actor'],genres:['Crime']}]});f.view.reason({Id:'a'});const d=f.events.at(-1)[1];assert.equal(d.message,'Actor · Crime');assert.equal(f.normalize(d.confirm.fontColor),'app.color.brand_accent');assert.equal(f.normalize(d.backgroundColor),'app.color.brand_surface_raised');
+  const item={Id:'a',Name:'A',Type:'Movie'};const f=index({tab:0,discover:true,discoveryVisible:true,items:[item],discoveries:[{item,actors:['Actor'],genres:['Crime']}]});f.view.sessionClient=f.AppService.client;f.view.reason(item);const d=f.events.at(-1)[1];assert.equal(d.message,'Actor · Crime');assert.equal(f.normalize(d.confirm.fontColor),'app.color.brand_accent');assert.equal(f.normalize(d.backgroundColor),'app.color.brand_surface_raised');
 });
 test('PIN gate uses original icon, persistent masked caption, scalable full action and guarded keyboard submit',async()=>{
   const f=render('PinGate',{pin:'12'},2);assert.ok(image(f,'menu_unlock'));assert.ok(text(f,'lock_pin'));assert.equal(button(f,'lock_unlock').attrs.enabled[0],false);

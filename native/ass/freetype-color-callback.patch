@@ -1,0 +1,262 @@
+--- a/include/freetype/ftbitmap.h
++++ b/include/freetype/ftbitmap.h
+@@ -291,6 +291,37 @@
+   FT_GlyphSlot_Own_Bitmap( FT_GlyphSlot  slot );
+ 
+ 
++  /* CineIsle fork extension.  Optional per-library accounting; a NULL callback
++   * preserves the normal FreeType behavior.  Return nonzero to permit work.
++   * Records include their format header; allocations include PNG allocator
++   * overhead and output bitmaps; pixel work excludes metrics-only requests.
++   * The callback must not call FreeType or retain the transient glyph slot.
++   */
++  typedef enum FT_Color_Glyph_Resource_
++  {
++    FT_COLOR_GLYPH_ENCODED_BYTES,
++    FT_COLOR_GLYPH_ALLOCATION_BYTES,
++    FT_COLOR_GLYPH_DECODED_PIXELS
++  } FT_Color_Glyph_Resource;
++
++  typedef FT_Bool
++  (*FT_Color_Glyph_Budget_Func)( FT_Pointer               user,
++                                FT_Color_Glyph_Resource  resource,
++                                FT_ULong                 amount );
++
++  FT_EXPORT( FT_Error )
++  FT_Library_Set_Color_Glyph_Budget( FT_Library                  library,
++                                     FT_Color_Glyph_Budget_Func  callback,
++                                     FT_Pointer                 user );
++
++  /* Discard only the slot bitmap, respecting its internal ownership flag.
++   * Borrowed storage is unlinked, never freed.  Other glyph metrics remain
++   * valid.  Safe after consuming pixels and safe to call more than once.
++   */
++  FT_EXPORT( FT_Error )
++  FT_GlyphSlot_Clear_Bitmap( FT_GlyphSlot  slot );
++
++
+   /**************************************************************************
+    *
+    * @function:
+--- a/include/freetype/internal/ftobjs.h
++++ b/include/freetype/internal/ftobjs.h
+@@ -29,6 +29,7 @@
+ #include <freetype/ftrender.h>
+ #include <freetype/ftsizes.h>
+ #include <freetype/ftlcdfil.h>
++#include <freetype/ftbitmap.h>
+ #include <freetype/internal/ftmemory.h>
+ #include <freetype/internal/ftgloadr.h>
+ #include <freetype/internal/ftdrv.h>
+@@ -918,7 +919,15 @@
+ 
+     FT_Int             refcount;
+ 
++    FT_Color_Glyph_Budget_Func  color_glyph_budget;
++    FT_Pointer                 color_glyph_budget_user;
++
+   } FT_LibraryRec;
++
++  FT_BASE( FT_Bool )
++  ft_color_glyph_budget( FT_Library               library,
++                         FT_Color_Glyph_Resource  resource,
++                         FT_ULong                 amount );
+ 
+ 
+   FT_BASE( FT_Renderer )
+--- a/src/base/ftbitmap.c
++++ b/src/base/ftbitmap.c
+@@ -1087,5 +1087,15 @@
+     return FT_Err_Ok;
+   }
+ 
++  FT_EXPORT_DEF( FT_Error )
++  FT_GlyphSlot_Clear_Bitmap( FT_GlyphSlot  slot )
++  {
++    if ( !slot )
++      return FT_THROW( Invalid_Argument );
++    ft_glyphslot_free_bitmap( slot );
++    FT_Bitmap_Init( &slot->bitmap );
++    return FT_Err_Ok;
++  }
++
+ 
+ /* END */
+--- a/src/base/ftobjs.c
++++ b/src/base/ftobjs.c
+@@ -565,6 +565,20 @@
+     FT_Memory  memory = FT_FACE_MEMORY( slot->face );
+     FT_Error   error;
+ 
++
++    if ( slot->bitmap.pixel_mode == FT_PIXEL_MODE_BGRA &&
++         slot->library->color_glyph_budget )
++    {
++      FT_ULong pitch = slot->bitmap.pitch < 0 ?
++                       (FT_ULong)( -(FT_Long)slot->bitmap.pitch ) :
++                       (FT_ULong)slot->bitmap.pitch;
++
++      if ( ( pitch && slot->bitmap.rows > (FT_ULong)-1 / pitch ) ||
++           !ft_color_glyph_budget( slot->library,
++                                   FT_COLOR_GLYPH_ALLOCATION_BYTES,
++                                   pitch * slot->bitmap.rows ) )
++        return FT_THROW( Array_Too_Large );
++    }
+ 
+     if ( slot->internal->flags & FT_GLYPH_OWN_BITMAP )
+       FT_FREE( slot->bitmap.buffer );
+@@ -5498,6 +5512,28 @@
+   /* documentation is in ftmodapi.h */
+ 
+   FT_EXPORT_DEF( FT_Error )
++  FT_Library_Set_Color_Glyph_Budget( FT_Library                  library,
++                                     FT_Color_Glyph_Budget_Func  callback,
++                                     FT_Pointer                 user )
++  {
++    if ( !library )
++      return FT_THROW( Invalid_Library_Handle );
++    library->color_glyph_budget = callback;
++    library->color_glyph_budget_user = callback ? user : NULL;
++    return FT_Err_Ok;
++  }
++
++  FT_BASE_DEF( FT_Bool )
++  ft_color_glyph_budget( FT_Library               library,
++                         FT_Color_Glyph_Resource  resource,
++                         FT_ULong                 amount )
++  {
++    return !library || !library->color_glyph_budget ||
++           library->color_glyph_budget( library->color_glyph_budget_user,
++                                        resource, amount );
++  }
++
++  FT_EXPORT_DEF( FT_Error )
+   FT_New_Library( FT_Memory    memory,
+                   FT_Library  *alibrary )
+   {
+--- a/src/sfnt/pngshim.c
++++ b/src/sfnt/pngshim.c
+@@ -19,6 +19,7 @@
+ 
+ #include <freetype/internal/ftdebug.h>
+ #include <freetype/internal/ftstream.h>
++#include <freetype/internal/ftobjs.h>
+ #include <freetype/tttags.h>
+ #include FT_CONFIG_STANDARD_LIBRARY_H
+ 
+@@ -44,6 +45,7 @@
+   typedef struct FT_PngMemoryRec_
+   {
+     FT_Memory  memory;
++    FT_Library library;
+     FT_ULong   used;
+     FT_Bool    budget_exceeded;
+     FT_Bool    out_of_memory;
+@@ -70,6 +72,12 @@
+       return NULL;
+     }
+     total = (FT_ULong)size + sizeof ( *block );
++    if ( !ft_color_glyph_budget( state->library,
++                                 FT_COLOR_GLYPH_ALLOCATION_BYTES, total ) )
++    {
++      state->budget_exceeded = TRUE;
++      return NULL;
++    }
+     block = (FT_PngAllocation)state->memory->alloc( state->memory, total );
+     if ( !block )
+     {
+@@ -364,9 +372,17 @@
+     /* Heap state survives libpng longjmp; no changed automatic counters are
+      * read after setjmp.  Destroy libpng before freeing this allocator state.
+      */
++    if ( !ft_color_glyph_budget( slot->library,
++                                 FT_COLOR_GLYPH_ALLOCATION_BYTES,
++                                 sizeof ( *png_memory ) ) )
++    {
++      error = FT_THROW( Array_Too_Large );
++      goto Exit;
++    }
+     if ( FT_NEW( png_memory ) )
+       goto Exit;
+     png_memory->memory = memory;
++    png_memory->library = slot->library;
+     png = png_create_read_struct_2( PNG_LIBPNG_VER_STRING,
+                                     &error,
+                                     error_callback,
+@@ -376,7 +392,8 @@
+                                     png_glyph_free );
+     if ( !png )
+     {
+-      error = FT_THROW( Out_Of_Memory );
++      error = png_memory->budget_exceeded ? FT_THROW( Array_Too_Large ) :
++                                           FT_THROW( Out_Of_Memory );
+       FT_FREE( png_memory );
+       goto Exit;
+     }
+@@ -384,7 +401,8 @@
+     info = png_create_info_struct( png );
+     if ( !info )
+     {
+-      error = FT_THROW( Out_Of_Memory );
++      error = png_memory->budget_exceeded ? FT_THROW( Array_Too_Large ) :
++                                           FT_THROW( Out_Of_Memory );
+       png_destroy_read_struct( &png, NULL, NULL );
+       FT_FREE( png_memory );
+       goto Exit;
+@@ -432,6 +450,15 @@
+       goto DestroyExit;
+     }
+ 
++    if ( !metrics_only &&
++         !ft_color_glyph_budget( slot->library,
++                                 FT_COLOR_GLYPH_DECODED_PIXELS,
++                                 (FT_ULong)imgWidth * imgHeight ) )
++    {
++      error = FT_THROW( Array_Too_Large );
++      goto DestroyExit;
++    }
++
+     if ( populate_map_and_metrics )
+     {
+       /* reject too large bitmaps similarly to the rasterizer */
+@@ -524,6 +551,13 @@
+         goto DestroyExit;
+     }
+ 
++    if ( !ft_color_glyph_budget( slot->library,
++                                 FT_COLOR_GLYPH_ALLOCATION_BYTES,
++                                 (FT_ULong)imgHeight * sizeof ( *rows ) ) )
++    {
++      error = FT_THROW( Array_Too_Large );
++      goto DestroyExit;
++    }
+     if ( FT_QNEW_ARRAY( rows, imgHeight ) )
+     {
+       error = FT_THROW( Out_Of_Memory );
+--- a/src/sfnt/ttsbit.c
++++ b/src/sfnt/ttsbit.c
+@@ -1120,6 +1120,13 @@
+         error = FT_THROW( Array_Too_Large );
+         goto Exit;
+       }
++      if ( !ft_color_glyph_budget( decoder->face->root.glyph->library,
++                                   FT_COLOR_GLYPH_ENCODED_BYTES,
++                                   glyph_size ) )
++      {
++        error = FT_THROW( Array_Too_Large );
++        goto Exit;
++      }
+     }
+ #endif
+ 
+@@ -1524,6 +1531,10 @@
+      */
+     if ( glyph_end - glyph_start > FT_PNG_MAX_DATA_BYTES + 8 )
+       return FT_THROW( Array_Too_Large );
++    if ( !ft_color_glyph_budget( face->root.glyph->library,
++                                 FT_COLOR_GLYPH_ENCODED_BYTES,
++                                 glyph_end - glyph_start ) )
++      return FT_THROW( Array_Too_Large );
+ #endif
+ 
+     if ( FT_STREAM_SEEK( face->ebdt_start + strike_offset + glyph_start ) ||

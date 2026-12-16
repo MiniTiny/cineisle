@@ -1,0 +1,219 @@
+// Actual SDK callbacks, AppService and file-backed LocalStore. Network and transfer APIs are fixtures.
+const fixture = require('./download-contract-fixture.cjs');
+const { assert, fs, path, h, A, backend, item, strings, settle } = fixture;
+const { render, flat, button } = require('./brand-forms.test.cjs');
+const { AppLock } = h.load('service/AppLock.ets');
+const tests = [];
+function test(name, action) { tests.push({ name, action }); }
+const values = dir => JSON.parse(fs.readFileSync(path.join(dir, 'element/string.json'), 'utf8')).string;
+const root = path.resolve(__dirname, '../entry/src/main/resources');
+const base = values(path.join(root, 'base'));
+const key = res => base[res?.id - 1]?.name;
+const wifi = { mobile: false, roaming: false };
+const mobile = { mobile: true, roaming: false };
+const roaming = { mobile: true, roaming: true };
+function policy(network) {
+  A.experience.update(s => { s.downloadMobile = network.mobile; s.downloadRoaming = network.roaming; });
+}
+function page(agent, mode, lookup) {
+  const sources = (mode === 'single' ? ['A'] : ['A', 'B']).map(Id => ({
+    Id, Name: 'Version ' + Id, Container: 'mp4', Size: 100, MediaStreams: []
+  }));
+  const multi = mode === 'chooser';
+  const media = item(multi ? 'episode' : 'movie', { MediaSources: sources, ...(multi ? {
+    Type: 'Episode', SeriesId: 'series', SeasonId: 'season', ParentIndexNumber: 1, IndexNumber: 2
+  } : {}) });
+  const transfers = backend(agent, {
+    detail: id => id === 'series' ? { Id: id, Name: 'Series', Type: 'Series' } :
+      id === 'season' ? { Id: id, Name: 'Season', Type: 'Season', SeriesId: 'series', IndexNumber: 1 } : media,
+    playbackInfo: async id => { if (lookup) await lookup(id); return { MediaSources: sources }; }
+  });
+  A.experience.update(s => { s.rememberDownloadSource = mode !== 'chooser'; s.sourcePreference = mode === 'remembered' ? 'Version B' : ''; });
+  const ui = render('Detail', { appService: A, appLock: AppLock, strings, loaded: true, visible: true, locked: false,
+    busy: false, pageClient: A.client, item: media, downloadSources: sources, sourceId: mode === 'manual' ? 'B' : '' });
+  const view = ui.view;
+  view.updateDownload();
+  function open() {
+    button(ui, 'download').attrs.onClick[0]();
+    const dialog = ui.events.findLast(e => e[0] === (multi ? 'downloadVersionDialog' : 'dialog'))?.[1];
+    assert.ok(dialog);
+    if (multi) {
+      const data = ui.events.findLast(e => e[0] === 'customDialog')[1].data;
+      return { message: key(data.notice), confirm: () => dialog.onSelect('B'), cancel: dialog.onCancel, data };
+    }
+    return { message: key(dialog.message), title: key(dialog.title), confirm: dialog.secondaryButton.action, cancel: dialog.primaryButton.action };
+  }
+  return { view, transfers, agent, mode, open };
+}
+function admitted(p, network) {
+  const records = p.transfers.local.downloads();
+  assert.equal(records.length, 1);
+  assert.equal(records[0].mediaSourceId, p.mode === 'single' ? 'A' : 'B');
+  assert.deepEqual(records[0].network, network);
+  assert.equal(p.transfers.made.length, 1);
+  const o = p.transfers.made[0].options;
+  if (p.agent) {
+    assert.equal(o.network, network.mobile ? 37 : 41);
+    assert.equal(o.metered, network.mobile);
+    assert.equal(o.roaming, network.roaming);
+  } else {
+    assert.equal(o.enableMetered, network.mobile);
+    assert.equal(o.enableRoaming, network.roaming);
+  }
+}
+for (const agent of [true, false]) {
+  const type = agent ? 'persistent' : 'legacy';
+  for (const mode of ['single', 'chooser']) {
+    const prefix = type + ' ' + mode + ' ';
+    for (const [network, notice] of [[wifi, 'download_confirm'], [mobile, 'download_mobile_confirm'], [roaming, 'download_roaming_confirm']]) {
+      test(prefix + notice + ' matches disk and platform options', async check => {
+        const p = page(agent, mode);
+        policy(network);
+        const d = p.open();
+        if (mode === 'chooser') { d.data.choose(1); await settle(); }
+        else await d.confirm();
+        await settle();
+        check(() => {
+          assert.equal(d.message, notice);
+          if (mode === 'single') assert.equal(d.title, network.mobile ? 'download' : 'download_wifi');
+          admitted(p, network);
+          assert.equal(p.view.sourceId, '');
+        });
+      });
+    }
+    for (const [label, mutate] of [
+      ['cancellation', (p, d) => d.cancel()],
+      ['changed metering', () => policy(mobile)],
+      ['changed roaming', () => policy(roaming)],
+      ['tighter policy', () => policy(wifi)],
+      ['changed target', p => { p.view.item = { ...p.view.item, Id: 'another' }; }],
+      ['revoked permission', p => { p.view.item.CanDownload = false; }],
+      ['authorization failure', p => { p.view.authorizationFailed = true; }],
+      ['session switch', () => h.activate('other')],
+      ['leaving the page', p => p.view.onPageHide()],
+      ['PIN lock', p => { p.view.locked = true; }],
+      ['lock then unlock', p => { p.view.locked = true; p.view.actionLockChanged(); p.view.locked = false; }],
+      ['superseded prompt', p => p.open()]
+    ]) test(prefix + 'rejects stale confirmation after ' + label, async check => {
+      const p = page(agent, mode);
+      policy(label === 'tighter policy' ? roaming : label === 'changed roaming' ? mobile : wifi);
+      const d = p.open();
+      mutate(p, d);
+      await d.confirm();
+      policy(wifi);
+      p.view.locked = false;
+      await d.confirm();
+      await settle();
+      check(() => {
+        assert.equal(p.transfers.made.length, 0);
+        assert.deepEqual(p.transfers.local.downloads(), []);
+        assert.equal(p.transfers.saves.length, 0);
+        assert.equal(p.view.downloadChoiceId, '');
+      });
+    });
+    for (const [before, after] of [[wifi, roaming], [roaming, wifi]]) {
+      test(prefix + 'retains confirmed network while PlaybackInfo waits, mobile=' + before.mobile, async check => {
+        const gate = h.deferred();
+        let requests = 0;
+        const p = page(agent, mode, async () => { requests++; await gate.promise; });
+        policy(before);
+        const d = p.open(), first = d.confirm();
+        await settle();
+        const waiting = [requests, p.transfers.made.length, p.view.busy];
+        policy(after);
+        const again = d.confirm();
+        gate.resolve();
+        await Promise.all([first, again]);
+        await settle();
+        check(() => {
+          assert.deepEqual(waiting, [1, 0, true]);
+          assert.equal(requests, 1);
+          admitted(p, before);
+          assert.equal(p.view.busy, false);
+        });
+      });
+    }
+    test(prefix + 'disabled mobile normalizes an unused roaming flag', async check => {
+      const p = page(agent, mode);
+      policy(wifi);
+      const d = p.open();
+      policy({ mobile: false, roaming: true });
+      await d.confirm();
+      check(() => admitted(p, wifi));
+    });
+  }
+  for (const mode of ['remembered', 'manual']) test(type + ' ' + mode + ' targets exact version without a second prompt', async check => {
+    const p = page(agent, mode);
+    policy(mobile);
+    const d = p.open();
+    await d.confirm();
+    check(() => {
+      assert.equal(d.message, 'download_mobile_confirm');
+      admitted(p, mobile);
+      assert.equal(p.view.sourceId, mode === 'manual' ? 'B' : '');
+    });
+  });
+  test(type + ' queued direct admission retains the policy displayed before the slot opened', async check => {
+    const gate = h.deferred();
+    let blocked = false;
+    const p = page(agent, 'single', async id => { if (id === 'other') { blocked = true; await gate.promise; } });
+    policy(wifi);
+    const other = A.download(item('other'), 'A');
+    await settle();
+    const pending = p.open().confirm();
+    await settle();
+    const state = [blocked, p.view.busy, p.transfers.made.length];
+    policy(roaming);
+    gate.resolve();
+    await Promise.all([other, pending]);
+    check(() => {
+      assert.deepEqual(state, [true, true, 0]);
+      assert.equal(p.transfers.made.length, 2);
+      assert.deepEqual(p.transfers.local.downloads().find(r => r.id === 'movie').network, wifi);
+    });
+  });
+}
+for (const cancel of [false, true]) test('removal is independent of network preferences, cancelled=' + cancel, async check => {
+  const media = item('movie', { MediaSources: [{ Id: 'source', Name: 'HD' }] });
+  const record = { id: media.Id, item: media, state: 'complete', mediaSourceId: 'source', path: '/fixture/complete' };
+  const ui = render('Detail', { item: media, records: [record], loaded: true, busy: false });
+  const removed = [];
+  ui.AppService.removeDownload = async r => removed.push(r);
+  ui.view.download();
+  const dialog = ui.events.find(e => e[0] === 'dialog')[1];
+  ui.settings.downloadMobile = true;
+  if (cancel) dialog.primaryButton.action();
+  await dialog.secondaryButton.action();
+  check(() => {
+    assert.equal(key(dialog.message), 'remove_download_confirm');
+    assert.deepEqual(removed, cancel ? [] : [record]);
+  });
+});
+test('version chooser keeps the network notice inside the large-font short-window scroll', async check => {
+  const p = page(true, 'chooser');
+  policy(roaming);
+  const data = p.open().data;
+  const ui = render('DownloadVersionDialog', { data: { ...data, width: 760, height: 280 } }, 2);
+  const scroll = flat(ui.roots).find(n => n.attrs.id?.[0] === 'CineIsleDownloadVersionDialog');
+  const texts = flat(scroll.children).filter(n => n.type === 'Text');
+  check(() => {
+    const notice = texts.find(n => n.args[0] === 'app.string.download_roaming_confirm');
+    assert.ok(notice);
+    assert.equal(notice.attrs.maxLines, undefined);
+    assert.ok(texts.some(n => n.args[0] === 'app.string.cancel'));
+  });
+});
+test('all language packs have separate original-video warnings for each effective network', async check => {
+  const dirs = fs.readdirSync(root).map(d => path.join(root, d)).filter(d => fs.existsSync(path.join(d, 'element/string.json')));
+  check(() => {
+    assert.equal(dirs.length, 26);
+    for (const dir of dirs) {
+      const map = new Map(values(dir).map(r => [r.name, r.value]));
+      const texts = ['download_confirm', 'download_mobile_confirm', 'download_roaming_confirm'].map(k => map.get(k));
+      assert.equal(new Set(texts).size, 3, dir);
+      assert.ok(texts.every(s => s.trim() && !s.includes('%')), dir);
+    }
+  });
+});
+module.exports = tests;
+if (require.main === module) fixture.run(tests, 'individual download confirmation').catch(e => { console.error(e); process.exitCode = 1; });

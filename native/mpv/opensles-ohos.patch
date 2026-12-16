@@ -1,0 +1,220 @@
+--- a/meson.build
++++ b/meson.build
+@@ -891,7 +891,11 @@
+ features += {'opensles': opensles.found()}
+ if features['opensles']
+     dependencies += opensles
+-    sources += files('audio/out/ao_opensles.c')
++    if features['ohos']
++        sources += files('audio/out/ao_opensles_ohos.c')
++    else
++        sources += files('audio/out/ao_opensles.c')
++    endif
+ endif
+ 
+ oss_opt = get_option('oss-audio').require(
+--- /dev/null
++++ b/audio/out/ao_opensles_ohos.c
+@@ -0,0 +1,202 @@
++/*
++ * OpenHarmony OpenSL ES audio output driver.
++ *
++ * This file is part of mpv and is licensed under the GNU Lesser General
++ * Public License, version 2.1 or (at your option) any later version.
++ * See mpv's LICENSE.LGPL for the complete license and warranty disclaimer.
++ */
++#include "ao.h"
++#include "internal.h"
++#include "audio/format.h"
++#include "common/msg.h"
++#include "osdep/threads.h"
++#include "osdep/timer.h"
++#include <SLES/OpenSLES.h>
++#include <SLES/OpenSLES_OpenHarmony.h>
++#include <stdatomic.h>
++
++// Admission bound for a system-owned PCM callback buffer, independent of MPV's
++// cache budgets. Never allocate or free the buffer returned by GetBuffer.
++#define MAX_CALLBACK_BUFFER_BYTES (1024 * 1024)
++
++struct priv {
++    SLObjectItf engine_object, output_mix, player;
++    SLEngineItf engine;
++    SLPlayItf play;
++    SLOHBufferQueueItf queue;
++    mp_mutex buffer_lock;
++    bool lock_ready, closed, resetting;
++    atomic_bool failed;
++};
++
++static void fail_output(struct ao *ao, const char *operation, SLresult result)
++{
++    struct priv *p = ao->priv;
++    if (!atomic_exchange(&p->failed, true)) {
++        MP_ERR(ao, "OpenHarmony OpenSL ES %s failed: %u\n", operation, result);
++        // Use the existing callback-to-player atomic handoff. Do not issue
++        // player commands or destroy an audio object on its callback thread.
++        ao_request_audio_interrupt(ao, AO_AUDIO_INTERRUPT_STOP, true);
++    }
++}
++
++static void write_buffer(SLOHBufferQueueItf queue, void *context, SLuint32 requested)
++{
++    struct ao *ao = context;
++    struct priv *p = ao->priv;
++    mp_mutex_lock(&p->buffer_lock);
++    if (p->closed || p->resetting || atomic_load(&p->failed))
++        goto done;
++
++    SLuint8 *buffer = NULL;
++    SLuint32 capacity = 0;
++    SLresult result = (*queue)->GetBuffer(queue, &buffer, &capacity);
++    if (result != SL_RESULT_SUCCESS) {
++        fail_output(ao, "GetBuffer", result);
++        goto done;
++    }
++    SLuint32 bytes = requested ? requested : capacity;
++    if (!buffer || !bytes || capacity > MAX_CALLBACK_BUFFER_BYTES ||
++        bytes > capacity || bytes % ao->sstride)
++    {
++        fail_output(ao, "callback buffer", SL_RESULT_PARAMETER_INVALID);
++        goto done;
++    }
++
++    int frames = bytes / ao->sstride;
++    int64_t end_time = mp_time_ns() + MP_TIME_S_TO_NS(frames) / ao->samplerate;
++    void *data = buffer;
++    ao_read_data(ao, &data, frames, end_time, NULL, true, true);
++    result = (*queue)->Enqueue(queue, buffer, bytes);
++    if (result != SL_RESULT_SUCCESS)
++        fail_output(ao, "Enqueue", result);
++done:
++    mp_mutex_unlock(&p->buffer_lock);
++}
++
++static void uninit(struct ao *ao)
++{
++    struct priv *p = ao->priv;
++    if (p->lock_ready) {
++        mp_mutex_lock(&p->buffer_lock);
++        p->closed = true;
++        mp_mutex_unlock(&p->buffer_lock);
++    }
++    // Destroy waits for the platform's callback owner. Never hold buffer_lock
++    // across platform lifecycle calls, which can wait for that same callback.
++    if (p->player) {
++        if (p->play)
++            (*p->play)->SetPlayState(p->play, SL_PLAYSTATE_STOPPED);
++        (*p->player)->Destroy(p->player);
++        p->player = NULL;
++    }
++    p->play = NULL;
++    p->queue = NULL;
++    if (p->output_mix) {
++        (*p->output_mix)->Destroy(p->output_mix);
++        p->output_mix = NULL;
++    }
++    if (p->engine_object) {
++        (*p->engine_object)->Destroy(p->engine_object);
++        p->engine_object = NULL;
++    }
++    p->engine = NULL;
++    if (p->lock_ready) {
++        mp_mutex_destroy(&p->buffer_lock);
++        p->lock_ready = false;
++    }
++}
++
++#define CHECK(call) do { \
++    SLresult result = (call); \
++    if (result != SL_RESULT_SUCCESS) { \
++        MP_ERR(ao, "OpenHarmony OpenSL ES %s failed: %u\n", #call, result); \
++        goto error; \
++    } \
++} while (0)
++
++static int init(struct ao *ao)
++{
++    struct priv *p = ao->priv;
++    atomic_init(&p->failed, false);
++    if (mp_mutex_init(&p->buffer_lock))
++        return -1;
++    p->lock_ready = true;
++    // Match the fixed Android OpenSL ES channel contract. OH's public PCM
++    // format has no Android float extension, so let MPV convert to signed S16.
++    mp_chmap_from_channels(&ao->channels, 2);
++    ao->format = AF_FORMAT_S16;
++    ao->samplerate = MPCLAMP(ao->samplerate, 8000, 192000);
++
++    CHECK(slCreateEngine(&p->engine_object, 0, NULL, 0, NULL, NULL));
++    CHECK((*p->engine_object)->Realize(p->engine_object, SL_BOOLEAN_FALSE));
++    CHECK((*p->engine_object)->GetInterface(p->engine_object, SL_IID_ENGINE, &p->engine));
++    CHECK((*p->engine)->CreateOutputMix(p->engine, &p->output_mix, 0, NULL, NULL));
++    CHECK((*p->output_mix)->Realize(p->output_mix, SL_BOOLEAN_FALSE));
++    SLDataLocator_BufferQueue input = {SL_DATALOCATOR_BUFFERQUEUE, 2};
++    SLDataFormat_PCM pcm = {SL_DATAFORMAT_PCM, 2, ao->samplerate * 1000,
++        SL_PCMSAMPLEFORMAT_FIXED_16, SL_PCMSAMPLEFORMAT_FIXED_16,
++        SL_SPEAKER_FRONT_LEFT | SL_SPEAKER_FRONT_RIGHT, SL_BYTEORDER_LITTLEENDIAN};
++    SLDataLocator_OutputMix output = {SL_DATALOCATOR_OUTPUTMIX, p->output_mix};
++    SLDataSource source = {&input, &pcm};
++    SLDataSink sink = {&output, NULL};
++    CHECK((*p->engine)->CreateAudioPlayer(p->engine, &p->player, &source, &sink, 0, NULL, NULL));
++    CHECK((*p->player)->Realize(p->player, SL_BOOLEAN_FALSE));
++    CHECK((*p->player)->GetInterface(p->player, SL_IID_PLAY, &p->play));
++    CHECK((*p->player)->GetInterface(p->player, SL_IID_OH_BUFFERQUEUE, &p->queue));
++    CHECK((*p->queue)->RegisterCallback(p->queue, write_buffer, ao));
++    // Keep MPV's software volume, as on the Android OpenSL ES backend. OH's
++    // SLVolume readback is not a reliable round-trip of the requested gain.
++    return 0;
++error:
++    uninit(ao);
++    return -1;
++}
++#undef CHECK
++
++static bool set_pause(struct ao *ao, bool paused)
++{
++    struct priv *p = ao->priv;
++    SLresult result = (*p->play)->SetPlayState(p->play,
++        paused ? SL_PLAYSTATE_PAUSED : SL_PLAYSTATE_PLAYING);
++    if (result != SL_RESULT_SUCCESS)
++        fail_output(ao, "SetPlayState", result);
++    return result == SL_RESULT_SUCCESS;
++}
++
++static void start(struct ao *ao)
++{
++    set_pause(ao, false);
++}
++
++static void reset(struct ao *ao)
++{
++    struct priv *p = ao->priv;
++    mp_mutex_lock(&p->buffer_lock);
++    p->resetting = true;
++    mp_mutex_unlock(&p->buffer_lock);
++    SLresult pause = (*p->play)->SetPlayState(p->play, SL_PLAYSTATE_PAUSED);
++    // Barrier for any callback that entered before resetting was set. Late
++    // callbacks return without touching the borrowed queue until Clear ends.
++    mp_mutex_lock(&p->buffer_lock);
++    mp_mutex_unlock(&p->buffer_lock);
++    SLresult clear = (*p->queue)->Clear(p->queue);
++    mp_mutex_lock(&p->buffer_lock);
++    p->resetting = false;
++    mp_mutex_unlock(&p->buffer_lock);
++    if (pause != SL_RESULT_SUCCESS)
++        fail_output(ao, "reset pause", pause);
++    if (clear != SL_RESULT_SUCCESS)
++        fail_output(ao, "Clear", clear);
++}
++
++const struct ao_driver audio_out_opensles = {
++    .description = "OpenHarmony OpenSL ES audio output",
++    .name = "opensles",
++    .init = init,
++    .uninit = uninit,
++    .reset = reset,
++    .start = start,
++    .set_pause = set_pause,
++    .priv_size = sizeof(struct priv),
++};

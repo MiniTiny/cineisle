@@ -1,0 +1,63 @@
+{
+  "source": {
+    "repository": "libass/libass",
+    "ref": "0.17.5",
+    "path": "compare/test/font1.ttf",
+    "sha256": "7b8a5f6cfd5fdb06ddac7d976935babf05afa5ef7bf6b8c1b8cf919b481d33e1"
+  },
+  "files": {
+    "vector.ttf": "7b8a5f6cfd5fdb06ddac7d976935babf05afa5ef7bf6b8c1b8cf919b481d33e1",
+    "sbix.ttf": "723e2cb59fa7c319f3a37ea60129db3283ace58d53a8b48a88069b727cf8d443",
+    "cbdt17.ttf": "7209f78259b77e4f1a6e73f1d0705d4ec6a7fafcde0188e5d94c90bc0ee0f273",
+    "cbdt18.ttf": "43ffdc6f9f8b17d40eb80c6aff49900b2d07ea77dfe5b7a1a478e09bb115d056",
+    "cbdt19.ttf": "17b49ecafd9c3ce59938859e85ae23c40acaf82a467e4c975137741f96e56010",
+    "background.ttf": "50781bd796cc1113d6065108bdc8faa407798578da70c913f0bea137fef136b0"
+  },
+  "family": "BudgetConsumersmall",
+  "modifications": [
+    "sbix.ttf adds one 32x32 RGBA PNG to glyph 1",
+    "cmap maps A and emoji to glyph 1",
+    "private family identity and bitmap-only font flags for color provider admission",
+    "CBDT17/18/19 fixtures use small metrics/big metrics/CBLC metrics respectively,remove outline tables,and map A to glyph1 with a 32x32 constant RGBA PNG",
+    "background.ttf changes glyph1 horizontal advance to one em and uses independent family;required for nonzero background rectangle width"
+  ],
+  "license": "ISC; upstream project notice preserved in LICENSE",
+  "scope": "native test inputs only; never app fonts",
+  "decodeFixtures": [
+    {
+      "file": "sbix.ttf",
+      "format": "sbix",
+      "encodedRecordBytes": 113,
+      "encodedRecordOffset": 15700,
+      "decodedPixels": 1024
+    },
+    {
+      "file": "cbdt17.ttf",
+      "format": "17",
+      "encodedRecordBytes": 114,
+      "encodedRecordOffset": 208,
+      "decodedPixels": 1024
+    },
+    {
+      "file": "cbdt18.ttf",
+      "format": "18",
+      "encodedRecordBytes": 117,
+      "encodedRecordOffset": 208,
+      "decodedPixels": 1024
+    },
+    {
+      "file": "cbdt19.ttf",
+      "format": "19",
+      "encodedRecordBytes": 109,
+      "encodedRecordOffset": 208,
+      "decodedPixels": 1024
+    }
+  ],
+  "background": {
+    "file": "background.ttf",
+    "family": "BudgetConsumerAdvance",
+    "glyph1Advance": 1600,
+    "unitsPerEm": 1600,
+    "generator": "tests/native-ass-budget-fixture/font-advance.py"
+  }
+}

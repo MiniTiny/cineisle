@@ -1,0 +1,1076 @@
+{
+  "baseline": "225fba7cb5ad68865986a96e4b62d883c1d987a0",
+  "androidApi": 34,
+  "actualResultSha256": "11789a6935910c85cfc581b516966a11f4095647bd8dd05e0a4ff5d507a67a06",
+  "scope": "Isolated Hungarian and default resource reads. Neighbor locale cases only establish that Hungarian was not selected.",
+  "cases": [
+    {
+      "system": "en-US",
+      "expected": "en-US"
+    },
+    {
+      "system": "hu",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-HU",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-RO",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-Latn",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-Latn-HU",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-Latn-RO",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-001",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-AX",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-Cyrl-HU",
+      "expected": "en-US"
+    },
+    {
+      "system": "hu-Arab-HU",
+      "expected": "en-US"
+    },
+    {
+      "system": "hu-Hung-HU",
+      "expected": "en-US"
+    },
+    {
+      "system": "ro-RO",
+      "expected": "en-US"
+    },
+    {
+      "system": "sk-SK",
+      "expected": "en-US"
+    },
+    {
+      "system": "hu-AD",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-AE",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-AF",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-AG",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-AI",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-AL",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-AM",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-AO",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-AQ",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-AR",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-AS",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-AT",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-AU",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-AW",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-AX",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-AZ",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-BA",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-BB",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-BD",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-BE",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-BF",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-BG",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-BH",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-BI",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-BJ",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-BL",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-BM",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-BN",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-BO",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-BQ",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-BR",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-BS",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-BT",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-BV",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-BW",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-BY",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-BZ",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-CA",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-CC",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-CD",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-CF",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-CG",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-CH",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-CI",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-CK",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-CL",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-CM",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-CN",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-CO",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-CR",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-CU",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-CV",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-CW",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-CX",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-CY",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-CZ",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-DE",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-DG",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-DJ",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-DK",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-DM",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-DO",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-DZ",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-EA",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-EC",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-EE",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-EG",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-EH",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-ER",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-ES",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-ET",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-FI",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-FJ",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-FK",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-FM",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-FO",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-FR",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-GA",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-GB",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-GD",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-GE",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-GF",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-GG",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-GH",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-GI",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-GL",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-GM",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-GN",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-GP",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-GQ",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-GR",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-GS",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-GT",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-GU",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-GW",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-GY",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-HK",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-HM",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-HN",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-HR",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-HT",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-HU",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-IC",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-ID",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-IE",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-IL",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-IM",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-IN",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-IO",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-IQ",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-IR",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-IS",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-IT",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-JE",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-JM",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-JO",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-JP",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-KE",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-KG",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-KH",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-KI",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-KM",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-KN",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-KP",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-KR",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-KW",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-KY",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-KZ",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-LA",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-LB",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-LC",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-LI",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-LK",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-LR",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-LS",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-LT",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-LU",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-LV",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-LY",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-MA",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-MC",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-MD",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-ME",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-MF",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-MG",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-MH",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-MK",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-ML",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-MM",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-MN",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-MO",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-MP",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-MQ",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-MR",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-MS",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-MT",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-MU",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-MV",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-MW",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-MX",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-MY",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-MZ",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-NA",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-NC",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-NE",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-NF",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-NG",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-NI",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-NL",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-NO",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-NP",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-NR",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-NU",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-NZ",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-OM",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-PA",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-PE",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-PF",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-PG",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-PH",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-PK",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-PL",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-PM",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-PN",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-PR",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-PS",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-PT",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-PW",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-PY",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-QA",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-RE",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-RO",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-RS",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-RU",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-RW",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-SA",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-SB",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-SC",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-SD",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-SE",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-SG",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-SH",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-SI",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-SJ",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-SK",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-SL",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-SM",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-SN",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-SO",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-SR",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-SS",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-ST",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-SV",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-SX",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-SY",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-SZ",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-TC",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-TD",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-TF",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-TG",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-TH",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-TJ",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-TK",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-TL",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-TM",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-TN",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-TO",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-TR",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-TT",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-TV",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-TW",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-TZ",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-UA",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-UG",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-UM",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-US",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-UY",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-UZ",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-VA",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-VC",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-VE",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-VG",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-VI",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-VN",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-VU",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-WF",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-WS",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-XK",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-YE",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-YT",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-ZA",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-ZM",
+      "expected": "hu-HU"
+    },
+    {
+      "system": "hu-ZW",
+      "expected": "hu-HU"
+    }
+  ]
+}

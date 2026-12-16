@@ -1,6 +1,20 @@
 // Viewport dimensions are vp; text scale follows the application configuration.
 export interface VideoFrame { width: number; height: number }
 export class UiLayout {
+  // Shared dialog presentation in vp. Header/filter breakpoints have separate ownership.
+  static readonly compactDialogHeightVp: number = 440;
+  static readonly wideDialogWidthVp: number = 600;
+  static readonly maximumDialogWidthVp: number = 720;
+  static readonly dialogHorizontalInsetsVp: number = 32;
+  static readonly dialogHeightRatio: number = 0.9;
+  static compactDialog(height: number): boolean { return height < UiLayout.compactDialogHeightVp; }
+  static wideDialog(width: number): boolean { return width >= UiLayout.wideDialogWidthVp; }
+  static dialogWidth(width: number): number { return Math.min(UiLayout.maximumDialogWidthVp, width - UiLayout.dialogHorizontalInsetsVp); }
+  static dialogHeight(height: number): number { return height * UiLayout.dialogHeightRatio; }
+  static dialogHeightPercent(): Dimension {
+    return ((UiLayout.dialogHeightRatio * 100).toString() + '%') as Dimension;
+  }
+
   static scale(value: number | undefined): number { return value !== undefined && Number.isFinite(value) && value > 0 ? Math.min(3.2, Math.max(1, value)) : 1; }
   static buttonHeight(scale: number): number { return 40 * UiLayout.scale(scale); }
   static headerHeight(scale: number): number { return Math.max(56, UiLayout.buttonHeight(scale) + 8); }
@@ -16,11 +30,11 @@ export class UiLayout {
   static separateFilters(height: number, landscape: boolean): boolean { return !landscape || height >= 440; }
   static filters(height: number, scale: number): number { return Math.min(210 * UiLayout.scale(scale), Math.max(44, (height - UiLayout.headerHeight(scale) - UiLayout.navHeight(scale) - 48) * 0.45)); }
   static playerControls(height: number, scale: number, options: boolean): number { return Math.min(Math.max(48, (height - UiLayout.headerHeight(scale) - 36) * 0.6), (options ? 380 : 150) * UiLayout.scale(scale)); }
-  static videoFrame(width: number, height: number, aspect: number): VideoFrame {
+  static videoFrame(width: number, height: number, aspect: number, cover: boolean = false): VideoFrame {
     const w = Number.isFinite(width) && width > 0 ? width : 1;
     const h = Number.isFinite(height) && height > 0 ? height : 1;
     const ratio = Number.isFinite(aspect) && aspect > 0 ? aspect : 16 / 9;
-    const fittedWidth = Math.min(w, h * ratio);
+    const fittedWidth = cover ? Math.max(w, h * ratio) : Math.min(w, h * ratio);
     return { width: fittedWidth, height: fittedWidth / ratio };
   }
   static shelfWidth(width: number, wide: boolean, scale: number = 1): number { return Math.min(wide ? 240 : 120 * UiLayout.scale(scale), Math.max(100, width - 40)); }

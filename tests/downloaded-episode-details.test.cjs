@@ -1,0 +1,115 @@
+// Real detail, edit and playback services over isolated persistent files. SDK builders do not prove native decoding.
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
+const h = require('./feature-regression.test.cjs');
+const { AppService: A } = h.load('service/AppService.ets'), data = h.load('service/DetailData.ets');
+const { Detail } = h.load('pages/Detail.ets'), { AppLock } = h.load('service/AppLock.ets');
+const tests = [], test = (name, run) => tests.push([name, run]);
+function setup(type = 'Episode') {
+  h.reset(); const client = h.activate(); let requests = 0;
+  const item = { Id: 'episode', Name: 'Stored episode', Type: type, SeriesId: 'series', SeriesName: 'Stored series', SeasonId: 'season', ParentIndexNumber: 1, IndexNumber: 2,
+    Overview: 'Stored episode overview', PlayAccess: 'Full', RunTimeTicks: 18000000000, UserData: { IsFavorite: false, Played: false },
+    MediaSources: ['one', 'two'].map(Id => ({ Id, Name: 'Version ' + Id, Container: 'mp4', Size: 1024,
+      MediaStreams: [{ Type: 'Video', Index: 0, Codec: 'h264', Width: 640, Height: 360 }, { Type: 'Audio', Index: 1, Codec: 'aac', Channels: 2 }] })) };
+  const records = ['one', 'two'].map((source, index) => {
+    const fileId = String(index + 1).padStart(32, '0'), file = path.join(A.local.directory, 'download-' + fileId + '.mp4');
+    const subtitle = path.join(A.local.directory, 'download-' + fileId + '.subtitle-7.srt');
+    fs.writeFileSync(file, source + ' controlled media'); fs.writeFileSync(subtitle, '1\n00:00:01,000 --> 00:00:02,000\n' + source + ' subtitle\n');
+    return { id: item.Id, item: structuredClone(item), fileId, path: file, mediaSourceId: source, sourceName: 'Version ' + source, state: 'complete', progress: 1,
+      subtitleState: 'ready', subtitles: [{ index: 7, title: 'Caption', language: 'eng', path: subtitle, state: 'ready' }] };
+  });
+  A.downloads = records; A.local.saveDownloads(records);
+  client.detail = async () => { requests++; return { ...structuredClone(item), Overview: 'Fresh server overview' }; };
+  return { client, item, records, requests: () => requests };
+}
+async function page(type = 'Episode') {
+  const f = setup(type); A.experience.update(s => { s.offline = true; }); h.setRoute(data.downloadDetailRoute(f.records[1]));
+  const p = new Detail(); p.locked = false; await p.aboutToAppear(); assert.equal(p.loaded, true); assert.equal(p.usingCache, true); return { ...f, p };
+}
+async function capturePlay(p) {
+  const router = h.platform.get('@ohos.router'), prior = router.pushUrl, routes = []; router.pushUrl = async value => routes.push(value);
+  try { await p.play(); } finally { router.pushUrl = prior; } return routes;
+}
+test('completed Episode route captures its exact source and detaches nested metadata', () => {
+  const f = setup(), r = data.downloadDetailRoute(f.records[1]); assert.equal(r.downloadPath, f.records[1].path); assert.equal(r.item.Type, 'Episode');
+  r.item.Name = 'Forged'; r.item.MediaSources[0].Name = 'Changed'; assert.equal(f.records[1].item.Name, 'Stored episode'); assert.equal(f.records[1].item.MediaSources[0].Name, 'Version one');
+});
+test('cold download-only episode metadata works with the old format and no parent field or library sync', async () => {
+  setup(); A.experience.update(s => { s.offline = true; }); const client = h.activate(); let requests = 0; client.detail = async () => { requests++; throw Error('unexpected-network'); };
+  const record = A.downloads[1], result = await data.loadDetail(client, record.id, record.path); assert.equal(result.offline, true); assert.equal(result.item.Overview, 'Stored episode overview');
+  assert.equal(result.item.SeriesName, 'Stored series'); assert.equal(result.item.MediaSources[1].MediaStreams[0].Width, 640); assert.equal(result.item.RunTimeTicks, 18000000000);
+  assert.equal(record.parents, undefined); assert.equal(A.snapshot.items.length, 0); assert.equal(A.snapshot.syncedAt, 0); assert.equal(requests, 0);
+  result.item.UserData.Played = true; assert.equal(record.item.UserData.Played, false);
+});
+test('ordinary ID-only offline detail still cannot invent metadata from a download', async () => {
+  const f = setup(); A.experience.update(s => { s.offline = true; }); await assert.rejects(data.loadDetail(f.client, f.item.Id), /offline_detail_missing/); assert.equal(f.requests(), 0);
+});
+for (const invalid of ['unknown-path', 'other-id', 'removed', 'queued', 'failed', 'missing', 'mismatched-id']) test('download-only fallback rejects ' + invalid, async () => {
+  const f = setup(); A.experience.update(s => { s.offline = true; }); let id = f.item.Id, file = f.records[1].path;
+  if (invalid === 'unknown-path') file += '-absent'; if (invalid === 'other-id') id = 'other'; if (invalid === 'removed') A.downloads = [f.records[0]];
+  if (['queued', 'failed', 'missing'].includes(invalid)) f.records[1].state = invalid; if (invalid === 'mismatched-id') f.records[1].item.Id = 'other';
+  await assert.rejects(data.loadDetail(f.client, id, file), /offline_detail_missing/); assert.equal(f.requests(), 0);
+});
+test('a copied or foreign account record never constructs a download detail route', () => {
+  const f = setup(); assert.throws(() => data.downloadDetailRoute({ ...f.records[1] }), /login_required/); h.activate('other'); assert.throws(() => data.downloadDetailRoute(f.records[1]), /login_required/);
+});
+test('cached metadata and pending progress/favorite/played override stale downloaded Episode data', async () => {
+  const f = setup(); A.snapshot = h.snapshot([{ ...structuredClone(f.item), Overview: 'Current library overview' }]);
+  A.experience.update(s => { s.offline = true; s.pending = [{ id: f.item.Id, field: 'favorite', value: true, revision: 1 }, { id: f.item.Id, field: 'played', value: true, revision: 2 }]; s.positions = [{ id: f.item.Id, ticks: 90000000, revision: 3, item: f.item }]; });
+  const result = await data.loadDetail(f.client, f.item.Id, f.records[1].path); assert.equal(result.item.Overview, 'Current library overview'); assert.equal(result.item.UserData.IsFavorite, true); assert.equal(result.item.UserData.Played, true); assert.equal(result.item.UserData.PlaybackPositionTicks, 90000000); assert.equal(f.records[1].item.UserData.IsFavorite, false);
+});
+test('online detail stays fresh and eligible connection fallback preserves the original warning', async () => {
+  const f = setup(), fresh = await data.loadDetail(f.client, f.item.Id, f.records[1].path); assert.equal(fresh.offline, false); assert.equal(fresh.item.Overview, 'Fresh server overview');
+  f.client.detail = async () => { throw Error('network_failed'); }; const fallback = await data.loadDetail(f.client, f.item.Id, f.records[1].path); assert.equal(fallback.offline, true); assert.equal(fallback.item.Overview, 'Stored episode overview'); assert.match(fallback.warning, /network_failed/);
+});
+for (const error of ['permission_denied', 'login_expired', 'http_401', 'http_403', 'api_response_invalid', 'disk_full']) test(error + ' never becomes a downloaded Episode detail success', async () => {
+  const f = setup(); f.client.detail = async () => { throw Error(error); }; await assert.rejects(data.loadDetail(f.client, f.item.Id, f.records[1].path), e => e.message === error);
+});
+test('late connection fallback cannot load records from the replacement account', async () => {
+  const f = setup(), gate = h.deferred(); f.client.detail = () => gate.promise; const pending = data.loadDetail(f.client, f.item.Id, f.records[1].path); h.activate('other'); gate.reject(Error('network_failed')); await assert.rejects(pending, /login_required/);
+});
+test('actual Detail lifecycle renders downloaded Episode data and plays the captured source/file/subtitle', async () => {
+  const f = await page(); assert.equal(f.p.item.Overview, 'Stored episode overview'); assert.equal(f.p.item.IndexNumber, 2); assert.equal(f.p.record(), f.records[1]);
+  const routes = await capturePlay(f.p); assert.equal(routes.length, 1); const route = routes[0].params; assert.equal(route.filePath, f.records[1].path); assert.equal(route.mediaSourceId, 'two'); assert.equal(route.subtitles[0].path, f.records[1].subtitles[0].path); assert.equal(route.offline, true); assert.equal(f.requests(), 0);
+});
+test('explicitly changing offline version refreshes that same path and plays its own bytes', async () => {
+  const f = await page(); f.p.selectOfflineVersion(f.records[0]); await f.p.refresh(); const routes = await capturePlay(f.p); assert.equal(routes[0].params.filePath, f.records[0].path); assert.equal(fs.readFileSync(routes[0].params.filePath, 'utf8'), 'one controlled media');
+});
+test('favorite and played actions persist offline intent and survive cold account preparation', async () => {
+  const f = await page(); await f.p.setFlag(true); await f.p.setFlag(false); assert.equal(f.p.item.UserData.IsFavorite, true); assert.equal(f.p.item.UserData.Played, true);
+  assert.deepEqual(A.experience.snapshot().pending.map(x => [x.field, x.value]).sort(), [['favorite', true], ['played', true]]); const client = h.activate();
+  const result = await data.loadDetail(client, f.item.Id, A.downloads[1].path); assert.equal(result.item.UserData.IsFavorite, true); assert.equal(result.item.UserData.Played, true); assert.equal(A.snapshot.syncedAt, 0); assert.equal(A.snapshot.libraries.length, 0); assert.equal(f.requests(), 0);
+});
+for (const type of ['Movie', 'Episode']) test(type + ' selected record removal cannot silently play a sibling or create new flags', async () => {
+  const f = await page(type); await A.removeDownload(f.records[1]); assert.equal(f.p.record(), undefined); const routes = await capturePlay(f.p); assert.equal(routes.length, 0); assert.match(f.p.message, /next_not_downloaded/);
+  await f.p.setFlag(true); assert.equal(A.experience.snapshot().pending.length, 0); f.p.selectOfflineVersion(f.records[0]); const selected = await capturePlay(f.p); assert.equal(selected[0].params.filePath, f.records[0].path);
+});
+test('a missing selected video file fails playback while its stored metadata remains readable', async () => {
+  const f = await page(); fs.unlinkSync(f.records[1].path); const result = await data.loadDetail(f.client, f.item.Id, f.records[1].path); assert.equal(result.item.Overview, 'Stored episode overview');
+  const routes = await capturePlay(f.p); assert.equal(routes.length, 0); assert.match(f.p.message, /next_not_downloaded/); assert.equal(fs.existsSync(f.records[0].path), true);
+});
+for (const fault of ['hidden', 'PIN', 'permit', 'account', 'busy', 'deleted']) test('old detail playback and edit callbacks are inert after ' + fault, async () => {
+  const f = await page(), originalPermit = AppLock.permit;
+  if (fault === 'hidden') f.p.onPageHide(); if (fault === 'PIN') f.p.locked = true; if (fault === 'permit') AppLock.permit = () => false;
+  if (fault === 'account') h.activate('other'); if (fault === 'busy') f.p.busy = true; if (fault === 'deleted') f.p.deleted = true;
+  try { assert.equal((await capturePlay(f.p)).length, 0); await f.p.setFlag(true); await f.p.setFlag(false); assert.equal(A.experience.snapshot().pending.length, 0); assert.equal(A.snapshot.items.length, 0); } finally { AppLock.permit = originalPermit; }
+});
+test('PIN enabled while playback is preparing revokes the later route', async () => {
+  const f = await page(), original = A.detailPlayback, gate = h.deferred(), router = h.platform.get('@ohos.router'), push = router.pushUrl, routes = []; A.detailPlayback = () => gate.promise; router.pushUrl = async x => routes.push(x);
+  try { const pending = f.p.play(); f.p.locked = true; gate.resolve(A.downloadPlayback(f.records[1])); await pending; assert.equal(routes.length, 0); } finally { A.detailPlayback = original; router.pushUrl = push; }
+});
+test('cached PlayAccess None leaves metadata visible but never starts playback', async () => {
+  const f = setup(); A.snapshot = h.snapshot([{ ...f.item, PlayAccess: 'None' }]); A.experience.update(s => { s.offline = true; }); h.setRoute(data.downloadDetailRoute(f.records[1])); const p = new Detail(); p.locked = false; await p.aboutToAppear(); assert.equal(p.loaded, true); assert.equal(p.canPlay(), false); assert.equal((await capturePlay(p)).length, 0);
+});
+let sdk;
+function list(f, extra = {}, scale = 1) { sdk = sdk || require('./brand-forms.test.cjs'); return sdk.render('Downloads', { records: f.records, category: 'complete', categoryChosen: true, seriesId: 'series', seasonId: 'season', visible: true, client: f.client, appService: A, detailData: data, ...extra }, scale); }
+const buttons = ui => sdk.flat(ui.roots).filter(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === 'app.string.media_detail');
+test('actual SDK season leaf opens each Episode version through the original detail route', async () => {
+  const f = setup(), ui = list(f); assert.equal(buttons(ui).length, 2); buttons(ui)[1].attrs.onClick[0](); await Promise.resolve(); const route = ui.events.find(e => e[0] === 'route'); assert.equal(route[1], 'pages/Detail'); assert.equal(route[2].downloadPath, f.records[1].path); assert.equal(route[2].item.Type, 'Episode');
+});
+for (const scale of [1, 2]) test('SDK episode detail buttons keep full-width scrollable short-landscape controls at font ' + scale, () => {
+  const f = setup(), ui = list(f, { viewportWidth: 760, viewportHeight: 280, landscape: true }, scale); assert.equal(buttons(ui).length, 2); for (const node of buttons(ui)) assert.equal(node.attrs.width[0], '100%'); assert.ok(sdk.flat(ui.roots).some(n => n.type === 'List' && n.attrs.layoutWeight?.[0] === 1));
+});
+for (const stale of ['hidden', 'PIN', 'account', 'replaced', 'removed', 'busy']) test('captured SDK Episode detail button rejects ' + stale, async () => {
+  const f = setup(), ui = list(f), click = buttons(ui)[1].attrs.onClick[0]; if (stale === 'hidden') ui.view.onPageHide(); if (stale === 'PIN') ui.view.locked = true; if (stale === 'account') h.activate('other'); if (stale === 'replaced') A.downloads = [{ ...f.records[1] }]; if (stale === 'removed') A.downloads = [f.records[0]]; if (stale === 'busy') ui.view.busy = true; click(); await Promise.resolve(); assert.ok(!ui.events.some(e => e[0] === 'route'));
+});
+(async () => { try { for (const [name, run] of tests) { await run(); console.log('PASS ' + name); } console.log(`${tests.length} downloaded episode details regressions passed. Actual persistent files/services and SDK builders; native layout, decoding and real Jellyfin remain separate.`); } finally { fs.rmSync(h.directory, { recursive: true, force: true }); } })().catch(error => { console.error(error); process.exitCode = 1; });

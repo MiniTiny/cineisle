@@ -1,14 +1,22 @@
+import { FavoriteRefresh, reconcileFavorites } from '../utils/FavoriteRefresh';
+import { MediaIdentity } from '../utils/MediaIdentity';
+import { CatalogPeople } from '../utils/CatalogPeople';
+import { IntroEntry, validIntroEntries } from '../utils/Intro';
 import fs from '@ohos.file.fs';
 import common from '@ohos.app.ability.common';
-import { DownloadRecord, LibrarySnapshot, Session, HomeSection } from '../model/Models';
-import { accountKey } from '../utils/Protocol';
+import { DownloadRecord, LibraryMembership, LibrarySnapshot, MediaItem, Session, HomeSection } from '../model/Models';
+import { accountKey, rankActors } from '../utils/Protocol';
 import { validDownloads, validSnapshot, validMediaItem } from '../utils/Cache';
 import { ExperienceState, validExperience } from '../utils/Experience';
+import { AppFailure } from '../utils/Failures';
+import { FileLockErrors } from './FileLockErrors';
 
 export class LocalStore {
+  private static transfers: Map<string, Promise<void>> = new Map();
+  private static readonly snapshotWriteLock: string = 'library-write.lock';
   readonly directory: string;
   recovered: boolean = false;
-  constructor(context: common.UIAbilityContext, session: Session) {
+  constructor(context: common.Context, session: Session) {
     this.directory = `${context.filesDir}/${accountKey(session.serverId, session.userId)}`;
     if (!fs.accessSync(this.directory)) { fs.mkdirSync(this.directory); }
   }
@@ -42,17 +50,146 @@ export class LocalStore {
     snapshot.libraries = snapshot.libraries ?? []; snapshot.memberships = snapshot.memberships ?? [];
     return snapshot;
   }
-  saveSnapshot(snapshot: LibrarySnapshot): void { this.write<LibrarySnapshot>('library', snapshot); }
+  private updateSnapshot(change: (current: LibrarySnapshot) => LibrarySnapshot, persist?: (current: LibrarySnapshot) => boolean): LibrarySnapshot {
+    const lock = fs.openSync(this.directory + '/' + LocalStore.snapshotWriteLock, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE);
+    try {
+      lock.tryLock(true);
+      const current = this.snapshot(); const snapshot = change(current);
+      if (snapshot.personCache !== undefined) {
+        snapshot.actors = rankActors(snapshot.items, snapshot.personCache);
+        if (!validSnapshot(snapshot)) { throw new Error('catalog_sync_state_invalid'); }
+      }
+      if (!persist || persist(current)) { this.write<LibrarySnapshot>('library', snapshot); }
+      return snapshot;
+    } finally { fs.closeSync(lock); }
+  }
+  saveSnapshot(snapshot: LibrarySnapshot, changedIds?: string[]): void {
+    this.updateSnapshot((current: LibrarySnapshot): LibrarySnapshot => {
+      // Once the typed catalog is authoritative, mirror writers own user data, not its membership or remote metadata.
+      if (current.personCache?.catalogComplete === true) {
+        const changes = new Map<string, MediaItem>();
+        const ids = changedIds === undefined ? undefined : new Set<string>(changedIds.map((id: string) => MediaIdentity.key(id)));
+        snapshot.items.forEach((item: MediaItem) => { if (!ids || ids.has(MediaIdentity.key(item.Id))) { changes.set(MediaIdentity.key(item.Id), item); } });
+        snapshot.items = current.items.map((item: MediaItem): MediaItem => {
+          const change = changes.get(MediaIdentity.key(item.Id)); if (!change) { return item; }
+          const updated = JSON.parse(JSON.stringify(item)) as MediaItem;
+          updated.UserData = change.UserData; return updated;
+        });
+        snapshot.syncedAt = current.syncedAt; snapshot.libraries = current.libraries; snapshot.memberships = current.memberships;
+      }
+      if (current.personCache !== undefined) { snapshot.personCache = current.personCache; }
+      return snapshot;
+    });
+  }
+  saveFavorites(online: MediaItem[], current: () => boolean): FavoriteRefresh {
+    let result: FavoriteRefresh | undefined = undefined;
+    // Match catalog publication's lock order. Pending edits and the latest disk snapshot
+    // can both have changed while the server was paging.
+    try {
+      this.lockExperience((state: ExperienceState) => {
+        let favorites: MediaItem[] = [];
+        const snapshot = this.updateSnapshot((catalog: LibrarySnapshot): LibrarySnapshot => {
+          if (!current()) { throw new Error('login_required'); }
+          favorites = reconcileFavorites(catalog, online, state);
+          return catalog;
+        });
+        result = { snapshot: snapshot, favorites: favorites, state: state };
+      }, false);
+    } catch (e) {
+      if (!current()) { throw new Error('login_required'); }
+      throw new AppFailure('sync_cache_write_failed', 'storage');
+    }
+    if (!result) { throw new AppFailure('sync_cache_write_failed', 'storage'); }
+    return result;
+  }
+  saveCatalogSnapshot(snapshot: LibrarySnapshot): void { this.updateSnapshot(() => snapshot); }
+  removeSnapshotItem(id: string, legacySnapshot?: LibrarySnapshot): LibrarySnapshot {
+    const remove = (source: LibrarySnapshot): LibrarySnapshot => {
+      const snapshot = new LibrarySnapshot(); snapshot.syncedAt = source.syncedAt; snapshot.libraries = source.libraries;
+      snapshot.items = source.items.filter((item: MediaItem) => !MediaIdentity.same(item.Id, id));
+      snapshot.memberships = source.memberships.map((membership): LibraryMembership =>
+        ({ libraryId: membership.libraryId, itemIds: membership.itemIds.filter((itemId: string) => !MediaIdentity.same(itemId, id)) }));
+      if (source.personCache !== undefined) {
+        const people = new CatalogPeople(source.personCache); people.forgetItem(id); snapshot.personCache = people.snapshot();
+      }
+      snapshot.actors = rankActors(snapshot.items, snapshot.personCache);
+      return snapshot;
+    };
+    // Inspect the current catalog under the same lock even when the caller only holds an unsynced legacy view.
+    // A genuinely unsynced legacy account keeps its in-memory result without creating catalog payload data.
+    const memoryOnly = !!legacySnapshot && !legacySnapshot.syncedAt && legacySnapshot.personCache === undefined;
+    return this.updateSnapshot((current: LibrarySnapshot): LibrarySnapshot => remove(
+      current.personCache === undefined && legacySnapshot ? legacySnapshot : current),
+      (current: LibrarySnapshot): boolean => !memoryOnly || current.personCache !== undefined);
+  }
   downloads(): DownloadRecord[] {
     return this.read<DownloadRecord[]>('downloads', [], (records: DownloadRecord[]) => validDownloads(records, this.directory));
   }
   saveDownloads(records: DownloadRecord[]): void { this.write<DownloadRecord[]>('downloads', records); }
+  intros(): IntroEntry[] { return this.read<IntroEntry[]>('intros', [], validIntroEntries); }
+  saveIntros(entries: IntroEntry[]): void { this.write<IntroEntry[]>('intros', entries); }
   experience(): ExperienceState { return this.read<ExperienceState>('experience', new ExperienceState(), validExperience); }
   saveExperience(value: ExperienceState): void { this.write<ExperienceState>('experience', value); }
+  changeExperience(change: (next: ExperienceState) => void): ExperienceState {
+    return this.lockExperience((next: ExperienceState) => { change(next); this.saveExperience(next); }, false)!;
+  }
+  // A budgeted catalog yields on account-lock contention; operation/storage errors still escape.
+  tryExperienceLock(operation: (current: ExperienceState) => void): boolean {
+    return this.lockExperience(operation, true) !== undefined;
+  }
+  private lockExperience(operation: (current: ExperienceState) => void, deferBusy: boolean): ExperienceState | undefined {
+    let lock: fs.File;
+    try { lock = fs.openSync(`${this.directory}/experience.lock`, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE); }
+    catch (e) { if (deferBusy) { throw new AppFailure('sync_cache_write_failed', 'storage'); } throw e as Error; }
+    try {
+      try { lock.tryLock(true); }
+      catch (e) {
+        if (deferBusy) {
+          if (FileLockErrors.busy(e as Error)) { return undefined; }
+          throw new AppFailure('sync_cache_write_failed', 'storage');
+        }
+        throw e as Error;
+      }
+      const current = this.experience(); operation(current); return current;
+    } finally { fs.closeSync(lock); }
+  }
+  transfer(operation: () => Promise<void>): Promise<void> {
+    const key = this.directory;
+    const result = (LocalStore.transfers.get(key) ?? Promise.resolve()).then(async () => {
+      const lock = fs.openSync(`${key}/sync-transfer.lock`, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE);
+      try { await lock.lock(true); await operation(); } finally { fs.closeSync(lock); }
+    });
+    const settled = result.then(() => {}, () => {}); LocalStore.transfers.set(key, settled);
+    settled.then(() => { if (LocalStore.transfers.get(key) === settled) { LocalStore.transfers.delete(key); } });
+    return result;
+  }
+  // A budgeted worker yields instead of waiting behind another transfer. The same
+  // process queue still protects POSIX advisory-lock semantics within this process.
+  tryTransfer(operation: () => Promise<void>): Promise<boolean> {
+    const key = this.directory;
+    if (LocalStore.transfers.has(key)) { return Promise.resolve(false); }
+    const result = Promise.resolve().then(async (): Promise<boolean> => {
+      let lock: fs.File;
+      try { lock = fs.openSync(`${key}/sync-transfer.lock`, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE); }
+      catch (e) { throw new AppFailure('sync_cache_write_failed', 'storage'); }
+      try {
+        try { lock.tryLock(true); }
+        catch (e) {
+          if (FileLockErrors.busy(e as Error)) { return false; }
+          throw new AppFailure('sync_cache_write_failed', 'storage');
+        }
+        await operation(); return true;
+      } finally {
+        try { fs.closeSync(lock); } catch (e) { throw new AppFailure('sync_cache_write_failed', 'storage'); }
+      }
+    });
+    const settled = result.then(() => {}, () => {}); LocalStore.transfers.set(key, settled);
+    settled.then(() => { if (LocalStore.transfers.get(key) === settled) { LocalStore.transfers.delete(key); } });
+    return result;
+  }
   home(): HomeSection[] {
     return this.read<HomeSection[]>('home', [], (sections: HomeSection[]) => Array.isArray(sections) && sections.every((s: HomeSection) =>
       !!s && typeof s.id === 'string' && typeof s.kind === 'string' && typeof s.name === 'string' && typeof s.libraryId === 'string' && Array.isArray(s.items) && s.items.every(validMediaItem)));
   }
   saveHome(sections: HomeSection[]): void { this.write<HomeSection[]>('home', sections); }
-  saveSyncProgress(snapshot: LibrarySnapshot): void { this.write<LibrarySnapshot>('sync-progress', snapshot); }
 }

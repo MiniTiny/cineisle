@@ -1,0 +1,13 @@
+{
+  "baseline": "225fba7cb5ad68865986a96e4b62d883c1d987a0",
+  "phoneSource": "DownloadTaskListAdapter.onBindViewHolder: paused and waiting text; pending indeterminate progress; active task stop action",
+  "kinds": ["waiting", "paused"],
+  "uiKeys": {"waiting": "download_waiting", "paused": "download_paused"},
+  "agentExports": {"WAITING": 16, "PAUSED": 48},
+  "agentCases": [[16,"waiting"],[48,"paused"],[32,null],[33,null],[0,null],[49,null],[64,null],[65,null],[80,null],[255,null]],
+  "legacyExports": {"SESSION_PENDING": 7201, "SESSION_PAUSED": 7202},
+  "legacyCases": [[7201,"waiting"],[7202,"paused"],[1,null],[4,null],[16,null],[48,null],[8,null],[9,null],[255,null]],
+  "contract": "Two SDK numeric domains remain separate. Fixtures use different legacy exports; missing or unknown values preserve old progress. RETRYING is not a new distinct Android display requirement.",
+  "ownership": "Newer live event,query,record or task identity wins;status reads cannot publish after removal. Restore still attaches the current live task when a newer poll supplied state.",
+  "nativeBoundary": "Public SDK Task.pause setup produced genuine state48 while product showed progress;automatic WAITING/PAUSED not observed in controlled loopback network probe. This does not add a product pause/resume action."
+}

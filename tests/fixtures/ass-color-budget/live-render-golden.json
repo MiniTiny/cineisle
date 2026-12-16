@@ -1,0 +1,39 @@
+{
+  "profiles": [
+    {
+      "name": "plain",
+      "images": 1,
+      "borderStyle": 1,
+      "signature": "cc4b2818b943fd03"
+    },
+    {
+      "name": "vector",
+      "images": 1,
+      "borderStyle": 1,
+      "signature": "cc4b2818b943fd03"
+    },
+    {
+      "name": "inverse",
+      "images": 1,
+      "borderStyle": 1,
+      "signature": "8114ba2d704a4b6b"
+    },
+    {
+      "name": "filtered",
+      "images": 3,
+      "borderStyle": 1,
+      "signature": "3bab6f434ec4dd38"
+    },
+    {
+      "name": "background",
+      "images": 2,
+      "borderStyle": 4,
+      "signature": "692cd254582805a3"
+    }
+  ],
+  "provenance": {
+    "libassSha256": "dbaa1455fd0dd113b5b3c88b6769408c3ffb45316f55dceedf353ec044517f1f",
+    "buildReceiptSha256": "83e7b5cf8ece95022f1c5380087574a7418d63673e6d3bb873c692dd615994d9",
+    "scope": "native public API before live-memory changes;not Android playback acceptance"
+  }
+}

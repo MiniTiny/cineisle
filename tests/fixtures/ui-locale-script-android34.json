@@ -1,0 +1,568 @@
+{
+  "basis": "Fixed Android225fba7 actual API34 Configuration resource contexts: original78 script cases plus6 numeric variants with394-string canonical fingerprints. OS selector reachability and actual configuration notifications remain separate.",
+  "inputTagCount": 84,
+  "referenceSources": [
+    {
+      "path": "core/src/main/res/values/strings.xml",
+      "sha256": "86fc9a54d5e4d805e366119012d54f5a3b4899ba0a08f6aae1fb61bd5cbff9c9"
+    },
+    {
+      "path": "core/src/main/res/values-fr/strings.xml",
+      "sha256": "4e80e370d2703858e812bb76f9783760af3e57b639cb917712e58e461634aada"
+    },
+    {
+      "path": "core/src/main/res/values-de/strings.xml",
+      "sha256": "7d180b4090d2365ba286fde3c7aab7ccb6b51b21db45f1594e51a7c66b8316c0"
+    },
+    {
+      "path": "core/src/main/res/values-it/strings.xml",
+      "sha256": "d07a67770b584538a07647287c0b7443193a3d2253b1014768a96b02a56a1508"
+    },
+    {
+      "path": "player/video/src/main/res/values/strings.xml",
+      "sha256": "26865a7fdb5dce43963e68e99799024ae25d3f2e913fb5c4a68e971bb67f6a71"
+    },
+    {
+      "path": "player/video/src/main/res/values-fr/strings.xml",
+      "sha256": "f210394ba2f92f5762138727b4b525e1729dda292c5274660406723f4d8e4bbb"
+    },
+    {
+      "path": "player/video/src/main/res/values-de/strings.xml",
+      "sha256": "3432f9c10b638d8594297db95fab750e4c2a6dda9f5ef59cbfc282ec957852a4"
+    },
+    {
+      "path": "player/video/src/main/res/values-it/strings.xml",
+      "sha256": "f1734164f319011d3e9db46552205668b1d1d323688721257917ee0e1f75af9a"
+    },
+    {
+      "path": "core/src/main/res/xml/locales_config.xml",
+      "sha256": "3461cefc87918b0e44b333777510b2ab4aa3db36885b48001369011e04b2c151"
+    }
+  ],
+  "cases": [
+    {
+      "input": "fr",
+      "normalized": "fr",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR"
+    },
+    {
+      "input": "fr-FR",
+      "normalized": "fr-FR",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR"
+    },
+    {
+      "input": "fr-Latn",
+      "normalized": "fr-Latn",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR"
+    },
+    {
+      "input": "fr-Latn-FR",
+      "normalized": "fr-Latn-FR",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR"
+    },
+    {
+      "input": "fr-CA",
+      "normalized": "fr-CA",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR"
+    },
+    {
+      "input": "fr-Latn-CA",
+      "normalized": "fr-Latn-CA",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR"
+    },
+    {
+      "input": "fr-Latn-FR-u-nu-latn",
+      "normalized": "fr-Latn-FR-u-nu-latn",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR"
+    },
+    {
+      "input": "fr-Latn-FR-x-fixture",
+      "normalized": "fr-Latn-FR-x-fixture",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR"
+    },
+    {
+      "input": "fr-Cyrl",
+      "normalized": "fr-Cyrl",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "fr-Cyrl-FR",
+      "normalized": "fr-Cyrl-FR",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "fr-Arab",
+      "normalized": "fr-Arab",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "fr-Arab-FR",
+      "normalized": "fr-Arab-FR",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "fr-Hebr",
+      "normalized": "fr-Hebr",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "fr-Hebr-FR",
+      "normalized": "fr-Hebr-FR",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "fr-Hans",
+      "normalized": "fr-Hans",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "fr-Hans-FR",
+      "normalized": "fr-Hans-FR",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "fr-Hant",
+      "normalized": "fr-Hant",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "fr-Hant-FR",
+      "normalized": "fr-Hant-FR",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "fr-Kore",
+      "normalized": "fr-Kore",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "fr-Kore-FR",
+      "normalized": "fr-Kore-FR",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "fr-Hang",
+      "normalized": "fr-Hang",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "fr-Hang-FR",
+      "normalized": "fr-Hang-FR",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "fr-Zzzz",
+      "normalized": "fr-Zzzz",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "fr-Zzzz-FR",
+      "normalized": "fr-Zzzz-FR",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "fr-Zxxx",
+      "normalized": "fr-Zxxx",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "fr-Zxxx-FR",
+      "normalized": "fr-Zxxx-FR",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "de",
+      "normalized": "de",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE"
+    },
+    {
+      "input": "de-DE",
+      "normalized": "de-DE",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE"
+    },
+    {
+      "input": "de-Latn",
+      "normalized": "de-Latn",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE"
+    },
+    {
+      "input": "de-Latn-DE",
+      "normalized": "de-Latn-DE",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE"
+    },
+    {
+      "input": "de-CA",
+      "normalized": "de-CA",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE"
+    },
+    {
+      "input": "de-Latn-CA",
+      "normalized": "de-Latn-CA",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE"
+    },
+    {
+      "input": "de-Latn-DE-u-nu-latn",
+      "normalized": "de-Latn-DE-u-nu-latn",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE"
+    },
+    {
+      "input": "de-Latn-DE-x-fixture",
+      "normalized": "de-Latn-DE-x-fixture",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE"
+    },
+    {
+      "input": "de-Cyrl",
+      "normalized": "de-Cyrl",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "de-Cyrl-DE",
+      "normalized": "de-Cyrl-DE",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "de-Arab",
+      "normalized": "de-Arab",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "de-Arab-DE",
+      "normalized": "de-Arab-DE",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "de-Hebr",
+      "normalized": "de-Hebr",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "de-Hebr-DE",
+      "normalized": "de-Hebr-DE",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "de-Hans",
+      "normalized": "de-Hans",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "de-Hans-DE",
+      "normalized": "de-Hans-DE",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "de-Hant",
+      "normalized": "de-Hant",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "de-Hant-DE",
+      "normalized": "de-Hant-DE",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "de-Kore",
+      "normalized": "de-Kore",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "de-Kore-DE",
+      "normalized": "de-Kore-DE",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "de-Hang",
+      "normalized": "de-Hang",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "de-Hang-DE",
+      "normalized": "de-Hang-DE",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "de-Zzzz",
+      "normalized": "de-Zzzz",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "de-Zzzz-DE",
+      "normalized": "de-Zzzz-DE",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "de-Zxxx",
+      "normalized": "de-Zxxx",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "de-Zxxx-DE",
+      "normalized": "de-Zxxx-DE",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "it",
+      "normalized": "it",
+      "androidLogin": "Accedi",
+      "expected": "it-IT"
+    },
+    {
+      "input": "it-IT",
+      "normalized": "it-IT",
+      "androidLogin": "Accedi",
+      "expected": "it-IT"
+    },
+    {
+      "input": "it-Latn",
+      "normalized": "it-Latn",
+      "androidLogin": "Accedi",
+      "expected": "it-IT"
+    },
+    {
+      "input": "it-Latn-IT",
+      "normalized": "it-Latn-IT",
+      "androidLogin": "Accedi",
+      "expected": "it-IT"
+    },
+    {
+      "input": "it-CA",
+      "normalized": "it-CA",
+      "androidLogin": "Accedi",
+      "expected": "it-IT"
+    },
+    {
+      "input": "it-Latn-CA",
+      "normalized": "it-Latn-CA",
+      "androidLogin": "Accedi",
+      "expected": "it-IT"
+    },
+    {
+      "input": "it-Latn-IT-u-nu-latn",
+      "normalized": "it-Latn-IT-u-nu-latn",
+      "androidLogin": "Accedi",
+      "expected": "it-IT"
+    },
+    {
+      "input": "it-Latn-IT-x-fixture",
+      "normalized": "it-Latn-IT-x-fixture",
+      "androidLogin": "Accedi",
+      "expected": "it-IT"
+    },
+    {
+      "input": "it-Cyrl",
+      "normalized": "it-Cyrl",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "it-Cyrl-IT",
+      "normalized": "it-Cyrl-IT",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "it-Arab",
+      "normalized": "it-Arab",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "it-Arab-IT",
+      "normalized": "it-Arab-IT",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "it-Hebr",
+      "normalized": "it-Hebr",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "it-Hebr-IT",
+      "normalized": "it-Hebr-IT",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "it-Hans",
+      "normalized": "it-Hans",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "it-Hans-IT",
+      "normalized": "it-Hans-IT",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "it-Hant",
+      "normalized": "it-Hant",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "it-Hant-IT",
+      "normalized": "it-Hant-IT",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "it-Kore",
+      "normalized": "it-Kore",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "it-Kore-IT",
+      "normalized": "it-Kore-IT",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "it-Hang",
+      "normalized": "it-Hang",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "it-Hang-IT",
+      "normalized": "it-Hang-IT",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "it-Zzzz",
+      "normalized": "it-Zzzz",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "it-Zzzz-IT",
+      "normalized": "it-Zzzz-IT",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "it-Zxxx",
+      "normalized": "it-Zxxx",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "it-Zxxx-IT",
+      "normalized": "it-Zxxx-IT",
+      "androidLogin": "Login",
+      "expected": "en-US"
+    },
+    {
+      "input": "fr-1901",
+      "normalized": "fr-1901",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR"
+    },
+    {
+      "input": "fr-1996",
+      "normalized": "fr-1996",
+      "androidLogin": "Se connecter",
+      "expected": "fr-FR"
+    },
+    {
+      "input": "de-1901",
+      "normalized": "de-1901",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE"
+    },
+    {
+      "input": "de-1996",
+      "normalized": "de-1996",
+      "androidLogin": "Anmelden",
+      "expected": "de-DE"
+    },
+    {
+      "input": "it-1901",
+      "normalized": "it-1901",
+      "androidLogin": "Accedi",
+      "expected": "it-IT"
+    },
+    {
+      "input": "it-1996",
+      "normalized": "it-1996",
+      "androidLogin": "Accedi",
+      "expected": "it-IT"
+    }
+  ],
+  "captures": [
+    {
+      "resultSha256": "2c1d1e9409de31dee29ad8a0537abda83a239908287fc412545b3c228c57a6a1",
+      "caseCount": 78,
+      "source": "initial fixed Android script reference"
+    },
+    {
+      "resultSha256": "dbc3c7b21f1debfbece393cd7de42236dfd423d3dc7faf93531a73b4d43d5a0b",
+      "caseCount": 6,
+      "selectedInputs": [
+        "fr-1901",
+        "fr-1996",
+        "de-1901",
+        "de-1996",
+        "it-1901",
+        "it-1996"
+      ],
+      "canonicalResourceFingerprintStringsPerRow": 394
+    }
+  ]
+}

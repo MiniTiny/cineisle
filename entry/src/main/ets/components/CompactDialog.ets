@@ -1,3 +1,5 @@
+import { UiLayout } from '../utils/UiLayout';
+import { UiPalette } from '../utils/UiPalette';
 import { ComponentContent } from '@ohos.arkui.node';
 import { UIContext } from '@ohos.arkui.UIContext';
 import { BrandButton } from './BrandButton';
@@ -19,6 +21,8 @@ export interface CompactDialogData {
 }
 @Component
 export struct CompactDialog {
+  @StorageLink('cineIslePalette') palette: UiPalette = new UiPalette();
+  @StorageLink('cineIsleAmoled') amoled: boolean = false;
   @Prop data: CompactDialogData;
   aboutToDisappear(): void { this.data.release(); }
   @Builder
@@ -27,37 +31,48 @@ export struct CompactDialog {
       ForEach(this.data.actions, (action: AlertDialogButtonBaseOptions, index: number) => {
         Column() {
           BrandButton({ label: action.value, icon: index === 0 && this.data.actions.length > 1 ? $r('app.media.menu_cancel') : $r('app.media.nav_check_active'),
-            focus: index === 0, destructive: (action.fontColor as Resource)?.id === $r('app.color.brand_danger').id,
+            focus: index === 0, destructive: (typeof action.fontColor === 'string' && action.fontColor === this.palette.danger) || (action.fontColor as Resource)?.id === $r('app.color.brand_danger').id,
             onSelect: () => this.data.choose(index) })
-        }.width(this.data.width >= 600 && this.data.actions.length > 1 ? '48%' : '100%')
+        }.width(UiLayout.wideDialog(this.data.width) && this.data.actions.length > 1 ? '48%' : '100%')
       })
     }.width('100%')
   }
   build() {
     Column({ space: 12 }) {
-      if (this.data.width >= 600) {
-        Text(this.data.title).fontSize(16).fontWeight(FontWeight.Bold).fontColor('#F2F3FA').width('100%')
-        Scroll() { Text(this.data.message).fontSize(14).lineHeight(22).fontColor($r('app.color.brand_muted')).width('100%') }
+      if (UiLayout.wideDialog(this.data.width)) {
+        Text(this.data.title).fontSize(16).fontWeight(FontWeight.Bold).fontColor(this.palette.foreground).width('100%')
+        Scroll() { Text(this.data.message).fontSize(14).lineHeight(22).fontColor(this.palette.muted).width('100%') }
           .width('100%').layoutWeight(1).align(Alignment.TopStart)
         this.actions()
       } else {
         Scroll() {
           Column({ space: 12 }) {
-            Text(this.data.title).fontSize(16).fontWeight(FontWeight.Bold).fontColor('#F2F3FA').width('100%')
-            Text(this.data.message).fontSize(14).lineHeight(22).fontColor($r('app.color.brand_muted')).width('100%')
+            Text(this.data.title).fontSize(16).fontWeight(FontWeight.Bold).fontColor(this.palette.foreground).width('100%')
+            Text(this.data.message).fontSize(14).lineHeight(22).fontColor(this.palette.muted).width('100%')
             this.actions()
           }.width('100%')
         }.width('100%').layoutWeight(1).align(Alignment.TopStart)
       }
-    }.width(Math.min(720, this.data.width - 32)).height(this.data.height * 0.9).padding(16)
-      .backgroundColor($r('app.color.brand_surface_raised')).borderRadius(20).id('CineIsleCompactDialog')
+    }.width(UiLayout.dialogWidth(this.data.width)).height(UiLayout.dialogHeight(this.data.height)).padding(16)
+      .backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20).id('CineIsleCompactDialog')
   }
 }
 @Builder
 function compactDialogBuilder(data: CompactDialogData) { CompactDialog({ data: data }) }
 
 export function showBrandDialog(context: () => UIContext, options: BrandDialogOptions, width: number, height: number): void {
-  if (height >= 440) {
+  // Keep the original >= test: NaN follows the custom-dialog path.
+  if (height >= UiLayout.compactDialogHeightVp) {
+    // Each caller supplies transient options for this presentation. Keep its safe focus and callbacks.
+    if (options.backgroundColor !== undefined) {
+      if (options.buttons) {
+        for (const button of options.buttons) {
+          if (button.backgroundColor === undefined) { button.backgroundColor = options.backgroundColor; }
+        }
+      } else if (options.confirm && options.confirm.backgroundColor === undefined) {
+        options.confirm.backgroundColor = options.backgroundColor;
+      }
+    }
     if (options.buttons) { AlertDialog.show(options as AlertDialogParamWithOptions); }
     else { AlertDialog.show(options as AlertDialogParamWithConfirm); }
     return;

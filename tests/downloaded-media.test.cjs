@@ -1,0 +1,89 @@
+// Real AppService/LocalStore and isolated files; native task APIs are explicit fixtures.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const h=require('./feature-regression.test.cjs'),{AppService:A}=h.load('service/AppService.ets');
+const {DownloadedMedia:D}=h.load('service/DownloadedMedia.ets'),{completedDownloads}=h.load('utils/DownloadAvailability.ts');
+const io=h.platform.get('@ohos.file.fs'),api=h.platform.get('@ohos.request');
+const tests=[],test=(name,run)=>tests.push([name,run]);let writes=[],publish;
+function record(id='movie',fileId,source='main'){
+ const r={id,item:{Id:id,Name:id,Type:id==='episode'?'Episode':'Movie'},state:'complete',progress:1,mediaSourceId:source};
+ if(fileId)r.fileId=fileId;r.path=path.join(A.local.directory,fileId?'download-'+fileId+'.mp4':id+'.mp4');return r;
+}
+function present(r){fs.writeFileSync(r.path,'isolated availability fixture, not a decode sample');return r;}
+function latest(){return writes.at(-1);}
+function refresh(records){A.downloads=records;A.refreshDownloadedMedia();}
+test('only complete records count, independently of progress and partial file presence',()=>{
+ for(const state of ['queued','downloading','failed','interrupted','missing']){const r=present(record());r.state=state;r.progress=1;refresh([r]);assert.deepEqual(latest(),[],state);}
+ const r=present(record());r.progress=0;refresh([r]);assert.deepEqual(latest(),['movie']);
+});
+test('missing paths and directories never count as downloaded videos',()=>{
+ const r=record();refresh([r]);assert.deepEqual(latest(),[]);fs.mkdirSync(r.path);A.refreshDownloadedMedia();assert.deepEqual(latest(),[]);
+});
+test('path traversal,foreign account,wrong identity and invalid subtitle paths cannot set a badge',()=>{
+ const good=present(record()),b={...A.client.session,userId:'b'},foreign=new (h.load('service/LocalStore.ets').LocalStore)(h.context,b);const other=path.join(foreign.directory,'movie.mp4');fs.writeFileSync(other,'foreign');
+ for(const r of [{...good,path:other},{...good,path:A.local.directory+'/../movie.mp4'},{...good,id:'other'},{...good,subtitles:[{index:1,title:'t',language:'sv',state:'ready',path:other}]}]){refresh([r]);assert.deepEqual(latest(),[]);}
+ refresh([good]);assert.deepEqual(latest(),['movie']);
+});
+test('series,season,collection and people cannot inherit a downloaded badge',()=>{
+ const r=present(record());for(const Type of ['Series','Season','BoxSet','Person']){refresh([{...r,item:{...r.item,Type}}]);assert.deepEqual(latest(),[],Type);}
+ assert.equal(completedDownloads([r],A.local.directory).length,1);
+});
+test('each available version is sufficient and only removing the last clears the item',async()=>{
+ const a=present(record('movie','a'.repeat(32),'one')),b=present(record('movie','b'.repeat(32),'two'));refresh([a,b]);
+ await A.removeDownload(a);assert.deepEqual(latest(),['movie']);assert.ok(!fs.existsSync(a.path)&&fs.existsSync(b.path));
+ await A.removeDownload(b);assert.deepEqual(latest(),[]);assert.deepEqual(A.local.downloads(),[]);
+});
+test('completed episodes and films deduplicate and use stable ID order',()=>{
+ const a=present(record()),b=present(record('episode'));refresh([a,b]);assert.deepEqual(latest(),['episode','movie']);const count=writes.length;refresh([b,a]);assert.equal(writes.length,count);
+});
+test('progress and subtitle notifications do not repeatedly stat unchanged completed files',()=>{
+ const r=present(record());const before=io.statSync;let calls=0;io.statSync=p=>{++calls;return before(p);};try{
+ refresh([r]);assert.equal(calls,1);const waiting=record('episode');waiting.state='downloading';A.downloads.push(waiting);
+ for(let i=0;i<20;i++){waiting.progress=i/20;r.subtitleState='ready';A.notifyDownloads();}
+ assert.equal(calls,1);A.refreshDownloadedMedia();assert.equal(calls,2);
+ }finally{io.statSync=before;}
+});
+test('foreground/page recheck drops an externally removed file and can recover it',()=>{
+ const r=present(record());refresh([r]);fs.unlinkSync(r.path);A.subscribeDownloads(()=>{});assert.deepEqual(latest(),[]);present(r);A.refreshDownloadedMedia();assert.deepEqual(latest(),['movie']);
+});
+test('stat exceptions fail closed and a later force refresh recovers',()=>{
+ const r=present(record());refresh([r]);const before=io.statSync;io.statSync=()=>{throw Error('file unavailable');};try{A.refreshDownloadedMedia();assert.deepEqual(latest(),[]);}finally{io.statSync=before;}
+ A.refreshDownloadedMedia();assert.deepEqual(latest(),['movie']);
+});
+test('cold account restore reconstructs availability from the actual saved index and file',()=>{
+ const r=present(record());A.local.saveDownloads([r]);D.bind(publish);h.activate('a');assert.deepEqual(latest(),['movie']);fs.unlinkSync(r.path);h.activate('a');assert.deepEqual(latest(),[]);assert.equal(A.local.downloads()[0].state,'missing');
+});
+test('same ID in another account cannot reuse an old file or marker',()=>{
+ const r=present(record());A.local.saveDownloads([r]);refresh([r]);h.activate('b');assert.deepEqual(latest(),[]);
+ const b=present(record());A.local.saveDownloads([b]);A.refreshDownloadedMedia();assert.deepEqual(latest(),[]); // no in-memory record until reconstruction
+ h.activate('b');assert.deepEqual(latest(),['movie']);h.activate('a');assert.deepEqual(latest(),['movie']);
+});
+test('logout clears availability without deleting the owned download',async()=>{
+ const r=present(record());A.local.saveDownloads([r]);refresh([r]);await A.logout();assert.deepEqual(latest(),[]);assert.ok(fs.existsSync(r.path));
+});
+test('download page listener replacement,unsubscribe ownership and one callback per event remain',()=>{
+ const r=present(record());let first=0,second=0;const a=()=>first++,b=()=>second++;
+ A.subscribeDownloads(a);A.subscribeDownloads(b);A.unsubscribeDownloads(a);A.downloads=[r];A.notifyDownloads();assert.equal(first,0);assert.equal(second,1);assert.deepEqual(latest(),['movie']);
+ A.unsubscribeDownloads(b);A.notifyDownloads();assert.equal(second,1);
+});
+test('publisher failure cannot break persistence and can retry the same completed file',()=>{
+ const r=present(record());let fail=true;const writer=ids=>{if(fail&&ids.length)throw Error('UI unavailable');writes.push([...ids]);};D.bind(writer);refresh([r]);assert.deepEqual(latest(),[]);fail=false;A.refreshDownloadedMedia();assert.deepEqual(latest(),['movie']);D.unbind(writer);
+});
+test('failed clear and fallback remain retryable after a publisher rebind',()=>{
+ const r=present(record());refresh([r]);assert.deepEqual(latest(),['movie']);
+ let blocked=true;const writer=ids=>{if(blocked)throw Error('all publication unavailable');writes.push([...ids]);};
+ D.bind(writer);A.downloads=[];A.notifyDownloads();assert.deepEqual(latest(),['movie']);
+ blocked=false;A.notifyDownloads();assert.deepEqual(latest(),[]);D.unbind(writer);
+});
+test('an old UI root cannot detach a newer publisher;headless work avoids file probes',()=>{
+ const r=present(record());const newer=ids=>writes.push([...ids]);D.bind(newer);D.unbind(publish);refresh([r]);assert.deepEqual(latest(),['movie']);D.unbind(newer);
+ const before=io.statSync;io.statSync=()=>{throw Error('must not probe in headless mode');};try{A.refreshDownloadedMedia();A.notifyDownloads();}finally{io.statSync=before;}
+});
+test('actual legacy completion publishes before the existing page callback;late old-owner events are ignored',async()=>{
+ const events={};api.downloadFile=async()=>({on:(name,callback)=>events[name]=callback,delete:async()=>true});
+ const item={Id:'movie',Name:'Movie',Type:'Movie',CanDownload:true};h.queue.push(h.response({MediaSources:[{Id:'source',Container:'mp4',Size:100}]}));
+ const r=await A.startDownload(item,'source');let observed;A.subscribeDownloads(()=>{observed=latest();});present(r);events.progress(100,100);assert.deepEqual(latest(),[]);
+ events.complete();assert.deepEqual(observed,['movie']);assert.equal(A.local.downloads()[0].state,'complete');
+ h.activate('b');const count=writes.length;events.progress(50,100);events.fail(9);events.complete();assert.equal(writes.length,count);assert.deepEqual(latest(),[]);
+});
+(async()=>{for(const[name,run]of tests){h.reset();A.downloadListener=undefined;writes=[];publish=ids=>writes.push([...ids]);D.bind(publish);h.activate();try{await run();console.log('PASS '+name);}finally{D.publisher=undefined;D.signature='';D.ids=[];A.downloadListener=undefined;delete api.downloadFile;}}
+ console.log(tests.length+' downloaded media regressions passed. Files/task fixtures;native acceptance separate.');})().catch(e=>{console.error(e);process.exitCode=1;});

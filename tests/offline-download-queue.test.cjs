@@ -1,0 +1,111 @@
+// Actual playback services and isolated persisted files; platform/HTTP are fixtures.
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
+const h = require('./feature-regression.test.cjs');
+const { AppService: A } = h.load('service/AppService.ets');
+const { offlineEpisodes } = h.load('utils/OfflineEpisodes.ts');
+const tests = [], test = (name, action) => tests.push([name, action]);
+const episode = (number, extra = {}) => ({ Id: 'ep' + number, Name: 'Episode ' + number, Type: 'Episode', SeriesId: 'series', SeasonId: 'season', ParentIndexNumber: 1, IndexNumber: number, ...extra });
+let requests;
+function setup() {
+  h.reset(); requests = 0; const client = h.activate();
+  client.episodePage = client.playbackInfo = async () => { requests++; throw Error('unexpected-network'); };
+}
+function add(number, version = 'A', extra = {}, state = 'complete') {
+  const item = episode(number, extra), fileId = crypto.randomUUID().replace(/-/g, '');
+  const file = path.join(A.local.directory, 'download-' + fileId + '.mp4');
+  const subtitle = path.join(A.local.directory, 'download-' + fileId + '.subtitle-7.srt');
+  fs.writeFileSync(file, item.Id + ':' + version); fs.writeFileSync(subtitle, '1\n00:00:01,000 --> 00:00:02,000\n' + item.Id + ':' + version + '\n');
+  const record = { id: item.Id, item, fileId, path: file, mediaSourceId: version.toLowerCase() + number, sourceName: 'Version ' + version, state, progress: 1,
+    subtitles: [{ index: 7, title: 'Test', language: 'eng', path: subtitle, state: 'ready' }], subtitleState: 'ready' };
+  A.downloads.push(record); return record;
+}
+function cold() { A.local.saveDownloads(A.downloads); h.activate(); assert.equal(A.snapshot.items.length, 0); }
+const find = (number, version) => A.downloads.find(r => r.id === 'ep' + number && r.sourceName === 'Version ' + version);
+function checkRoute(route, number, version) {
+  const record = find(number, version); assert.equal(route.item.Id, 'ep' + number); assert.equal(route.offline, true);
+  assert.equal(route.filePath, record.path); assert.equal(route.mediaSourceId, version.toLowerCase() + number);
+  assert.equal(fs.readFileSync(route.filePath, 'utf8'), 'ep' + number + ':' + version);
+  assert.equal(route.subtitles[0].path, record.subtitles[0].path); assert.match(fs.readFileSync(route.subtitles[0].path, 'utf8'), new RegExp('ep' + number + ':' + version));
+}
+test('cold empty catalog continues each version to its independently persisted next file and subtitle', async () => {
+  for (const number of [1, 2]) for (const version of ['A', 'B']) add(number, version);
+  cold(); const disk = fs.readFileSync(path.join(A.local.directory, 'downloads.json'), 'utf8');
+  for (const version of ['A', 'B']) checkRoute(await A.nextPlayback(A.downloadPlayback(find(1, version))), 2, version);
+  assert.equal(A.snapshot.items.length, 0); assert.equal(A.snapshot.syncedAt, 0); assert.equal(A.snapshot.libraries.length, 0);
+  assert.equal(fs.readFileSync(path.join(A.local.directory, 'downloads.json'), 'utf8'), disk);
+});
+test('cold empty catalog previous resolves its own version with different source IDs', async () => {
+  for (const number of [1, 2]) for (const version of ['A', 'B']) add(number, version);
+  cold(); for (const version of ['A', 'B']) checkRoute(await A.previousPlayback(A.downloadPlayback(find(2, version))), 1, version);
+});
+test('one downloaded episode has no invented previous or next', async () => {
+  const only = add(1); assert.equal(await A.nextPlayback(A.downloadPlayback(only)), undefined); assert.equal(await A.previousPlayback(A.downloadPlayback(only)), undefined);
+});
+test('download insertion order and duplicate versions cannot replace episode order or mutate inputs', async () => {
+  add(3); add(2, 'B'); add(1, 'B'); add(2); add(1); const before = JSON.stringify(A.downloads);
+  checkRoute(await A.nextPlayback(A.downloadPlayback(find(1, 'B'))), 2, 'B'); assert.equal(JSON.stringify(A.downloads), before);
+  assert.deepEqual(offlineEpisodes([], A.downloads).map(x => x.Id), ['ep3', 'ep2', 'ep1']);
+});
+test('cached order, title and user progress remain authoritative over stale download metadata', async () => {
+  const one = add(1, 'B'); add(2, 'B', { IndexNumber: 90 }); add(3, 'B');
+  const cached = episode(2, { Name: 'Current title', UserData: { PlaybackPositionTicks: 350000000 } }); A.snapshot = h.snapshot([cached]);
+  const before = JSON.stringify(A.snapshot); const route = await A.nextPlayback(A.downloadPlayback(one)); checkRoute(route, 2, 'B');
+  assert.equal(route.item, cached); assert.equal(route.item.Name, 'Current title'); assert.equal(route.item.UserData.PlaybackPositionTicks, 350000000); assert.equal(JSON.stringify(A.snapshot), before);
+});
+for (const direction of ['nextPlayback', 'previousPlayback']) test('cached denial blocks matching same-name file on ' + direction, async () => {
+  const one = add(1, 'B'), two = add(2, 'B'), target = direction === 'nextPlayback' ? one : two;
+  A.snapshot = h.snapshot([episode(direction === 'nextPlayback' ? 2 : 1, { PlayAccess: 'None' })]);
+  await assert.rejects(A[direction](A.downloadPlayback(target)), /play_not_allowed/);
+});
+test('download-only denial still blocks its file when no catalog exists', async () => {
+  const one = add(1, 'B'); add(2, 'B', { PlayAccess: 'None' }); await assert.rejects(A.nextPlayback(A.downloadPlayback(one)), /play_not_allowed/);
+});
+for (const direction of ['nextPlayback', 'previousPlayback']) test('known undownloaded cached neighbor remains a barrier on ' + direction, async () => {
+  const one = add(1), three = add(3); A.snapshot = h.snapshot([episode(2)]);
+  await assert.rejects(A[direction](A.downloadPlayback(direction === 'nextPlayback' ? one : three)), /next_not_downloaded/);
+});
+test('completed next record with missing bytes is not skipped or streamed', async () => {
+  const one = add(1, 'B'), two = add(2, 'B'); add(3, 'B'); fs.unlinkSync(two.path);
+  await assert.rejects(A.nextPlayback(A.downloadPlayback(one)), /next_not_downloaded/);
+});
+for (const state of ['queued', 'downloading', 'failed', 'interrupted', 'missing']) test(state + ' task does not become an uncached playable episode', async () => {
+  const one = add(1); add(2, 'A', {}, state); assert.equal(await A.nextPlayback(A.downloadPlayback(one)), undefined);
+});
+test('known cached failed neighbor still yields the normal unavailable-download error', async () => {
+  const one = add(1); add(2, 'A', {}, 'failed'); A.snapshot = h.snapshot([episode(2)]);
+  await assert.rejects(A.nextPlayback(A.downloadPlayback(one)), /next_not_downloaded/);
+});
+test('different series never enters the local continuation queue', async () => {
+  const one = add(1); add(2, 'A', { SeriesId: 'other' }); assert.equal(await A.nextPlayback(A.downloadPlayback(one)), undefined);
+});
+test('existing cross-season order remains usable without a catalog', async () => {
+  const one = add(1, 'B'), two = add(2, 'B', { SeasonId: 'season-two', ParentIndexNumber: 2, IndexNumber: 1 });
+  checkRoute(await A.nextPlayback(A.downloadPlayback(one)), 2, 'B'); checkRoute(await A.previousPlayback(A.downloadPlayback(two)), 1, 'B');
+});
+test('unknown season numbers still restrict continuation to the known same season', async () => {
+  const one = add(1, 'A', { ParentIndexNumber: undefined }); add(2, 'A', { ParentIndexNumber: undefined, SeasonId: 'other-season' });
+  assert.equal(await A.nextPlayback(A.downloadPlayback(one)), undefined); add(3, 'A', { ParentIndexNumber: undefined }); checkRoute(await A.nextPlayback(A.downloadPlayback(one)), 3, 'A');
+});
+for (const type of ['Series', 'Season']) test('offline ' + type + ' first-episode selection uses the same downloaded identities', async () => {
+  add(3); add(1); add(2, 'A', { SeasonId: 'season-two', ParentIndexNumber: 2 }); cold();
+  const item = type === 'Series' ? { Id: 'series', Name: 'Series', Type: type } : { Id: 'season-two', Name: 'Season two', Type: type, SeriesId: 'series' };
+  checkRoute(await A.detailPlayback(item, '', true), type === 'Series' ? 1 : 2, 'A');
+});
+test('offline first-episode cached denial is not replaced by a downloaded success', async () => {
+  add(1); A.snapshot = h.snapshot([episode(1, { PlayAccess: 'None' })]);
+  await assert.rejects(A.detailPlayback({ Id: 'series', Name: 'Series', Type: 'Series' }, '', true), /play_not_allowed/);
+});
+test('missing same-name next version falls back to an existing independent local source', async () => {
+  const one = add(1, 'B'); add(2); checkRoute(await A.nextPlayback(A.downloadPlayback(one)), 2, 'A');
+});
+test('movie and mismatched record identities cannot supplement episode candidates', async () => {
+  const one = add(1); add(2, 'A', { Type: 'Movie' }); const mismatch = add(3); mismatch.id = 'wrong';
+  assert.equal(await A.nextPlayback(A.downloadPlayback(one)), undefined);
+});
+test('account preparation cannot reuse the previous account downloaded queue', async () => {
+  const one = add(1); add(2); A.local.saveDownloads(A.downloads); const old = A.downloadPlayback(one); h.activate('other');
+  assert.equal(A.downloads.length, 0); assert.equal(await A.nextPlayback(old), undefined);
+});
+(async () => { try { for (const [name, action] of tests) { setup(); await action(); assert.equal(requests, 0, 'offline selection must not request remote episodes or media'); console.log('PASS ' + name); }
+  console.log(tests.length + ' offline-download-queue regressions passed. Actual file persistence/services; HTTP and platform APIs are fixtures, no native decode claim.');
+} finally { fs.rmSync(h.directory, { recursive: true, force: true }); } })().catch(error => { console.error(error); process.exitCode = 1; });

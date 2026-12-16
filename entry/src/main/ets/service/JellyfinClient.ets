@@ -1,35 +1,66 @@
+import { CatalogDtoDate, CatalogZoneOffset } from '../api/CatalogDtoDate';
+import { CatalogDtoWire } from '../api/CatalogDtoWire';
+import { CatalogPageTransport, CatalogWirePage } from '../api/CatalogPageTransport';
+import { validSubtitleFormat } from '../utils/SubtitleFormat';
+import { DiscoveryRules } from '../utils/DiscoveryRules';
+import { TrickplayTransport } from '../api/TrickplayTransport';
+import { BifTransfer } from '../utils/Bif';
+import { IntroTransport } from '../api/IntroTransport';
+import { IntroTicket } from '../utils/Intro';
 import util from '@ohos.util';
 import { ItemsResult, MediaItem, PlaybackInfo, QueryParam, Session } from '../model/Models';
 import { addresses } from '../utils/Accounts';
-import { normalizeServer, playedRecommendations, secondsToTicks } from '../utils/Protocol';
-import { NativeHttpTransport } from '../api/NativeHttpTransport';
-import { JellyfinApi, getItemsFromQuery } from '../api/generated/JellyfinApi';
+import { AppFailure } from '../utils/Failures';
+import { deviceNameValue } from '../utils/DeviceOptions';
+import { normalizeServer, secondsToTicks } from '../utils/Protocol';
+import { RewatchRecommendations } from './RewatchRecommendations';
+import { RewatchRules } from '../utils/RewatchRules';
+import { HomeFeedRequests, NextUpRequests, EpisodeQueueRequests } from '../utils/FeedRequests';
+import { NativeHttpTransport, validateNumbers } from '../api/NativeHttpTransport';
+import { HttpRequestBudget } from '../api/HttpRequestBudget';
+import { PosterTransport } from '../api/PosterTransport';
+import { PosterTarget, PosterTransfer } from '../utils/PosterOptions';
+import { ApiTransport, JellyfinApi, getItemsFromQuery } from '../api/generated/JellyfinApi';
 import { BaseItemKind, ImageType, ItemFields, MediaType, PlayMethod, RecommendationDto, AuthenticationResult, PublicSystemInfo, QuickConnectResult } from '../api/generated/Models';
 import { itemPage, listItems, mediaItem, mediaItems, playbackInfo } from '../api/DomainMapping';
 
-// Stable business facade. All application wire operations come from pinned OpenAPI.
+export interface CatalogCalendar { zone: string; offsetAt: CatalogZoneOffset }
+
+export interface CatalogItemsPage extends ItemsResult { fingerprintInputs: string[] }
+
+export interface PublicUser { id: string; name: string }
+
+// Core wire operations use pinned OpenAPI; optional plugin adapters keep their own explicit contracts.
 export class JellyfinClient {
+  private static readonly maximumPublicUsers: number = 1000;
+  static readonly maximumPublicNameCodeUnits: number = 256;
+  private static readonly maximumDeviceResponseNameCodeUnits: number = 1024;
+  private static readonly defaultPrimaryImageWidthPx: number = 360;
+  private static readonly defaultBackdropImageWidthPx: number = 960;
+  private static readonly defaultImageQuality: number = 85;
   session: Session;
   private transport: NativeHttpTransport;
   private api: JellyfinApi;
   private versionResolved: boolean = false;
+  private negotiatedVersion: string = '';
   private versionRequest?: Promise<void>;
-  constructor(session: Session, serverVersion: string = '') {
+  constructor(session: Session, serverVersion: string = '', budget?: HttpRequestBudget) {
     this.session = session;
-    this.transport = new NativeHttpTransport(session);
+    this.transport = new NativeHttpTransport(session, budget);
     this.api = new JellyfinApi(this.transport);
     if (serverVersion) { this.useServerVersion(serverVersion); }
   }
 
   private useServerVersion(version: string): void {
-    this.api.setServerVersion(version);
+    this.api.setServerVersion(version); this.negotiatedVersion = version;
     this.versionResolved = true;
   }
 
   onEndpointChange(listener: (address: string) => void): void { this.transport.endpointChanged = listener; }
-  static async inspectServer(server: string): Promise<PublicSystemInfo> {
+  closeRequests(reason: Error): void { this.transport.close(reason); }
+  static async inspectServer(server: string, transport?: ApiTransport): Promise<PublicSystemInfo> {
     const session = new Session(); session.server = normalizeServer(server); session.deviceId = util.generateRandomUUID();
-    const info = await new JellyfinClient(session).api.getPublicSystemInfo();
+    const info = transport ? await new JellyfinApi(transport).getPublicSystemInfo() : await new JellyfinClient(session).api.getPublicSystemInfo();
     if (typeof info?.Id !== 'string' || !/^[a-zA-Z0-9-]+$/.test(info.Id) || typeof info.Version !== 'string' || (info.ServerName != null && typeof info.ServerName !== 'string')) { throw new Error('login_response_invalid'); }
     return info;
   }
@@ -48,21 +79,52 @@ export class JellyfinClient {
     catch (e) { if (this.versionRequest === request) { this.versionRequest = undefined; } throw e as Error; }
   }
 
+  private deviceAdmission(id: string, permit: () => boolean): void {
+    if (!id || id !== this.session.deviceId || !permit()) { throw new Error('device_name_cancelled'); }
+  }
+  async deviceName(permit: () => boolean): Promise<string> {
+    const id = this.session.deviceId; await this.ready(); this.deviceAdmission(id, permit);
+    const value = await this.api.getDeviceOptions({ id: id });
+    if (!value || typeof value !== 'object' || Array.isArray(value) || (value.DeviceId != null && value.DeviceId !== id) ||
+      (value.CustomName != null && (typeof value.CustomName !== 'string' || value.CustomName.length > JellyfinClient.maximumDeviceResponseNameCodeUnits || /[\u0000-\u001f\u007f]/.test(value.CustomName)))) { throw new Error('api_response_invalid'); }
+    return value.CustomName ?? '';
+  }
+  async updateDeviceName(name: string, permit: () => boolean): Promise<void> {
+    const value = deviceNameValue(name); const id = this.session.deviceId;
+    await this.ready(); this.deviceAdmission(id, permit);
+    await this.api.updateDeviceOptions({ id: id, body: { CustomName: value } });
+  }
+
   // Low-level compatibility entry; application features use generated operations below.
   async request<T>(path: string, params: QueryParam[] = [], method: string = 'GET', body: string = ''): Promise<T> {
     return this.transport.request<T>(path, method, params, body);
   }
 
-  static async login(server: string, name: string, password: string, expectedServerId: string = '', candidates: string[] = []): Promise<JellyfinClient> {
+  static async login(server: string, name: string, password: string, expectedServerId: string = '', candidates: string[] = [], allowed: () => boolean = () => true): Promise<JellyfinClient> {
     const session = new Session();
     session.server = normalizeServer(server); session.serverId = expectedServerId; session.addresses = addresses(Array.from(new Set([session.server, ...candidates])));
     session.deviceId = util.generateRandomUUID();
     const client = new JellyfinClient(session);
-    const info = await client.api.getPublicSystemInfo();
-    client.useServerVersion(info?.Version ?? '');
-    if (expectedServerId && info?.Id !== expectedServerId) { throw new Error('server_identity_mismatch'); }
-    const result = await client.api.authenticateUserByName({ body: { Username: name.trim(), Pw: password } });
-    client.acceptAuthentication(info, result);
+    client.transport.admitRead = async (): Promise<void> => {
+      if (!allowed()) { throw new Error('account_cancelled'); }
+    };
+    try {
+      const info = await client.api.getPublicSystemInfo();
+      client.useServerVersion(info?.Version ?? '');
+      if (expectedServerId && info?.Id !== expectedServerId) { throw new Error('server_identity_mismatch'); }
+      if (!allowed()) { throw new Error('account_cancelled'); }
+      let result: AuthenticationResult;
+      try {
+        result = await client.api.authenticateUserByName({ body: { Username: name.trim(), Pw: password } });
+      } catch (e) {
+        // Only this POST can report a rejected password submission.
+        if (e instanceof AppFailure && e.category === 'authorization' && e.failureCode === 'login_expired') {
+          throw new AppFailure('login_rejected', 'authorization');
+        }
+        throw e as Error;
+      }
+      client.acceptAuthentication(info, result);
+    } finally { client.transport.admitRead = undefined; }
     return client;
   }
 
@@ -73,23 +135,68 @@ export class JellyfinClient {
     this.session.serverId = info.Id; this.session.userId = result.User.Id; this.session.userName = result.User.Name ?? '';
     this.session.token = result.AccessToken; this.session.serverName = info.ServerName ?? ''; this.session.addresses = [this.session.server];
   }
-  static async quickClient(server: string, expectedServerId: string = '', candidates: string[] = []): Promise<JellyfinClient> {
+  static async quickClient(server: string, expectedServerId: string = '', candidates: string[] = [],
+    allowed?: () => boolean): Promise<JellyfinClient> {
     const session = new Session(); session.server = normalizeServer(server); session.serverId = expectedServerId; session.addresses = addresses(Array.from(new Set([session.server, ...candidates]))); session.deviceId = util.generateRandomUUID(); const client = new JellyfinClient(session);
+    if (allowed) {
+      client.transport.admitRead = async (): Promise<void> => {
+        if (!allowed()) { throw new Error('quick_connect_cancelled'); }
+      };
+    }
     const info = await client.api.getPublicSystemInfo();
     if (typeof info?.Id !== 'string' || !/^[a-zA-Z0-9-]+$/.test(info.Id)) { throw new Error('login_response_invalid'); }
     if (expectedServerId && info.Id !== expectedServerId) { throw new Error('server_identity_mismatch'); }
     client.useServerVersion(info.Version ?? ''); client.session.serverId = info.Id; client.session.serverName = info.ServerName ?? ''; return client;
   }
   async quickEnabled(): Promise<boolean> { const enabled = await this.api.getQuickConnectEnabled(); if (typeof enabled !== 'boolean') { throw new Error('api_response_invalid'); } return enabled; }
+  async publicUsers(): Promise<PublicUser[]> {
+    if (this.session.token) { throw new Error('api_session_invalid'); }
+    const users = await this.api.getPublicUsers();
+    if (!Array.isArray(users) || users.length > JellyfinClient.maximumPublicUsers) { throw new Error('public_users_invalid'); }
+    const result: PublicUser[] = [];
+    for (const user of users) {
+      if (typeof user?.Id !== 'string' || !/^[a-zA-Z0-9-]+$/.test(user.Id) || typeof user.Name !== 'string' ||
+        !user.Name.trim() || user.Name.length > JellyfinClient.maximumPublicNameCodeUnits || (user.ServerId != null && user.ServerId !== this.session.serverId)) { throw new Error('public_users_invalid'); }
+      if (!result.some((value: PublicUser) => value.id === user.Id)) { result.push({ id: user.Id, name: user.Name }); }
+    }
+    return result;
+  }
   async quickInitiate(): Promise<QuickConnectResult> { return this.api.initiateQuickConnect(); }
   async quickState(secret: string): Promise<QuickConnectResult> { return this.api.getQuickConnectState({ secret: secret }); }
   async quickAuthenticate(secret: string): Promise<void> {
     const result = await this.api.authenticateWithQuickConnect({ body: { Secret: secret } });
     this.acceptAuthentication({ Id: this.session.serverId, ServerName: this.session.serverName }, result);
+    // The authenticated client may outlive the pairing controller and its page.
+    this.transport.admitRead = undefined;
   }
-  async validateAccount(): Promise<void> {
-    await this.ready(); const user = await this.api.getCurrentUser(); if (user?.Id !== this.session.userId || (user.Name != null && typeof user.Name !== 'string')) { throw new Error('login_response_invalid'); }
-    this.session.userName = user.Name ?? this.session.userName;
+  async validateAccount(admit?: () => Promise<void>): Promise<void> {
+    // Saved-account validation owns a private client until it is installed. Drop the page guard before reuse.
+    this.transport.admitRead = admit;
+    try {
+      await this.ready();
+      const user = await this.api.getCurrentUser();
+      if (user?.Id !== this.session.userId || (user.Name != null && typeof user.Name !== 'string')) {
+        throw new Error('login_response_invalid');
+      }
+      this.session.userName = user.Name ?? this.session.userName;
+    } finally { this.transport.admitRead = undefined; }
+  }
+
+  trickplay(id: string, allowed: () => boolean): BifTransfer { return new TrickplayTransport(this.session).fetch(id, allowed); }
+  intro(id: string, allowed: () => boolean): IntroTicket { return new IntroTransport(this.session).fetch(id, allowed); }
+
+  async autoNextEnabled(): Promise<boolean> {
+    await this.ready(); const user = await this.api.getCurrentUser();
+    if (user?.Id !== this.session.userId) { throw new Error('login_response_invalid'); }
+    if (user.Configuration != null && (typeof user.Configuration !== 'object' || Array.isArray(user.Configuration))) { throw new Error('api_response_invalid'); }
+    const enabled = user.Configuration?.EnableNextEpisodeAutoPlay;
+    if (enabled !== undefined && typeof enabled !== 'boolean') { throw new Error('api_response_invalid'); }
+    return enabled !== false;
+  }
+
+  async discoveryCandidates(limit: number = DiscoveryRules.candidateLimit): Promise<MediaItem[]> {
+    return (await this.items([{ key: 'IncludeItemTypes', value: 'Movie,Series' }, { key: 'Filters', value: 'IsUnplayed' },
+      { key: 'Limit', value: String(limit) }, { key: 'SortBy', value: 'DateCreated' }, { key: 'SortOrder', value: 'Descending' }])).Items;
   }
 
   async libraries(): Promise<MediaItem[]> {
@@ -100,7 +207,7 @@ export class JellyfinClient {
 
   async items(params: QueryParam[] = []): Promise<ItemsResult> {
     const options = getItemsFromQuery([
-      { key: 'Fields', value: 'Overview,People,Genres,MediaSources' },
+      { key: 'Fields', value: 'Overview,People,Genres,MediaSources,SortName,DateCreated' },
       { key: 'Recursive', value: 'true' },
       { key: 'EnableUserData', value: 'true' }, ...params
     ]);
@@ -109,42 +216,65 @@ export class JellyfinClient {
     return itemPage(await this.api.getItems(options));
   }
 
+  async catalogPage(params: QueryParam[], calendar: CatalogCalendar): Promise<CatalogItemsPage> {
+    const options = getItemsFromQuery([{ key: 'Fields', value: 'People,Genres,Overview,DateCreated' },
+      { key: 'Recursive', value: 'true' }, ...params]);
+    options.userId = this.session.userId; await this.ready();
+    const api = new JellyfinApi(new CatalogPageTransport(this.transport, new CatalogDtoWire(new CatalogDtoDate(calendar.zone, calendar.offsetAt))));
+    api.setServerVersion(this.negotiatedVersion);
+    const page = await api.getItems(options) as CatalogWirePage;
+    // Fixed Android catalog projections use empty names for nullable item/person names.
+    page.Items.forEach((item) => { item.Name = item.Name ?? ''; item.People?.forEach((person) => { person.Name = person.Name ?? ''; }); });
+    const mapped = itemPage(page);
+    // Signatures retain full SDK64-bit values; UI media models still require exactly representable numbers.
+    validateNumbers(mapped.Items);
+    if (!Array.isArray(page.fingerprintInputs) || page.fingerprintInputs.length !== mapped.Items.length) { throw new Error('api_response_invalid'); }
+    return { Items: mapped.Items, TotalRecordCount: mapped.TotalRecordCount, fingerprintInputs: page.fingerprintInputs };
+  }
+
   async detail(id: string): Promise<MediaItem> {
     await this.ready();
     return mediaItem(await this.api.getItem({ itemId: id, userId: this.session.userId }));
   }
 
-  async resume(): Promise<MediaItem[]> {
+  async resume(limit: number = HomeFeedRequests.resumeLimit): Promise<MediaItem[]> {
     await this.ready();
-    const result = await this.api.getResumeItems({ userId: this.session.userId, limit: 20, mediaTypes: [MediaType.Video] });
+    const result = await this.api.getResumeItems({ userId: this.session.userId, limit: limit, mediaTypes: [MediaType.Video] });
     return listItems(result);
   }
 
-  async latest(parentId: string = ''): Promise<MediaItem[]> {
+  async latest(parentId: string = '', limit: number = HomeFeedRequests.latestLimit(parentId)): Promise<MediaItem[]> {
     await this.ready();
-    return mediaItems(await this.api.getLatestMedia({ userId: this.session.userId, parentId: parentId || undefined, limit: parentId ? 12 : 30, includeItemTypes: parentId ? undefined : [BaseItemKind.Movie, BaseItemKind.Series], enableUserData: true }));
+    return mediaItems(await this.api.getLatestMedia({ userId: this.session.userId, parentId: parentId || undefined, limit: limit, includeItemTypes: parentId ? undefined : [BaseItemKind.Movie, BaseItemKind.Series], enableUserData: true }));
   }
 
-  async nextUp(seriesId: string = ''): Promise<MediaItem[]> {
+  async nextUp(seriesId: string = '', limit: number = NextUpRequests.limit(seriesId)): Promise<MediaItem[]> {
     await this.ready();
-    return listItems(await this.api.getNextUp({ userId: this.session.userId, seriesId: seriesId || undefined, limit: seriesId ? 1 : 9, enableUserData: true }));
+    return listItems(await this.api.getNextUp({ userId: this.session.userId, seriesId: seriesId || undefined, limit: limit, enableUserData: true }));
   }
 
   async recommend(): Promise<MediaItem[]> {
     await this.ready();
-    const candidates: MediaItem[] = [];
-    try {
-      const groups = await this.api.getMovieRecommendations({ userId: this.session.userId, categoryLimit: 5, itemLimit: 8, fields: [ItemFields.People] });
-      if (!Array.isArray(groups)) { throw new Error('api_response_invalid'); }
-      groups.forEach((group: RecommendationDto) => candidates.push(...mediaItems(group?.Items ?? [])));
-    } catch (e) {
-      // Recommendation plugins are optional; fallback still requires a successful media request.
-      candidates.length = 0;
-    }
-    if (candidates.some((item: MediaItem) => item.UserData?.Played === true)) { return playedRecommendations(candidates, []); }
-    const fallback = await this.items([{ key: 'IncludeItemTypes', value: 'Movie' }, { key: 'IsPlayed', value: 'true' },
-      { key: 'SortBy', value: 'DatePlayed' }, { key: 'SortOrder', value: 'Descending' }, { key: 'Limit', value: '100' }]);
-    return playedRecommendations([], fallback.Items ?? []);
+    return RewatchRecommendations.load({
+      recommendations: async (categoryLimit: number, itemLimit: number): Promise<MediaItem[]> => {
+        const groups = await this.api.getMovieRecommendations({ userId: this.session.userId, categoryLimit: categoryLimit, itemLimit: itemLimit, fields: [ItemFields.People] });
+        if (!Array.isArray(groups)) { throw new Error('api_response_invalid'); }
+        const candidates: MediaItem[] = [];
+        groups.forEach((group: RecommendationDto) => candidates.push(...mediaItems(group?.Items ?? [])));
+        return candidates;
+      },
+      watchedMovies: async (limit: number, startIndex: number): Promise<MediaItem[]> => {
+        const libraries = listItems(await this.api.getItems({ userId: this.session.userId }));
+        const fallback: MediaItem[] = [];
+        for (const library of RewatchRules.supportedLibraries(libraries)) {
+          const page = await this.items([{ key: 'ParentId', value: library.Id }, { key: 'IncludeItemTypes', value: 'Movie' },
+            { key: 'SortBy', value: 'DatePlayed' }, { key: 'SortOrder', value: 'Descending' },
+            { key: 'StartIndex', value: String(startIndex) }, { key: 'Limit', value: String(limit) }]);
+          fallback.push(...(page.Items ?? []));
+        }
+        return fallback;
+      }
+    });
   }
 
   async children(item: MediaItem): Promise<MediaItem[]> {
@@ -167,17 +297,20 @@ export class JellyfinClient {
     else { await this.api.markUnplayedItem({ itemId: id, userId: this.session.userId }); }
   }
 
-  async removeItem(id: string): Promise<void> {
+  async removeItem(id: string, beforeSend?: () => void): Promise<void> {
     await this.ready();
+    beforeSend?.();
     return this.api.deleteItem({ itemId: id });
   }
 
   image(id: string, tag: string = '', backdrop: boolean = false): string {
     if (backdrop) {
-      return this.api.getItemImageByIndexUrl({ itemId: id, imageType: ImageType.Backdrop, imageIndex: 0, maxWidth: 960, quality: 85, tag: tag || undefined });
+      return this.api.getItemImageByIndexUrl({ itemId: id, imageType: ImageType.Backdrop, imageIndex: 0, maxWidth: JellyfinClient.defaultBackdropImageWidthPx, quality: JellyfinClient.defaultImageQuality, tag: tag || undefined });
     }
-    return this.api.getItemImageUrl({ itemId: id, imageType: ImageType.Primary, maxWidth: 360, quality: 85, tag: tag || undefined });
+    return this.api.getItemImageUrl({ itemId: id, imageType: ImageType.Primary, maxWidth: JellyfinClient.defaultPrimaryImageWidthPx, quality: JellyfinClient.defaultImageQuality, tag: tag || undefined });
   }
+
+  poster(target: PosterTarget, allowed: () => boolean): PosterTransfer { return new PosterTransport(this.session).fetch(target, allowed); }
 
   async playbackInfo(id: string): Promise<PlaybackInfo> {
     await this.ready();
@@ -186,14 +319,17 @@ export class JellyfinClient {
 
   async episodePage(seriesId: string, start: number): Promise<ItemsResult> {
     await this.ready();
-    return itemPage(await this.api.getEpisodes({ seriesId: seriesId, userId: this.session.userId, fields: [ItemFields.MediaSources], isMissing: false, startIndex: start, limit: 200 }));
+    return itemPage(await this.api.getEpisodes({ seriesId: seriesId, userId: this.session.userId, fields: [ItemFields.MediaSources], isMissing: false, startIndex: start, limit: EpisodeQueueRequests.pageItems }));
   }
 
-  async subtitle(id: string, sourceId: string, index: number): Promise<string> {
-    if (!Number.isSafeInteger(index) || index < 0) { throw new Error('subtitle_failed'); }
+  async subtitle(id: string, sourceId: string, index: number, transfer?: ApiTransport, format: string = 'srt'): Promise<string> {
+    if (!Number.isSafeInteger(index) || index < 0 || !validSubtitleFormat(format)) { throw new Error('subtitle_failed'); }
     await this.ready();
-    return this.api.getSubtitle({ routeItemId: id, routeMediaSourceId: sourceId, routeIndex: index, routeFormat: 'srt', startPositionTicks: 0 });
+    const api = transfer ? new JellyfinApi(transfer) : this.api;
+    return api.getSubtitle({ routeItemId: id, routeMediaSourceId: sourceId, routeIndex: index, routeFormat: format, startPositionTicks: 0 });
   }
+
+  subtitleTransport(): ApiTransport { return this.transport; }
 
   stream(id: string, sourceId: string): string {
     return this.api.getVideoStreamUrl({ itemId: id, static: true, mediaSourceId: sourceId, deviceId: this.session.deviceId });

@@ -1,0 +1,1068 @@
+{
+  "baseline": "225fba7cb5ad68865986a96e4b62d883c1d987a0",
+  "androidApi": 34,
+  "actualResultSha256": "d71c6b76e49a670318837e206be615144f787965dbaf6a24a25fa8ebd5ec152b",
+  "scope": "Fixed Ukrainian and default resource reads. Russian locale is excluded because the isolated package has no Russian resource pack.",
+  "cases": [
+    {
+      "system": "en-US",
+      "expected": "en-US"
+    },
+    {
+      "system": "uk",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-UA",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-PL",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-Cyrl",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-Cyrl-UA",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-Cyrl-PL",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-001",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-AX",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-Latn-UA",
+      "expected": "en-US"
+    },
+    {
+      "system": "uk-Arab-UA",
+      "expected": "en-US"
+    },
+    {
+      "system": "be-BY",
+      "expected": "en-US"
+    },
+    {
+      "system": "uk-AD",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-AE",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-AF",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-AG",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-AI",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-AL",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-AM",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-AO",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-AQ",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-AR",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-AS",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-AT",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-AU",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-AW",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-AX",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-AZ",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-BA",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-BB",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-BD",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-BE",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-BF",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-BG",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-BH",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-BI",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-BJ",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-BL",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-BM",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-BN",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-BO",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-BQ",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-BR",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-BS",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-BT",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-BV",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-BW",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-BY",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-BZ",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-CA",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-CC",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-CD",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-CF",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-CG",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-CH",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-CI",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-CK",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-CL",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-CM",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-CN",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-CO",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-CR",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-CU",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-CV",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-CW",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-CX",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-CY",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-CZ",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-DE",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-DG",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-DJ",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-DK",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-DM",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-DO",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-DZ",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-EA",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-EC",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-EE",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-EG",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-EH",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-ER",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-ES",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-ET",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-FI",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-FJ",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-FK",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-FM",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-FO",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-FR",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-GA",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-GB",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-GD",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-GE",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-GF",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-GG",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-GH",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-GI",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-GL",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-GM",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-GN",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-GP",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-GQ",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-GR",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-GS",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-GT",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-GU",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-GW",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-GY",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-HK",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-HM",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-HN",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-HR",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-HT",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-HU",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-IC",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-ID",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-IE",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-IL",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-IM",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-IN",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-IO",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-IQ",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-IR",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-IS",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-IT",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-JE",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-JM",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-JO",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-JP",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-KE",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-KG",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-KH",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-KI",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-KM",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-KN",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-KP",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-KR",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-KW",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-KY",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-KZ",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-LA",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-LB",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-LC",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-LI",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-LK",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-LR",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-LS",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-LT",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-LU",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-LV",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-LY",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-MA",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-MC",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-MD",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-ME",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-MF",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-MG",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-MH",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-MK",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-ML",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-MM",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-MN",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-MO",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-MP",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-MQ",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-MR",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-MS",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-MT",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-MU",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-MV",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-MW",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-MX",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-MY",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-MZ",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-NA",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-NC",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-NE",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-NF",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-NG",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-NI",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-NL",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-NO",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-NP",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-NR",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-NU",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-NZ",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-OM",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-PA",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-PE",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-PF",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-PG",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-PH",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-PK",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-PL",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-PM",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-PN",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-PR",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-PS",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-PT",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-PW",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-PY",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-QA",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-RE",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-RO",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-RS",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-RU",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-RW",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-SA",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-SB",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-SC",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-SD",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-SE",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-SG",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-SH",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-SI",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-SJ",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-SK",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-SL",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-SM",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-SN",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-SO",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-SR",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-SS",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-ST",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-SV",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-SX",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-SY",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-SZ",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-TC",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-TD",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-TF",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-TG",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-TH",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-TJ",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-TK",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-TL",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-TM",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-TN",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-TO",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-TR",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-TT",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-TV",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-TW",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-TZ",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-UA",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-UG",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-UM",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-US",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-UY",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-UZ",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-VA",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-VC",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-VE",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-VG",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-VI",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-VN",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-VU",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-WF",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-WS",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-XK",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-YE",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-YT",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-ZA",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-ZM",
+      "expected": "uk-UA"
+    },
+    {
+      "system": "uk-ZW",
+      "expected": "uk-UA"
+    }
+  ]
+}

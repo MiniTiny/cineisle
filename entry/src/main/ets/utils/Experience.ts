@@ -1,14 +1,41 @@
-import { MediaItem, Person, UserData } from '../model/Models';
+import { MediaIdentity } from './MediaIdentity';
+import { CatalogPeople } from './CatalogPeople';
+import { catalogTextOrder, catalogTrim, catalogCaseKey, catalogLowercase } from './CatalogText';
+import { MainTab, persistedTabs } from './Navigation';
+import { SearchHistoryRules } from './SearchHistory';
+import { favoriteCategories, favoriteOrders, FavoriteChoice, defaultFavoriteCategory, defaultFavoriteOrder } from './FavoriteOptions';
+import { librarySortFields } from './Browse';
+import { actorOrders, ActorOrderChoice, defaultActorOrder } from './ActorOrder';
+import { DiscoveryRules } from './DiscoveryRules';
+import { ActorProfileRules } from './ActorProfileRules';
+import { CatalogPersonState, MediaItem, Person, UserData } from '../model/Models';
+import { PlayerOptions, validPlayerOptions } from './PlayerOptions';
+export { connectionFailure, authorizationFailure } from './Failures';
+import { SyncRetryPolicy } from './SyncPolicy';
+import { CatalogEditTracking } from './CatalogEdits';
+import { CachedPlaybackHistory } from './CachedPlaybackHistory';
 
-export interface PendingEdit { id: string; field: string; value: boolean; revision: number; item?: MediaItem }
-export interface PendingPosition { id: string; ticks: number; revision: number; item: MediaItem }
+export interface PendingEdit { id: string; field: string; value: boolean; revision: number; item?: MediaItem; localOnly?: boolean }
+export interface PendingPosition { id: string; ticks: number; revision: number; item: MediaItem; viewedAt?: number }
 export interface Follow { id: string; acknowledged: string[] }
 export class ExperienceState {
+  // Optional task-scoped journal. Its corruption must not discard the independent user-edit outbox.
+  catalogTracking?: CatalogEditTracking;
+  playerUi?: PlayerOptions;
+  syncAttempts?: number;
+  syncNextAt?: number;
+  syncBlocked?: boolean;
+  downloadMobile?: boolean = false;
+  downloadRoaming?: boolean = false;
+  librarySort?: string = 'SortName';
+  libraryDescending?: boolean = false;
+  autoNextMode?: string = 'server';
+  serverAutoNext?: boolean;
   version: number = 1;
   searches: string[] = [];
-  tab: number = 1;
+  tab: number = MainTab.Home;
   offline: boolean = false;
-  actorOrder: string = 'playCount';
+  actorOrder: string = defaultActorOrder;
   showTags: boolean = true;
   followedOnly: boolean = false;
   follows: Follow[] = [];
@@ -16,11 +43,11 @@ export class ExperienceState {
   positions: PendingPosition[] = [];
   sourcePreference: string = '';
   rememberDownloadSource: boolean = true;
-  favoriteCategory: string = '';
+  favoriteCategory: string = defaultFavoriteCategory;
   favoriteGenre: string = '';
   favoriteQuery: string = '';
   favoriteUnwatched: boolean = false;
-  favoriteOrder: string = 'name';
+  favoriteOrder: string = defaultFavoriteOrder;
 }
 export interface ActorTag { key: string; title: string; theme: boolean; works: MediaItem[] }
 export interface ActorProfile {
@@ -47,30 +74,119 @@ const themes: ThemeRule[] = [
 ];
 export function uniqueWorks(items: MediaItem[]): MediaItem[] {
   const seen = new Set<string>();
-  return items.filter((item: MediaItem) => { if (seen.has(item.Id)) { return false; } seen.add(item.Id); return true; });
+  return items.filter((item: MediaItem) => { if (seen.has(MediaIdentity.key(item.Id))) { return false; } seen.add(MediaIdentity.key(item.Id)); return true; });
 }
-export function applyPending(items: MediaItem[], pending: PendingEdit[], positions: PendingPosition[] = []): MediaItem[] {
-  const edits = new Map<string, PendingEdit[]>();
-  pending.forEach((edit: PendingEdit) => { const values = edits.get(edit.id) ?? []; values.push(edit); edits.set(edit.id, values); });
-  return items.map((item: MediaItem) => {
-    const position = positions.find((p: PendingPosition) => p.id === item.Id);
-    if (!edits.has(item.Id) && !position) { return item; }
-    const copy = JSON.parse(JSON.stringify(item)) as MediaItem; copy.UserData = copy.UserData ?? {};
-    if (position) { copy.UserData.PlaybackPositionTicks = position.ticks; copy.UserData.LastPlayedDate = position.item.UserData?.LastPlayedDate; }
-    (edits.get(item.Id) ?? []).forEach((edit: PendingEdit) => {
-      if (edit.field === 'favorite') { copy.UserData!.IsFavorite = edit.value; } else { copy.UserData!.Played = edit.value; }
+// A legacy outbox can contain multiple UUID spellings for one work. Keep the raw
+// entries for acknowledgement and choose the same newest values for display and replay.
+export class PendingWork {
+  readonly edits: PendingEdit[] = [];
+  readonly positions: PendingPosition[] = [];
+  played?: PendingEdit;
+  favorite?: PendingEdit;
+  position?: PendingPosition;
+  constructor(readonly id: string) {}
+
+  static group(edits: PendingEdit[], positions: PendingPosition[]): Map<string, PendingWork> {
+    const groups = new Map<string, PendingWork>();
+    const group = (id: string): PendingWork => {
+      const key = MediaIdentity.key(id);
+      let item = groups.get(key);
+      if (!item) { item = new PendingWork(id); groups.set(key, item); }
+      return item;
+    };
+    positions.forEach((position: PendingPosition) => {
+      const work = group(position.id);
+      work.positions.push(position);
+      if (!work.position || work.position.revision <= position.revision) { work.position = position; }
     });
+    edits.forEach((edit: PendingEdit) => {
+      const work = group(edit.id);
+      work.edits.push(edit);
+      if (edit.field === 'played') {
+        if (!work.played || work.played.revision <= edit.revision) { work.played = edit; }
+      } else if (!work.favorite || work.favorite.revision <= edit.revision) { work.favorite = edit; }
+    });
+    return groups;
+  }
+
+  static read(state: ExperienceState, id: string): PendingWork | undefined {
+    const edits = state.pending.filter((edit: PendingEdit) => MediaIdentity.same(edit.id, id));
+    const positions = state.positions.filter((p: PendingPosition) => MediaIdentity.same(p.id, id));
+    return PendingWork.group(edits, positions).get(MediaIdentity.key(id));
+  }
+
+  static samePosition(position: PendingPosition, expected: PendingPosition): boolean {
+    return position.id === expected.id && position.revision === expected.revision && position.ticks === expected.ticks &&
+      position.viewedAt === expected.viewedAt && position.item.Type === expected.item.Type &&
+      position.item.SeriesId === expected.item.SeriesId && position.item.UserData?.LastPlayedDate === expected.item.UserData?.LastPlayedDate;
+  }
+
+  matches(state: ExperienceState): boolean {
+    const current = PendingWork.read(state, this.id);
+    if (!current || current.edits.length !== this.edits.length || current.positions.length !== this.positions.length) { return false; }
+    return current.edits.every((edit: PendingEdit, index: number) => {
+      const expected = this.edits[index];
+      return edit.id === expected.id && edit.field === expected.field && edit.revision === expected.revision &&
+        edit.value === expected.value && edit.localOnly === expected.localOnly;
+    }) && current.positions.every((position: PendingPosition, index: number) => {
+      return PendingWork.samePosition(position, this.positions[index]);
+    });
+  }
+}
+
+export function applyPending(items: MediaItem[], pending: PendingEdit[], positions: PendingPosition[] = []): MediaItem[] {
+  const groups = PendingWork.group(pending, positions);
+  const viewed = new Map<string, number>(), seriesViewed = new Map<string, number>();
+  positions.forEach((position: PendingPosition) => {
+    if (position.viewedAt === undefined || !CachedPlaybackHistory.validViewedAt(position.viewedAt)) { return; }
+    const key = MediaIdentity.key(position.id);
+    viewed.set(key, Math.max(viewed.get(key) ?? 0, position.viewedAt));
+    if (position.item.Type === 'Episode' && position.item.SeriesId) {
+      const parent = MediaIdentity.key(position.item.SeriesId);
+      seriesViewed.set(parent, Math.max(seriesViewed.get(parent) ?? 0, position.viewedAt));
+    }
+  });
+  const changedCounts = new Set<string>(), playedSeries = new Set<string>();
+  pending.filter((edit: PendingEdit) => edit.field === 'played').forEach((edit: PendingEdit) => {
+    const edited = edit.item ?? items.find((item: MediaItem) => MediaIdentity.same(item.Id, edit.id));
+    changedCounts.add(MediaIdentity.key(edit.id));
+    if (edited?.SeriesId) { changedCounts.add(MediaIdentity.key(edited.SeriesId)); }
+    if (edited?.SeasonId) { changedCounts.add(MediaIdentity.key(edited.SeasonId)); }
+    if (edited?.Type === 'Series') { playedSeries.add(MediaIdentity.key(edit.id)); }
+  });
+  return items.map((item: MediaItem) => {
+    const key = MediaIdentity.key(item.Id), work = groups.get(key), position = work?.position;
+    // A partial cache cannot recompute a server aggregate after a played edit.
+    const countUnknown = item.UserData?.UnplayedItemCount != undefined &&
+      (item.Type === 'Series' || item.Type === 'Season') &&
+      (changedCounts.has(key) || (item.Type === 'Season' && playedSeries.has(MediaIdentity.key(item.SeriesId ?? ''))));
+    const viewedAt = Math.max(viewed.get(key) ?? -1, item.Type === 'Series' ? seriesViewed.get(key) ?? -1 : -1);
+    if (!work && !countUnknown && viewedAt < 0) { return item; }
+    const copy = JSON.parse(JSON.stringify(item)) as MediaItem; copy.UserData = copy.UserData ?? {};
+    if (countUnknown) { copy.UserData.UnplayedItemCount = undefined; }
+    if (position) {
+      copy.UserData.PlaybackPositionTicks = position.ticks;
+      copy.UserData.LastPlayedDate = CachedPlaybackHistory.latestDate(copy.UserData.LastPlayedDate, position.item.UserData?.LastPlayedDate);
+    }
+    if (viewedAt >= 0) {
+      copy.UserData.LastPlayedDate = CachedPlaybackHistory.latestDate(copy.UserData.LastPlayedDate, new Date(viewedAt).toISOString());
+    }
+    if (work?.favorite) { copy.UserData.IsFavorite = work.favorite.value; }
+    if (work?.played) { copy.UserData.Played = work.played.value; }
     return copy;
   });
 }
-export function actorProfiles(items: MediaItem[], follows: Follow[] = []): ActorProfile[] {
+export function actorProfiles(items: MediaItem[], follows: Follow[] = [], personCache?: CatalogPersonState): ActorProfile[] {
   const actors = new Map<string, ActorProfile>();
-  uniqueWorks(items).filter((item: MediaItem) => ['Movie', 'Series'].includes(item.Type)).forEach((work: MediaItem) => {
+  const people = personCache === undefined ? undefined : new CatalogPeople(personCache);
+  const profile = (person: Person): ActorProfile => ({ person: person, works: [], watched: 0, unplayed: 0, favorite: 0, playCount: 0, lastViewed: 0, tags: [], followed: false, newCount: 0 });
+  people?.persons().forEach((person: Person) => actors.set(MediaIdentity.key(person.Id), profile(person)));
+  uniqueWorks(people ? people.visibleItems(items) : items).filter((item: MediaItem) => ['Movie', 'Series'].includes(item.Type)).forEach((work: MediaItem) => {
     const seen = new Set<string>();
-    (work.People ?? []).filter((p: Person) => p.Type === 'Actor').forEach((p: Person) => {
-      if (seen.has(p.Id)) { return; } seen.add(p.Id);
-      let actor = actors.get(p.Id);
-      if (!actor) { actor = { person: p, works: [], watched: 0, unplayed: 0, favorite: 0, playCount: 0, lastViewed: 0, tags: [], followed: false, newCount: 0 }; actors.set(p.Id, actor); }
+    (people ? people.actorsFor(work) : (work.People ?? []).filter((p: Person) => p.Type === 'Actor')).forEach((p: Person) => {
+      if (seen.has(MediaIdentity.key(p.Id))) { return; } seen.add(MediaIdentity.key(p.Id));
+      let actor = actors.get(MediaIdentity.key(p.Id));
+      if (!actor) { actor = profile(p); actors.set(MediaIdentity.key(p.Id), actor); }
       actor.works.push(work);
     });
   });
@@ -93,11 +209,13 @@ export function actorProfiles(items: MediaItem[], follows: Follow[] = []): Actor
       });
       themes.forEach((rule: ThemeRule) => { if (rule.expression.test(work.Overview ?? '')) { add('theme:' + rule.key, rule.key, true); } });
     });
-    const minimum = Math.max(3, Math.ceil(actor.works.length * 0.35));
+    const minimum = ActorProfileRules.minimumSupport(actor.works.length);
     actor.tags = Array.from(supporting.values()).filter((tag: ActorTag) => tag.works.length >= minimum)
-      .sort((a: ActorTag, b: ActorTag) => b.works.length - a.works.length || a.key.localeCompare(b.key)).slice(0, 5);
-    const follow = follows.find((f: Follow) => f.id === actor.person.Id); actor.followed = !!follow;
-    actor.newCount = follow ? actor.works.filter((w: MediaItem) => !follow.acknowledged.includes(w.Id)).length : 0;
+      .sort((a: ActorTag, b: ActorTag) => b.works.length - a.works.length || a.key.localeCompare(b.key)).slice(0, ActorProfileRules.maximumTags);
+    const matchingFollows = follows.filter((follow: Follow) => MediaIdentity.same(follow.id, actor.person.Id));
+    const acknowledged = new Set<string>(matchingFollows.flatMap((follow: Follow) => follow.acknowledged.map((id: string) => MediaIdentity.key(id))));
+    actor.followed = matchingFollows.length > 0;
+    actor.newCount = actor.followed ? actor.works.filter((work: MediaItem) => !acknowledged.has(MediaIdentity.key(work.Id))).length : 0;
   });
   return Array.from(actors.values());
 }
@@ -108,27 +226,38 @@ export function sortActors(actors: ActorProfile[], order: string, query: string,
       case 'unplayed': return actor.unplayed;
       case 'works': return actor.works.length;
       case 'recent': return actor.lastViewed;
-      case 'recommended': return actor.unplayed ? actor.favorite * 3 + actor.watched * 2 : 0;
+      case 'recommended': return ActorProfileRules.recommendationScore(actor.favorite, actor.watched, actor.unplayed);
       default: return actor.playCount;
     }
   };
-  return actors.filter((a: ActorProfile) => (!followed || a.followed) && a.person.Name.toLowerCase().includes(query.trim().toLowerCase()) &&
-    (!tag || a.tags.some((t: ActorTag) => t.key === tag)))
-    .sort((a: ActorProfile, b: ActorProfile) => (order === 'name' ? 0 : score(b) - score(a)) ||
-      (order === 'recommended' ? b.unplayed - a.unplayed : 0) || a.person.Name.toLowerCase().localeCompare(b.person.Name.toLowerCase()) || a.person.Id.localeCompare(b.person.Id));
+  const term = catalogCaseKey(catalogTrim(query));
+  const filtered = actors.filter((a: ActorProfile) => (!followed || a.followed) &&
+    (!term || catalogCaseKey(a.person.Name).includes(term)) && (!tag || a.tags.some((t: ActorTag) => t.key === tag)));
+  // Prepare each key once; data-driven Unicode mapping must not repeat at every comparison.
+  const names = new Map<ActorProfile, string>();
+  filtered.forEach((actor: ActorProfile) => { names.set(actor, catalogLowercase(actor.person.Name)); });
+  return filtered.sort((a: ActorProfile, b: ActorProfile) => (order === 'name' ? 0 : score(b) - score(a)) ||
+    (order === 'recommended' ? b.unplayed - a.unplayed : 0) || catalogTextOrder(names.get(a)!, names.get(b)!) || catalogTextOrder(a.person.Id, b.person.Id));
 }
 export function favoriteGenres(items: MediaItem[], category: string): string[] {
   const genres = new Map<string, string>();
-  items.filter((i: MediaItem) => (!category || i.Type === category) && i.Type !== 'Episode').forEach((i: MediaItem) => {
-    (i.Genres ?? []).forEach((g: string) => { if (g.trim()) { genres.set(g.trim().toLowerCase(), g.trim()); } });
+  uniqueWorks(items).filter((i: MediaItem) => (!category || i.Type === category) && i.Type !== 'Episode').forEach((i: MediaItem) => {
+    (i.Genres ?? []).forEach((g: string) => {
+      const value = catalogTrim(g); const key = catalogLowercase(value);
+      if (value && !genres.has(key)) { genres.set(key, value); }
+    });
   });
-  return Array.from(genres.values()).sort((a: string, b: string) => a.toLowerCase().localeCompare(b.toLowerCase()));
+  return Array.from(genres.values()).sort((a: string, b: string) => catalogTextOrder(catalogLowercase(a), catalogLowercase(b)));
 }
 export function filterFavorites(items: MediaItem[], filter: FavoriteFilter): MediaItem[] {
+  const query = catalogLowercase(catalogTrim(filter.query)); const genre = filter.genre ? catalogCaseKey(filter.genre) : '';
   const result = uniqueWorks(items).filter((i: MediaItem) => (!filter.category || i.Type === filter.category) &&
-    (!filter.unwatched || i.UserData?.Played !== true) && (!filter.genre || (i.Type !== 'Episode' && (i.Genres ?? []).some((g: string) => g.trim().toLowerCase() === filter.genre.toLowerCase()))) &&
-    [i.Name, i.OriginalTitle ?? '', i.SeriesName ?? ''].join('\n').toLowerCase().includes(filter.query.trim().toLowerCase()));
-  const name = (a: MediaItem, b: MediaItem): number => a.Name.toLowerCase().localeCompare(b.Name.toLowerCase()) || a.Id.localeCompare(b.Id);
+    (!filter.unwatched || i.UserData?.Played !== true) && (!filter.genre || (i.Type !== 'Episode' &&
+      (i.Genres ?? []).some((g: string) => catalogCaseKey(catalogTrim(g)) === genre))) &&
+    catalogLowercase([i.Name, i.OriginalTitle ?? '', i.Type === 'Episode' ? i.SeriesName ?? '' : ''].join('\n')).includes(query));
+  const names = new Map<MediaItem, string>();
+  result.forEach((item: MediaItem) => { names.set(item, catalogLowercase(item.Name)); });
+  const name = (a: MediaItem, b: MediaItem): number => catalogTextOrder(names.get(a)!, names.get(b)!) || catalogTextOrder(a.Id, b.Id);
   return result.sort((a: MediaItem, b: MediaItem) => {
     if (filter.order === 'continue') {
       const continuing = (i: MediaItem): number => i.UserData?.Played ? 0 : (i.UserData?.PlaybackPositionTicks ?? 0) > 0 ? 2 : 1;
@@ -137,32 +266,59 @@ export function filterFavorites(items: MediaItem[], filter: FavoriteFilter): Med
     return filter.order === 'nameDesc' ? -name(a, b) : name(a, b);
   });
 }
-export function discovery(items: MediaItem[], signals: MediaItem[], follows: Follow[]): Discovery[] {
-  const followed = new Set(follows.map((f: Follow) => f.id));
-  const genres = new Set(signals.filter((i: MediaItem) => i.UserData?.IsFavorite).flatMap((i: MediaItem) => (i.Genres ?? []).map(genreKey)));
-  return uniqueWorks(items).filter((i: MediaItem) => i.UserData?.Played !== true && ['Movie', 'Series'].includes(i.Type)).map((i: MediaItem): Discovery => {
-    const people = (i.People ?? []).filter((p: Person) => p.Type === 'Actor' && followed.has(p.Id));
-    const matching = Array.from(new Set((i.Genres ?? []).filter((g: string) => genres.has(genreKey(g)))));
-    const names = Array.from(new Set(people.map((p: Person) => p.Name)));
-    return { item: i, actors: names, genres: matching, score: names.length * 4 + matching.length * 2 };
-  }).sort((a: Discovery, b: Discovery) => b.score - a.score || (Date.parse(b.item.DateCreated ?? '') || 0) - (Date.parse(a.item.DateCreated ?? '') || 0) || a.item.Id.localeCompare(b.item.Id)).slice(0, 30);
+export function discovery(items: MediaItem[], signals: MediaItem[], follows: Follow[], people: Person[] = [], personCache?: CatalogPersonState): Discovery[] {
+  const authority = personCache === undefined ? undefined : new CatalogPeople(personCache);
+  const followed = new Set(follows.map((f: Follow) => MediaIdentity.key(f.id)));
+  const candidates = uniqueWorks(items).filter((i: MediaItem) => i.UserData?.Played !== true && ['Movie', 'Series'].includes(i.Type));
+  const candidateIds = new Set(candidates.map((i: MediaItem) => MediaIdentity.key(i.Id)));
+  const cached = new Map<string, MediaItem>();
+  const genres = new Set<string>();
+  const rawGenreKey = (value: string): string => catalogLowercase(catalogTrim(value));
+  (authority ? authority.visibleItems(signals) : signals).forEach((i: MediaItem) => {
+    if (!['Movie', 'Series'].includes(i.Type)) { return; }
+    if (candidateIds.has(MediaIdentity.key(i.Id)) && !cached.has(MediaIdentity.key(i.Id))) { cached.set(MediaIdentity.key(i.Id), i); }
+    if (i.UserData?.IsFavorite) { (i.Genres ?? []).forEach((g: string) => genres.add(rawGenreKey(g))); }
+  });
+  const personNames = new Map<string, string>();
+  (authority ? authority.persons() : people).forEach((p: Person) => { if (followed.has(MediaIdentity.key(p.Id))) { personNames.set(MediaIdentity.key(p.Id), p.Name); } });
+  return rankDiscoveries(candidates.map((i: MediaItem): Discovery => {
+    // Online credits match followed IDs across roles. Only an empty result uses the cached Actor profile.
+    let names = Array.from(new Set((i.People ?? []).filter((p: Person) => followed.has(MediaIdentity.key(p.Id))).map((p: Person) => p.Name)));
+    if (!names.length) {
+      const work = cached.get(MediaIdentity.key(i.Id));
+      const credits = (authority ? (work ? authority.actorsFor(work) : []) : (work?.People ?? []).filter((p: Person) => p.Type === 'Actor'))
+        .filter((p: Person) => followed.has(MediaIdentity.key(p.Id)));
+      names = Array.from(new Set(credits.map((p: Person) => personNames.get(MediaIdentity.key(p.Id)) ?? p.Name)));
+    }
+    // The fixed Android baseline scores raw repeated genre entries, independently of display aliases.
+    const matching = (i.Genres ?? []).filter((g: string) => genres.has(rawGenreKey(g)));
+    return { item: i, actors: names, genres: matching, score: DiscoveryRules.score(names.length, matching.length) };
+  }));
 }
-interface HttpError extends Error { status?: number }
-export function connectionFailure(error: Error): boolean {
-  const status = (error as HttpError).status;
-  if (status !== undefined) { return status === 408 || (status >= 500 && status <= 599); }
-  const message = error.message;
-  // Authorization, invalid DTO, cancellation and local storage failures must never become offline success.
-  if (/\b(401|403)\b/.test(message)) { return false; }
-  return /network|timeout|connection|offline|ECONN|ENET|EHOST|fetch failed|\b408\b|\b50[0-9]\b|^http_[0-9]{3}$/.test(message) && !/^http_4/.test(message);
+
+export function rankDiscoveries(values: Discovery[], compareIdentity: (left: string, right: string) => number =
+  (left: string, right: string): number => MediaIdentity.key(left).localeCompare(MediaIdentity.key(right))): Discovery[] {
+  return [...values].sort((a: Discovery, b: Discovery) => b.score - a.score ||
+    (Date.parse(b.item.DateCreated ?? '') || 0) - (Date.parse(a.item.DateCreated ?? '') || 0) ||
+    compareIdentity(a.item.Id, b.item.Id)).slice(0, DiscoveryRules.maximumResults);
 }
-export function authorizationFailure(error: Error): boolean { return /\b(401|403)\b|http_(401|403)|login_expired|permission_denied/.test(error.message); }
 export function validExperience(value: ExperienceState): boolean {
-  return !!value && value.version === 1 && Array.isArray(value.searches) && value.searches.length <= 20 && value.searches.every((s: string) => typeof s === 'string') &&
-    [0, 1, 3, 4].includes(value.tab) && ['playCount', 'watched', 'unplayed', 'works', 'recent', 'name', 'recommended'].includes(value.actorOrder) &&
+  // CatalogEditTracking is checked by its use case, so a broken auxiliary journal cannot discard pending intents.
+  if (value?.playerUi !== undefined && !validPlayerOptions(value.playerUi)) { return false; }
+  if ((value?.syncAttempts !== undefined && (!Number.isSafeInteger(value.syncAttempts) || value.syncAttempts < 0 || value.syncAttempts > SyncRetryPolicy.maxAttempts)) ||
+    (value?.syncNextAt !== undefined && (!Number.isSafeInteger(value.syncNextAt) || value.syncNextAt < 0)) ||
+    (value?.syncBlocked !== undefined && typeof value.syncBlocked !== 'boolean')) { return false; }
+  if ((value?.downloadMobile !== undefined && typeof value.downloadMobile !== 'boolean') ||
+    (value?.downloadRoaming !== undefined && typeof value.downloadRoaming !== 'boolean')) { return false; }
+  return !!value && value.version === 1 && Array.isArray(value.searches) && value.searches.length <= SearchHistoryRules.maxEntries && value.searches.every((s: string) => typeof s === 'string') &&
+    (value.librarySort === undefined || librarySortFields.includes(value.librarySort)) &&
+    (value.libraryDescending === undefined || typeof value.libraryDescending === 'boolean') &&
+    (value.autoNextMode === undefined || ['server', 'on', 'off'].includes(value.autoNextMode)) &&
+    (value.serverAutoNext === undefined || typeof value.serverAutoNext === 'boolean') &&
+    persistedTabs.includes(value.tab) && actorOrders.some((choice: ActorOrderChoice) => choice.value === value.actorOrder) &&
     typeof value.offline === 'boolean' && typeof value.showTags === 'boolean' && typeof value.followedOnly === 'boolean' && typeof value.sourcePreference === 'string' && typeof value.rememberDownloadSource === 'boolean' &&
-    typeof value.favoriteQuery === 'string' && typeof value.favoriteGenre === 'string' && typeof value.favoriteUnwatched === 'boolean' && ['', 'Movie', 'Series', 'Episode'].includes(value.favoriteCategory) && ['name', 'nameDesc', 'continue'].includes(value.favoriteOrder) &&
+    typeof value.favoriteQuery === 'string' && typeof value.favoriteGenre === 'string' && typeof value.favoriteUnwatched === 'boolean' && favoriteCategories.some((choice: FavoriteChoice) => choice.value === value.favoriteCategory) && favoriteOrders.some((choice: FavoriteChoice) => choice.value === value.favoriteOrder) &&
     Array.isArray(value.follows) && value.follows.every((f: Follow) => !!f && typeof f.id === 'string' && Array.isArray(f.acknowledged) && f.acknowledged.every((id: string) => typeof id === 'string')) &&
-    Array.isArray(value.positions) && value.positions.every((p: PendingPosition) => !!p && typeof p.id === 'string' && Number.isSafeInteger(p.ticks) && p.ticks >= 0 && Number.isSafeInteger(p.revision) && !!p.item && p.item.Id === p.id) &&
-    Array.isArray(value.pending) && value.pending.every((e: PendingEdit) => !!e && typeof e.id === 'string' && ['favorite', 'played'].includes(e.field) && typeof e.value === 'boolean' && Number.isSafeInteger(e.revision) && (e.item === undefined || (!!e.item && e.item.Id === e.id && typeof e.item.Name === 'string' && typeof e.item.Type === 'string')));
+    Array.isArray(value.positions) && value.positions.every((p: PendingPosition) => !!p && typeof p.id === 'string' && Number.isSafeInteger(p.ticks) && p.ticks >= 0 && Number.isSafeInteger(p.revision) && !!p.item && p.item.Id === p.id && (p.viewedAt === undefined || CachedPlaybackHistory.validViewedAt(p.viewedAt))) &&
+    Array.isArray(value.pending) && value.pending.every((e: PendingEdit) => !!e && typeof e.id === 'string' && ['favorite', 'played'].includes(e.field) && typeof e.value === 'boolean' && (e.localOnly === undefined || typeof e.localOnly === 'boolean') && Number.isSafeInteger(e.revision) && (e.item === undefined || (!!e.item && e.item.Id === e.id && typeof e.item.Name === 'string' && typeof e.item.Type === 'string')));
 }

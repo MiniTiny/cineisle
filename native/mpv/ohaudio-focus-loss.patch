@@ -1,0 +1,211 @@
+Subject: Carry OHAudio interruption identity through the player thread
+Base: ErBWs/mpv 6edeee00a07b9b76f197aa71eee3d029fb090de4
+
+Use API10 renderer callbacks and a bounded atomic coalescing slot to retain
+PAUSE/STOP/RESUME identity without blocking the audio-service callback.
+STOP dominates a batch; a later PAUSE cannot be undone by an earlier RESUME.
+The player core applies pause and publishes private client messages. Only
+the application can resume after validating current playback ownership.
+Rebuild the complete pinned runtime and validate its API15 import floor.
+
+--- a/audio/out/ao.h
++++ b/audio/out/ao.h
+@@ -43,6 +43,7 @@
+ enum {
+     AO_EVENT_RELOAD = 1,
+     AO_EVENT_HOTPLUG = 2,
++    AO_EVENT_AUDIO_INTERRUPT = 4,
+ };
+ 
+ enum {
+@@ -105,6 +106,18 @@
+ struct mp_async_queue *ao_get_queue(struct ao *ao);
+ int ao_query_and_reset_events(struct ao *ao, int events);
+ void ao_request_reload(struct ao *ao);
++// Callback-to-player-thread notification. Pending STOP dominates a coalesced batch.
++enum {
++    AO_AUDIO_INTERRUPT_PAUSE = 1,
++    AO_AUDIO_INTERRUPT_STOP = 2,
++    AO_AUDIO_INTERRUPT_RESUME = 4,
++};
++struct ao_audio_interrupts {
++    unsigned pending, latest;
++    bool pause_forced, stop_forced;
++};
++void ao_request_audio_interrupt(struct ao *ao, unsigned hint, bool forced);
++struct ao_audio_interrupts ao_take_audio_interrupts(struct ao *ao);
+ void ao_hotplug_event(struct ao *ao);
+ 
+ struct ao_hotplug;
+--- a/audio/out/internal.h
++++ b/audio/out/internal.h
+@@ -63,6 +63,9 @@
+ 
+     // Internal events (use ao_request_reload(), ao_hotplug_event())
+     atomic_uint events_;
++    // One bounded, atomic coalescing slot; the real-time callback never waits
++    // for the player core or allocates an event queue.
++    atomic_uint audio_interrupts_;
+ 
+     // Float gain multiplicator
+     _Atomic float gain;
+--- a/audio/out/ao.c
++++ b/audio/out/ao.c
+@@ -196,6 +196,7 @@
+     ao->priv = m_config_group_from_desc(ao, ao->log, global, &desc, name);
+     if (!ao->priv)
+         goto error;
++    atomic_init(&ao->audio_interrupts_, 0);
+     ao_set_gain(ao, 1.0f);
+     return ao;
+ error:
+@@ -386,6 +387,41 @@
+ void ao_request_reload(struct ao *ao)
+ {
+     ao_add_events(ao, AO_EVENT_RELOAD);
++}
++
++// Pending kinds, the latest kind and per-pause/stop force bits are changed in
++// one atomic operation. Preserve STOP even when RESUME follows before polling.
++enum {
++    AUDIO_INTERRUPT_KINDS = AO_AUDIO_INTERRUPT_PAUSE | AO_AUDIO_INTERRUPT_STOP |
++                            AO_AUDIO_INTERRUPT_RESUME,
++    AUDIO_INTERRUPT_LAST_SHIFT = 3,
++    AUDIO_INTERRUPT_PAUSE_FORCED = 1 << 6,
++    AUDIO_INTERRUPT_STOP_FORCED = 1 << 7,
++};
++void ao_request_audio_interrupt(struct ao *ao, unsigned hint, bool forced)
++{
++    unsigned previous = atomic_load(&ao->audio_interrupts_);
++    unsigned next;
++    do {
++        next = (previous | hint) & ~(AUDIO_INTERRUPT_KINDS << AUDIO_INTERRUPT_LAST_SHIFT);
++        next |= hint << AUDIO_INTERRUPT_LAST_SHIFT;
++        unsigned flag = hint == AO_AUDIO_INTERRUPT_PAUSE ? AUDIO_INTERRUPT_PAUSE_FORCED :
++                        hint == AO_AUDIO_INTERRUPT_STOP ? AUDIO_INTERRUPT_STOP_FORCED : 0;
++        next &= ~flag;
++        if (forced)
++            next |= flag;
++    } while (!atomic_compare_exchange_weak(&ao->audio_interrupts_, &previous, next));
++    ao_add_events(ao, AO_EVENT_AUDIO_INTERRUPT);
++}
++struct ao_audio_interrupts ao_take_audio_interrupts(struct ao *ao)
++{
++    unsigned value = atomic_exchange(&ao->audio_interrupts_, 0);
++    return (struct ao_audio_interrupts) {
++        .pending = value & AUDIO_INTERRUPT_KINDS,
++        .latest = (value >> AUDIO_INTERRUPT_LAST_SHIFT) & AUDIO_INTERRUPT_KINDS,
++        .pause_forced = !!(value & AUDIO_INTERRUPT_PAUSE_FORCED),
++        .stop_forced = !!(value & AUDIO_INTERRUPT_STOP_FORCED),
++    };
+ }
+ 
+ // Notify the player that the device list changed. Fully thread-safe.
+--- a/player/audio.c
++++ b/player/audio.c
+@@ -38,6 +38,7 @@
+ #include "filters/filter_internal.h"
+ 
+ #include "core.h"
++#include "client.h"
+ #include "command.h"
+ 
+ enum {
+@@ -866,9 +867,40 @@
+     mp_wakeup_core(mpctx);
+ }
+ 
++static void publish_audio_interrupt(struct MPContext *mpctx, const char *hint,
++                                    bool forced)
++{
++    const char *args[] = {"cineisle-audio-interrupt", hint, forced ? "force" : "share"};
++    mpv_event_client_message event = {.num_args = 3, .args = args};
++    // The client API duplicates the stack payload synchronously.
++    mp_client_broadcast_event(mpctx, MPV_EVENT_CLIENT_MESSAGE, &event);
++}
++
++static void handle_audio_interrupts(struct MPContext *mpctx)
++{
++    if (!mpctx->ao || !ao_query_and_reset_events(mpctx->ao, AO_EVENT_AUDIO_INTERRUPT))
++        return;
++    struct ao_audio_interrupts events = ao_take_audio_interrupts(mpctx->ao);
++    if (events.pending & AO_AUDIO_INTERRUPT_STOP) {
++        set_pause_state(mpctx, true);
++        publish_audio_interrupt(mpctx, "stop", events.stop_forced);
++        return;
++    }
++    if (events.pending & AO_AUDIO_INTERRUPT_PAUSE) {
++        set_pause_state(mpctx, true);
++        publish_audio_interrupt(mpctx, "pause", events.pause_forced);
++    }
++    // A later PAUSE must win over an earlier RESUME in the same batch. The
++    // application alone decides whether a matching RESUME still owns play.
++    if (events.latest == AO_AUDIO_INTERRUPT_RESUME)
++        publish_audio_interrupt(mpctx, "resume", false);
++}
++
+ void fill_audio_out_buffers(struct MPContext *mpctx)
+ {
+     struct MPOpts *opts = mpctx->opts;
++
++    handle_audio_interrupts(mpctx);
+ 
+     if (mpctx->ao && ao_query_and_reset_events(mpctx->ao, AO_EVENT_RELOAD))
+         reload_audio_output(mpctx);
+--- a/audio/out/ao_ohaudio.c
++++ b/audio/out/ao_ohaudio.c
+@@ -129,6 +129,36 @@
+     return AUDIO_DATA_CALLBACK_RESULT_VALID;
+ }
+ 
++// API10 callbacks keep renderer interruption propagation available on API15.
++// The audio-service callback only enqueues an atomic event; it never calls
++// player commands or waits on the player thread. The application validates
++// resume ownership after the player thread forwards the real interruption kind.
++static int32_t audio_on_write_legacy(OH_AudioRenderer *renderer, void *userData,
++                                    void *audioData, int32_t audioDataSize)
++{
++    audio_on_write_callback(renderer, userData, audioData, audioDataSize);
++    return 0;
++}
++
++static int32_t audio_on_interrupt(OH_AudioRenderer *renderer, void *userData,
++                                 OH_AudioInterrupt_ForceType force,
++                                 OH_AudioInterrupt_Hint hint)
++{
++    (void)renderer;
++    bool forced = force == AUDIOSTREAM_INTERRUPT_FORCE;
++    if (force != AUDIOSTREAM_INTERRUPT_FORCE && force != AUDIOSTREAM_INTERRUPT_SHARE) {
++        ao_request_audio_interrupt(userData, AO_AUDIO_INTERRUPT_STOP, true);
++    } else if (hint == AUDIOSTREAM_INTERRUPT_HINT_PAUSE) {
++        ao_request_audio_interrupt(userData, AO_AUDIO_INTERRUPT_PAUSE, forced);
++    } else if (hint == AUDIOSTREAM_INTERRUPT_HINT_STOP) {
++        ao_request_audio_interrupt(userData, AO_AUDIO_INTERRUPT_STOP, forced);
++    } else if (hint == AUDIOSTREAM_INTERRUPT_HINT_RESUME) {
++        ao_request_audio_interrupt(userData, forced ? AO_AUDIO_INTERRUPT_STOP :
++                                  AO_AUDIO_INTERRUPT_RESUME, forced);
++    }
++    return 0;
++}
++
+ static int init(struct ao* ao)
+ {
+     struct priv* p = ao->priv;
+@@ -176,8 +206,15 @@
+         break;
+     }
+ 
+-    OH_AudioRenderer_OnWriteDataCallback callback = audio_on_write_callback;
+-    OH_AudioStreamBuilder_SetRendererWriteDataCallback(p->builder, callback, ao);
++    OH_AudioRenderer_Callbacks callbacks = {
++        .OH_AudioRenderer_OnWriteData = audio_on_write_legacy,
++        .OH_AudioRenderer_OnInterruptEvent = audio_on_interrupt,
++    };
++    res = OH_AudioStreamBuilder_SetRendererCallback(p->builder, callbacks, ao);
++    if (res != AUDIOSTREAM_SUCCESS) {
++        MP_ERR(ao, "Fail to register audio callbacks: error code %d.\n", res);
++        goto error;
++    }
+ 
+     res = OH_AudioStreamBuilder_GenerateRenderer(p->builder, &p->renderer);
+ 
