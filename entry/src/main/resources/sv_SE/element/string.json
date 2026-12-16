@@ -2691,6 +2691,14 @@
     {
       "name": "read_error_report",
       "value": "CineIsle · Felrapport\n%s\n%s"
+    },
+    {
+      "name": "favorites_cached_count",
+      "value": "%d träffar bland %d cachade favoriter"
+    },
+    {
+      "name": "favorites_refresh_retry",
+      "value": "Kunde inte uppdatera favoriter · Försök igen"
     }
   ]
 }

@@ -2691,6 +2691,14 @@
     {
       "name": "read_error_report",
       "value": "CineIsle · דוח שגיאה\n%s\n%s"
+    },
+    {
+      "name": "favorites_cached_count",
+      "value": "%d התאמות מתוך %d מועדפים במטמון"
+    },
+    {
+      "name": "favorites_refresh_retry",
+      "value": "עדכון המועדפים נכשל · ניסיון חוזר"
     }
   ]
 }

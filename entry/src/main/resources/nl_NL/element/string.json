@@ -2691,6 +2691,14 @@
     {
       "name": "read_error_report",
       "value": "CineIsle · Foutrapport\n%s\n%s"
+    },
+    {
+      "name": "favorites_cached_count",
+      "value": "%d resultaten van %d favorieten in de cache"
+    },
+    {
+      "name": "favorites_refresh_retry",
+      "value": "Favorieten niet vernieuwd · Opnieuw proberen"
     }
   ]
 }

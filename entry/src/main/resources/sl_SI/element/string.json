@@ -2691,6 +2691,14 @@
     {
       "name": "read_error_report",
       "value": "CineIsle · Poročilo o napaki\n%s\n%s"
+    },
+    {
+      "name": "favorites_cached_count",
+      "value": "%d zadetkov med %d priljubljenimi v predpomnilniku"
+    },
+    {
+      "name": "favorites_refresh_retry",
+      "value": "Osvežitev priljubljenih ni uspela · Poskusi znova"
     }
   ]
 }

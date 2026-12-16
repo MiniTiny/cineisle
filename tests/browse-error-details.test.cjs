@@ -158,9 +158,11 @@ for (const kind of ['home', 'library', 'favorites', 'collection', 'actor', 'movi
 for (const kind of ['libraries', 'library', 'favorites']) {
   test(kind + ' cache recovery and offline state suppress read actions', async check => {
     const { ui, p, load } = setup(kind, false, true);
-    A.snapshot = h.snapshot([h.film('local')], [h.library('private-library')], [{ libraryId: 'private-library', itemIds: ['local'] }]);
+    const local = { ...h.film('local'), UserData: { IsFavorite: true } };
+    A.snapshot = h.snapshot([local], [h.library('private-library')], [{ libraryId: 'private-library', itemIds: ['local'] }]);
     await load(503);
     assert.ok(p.usingCache);
+    if (kind === 'favorites') assert.deepEqual(Array.from(p.visibleItems, item => item.Id), ['local']);
     assert.equal(button(ui, 'error_details'), undefined);
     const before = calls();
     A.experience.update(s => { s.offline = true; });
