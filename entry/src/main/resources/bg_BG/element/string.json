@@ -2691,6 +2691,14 @@
     {
       "name": "read_error_report",
       "value": "CineIsle · Отчет за грешка\n%s\n%s"
+    },
+    {
+      "name": "favorites_cached_count",
+      "value": "%d съвпадения от %d кеширани любими"
+    },
+    {
+      "name": "favorites_refresh_retry",
+      "value": "Любимите не са обновени · Нов опит"
     }
   ]
 }

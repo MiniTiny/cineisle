@@ -303,6 +303,12 @@ node tests/immersive-player-ui.test.cjs
 
 设备验收时在相同账户同步混合语言的片名，切换系统区域后再次离线搜索，核对各组首尾、同名卡片打开的详情以及恢复联网后的服务器顺序。主机 SQLite 对照和 SDK 控件夹具不能替代设备和真实服务验收。
 
+### 收藏刷新与缓存提示
+
+运行 `node tests/favorite-cache-retry.test.cjs`，回归 favorite-page-recovery、favorite-selection、favorite-refresh、favorite-grid、catalog-authorization-recovery 和 browse-error-details。清空隔离测试账户的本地收藏后模拟 503，核对首屏错误和成功空列表可区分。准备已缓存的多页收藏，第二页断线时核对缓存匹配数、列表回退、同一请求范围从头重试及勾选恢复。继续核对失败后筛选、双击、重叠请求、PIN、切换账户、权限错误、手动离线及本地撤销。
+
+在普通竖屏与大字体短横屏检查缓存提示、重试按钮和恢复后的列表。设备与真实 Jellyfin 的配合验收应另外核对当前账户的分页结果、离线意图和权限。
+
 ### 浏览错误详情与分享
 
 运行 `node tests/browse-error-details.test.cjs` 和 `node tests/search-error-details.test.cjs`。用隔离服务让首页单个分区、媒体库目录与内容、收藏、合集、演员及各级影像详情返回 HTTP 429。核对错误预览与系统分享正文一致，且不含服务器、账号、片名、媒体库名或请求地址。检查取消、重复确认、替换错误、切换账户、应用锁、离页和分享失败。重试应沿用当前读取范围，首页不能重载无关分区。另验短横屏、大字号、真机和真实服务，打开面板不代表对外分享成功。

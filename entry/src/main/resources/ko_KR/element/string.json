@@ -2691,6 +2691,14 @@
     {
       "name": "read_error_report",
       "value": "CineIsle · 오류 보고서\n%s\n%s"
+    },
+    {
+      "name": "favorites_cached_count",
+      "value": "일치하는 항목 %d개 / 캐시된 즐겨찾기 %d개"
+    },
+    {
+      "name": "favorites_refresh_retry",
+      "value": "즐겨찾기 새로고침 실패 · 다시 시도"
     }
   ]
 }

@@ -2691,6 +2691,14 @@
     {
       "name": "read_error_report",
       "value": "CineIsle · 错误报告\n%s\n%s"
+    },
+    {
+      "name": "favorites_cached_count",
+      "value": "缓存中匹配 %d / 已加载 %d 项"
+    },
+    {
+      "name": "favorites_refresh_retry",
+      "value": "收藏更新失败 · 重试"
     }
   ]
 }

@@ -2691,6 +2691,14 @@
     {
       "name": "read_error_report",
       "value": "CineIsle · Báo cáo lỗi\n%s\n%s"
+    },
+    {
+      "name": "favorites_cached_count",
+      "value": "%d kết quả trong %d mục yêu thích đã lưu vào bộ nhớ đệm"
+    },
+    {
+      "name": "favorites_refresh_retry",
+      "value": "Không thể làm mới mục yêu thích · Thử lại"
     }
   ]
 }

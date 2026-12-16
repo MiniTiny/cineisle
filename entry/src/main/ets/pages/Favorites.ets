@@ -33,7 +33,7 @@ struct Favorites {
   @StorageLink('cineIsleFontScale') fontScale: number = 1;
   @State viewportWidth: number = 360;
   @State viewportHeight: number = 800;
-  @StorageLink('cineIsleLocked') locked: boolean = true;
+  @StorageLink('cineIsleLocked') @Watch('lockChanged') locked: boolean = true;
   @State all: MediaItem[] = [];
   @State @Watch('gridDataChanged') visibleItems: MediaItem[] = [];
   @State genres: string[] = [];
@@ -57,7 +57,9 @@ struct Favorites {
   private searchOpening: boolean = false;
   @State searchRevision: number = 0;
   private appliedFilter: string = '';
-  private usingCache: boolean = false;
+  @State private usingCache: boolean = false;
+  @State private cacheRetryRevision: number = 0;
+  private hasFavoriteIndex: boolean = false;
   private scroller: Scroller = new Scroller();
   private mediaSource: MediaGridDataSource = new MediaGridDataSource();
   private gridDataChanged(): void { this.mediaSource.replace(this.visibleItems); }
@@ -133,6 +135,20 @@ struct Favorites {
       catch (e) { if (this.current(revision) && this.canAct()) { this.message = errorText(e as Error); } }
     }
   }
+  private lockChanged(): void {
+    if (this.locked) { ++this.readVisit; }
+  }
+
+  private cacheRetry(version: number): () => void {
+    const client = this.client;
+    const visit = this.readVisit;
+    return () => {
+      if (!client || !this.canAct() || !this.canRecover(version, client) || this.busy ||
+        visit !== this.readVisit || !this.usingCache || version !== this.cacheRetryRevision) { return; }
+      this.refresh();
+    };
+  }
+
   private failureRefresh(): () => void {
     if (this.authorizationFailed) { return this.authorizationRetry(); }
     const allowed = this.readFailureAccess();
@@ -153,15 +169,16 @@ struct Favorites {
     const revision = ++this.revision;
     let nextReport: ReadErrorReport | undefined = undefined;
     let requested = false;
+    this.cacheRetryRevision = 0;
     this.busy = true;
     if (!this.authorizationFailed) { this.message = ''; }
     try {
       const state = AppService.experience?.snapshot();
       const offline = state?.offline ?? false;
       this.preview = !offline;
-      this.usingCache = offline;
       this.all = (!this.authorizationFailed || offline) && NetworkPolicy.cacheAllowed(offline) ?
         AppService.cachedFavorites(state) : [];
+      this.usingCache = offline || this.all.length > 0;
       this.filter(false);
       if (offline) {
         this.authorizationFailed = false;
@@ -171,6 +188,7 @@ struct Favorites {
       requested = true;
       const favorites = await AppService.refreshFavorites((): boolean => this.current(revision), (items: MediaItem[]) => {
         if (!this.authorizationFailed) {
+          this.usingCache = false;
           this.all = items;
           this.filter(false);
         }
@@ -178,7 +196,9 @@ struct Favorites {
       if (!this.current(revision)) { return; }
       this.all = favorites;
       this.preview = false;
+      this.usingCache = false;
       this.filter(false);
+      this.hasFavoriteIndex = true;
       this.authorizationFailed = false;
       this.message = '';
     } catch (e) {
@@ -188,15 +208,23 @@ struct Favorites {
       // Discard the remote preview. A retry after an authorization failure must stay hidden.
       if (!this.authorizationFailed && NetworkPolicy.cacheAllowed() && mediaReadConnectionFailure(error)) {
         try {
-          this.all = AppService.cachedFavorites(AppService.experience?.snapshot());
-          this.preview = false;
-          this.usingCache = true;
-          this.filter(false);
-          return;
+          // Never treat an empty local subset as a successful first server response.
+          const cached = AppService.cachedFavorites(AppService.experience?.snapshot());
+          if (cached.length > 0 || this.hasFavoriteIndex) {
+            this.all = cached;
+            this.preview = false;
+            this.usingCache = true;
+            this.filter(false);
+            this.hasFavoriteIndex = true;
+            this.cacheRetryRevision = revision;
+            return;
+          }
         } catch (cacheError) {
           this.message = errorText(cacheError as Error);
         }
       }
+      this.hasFavoriteIndex = false;
+      this.usingCache = false;
       this.all = [];
       this.visibleItems = [];
       this.genres = [];
@@ -274,6 +302,16 @@ struct Favorites {
   @Builder
   private filtersPanel() {
       Column({ space: 12 }) {
+      if (this.usingCache) {
+        Text($r('app.string.favorites_cached_count', this.visibleItems.length, this.all.length))
+          .fontSize(14).fontColor(this.palette.warm).width('100%')
+        if (this.cacheRetryRevision > 0) {
+          ForEach([this.cacheRetryRevision], (version: number) => {
+            BrandButton({ label: $r('app.string.favorites_refresh_retry'), icon: $r('app.media.menu_sync'),
+              available: !this.busy, onSelect: this.cacheRetry(version) })
+          }, (version: number) => String(version) + '-' + String(this.readVisit))
+        }
+      }
       BrandHeading({ label: $r('app.string.favorite_filters'), icon: $r('app.media.menu_settings') })
       BrandChoice({ label: $r('app.string.favorite_type'), icon: $r('app.media.detail_film'),
         choices: favoriteCategories.map((choice: FavoriteChoice): SelectOption => ({ value: text(choice.caption) })),
@@ -300,7 +338,10 @@ struct Favorites {
           onSelect: (i: number) => { const order = favoriteOrders[i]?.value; if (!this.canAct() || order === undefined) { return; } this.order = order; this.filter(); } })
       }
       Flex({ wrap: FlexWrap.Wrap }) {
-        Text(this.preview ? $r('app.string.favorites_loaded', this.visibleItems.length, this.all.length) : $r('app.string.favorites_count', this.visibleItems.length, this.all.length)).fontColor(this.palette.muted).width('100%')
+        if (!this.usingCache) {
+          Text(this.preview ? $r('app.string.favorites_loaded', this.visibleItems.length, this.all.length) :
+            $r('app.string.favorites_count', this.visibleItems.length, this.all.length)).fontColor(this.palette.muted).width('100%')
+        }
         Column() { BrandButton({ label: $r('app.string.clear_filters'), icon: $r('app.media.menu_reset'), onSelect: () => { if (!this.canAct()) { return; } this.category = defaultFavoriteCategory; this.genre = ''; this.query = ''; this.unwatched = false; this.order = defaultFavoriteOrder; this.selected = []; this.filter(); } }) }.width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8, right: '2%' })
         Column() {
           if (this.selection) { BrandButton({ label: $r('app.string.cancel'), icon: $r('app.media.menu_cancel'), available: !this.busy, onSelect: () => { if (!this.canAct() || this.busy) { return; } this.selection = false; this.selected = []; } }) }
@@ -315,7 +356,7 @@ struct Favorites {
       if (this.undoItems.length) { BrandButton({ label: $r('app.string.undo'), icon: $r('app.media.menu_back'), available: !this.busy, onSelect: () => this.batch(this.undoItems, true) }) }
       if (this.busy) { BrandState({ label: $r('app.string.loading'), loading: true }) }
       if (this.message) { Text(this.message).fontColor(this.palette.danger).fontSize(12) }
-      if (!this.visibleItems.length && !this.busy) { BrandState({ label: this.all.length ? $r('app.string.no_matches') : $r('app.string.no_favorites'), icon: $r('app.media.detail_heart') }) }
+      if (!this.visibleItems.length && !this.busy && (this.all.length > 0 || this.cacheRetryRevision === 0)) { BrandState({ label: this.all.length ? $r('app.string.no_matches') : $r('app.string.no_favorites'), icon: $r('app.media.detail_heart') }) }
       }.padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).width('100%').alignItems(HorizontalAlign.Start)
   }
   @Builder
@@ -366,7 +407,7 @@ struct Favorites {
     Column({ space: 10 }) {
       // Renew constructor-bound callbacks after this page is hidden or its account changes.
       ForEach([this.searchRevision], (_revision: number) => {
-        BrandHeader({ label: $r('app.string.favorites'), searchable: true, onSearch: this.searchAction(), refreshable: true, available: !this.busy, onBack: () => router.back(), onRefresh: () => { if (this.canAct()) { this.refresh(); } } })
+        BrandHeader({ label: $r('app.string.favorites'), searchable: true, onSearch: this.searchAction(), refreshable: true, available: !this.busy, onBack: () => router.back(), onRefresh: () => { if (!this.busy && this.canAct()) { this.refresh(); } } })
       }, (revision: number) => String(revision))
       if (UiLayout.separateFilters(this.viewportHeight, this.landscape)) {
         Scroll() { this.filtersPanel() }.width('100%').height(UiLayout.filters(this.viewportHeight, this.fontScale)).align(Alignment.TopStart)

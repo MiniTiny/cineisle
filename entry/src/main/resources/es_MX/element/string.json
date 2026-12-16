@@ -2691,6 +2691,14 @@
     {
       "name": "read_error_report",
       "value": "CineIsle · Informe de error\n%s\n%s"
+    },
+    {
+      "name": "favorites_cached_count",
+      "value": "%d coincidencias de %d favoritos en caché"
+    },
+    {
+      "name": "favorites_refresh_retry",
+      "value": "No se pudieron actualizar los favoritos · Reintentar"
     }
   ]
 }

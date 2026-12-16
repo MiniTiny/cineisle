@@ -2691,6 +2691,14 @@
     {
       "name": "read_error_report",
       "value": "CineIsle · Raport o błędzie\n%s\n%s"
+    },
+    {
+      "name": "favorites_cached_count",
+      "value": "%d wyników z %d ulubionych w pamięci podręcznej"
+    },
+    {
+      "name": "favorites_refresh_retry",
+      "value": "Nie udało się odświeżyć ulubionych · Ponów"
     }
   ]
 }
