@@ -11,5 +11,21 @@ test('UI state literal subscribers agree with fixed publisher contract',async ch
   ['entry/src/main/ets/components/ReadErrorActions.ets','palette','cineIslePalette']
 ].sort((a,b)=>a[0].localeCompare(b[0])||a[1].localeCompare(b[1]))));});
 test('UI state actual poster cancellation publishes epoch and honors silent flag',async check=>{const {PosterCache}=h.load('service/PosterCache.ets'),cache=new PosterCache(h.context);cache.cancelAll();cache.cancelAll(false);cache.cancelAll(true);check(()=>assert.deepEqual(f.events(),[['cineIslePosterRevision',1],['cineIslePosterRevision',3]]));});
-for(const [message,expected]of [['offline','sync_retry_waiting'],['http_401','sync_auth_required']])test('UI state actual sync deferred '+message,async check=>{const {PendingSync}=h.load('service/PendingSync.ets');PendingSync.deferred(Error(message));check(()=>{assert.deepEqual(f.events(),[['cineIsleSyncIssue',expected]]);assert.equal(PendingSync.issue,expected);});});
+for(const [message,expected]of [['offline','sync_retry_waiting'],['http_401','sync_auth_required']])test('UI state actual sync deferred '+message,async check=>{
+  const {PendingSync}=h.load('service/PendingSync.ets'),{AppService}=h.load('service/AppService.ets');
+  const client=h.activate();
+  client.favorite=async()=>{throw Error(message);};
+  h.context.applicationInfo={name:'com.cineisle.fixture'};
+  h.capabilities.add('SystemCapability.ResourceSchedule.WorkScheduler');
+  PendingSync.configure(h.context,()=>({client,store:AppService.experience,local:AppService.local}));
+  PendingSync.interactive=false;
+  const start=f.events().length;
+  await AppService.edit(h.film('movie'),true,true);
+  await PendingSync.jobs;
+  check(()=>{
+    assert.deepEqual(f.events().slice(start),[['cineIsleSyncIssue',expected]]);
+    assert.equal(PendingSync.issue,expected);
+    assert.equal(AppService.experience.snapshot().pending.length,1);
+  });
+});
 if(require.main===module)f.run(tests).catch(e=>{console.error(e);process.exitCode=1});module.exports=tests;

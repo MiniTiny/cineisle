@@ -203,7 +203,11 @@ export class AppService {
     AppService.local = data.local; AppService.snapshot = data.snapshot; AppService.downloads = data.records; AppService.experience = data.experience;
     AppService.client = client; AppService.cacheRecovered = data.local.recovered;
     AppService.posters?.cancelAll();
-    data.experience.changed = () => { PendingSync.wake(); CatalogWork.wake(); };
+    data.experience.changed = (state: ExperienceState) => {
+      if (AppService.experience !== data.experience) { return; }
+      PendingSync.wake({ store: data.experience, state: state });
+      CatalogWork.wake();
+    };
     data.experience.acknowledged = (pending: PendingEdit[], positions: PendingPosition[]) => {
       if (AppService.experience !== data.experience) { return; }
       const saved = data.local.snapshot();
@@ -215,16 +219,17 @@ export class AppService {
       AppService.notifyDownloads();
     };
     client.onEndpointChange((address: string) => { if (AppService.client === client && !AppService.accountBusy) { SessionStore.rememberAddress(client.session.serverId, address).catch(() => {}); } });
-    AppService.notifyAccount();
     PendingSync.wake();
+    AppService.notifyAccount();
     CatalogWork.wake();
   }
   private static clearClient(): void {
     if (AppService.experience) { AppService.experience.changed = undefined; AppService.experience.acknowledged = undefined; }
     AppService.client = undefined; AppService.local = undefined; AppService.experience = undefined; AppService.snapshot = new LibrarySnapshot();
     AppService.posters?.cancelAll();
-    AppService.downloads = []; AppService.cacheRecovered = false; AppService.notifyAccount();
+    AppService.downloads = []; AppService.cacheRecovered = false;
     PendingSync.wake();
+    AppService.notifyAccount();
     CatalogWork.wake();
   }
   private static async authenticate(allowed: () => boolean,
@@ -1080,7 +1085,6 @@ export class AppService {
             if (client === AppService.client && store === AppService.experience && store?.snapshot().pending.some((p: PendingEdit) => p.id === targetId && p.field === field && p.revision === revision)) {
               const transient = connectionFailure(e as Error);
               store.update((next: ExperienceState) => { next.syncAttempts = 0; next.syncBlocked = !transient; next.syncNextAt = transient ? SyncRetryPolicy.nextRetryAt(Date.now(), 1) : 0; });
-              PendingSync.deferred(e as Error);
             }
           }
         });
