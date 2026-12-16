@@ -486,7 +486,6 @@ struct Index {
     }
     if (this.tab !== MainTab.Home || this.mode) { this.resume = []; }
     this.usingCache = true;
-    this.message += ' · ' + getContext(this).resourceManager.getStringSync($r('app.string.offline_cache').id);
   }
 
   private async load(more: boolean = false): Promise<void> {
@@ -834,6 +833,7 @@ struct Index {
     Column({ space: 8 }) {
       if (this.busy) { BrandState({ label: $r('app.string.loading'), loading: true }) }
       if (this.message) { Text(this.message).fontSize(13).fontColor(this.palette.danger).width('100%') }
+      if (this.usingCache) { Text($r('app.string.offline_cache')).fontSize(12).fontColor(this.palette.muted).width('100%') }
       if (this.cacheMessage) { Text(this.cacheMessage).fontSize(13).fontColor(this.palette.warm).width('100%') }
     }.width('100%')
   }
@@ -871,6 +871,7 @@ struct Index {
             }, (version: number) => String(version) + '-' + String(this.searchRevision))
             if (this.searchShareFailed) { Text($r('app.string.share_open_failed')).fontSize(12).fontColor(this.palette.danger).width('100%') }
           }
+          if (this.usingCache) { Text($r('app.string.offline_cache')).fontSize(12).fontColor(this.palette.muted).width('100%') }
           if (this.cacheMessage) { Text(this.cacheMessage).fontSize(12).fontColor(this.palette.warm).width('100%') }
         }.width('100%').padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
       }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
@@ -972,7 +973,7 @@ struct Index {
       if (this.mode === 'library' || this.mode === 'offline-library') {
         GridItem() { this.libraryFilters() }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
       }
-      if (this.busy || this.message || this.cacheMessage) { GridItem() { this.statusPanel() }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1) }
+      if (this.busy || this.message || this.cacheMessage || this.usingCache) { GridItem() { this.statusPanel() }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1) }
       if (!this.mode && this.tab === MainTab.Discover) {
         GridItem() { this.recommendFilters() }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
       }
@@ -995,7 +996,7 @@ struct Index {
   @Builder
   libraryPanel() {
     List({ space: 14 }) {
-      if (this.busy || this.message || this.cacheMessage) { ListItem() { this.statusPanel() } }
+      if (this.busy || this.message || this.cacheMessage || this.usingCache) { ListItem() { this.statusPanel() } }
       ForEach(this.libraries, (library: MediaItem) => {
         ListItem() {
           Button({ type: ButtonType.Normal }) {
@@ -1275,7 +1276,7 @@ struct Index {
   @Builder
   downloadsPanel() {
     List({ space: 12 }) {
-      if (this.busy || this.message || this.cacheMessage) { ListItem() { this.statusPanel() } }
+      if (this.busy || this.message || this.cacheMessage || this.usingCache) { ListItem() { this.statusPanel() } }
       ForEach(this.downloads, (record: DownloadRecord) => {
         ListItem() {
           Column({ space: 10 }) {
@@ -1390,7 +1391,9 @@ struct Index {
   @Builder
   homePanel() {
     List({ space: 24, scroller: this.homeScroller }) {
-      if (this.busy || this.message || this.cacheMessage) { ListItem() { this.statusPanel() } }
+      if (this.busy || this.message || this.cacheMessage || this.usingCache) {
+        ListItem() { this.statusPanel() }.padding({ left: 20, right: 20 })
+      }
       ListItem() { Column({ space: 8 }) {
     Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
       Column() { this.menuAction($r('app.string.favorites'), $r('app.media.detail_heart'), () => router.pushUrl({ url: AppRoutes.favorites }), true, false, true) }
@@ -1398,7 +1401,6 @@ struct Index {
       Column() { this.menuAction($r('app.string.downloads'), $r('app.media.detail_download'), () => router.pushUrl({ url: AppRoutes.downloads }), true, false, true, true) }
         .width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
     }.width('100%').padding({ left: 20, right: 20 })
-    if (this.usingCache) { Text($r('app.string.offline_cache')).fontSize(12).fontColor(this.palette.muted) }
       if (this.homeError) {
         BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), available: !this.busy, onSelect: this.homeRetry() })
       }

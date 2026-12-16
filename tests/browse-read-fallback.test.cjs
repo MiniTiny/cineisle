@@ -40,6 +40,57 @@ const ids = items => Array.from(items, item => item.Id);
 const visible = (p, entry) => ids(entry === 'root' ? p.libraries : p.items);
 const offsets = () => f.requests().map(r => r.url.searchParams.get('startIndex'));
 
+function browsePage(c, route) {
+  const ui = render('Index', { ...route, ready: true, signedIn: true, appService: A, appLock: AppLock,
+    networkOptionsModule: { NetworkOptions, NetworkPolicy }, discoveryVisible: true });
+  const p = ui.view;
+  p.sessionClient = c;
+  function redraw() {
+    ui.roots.length = 0;
+    p.initialRender();
+    return flat(ui.roots).filter(n => n.type === 'Text').map(n => n.args[0]);
+  }
+  return { p, redraw };
+}
+
+const offlineRoutes = { home: { tab: 1, mode: '' }, root: routes.root, library: routes.library, search: routes.search };
+for (const [entry, route] of Object.entries(offlineRoutes)) {
+  test(entry + ' manual offline shows one cache notice without an error', async check => {
+    const c = setup(entry);
+    A.experience.update(state => { state.offline = true; });
+    const { p, redraw } = browsePage(c, route);
+    await p.load();
+    const labels = redraw();
+    check(() => {
+      assert.equal(f.requests().length, 0);
+      assert.equal(p.usingCache, true);
+      assert.equal(p.message, '');
+      assert.equal(labels.filter(text => text === 'app.string.offline_cache').length, 1);
+    });
+  });
+}
+
+test('online search clears the fallback notice and error but keeps the storage warning', async check => {
+  const { p, redraw } = browsePage(setup('search'), routes.search);
+  p.cacheMessage = 'Storage warning';
+  f.provider(() => response({}, 503));
+  await p.load();
+  const error = p.message;
+  const cached = redraw();
+  f.provider(() => response(page([movie('fresh')])));
+  await p.load();
+  const online = redraw();
+  check(() => {
+    assert.deepEqual(offsets(), ['0', '0']);
+    assert.ok(error.includes('503') && cached.includes(error));
+    assert.ok(cached.includes('app.string.offline_cache'));
+    assert.ok(cached.includes('Storage warning') && online.includes('Storage warning'));
+    assert.equal(online.includes(error), false);
+    assert.equal(online.includes('app.string.offline_cache'), false);
+    assert.deepEqual(ids(p.items), ['fresh']);
+  });
+});
+
 for (const [entry, route] of Object.entries(routes)) {
   for (const fault of [408, 429, 503, 'timeout', 'disabled', 'unsynced']) {
     test(entry + ' first read ' + fault, async check => {
@@ -69,15 +120,7 @@ for (const [entry, route] of Object.entries(routes)) {
   }
   test(entry + ' shows a failed read separately from a valid empty cache', async check => {
     const c = setup(entry);
-    const ui = render('Index', { ...route, ready: true, signedIn: true, appService: A, appLock: AppLock,
-      networkOptionsModule: { NetworkOptions, NetworkPolicy }, discoveryVisible: true });
-    const p = ui.view;
-    p.sessionClient = c;
-    const redraw = () => {
-      ui.roots.length = 0;
-      p.initialRender();
-      return flat(ui.roots).filter(n => n.type === 'Text').map(n => n.args[0]);
-    };
+    const { p, redraw } = browsePage(c, route);
     policy(false);
     f.provider(() => response({}, 408));
     await p.load();
@@ -94,6 +137,9 @@ for (const [entry, route] of Object.entries(routes)) {
       assert.ok(p.message.includes('503'));
       assert.equal(failed.includes('app.string.no_items'), false);
       assert.equal(p.usingCache, true);
+      assert.equal(failed.includes('app.string.offline_cache'), false);
+      assert.ok(empty.includes(p.message));
+      assert.equal(empty.filter(text => text === 'app.string.offline_cache').length, 1);
       assert.ok(empty.includes('app.string.no_items'));
     });
   });
