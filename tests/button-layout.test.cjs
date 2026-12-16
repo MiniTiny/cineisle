@@ -72,8 +72,21 @@ test('icon-bearing controls invoke their real routes and sync actions; logout st
  await dialog.secondaryButton.action();
  assert.equal(active.events.at(-1),'logout');
 });
+function homeShortcuts() {
+ const home = page.members.find(n => n.name?.getText(src) === 'homePanel');
+ const rows = [];
+ function visit(node) {
+  if (ts.isExpressionStatement(node) && node.getText(src).startsWith('Flex(')) {
+   rows.push(node.getText(src));
+  }
+  ts.forEachChild(node, visit);
+ }
+ visit(home);
+ assert.equal(rows.length, 1, 'expected the home shortcut Flex with its layout modifiers');
+ return rows[0];
+}
 for(const [width,scale,expected]of [[360,1,'48%'],[320,1,'100%'],[360,2,'100%']])test(`home shortcuts preserve icons and wrap at ${width}vp and ${scale}x`,()=>{
- const home=page.members.find(n=>n.name?.getText(src)==='homePanel').getText(src),block=home.slice(home.indexOf('Flex({ wrap: FlexWrap.Wrap'),home.indexOf('    if (this.usingCache)'));
+ const block = homeShortcuts();
  const nodes=flat(render('@Builder morePanel(){'+block+'}',false,scale,false,width));assert.equal(nodes.find(n=>n.type==='Flex').args[0].wrap,1);const columns=nodes.filter(n=>n.type==='Column');assert.equal(columns.length,2);for(const col of columns)assert.equal(col.attrs.width[0],expected);for(const b of nodes.filter(n=>n.type==='Button')){assert.equal(flat(b.children).filter(n=>n.type==='Image').length,1);assert.ok(b.attrs.onClick)}
 });
 test('detail action uses shared icon/text button with expandable left-aligned caption',()=>{const {render,flat}=require('./brand-forms.test.cjs'),f=render('DetailAction',{label:'app.string.server_delete',icon:'fixture-icon'},2),nodes=flat(f.roots),b=nodes.find(n=>n.type==='Button'),t=nodes.find(n=>n.type==='Text');assert.equal(b.attrs.width[0],'100%');assert.equal(b.attrs.constraintSize[0].minHeight,80);assert.equal(t.attrs.textAlign[0],1);assert.equal(t.attrs.maxLines[0],2);assert.equal(t.attrs.height,undefined);assert.equal(flat(b.children).filter(n=>n.type==='Image').length,1)});
