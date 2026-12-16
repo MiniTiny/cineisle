@@ -52,4 +52,188 @@ test('automatic replay waits at the exact boundary and stops at five failures',a
     await PendingSync.run();assert.equal(calls,5);assert.equal(PendingSync.issue,'sync_retry_exhausted');
   } finally {Date.now=original;await PendingSync.jobs}
 });
+
+// Exercise the published StorageLink as well as the per-account on-disk outbox.
+const { AppLock } = h.load('service/AppLock.ets');
+const { JellyfinClient } = h.load('service/JellyfinClient.ets');
+const scheduler = 'SystemCapability.ResourceSchedule.WorkScheduler';
+const issueKey = 'cineIsleSyncIssue';
+const auth = 'sync_auth_required', waiting = 'sync_retry_waiting', exhausted = 'sync_retry_exhausted';
+const edit = id => ({ id, field: 'favorite', value: true, revision: 1, item: h.film(id) });
+function configureOwner() {
+  h.context.applicationInfo={name:'com.cineisle.fixture'};
+  h.capabilities.add(scheduler);
+  PendingSync.configure(h.context, () => AppService.client && {
+    client:AppService.client, local:AppService.local, store:AppService.experience
+  });
+  PendingSync.interactive=false;
+}
+async function save(user, change) {
+  const client=h.activate(user);
+  client.validateAccount=async()=>{};
+  await SessionStore.save(client.session);
+  if(change) AppService.experience.update(change);
+  return client;
+}
+function notice(name, run) {
+  test(name, async()=>{
+    const storage=global.AppStorage, events=[];
+    const values=new Map([[issueKey,'']]);
+    global.AppStorage={values,setOrCreate(key,value) {
+      values.set(key,value);
+      if(key===issueKey) events.push(value);
+    }};
+    const expect=value=>{
+      assert.equal(PendingSync.issue,value);
+      assert.equal(values.get(issueKey),value);
+    };
+    const proto=JellyfinClient.prototype;
+    const {validateAccount,favorite}=proto;
+    try { await run(expect,events); }
+    finally {
+      PendingSync.stop();
+      await PendingSync.jobs;
+      Object.assign(proto,{validateAccount,favorite});
+      global.AppStorage=storage;
+    }
+  });
+}
+notice('a saved blocked account never publishes its warning to the empty active account',async(expect,events)=>{
+  await save('a',s=>{s.pending=[edit('a')];s.syncBlocked=true;});
+  const old=AppService.local;
+  await save('b');
+  configureOwner();
+  await PendingSync.run();
+  await PendingSync.jobs;
+  expect('');
+  assert.ok(!events.includes(auth));
+  assert.equal(old.experience().pending.length,1);
+  h.activate('a');expect(auth);
+  h.activate('b');expect('');
+  h.activate('a');expect(auth);
+  AppService.clearClient();expect('');
+  await PendingSync.run();expect('');
+});
+notice('owner status is restored from saved positions, including PIN and manual offline changes',async(expect)=>{
+  await save('a',s=>{
+    s.positions=[{id:'a',ticks:123,revision:1,item:h.film('a')}];
+    s.syncAttempts=5;s.offline=true;
+  });
+  configureOwner();
+  PendingSync.wake();expect(exhausted);
+  AppLock.locked=true;PendingSync.wake();expect('');
+  AppLock.locked=false;PendingSync.wake();expect(exhausted);
+  AppService.experience.update(s=>{s.syncAttempts=1;s.syncNextAt=Date.now()+30000;s.offline=false;});
+  expect(waiting);
+  h.activate('b');expect('');
+  h.activate('a');expect(waiting);
+  AppService.experience.update(s=>{s.positions=[];});
+  expect('');
+});
+for (const response of ['success','network_failed','permission_denied']) {
+  notice('late '+response+' cannot replace a different account’s exhausted warning',async(expect,events)=>{
+    const oldClient=await save('a',s=>{s.pending=[edit('a')];});
+    const old=AppService.local;
+    await save('b',s=>{s.pending=[edit('b')];s.syncAttempts=5;});
+    const gate=h.deferred(), entered=h.deferred();
+    AppService.useClient(oldClient);
+    oldClient.favorite=async()=>{entered.resolve();await gate.promise;};
+    configureOwner();
+    const work=PendingSync.run();
+    await Promise.race([entered.promise,work.then(()=>assert.fail('held request not reached'))]);
+    // Recreate the owner while the original request is still in flight.
+    h.activate('b');
+    events.length=0;
+    if(response==='success') gate.resolve();else gate.reject(Error(response));
+    await work;await PendingSync.jobs;
+    expect(exhausted);
+    assert.ok(events.every(issue=>issue===exhausted),JSON.stringify(events));
+    const state=old.experience();
+    assert.equal(state.pending.length,response==='success'?0:1);
+    assert.equal(state.syncBlocked,response==='permission_denied');
+    h.activate('a');expect(response==='success'?'':response==='network_failed'?waiting:auth);
+  });
+}
+notice('inactive replay after an active refusal cannot erase the active notice',async(expect,events)=>{
+  const client=await save('a',s=>{s.pending=[edit('a')];});
+  await save('b',s=>{s.pending=[edit('b')];});
+  const other=AppService.local;
+  AppService.useClient(client);
+  client.favorite=async()=>{throw Error('permission_denied');};
+  JellyfinClient.prototype.validateAccount=async()=>{};
+  JellyfinClient.prototype.favorite=async function(id){assert.equal(this.session.userId,'b');assert.equal(id,'b');};
+  configureOwner();
+  await PendingSync.run();await PendingSync.jobs;
+  expect(auth);
+  assert.equal(other.experience().pending.length,0);
+  assert.ok(events.includes(auth));
+  assert.ok(events.slice(events.indexOf(auth)).every(issue=>issue===auth));
+  client.favorite=async()=>{};
+  await AppService.flushPending();expect('');
+  assert.equal(AppService.experience.snapshot().pending.length,0);
+});
+notice('a scheduling fault is global and recovery restores the current owner status',async(expect)=>{
+  await save('a',s=>{s.pending=[edit('a')];s.syncBlocked=true;});
+  await save('b');
+  configureOwner();
+  h.capabilities.delete(scheduler);PendingSync.wake();await PendingSync.jobs;
+  expect('sync_schedule_unavailable');
+  h.activate('a');await PendingSync.jobs;expect('sync_schedule_unavailable');
+  h.capabilities.add(scheduler);PendingSync.wake();await PendingSync.jobs;expect(auth);
+  h.activate('b');await PendingSync.jobs;expect('');
+});
+
+
+notice('a held old store callback cannot publish a stale snapshot after a switch',async(expect,events)=>{
+  await save('a',s=>{s.pending=[edit('a')];s.syncBlocked=true;});
+  configureOwner();
+  const changed=AppService.experience.changed, state=AppService.experience.snapshot();
+  h.activate('b');
+  events.length=0;
+  changed(state);
+  await PendingSync.jobs;
+  expect('');
+  assert.deepEqual(events,[]);
+});
+for(const switchOwner of [false,true]) {
+  notice('failed retry metadata write remains with its owner, switch='+switchOwner,async(expect,events)=>{
+    const client=await save('a',s=>{s.pending=[edit('a')];});
+    const old=AppService.local;
+    configureOwner();
+    client.favorite=async()=>{
+      old.saveExperience=()=>{throw Error('disk_full');};
+      if(switchOwner) h.activate('b');
+      throw Error('network_failed');
+    };
+    events.length=0;
+    await PendingSync.run();await PendingSync.jobs;
+    expect(switchOwner?'':waiting);
+    if(switchOwner) assert.deepEqual(events,[]);
+    assert.equal(old.experience().pending.length,1);
+    assert.equal(old.experience().syncAttempts??0,0);
+  });
+}
+notice('unavailable UI storage cannot block replay and publication recovers on wake',async(expect)=>{
+  const client=await save('a',s=>{s.pending=[edit('a')];s.syncBlocked=true;});
+  const publish=global.AppStorage.setOrCreate;
+  let failures=0;
+  global.AppStorage.setOrCreate=function(key,value) {
+    if(key===issueKey) { failures++;throw Error('no UI storage'); }
+    publish.call(this,key,value);
+  };
+  configureOwner();
+  PendingSync.wake();await PendingSync.jobs;
+  assert.ok(failures>0);
+  global.AppStorage.setOrCreate=publish;
+  PendingSync.wake();expect(auth);
+  global.AppStorage.setOrCreate=()=>{throw Error('no UI storage');};
+  AppService.experience.update(s=>{s.syncBlocked=false;});
+  let sent=0;client.favorite=async()=>{sent++;};
+  await PendingSync.run();await PendingSync.jobs;
+  assert.equal(sent,1);
+  assert.equal(AppService.experience.snapshot().pending.length,0);
+  global.AppStorage.setOrCreate=publish;
+  PendingSync.wake();expect('');
+});
+
 (async()=>{for(const [name,fn]of tests){h.reset();await fn();console.log('PASS '+name)}console.log(`${tests.length} sync policy tests passed. OS scheduling and HTTP remain explicit fixtures.`)})().catch(e=>{console.error(e);process.exitCode=1});

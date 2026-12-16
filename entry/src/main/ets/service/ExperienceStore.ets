@@ -12,7 +12,7 @@ import { validCatalogRequestId } from '../utils/CatalogSync';
 // Account-scoped, atomic metadata. Mutations publish only after the disk write succeeds.
 export class ExperienceStore {
   private local: LocalStore;
-  changed: (() => void) | undefined = undefined;
+  changed: ((state: ExperienceState) => void) | undefined = undefined;
   acknowledged: ((pending: PendingEdit[], positions: PendingPosition[]) => void) | undefined = undefined;
   constructor(local: LocalStore) { this.local = local; }
   snapshot(): ExperienceState { return this.local.experience(); }
@@ -51,7 +51,7 @@ export class ExperienceStore {
         change(state);
         this.captureCatalog(state, previousEdits, previousPositions);
       });
-      try { this.changed?.(); } catch (e) { /* A scheduling failure cannot roll back an already durable edit. */ }
+      try { this.changed?.(next); } catch (e) { /* A scheduling failure cannot roll back an already durable edit. */ }
       return next;
     } catch (e) {
       // Abort before LocalStore saves; the latest locked snapshot stays unchanged and no change is published.

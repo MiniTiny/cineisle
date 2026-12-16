@@ -14,6 +14,7 @@ import { failureCode } from '../utils/Failures';
 import { SyncRetryPolicy, SyncSchedule } from '../utils/SyncPolicy';
 
 export interface SyncOwner { client: JellyfinClient; local: LocalStore; store: ExperienceStore }
+interface SyncChange { store: ExperienceStore; state: ExperienceState }
 // The OS stores only a fixed job identity. Credentials remain in Asset, intents in account-private files.
 export class PendingSync {
   // Literal StorageLink subscribers are checked against this publisher contract.
@@ -31,11 +32,54 @@ export class PendingSync {
   private static timer: number = -1;
   private static net: connection.NetConnection | undefined = undefined;
   private static jobs: Promise<void> = Promise.resolve();
-  private static state(issue: string): void { PendingSync.issue = issue; AppStorage.setOrCreate(PendingSync.issueStateKey, issue); }
-  static deferred(error: Error): void { PendingSync.state(connectionFailure(error) ? 'sync_retry_waiting' : 'sync_auth_required'); }
+  private static scheduleUnavailable: boolean = false;
+
+  private static accountIssue(state: ExperienceState, interrupted: boolean): string {
+    if (!state.pending.length && !state.positions.length) { return ''; }
+    if (state.syncBlocked) { return 'sync_auth_required'; }
+    if ((state.syncAttempts ?? 0) >= SyncRetryPolicy.maxAttempts) { return 'sync_retry_exhausted'; }
+    if ((state.syncNextAt ?? 0) > 0 || interrupted) { return 'sync_retry_waiting'; }
+    return '';
+  }
+
+  // The worker drains all saved accounts. Only the current UI owner supplies its notice.
+  private static refreshIssue(committed?: SyncChange, interrupted?: ExperienceStore): void {
+    const active = PendingSync.owner?.();
+    let issue = '';
+    if (active && AppLock.permit()) {
+      if (PendingSync.scheduleUnavailable) {
+        issue = 'sync_schedule_unavailable';
+      } else {
+        try {
+          const state = committed && committed.store === active.store ? committed.state : active.store.snapshot();
+          issue = PendingSync.accountIssue(state, active.store === interrupted);
+        } catch (e) {
+          issue = 'sync_retry_waiting';
+        }
+      }
+    }
+    if (PendingSync.issue === issue) { return; }
+    try {
+      AppStorage.setOrCreate(PendingSync.issueStateKey, issue);
+      PendingSync.issue = issue;
+    } catch (e) {
+      // A worker without UI storage must still schedule and drain. Retry publication on the next wake.
+    }
+  }
+
+  private static scheduleStatus(unavailable: boolean): void {
+    if (PendingSync.scheduleUnavailable === unavailable) { return; }
+    PendingSync.scheduleUnavailable = unavailable;
+    PendingSync.refreshIssue();
+  }
+
   static configure(context: common.Context, owner?: () => SyncOwner | undefined): void {
     PendingSync.context = context;
-    if (owner) { PendingSync.owner = owner; PendingSync.interactive = true; }
+    if (owner) {
+      PendingSync.owner = owner;
+      PendingSync.interactive = true;
+      PendingSync.refreshIssue();
+    }
     if (owner && !PendingSync.net && canIUse('SystemCapability.Communication.NetManager.Core')) {
       try {
         const net = connection.createNetConnection(); PendingSync.net = net;
@@ -48,8 +92,9 @@ export class PendingSync {
   static background(): void { PendingSync.interactive = false; PendingSync.clearTimer(); PendingSync.wake(); }
   static stop(): void { ++PendingSync.generation; PendingSync.clearTimer(); }
   private static clearTimer(): void { if (PendingSync.timer >= 0) { clearTimeout(PendingSync.timer); PendingSync.timer = -1; } }
-  static wake(): void {
+  static wake(committed?: SyncChange): void {
     if (!PendingSync.context) { return; }
+    PendingSync.refreshIssue(committed);
     PendingSync.reconcile();
     if (!PendingSync.interactive || !AppLock.permit()) { return; }
     PendingSync.clearTimer();
@@ -61,7 +106,7 @@ export class PendingSync {
   }
   private static reconcile(): void {
     PendingSync.jobs = PendingSync.jobs.then(async () => {
-      if (!PendingSync.context || !canIUse('SystemCapability.ResourceSchedule.WorkScheduler')) { PendingSync.state('sync_schedule_unavailable'); return; }
+      if (!PendingSync.context || !canIUse('SystemCapability.ResourceSchedule.WorkScheduler')) { PendingSync.scheduleStatus(true); return; }
       try {
         let pending = false;
         for (const account of await SessionStore.list()) {
@@ -73,12 +118,16 @@ export class PendingSync {
         try { existing = await workScheduler.getWorkStatus(PendingSync.WORK_ID); } catch (e) { /* Not registered. */ }
         if (pending && !existing) { workScheduler.startWork(PendingSync.work()); }
         else if (!pending && existing) { workScheduler.stopWork(existing, true); }
-      } catch (e) { PendingSync.state('sync_schedule_unavailable'); }
+        PendingSync.scheduleStatus(false);
+      } catch (e) { PendingSync.scheduleStatus(true); }
     });
   }
   static run(): Promise<void> {
     if (PendingSync.running) { return PendingSync.running; }
-    const work = PendingSync.drainAccounts().catch(() => { PendingSync.state('sync_retry_waiting'); });
+    const work = PendingSync.drainAccounts().catch(() => {
+      // No account can be inferred from a failed session enumeration.
+      PendingSync.refreshIssue();
+    });
     PendingSync.running = work;
     return work.finally(() => { if (PendingSync.running === work) { PendingSync.running = undefined; } PendingSync.reconcile(); });
   }
@@ -96,7 +145,7 @@ export class PendingSync {
       const state = store.snapshot();
       let stamp = PendingSync.stamp(state);
       if (state.offline || (!state.pending.length && !state.positions.length)) { continue; }
-      if (state.syncBlocked || (state.syncAttempts ?? 0) >= SyncRetryPolicy.maxAttempts) { PendingSync.state(state.syncBlocked ? 'sync_auth_required' : 'sync_retry_exhausted'); continue; }
+      if (state.syncBlocked || (state.syncAttempts ?? 0) >= SyncRetryPolicy.maxAttempts) { continue; }
       if ((state.syncNextAt ?? 0) > Date.now()) { retryAt = Math.min(retryAt, state.syncNextAt!); continue; }
       const client = active && local === active.local ? active.client : new JellyfinClient(session);
       const allowed = async (): Promise<boolean> => {
@@ -115,21 +164,27 @@ export class PendingSync {
         });
         if (!await allowed()) { continue; }
         store.update((next: ExperienceState) => { next.syncAttempts = 0; next.syncNextAt = 0; next.syncBlocked = false; });
-        PendingSync.state('');
         if (store.snapshot().pending.length || store.snapshot().positions.length) { retryAt = Math.min(retryAt, Date.now() + SyncSchedule.continuationDelayMs); }
       } catch (e) {
         if (!await allowed()) { continue; }
         if (PendingSync.stamp(store.snapshot()) !== stamp) { retryAt = Math.min(retryAt, Date.now() + SyncSchedule.continuationDelayMs); continue; }
         const transient = connectionFailure(e as Error) || failureCode(e as Error) === 'sync_cache_write_failed';
-        const result = store.update((next: ExperienceState) => {
-          next.syncAttempts = SyncRetryPolicy.nextAttempt(next.syncAttempts);
-          next.syncBlocked = !transient;
-          next.syncNextAt = SyncRetryPolicy.nextRetryAt(Date.now(), next.syncAttempts);
-        });
-        PendingSync.state(!transient ? 'sync_auth_required' : result.syncAttempts === SyncRetryPolicy.maxAttempts ? 'sync_retry_exhausted' : 'sync_retry_waiting');
+        let result: ExperienceState;
+        try {
+          result = store.update((next: ExperienceState) => {
+            next.syncAttempts = SyncRetryPolicy.nextAttempt(next.syncAttempts);
+            next.syncBlocked = !transient;
+            next.syncNextAt = SyncRetryPolicy.nextRetryAt(Date.now(), next.syncAttempts);
+          });
+        } catch (writeError) {
+          // Retry metadata could not be saved. Only this store's owner may see the failure.
+          PendingSync.refreshIssue(undefined, store);
+          return;
+        }
         if (transient && result.syncAttempts! < SyncRetryPolicy.maxAttempts) { retryAt = Math.min(retryAt, result.syncNextAt!); }
       }
     }
+    PendingSync.refreshIssue();
     PendingSync.clearTimer();
     if (PendingSync.interactive && retryAt < Number.MAX_SAFE_INTEGER && AppLock.permit()) {
       PendingSync.timer = setTimeout(() => { PendingSync.timer = -1; PendingSync.run().catch(() => {}); }, Math.max(SyncSchedule.continuationDelayMs, retryAt - Date.now()));
