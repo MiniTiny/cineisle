@@ -2699,6 +2699,10 @@
     {
       "name": "favorites_refresh_retry",
       "value": "收藏更新失敗 · 重試"
+    },
+    {
+      "name": "login_rejected",
+      "value": "使用者名稱或密碼錯誤，請重新輸入。"
     }
   ]
 }

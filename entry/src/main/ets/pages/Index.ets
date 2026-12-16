@@ -65,6 +65,7 @@ struct Index {
   @State server: string = '';
   @State username: string = '';
   @State password: string = '';
+  @State private loginRejected: boolean = false;
   @State discoveryVisible: boolean = false;
   @State private discoveredId: string = '';
   private loginRevision: number = 0;
@@ -217,6 +218,7 @@ struct Index {
 
   private cancelLogin(): void {
     ++this.loginRevision;
+    this.loginRejected = false;
     this.password = '';
     if (this.loginPending) { this.loginPending = false; this.busy = false; }
   }
@@ -229,6 +231,7 @@ struct Index {
     if (this.busy || !this.ready || !this.server.trim() || !this.username.trim() || !allowed()) { return; }
     this.busy = true;
     this.loginPending = true;
+    this.loginRejected = false;
     this.message = '';
     try {
       const selected = await AppService.login(this.server, this.username, this.password, allowed, this.discoveredId);
@@ -237,7 +240,14 @@ struct Index {
       this.resetAccountState();
       await this.load();
     } catch (e) {
-      if (allowed()) { this.message = errorText(e as Error); }
+      if (allowed()) {
+        if (failureCode(e as Error) === 'login_rejected') {
+          this.password = '';
+          this.loginRejected = true;
+        } else {
+          this.message = errorText(e as Error);
+        }
+      }
     } finally {
       if (revision === this.loginRevision && this.loginPending) { this.loginPending = false; this.busy = false; }
     }
@@ -245,7 +255,7 @@ struct Index {
 
   private selectDiscovered(server: DiscoveredServer): void {
     if (!this.discoveryVisible || !this.ready || this.busy || this.locked || this.signedIn) { return; }
-    ++this.loginRevision; this.server = server.address; this.discoveredId = server.id;
+    this.cancelLogin(); this.server = server.address; this.discoveredId = server.id;
     this.username = ''; this.password = ''; this.message = '';
   }
   private changeServer(value: string): void {
@@ -777,12 +787,26 @@ struct Index {
             current: (address: string, id: string) => this.discoveryVisible && this.ready && !this.signedIn && !this.busy &&
               !this.locked && AppLock.permit() && this.sessionClient === AppService.client &&
               this.server === address && this.discoveredId === id,
-            onSelect: (name: string) => { this.username = name; this.password = ''; focusControl.requestFocus('index-login-password'); } })
-          TextInput({ text: this.username, placeholder: $r('app.string.username') }).height(UiLayout.buttonHeight(this.fontScale)).fontSize(14).onChange((value: string) => { this.username = value; })
+            onSelect: (name: string) => {
+              this.loginRejected = false;
+              this.username = name;
+              this.password = '';
+              focusControl.requestFocus('index-login-password');
+            } })
+          TextInput({ text: this.username, placeholder: $r('app.string.username') }).height(UiLayout.buttonHeight(this.fontScale)).fontSize(14)
+            .onChange((value: string) => {
+              if (value !== this.username) { this.loginRejected = false; this.username = value; }
+            })
             .fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).enabled(!this.busy)
+          if (this.loginRejected) {
+            Text($r('app.string.login_rejected')).fontColor(this.palette.danger).fontSize(13).width('100%')
+          }
           Text($r('app.string.password')).fontSize(12).fontColor(this.palette.muted).width('100%')
           TextInput({ text: this.password, placeholder: $r('app.string.password') }).id('index-login-password').height(UiLayout.buttonHeight(this.fontScale)).fontSize(14).type(InputType.Password)
-            .onChange((value: string) => { this.password = value; }).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).enabled(!this.busy)
+            .onChange((value: string) => {
+              // Clearing the field can echo the same empty value through onChange.
+              if (value !== this.password) { this.loginRejected = false; this.password = value; }
+            }).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).enabled(!this.busy)
             .enterKeyType(EnterKeyType.Go).onSubmit((key: EnterKeyType) => { if (key === EnterKeyType.Go && !this.signedIn) { this.login(); } })
           Text($r('app.string.https_hint')).fontSize(12).fontColor(this.palette.muted).width('100%')
           if (this.message) { Text(this.message).fontColor(this.palette.danger).fontSize(13).width('100%') }

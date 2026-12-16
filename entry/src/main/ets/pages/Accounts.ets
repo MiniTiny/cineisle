@@ -39,6 +39,7 @@ struct Accounts {
   @State server: string = '';
   @State username: string = '';
   @State password: string = '';
+  @State private loginRejected: boolean = false;
   @State busy: boolean = false;
   @State message: string = '';
   @State quickCode: string = '';
@@ -130,6 +131,7 @@ struct Accounts {
   private beginLogin(): number {
     this.busy = true;
     this.loginPending = true;
+    this.loginRejected = false;
     this.message = '';
     return this.loginRevision;
   }
@@ -155,7 +157,8 @@ struct Accounts {
       if (this.loginVisible(revision) && selected === AppService.client) { await this.openHome(selected); }
     } catch (e) {
       if (selected ? this.loginVisible(revision) && selected === AppService.client : allowed()) {
-        this.message = errorText(e as Error);
+        if (!selected && failureCode(e as Error) === 'login_rejected') { this.loginRejected = true; }
+        else { this.message = errorText(e as Error); }
       }
     } finally {
       if (revision === this.loginRevision) { this.password = ''; }
@@ -191,6 +194,7 @@ struct Accounts {
 
   private cancelQuick(): void {
     ++this.loginRevision;
+    this.loginRejected = false;
     if (this.timer >= 0) { clearTimeout(this.timer); this.timer = -1; }
     this.quick.cancel();
     this.quickCode = '';
@@ -388,6 +392,7 @@ struct Accounts {
       this.editingId === id && (id ? !this.adding && this.addressText === draft && this.serverName === name :
         this.adding && this.server === address && this.discoveredId === expected);
     const allowed = (): boolean => active() && AppService.client === client && this.addressClient === client;
+    this.loginRejected = false;
     this.savingServer = true;
     this.busy = true;
     this.message = '';
@@ -495,11 +500,26 @@ struct Accounts {
           available: !this.busy && !this.locked,
           current: (address: string, id: string) => this.canLogin() && this.adding && !this.quickCode && !this.quickEntry &&
             !this.busy && this.server === address && this.discoveredId === id,
-          onSelect: (name: string) => { this.username = name; this.password = ''; focusControl.requestFocus('account-login-password'); } })
+          onSelect: (name: string) => {
+            this.loginRejected = false;
+            this.username = name;
+            this.password = '';
+            focusControl.requestFocus('account-login-password');
+          } })
         this.fieldCaption($r('app.string.username'))
-        TextInput({ text: this.username, placeholder: $r('app.string.username') }).height(UiLayout.buttonHeight(this.fontScale)).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).enabled(!this.busy).onChange((v: string) => { this.username = v; })
+        TextInput({ text: this.username, placeholder: $r('app.string.username') }).height(UiLayout.buttonHeight(this.fontScale)).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).enabled(!this.busy)
+          .onChange((v: string) => {
+            if (v !== this.username) { this.loginRejected = false; this.username = v; }
+          })
+        if (this.loginRejected) {
+          Text($r('app.string.login_rejected')).fontColor(this.palette.danger).fontSize(13).width('100%')
+        }
         this.fieldCaption($r('app.string.password'))
-        TextInput({ text: this.password, placeholder: $r('app.string.password') }).id('account-login-password').height(UiLayout.buttonHeight(this.fontScale)).type(InputType.Password).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).enabled(!this.busy).onChange((v: string) => { this.password = v; })
+        TextInput({ text: this.password, placeholder: $r('app.string.password') }).id('account-login-password').height(UiLayout.buttonHeight(this.fontScale)).type(InputType.Password).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).enabled(!this.busy)
+          .onChange((v: string) => {
+            // Clearing the field can echo the same empty value through onChange.
+            if (v !== this.password) { this.loginRejected = false; this.password = v; }
+          })
           .enterKeyType(EnterKeyType.Go).onSubmit((key: EnterKeyType) => { if (key === EnterKeyType.Go) { this.login(); } })
         BrandButton({ label: $r('app.string.login'), icon: $r('app.media.menu_login'), primary: true, available: !this.busy && !!this.server.trim() && !!this.username.trim(), onSelect: () => this.login() })
         BrandButton({ label: $r('app.string.quick_connect_login'), icon: $r('app.media.menu_quick'), available: !this.busy && !!this.server.trim(), onSelect: () => this.startQuick() })

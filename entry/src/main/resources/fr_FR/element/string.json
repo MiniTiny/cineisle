@@ -2699,6 +2699,10 @@
     {
       "name": "favorites_refresh_retry",
       "value": "Échec de la mise à jour des favoris · Réessayer"
+    },
+    {
+      "name": "login_rejected",
+      "value": "Nom d’utilisateur ou mot de passe incorrect. Réessayez."
     }
   ]
 }
