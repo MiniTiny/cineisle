@@ -15,6 +15,8 @@ const root = path.resolve(__dirname, '../entry/src/main/ets');
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'cineisle-regression-'));
 process.on('exit', () => fs.rmSync(directory, { recursive: true, force: true }));
 const modules = new Map(), platform = new Map(), queue = [], requests = [];
+platform.set('@ohos.data.uniformTypeDescriptor', { UniformDataType: { PLAIN_TEXT: 'general.plain-text' } });
+platform.set('@kit.ShareKit', { systemShare: {} });
 platform.set('@ohos.deviceInfo', { sdkApiVersion: 26 });
 platform.set('@ohos.systemDateTime', { TimeType: { STARTUP: 0, ACTIVE: 1 }, getUptime: () => Math.floor(performance.now()) });
 platform.set('@ohos.multimedia.media', { async createAVPlayer() { throw new Error('Playback requires an explicit native fixture'); } });

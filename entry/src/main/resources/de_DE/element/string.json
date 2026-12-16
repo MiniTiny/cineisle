@@ -2663,6 +2663,26 @@
     {
       "name": "sync_summary_legacy",
       "value": "Cache synchronisiert: %s\nDieser ältere Cache enthält keine Mengen je Kategorie. Führen Sie eine vollständige Synchronisierung durch, um sie zu erfassen."
+    },
+    {
+      "name": "error_details",
+      "value": "Fehlerdetails"
+    },
+    {
+      "name": "share_error_details",
+      "value": "Fehlerdetails teilen"
+    },
+    {
+      "name": "share_open_failed",
+      "value": "Das Teilen-Menü konnte nicht geöffnet werden. Versuche es später erneut."
+    },
+    {
+      "name": "search_error_unknown",
+      "value": "Die Suche ist aus unbekanntem Grund fehlgeschlagen."
+    },
+    {
+      "name": "search_error_report",
+      "value": "CineIsle\nSuchtyp: %s\n%s"
     }
   ]
 }

@@ -2663,6 +2663,26 @@
     {
       "name": "sync_summary_legacy",
       "value": "Sinhronizacija predpomnilnika: %s\nStarejši predpomnilnik nima števil po kategorijah. Zabeleži jih popolna sinhronizacija."
+    },
+    {
+      "name": "error_details",
+      "value": "Podrobnosti o napaki"
+    },
+    {
+      "name": "share_error_details",
+      "value": "Deli podrobnosti"
+    },
+    {
+      "name": "share_open_failed",
+      "value": "Plošče za skupno rabo ni bilo mogoče odpreti. Poskusite znova pozneje."
+    },
+    {
+      "name": "search_error_unknown",
+      "value": "Iskanje ni uspelo iz neznanega razloga."
+    },
+    {
+      "name": "search_error_report",
+      "value": "CineIsle\nVrsta iskanja: %s\n%s"
     }
   ]
 }

@@ -2663,6 +2663,26 @@
     {
       "name": "sync_summary_legacy",
       "value": "快取同步時間：%s\n這份舊快取未記錄分類數量，完成一次完整同步後即可查看。"
+    },
+    {
+      "name": "error_details",
+      "value": "錯誤詳情"
+    },
+    {
+      "name": "share_error_details",
+      "value": "分享錯誤詳情"
+    },
+    {
+      "name": "share_open_failed",
+      "value": "無法開啟系統分享面板，請稍後再試。"
+    },
+    {
+      "name": "search_error_unknown",
+      "value": "搜尋失敗，原因不明。"
+    },
+    {
+      "name": "search_error_report",
+      "value": "CineIsle\n搜尋類型：%s\n%s"
     }
   ]
 }

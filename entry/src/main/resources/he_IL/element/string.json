@@ -2663,6 +2663,26 @@
     {
       "name": "sync_summary_legacy",
       "value": "סנכרון המטמון: %s\nהמטמון הישן אינו כולל ספירה לפי קטגוריה. יש להשלים סנכרון מלא כדי לשמור אותה."
+    },
+    {
+      "name": "error_details",
+      "value": "פרטי השגיאה"
+    },
+    {
+      "name": "share_error_details",
+      "value": "שיתוף פרטי השגיאה"
+    },
+    {
+      "name": "share_open_failed",
+      "value": "לא ניתן לפתוח את חלונית השיתוף. נסו שוב מאוחר יותר."
+    },
+    {
+      "name": "search_error_unknown",
+      "value": "החיפוש נכשל מסיבה לא ידועה."
+    },
+    {
+      "name": "search_error_report",
+      "value": "CineIsle\nסוג החיפוש: %s\n%s"
     }
   ]
 }

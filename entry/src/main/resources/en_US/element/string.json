@@ -2663,6 +2663,26 @@
     {
       "name": "sync_summary_legacy",
       "value": "Cache sync time: %s\nThis older cache has no category counts. Complete a full sync to record them."
+    },
+    {
+      "name": "error_details",
+      "value": "Error details"
+    },
+    {
+      "name": "share_error_details",
+      "value": "Share error details"
+    },
+    {
+      "name": "share_open_failed",
+      "value": "Could not open the share sheet. Try again later."
+    },
+    {
+      "name": "search_error_unknown",
+      "value": "Search failed for an unknown reason."
+    },
+    {
+      "name": "search_error_report",
+      "value": "CineIsle\nSearch type: %s\n%s"
     }
   ]
 }

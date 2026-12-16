@@ -2663,6 +2663,26 @@
     {
       "name": "sync_summary_legacy",
       "value": "Synchronizacja pamięci podręcznej: %s\nStarsza pamięć podręczna nie zawiera liczby elementów według kategorii. Pełna synchronizacja je zapisze."
+    },
+    {
+      "name": "error_details",
+      "value": "Szczegóły błędu"
+    },
+    {
+      "name": "share_error_details",
+      "value": "Udostępnij szczegóły"
+    },
+    {
+      "name": "share_open_failed",
+      "value": "Nie można otworzyć panelu udostępniania. Spróbuj ponownie później."
+    },
+    {
+      "name": "search_error_unknown",
+      "value": "Wyszukiwanie nie powiodło się z nieznanego powodu."
+    },
+    {
+      "name": "search_error_report",
+      "value": "CineIsle\nTyp wyszukiwania: %s\n%s"
     }
   ]
 }

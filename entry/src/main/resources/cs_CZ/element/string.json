@@ -2663,6 +2663,26 @@
     {
       "name": "sync_summary_legacy",
       "value": "Synchronizace mezipaměti: %s\nStarší mezipaměť neobsahuje počty podle kategorií. Zaznamená je úplná synchronizace."
+    },
+    {
+      "name": "error_details",
+      "value": "Podrobnosti o chybě"
+    },
+    {
+      "name": "share_error_details",
+      "value": "Sdílet podrobnosti"
+    },
+    {
+      "name": "share_open_failed",
+      "value": "Panel sdílení se nepodařilo otevřít. Zkuste to později."
+    },
+    {
+      "name": "search_error_unknown",
+      "value": "Hledání selhalo z neznámého důvodu."
+    },
+    {
+      "name": "search_error_report",
+      "value": "CineIsle\nTyp hledání: %s\n%s"
     }
   ]
 }

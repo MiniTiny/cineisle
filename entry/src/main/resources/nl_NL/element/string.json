@@ -2663,6 +2663,26 @@
     {
       "name": "sync_summary_legacy",
       "value": "Cache gesynchroniseerd: %s\nDeze oudere cache bevat geen aantallen per categorie. Voer een volledige synchronisatie uit om ze vast te leggen."
+    },
+    {
+      "name": "error_details",
+      "value": "Foutdetails"
+    },
+    {
+      "name": "share_error_details",
+      "value": "Foutdetails delen"
+    },
+    {
+      "name": "share_open_failed",
+      "value": "Het deelmenu kan niet worden geopend. Probeer het later opnieuw."
+    },
+    {
+      "name": "search_error_unknown",
+      "value": "Zoeken is om een onbekende reden mislukt."
+    },
+    {
+      "name": "search_error_report",
+      "value": "CineIsle\nZoektype: %s\n%s"
     }
   ]
 }

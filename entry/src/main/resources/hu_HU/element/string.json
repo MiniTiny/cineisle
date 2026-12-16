@@ -2663,6 +2663,26 @@
     {
       "name": "sync_summary_legacy",
       "value": "A gyorsítótár szinkronizálása: %s\nA régi gyorsítótárban nincsenek kategóriánkénti darabszámok. Teljes szinkronizálással rögzíthetők."
+    },
+    {
+      "name": "error_details",
+      "value": "A hiba részletei"
+    },
+    {
+      "name": "share_error_details",
+      "value": "Hiba részleteinek megosztása"
+    },
+    {
+      "name": "share_open_failed",
+      "value": "Nem sikerült megnyitni a megosztási panelt. Próbálja újra később."
+    },
+    {
+      "name": "search_error_unknown",
+      "value": "A keresés ismeretlen okból meghiúsult."
+    },
+    {
+      "name": "search_error_report",
+      "value": "CineIsle\nKeresés típusa: %s\n%s"
     }
   ]
 }

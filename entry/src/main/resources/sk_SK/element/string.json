@@ -2663,6 +2663,26 @@
     {
       "name": "sync_summary_legacy",
       "value": "Synchronizácia vyrovnávacej pamäte: %s\nStaršia pamäť neobsahuje počty podľa kategórií. Zaznamená ich úplná synchronizácia."
+    },
+    {
+      "name": "error_details",
+      "value": "Podrobnosti o chybe"
+    },
+    {
+      "name": "share_error_details",
+      "value": "Zdieľať podrobnosti"
+    },
+    {
+      "name": "share_open_failed",
+      "value": "Panel zdieľania sa nepodarilo otvoriť. Skúste to neskôr."
+    },
+    {
+      "name": "search_error_unknown",
+      "value": "Vyhľadávanie zlyhalo z neznámeho dôvodu."
+    },
+    {
+      "name": "search_error_report",
+      "value": "CineIsle\nTyp vyhľadávania: %s\n%s"
     }
   ]
 }
