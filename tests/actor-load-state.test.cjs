@@ -1,0 +1,173 @@
+// SDK-rendered Actor with the real client and account store. HTTP and the system UI are fixtures.
+const f = require('./catalog-contract-fixture.cjs').make('actor-load-state');
+const { assert, A, h, client, response, page } = f;
+const { render, flat, button } = require('./brand-forms.test.cjs');
+const { AppLock } = h.load('service/AppLock.ets');
+const network = h.load('utils/NetworkOptions.ts');
+const tests = [], test = (name, action) => tests.push({ name, action });
+const person = { Id: 'artist', Name: 'Juniper' };
+const work = { Id: 'film', Name: 'Echo', Type: 'Movie', People: [{ ...person, Type: 'Actor' }], UserData: { Played: true } };
+const bio = url => url.pathname.endsWith('/Items/artist');
+const profile = () => response({ ...person, Type: 'Person', Overview: 'Biography' });
+const unavailable = () => response({}, 503);
+function form(scale = 1, cached = false) {
+  network.NetworkPolicy.publish(new network.NetworkOptions());
+  client();
+  A.snapshot = h.snapshot(cached ? [work] : []);
+  return f.trace().call('ui-render', () => render('Actor', {
+    appService: A, appLock: AppLock, networkOptionsModule: network, person: { ...person }, locked: false
+  }, scale));
+}
+function draw(ui) {
+  ui.roots.length = 0; ui.events.length = 0; ui.view.initialRender();
+  const labels = flat(ui.roots).filter(n => n.type === 'Text').map(n => n.args[0]);
+  return {
+    follow: !!button(ui, 'follow'), filters: !!button(ui, 'all_tags'),
+    empty: labels.includes('app.string.no_items'), retry: button(ui, 'retry')?.attrs.enabled[0],
+    cards: ui.events.filter(e => e[0] === 'card').map(e => e[1])
+  };
+}
+const missing = retry => ({ follow: false, filters: false, empty: false, retry, cards: [] });
+const partial = cards => ({ follow: true, filters: true, empty: false, retry: true, cards });
+for (const scale of [1, 2]) for (const first of ['biography', 'credits']) {
+  test('no profile actions or follow writes before or after two failures, first ' + first + ' at ' + scale, async check => {
+    const ui = form(scale), p = ui.view, early = h.deferred(), late = h.deferred();
+    f.provider(url => bio(url) === (first === 'biography') ? early.promise : late.promise);
+    const pending = p.refresh(); await f.settle();
+    const start = draw(ui); p.follow();
+    const before = A.experience.snapshot().follows.length;
+    early.resolve(unavailable()); await f.settle();
+    const waiting = draw(ui); await p.retry();
+    late.resolve(unavailable()); await pending;
+    p.onPageHide(); p.onPageShow();
+    const done = draw(ui); p.follow();
+    check(() => {
+      assert.deepEqual(start, missing(undefined)); assert.equal(before, 0);
+      assert.deepEqual(waiting, missing(false)); assert.deepEqual(done, missing(true));
+      assert.ok(p.readReport); assert.equal(p.canAct(), false);
+      assert.equal(A.experience.snapshot().follows.length, 0); assert.equal(f.requests().length, 2);
+    });
+  });
+}
+for (const result of ['empty', 'success', 'failure']) {
+  test('empty credits wait for the person response ' + result, async check => {
+    const ui = form(), late = h.deferred();
+    f.provider(url => bio(url) ? late.promise : response(page([])));
+    const pending = ui.view.refresh(); await f.settle();
+    const waiting = draw(ui);
+    late.resolve(result === 'failure' ? unavailable() : result === 'empty' ? response({ ...person, Type: 'Person' }) : profile());
+    await pending;
+    const done = draw(ui);
+    check(() => {
+      assert.deepEqual(waiting, missing(undefined));
+      assert.deepEqual(done, result === 'failure' ? missing(true) :
+        { follow: true, filters: true, empty: true, retry: undefined, cards: [] });
+    });
+  });
+}
+for (const source of ['biography', 'credits', 'cache']) {
+  test('keeps the usable ' + source + ' without a spurious empty result', async check => {
+    const ui = form(1, source === 'cache');
+    f.provider(url => bio(url) ? (source === 'biography' ? profile() : unavailable()) :
+      (source === 'credits' ? response(page([work])) : unavailable()));
+    await ui.view.refresh();
+    const done = draw(ui);
+    check(() => {
+      assert.deepEqual(done, partial(source === 'biography' ? [] : ['film']));
+      assert.equal(ui.view.overview, source === 'biography' ? 'Biography' : '');
+      assert.equal(f.requests().length, source === 'cache' ? 1 : 2);
+    });
+  });
+}
+for (const recovered of ['biography', 'credits']) {
+  test('repeated retry accepts recovered ' + recovered + ' then full success, rejecting stale taps', async check => {
+    const ui = form(2), p = ui.view;
+    f.provider(unavailable); await p.refresh(); draw(ui);
+    const stale = button(ui, 'retry').attrs.onClick[0];
+    stale(); await f.settle(); const again = draw(ui);
+    f.provider(url => bio(url) === (recovered === 'biography') ?
+      (bio(url) ? profile() : response(page([work]))) : unavailable());
+    stale(); await f.settle(); const afterStale = f.requests().length;
+    button(ui, 'retry').attrs.onClick[0](); await f.settle();
+    const some = draw(ui);
+    f.provider(url => bio(url) ? profile() : response(page([work])));
+    button(ui, 'retry').attrs.onClick[0](); await f.settle();
+    const all = draw(ui);
+    p.unwatched = true; const filtered = draw(ui);
+    button(ui, 'follow').attrs.onClick[0]();
+    check(() => {
+      assert.deepEqual(again, missing(true)); assert.equal(afterStale, 4);
+      assert.deepEqual(some, partial(recovered === 'biography' ? [] : ['film']));
+      assert.deepEqual(all, { follow: true, filters: true, empty: false, retry: undefined, cards: ['film'] });
+      assert.equal(filtered.empty, true); assert.equal(p.readReport, undefined);
+      assert.deepEqual(Array.from(A.experience.snapshot().follows[0].acknowledged), ['film']);
+      assert.equal(f.requests().length, 8); assert.ok(f.requests().every(r => r.options.method === 'GET'));
+    });
+  });
+}
+test('a non-connection error supersedes an earlier outage and still requires both responses', async check => {
+  const ui = form(), p = ui.view;
+  f.provider(unavailable); await p.refresh();
+  f.provider(url => bio(url) ? response({}, 404) : response(page([work]))); await p.retry();
+  f.provider(url => bio(url) ? profile() : unavailable()); await p.retry();
+  const blocked = draw(ui);
+  f.provider(url => bio(url) ? profile() : response(page([work]))); await p.retry();
+  const recovered = draw(ui);
+  check(() => {
+    assert.deepEqual(blocked, missing(true)); assert.deepEqual(recovered.cards, ['film']);
+    assert.equal(recovered.retry, undefined); assert.equal(f.requests().length, 8);
+  });
+});
+for (const first of ['neither', 'empty', 'credits error', 'biography error']) {
+  test('return during a cold load restarts once, ignoring the old ' + first + ' result', async check => {
+    const ui = form(), p = ui.view, prior = h.deferred(), current = h.deferred();
+    f.provider(url => {
+      if (!bio(url) && first === 'empty') return response(page([]));
+      if (first === (bio(url) ? 'biography error' : 'credits error')) return unavailable();
+      return prior.promise;
+    });
+    const original = p.refresh(); await f.settle();
+    p.onPageHide();
+    f.provider(url => current.promise.then(() => bio(url) ? profile() : response(page([work]))));
+    p.onPageShow(); p.onPageShow(); await f.settle();
+    const waiting = draw(ui); p.follow();
+    current.resolve(); await f.settle();
+    prior.resolve(response({}, 403)); await original;
+    const done = draw(ui);
+    p.onPageHide(); p.onPageShow(); await f.settle();
+    check(() => {
+      assert.deepEqual(waiting, missing(undefined));
+      assert.equal(A.experience.snapshot().follows.length, 0);
+      assert.deepEqual(done, { follow: true, filters: true, empty: false, retry: undefined, cards: ['film'] });
+      assert.equal(p.overview, 'Biography'); assert.equal(p.message, '');
+      assert.equal(f.requests().length, 4);
+    });
+  });
+}
+for (const change of ['PIN', 'account', 'denied', 'offline']) {
+  test('interrupted request respects ' + change + ' on return', async check => {
+    const ui = form(), p = ui.view, prior = h.deferred();
+    f.provider(url => change === 'denied' && bio(url) ? response({}, 404) : prior.promise);
+    const original = p.refresh(); await f.settle(); p.onPageHide();
+    if (change === 'PIN') { p.locked = true; p.lockChanged(); }
+    if (change === 'account') h.activate('other');
+    if (change === 'offline') {
+      A.snapshot = h.snapshot([work]);
+      A.experience.update(s => { s.offline = true; });
+    }
+    f.provider(url => bio(url) ? profile() : response(page([work])));
+    p.onPageShow(); await f.settle();
+    const beforeUnlock = f.requests().length;
+    prior.resolve(response({}, 403)); await original;
+    if (change === 'PIN') { p.locked = false; p.lockChanged(); await f.settle(); }
+    check(() => {
+      assert.equal(beforeUnlock, 2); assert.equal(f.requests().length, change === 'PIN' ? 4 : 2);
+      assert.equal(p.overview, change === 'PIN' ? 'Biography' : '');
+      assert.equal(p.works.length, change === 'PIN' || change === 'offline' ? 1 : 0);
+      if (change === 'denied') assert.deepEqual(draw(ui), missing(true));
+      if (change === 'account') assert.equal(p.canAct(), false);
+    });
+  });
+}
+if (require.main === module) f.run(tests).catch(error => { console.error(error); process.exitCode = 1; });
+module.exports = tests;

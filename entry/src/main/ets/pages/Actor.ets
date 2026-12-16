@@ -55,7 +55,8 @@ struct Actor {
   @State revision: number = 0;
   @State visible: boolean = false;
   @State detailLoaded: boolean = false;
-  private worksReady: boolean = false;
+  @State private worksReady: boolean = false;
+  @State private resumePending: boolean = false;
   private usingCachedWorks: boolean = false;
   private peopleSource: CatalogPersonState | undefined = undefined;
   private peopleIndex: CatalogPeople | undefined = undefined;
@@ -69,6 +70,7 @@ struct Actor {
   onPageShow(): void {
     this.visible = true;
     if (this.client && this.client !== AppService.client) { this.clear(); router.back(); return; }
+    if (this.resumePending) { this.resumeRefresh(); return; }
     if (!this.busy && !this.unavailable()) {
       this.works = applyPending(this.works.map((item: MediaItem): MediaItem => {
         const cached = NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false) ? AppService.snapshot.items.find((value: MediaItem) => MediaIdentity.same(value.Id, item.Id)) : undefined;
@@ -79,7 +81,21 @@ struct Actor {
       this.describe(); this.acknowledgeWorks();
     }
   }
-  onPageHide(): void { ++this.readVisit; this.visible = false; ++this.tagEvidenceRevision; ++this.revision; this.busy = false; this.biographyLoading = false; }
+  onPageHide(): void {
+    ++this.readVisit;
+    this.visible = false;
+    ++this.tagEvidenceRevision;
+    ++this.revision;
+    // The old revision cannot publish after a hide. Resume unfinished reads only, never a denied request.
+    if ((this.busy || this.biographyLoading) && !this.authorizationFailed && !this.readFailed) {
+      this.resumePending = true;
+    }
+    this.busy = false;
+    this.biographyLoading = false;
+  }
+  private resumeRefresh(): void {
+    if (this.client && this.canRecover(this.revision, this.client)) { this.refresh(); }
+  }
   private clearContent(): void {
     ++this.actionRevision; ++this.tagEvidenceRevision;
     this.detailLoaded = false;
@@ -88,11 +104,17 @@ struct Actor {
     this.works = []; this.profile = undefined; this.overview = ''; this.overviewExpanded = false; this.acknowledgementMessage = '';
   }
   private clear(): void {
+    this.resumePending = false;
     this.readReport = undefined;
     ++this.revision; this.clearContent(); this.authorizationFailed = false; this.readFailed = false;
     this.biographyLoading = false; this.busy = false;
   }
-  private unavailable(): boolean { return this.authorizationFailed || this.readFailed; }
+  private hasActorContent(): boolean { return this.detailLoaded || this.works.length > 0; }
+  private unavailable(): boolean {
+    if (this.authorizationFailed || this.readFailed || this.resumePending) { return true; }
+    // A route name alone cannot support profile actions while loading or after a failed read.
+    return !this.hasActorContent() && (this.busy || this.biographyLoading || this.readReport !== undefined);
+  }
   private current(revision: number): boolean { return revision === this.revision && this.client === AppService.client; }
   private canAct(): boolean { return this.visible && !this.unavailable() && !this.locked && this.client !== undefined && AppLock.permit() && this.client === AppService.client; }
   private canRecover(revision: number, client: JellyfinClient): boolean {
@@ -115,6 +137,7 @@ struct Actor {
   }
   private lockChanged(): void {
     if (this.locked) { ++this.actionRevision; ++this.tagEvidenceRevision; }
+    else if (this.resumePending) { this.resumeRefresh(); }
     else { this.acknowledgeWorks(); }
   }
   private ownedAction(action: () => void): () => void {
@@ -178,9 +201,11 @@ struct Actor {
     const client = this.client;
     if (!client || client !== AppService.client) { return; }
     const revision = ++this.revision;
+    this.resumePending = false;
     this.readReport = undefined;
     this.busy = true; this.biographyLoading = true; this.acknowledgementMessage = ''; this.worksReady = false;
-    const recovering = this.unavailable();
+    // Only denied or invalid reads require both requests to succeed before showing partial content again.
+    const recovering = this.authorizationFailed || this.readFailed;
     if (!recovering) { this.message = ''; }
     this.usingCachedWorks = NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false);
     this.works = this.usingCachedWorks ? this.cachedWorks() : []; this.describe();
@@ -437,8 +462,13 @@ struct Actor {
     Scroll() {
       Column({ space: 16 }) {
         if (this.busy || this.biographyLoading) { BrandState({ label: $r('app.string.loading'), loading: true }) }
-        Text(this.message).fontColor(this.palette.danger).fontSize(14).width('100%')
-        BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), available: !this.busy && !this.biographyLoading, onSelect: this.retryAction() }).id('actorFailureRetry')
+        if (this.message) {
+          Text(this.message).fontColor(this.palette.danger).fontSize(14).width('100%')
+          ForEach([this.revision], (_revision: number) => {
+            BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'),
+              available: !this.busy && !this.biographyLoading, onSelect: this.retryAction() }).id('actorFailureRetry')
+          }, (revision: number) => revision.toString())
+        }
         if (this.readReport && !this.busy && !this.biographyLoading) {
           ForEach([this.readReport], (report: ReadErrorReport) => {
             ReadErrorActions({ viewportWidth: this.viewportWidth, viewportHeight: this.viewportHeight,
@@ -464,7 +494,9 @@ struct Actor {
   credits() {
     List({ space: 14 }) {
       ListItem() { this.filtersPanel() }
-      if (!this.busy && !this.matchingWorks().length) { ListItem() { BrandState({ label: $r('app.string.no_items'), icon: $r('app.media.nav_library_active') }) } }
+      if (!this.busy && (this.worksReady || this.works.length > 0) && !this.matchingWorks().length) {
+        ListItem() { BrandState({ label: $r('app.string.no_items'), icon: $r('app.media.nav_library_active') }) }
+      }
       this.creditSection('Movie', $r('app.string.media_movie'))
       this.creditSection('Series', $r('app.string.media_series'))
     }.layoutWeight(1).width('100%')

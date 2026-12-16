@@ -24,7 +24,19 @@ test('home, recommendation, library and search empties use their own original se
   }
 });
 test('actor credits show a real filtered empty only after loading stops', () => {
-  for(const busy of [true,false]){const f=render('Actor',{person:{Id:'p',Name:'Person'},busy,works:[]});assert.equal(!!text(f,'no_items'),!busy);assert.equal(text(f,'no_filter_matches'),undefined);}
+  const person = { Id: 'p', Name: 'Person' };
+  const watched = { Id: 'w', Name: 'Film', Type: 'Movie', UserData: { Played: true } };
+  for (const [state, empty] of [
+    [{ busy: true }, false],
+    [{ worksReady: true }, true],
+    [{ message: 'credits failed' }, false],
+    [{ worksReady: true, works: [watched], unwatched: true }, true]
+  ]) {
+    const actor = render('Actor', { person, detailLoaded: true, works: [], ...state });
+    assert.equal(!!text(actor, 'no_items'), empty);
+    assert.equal(text(actor, 'no_filter_matches'), undefined);
+    if (state.message) assert.ok(button(actor, 'retry'));
+  }
   const f=index({tab:3,syncedAt:1,profiles:[]});assert.ok(image(f,'nav_user_active'));assert.ok(text(f,'no_filter_matches'));
 });
 test('saved account/server, download and favorite empty states share the original card treatment', () => {
