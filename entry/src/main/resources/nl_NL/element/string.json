@@ -2683,6 +2683,14 @@
     {
       "name": "search_error_report",
       "value": "CineIsle\nZoektype: %s\n%s"
+    },
+    {
+      "name": "read_error_unknown",
+      "value": "Het laden is om een onbekende reden mislukt."
+    },
+    {
+      "name": "read_error_report",
+      "value": "CineIsle · Foutrapport\n%s\n%s"
     }
   ]
 }

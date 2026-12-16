@@ -1,3 +1,6 @@
+import { ReadErrorActions } from '../components/ReadErrorActions';
+import { ReadArea, ReadErrorReport } from '../utils/ReadErrorReport';
+import { ReadFailure } from '../utils/Failures';
 import { AppRoutes } from '../utils/Navigation';
 import { UiPalette } from '../utils/UiPalette';
 import router from '@ohos.router';
@@ -25,6 +28,7 @@ struct Collection {
   @StorageLink('cineIsleLocked') locked: boolean = true;
   @StorageLink('cineIsleFontScale') fontScale: number = 1;
   @State viewportWidth: number = 360;
+  @State viewportHeight: number = 800;
   @State item: MediaItem = { Id: '', Name: '', Type: 'BoxSet' };
   @State @Watch('collectionItemsChanged') items: MediaItem[] = [];
   private memberSources: Map<string, MediaGridDataSource> = new Map<string, MediaGridDataSource>();
@@ -32,6 +36,8 @@ struct Collection {
   @State loaded: boolean = false;
   @State authorizationFailed: boolean = false;
   @State message: string = '';
+  @State private readReport: ReadErrorReport | undefined = undefined;
+  @State private readVisit: number = 0;
   private owner: JellyfinClient | undefined;
   private alive: boolean = false;
   private visible: boolean = true;
@@ -62,7 +68,7 @@ struct Collection {
     this.item = route.item; this.owner = AppService.client; this.alive = true; this.visible = true; this.load();
   }
   onPageShow(): void { this.visible = true; if (this.owner !== AppService.client) { this.items = []; this.alive = false; router.back(); } }
-  onPageHide(): void { this.visible = false; }
+  onPageHide(): void { ++this.readVisit; this.visible = false; }
   aboutToDisappear(): void { this.visible = false; this.alive = false; ++this.revision; this.items = []; }
   private canRecover(revision: number, client: JellyfinClient): boolean {
     return this.alive && this.visible && revision === this.revision && client === this.owner && client === AppService.client && !this.locked && AppLock.permit();
@@ -78,16 +84,29 @@ struct Collection {
     router.pushUrl({ url: AppRoutes.accounts, params: { expectedServerId: client.session.serverId, reauthenticateUserId: client.session.userId } })
       .catch((error: Error) => { if (this.canRecover(revision, client)) { this.message = errorText(error); } });
   }
+  private readFailureAccess(): () => boolean {
+    const client = this.owner;
+    const revision = this.revision;
+    const visit = this.readVisit;
+    const report = this.readReport;
+    const id = this.item.Id;
+    return () => !!client && !!report && report === this.readReport && visit === this.readVisit &&
+      this.canRecover(revision, client) && !this.busy && !this.authorizationFailed && this.item.Id === id;
+  }
+
   private async load(): Promise<void> {
     const client = this.owner; const revision = ++this.revision;
+    let nextReport: ReadErrorReport | undefined = undefined;
+    let requested = false;
     this.scroller.scrollTo({ xOffset: 0, yOffset: 0 });
     this.busy = true; this.loaded = false; this.items = [];
     // A retry must not reveal a partial collection while authorization is unresolved.
     if (!this.authorizationFailed) { this.message = ''; }
     try {
       if (!client || client !== AppService.client) { throw new Error('login_required'); }
-      if (AppService.experience?.snapshot().offline) { throw new Error('collection_online_required'); }
       const state = AppService.experience?.snapshot();
+      if (state?.offline) { throw new Error('collection_online_required'); }
+      requested = true;
       const values = await AppService.allItems([{ key: 'ParentId', value: this.item.Id }, { key: 'Recursive', value: 'false' },
         { key: 'IncludeItemTypes', value: 'Movie,Series,Episode' }, { key: 'SortBy', value: state?.librarySort ?? 'SortName' },
         { key: 'SortOrder', value: state?.libraryDescending ? 'Descending' : 'Ascending' }], () => {
@@ -102,31 +121,42 @@ struct Collection {
     } catch (e) {
       if (this.alive && revision === this.revision && client === AppService.client) {
         this.items = []; this.message = errorText(e as Error);
+        if (requested && client && !this.authorizationFailed && !authorizationFailure(e as Error) &&
+          (e as Error).message !== 'collection_cancelled') {
+          nextReport = new ReadErrorReport(new ReadFailure(e as Error), ReadArea.Collection);
+        }
         if (authorizationFailure(e as Error)) {
           this.authorizationFailed = true;
           if (client && (e as Error).message === 'login_expired') { this.reauthenticate(revision, client); }
         }
       }
-    } finally { if (this.alive && revision === this.revision) { this.busy = false; } }
+    } finally { if (this.alive && revision === this.revision) { this.readReport = nextReport; this.busy = false; } }
   }
-  private open(item: MediaItem): void { if (!this.authorizationFailed) { router.pushUrl({ url: AppRoutes.detail, params: { item: item } }); } }
+  private open(item: MediaItem): void { if (!this.authorizationFailed && !this.readReport) { router.pushUrl({ url: AppRoutes.detail, params: { item: item } }); } }
   private label(type: string): Resource { return type === 'Movie' ? $r('app.string.media_movie') : type === 'Series' ? $r('app.string.media_series') : $r('app.string.media_episode'); }
   @Builder
-  private authorizationPanel() {
+  private readFailurePanel() {
     Scroll() {
       Column({ space: 16 }) {
         if (this.busy) { BrandState({ label: $r('app.string.loading'), loading: true }) }
         Text(this.message).fontColor(this.palette.danger).fontSize(14).width('100%')
-        BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), available: !this.busy, onSelect: this.retryAuthorization() })
+        if (this.readReport && !this.busy) {
+          ForEach([this.readReport], (report: ReadErrorReport) => {
+            ReadErrorActions({ viewportWidth: this.viewportWidth, viewportHeight: this.viewportHeight,
+              report: report, current: this.readFailureAccess(), retry: () => { this.load(); } })
+          }, () => String(this.revision) + '-' + String(this.readVisit))
+        } else if (this.authorizationFailed) {
+          BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), available: !this.busy, onSelect: this.retryAuthorization() })
+        }
       }.width('100%').padding(20)
     }.width('100%').layoutWeight(1)
   }
   build() {
     Column({ space: 12 }) {
       if (this.locked) { PinGate() }
-      else if (this.authorizationFailed) {
+      else if (this.authorizationFailed || this.readReport) {
         BrandHeader({ label: this.item.Name, refreshable: true, available: !this.busy, onRefresh: () => this.load(), onBack: () => router.back() })
-        this.authorizationPanel()
+        this.readFailurePanel()
       }
       else {
         BrandHeader({ label: this.item.Name, refreshable: true, available: !this.busy, onRefresh: () => this.load(), onBack: () => router.back() })
@@ -155,6 +185,6 @@ struct Collection {
         }.columnsTemplate(UiLayout.columns(this.viewportWidth, this.fontScale)).columnsGap(12).rowsGap(20).width('100%').layoutWeight(1)
       }
     }.padding(16).width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
-      .onAreaChange((_old: Area, area: Area) => { this.viewportWidth = Number.parseFloat(String(area.width)); })
+      .onAreaChange((_old: Area, area: Area) => { this.viewportWidth = Number.parseFloat(String(area.width)); this.viewportHeight = Number.parseFloat(String(area.height)); })
   }
 }

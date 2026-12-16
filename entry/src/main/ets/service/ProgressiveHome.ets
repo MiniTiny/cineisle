@@ -1,12 +1,13 @@
 import { HomeSection, MediaItem } from '../model/Models';
 import { JellyfinClient } from './JellyfinClient';
+import { ReadFailure } from '../utils/Failures';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { NetworkPolicy } from '../utils/NetworkOptions';
 import { authorizationFailure } from '../utils/Experience';
 import { supportsHomeLibrary } from './HomeFeed';
 import { HomeFeedRequests, NextUpRequests } from '../utils/FeedRequests';
 
-export interface HomeFailure { id: string; name: string; message: string }
+export interface HomeFailure { id: string; name: string; message: string; reason?: ReadFailure; attempt?: number }
 export interface HomeUpdate { sections: HomeSection[]; failures: HomeFailure[]; busy: boolean; cached: boolean; error?: Error }
 interface HomeRequest { collectionType?: string; id: string; kind: string; name: string; libraryId: string; fetch: () => Promise<MediaItem[]> }
 
@@ -19,6 +20,7 @@ export class ProgressiveHome {
   private errors: Map<string, HomeFailure> = new Map();
   private pending: Set<string> = new Set();
   private queue: HomeRequest[] = [];
+  private failureAttempt: number = 0;
   private active: number = 0;
   private alive: boolean = true;
   private cachedIds: Set<string> = new Set<string>();
@@ -113,7 +115,8 @@ export class ProgressiveHome {
           this.publish({ sections: [], failures: [], busy: false, cached: false, error: error });
           return;
       }
-      this.errors.set(request.id, { id: request.id, name: request.name, message: error.message });
+      this.errors.set(request.id, { id: request.id, name: request.name, message: error.message,
+        reason: new ReadFailure(error), attempt: ++this.failureAttempt });
     } finally {
       --this.active; this.pending.delete(request.id);
       this.emit(); this.drain();

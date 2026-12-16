@@ -1,3 +1,5 @@
+import { ReadErrorActions } from '../components/ReadErrorActions';
+import { ReadArea, ReadErrorReport } from '../utils/ReadErrorReport';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { AppRoutes, SearchRoute } from '../utils/Navigation';
 import { favoriteCategories, favoriteOrders, FavoriteChoice, defaultFavoriteCategory, defaultFavoriteOrder } from '../utils/FavoriteOptions';
@@ -17,7 +19,7 @@ import { AppLock } from '../service/AppLock';
 import { NetworkPolicy } from '../utils/NetworkOptions';
 import { JellyfinClient } from '../service/JellyfinClient';
 import { ExperienceState, FavoriteFilter, filterFavorites, favoriteGenres } from '../utils/Experience';
-import { authorizationFailure, mediaReadConnectionFailure } from '../utils/Failures';
+import { ReadFailure, authorizationFailure, mediaReadConnectionFailure } from '../utils/Failures';
 import { errorText, text } from '../utils/Strings';
 import { MediaCard } from '../components/MediaCard';
 import { MediaGridDataSource } from '../components/MediaGridDataSource';
@@ -45,6 +47,8 @@ struct Favorites {
   @State selected: string[] = [];
   @State undoItems: MediaItem[] = [];
   @State message: string = '';
+  @State private readReport: ReadErrorReport | undefined = undefined;
+  @State private readVisit: number = 0;
   @State preview: boolean = true;
   @State authorizationFailed: boolean = false;
   private client: JellyfinClient | undefined = undefined;
@@ -64,9 +68,9 @@ struct Favorites {
     this.unwatched = prefs.favoriteUnwatched; this.order = prefs.favoriteOrder; this.refresh();
   }
   onPageShow(): void { this.searchOpening = false; this.visible = true; if (this.client && this.client !== AppService.client) { this.all = []; this.visibleItems = []; router.back(); return; } if (!this.busy) { this.refresh(); } }
-  onPageHide(): void { ++this.searchRevision; this.visible = false; ++this.revision; this.busy = false; }
+  onPageHide(): void { ++this.readVisit; ++this.searchRevision; this.visible = false; ++this.revision; this.busy = false; }
   private current(revision: number): boolean { return revision === this.revision && this.client === AppService.client; }
-  private canAct(): boolean { return this.visible && !this.authorizationFailed && !this.locked && this.client !== undefined && this.client === AppService.client && AppLock.permit(); }
+  private canAct(): boolean { return this.visible && !this.authorizationFailed && !this.readReport && !this.locked && this.client !== undefined && this.client === AppService.client && AppLock.permit(); }
   private canRecover(revision: number, client: JellyfinClient): boolean {
     return this.visible && !this.locked && AppLock.permit() && this.current(revision) && this.client === client;
   }
@@ -129,9 +133,26 @@ struct Favorites {
       catch (e) { if (this.current(revision) && this.canAct()) { this.message = errorText(e as Error); } }
     }
   }
+  private failureRefresh(): () => void {
+    if (this.authorizationFailed) { return this.authorizationRetry(); }
+    const allowed = this.readFailureAccess();
+    return () => { if (allowed()) { this.refresh(); } };
+  }
+
+  private readFailureAccess(): () => boolean {
+    const client = this.client;
+    const revision = this.revision;
+    const visit = this.readVisit;
+    const report = this.readReport;
+    return () => !!client && !!report && report === this.readReport && visit === this.readVisit &&
+      this.canRecover(revision, client) && !this.busy && !this.authorizationFailed;
+  }
+
   private async refresh(): Promise<void> {
     if (this.client !== AppService.client) { return; }
     const revision = ++this.revision;
+    let nextReport: ReadErrorReport | undefined = undefined;
+    let requested = false;
     this.busy = true;
     if (!this.authorizationFailed) { this.message = ''; }
     try {
@@ -147,6 +168,7 @@ struct Favorites {
         this.message = '';
         return;
       }
+      requested = true;
       const favorites = await AppService.refreshFavorites((): boolean => this.current(revision), (items: MediaItem[]) => {
         if (!this.authorizationFailed) {
           this.all = items;
@@ -179,12 +201,15 @@ struct Favorites {
       this.visibleItems = [];
       this.genres = [];
       this.selected = [];
+      if (requested && this.client && !this.authorizationFailed && !authorizationFailure(error)) {
+        nextReport = new ReadErrorReport(new ReadFailure(error), ReadArea.Favorites);
+      }
       if (authorizationFailure(error)) {
         this.authorizationFailed = true;
         this.selection = false;
         if (error.message === 'login_expired') { this.reauthenticate(revision); }
       }
-    } finally { if (this.current(revision)) { this.busy = false; } }
+    } finally { if (this.current(revision)) { this.readReport = nextReport; this.busy = false; } }
   }
   private choose(item: MediaItem): void {
     if (!this.canAct()) { return; }
@@ -294,12 +319,19 @@ struct Favorites {
       }.padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).width('100%').alignItems(HorizontalAlign.Start)
   }
   @Builder
-  private authorizationPanel() {
+  private readFailurePanel() {
     Scroll() {
       Column({ space: 16 }) {
         if (this.busy) { BrandState({ label: $r('app.string.loading'), loading: true }) }
         Text(this.message).fontColor(this.palette.danger).fontSize(14).width('100%')
-        BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), available: !this.busy, onSelect: this.authorizationRetry() })
+        if (this.readReport && !this.busy) {
+          ForEach([this.readReport], (report: ReadErrorReport) => {
+            ReadErrorActions({ viewportWidth: this.viewportWidth, viewportHeight: this.viewportHeight,
+              report: report, current: this.readFailureAccess(), retry: () => { this.refresh(); } })
+          }, () => String(this.revision) + '-' + String(this.readVisit))
+        } else if (this.authorizationFailed) {
+          BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), available: !this.busy, onSelect: this.authorizationRetry() })
+        }
       }.width('100%').padding(20)
     }.width('100%').layoutWeight(1)
   }
@@ -321,13 +353,13 @@ struct Favorites {
   build() {
     Column() {
       if (this.locked) { PinGate() }
-      else if (this.authorizationFailed) {
+      else if (this.authorizationFailed || this.readReport) {
         Column({ space: 10 }) {
           // Renew constructor-bound callbacks after this page is hidden or its account changes.
           ForEach([this.searchRevision], (_revision: number) => {
-            BrandHeader({ label: $r('app.string.favorites'), searchable: true, onSearch: this.searchAction(), refreshable: true, available: !this.busy, onBack: () => router.back(), onRefresh: this.authorizationRetry() })
-          }, (revision: number) => String(revision))
-          this.authorizationPanel()
+            BrandHeader({ label: $r('app.string.favorites'), searchable: true, onSearch: this.searchAction(), refreshable: true, available: !this.busy, onBack: () => router.back(), onRefresh: this.failureRefresh() })
+          }, (revision: number) => String(revision) + '-' + String(this.revision))
+          this.readFailurePanel()
         }.padding(16).width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
       }
       else {

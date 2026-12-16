@@ -2683,6 +2683,14 @@
     {
       "name": "search_error_report",
       "value": "CineIsle\nSöktyp: %s\n%s"
+    },
+    {
+      "name": "read_error_unknown",
+      "value": "Det gick inte att läsa in innehållet av okänd anledning."
+    },
+    {
+      "name": "read_error_report",
+      "value": "CineIsle · Felrapport\n%s\n%s"
     }
   ]
 }

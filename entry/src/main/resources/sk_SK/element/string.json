@@ -2683,6 +2683,14 @@
     {
       "name": "search_error_report",
       "value": "CineIsle\nTyp vyhľadávania: %s\n%s"
+    },
+    {
+      "name": "read_error_unknown",
+      "value": "Načítanie z neznámeho dôvodu zlyhalo."
+    },
+    {
+      "name": "read_error_report",
+      "value": "CineIsle · Hlásenie chyby\n%s\n%s"
     }
   ]
 }

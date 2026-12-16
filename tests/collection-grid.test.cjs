@@ -12,7 +12,7 @@ const options = { ...JSON.parse(fs.readFileSync(path.join(loader, 'tsconfig.json
 const file = path.join(root, 'entry/src/main/ets/pages/Collection.ets');
 const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.ETS, options);
 const page = source.statements.find(n => ts.isStructDeclaration(n) && n.name.text === 'Collection');
-const names = new Set(['items', 'loaded', 'busy', 'authorizationFailed', 'message', 'memberSources', 'categories', 'scroller',
+const names = new Set(['items', 'loaded', 'busy', 'authorizationFailed', 'readReport', 'message', 'memberSources', 'categories', 'scroller',
   'collectionItemsChanged', 'memberSource', 'label', 'open', 'build']);
 const resources = {
   string: Object.fromEntries(JSON.parse(fs.readFileSync(path.join(root, 'entry/src/main/resources/base/element/string.json'))).string.map((value, index) => [value.name, index + 1])),
@@ -29,11 +29,11 @@ function compile(eager = false) {
     'interface MediaItem { Id: string; Name: string; Type: string; UserData?: Object }',
     '@Component', 'struct CollectionGridProbe {',
     '@State palette: UiPalette = new UiPalette(); @State locked: boolean = false; @State amoled: boolean = false;',
-    '@State viewportWidth: number = 360; @State fontScale: number = 1;',
+    '@State viewportWidth: number = 360; @State viewportHeight: number = 800; @State fontScale: number = 1;',
     "@State item: MediaItem = { Id: 'box', Name: 'Collection', Type: 'BoxSet' };",
     // Isolate the actual grid builder. Full page authorization/load behavior uses
-    // other-parity and detail-authorization-recovery, plus the original native page.
-    'private load(): void {}', '@Builder private authorizationPanel() {}', members, '}'
+    // other-parity, browse-error-details and detail-authorization-recovery, plus the original native page.
+    'private load(): void {}', '@Builder private readFailurePanel() {}', members, '}'
   ].join('\n');
   const input = ts.createSourceFile(path.join(root, 'CollectionGridProbe.ets'), text, ts.ScriptTarget.Latest, true, ts.ScriptKind.ETS, options);
   assert.equal(input.parseDiagnostics.length, 0);
@@ -221,6 +221,10 @@ test('replacement with another account and category removes old records and head
 test('actual card callback keeps full item route and captured action respects authorization failure', () => {
   const f = fixture(); f.update(movies(1)); const card = f.cards()[0]; card.onSelect(card.item);
   assert.equal(f.routes.length, 1); assert.equal(f.routes[0].url, 'pages/Detail'); assert.equal(f.routes[0].params.item, card.item);
+  f.update([]); // load clears the previous members before the response arrives.
+  f.view.readReport = { content: 'error' }; f.flush(); card.onSelect(card.item);
+  assert.equal(f.routes.length, 1); assert.equal(f.cards().length, 0);
+  f.view.readReport = undefined; f.update(movies(1)); assert.equal(f.cards().length, 1);
   f.view.authorizationFailed = true; f.update([]); card.onSelect(card.item); assert.equal(f.routes.length, 1);
   assert.equal(f.cards().length, 0);
 });

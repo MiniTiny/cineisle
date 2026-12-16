@@ -2683,6 +2683,14 @@
     {
       "name": "search_error_report",
       "value": "CineIsle\nVrsta iskanja: %s\n%s"
+    },
+    {
+      "name": "read_error_unknown",
+      "value": "Nalaganje ni uspelo iz neznanega razloga."
+    },
+    {
+      "name": "read_error_report",
+      "value": "CineIsle · Poročilo o napaki\n%s\n%s"
     }
   ]
 }

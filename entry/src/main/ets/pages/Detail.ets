@@ -1,3 +1,5 @@
+import { ReadErrorActions } from '../components/ReadErrorActions';
+import { ReadErrorReport } from '../utils/ReadErrorReport';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { PosterImagePolicy } from '../utils/PosterOptions';
 import { AppRoutes } from '../utils/Navigation';
@@ -47,6 +49,8 @@ struct Detail {
   @State childrenRevision: number = 0;
   @State nextUp: MediaItem | undefined = undefined;
   @State message: string = '';
+  @State private readReport: ReadErrorReport | undefined = undefined;
+  @State private readVisit: number = 0;
   @State busy: boolean = true;
   @State loaded: boolean = false;
   @State authorizationFailed: boolean = false;
@@ -80,7 +84,7 @@ struct Detail {
     this.updateDownload(); AppService.subscribeDownloads(this.downloadChanged);
     if (this.loaded && !this.busy && !this.deleted) { this.refresh(); }
   }
-  onPageHide(): void { this.visible = false; this.downloadRefreshVisible = false; this.stopDownloadRefresh(); this.generation++; this.busy = false; AppService.unsubscribeDownloads(this.downloadChanged); }
+  onPageHide(): void { ++this.readVisit; this.visible = false; this.downloadRefreshVisible = false; this.stopDownloadRefresh(); this.generation++; this.busy = false; AppService.unsubscribeDownloads(this.downloadChanged); }
   aboutToDisappear(): void { this.onPageHide(); }
 
   async aboutToAppear(): Promise<void> {
@@ -97,6 +101,7 @@ struct Detail {
   private clearPage(): void {
     this.downloadRefreshVisible = false; this.stopDownloadRefresh();
     this.selectingEpisodes = false; this.selectedEpisodes = [];
+    this.readReport = undefined;
     this.generation++; this.loaded = false; this.authorizationFailed = false; this.busy = false;
     this.item = { Id: '', Name: '', Type: '' }; this.children = []; this.nextUp = undefined; this.downloadState = ''; this.preferredDownloadName = ''; this.useDownloadDefaults = true; this.downloadChoiceId = ''; this.downloadSources = undefined; this.sourceId = ''; this.offlinePath = ''; this.downloadPath = '';
   }
@@ -104,7 +109,7 @@ struct Detail {
     return this.visible && token === this.generation && client === this.pageClient && client === AppService.client;
   }
   private canAct(): boolean {
-    return this.visible && !this.authorizationFailed && !this.locked && AppLock.permit() && this.pageClient !== undefined && this.pageClient === AppService.client;
+    return this.visible && !this.authorizationFailed && !this.readReport && !this.locked && AppLock.permit() && this.pageClient !== undefined && this.pageClient === AppService.client;
   }
   private canRecover(token: number, client: JellyfinClient): boolean {
     return this.current(token, client) && !this.deleted && !this.locked && AppLock.permit();
@@ -120,9 +125,27 @@ struct Detail {
     router.pushUrl({ url: AppRoutes.accounts, params: { expectedServerId: client.session.serverId, reauthenticateUserId: client.session.userId } })
       .catch((error: Error) => { if (this.canRecover(token, client)) { this.message = errorText(error); } });
   }
+  private canReportReadFailure(): boolean {
+    if (this.downloadPath) { return false; }
+    // A broken local store must not turn a handled read error into a rejected refresh.
+    try { return !AppService.experience?.snapshot().offline; }
+    catch (_) { return false; }
+  }
+
+  private readFailureAccess(): () => boolean {
+    const client = this.pageClient;
+    const revision = this.generation;
+    const visit = this.readVisit;
+    const report = this.readReport;
+    const id = this.item.Id;
+    return () => !!client && !!report && report === this.readReport && visit === this.readVisit &&
+      this.canRecover(revision, client) && !this.busy && !this.authorizationFailed && this.item.Id === id;
+  }
+
   private async refresh(): Promise<void> {
     if (!this.visible || this.deleted || !this.item.Id) { return; }
     const token = ++this.generation; this.busy = true;
+    let nextReport: ReadErrorReport | undefined = undefined;
     // Keep the private content hidden until a new read succeeds.
     if (!this.authorizationFailed) { this.message = ''; }
     try {
@@ -157,6 +180,10 @@ struct Detail {
       const client = this.pageClient;
       if (this.visible && token === this.generation && client === AppService.client) {
         this.message = errorText(e as Error);
+        if (client && !this.authorizationFailed && !authorizationFailure(e as Error) &&
+          this.canReportReadFailure()) {
+          nextReport = ReadErrorReport.detail(e as Error, this.item.Type);
+        }
         if (authorizationFailure(e as Error)) {
           this.authorizationFailed = true;
           this.loaded = false;
@@ -173,7 +200,7 @@ struct Detail {
         }
       }
     }
-    finally { if (this.visible && token === this.generation) { this.busy = false; } }
+    finally { if (this.visible && token === this.generation) { this.readReport = nextReport; this.busy = false; } }
   }
   private localRecords(): DownloadRecord[] { return AppService.downloads.filter((record: DownloadRecord) => MediaIdentity.same(record.id, this.item.Id) && record.state === 'complete'); }
   private selectOfflineVersion(record: DownloadRecord): void {
@@ -475,7 +502,7 @@ struct Detail {
     finally { if (this.current(token, client)) { this.busy = false; } }
   }
   private openPerson(person: Person): void {
-    if (this.visible && !this.authorizationFailed && this.pageClient === AppService.client) { router.pushUrl({ url: AppRoutes.actor, params: { personId: person.Id, personName: person.Name } }); }
+    if (this.visible && !this.authorizationFailed && !this.readReport && this.pageClient === AppService.client) { router.pushUrl({ url: AppRoutes.actor, params: { personId: person.Id, personName: person.Name } }); }
   }
 
   private canSelectEpisodes(): boolean {
@@ -566,12 +593,19 @@ struct Detail {
   }
   private actionWidth(): string { return this.viewportWidth < 400 || this.fontScale > 1.2 ? '100%' : '48%'; }
   @Builder
-  private authorizationPanel() {
+  private readFailurePanel() {
     Scroll() {
       Column({ space: 16 }) {
         if (this.busy) { BrandState({ label: $r('app.string.loading'), loading: true }) }
         Text(this.message).fontColor(this.palette.danger).fontSize(13).width('100%')
-        BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), available: !this.busy, onSelect: this.retryAuthorization() })
+        if (this.readReport && !this.busy) {
+          ForEach([this.readReport], (report: ReadErrorReport) => {
+            ReadErrorActions({ viewportWidth: this.viewportWidth, viewportHeight: this.viewportHeight,
+              report: report, current: this.readFailureAccess(), retry: () => { this.refresh(); } })
+          }, () => String(this.generation) + '-' + String(this.readVisit))
+        } else if (this.authorizationFailed) {
+          BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), available: !this.busy, onSelect: this.retryAuthorization() })
+        }
       }.width('100%').padding(20)
     }.layoutWeight(1).width('100%')
   }
@@ -617,10 +651,10 @@ struct Detail {
   build() {
     Column() {
       if (this.locked) { PinGate() }
-        else if (this.authorizationFailed) {
+        else if (this.authorizationFailed || this.readReport) {
           Column() {
             BrandHeader({ label: $r('app.string.media_detail'), refreshable: true, available: !this.busy && !this.deleted, onRefresh: () => this.refresh(), onBack: () => router.back() }).padding({ left: 16, right: 16, top: 8, bottom: 8 })
-            this.authorizationPanel()
+            this.readFailurePanel()
           }.width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
         }
       else {

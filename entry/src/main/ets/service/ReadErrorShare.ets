@@ -1,10 +1,10 @@
 import common from '@ohos.app.ability.common';
 import uniformTypeDescriptor from '@ohos.data.uniformTypeDescriptor';
 import { systemShare } from '@kit.ShareKit';
-import { SearchErrorReport } from '../utils/SearchErrorReport';
+import { ErrorReport } from '../utils/ReadErrorReport';
 
-export class SearchErrorShare {
-  static async show(context: common.UIAbilityContext, report: SearchErrorReport): Promise<void> {
+export class ReadErrorShare {
+  static async show(context: common.UIAbilityContext, report: ErrorReport): Promise<void> {
     if (!canIUse('SystemCapability.Collaboration.SystemShare')) { throw new Error('share_open_failed'); }
     try {
       const data = new systemShare.SharedData({

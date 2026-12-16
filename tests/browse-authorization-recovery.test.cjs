@@ -100,7 +100,12 @@ for (const mode of ['library', 'search']) for (const autoCache of [true, false])
   const r = browse(mode), options = new NetworkOptions(); options.autoCache = autoCache; NetworkPolicy.publish(options);
   A.snapshot = h.snapshot([media('cached')], [h.library('movies')], [{ libraryId: 'movies', itemIds: ['cached'] }]);
   f.provider(() => response({}, 503)); await r.p.load(); redraw(r.ui);
-  check(() => { assert.equal(r.p.browseError, ''); assert.equal(r.routes.length, 0); assert.equal(r.p.usingCache, autoCache); assert.equal(button(r.ui, 'retry'), undefined); });
+  check(() => {
+    assert.equal(r.p.browseError, ''); assert.equal(r.routes.length, 0); assert.equal(r.p.usingCache, autoCache);
+    const failedLibrary = mode === 'library' && !autoCache;
+    assert.equal(Boolean(button(r.ui, 'retry')), failedLibrary);
+    assert.equal(Boolean(button(r.ui, 'error_details')), failedLibrary);
+  });
   r.p.onPageHide(); NetworkPolicy.publish(new NetworkOptions());
 });
 for (const mode of ['library', 'search']) test(mode + ' successful empty result keeps the original empty state', async check => {

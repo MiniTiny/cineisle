@@ -2683,6 +2683,14 @@
     {
       "name": "search_error_report",
       "value": "CineIsle\nסוג החיפוש: %s\n%s"
+    },
+    {
+      "name": "read_error_unknown",
+      "value": "הטעינה נכשלה מסיבה לא ידועה."
+    },
+    {
+      "name": "read_error_report",
+      "value": "CineIsle · דוח שגיאה\n%s\n%s"
     }
   ]
 }

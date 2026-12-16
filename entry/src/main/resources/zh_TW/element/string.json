@@ -2683,6 +2683,14 @@
     {
       "name": "search_error_report",
       "value": "CineIsle\n搜尋類型：%s\n%s"
+    },
+    {
+      "name": "read_error_unknown",
+      "value": "載入失敗，原因不明。"
+    },
+    {
+      "name": "read_error_report",
+      "value": "CineIsle · 錯誤報告\n%s\n%s"
     }
   ]
 }

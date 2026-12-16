@@ -2683,6 +2683,14 @@
     {
       "name": "search_error_report",
       "value": "CineIsle\nSearch type: %s\n%s"
+    },
+    {
+      "name": "read_error_unknown",
+      "value": "Loading failed for an unknown reason."
+    },
+    {
+      "name": "read_error_report",
+      "value": "CineIsle · Error report\n%s\n%s"
     }
   ]
 }
