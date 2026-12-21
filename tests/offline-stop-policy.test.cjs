@@ -33,6 +33,111 @@ test('a failed atomic intent write never publishes half a stop pair',()=>{
 test('unknown duration preserves trusted position and existing watched state',async()=>{
  const {route:r}=setup();await AppService.edit(r.item,false,true,true);const revision=played().revision;AppService.recordOfflineStop(r.item,45000,0);assert.deepEqual(ticks(),[450000000,450000000,450000000]);assert.equal(played().revision,revision);assert.equal(cold().library.items[0].UserData.Played,true);
 });
+// The returning detail page can read disk before a PiP stop promise settles.
+function holdCleanup(owner) {
+  const gate=h.deferred(), original=owner.releasePiP.bind(owner);
+  let waiting=false;
+  owner.releasePiP=async()=>{waiting=true;await gate.promise;return original();};
+  return {waiting:()=>waiting, release:async()=>{gate.resolve();await owner.closing;await settle();}};
+}
+for (const [ms,saved,watched] of [
+  [5200,0,false],[11999,0,false],[12000,12000,false],[109199,109199,false],[109200,0,true]
+]) test('final Back publishes '+ms+'/120000 before navigation and delayed native cleanup',async()=>{
+  const {route}=setup(0),{p,n}=await start(route), hold=holdCleanup(p.system);
+  n.emit('timeUpdate',ms);
+  p.immersive=false;
+  assert.equal(p.onBackPress(),false);
+  const immediately=ticks();
+  p.onPageHide();
+  p.aboutToDisappear();
+  await settle();
+  let revision;
+  try {
+    assert.ok(hold.waiting());
+    assert.notEqual(n.state,'released');
+    assert.deepEqual(immediately,Array(3).fill(saved*10000));
+    revision=verify(saved,watched);
+    n.emit('timeUpdate',36000);
+    assert.equal(verify(saved,watched),revision);
+  } finally { await hold.release(); }
+  assert.equal(n.state,'released');
+  assert.equal(verify(saved,watched),revision);
+});
+test('terminal page removal settles the last checkpoint before PiP release without a Back event',async()=>{
+  const {route}=setup(0),{p,n}=await start(route),hold=holdCleanup(p.system);
+  n.emit('timeUpdate',6000);
+  p.onPageHide();
+  assert.deepEqual(ticks(),Array(3).fill(60000000));
+  assert.equal(played(),undefined);
+  p.aboutToDisappear();
+  await settle();
+  try {
+    assert.ok(hold.waiting());
+    verify(0,false);
+    AppService.recordOfflineStop(route.item,42000,120000);
+  } finally { await hold.release(); }
+  verify(42000,false);
+});
+test('locked or immersive Back and a temporary hide preserve raw progress and allow playback to continue',async()=>{
+  const {route}=setup(0),{p,n}=await start(route);
+  n.emit('timeUpdate',5600);
+  p.controlsLocked=true;
+  assert.equal(p.onBackPress(),true);
+  p.controlsLocked=false;
+  assert.equal(p.onBackPress(),true);
+  assert.equal(p.immersive,false);
+  p.onPageHide();
+  await settle();
+  assert.deepEqual(ticks(),Array(3).fill(56000000));
+  assert.equal(played(),undefined);
+  p.onPageShow();await settle();await p.system.play();await settle();
+  n.emit('timeUpdate',23000);
+  assert.equal(p.onBackPress(),false);
+  const revision=verify(23000,false);
+  await leave(p);assert.equal(verify(23000,false),revision);
+});
+test('a pending seek and its late acknowledgement cannot replace the exit checkpoint',async()=>{
+  const {route}=setup(0),{p,n}=await start(route);
+  n.emit('timeUpdate',22000);
+  n.seek=()=>{};
+  p.controller.seek(118000);
+  p.immersive=false;
+  assert.equal(p.onBackPress(),false);
+  const revision=verify(22000,false);
+  n.emit('seekDone',118000);
+  await leave(p);assert.equal(verify(22000,false),revision);
+});
+test('exit cancels a native player creation even while PiP cleanup is suspended',async()=>{
+  const {route}=setup(),gate=h.deferred(),n=new NativePlayer();
+  nativeQueue.push(gate.promise);h.setRoute(route);
+  const p=new h.Player();p.aboutToAppear();
+  const opening=p.controller.open(route,'surface');await settle();
+  const hold=holdCleanup(p.system);
+  p.immersive=false;assert.equal(p.onBackPress(),false);
+  p.onPageHide();p.aboutToDisappear();await settle();
+  try {
+    assert.ok(hold.waiting());
+    gate.resolve(n);await opening;await settle();
+    assert.equal(n.state,'released');
+    assert.equal(n.calls.some(([verb])=>verb==='play'),false);
+    assert.deepEqual(ticks(),Array(3).fill(170000000));
+    assert.equal(played(),undefined);
+  } finally { await hold.release(); }
+});
+test('a failed exit journal write preserves the previous pair and surfaces the error',async()=>{
+  const {route}=setup(),{p,n}=await start(route);
+  n.emit('timeUpdate',5400);
+  const before=cold().pending, local=AppService.local, save=local.saveExperience;
+  local.saveExperience=()=>{throw Error('disk_full');};
+  try {
+    p.immersive=false;
+    assert.equal(p.onBackPress(),false);
+    assert.ok(p.reportMessage);
+    assert.deepEqual(cold().pending,before);
+  } finally { local.saveExperience=save; }
+  await leave(p);
+  assert.deepEqual(cold().pending,before);
+});
 test('real page exit applies high-percentage stop after native progress',async()=>{
  const {route:r}=setup(),{p,n}=await start(r);n.emit('timeUpdate',111600);await leave(p);verify(0,true);
 });

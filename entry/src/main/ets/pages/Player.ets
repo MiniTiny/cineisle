@@ -372,9 +372,27 @@ struct Player {
     try { AppService.recordOfflineStop(status.route.item, status.checkpoint, status.duration); }
     catch (e) { this.reportMessage = text('progress_not_saved'); }
   }
-  onBackPress(): boolean { if (this.controlsLocked) { return true; } if (this.immersive) { this.toggleImmersive(); return true; } return false; }
+  onBackPress(): boolean {
+    if (this.controlsLocked) { return true; }
+    if (this.immersive) { this.toggleImmersive(); return true; }
+    if (this.route?.offline) {
+      ++this.loadRevision;
+      this.controller?.settleOfflineExit();
+    }
+    return false;
+  }
   private watchCaptions(): void { this.stopCaptions?.(); this.stopCaptions = undefined; if (!this.alive || !this.visible) { return; } this.stopCaptions = SystemCaptions.observe((state) => { if (this.alive && this.visible) { this.captionStyle = captionRenderStyle(state.config); } }); }
-  aboutToDisappear(): void { this.stopCaptions?.(); this.stopCaptions = undefined; this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.clearHide(); this.saveOffline(); this.alive = false; this.stopMediaVolume(); this.styledFrame = undefined; this.controller?.setStyledSubtitleVisible(false); ++this.loadRevision; this.window?.dispose(); if (this.system) { this.system.dispose(); } else { this.controller?.close(); } }
+  aboutToDisappear(): void {
+    this.stopCaptions?.(); this.stopCaptions = undefined;
+    this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.clearHide();
+    if (this.route?.offline) { this.controller?.settleOfflineExit(); }
+    this.alive = false;
+    ++this.loadRevision;
+    this.stopMediaVolume(); this.styledFrame = undefined;
+    this.controller?.setStyledSubtitleVisible(false);
+    this.window?.dispose();
+    if (this.system) { this.system.dispose(); } else { this.controller?.close(); }
+  }
   onPageHide(): void { this.stopCaptions?.(); this.stopCaptions = undefined; this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.clearHide(); this.saveOffline(); this.visible = false; this.syncWindow(); if (this.system) { this.system.background(); } else { this.controller?.pause(); } }
   onPageShow(): void { this.visible = true; this.watchCaptions(); this.introEnabled = playerOptions(AppService.experience?.snapshot().playerUi).introSkipper ?? true; this.trickplayEnabled = playerOptions(AppService.experience?.snapshot().playerUi).trickplay ?? true; if (!this.intro && !this.introTicket) { this.restoreIntro(); this.restoreTrickplay(); } this.syncWindow(); this.showControls(); if (this.system) { this.system.foreground(); } else { this.controller?.show(); } }
 

@@ -445,6 +445,8 @@ node tests/poster-cache-ui.test.cjs
 
 运行 `node tests/cached-series-next-up.test.cjs` 和 `node tests/cached-series-page.test.cjs`，同时复跑 detail-regression、cached-home、cached-home-page、home-contract、episode-contract、download-parent-details、offline-download-queue 和 multi-version。
 
+- 运行 `node tests/offline-stop-policy.test.cjs` 和 `node tests/offline-progress.test.cjs`。延迟画中画释放，在最终返回时立即核对目录、待回传记录与下载文件元数据。验证未确认的跳转、重试、切换账户、写盘失败、迟到的播放回调和后续新进度。暂停、临时隐藏、控件锁和首次退出全屏不得提前按停止规则结算。
+- 用已下载的 180 秒单集离线播放，不足 18 秒时退出。无需手工刷新，单集详情应显示播放，剧集详情的卡片和主按钮应仍指向这一集。播放超过 18 秒且远未结束后再次退出，核对继续播放和下一集均更新，重启后再核对。
 - 准备已看完的第 1 集、有进度的第 2 集、未开始的第 3、4 集。冷恢复后核对卡片、进入单集详情和主播放按钮都选第 3 集。仅下载第 3 集时可以直接播放。移除第 3 集文件后，即使第 1、4 集都在也应提示缺失。
 - 验证目标剧集 199、200、201 条候选以及其他剧集占满首页窗口的情况。核对同时间、同序号、缺父级、ID 写法变化、目录移除、待回传状态及权限。播放前更新意图，确认重新选集且原始目录保持不变。
 - 分别检查手动离线、确认断网、关闭自动缓存、单次连接失败、HTTP 408、401／403、成功空结果、账号切换和旧卡片。检查请求参数、请求次数、失败提示与目标文件。主机的 SDK 控件和文件夹具仅证明选择及路由。

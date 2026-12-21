@@ -148,7 +148,20 @@ export class PlaybackController {
     if (this.started) { this.paused = true; this.send('Stopped'); this.started = false; }
   }
 
+  // The detail page can resume while SystemPlayback is still releasing PiP.
+  // Commit the offline stop now, but leave the native player and file to close().
+  settleOfflineExit(): void {
+    if (!this.route.offline || this.finalized) { return; }
+    ++this.generation;
+    this.beginClose(true);
+  }
+
   async close(finalize: boolean = true): Promise<void> {
+    this.beginClose(finalize);
+    await this.releasePlayer();
+  }
+
+  private beginClose(finalize: boolean): void {
     this.requestPlayback(false);
     this.interruptionPause = undefined;
     if (finalize) {
@@ -162,7 +175,6 @@ export class PlaybackController {
       this.finalized = true;
       try { this.view.closed?.(status); } catch (e) { this.view.reportError(true); }
     }
-    await this.releasePlayer();
   }
 
   private async releasePlayer(): Promise<void> {
