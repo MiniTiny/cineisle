@@ -125,6 +125,8 @@ struct Index {
   @State lastSyncedAt: number = 0;
   @State pendingCount: number = 0;
   @State syncMessage: string = '';
+  @State syncProgress: string = '';
+  @State manualSyncError: string = '';
   @State dataActionRevision: number = 0;
   private removalRevision: number = 0;
   private manualSyncRevision: number = 0;
@@ -306,6 +308,9 @@ struct Index {
     this.collectionType = '';
     this.items = []; this.resume = []; this.homeSections = []; this.libraries = []; this.actors = []; this.downloads = []; this.homeDownloadCount = 0; this.total = 0;
     this.message = ''; this.syncMessage = ''; this.syncing = false; this.busy = false; this.usingCache = false;
+    this.syncProgress = '';
+    this.manualSyncError = '';
+    this.pendingCount = this.pendingTotal(state);
     this.catalogTask = undefined; this.catalogReadError = ''; this.catalogIssue = ''; this.catalogCleanupFailed = false; this.catalogRepairing = false;
     this.lastSyncedAt = AppService.snapshot.syncedAt;
     this.refreshCatalog();
@@ -501,12 +506,14 @@ struct Index {
     const client = AppService.client;
     const browseAllowed = client ? this.browseAction(version, client) : () => false;
     this.busy = true; this.message = '';
-    this.lastSyncedAt = AppService.snapshot.syncedAt; this.pendingCount = (AppService.experience?.snapshot().pending.length ?? 0) + (AppService.experience?.snapshot().positions.length ?? 0);
+    this.lastSyncedAt = AppService.snapshot.syncedAt;
     if (!more) { this.items = []; this.resume = []; this.homeSections = []; this.homeError = ''; this.browseError = ''; this.total = 0; this.usingCache = false; }
     try {
       if (!client) { throw new Error('login_required'); }
+      const state = AppService.experience?.snapshot();
+      this.pendingCount = this.pendingTotal(state);
       if (this.tab === MainTab.Actors && !this.mode) { this.refreshActors(); return; }
-      this.offline = AppService.experience?.snapshot().offline ?? false;
+      this.offline = state?.offline ?? false;
       if (this.offline && (this.tab === MainTab.Home || this.tab === MainTab.Library || this.mode)) { this.useCache(); return; }
       if (this.mode === 'downloads') { this.downloads = [...AppService.downloads]; return; }
       if (this.tab === MainTab.More && !this.mode) { return; }
@@ -621,6 +628,19 @@ struct Index {
     return this.ready && this.signedIn && client !== undefined && revision === this.dataActionRevision &&
       this.pageActionCurrent(this.generation, client) && this.tab === MainTab.More && !this.mode && !this.searchExpanded;
   }
+  private pendingTotal(state: ExperienceState | undefined): number {
+    return (state?.pending.length ?? 0) + (state?.positions.length ?? 0);
+  }
+  private refreshPendingCount(current: () => boolean): string {
+    // A failed batch can still have acknowledged earlier items.
+    try {
+      const count = this.pendingTotal(AppService.experience?.snapshot());
+      if (current()) { this.pendingCount = count; }
+      return '';
+    } catch (e) {
+      return errorText(e as Error);
+    }
+  }
   private manualSyncAction(): () => Promise<void> {
     const revision = this.dataActionRevision; const client = this.sessionClient; const store = AppService.experience;
     const owned = (): boolean => this.dataActionCurrent(revision, client) && store === AppService.experience;
@@ -629,13 +649,16 @@ struct Index {
       // Query refreshes must not invalidate a constructor-bound entry; bind request versions at the actual click.
       const generation = this.generation; const operation = ++this.manualSyncRevision;
       const allowed = (): boolean => owned() && generation === this.generation && operation === this.manualSyncRevision;
+      let failure = '';
       try {
         await AppService.flushPending();
+      } catch (e) {
         if (!allowed()) { return; }
-        const pending = store?.snapshot();
-        this.pendingCount = (pending?.pending.length ?? 0) + (pending?.positions.length ?? 0);
-        this.syncMessage = getContext(this).resourceManager.getStringSync($r('app.string.pending_changes').id, this.pendingCount);
-      } catch (e) { if (allowed()) { this.syncMessage = errorText(e as Error); } }
+        failure = errorText(e as Error);
+      }
+      if (!allowed()) { return; }
+      const readError = this.refreshPendingCount(allowed);
+      if (allowed()) { this.manualSyncError = failure || readError; }
     };
   }
   private catalogSummaryAction(): () => void {
@@ -667,17 +690,33 @@ struct Index {
   private async sync(): Promise<void> {
     const version = this.generation; const client = this.sessionClient;
     if (!client || !this.pageActionCurrent(version, client) || this.offline || this.syncing || !this.catalogView().canStart) { return; }
+    const store = AppService.experience;
+    const manualRevision = this.manualSyncRevision;
+    const current = (): boolean => this.pageActionCurrent(version, client) && store === AppService.experience;
     this.syncing = true;
+    this.syncMessage = '';
     try {
       await AppService.sync((message: string) => {
-        if (!this.pageActionCurrent(version, client)) { throw new Error('sync_cancelled'); }
-        this.syncMessage = message;
+        if (!current()) { throw new Error('sync_cancelled'); }
+        this.syncProgress = message;
       });
-      if (this.pageActionCurrent(version, client)) { this.refreshActors(); }
-    } catch (e) { if (this.pageActionCurrent(version, client)) { this.syncMessage = errorText(e as Error); } }
-    finally {
-      if (this.sessionClient === client) { this.syncing = false; }
-      if (this.pageActionCurrent(version, client)) { this.lastSyncedAt = AppService.snapshot.syncedAt; this.refreshCatalog(); }
+      if (current()) { this.refreshActors(); }
+    } catch (e) {
+      if (current()) { this.syncMessage = errorText(e as Error); }
+    } finally {
+      if (this.sessionClient === client) {
+        this.syncProgress = '';
+        this.syncing = false;
+      }
+      if (current()) {
+        this.lastSyncedAt = AppService.snapshot.syncedAt;
+        this.refreshCatalog();
+        const readError = current() ? this.refreshPendingCount(current) : '';
+        if (current() && !this.syncMessage) {
+          if (readError) { this.syncMessage = readError; }
+          else if (this.pendingCount === 0 && manualRevision === this.manualSyncRevision) { this.manualSyncError = ''; }
+        }
+      }
     }
   }
 
@@ -1367,7 +1406,11 @@ struct Index {
           }
           if (this.syncing || this.catalogView().active) { this.menuAction($r('app.string.cancel_sync'), $r('app.media.menu_cancel'), () => {}, true, false, false, false, CatalogMenuAction.Cancel) }
           if (this.catalogView().canRepair) { this.menuAction($r('app.string.catalog_sync_reset'), $r('app.media.menu_sync'), () => {}, true, false, false, false, CatalogMenuAction.Repair) }
-          if (this.catalogText()) { Text(this.catalogText()).fontSize(13).fontColor(this.palette.muted).width('100%') }
+          if (this.syncProgress) {
+            Text(this.syncProgress).fontSize(13).fontColor(this.palette.muted).width('100%')
+          } else if (this.catalogText()) {
+            Text(this.catalogText()).fontSize(13).fontColor(this.palette.muted).width('100%')
+          }
           if (this.catalogIssue && this.catalogTask?.requestId) { Text(text(this.catalogIssue)).fontSize(12).fontColor(this.palette.warm).width('100%') }
           // Renew builder-captured actions after page/account ownership changes.
           ForEach([this.dataActionRevision], (_revision: number) => {
@@ -1375,7 +1418,8 @@ struct Index {
             this.menuAction($r('app.string.flush_changes'), $r('app.media.menu_upload'), this.manualSyncAction())
           }, (revision: number) => String(revision))
           if (this.syncIssue) { Text(text(this.syncIssue)).fontSize(12).fontColor(this.palette.warm).width('100%') }
-                Text($r('app.string.pending_changes', this.pendingCount)).fontSize(12).fontColor(this.palette.muted).width('100%').padding({ left: 4 })
+          if (this.manualSyncError) { Text(this.manualSyncError).fontSize(12).fontColor(this.palette.warm).width('100%') }
+          Text($r('app.string.pending_changes', this.pendingCount)).fontSize(12).fontColor(this.palette.muted).width('100%').padding({ left: 4 })
           Text(this.lastSyncedAt ? $r('app.string.last_sync', new Date(this.lastSyncedAt).toLocaleString()) : $r('app.string.not_synced'))
             .fontSize(12).fontColor(this.palette.muted).width('100%').padding({ left: 4 })
           if (this.syncMessage) { Text(this.syncMessage).fontSize(13).fontColor(this.palette.muted).width('100%') }

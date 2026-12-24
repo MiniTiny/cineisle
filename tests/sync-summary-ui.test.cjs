@@ -20,7 +20,7 @@ function page(props = {}, scale = 1) {
   const formatted = [], strings = { text: (key, ...args) => { formatted.push([key, ...args]); return [key, ...args].join('|'); }, errorText: error => error.message };
   const native = dialogPlatform(scale);
   const f = ui.render('Index', { ready: true, signedIn: true, tab: 4, busy: false, viewportWidth: 360, viewportHeight: 800,
-    dialogPlatform: native, strings, ...props }, scale);
+    syncIssue: '', dialogPlatform: native, strings, ...props }, scale);
   const calls = { catalog: 0, flush: 0 };
   f.AppService.unsubscribeAccount = listener => f.events.push(['unsubscribeAccount', listener]);
   f.AppService.catalogState = () => { ++calls.catalog; return { phase: 'complete', completion: { ...completion } }; };
@@ -104,16 +104,128 @@ for (const reason of ['hidden', 'locked', 'PIN', 'client', 'store', 'signedOut',
   for (const fails of [false, true]) test(`late manual ${fails ? 'failure' : 'success'} cannot publish after ${reason}`, async () => {
     const gate = deferred(), f = page(); let calls = 0; f.AppService.flushPending = () => { ++calls; return gate.promise; };
     const running = click(f, 'flush_changes'); assert.equal(calls, 1); lose(f, reason);
-    f.view.syncMessage = 'current owner message'; f.view.pendingCount = 61;
+    f.view.syncMessage = 'current owner message'; f.view.manualSyncError = 'current owner error'; f.view.pendingCount = 61;
     if (fails) gate.reject(Error('old owner error')); else gate.resolve(); await running;
-    assert.equal(f.view.syncMessage, 'current owner message'); assert.equal(f.view.pendingCount, 61);
+    assert.equal(f.view.syncMessage, 'current owner message'); assert.equal(f.view.manualSyncError, 'current owner error'); assert.equal(f.view.pendingCount, 61);
   });
 }
+function feedback(f) {
+  f.roots.length = 0;
+  f.view.morePanel();
+  const data = ui.flat(f.roots).find(n => n.type === 'Column' && n.children.some(c => c.args[0] === 'app.string.menu_data'));
+  assert.ok(data);
+  return ui.flat(data.children).filter(n => n.type === 'Text').map(n => n.args[0])
+    .filter(t => typeof t === 'string' && (t === 'app.string.pending_changes' || !t.startsWith('app.')));
+}
+function catalog(f, action) {
+  f.view.refreshActors = () => {};
+  f.AppService.catalogState = () => ({ phase: 'complete', publishedItems: 29, publishedActors: 0 });
+  f.AppService.sync = action;
+  return f.view.sync();
+}
+test('manual replay has one count and keeps the acknowledged portion of a failed batch', async () => {
+  const f = page({ pendingCount: 3 });
+  f.settings.pending = [{}, {}]; f.settings.positions = [{}];
+  f.AppService.flushPending = async () => { f.settings.pending.shift(); throw Error('refused'); };
+  await click(f, 'flush_changes');
+  assert.equal(f.view.pendingCount, 2);
+  assert.deepEqual(feedback(f).sort(), ['app.string.pending_changes', 'refused']);
+  f.AppService.flushPending = async () => { f.settings.pending = []; f.settings.positions = []; };
+  await click(f, 'flush_changes');
+  assert.equal(f.view.pendingCount, 0);
+  assert.deepEqual(feedback(f), ['app.string.pending_changes']);
+});
+test('a pending total is read from one snapshot, including edits and positions', async () => {
+  const f = page(); let reads = 0;
+  f.AppService.experience.snapshot = () => (++reads === 1 ? { pending: [{}], positions: [{}, {}] } : { pending: [], positions: [] });
+  await click(f, 'flush_changes');
+  assert.equal(reads, 1); assert.equal(f.view.pendingCount, 3);
+});
+test('manual replay never reports zero if reading the current outbox fails', async () => {
+  const f = page({ pendingCount: 4 });
+  f.AppService.experience.snapshot = () => { throw Error('outbox read failed'); };
+  await click(f, 'flush_changes');
+  assert.equal(f.view.pendingCount, 4);
+  assert.ok(feedback(f).includes('outbox read failed'));
+});
+test('a store change while reading the count cannot publish the previous total', async () => {
+  const f = page({ pendingCount: 7 });
+  f.AppService.experience.snapshot = () => { lose(f, 'store'); return { pending: [], positions: [] }; };
+  await click(f, 'flush_changes');
+  assert.equal(f.view.pendingCount, 7);
+});
+test('progress is temporary and the saved catalog completion and outbox appear once', async () => {
+  const f = page({ pendingCount: 1 }), gate = deferred();
+  f.settings.pending = [{}];
+  const run = catalog(f, async progress => {
+    progress('reading library'); await gate.promise;
+    f.settings.pending = []; progress('sync_complete|29|0');
+  });
+  assert.ok(feedback(f).includes('reading library'));
+  gate.resolve(); await run;
+  assert.equal(f.view.pendingCount, 0);
+  assert.deepEqual(feedback(f).sort(), ['app.string.pending_changes', 'sync_complete|29|0']);
+  f.view.catalogTask = { phase: 'complete', publishedItems: 4, publishedActors: 2 };
+  assert.deepEqual(feedback(f).sort(), ['app.string.pending_changes', 'sync_complete|4|2']);
+});
+test('catalog failure after a partial replay keeps the error and refreshes remaining positions', async () => {
+  const f = page({ pendingCount: 3 });
+  f.settings.positions = [{}];
+  await catalog(f, async progress => { progress('reading library'); throw Error('catalog failed'); });
+  assert.equal(f.view.pendingCount, 1);
+  assert.ok(feedback(f).includes('catalog failed'));
+  assert.ok(!feedback(f).includes('reading library'));
+  await click(f, 'flush_changes');
+  assert.ok(feedback(f).includes('catalog failed'));
+});
+test('catalog replay clears an earlier manual failure only after the outbox drains', async () => {
+  const f = page();
+  f.settings.pending = [{}]; f.AppService.flushPending = async () => { throw Error('refused'); };
+  await click(f, 'flush_changes');
+  await catalog(f, async () => {});
+  assert.ok(feedback(f).includes('refused'));
+  await catalog(f, async () => { f.settings.pending = []; });
+  assert.equal(f.view.pendingCount, 0);
+  assert.ok(!feedback(f).includes('refused'));
+});
+test('catalog completion cannot dismiss a newer manual failure', async () => {
+  const f = page(), gate = deferred();
+  const run = catalog(f, () => gate.promise);
+  f.AppService.flushPending = async () => { throw Error('new failure'); };
+  await click(f, 'flush_changes');
+  gate.resolve(); await run;
+  assert.ok(feedback(f).includes('new failure'));
+});
+test('manual success cannot erase a concurrent catalog update', async () => {
+  const f = page(), gate = deferred();
+  const run = catalog(f, async progress => { progress('catalog in progress'); await gate.promise; });
+  await click(f, 'flush_changes');
+  assert.ok(feedback(f).includes('catalog in progress'));
+  gate.resolve(); await run;
+  assert.ok(!feedback(f).includes('catalog in progress'));
+});
+for (const reason of ['hidden', 'locked', 'client', 'store', 'generation']) {
+  test('catalog feedback ignores a late outbox update after ' + reason, async () => {
+    const f = page(), gate = deferred();
+    const run = catalog(f, () => gate.promise);
+    lose(f, reason); f.view.pendingCount = 19; f.view.syncMessage = 'new message';
+    gate.reject(Error('stale error')); await run;
+    assert.equal(f.view.pendingCount, 19); assert.equal(f.view.syncMessage, 'new message');
+    assert.equal(f.view.syncing, false);
+  });
+}
+test('changing account clears the previous manual error and replaces the pending count', async () => {
+  const f = page({ pendingCount: 2 });
+  f.settings.pending = [{}, {}]; f.AppService.flushPending = async () => { throw Error('old error'); };
+  await click(f, 'flush_changes'); assert.ok(feedback(f).includes('old error'));
+  lose(f, 'store'); lose(f, 'client'); f.view.resetAccountState();
+  assert.equal(f.view.pendingCount, 0); assert.ok(!feedback(f).includes('old error'));
+});
 test('same-owner failure remains visible and a later success refreshes the actual outbox total', async () => {
   const f = page(); f.AppService.flushPending = async () => { throw Error('server fixture failure'); };
-  await click(f, 'flush_changes'); assert.equal(f.view.syncMessage, 'server fixture failure');
+  await click(f, 'flush_changes'); assert.ok(feedback(f).includes('server fixture failure'));
   f.settings.pending = [{}, {}]; f.settings.positions = [{}]; f.AppService.flushPending = async () => {};
-  await click(f, 'flush_changes'); assert.equal(f.view.pendingCount, 3); assert.equal(f.view.syncMessage, 'pending_changes');
+  await click(f, 'flush_changes'); assert.equal(f.view.pendingCount, 3); assert.deepEqual(feedback(f), ['app.string.pending_changes']);
   assert.equal(f.settings.pending.length, 2); assert.equal(f.settings.positions.length, 1);
 });
 for (const oldFails of [false, true]) test(`latest manual request wins over an older ${oldFails ? 'failure' : 'success'}`, async () => {
@@ -122,7 +234,7 @@ for (const oldFails of [false, true]) test(`latest manual request wins over an o
   const a = click(f, 'flush_changes'), b = click(f, 'flush_changes'); assert.equal(calls, 2);
   second.reject(Error('new request failure')); await b; f.view.pendingCount = 37;
   if (oldFails) first.reject(Error('old request failure')); else first.resolve(); await a;
-  assert.equal(f.view.syncMessage, 'new request failure'); assert.equal(f.view.pendingCount, 37);
+  assert.ok(feedback(f).includes('new request failure')); assert.equal(f.view.pendingCount, 37);
 });
 test('constructor callbacks bind query generation at click and remain usable after query refreshes', async () => {
   const f = page(); ++f.view.generation; await click(f, 'flush_changes'); click(f, 'sync_summary');
