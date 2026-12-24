@@ -144,6 +144,60 @@ for (const first of ['neither', 'empty', 'credits error', 'biography error']) {
     });
   });
 }
+const offsets = () => f.requests().filter(({ url }) => !bio(url)).map(({ url }) => url.searchParams.get('startIndex'));
+for (const resume of [false, true]) {
+  test('stop an unfinished credit list on ' + (resume ? 'immediate return' : 'exit'), async check => {
+    const p = form().view, pending = h.deferred();
+    const old = { ...work, Id: 'old' };
+    f.provider(url => {
+      if (bio(url)) return profile();
+      const offset = url.searchParams.get('startIndex');
+      if (resume && offset === '0') return response(page([old], 3));
+      return offset === (resume ? '1' : '0') ? pending.promise : response(page([work], 3));
+    });
+    const original = p.refresh(); await f.settle();
+    const started = offsets();
+    p.onPageHide();
+    if (resume) {
+      f.provider(url => bio(url) ? profile() : response(page([work])));
+      p.onPageShow(); await f.settle();
+    }
+    pending.resolve(response(page([{ ...work, Id: 'late' }], 3))); await original;
+    check(() => {
+      assert.deepEqual(started, resume ? ['0', '1'] : ['0']);
+      assert.deepEqual(offsets(), resume ? ['0', '1', '0'] : ['0']);
+      assert.deepEqual(Array.from(p.works, item => item.Id), resume ? ['film'] : []);
+      assert.equal(p.message, ''); assert.equal(p.worksReady, resume);
+    });
+  });
+}
+for (const status of [403, 408, 503]) {
+  test('biography HTTP ' + status + ' controls further credit requests', async check => {
+    const p = form().view, pending = h.deferred();
+    f.provider(url => {
+      if (bio(url)) return response({}, status);
+      return url.searchParams.get('startIndex') === '0' ? pending.promise : response(page([{ ...work, Id: 'last' }], 2));
+    });
+    const original = p.refresh(); await f.settle();
+    const started = offsets();
+    pending.resolve(response(page([work], 2))); await original;
+    const beforeRetry = { offsets: offsets(), ids: Array.from(p.works, item => item.Id), denied: p.authorizationFailed,
+      failed: p.readFailed, message: p.message };
+    f.provider(url => bio(url) ? profile() : response(page([work])));
+    await p.retry();
+    check(() => {
+      assert.deepEqual(started, ['0']);
+      assert.deepEqual(beforeRetry.offsets, status === 503 ? ['0', '1'] : ['0']);
+      assert.deepEqual(beforeRetry.ids, status === 503 ? ['film', 'last'] : []);
+      assert.equal(beforeRetry.denied, status === 403);
+      assert.equal(beforeRetry.failed, status === 408);
+      assert.ok(beforeRetry.message);
+      assert.deepEqual(offsets(), [...beforeRetry.offsets, '0']);
+      assert.equal(p.message, ''); assert.equal(p.overview, 'Biography');
+      assert.deepEqual(Array.from(p.works, item => item.Id), ['film']);
+    });
+  });
+}
 for (const change of ['PIN', 'account', 'denied', 'offline']) {
   test('interrupted request respects ' + change + ' on return', async check => {
     const ui = form(), p = ui.view, prior = h.deferred();
