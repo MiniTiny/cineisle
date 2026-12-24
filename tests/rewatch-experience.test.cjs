@@ -21,7 +21,15 @@ for (const [width, height, scale, landscape] of [[320, 640, 1, false], [360, 740
     assert.equal(dialog.title, 'Selected movie'); assert.equal(ui.normalize(dialog.message), 'app.string.rewatch');
     assert.equal(ui.normalize(dialog.confirm.value), 'app.string.ok');
     if (dialog.kind === 'native') { assert.equal(ui.normalize(dialog.backgroundColor), 'app.color.brand_surface_raised'); }
-    else { const compact = render('CompactDialog', { data: dialog.data }, scale); assert.equal(compact.roots[0].attrs.backgroundColor[0], 'app.color.brand_surface_raised'); }
+    else {
+      const compact = render('CompactDialog', { data: dialog.data }, scale);
+      const surfaces = flat(compact.roots).filter(n => n.attrs.id?.[0] === 'CineIsleCompactDialog');
+      assert.equal(surfaces.length, 1);
+      assert.equal(surfaces[0].attrs.backgroundColor[0], 'app.color.brand_surface_raised');
+      assert.ok(flat(surfaces[0].children).some(n => n.type === 'Text' && n.args[0] === 'Selected movie'));
+      const locked = render('CompactDialog', { data: dialog.data, locked: true }, scale);
+      assert.ok(!flat(locked.roots).some(n => n.type === 'Text' || n.type === 'Button'));
+    }
     assert.equal(ui.events.filter(value => ['route', 'playback', 'edit', 'save'].includes(value[0])).length, 0);
   });
 }
