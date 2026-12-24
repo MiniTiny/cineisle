@@ -19,8 +19,29 @@ export class AppLock {
   private static blockedUntil: number = 0;
   private static failures: number = 0;
   static changed: (() => void) | undefined = undefined;
+  private static readonly concealListeners: Set<() => void> = new Set<() => void>();
+
+  // Transient content must disappear on background even during the unlock grace period.
+  static canPresentPrivateContent(): boolean {
+    return !AppLock.fault && (!AppLock.enabled || (!AppLock.locked && !AppLock.backgroundAt));
+  }
+
+  static onConceal(listener: () => void): () => void {
+    AppLock.concealListeners.add(listener);
+    return (): void => { AppLock.concealListeners.delete(listener); };
+  }
+
+  private static conceal(): void {
+    const listeners = Array.from(AppLock.concealListeners);
+    AppLock.concealListeners.clear();
+    for (const listener of listeners) {
+      try { listener(); } catch (_) { console.warn('CineIsle private view dismissal failed'); }
+    }
+  }
+
   private static publish(value: boolean): void {
     AppLock.locked = value;
+    if (value) { AppLock.conceal(); }
     // ArkUI storage is optional for a cold scheduler. Its SDK intrinsic cannot
     // be detected with JavaScript typeof, even when direct access is available.
     try { AppStorage.setOrCreate(AppLock.lockedStateKey, value); }
@@ -90,7 +111,10 @@ export class AppLock {
     AppLock.publish(false);
   }
   static lock(): void { if (AppLock.enabled || AppLock.fault) { AppLock.publish(true); } }
-  static background(): void { AppLock.backgroundAt = Date.now(); }
+  static background(): void {
+    AppLock.backgroundAt = Date.now();
+    AppLock.conceal();
+  }
   static foreground(): void { if (AppLock.backgroundAt && Date.now() - AppLock.backgroundAt >= AppLockPolicy.backgroundGraceMs) { AppLock.lock(); } AppLock.backgroundAt = 0; }
   static permit(): boolean {
     if (AppLock.enabled && !AppLock.locked && AppLock.backgroundAt && Date.now() - AppLock.backgroundAt >= AppLockPolicy.backgroundGraceMs) { AppLock.lock(); }

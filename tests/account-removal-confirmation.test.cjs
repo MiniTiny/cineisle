@@ -307,6 +307,112 @@ test('a failed rollback never removes the parts behind the newly published root'
   assert.equal((await S.load()).userId, 'a');
 });
 
+test('PIN-protected account removal disappears on hide without changing the saved accounts', async () => {
+  const p = await page('account');
+  lock.enabled = true;
+  p.action.attrs.onClick[0]();
+  assert.equal(lastDialog(p.ui), undefined, 'a system alert would outlive the protected page');
+  const content = p.ui.events.findLast(e => e[0] === 'customDialog')[1];
+  assert.match(content.data.message, /Beryl/);
+  lock.background();
+  lock.foreground();
+  await settle();
+  assert.equal(p.ui.events.filter(e => e[0] === 'closeCustomDialog' && e[1] === content).length, 1);
+  content.data.choose(1);
+  await settle();
+  assert.deepEqual(saved(), p.before);
+  assert.equal(p.view.busy, false);
+});
+
+function protectedPrompt(version, height, pending = {}) {
+  lock.enabled = true;
+  const ui = render('Accounts', { appLock: lock, visible: true, locked: false, accounts: [], servers: [] });
+  const state = { open: 0, close: 0, cancel: 0, select: 0, errors: [] };
+  const context = () => ({ getPromptAction: () => ({
+    openCustomDialog(content) {
+      state.content = content; state.open++;
+      return pending.open?.promise || Promise.resolve();
+    },
+    closeCustomDialog(content) {
+      assert.equal(content, state.content); state.close++;
+      return pending.close?.promise || Promise.resolve();
+    },
+    showToast(options) { state.errors.push(options.message); }
+  }) });
+  const cancel = () => { state.cancel++; };
+  const choose = () => { state.select++; };
+  if (version) {
+    ui.showDownloadVersionDialog(context, {
+      choices: [{ id: 'one', label: 'Private source', ordinal: '1' }], notice: 'Notice',
+      onCancel: cancel, onSelect: choose
+    }, 400, height);
+  } else {
+    ui.showBrandDialog(context, {
+      title: 'Private action', message: 'Private label', cancel,
+      buttons: [{ value: 'Choose', action: choose }]
+    }, 400, height);
+  }
+  return state;
+}
+
+for (const [name, version, height] of [['portrait', false, 800], ['short window', false, 280], ['version picker', true, 800]]) {
+  test(name + ' opening across a lock drops the action and closes only after open completes', async () => {
+    const open = h.deferred(), p = protectedPrompt(version, height, { open });
+    assert.equal(p.open, 1);
+    lock.lock();
+    assert.equal(p.cancel, 1);
+    p.content.data.choose(0);
+    await settle();
+    assert.equal(p.close, 0);
+    open.resolve();
+    await settle();
+    assert.equal(p.close, 1);
+    p.content.data.release();
+    p.content.data.choose(0);
+    assert.equal(p.select, 0);
+    assert.equal(p.cancel, 1);
+  });
+  test(name + ' late close after background and foreground cannot submit', async () => {
+    const close = h.deferred(), p = protectedPrompt(version, height, { close });
+    p.content.data.choose(0);
+    assert.equal(p.close, 1);
+    p.content.data.release();
+    lock.background();
+    lock.foreground();
+    close.resolve();
+    await settle();
+    assert.equal(p.close, 1);
+    assert.equal(p.cancel, 1);
+    assert.equal(p.select, 0);
+  });
+  test(name + ' protected selection still submits once and retires before later lock', async () => {
+    const p = protectedPrompt(version, height);
+    p.content.data.choose(0);
+    p.content.data.choose(0);
+    await settle();
+    lock.lock();
+    await settle();
+    assert.equal(p.select, 1);
+    assert.equal(p.cancel, 0);
+    assert.equal(p.close, 1);
+  });
+  test(name + ' cannot open while hidden, locked or after a rejected open', async () => {
+    const open = h.deferred(), p = protectedPrompt(version, height, { open });
+    open.reject(new Error('EIO'));
+    await settle();
+    assert.equal(p.errors.length, 1);
+    lock.background();
+    try {
+      assert.equal(protectedPrompt(version, height).open, 0);
+    } finally { lock.foreground(); }
+    lock.lock();
+    assert.equal(protectedPrompt(version, height).open, 0);
+    assert.equal(p.select, 0);
+    assert.equal(p.close, 0);
+    assert.equal(p.cancel, version ? 1 : 0);
+  });
+}
+
 async function main() {
   for (const { name, run } of tests) {
     h.reset();
