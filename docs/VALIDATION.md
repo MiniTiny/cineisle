@@ -82,7 +82,9 @@ CINEISLE_UI_CAPTURE_DIR=.local/ui-captures python3 tests/brand-forms-emulator.te
 
 执行 `node tests/favorite-page-recovery.test.cjs`，复跑 favorite-refresh、favorite-selection、favorite-grid、catalog-authorization-recovery、network-preferences 与 detail-cache-fallback。覆盖首尾页 4xx 和 5xx、超时、缓存偏好切换、待回传修改、跨页勾选、真实筛选控件、账户切换、授权恢复及重叠刷新。检查失败时未写入目录，预览不能成为最终列表。
 
-设备验收时准备超过 200 项收藏，勾选第二页条目再点击刷新。分别验证完整结果、网络中断、自动缓存开关和筛选变更。配合受控服务端区分超时及 HTTP 408，另行核对真实 Jellyfin 的分页顺序和权限恢复。
+设备验收时准备超过 200 项收藏。延迟首屏响应，在响应前返回首页，待响应结束后核对服务端未收到下一页请求。重新进入时应从头加载，若首批只返回 37 项且还有余项，下一页应从 37 开始。
+
+勾选第二页条目再点击刷新。分别验证完整结果、网络中断、自动缓存开关和筛选变更。配合受控服务端区分超时及 HTTP 408，另行核对真实 Jellyfin 的分页顺序和权限恢复。
 
 **收藏刷新与媒体身份**
 

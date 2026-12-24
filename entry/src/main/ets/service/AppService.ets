@@ -1017,7 +1017,7 @@ export class AppService {
       const state = AppService.experience?.snapshot();
       preview(applyPending(items, state?.pending ?? [], state?.positions ?? [])
         .filter((item: MediaItem) => item.UserData?.IsFavorite === true));
-    });
+    }, active);
     if (!active()) { throw new Error('login_required'); }
     const result = local.saveFavorites(online, active);
     if (!active()) { throw new Error('login_required'); }
@@ -1027,10 +1027,12 @@ export class AppService {
     return result.favorites;
   }
 
-  static async allItems(params: QueryParam[], onPage?: (items: MediaItem[]) => void): Promise<MediaItem[]> {
+  static async allItems(params: QueryParam[], onPage?: (items: MediaItem[]) => void,
+    current?: () => boolean): Promise<MediaItem[]> {
     const favorites = params.some((param: QueryParam) => param.key === 'Filters' && param.value === 'IsFavorite');
     const client = AppService.requireClient(); const items: MediaItem[] = []; const seen = new Set<string>(); let total = -1;
     while (true) {
+      if (current && !current()) { throw new Error('request_cancelled'); }
       const page = await client.items([...params, { key: 'StartIndex', value: String(items.length) }, { key: 'Limit', value: String(BrowseRequestLimits.allItemsPageItems) }]);
       if (client !== AppService.client) { throw new Error('login_required'); }
       if (!page || !Array.isArray(page.Items) || !Number.isSafeInteger(page.TotalRecordCount) || page.TotalRecordCount < 0) { throw new Error('sync_incomplete'); }

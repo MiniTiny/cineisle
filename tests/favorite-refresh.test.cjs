@@ -142,6 +142,45 @@ test('real SDK page follows actual offsets through 201 entries including a short
   assert.equal(disk().items[0].UserData.PlaybackPositionTicks, history.PlaybackPositionTicks);
 });
 
+const offsets = () => h.requests.map(({ url }) => new URL(url).searchParams.get('startIndex'));
+for (const cause of ['hide', 'newer refresh']) test('stop paging a delayed response after ' + cause, async () => {
+  const { view, local, original } = setup(true), reply = h.deferred();
+  const rows = Array.from({ length: cause === 'hide' ? 200 : 37 }, (_, i) => movie('old-' + i));
+  h.queue.push(reply.promise);
+  const stale = view.refresh();
+  await new Promise(setImmediate);
+  assert.deepEqual(offsets(), ['0']);
+  if (cause === 'hide') view.onPageHide();
+  else {
+    h.queue.push(page([movie(first)]));
+    await view.refresh();
+    assert.deepEqual(ids(view.all), [first]);
+  }
+  const saved = bytes(local);
+  h.queue.push(page([movie('obsolete')], rows.length + 1));
+  reply.resolve(page(rows, rows.length + 1));
+  await stale;
+  assert.deepEqual(offsets(), cause === 'hide' ? ['0'] : ['0', '0']);
+  assert.equal(bytes(local), saved);
+  assert.equal(view.message, '');
+  if (cause === 'hide') assert.equal(saved, original);
+  else assert.deepEqual(ids(view.all), [first]);
+});
+
+test('a canceled favorite refresh cannot start a request or continue after a preview', async () => {
+  const { local, original } = setup(true);
+  let current = false;
+  const refresh = () => A.refreshFavorites(() => current, () => { current = false; });
+  await assert.rejects(refresh(), /request_cancelled/);
+  assert.deepEqual(offsets(), []);
+  current = true;
+  h.queue.push(page([movie(first)], 2), page([movie(second)], 2));
+  await assert.rejects(refresh(), /request_cancelled/);
+  assert.equal(current, false);
+  assert.deepEqual(offsets(), ['0']);
+  assert.equal(bytes(local), original);
+});
+
 for (const cause of ['hide', 'switch', 'newer response']) test('discard late results after ' + cause, async () => {
   const { view, local, finish, original } = await startWaiting(true);
   if (cause === 'hide') view.onPageHide();
