@@ -403,6 +403,7 @@ struct Actor {
         .width('100%').height('100%')
     }.width(wide ? 176 : 220).constraintSize({ maxWidth: '100%' })
       .aspectRatio(wide ? 176 / 274 : 220 / 345).flexShrink(0)
+      .alignSelf(wide ? ItemAlign.Start : ItemAlign.Center)
   }
   @Builder
   private profileActions() {

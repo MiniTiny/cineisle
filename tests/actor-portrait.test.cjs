@@ -56,7 +56,10 @@ for (const [name, tags, expected] of [
     assert.equal(p.imageState.bitmapReleases, 1); assert.equal(p.imageState.sourceReleases, 1);
   });
 });
-for (const [width, height, scale] of [[320, 720, 1], [599, 720, 2], [600, 320, 1], [760, 320, 2]]) {
+for (const [width, height, scale] of [
+  [320, 720, 1], [440, 744, 1], [599, 720, 2], [599, 340, 1],
+  [600, 320, 1], [600, 340, 2], [760, 320, 2]
+]) {
   test('portrait in scrolling profile at ' + [width, height, scale].join('/'), async check => {
     const ui = form({ width, height, scale }); await ui.view.refresh();
     const entry = portrait(ui), wide = width >= 600, { flat, button } = f.ui();
@@ -65,7 +68,10 @@ for (const [width, height, scale] of [[320, 720, 1], [599, 720, 2], [600, 320, 1
     const more = button(ui, 'actor_overview_expand'); more.attrs.onClick[0]();
     entry.view.aboutToDisappear();
     check(() => {
+      assert.ok(flat(frame.children).includes(entry.image));
+      assert.equal(frame.attrs.alignSelf?.[0], wide ? ui.ItemAlign.Start : ui.ItemAlign.Center);
       assert.equal(frame.attrs.width[0], wide ? 176 : 220);
+      assert.equal(frame.attrs.constraintSize[0].maxWidth, '100%');
       assert.equal(frame.attrs.aspectRatio[0], wide ? 176 / 274 : 220 / 345);
       assert.ok(inside('List')); assert.equal(inside('Row'), wide);
       assert.equal(entry.image.attrs.accessibilityText[0], 'Artist');
