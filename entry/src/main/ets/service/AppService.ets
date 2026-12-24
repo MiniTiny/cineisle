@@ -1210,12 +1210,20 @@ export class AppService {
     if (!store || !local) { return; }
     if (store.snapshot().offline) { throw new Error('offline_mode_enabled'); }
     if (!AppLock.permit()) { throw new Error('lock_pin_wrong'); }
-    store.update((next: ExperienceState) => { next.syncAttempts = 0; next.syncNextAt = 0; next.syncBlocked = false; });
+    const current = (): boolean => client === AppService.client && store === AppService.experience &&
+      local === AppService.local && AppLock.permit();
     await AppService.mutation('sync/' + sessionKey(client.session), async () => {
       try {
         await local.transfer(async () => {
-          await PendingSync.flush(client, store, async (): Promise<boolean> => client === AppService.client && store === AppService.experience &&
-            !store.snapshot().offline && AppLock.permit());
+          // A queued retry must not wake the worker before it owns this account's transfer lock.
+          if (!current()) { return; }
+          const state = store.update((next: ExperienceState) => {
+            next.syncAttempts = 0;
+            next.syncNextAt = 0;
+            next.syncBlocked = false;
+          }, (next: ExperienceState) => !next.offline);
+          if (state.offline) { return; }
+          await PendingSync.flush(client, store, async (): Promise<boolean> => current() && !store.snapshot().offline);
         });
       } catch (e) { if (!connectionFailure(e as Error)) { throw e as Error; } }
     });
