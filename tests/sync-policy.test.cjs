@@ -236,4 +236,157 @@ notice('unavailable UI storage cannot block replay and publication recovers on w
   PendingSync.wake();expect('');
 });
 
+// Real account files and transfer queue. Only network, scheduler, and platform services are fixtures.
+const { AppFailure } = h.load('utils/Failures.ts');
+const { LocalStore } = h.load('service/LocalStore.ets');
+const denied = () => new AppFailure('permission_denied', 'authorization');
+const cold = client => new LocalStore(h.context, client.session).experience();
+
+for (const [kind, failure] of [
+  ['favorite', denied()], ['played', new AppFailure('login_expired', 'authorization')],
+  ['position', Error('http_403')], ['favorite', Error('http_401')]
+]) {
+  notice('manual '+kind+' keeps a rejected item paused across wakes and a cold store: '+failure.message, async expect=>{
+    const client=await save('a',s=>{
+      s.syncBlocked=true;
+      if(kind==='position') s.positions=[{id:'last',ticks:123,revision:1,item:h.film('last')}];
+      else s.pending=[{...edit('last'),field:kind}];
+    });
+    configureOwner();
+    const calls=[];
+    const method=kind==='position'?'offlinePosition':kind;
+    client[method]=async id=>{calls.push(id);throw failure;};
+    await assert.rejects(AppService.flushPending(),e=>e===failure);
+    assert.equal(cold(client).syncBlocked,true);
+    expect(auth);
+    PendingSync.wake();
+    await PendingSync.run();await PendingSync.jobs;
+    assert.deepEqual(calls,['last']);
+    const saved=cold(client);
+    assert.equal(saved.pending.length+saved.positions.length,1);
+    client[method]=async id=>{calls.push(id);};
+    await AppService.flushPending();
+    assert.deepEqual(calls,['last','last']);
+    const done=cold(client);
+    assert.equal(done.pending.length+done.positions.length,0);
+    assert.equal(done.syncBlocked,false);
+    expect('');
+  });
+}
+for (const manual of [true,false]) {
+  notice('acknowledging the first item cannot enable a second send of the refused item, manual='+manual,async expect=>{
+    const client=await save('a',s=>{s.pending=[edit('first'),edit('last')];});
+    configureOwner();
+    const calls=[], failure=denied();
+    client.favorite=async id=>{calls.push(id);if(id==='last')throw failure;};
+    if(manual) await assert.rejects(AppService.flushPending(),e=>e===failure);
+    else await PendingSync.run();
+    await PendingSync.run();await PendingSync.jobs;
+    assert.deepEqual(calls,['first','last']);
+    const saved=cold(client);
+    assert.deepEqual(saved.pending.map(e=>e.id),['last']);
+    assert.equal(saved.syncBlocked,true);assert.equal(saved.syncAttempts,1);
+    expect(auth);
+  });
+}
+notice('a worker already queued on the account lock observes manual denial before sending',async expect=>{
+  const client=await save('a',s=>{s.pending=[edit('one')];});
+  configureOwner();
+  const entered=h.deferred(), reply=h.deferred(), queued=h.deferred(), calls=[];
+  client.favorite=async id=>{calls.push(id);entered.resolve();await reply.promise;};
+  const manual=AppService.flushPending();
+  await Promise.race([entered.promise,manual.then(()=>assert.fail('missing request'))]);
+  const local=AppService.local, transfer=local.transfer;
+  local.transfer=function(action){queued.resolve();return transfer.call(this,action);};
+  const worker=PendingSync.run();
+  try {
+    await Promise.race([queued.promise,worker.then(()=>assert.fail('worker did not overlap'))]);
+  } finally {local.transfer=transfer;reply.reject(denied());}
+  await assert.rejects(manual,/permission_denied/);
+  await worker;await PendingSync.jobs;
+  assert.deepEqual(calls,['one']);
+  assert.equal(cold(client).syncBlocked,true);expect(auth);
+});
+notice('a rejected favorite retains the whole item without advancing to its position',async expect=>{
+  const client=await save('a',s=>{
+    s.pending=[{...edit('item'),field:'played'},edit('item')];
+    s.positions=[{id:'item',ticks:450,revision:2,item:h.film('item')}];
+  });
+  configureOwner();
+  const calls=[];
+  client.played=async()=>{calls.push('played');};
+  client.favorite=async()=>{calls.push('favorite');throw denied();};
+  client.offlinePosition=async()=>{calls.push('position');};
+  await assert.rejects(AppService.flushPending(),/permission_denied/);
+  await PendingSync.run();
+  assert.deepEqual(calls,['played','favorite']);
+  assert.equal(cold(client).pending.length,2);assert.equal(cold(client).positions.length,1);
+  expect(auth);
+  client.favorite=async()=>{calls.push('favorite');};
+  await AppService.flushPending();
+  assert.deepEqual(calls,['played','favorite','played','favorite','position']);
+  assert.equal(cold(client).pending.length+cold(client).positions.length,0);
+  expect('');
+});
+for (const reason of ['switch','lock']) {
+  notice('a waiting manual retry cannot release the outbox after '+reason,async expect=>{
+    const client=await save('a',s=>{s.pending=[edit('item')];s.syncBlocked=true;});
+    configureOwner();
+    const held=h.deferred(), waiting=h.deferred(), release=h.deferred();
+    const local=AppService.local, transfer=local.transfer;
+    const lock=local.transfer(async()=>{held.resolve();await release.promise;});
+    await held.promise;
+    local.transfer=function(action){waiting.resolve();return transfer.call(this,action);};
+    let sent=0;client.favorite=async()=>{sent++;};
+    const retry=AppService.flushPending();
+    await Promise.race([waiting.promise,retry.then(()=>assert.fail('manual retry did not wait'))]);
+    local.transfer=transfer;
+    const paused=cold(client).syncBlocked;
+    if(reason==='switch') h.activate('b');else AppLock.locked=true;
+    release.resolve();
+    await Promise.all([lock,retry]);
+    assert.equal(paused,true);assert.equal(cold(client).syncBlocked,true);
+    assert.equal(sent,0);expect('');
+  });
+}
+for (const reason of ['revision','switch','lock','offline']) {
+  notice('a late manual denial cannot block a replacement after '+reason,async expect=>{
+    const client=await save('a',s=>{s.pending=[edit('item')];});
+    configureOwner();
+    const entered=h.deferred(), reply=h.deferred();
+    client.favorite=async()=>{entered.resolve();await reply.promise;};
+    const request=AppService.flushPending();
+    await Promise.race([entered.promise,request.then(()=>assert.fail('missing request'))]);
+    if(reason==='revision') AppService.experience.update(s=>{s.pending=[{...edit('item'),revision:2,value:false}];});
+    if(reason==='switch') h.activate('b');
+    if(reason==='lock') AppLock.locked=true;
+    if(reason==='offline') AppService.experience.update(s=>{s.offline=true;});
+    reply.reject(denied());
+    await assert.rejects(request,/permission_denied/);
+    await PendingSync.jobs;
+    const state=cold(client);
+    assert.equal(state.pending[0].revision,reason==='revision'?2:1);
+    assert.notEqual(state.syncBlocked,true);expect('');
+  });
+}
+notice('a network failure remains retryable instead of becoming a permission failure',async expect=>{
+  const client=await save('a',s=>{s.pending=[edit('item')];s.syncBlocked=true;});
+  configureOwner();
+  let sent=0;
+  client.favorite=async()=>{sent++;throw new AppFailure('network_failed','network');};
+  await AppService.flushPending();
+  await PendingSync.run();await PendingSync.jobs;
+  assert.equal(sent,2);assert.equal(cold(client).syncBlocked,false);
+  assert.equal(cold(client).syncAttempts,1);expect(waiting);
+});
+notice('a failed pause write keeps the rejected intent and reports storage failure',async()=>{
+  const client=await save('a',s=>{s.pending=[edit('item')];});
+  configureOwner();
+  const local=AppService.local, saveState=local.saveExperience;
+  client.favorite=async()=>{local.saveExperience=()=>{throw Error('disk_full');};throw denied();};
+  try {await assert.rejects(AppService.flushPending(),/disk_full/);}
+  finally {local.saveExperience=saveState;}
+  assert.equal(cold(client).pending.length,1);assert.notEqual(cold(client).syncBlocked,true);
+});
+
 (async()=>{for(const [name,fn]of tests){h.reset();await fn();console.log('PASS '+name)}console.log(`${tests.length} sync policy tests passed. OS scheduling and HTTP remain explicit fixtures.`)})().catch(e=>{console.error(e);process.exitCode=1});

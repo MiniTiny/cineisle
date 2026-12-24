@@ -10,7 +10,7 @@ import { ExperienceStore } from './ExperienceStore';
 import { JellyfinClient } from './JellyfinClient';
 import { ExperienceState, PendingEdit, PendingPosition, PendingWork, connectionFailure } from '../utils/Experience';
 import { sessionKey } from '../utils/Accounts';
-import { failureCode } from '../utils/Failures';
+import { authorizationFailure, failureCode } from '../utils/Failures';
 import { SyncRetryPolicy, SyncSchedule } from '../utils/SyncPolicy';
 
 export interface SyncOwner { client: JellyfinClient; local: LocalStore; store: ExperienceStore }
@@ -194,6 +194,24 @@ export class PendingSync {
     return state.pending.map((p: PendingEdit) => `${p.id}/${p.field}/${p.revision}/${p.value}/${p.localOnly ?? false}`).join('|') + ':' +
       state.positions.map((p: PendingPosition) => `${p.id}/${p.revision}`).join('|');
   }
+  private static async send(store: ExperienceStore, intent: PendingWork, allowed: () => Promise<boolean>,
+    request: () => Promise<void>): Promise<void> {
+    try {
+      await request();
+    } catch (e) {
+      // Persist the refusal before releasing the transfer lock. Earlier acknowledgements may have
+      // changed the batch, so verify the rejected item itself under the store's write lock.
+      if (authorizationFailure(e as Error) && await allowed()) {
+        store.update((next: ExperienceState) => {
+          next.syncAttempts = SyncRetryPolicy.nextAttempt(next.syncAttempts);
+          next.syncBlocked = true;
+          next.syncNextAt = SyncRetryPolicy.nextRetryAt(Date.now(), next.syncAttempts);
+        }, (next: ExperienceState) => !next.offline && !next.syncBlocked && intent.matches(next));
+      }
+      throw e as Error;
+    }
+  }
+
   static async flush(client: JellyfinClient, store: ExperienceStore, allowed: () => Promise<boolean>): Promise<void> {
     if (!await allowed()) { return; }
     store.settleLocalEdits();
@@ -208,15 +226,17 @@ export class PendingSync {
         if (!edit) { continue; }
         if (!await allowed()) { return; }
         if (!intent.matches(store.snapshot())) { stale = true; break; }
-        if (edit.field === 'played') { await client.played(edit.id, edit.value); } else { await client.favorite(edit.id, edit.value); }
+        await PendingSync.send(store, intent, allowed, (): Promise<void> =>
+          edit.field === 'played' ? client.played(edit.id, edit.value) : client.favorite(edit.id, edit.value));
         if (!await allowed()) { return; }
         if (!intent.matches(store.snapshot())) { stale = true; break; }
       }
       if (stale) { continue; }
-      if (intent.position) {
+      const position = intent.position;
+      if (position) {
         if (!await allowed()) { return; }
         if (!intent.matches(store.snapshot())) { continue; }
-        await client.offlinePosition(intent.position.id, intent.position.ticks);
+        await PendingSync.send(store, intent, allowed, (): Promise<void> => client.offlinePosition(position.id, position.ticks));
         if (!await allowed()) { return; }
       }
       // Keep the whole item pending on partial failure or a concurrent edit, as Android's snapshot acknowledgement does.
