@@ -214,8 +214,7 @@ struct Actor {
       this.authorizationFailed = false; this.readFailed = false; this.message = ''; this.worksReady = true;
       this.busy = false; this.biographyLoading = false; this.acknowledgeWorks(); return;
     }
-    // Keep both loaders alive for completion and a possible authorization error.
-    // Once rejected, the sibling can no longer publish or acknowledge credits.
+    // An in-flight response can still report an authorization error after the other read fails.
     let failure: Error | undefined = undefined;
     const rejected = (): boolean => failure !== undefined && !mediaReadConnectionFailure(failure);
     const fail = (error: Error): void => {
@@ -244,14 +243,17 @@ struct Actor {
       finally { if (this.current(revision)) { this.biographyLoading = false; } }
     };
     const credits = async (): Promise<void> => {
+      const canLoadWorks = (): boolean => this.current(revision) && !rejected();
       try {
         if (!this.works.length) {
-          const works = await AppService.allItems([{ key: 'PersonIds', value: this.person.Id }, { key: 'IncludeItemTypes', value: 'Movie,Series' }]);
-          if (!this.current(revision) || rejected()) { return; }
+          const works = await AppService.allItems([
+            { key: 'PersonIds', value: this.person.Id }, { key: 'IncludeItemTypes', value: 'Movie,Series' }
+          ], undefined, canLoadWorks);
+          if (!canLoadWorks()) { return; }
           this.usingCachedWorks = false;
           this.works = applyPending(works, AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []); this.describe();
         }
-        if (this.current(revision) && !rejected()) {
+        if (canLoadWorks()) {
           this.worksReady = true; this.acknowledgeWorks();
         }
       } catch (e) { fail(e as Error); }
