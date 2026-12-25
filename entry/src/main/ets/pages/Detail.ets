@@ -58,6 +58,7 @@ struct Detail {
   @State deleted: boolean = false;
   @State selectedEpisodes: string[] = [];
   @State selectingEpisodes: boolean = false;
+  @State private selectionVisit: number = 0;
   @State sourceId: string = '';
   @State offlinePath: string = '';
   @State downloadState: string = '';
@@ -84,7 +85,7 @@ struct Detail {
     this.updateDownload(); AppService.subscribeDownloads(this.downloadChanged);
     if (this.loaded && !this.busy && !this.deleted) { this.refresh(); }
   }
-  onPageHide(): void { ++this.readVisit; this.visible = false; this.downloadRefreshVisible = false; this.stopDownloadRefresh(); this.generation++; this.busy = false; AppService.unsubscribeDownloads(this.downloadChanged); }
+  onPageHide(): void { ++this.readVisit; ++this.selectionVisit; this.visible = false; this.downloadRefreshVisible = false; this.stopDownloadRefresh(); this.generation++; this.busy = false; AppService.unsubscribeDownloads(this.downloadChanged); }
   aboutToDisappear(): void { this.onPageHide(); }
 
   async aboutToAppear(): Promise<void> {
@@ -99,6 +100,7 @@ struct Detail {
     await this.refresh();
   }
   private clearPage(): void {
+    this.selectionVisit++;
     this.downloadRefreshVisible = false; this.stopDownloadRefresh();
     this.selectingEpisodes = false; this.selectedEpisodes = [];
     this.readReport = undefined;
@@ -332,6 +334,7 @@ struct Detail {
     if (this.locked) {
       this.actionPresentation++;
       this.batchPresentation++;
+      this.selectionVisit++;
     }
   }
   private currentDownloadNetwork(): DownloadNetwork {
@@ -527,9 +530,23 @@ struct Detail {
     const selected = new Set<string>(this.selectedEpisodes);
     return eligible.filter((child: MediaItem) => selected.has(child.Id));
   }
+  private selectionAccess(): () => boolean {
+    const visit = this.selectionVisit;
+    const revision = this.childrenRevision;
+    const season = this.item.Id;
+    const client = this.pageClient;
+    const owner = AppService.experience;
+    return (): boolean => visit === this.selectionVisit && revision === this.childrenRevision &&
+      season === this.item.Id && client === this.pageClient && owner === AppService.experience && this.canSelectEpisodes();
+  }
+  private selectionAction(action: () => void): () => void {
+    const current = this.selectionAccess();
+    return (): void => { if (current()) { action(); } };
+  }
   private toggleEpisodeSelection(): void {
     if (!this.canSelectEpisodes() || !this.downloadableEpisodes().length) { return; }
     this.batchPresentation++;
+    this.selectionVisit++;
     this.selectingEpisodes = !this.selectingEpisodes;
     this.selectedEpisodes = [];
   }
@@ -544,10 +561,10 @@ struct Detail {
     this.selectedEpisodes = this.allEpisodesSelected(eligible) ? [] : eligible.map((child: MediaItem) => child.Id);
   }
   private episodeSelection(child: MediaItem): (value: boolean) => void {
-    const revision = this.childrenRevision;
+    const active = this.selectionAccess();
     const id = child.Id;
     return (value: boolean): void => {
-      if (revision !== this.childrenRevision || !this.selectingEpisodes || !this.canSelectEpisodes() ||
+      if (!active() || !this.selectingEpisodes ||
         this.selectedEpisodes.includes(id) === value ||
         !this.downloadableEpisodes().some((episode: MediaItem) => episode.Id === id)) { return; }
       this.batchPresentation++;
@@ -623,13 +640,16 @@ struct Detail {
           }.listDirection(Axis.Horizontal).height(UiLayout.shelfHeight(this.viewportWidth - 32, this.fontScale, false)).width('100%')
         } else {
           if (!this.usingCache && this.downloadableEpisodes().length > 0) {
-            Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
-              DetailAction({ label: this.selectingEpisodes ? $r('app.string.cancel') : $r('app.string.batch_download'), icon: this.selectingEpisodes ? $r('app.media.menu_cancel') : $r('app.media.detail_download'), available: !this.busy && !this.deleted, onSelect: () => this.toggleEpisodeSelection() }).width(this.actionWidth()).margin({ bottom: 8 })
-              if (this.selectingEpisodes) {
-                DetailAction({ label: this.allEpisodesSelected(this.downloadableEpisodes()) ? $r('app.string.select_none') : $r('app.string.select_all'), icon: $r('app.media.nav_check_active'), available: !this.busy && !this.deleted, onSelect: () => this.selectAllEpisodes() }).width(this.actionWidth()).margin({ bottom: 8 })
-                DetailAction({ label: $r('app.string.download'), icon: $r('app.media.detail_download'), primary: true, available: !this.busy && !this.deleted && this.selectedEpisodes.length > 0, onSelect: () => this.batchEpisodes() }).width(this.actionWidth()).margin({ bottom: 8 })
-              }
-            }.width('100%')
+            // DetailAction stores its callback at creation. Rebind it when the selection or list is replaced.
+            ForEach([`${this.selectionVisit}:${this.childrenRevision}`], (_key: string) => {
+              Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
+                DetailAction({ label: this.selectingEpisodes ? $r('app.string.cancel') : $r('app.string.batch_download'), icon: this.selectingEpisodes ? $r('app.media.menu_cancel') : $r('app.media.detail_download'), available: !this.busy && !this.deleted, onSelect: this.selectionAction(() => this.toggleEpisodeSelection()) }).width(this.actionWidth()).margin({ bottom: 8 })
+                if (this.selectingEpisodes) {
+                  DetailAction({ label: this.allEpisodesSelected(this.downloadableEpisodes()) ? $r('app.string.select_none') : $r('app.string.select_all'), icon: $r('app.media.nav_check_active'), available: !this.busy && !this.deleted, onSelect: this.selectionAction(() => this.selectAllEpisodes()) }).width(this.actionWidth()).margin({ bottom: 8 })
+                  DetailAction({ label: $r('app.string.download'), icon: $r('app.media.detail_download'), primary: true, available: !this.busy && !this.deleted && this.selectedEpisodes.length > 0, onSelect: this.selectionAction(() => this.batchEpisodes()) }).width(this.actionWidth()).margin({ bottom: 8 })
+                }
+              }.width('100%')
+            }, (key: string) => key)
           }
           ForEach(this.children, (child: MediaItem) => {
             Column({ space: 8 }) {
