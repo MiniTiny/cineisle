@@ -213,7 +213,10 @@ struct Index {
     this.discoveryVisible = true;
     AppService.subscribeAccount(this.accountChanged);
     if (this.sessionClient !== AppService.client) { this.resetAccountState(); }
-    else { this.observeDownloads(); }
+    else {
+      this.observeDownloads();
+      if (this.searchExpanded || this.mode === 'search') { this.refreshSearchHistory(); }
+    }
     this.refreshCatalog();
     if (this.ready && this.signedIn && !this.busy) { this.load(); }
   }
@@ -390,6 +393,34 @@ struct Index {
     const client = AppService.client;
     const allowed = client ? this.browseAction(this.generation, client) : () => false;
     return () => { if (allowed() && this.browseError && !this.busy) { this.load(); } };
+  }
+  private searchAllowed(): boolean {
+    return this.discoveryVisible && this.signedIn && !this.locked && AppLock.permit() &&
+      this.sessionClient !== undefined && this.sessionClient === AppService.client;
+  }
+  private searchHistoryAccess(): () => boolean {
+    const client = this.sessionClient;
+    const store = AppService.experience;
+    const revision = this.searchRevision;
+    return (): boolean => revision === this.searchRevision && client === this.sessionClient &&
+      store !== undefined && store === AppService.experience && this.searchAllowed() &&
+      (this.searchExpanded || this.mode === 'search');
+  }
+  private refreshSearchHistory(): void {
+    // A standalone search can change the same account's history while the main page is hidden.
+    const store = AppService.experience;
+    const current = this.searchHistoryAccess();
+    if (!store || !current()) { return; }
+    try {
+      const searches = store.snapshot().searches;
+      if (!current()) { return; }
+      this.recentSearches = searches;
+      this.searchHistoryError = '';
+    } catch (e) {
+      if (!current()) { return; }
+      this.recentSearches = [];
+      this.searchHistoryError = errorText(e as Error);
+    }
   }
   private clearSearchFailure(): void {
     this.searchRetryGeneration = 0;
@@ -596,6 +627,7 @@ struct Index {
 
   private switchTab(index: number): void {
     if (index !== this.tab) { ++this.logoutRevision; }
+    if (this.searchExpanded || this.mode === 'search') { ++this.searchRevision; }
     try { AppService.experience?.update((state: ExperienceState) => { state.tab = storedTab(index); }); } catch (e) { this.message = errorText(e as Error); }
     this.tab = index; this.mode = ''; this.parentId = ''; this.personId = ''; this.search = ''; this.searchQuery = ''; this.searchType = ''; this.searchExpanded = false; this.searchFocused = false;
     this.collectionType = '';
@@ -739,7 +771,7 @@ struct Index {
   }
   private catalogUpdated(): void {
     if (this.locked) { ++this.removalRevision; ++this.logoutRevision; this.cancelLogin(); }
-    if (this.locked && this.searchOnly) { ++this.searchRevision; }
+    if (this.locked && (this.searchOnly || this.searchExpanded || this.mode === 'search')) { ++this.searchRevision; }
     if (!this.discoveryVisible || !this.ready || this.locked || !AppLock.permit() || this.sessionClient !== AppService.client) { return; }
     this.refreshCatalog();
     if (this.lastSyncedAt !== AppService.snapshot.syncedAt) { this.lastSyncedAt = AppService.snapshot.syncedAt; this.refreshActors(); }
@@ -892,7 +924,7 @@ struct Index {
           BrandButton({ label: $r('app.string.close_search'), icon: $r('app.media.menu_cancel'), onSelect: () => this.closeSearch() })
           // Plain component callbacks bind at construction; renew only when page/account ownership changes.
           ForEach([this.searchRevision], (_revision: number) => {
-            BrandButton({ label: $r('app.string.search_clear_history'), icon: $r('app.media.menu_cancel'), available: !this.busy && this.recentSearches.length > 0, onSelect: this.clearSearchHistoryAction() })
+            BrandButton({ label: $r('app.string.search_clear_history'), icon: $r('app.media.menu_cancel'), available: !this.busy && this.recentSearches.length > 0, onSelect: this.searchHistoryAction() })
           }, (revision: number) => String(revision))
           if (this.searchHistoryError) { Text(this.searchHistoryError).fontSize(12).fontColor(this.palette.danger).width('100%') }
           BrandChoice({ label: $r('app.string.search_type'), icon: $r('app.media.nav_library_active'), available: !this.busy,
@@ -920,9 +952,9 @@ struct Index {
             BrandHeading({ label: $r('app.string.search_history'), icon: $r('app.media.menu_sync') })
             Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
               ForEach(this.recentSearches, (value: string) => {
-                Column() { BrandButton({ label: value, icon: $r('app.media.nav_search_muted'), compact: true, available: !this.busy, onSelect: () => { this.search = value; this.performSearch(); } }) }
+                Column() { BrandButton({ label: value, icon: $r('app.media.nav_search_muted'), compact: true, available: !this.busy, onSelect: this.searchHistoryAction(value) }) }
                   .width(this.viewportWidth < 400 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
-              }, (value: string) => value)
+              }, (value: string) => String(this.searchRevision) + '-' + value)
             }.width('100%')
           }.width('100%').padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
         }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
@@ -1164,23 +1196,27 @@ struct Index {
       if (allowed()) { this.message = errorText(e as Error); }
     }
   }
-  private searchAllowed(): boolean {
-    return this.discoveryVisible && this.signedIn && !this.locked && AppLock.permit() &&
-      this.sessionClient !== undefined && this.sessionClient === AppService.client;
-  }
   private toggleSearch(): void {
-    if (this.searchAllowed()) { this.searchExpanded = !this.searchExpanded; }
+    if (!this.searchAllowed()) { return; }
+    this.searchExpanded = !this.searchExpanded;
+    if (this.searchExpanded) { this.refreshSearchHistory(); }
+    else { ++this.searchRevision; }
   }
   private closeSearch(): void {
     if (!this.searchAllowed()) { return; }
     this.getUIContext().getFocusController().clearFocus(); this.searchFocused = false;
-    if (this.searchOnly) { router.back(); }
+    if (this.searchOnly) { ++this.searchRevision; router.back(); }
     else { this.switchTab(this.tab); }
   }
-  private clearSearchHistoryAction(): () => void {
-    const client = this.sessionClient; const store = AppService.experience; const revision = this.searchRevision;
+  private searchHistoryAction(value?: string): () => void {
+    const current = this.searchHistoryAccess();
     return () => {
-      if (client === this.sessionClient && store === AppService.experience && revision === this.searchRevision) { this.clearSearchHistory(); }
+      if (this.busy || !current()) { return; }
+      if (this.mode === 'search' && (this.browseError || this.libraryReport)) { return; }
+      if (value === undefined) { this.clearSearchHistory(); return; }
+      if (!this.recentSearches.includes(value)) { return; }
+      this.search = value;
+      this.performSearch();
     };
   }
   private clearSearchHistory(): void {
@@ -1190,7 +1226,10 @@ struct Index {
     const allowed = (): boolean => generation === this.generation && this.searchAllowed() && store === AppService.experience;
     try {
       store.clearSearches(allowed);
-      if (allowed()) { this.recentSearches = store.snapshot().searches; this.searchHistoryError = ''; }
+      if (allowed()) {
+        ++this.searchRevision;
+        this.refreshSearchHistory();
+      }
     } catch (e) { if (allowed()) { this.searchHistoryError = errorText(e as Error); } }
   }
   private performSearch(): void {

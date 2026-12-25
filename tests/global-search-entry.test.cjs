@@ -234,6 +234,125 @@ test('a durable clear finishing after account replacement cannot publish old chi
   click(f, 'search_clear_history'); assert.deepEqual(store.snapshot().searches, []);
   assert.deepEqual(A.experience.snapshot().searches, ['B only']); assert.deepEqual(Array.from(f.view.recentSearches), ['B only']);
 });
+function historyClick(f, term) {
+  const row = ui.flat(f.roots).find(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === term);
+  assert.ok(row, term);
+  return row.attrs.onClick[0];
+}
+for (const [searchOnly, width, height, scale] of [[true, 320, 700, 1], [false, 760, 320, 2]]) {
+  test(`old history item cannot submit into a new account even for a shared label at ${width}/${scale}`, () => {
+    const { store, before } = seeded(), loads = [];
+    const f = ui.render('Index', { appService: A, ready: true, signedIn: true, searchOnly, searchExpanded: true,
+      viewportWidth: width, viewportHeight: height, recentSearches: ['Ocean', 'Island'],
+      load() { loads.push(this.searchQuery); } }, scale);
+    const old = historyClick(f, 'Island');
+    const oldKeys = f.forEachKeys.find(keys => keys.length === 2 && keys.some(k => k.includes('Island')));
+    h.activate('b');
+    A.experience.search('Island'); A.experience.search('New');
+    const second = A.experience.snapshot();
+    f.view.resetAccountState();
+    if (!searchOnly) { f.view.toggleSearch(); }
+    f.view.search = 'draft';
+    f.roots.length = 0; f.forEachKeys.length = 0; f.view.initialRender();
+    const current = historyClick(f, 'Island');
+    old();
+    assert.equal(f.view.search, 'draft'); assert.equal(f.view.searchQuery, '');
+    assert.deepEqual(store.snapshot(), before); assert.deepEqual(A.experience.snapshot(), second);
+    assert.deepEqual(loads, []); assert.ok(!f.events.some(e => e[0] === 'clearFocus'));
+    const newKeys = f.forEachKeys.find(keys => keys.length === 2 && keys.some(k => k.includes('Island')));
+    assert.ok(oldKeys && newKeys && !newKeys.some(key => oldKeys.includes(key)));
+    ++f.view.generation;
+    current();
+    assert.deepEqual(loads, ['Island']); assert.equal(f.view.search, 'Island');
+    assert.deepEqual(A.experience.snapshot(), { ...second, searches: ['Island', 'New'] });
+    assert.deepEqual(store.snapshot(), before);
+  });
+}
+for (const loss of ['clear', 'cleared then readded', 'removed', 'reopened', 'closed', 'error panel', 'hidden', 'returned', 'PIN cycle', 'permission', 'store']) {
+  test(`history item rejects a queued click after ${loss} before changing the draft or focus`, () => {
+    const { store, client } = seeded(), loads = [];
+    const f = index({ appService: A, recentSearches: ['Ocean', 'Island'], load() { loads.push(this.searchQuery); } });
+    const old = historyClick(f, 'Island'), p = f.view;
+    if (loss.startsWith('clear')) { click(f, 'search_clear_history'); }
+    if (loss === 'cleared then readded') { p.search = 'Island'; p.performSearch(); }
+    if (loss === 'removed') { p.recentSearches = ['Ocean']; }
+    if (loss === 'reopened') { p.toggleSearch(); p.toggleSearch(); }
+    if (loss === 'closed') { click(f, 'close_search'); p.toggleSearch(); }
+    if (loss === 'error panel') { p.mode = 'search'; p.browseError = 'authorization required'; }
+    if (loss === 'hidden' || loss === 'returned') { p.onPageHide(); }
+    if (loss === 'returned') { p.onPageShow(); }
+    if (loss === 'PIN cycle') { p.locked = true; p.catalogUpdated(); p.locked = false; p.catalogUpdated(); }
+    if (loss === 'permission') { f.AppLock.permit = () => false; }
+    if (loss === 'store') { A.experience = new ExperienceStore(new LocalStore(h.context, client.session)); }
+    loads.length = 0; f.events.length = 0;
+    p.search = 'draft'; p.searchFocused = true;
+    const before = store.snapshot(), query = p.searchQuery;
+    old();
+    assert.equal(p.search, 'draft'); assert.equal(p.searchQuery, query); assert.equal(p.searchFocused, true);
+    assert.deepEqual(loads, []); assert.deepEqual(store.snapshot(), before);
+    assert.ok(!f.events.some(e => e[0] === 'clearFocus'));
+  });
+}
+test('history selection starts one request and another queued chip cannot overwrite a new draft during that request', async () => {
+  const { store, client } = seeded();
+  store.update(s => { s.offline = false; });
+  const f = index({ appService: A, recentSearches: ['Ocean', 'Island'], searchOnly: true, searchType: 'Movie' });
+  const gate = h.deferred(), calls = [];
+  let pending;
+  client.items = params => { calls.push(plain(params)); return gate.promise; };
+  const load = f.view.load.bind(f.view);
+  f.view.load = () => (pending = load());
+  const second = historyClick(f, 'Ocean');
+  historyClick(f, 'Island')();
+  assert.equal(f.view.busy, true);
+  f.view.search = 'next draft';
+  second();
+  gate.resolve({ Items: [h.film('found')], TotalRecordCount: 1 }); await pending;
+  assert.equal(f.view.search, 'next draft'); assert.equal(f.view.searchQuery, 'Island');
+  assert.equal(calls.length, 1); assert.ok(calls[0].some(p => p.value === 'Island'));
+  assert.deepEqual(store.snapshot().searches, ['Island', 'Ocean']);
+  assert.deepEqual(Array.from(f.view.items, item => item.Id), ['found']);
+});
+for (const visible of [false, true]) {
+  test(`main page refreshes history modified by standalone search, already visible=${visible}`, () => {
+    const { store, before } = seeded();
+    const main = index({ appService: A, searchExpanded: visible, search: 'draft', recentSearches: ['Ocean', 'Island'], load() {} });
+    main.view.onPageHide();
+    const other = index({ appService: A, searchOnly: true, recentSearches: ['Ocean', 'Island'], load() {} });
+    click(other, 'search_clear_history');
+    if (visible) { other.view.search = 'Coast'; other.view.performSearch(); }
+    main.view.onPageShow();
+    if (!visible) { click(main, 'search_hint'); }
+    const expected = visible ? ['Coast'] : [];
+    assert.deepEqual(Array.from(main.view.recentSearches), expected); assert.equal(main.view.search, 'draft');
+    assert.deepEqual(store.snapshot(), { ...before, searches: expected }); assert.equal(h.requests.length, 0);
+  });
+}
+test('cannot expose retained history when refreshing it fails, and reopening retries without rewriting the store', () => {
+  const { store, before } = seeded();
+  const f = index({ appService: A, searchExpanded: false, recentSearches: ['Old'], search: 'draft' });
+  const read = store.snapshot;
+  store.snapshot = () => { throw Error('history read failure'); };
+  try { click(f, 'search_hint'); } finally { store.snapshot = read; }
+  assert.deepEqual(Array.from(f.view.recentSearches), []);
+  assert.equal(f.view.searchHistoryError, 'history read failure');
+  f.view.toggleSearch(); f.view.toggleSearch();
+  assert.deepEqual(Array.from(f.view.recentSearches), before.searches);
+  assert.equal(f.view.searchHistoryError, ''); assert.equal(f.view.search, 'draft');
+  assert.deepEqual(store.snapshot(), before);
+});
+test('a history refresh finishing across an account reset cannot publish the former list', () => {
+  const { store, before } = seeded(), f = index({ appService: A, searchOnly: true, load() {} });
+  f.view.onPageHide();
+  const read = store.snapshot;
+  store.snapshot = () => {
+    h.activate('b'); A.experience.search('New'); f.view.resetAccountState();
+    return before;
+  };
+  try { f.view.onPageShow(); } finally { store.snapshot = read; }
+  assert.deepEqual(Array.from(f.view.recentSearches), ['New']);
+  assert.deepEqual(store.snapshot(), before);
+});
 if (require.main === module) (async () => {
   for (const [name, action] of tests) { h.reset(); await action(); console.log('PASS ' + name); }
   h.reset(); console.log(`${tests.length} global search entry regressions passed. SDK/file/router fixtures do not prove native geometry, real Jellyfin or system survival.`);
