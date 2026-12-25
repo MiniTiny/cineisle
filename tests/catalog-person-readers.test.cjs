@@ -182,6 +182,21 @@ test('an incomplete full-catalog fingerprint set is rejected before replacing th
   const { local } = seed(), before = fs.readFileSync(file(local), 'utf8'), bad = local.snapshot(); bad.personCache.fingerprints.pop();
   assert.throws(() => local.saveCatalogSnapshot(bad), /catalog_sync_state_invalid/); assert.equal(fs.readFileSync(file(local), 'utf8'), before);
 });
+test('clearing actor metadata cannot copy a deleted work from a pending edit back into a legacy catalog', async () => {
+  const client = h.activate(), local = A.local;
+  const gone = movie('gone', [person('Gone', 'role')], { CanDelete: true });
+  const other = movie('other', [person('Other', 'role', 'other-person')]);
+  A.snapshot = h.snapshot([gone, other]); local.saveSnapshot(A.snapshot);
+  A.experience.update(s => { s.pending = [{ id: gone.Id, item: gone, field: 'played', value: true, revision: 12 }]; });
+  client.detail = async () => gone;
+  client.removeItem = async () => {};
+  await A.deleteMedia(gone);
+  await A.removeActorCache();
+  assert.deepEqual(ids(local.snapshot().items), ['other']);
+  assert.deepEqual(ids(A.snapshot.items), ['other']);
+  assert.equal(local.snapshot().personCache.people.length, 0);
+  assert.equal(local.experience().pending[0].item.People[0].Name, 'Gone');
+});
 test('removing a recovered legacy intent seed preserves its raw credits and durable intent bytes', async () => {
   h.activate(); A.local.saveSnapshot(h.snapshot([])); const item = movie('recovered', [person('Recovered', 'Recover role')]);
   A.experience.update(s => { s.offline = true; s.pending = [{ id: item.Id, field: 'favorite', value: true, revision: 7, item }]; }); h.activate();

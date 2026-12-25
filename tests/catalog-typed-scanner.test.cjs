@@ -72,6 +72,35 @@ test('confirmed removals survive a deferred typed scan, across UUID aliases and 
   assert.ifError(newer.error);
   assert.deepEqual(newer.snapshot.items.map(i => i.Id), [id(1)]);
 });
+test('a pending checkpoint cannot restore a deletion until a later complete scan publishes the movie', async () => {
+  const f = fixture('movies', [movie(1), movie(2)]);
+  assert.ifError((await f.run()).error);
+  const target = movie(1, { Id: dashed(1), CanDelete: true });
+  A.experience.update(s => {
+    s.positions = [{ id: id(1), item: movie(1), ticks: 90000, revision: 14 }];
+    s.pending = [{ id: target.Id, item: target, field: 'favorite', value: true, revision: 15 }];
+  });
+  f.client.detail = async () => target;
+  f.client.removeItem = async () => {};
+  await A.deleteMedia(target);
+  f.store.request(NEXT, 1100);
+  f.provide(() => f.response({ Items: [movie(2)], TotalRecordCount: 1, StartIndex: 0 }));
+  assert.ifError((await f.run(NEXT)).error);
+  A.useClient(f.client);
+  assert.deepEqual(A.snapshot.items.map(i => i.Id), [id(2)]);
+  assert.deepEqual(A.cachedFavorites(A.experience.snapshot()), []);
+  const restored = '33333333-3333-4333-8333-333333333333';
+  f.store.request(restored, 1200);
+  f.provide(() => f.response({ Items: [movie(1, { Name: 'Restored' })], TotalRecordCount: 1, StartIndex: 0 }));
+  assert.ifError((await f.run(restored)).error);
+  A.useClient(f.client);
+  assert.deepEqual(A.snapshot.items.map(i => i.Name), ['Restored']);
+  assert.equal(A.snapshot.items[0].UserData.PlaybackPositionTicks, 90000);
+  assert.equal(A.snapshot.items[0].UserData.IsFavorite, true);
+  assert.equal(A.experience.snapshot().positions.length, 1);
+  assert.equal(A.experience.snapshot().pending.length, 1);
+  assert.equal(A.experience.snapshot().deletedSeedIds, undefined);
+});
 test('actual runner migrates the job and uses exact Movie100 requests with complete fingerprints and canonical cast', async () => {
   const f = fixture('movies', Array.from({ length: 101 }, (_, n) => movie(n + 1))), result = await f.run(); assert.ifError(result.error);
   assert.equal(result.state.phase, 'complete'); assert.equal(result.state.version, 2); assert.equal(result.snapshot.items.length, 101);

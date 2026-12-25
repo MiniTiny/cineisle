@@ -8,7 +8,7 @@ import common from '@ohos.app.ability.common';
 import { DownloadRecord, LibraryMembership, LibrarySnapshot, MediaItem, Session, HomeSection } from '../model/Models';
 import { accountKey, rankActors } from '../utils/Protocol';
 import { validDownloads, validSnapshot, validMediaItem } from '../utils/Cache';
-import { ExperienceState, validExperience } from '../utils/Experience';
+import { ExperienceState, deletedSeedKeys, validExperience } from '../utils/Experience';
 import { AppFailure } from '../utils/Failures';
 import { FileLockErrors } from './FileLockErrors';
 
@@ -121,17 +121,33 @@ export class LocalStore {
     return snapshot;
   }
 
-  removeSnapshotItem(id: string, legacySnapshot?: LibrarySnapshot): LibrarySnapshot {
+  removeSnapshotItem(id: string, legacySnapshot?: LibrarySnapshot, downloads: DownloadRecord[] = []): LibrarySnapshot {
     // Record the confirmed removal before replacing the library. A resumed scan may have
     // already read this movie even when it has never appeared in the local snapshot.
     this.lockExperience((state: ExperienceState) => {
       const tracking = state.catalogTracking;
-      if (!tracking || !validCatalogEditTracking(tracking)) { return; }
-      const removed = tracking.removedIds ?? [];
-      if (removed.some((value: string) => MediaIdentity.same(value, id))) { return; }
-      removed.push(id);
-      tracking.removedIds = removed;
-      this.saveExperience(state);
+      let changed = false;
+      if (tracking && validCatalogEditTracking(tracking)) {
+        const removed = tracking.removedIds ?? [];
+        if (!removed.some((value: string) => MediaIdentity.same(value, id))) {
+          removed.push(id);
+          tracking.removedIds = removed;
+          changed = true;
+        }
+      }
+      // Only local sources that can supply a missing item need protection beyond this scan.
+      const sources = new Set<string>();
+      state.pending.forEach((edit) => sources.add(MediaIdentity.key(edit.id)));
+      state.positions.forEach((position) => sources.add(MediaIdentity.key(position.id)));
+      downloads.forEach((record: DownloadRecord) => sources.add(MediaIdentity.key(record.id)));
+      const excluded = deletedSeedKeys(state);
+      const key = MediaIdentity.key(id);
+      if (sources.has(key) && !excluded.has(key)) { excluded.add(key); changed = true; }
+      const retained = Array.from(excluded).filter((value: string) => sources.has(value));
+      if (changed || retained.length !== excluded.size) {
+        state.deletedSeedIds = retained.length ? retained : undefined;
+        this.saveExperience(state);
+      }
     }, false);
     // An unsynced legacy account keeps its in-memory result without creating a catalog.
     const memoryOnly = !!legacySnapshot && !legacySnapshot.syncedAt && legacySnapshot.personCache === undefined;

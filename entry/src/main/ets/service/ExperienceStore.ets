@@ -1,6 +1,6 @@
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { SearchHistoryRules } from '../utils/SearchHistory';
-import { ExperienceState, Follow, PendingEdit, PendingPosition, PendingWork, applyPending } from '../utils/Experience';
+import { ExperienceState, Follow, PendingEdit, PendingPosition, PendingWork, applyPending, deletedSeedKeys } from '../utils/Experience';
 import { MediaItem } from '../model/Models';
 import { rankActors } from '../utils/Protocol';
 import { validMediaItem } from '../utils/Cache';
@@ -69,9 +69,15 @@ export class ExperienceStore {
       next.catalogTracking = new CatalogEditTracking(requestId);
     });
   }
-  endCatalog(requestId: string): void {
-    this.update((next: ExperienceState) => { next.catalogTracking = undefined; },
-      (next: ExperienceState): boolean => next.catalogTracking?.requestId === requestId);
+  endCatalog(requestId: string, published?: MediaItem[]): void {
+    this.update((next: ExperienceState) => {
+      next.catalogTracking = undefined;
+      if (!published || !next.deletedSeedIds) { return; }
+      // Only a successful replacement containing this movie can establish that it was restored.
+      const excluded = deletedSeedKeys(next);
+      for (const item of published) { excluded.delete(MediaIdentity.key(item.Id)); }
+      next.deletedSeedIds = excluded.size ? Array.from(excluded) : undefined;
+    }, (next: ExperienceState): boolean => next.catalogTracking?.requestId === requestId);
   }
   acknowledgeActorWorks(personId: string, workIds: string[], allowed: () => boolean = () => true): boolean {
     if (!allowed() || !personId.trim() || !workIds.length || workIds.some((id: string) => !id.trim())) { return false; }
@@ -109,7 +115,7 @@ export class ExperienceStore {
       this.mergeIntentItems(next, id);
       pending = next.pending.filter((p: PendingEdit) => MediaIdentity.same(p.id, id));
       positions = next.positions.filter((p: PendingPosition) => p.id === id);
-      this.materialize(id, pending, positions, false);
+      this.materialize(next, id, pending, positions, false);
     });
     if (pending.length || positions.length) {
       try { this.acknowledged?.(pending, positions); } catch (_) { /* The retained journal and catalog/download mirrors are already durable. */ }
@@ -148,7 +154,7 @@ export class ExperienceStore {
         if (!pending.length && !positions.length) { return; }
         if (!acknowledge || field !== undefined) { this.mergeIntentItems(next, id); }
         // The durable intent remains the recovery journal until every mirror and the acknowledgement are saved.
-        this.materialize(id, pending, positions);
+        this.materialize(next, id, pending, positions);
         if (acknowledge) {
           next.pending = next.pending.filter((p: PendingEdit) => !selected(p) || (field !== undefined && p.field !== field));
           if (field === undefined || playback) { next.positions = next.positions.filter((p: PendingPosition) => !ids.has(p.id)); }
@@ -163,9 +169,9 @@ export class ExperienceStore {
     next.positions.forEach((p: PendingPosition) => { if (p.id === id) { p.item = applyPending([p.item], next.pending, next.positions)[0]; } });
     next.pending.forEach((p: PendingEdit) => { if (p.id === id && p.item) { p.item = applyPending([p.item], next.pending, next.positions)[0]; } });
   }
-  private materialize(id: string, pending: PendingEdit[], positions: PendingPosition[], includeHome: boolean = true): void {
+  private materialize(state: ExperienceState, id: string, pending: PendingEdit[], positions: PendingPosition[], includeHome: boolean = true): void {
     const snapshot = this.local.snapshot();
-    if (!snapshot.items.some((item: MediaItem) => MediaIdentity.same(item.Id, id))) {
+    if (!deletedSeedKeys(state).has(MediaIdentity.key(id)) && !snapshot.items.some((item: MediaItem) => MediaIdentity.same(item.Id, id))) {
       let seed: MediaItem | undefined = undefined; let revision = -1;
       positions.forEach((p: PendingPosition) => { if (p.revision > revision && validMediaItem(p.item)) { seed = p.item; revision = p.revision; } });
       pending.forEach((p: PendingEdit) => { if (p.item && p.revision > revision && validMediaItem(p.item)) { seed = p.item; revision = p.revision; } });

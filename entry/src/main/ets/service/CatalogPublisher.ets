@@ -80,7 +80,7 @@ export class CatalogPublisher {
         published = visible;
       })) { throw new CatalogScanDeferred(); }
       // Cleanup is auxiliary; a failed cleanup cannot undo a durably completed catalog.
-      try { new ExperienceStore(local).endCatalog(current.requestId); } catch (_) { /* The next terminal-job reconciliation can clear it. */ }
+      try { new ExperienceStore(local).endCatalog(current.requestId, published?.items); } catch (_) { /* The next terminal-job reconciliation can clear it. */ }
     };
     if (context.nonBlockingTransfer) {
       if (!await local.tryTransfer(publish)) { throw new CatalogScanDeferred(); }

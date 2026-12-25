@@ -56,7 +56,7 @@ import { CatalogWork } from './CatalogWork';
 import { CatalogRunner } from './CatalogRunner';
 import { CatalogSyncStore } from './CatalogSyncStore';
 import { CatalogSyncState, CatalogSyncPhase, activeCatalogSync } from '../utils/CatalogSync';
-import { ExperienceState, PendingEdit, PendingPosition, PendingWork, applyPending, connectionFailure, uniqueWorks } from '../utils/Experience';
+import { ExperienceState, PendingEdit, PendingPosition, PendingWork, applyPending, deletedSeedKeys, connectionFailure, uniqueWorks } from '../utils/Experience';
 
 interface PreparedAccount { local: LocalStore; snapshot: LibrarySnapshot; records: DownloadRecord[]; experience: ExperienceStore }
 export interface DownloadOutcome { preferenceSaved: boolean }
@@ -185,9 +185,14 @@ export class AppService {
     await CatalogWork.repair(client.session, token, (): boolean => allowed() && client === AppService.client);
   }
 
+  private static intentSeeds(state: ExperienceState): MediaItem[] {
+    const excluded = deletedSeedKeys(state);
+    return [...state.pending.map((p: PendingEdit) => p.item), ...state.positions.map((p: PendingPosition) => p.item)]
+      .filter((item: MediaItem | undefined) => !!item && validMediaItem(item) && !excluded.has(MediaIdentity.key(item.Id))) as MediaItem[];
+  }
+
   private static restoreIntents(snapshot: LibrarySnapshot, state: ExperienceState): void {
-    const seeds = [...state.pending.map((p: PendingEdit) => p.item), ...state.positions.map((p: PendingPosition) => p.item)]
-      .filter((item: MediaItem | undefined) => !!item && validMediaItem(item)) as MediaItem[];
+    const seeds = AppService.intentSeeds(state);
     // Catalog IDs take precedence over intent seeds. Use the same revision selection as publication.
     snapshot.items = applyPending(uniqueWorks([...snapshot.items, ...seeds]), state.pending, state.positions);
   }
@@ -1004,7 +1009,9 @@ export class AppService {
     if (state && (state.pending.length || state.positions.length)) {
       // A local favorite may predate its first catalog sync. Catalog metadata wins for known IDs.
       const seeds: MediaItem[] = [];
+      const excluded = deletedSeedKeys(state);
       PendingWork.group(state.pending, []).forEach((work: PendingWork, key: string) => {
+        if (excluded.has(key)) { return; }
         const edit = work.favorite;
         if (edit?.value && edit.item && validMediaItem(edit.item) && MediaIdentity.key(edit.item.Id) === key) {
           seeds.push(edit.item);
@@ -1202,8 +1209,8 @@ export class AppService {
           const state = AppService.experience?.snapshot();
           const pending = state?.pending ?? []; const positions = state?.positions ?? [];
           // Cold recovery also exposes durable intent seeds that have not reached the catalog mirror yet.
-          const extra = [...pending.map((p: PendingEdit) => p.item), ...positions.map((p: PendingPosition) => p.item)]
-            .filter((i: MediaItem | undefined) => !!i && validMediaItem(i) && !previous.items.some((value: MediaItem) => MediaIdentity.same(value.Id, i.Id))) as MediaItem[];
+          const extra = state ? AppService.intentSeeds(state).filter((item: MediaItem) =>
+            !previous.items.some((value: MediaItem) => MediaIdentity.same(value.Id, item.Id))) : [];
           const recovered = new LibrarySnapshot(); recovered.items = [...previous.items, ...uniqueWorks(extra)];
           recovered.actors = previous.actors; recovered.personCache = previous.personCache;
           const people = CatalogPeople.fromSnapshot(recovered);
@@ -1273,7 +1280,7 @@ export class AppService {
           await local.transfer(async () => {
             if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
             // Attempt both independent mirrors even when one of them cannot be written.
-            try { AppService.snapshot = local.removeSnapshotItem(id, AppService.snapshot); }
+            try { AppService.snapshot = local.removeSnapshotItem(id, AppService.snapshot, AppService.downloads); }
             finally { local.removeHomeItem(id); }
           });
         } else {
