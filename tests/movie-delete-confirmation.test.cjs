@@ -6,6 +6,7 @@ const { render, button } = require('./brand-forms.test.cjs');
 const { AppService: A } = h.load('service/AppService.ets');
 const { AppLock } = h.load('service/AppLock.ets');
 const strings = h.load('utils/Strings.ets');
+const detailData = h.load('service/DetailData.ets');
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const movie = () => ({ ...h.film('movie'), CanDelete: true, CanDownload: true, MediaSources: [{ Id: 'one' }] });
 const removed = { responseCode: 204, result: '' };
@@ -15,7 +16,7 @@ const tests = [];
 function test(name, action) { tests.push({ name, action }); }
 
 function page() {
-  const ui = render('Detail', { appService: A, appLock: AppLock, strings, item: movie(), loaded: true,
+  const ui = render('Detail', { appService: A, appLock: AppLock, strings, detailData, item: movie(), loaded: true,
     busy: false, locked: false, pageClient: A.client, viewportWidth: 400, viewportHeight: 800 });
   const view = ui.view;
   const dialogs = () => ui.events.filter(e => e[0] === 'dialog');
@@ -143,10 +144,94 @@ for (const [name, response, expected = 'delete_not_allowed:'] of [
     await d.confirm();
     assert.deepEqual(methods(), ['GET']);
     assert.equal(p.view.message, expected);
+    expectDeleteHidden(p);
     assert.equal(p.view.deleted, false);
     sameCatalog(local);
   });
 }
+function expectDeleteHidden(p) {
+  const before = p.dialogs().length;
+  // A callback retained by the previous render must also stop opening prompts.
+  button(p.ui, 'server_delete')?.attrs.onClick[0]();
+  p.view.deleteMedia();
+  assert.equal(p.dialogs().length, before);
+  p.ui.roots.length = 0;
+  p.view.initialRender();
+  assert.equal(button(p.ui, 'server_delete'), undefined);
+  assert.ok(button(p.ui, 'download'));
+  assert.equal(p.view.deleted, false);
+  assert.equal(p.view.busy, false);
+  assert.equal(p.back(), 0);
+}
+for (const stage of ['read', 'write']) {
+  for (const status of [401, 403]) {
+    test(stage + ' rejected with ' + status + ' invalidates the displayed grant', async (p, local) => {
+      if (stage === 'write') h.queue.push(h.response(movie()));
+      h.queue.push({ responseCode: status, result: '' });
+      await p.open().confirm();
+      assert.equal(p.view.message, status === 401 ? 'login_expired:' : 'permission_denied:');
+      expectDeleteHidden(p);
+      assert.deepEqual(methods(), stage === 'write' ? ['GET', 'DELETE'] : ['GET']);
+      sameCatalog(local);
+    });
+  }
+}
+test('only an online grant restores deletion and the original prompt stays consumed', async (p, local) => {
+  const original = p.open();
+  h.queue.push(h.response({ ...movie(), CanDelete: false }));
+  await original.confirm();
+  expectDeleteHidden(p);
+  assert.equal(A.snapshot.items[0].CanDelete, true);
+  A.experience.update(s => { s.offline = true; });
+  await p.view.refresh();
+  assert.equal(p.view.usingCache, true);
+  assert.deepEqual(methods(), ['GET']);
+  A.experience.update(s => { s.offline = false; });
+  h.queue.push(h.response({ ...movie(), CanDelete: false }), h.response({ MediaSources: movie().MediaSources }));
+  await p.view.refresh();
+  assert.equal(p.view.usingCache, false);
+  assert.equal(p.view.item.CanDelete, false);
+  // Favorite changes reuse the catalog, which still has the old permission.
+  h.queue.push(h.response({ IsFavorite: true }));
+  await p.view.setFlag(true);
+  assert.equal(p.view.item.UserData.IsFavorite, true);
+  expectDeleteHidden(p);
+  h.queue.push(h.response({ ...movie(), CanDownload: false }));
+  await p.view.refresh();
+  p.ui.roots.length = 0;
+  p.view.initialRender();
+  await original.confirm();
+  assert.deepEqual(methods(), ['GET', 'GET', 'GET', 'POST', 'GET']);
+  sameCatalog(local);
+  h.queue.push(h.response(movie()), removed);
+  await p.open().confirm();
+  assert.deepEqual(methods().slice(-2), ['GET', 'DELETE']);
+  assert.equal(p.back(), 1);
+});
+test('a late rejection cannot suppress a newer permission grant', async p => {
+  const pendingWrite = h.deferred();
+  h.queue.push(h.response(movie()), pendingWrite.promise);
+  const pending = p.open().confirm();
+  await settle();
+  assert.deepEqual(methods(), ['GET', 'DELETE']);
+  p.view.onPageHide();
+  p.view.visible = true;
+  h.queue.push(h.response({ ...movie(), CanDownload: false }));
+  await p.view.refresh();
+  pendingWrite.resolve({ responseCode: 403, result: '' });
+  await pending;
+  assert.equal(p.view.message, '');
+  p.open().cancel();
+  assert.deepEqual(methods(), ['GET', 'DELETE', 'GET']);
+});
+test('a temporary HTTP failure keeps manual retry available without replay', async (p, local) => {
+  h.queue.push(h.response(movie()), { responseCode: 503, result: '' });
+  await p.open().confirm();
+  assert.equal(p.view.message, 'http_failed:503');
+  p.open().cancel();
+  assert.deepEqual(methods(), ['GET', 'DELETE']);
+  sameCatalog(local);
+});
 for (const stage of ['read', 'write']) {
   test('no replay on uncertain ' + stage + ', fresh confirmation can retry', async (p, local) => {
     const d = p.open();
@@ -273,6 +358,7 @@ test('stale permission failures cannot overwrite new page feedback', async p => 
   gate.resolve({ responseCode: 403, result: '' });
   await pending;
   assert.equal(p.view.message, 'new feedback');
+  p.open().cancel();
   assert.equal(p.view.busy, false);
   assert.equal(p.back(), 0);
 });
