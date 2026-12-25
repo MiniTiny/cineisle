@@ -36,6 +36,88 @@ test('fresh authoritative download names can differ from detail names without ch
 test('PlaybackInfo permits download when item metadata has no sources',async()=>{
  const {f}=refreshPage(item({MediaSources:[]}));await f.view.refresh();assert.equal(f.view.canDownload(),true);assert.equal(f.view.downloadSource().Id,'B');await confirm(f)();assert.deepEqual(f.events.find(e=>e[0]==='download'),['download','target-film','B']);
 });
+for (const Type of ['Movie', 'Episode']) for (const state of ['complete', 'downloading', 'queued']) {
+  test(Type + ' with no metadata sources offers B instead of acting on ' + state + ' A', async () => {
+    const a = record('A', state);
+    const f = page({ item: item({ Type, MediaSources: [] }), records: [a], downloadSources: [sources()[1]] });
+    f.view.updateDownload();
+    assert.equal(f.view.record(), a);
+    assert.equal(f.view.downloadRecord(), undefined);
+    assert.equal(f.view.downloadState, '');
+    assert.equal(f.view.downloadLabel(), 'Compatible 1080p');
+    assert.ok(forms.button(f, 'download'));
+    assert.equal(forms.button(f, 'remove_download'), undefined);
+    assert.equal(forms.button(f, 'stop_download'), undefined);
+    await confirm(f)();
+    assert.deepEqual(f.events.filter(e => ['download', 'removeDownload'].includes(e[0])), [['download', 'target-film', 'B']]);
+  });
+}
+test('refresh retires the A removal prompt when only B becomes available', async () => {
+  const a = record('A');
+  let list = [sources()[0]];
+  const { f } = refreshPage(item({ MediaSources: undefined }), async () => list, { records: [a] });
+  await f.view.refresh();
+  assert.equal(f.view.downloadRecord(), a);
+  const oldRemove = confirm(f);
+  list = [sources()[1]];
+  await f.view.refresh();
+  await oldRemove();
+  assert.equal(f.view.downloadRecord(), undefined);
+  assert.equal(f.view.record(), a);
+  assert.equal(f.events.some(e => e[0] === 'removeDownload'), false);
+  await confirm(f)();
+  assert.deepEqual(f.events.find(e => e[0] === 'download'), ['download', 'target-film', 'B']);
+});
+test('matching a preferred name never substitutes a sibling ID from a previous source list', async () => {
+  const a = { ...record('A'), sourceName: 'Compatible 1080p' };
+  const { f } = refreshPage(item({ MediaSources: [] }), async () => sources(), { records: [a] });
+  await f.view.refresh();
+  assert.equal(f.view.downloadRecord(), undefined);
+  await confirm(f)();
+  assert.deepEqual(f.events.find(e => e[0] === 'download'), ['download', 'target-film', 'B']);
+});
+test('a B record arriving while B is being confirmed cannot remove A or duplicate B', async () => {
+  const a = record('A'), b = record('B');
+  const f = page({ item: item({ MediaSources: [] }), records: [a] });
+  assert.equal(f.view.downloadRecord(), undefined);
+  const download = confirm(f);
+  f.AppService.downloads = [a, b];
+  f.view.updateDownload();
+  await download();
+  assert.equal(f.events.some(e => ['download', 'removeDownload'].includes(e[0])), false);
+  assert.equal(f.view.downloadRecord(), b);
+  const removed = [];
+  f.AppService.removeDownload = async r => removed.push(r);
+  await confirm(f)();
+  assert.deepEqual(removed, [b]);
+});
+test('missing source lists retain access to a known local task without guessing a new download', async () => {
+  const a = record('A');
+  const { f } = refreshPage(item({ MediaSources: [] }), async () => [], { records: [a] });
+  await f.view.refresh();
+  assert.equal(f.view.downloadRecord(), a);
+  assert.equal(f.view.downloadLabel(), 'Original 4K');
+  const removed = [];
+  f.AppService.removeDownload = async r => removed.push(r);
+  await confirm(f)();
+  assert.deepEqual(removed, [a]);
+  assert.equal(f.events.some(e => e[0] === 'download'), false);
+});
+for (const source of ['A', 'legacy']) test('explicit ' + source + ' file owns the removal when B is preferred', async () => {
+  const a = record('A'), b = record('B');
+  if (source === 'legacy') { delete a.mediaSourceId; a.sourceName = ''; }
+  const f = page({ item: item({ MediaSources: [] }), downloadPath: a.path, offlinePath: a.path,
+    sourceId: a.mediaSourceId ?? '', records: [b, a] });
+  f.view.updateDownload();
+  assert.equal(f.view.downloadRecord(), a);
+  const removed = [];
+  f.AppService.removeDownload = async target => removed.push(target);
+  const action = confirm(f);
+  await action();
+  await action();
+  assert.deepEqual(removed, [a]);
+  assert.equal(f.events.some(e => e[0] === 'download'), false);
+});
 test('default source order follows admission PlaybackInfo rather than stale detail order',async()=>{
  const {f}=refreshPage(item(),async()=>sources().reverse());f.settings.rememberDownloadSource=false;await f.view.refresh();assert.equal(f.view.downloadSource().Id,'B');assert.equal(f.view.sourceId,'');f.view.download();const picker=f.events.findLast(e=>e[0]==='downloadVersionDialog')[1];assert.equal(picker.choices[0].id,'B');await picker.onSelect('B');assert.deepEqual(f.events.find(e=>e[0]==='download'),['download','target-film','B']);
 });

@@ -153,6 +153,48 @@ for (const agent of [true, false]) {
       assert.equal(p.view.sourceId, mode === 'manual' ? 'B' : '');
     });
   });
+  for (const mode of ['remembered', 'chooser']) {
+    test(type + ' ' + mode + ' adds B beside A with no detail sources', async check => {
+      const p = page(agent, mode);
+      const media = { ...p.view.item, MediaSources: [] };
+      await A.download(media, 'A');
+      await settle();
+      const first = p.transfers.local.downloads()[0];
+      const sources = p.view.downloadSources.slice().reverse();
+      A.experience.update(s => { s.sourcePreference = mode === 'remembered' ? 'Version B' : ''; });
+      policy(wifi);
+      const ui = render('Detail', { appService: A, appLock: AppLock, strings, loaded: true, visible: true,
+        locked: false, busy: false, pageClient: A.client, item: media, downloadSources: sources });
+      ui.view.updateDownload();
+      const entry = button(ui, 'download');
+      const before = ui.view.downloadRecord();
+      check(() => {
+        assert.equal(first.mediaSourceId, 'A');
+        assert.equal(before, undefined);
+        assert.ok(entry);
+      });
+      entry.attrs.onClick[0]();
+      if (mode === 'chooser') {
+        const picker = ui.events.find(e => e[0] === 'downloadVersionDialog')[1];
+        await picker.onSelect('B');
+      } else {
+        const dialog = ui.events.find(e => e[0] === 'dialog')[1];
+        await dialog.secondaryButton.action();
+      }
+      await settle();
+      const saved = p.transfers.local.downloads();
+      check(() => {
+        assert.deepEqual(saved.map(v => v.mediaSourceId).sort(), ['A', 'B']);
+        assert.deepEqual(saved.find(v => v.mediaSourceId === 'A'), first);
+        assert.deepEqual(saved.find(v => v.mediaSourceId === 'B').network, wifi);
+        assert.deepEqual(p.transfers.removed, []);
+        assert.equal(p.transfers.made.length, 2);
+        assert.ok(p.transfers.made[1].options.url.endsWith('/B'));
+        assert.equal(ui.view.downloadRecord().mediaSourceId, 'B');
+        assert.equal(ui.view.sourceId, '');
+      });
+    });
+  }
   test(type + ' queued direct admission retains the policy displayed before the slot opened', async check => {
     const gate = h.deferred();
     let blocked = false;

@@ -175,7 +175,10 @@ struct Detail {
       this.downloadSources = sources;
       this.usingCache = result.offline; this.loaded = true; this.message = result.warning;
       this.authorizationFailed = false;
-      if (this.sourceId && !this.item.MediaSources?.some((source: MediaSource) => source.Id === this.sourceId)) { this.sourceId = ''; }
+      // A download entry carries its own selection even if fresh online metadata omits that version.
+      if (!this.downloadPath && this.sourceId && !this.item.MediaSources?.some((source: MediaSource) => source.Id === this.sourceId)) {
+        this.sourceId = '';
+      }
       if (this.downloadChoiceId && !chooseDownloadSource(sources ?? this.item.MediaSources, this.downloadChoiceId)) { this.downloadChoiceId = ''; }
       this.updateDownload();
     } catch (e) {
@@ -209,7 +212,10 @@ struct Detail {
     if (this.busy || this.deleted || !this.usingCache || !this.visible || this.locked || !AppLock.permit() || this.pageClient !== AppService.client ||
       !AppService.downloads.includes(record) || !MediaIdentity.same(record.id, this.item.Id) || record.state !== 'complete') { return; }
     this.offlinePath = record.path;
-    if (this.downloadPath) { this.downloadPath = record.path; }
+    if (this.downloadPath) {
+      this.downloadPath = record.path;
+      this.sourceId = record.mediaSourceId ?? '';
+    }
     this.updateDownload();
   }
   private version(record: DownloadRecord): string { return downloadVersion(record) || text('download_legacy_version'); }
@@ -218,10 +224,15 @@ struct Detail {
     if (!this.usingCache || !record?.item.MediaSources) { return this.item; }
     const item = JSON.parse(JSON.stringify(this.item)) as MediaItem; item.MediaSources = record.item.MediaSources; return item;
   }
+  private usesFileSelection(): boolean {
+    // Older downloads have no source ID. Their path distinguishes them from a remembered sibling.
+    return this.usingCache || (!!this.downloadPath && !this.sourceId);
+  }
   private record(): DownloadRecord | undefined {
+    const byFile = this.usesFileSelection();
     const records = AppService.downloads.filter((record: DownloadRecord) =>
-      this.usingCache ? MediaIdentity.same(record.id, this.item.Id) : record.id === this.item.Id);
-    if (this.usingCache) {
+      byFile ? MediaIdentity.same(record.id, this.item.Id) : record.id === this.item.Id);
+    if (byFile) {
       if (this.offlinePath) { return records.find((record: DownloadRecord) => record.path === this.offlinePath); }
       return records.find((record: DownloadRecord) => record.state === 'complete') ?? records[0];
     }
@@ -260,7 +271,7 @@ struct Detail {
     return chooseDownloadSource(this.downloadSources ?? this.item.MediaSources, this.sourceId || this.downloadChoiceId, this.preferredDownloadName);
   }
   private downloadRecord(): DownloadRecord | undefined {
-    if (this.usingCache) { return this.record(); }
+    if (this.usesFileSelection()) { return this.record(); }
     const records = AppService.downloads.filter((record: DownloadRecord) => record.id === this.item.Id);
     const source = this.downloadSource();
     const explicitId = this.sourceId || this.downloadChoiceId;
@@ -269,8 +280,11 @@ struct Detail {
       if (remembered) { return remembered; }
     }
     const selected = source?.Id || explicitId;
-    return records.find((record: DownloadRecord) => record.mediaSourceId === selected) ?? (!explicitId ?
-      records.find((record: DownloadRecord) => !record.mediaSourceId) ?? (!this.item.MediaSources?.length ? records[0] : undefined) : undefined);
+    const exact = records.find((record: DownloadRecord) => record.mediaSourceId === selected);
+    if (exact || explicitId) { return exact; }
+    const legacy = records.find((record: DownloadRecord) => !record.mediaSourceId);
+    // PlaybackInfo can identify a download even when the detail response omits playback sources.
+    return legacy ?? (!selected && !this.item.MediaSources?.length ? records[0] : undefined);
   }
   private downloadLabel(): string {
     const record = this.downloadRecord();
@@ -298,7 +312,8 @@ struct Detail {
     const client = AppService.requireClient(); const token = this.generation; this.busy = true; this.message = '';
     try {
       if (this.usingCache && (this.item.Type === 'Series' || this.item.Type === 'Season')) { localDetailRoute(this.item); }
-      const route = await AppService.detailPlayback(this.item, this.usingCache ? '' : this.sourceId, this.usingCache, restart, this.usingCache ? this.offlinePath || this.record()?.path || '' : '');
+      const selectedPath = this.usesFileSelection() ? this.offlinePath || this.record()?.path || '' : '';
+      const route = await AppService.detailPlayback(this.item, this.usingCache ? '' : this.sourceId, this.usingCache, restart, selectedPath);
       if (this.current(token, client) && this.canAct()) { await router.pushUrl({ url: AppRoutes.player, params: route }); }
     } catch (e) { if (this.current(token, client)) { this.message = errorText(e as Error); } }
     finally { if (this.current(token, client)) { this.busy = false; } }
