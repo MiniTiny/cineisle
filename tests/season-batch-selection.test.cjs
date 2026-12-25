@@ -107,6 +107,126 @@ test('refresh prunes revoked episodes, ignores old checkbox and exits on cached 
 });
 for (const agent of [true, false]) {
   const type = agent ? 'agent' : 'legacy';
+  test(type + ' a new selection rejects queued controls from the cancelled selection', async check => {
+    const p = page(agent);
+    const oldStart = button(p.ui, 'batch_download').attrs.onClick[0];
+    p.click('batch_download');
+    const oldChange = p.boxes()[0].attrs.onChange[0];
+    const oldAll = button(p.ui, 'select_all').attrs.onClick[0];
+    const oldCancel = button(p.ui, 'cancel').attrs.onClick[0];
+    p.click('select_all');
+    const oldDownload = button(p.ui, 'download').attrs.onClick[0];
+    p.click('cancel'); p.click('batch_download');
+    oldChange(true);
+    p.draw();
+    const afterChange = p.ids(), enabled = button(p.ui, 'download').attrs.enabled[0];
+    p.boxes()[2].attrs.onChange[0](true);
+    p.draw();
+    oldDownload();
+    const opened = p.ui.events.some(e => e[0] === 'dialog');
+    oldAll();
+    const afterAll = p.ids();
+    oldCancel();
+    const stillSelecting = p.view.selectingEpisodes;
+    oldStart();
+    check(() => {
+      assert.deepEqual(afterChange, []); assert.equal(enabled, false);
+      assert.equal(opened, false); assert.deepEqual(afterAll, ['e2']);
+      assert.equal(stillSelecting, true); assert.equal(p.view.selectingEpisodes, true);
+      assert.deepEqual(p.ids(), ['e2']); assert.deepEqual(p.saved(), []);
+      assert.equal(p.transfers.made.length, 0);
+    });
+  });
+  test(type + ' stale deselection cannot invalidate the new confirmation for the same episode', async check => {
+    const p = page(agent);
+    p.click('batch_download');
+    const old = p.boxes()[0].attrs.onChange[0];
+    old(true); p.draw();
+    const first = p.confirm();
+    p.click('cancel'); p.click('batch_download');
+    p.boxes()[0].attrs.onChange[0](true); p.draw();
+    const second = p.confirm();
+    old(false);
+    await first.secondaryButton.action();
+    const before = p.saved();
+    await second.secondaryButton.action(); await settle();
+    check(() => {
+      assert.deepEqual(before, []);
+      assert.deepEqual(p.saved().map(row => row.id), ['e0']);
+      assert.equal(p.transfers.made.length, 1); assert.deepEqual(p.ids(), []);
+    });
+  });
+  for (const boundary of ['PIN cycle', 'page visit', 'list refresh']) {
+    test(type + ' ' + boundary + ' expires old controls and rebinds the current ones', async check => {
+      const p = page(agent);
+      p.click('batch_download');
+      const previous = p.boxes()[0].attrs.onChange[0];
+      const all = button(p.ui, 'select_all').attrs.onClick[0];
+      const cancel = button(p.ui, 'cancel').attrs.onClick[0];
+      if (boundary === 'PIN cycle') {
+        p.view.locked = true; p.view.actionLockChanged();
+        p.view.locked = false; p.view.actionLockChanged();
+      } else if (boundary === 'page visit') {
+        p.view.onPageHide(); p.view.visible = true;
+      } else { await p.view.refresh(); }
+      p.draw();
+      previous(true); all();
+      const stale = p.ids();
+      cancel();
+      const selecting = p.view.selectingEpisodes;
+      p.boxes()[2].attrs.onChange[0](true);
+      const current = p.ids();
+      p.draw(); p.click('select_all');
+      const selected = p.ids();
+      p.click('cancel');
+      check(() => {
+        assert.deepEqual(stale, []); assert.equal(selecting, true);
+        assert.deepEqual(current, ['e2']); assert.deepEqual(selected, ['e0', 'e2']);
+        assert.equal(p.view.selectingEpisodes, false); assert.deepEqual(p.ids(), []);
+        assert.deepEqual(p.saved(), []);
+      });
+    });
+  }
+  for (const boundary of ['account', 'season']) {
+    test(type + ' same episode IDs cannot carry old actions to a replacement ' + boundary, async check => {
+      const p = page(agent);
+      p.all();
+      const remove = p.boxes()[0].attrs.onChange[0];
+      const download = button(p.ui, 'download').attrs.onClick[0];
+      if (boundary === 'account') {
+        h.activate('other'); p.view.pageClient = A.client;
+      } else {
+        p.view.item = { ...season, Id: 'new-season' };
+        p.view.children = p.result.children.map(row => ({ ...row, SeasonId: 'new-season' }));
+      }
+      p.view.selectedEpisodes = ['e0'];
+      download(); remove(false);
+      check(() => {
+        assert.deepEqual(p.ids(), ['e0']);
+        assert.equal(p.ui.events.some(e => e[0] === 'dialog'), false);
+        assert.deepEqual(p.saved(), []); assert.equal(p.transfers.made.length, 0);
+      });
+    });
+  }
+  test(type + ' clicks while the current admission is waiting cannot change the selection or open another dialog', async check => {
+    const gate = h.deferred();
+    const p = page(agent, undefined, { playbackInfo: () => gate.promise });
+    p.click('batch_download');
+    p.boxes()[0].attrs.onChange[0](true); p.draw();
+    const pending = p.confirm().secondaryButton.action();
+    await settle();
+    const busy = p.view.busy;
+    p.boxes()[2].attrs.onChange[0](true);
+    for (const label of ['select_all', 'cancel', 'download']) { button(p.ui, label).attrs.onClick[0](); }
+    const during = p.ids(), dialogs = p.ui.events.filter(e => e[0] === 'dialog').length;
+    gate.resolve({ MediaSources: [{ Id: 'source', Name: 'HD', Container: 'mp4', Size: 100 }] });
+    await pending; await settle();
+    check(() => {
+      assert.equal(busy, true); assert.deepEqual(during, ['e0']); assert.equal(dialogs, 1);
+      assert.deepEqual(p.saved().map(row => row.id), ['e0']); assert.equal(p.transfers.made.length, 1);
+      assert.equal(p.view.busy, false);
+    });
+  });
   for (const [mobile, roaming, key] of [
     [false, false, 'batch_download_confirm'], [false, true, 'batch_download_confirm'],
     [true, false, 'batch_download_mobile_confirm'], [true, true, 'batch_download_roaming_confirm']
