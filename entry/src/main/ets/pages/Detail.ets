@@ -27,6 +27,7 @@ import { DownloadRecord, MediaItem, MediaSource, Person } from '../model/Models'
 import { AppService } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
 import { applyPending, authorizationFailure } from '../utils/Experience';
+import { failureCode } from '../utils/Failures';
 import { JellyfinClient } from '../service/JellyfinClient';
 import { DetailRoute, loadDetail, loadDownloadSources, localDetailRoute } from '../service/DetailData';
 import { detailMetadata, trailerUrl, episodeSeriesTarget } from '../utils/DetailPresentation';
@@ -56,6 +57,7 @@ struct Detail {
   @State authorizationFailed: boolean = false;
   @State usingCache: boolean = false;
   @State deleted: boolean = false;
+  @State private deletePermissionStale: boolean = false;
   @State selectedEpisodes: string[] = [];
   @State selectingEpisodes: boolean = false;
   @State private selectionVisit: number = 0;
@@ -175,6 +177,8 @@ struct Detail {
       this.downloadSources = sources;
       this.usingCache = result.offline; this.loaded = true; this.message = result.warning;
       this.authorizationFailed = false;
+      // Flag edits can reload an older catalog item. Only online detail can renew a delete grant.
+      this.deletePermissionStale = result.offline || result.item.CanDelete !== true;
       // A download entry carries its own selection even if fresh online metadata omits that version.
       if (!this.downloadPath && this.sourceId && !this.item.MediaSources?.some((source: MediaSource) => source.Id === this.sourceId)) {
         this.sourceId = '';
@@ -432,7 +436,7 @@ struct Detail {
     finally { if (this.current(token, client)) { this.busy = false; this.updateDownload(); } }
   }
   private canDeleteMovie(): boolean {
-    return this.loaded && !this.usingCache && this.item.Type === 'Movie' && this.item.CanDelete === true &&
+    return this.loaded && !this.usingCache && !this.deletePermissionStale && this.item.Type === 'Movie' && this.item.CanDelete === true &&
       typeof this.item.Id === 'string' && this.item.Id.trim().length > 0;
   }
   private deleteMedia(): void {
@@ -465,8 +469,15 @@ struct Detail {
           if (navigate) { router.back(); }
         }
       } catch (e) {
-        if (allowed()) { this.message = errorText(e as Error); }
-        if (ownsMovie() && (e as Error).message === 'media_deleted_cache_failed') { this.deleted = true; }
+        const error = e as Error;
+        const code = failureCode(error);
+        if (allowed()) {
+          this.message = errorText(error);
+          if (code === 'delete_not_allowed' || code === 'api_response_invalid' || authorizationFailure(error)) {
+            this.deletePermissionStale = true;
+          }
+        }
+        if (ownsMovie() && code === 'media_deleted_cache_failed') { this.deleted = true; }
       } finally {
         if (this.current(token, client)) { this.busy = false; }
       }
