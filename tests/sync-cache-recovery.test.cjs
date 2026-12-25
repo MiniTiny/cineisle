@@ -21,6 +21,87 @@ function intent(item,ticks=0,played=true) {AppService.experience.update(s=>{s.pe
 function drained(local=AppService.local) {const s=new ExperienceStore(local).snapshot();assert.equal(s.pending.length,0);assert.equal(s.positions.length,0)}
 async function background(client,active=true) {await SessionStore.save(client.session);h.context.applicationInfo={name:'com.cineisle.fixture'};h.capabilities.add('SystemCapability.ResourceSchedule.WorkScheduler');PendingSync.configure(h.context,active?()=>({client:AppService.client,local:AppService.local,store:AppService.experience}):undefined);if(!active)PendingSync.owner=undefined;PendingSync.interactive=false;await PendingSync.run();await PendingSync.jobs;}
 
+for (const checkpoint of ['before', 'after']) {
+  test('downloaded playback ' + checkpoint + ' server deletion cannot repopulate a catalog on replay', async () => {
+    const { item, client, local, record } = setup();
+    client.detail = async () => ({ ...item, CanDelete: true });
+    let deletes = 0; client.removeItem = async () => { ++deletes; };
+    if (checkpoint === 'before') intent(item, 85000000, false);
+    await AppService.deleteMedia(item);
+    if (checkpoint === 'after') AppService.recordOfflinePosition(item, 8500);
+    const cold = new LocalStore(h.context, client.session);
+    assert.equal(cold.experience().positions[0].ticks, 85000000);
+    const transfer = () => cold.transfer(() => PendingSync.flush(client, new ExperienceStore(cold), async () => true));
+    const save = cold.saveDownloads;
+    cold.saveDownloads = () => { throw new Error('disk_full'); };
+    await assert.rejects(transfer(), /sync_cache_write_failed/);
+    assert.equal(cold.experience().positions.length, 1);
+    assert.deepEqual(cold.snapshot().items.map(v => v.Id), ['other']);
+    cold.saveDownloads = save;
+    await transfer(); drained(cold);
+    assert.equal(cold.downloads()[0].item.UserData.PlaybackPositionTicks, 85000000);
+    assert.equal(fs.readFileSync(record.path, 'utf8'), 'fixture-media');
+    assert.deepEqual(cold.home()[0].items.map(v => v.Id), ['other']);
+    h.activate();
+    assert.deepEqual(AppService.snapshot.items.map(v => v.Id), ['other']);
+    assert.deepEqual(AppService.snapshot.memberships[0].itemIds, ['other']);
+    assert.equal(deletes, 1);
+  });
+}
+test('interrupted deletion metadata write preserves the outbox and never retries the remote operation', async () => {
+  const { item, client, local } = setup();
+  intent(item, 9900000, false);
+  const journal = fs.readFileSync(path.join(local.directory, 'experience.json'));
+  const io = h.platform.get('@ohos.file.fs'), rename = io.renameSync;
+  let deletes = 0;
+  client.detail = async () => ({ ...item, CanDelete: true });
+  client.removeItem = async () => { ++deletes; };
+  io.renameSync = (src, dest) => {
+    if (dest === path.join(local.directory, 'experience.json')) throw Error('disk_full');
+    return rename(src, dest);
+  };
+  try { await assert.rejects(AppService.deleteMedia(item), /media_deleted_cache_failed/); }
+  finally { io.renameSync = rename; }
+  assert.equal(deletes, 1);
+  assert.deepEqual(fs.readFileSync(path.join(local.directory, 'experience.json')), journal);
+  assert.equal(local.experience().positions[0].ticks, 9900000);
+});
+for (const malformed of ['movie', [null, 1, {}, '   ']]) {
+  test('bad deletion metadata does not discard or mask an unrelated pending edit ' + JSON.stringify(malformed), () => {
+    const { item, local } = setup();
+    intent(item, 33000000, false);
+    const state = local.experience();
+    state.deletedSeedIds = malformed;
+    local.saveExperience(state);
+    local.saveSnapshot(h.snapshot([]));
+    h.activate();
+    assert.deepEqual(AppService.snapshot.items.map(v => v.Id), ['movie']);
+    assert.equal(AppService.snapshot.items[0].UserData.PlaybackPositionTicks, 33000000);
+    assert.equal(local.experience().pending[0].revision, 101);
+    assert.equal(local.experience().positions[0].revision, 101);
+  });
+}
+test('successive deletions keep independent checkpoints and retire exclusions without local sources', async () => {
+  const { client, local, item } = setup();
+  const other = h.film('other');
+  const titles = [item, other, h.film('third')];
+  client.detail = async id => ({ ...titles.find(t => t.Id === id), CanDelete: true });
+  client.removeItem = async () => {};
+  for (const title of [item, other]) {
+    AppService.recordOfflinePosition(title, 12000);
+    await AppService.deleteMedia(title);
+  }
+  h.activate();
+  assert.deepEqual(AppService.snapshot.items, []);
+  assert.deepEqual(local.experience().positions.map(p => p.id), ['movie', 'other']);
+  AppService.useClient(client);
+  await AppService.flushPending(); drained(local);
+  await AppService.deleteMedia(titles[2]);
+  // Only movie still has a downloaded file. Neither acknowledgement may re-add a title.
+  assert.deepEqual(local.experience().deletedSeedIds, ['movie']);
+  assert.deepEqual(local.snapshot().items, []);
+  assert.equal(local.downloads()[0].item.UserData.PlaybackPositionTicks, 120000000);
+});
 test('stop intent survives failed mirror write, upload and cold reconstruction with all three mirrors repaired',async()=>{
  const {item,local}=setup(),save=local.saveSnapshot;local.saveSnapshot=()=>{throw Error('disk_full')};assert.throws(()=>AppService.recordOfflineStop(item,93000,100000),/disk_full/);local.saveSnapshot=save;
  await AppService.flushPending();drained();verify(new LocalStore(h.context,AppService.client.session));assert.equal(AppService.downloads[0].item.UserData.Played,true);

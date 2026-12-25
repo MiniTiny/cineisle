@@ -21,6 +21,8 @@ export interface Follow { id: string; acknowledged: string[] }
 export class ExperienceState {
   // Optional task-scoped journal. Its corruption must not discard the independent user-edit outbox.
   catalogTracking?: CatalogEditTracking;
+  // A retained download or outbox entry can outlive the server movie it describes.
+  deletedSeedIds?: string[];
   playerUi?: PlayerOptions;
   syncAttempts?: number;
   syncNextAt?: number;
@@ -49,6 +51,17 @@ export class ExperienceState {
   favoriteUnwatched: boolean = false;
   favoriteOrder: string = defaultFavoriteOrder;
 }
+// A malformed auxiliary list must never invalidate the independent edit and playback journals.
+export function deletedSeedKeys(state: ExperienceState): Set<string> {
+  const keys = new Set<string>();
+  if (Array.isArray(state.deletedSeedIds)) {
+    for (const id of state.deletedSeedIds) {
+      if (typeof id === 'string' && id.trim()) { keys.add(MediaIdentity.key(id)); }
+    }
+  }
+  return keys;
+}
+
 export interface ActorTag { key: string; title: string; theme: boolean; works: MediaItem[] }
 export interface ActorProfile {
   person: Person; works: MediaItem[]; watched: number; unplayed: number; favorite: number;

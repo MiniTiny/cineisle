@@ -92,6 +92,43 @@ for (const status of [401, 403, 503]) {
     });
   });
 }
+for (const outcome of ['confirmed', 'failed']) {
+  test(outcome + ' deletion during a new checkpoint and a cold 503 on a legacy catalog', async check => {
+    const c = client(), write = h.deferred(), entered = h.deferred();
+    A.snapshot = h.snapshot([deletedMovie, keep], [view('lib', 'movies')],
+      [{ libraryId: 'lib', itemIds: [deletedMovie.Id, keep.Id] }]);
+    A.local.saveSnapshot(A.snapshot);
+    f.provider((phase, url, options) => {
+      if (!url.pathname.endsWith('/Items/' + deletedMovie.Id)) return fail();
+      if (options.method !== 'DELETE') return response(deletedMovie);
+      entered.resolve(); return write.promise;
+    });
+    const deletion = f.observed(A.deleteMedia(deletedMovie));
+    await entered.promise;
+    const pos = { id: alias.Id, ticks: 75, revision: 17, item: alias };
+    A.experience.update(s => { s.positions.push(pos, { id: keep.Id, ticks: 61, revision: 18, item: keep }); });
+    write.resolve({ responseCode: outcome === 'confirmed' ? 204 : 503, result: '' });
+    const result = await deletion;
+    h.activate('other');
+    A.experience.update(s => { s.positions.push(pos); });
+    h.activate('other');
+    const other = A.snapshot.items.map(i => i.Id);
+    h.activate('a');
+    const p = h.page({ tab: 1 }); await p.load();
+    const saved = new LocalStore(h.context, c.session);
+    check(() => {
+      assert.equal(!!result.error, outcome === 'failed');
+      assert.deepEqual(other, [alias.Id]); assert.equal(saved.experience().positions.length, 2);
+      assert.deepEqual(saved.experience().positions[0], pos);
+      const expected = outcome === 'confirmed' ? [keep.Id] : [deletedMovie.Id, keep.Id];
+      assert.deepEqual(saved.snapshot().items.map(i => i.Id), expected);
+      assert.deepEqual(A.snapshot.items.map(i => i.Id), expected);
+      assert.deepEqual(rows(p), [['resume', ...expected], ['library-lib', ...expected]]);
+      assert.equal(p.resume.find(i => i.Id === keep.Id).UserData.PlaybackPositionTicks, 61);
+      assert.equal(p.homeFailures.length, 3); assert.equal(f.requests().filter(r => r.options.method === 'DELETE').length, 1);
+    });
+  });
+}
 const pop = (version = '10.10.0', library = 'lib') => {
   const c = client(version);
   const items = [item('watch', 6, 90), { ...item('show', 1), Type: 'Series' },

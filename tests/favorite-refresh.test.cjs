@@ -40,6 +40,26 @@ async function startWaiting(typed) {
 
 for (const typed of [false, true]) {
   const label = typed ? 'indexed' : 'flat';
+  test(label + ' deleted favorite stays out of cold and refreshed results without losing other intent seeds', async () => {
+    const { client, local } = setup(typed);
+    const target = { ...movie(first), CanDelete: true };
+    const other = movie('pending-new');
+    A.experience.update(s => {
+      s.pending = [movie(alias), other].map((item, n) => ({ id: item.Id, item, field: 'favorite', value: true, revision: 11 + n }));
+    });
+    const journal = plain(local.experience().pending);
+    client.detail = async () => target;
+    client.removeItem = async () => {};
+    await A.deleteMedia(target);
+    h.activate('owner');
+    assert.deepEqual(ids(A.cachedFavorites(A.experience.snapshot())), [second, other.Id]);
+    h.queue.push(page([movie(second)]));
+    const refreshed = await A.refreshFavorites(() => true, () => {});
+    assert.deepEqual(ids(refreshed), [second, other.Id]);
+    assert.deepEqual(ids(A.snapshot.items), [second, other.Id]);
+    assert.deepEqual(ids(disk().items), typed ? [second] : [second, other.Id]);
+    assert.deepEqual(plain(local.experience().pending), journal);
+  });
   for (const id of [first, alias]) test(label + ' keeps identity, metadata and play history ' + id, async () => {
     const { view, initial } = setup(typed);
     h.queue.push(page([movie(id), movie('new')]));

@@ -1,5 +1,5 @@
 import { LibrarySnapshot, MediaItem } from '../model/Models';
-import { applyPending, ExperienceState, PendingWork } from './Experience';
+import { applyPending, deletedSeedKeys, ExperienceState, PendingWork } from './Experience';
 import { validMediaItem } from './Cache';
 import { MediaIdentity } from './MediaIdentity';
 
@@ -22,8 +22,10 @@ export function reconcileFavorites(snapshot: LibrarySnapshot, online: MediaItem[
 
   // A newly favorited item may still be missing from the server response.
   const pending: MediaItem[] = [];
+  const excluded = deletedSeedKeys(state);
   PendingWork.group(state.pending, []).forEach((work: PendingWork, key: string) => {
     if (!work.favorite?.value || selected.has(key)) { return; }
+    if (!cached.has(key) && excluded.has(key)) { return; }
     const item = cached.get(key) ?? work.favorite.item;
     if (item && validMediaItem(item)) {
       selected.add(key);
