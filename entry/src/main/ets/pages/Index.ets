@@ -211,7 +211,9 @@ struct Index {
 
   onPageShow(): void {
     this.discoveryVisible = true;
-    AppService.subscribeAccount(this.accountChanged);
+    AppService.subscribeAccount(this.accountChanged, (id: string) => {
+      if (this.discoveryVisible && this.sessionClient === AppService.client) { this.homeLoader?.removeItem(id); }
+    });
     if (this.sessionClient !== AppService.client) { this.resetAccountState(); }
     else {
       this.observeDownloads();
@@ -588,7 +590,7 @@ struct Index {
             this.message = errorText(value.error);
             if (this.homeActionCurrent(version, client)) { this.homeScroller.scrollTo({ xOffset: 0, yOffset: 0 }); }
             if (this.homeError === 'login_expired') { this.reauthenticateHome(version, client); }
-          } else if (!value.busy && !value.cached && !value.failures.length) {
+          } else if (!value.localChange && !value.busy && !value.cached && !value.failures.length) {
             try { AppService.local?.saveHome(this.homeSections); } catch (e) { this.cacheMessage = errorText(e as Error); }
           }
         });

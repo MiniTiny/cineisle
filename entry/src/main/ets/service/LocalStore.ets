@@ -208,5 +208,19 @@ export class LocalStore {
     return this.read<HomeSection[]>('home', [], (sections: HomeSection[]) => Array.isArray(sections) && sections.every((s: HomeSection) =>
       !!s && typeof s.id === 'string' && typeof s.kind === 'string' && typeof s.name === 'string' && typeof s.libraryId === 'string' && Array.isArray(s.items) && s.items.every(validMediaItem)));
   }
+  removeHomeItem(id: string): void {
+    // A playback or edit acknowledgement also reads and rewrites this file under the account lock.
+    this.lockExperience(() => {
+      let changed = false;
+      const sections = this.home().filter((section: HomeSection) => {
+        const kept = section.items.filter((item: MediaItem) => !MediaIdentity.same(item.Id, id));
+        if (kept.length === section.items.length) { return true; }
+        changed = true;
+        section.items = kept;
+        return kept.length > 0;
+      });
+      if (changed) { this.saveHome(sections); }
+    }, false);
+  }
   saveHome(sections: HomeSection[]): void { this.write<HomeSection[]>('home', sections); }
 }
