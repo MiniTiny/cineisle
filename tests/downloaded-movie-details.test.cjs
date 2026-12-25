@@ -92,6 +92,52 @@ async function detailPage() {
   const { Detail } = h.load('pages/Detail.ets'), p = new Detail(); p.locked = false; await p.aboutToAppear();
   assert.equal(p.loaded, true); assert.equal(p.usingCache, true); return { ...f, p };
 }
+// A fresh online detail may omit the selected file's source. The download row still owns the action.
+for (const index of [0, 1]) for (const variant of ['absent', 'other', 'both', 'legacy']) {
+  test('online detail preserves downloaded file ' + index + ' with sources ' + variant, async () => {
+    const f = setup(), picked = f.records[index], sibling = f.records[1 - index];
+    const sources = f.item.MediaSources;
+    if (variant === 'legacy') {
+      delete picked.mediaSourceId;
+      picked.sourceName = '';
+      AppService.local.saveDownloads(f.records);
+      AppService.downloads = AppService.local.downloads();
+    }
+    const current = AppService.downloads.find(v => v.path === picked.path);
+    AppService.experience.update(s => { s.offline = false; s.sourcePreference = sources[1 - index].Name; });
+    f.client.detail = async () => ({ ...f.item, Name: 'New title', CanDownload: true,
+      MediaSources: variant === 'absent' ? [] : variant === 'other' ? [sources[1 - index]] : sources });
+    f.client.playbackInfo = async () => ({ MediaSources: sources });
+    h.setRoute(data.downloadDetailRoute(current));
+    const { Detail } = h.load('pages/Detail.ets'), p = new Detail();
+    p.locked = false;
+    await p.aboutToAppear();
+    await p.refresh();
+    assert.equal(p.usingCache, false);
+    assert.equal(p.item.Name, 'New title');
+    assert.equal(p.downloadRecord(), current);
+    assert.equal(p.record(), current);
+    const router = h.platform.get('@ohos.router'), previous = router.pushUrl, routes = [];
+    router.pushUrl = async route => { routes.push(route); };
+    try { await p.play(); } finally { router.pushUrl = previous; }
+    assert.equal(routes.length, 1);
+    assert.equal(routes[0].params.filePath, picked.path);
+    assert.equal(routes[0].params.offline, true);
+    assert.notEqual(routes[0].params.filePath, sibling.path);
+    assert.equal(AppService.experience.snapshot().sourcePreference, sources[1 - index].Name);
+  });
+}
+test('a different offline selection remains selected when the server comes back', async () => {
+  const f = await detailPage();
+  f.p.selectOfflineVersion(f.records[0]);
+  AppService.experience.update(s => { s.offline = false; s.sourcePreference = 'Two'; });
+  f.client.detail = async () => ({ ...f.item, CanDownload: true, MediaSources: [] });
+  f.client.playbackInfo = async () => ({ MediaSources: f.item.MediaSources });
+  await f.p.refresh();
+  assert.equal(f.p.usingCache, false);
+  assert.equal(f.p.downloadRecord(), f.records[0]);
+  assert.equal(f.p.record(), f.records[0]);
+});
 test('actual Detail lifecycle consumes selected download source and plays that path', async () => {
   const f = await detailPage(); assert.equal(f.p.record().mediaSourceId, 'two'); assert.equal(f.p.offlinePath, f.records[1].path);
   const router = h.platform.get('@ohos.router'), previous = router.pushUrl, routes = [];
