@@ -23,6 +23,66 @@ async function fixture(){
 }
 async function settle(){await flush();for(let i=0;i<10&&C.reconciling;i++){await C.reconciling;await flush();}}
 async function cleanup(){C.background();C.stop();if(C.running)await C.running.work;await settle();C.context=undefined;time.restore();Date.now=originalDate;uptime.getUptime=originalUptime;}
+test('a confirmed deletion during the second library survives publication and cold account restore', async () => {
+  const f = await fixture(), first = wire.library('movies', 'first'), second = wire.library('movies', 'second');
+  const target = wire.movie('deleted', { CanDelete: true }), kept = wire.movie('retained');
+  const held = h.deferred(), entered = h.deferred();
+  f.provide((url, options) => {
+    if (url.pathname.endsWith('Views')) return f.response(f.page([first, second]));
+    if (url.pathname.endsWith('/Items/' + target.Id)) {
+      return options.method === 'DELETE' ? { responseCode: 204, result: '' } : f.response(target);
+    }
+    if (url.searchParams.get('parentId') === first.Id) return f.response(f.page([target]));
+    entered.resolve();
+    return held.promise;
+  });
+  const progress = [], running = A.sync(message => progress.push(message));
+  await entered.promise;
+  try {
+    assert.equal(f.store.snapshot().pageCount, 1);
+    await A.deleteMedia(target);
+    assert.equal(f.requests.filter(r => r.options.method === 'DELETE').length, 1);
+  } finally { held.resolve(f.response(f.page([kept]))); }
+  await running;
+  const state = f.store.snapshot();
+  assert.deepEqual(A.snapshot.items.map(item => item.Id), [kept.Id]);
+  assert.deepEqual(f.local.snapshot().memberships.map(row => row.itemIds), [[], [kept.Id]]);
+  assert.equal(state.processedItems, 2);
+  assert.equal(state.publishedItems, 1);
+  assert.equal(state.completion.movies, 1);
+  assert.equal(progress.at(-1), 'sync_complete:1,0');
+  A.useClient(f.client);
+  assert.deepEqual(A.snapshot.items.map(item => item.Id), [kept.Id]);
+});
+for (const stage of ['observer', 'manual completion']) {
+  test('a delayed ' + stage + ' cannot overwrite a deletion after catalog commit', async () => {
+    const f = await fixture(), target = wire.movie('fresh', { CanDelete: true });
+    const { CatalogRunner } = h.load('service/CatalogRunner.ets');
+    const owner = stage === 'observer' ? CatalogRunner : C;
+    const method = stage === 'observer' ? 'run' : 'start';
+    const original = owner[method], entered = h.deferred(), held = h.deferred();
+    owner[method] = async (...args) => {
+      const result = await original.apply(owner, args);
+      entered.resolve();
+      await held.promise;
+      return result;
+    };
+    try {
+      const running = A.sync(() => {});
+      await entered.promise;
+      try {
+        assert.equal(f.local.snapshot().items[0].Id, target.Id);
+        f.client.detail = async () => target;
+        f.client.removeItem = async id => assert.equal(id, target.Id);
+        await A.deleteMedia(target);
+        assert.deepEqual(f.local.snapshot().items, []);
+      } finally { held.resolve(); }
+      await running;
+      assert.deepEqual(A.snapshot.items, []);
+      assert.equal(f.store.snapshot().completion.movies, 1);
+    } finally { owner[method] = original; }
+  });
+}
 test('manual sync uses the shared production engine and confirms completion only after final publication',async()=>{
  const f=await fixture(),progress=[];await A.sync(message=>progress.push({message,phase:f.store.snapshot().phase}));assert.deepEqual(A.snapshot.items.map(i=>i.Id),[wire.uuid('fresh')]);assert.equal(f.store.snapshot().phase,'complete');assert.equal(progress.at(-1).message,'sync_complete:1,0');assert.equal(progress.at(-1).phase,'complete');assert.equal(A.syncing,false);assert.equal(f.requests.length,4);
 });

@@ -61,19 +61,23 @@ export class CatalogPublisher {
         snapshot.personCache = source.personCache ?? previous.personCache;
         snapshot.actors = rankActors(snapshot.items, snapshot.personCache); snapshot.syncedAt = context.now();
         if (!CatalogPublisher.matches(snapshot, current)) { throw new AppFailure('catalog_sync_state_invalid', 'storage'); }
-        const completion = catalogCompletion(source.items, snapshot.actors.length, snapshot.syncedAt);
-        const state = store.complete(current.requestId, current.pageCount, { items: snapshot.items.length, actors: snapshot.actors.length, completion: completion }, (locked: CatalogSyncState) => {
+        // Keep validating the full scan against its original page totals. Only the published
+        // view and completion counts exclude deletions confirmed during this generation.
+        const removed = tracking.removedIds ?? [];
+        const visible = removed.length ? LocalStore.withoutSnapshotItems(snapshot, removed) : snapshot;
+        const completion = catalogCompletion(visible.items, visible.actors.length, visible.syncedAt);
+        const state = store.complete(current.requestId, current.pageCount, { items: visible.items.length, actors: visible.actors.length, completion: completion }, (locked: CatalogSyncState) => {
           if (!context.permit()) { throw new AppFailure('sync_cancelled', 'response'); }
           if (context.exhausted()) { throw new CatalogScanDeferred(); }
           if (!CatalogPublisher.matches(snapshot, locked)) { throw new AppFailure('catalog_sync_state_invalid', 'storage'); }
-          try { local.saveCatalogSnapshot(snapshot); }
+          try { local.saveCatalogSnapshot(visible); }
           catch (e) {
             if (FileLockErrors.busy(e as Error)) { throw new CatalogScanDeferred(); }
             throw e as Error;
           }
         }, snapshot.syncedAt);
         if (state.requestId !== current.requestId || state.phase !== CatalogSyncPhase.Complete) { throw new AppFailure('sync_cancelled', 'response'); }
-        published = snapshot;
+        published = visible;
       })) { throw new CatalogScanDeferred(); }
       // Cleanup is auxiliary; a failed cleanup cannot undo a durably completed catalog.
       try { new ExperienceStore(local).endCatalog(current.requestId); } catch (_) { /* The next terminal-job reconciliation can clear it. */ }

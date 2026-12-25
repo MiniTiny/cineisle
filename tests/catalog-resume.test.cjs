@@ -73,6 +73,122 @@ test('publisher waits for the transfer lock then merges the latest unconfirmed l
  const publishing=f.publish(result);A.experience.update(s=>{s.pending.push({id:'film',field:'favorite',value:true,revision:300,item:f.movie});});const intent=plain(A.experience.snapshot().pending);
  gate.resolve();await holder;const snapshot=await publishing;assert.equal(snapshot.items[0].UserData.IsFavorite,true);assert.equal(snapshot.items[0].Name,'Fresh title');assert.deepEqual(plain(A.experience.snapshot().pending),intent);
 });
+test('a deletion removes all stale memberships without changing the staged data or unrelated outbox', async () => {
+  const f = setup(), first = f.library('movies', 'one'), second = f.library('movies', 'two');
+  const kept = h.film('other');
+  const rows = [fresh(f), kept, h.film('second-delete')];
+  f.provider(url => f.response(url.pathname.endsWith('Views') ? f.page([first, second]) : f.page(rows)));
+  const result = await f.scan(), before = plain(result.snapshot);
+  await A.edit(kept, true, true, true);
+  const pending = plain(A.experience.snapshot().pending);
+  f.client.detail = async id => ({ ...h.film(id), CanDelete: true });
+  const removed = [];
+  f.client.removeItem = async id => removed.push(id);
+  await A.deleteMedia(f.movie);
+  await A.deleteMedia(rows[2]);
+  assert.deepEqual(removed, ['film', 'second-delete']);
+  const snapshot = await f.publish(result);
+  assert.deepEqual(plain(result.snapshot), before);
+  assert.deepEqual(ids(snapshot.items), ['other']);
+  assert.equal(snapshot.items[0].UserData.IsFavorite, true);
+  assert.deepEqual(plain(snapshot.memberships).map(m => m.itemIds), [['other'], ['other']]);
+  assert.deepEqual(plain(A.experience.snapshot().pending), pending);
+  assert.equal(f.store.snapshot().completion.movies, 1);
+});
+for (const failure of ['permission', 'uncertain']) {
+  test(failure + ' deletion does not suppress a scanned movie', async () => {
+    const f = setup();
+    movies(f);
+    const result = await f.scan();
+    f.client.detail = async () => ({ ...f.movie, CanDelete: failure !== 'permission' });
+    f.client.removeItem = async () => { throw new Error('network_failed'); };
+    await assert.rejects(A.deleteMedia(f.movie), failure === 'permission' ? /delete_not_allowed/ : /network_failed/);
+    assert.deepEqual(ids((await f.publish(result)).items), ['film']);
+  });
+}
+test('removal while publishing is queued on the same account rechecks ownership', async () => {
+  const f = setup(), entered = h.deferred(), held = h.deferred(), sent = h.deferred();
+  const holder = f.local.transfer(async () => { entered.resolve(); await held.promise; });
+  await entered.promise;
+  f.client.detail = async () => ({ ...f.movie, CanDelete: true });
+  f.client.removeItem = async () => sent.resolve();
+  const pending = A.deleteMedia(f.movie);
+  await sent.promise;
+  await new Promise(resolve => setImmediate(resolve));
+  try {
+    h.activate('b');
+    A.snapshot = h.snapshot([h.film('other-account')]);
+    A.local.saveSnapshot(A.snapshot);
+  } finally { held.resolve(); }
+  await holder;
+  await assert.rejects(pending, /media_deleted_cache_failed/);
+  assert.deepEqual(ids(A.snapshot.items), ['other-account']);
+  assert.deepEqual(ids(A.local.snapshot().items), ['other-account']);
+  f.kept();
+});
+test('removal does not excuse missing membership in the original scan', async () => {
+  const f = setup();
+  movies(f);
+  const result = await f.scan();
+  f.client.detail = async () => ({ ...f.movie, CanDelete: true });
+  f.client.removeItem = async id => assert.equal(id, 'film');
+  await A.deleteMedia(f.movie);
+  result.snapshot.memberships[0].itemIds = [];
+  await assert.rejects(f.publish(result), /catalog_sync_state_invalid/);
+  assert.deepEqual(ids(f.local.snapshot().items), []);
+  assert.notEqual(f.store.snapshot().phase, 'complete');
+});
+test('a deletion journal write failure preserves pending edits and the original catalog', async () => {
+  const f = setup();
+  await A.edit(f.movie, true, true, true);
+  const pending = plain(A.experience.snapshot().pending), before = fs.readFileSync(f.file);
+  const rename = io.renameSync;
+  let sent = 0;
+  f.client.detail = async () => ({ ...f.movie, CanDelete: true });
+  f.client.removeItem = async () => { sent++; };
+  io.renameSync = (from, to) => {
+    if (to === path.join(f.local.directory, 'experience.json')) throw new Error('synthetic journal disk failure');
+    return rename(from, to);
+  };
+  try { await assert.rejects(A.deleteMedia(f.movie), /media_deleted_cache_failed/); }
+  finally { io.renameSync = rename; }
+  assert.equal(sent, 1);
+  assert.deepEqual(fs.readFileSync(f.file), before);
+  assert.deepEqual(plain(A.experience.snapshot().pending), pending);
+});
+test('a recorded deletion survives a failed catalog write and retry without another DELETE', async () => {
+  const f = setup();
+  movies(f);
+  const result = await f.scan();
+  f.client.detail = async () => ({ ...f.movie, CanDelete: true });
+  let sent = 0;
+  f.client.removeItem = async () => { sent++; };
+  const rename = io.renameSync;
+  io.renameSync = (from, to) => {
+    if (to === f.file) throw new Error('synthetic library disk failure');
+    return rename(from, to);
+  };
+  try { await assert.rejects(A.deleteMedia(f.movie), /media_deleted_cache_failed/); }
+  finally { io.renameSync = rename; }
+  f.kept();
+  assert.deepEqual(ids((await f.publish(result)).items), []);
+  assert.equal(sent, 1);
+});
+for (const invalid of ['film', [null], [' '], ['film', 'film'], ['a-b-c-d-e', '0000000a-000b-000c-000d-00000000000e']]) {
+  test('invalid deletion journal blocks publication but keeps pending edits ' + JSON.stringify(invalid), async () => {
+    const f = setup();
+    movies(f);
+    const result = await f.scan();
+    A.experience.update(s => {
+      s.pending.push({ id: 'film', field: 'favorite', value: true, revision: 300, item: f.movie });
+      s.catalogTracking.removedIds = invalid;
+    });
+    await assert.rejects(f.publish(result), /catalog_sync_state_invalid/);
+    assert.equal(f.local.experience().pending.length, 1);
+    assert.equal(f.local.recovered, false);
+    f.kept();
+  });
+}
 test('acknowledged toggle back to the starting value survives a stale scanned value',async()=>{
  const f=setup();movies(f,[{...fresh(f),UserData:{IsFavorite:true}}]);const result=await f.scan();
  for(const value of [true,false]){await A.edit(f.movie,true,value,true);A.experience.acknowledge('film',()=>true,'favorite');}

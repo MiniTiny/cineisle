@@ -1,6 +1,7 @@
 import { FavoriteRefresh, reconcileFavorites } from '../utils/FavoriteRefresh';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { CatalogPeople } from '../utils/CatalogPeople';
+import { validCatalogEditTracking } from '../utils/CatalogEdits';
 import { IntroEntry, validIntroEntries } from '../utils/Intro';
 import fs from '@ohos.file.fs';
 import common from '@ohos.app.ability.common';
@@ -103,23 +104,39 @@ export class LocalStore {
     return result;
   }
   saveCatalogSnapshot(snapshot: LibrarySnapshot): void { this.updateSnapshot(() => snapshot); }
+  static withoutSnapshotItems(source: LibrarySnapshot, ids: string[]): LibrarySnapshot {
+    const removed = new Set<string>(ids.map((id: string) => MediaIdentity.key(id)));
+    const snapshot = new LibrarySnapshot();
+    snapshot.syncedAt = source.syncedAt;
+    snapshot.libraries = source.libraries;
+    snapshot.items = source.items.filter((item: MediaItem) => !removed.has(MediaIdentity.key(item.Id)));
+    snapshot.memberships = source.memberships.map((membership: LibraryMembership): LibraryMembership =>
+      ({ libraryId: membership.libraryId, itemIds: membership.itemIds.filter((id: string) => !removed.has(MediaIdentity.key(id))) }));
+    if (source.personCache !== undefined) {
+      const people = new CatalogPeople(source.personCache);
+      for (const id of ids) { people.forgetItem(id); }
+      snapshot.personCache = people.snapshot();
+    }
+    snapshot.actors = rankActors(snapshot.items, snapshot.personCache);
+    return snapshot;
+  }
+
   removeSnapshotItem(id: string, legacySnapshot?: LibrarySnapshot): LibrarySnapshot {
-    const remove = (source: LibrarySnapshot): LibrarySnapshot => {
-      const snapshot = new LibrarySnapshot(); snapshot.syncedAt = source.syncedAt; snapshot.libraries = source.libraries;
-      snapshot.items = source.items.filter((item: MediaItem) => !MediaIdentity.same(item.Id, id));
-      snapshot.memberships = source.memberships.map((membership): LibraryMembership =>
-        ({ libraryId: membership.libraryId, itemIds: membership.itemIds.filter((itemId: string) => !MediaIdentity.same(itemId, id)) }));
-      if (source.personCache !== undefined) {
-        const people = new CatalogPeople(source.personCache); people.forgetItem(id); snapshot.personCache = people.snapshot();
-      }
-      snapshot.actors = rankActors(snapshot.items, snapshot.personCache);
-      return snapshot;
-    };
-    // Inspect the current catalog under the same lock even when the caller only holds an unsynced legacy view.
-    // A genuinely unsynced legacy account keeps its in-memory result without creating catalog payload data.
+    // Record the confirmed removal before replacing the library. A resumed scan may have
+    // already read this movie even when it has never appeared in the local snapshot.
+    this.lockExperience((state: ExperienceState) => {
+      const tracking = state.catalogTracking;
+      if (!tracking || !validCatalogEditTracking(tracking)) { return; }
+      const removed = tracking.removedIds ?? [];
+      if (removed.some((value: string) => MediaIdentity.same(value, id))) { return; }
+      removed.push(id);
+      tracking.removedIds = removed;
+      this.saveExperience(state);
+    }, false);
+    // An unsynced legacy account keeps its in-memory result without creating a catalog.
     const memoryOnly = !!legacySnapshot && !legacySnapshot.syncedAt && legacySnapshot.personCache === undefined;
-    return this.updateSnapshot((current: LibrarySnapshot): LibrarySnapshot => remove(
-      current.personCache === undefined && legacySnapshot ? legacySnapshot : current),
+    return this.updateSnapshot((current: LibrarySnapshot): LibrarySnapshot => LocalStore.withoutSnapshotItems(
+      current.personCache === undefined && legacySnapshot ? legacySnapshot : current, [id]),
       (current: LibrarySnapshot): boolean => !memoryOnly || current.personCache !== undefined);
   }
   downloads(): DownloadRecord[] {
