@@ -305,6 +305,7 @@ for (const [name, change] of [['lock', lockCycle], ['leave', p => p.view.onPageH
   });
 }
 test('confirmed removal with failed cache write is terminal and reported once', async (p, local) => {
+  local.saveHome([{ id: 'resume', kind: 'resume', name: '', libraryId: '', items: [movie()] }]);
   local.removeSnapshotItem = () => { throw new Error('disk'); };
   h.queue.push(h.response(movie()), removed);
   const d = p.open();
@@ -315,8 +316,36 @@ test('confirmed removal with failed cache write is terminal and reported once', 
   assert.equal(p.dialogs().length, 1);
   assert.equal(p.view.deleted, true);
   assert.match(p.view.message, /media_deleted_cache_failed/);
+  assert.deepEqual(local.home(), []);
   assert.equal(p.back(), 0);
 });
+
+test('a failed preview replacement still updates the catalog and never repeats DELETE', async (p, local) => {
+  const cached = [{ id: 'resume', kind: 'resume', name: '', libraryId: '', items: [movie()] }];
+  local.saveHome(cached);
+  local.saveHome = () => { throw new Error('disk'); };
+  h.queue.push(h.response(movie()), removed);
+  const d = p.open();
+  await d.confirm(); await d.confirm();
+  assert.equal(p.view.deleted, true); assert.match(p.view.message, /media_deleted_cache_failed/);
+  assert.deepEqual(ids(local.snapshot()), ['other']); assert.deepEqual(local.home(), cached);
+  assert.deepEqual(methods(), ['GET', 'DELETE']); assert.equal(p.back(), 0);
+});
+for (const state of ['absent', 'unrelated', 'malformed']) {
+  test('no replacement home file when the preview is ' + state, async (p, local) => {
+    const fs = require('node:fs'), path = local.directory + '/home.json';
+    const other = [{ id: 'resume', kind: 'resume', name: '', libraryId: '', items: [h.film('other')] }];
+    if (state === 'unrelated') local.saveHome(other);
+    if (state === 'malformed') fs.writeFileSync(path, '{');
+    local.saveHome = () => { throw new Error('unnecessary rewrite'); };
+    h.queue.push(h.response(movie()), removed);
+    await p.open().confirm();
+    assert.equal(p.back(), 1); assert.deepEqual(ids(local.snapshot()), ['other']);
+    assert.equal(fs.existsSync(path), state === 'unrelated');
+    if (state === 'unrelated') assert.deepEqual(local.home(), other);
+    if (state === 'malformed') assert.ok(fs.readdirSync(local.directory).some(n => n.startsWith('home.json.corrupt-')));
+  });
+}
 
 test('a late success never updates a replacement account catalog', async (p, local) => {
   const gate = h.deferred();
@@ -328,9 +357,12 @@ test('a late success never updates a replacement account catalog', async (p, loc
   A.snapshot = h.snapshot([movie(), h.film('other')]);
   A.local.saveSnapshot(A.snapshot);
   assert.notEqual(A.local, local);
+  const cached = [{ id: 'resume', kind: 'resume', name: '', libraryId: '', items: [movie()] }];
+  A.local.saveHome(cached);
   gate.resolve(removed);
   await pending;
   sameCatalog(A.local);
+  assert.deepEqual(A.local.home(), cached);
   assert.equal(p.back(), 0);
   assert.equal(p.view.deleted, false);
 });

@@ -69,13 +69,21 @@ export class AppService {
   static intros: IntroRepository | undefined;
   private static accountBusy: boolean = false;
   private static accountListener: (() => void) | undefined = undefined;
+  private static mediaRemovedListener: ((id: string) => void) | undefined = undefined;
   private static notifyAccount(): void {
     AppService.refreshDownloadedMedia();
     const listener = AppService.accountListener;
-    try { listener?.(); } catch (e) { if (AppService.accountListener === listener) { AppService.accountListener = undefined; } }
+    try { listener?.(); } catch (e) { if (listener) { AppService.unsubscribeAccount(listener); } }
   }
-  static subscribeAccount(listener: () => void): void { AppService.accountListener = listener; }
-  static unsubscribeAccount(listener: () => void): void { if (AppService.accountListener === listener) { AppService.accountListener = undefined; } }
+  static subscribeAccount(listener: () => void, mediaRemoved?: (id: string) => void): void {
+    AppService.accountListener = listener;
+    AppService.mediaRemovedListener = mediaRemoved;
+  }
+  static unsubscribeAccount(listener: () => void): void {
+    if (AppService.accountListener !== listener) { return; }
+    AppService.accountListener = undefined;
+    AppService.mediaRemovedListener = undefined;
+  }
   static closePlayback: (() => Promise<void>) | undefined = undefined;
   private static async accountOperation(operation: () => Promise<void>): Promise<void> {
     if (AppService.accountBusy) { throw new Error('account_switching'); }
@@ -1264,13 +1272,21 @@ export class AppService {
           // Serialize only local reconciliation with catalog publication, never the HTTP request.
           await local.transfer(async () => {
             if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
-            AppService.snapshot = local.removeSnapshotItem(id, AppService.snapshot);
+            // Attempt both independent mirrors even when one of them cannot be written.
+            try { AppService.snapshot = local.removeSnapshotItem(id, AppService.snapshot); }
+            finally { local.removeHomeItem(id); }
           });
         } else {
           AppService.snapshot.items = AppService.snapshot.items.filter((value: MediaItem) => value.Id !== id);
           AppService.snapshot.actors = rankActors(AppService.snapshot.items, AppService.snapshot.personCache);
         }
       } catch (e) { throw new Error('media_deleted_cache_failed'); }
+      finally {
+        // The user may have returned home while DELETE was in flight.
+        if (client === AppService.client && local === AppService.local) {
+          try { AppService.mediaRemovedListener?.(id); } catch (e) { /* A view failure cannot undo a confirmed deletion. */ }
+        }
+      }
     });
   }
 

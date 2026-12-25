@@ -20,6 +20,78 @@ const fail = () => response({}, 503);
 const rows = p => Array.from(p.homeSections, s => [s.id, ...Array.from(s.items, i => i.Id)]);
 const expected = [['resume', 'watch', 'started'], ['nextup', 'first'], ['library-lib', 'watch', 'show']];
 const latest = id => response([item(id, 25)]);
+const deletedMovie = { ...item('000000000000000000000000000000ab', 9, 9), CanDelete: true };
+const alias = item('00000000-0000-0000-0000-0000000000AB', 9, 9);
+const keep = item('keep', 4, 12);
+const beforeDelete = [
+  { ...stale[0], items: [alias] },
+  { id: 'library-lib', kind: 'latest', name: 'Films', libraryId: 'lib', collectionType: 'movies',
+    items: [item('first', 6), deletedMovie, keep, alias] },
+  { ...stale[0], id: 'library-other', kind: 'latest', libraryId: 'other', items: [item('other', 2)] }
+];
+const retained = [{ ...beforeDelete[1], items: [item('first', 6), keep] }, beforeDelete[2]];
+function withDeletion(home, status = 204) {
+  f.provider((phase, url, options) => url.pathname.endsWith('/Items/' + deletedMovie.Id) ?
+    options.method === 'DELETE' ? { responseCode: status, result: '' } : response(deletedMovie) : home(phase));
+}
+test('confirmed removal prunes every alias from an unsynced saved preview across cold start and 503', async check => {
+  const c = client(); A.local.saveHome(beforeDelete);
+  A.experience.update(s => { s.positions.push({ id: keep.Id, revision: 2, ticks: 75, item: keep }); });
+  withDeletion(fail);
+  await A.deleteMedia(deletedMovie);
+  const cold = new LocalStore(h.context, c.session), saved = cold.home();
+  const files = require('node:fs').readdirSync(cold.directory);
+  h.activate('other'); h.activate('a');
+  const p = h.page({ tab: 1 }); await p.load();
+  const ticks = p.items.find(i => i.Id === keep.Id)?.UserData.PlaybackPositionTicks;
+  const pending = cold.experience().positions;
+  A.experience.acknowledge(keep.Id, () => true);
+  check(() => {
+    assert.deepEqual(saved, retained); assert.equal(files.includes('library.json'), false);
+    assert.equal(p.usingCache, true); assert.equal(p.homeFailures.length, 3);
+    assert.deepEqual(rows(p), [['library-lib', 'first', 'keep'], ['library-other', 'other']]);
+    assert.equal(ticks, 75); assert.equal(pending.length, 1); assert.equal(cold.experience().positions.length, 0);
+    assert.deepEqual(rows({ homeSections: cold.home() }), rows(p));
+    assert.deepEqual(f.requests().map(r => r.options.method), ['GET', 'DELETE', 'GET', 'GET', 'GET']);
+  });
+});
+for (const late of [true, false]) {
+  test('confirmed removal after returning home with ' + (late ? 'an outstanding' : 'a completed') + ' response', async check => {
+    const c = client(), gate = h.deferred(), p = h.page({ tab: 1, ready: false });
+    A.local.saveHome(beforeDelete);
+    const fresh = response(page([alias, keep]));
+    withDeletion(phase => phase === 'resume' ? late ? gate.promise : fresh : response(page([])));
+    p.onPageShow(); p.ready = true;
+    try {
+      const load = p.load(); await settle();
+      const prior = rows(p);
+      await A.deleteMedia(deletedMovie);
+      const immediate = rows(p), cached = p.usingCache;
+      gate.resolve(fresh); await load;
+      const after = rows(p), saved = rows({ homeSections: new LocalStore(h.context, c.session).home() });
+      withDeletion(phase => phase === 'resume' ? fresh : response(page([])));
+      await p.load();
+      check(() => {
+        assert.deepEqual(prior, [['resume', alias.Id, ...(late ? [] : [keep.Id])]]);
+        assert.deepEqual(immediate, late ? [] : [['resume', keep.Id]]); assert.equal(cached, false);
+        assert.deepEqual(after, [['resume', keep.Id]]); assert.deepEqual(saved, after);
+        assert.deepEqual(rows(p), [['resume', alias.Id, keep.Id]]);
+        assert.deepEqual(rows({ homeSections: A.local.home() }), rows(p));
+        assert.equal(f.requests().length, 8);
+      });
+    } finally { p.onPageHide(); }
+  });
+}
+for (const status of [401, 403, 503]) {
+  test('unsuccessful DELETE ' + status + ' leaves the saved preview unchanged', async check => {
+    client(); A.local.saveHome(beforeDelete); withDeletion(fail, status);
+    const result = await f.observed(A.deleteMedia(deletedMovie));
+    check(() => {
+      assert.ok(result.error); assert.deepEqual(A.local.home(), beforeDelete);
+      assert.deepEqual(f.requests().map(r => r.options.method), ['GET', 'DELETE']);
+    });
+  });
+}
 const pop = (version = '10.10.0', library = 'lib') => {
   const c = client(version);
   const items = [item('watch', 6, 90), { ...item('show', 1), Type: 'Series' },
