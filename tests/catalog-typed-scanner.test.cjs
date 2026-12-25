@@ -29,6 +29,49 @@ function fixture(type = 'movies', items = [movie(1)]) {
   const run = async (requestId = RUN) => { const outcome = await Runner.run({ ...options, requestId }); if (outcome.snapshot) A.snapshot = outcome.snapshot; return outcome; };
   return { ...f, options, requests, provide, run, permit: value => { permitted = value; }, budget: value => { remaining = value; } };
 }
+test('confirmed removals survive a deferred typed scan, across UUID aliases and a new store', async () => {
+  const f = fixture(), entered = h.deferred(), held = h.deferred();
+  const rows = Array.from({ length: 101 }, (_, n) => movie(n + 1));
+  f.provide(url => {
+    if (url.searchParams.get('startIndex') === '0') {
+      return f.response({ Items: rows.slice(0, 100), TotalRecordCount: 101, StartIndex: 0 });
+    }
+    entered.resolve();
+    return held.promise;
+  });
+  const run = f.run();
+  await entered.promise;
+  const target = movie(1, { Id: dashed(1), CanDelete: true });
+  f.client.detail = async () => target;
+  f.client.removeItem = async value => assert.equal(value, target.Id);
+  try {
+    await A.deleteMedia(target);
+    f.budget(0);
+  } finally { held.resolve(f.response({ Items: rows.slice(100), TotalRecordCount: 101, StartIndex: 100 })); }
+  const paused = await run;
+  assert.equal(paused.state.phase, 'queued');
+  assert.equal(paused.state.pageCount, 1);
+  A.useClient(f.client);
+  f.budget(80000);
+  const resumed = await f.run();
+  assert.ifError(resumed.error);
+  assert.deepEqual(f.requests().map(r => r.url.searchParams.get('startIndex')), ['0', '100', '100']);
+  assert.equal(resumed.state.phase, 'complete');
+  assert.equal(resumed.state.processedItems, 101);
+  assert.equal(resumed.state.publishedItems, 100);
+  assert.equal(resumed.state.completion.movies, 100);
+  const saved = A.local.snapshot();
+  assert.deepEqual(saved.items.map(i => i.Id), rows.slice(1).map(i => i.Id));
+  assert.deepEqual(saved.memberships[0].itemIds, rows.slice(1).map(i => i.Id));
+  assert.deepEqual(saved.personCache.fingerprints.map(row => row.itemId), rows.slice(1).map(i => dashed(parseInt(i.Id, 16))));
+  assert.equal(saved.actors[0].itemCount, 100);
+  assert.equal(A.experience.snapshot().catalogTracking, undefined);
+  f.store.request(NEXT, 1100);
+  f.provide(() => f.response({ Items: [movie(1)], TotalRecordCount: 1, StartIndex: 0 }));
+  const newer = await f.run(NEXT);
+  assert.ifError(newer.error);
+  assert.deepEqual(newer.snapshot.items.map(i => i.Id), [id(1)]);
+});
 test('actual runner migrates the job and uses exact Movie100 requests with complete fingerprints and canonical cast', async () => {
   const f = fixture('movies', Array.from({ length: 101 }, (_, n) => movie(n + 1))), result = await f.run(); assert.ifError(result.error);
   assert.equal(result.state.phase, 'complete'); assert.equal(result.state.version, 2); assert.equal(result.snapshot.items.length, 101);

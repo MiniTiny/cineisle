@@ -1,3 +1,4 @@
+import { MediaIdentity } from './MediaIdentity';
 import { MediaItem } from '../model/Models';
 import { validMediaItem } from './Cache';
 import { validCatalogRequestId } from './CatalogSync';
@@ -14,12 +15,18 @@ export interface CatalogEditStamp {
 export class CatalogEditTracking {
   requestId: string;
   edits: CatalogEditStamp[] = [];
+  removedIds?: string[];
   constructor(requestId: string) { this.requestId = requestId; }
 }
 
 export function validCatalogEditTracking(value: CatalogEditTracking | undefined, requestId?: string): boolean {
   if (!value || typeof value !== 'object' || !validCatalogRequestId(value.requestId) ||
     (requestId !== undefined && value.requestId !== requestId) || !Array.isArray(value.edits)) { return false; }
+  if (value.removedIds !== undefined) {
+    const ids = value.removedIds;
+    if (!Array.isArray(ids) || !ids.every((id: string) => typeof id === 'string' && id.trim().length > 0) ||
+      new Set<string>(ids.map((id: string) => MediaIdentity.key(id))).size !== ids.length) { return false; }
+  }
   const keys = new Set<string>();
   return value.edits.every((edit: CatalogEditStamp) => {
     if (!edit || typeof edit.id !== 'string' || !['favorite', 'played', 'position'].includes(edit.field) ||

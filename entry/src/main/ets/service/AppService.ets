@@ -158,7 +158,10 @@ export class AppService {
     CatalogWork.configure(AppService.context, (session: Session, _state: CatalogSyncState, snapshot?: LibrarySnapshot): void => {
       const client = AppService.client;
       if (snapshot && client && sessionKey(session) === sessionKey(client.session) &&
-        session.token === client.session.token && session.deviceId === client.session.deviceId) { AppService.snapshot = snapshot; }
+        session.token === client.session.token && session.deviceId === client.session.deviceId && AppService.local) {
+        // A confirmed deletion can reach disk between commit and this notification.
+        AppService.snapshot = AppService.local.snapshot();
+      }
     }, (revision: number): void => { AppStorage.setOrCreate(AppService.catalogRevisionStateKey, revision); });
   }
   static catalogState(): CatalogSyncState | undefined {
@@ -544,7 +547,9 @@ export class AppService {
       if (result.error) { throw result.error; }
       if (result.state.phase === CatalogSyncPhase.Cancelled) { throw new Error('sync_cancelled'); }
       if (result.state.phase === CatalogSyncPhase.Complete) {
-        AppService.snapshot = result.snapshot ?? local.snapshot();
+        // The observer already refreshed a published result. Other accounts may have
+        // kept the worker busy while this account's catalog changed again.
+        if (!result.snapshot) { AppService.snapshot = local.snapshot(); }
         progress(text('sync_complete', result.state.publishedItems, result.state.publishedActors));
       }
     } finally { AppService.syncing = false; if (held) { await BackgroundLease.set(AppService.context, background.BackgroundMode.DATA_TRANSFER, false); } }
@@ -1255,8 +1260,13 @@ export class AppService {
       // After a confirmed DELETE, reconcile its original catalog even if the page has gone away.
       if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
       try {
-        if (local) { AppService.snapshot = local.removeSnapshotItem(id, AppService.snapshot); }
-        else {
+        if (local) {
+          // Serialize only local reconciliation with catalog publication, never the HTTP request.
+          await local.transfer(async () => {
+            if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
+            AppService.snapshot = local.removeSnapshotItem(id, AppService.snapshot);
+          });
+        } else {
           AppService.snapshot.items = AppService.snapshot.items.filter((value: MediaItem) => value.Id !== id);
           AppService.snapshot.actors = rankActors(AppService.snapshot.items, AppService.snapshot.personCache);
         }
