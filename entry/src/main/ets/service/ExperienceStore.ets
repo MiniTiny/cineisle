@@ -121,6 +121,40 @@ export class ExperienceStore {
       try { this.acknowledged?.(pending, positions); } catch (_) { /* The retained journal and catalog/download mirrors are already durable. */ }
     }
   }
+  recordDownloadReport(saved: PendingPosition, success: boolean): void {
+    if (saved.liveDownload !== true || saved.viewedAt !== undefined || PendingWork.reported(saved) === success) { return; }
+    this.update((next: ExperienceState) => {
+      for (const point of next.positions) {
+        if (PendingWork.samePosition(point, saved)) {
+          point.reportedProgress = success ? { id: saved.id, revision: saved.revision, ticks: saved.ticks } : undefined;
+        }
+      }
+    }, (next: ExperienceState): boolean => ExperienceStore.ownsPlayback(next, saved));
+  }
+
+  recoverDownloadProgress(): void {
+    const live = this.snapshot().positions.filter((p: PendingPosition) => p.liveDownload === true);
+    if (!live.length) { return; }
+    for (const saved of live) {
+      if (!PendingWork.reported(saved)) { continue; }
+      // A pending played change can reset the position on the server. Preserve that pair for ordinary replay.
+      this.commitMirrors(saved.id, (next: ExperienceState): boolean => ExperienceStore.ownsPlayback(next, saved) &&
+        !next.pending.some((edit: PendingEdit) => edit.field === 'played' && MediaIdentity.same(edit.id, saved.id)),
+        true, undefined, new Set<string>([saved.id]), true);
+    }
+    // Keep the original unconfirmed position, including stops interrupted during transmission.
+    const interrupted = (p: PendingPosition): boolean => p.liveDownload === true &&
+      live.some((saved: PendingPosition) => PendingWork.samePosition(saved, p));
+    this.update((next: ExperienceState) => {
+      for (const point of next.positions) {
+        if (interrupted(point)) {
+          point.liveDownload = undefined;
+          point.reportedProgress = undefined;
+        }
+      }
+    }, (next: ExperienceState): boolean => next.positions.some(interrupted));
+  }
+
   // A stop owns only its exact position and optional played edit, never a concurrent favorite.
   static ownsPlayback(next: ExperienceState, saved: PendingPosition, played?: boolean): boolean {
     const work = PendingWork.read(next, saved.id);
