@@ -79,6 +79,47 @@ for (const agent of [false, true]) {
       check(() => { assert.equal(b.reads(), 2); replaced(b); });
     });
   }
+  const choices = [{ Id: 'first', Name: 'Original' }, { Id: 'later', Name: 'Remembered' }];
+  function oldTask(id, sources = choices) {
+    const b = setup(agent, { playbackInfo: async () => ({ MediaSources: sources }) });
+    b.old.mediaSourceId = id;
+    b.local.saveDownloads(A.downloads);
+    A.downloads = b.local.downloads();
+    A.experience.update(s => { s.rememberDownloadSource = true; s.sourcePreference = 'Remembered'; });
+    return { ...b, old: A.downloads.find(row => row.path === b.old.path) };
+  }
+  for (const [name, id] of [['missing', undefined], ['empty', ''], ['whitespace', ' \t\u00a0\u001c\u3000']]) {
+    test(label + name + ' source retries the first server version despite a newer preference', async check => {
+      const b = oldTask(id);
+      await A.retryDownload(b.old);
+      check(() => {
+        assert.equal(b.made.length, 1); assert.ok(b.made[0].options.url.endsWith('/movie/first'));
+        assert.equal(A.experience.snapshot().sourcePreference, 'Original');
+        assert.equal(b.local.downloads().find(row => row.state === 'downloading').mediaSourceId, 'first');
+        assert.equal(fs.existsSync(b.old.path), false); retained(b, b.sibling, 'other');
+      });
+    });
+  }
+  test(label + 'retry preserves significant spaces in a nonblank source', async check => {
+    const b = oldTask(' first ', [...choices, { Id: ' first ', Name: 'Exact' }]);
+    await A.retryDownload(b.old);
+    check(() => {
+      assert.equal(b.local.downloads().find(row => row.state === 'downloading').mediaSourceId, ' first ');
+      assert.equal(A.experience.snapshot().sourcePreference, 'Exact'); retained(b, b.sibling, 'other');
+    });
+  });
+  for (const [name, list, reason] of [['unavailable', [], 'no_download_source'],
+    ['already downloaded', [{ Id: 'other' }, ...choices], 'download_exists']]) {
+    test(label + 'blank source keeps the old files when the first version is ' + name, async check => {
+      const b = oldTask('', list);
+      const { error } = await observe(A.retryDownload(b.old));
+      check(() => {
+        assert.equal(error?.message, reason); assert.equal(b.made.length, 0); assert.equal(b.removed.length, 0);
+        assert.equal(A.experience.snapshot().sourcePreference, 'Remembered');
+        retained(b); retained(b, b.sibling, 'other');
+      });
+    });
+  }
   const compact = 'a'.repeat(32), alias = 'AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA';
   test(label + 'UUID alias cannot duplicate a completed source', async check => {
     const b = setup(agent, {}, item(compact));
