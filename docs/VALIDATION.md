@@ -108,6 +108,8 @@ CINEISLE_UI_CAPTURE_DIR=.local/ui-captures python3 tests/brand-library-emulator.
 
 该专项需要Pillow，校验真实窗口/字号配置、按钮完整边界、原创图形像素、目录与内容层级。诊断Ability仅打入隔离QA包，正式页面与资源逐文件相等；正式签名包覆盖安装和主应用安全区另行检查。全部截图、布局、签名包和报告仅保留在忽略的`.local`目录。
 
+运行 `node tests/brand-library.test.cjs` 和 `node tests/browse-options-contract.test.cjs`，核对排序字段和方向写入当前账号。验证追加分页后仍可排序，刷新、PIN 锁定再解锁、离页、切库、切换账号后旧回调均不写入且不刷新。覆盖在线目录和旧离线平铺列表。
+
 运行 `node tests/library-pages.test.cjs`，核对 10.8.13 和 10.10.0 的模拟响应、手动离线和 503 回退。混合目录保留支持的库及未声明类型的旧库，并保持顺序。全部类型都不支持时显示空目录，避免展示其他缓存媒体。验证无目录旧缓存、无快照和两种目录间的切换。
 
 运行 `node tests/brand-library.test.cjs` 和 `node tests/library-pages.test.cjs`，核对媒体库目录的主图、标签刷新、分类占位、同名库、选中库范围和过期点击。检查 600vp 短边分界、短横屏、倍字号和缓存模式。在设备另验加载失败占位、实际宽高、滚动和离线图片复用。

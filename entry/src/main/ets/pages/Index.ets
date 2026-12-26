@@ -348,6 +348,21 @@ struct Index {
     if (this.mode === 'search') { await this.load(); }
   }
 
+  private librarySortAction(visit: number, order: boolean): (index: number) => void {
+    const client = this.sessionClient;
+    const store = AppService.experience;
+    const mode = this.mode;
+    const parent = this.parentId;
+    const type = this.collectionType;
+    return (index: number): void => {
+      if (!client || !this.signedIn || visit !== this.browseVisit || !this.pageActionCurrent(this.generation, client) ||
+        store !== AppService.experience || this.tab !== MainTab.Library || this.searchExpanded || this.browseError ||
+        this.libraryReport || this.mode !== mode || this.parentId !== parent || this.collectionType !== type ||
+        (mode !== 'library' && mode !== 'offline-library')) { return; }
+      this.changeLibrarySort(index, order);
+    };
+  }
+
   private async changeLibrarySort(index: number, order: boolean = false): Promise<void> {
     if (this.busy || !Number.isInteger(index) || index < 0 || index >= (order ? 2 : librarySortFields.length)) { return; }
     const sort = order ? this.librarySort : librarySortFields[index]; const descending = order ? index === 1 : this.libraryDescending;
@@ -1188,12 +1203,15 @@ struct Index {
   @Builder
   private libraryFilters() {
     Column({ space: 12 }) {
-      BrandChoice({ label: $r('app.string.library_sort'), icon: $r('app.media.menu_sync'), available: !this.busy,
-        choices: librarySortChoices.map((choice: BrowseChoice): SelectOption => ({ value: text(choice.caption) })),
-        selected: Math.max(0, librarySortFields.indexOf(this.librarySort)), onSelect: (index: number) => this.changeLibrarySort(index) })
-      BrandChoice({ label: $r('app.string.library_order'), icon: $r('app.media.menu_sync'), available: !this.busy,
-        choices: [{ value: text('sort_ascending') }, { value: text('sort_descending') }], selected: this.libraryDescending ? 1 : 0,
-        onSelect: (index: number) => this.changeLibrarySort(index, true) })
+      // BrandChoice owns its callback for the lifetime of the child. Recreate both on a new visit.
+      ForEach([this.browseVisit], (visit: number) => {
+        BrandChoice({ label: $r('app.string.library_sort'), icon: $r('app.media.menu_sync'), available: !this.busy,
+          choices: librarySortChoices.map((choice: BrowseChoice): SelectOption => ({ value: text(choice.caption) })),
+          selected: Math.max(0, librarySortFields.indexOf(this.librarySort)), onSelect: this.librarySortAction(visit, false) })
+        BrandChoice({ label: $r('app.string.library_order'), icon: $r('app.media.menu_sync'), available: !this.busy,
+          choices: [{ value: text('sort_ascending') }, { value: text('sort_descending') }], selected: this.libraryDescending ? 1 : 0,
+          onSelect: this.librarySortAction(visit, true) })
+      }, (visit: number) => 'library-sort-' + visit.toString())
     }.width('100%').padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
   }
 
