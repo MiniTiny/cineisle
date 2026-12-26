@@ -166,6 +166,14 @@ struct Index {
     }
   }
 
+  // Give each 16:9 still at least two poster columns when available. Split odd rows without gaps.
+  private episodeColumn(index: number, end: boolean): number {
+    const columns = UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length;
+    const perRow = Math.max(1, Math.floor(columns / 2));
+    const slot = index % perRow;
+    return end ? Math.floor((slot + 1) * columns / perRow) - 1 : Math.floor(slot * columns / perRow);
+  }
+
   private searchSource(type: string): MediaGridDataSource {
     let source = this.searchSources.get(type);
     if (!source) {
@@ -1086,9 +1094,17 @@ struct Index {
             GridItem() { Text($r('app.string.search_group_count', text(type === 'Movie' ? 'media_movie' : type === 'Series' ? 'media_series' : 'media_episode'), this.items.filter((item: MediaItem) => item.Type === type).length))
               .fontSize(16).fontColor(this.palette.foreground).fontWeight(FontWeight.Medium).width('100%') }
               .columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
-            LazyForEach(this.searchSource(type), (item: MediaItem) => {
-              GridItem() { MediaCard({ item: item, onSelect: (selected: MediaItem) => this.open(selected) }) }
-            }, (item: MediaItem) => `${item.Id}|${JSON.stringify(item)}`)
+            if (type === 'Episode') {
+              LazyForEach(this.searchSource(type), (item: MediaItem, index: number) => {
+                GridItem() {
+                  MediaCard({ item: item, wide: true, onSelect: (selected: MediaItem) => this.open(selected) })
+                }.columnStart(this.episodeColumn(index, false)).columnEnd(this.episodeColumn(index, true))
+              }, (item: MediaItem, index: number) => `${index}|${item.Id}|${JSON.stringify(item)}`)
+            } else {
+              LazyForEach(this.searchSource(type), (item: MediaItem) => {
+                GridItem() { MediaCard({ item: item, onSelect: (selected: MediaItem) => this.open(selected) }) }
+              }, (item: MediaItem) => `${item.Id}|${JSON.stringify(item)}`)
+            }
           }
         }, (type: string) => type)
         if (this.items.length < this.total) {

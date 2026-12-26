@@ -13,6 +13,34 @@ for (const [width, height, scale] of [[320, 700, 1], [320, 700, 2], [760, 360, 1
   assert.ok(nodes.some(n => n.type === 'Text' && n.args[0] === 'app.string.search_group_partial'));
   assert.ok(button(f, 'load_more'));
 });
+const episode = { Id: 'part', Type: 'Episode', Name: 'Storm', SeriesId: 'show', SeriesName: 'Lighthouse',
+  ParentIndexNumber: 2, IndexNumber: 3, IndexNumberEnd: 4, ImageTags: { Primary: 'still' },
+  RunTimeTicks: 400, UserData: { PlaybackPositionTicks: 100 } };
+const strings = { text: (key, ...args) => key.startsWith('episode_') ? [key, ...args].join('/') : key };
+for (const [viewportWidth, viewportHeight, scale, slots] of [
+  [320, 640, 1, [[0, 1], [0, 1], [0, 1]]], [320, 640, 2, [[0, 0], [0, 0], [0, 0]]],
+  [600, 320, 1, [[0, 1], [2, 4], [0, 1]]], [760, 280, 1, [[0, 1], [2, 3], [4, 5]]],
+  [760, 280, 2, [[0, 2], [0, 2], [0, 2]]]
+]) test('episode search stills and detail target at ' + viewportWidth + '/' + scale, () => {
+  const routes = [], episodes = [episode, { ...episode, Id: 'two', ImageTags: undefined }, { ...episode, Id: 'three' }];
+  const f = page({ viewportWidth, viewportHeight, items: [items[1], ...episodes, items[2]], realMediaCard: true,
+    usingCache: scale === 2, router: { pushUrl: route => routes.push(route) }, strings }, scale);
+  const images = f.childViews.filter(v => typeof v.visibleArea === 'function');
+  assert.deepEqual(images.map(v => [v.imageId, v.tag, v.pixelWidth, v.backdrop]), [
+    ['m', '', 480, false], ['s', '', 480, false], ['part', 'still', 1280, false],
+    ['two', '', 1280, false], ['three', 'still', 1280, false]
+  ]);
+  const nodes = flat(f.roots), cells = nodes.filter(n => n.type === 'GridItem' &&
+    flat(n.children).some(t => t.type === 'Text' && t.args[0] === 'Lighthouse'));
+  assert.deepEqual(cells.map(n => [n.attrs.columnStart[0], n.attrs.columnEnd[0]]), slots);
+  assert.equal(nodes.filter(n => n.type === 'Text' && n.args[0] === 'episode_range_label/2/3/4/Storm').length, 3);
+  assert.deepEqual(nodes.filter(n => n.type === 'Progress').map(n => n.args[0].value), [25, 25, 25]);
+  assert.equal(button(f, 'play'), undefined);
+  assert.ok(button(f, 'load_more'));
+  flat(cells[1].children).find(n => n.type === 'Column' && n.attrs.onClick).attrs.onClick[0]();
+  assert.equal(routes.length, 1); assert.equal(routes[0].url, 'pages/Detail');
+  assert.equal(routes[0].params.item.Id, 'two');
+});
 test('native type selector binds a new server query instead of filtering the loaded page', async () => {
   let calls = 0; const f = page({ load: () => calls++ });
   const select = flat(f.roots).find(n => n.type === 'Select' && n.attrs.accessibilityText?.[0] === 'app.string.search_type');
