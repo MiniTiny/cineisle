@@ -9,7 +9,7 @@ import { SubtitleCue, prepareSubtitleCues } from './Playback';
 import { SubtitleContent, SubtitleRun, PositionedSubtitle } from './InlineSubtitle';
 import { SubtitleDocumentLimits, CaptionRenderLimits } from './SubtitleLimits';
 import { WebVttLayout } from './WebVttLayout';
-import { subtitleDecimalDigit } from './SubtitleDecimalDigit';
+import { subtitleUnsignedInteger } from './SubtitleDecimalDigit';
 import { parseWebVttCss, webVttMatchingStyles, WebVttCssLimits, WebVttCssRule, WebVttElement, WebVttWorkBudget } from './WebVttCss';
 
 export class WebVttParseLimits {
@@ -274,15 +274,8 @@ function percentage(value: string): number | undefined {
 }
 function integer(value: string): number | undefined {
   const signed = value[0] === '+' || value[0] === '-';
-  const start = signed ? 1 : 0;
-  if (start === value.length) { return undefined; }
-  let number = 0;
-  for (let i = start; i < value.length; ++i) {
-    const digit = subtitleDecimalDigit(value.charCodeAt(i));
-    if (digit < 0) { return undefined; }
-    number = number * 10 + digit;
-    if (!Number.isSafeInteger(number)) { return undefined; }
-  }
+  const number = subtitleUnsignedInteger(signed ? value.slice(1) : value);
+  if (number === undefined) { return undefined; }
   return value[0] === '-' ? -number : number;
 }
 function anchor(value: string, position: boolean): number {

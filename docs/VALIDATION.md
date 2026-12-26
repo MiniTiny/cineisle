@@ -665,6 +665,8 @@ node tests/ass-ui.test.cjs
 
 ## SRT 文字兼容
 
+运行 `node tests/srt-timecodes.test.cjs` 和 `node tests/webvtt-numeric.test.cjs`，核对 Android API 34 的 37 组十进制数字、混写时间码、累计毫秒、非法字符、超长字段、播放器时钟和离线原文冷读。用同一批 UTF-8（有无 BOM）和带 BOM 的 UTF-16LE、UTF-16BE 文档对比 Media3 的起止毫秒和原文。单独 CR 分行保留现有兼容性，参考端异常单列。WebVTT 另核对带符号整数。
+
 `node tests/srt-text.test.cjs`执行实际解析、在线控制器与离线缓存，覆盖数字及命名字符引用、多语言/补充平面、真实与编码换行标签、引号属性、单次解码、未知/无效引用、可选小时/毫秒、非法时间码、重叠对白和seek边界。离线保留原文，冷读无需HTTP；字幕关闭后的迟到响应不得重新显示。先检查固定基线在相同目标断言失败，再运行修复后的回归。
 
 原生专项使用逐文件匹配的隔离应用、实际Player/AVPlayer与合成SRT，检查中英文、重音字符、标点、字面标签及分行；进入真正缩小的PiP后再核对，退出及冷重启离线仍可显示。字幕字体/颜色/大小继续跟随已有纯文本样式路径，不把本项表述为完整HTML富文本或ASS渲染。SDK、夹具、模拟器、实体设备及真实Jellyfin分别记证。
