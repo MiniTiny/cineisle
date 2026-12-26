@@ -8,6 +8,7 @@ import { SubtitleParagraphSpan, SubtitleParagraphLimits, shiftSubtitleParagraphs
 export interface SubtitleCue { start: number; end: number; text: string; maxEnd: number; runs?: SubtitleRun[]; paragraphs?: SubtitleParagraphSpan[]; placement?: PositionedSubtitle }
 interface SubtitleBudgetEvent { time: number; weight: number; styled: number; positioned: number; paragraphs: number }
 interface SubripLine { text: string; alignment: number }
+interface SubripTiming { line: number; start: number; end: number }
 export interface TrackChoice { key: string; index: number; type: number; label: string; remote: boolean; language?: string; path?: string; format?: string }
 
 // Unknown season numbers in old caches only allow continuation within the known season.
@@ -118,6 +119,36 @@ function processSubripLine(raw: string): SubripLine {
   return { text: parts.join(''), alignment: alignment };
 }
 
+// Android parses the sequence line as a signed Java int without trimming it.
+function isSubripIndex(line: string): boolean {
+  const negative = line[0] === '-';
+  const magnitude = subtitleUnsignedInteger(negative || line[0] === '+' ? line.slice(1) : line);
+  return magnitude !== undefined && magnitude <= (negative ? 2147483648 : 2147483647);
+}
+
+function subripTiming(lines: string[]): SubripTiming | undefined {
+  let recovering = false;
+  for (let i = 0; i < lines.length; ++i) {
+    if (recovering) {
+      // A valid index consumes exactly one following line, even if that line is another index.
+      if (!isSubripIndex(lines[i])) { continue; }
+      ++i;
+      if (i === lines.length) { break; }
+    }
+    const line = lines[i];
+    const arrow = line.indexOf('-->');
+    if (arrow < 0) { continue; }
+    // Preserve unnumbered cues and existing timing extensions on the first candidate only.
+    if (recovering && line.includes('.')) { continue; }
+    const start = cueTime(line.slice(0, arrow));
+    const right = line.slice(arrow + 3);
+    const end = cueTime(recovering ? right : right.split('-->', 1)[0].trim().split(/\s/, 1)[0]);
+    if (start >= 0 && end > start) { return { line: i, start: start, end: end }; }
+    recovering = true;
+  }
+  return undefined;
+}
+
 // Decode SubRip text; never execute HTML. WebVTT has its own parser.
 export function parseSubtitles(source: string): SubtitleCue[] {
   const cues: SubtitleCue[] = [];
@@ -126,22 +157,19 @@ export function parseSubtitles(source: string): SubtitleCue[] {
     const lines = block.split('\n');
     // readLine consumes the final terminator without inventing another empty line.
     if (lines[lines.length - 1] === '') { lines.pop(); }
-    const timing = lines.findIndex((line: string) => line.includes('-->'));
-    if (timing < 0) { continue; }
-    const times = lines[timing].split('-->');
-    const start = cueTime(times[0]); const end = cueTime(times[1]?.trim().split(/\s/)[0] ?? '');
-    if (start < 0 || end <= start) { continue; }
+    const timing = subripTiming(lines);
+    if (!timing) { continue; }
     const body: string[] = [];
     let hasText = false; let alignment = 0;
-    for (const line of lines.slice(timing + 1)) {
+    for (const line of lines.slice(timing.line + 1)) {
       const processed = processSubripLine(line);
       if (!alignment) { alignment = processed.alignment; }
       if (hasText) { body.push('<br>'); }
       if (processed.text) { body.push(processed.text); hasText = true; }
     }
     const content = inlineSubtitle(body.join(''));
-    if (start >= 0 && end > start && /[^\u0000-\u0020]/.test(content.text)) {
-      const cue: SubtitleCue = { start: start, end: end, text: content.text, maxEnd: end };
+    if (/[^\u0000-\u0020]/.test(content.text)) {
+      const cue: SubtitleCue = { start: timing.start, end: timing.end, text: content.text, maxEnd: timing.end };
       if (content.runs.length) { cue.runs = content.runs; }
         if (content.paragraphs.length) { cue.paragraphs = content.paragraphs; }
         if (alignment) { cue.placement = new PositionedSubtitle(cues.length, content.text, content.runs, alignment, content.paragraphs); }

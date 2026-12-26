@@ -19,7 +19,35 @@ for (const row of corpus.cases) test(`timecode ${row.id}: ${row.policy}`, () => 
 });
 const doc = '1\n00:00:60,000 --> 00:00:64,000\nCumulative\n\n';
 const translated = '2\n０:０١:۰۵,००१ --> 0:01:๐๖,001\n１２٣\n\n';
-const deliveredDoc = doc + translated;
+const invalidHeader = '3\n00:00:68 --> invalid\n';
+const recovered = invalidHeader + '４\n01:09 --> 01:10\n<b>Recovered</b>\n\n';
+const deliveredDoc = doc + translated + recovered;
+const after = '00:01 --> 00:03\nFirst\n3\n00:04 --> 00:05\nStill here';
+for (const index of ['0', '+3', '-1', '٠٠৪২', '2147483647', '-2147483648', '０'.repeat(35) + '1']) {
+  test('recover numbered cue without splitting valid body at index ' + index, () => {
+    const cues = parseSubtitles(invalidHeader + index + '\n' + after);
+    assert.deepEqual(cues.map(c => [c.start, c.end, c.text]), [[1000, 3000, 'First\n3\n00:04 --> 00:05\nStill here']]);
+  });
+}
+for (const index of ['2 ', ' 2', '+', '-', '2.0', '2x', '①', '2147483648', '-2147483649', '𝟙', '2\n3']) {
+  test('bad or consumed sequence line cannot start recovery ' + JSON.stringify(index), () => {
+    const cues = parseSubtitles(invalidHeader + index + '\n' + after);
+    assert.deepEqual(cues.map(c => [c.start, c.end, c.text]), [[4000, 5000, 'Still here']]);
+  });
+}
+test('after damage require a complete timing line and never promote plain arrows or text', () => {
+  for (const text of ['00:01 --> 00:03', '2\n00:01 --> 00:03 extra', '2\n00:01 --> 00:03 --> 00:04', '2\n00:01.000 --> 00:02.000']) {
+    assert.deepEqual(parseSubtitles(invalidHeader + text + '\nUnnumbered'), []);
+  }
+  assert.equal(subtitleAt(parseSubtitles('00:01.000 --> 00:03.000 extra\nFirst'), 1000), 'First');
+});
+test('many malformed lines recover once, then keep following real blocks and backward seeks', () => {
+  const cues = parseSubtitles(invalidHeader.repeat(20000) + recovered + '5\n01:11 --> 01:12\nLast');
+  assert.equal(cues.length, 2);
+  for (const [ms, label] of [[68999, ''], [69000, 'Recovered'], [70000, ''], [71000, 'Last'], [69999, 'Recovered']]) {
+    assert.equal(subtitleAt(cues, ms), label);
+  }
+});
 const digits = require('./fixtures/webvtt-numeric-android.json').decimalDigits;
 for (const [zero] of digits.filter(([, n]) => n === 0)) {
   test(`SubRip time fields accept Android decimal set U+${zero.toString(16)}`, () => {
@@ -60,6 +88,8 @@ test('online controller publishes cumulative cue on its real clock, then clears 
     native.emit('timeUpdate', 64000); assert.equal(values.subtitle, '');
     native.emit('timeUpdate', 65001); assert.equal(values.subtitle, '１２٣');
     native.emit('timeUpdate', 66001); assert.equal(values.subtitle, '');
+    native.emit('timeUpdate', 69000); assert.equal(values.subtitle, 'Recovered');
+    native.emit('timeUpdate', 70000); assert.equal(values.subtitle, '');
     c.seek(60000); assert.equal(values.subtitle, 'Cumulative');
     await c.selectSubtitle(''); assert.equal(values.subtitle, '');
   } finally { await c.close(); }
@@ -75,6 +105,7 @@ test('offline fetch preserves original cumulative timecode bytes and cold read u
   const cues = OfflineSubtitles.read(JSON.parse(JSON.stringify(record.subtitles[0])));
   assert.equal(subtitleAt(cues, 61000), 'Cumulative'); assert.equal(subtitleAt(cues, 64000), '');
   assert.equal(subtitleAt(cues, 65001), '１２٣'); assert.equal(subtitleAt(cues, 66001), '');
+  assert.equal(subtitleAt(cues, 69000), 'Recovered'); assert.equal(subtitleAt(cues, 70000), '');
 });
 if (require.main === module) (async () => {
   for (const [name, action] of tests) { await action(); console.log('PASS ' + name); }
