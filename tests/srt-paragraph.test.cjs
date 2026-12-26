@@ -6,6 +6,25 @@ const reference=JSON.parse(fs.readFileSync('tests/fixtures/srt-paragraph-android
 const tests=[],test=(name,run)=>tests.push([name,run]),doc=(body,start='00:00',end='00:10')=>`1\n${start} --> ${end}\n${body}\n`;
 function normalized(c){const out=[];for(const r of c.runs?.length?c.runs:[{text:c.text}]){const run={text:r.text,color:r.color||'#FFFFFFFF',background:r.background||'#00000000',strike:!!r.strike,underline:!!r.underline,bold:!!r.bold,italic:!!r.italic,family:r.family||''},last=out.at(-1);if(last&&Object.keys(run).filter(k=>k!=='text').every(k=>last[k]===run[k]))last.text+=run.text;else if(run.text)out.push(run);}return out;}
 for(const [i,c]of reference.entries())test(`Android ${c.mode} paragraph reference ${i+1}`,()=>{const actual=c.mode==='html'?inlineSubtitle(c.source):parseSubtitles(doc(c.source))[0]||{text:'',runs:[]};const invisible=c.mode==='srt'&&!c.text.trim();assert.equal(actual.text,invisible?'':c.text);assert.deepEqual(normalized(actual),invisible?[]:c.runs)});
+// Fixed Android 34 Media3 1.2.1 text, emphasis ranges and BulletSpan bounds.
+for (const [source, text, bold, italic, bullets] of [
+  ['P<b><ul>X</ul></b>Z', 'P\n\nXZ', [3], [], []],
+  ['P<ul><b>X</b></ul>Z', 'P\n\nXZ', [3], [], []],
+  ['P<i><ul><li>X</li></ul></i>Z', 'P\n\nX\n\nZ', [], [3], [[3,5]]],
+  ['P<i><ul><li>X</li>Z</ul></i>Z', 'P\n\nX\n\nZZ', [], [3,6], [[3,5]]],
+  ['P<i><li>X</li></i>Z', 'P\n\nX\n\nZ', [], [3,6], [[3,5]]],
+  ['P<b><ul> <li>X</li> Y</ul></b>Z', 'P\n\nX\n\nYZ', [3,6], [], [[3,5]]],
+  ['P<ul><li>X</li> <li>Y</li></ul>Z', 'P\n\nX\n\nY\n\nZ', [], [], [[3,5],[6,8]]],
+  ['P<ul><ul>X</ul></ul>Z', 'P\n\nXZ', [], [], []],
+  ['P<ul><p>X</p></ul>Z', 'P\n\nX\n\nZ', [], [], []]
+]) test('SRT list content model ' + source, () => {
+  const cue = parseSubtitles(doc(source))[0];
+  assert.equal(cue.text, text);
+  const units = normalized(cue).flatMap(r => Array.from(r.text, () => r));
+  const offsets = style => units.flatMap((u, i) => u[style] ? [i] : []);
+  assert.deepEqual(offsets('bold'), bold); assert.deepEqual(offsets('italic'), italic);
+  assert.deepEqual(Array.from(cue.paragraphs || [], p => [p.start, p.end, p.kind]), bullets.map(b => [...b, 'bullet']));
+});
 test('physical SRT lines are trimmed and forced breaks remain distinct from HTML whitespace',()=>{assert.equal(parseSubtitles(doc('  A   B  \n  C  '))[0].text,'A B\nC');assert.equal(inlineSubtitle('A\n  B').text,'A B');assert.equal(parseSubtitles(doc('<p>A</p>\n<p>B</p>'))[0].text,'A\n\n\nB\n\n')});
 test('paragraph CSS stops before margins and div does not acquire unsupported color semantics',()=>{const c=inlineSubtitle('<p style="color: red; background: blue">A</p>B');assert.deepEqual(c.runs.map(x=>[x.text,x.color,x.background]),[['A','#FFFF0000','#FF0000FF'],['\n\nB','','']]);assert.ok(inlineSubtitle('<div style="background: blue">A</div>').runs.every(r=>!r.background))});
 test('implicit paragraphs remain shallow while nested blocks and rich output stay bounded',()=>{assert.equal(inlineSubtitle('<p>x'.repeat(70)).text,('x\n\n').repeat(70));assert.throws(()=>inlineSubtitle('<div>'.repeat(65)+'x'),/subtitle_failed/);assert.throws(()=>inlineSubtitle('<p style="color: red">x</p>'.repeat(3000)),/subtitle_failed/)});

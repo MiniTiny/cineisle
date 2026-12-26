@@ -795,6 +795,8 @@ MPV 配置运行 `node tests/mpv-options.test.cjs`、`node tests/mpv-options-ui.
 
 ### SRT 段落对齐、列表与引用
 
+在 `tests/srt-paragraph.test.cjs` 中对照实际 Media3 输出，核对列表内直接对白、跨列表强调、相邻列表项、隐式与嵌套列表。检查段落空行、粗斜体停止位置和每个项目符号的起止范围。同步核对段落样式、跨行字幕与嵌套预算。
+
 运行`node tests/srt-paragraph-style.test.cjs`、`node tests/srt-paragraph-style-ui.test.cjs`、`node tests/native-paragraph-arguments.test.cjs`、`node tests/native-paragraph-layout.test.cjs`及原有SRT/画中画专项，再执行协议、完整回归与`./scripts/build.sh`。解析预期独立采集Android实际Html.fromHtml及固定版本Media3 SubripParser/SubtitlePainter二进制；逐UTF-16检查文字、对齐、列表和引用范围，不由Harmony生成期望。
 
 覆盖嵌套与相邻列表、引用、块对齐关闭次序、RTL、emoji、重叠和定位元数据、相同文字仅更换段落样式、稳定时钟身份、4096项预算两侧及原生非法参数。实际生产分段测试还检查跨样式换行、UTF-8字节与UTF-16位置、尾部空段落和4MiB输入；主机Drawing保持失败边界，不将这些逻辑测试计作像素验收。
