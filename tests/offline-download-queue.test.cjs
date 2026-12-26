@@ -106,6 +106,59 @@ test('account preparation cannot reuse the previous account downloaded queue', a
   const one = add(1); add(2); A.local.saveDownloads(A.downloads); const old = A.downloadPlayback(one); h.activate('other');
   assert.equal(A.downloads.length, 0); assert.equal(await A.nextPlayback(old), undefined);
 });
+const showId = '1c30901463354511ae94e45e6df724a4';
+const showAlias = '1C309014-6335-4511-AE94-E45E6DF724A4';
+const episodeId = 'a446096426b64fdcbb702729696414dd';
+const episodeAlias = 'A4460964-26B6-4FDC-BB70-2729696414DD';
+const seasonId = '0bea04b10f324476a835bf6ee31c300b';
+const seasonAlias = '0BEA04B1-0F32-4476-A835-BF6EE31C300B';
+for (const direction of ['nextPlayback', 'previousPlayback']) {
+  const forward = direction === 'nextPlayback';
+  test('cold alias retains catalog ordering, version and subtitles on ' + direction, async () => {
+    const start = add(forward ? 1 : 3, 'B', { SeriesId: showId, SeasonId: seasonId, ParentIndexNumber: undefined });
+    add(2, 'A', { Id: episodeId, IndexNumber: 8, SeriesId: showId });
+    const matching = add(2, 'B', { Id: episodeId, IndexNumber: 8, SeriesId: showId });
+    cold();
+    const cached = episode(2, { Id: episodeAlias, SeriesId: showAlias, SeasonId: seasonAlias, ParentIndexNumber: undefined,
+      UserData: { PlaybackPositionTicks: 34000000 } });
+    A.snapshot = h.snapshot([cached]);
+    const before = JSON.stringify([A.snapshot, A.downloads]);
+    const route = await A[direction](A.downloadPlayback(A.downloads.find(record => record.path === start.path)));
+    assert.equal(route.item, cached);
+    assert.equal(route.filePath, matching.path);
+    assert.equal(route.mediaSourceId, 'b2');
+    assert.equal(route.subtitles[0].path, matching.subtitles[0].path);
+    assert.equal(fs.readFileSync(route.filePath, 'utf8'), episodeId + ':B');
+    assert.ok(fs.readFileSync(route.subtitles[0].path, 'utf8').includes(episodeId + ':B'));
+    assert.equal(offlineEpisodes(A.snapshot.items, A.downloads).length, 2);
+    assert.equal(JSON.stringify([A.snapshot, A.downloads]), before);
+  });
+  test('stale downloaded order cannot bypass catalog denial on ' + direction, async () => {
+    const start = add(forward ? 1 : 3, 'B');
+    add(2, 'B', { Id: episodeId });
+    A.snapshot = h.snapshot([episode(forward ? 8 : 0, { Id: episodeAlias, PlayAccess: 'None' })]);
+    await assert.rejects(A[direction](A.downloadPlayback(start)), /play_not_allowed/);
+  });
+}
+test('a conflicting legacy catalog alias cannot erase a denial', async () => {
+  const start = add(1);
+  add(2, 'A', { Id: episodeId });
+  A.snapshot = h.snapshot([episode(2, { Id: episodeId }), episode(2, { Id: episodeAlias, PlayAccess: 'None' })]);
+  await assert.rejects(A.nextPlayback(A.downloadPlayback(start)), /play_not_allowed/);
+});
+test('season start never prefers a stale downloaded identity over a forbidden catalog episode', async () => {
+  add(1, 'A', { Id: episodeId });
+  A.snapshot = h.snapshot([episode(3, { Id: episodeAlias, PlayAccess: 'None' })]);
+  await assert.rejects(A.detailPlayback({ Id: 'season', SeriesId: 'series', Name: 'Season', Type: 'Season' }, '', true), /play_not_allowed/);
+});
+test('online episode with the same UUID uses its completed file without a network lookup', async () => {
+  const record = add(2, 'B', { Id: episodeId });
+  const item = episode(2, { Id: episodeAlias });
+  const route = await A.playback(item, 'b2');
+  assert.equal(route.filePath, record.path);
+  assert.equal(route.item, item);
+  await assert.rejects(A.playback(item, 'B2', true), /next_not_downloaded/);
+});
 (async () => { try { for (const [name, action] of tests) { setup(); await action(); assert.equal(requests, 0, 'offline selection must not request remote episodes or media'); console.log('PASS ' + name); }
   console.log(tests.length + ' offline-download-queue regressions passed. Actual file persistence/services; HTTP and platform APIs are fixtures, no native decode claim.');
 } finally { fs.rmSync(h.directory, { recursive: true, force: true }); } })().catch(error => { console.error(error); process.exitCode = 1; });

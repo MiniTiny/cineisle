@@ -477,6 +477,10 @@ node tests/poster-cache-ui.test.cjs
 
 设备上打开已同步的剧集及季，先断网再恢复，分别开关自动缓存。核对下载补充的单集与排序，手动离线时不发起请求。使用受控服务端响应区分 HTTP 错误与连接中断，另行核对真实 Jellyfin 的账户切换及授权恢复。
 
+## 前后集和离线下载的身份匹配
+
+运行 `node tests/episode-contract.test.cjs` 和 `node tests/offline-download-queue.test.cjs`。分别验证两版协议的分页、剧集和单集 UUID 写法变化、跨页重复及当前集序号更新。冷启动恢复两个下载版本，核对前后集选中的视频与字幕文件、缓存权限、缺文件和账户隔离。真机使用同一剧集的多版本下载，断网后从第二个版本切换前后集，检查实际解码和字幕。
+
 ## 剧集详情的离线下一集
 
 运行 `node tests/cached-series-next-up.test.cjs` 和 `node tests/cached-series-page.test.cjs`，同时复跑 detail-regression、cached-home、cached-home-page、home-contract、episode-contract、download-parent-details、offline-download-queue 和 multi-version。
