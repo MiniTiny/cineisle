@@ -371,7 +371,6 @@ export function inlineSubtitle(value: string): SubtitleContent {
       if (markupWhitespace(text) && !containsStructural(stack[stack.length - 1], '#text')) { return; }
       rectifyStructure('#text'); restoreStructural();
     }
-    if (stack[stack.length - 1].tag === 'ul' && /[^ \t\n\r\f]/.test(text)) { closeTo(stack.length - 1); }
     const previous = pieces[pieces.length - 1]?.text;
     const last = previous ? previous[previous.length - 1] : '\n';
     if ((last === ' ' || last === '\n') && text.startsWith(' ')) { text = text.slice(1); }
@@ -482,7 +481,9 @@ export function inlineSubtitle(value: string): SubtitleContent {
     return restart;
   };
   const restartInline = (names: string[]): void => { names.forEach((name: string): void => openFrame(name)); };
-  const structuralContext = (): boolean => knownStructures > 0 || genericContainers > 0;
+  // A list admits list items, not direct character data or inline elements.
+  // Keep emphasis suspended until there is a container that can own it.
+  const structuralContext = (): boolean => knownStructures > 0 || genericContainers > 0 || framesByName.has('ul');
   const containsStructural = (frame: FormatFrame, name: string): boolean => {
     if (!frame.tag && stack[1]?.documentRoot) { return subtitleHtmlCanContainRoot(name); }
     return !!frame.qualifiedTag || subtitleHtmlCanContain(frame.tag, name);
@@ -585,7 +586,7 @@ export function inlineSubtitle(value: string): SubtitleContent {
         }
         return;
       }
-      const inStructure = structuralContext();
+      const inStructure = structuralContext() || (!qualifiedTag && (name === 'ul' || name === 'li'));
       if (inStructure && closing) { closeStructural(name, qualifiedTag); return; }
       if (inStructure) { rectifyStructure(name); }
       const formatting = heading || anchor || ['b', 'strong', 'i', 'em', 'cite', 'dfn', 'tt', 'u', 'font', 'span', 'p', 'div', 'ul', 'li', 'blockquote', 'big', 'small', 's', 'del', 'strike', 'sup', 'sub'].includes(name);

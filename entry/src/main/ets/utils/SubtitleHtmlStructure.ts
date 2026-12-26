@@ -86,7 +86,7 @@ function contentType(name: string): SubtitleHtmlStructure {
   if (/^h[1-6]$/.test(name)) { return new SubtitleHtmlStructure(textInline, HtmlContent.Block); }
   if (name === 'div' || name === 'blockquote') { return new SubtitleHtmlStructure(flow, HtmlContent.Block); }
   if (name === 'ul') { return new SubtitleHtmlStructure(HtmlContent.ListItem, HtmlContent.Block); }
-  if (name === 'li') { return new SubtitleHtmlStructure(flow, HtmlContent.ListItem); }
+  if (name === 'li') { return new SubtitleHtmlStructure(flow, HtmlContent.ListItem, 'ul'); }
   if (name === 'a') { return new SubtitleHtmlStructure(HtmlContent.Text | HtmlContent.NonLink, HtmlContent.Inline); }
   if (name === 'del') { return new SubtitleHtmlStructure(flow, inlineMember | HtmlContent.Block); }
   if (name === 'style') { return new SubtitleHtmlStructure(HtmlContent.Text, HtmlContent.Head | HtmlContent.Inline); }
