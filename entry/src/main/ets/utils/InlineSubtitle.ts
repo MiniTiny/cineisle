@@ -4,7 +4,7 @@ import { subtitleEntities, subtitlePhysicalText, subtitleTextEntities } from './
 import { EMPTY_SUBTITLE_PARAGRAPHS, SubtitleParagraphKind, SubtitleParagraphLimits, SubtitleParagraphSpan } from './SubtitleParagraph';
 import { WebVttLayout } from './WebVttLayout';
 import {
-  subtitleHtmlStructure, subtitleHtmlCanContain, subtitleHtmlOwnsItems,
+  subtitleHtmlStructure, subtitleHtmlCanContain,
   subtitleHtmlParent, subtitleHtmlUnknown, subtitleHtmlCanContainRoot
 } from './SubtitleHtmlStructure';
 
@@ -475,6 +475,10 @@ export function inlineSubtitle(value: string): SubtitleContent {
   };
   // Restart phrasing styles around blocks; span/font attributes end at that boundary.
   const restartable = ['b', 'strong', 'i', 'em', 'cite', 'dfn', 'tt', 'u', 'big', 'small', 's', 'del', 'strike', 'sup', 'sub'];
+  // These legacy containers have no direct visual style but can be reopened
+  // around nested blocks. Their presence determines which element </> closes.
+  const restartableContainers = ['abbr', 'acronym', 'bdo', 'blink', 'code', 'ins', 'kbd', 'q',
+    'rb', 'rbc', 'rp', 'rt', 'rtc', 'ruby', 'samp'];
   const suspendInline = (floor: number = 1): string[] => {
     const restart: string[] = [];
     while (stack.length > floor && !isSubtitleBlock(stack[stack.length - 1].tag) &&
@@ -488,7 +492,8 @@ export function inlineSubtitle(value: string): SubtitleContent {
   const restartInline = (names: string[]): void => { names.forEach((name: string): void => openFrame(name)); };
   // A list admits list items, not direct character data or inline elements.
   // Keep emphasis suspended until there is a container that can own it.
-  const structuralContext = (): boolean => betweenBodies || knownStructures > 0 || genericContainers > 0 || framesByName.has('ul');
+  const structuralContext = (): boolean => betweenBodies || knownStructures > 0 || genericContainers > 0 ||
+    framesByName.has('ul') || framesByName.has('del');
   const containsStructural = (frame: FormatFrame, name: string): boolean => {
     if (!frame.tag && betweenBodies) { return name === 'html' || subtitleHtmlCanContain('html', name); }
     // Even a nested html element needs its own body before it can admit
@@ -503,15 +508,22 @@ export function inlineSubtitle(value: string): SubtitleContent {
     if (stack[1]?.documentRoot) { floor = Math.max(2, floor); }
     while (stack.length > floor) {
       const frame = stack[stack.length - 1];
-      if (!frame.qualifiedTag && restartable.includes(frame.tag)) { saved.unshift(frame.tag); }
+      if (!frame.qualifiedTag && (restartable.includes(frame.tag) || restartableContainers.includes(frame.tag))) {
+        if (saved.length + structuralRestarts.length >= InlineSubtitleLimits.maximumMarkupDepth) {
+          throw new Error('subtitle_failed');
+        }
+        saved.unshift(frame.tag);
+      }
       closeTo(stack.length - 1);
     }
-    if (saved.length + structuralRestarts.length > InlineSubtitleLimits.maximumMarkupDepth) { throw new Error('subtitle_failed'); }
     structuralRestarts.unshift(...saved);
   };
   const restoreStructural = (next: string = ''): void => {
     while (structuralRestarts.length && containsStructural(stack[stack.length - 1], structuralRestarts[0]) &&
-      (!next || subtitleHtmlCanContain(structuralRestarts[0], next))) { openFrame(structuralRestarts.shift()!); }
+      (!next || subtitleHtmlCanContain(structuralRestarts[0], next))) {
+      const tag = structuralRestarts.shift()!;
+      openFrame(tag, {}, undefined, restartableContainers.includes(tag));
+    }
   };
   const rectifyStructure = (name: string): void => {
     if (betweenBodies && stack.length === 1) {
@@ -645,18 +657,16 @@ export function inlineSubtitle(value: string): SubtitleContent {
               // A direct child anchor closes its parent; intervening phrasing elements admit nesting.
               closeTo(stack.length - 1);
             }
-          const restart = block ? suspendInline() : [];
+          // Structured input already chose its owner in rectifyStructure.
+          // A second ancestor scan would close even a containing heading or
+          // list item across an intervening element that accepts this block.
+          const restart = block && !inStructure ? suspendInline() : [];
           if (block) {
             paragraph = true;
-            if (name === 'li') {
-              // A sibling li closes the previous item; a nested ul owns its own items.
-              for (let j = stack.length - 1; j > 0; j--) {
-                if (subtitleHtmlOwnsItems(stack[j].tag)) { break; }
-                if (stack[j].tag === 'li') { closeTo(j); break; }
-              }
+            if (!inStructure) {
+              const top = stack[stack.length - 1];
+              if (top.tag === 'p' || headingScale(top.tag) > 0) { closeTo(stack.length - 1); }
             }
-            // Paragraphs and headings close at a new supported block; div nesting remains valid.
-            for (let j = stack.length - 1; j > 0; j--) { if (stack[j].tag === 'p' || headingScale(stack[j].tag) > 0) { closeTo(j); break; } }
             blockBreak();
           }
             openFrame(name, attributes);

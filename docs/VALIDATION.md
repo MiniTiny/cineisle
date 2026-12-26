@@ -787,6 +787,8 @@ MPV 配置运行 `node tests/mpv-options.test.cjs`、`node tests/mpv-options-ui.
 
 ### SRT 六级标题
 
+用 API 34 的 Media3 1.2.1 和 100px TextPaint 核对带前缀标题、透明容器、相邻普通段落和多层列表项。逐字符比较最终倍率、字重、项目符号范围及上下标施加前的度量。嵌套二级标题下分别覆盖先移位再缩放和先缩放再移位。核对 code、ruby 等容器跨段恢复后无名结束标签的位置，并验证等待恢复的容器与标题共享 64 层限制。
+
 运行`node tests/srt-headings.test.cjs`及原有文字、行内、段落、CSS、字号、上下标和定位专项，再执行协议、完整回归与`./scripts/build.sh`。标题参考独立采集实际Android Html.fromHtml/CharacterStyle/TextPaint，逐UTF-16核对文字、粗体、字号、颜色、字体及上下标操作前状态；浮点容差只用于原生float32数值舍入。明确物理行trim/br适配与完整Media3二进制执行的边界，不从被测解析器生成预期。
 
 覆盖六级倍率、常见行内格式、p/div与标题隐式关闭、异常嵌套、中文/重音/emoji、大小写、完整标签名边界、自定义名称及编码标签。检查同文字大小变化、普通/原生/关闭切换、迟到响应、失败替换保留旧选择、原始离线文件冷读、深度/字号/片段/并发预算和长顺序字幕。
