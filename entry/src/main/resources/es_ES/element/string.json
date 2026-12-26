@@ -1658,11 +1658,11 @@
     },
     {
       "name": "player_back_seconds",
-      "value": "Retroceso con doble toque: segundos (1–300)"
+      "value": "Retroceder (1–300 segundos)"
     },
     {
       "name": "player_forward_seconds",
-      "value": "Avance con doble toque: segundos (1–300)"
+      "value": "Avanzar (1–300 segundos)"
     },
     {
       "name": "player_save_steps",
@@ -1678,7 +1678,7 @@
     },
     {
       "name": "player_ui_preferences_hint",
-      "value": "Se guarda para la cuenta actual y se aplica al volver a entrar en el reproductor. Imagen en imagen automática está desactivada por defecto y depende de la compatibilidad del sistema y del estado de reproducción y bloqueo. Los botones de PiP y de la pantalla de bloqueo mantienen sus propios intervalos de salto."
+      "value": "Se guarda para la cuenta actual y se aplica al volver a entrar en el reproductor. Imagen en imagen automática está desactivada por defecto y depende de la compatibilidad del sistema y del estado de reproducción y bloqueo. Estos intervalos se usan en PiP y en la pantalla de bloqueo, salvo que el sistema indique otra duración."
     },
     {
       "name": "auto_pip_failed",

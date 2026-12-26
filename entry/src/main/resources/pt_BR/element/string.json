@@ -1658,11 +1658,11 @@
     },
     {
       "name": "player_back_seconds",
-      "value": "Toque duplo para voltar: segundos (1–300)"
+      "value": "Voltar (1–300 segundos)"
     },
     {
       "name": "player_forward_seconds",
-      "value": "Toque duplo para avançar: segundos (1–300)"
+      "value": "Avançar (1–300 segundos)"
     },
     {
       "name": "player_save_steps",
@@ -1678,7 +1678,7 @@
     },
     {
       "name": "player_ui_preferences_hint",
-      "value": "Salvo para a conta atual e aplicado na próxima abertura do reprodutor. A imagem em imagem automática vem desativada e depende do sistema, da reprodução e do bloqueio. Os botões de PiP e da tela bloqueada mantêm seus próprios intervalos de avanço e retorno."
+      "value": "Salvo para a conta atual e aplicado na próxima abertura do reprodutor. A imagem em imagem automática vem desativada e depende do sistema, da reprodução e do bloqueio. Esses intervalos também se aplicam ao modo PiP e à tela bloqueada, a menos que o sistema especifique outra duração."
     },
     {
       "name": "auto_pip_failed",

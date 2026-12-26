@@ -163,6 +163,73 @@ test('a superseded play grant cannot release a later permitted playback task', (
     assert.equal(h.systemPlatform.taskActive, true);
     assert.equal(r.first.calls.filter(call => call[0] === 'play').length, 2);
   }));
+for (const pip of [false, true]) {
+  test('saved seek intervals follow the signed-in account with gestures disabled, PiP=' + pip, async () => {
+    const storage = require('./feature-regression.test.cjs');
+    const { AppService } = storage.load('service/AppService.ets');
+    const { Settings } = storage.load('pages/Settings.ets');
+    const { ExperienceStore } = storage.load('service/ExperienceStore.ets');
+    const prior = h.AppService.experience;
+    storage.reset();
+    try {
+      const form = new Settings();
+      form.ownerClient = storage.activate('saved');
+      form.seekBack = '9';
+      form.seekForward = '23';
+      form.savePlayer('gestures', false);
+      form.savePlayer();
+      for (const user of ['saved', 'other', 'saved']) {
+        storage.activate(user);
+        h.AppService.experience = new ExperienceStore(AppService.local);
+        await page({ paused: true, locked: false }, async r => {
+          assert.equal(r.p.ui.gestures, user !== 'saved');
+          if (pip) await r.system.startPiP();
+          const window = h.systemPlatform.windows.at(-1);
+          const positions = [];
+          for (const event of ['rewind', 'fastForward']) {
+            r.p.controller.seek(30000);
+            if (pip) await window.emit('controlPanelActionEvent', event === 'rewind' ? 'fastBackward' : event, 1);
+            else await r.emit(event);
+            await h.settle();
+            positions.push(r.p.controller.snapshot().position);
+            assert.equal(r.session.states.at(-1).position.elapsedTime, positions.at(-1));
+          }
+          assert.deepEqual(positions, user === 'saved' ? [21000, 53000] : [25000, 45000]);
+          for (const [event, amount, expected] of [['rewind', 0, 30000], ['fastForward', 1700, 31700], ['rewind', 4000, 26000]]) {
+            r.p.controller.seek(30000);
+            await r.session.emit(event, amount);
+            await h.settle();
+            assert.equal(r.p.controller.snapshot().position, expected);
+          }
+          assert.equal(r.first.state, 'paused');
+        });
+      }
+    } finally {
+      h.AppService.experience = prior;
+      storage.reset();
+    }
+  });
+}
+for (const [back, forward, expected] of [[1000, 300000, [29000, 60000]], [300000, 1000, [0, 31000]], [0, 23000, [25000, 45000]]]) {
+  test('system seek interval bounds and invalid preferences ' + back + '/' + forward, async () => {
+    const prior = h.AppService.experience;
+    const { PlayerOptions } = h.load('utils/PlayerOptions.ts');
+    const playerUi = { ...new PlayerOptions(), back, forward };
+    h.AppService.experience = { snapshot: () => ({ playerUi }) };
+    try {
+      await page({}, async r => {
+        const positions = [];
+        for (const event of ['rewind', 'fastForward']) {
+          r.p.controller.seek(30000);
+          await r.emit(event);
+          positions.push(r.p.controller.snapshot().position);
+        }
+        assert.deepEqual(positions, expected);
+        assert.equal(r.first.state, 'playing');
+      });
+    } finally { h.AppService.experience = prior; }
+  });
+}
 test('touch next and previous remain blocked while controls are locked', () => page({}, async r => {
   await r.system.next(); await r.system.previous(); await r.p.next(); await r.p.next(false, true); await h.settle();
   assert.equal(r.calls(), 0); assert.equal(h.nativePlayers.length, 1);
@@ -265,7 +332,8 @@ for (const pip of [false, true]) for (const forward of [false, true]) {
       }
       gate.resolve(h.route(h.episode('e2', 1, 2)));
       await h.settle();
-      assert.equal(r.p.controller.snapshot().position, 21000 + (forward ? 1 : -1) * (pip ? 15000 : 9000));
+      const expected = pip ? (forward ? 36000 : 16000) : (forward ? 30000 : 12000);
+      assert.equal(r.p.controller.snapshot().position, expected);
       assert.equal(r.p.route.item.Id, 'e1');
       assert.equal(r.first.state, 'playing');
       assert.equal(r.p.busy, false);

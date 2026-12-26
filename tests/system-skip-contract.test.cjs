@@ -4,7 +4,11 @@ function verify(check, result, target, invoked = true) {
   check(() => { assert.equal(result.position, target); assert.equal(result.published, target); assert.equal(result.attempts.length, invoked ? 1 : 0); assert.deepEqual(result.seeks, invoked ? [target] : []); assert.deepEqual(result.errors, []); });
 }
 for (const kind of ['session', 'pip']) for (const direction of ['forward', 'backward']) {
-  for (const [position, forward, backward] of [[30000, 45000, 15000], [14999, 29999, 0], [15000, 30000, 0], [15001, 30001, 1], [44999, 59999, 29999], [45000, 60000, 30000], [45001, 60000, 30001]]) {
+  for (const [position, forward, backward] of [
+    [30000, 45000, 25000], [4999, 19999, 0], [5000, 20000, 0], [5001, 20001, 1],
+    [14999, 29999, 9999], [15000, 30000, 10000], [15001, 30001, 10001],
+    [44999, 59999, 39999], [45000, 60000, 40000], [45001, 60000, 40001]
+  ]) {
     test(`${kind} default skip ${direction} at ${position}`, async check => {
       const r = await f.rig(kind, position); await r.command(direction === 'forward' ? 'fastForward' : kind === 'session' ? 'rewind' : 'fastBackward');
       verify(check, r.snapshot(), direction === 'forward' ? forward : backward);
@@ -12,7 +16,7 @@ for (const kind of ['session', 'pip']) for (const direction of ['forward', 'back
   }
 }
 for (const direction of ['forward', 'backward']) for (const [label, amount, forward, backward, invoked] of [
-  ['missing', undefined, 45000, 15000, true], ['null', null, 45000, 15000, true], ['zero', 0, 30000, 30000, true],
+  ['missing', undefined, 45000, 25000, true], ['null', null, 45000, 25000, true], ['zero', 0, 30000, 30000, true],
   ['14999', 14999, 44999, 15001, true], ['15000', 15000, 45000, 15000, true], ['15001', 15001, 45001, 14999, true],
   ['negative', -500, 29500, 30500, true], ['NaN', NaN, 30000, 30000, false], ['Infinity', Infinity, 30000, 30000, false], ['string', '15000', 30000, 15000, false]
 ]) test(`session explicit skip ${direction} ${label}`, async check => {
@@ -47,7 +51,7 @@ for (const kind of ['session', 'pip']) {
       await send('fastForward');
       const final = r.c.snapshot();
       check(() => {
-        assert.deepEqual(requested, [35000, 50000, 35000, 47200]);
+        assert.deepEqual(requested, [35000, 50000, 45000, 47200]);
         assert.deepEqual(published, requested);
         assert.equal(pending, 20000);
         assert.equal(final.checkpoint, 31900);

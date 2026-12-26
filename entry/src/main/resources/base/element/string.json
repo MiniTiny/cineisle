@@ -1658,11 +1658,11 @@
     },
     {
       "name": "player_back_seconds",
-      "value": "双击快退秒数（1–300）"
+      "value": "快退秒数（1–300）"
     },
     {
       "name": "player_forward_seconds",
-      "value": "双击快进秒数（1–300）"
+      "value": "快进秒数（1–300）"
     },
     {
       "name": "player_save_steps",
@@ -1678,7 +1678,7 @@
     },
     {
       "name": "player_ui_preferences_hint",
-      "value": "按当前账户保存，下次进入播放器生效。自动画中画默认关闭，受系统支持、播放和锁定状态限制。PiP与锁屏按钮保留各自的跳转步长。"
+      "value": "按当前账户保存，下次进入播放器生效。自动画中画默认关闭，受系统支持、播放和锁定状态限制。画中画（PiP）和锁屏按钮也使用这里的跳转秒数。系统指定时长时，以系统为准。"
     },
     {
       "name": "auto_pip_failed",

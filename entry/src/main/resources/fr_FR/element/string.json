@@ -1658,11 +1658,11 @@
     },
     {
       "name": "player_back_seconds",
-      "value": "Double toucher arrière : secondes (1–300)"
+      "value": "Reculer de 1 à 300 secondes"
     },
     {
       "name": "player_forward_seconds",
-      "value": "Double toucher avant : secondes (1–300)"
+      "value": "Avancer de 1 à 300 secondes"
     },
     {
       "name": "player_save_steps",
@@ -1678,7 +1678,7 @@
     },
     {
       "name": "player_ui_preferences_hint",
-      "value": "Enregistré pour le compte actuel et appliqué à la prochaine ouverture du lecteur. L’image dans l’image automatique est désactivée par défaut et dépend du système, de la lecture et du verrouillage. Les boutons de l’image dans l’image et de l’écran verrouillé conservent leurs propres intervalles de saut."
+      "value": "Enregistré pour le compte actuel et appliqué à la prochaine ouverture du lecteur. L’image dans l’image automatique est désactivée par défaut et dépend du système, de la lecture et du verrouillage. Ces intervalles s’appliquent aussi en mode image dans l’image et sur l’écran verrouillé, sauf si le système indique une autre durée."
     },
     {
       "name": "auto_pip_failed",

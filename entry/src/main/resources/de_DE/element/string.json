@@ -1658,11 +1658,11 @@
     },
     {
       "name": "player_back_seconds",
-      "value": "Doppeltippen zurück: Sekunden (1–300)"
+      "value": "Zurückspringen (1–300 Sekunden)"
     },
     {
       "name": "player_forward_seconds",
-      "value": "Doppeltippen vorwärts: Sekunden (1–300)"
+      "value": "Vorspringen (1–300 Sekunden)"
     },
     {
       "name": "player_save_steps",
@@ -1678,7 +1678,7 @@
     },
     {
       "name": "player_ui_preferences_hint",
-      "value": "Für das aktuelle Konto gespeichert und beim nächsten Öffnen des Players angewendet. Automatisches Bild im Bild ist standardmäßig aus und hängt von Systemunterstützung, Wiedergabe- und Sperrzustand ab. PiP- und Sperrbildschirmschaltflächen behalten ihre eigenen Sprungintervalle."
+      "value": "Für das aktuelle Konto gespeichert und beim nächsten Öffnen des Players angewendet. Automatisches Bild im Bild ist standardmäßig aus und hängt von Systemunterstützung, Wiedergabe- und Sperrzustand ab. Diese Sprungintervalle gelten auch im PiP-Modus und auf dem Sperrbildschirm, sofern das System keine andere Dauer vorgibt."
     },
     {
       "name": "auto_pip_failed",

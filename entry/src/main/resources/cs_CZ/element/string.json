@@ -1658,11 +1658,11 @@
     },
     {
       "name": "player_back_seconds",
-      "value": "Dvojité klepnutí zpět: sekundy (1–300)"
+      "value": "Posun zpět (1–300 s)"
     },
     {
       "name": "player_forward_seconds",
-      "value": "Dvojité klepnutí vpřed: sekundy (1–300)"
+      "value": "Posun vpřed (1–300 s)"
     },
     {
       "name": "player_save_steps",
@@ -1678,7 +1678,7 @@
     },
     {
       "name": "player_ui_preferences_hint",
-      "value": "Ukládá se pro aktuální účet a použije se při příštím otevření přehrávače. Automatický obraz v obraze je ve výchozím stavu vypnutý a závisí na podpoře systému, přehrávání a stavu zámku. Tlačítka PiP a zamčené obrazovky mají vlastní intervaly posunu."
+      "value": "Ukládá se pro aktuální účet a použije se při příštím otevření přehrávače. Automatický obraz v obraze je ve výchozím stavu vypnutý a závisí na podpoře systému, přehrávání a stavu zámku. Nastavené intervaly platí i pro režim PiP a zamčenou obrazovku, pokud systém neurčí jinou délku posunu."
     },
     {
       "name": "auto_pip_failed",
