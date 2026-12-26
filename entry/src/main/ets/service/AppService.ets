@@ -69,7 +69,12 @@ export class AppService {
   static intros: IntroRepository | undefined;
   private static accountBusy: boolean = false;
   private static accountListener: (() => void) | undefined = undefined;
-  private static mediaRemovedListener: ((id: string) => void) | undefined = undefined;
+  private static stopAccountRemovals: (() => void) | undefined = undefined;
+  private static removalListeners: Set<(id: string) => void> = new Set<(id: string) => void>();
+  static observeMediaRemovals(listener: (id: string) => void): () => void {
+    AppService.removalListeners.add(listener);
+    return (): void => { AppService.removalListeners.delete(listener); };
+  }
   private static notifyAccount(): void {
     AppService.refreshDownloadedMedia();
     const listener = AppService.accountListener;
@@ -77,12 +82,14 @@ export class AppService {
   }
   static subscribeAccount(listener: () => void, mediaRemoved?: (id: string) => void): void {
     AppService.accountListener = listener;
-    AppService.mediaRemovedListener = mediaRemoved;
+    AppService.stopAccountRemovals?.();
+    AppService.stopAccountRemovals = mediaRemoved ? AppService.observeMediaRemovals(mediaRemoved) : undefined;
   }
   static unsubscribeAccount(listener: () => void): void {
     if (AppService.accountListener !== listener) { return; }
     AppService.accountListener = undefined;
-    AppService.mediaRemovedListener = undefined;
+    AppService.stopAccountRemovals?.();
+    AppService.stopAccountRemovals = undefined;
   }
   static closePlayback: (() => Promise<void>) | undefined = undefined;
   private static async accountOperation(operation: () => Promise<void>): Promise<void> {
@@ -1029,22 +1036,31 @@ export class AppService {
     const local = AppService.local;
     if (!local) { throw new Error('login_required'); }
     const active = (): boolean => client === AppService.client && local === AppService.local && current();
-    const online = await AppService.allItems([
-      { key: 'IncludeItemTypes', value: 'Movie,Series,Episode' }, { key: 'Filters', value: 'IsFavorite' },
-      { key: 'SortBy', value: 'SortName' }, { key: 'SortOrder', value: 'Ascending' }
-    ], (items: MediaItem[]) => {
-      if (!active()) { return; }
-      const state = AppService.experience?.snapshot();
-      preview(applyPending(items, state?.pending ?? [], state?.positions ?? [])
-        .filter((item: MediaItem) => item.UserData?.IsFavorite === true));
-    }, active);
-    if (!active()) { throw new Error('login_required'); }
-    const result = local.saveFavorites(online, active);
-    if (!active()) { throw new Error('login_required'); }
-    // Preserve the same unacknowledged progress and item seeds that a cold start sees.
-    AppService.restoreIntents(result.snapshot, result.state);
-    AppService.snapshot = result.snapshot;
-    return result.favorites;
+    // Count and validate raw server pages. Only project away deletes confirmed during this read.
+    const removed = new Set<string>();
+    const stop = AppService.observeMediaRemovals((id: string) => {
+      if (client === AppService.client && local === AppService.local) { removed.add(MediaIdentity.key(id)); }
+    });
+    const retained = (items: MediaItem[]): MediaItem[] => removed.size === 0 ? items :
+      items.filter((item: MediaItem) => !removed.has(MediaIdentity.key(item.Id)));
+    try {
+      const online = await AppService.allItems([
+        { key: 'IncludeItemTypes', value: 'Movie,Series,Episode' }, { key: 'Filters', value: 'IsFavorite' },
+        { key: 'SortBy', value: 'SortName' }, { key: 'SortOrder', value: 'Ascending' }
+      ], (items: MediaItem[]) => {
+        if (!active()) { return; }
+        const state = AppService.experience?.snapshot();
+        preview(applyPending(retained(items), state?.pending ?? [], state?.positions ?? [])
+          .filter((item: MediaItem) => item.UserData?.IsFavorite === true));
+      }, active);
+      if (!active()) { throw new Error('login_required'); }
+      const result = local.saveFavorites(retained(online), active);
+      if (!active()) { throw new Error('login_required'); }
+      // Preserve the same unacknowledged progress and item seeds that a cold start sees.
+      AppService.restoreIntents(result.snapshot, result.state);
+      AppService.snapshot = result.snapshot;
+      return result.favorites;
+    } finally { stop(); }
   }
 
   static async allItems(params: QueryParam[], onPage?: (items: MediaItem[]) => void,
@@ -1291,7 +1307,9 @@ export class AppService {
       finally {
         // The user may have returned home while DELETE was in flight.
         if (client === AppService.client && local === AppService.local) {
-          try { AppService.mediaRemovedListener?.(id); } catch (e) { /* A view failure cannot undo a confirmed deletion. */ }
+          Array.from(AppService.removalListeners).forEach((listener: (id: string) => void) => {
+            try { listener(id); } catch (e) { /* A view failure must not suppress other observers. */ }
+          });
         }
       }
     });

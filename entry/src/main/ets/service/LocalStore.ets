@@ -149,11 +149,17 @@ export class LocalStore {
         this.saveExperience(state);
       }
     }, false);
-    // An unsynced legacy account keeps its in-memory result without creating a catalog.
-    const memoryOnly = !!legacySnapshot && !legacySnapshot.syncedAt && legacySnapshot.personCache === undefined;
-    return this.updateSnapshot((current: LibrarySnapshot): LibrarySnapshot => LocalStore.withoutSnapshotItems(
-      current.personCache === undefined && legacySnapshot ? legacySnapshot : current, [id]),
-      (current: LibrarySnapshot): boolean => !memoryOnly || current.personCache !== undefined);
+    // Favorites can already have a file before the first sync. Prune it independently
+    // so an in-memory seed cannot create a catalog or replace unrelated disk entries.
+    const unsynced = !!legacySnapshot && !legacySnapshot.syncedAt && legacySnapshot.personCache === undefined;
+    const updated = this.updateSnapshot((current: LibrarySnapshot): LibrarySnapshot => LocalStore.withoutSnapshotItems(
+      !unsynced && current.personCache === undefined && legacySnapshot ? legacySnapshot : current, [id]),
+      (current: LibrarySnapshot): boolean => !unsynced || current.personCache !== undefined ||
+        current.items.some((item: MediaItem) => MediaIdentity.same(item.Id, id)));
+    if (unsynced && legacySnapshot && updated.personCache === undefined && !updated.syncedAt) {
+      return LocalStore.withoutSnapshotItems(legacySnapshot, [id]);
+    }
+    return updated;
   }
   downloads(): DownloadRecord[] {
     return this.read<DownloadRecord[]>('downloads', [], (records: DownloadRecord[]) => validDownloads(records, this.directory));
