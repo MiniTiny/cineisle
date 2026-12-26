@@ -725,6 +725,12 @@ export class PlaybackController {
     } catch (e) { return this.position; }
   }
 
+  get relativeSeekPosition(): number {
+    // A time event can still describe the old frame before seekDone. Accumulate
+    // relative jumps from the accepted target without confirming it as watched.
+    return this.seeking ? this.retryPosition : this.currentPosition();
+  }
+
   seek(position: number): void {
     if (!Number.isFinite(position) || !this.player || !['prepared', 'playing', 'paused', 'completed'].includes(this.player.state)) { return; }
     const priorSeeking = this.seeking;

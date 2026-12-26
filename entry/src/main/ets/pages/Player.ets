@@ -42,7 +42,7 @@ import { AVVolumePanel } from '@ohos.multimedia.avVolumePanel';
 import { PlaybackVolume } from '../service/PlaybackVolume';
 import { SystemVolumeState, systemVolumeFraction } from '../utils/SystemVolume';
 import { VerticalDisplayGesture } from '../utils/VerticalDisplayGesture';
-import { playerPanAxis, playerPanDisplay, playerPanSeekEligible, playerPanSeekDifference } from '../utils/PlayerPan';
+import { playerDoubleTapAction, playerPanAxis, playerPanDisplay, playerPanSeekEligible, playerPanSeekDifference } from '../utils/PlayerPan';
 import { PlayerPinchSeek } from '../utils/PlayerPinchSeek';
 import { PlayerPinchScale } from '../utils/PlayerPinchScale';
 import systemDateTime from '@ohos.systemDateTime';
@@ -501,10 +501,15 @@ struct Player {
   private changeSpeed(speed: number): void { this.cancelGesture(); this.speed = speed; this.controller?.setSpeed(speed); this.system?.sync(true); }
   private doubleTap(x: number, y: number): void {
     if (!this.canGesture() || !this.insideGesture(x, y)) { return; }
+    const scale = this.pixelsPerVp();
+    const action = playerDoubleTapAction(x * scale, Math.round(this.surfaceWidth * scale));
+    if (!action) { return; }
     this.cancelGesture();
-    if (x >= this.surfaceWidth * 0.4 && x <= this.surfaceWidth * 0.6) { this.toggle(); return; }
+    if (action === 'toggle') { this.toggle(); return; }
     if (!Number.isFinite(this.duration) || this.duration <= 0) { return; }
-    this.controller?.seek(Math.max(0, Math.min(this.duration, this.playbackPosition + (x < this.surfaceWidth * 0.4 ? -this.ui.back : this.ui.forward))));
+    const position = this.controller?.relativeSeekPosition ?? this.playbackPosition;
+    const difference = action === 'back' ? -this.ui.back : this.ui.forward;
+    this.controller?.seek(Math.max(0, Math.min(this.duration, position + difference)));
   }
   private beginSeek(x: number, y: number): void {
     if (!this.ui.seek || !this.canGesture() || !this.insideGesture(x, y) || !Number.isFinite(this.duration) || this.duration <= 0) { return; }

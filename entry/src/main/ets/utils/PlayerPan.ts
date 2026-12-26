@@ -7,6 +7,18 @@ const seekMillisecondsPerPixel: number = 90;
 
 export type PlayerPanAxis = 'horizontal' | 'vertical' | '';
 export type PlayerPanDisplay = 'brightness' | 'volume';
+export type PlayerDoubleTapAction = 'back' | 'toggle' | 'forward';
+
+// The phone splits the measured width into five integer pixel units before
+// assigning the outer two regions. The final partial unit belongs to forward.
+export function playerDoubleTapAction(x: number, width: number): PlayerDoubleTapAction | undefined {
+  if (!Number.isFinite(x) || !Number.isSafeInteger(width) || width <= 0 || x < 0) { return undefined; }
+  const pixel = Math.trunc(Math.fround(x));
+  if (pixel >= width) { return undefined; }
+  const unit = Math.trunc(width / 5);
+  if (pixel < unit * 2) { return 'back'; }
+  return pixel < unit * 3 ? 'toggle' : 'forward';
+}
 
 export function playerPanAxis(dx: number, dy: number): PlayerPanAxis {
   if (!Number.isFinite(dx) || !Number.isFinite(dy)) { return ''; }
