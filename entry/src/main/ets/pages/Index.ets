@@ -952,9 +952,25 @@ struct Index {
   }
 
   private openLibrary(section: HomeSection): void {
-    this.collectionType = section.collectionType ?? this.libraries.find((library: MediaItem) => library.Id === section.libraryId)?.CollectionType ?? '';
-    this.tab = MainTab.Library; this.mode = 'library'; this.parentId = section.libraryId; this.personId = '';
-    this.sectionTitle = section.name; this.search = ''; this.searchExpanded = false; this.searchFocused = false; this.load();
+    const type = section.collectionType ?? this.libraries.find((library: MediaItem) => library.Id === section.libraryId)?.CollectionType ?? '';
+    this.enterLibrary(section.libraryId, section.name, type);
+  }
+
+  private libraryAction(id: string): () => void {
+    const client = this.sessionClient;
+    const visit = this.browseVisit;
+    return (): void => {
+      if (!client || !this.signedIn || visit !== this.browseVisit || !this.pageActionCurrent(this.generation, client) ||
+        this.tab !== MainTab.Library || this.mode || this.busy || this.searchExpanded || this.browseError || this.libraryReport) { return; }
+      const library = this.libraries.find((row: MediaItem) => row.Id === id);
+      if (library) { this.enterLibrary(library.Id, library.Name, library.CollectionType ?? ''); }
+    };
+  }
+
+  private enterLibrary(id: string, name: string, type: string): void {
+    this.collectionType = type;
+    this.tab = MainTab.Library; this.mode = 'library'; this.parentId = id; this.personId = '';
+    this.sectionTitle = name; this.search = ''; this.searchExpanded = false; this.searchFocused = false; this.load();
   }
 
   private tabTitle(): Resource {
@@ -1210,30 +1226,61 @@ struct Index {
   }
 
   @Builder
+  private libraryArtwork(library: MediaItem, compact: boolean) {
+    CachedImage({ imageId: library.Id, tag: library.ImageTags?.Primary ?? '', backdrop: false,
+      pixelWidth: PosterImagePolicy.mediumWidthPx, radius: 12,
+      placeholder: library.CollectionType === 'movies' ? $r('app.media.detail_film') : $r('app.media.nav_library_active') })
+      .width(compact ? '30%' : '100%').aspectRatio(16 / 9).flexShrink(0)
+  }
+
+  @Builder
+  private libraryCaption(library: MediaItem) {
+    Column({ space: 4 }) {
+      Text(library.Name).fontSize(16).fontWeight(FontWeight.Medium).fontColor(this.palette.foreground).width('100%')
+        .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+      Text(library.CollectionType === 'movies' ? $r('app.string.media_movie') :
+        library.CollectionType === 'tvshows' ? $r('app.string.media_series') :
+        library.CollectionType === 'boxsets' ? $r('app.string.media_collection') : $r('app.string.tab_library'))
+        .fontSize(12).fontColor(this.palette.muted).width('100%')
+    }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+    Image($r('app.media.menu_chevron')).matchTextDirection(true)
+      .colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined))
+      .width(16).height(16).flexShrink(0).accessibilityLevel('no')
+  }
+
+  @Builder
   libraryPanel() {
-    List({ space: 14 }) {
-      if (this.busy || this.message || this.cacheMessage || this.usingCache) { ListItem() { this.statusPanel() } }
+    Grid() {
+      if (this.busy || this.message || this.cacheMessage || this.usingCache) {
+        GridItem() { this.statusPanel() }
+          .columnStart(0).columnEnd(UiLayout.libraryColumns(this.viewportWidth, this.viewportHeight, this.fontScale).split(' ').length - 1)
+      }
       ForEach(this.libraries, (library: MediaItem) => {
-        ListItem() {
+        GridItem() {
           Button({ type: ButtonType.Normal }) {
-            Row({ space: 14 }) {
-              Row() {
-                Image(library.CollectionType === 'movies' ? $r('app.media.detail_film') : $r('app.media.nav_library_active')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(28).height(28).accessibilityLevel('no')
-              }.width(52).height(52).flexShrink(0).borderRadius(16).justifyContent(FlexAlign.Center).backgroundColor(this.palette.selected)
-              Column({ space: 4 }) {
-                Text(library.Name).fontSize(18).fontWeight(FontWeight.Medium).fontColor(this.palette.foreground).width('100%')
-                Text(library.CollectionType === 'movies' ? $r('app.string.media_movie') : library.CollectionType === 'tvshows' ? $r('app.string.media_series') : library.CollectionType === 'boxsets' ? $r('app.string.media_collection') : $r('app.string.tab_library')).fontSize(12).fontColor(this.palette.muted).width('100%')
-              }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-              Image($r('app.media.menu_chevron')).matchTextDirection(true).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(16).height(16).flexShrink(0).accessibilityLevel('no')
-            }.width('100%').padding({ left: 16, right: 16, top: this.landscape && this.viewportHeight < 440 ? 8 : 16, bottom: this.landscape && this.viewportHeight < 440 ? 8 : 16 }).hitTestBehavior(HitTestMode.None)
-          }.padding(0).width('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20)
-            .accessibilityText(library.Name).onClick(() => { this.collectionType = library.CollectionType ?? ''; this.parentId = library.Id; this.sectionTitle = library.Name; this.mode = 'library'; this.load(); })
+            if (this.landscape && this.viewportHeight < 440) {
+              Row({ space: 10 }) {
+                this.libraryArtwork(library, true)
+                this.libraryCaption(library)
+              }.width('100%').padding({ left: 16, right: 16, top: 8, bottom: 8 }).hitTestBehavior(HitTestMode.None)
+            } else {
+              Column() {
+                this.libraryArtwork(library, false)
+                Row({ space: 6 }) {
+                  this.libraryCaption(library)
+                }.width('100%').padding(12)
+              }.width('100%').hitTestBehavior(HitTestMode.None)
+            }
+          }.padding(0).width('100%').backgroundColor(this.amoled ? this.palette.amoledBackground : this.palette.raised)
+            .borderRadius(20).accessibilityText(library.Name).onClick(this.libraryAction(library.Id))
         }
-      }, (library: MediaItem) => `${library.Id}|${library.Name}|${library.CollectionType}`)
-      if (this.showEmptyBrowseResult(this.libraries.length)) { ListItem() {
-        BrandState({ label: $r('app.string.no_items'), icon: $r('app.media.nav_library_active') })
-      } }
-    }.layoutWeight(1).width('100%')
+      }, (library: MediaItem) => `${library.Id}|${this.browseVisit}|${library.Name}|${library.CollectionType}|${library.ImageTags?.Primary}`)
+      if (this.showEmptyBrowseResult(this.libraries.length)) {
+        GridItem() { BrandState({ label: $r('app.string.no_items'), icon: $r('app.media.nav_library_active') }) }
+          .columnStart(0).columnEnd(UiLayout.libraryColumns(this.viewportWidth, this.viewportHeight, this.fontScale).split(' ').length - 1)
+      }
+    }.columnsTemplate(UiLayout.libraryColumns(this.viewportWidth, this.viewportHeight, this.fontScale))
+      .columnsGap(12).rowsGap(16).layoutWeight(1).width('100%')
   }
 
   private confirmActorRemoval(personId?: string, name: string = ''): void {

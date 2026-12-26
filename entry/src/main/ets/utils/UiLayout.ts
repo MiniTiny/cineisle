@@ -27,6 +27,12 @@ export class UiLayout {
     const count = Math.max(1, Math.min(6, Math.floor((available - 20) / (100 * UiLayout.scale(scale) + 12))));
     return Array.from({ length: count }, () => '1fr').join(' ');
   }
+  // Android's library directory uses two columns, or three from sw600dp.
+  private static readonly wideLibraryShortSideVp: number = 600;
+  static libraryColumns(width: number, height: number, scale: number): string {
+    const limit = Math.min(width, height) >= UiLayout.wideLibraryShortSideVp ? 3 : 2;
+    return UiLayout.columns(width, scale).split(' ').slice(0, limit).join(' ');
+  }
   static separateFilters(height: number, landscape: boolean): boolean { return !landscape || height >= 440; }
   static filters(height: number, scale: number): number { return Math.min(210 * UiLayout.scale(scale), Math.max(44, (height - UiLayout.headerHeight(scale) - UiLayout.navHeight(scale) - 48) * 0.45)); }
   static playerControls(height: number, scale: number, options: boolean): number { return Math.min(Math.max(48, (height - UiLayout.headerHeight(scale) - 36) * 0.6), (options ? 380 : 150) * UiLayout.scale(scale)); }
