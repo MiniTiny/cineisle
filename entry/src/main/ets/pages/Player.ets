@@ -988,7 +988,17 @@ struct Player {
     return this.alive && this.visible && this.frameReady && this.state !== 'error' && !this.pipActive &&
       !this.locked && AppLock.permit() && this.ownerClient === AppService.client;
   }
-  private windowStateChanged(): void { if (this.locked) { ++this.playbackVisit; ++this.menuRevision; this.cancelSourceLookup(); this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.clearHide(); this.controlsVisible = true; } else if (this.visible) { this.restoreIntro(); this.restoreTrickplay(); } this.syncWindow(); }
+  private windowStateChanged(): void {
+    if (this.locked) {
+      ++this.playbackVisit; ++this.menuRevision;
+      if (this.loadingSubtitle) { this.controller?.revokeSubtitleRead(); }
+      this.cancelSourceLookup(); this.clearIntro(); this.clearTrickplay();
+      this.cancelGesture(); this.clearHide(); this.controlsVisible = true;
+    } else if (this.visible) {
+      this.restoreIntro(); this.restoreTrickplay();
+    }
+    this.syncWindow();
+  }
   private clearHide(): void { if (this.hideTimer >= 0) { clearTimeout(this.hideTimer); this.hideTimer = -1; } }
   private showControls(): void {
     this.clearHide(); this.controlsVisible = true;
