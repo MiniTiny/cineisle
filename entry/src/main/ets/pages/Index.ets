@@ -9,6 +9,7 @@ import { MediaIdentity } from '../utils/MediaIdentity';
 import { CachedRecommendations } from '../utils/CachedRecommendations';
 import { UiPalette } from '../utils/UiPalette';
 import { canStopDownload, downloadRemovalGuard, downloadVersion } from '../utils/DownloadIdentity';
+import { downloadFailureMessage } from '../utils/DownloadFailureText';
 import { unfinishedDownloadCount } from '../utils/DownloadOverview';
 import { SearchErrorReport } from '../utils/SearchErrorReport';
 import { PlaybackPreparationReport, ReadArea, ReadErrorReport } from '../utils/ReadErrorReport';
@@ -1525,7 +1526,8 @@ struct Index {
             Text(record.item.Name).fontColor(this.palette.foreground).fontSize(16).width('100%')
             Text(downloadVersion(record) || $r('app.string.download_legacy_version')).fontColor(this.palette.muted).fontSize(13).width('100%')
             Text(record.state === 'complete' ? $r('app.string.download_complete') : record.state === 'downloading' ?
-              text('download_progress', Math.floor(record.progress * 100)) : $r('app.string.download_interrupted'))
+              text('download_progress', Math.floor(record.progress * 100)) : record.state === 'failed' ?
+                downloadFailureMessage(record.failureKind, record.failure) ?? $r('app.string.download_interrupted') : $r('app.string.download_interrupted'))
               .fontSize(12).fontColor(this.palette.muted)
             Flex({ wrap: FlexWrap.Wrap }) {
               Column() { BrandButton({ label: $r('app.string.play'), icon: $r('app.media.detail_play'), primary: true, available: record.state === 'complete' && !this.busy, onSelect: async () => {
@@ -1537,7 +1539,7 @@ struct Index {
             }
           }.padding(16).width('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(14)
         }
-      }, (record: DownloadRecord) => JSON.stringify([record.path, record.state]))
+      }, (record: DownloadRecord) => JSON.stringify([record.path, record.state, record.failureKind, record.failure]))
       if (this.downloads.length === 0) { ListItem() { BrandState({ label: $r('app.string.no_downloads'), icon: $r('app.media.menu_offline') }) } }
     }.layoutWeight(1).width('100%')
   }
