@@ -35,7 +35,7 @@ struct Downloads {
   @StorageLink('cineIsleFontScale') fontScale: number = 1;
   @State viewportWidth: number = 360;
   @State viewportHeight: number = 800;
-  @StorageLink('cineIsleLocked') @Watch('invalidateRemoval') locked: boolean = true;
+  @StorageLink('cineIsleLocked') @Watch('invalidateTaskActions') locked: boolean = true;
   @State records: DownloadRecord[] = [];
   @State category: DownloadCategory = 'active';
   @State message: string = '';
@@ -50,7 +50,9 @@ struct Downloads {
   private categoryChosen: boolean = false;
   @State recordsRevision: number = 0;
   private actionRevision: number = 0;
+  @State retryRevision: number = 0;
   private removalRevision: number = 0;
+  private invalidateTaskActions(): void { ++this.retryRevision; this.invalidateRemoval(); }
   private invalidateRemoval(): void { ++this.removalRevision; }
   private viewing: DownloadViewing = new DownloadViewing();
   private recordOwners: Map<string, DownloadRecord> = new Map<string, DownloadRecord>();
@@ -83,7 +85,7 @@ struct Downloads {
     if (this.timer >= 0) { clearInterval(this.timer); }
     this.timer = setInterval(() => { AppService.pollDownloads(); }, downloadRefreshIntervalMs);
   }
-  onPageHide(): void { this.viewing = new DownloadViewing(); ++this.searchRevision; this.visible = false; this.generation++; AppService.unsubscribeDownloads(this.changed); if (this.timer >= 0) { clearInterval(this.timer); this.timer = -1; } }
+  onPageHide(): void { this.invalidateTaskActions(); this.viewing = new DownloadViewing(); ++this.searchRevision; this.visible = false; this.generation++; AppService.unsubscribeDownloads(this.changed); if (this.timer >= 0) { clearInterval(this.timer); this.timer = -1; } }
   aboutToDisappear(): void { this.onPageHide(); }
   private categoryCount(category: DownloadCategory): number { return downloadRows(this.records, category).length; }
   private updateRecords(): void {
@@ -111,7 +113,8 @@ struct Downloads {
   }
   private selectCategory(category: DownloadCategory): void {
     if (!this.visible || this.locked || !AppLock.permit() || this.client !== AppService.client) { return; }
-    this.invalidateRemoval();
+    if (category !== this.category) { this.invalidateTaskActions(); }
+    else { this.invalidateRemoval(); }
     this.category = category;
     this.categoryChosen = true;
   }
@@ -192,8 +195,12 @@ struct Downloads {
     return `${item.UserData?.Played}:${item.UserData?.PlaybackPositionTicks}:${item.RunTimeTicks}`;
   }
   private rowKey(row: DownloadRow): string {
-    return JSON.stringify([row.key, String(this.parentPlayed(row)), ...row.records.map((record: DownloadRecord) => JSON.stringify([
-      String(this.recordVersions.get(record.path) ?? 0), record.path, record.state, record.failure ?? '', record.failureKind ?? '', record.activity ?? '', record.subtitleState ?? '',
+    // Only retry rows need new buttons when the task or tab changes. Progress keeps its controls.
+    const revision = this.category === 'failed' ? this.retryRevision : 0;
+    return JSON.stringify([row.key, String(revision), String(this.parentPlayed(row)), ...row.records.map((record: DownloadRecord) => JSON.stringify([
+      String(this.recordVersions.get(record.path) ?? 0), record.path, record.state,
+      this.category === 'failed' ? this.retryIdentity(record) : '',
+      record.failure ?? '', record.failureKind ?? '', record.activity ?? '', record.subtitleState ?? '',
       record.item.Name, downloadVersion(record), String(record.expectedSize), row.seriesId ? '' : this.viewingKey(record)
     ]))]);
   }
@@ -239,12 +246,24 @@ struct Downloads {
     catch (e) { if (generation === this.generation && this.currentPage()) { this.message = errorText(e as Error); } }
     finally { this.busy = false; }
   }
+  private retryIdentity(record: DownloadRecord): string {
+    return JSON.stringify([record.id, record.mediaSourceId ?? '', record.fileId ?? '', record.agentId ?? '',
+      String(record.taskId), record.path, record.state]);
+  }
+  private retryAction(record: DownloadRecord): () => Promise<void> {
+    const revision = this.retryRevision;
+    const identity = this.retryIdentity(record);
+    return async () => {
+      if (revision !== this.retryRevision || this.category !== 'failed' || identity !== this.retryIdentity(record)) { return; }
+      await this.retry(record);
+    };
+  }
   private async retry(record: DownloadRecord): Promise<void> {
     if (!this.currentRecord(record) || !['failed', 'interrupted', 'missing'].includes(record.state)) { return; }
-    const generation = this.generation;
+    const revision = this.retryRevision;
     const key = this.beginRecord(record);
-    try { await AppService.retryDownload(record); if (generation === this.generation && this.currentPage()) { this.category = 'active'; } }
-    catch (e) { if (generation === this.generation && this.currentPage()) { this.message = errorText(e as Error); } }
+    try { await AppService.retryDownload(record); }
+    catch (e) { if (revision === this.retryRevision && this.currentPage()) { this.message = errorText(e as Error); } }
     finally { this.finishRecord(key); this.changed(); }
   }
   private async retrySubtitles(record: DownloadRecord): Promise<void> {
@@ -313,7 +332,7 @@ struct Downloads {
             BrandButton({ label: $r('app.string.retry_subtitles'), icon: $r('app.media.menu_sync'), available: !this.recordBusy(record), onSelect: () => this.retrySubtitles(record) })
           }
         } else if (!['downloading', 'queued'].includes(record.state)) {
-          BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), primary: true, available: !this.recordBusy(record), onSelect: () => this.retry(record) })
+          BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), primary: true, available: !this.recordBusy(record), onSelect: this.retryAction(record) })
         }
         if (canStopDownload(record)) {
           BrandButton({ label: $r('app.string.stop_download'), icon: $r('app.media.menu_cancel'), available: !this.recordBusy(record), onSelect: () => this.remove(record, true) })
