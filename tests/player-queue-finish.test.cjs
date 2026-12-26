@@ -70,7 +70,9 @@ async function holdTrack(p, n, audio) {
   else service.client.subtitle = delayed;
   const pending = p.track(audio ? 'native:8' : 'server:20', audio);
   await settle();
-  assert.ok(entered && p.busy);
+  assert.equal(entered, true);
+  assert.equal(p.busy, audio);
+  assert.equal(p.loadingSubtitle, audio ? '' : 'server:20');
   return async (fail = false) => {
     gate.resolve(fail);
     await pending;
@@ -85,6 +87,7 @@ for (const kind of ['subtitle', 'audio']) {
       const expected = mode === 'next' ? ['next'] : mode === 'last' ? ['next', 'back'] : ['back'];
       assert.deepEqual(calls, expected);
       assert.equal(p.busy, false);
+      assert.equal(p.loadingSubtitle, '');
       await release();
       assert.deepEqual(calls, expected);
       if (mode === 'next') {
@@ -113,7 +116,8 @@ for (const kind of ['subtitle', 'audio']) {
         if (timing === 'after open') {
           const fresh = await holdTrack(p, h.nativePlayers[1], false);
           await reject(true);
-          assert.equal(p.busy, true);
+          assert.equal(p.busy, false);
+          assert.equal(p.loadingSubtitle, 'server:20');
           await fresh();
           assert.equal(p.subtitleKey, 'server:20');
         }
@@ -127,7 +131,9 @@ for (const kind of ['subtitle', 'audio']) {
 test('synthetic completion cannot free a track selection on a playing item', () => playback(async ({ p, n, calls }) => {
   const release = await holdTrack(p, n, false);
   await p.completed();
-  assert.equal(p.busy, true);
+  assert.equal(p.busy, false);
+  assert.equal(p.loadingSubtitle, 'server:20');
+  assert.equal(p.finished, false);
   assert.deepEqual(calls, []);
   await release();
   assert.equal(p.subtitleKey, 'server:20');

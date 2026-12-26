@@ -135,7 +135,8 @@ async function withDelayedTrack(run) {
       const work = p.track('server:20', false);
       await h.settle();
       assert.equal(gates.length, count + 1);
-      assert.equal(p.busy, true);
+      assert.equal(p.loadingSubtitle, 'server:20');
+      assert.equal(p.busy, false);
       return async () => { gates[count].resolve(); await work; await h.settle(); };
     };
     await run(p, begin, route);
@@ -146,12 +147,159 @@ async function withDelayedTrack(run) {
     await h.settle();
   }
 }
-test('an active request remains busy until its own selection completes', () => withDelayedTrack(async (p, begin) => {
+test('a pending subtitle owns its indicator but leaves playback and seeking available', () => withDelayedTrack(async (p, begin) => {
   const finish = await begin();
-  assert.equal(p.canScrub(), false);
+  assert.equal(p.canScrub(), true);
+  assert.equal(p.subtitleKey, '');
   await finish();
+  assert.equal(p.loadingSubtitle, '');
   assert.equal(p.busy, false);
   assert.equal(p.subtitleKey, 'server:20');
+}));
+for (const queue of [undefined, false, true]) {
+  test('only an online episode queue exposes source changes while a file plays, online=' + queue, () => {
+    const route = Object.assign(h.route(), { offline: true, filePath: 'fixture-file', onlineEpisodeQueue: queue });
+    const calls = [];
+    const ui = render('Player', {
+      route, alive: true, visible: true, locked: false, state: 'playing', options: true,
+      introEnabled: false, trickplayEnabled: false, source: index => calls.push(index)
+    });
+    const picker = flat(ui.roots).find(n => n.type === 'Select' && n.attrs.accessibilityText?.[0] === 'app.string.media_source');
+    assert.equal(!!picker, queue === true);
+    if (picker) {
+      picker.attrs.onSelect[0](1);
+      assert.deepEqual(calls, [1]);
+      route.onlineEpisodeQueue = false;
+      picker.attrs.onSelect[0](0);
+      assert.deepEqual(calls, [1]);
+    } else {
+      ui.view.sourceMenu(ui.view.menuRevision)(1);
+      assert.deepEqual(calls, []);
+    }
+  });
+}
+for (const applying of [false, true]) {
+  test('SDK picker shows the pending read independently of pause, seek and source controls, applying=' + applying, () => {
+    const calls = [];
+    const ui = render('Player', {
+      alive: true, visible: true, locked: false, state: 'playing', route: h.route(), options: true,
+      subtitles: [{ key: 'native:12', label: 'Current' }, { key: 'server:20', label: 'Requested', remote: true }],
+      subtitleKey: 'native:12', loadingSubtitle: 'server:20', applyingSubtitle: applying,
+      duration: 60000, playbackPosition: 1500, introEnabled: false, trickplayEnabled: false,
+      track: key => calls.push(key)
+    });
+    const nodes = flat(ui.roots);
+    const picker = name => nodes.find(n => n.type === 'Select' && n.attrs.accessibilityText?.[0] === 'app.string.' + name);
+    const sub = picker('subtitle_track');
+    assert.equal(sub.attrs.enabled[0], !applying);
+    assert.equal(sub.attrs.selected[0], 1);
+    assert.equal(sub.attrs.value[0], 'Current');
+    assert.equal(picker('media_source').attrs.enabled[0], true);
+    assert.equal(button(ui, 'pause').attrs.enabled[0], true);
+    assert.equal(nodes.find(n => n.type === 'Slider' && n.attrs.accessibilityText?.[0] === 'app.string.player_seek').attrs.enabled[0], true);
+    assert.ok(nodes.some(n => n.type === 'LoadingProgress'));
+    sub.attrs.onSelect[0](0);
+    assert.deepEqual(calls, applying ? [] : ['']);
+  });
+}
+test('manual pause and seek survive late captions without replaying or seeking back', () => withDelayedTrack(async (p, begin) => {
+  const finish = await begin();
+  await p.toggle();
+  assert.equal(p.state, 'paused');
+  const prior = global.SliderChangeMode;
+  global.SliderChangeMode = { Begin: 0, Moving: 1, End: 2, Click: 3 };
+  try { p.sliderSeek(1500, 2); }
+  finally { if (prior) global.SliderChangeMode = prior; else delete global.SliderChangeMode; }
+  await finish();
+  assert.equal(p.playbackPosition, 1500);
+  assert.equal(p.state, 'paused');
+  assert.equal(p.subtitle, 'text');
+}));
+for (const to of ['', 'native:12']) {
+  test('explicit ' + (to || 'off') + ' retires a pending online subtitle before it returns', () => withDelayedTrack(async (p, begin) => {
+    const finish = await begin();
+    await p.track(to, false);
+    assert.equal(p.loadingSubtitle, '');
+    assert.equal(p.subtitleKey, to);
+    await finish();
+    assert.equal(p.subtitleKey, to);
+    assert.equal(p.message, '');
+  }));
+}
+test('repeated tap is deduplicated while a different server track supersedes the pending read', () =>
+  withDelayedTrack(async (p, begin) => {
+    const finish = await begin();
+    const original = p.controller.client.subtitle;
+    const indices = [], gate = h.deferred();
+    p.controller.client.subtitle = async (item, source, index) => {
+      indices.push(index);
+      await gate.promise;
+      throw Error('fixture');
+    };
+    try {
+      const same = p.track('server:20', false);
+      const alternate = p.track('server:21', false);
+      await h.settle();
+      assert.deepEqual(indices, [21]);
+      await finish();
+      assert.equal(p.loadingSubtitle, 'server:21');
+      assert.equal(p.subtitleKey, '');
+      gate.resolve();
+      await Promise.all([same, alternate]);
+      assert.equal(p.message, 'subtitle_failed');
+      assert.equal(p.loadingSubtitle, '');
+      p.controller.client.subtitle = original;
+      const retry = await begin();
+      await retry();
+      assert.equal(p.subtitleKey, 'server:20');
+      assert.equal(p.message, '');
+    } finally { gate.resolve(); p.controller.client.subtitle = original; }
+  }));
+for (const action of ['source', 'next']) {
+  test('pending read cannot block or overwrite a manual ' + action + ' transition', () => withDelayedTrack(async (p, begin) => {
+    const service = h.AppService, playback = service.playback, next = service.nextPlayback;
+    service.playback = async () => h.route(p.route.item, 'source-b');
+    service.nextPlayback = async () => h.route(h.episode('e2', 1, 2));
+    try {
+      const finish = await begin();
+      if (action === 'next') await p.system.next();
+      else await p.source(1);
+      await h.settle();
+      assert.equal(p.route.item.Id, action === 'next' ? 'e2' : 'e1');
+      assert.equal(p.route.mediaSourceId, action === 'source' ? 'source-b' : 'source-a');
+      assert.equal(p.loadingSubtitle, '');
+      await finish();
+      assert.equal(p.subtitleKey, '');
+      assert.equal(p.state, 'playing');
+    } finally { service.playback = playback; service.nextPlayback = next; }
+  }));
+}
+for (const mode of ['account', 'lock']) {
+  test(mode + ' revokes a delayed subtitle even if the page instance survives', () => withDelayedTrack(async (p, begin) => {
+    const finish = await begin(), owner = h.AppService.client;
+    try {
+      if (mode === 'account') h.AppService.client = {};
+      else p.locked = true;
+      await finish();
+      assert.equal(p.subtitleKey, '');
+      assert.equal(p.loadingSubtitle, '');
+      assert.equal(p.message, '');
+    } finally { h.AppService.client = owner; p.locked = false; }
+  }));
+}
+test('the outgoing subtitle read cannot release a pending audio operation', () => withDelayedTrack(async (p, begin) => {
+  const finish = await begin(), gate = h.deferred(), player = h.nativePlayers[0];
+  const select = player.selectTrack.bind(player);
+  player.selectTrack = async index => { await gate.promise; return select(index); };
+  const audio = p.track('native:8', true);
+  try {
+    await finish();
+    assert.equal(p.busy, true);
+    assert.equal(p.loadingSubtitle, '');
+    assert.equal(p.subtitleKey, 'server:20');
+  } finally { gate.resolve(); await audio; }
+  assert.equal(p.audioKey, 'native:8');
+  assert.equal(p.busy, false);
 }));
 for (const mode of ['surface', 'failure']) {
   for (const oldFirst of [true, false]) {
@@ -170,11 +318,13 @@ for (const mode of ['surface', 'failure']) {
         const fresh = await begin();
         if (oldFirst) {
           await old();
-          assert.equal(p.busy, true);
+          assert.equal(p.busy, false);
+          assert.equal(p.loadingSubtitle, 'server:20');
           assert.equal(p.subtitleKey, '');
         }
         await fresh();
         if (!oldFirst) await old();
+        assert.equal(p.loadingSubtitle, '');
         assert.equal(p.busy, false);
         assert.equal(p.subtitleKey, 'server:20');
         assert.equal(p.message, '');
