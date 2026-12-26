@@ -988,6 +988,8 @@ SDK编译UI分别核对普通Span、段落原生请求、定位、Player、PiP�
 
 ### 音频临时中断恢复
 
+用 `node tests/audio-interruption-resume.test.cjs`、`node tests/immersive-player.test.cjs`、`node tests/system-media-volume.test.cjs` 和音轨关闭回归检查系统播放器的临时降音量。独立对照固定 Media3 的电影音频焦点回调，覆盖重复提示、调节和静音、强制与共享事件、暂停和停止、播放结束、切源、旧回调、恢复音量失败后重播，以及播放授权等待期间的降音量提示。原生验收要分别记录实际收到的提示类型、播放器相对音量回执和系统媒体音量，确认关闭音轨后不会出声。注入焦点通知仅验证回调策略，真实系统派发与可听效果单列。
+
 运行`node tests/audio-interruption-resume.test.cjs`、`node tests/mpv-audio-interruption.test.cjs`、`node tests/native-mpv-entry.test.cjs`及既有播放器、MPV、系统播放回归，再执行协议、完整回归与SDK构建。固定Android基准的MPV焦点回调保留临时中断前的播放意图；公共SDK的BEGIN/FORCE/PAUSE与END/SHARE/RESUME分别验证，不将API20会话回调当作API12/15的恢复来源。
 
 覆盖强制/共享暂停、通知顺序、重复通知、STOP升级、无先前播放意图、手动暂停、待恢复授权时取消、PIN、页面隐藏、后台许可撤销、替换/关闭、失败和晚到快照。共享PAUSE的异步暂停尚未完成时，提前到达的RESUME必须等待该操作；重复提示复用同一次暂停。显式播放等待暂停确认后重新核对后台资格，旧暂停的迟到清理不得撤销新任务；重新授权失败不得播放。真实中断还须撤销等待后台授权的旧播放请求；普通暂停状态回执不能撤销之后的新请求。MPV原生入口独立验证专用client-message身份、畸形字段、128事件预算、一次消费及队列溢出错误；修改原生补丁后使用完整固定依赖构建核对API15导入上限。

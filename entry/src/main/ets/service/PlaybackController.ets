@@ -91,6 +91,8 @@ export interface PlaybackStatus {
 export class PlaybackController {
   private static readonly progressReportIntervalMs: number = 5000;
   private static readonly styledRenderIntervalMs: number = 50;
+  // Media3 1.2.1 AudioFocusManager for USAGE_MEDIA with movie content.
+  private static readonly movieDuckGain: number = 0.2;
   private player: PlaybackEngine | undefined = undefined;
   private nativeWindow: NativeSubtitleWindow = { key: '' };
   private incomingWindow: NativeSubtitleWindow | undefined;
@@ -152,6 +154,8 @@ export class PlaybackController {
   private speed: media.PlaybackSpeed = media.PlaybackSpeed.SPEED_FORWARD_1_00_X;
   private rate: number = PlaybackRate.Normal;
   private volume: number = 1;
+  private ducked: boolean = false;
+  private volumePending: boolean = false;
   private reports: Promise<void> = Promise.resolve();
   private pendingProgress: Map<number, PendingReport> = new Map();
   private client: JellyfinClient | undefined;
@@ -279,6 +283,8 @@ export class PlaybackController {
     this.automaticSubtitleRestoreKey = '';
     const player = this.player; const file = this.file;
     this.player = undefined; this.file = undefined; this.preparation = undefined;
+    this.ducked = false;
+    this.volumePending = false;
     this.closeStyled();
     this.nativeSelections = Promise.resolve();
     this.nativeWindow = { key: '' };
@@ -403,6 +409,7 @@ export class PlaybackController {
           this.paused = true; if (this.started) { this.send('Progress'); }
           this.syncStyled();
         } else if (state === 'completed') {
+          this.setDucking(player, false);
           this.requestPlayback(false);
           this.subtitleEnded = true; this.clearNativeCues(); this.publishCaption(new SubtitleContent());
           this.syncStyled();
@@ -449,11 +456,46 @@ export class PlaybackController {
     return ++this.intentRevision;
   }
 
+  private playWithVolume(player: PlaybackEngine): Promise<void> {
+    if (this.volumePending) { this.setDucking(player, this.ducked); }
+    return player.play();
+  }
+
+  private writeVolume(player: PlaybackEngine, value: number): void {
+    player.setVolume(this.ducked ? value * PlaybackController.movieDuckGain : value);
+    this.volumePending = false;
+  }
+
+  private setDucking(player: PlaybackEngine, ducked: boolean): void {
+    if (this.ducked === ducked && !this.volumePending) { return; }
+    if (!['prepared', 'playing', 'paused', 'completed'].includes(player.state)) { return; }
+    if (ducked && player.state === 'completed') { return; }
+    // Remember the requested gain even on rejection. A repeated signal or the next
+    // volume change must retry it without compounding or retaining the old gain.
+    this.ducked = ducked;
+    try { this.writeVolume(player, this.volume); }
+    catch (e) { this.volumePending = true; this.view.error(text('volume_failed')); }
+  }
+
   private interrupted(player: PlaybackEngine, generation: number, event: PlaybackInterruption): void {
     if (!this.active(player, generation)) { return; }
     if (event.forceType !== audio.InterruptForceType.INTERRUPT_FORCE && event.forceType !== audio.InterruptForceType.INTERRUPT_SHARE) { return; }
+    // Only AVPlayer's shared hints ask the app to change gain. System-forced
+    // ducking and MPV renderer/session notifications already have an owner.
+    if (player instanceof NativePlaybackEngine && !event.handled &&
+      event.forceType === audio.InterruptForceType.INTERRUPT_SHARE) {
+      if (event.eventType === audio.InterruptType.INTERRUPT_TYPE_BEGIN && event.hintType === audio.InterruptHint.INTERRUPT_HINT_DUCK) {
+        this.setDucking(player, true);
+        return;
+      }
+      if (event.eventType === audio.InterruptType.INTERRUPT_TYPE_END && event.hintType === audio.InterruptHint.INTERRUPT_HINT_UNDUCK) {
+        this.setDucking(player, false);
+        return;
+      }
+    }
     if (event.eventType === audio.InterruptType.INTERRUPT_TYPE_BEGIN &&
       (event.hintType === audio.InterruptHint.INTERRUPT_HINT_PAUSE || event.hintType === audio.InterruptHint.INTERRUPT_HINT_STOP)) {
+      this.setDucking(player, false);
       if (event.hintType === audio.InterruptHint.INTERRUPT_HINT_STOP) { this.requestPlayback(false); }
       else {
         // Native stateChange('paused') can precede audioInterrupt. Keep the
@@ -492,7 +534,7 @@ export class PlaybackController {
       if (!this.active(player, generation) || revision !== this.intentRevision || !this.playRequested) { return; }
       if (!permitted || this.hidden || player.state !== 'paused') { this.requestPlayback(false); return; }
       this.paused = false; this.subtitleEnded = false;
-      await player.play();
+      await this.playWithVolume(player);
     } catch (e) {
       if (this.active(player, generation) && revision === this.intentRevision) {
         this.requestPlayback(false); this.paused = true; this.syncStyled(); this.view.error(text('play_error'));
@@ -574,10 +616,10 @@ export class PlaybackController {
       if (!this.active(player, generation)) { return; }
       if (Number.isFinite(resume) && resume > 0 && resume < player.duration) { this.seeking = true; player.seek(resume, media.SeekMode.SEEK_CLOSEST); this.position = resume; }
       player.setSpeed(this.speed);
-      if (this.volume !== 1) { player.setVolume(this.volume); }
+      if (this.volume !== 1 && !this.volumePending) { this.writeVolume(player, this.volume); }
       if (!this.paused && !this.hidden) {
         const permitted = this.view.beforePlay ? await this.view.beforePlay() : true;
-        if (permitted && this.active(player, generation) && !this.paused && !this.hidden) { await player.play(); }
+        if (permitted && this.active(player, generation) && !this.paused && !this.hidden) { await this.playWithVolume(player); }
       }
     } catch (e) { if (this.active(player, generation)) { this.fail(generation); } }
   }
@@ -596,7 +638,7 @@ export class PlaybackController {
   setVolume(value: number): boolean {
     if (!Number.isFinite(value) || value < 0 || value > 1) { return false; }
     try {
-      if (this.player && ['prepared', 'playing', 'paused'].includes(this.player.state)) { this.player.setVolume(value); }
+      if (this.player && ['prepared', 'playing', 'paused'].includes(this.player.state)) { this.writeVolume(this.player, value); }
       this.volume = value; return true;
     } catch (e) { this.view.error(text('volume_failed')); return false; }
   }
@@ -956,7 +998,7 @@ export class PlaybackController {
       if (!['prepared', 'paused', 'completed'].includes(player.state)) { return false; }
       if (player.state === 'completed') { this.checkpoint = undefined; this.seeking = false; this.checkpointCompleted = false; }
       this.paused = false; this.subtitleEnded = false;
-      await player.play(); return this.player === player && !this.paused && this.snapshot().state === 'playing';
+      await this.playWithVolume(player); return this.player === player && !this.paused && this.snapshot().state === 'playing';
     }
     catch (e) { if (this.player === player && revision === this.intentRevision) { this.requestPlayback(false); this.paused = true; this.view.error(text('play_error')); } return false; }
   }
