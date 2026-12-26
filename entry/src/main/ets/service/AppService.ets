@@ -702,17 +702,22 @@ export class AppService {
     route.mediaSourceId = record.mediaSourceId ?? ''; route.subtitles = record.subtitles ?? []; return route;
   }
 
-  static async seriesEpisodes(seriesId: string, resume?: MediaItem): Promise<MediaItem[]> {
-    return AppService.readEpisodePages(seriesId, [], resume);
+  static async seriesEpisodes(seriesId: string, start?: MediaItem): Promise<MediaItem[]> {
+    if (start?.Type === 'Season') {
+      if (!start.Id || !MediaIdentity.same(start.SeriesId, seriesId)) { throw new Error('episode_order_unknown'); }
+      return AppService.readEpisodePages(seriesId, [], undefined, start.Id);
+    }
+    return AppService.readEpisodePages(seriesId, [], start);
   }
 
-  private static async readEpisodePages(seriesId: string, episodes: MediaItem[], resume?: MediaItem): Promise<MediaItem[]> {
+  private static async readEpisodePages(seriesId: string, episodes: MediaItem[], resume?: MediaItem,
+    seasonId?: string): Promise<MediaItem[]> {
     const client = AppService.requireClient();
     let total = -1; const ids = new Set<string>();
     const virtualIds = new Set<string>();
     while (true) {
       if (episodes.length && AppService.offlinePlaybackRequired()) { throw new Error('offline_mode_enabled'); }
-      const page: EpisodeQueuePage = await client.episodePage(seriesId, episodes.length, resume);
+      const page: EpisodeQueuePage = await client.episodePage(seriesId, episodes.length, resume, seasonId);
       if (client !== AppService.client) { throw new Error('login_required'); }
       if (!page || !Array.isArray(page.Items) || !Number.isSafeInteger(page.TotalRecordCount) || page.TotalRecordCount < 0 ||
         (total >= 0 && total !== page.TotalRecordCount)) { throw new Error('episode_queue_failed'); }
@@ -828,7 +833,8 @@ export class AppService {
       } else if (episode) {
         episode = await AppService.resumeEpisode(seriesId, episode);
       } else {
-        episode = firstEpisode(await AppService.seriesEpisodes(seriesId), seriesId, seasonId);
+        const start = item.Type === 'Season' ? item : undefined;
+        episode = firstEpisode(await AppService.seriesEpisodes(seriesId, start), seriesId, seasonId);
       }
       if (!episode) { throw new Error('no_playable_episode'); }
       target = episode;
