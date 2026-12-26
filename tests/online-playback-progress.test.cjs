@@ -370,6 +370,118 @@ test('failed progress survives cold reads without publishing a synthetic stop or
   assert.equal(A.experience.snapshot().onlineProgress, undefined);
   for (const name of ['library', 'downloads', 'home']) assert.ok(file(f.local, name).includes('"PlaybackPositionTicks":20000000'));
 });
+async function pausedOnline(f) {
+  const {p, n} = await f.start();
+  n.emit('timeUpdate', 30000); await p.controller.reports;
+  assert.equal(await p.controller.pausePlayback(), true);
+  await p.controller.reports;
+  checkpoint(30);
+  return {p, n};
+}
+for (const [target, actual] of [[97000, 96500], [7500, 8000], [0, 0]]) {
+  test('paused online seek saves the confirmed native position before HTTP at ' + actual, async () => {
+    const f = setup(), calls = progressHttp(f, 204), {p, n} = await pausedOnline(f);
+    const prior = calls.length;
+    n.seek = () => {};
+    p.controller.seek(target);
+    now += 6000;
+    for (const stale of [29000, target]) n.emit('timeUpdate', stale);
+    await p.controller.reports;
+    checkpoint(30); assert.equal(calls.length, prior);
+    n.emit('seekDone', actual);
+    checkpoint(actual / 1000);
+    n.emit('seekDone', actual);
+    await p.controller.reports;
+    assert.equal(calls.length, prior + 1);
+    const {path, body} = calls.at(-1);
+    assert.ok(path.endsWith('/Progress'));
+    assert.equal(body.PositionTicks, actual * 10000);
+    assert.equal(body.IsPaused, true);
+    assert.equal(body.PlaySessionId, 'live-session');
+    assert.equal(n.state, 'paused');
+  });
+}
+for (const resume of [true, false]) {
+  test('pause during seek waits for confirmation and uses current pause state, resume=' + resume, async () => {
+    const f = setup(), {p, n} = await f.start();
+    n.emit('timeUpdate', 30000); await p.controller.reports;
+    n.seek = () => {}; p.controller.seek(90000);
+    await p.controller.pausePlayback(); await p.controller.reports;
+    if (resume) { await p.controller.play(); await p.controller.reports; }
+    checkpoint(30);
+    const progress = () => f.reports.filter(r => r.event === 'Progress').map(r => [r.seconds, r.paused]);
+    assert.deepEqual(progress(), [[30, false]]);
+    n.emit('seekDone', 88000); await p.controller.reports;
+    checkpoint(88); assert.deepEqual(progress(), [[30, false], [88, !resume]]);
+  });
+}
+test('synchronous seek completion wins over requested time through resume and the next save', async () => {
+  const f = setup(), {p, n} = await pausedOnline(f);
+  n.seek = () => n.emit('seekDone', 34000);
+  p.controller.seek(35000);
+  await p.controller.reports;
+  assert.equal(p.controller.snapshot().position, 34000);
+  await p.controller.play(); await p.controller.reports;
+  assert.deepEqual(f.reports.slice(-2).map(r => [r.seconds, r.paused]), [[34, true], [34, false]]);
+  checkpoint(34);
+});
+test('slow paused HTTP coalesces seeks and still persists each confirmed position', async () => {
+  const f = setup(), {p} = await pausedOnline(f), wait = hold(), observed = [];
+  f.client.report = async (event, id, source, session, seconds, paused) => {
+    observed.push([event, seconds, paused]); await wait.promise;
+  };
+  p.controller.seek(45000); await h.settle(); checkpoint(45);
+  p.controller.seek(60000); checkpoint(60);
+  p.controller.seek(5000); checkpoint(5);
+  assert.deepEqual(observed, [['Progress', 45, true]]);
+  wait.resolve(); await p.controller.reports;
+  assert.deepEqual(observed, [['Progress', 45, true], ['Progress', 5, true]]);
+});
+test('account switch while a seek is queued drops the pending progress and late acknowledgements', async () => {
+  const f = setup(), {p, n} = await pausedOnline(f), gate = hold(), sent = [];
+  f.client.report = async (event, id, source, session, seconds) => { sent.push(seconds); await gate.promise; };
+  p.controller.seek(48000); await h.settle();
+  p.controller.seek(25000); checkpoint(25);
+  n.seek = () => {}; p.controller.seek(77000);
+  A.useClient(new JellyfinClient({...f.client.session, userId: 'other-seek-owner'}, '10.10.0'));
+  const before = file(f.local, 'experience');
+  n.emit('seekDone', 77000);
+  gate.resolve(); await p.controller.reports;
+  assert.deepEqual(sent, [48]);
+  assert.equal(file(f.local, 'experience'), before);
+  assert.equal(A.experience.snapshot().onlineProgress, undefined);
+});
+test('a failed paused seek report is recoverable without replaying a stop or changing watch time', async () => {
+  const f = setup(), {p} = await pausedOnline(f), calls = progressHttp(f, 503);
+  p.controller.seek(18500); await p.controller.reports;
+  checkpoint(18.5);
+  assert.equal(calls.length, 1); assert.ok(calls[0].path.endsWith('/Progress'));
+  assert.equal(f.store.snapshot().onlineProgress[0].recovery, 'retry');
+  reopen(f);
+  assert.deepEqual(fixture.ticks(), [185000000, 185000000, 185000000]);
+  assert.equal(A.experience.snapshot().positions[0].viewedAt, undefined);
+});
+for (const confirmed of [undefined, 0, 30000]) {
+  test('close before seek confirmation never sends the target or outgoing frame, prior=' + confirmed, async () => {
+    const f = setup(), calls = progressHttp(f, 204), {p, n} = await f.start();
+    if (confirmed !== undefined) n.emit('timeUpdate', confirmed);
+    await p.controller.reports;
+    const start = calls.find(c => c.path.endsWith('/Playing')).body.PositionTicks;
+    n.seek = () => {};
+    p.controller.seek(75000);
+    p.controller.seek(95000);
+    n.emit('timeUpdate', 61000);
+    await p.controller.pausePlayback();
+    await p.controller.close();
+    n.emit('seekDone', 95000);
+    await p.controller.reports;
+    const stops = calls.filter(c => c.path.endsWith('/Stopped'));
+    assert.equal(stops.length, 1);
+    assert.equal(stops[0].body.PositionTicks, confirmed === undefined ? start : confirmed * 10000);
+    assert.equal(calls.filter(c => c.path.endsWith('/Progress')).length, confirmed === undefined ? 0 : 1);
+    if (confirmed !== undefined) assert.equal(fixture.ticks()[0], confirmed * 10000);
+  });
+}
 test('only confirmed native seek positions replace a checkpoint, including a deliberate seek to zero', async () => {
   const f = setup(), {n, p} = await f.start();
   n.emit('timeUpdate', 30000); await p.controller.reports;

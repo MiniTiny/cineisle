@@ -252,6 +252,7 @@ struct Player {
       },
       frame: (ready: boolean) => { if (this.alive) { this.frameReady = ready; } },
       closed: (status: PlaybackStatus) => { this.finishOffline(status); },
+      progressAllowed: (): boolean => playbackClient !== undefined && playbackClient === AppService.client,
       saveProgress: (route: PlaybackRoute, position: number): number | undefined => {
         if (!this.alive || !playbackClient || playbackClient !== AppService.client || route.offline) { return undefined; }
         return AppService.recordOnlineProgress(playbackClient, route.item, position);

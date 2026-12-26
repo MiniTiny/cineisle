@@ -35,6 +35,7 @@ export interface PlayerView {
   interrupted?: () => void;
   frame?: (ready: boolean) => void;
   closed?: (status: PlaybackStatus) => void;
+  progressAllowed?: () => boolean;
   saveProgress?: (route: PlaybackRoute, position: number) => number | undefined;
   reportDownload?: (route: PlaybackRoute, current: () => boolean, transmit: () => Promise<void>, progressMs?: number) => Promise<void>;
   reportProgress?: (route: PlaybackRoute, revision: number, transmit: () => Promise<void>) => Promise<void>;
@@ -106,6 +107,8 @@ export class PlaybackController {
   private retryPosition: number = 0;
   private checkpoint: number | undefined = undefined;
   private seeking: boolean = false;
+  private progressAfterSeek: boolean = false;
+  private reportedStartPosition: number = 0;
   private acceptedSeeks: number = 0;
   private duration: number = 0;
   private checkpointCompleted: boolean = false;
@@ -172,6 +175,12 @@ export class PlaybackController {
 
   private send(event: string): void {
     const download = this.route.offline;
+    if (event === 'Progress' && !download) {
+      if (this.view.progressAllowed?.() === false) { return; }
+      // Pause/resume can arrive before the seek settles. Neither the requested
+      // position nor a late sample of the previous frame is a confirmed result.
+      if (this.seeking) { this.progressAfterSeek = true; return; }
+    }
     // Wait for a confirmed sample. Opening a file and immediately leaving must not orphan a server session.
     // The page commits download stops synchronously for the account outbox.
     if (!this.client || (download && (!this.view.reportDownload || event !== 'Progress' ||
@@ -182,7 +191,13 @@ export class PlaybackController {
     if (status && status.checkpoint === undefined && this.finalCheckpoint !== undefined) {
       status.checkpoint = this.finalCheckpoint; status.duration = this.finalDuration;
     }
-    if (status) { status.progressRevision = this.progressRevision; }
+    if (event === '') { this.reportedStartPosition = report.position; }
+    if (status) {
+      status.progressRevision = this.progressRevision;
+      // End the server session at the same checkpoint as local history. Without
+      // a sample, retain its start rather than committing an unconfirmed jump.
+      if (this.seeking) { report.position = status.checkpoint ?? this.reportedStartPosition; }
+    }
     if (event === 'Progress') {
       // A stalled start or progress request may coalesce HTTP reports, never confirmed local positions.
       if (!download && this.started && !this.seeking && this.checkpoint !== undefined && !this.checkpointCompleted &&
@@ -205,7 +220,11 @@ export class PlaybackController {
     }
     // Capture identity before enqueueing, so old stop/progress cannot be attributed to a new source.
     this.reports = this.reports.then(async () => {
-      if (event === 'Progress') { this.pendingProgress.delete(generation); }
+      if (event === 'Progress') {
+        this.pendingProgress.delete(generation);
+        // A previous HTTP request may have held this report across an account switch.
+        if (!download && this.view.progressAllowed?.() === false) { return; }
+      }
       try {
         if (download && this.view.reportDownload) {
           const current = (): boolean => generation === this.generation && !this.closed && this.started;
@@ -234,6 +253,7 @@ export class PlaybackController {
   }
 
   private stopReport(): void {
+    this.progressAfterSeek = false;
     if (this.started) {
       this.paused = true; this.send('Stopped'); this.started = false;
       this.downloadStarted = false;
@@ -427,7 +447,10 @@ export class PlaybackController {
         if (!this.seeking && this.started && !this.paused && Date.now() - this.lastReport >= PlaybackController.progressReportIntervalMs) { this.lastReport = Date.now(); this.send('Progress'); }
       }, seek: (position: number) => {
         if (!this.active(player, generation) || !Number.isFinite(position) || position < 0) { return; }
+        const publish = this.seeking && this.started && !this.route.offline && (this.paused || this.progressAfterSeek);
+        this.progressAfterSeek = false;
         this.seeking = false; this.position = position; this.retryPosition = position; this.confirmPosition(position, player.duration);
+        if (publish) { this.send('Progress'); }
         this.view.time(position, player.duration); this.renderSubtitle();
       }, subtitle: (info: EngineSubtitle) => {
         if (!this.active(player, generation)) { return; }
@@ -614,7 +637,11 @@ export class PlaybackController {
       this.emitTracks(); this.view.time(0, player.duration);
       await this.applyTrackPreferences(preferences, SubtitleWait.None, undefined, this.manualAudio?.track.key, this.manualSubtitle?.track.key);
       if (!this.active(player, generation)) { return; }
-      if (Number.isFinite(resume) && resume > 0 && resume < player.duration) { this.seeking = true; player.seek(resume, media.SeekMode.SEEK_CLOSEST); this.position = resume; }
+      if (Number.isFinite(resume) && resume > 0 && resume < player.duration) {
+        this.seeking = true;
+        player.seek(resume, media.SeekMode.SEEK_CLOSEST);
+        if (this.seeking) { this.position = resume; }
+      }
       player.setSpeed(this.speed);
       if (this.volume !== 1 && !this.volumePending) { this.writeVolume(player, this.volume); }
       if (!this.paused && !this.hidden) {
@@ -1057,9 +1084,15 @@ export class PlaybackController {
   seek(position: number): void {
     if (!Number.isFinite(position) || !this.player || !['prepared', 'playing', 'paused', 'completed'].includes(this.player.state)) { return; }
     const priorSeeking = this.seeking;
-    try { this.seeking = true; this.syncStyled(); this.player.seek(Math.max(0, Math.min(position, this.player.duration)), media.SeekMode.SEEK_CLOSEST);
+    try {
+      const target = Math.max(0, Math.min(position, this.player.duration));
+      this.seeking = true;
+      this.syncStyled();
+      this.player.seek(target, media.SeekMode.SEEK_CLOSEST);
       ++this.acceptedSeeks;
-      this.position = Math.max(0, Math.min(position, this.player.duration)); this.retryPosition = this.position; this.clearNativeCues(); this.renderSubtitle();
+      // A synchronous seekDone can already have provided a different keyframe.
+      if (this.seeking) { this.position = target; this.retryPosition = target; }
+      this.clearNativeCues(); this.renderSubtitle();
     } catch (e) { this.seeking = priorSeeking; this.view.error(text('play_error')); }
   }
   setSpeed(speed: number): void {
