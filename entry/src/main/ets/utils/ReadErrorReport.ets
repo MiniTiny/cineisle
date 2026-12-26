@@ -1,4 +1,4 @@
-import { ReadFailure } from './Failures';
+import { AppFailure, authorizationFailure, failureCode, ReadFailure } from './Failures';
 import { text } from './Strings';
 
 export interface ErrorReport {
@@ -8,6 +8,26 @@ export interface ErrorReport {
 export function readFailureText(reason: ReadFailure, unknown: string): string {
   if (reason.status !== undefined) { return text('http_failed', reason.status); }
   return text(reason.code || unknown);
+}
+
+// Only localized, known playback reasons and validated HTTP statuses may leave the page.
+// Credentials, local file problems and access restrictions keep their own recovery message.
+export class PlaybackPreparationReport implements ErrorReport {
+  readonly summary: string;
+  readonly content: string;
+  readonly shareable: boolean;
+
+  constructor(error: Error) {
+    const code = failureCode(error);
+    const local = ['login_required', 'login_expired', 'permission_denied', 'play_not_allowed', 'offline_detail_missing',
+      'next_not_downloaded', 'offline_mode_enabled', 'account_switching'].includes(code);
+    const media = ['no_media_source', 'no_playable_episode', 'episode_order_unknown', 'episode_queue_failed',
+      'html_response'].includes(code);
+    this.shareable = !local && !authorizationFailure(error) &&
+      !(error instanceof AppFailure && (error.category === 'storage' || error.status === 401 || error.status === 403));
+    this.summary = local || media ? text(code) : readFailureText(new ReadFailure(error), 'read_error_unknown');
+    this.content = this.shareable ? text('read_error_report', text('play'), this.summary) : '';
+  }
 }
 
 // Scope captions are fixed resources. Never substitute a library, item or server name.
