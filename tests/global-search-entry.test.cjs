@@ -162,6 +162,69 @@ function seeded() {
     state.positions = [{ id: 'movie', ticks: 40000000, revision: 18, item: h.film('movie') }]; });
   return { client, store, before: store.snapshot() };
 }
+function searchForm(f) {
+  const nodes = ui.flat(f.roots);
+  const input = nodes.find(n => n.type === 'TextInput').attrs;
+  const choice = nodes.find(n => n.type === 'Select').attrs;
+  return { change: input.onChange[0], enter: input.onSubmit[0], focus: input.onFocus[0], blur: input.onBlur[0],
+    type: choice.onSelect[0], submit: ui.button(f, 'search_action').attrs.onClick[0],
+    close: ui.button(f, 'close_search').attrs.onClick[0] };
+}
+for (const loss of ['account', 'PIN cycle', 'reopened', 'returned', 'permission', 'authorization']) {
+  test('old search controls cannot write, submit, refocus or dismiss after ' + loss, () => {
+    const { before, store } = seeded(), loads = [];
+    const f = index({ appService: A, searchOnly: loss !== 'reopened', search: 'previous', mode: 'search',
+      searchQuery: 'previous', items: [h.film('one')], total: 2, load(more) { loads.push([this.searchQuery, more]); } });
+    const old = searchForm(f), more = ui.button(f, 'load_more').attrs.onClick[0], p = f.view;
+    const back = f.view.searchOnly ? ui.button(f, 'back').attrs.onClick[0] : undefined;
+    if (loss === 'account') { h.activate('b'); A.experience.search('Only B'); p.resetAccountState(); }
+    if (loss === 'PIN cycle') { p.locked = true; p.catalogUpdated(); p.locked = false; }
+    if (loss === 'reopened') { p.toggleSearch(); p.toggleSearch(); }
+    if (loss === 'returned') { p.onPageHide(); p.onPageShow(); }
+    if (loss === 'permission') f.AppLock.permit = () => false;
+    if (loss === 'authorization') p.browseError = 'permission_denied';
+    loads.length = 0; f.events.length = 0;
+    p.search = 'draft'; p.searchFocused = true; p.searchQuery = 'current'; p.mode = 'search';
+    p.searchExpanded = true; p.items = [h.film('current')]; p.total = 3;
+    const second = A.experience.snapshot();
+    old.change('former'); old.blur();
+    assert.equal(p.search, 'draft'); assert.equal(p.searchFocused, true);
+    p.searchFocused = false; old.focus(); old.enter(); old.submit(); old.type(2); more(); old.close();
+    if (back && loss !== 'authorization') back();
+    assert.equal(p.searchFocused, false); assert.equal(p.searchQuery, 'current'); assert.equal(p.searchType, '');
+    assert.equal(p.searchExpanded, true); assert.deepEqual(loads, []);
+    assert.deepEqual(A.experience.snapshot(), second); assert.deepEqual(store.snapshot(), before);
+    assert.ok(!f.events.some(e => ['back', 'clearFocus'].includes(e[0])));
+    if (loss !== 'account') return;
+    f.roots.length = 0; f.view.initialRender();
+    const current = searchForm(f);
+    current.focus(); assert.equal(p.searchFocused, true);
+    current.change('New owner'); current.enter();
+    assert.deepEqual(A.experience.snapshot().searches, ['New owner', 'Only B']);
+    assert.deepEqual(loads, [['New owner', undefined]]); assert.deepEqual(store.snapshot(), before);
+    current.type(2); assert.equal(p.searchType, 'Series'); assert.equal(loads.length, 2);
+    current.close(); assert.equal(f.events.filter(e => e[0] === 'back').length, 1);
+  });
+}
+test('history clear renews the chips but keeps the active search draft and input usable', () => {
+  const { store } = seeded();
+  const f = index({ appService: A, search: 'draft', searchFocused: true, recentSearches: ['Ocean', 'Island'], load() {} });
+  const active = searchForm(f), oldChip = historyClick(f, 'Island');
+  click(f, 'search_clear_history');
+  oldChip(); assert.equal(f.view.search, 'draft'); assert.equal(f.view.searchFocused, true);
+  active.change('Fresh'); active.submit();
+  assert.deepEqual(store.snapshot().searches, ['Fresh']); assert.equal(f.view.searchQuery, 'Fresh');
+});
+test('an old load more cannot append to a replaced result set', () => {
+  seeded(); const loads = [];
+  const f = index({ appService: A, mode: 'search', search: 'Ocean', searchQuery: 'Ocean',
+    items: [h.film('one')], total: 4, load(more) { loads.push(more); } });
+  const more = ui.button(f, 'load_more').attrs.onClick[0];
+  ++f.view.browseVisit; f.view.searchQuery = 'Other'; more();
+  assert.deepEqual(loads, []);
+  f.roots.length = 0; f.view.initialRender();
+  click(f, 'load_more'); assert.deepEqual(loads, [true]);
+});
 test('clear is durable across cold store reconstruction and preserves every non-history field', () => {
   const { client, store, before } = seeded(); let changes = 0; store.changed = () => ++changes; store.clearSearches();
   const after = new ExperienceStore(new LocalStore(h.context, client.session)).snapshot();
