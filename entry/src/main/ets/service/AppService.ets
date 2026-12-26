@@ -984,11 +984,13 @@ export class AppService {
       !queued || (queued.state === 'queued' && AppService.downloads.includes(queued));
     if (item.CanDownload !== true) { throw new Error('download_not_allowed'); }
     AppService.checkPreparation(queued);
+    // Android's season worker looks up the account choice before each source request, without an interactive picker.
+    const batchName = queued?.item.Type === 'Episode' && !sourceId ? AppService.experience?.snapshot().sourcePreference ?? '' : undefined;
     const info = await SeasonRetry.read(queued, client.playbackInfo(item.Id));
     if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
     AppService.checkPreparation(queued);
     const preference = AppService.experience?.snapshot();
-    const preferred = !sourceId && preference?.rememberDownloadSource ? preference.sourcePreference : '';
+    const preferred = batchName ?? (!sourceId && preference?.rememberDownloadSource ? preference.sourcePreference : '');
     const source = retry ? chooseRetryDownloadSource(info.MediaSources, sourceId) :
       chooseDownloadSource(info.MediaSources, sourceId, preferred);
     if (!source) { throw new Error('no_download_source'); }

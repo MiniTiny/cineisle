@@ -39,6 +39,51 @@ function test(name, run) {
 }
 for (const agent of [true, false]) {
   const label = agent ? 'persistent ' : 'legacy ';
+  for (const [choice, preferred, explicit, expected] of [
+    ['saved second version', 'b', '', 'b'], ['unavailable version', 'removed', '', 'a'],
+    ['case-sensitive version', 'B', '', 'a'], ['explicit version', 'b', 'a', 'a']
+  ]) test(label + 'season with interactive defaults disabled chooses ' + choice, async check => {
+    const b = backend(agent, { detail, playbackInfo: media });
+    A.experience.update(s => { s.rememberDownloadSource = false; s.sourcePreference = preferred; });
+    const failed = await A.batchDownload([episode('e0')], explicit, 's');
+    check(() => {
+      assert.deepEqual(failed, []); assert.equal(head().mediaSourceId, expected);
+      assert.equal(b.made.length, 1); assert.ok(b.made[0].options.url.endsWith('/e0/' + expected));
+      assert.equal(A.local.experience().rememberDownloadSource, false);
+      assert.equal(A.local.experience().sourcePreference, expected);
+    });
+  });
+  test(label + 'season captures each episode choice before reading its sources', async check => {
+    const entered = h.deferred(), resume = h.deferred();
+    const b = backend(agent, { detail, playbackInfo: async id => {
+      if (id === 'e0') { entered.resolve(); await resume.promise; }
+      return { MediaSources: [{ Id: id + '-a', Name: 'a' }, { Id: id + '-b', Name: 'b' }] };
+    } });
+    A.experience.update(s => { s.rememberDownloadSource = false; s.sourcePreference = 'b'; });
+    const run = A.batchDownload([episode('e0'), episode('e1')], '', 's');
+    await entered.promise;
+    A.experience.update(s => { s.sourcePreference = 'a'; });
+    resume.resolve(); const failed = await run;
+    check(() => {
+      assert.deepEqual(failed, []);
+      assert.deepEqual(A.local.downloads().map(r => r.mediaSourceId), ['e0-b', 'e1-b']);
+      assert.equal(b.made.length, 2);
+    });
+  });
+  test(label + 'cold season retry reads the latest account choice without prompting', async (check, clock) => {
+    let reads = 0;
+    const b = backend(agent, { detail, playbackInfo: () => { if (++reads === 1) throw unavailable(); return media(); } });
+    A.experience.update(s => { s.rememberDownloadSource = false; s.sourcePreference = 'a'; });
+    await A.batchDownload([episode('e0')], '', 's');
+    const attempt = head().seasonPreparation?.attempt;
+    A.experience.update(s => { s.sourcePreference = 'b'; });
+    await reload(b); await clock.tick(30000);
+    check(() => {
+      assert.equal(attempt, 1); assert.equal(reads, 2); assert.equal(b.made.length, 1);
+      assert.equal(head().mediaSourceId, 'b'); assert.equal(head().state, 'downloading');
+      assert.equal(A.experience.snapshot().rememberDownloadSource, false);
+    });
+  });
   test(label + 'five exponential retries survive reload and stop', async (check, clock) => {
     let reads = 0;
     const b = backend(agent, { detail() { reads++; throw unavailable(); } });
