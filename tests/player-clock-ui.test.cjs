@@ -37,15 +37,42 @@ for (const [width, height, scale] of [[320, 640, 1], [360, 740, 2], [760, 280, 1
     assert.deepEqual(f.seeks, []);
   });
 }
+for (const [width, height, scale] of [[320, 640, 2], [760, 280, 1]]) {
+  test('swipe overlay keeps a localized release instruction at ' + width, () => {
+    const hint = '+00:00:10 [01:30:25]';
+    const f = player({ viewportWidth: width, viewportHeight: height, gestureHint: hint, seekPreview: 5425800 }, scale);
+    const overlay = flat(f.roots).find(n => n.type === 'Text' && n.args[0] === hint);
+    assert.ok(overlay);
+    assert.equal(overlay.attrs.accessibilityText[0], 'gesture_seek_preview:01:30:25');
+    assert.ok(overlay.attrs.hitTestBehavior);
+    assert.deepEqual(f.seeks, []);
+  });
+}
 test('surface gesture preview formats hours but commits the exact millisecond target once', () => {
   const f = player({ surfaceWidth: 360, surfaceHeight: 300, trickplayEnabled: false });
   try {
     f.view.beginSeek(150, 100); f.view.previewSeek(120);
     assert.equal(f.view.seekPreview, 5425800);
-    assert.equal(f.view.gestureHint, 'gesture_seek_preview:1:30:26');
+    assert.equal(f.view.gestureHint, '+00:00:10 [01:30:25]');
     assert.deepEqual(f.seeks, []);
     f.view.endSeek();
     assert.deepEqual(f.seeks, [5425800]);
+  } finally { f.view.clearHide(); f.view.cancelGesture(); }
+});
+for (const [position, offset, preview, hint] of [
+  [2500, -100, 0, '-00:00:09 [00:00:00]'],
+  [6599500, 100, 6600000, '+00:00:09 [01:50:00]'],
+  [3599999, -1, 3599909, '-00:00:00 [00:59:59]'],
+  [3600049, 0, 3600049, '+00:00:00 [01:00:00]']
+]) test('swipe hint preserves signed displacement at ' + position, () => {
+  const f = player({ playbackPosition: position, surfaceWidth: 360, surfaceHeight: 300, trickplayEnabled: false });
+  try {
+    f.view.beginSeek(150, 100); f.view.previewSeek(80); f.view.previewSeek(offset);
+    assert.equal(f.view.seekPreview, preview);
+    assert.equal(f.view.gestureHint, hint);
+    assert.deepEqual(f.seeks, []);
+    f.view.endSeek();
+    assert.deepEqual(f.seeks, [preview]);
   } finally { f.view.clearHide(); f.view.cancelGesture(); }
 });
 test('slider display rounding never rounds the actual committed seek target', () => {

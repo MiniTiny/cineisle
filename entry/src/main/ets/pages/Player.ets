@@ -44,7 +44,8 @@ import { AVVolumePanel } from '@ohos.multimedia.avVolumePanel';
 import { PlaybackVolume } from '../service/PlaybackVolume';
 import { SystemVolumeState, systemVolumeFraction } from '../utils/SystemVolume';
 import { VerticalDisplayGesture } from '../utils/VerticalDisplayGesture';
-import { playerDoubleTapAction, PlayerDoubleTapAction, playerPanAxis, playerPanDisplay, playerPanSeekEligible, playerPanSeekDifference } from '../utils/PlayerPan';
+import { playerDoubleTapAction, PlayerDoubleTapAction, playerPanAxis, playerPanDisplay, playerPanSeekEligible, playerPanSeekDifference,
+  playerPanSeekHint, playerPanTimestamp } from '../utils/PlayerPan';
 import { PlayerPinchSeek } from '../utils/PlayerPinchSeek';
 import { PlayerPinchScale } from '../utils/PlayerPinchScale';
 import systemDateTime from '@ohos.systemDateTime';
@@ -52,6 +53,7 @@ import systemDateTime from '@ohos.systemDateTime';
 // Persistence, control visibility and interaction parameters remain independent.
 const offlineProgressSaveIntervalMs: number = 5000;
 const controlsHideDelayMs: number = 3000;
+const seekHintDurationMs: number = 1000;
 const speedHoldTriggerMs: number = 500;
 const seekSliderStepMs: number = 1000;
 
@@ -166,6 +168,8 @@ struct Player {
   private ui: PlayerOptions = new PlayerOptions();
   @State seekPreview: number = -1;
   @State gestureHint: string = '';
+  private seekHintRevision: number = 0;
+  private seekHintTimer: number | undefined = undefined;
   @State private backRipple: TapRipple = new TapRipple();
   @State private centerRipple: TapRipple = new TapRipple();
   @State private forwardRipple: TapRipple = new TapRipple();
@@ -420,7 +424,7 @@ struct Player {
   private connectSystem(): void {
     if (!this.controller) { return; }
     this.system = new SystemPlayback(getContext(this) as common.UIAbilityContext, this.controller, this.surface, this.route, {
-      changed: (state: SystemPlayerState) => { if (this.alive) { this.systemReady = state.ready; this.backgroundEnabled = state.backgroundEnabled; this.pipSupported = state.pipSupported; const changedPiP = this.pipActive !== state.pipActive; this.pipActive = state.pipActive; if (changedPiP) { ++this.menuRevision; if (this.pipActive) { ++this.playbackVisit; this.clearRipples(); this.clearIntro(); this.clearTrickplay(); } else if (this.visible) { this.restoreIntro(); this.restoreTrickplay(); } } this.syncWindow(); } },
+      changed: (state: SystemPlayerState) => { if (this.alive) { this.systemReady = state.ready; this.backgroundEnabled = state.backgroundEnabled; this.pipSupported = state.pipSupported; const changedPiP = this.pipActive !== state.pipActive; this.pipActive = state.pipActive; if (changedPiP) { ++this.menuRevision; if (this.pipActive) { ++this.playbackVisit; this.cancelGesture(); this.clearIntro(); this.clearTrickplay(); } else if (this.visible) { this.restoreIntro(); this.restoreTrickplay(); } } this.syncWindow(); } },
       error: (message: string) => { if (this.alive) { this.setMessage(message); } },
       next: async (request?: SystemQueueRequest) => { await this.next(false, false, request); },
       previous: async (request?: SystemQueueRequest) => { await this.next(false, true, request); },
@@ -858,6 +862,11 @@ struct Player {
     this.cancelSingleFingerGesture();
   }
   private cancelSingleFingerGesture(): void {
+    if (this.seekHintTimer !== undefined) {
+      ++this.seekHintRevision;
+      clearTimeout(this.seekHintTimer);
+      this.seekHintTimer = undefined;
+    }
     this.sliderPreview = -1; this.preview.hide();
     this.displayGesture.clear();
     this.panPreviousX = 0; this.panPreviousY = 0; this.displayOffset = 0;
@@ -898,13 +907,40 @@ struct Player {
     if (this.seekAnchor < 0 || !Number.isFinite(offset)) { return; }
     if (this.seekPixelScale !== this.pixelsPerVp()) { this.cancelGesture(); return; }
     const difference = playerPanSeekDifference(offset * this.seekPixelScale);
-    if (difference === undefined || !Number.isFinite(this.playbackPosition)) { return; }
-    this.seekPreview = Math.max(0, Math.min(this.duration, this.playbackPosition + difference));
-    this.gestureHint = text('gesture_seek_preview', this.clock(this.seekPreview)); this.clearHide(); this.showThumbnail(this.seekPreview);
+    const origin = this.controller?.relativeSeekPosition ?? this.playbackPosition;
+    if (difference === undefined || !Number.isFinite(origin) || !Number.isFinite(this.duration) || this.duration <= 0) {
+      this.cancelGesture();
+      return;
+    }
+    this.seekPreview = Math.max(0, Math.min(this.duration, origin + difference));
+    this.gestureHint = playerPanSeekHint(difference, this.seekPreview);
+    this.clearHide();
+    this.showThumbnail(this.seekPreview);
   }
   private endSeek(): void {
-    const position = this.seekPreview; const allowed = this.canGesture() && this.pinchSeek.canSeek(this.gestureUptime()) && this.seekPixelScale === this.pixelsPerVp(); this.cancelGesture();
-    if (allowed && position >= 0) { this.controller?.seek(position); } this.showControls();
+    const position = this.seekPreview;
+    const hint = this.gestureHint;
+    const allowed = this.canGesture() && this.pinchSeek.canSeek(this.gestureUptime()) && this.seekPixelScale === this.pixelsPerVp();
+    this.cancelGesture();
+    const controller = this.controller;
+    if (allowed && position >= 0) {
+      const before = controller?.seekRevision;
+      controller?.seek(position);
+      if (hint && controller && controller === this.controller && before !== controller.seekRevision && this.canGesture()) {
+        this.showSeekFeedback(hint);
+      }
+    }
+    this.showControls();
+  }
+
+  private showSeekFeedback(hint: string): void {
+    const revision = ++this.seekHintRevision;
+    this.gestureHint = hint;
+    this.seekHintTimer = setTimeout(() => {
+      if (revision !== this.seekHintRevision) { return; }
+      this.seekHintTimer = undefined;
+      if (this.gestureHint === hint) { this.gestureHint = ''; }
+    }, seekHintDurationMs);
   }
   private holdSpeed(x: number, y: number): void {
     if (!this.canGesture() || !this.insideGesture(x, y) || this.state !== 'playing' || this.heldSpeed > 0) { return; }
@@ -1166,7 +1202,11 @@ struct Player {
                 }, (cue: PositionedSubtitle): string => JSON.stringify(cue))
               }.width('100%').height('100%').clip(true).hitTestBehavior(HitTestMode.None)
             }
-            if (this.gestureHint) { Text(this.gestureHint).fontSize(16).fontColor('#FFFFFF').backgroundColor('#BB0D1924').padding(12).borderRadius(12).hitTestBehavior(HitTestMode.None) }
+            if (this.gestureHint) {
+              Text(this.gestureHint).fontSize(16).fontColor('#FFFFFF').textAlign(TextAlign.Center)
+                .backgroundColor('#BB0D1924').padding(12).borderRadius(12).hitTestBehavior(HitTestMode.None)
+                .accessibilityText(this.seekPreview >= 0 ? text('gesture_seek_preview', playerPanTimestamp(this.seekPreview)) : this.gestureHint)
+            }
             Column() {}.width('100%').height('100%')
             .gesture(GestureGroup(GestureMode.Exclusive,
               PinchGesture({ fingers: 2 }).onActionStart((event: GestureEvent) => this.beginPinch(event.scale))

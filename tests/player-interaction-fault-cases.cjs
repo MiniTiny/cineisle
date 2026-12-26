@@ -75,16 +75,16 @@ module.exports = {
     {
       "id": "pan-lower-clamp-remove",
       "file": "entry/src/main/ets/pages/Player.ets",
-      "old": "Math.max(0, Math.min(this.duration, this.playbackPosition + difference))",
-      "replacement": "Math.min(this.duration, this.playbackPosition + difference)",
+      "old": "Math.max(0, Math.min(this.duration, origin + difference))",
+      "replacement": "Math.min(this.duration, origin + difference)",
       "name": "lower pan low-clamp",
       "suite": "player-interaction-contract.test.cjs"
     },
     {
       "id": "pan-upper-clamp-remove",
       "file": "entry/src/main/ets/pages/Player.ets",
-      "old": "Math.max(0, Math.min(this.duration, this.playbackPosition + difference))",
-      "replacement": "Math.max(0, this.playbackPosition + difference)",
+      "old": "Math.max(0, Math.min(this.duration, origin + difference))",
+      "replacement": "Math.max(0, origin + difference)",
       "name": "sdk pan high-clamp",
       "suite": "player-interaction-contract.test.cjs"
     },
@@ -107,7 +107,7 @@ module.exports = {
     {
       "id": "pan-current-clock-consumer",
       "file": "entry/src/main/ets/pages/Player.ets",
-      "old": "this.playbackPosition + difference",
+      "old": "origin + difference",
       "replacement": "this.seekAnchor + difference",
       "name": "sdk pan per-sample ownership and current clock",
       "suite": "player-interaction-contract.test.cjs"
@@ -123,8 +123,8 @@ module.exports = {
     {
       "id": "slider-current-permit-remove",
       "file": "entry/src/main/ets/pages/Player.ets",
-      "old": "return this.alive && this.visible && !this.locked && AppLock.permit() && !this.controlsLocked && !this.busy && !this.settingsBusy && !this.pipActive && this.ownerClient === AppService.client &&",
-      "replacement": "return this.alive && this.visible && !this.locked && !this.controlsLocked && !this.busy && !this.settingsBusy && !this.pipActive && this.ownerClient === AppService.client &&",
+      "old": "return this.ownsPlayback() && this.visible && !this.locked && AppLock.permit() &&",
+      "replacement": "return this.ownsPlayback() && this.visible && !this.locked &&",
       "name": "lower slider PIN during drag blocks commit",
       "suite": "player-interaction-contract.test.cjs"
     },

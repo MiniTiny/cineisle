@@ -11,6 +11,7 @@ const f = { assert, h, AppLock, trace: () => trace,
   async rig(layer, options = {}) {
     const r = h.rig(), n = new h.NativePlayer(); n.duration = 120000; h.nativeQueue.push(n); controllers.push(r.c);
     const route = h.route(); await r.c.open(route, 'surface'); await h.settle();
+    n.currentTime = options.anchor ?? 10000;
     trace.call('controller-ready', () => {});
     await fixture('controller-readiness', () => assert.equal(r.values.state, 'playing'));
     if (options.speed) r.c.setSpeed(options.speed);

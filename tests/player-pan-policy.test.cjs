@@ -4,14 +4,14 @@ const assert = require('node:assert/strict'), h = require('./player-regression.t
 const rules = h.load('utils/PlayerPan.ts');
 const tests = [], test = (name, run) => tests.push([name, run]), owners = [];
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
-function rig(layer, { width = 800, density = 1, x = 650 } = {}) {
+function rig(layer, { width = 800, density = 1, x = 650, timerPlatform } = {}) {
   const writes = [], seeks = [];
   const window = { brightness: .5, async setBrightness(v) { this.brightness = v; writes.push(['brightness', v]); return true; } };
   const values = { alive: true, visible: true, locked: false, state: 'paused', ownerClient: h.AppService.client,
     surfaceWidth: width, surfaceHeight: 1280, deviceDensity: density, fixtureDensity: density,
     duration: 120000, playbackPosition: 10000, volume: 7 / 15, windowBrightness: .5, systemVolumeSupported: false,
     route: h.route(), window, controller: { setStyledSubtitleVisible() {}, seek: v => seeks.push(v), setVolume(v) { writes.push(['volume', v]); return true; } } };
-  const ui = layer === 'sdk' ? require('./brand-forms.test.cjs').render('Player', values) : undefined;
+  const ui = layer === 'sdk' ? require('./brand-forms.test.cjs').render('Player', { ...values, timerPlatform }) : undefined;
   const p = ui?.view || Object.assign(new h.Player(), values); owners.push(p);
   const pan = ui?.gestures.find(g => g.type === 'PanGesture');
   const event = (dx, dy) => ({ offsetX: dx, offsetY: dy, fingerList: [{ localX: x + dx, localY: 640 + dy }] });
@@ -83,6 +83,79 @@ for (const layer of ['lower', 'sdk']) {
   });
   for (const density of [0, -1, NaN, Infinity]) test(`${layer}: invalid device conversion${density} cannot write`, () => {
     const r = rig(layer, { density }); r.begin(); r.move(100); r.end(); assert.equal(r.p.panX, -1); assert.deepEqual(r.seeks, []); assert.deepEqual(r.writes, []);
+  });
+}
+for (const layer of ['page', 'sdk']) {
+  test(layer + ' horizontal preview follows the engine and the latest accepted jump', async () => {
+    const { c } = h.rig(), r = rig(layer);
+    r.p.controller = c;
+    r.p.trickplayEnabled = false;
+    try {
+      await c.open(h.route(), 'surface'); await h.settle();
+      const n = h.nativePlayers.at(-1), seeks = [];
+      n.emit('timeUpdate', 10000);
+      n.currentTime = 20500;
+      n.seek = value => seeks.push(value);
+      r.begin(); r.move(120);
+      assert.equal(r.p.seekPreview, 31300);
+      assert.equal(r.p.gestureHint, '+00:00:10 [00:00:31]');
+      n.currentTime = 21200;
+      r.move(130);
+      assert.equal(r.p.seekPreview, 32900);
+      assert.equal(r.p.gestureHint, '+00:00:11 [00:00:32]');
+      assert.deepEqual(seeks, []);
+      r.end();
+      assert.deepEqual(seeks, [32900]);
+      n.emit('timeUpdate', 11000);
+      r.begin(); r.move(-60);
+      assert.equal(r.p.gestureHint, '-00:00:05 [00:00:27]');
+      r.end();
+      assert.deepEqual(seeks, [32900, 27500]);
+      assert.equal(c.snapshot().checkpoint, 10000);
+      r.begin(); r.move(100); r.cancel(); r.end();
+      assert.equal(r.p.gestureHint, '');
+      assert.deepEqual(seeks, [32900, 27500]);
+    } finally { r.p.cancelGesture(); await c.close(); }
+  });
+  test(layer + ' release feedback expires after one second and stale timers cannot clear a newer hint', () => {
+    const timers = [];
+    const timerPlatform = {
+      setTimeout(fn, delay) {
+        timers.push({ fn, delay, cancelled: false });
+        return timers.length;
+      },
+      clearTimeout(id) { if (timers[id - 1]) timers[id - 1].cancelled = true; }
+    };
+    const r = rig(layer, { timerPlatform });
+    r.p.controller.seekRevision = 0;
+    r.p.controller.seek = () => { r.p.controller.seekRevision++; };
+    const schedule = global.setTimeout, cancel = global.clearTimeout;
+    if (layer === 'page') {
+      global.setTimeout = timerPlatform.setTimeout;
+      global.clearTimeout = timerPlatform.clearTimeout;
+    }
+    try {
+      r.begin(); r.move(-150); r.end();
+      assert.equal(r.p.gestureHint, '-00:00:13 [00:00:00]');
+      assert.equal(r.p.seekPreview, -1);
+      const first = timers.find(t => t.delay === 1000);
+      assert.ok(first);
+      r.begin(); r.move(100);
+      assert.equal(first.cancelled, true);
+      first.fn();
+      assert.equal(r.p.gestureHint, '+00:00:09 [00:00:19]');
+      r.end();
+      const second = timers.find(t => t !== first && t.delay === 1000);
+      assert.ok(second);
+      first.fn();
+      assert.equal(r.p.gestureHint, '+00:00:09 [00:00:19]');
+      second.fn();
+      assert.equal(r.p.gestureHint, '');
+      r.p.controller.seek = () => {};
+      r.begin(); r.move(100); r.end();
+      assert.equal(r.p.gestureHint, '');
+      assert.equal(timers.filter(t => t.delay === 1000).length, 2);
+    } finally { r.p.cancelGesture(); r.p.clearHide(); global.setTimeout = schedule; global.clearTimeout = cancel; }
   });
 }
 (async () => {
