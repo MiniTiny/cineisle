@@ -986,12 +986,31 @@ export class AppService {
     }
   }
 
+  // Only replace failed batch preparations. A transfer with a task, version metadata
+  // or file belongs to the individual download controls, even after it fails.
+  private static canRequeueEpisode(record: DownloadRecord, sourceId: string, directory: string): boolean {
+    return record.state === 'failed' && record.item.Type === 'Episode' && record.mediaSourceId === sourceId &&
+      !!record.fileId && record.path === `${directory}/${downloadStem(record)}.media` &&
+      record.agentId === undefined && record.taskId === undefined && !AppService.tasks.has(downloadKey(record)) &&
+      record.sourceName === undefined && record.subtitles === undefined && record.progress === 0 && !fs.accessSync(record.path);
+  }
+
   static async batchDownload(items: MediaItem[], sourceId: string = ''): Promise<string[]> {
-    const client = AppService.requireClient(); const local = AppService.local!; const failed: string[] = []; const queued: DownloadRecord[] = [];
+    const client = AppService.requireClient();
+    const local = AppService.local!;
+    const failed: string[] = [];
+    const queued: DownloadRecord[] = [];
+    const replaced = new Set<DownloadRecord>();
+    const chosen = new Map<string, string>();
     for (const item of uniqueWorks(items)) {
-      if (client !== AppService.client) { throw new Error('login_required'); }
-      if (AppService.downloads.some((r: DownloadRecord) => r.id === item.Id && (!sourceId || r.mediaSourceId === sourceId))) { continue; }
+      if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
+      chosen.set(MediaIdentity.key(item.Id), item.Id);
+      const existing = AppService.downloads.filter((r: DownloadRecord) =>
+        MediaIdentity.same(r.id, item.Id) && (!sourceId || r.mediaSourceId === sourceId));
+      if (existing.length && (item.Type !== 'Episode' || existing.length !== 1 ||
+        !AppService.canRequeueEpisode(existing[0], sourceId, local.directory))) { continue; }
       if (item.CanDownload !== true || !validMediaItem(item)) { failed.push(item.Id); continue; }
+      if (existing.length) { replaced.add(existing[0]); }
       const record = new DownloadRecord(); record.id = item.Id; record.item = item; record.state = 'queued'; record.mediaSourceId = sourceId;
       const preference = AppService.experience?.snapshot(); record.network = downloadNetwork(preference?.downloadMobile, preference?.downloadRoaming);
       record.fileId = util.generateRandomUUID().replace(/-/g, '').toLowerCase();
@@ -1000,9 +1019,19 @@ export class AppService {
       if ([...AppService.downloads, ...queued].some((value: DownloadRecord) => downloadStem(value) === downloadStem(record)) || fs.accessSync(record.path)) { throw new Error('download_create_failed'); }
       queued.push(record);
     }
-    const records = [...AppService.downloads, ...queued]; local.saveDownloads(records); AppService.downloads = records; AppService.notifyDownloads(); await AppService.pumpDownloads();
-    const chosen = new Set(items.map((i: MediaItem) => i.Id));
-    AppService.downloads.filter((r: DownloadRecord) => chosen.has(r.id) && r.state === 'failed').forEach((r: DownloadRecord) => { if (!failed.includes(r.id)) { failed.push(r.id); } });
+    // Commit replacements and additions together before exposing the new queue.
+    const records = [...AppService.downloads.filter((record: DownloadRecord) => !replaced.has(record)), ...queued];
+    local.saveDownloads(records);
+    AppService.downloads = records;
+    AppService.notifyDownloads();
+    if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
+    await AppService.pumpDownloads();
+    if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
+    for (const record of AppService.downloads) {
+      if (record.state !== 'failed' || (sourceId && record.mediaSourceId !== sourceId)) { continue; }
+      const id = chosen.get(MediaIdentity.key(record.id));
+      if (id && !failed.includes(id)) { failed.push(id); }
+    }
     return failed;
   }
   private static async pumpDownloads(): Promise<void> {
@@ -1015,6 +1044,12 @@ export class AppService {
           const latest = await client.detail(record.id);
           if (client !== AppService.client || local !== AppService.local) { return; }
           if (!AppService.downloads.includes(record)) { continue; }
+          if (record.item.Type === 'Episode' && (!validMediaItem(latest) || latest.Type !== 'Episode' ||
+            !MediaIdentity.same(latest.Id, record.id) ||
+            (record.item.SeriesId && !MediaIdentity.same(latest.SeriesId, record.item.SeriesId)) ||
+            (record.item.SeasonId && !MediaIdentity.same(latest.SeasonId, record.item.SeasonId)))) {
+            throw new Error('api_response_invalid');
+          }
           await AppService.downloadItem(latest, record.mediaSourceId ?? '', record.network, record);
         } catch (e) {
           if (client !== AppService.client || local !== AppService.local) { return; }
