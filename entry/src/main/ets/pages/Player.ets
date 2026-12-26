@@ -449,7 +449,7 @@ struct Player {
     try {
       if (confirmedEnd) {
         // Natural completion may be acknowledged before the page disappears.
-        AppService.recordOfflineStop(this.route.item, status.checkpoint, status.duration);
+        this.commitDownloadStop(status, status.checkpoint);
       } else {
         AppService.recordOfflinePosition(this.route.item, status.checkpoint, finished, !finished);
       }
@@ -458,10 +458,19 @@ struct Player {
       this.reportMessage = '';
     } catch (e) { this.reportMessage = text('progress_not_saved'); }
   }
+  private commitDownloadStop(status: PlaybackStatus, position: number): void {
+    const owner = this.ownerClient;
+    const revision = this.loadRevision;
+    const result = AppService.recordOfflineStop(status.route.item, position, status.duration, status.route);
+    result?.catch(() => {
+      if (this.alive && owner === AppService.client && revision === this.loadRevision && !this.returning &&
+        this.route.filePath === status.route.filePath) { this.reportMessage = text('progress_not_saved'); }
+    });
+  }
   private finishOffline(status: PlaybackStatus): void {
     if (this.ownerClient !== AppService.client || !status.route.offline || status.checkpoint === undefined) { return; }
     if (this.savedCompletion && status.checkpointCompleted) { return; }
-    try { AppService.recordOfflineStop(status.route.item, status.checkpoint, status.duration); }
+    try { this.commitDownloadStop(status, status.checkpoint); }
     catch (e) { this.reportMessage = text('progress_not_saved'); }
   }
   onBackPress(): boolean {

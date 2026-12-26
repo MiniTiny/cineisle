@@ -121,16 +121,18 @@ export class ExperienceStore {
       try { this.acknowledged?.(pending, positions); } catch (_) { /* The retained journal and catalog/download mirrors are already durable. */ }
     }
   }
+  // A stop owns only its exact position and optional played edit, never a concurrent favorite.
+  static ownsPlayback(next: ExperienceState, saved: PendingPosition, played?: boolean): boolean {
+    const work = PendingWork.read(next, saved.id);
+    if (!work || work.positions.length !== 1 || !PendingWork.samePosition(work.positions[0], saved)) { return false; }
+    if (played === undefined) { return true; }
+    const edits = work.edits.filter((p: PendingEdit) => p.field === 'played');
+    return edits.length === 1 && edits[0].id === saved.id && edits[0].revision === saved.revision &&
+      edits[0].value === played && edits[0].localOnly !== true;
+  }
   acknowledgePlayback(saved: PendingPosition, played?: boolean): void {
-    // A stop owns only its exact position and optional played edit, never a concurrent favorite.
-    this.commitMirrors(saved.id, (next: ExperienceState): boolean => {
-      const work = PendingWork.read(next, saved.id);
-      if (!work || work.positions.length !== 1 || !PendingWork.samePosition(work.positions[0], saved)) { return false; }
-      if (played === undefined) { return true; }
-      const edits = work.edits.filter((p: PendingEdit) => p.field === 'played');
-      return edits.length === 1 && edits[0].id === saved.id && edits[0].revision === saved.revision &&
-        edits[0].value === played && edits[0].localOnly !== true;
-    }, true, played === undefined ? undefined : 'played', new Set<string>([saved.id]), true);
+    this.commitMirrors(saved.id, (next: ExperienceState): boolean => ExperienceStore.ownsPlayback(next, saved, played),
+      true, played === undefined ? undefined : 'played', new Set<string>([saved.id]), true);
   }
   settleLocalEdits(): void {
     for (const edit of this.snapshot().pending.filter((p: PendingEdit) => p.localOnly === true)) {
