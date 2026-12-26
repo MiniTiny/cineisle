@@ -40,6 +40,42 @@ const searches = f => flat(f.roots).find(n => n.type === 'TextInput');
 const unwatched = f => flat(f.roots).find(n => n.type === 'Checkbox');
 const scrolls = f => f.events.filter(e => e[0] === 'scroll');
 
+test('category keeps a shared genre and saves both fields in the current account', () => {
+  const f = form({ genre: 'Crime', query: 'Harbor', unwatched: true, order: 'continue' });
+  const pick = selects(f)[0].attrs.onSelect[0];
+  pick(1);
+  assert.equal(f.view.genre, 'Crime'); assert.equal(f.view.category, 'Movie');
+  assert.deepEqual(plain(f.view.visibleItems.map(item => item.Id)), ['a']);
+  assert.deepEqual(selected(f), []); assert.equal(scrolls(f).length, 1);
+  const saved = A.experience.snapshot();
+  assert.equal(saved.favoriteCategory, 'Movie'); assert.equal(saved.favoriteGenre, 'Crime');
+  assert.equal(saved.favoriteQuery, 'Harbor'); assert.equal(saved.favoriteUnwatched, true);
+  assert.equal(saved.favoriteOrder, 'continue');
+  h.activate('b'); assert.equal(A.experience.snapshot().favoriteGenre, '');
+  h.activate('a'); assert.equal(A.experience.snapshot().favoriteGenre, 'Crime');
+});
+test('genre availability comes from the target category before text and watched filters', () => {
+  const f = form({ category: 'Movie', genre: 'Drama', query: 'unrelated', unwatched: true });
+  f.view.all = [...f.view.all, { ...h.film('s'), Type: 'Series', Genres: [' Drama '] }];
+  const pick = selects(f)[0].attrs.onSelect[0];
+  pick(2); assert.equal(f.view.genre, 'Drama'); assert.deepEqual(plain(f.view.visibleItems), []);
+  pick(0); assert.equal(f.view.genre, 'Drama'); assert.equal(A.experience.snapshot().favoriteGenre, 'Drama');
+  pick(3); assert.equal(f.view.genre, ''); assert.equal(A.experience.snapshot().favoriteGenre, '');
+});
+for (const preview of [false, true]) test('explicit incompatible category clears the genre during cache preview=' + preview, () => {
+  const f = form({ genre: 'Crime', usingCache: true, preview });
+  selects(f)[0].attrs.onSelect[0](3);
+  assert.equal(f.view.genre, ''); assert.deepEqual(plain(f.view.genres), []);
+  assert.deepEqual(plain(f.view.visibleItems.map(item => item.Id)), ['c']);
+  assert.equal(A.experience.snapshot().favoriteGenre, '');
+});
+test('refreshing a cached subset alone never forgets a missing genre', () => {
+  const f = form({ category: 'Movie', genre: 'Crime', usingCache: true });
+  f.view.all = [f.view.all[1]]; f.view.filter(false);
+  assert.equal(f.view.genre, 'Crime'); assert.deepEqual(plain(f.view.genres), ['Drama', 'Crime']);
+  assert.equal(A.experience.snapshot().favoriteGenre, 'Crime');
+});
+
 for (const scale of [1, 2]) test('selected favorite draws a noninteractive poster border at ' + scale, () => {
   const f = form({ selected: ['b'], viewportWidth: 760, viewportHeight: 280 }, scale);
   const rows = flat(f.roots).filter(n => n.type === 'Column' && n.attrs.onClick);
