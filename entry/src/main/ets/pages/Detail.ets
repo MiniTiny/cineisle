@@ -23,7 +23,7 @@ import { PinGate } from '../components/PinGate';
 import router from '@ohos.router';
 import common from '@ohos.app.ability.common';
 import { errorText, text } from '../utils/Strings';
-import { episodeTitle } from '../utils/MediaPresentation';
+import { episodeTitle, playbackPercent } from '../utils/MediaPresentation';
 import { DownloadRecord, MediaItem, MediaSource, Person } from '../model/Models';
 import { AppService, MoviePlaybackVersion } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
@@ -951,6 +951,21 @@ struct Detail {
       BrandState({ label: this.item.Type === 'Series' ? $r('app.string.no_seasons') : $r('app.string.no_episodes'), icon: $r('app.media.nav_library_active') })
     }
   }
+  @Builder
+  private detailArtwork() {
+    Stack({ alignContent: Alignment.Bottom }) {
+      CachedImage({ imageId: this.item.Id,
+        tag: this.item.Type === 'Episode' ? this.item.ImageTags?.Primary ?? '' : this.item.BackdropImageTags?.[0] ?? '',
+        backdrop: this.item.Type !== 'Episode', pixelWidth: PosterImagePolicy.largeWidthPx, radius: 16,
+        label: this.item.Type === 'Episode' ? this.item.Name : '' })
+        .width('100%').height('100%')
+      if (this.item.Type === 'Episode' && playbackPercent(this.item) > 0) {
+        Progress({ value: playbackPercent(this.item), total: 100, type: ProgressType.Linear })
+          .color(this.palette.accent).backgroundColor(this.palette.selected).height(4).width('92%').margin({ bottom: 8 })
+      }
+    }.width('100%').height(Math.min(260, Math.max(140, (this.viewportWidth - 32) * 9 / 16)))
+  }
+
   build() {
     Column() {
       if (this.locked) { PinGate() }
@@ -966,8 +981,7 @@ struct Detail {
       Scroll() {
         Column({ space: 18 }) {
           Column({ space: 12 }) {
-                  CachedImage({ imageId: this.item.Id, tag: this.item.BackdropImageTags?.[0] ?? '', backdrop: true, pixelWidth: PosterImagePolicy.largeWidthPx, radius: 16 })
-                    .width('100%').height(Math.min(260, Math.max(140, (this.viewportWidth - 32) * 9 / 16)))
+            this.detailArtwork()
               Text(episodeTitle(this.item, text)).fontSize(26).fontWeight(FontWeight.Bold).fontColor(this.palette.foreground).width('100%')
             if (episodeSeriesTarget(this.item)) {
               BrandButton({ label: episodeSeriesTarget(this.item)?.Name || $r('app.string.media_series'), icon: $r('app.media.nav_library_active'),
