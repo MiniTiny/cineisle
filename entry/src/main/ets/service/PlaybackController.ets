@@ -320,7 +320,7 @@ export class PlaybackController {
     let completed = false;
     if (sameRoute) {
       // A Surface replacement belongs to the live route, not its old server/cache start position.
-      position = this.seeking ? this.position : this.checkpoint ?? this.retryPosition;
+      position = this.pendingSeekTarget ?? this.checkpoint ?? this.retryPosition;
       paused = this.paused || !this.playRequested;
       completed = this.checkpointCompleted;
       if (completed) { position = 0; }
@@ -990,9 +990,14 @@ export class PlaybackController {
     this.hide(false);
   }
   show(): void { this.hidden = false; this.syncStyled(); }
+  private get pendingSeekTarget(): number | undefined {
+    // Before seekDone, a time update may still describe the outgoing frame.
+    // Zero is a valid target even when the previous checkpoint was nonzero.
+    return this.seeking ? this.retryPosition : undefined;
+  }
+
   currentPosition(): number {
-    // A pending seek owns its requested position until the native acknowledgement.
-    if (this.seeking || !this.player) { return this.position; }
+    if (!this.player) { return this.position; }
     try {
       const position = this.player.currentTime;
       return Number.isFinite(position) && position >= 0 ? position : this.position;
@@ -1000,9 +1005,7 @@ export class PlaybackController {
   }
 
   get relativeSeekPosition(): number {
-    // A time event can still describe the old frame before seekDone. Accumulate
-    // relative jumps from the accepted target without confirming it as watched.
-    return this.seeking ? this.retryPosition : this.currentPosition();
+    return this.pendingSeekTarget ?? this.currentPosition();
   }
 
   // Only a submitted user seek supersedes an episode lookup. Clock events,

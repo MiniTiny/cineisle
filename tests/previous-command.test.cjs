@@ -117,9 +117,34 @@ for (const invalid of [NaN, -1, 'throws']) test(`invalid currentTime ${invalid} 
   await r.fire(); assert.equal(r.calls(), 0); assert.deepEqual(r.since().filter(c => c[0] === 'seek'), [['seek', 0]]);
 }));
 test('an in-flight seek owns its optimistic position until native seekDone', () => page({ episode: 2, position: 10000 }, async r => {
-  r.p.controller.seeking = true; r.p.controller.position = 1400;
+  r.first.seek = value => r.first.calls.push(['seek', value]);
+  r.p.controller.seek(1400);
+  assert.equal(r.p.controller.snapshot().checkpoint, 10000);
   await r.fire(); assert.equal(r.calls(), 1); assert.equal(r.p.route.item.Id, 'e1');
 }));
+for (const origin of ['system', 'touch']) for (const paused of [false, true]) {
+  for (const [position, target, changeEpisode] of [[18000, 3000, true], [1100, 3001, false]]) {
+    test(origin + ' previous keeps pending ' + target + 'ms after a stale tick, paused=' + paused, () =>
+      page({ origin, episode: 2, position, paused }, async r => {
+        const requests = [];
+        r.first.seek = value => requests.push(value);
+        r.p.controller.seek(target);
+        r.first.emit('timeUpdate', position + 10);
+        assert.equal(r.p.controller.snapshot().checkpoint, position);
+        await r.fire();
+        assert.equal(r.calls(), changeEpisode ? 1 : 0);
+        assert.equal(r.p.route.item.Id, changeEpisode ? 'e1' : 'e2');
+        assert.deepEqual(requests, changeEpisode ? [target] : [target, 0]);
+        assert.equal(h.nativePlayers.length, changeEpisode ? 2 : 1);
+        assert.equal(h.systemPlatform.taskActive, !paused);
+        if (!changeEpisode) {
+          assert.equal(r.p.controller.snapshot().checkpoint, position);
+          r.first.emit('seekDone', 0);
+          assert.equal(r.p.controller.snapshot().checkpoint, 0);
+        }
+      }));
+  }
+}
 test('forged previous request cannot seek at a first-item boundary', () => page({}, async r => {
   await r.p.next(false, true, { paused: true, revision: 0, fromSession: true }); await h.settle();
   assert.equal(r.calls(), 0); assert.equal(r.since().some(c => c[0] === 'seek'), false);
