@@ -51,6 +51,17 @@ interface PlaybackTrack extends TrackChoice {
 
 enum SubtitleWait { None, Local, All }
 
+interface NativeSubtitleCue {
+  start: number;
+  end: number;
+  content: SubtitleContent;
+}
+
+interface NativeSubtitleWindow {
+  key: string;
+  cue?: NativeSubtitleCue;
+}
+
 interface ManualTrack {
   itemId: string;
   sourceId: string;
@@ -77,7 +88,9 @@ export class PlaybackController {
   private static readonly progressReportIntervalMs: number = 5000;
   private static readonly styledRenderIntervalMs: number = 50;
   private player: PlaybackEngine | undefined = undefined;
-  private nativeContent: SubtitleContent | undefined;
+  private nativeWindow: NativeSubtitleWindow = { key: '' };
+  private incomingWindow: NativeSubtitleWindow | undefined;
+  private nativeSelections: Promise<void> = Promise.resolve();
   private surfacePixelWidth: number = 0;
   private surfacePixelHeight: number = 0;
   private file: fs.File | undefined = undefined;
@@ -117,10 +130,7 @@ export class PlaybackController {
   private styled: StyledSubtitleSession | undefined;
   private styledTimer: number = -1;
   private styledVisible: boolean = true;
-  private nativeSubtitle: string = '';
   private subtitleEnded: boolean = false;
-  private subtitleStart: number = 0;
-  private subtitleEnd: number = 0;
   private position: number = 0;
   private started: boolean = false;
   private paused: boolean = false;
@@ -265,7 +275,10 @@ export class PlaybackController {
     const player = this.player; const file = this.file;
     this.player = undefined; this.file = undefined; this.preparation = undefined;
     this.closeStyled();
-    this.cues = []; this.nativeSubtitle = ''; this.nativeContent = undefined; this.publishCaption(new SubtitleContent()); this.view.frame?.(false);
+    this.nativeSelections = Promise.resolve();
+    this.nativeWindow = { key: '' };
+    this.incomingWindow = undefined;
+    this.cues = []; this.publishCaption(new SubtitleContent()); this.view.frame?.(false);
     if (!player && !file) { return; }
     // New loads wait for every detached player, including one released after a fatal error.
     this.releasing = this.releasing.then(async () => {
@@ -386,7 +399,7 @@ export class PlaybackController {
           this.syncStyled();
         } else if (state === 'completed') {
           this.requestPlayback(false);
-          this.subtitleEnded = true; this.nativeSubtitle = ''; this.nativeContent = undefined; this.publishCaption(new SubtitleContent());
+          this.subtitleEnded = true; this.clearNativeCues(); this.publishCaption(new SubtitleContent());
           this.syncStyled();
           this.confirmPosition(player.duration, player.duration, true); this.seeking = false;
           this.position = player.duration; this.view.time(this.position, player.duration); this.stopReport(); this.view.complete();
@@ -406,11 +419,13 @@ export class PlaybackController {
         this.view.time(position, player.duration); this.renderSubtitle();
       }, subtitle: (info: EngineSubtitle) => {
         if (!this.active(player, generation)) { return; }
-        this.nativeSubtitle = info.text ?? '';
-        this.nativeContent = info.content;
-        this.subtitleStart = info.startTime ?? this.position;
-        this.subtitleEnd = this.subtitleStart + (info.duration ?? 0);
-        this.renderSubtitle();
+        // SubtitleInfo carries no track index. Hold early cues until the command
+        // and visibility change succeed, without replacing the confirmed cue.
+        const target = this.incomingWindow ?? this.nativeWindow;
+        const start = info.startTime ?? this.position;
+        target.cue = { start: start, end: start + (info.duration ?? 0),
+          content: info.content ?? new SubtitleContent(info.text ?? '') };
+        if (!this.incomingWindow) { this.renderSubtitle(); }
         }, frame: () => { if (this.active(player, generation) && (!this.paused || this.view.beforeFrame?.() !== false)) { this.view.frame?.(true); } }, error: () => { if (this.active(player, generation)) { this.fail(generation); } },
         interrupt: (event: PlaybackInterruption) => { this.interrupted(player, generation, event); }});
       if (route.offline && route.filePath) {
@@ -504,6 +519,7 @@ export class PlaybackController {
         if (type === media.MediaType.MEDIA_TYPE_AUD) { this.audio.push(track); if (selected.includes(index)) { this.audioKey = track.key; } }
         else { this.subtitles.push(track); if (selected.includes(index)) { this.subtitleKey = track.key; } }
       }
+      this.nativeWindow.key = this.subtitleKey;
       if (this.route.offline) {
         for (const subtitle of this.route.subtitles ?? []) {
           if (subtitle.state === 'ready') {
@@ -586,12 +602,18 @@ export class PlaybackController {
     value.positioned.forEach((cue: PositionedSubtitle) => { cue.revision = value.revision; });
     if (this.view.caption) { this.view.caption(value); } else { this.view.subtitle(value.text); }
   }
+  private clearNativeCues(): void {
+    this.nativeWindow.cue = undefined;
+    if (this.incomingWindow) { this.incomingWindow.cue = undefined; }
+  }
+
   private renderSubtitle(): void {
     if (this.styled) { this.publishCaption(new SubtitleContent()); this.syncStyled(); return; }
     if (this.subtitleEnded || !this.player) { this.publishCaption(new SubtitleContent()); return; }
+    const cue = this.nativeWindow.cue;
     this.publishCaption((this.subtitleKey.startsWith('server:') || this.subtitleKey.startsWith('local:')) ? subtitleContentAt(this.cues, this.position) :
-      (!this.player.nativeSubtitles && this.subtitleKey.startsWith('native:') && this.position >= this.subtitleStart && this.position < this.subtitleEnd ?
-        (this.nativeContent ?? new SubtitleContent(this.nativeSubtitle)) : new SubtitleContent()));
+      (!this.player.nativeSubtitles && this.subtitleKey.startsWith('native:') && this.nativeWindow.key === this.subtitleKey &&
+        cue && this.position >= cue.start && this.position < cue.end ? cue.content : new SubtitleContent()));
   }
 
   private closeStyled(): void {
@@ -773,6 +795,30 @@ export class PlaybackController {
     await this.selectSubtitleCandidate(key, true);
   }
 
+  private async selectNativeSubtitle(player: PlaybackEngine, track: TrackChoice, current: () => boolean): Promise<void> {
+    // Read the selected index only after the preceding native command settles.
+    // Network reads, hiding captions and a replacement player never wait on this queue.
+    const selecting = this.nativeSelections.then(async () => {
+      if (!current()) { return; }
+      const selected = await player.getSelectedTracks();
+      if (!current()) { return; }
+      const switchTrack = !selected.includes(track.index);
+      const incoming: NativeSubtitleWindow = { key: track.key };
+      if (switchTrack || this.nativeWindow.key !== track.key) { this.incomingWindow = incoming; }
+      try {
+        if (switchTrack) { await player.selectTrack(track.index); }
+        if (!current()) { return; }
+        await player.setNativeSubtitleVisible(true);
+        if (current() && this.incomingWindow === incoming) { this.nativeWindow = incoming; }
+      } finally {
+        if (this.incomingWindow === incoming) { this.incomingWindow = undefined; }
+      }
+    });
+    // The requester observes its rejection. A failed request cannot poison later selections.
+    this.nativeSelections = selecting.catch(() => {});
+    await selecting;
+  }
+
   private async selectSubtitleCandidate(key: string, explicit: boolean): Promise<boolean> {
     const player = this.player; const generation = this.generation;
     const track = this.subtitles.find((track: TrackChoice) => track.key === key);
@@ -817,12 +863,10 @@ export class PlaybackController {
       }
       if (!current()) { return false; }
       if (track?.key.startsWith('native:')) {
-        const selected = await player.getSelectedTracks();
-        if (!current()) { return false; }
-        if (!selected.includes(track.index)) { await player.selectTrack(track.index); this.nativeSubtitle = ''; this.nativeContent = undefined; }
+        await this.selectNativeSubtitle(player, track, current);
+      } else {
+        await player.setNativeSubtitleVisible(false);
       }
-      if (!current()) { return false; }
-      await player.setNativeSubtitleVisible(!!track?.key.startsWith('native:'));
       if (!current()) { return false; }
       this.initialSubtitlesHidden = false;
       if (key) { this.automaticSubtitleRestoreKey = ''; }
@@ -931,7 +975,7 @@ export class PlaybackController {
     if (!Number.isFinite(position) || !this.player || !['prepared', 'playing', 'paused', 'completed'].includes(this.player.state)) { return; }
     const priorSeeking = this.seeking;
     try { this.seeking = true; this.syncStyled(); this.player.seek(Math.max(0, Math.min(position, this.player.duration)), media.SeekMode.SEEK_CLOSEST);
-      this.position = Math.max(0, Math.min(position, this.player.duration)); this.retryPosition = this.position; this.nativeSubtitle = ''; this.nativeContent = undefined; this.renderSubtitle();
+      this.position = Math.max(0, Math.min(position, this.player.duration)); this.retryPosition = this.position; this.clearNativeCues(); this.renderSubtitle();
     } catch (e) { this.seeking = priorSeeking; this.view.error(text('play_error')); }
   }
   setSpeed(speed: number): void {

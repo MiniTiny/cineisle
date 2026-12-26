@@ -226,6 +226,110 @@ test('an unconfirmed selection on the discarded player cannot replace a confirme
   assert.deepEqual(keys(r), ['native:8', 'native:12']);
   assert.deepEqual(r.values.errors, []);
 });
+const embeddedCue = (player, text, startTime = 0, duration = 8000) =>
+  player.emit('subtitleUpdate', { text, startTime, duration });
+async function switchingEmbedded(run, reject = false) {
+  const r = setup(), gate = h.deferred(), player = new h.NativePlayer();
+  player.selected = [5, 12];
+  player.tracks.push({ track_index: 13, track_type: 2, language: 'zho' });
+  h.nativeQueue.push(player);
+  await start(r);
+  embeddedCue(player, 'confirmed');
+  const select = player.selectTrack.bind(player);
+  player.selectTrack = async index => {
+    if (index === 13) {
+      embeddedCue(player, 'incoming');
+      await gate.promise;
+      if (reject) throw Error('rejected selection');
+    }
+    await select(index);
+  };
+  const pending = r.c.selectSubtitle('native:13');
+  const finish = async () => { gate.resolve(); await pending; await h.settle(); };
+  try {
+    await h.settle();
+    await run(r, player, finish);
+  } finally { await finish(); }
+}
+test('early embedded cue is published only after confirmation and expires at its original end', () =>
+  switchingEmbedded(async (r, player, finish) => {
+    assert.equal(r.values.subtitle, 'confirmed');
+    assert.equal(r.values.subtitleKey, 'native:12');
+    player.emit('timeUpdate', 1000);
+    embeddedCue(player, 'newest', 1200, 300);
+    assert.equal(r.values.subtitle, 'confirmed');
+    await finish();
+    assert.equal(r.values.subtitleKey, 'native:13');
+    assert.equal(r.values.subtitle, '');
+    player.emit('timeUpdate', 1200);
+    assert.equal(r.values.subtitle, 'newest');
+    player.emit('timeUpdate', 1500);
+    assert.equal(r.values.subtitle, '');
+  }));
+test('rejected selection discards early updates and does not poison a retry', () =>
+  switchingEmbedded(async (r, player, finish) => {
+    assert.equal(r.values.subtitle, 'confirmed');
+    await finish();
+    player.emit('timeUpdate', 1000);
+    assert.equal(r.values.subtitle, 'confirmed');
+    assert.deepEqual(r.values.errors, ['subtitle_failed']);
+    player.selectTrack = h.NativePlayer.prototype.selectTrack.bind(player);
+    await r.c.selectSubtitle('native:13');
+    assert.equal(r.values.subtitleKey, 'native:13');
+    assert.equal(r.values.subtitle, '');
+    embeddedCue(player, 'retry');
+    assert.equal(r.values.subtitle, 'retry');
+  }, true));
+test('rapid reselect reads the engine selection after the older command finishes', () =>
+  switchingEmbedded(async (r, player, finish) => {
+    const latest = r.c.selectSubtitle('native:12');
+    await h.settle();
+    await finish();
+    await latest;
+    assert.deepEqual(player.selected, [5, 12]);
+    assert.equal(r.values.subtitleKey, 'native:12');
+    assert.equal(r.values.subtitle, '');
+    embeddedCue(player, 'back');
+    assert.equal(r.values.subtitle, 'back');
+  }));
+for (const action of ['seek', 'completed', 'off', 'external']) {
+  test('incoming embedded cues cannot reappear after ' + action, () =>
+    switchingEmbedded(async (r, player, finish) => {
+      if (action === 'seek') r.c.seek(1500);
+      if (action === 'completed') player.change('completed');
+      if (action === 'off') await r.c.selectSubtitle('');
+      if (action === 'external') {
+        r.c.client.subtitle = async () => cue('external');
+        await r.c.selectSubtitle('server:20');
+      }
+      await finish();
+      if (action === 'completed') await r.c.play();
+      player.emit('timeUpdate', 1700);
+      assert.equal(r.values.subtitle, action === 'external' ? 'external' : '');
+      if (action === 'off') assert.equal(r.values.subtitleKey, '');
+      assert.deepEqual(r.values.errors, []);
+    }));
+}
+for (const action of ['surface', 'retry', 'episode']) {
+  test('late embedded command cannot clear the next player cue after ' + action, () =>
+    switchingEmbedded(async (r, player, finish) => {
+      const next = new h.NativePlayer();
+      h.nativeQueue.push(next);
+      if (action === 'surface') await rebuild(r);
+      if (action === 'retry') { player.emit('error'); await h.settle(); await r.c.retry('456'); }
+      if (action === 'episode') await r.c.open(h.route(h.episode('e2', 1, 2)), '456');
+      await h.settle();
+      await r.c.selectSubtitle('native:12');
+      embeddedCue(next, 'replacement');
+      assert.equal(r.values.subtitle, 'replacement');
+      await finish();
+      player.emit('timeUpdate', 1500);
+      next.emit('timeUpdate', 1700);
+      assert.equal(r.values.subtitle, 'replacement');
+      assert.equal(r.values.subtitleKey, 'native:12');
+      assert.equal(next.state, 'playing');
+    }));
+}
 test('the latest confirmed tracks survive overlapping Surface loads', async () => {
   const r = setup(), gate = h.deferred();
   await start(r);
