@@ -11,6 +11,30 @@ for(const f of reference.cases)test('Android attribute tokens '+f.id,()=>{
  const expected=f.units.map(u=>({...u}));if(Object.hasOwn(reference.harmonyFamilyOverrides,f.id))expected[0].family=reference.harmonyFamilyOverrides[f.id];
  assert.deepEqual(units(c),expected);
 });
+// Android API 34, fixed Media3 1.2.1 SubripParser. Offsets are UTF-16 [start, end).
+for (const [body, text, end] of [
+  ['A<b a=x=">X</b>Z', 'AXZ', 2], ['A<b a==">>X</b>Z', 'A>XZ', 3],
+  ['A<b a= "x>y">X</b>Z', 'AXZ', 2], ['A<b x=ok?click=">>X</b>Z', 'A>XZ', 3],
+  ['A<b =">X</b>Z', 'AXZ', 2], ['A<b ==">X</b>Z', 'A', 0],
+  ['A<b a/=">X</b>Z', 'AXZ', 2], ['A<b a /=">X</b>Z', 'A', 0],
+  ['A<b x="a"=">X</b>Z', 'AXZ', 2], ['A<b x="a"b=">X</b>Z', 'A', 0],
+  ['A<b a=b"c>z">X</b>Z', 'Az">XZ', 5], ['A<b=">X</b>Z', 'AXZ', 2],
+  ['A<b a/>X</b>Z', 'AXZ', 0], ['A<b a />X</b>Z', 'AXZ', 2],
+  ['A<b a= />X</b>Z', 'AXZ', 2], ['A<b a=x />X</b>Z', 'AXZ', 0],
+  ['A<b a="x"/>X</b>Z', 'AXZ', 0], ['A<b a/ />X</b>Z', 'AXZ', 0]
+]) test('SRT attribute value boundary ' + body, () => {
+  const cue = parseSubtitles(doc(body))[0];
+  assert.equal(cue.text, text);
+  assert.deepEqual(units(cue).map(u => u.bold), Array.from(text, (_, i) => i >= 1 && i < end));
+});
+test('unquoted equals preserve styled dialogue without affecting the following cue', () => {
+  const [first, second] = parseSubtitles(doc('A<font color=red a=x=">X</font>Z') +
+    doc('A<font color=red a= "x>y">X</font>Z', '00:10', '00:20'));
+  for (const cue of [first, second]) {
+    assert.equal(cue.text, 'AXZ');
+    assert.deepEqual(units(cue).map(u => u.color), [0xFFFFFFFF, 0xFFFF0000, 0xFFFFFFFF]);
+  }
+});
 test('same text publishes recovered attributes, unquoted Unicode values and subtitle off',async()=>{
  p.reset();const {c}=p.rig({subtitle:async()=>doc('<font co!lor=red>X</font>Y','00:00','00:02')+doc('<font color=\u00a0red>X</font>Y','00:02','00:04')});const values=[];c.view.caption=v=>values.push(v);
  try{await c.open(p.route(),'surface');await p.settle();await c.selectSubtitle('server:20');p.nativePlayers[0].emit('timeUpdate',1000);assert.equal(values.at(-1).text,'XY');assert.equal(values.at(-1).runs[0].color,'#FFFF0000');p.nativePlayers[0].emit('timeUpdate',2500);assert.equal(values.at(-1).text,'XY');assert.equal(values.at(-1).runs.length,0);await c.selectSubtitle('');assert.equal(values.at(-1).text,'');}finally{await c.close();}

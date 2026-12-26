@@ -175,12 +175,15 @@ const htmlCssBackground: RegExp = htmlCssProperty('background(?:-color)?');
 const htmlCssDecoration: RegExp = htmlCssProperty('text-decoration');
 const htmlCssAlignment: RegExp = htmlCssProperty('text-align');
 // A bounded one-pass attribute reader; untrusted tags never become HTML, links or font registrations.
-function fontAttributes(tag: string, start: number): FontAttributes {
-  const result: FontAttributes = {}; let i = start;
+// Return the delimiter offset, or the document length at EOF. Only the start
+// of an assigned value can open quotes. An '=' inside an unquoted value is data.
+function scanAttributes(tag: string, start: number, result: FontAttributes): number {
+  let i = start; let afterBareName = false;
   while (i < tag.length) {
     while (i < tag.length && /[ \t\n]/.test(tag[i])) { i++; }
     if (i >= tag.length || tag[i] === '>') { break; }
-    if (tag[i] === '/') {
+    // After whitespace following a bare attribute, '/' starts another name.
+    if (!afterBareName && tag[i] === '/') {
       i++;
       if (tag[i] === '>') { result.selfClosing = true; break; }
       if (i >= tag.length || /[ \t\n]/.test(tag[i])) { continue; }
@@ -188,11 +191,13 @@ function fontAttributes(tag: string, start: number): FontAttributes {
     }
     // The legacy scanner consumes the whole name before XML-name recovery.
     // Unicode spaces are name/value characters, rather than HTML separators.
+    afterBareName = false;
     const begin = i++;
     while (i < tag.length && !/[ \t\n=/>]/.test(tag[i])) { i++; }
     const name = subtitleMarkupName(tag.slice(begin, i)).toLowerCase();
     // Only the attribute's presence matters to drawing; never retain or open its URL.
     if (name === 'href') { result.hasHref = true; }
+    const nameEnd = i;
     while (i < tag.length && /[ \t\n]/.test(tag[i])) { i++; }
     let value = name;
     if (tag[i] === '=') {
@@ -200,13 +205,13 @@ function fontAttributes(tag: string, start: number): FontAttributes {
       const quote = tag[i] === '"' || tag[i] === "'" ? tag[i++] : '';
       const valueStart = i;
       while (i < tag.length && (quote ? tag[i] !== quote : !/[ \t\n>]/.test(tag[i]))) { i++; }
-      value = tag.slice(valueStart, i); if (quote) { i++; }
-    }
+      value = tag.slice(valueStart, i); if (quote && i < tag.length) { i++; }
+    } else { afterBareName = i !== nameEnd; }
     if (name === 'color') { result.color = value; }
     if (name === 'face') { result.face = value; }
     if (name === 'style') { result.style = value; }
   }
-  return result;
+  return i;
 }
 function sameStyle(a: SubtitleRun, b: SubtitleRun): boolean {
   return a.bold === b.bold && a.italic === b.italic && a.underline === b.underline && a.color === b.color && (a.background ?? '') === (b.background ?? '') && !!a.paragraph === !!b.paragraph && a.family === b.family && (a.sizeScale ?? 1) === (b.sizeScale ?? 1) && !!a.strike === !!b.strike && !!a.image === !!b.image && JSON.stringify(a.baselines ?? []) === JSON.stringify(b.baselines ?? []);
@@ -326,7 +331,7 @@ export function inlineSubtitle(value: string): SubtitleContent {
     if (paragraphs.length >= SubtitleParagraphLimits.maximumSpansPerCue) { throw new Error('subtitle_failed'); }
     paragraphs.push(new SubtitleParagraphSpan(start, textUnits, kind));
   };
-  let plainStart = 0; let tagStart = -1; let tagMarkupStart = -1; let quote = ''; let expectValue = false;
+  let plainStart = 0;
   let rawElement = ''; let rawSelfClosing = false; let rawLess = false; let trailingBreaks = 0; let paragraph = false; let contentStarted = false;
   const append = (raw: string, image: boolean = false): void => {
     if (!raw) { return; }
@@ -387,7 +392,7 @@ export function inlineSubtitle(value: string): SubtitleContent {
       }
     }
   };
-  const openFrame = (name: string, tag: string = '', start: number = 0, qualifiedTag?: string, qualifiedRoot: boolean = false,
+  const openFrame = (name: string, attributes: FontAttributes = {}, qualifiedTag?: string, qualifiedRoot: boolean = false,
     container: boolean = false, documentRoot: boolean = false): void => {
     const structure = !qualifiedTag ? subtitleHtmlStructure(name) : undefined;
     const transparent = container && !qualifiedTag && !structure && knownStructures === 0;
@@ -413,7 +418,6 @@ export function inlineSubtitle(value: string): SubtitleContent {
       if (!SubtitleRunScale.valid(style.sizeScale)) { throw new Error('subtitle_failed'); }
     }
     else if (name === 'font') {
-      const attributes = fontAttributes(tag, start);
       const color = fontColor(attributes.color ?? '');
       if (color) { colorMarks.push({ start: pieces.length, property: 'color', value: color }); }
       const family = fontFamily(attributes.face ?? '');
@@ -421,7 +425,7 @@ export function inlineSubtitle(value: string): SubtitleContent {
       if (attributes.face) { familyMarks.push({ start: pieces.length, property: 'family', value: family }); }
     }
     else if (name === 'span' || name === 'p' || name === 'li') {
-      const css = subtitleEntities(fontAttributes(tag, start).style ?? '');
+      const css = subtitleEntities(attributes.style ?? '');
       const foreground = htmlCssForeground.exec(css);
       const background = htmlCssBackground.exec(css);
       const decoration = htmlCssDecoration.exec(css);
@@ -433,13 +437,13 @@ export function inlineSubtitle(value: string): SubtitleContent {
     }
     let alignment: SubtitleParagraphKind | undefined = undefined;
     if (isSubtitleBlock(name)) {
-      const css = subtitleEntities(fontAttributes(tag, start).style ?? '');
+      const css = subtitleEntities(attributes.style ?? '');
       const match = htmlCssAlignment.exec(css);
       const value = match?.[1].toLowerCase();
       if (value === 'start' || value === 'center' || value === 'end') { alignment = value; }
     }
     if (alignment) { paragraphAlignments.push(new SubtitleParagraphSpan(textUnits, textUnits, alignment)); }
-    const linkStart = name === 'a' && fontAttributes(tag, start).hasHref ? pieces.length : undefined;
+    const linkStart = name === 'a' && attributes.hasHref ? pieces.length : undefined;
     if (structure) { ++knownStructures; if (structure.noForce) { ++noForceContainers; } }
     else if (!qualifiedTag && container) { ++genericContainers; }
     const frame: FormatFrame = { tag: name, style: style, paragraphStart: textUnits, linkStart: linkStart,
@@ -511,8 +515,8 @@ export function inlineSubtitle(value: string): SubtitleContent {
   // Lexical behavior follows Android API34 TagSoup HTMLScanner and independent runtime captures.
   // Copyright 2002-2008 John Cowan; Apache-2.0, see rawfile/third_party/srt/notice.txt.
   // States are reimplemented separately from the existing style/paragraph stack; input is consumed once.
-  const consumeTag = (tag: string): void => {
-    const match = /^<(\/?)([^ \t\n/>]+)/.exec(tag);
+  const consumeTag = (tag: string, attributes: FontAttributes = {}): void => {
+    const match = /^<(\/?)(>?[^ \t\n/>]+)/.exec(tag);
       if (match) {
         const tail = tag.slice(match[0].length);
         // A slash before the name is emitted can discard the pending start tag.
@@ -525,7 +529,7 @@ export function inlineSubtitle(value: string): SubtitleContent {
         const name = qualifiedTag ? rawName.slice(rawName.lastIndexOf(':') + 1) : rawName;
       const heading = headingScale(name) > 0;
         const anchor = name === 'a';
-        const selfClosing = !closing && !!fontAttributes(tag, match[0].length).selfClosing;
+        const selfClosing = !closing && !!attributes.selfClosing;
         // A first unknown qualified element can itself occupy the body/root
         // position. Parser.etag_basic cannot pop that root; a child can close.
         const qualifiedRoot = !!qualifiedTag && !contentStarted;
@@ -565,7 +569,7 @@ export function inlineSubtitle(value: string): SubtitleContent {
       if (inStructure) { rectifyStructure(name); }
       const formatting = heading || anchor || ['b', 'strong', 'i', 'em', 'cite', 'dfn', 'tt', 'u', 'font', 'span', 'p', 'div', 'ul', 'li', 'blockquote', 'big', 'small', 's', 'del', 'strike', 'sup', 'sub'].includes(name);
       if (!closing && !formatting && name !== 'img' && name !== 'br' && !rawElement) {
-        openFrame(name, tag, match[0].length, qualifiedTag, qualifiedRoot, true,
+        openFrame(name, attributes, qualifiedTag, qualifiedRoot, true,
           qualifiedRoot || (unknownRoot && stack.length === 1)); restoreStructural();
         if (selfClosing) { const top = stack[stack.length - 1]; closeStructural(top.tag, top.qualifiedTag); }
         return;
@@ -603,7 +607,7 @@ export function inlineSubtitle(value: string): SubtitleContent {
             for (let j = stack.length - 1; j > 0; j--) { if (stack[j].tag === 'p' || headingScale(stack[j].tag) > 0) { closeTo(j); break; } }
             blockBreak();
           }
-            openFrame(name, tag, match[0].length, qualifiedTag, qualifiedRoot);
+            openFrame(name, attributes, qualifiedTag, qualifiedRoot);
           restartInline(restart);
           restoreStructural();
           if (selfClosing) {
@@ -634,52 +638,47 @@ export function inlineSubtitle(value: string): SubtitleContent {
       } else if (character === '<') { rawLess = true; }
       continue;
     }
-    if (tagStart < 0) {
-      if (character !== '<') { continue; }
-      let next = i + 1;
-      while (value[next] === '<') { next++; }
-      // Whitespace after '<' is visible character data, not the start of an element.
-      if (next === value.length || /[ \t\n]/.test(value[next])) { i = next - 1; continue; }
-      const markup = next - 1;
-      if (value[markup + 1] === '!') {
-        appendText(value.slice(plainStart, i));
-        const declaration = scanMarkupDeclaration(value, markup + 2);
-        if (declaration.contentStart >= 0) {
-          appendText(value.slice(declaration.contentStart, declaration.contentEnd), false);
-        }
-        i = declaration.end;
-        plainStart = Math.min(i + 1, value.length); continue;
+    if (character !== '<') { continue; }
+    let next = i + 1;
+    while (value[next] === '<') { next++; }
+    // Whitespace after '<' is visible character data, not the start of an element.
+    if (next === value.length || /[ \t\n]/.test(value[next])) { i = next - 1; continue; }
+    const markup = next - 1;
+    if (value[markup + 1] === '!') {
+      appendText(value.slice(plainStart, i));
+      const declaration = scanMarkupDeclaration(value, markup + 2);
+      if (declaration.contentStart >= 0) {
+        appendText(value.slice(declaration.contentStart, declaration.contentEnd), false);
       }
-      if (value[markup + 1] === '?') {
-        appendText(value.slice(plainStart, i));
-        const end = value.indexOf('>', markup + 2);
-        i = end < 0 ? value.length : end;
-        plainStart = Math.min(i + 1, value.length); continue;
-      }
-      tagStart = i; tagMarkupStart = markup; quote = ''; expectValue = false;
-      i = next - 1; continue;
+      i = declaration.end;
+      plainStart = Math.min(i + 1, value.length); continue;
     }
-    if (quote) { if (character === quote) { quote = ''; } continue; }
-    if (expectValue && (character === '\"' || character === "'")) { quote = character; expectValue = false; continue; }
-    if (character === '=') { expectValue = true; }
-    else if (!/[ \t\n]/.test(character)) { expectValue = false; }
-    // A leading '>' is a name character in the scanner's first-name state.
-    if (character !== '>' || i === tagMarkupStart + 1) { continue; }
-    appendText(value.slice(plainStart, tagStart));
-    let tag = value.slice(tagMarkupStart, i + 1);
-    if (tag.startsWith('</')) { tag = '</' + tag.slice(2).replace(/[ \t\n]/g, ''); }
-    consumeTag(tag);
-    plainStart = i + 1; tagStart = -1;
+    if (value[markup + 1] === '?') {
+      appendText(value.slice(plainStart, i));
+      const end = value.indexOf('>', markup + 2);
+      i = end < 0 ? value.length : end;
+      plainStart = Math.min(i + 1, value.length); continue;
+    }
+    appendText(value.slice(plainStart, i));
+    if (value[next] === '/') {
+      const end = value.indexOf('>', next + 1);
+      if (end < 0) { plainStart = value.length; break; }
+      consumeTag('</' + value.slice(next + 1, end).replace(/[ \t\n]/g, '') + '>');
+      i = end; plainStart = end + 1; continue;
+    }
+    // The first character (even '>') belongs to the pending tag name.
+    let nameEnd = next + 1;
+    while (nameEnd < value.length && !/[ \t\n/>]/.test(value[nameEnd])) { nameEnd++; }
+    const attributes: FontAttributes = {};
+    const end = scanAttributes(value, nameEnd, attributes);
+    // At EOF only a name already emitted by whitespace can reach the formatter.
+    if (end < value.length || (nameEnd < value.length && /[ \t\n]/.test(value[nameEnd]))) {
+      consumeTag(value.slice(markup, end + 1), attributes);
+    }
+    i = end; plainStart = Math.min(end + 1, value.length);
   }
-  if (tagStart >= 0) {
-    appendText(value.slice(plainStart, tagStart));
-    const tag = value.slice(tagMarkupStart);
-    // EOF closes an already emitted name's attributes, while an unfinished name is discarded.
-    if (/^<[^ \t\n/>]+[ \t\n]/.test(tag)) { consumeTag(tag); }
-  } else {
-    const end = rawElement && rawLess ? value.length - 1 : value.length;
-    appendText(value.slice(plainStart, end), !rawElement);
-  }
+  const end = rawElement && rawLess ? value.length - 1 : value.length;
+  appendText(value.slice(plainStart, end), !rawElement);
   suspendInline(); closeTo(1);
   while (strikeMarks.length) { endMark(strikeMarks); }
   while (backgroundMarks.length) { endMark(backgroundMarks); }
