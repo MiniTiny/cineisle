@@ -8,7 +8,20 @@ add('total-drift',service,"(total >= 0 && total !== page.TotalRecordCount)) { th
 const capacity='(page.Items.length === 0 && episodes.length < total) || episodes.length + page.Items.length > total';
 add('gap-remove',service,capacity,'episodes.length + page.Items.length > total','episode queue independent gap');
 add('overflow-remove',service,capacity,'(page.Items.length === 0 && episodes.length < total)','episode queue independent overflow');
-for(const [id,old,name]of [['valid-item','!validMediaItem(episode) || ','invalid-item'],['type',"episode.Type !== 'Episode' || ",'invalid-type'],['series','episode.SeriesId !== seriesId || ','wrong-series'],['duplicate',' || ids.has(episode.Id)','duplicate']])add(id,service,old,'','episode queue independent '+name);
+for (const [id, old, name] of [
+  ['valid-item', '!validMediaItem(episode) || ', 'invalid-item'],
+  ['type', "episode.Type !== 'Episode' || ", 'invalid-type'],
+  ['series', ' || !MediaIdentity.same(episode.SeriesId, seriesId)', 'wrong-series'],
+  ['duplicate', "if (ids.has(key)) { throw new Error('episode_queue_failed'); }", 'duplicate']
+]) add(id, service, old, '', 'episode queue independent ' + name);
+add('series-uuid', service, '!MediaIdentity.same(episode.SeriesId, seriesId)', 'episode.SeriesId !== seriesId',
+  'queue uses the refreshed UUID anchor nextPlayback 10.10.0');
+add('duplicate-uuid', service, 'const key = MediaIdentity.key(episode.Id);', 'const key = episode.Id;',
+  'queue rejects cross-page UUID duplicates before reading a source 10.10.0');
+add('virtual', service, 'if (virtualIds.has(episode.Id)) { return false; }', '',
+  'online queue availability previous 10.10.0');
+add('empty-sources', service, 'episode.MediaSources?.length !== 0', 'true',
+  'online queue availability next 10.10.0');
 add('completion-compare',service,'if (episodes.length === total) { break; }','if (episodes.length <= total) { break; }','episode queue actual 10.10.0 201');
 const controls=[{name:'episode queue actual 10.10.0 201',phase:'request',requiredCalls:{'http-create':1}},{name:'episode queue actual 10.10.0 201',phase:'http-create',nativeInit:true},{name:'episode queue actual 10.10.0 201',phase:'version'},{name:'episode queue independent duplicate',phase:'domain'},{name:'episode queue actual consumer next',phase:'request',requiredCalls:{'http-create':1}},{name:'episode queue actual 10.10.0 201',phase:'setup'}].map(c=>({...c,scope:'episode-queue',suite}));
 module.exports={recipes,controls,scope:'episode-queue',fixture:'tests/catalog-contract-fixture.cjs',earlyPhase:'request',earlyOld:'const active = h.activate();',earlyReplacement:"trace.call('request',()=>{}); const active = h.activate();",selfFaults:[{id:'native-init-capture',phase:'http-create',file:'tests/catalog-contract-fixture.cjs',old:"trace.call('http-create',()=>{",replacement:"((phase,operation)=>operation())('http-create',()=>{"}]};

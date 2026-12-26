@@ -1,5 +1,5 @@
-import { BaseItemDto, BaseItemDtoQueryResult, BaseItemPerson, MediaSourceInfo, MediaStream as StreamDto, MediaUrl, PlaybackInfoResponse } from './generated/Models';
-import { ImageTags, ItemsResult, MediaLink, MediaItem, MediaSource, MediaStream, Person, PlaybackInfo } from '../model/Models';
+import { BaseItemDto, BaseItemDtoQueryResult, BaseItemPerson, LocationType, MediaSourceInfo, MediaStream as StreamDto, MediaUrl, PlaybackInfoResponse } from './generated/Models';
+import { EpisodeQueuePage, ImageTags, ItemsResult, MediaLink, MediaItem, MediaSource, MediaStream, Person, PlaybackInfo } from '../model/Models';
 import { validMediaItem, validMediaSource, validStream } from '../utils/Cache';
 
 function imageTags(dto: BaseItemDto): ImageTags | undefined {
@@ -60,6 +60,25 @@ export function listItems(dto: BaseItemDtoQueryResult): MediaItem[] {
 export function itemPage(dto: BaseItemDtoQueryResult): ItemsResult {
   if (!dto || !Array.isArray(dto.Items) || !Number.isSafeInteger(dto.TotalRecordCount) || dto.TotalRecordCount! < 0) { throw new Error('api_response_invalid'); }
   return { Items: mediaItems(dto.Items), TotalRecordCount: dto.TotalRecordCount! };
+}
+
+// Keep queue-only availability separate from the catalog and from the server's page count.
+export function episodeQueuePage(dto: BaseItemDtoQueryResult): EpisodeQueuePage {
+  const page = itemPage(dto);
+  const virtualIds: string[] = [];
+  dto.Items!.forEach((row: BaseItemDto, index: number) => {
+    const location = row.LocationType;
+    if (location === LocationType.Virtual) {
+      virtualIds.push(page.Items[index].Id);
+    } else if (location != undefined && location !== LocationType.FileSystem &&
+      location !== LocationType.Remote && location !== LocationType.Offline) {
+      throw new Error('api_response_invalid');
+    }
+    if (row.MediaSources?.length && !page.Items[index].MediaSources?.length) {
+      throw new Error('api_response_invalid');
+    }
+  });
+  return { Items: page.Items, TotalRecordCount: page.TotalRecordCount, virtualIds: virtualIds };
 }
 
 function people(dtos: BaseItemPerson[]): Person[] {

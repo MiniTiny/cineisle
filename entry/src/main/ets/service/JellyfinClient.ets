@@ -8,7 +8,7 @@ import { BifTransfer } from '../utils/Bif';
 import { IntroTransport } from '../api/IntroTransport';
 import { IntroTicket } from '../utils/Intro';
 import util from '@ohos.util';
-import { ItemsResult, MediaItem, PlaybackInfo, QueryParam, Session } from '../model/Models';
+import { EpisodeQueuePage, ItemsResult, MediaItem, PlaybackInfo, QueryParam, Session } from '../model/Models';
 import { addresses } from '../utils/Accounts';
 import { AppFailure } from '../utils/Failures';
 import { deviceNameValue } from '../utils/DeviceOptions';
@@ -22,7 +22,7 @@ import { PosterTransport } from '../api/PosterTransport';
 import { PosterTarget, PosterTransfer } from '../utils/PosterOptions';
 import { ApiTransport, JellyfinApi, getItemsFromQuery } from '../api/generated/JellyfinApi';
 import { BaseItemKind, ImageType, ItemFields, MediaType, PlayMethod, RecommendationDto, AuthenticationResult, PublicSystemInfo, QuickConnectResult } from '../api/generated/Models';
-import { itemPage, listItems, mediaItem, mediaItems, playbackInfo } from '../api/DomainMapping';
+import { episodeQueuePage, itemPage, listItems, mediaItem, mediaItems, playbackInfo } from '../api/DomainMapping';
 
 export interface CatalogCalendar { zone: string; offsetAt: CatalogZoneOffset }
 
@@ -317,9 +317,9 @@ export class JellyfinClient {
     return playbackInfo(await this.api.getPlaybackInfo({ itemId: id, userId: this.session.userId }));
   }
 
-  async episodePage(seriesId: string, start: number): Promise<ItemsResult> {
+  async episodePage(seriesId: string, start: number): Promise<EpisodeQueuePage> {
     await this.ready();
-    return itemPage(await this.api.getEpisodes({ seriesId: seriesId, userId: this.session.userId, fields: [ItemFields.MediaSources], isMissing: false, startIndex: start, limit: EpisodeQueueRequests.pageItems }));
+    return episodeQueuePage(await this.api.getEpisodes({ seriesId: seriesId, userId: this.session.userId, fields: [ItemFields.MediaSources], isMissing: false, startIndex: start, limit: EpisodeQueueRequests.pageItems }));
   }
 
   async subtitle(id: string, sourceId: string, index: number, transfer?: ApiTransport, format: string = 'srt'): Promise<string> {

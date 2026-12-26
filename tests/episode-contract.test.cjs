@@ -73,4 +73,78 @@ test('queue keeps opaque IDs case sensitive', async check => {
   const result = await observed(A.seriesEpisodes('series'));
   check(() => { assert.ifError(result.error); assert.deepEqual(ids(result.value), ['chapter', 'CHAPTER']); });
 });
+const available = number => episode(number, { LocationType: 'FileSystem', MediaSources: [{ Id: 'v' + number }] });
+const virtual = number => episode(number, { LocationType: 'Virtual', MediaSources: [{ Id: 'placeholder' }] });
+const empty = number => episode(number, { LocationType: 'Remote', MediaSources: [] });
+function queueReplies(values) {
+  f.provider(url => {
+    if (url.pathname.endsWith('/PlaybackInfo')) return response({ MediaSources: [{ Id: 'stream' }] });
+    if (url.pathname.endsWith('/NextUp')) return response(page([]));
+    const start = Number(url.searchParams.get('startIndex'));
+    return response(page(values.slice(start, start + 2), values.length));
+  });
+}
+for (const version of ['10.8.9', '10.10.0']) {
+  for (const mode of ['next', 'previous', 'series', 'season']) test('online queue availability ' + mode + ' ' + version, async check => {
+    client(version);
+    queueReplies([virtual(1), empty(2), available(3), empty(4), virtual(5), available(6)]);
+    const result = await observed(mode === 'next' ? A.nextPlayback({ item: episode(3), offline: false }) :
+      mode === 'previous' ? A.previousPlayback({ item: episode(6), offline: false }) :
+      A.detailPlayback(movie(mode, { Type: mode === 'series' ? 'Series' : 'Season', SeriesId: 'series' })));
+    check(() => {
+      assert.ifError(result.error);
+      const expected = mode === 'next' ? '6' : '3';
+      assert.equal(result.value.item.Id, expected);
+      const calls = f.requests().map(r => r.url);
+      assert.deepEqual(calls.filter(u => u.pathname.endsWith('/Episodes')).map(u => u.searchParams.get('startIndex')), ['0', '2', '4']);
+      assert.deepEqual(calls.filter(u => u.pathname.endsWith('/PlaybackInfo')).map(u => u.pathname.split('/').at(-2)), [expected]);
+    });
+  });
+  test('only placeholders end the queue without preparing a stream ' + version, async check => {
+    client(version);
+    queueReplies([episode(1), virtual(2), empty(3)]);
+    const result = await observed(A.nextPlayback({ item: episode(1), offline: false }));
+    check(() => {
+      assert.ifError(result.error); assert.equal(result.value, undefined);
+      assert.equal(f.requests().length, 2);
+    });
+  });
+  test('omitted source information remains eligible for playback lookup ' + version, async check => {
+    client(version);
+    queueReplies([episode(1), episode(2, { MediaSources: null }), available(3)]);
+    const result = await observed(A.nextPlayback({ item: episode(1), offline: false }));
+    check(() => {
+      assert.ifError(result.error); assert.equal(result.value.item.Id, '2');
+      assert.ok(f.requests().at(-1).url.pathname.endsWith('/Items/2/PlaybackInfo'));
+    });
+  });
+  test('local copy remains eligible when the server returns no sources ' + version, async check => {
+    client(version);
+    const fs = require('node:fs'), path = require('node:path');
+    const file = path.join(A.local.directory, 'episode-test.mp4');
+    fs.writeFileSync(file, 'local episode');
+    A.downloads = [{ id: '2', item: episode(2), state: 'complete', path: file, mediaSourceId: 'local' }];
+    queueReplies([episode(1), empty(2), available(3)]);
+    const result = await observed(A.nextPlayback({ item: episode(1), offline: false }));
+    check(() => {
+      assert.ifError(result.error); assert.equal(result.value.offline, true);
+      assert.equal(result.value.filePath, file); assert.equal(result.value.mediaSourceId, 'local');
+      assert.ok(f.requests().every(r => r.url.pathname.endsWith('/Episodes')));
+    });
+  });
+}
+for (const [name, values, message] of [
+  ['duplicate placeholder', [episode(1), virtual(2), available(2)], 'episode_queue_failed'],
+  ['foreign placeholder', [episode(1), { ...empty(2), SeriesId: 'foreign' }, available(3)], 'episode_queue_failed'],
+  ['denied episode', [episode(1), { ...empty(2), PlayAccess: 'None' }, available(3)], 'play_not_allowed'],
+  ['malformed location', [episode(1), episode(2, { LocationType: ['Virtual'] }), available(3)], 'api_response_invalid'],
+  ['unusable source data', [episode(1), episode(2, { MediaSources: [{}] }), available(3)], 'api_response_invalid']
+]) test('queue does not hide ' + name, async check => {
+  client(); queueReplies(values);
+  const result = await observed(A.nextPlayback({ item: episode(1), offline: false }));
+  check(() => {
+    assert.equal(result.error?.message, message);
+    assert.ok(f.requests().every(r => r.url.pathname.endsWith('/Episodes')));
+  });
+});
 if(require.main===module)f.run(tests).catch(error=>{console.error(error);process.exitCode=1;});module.exports=tests;
