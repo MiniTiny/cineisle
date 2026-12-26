@@ -1,5 +1,6 @@
 import fs from '@ohos.file.fs';
 import { DownloadRecord } from '../model/Models';
+import { MediaIdentity } from '../utils/MediaIdentity';
 import { completedDownloads } from '../utils/DownloadAvailability';
 
 // The UI root supplies the state publisher; background-only processes retain no UI state.
@@ -36,9 +37,10 @@ export class DownloadedMedia {
     const signature = JSON.stringify([owner, directory, candidates.map((record: DownloadRecord) => JSON.stringify([record.id, record.path])).sort()]);
     // Progress and subtitle updates do not repeatedly stat every completed video.
     if (!force && signature === DownloadedMedia.signature) { return; }
+    // Normalize only after validating each original record and its own file.
     const ids = Array.from(new Set(candidates.filter((record: DownloadRecord) => {
       try { return fs.statSync(record.path).isFile(); } catch (e) { return false; }
-    }).map((record: DownloadRecord) => record.id))).sort();
+    }).map((record: DownloadRecord) => MediaIdentity.key(record.id)))).sort();
     // An empty signature also represents an unconfirmed clear: retry even an empty ID list.
     if ((DownloadedMedia.signature === '' || JSON.stringify(ids) !== JSON.stringify(DownloadedMedia.ids)) && !DownloadedMedia.publish(ids)) { return; }
     DownloadedMedia.ids = ids;

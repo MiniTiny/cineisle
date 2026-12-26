@@ -7,6 +7,22 @@ for(const scale of [1,2])for(const item of [film,episode])for(const wide of [tru
  const f=render('MediaCard',{item,wide,downloadedIds:[item.Id],realMediaCard:true},scale),b=badges(f);assert.equal(b.length,1);assert.equal(b[0].args[0],'app.media.detail_download');assert.equal(b[0].attrs.width[0],22);assert.ok(flat(f.roots).some(n=>n.type==='Row'&&n.attrs.hitTestBehavior?.[0]===1));
 });
 for(const Type of ['Series','Season','BoxSet','Person'])test(Type+' never inherits file availability from another media kind',()=>assert.equal(badges(render('MediaCard',{item:{...film,Type},downloadedIds:['movie'],realMediaCard:true})).length,0));
+const dashed='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+for(const base of [film,episode])for(const Id of ['a'.repeat(32),'A'.repeat(32),dashed.toUpperCase()]){
+ test(base.Type+' matches a canonical downloaded UUID from '+Id,()=>{
+  const item={...base,Id}, selected=[];
+  const f=render('MediaCard',{item,wide:base===episode,seasonEpisode:base===episode,downloadedIds:[dashed],
+    realMediaCard:true,onSelect:value=>selected.push(value.Id)});
+  assert.equal(badges(f).length,1);
+  flat(f.roots).find(n=>n.type==='Column'&&n.attrs.onClick).attrs.onClick[0]();
+  assert.deepEqual(selected,[Id]);
+  f.view.downloadedIds=[];f.roots.length=0;f.view.initialRender();assert.equal(badges(f).length,0);
+ });
+}
+test('opaque card IDs and series parents do not match a different downloaded item',()=>{
+ const item={...episode,Id:'Clip',SeriesId:dashed};
+ assert.equal(badges(render('MediaCard',{item,wide:true,downloadedIds:['clip',dashed],realMediaCard:true})).length,0);
+});
 test('no matching current-owner ID hides badge',()=>{assert.equal(badges(render('MediaCard',{item:film,downloadedIds:['other'],realMediaCard:true})).length,0);});
 test('download state updates independently from unchanged metadata and card keys',()=>{
  const props={item:film,realMediaCard:true};const f=render('MediaCard',props);assert.equal(badges(f).length,0);f.view.downloadedIds=['movie'];f.roots.length=0;f.view.initialRender();assert.equal(badges(f).length,1);f.view.downloadedIds=[];f.roots.length=0;f.view.initialRender();assert.equal(badges(f).length,0);

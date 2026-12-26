@@ -32,6 +32,21 @@ test('each available version is sufficient and only removing the last clears the
  await A.removeDownload(a);assert.deepEqual(latest(),['movie']);assert.ok(!fs.existsSync(a.path)&&fs.existsSync(b.path));
  await A.removeDownload(b);assert.deepEqual(latest(),[]);assert.deepEqual(A.local.downloads(),[]);
 });
+test('completed UUID variants publish one badge without renaming either file',()=>{
+ const compact='a'.repeat(32), dashed='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+ const a=present(record(compact,'b'.repeat(32),'one')), b=present(record(dashed.toUpperCase(),'c'.repeat(32),'two'));
+ a.item.Type=b.item.Type='Episode';
+ const original=JSON.stringify([a,b]);
+ refresh([a,b]);assert.deepEqual(latest(),[dashed]);assert.equal(JSON.stringify([a,b]),original);
+ const count=writes.length;fs.unlinkSync(a.path);A.refreshDownloadedMedia();
+ assert.equal(writes.length,count);assert.deepEqual(latest(),[dashed]);assert.ok(fs.existsSync(b.path));
+ fs.unlinkSync(b.path);A.refreshDownloadedMedia();assert.deepEqual(latest(),[]);
+});
+test('opaque IDs stay case sensitive and mismatched raw records stay invalid',()=>{
+ const a=present(record('Clip')), b=present(record('clip','d'.repeat(32),'two'));
+ const invalid=present(record('a'.repeat(32)));invalid.item.Id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+ refresh([a,b,invalid]);assert.deepEqual(latest(),['Clip','clip']);
+});
 test('completed episodes and films deduplicate and use stable ID order',()=>{
  const a=present(record()),b=present(record('episode'));refresh([a,b]);assert.deepEqual(latest(),['episode','movie']);const count=writes.length;refresh([b,a]);assert.equal(writes.length,count);
 });
