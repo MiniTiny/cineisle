@@ -546,7 +546,7 @@ export class PlaybackController {
         this.recoverTrack(this.manualSubtitle, this.subtitles, preferences.subtitleLanguage, preferences.subtitlesOff);
       if (this.manualSubtitle) { this.subtitleKey = ''; }
       this.emitTracks(); this.view.time(0, player.duration);
-      await this.applyTrackPreferences(preferences, false, this.manualAudio?.track.key, this.manualSubtitle?.track.key);
+      await this.applyTrackPreferences(preferences, false, undefined, this.manualAudio?.track.key, this.manualSubtitle?.track.key);
       if (!this.active(player, generation)) { return; }
       if (Number.isFinite(resume) && resume > 0 && resume < player.duration) { this.seeking = true; player.seek(resume, media.SeekMode.SEEK_CLOSEST); this.position = resume; }
       player.setSpeed(this.speed);
@@ -690,20 +690,29 @@ export class PlaybackController {
     try { await selecting; } finally { if (generation === this.generation) { --this.pendingAudio; } }
   }
 
-  applyPreferences(preferences: PlaybackPreferences, waitForSubtitles: boolean = true): Promise<void> {
-    return this.applyTrackPreferences(preferences, waitForSubtitles);
+  applyPreferences(preferences: PlaybackPreferences, waitForSubtitles: boolean = true, previous?: PlaybackPreferences): Promise<void> {
+    return this.applyTrackPreferences(preferences, waitForSubtitles, previous);
   }
 
   private async applyTrackPreferences(preferences: PlaybackPreferences, waitForSubtitles: boolean,
-    recoveredAudio?: string, recoveredSubtitle?: string): Promise<void> {
-    const player = this.player; const generation = this.generation; const revision = ++this.preferenceRevision;
-    // Even an unchanged/off preference must invalidate an earlier, still-loading subtitle selection.
-    const subtitleRevision = this.advanceSubtitleSelection();
+    previous?: PlaybackPreferences, recoveredAudio?: string, recoveredSubtitle?: string): Promise<void> {
+    const player = this.player; const generation = this.generation;
     if (!player) { return; }
-    const audioKey = recoveredAudio ?? preferredTrack(this.audio, preferences.audioLanguage, this.audioKey);
-    if (!this.audioDisabled && !this.audioOffRequested && ((audioKey && audioKey !== this.audioKey) || this.pendingAudio > 0)) {
-      await this.selectAudioCandidate(audioKey ?? this.audioKey, false);
+    // Compare canonical, persisted fields. A one-sided edit must not cancel the other
+    // track's pending selection. An unchanged save remains an explicit retry.
+    const audioChanged = !previous || previous.audioLanguage !== preferences.audioLanguage;
+    const subtitleChanged = !previous || previous.subtitleLanguage !== preferences.subtitleLanguage ||
+      previous.subtitlesOff !== preferences.subtitlesOff;
+    const updateSubtitle = subtitleChanged || !audioChanged;
+    const revision = updateSubtitle ? ++this.preferenceRevision : this.preferenceRevision;
+    const subtitleRevision = updateSubtitle ? this.advanceSubtitleSelection() : this.selection;
+    if (audioChanged || !subtitleChanged) {
+      const audioKey = recoveredAudio ?? preferredTrack(this.audio, preferences.audioLanguage, this.audioKey);
+      if (!this.audioDisabled && !this.audioOffRequested && ((audioKey && audioKey !== this.audioKey) || this.pendingAudio > 0)) {
+        await this.selectAudioCandidate(audioKey ?? this.audioKey, false);
+      }
     }
+    if (!updateSubtitle) { return; }
     if (!this.active(player, generation) || revision !== this.preferenceRevision || subtitleRevision !== this.selection) { return; }
     if (recoveredSubtitle && !this.subtitleOffRequested) {
       // A confirmed manual choice may override an unchanged default-off preference.
