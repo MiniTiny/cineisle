@@ -19,6 +19,50 @@ async function binding(hooks = {}) {
   await P.create(h.context, r, 'https://example.invalid/synthetic-video', owned, save);
   return { ...b, r, save, owned, loseOwner() { active = false; } };
 }
+const preparation = [
+  'network_failed', 'no_download_source', 'download_not_allowed', 'api_response_invalid', 'api_numeric_range',
+  'download_create_failed', 'download_exists', 'permission_denied', 'login_required', 'account_switching',
+  'download_network_restricted', 'download_space_check_failed', 'cancel_download_failed', 'no_media_source'
+];
+for (const [locale, failure, expected] of [
+  ['base', 'no_download_source', '没有可下载的媒体源'],
+  ['sv_SE', 'network_failed', 'Nätverksanslutningen misslyckades. Försök igen senare.'],
+  ['base', 'cache_write_failed', '下载失败：无法访问存储或文件，请检查存储后重试。']
+]) test('saved preparation failure renders in ' + locale + ' for ' + failure, check => {
+  const b = backend(false), r = record({ ...uiRecord(undefined, { failure }), path: b.local.directory + '/movie.mp4' });
+  b.local.saveDownloads([r]);
+  const cold = b.local.downloads()[0];
+  const resources = require('../entry/src/main/resources/' + locale + '/element/string.json').string;
+  const strings = { text: key => resources.find(value => value.name === key)?.value ?? key };
+  const d = ui.render('Downloads', { visible: true, category: 'failed', records: [cold], strings });
+  const p = ui.render('Detail', { item: cold.item, downloadSources: cold.item.MediaSources, records: [cold], loaded: true, strings });
+  p.view.updateDownload();
+  const index = ui.render('Index', { signedIn: true, ready: true, mode: 'downloads', downloads: [cold], strings });
+  check(() => {
+    for (const page of [d, index]) {
+      const labels = ui.flat(page.roots).filter(n => n.type === 'Text').map(n => n.args[0]);
+      assert.ok(labels.includes(expected), failure); assert.ok(!labels.includes(failure));
+    }
+    assert.equal(p.view.downloadState, expected);
+    assert.equal(b.local.downloads()[0].failure, failure);
+  });
+});
+test('only known unformatted preparation keys resolve and native causes retain priority', check => {
+  const { downloadFailureMessage } = h.load('utils/DownloadFailureText.ets');
+  const seen = [];
+  check(() => {
+    f.strings.initializeStrings({ getStringByNameSync(name) { seen.push(name); return 'localized ' + name; } });
+    try {
+      for (const key of preparation) assert.equal(downloadFailureMessage(undefined, key), 'localized ' + key);
+      assert.equal(downloadFailureMessage(undefined, 'download_space_insufficient'), 'localized download_failure_space');
+      assert.equal(downloadFailureMessage('server', 'cache_write_failed'), 'localized download_failure_server');
+      for (const opaque of [undefined, '', 'Old failure', 'download_progress', 'delete_media', ' network_failed', 'NETWORK_FAILED']) {
+        assert.equal(downloadFailureMessage(undefined, opaque), undefined);
+      }
+      assert.deepEqual(seen, [...preparation, 'download_failure_space', 'download_failure_server']);
+    } finally { f.strings.initializeStrings(h.context.resourceManager); }
+  });
+});
 for (const [value, expected] of spec.legacyCases) test('legacy declared code ' + value + ' becomes ' + expected, check => {
   exportsFixture(); const actual = adapter.legacy(value); check(() => assert.equal(actual, expected));
 });

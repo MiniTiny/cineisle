@@ -6,7 +6,7 @@ import { AppRoutes } from '../utils/Navigation';
 import { UiPalette } from '../utils/UiPalette';
 import { downloadNetwork, DownloadNetwork } from '../utils/Downloads';
 import { canStopDownload, downloadRemovalGuard, downloadVersion } from '../utils/DownloadIdentity';
-import { downloadFailureText } from '../utils/DownloadFailureText';
+import { downloadFailureMessage } from '../utils/DownloadFailureText';
 import { downloadActivityText } from '../utils/DownloadActivityText';
 import { downloadRefreshIntervalMs } from '../utils/DownloadRefresh';
 import { SeasonBatchStatus, SeasonDownloadBatch } from '../utils/SeasonDownloadBatch';
@@ -329,7 +329,8 @@ struct Detail {
     this.downloadState = !record ? '' : record.state === 'complete' ? text('download_complete') :
       record.state === 'queued' ? text('download_queued') :
       record.state === 'downloading' ? downloadActivityText(record.activity, record.progress) :
-      record.state === 'failed' && record.failureKind ? downloadFailureText(record.failureKind) : text('download_interrupted');
+      record.state === 'failed' ? downloadFailureMessage(record.failureKind, record.failure) ?? text('download_interrupted') :
+      text('download_interrupted');
   }
   private stopDownloadRefresh(): void {
     this.downloadTimerVersion++;

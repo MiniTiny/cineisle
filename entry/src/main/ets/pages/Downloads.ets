@@ -3,7 +3,7 @@ import { UiPalette } from '../utils/UiPalette';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { canStopDownload, downloadRemovalGuard, downloadVersion } from '../utils/DownloadIdentity';
 import { episodeTitle, playbackPercent } from '../utils/MediaPresentation';
-import { downloadFailureText } from '../utils/DownloadFailureText';
+import { downloadFailureMessage } from '../utils/DownloadFailureText';
 import { DownloadActivity } from '../utils/DownloadActivity';
 import { downloadActivityText } from '../utils/DownloadActivityText';
 import { downloadRefreshIntervalMs } from '../utils/DownloadRefresh';
@@ -288,8 +288,9 @@ struct Downloads {
       Text(downloadVersion(record) || $r('app.string.download_legacy_version')).fontColor(this.palette.muted).fontSize(13).width('100%')
       if (record.expectedSize === undefined) { Text($r('app.string.download_size_unknown')).fontColor(this.palette.warm).fontSize(12).width('100%') }
       Text(record.state === 'queued' ? $r('app.string.download_queued') : record.state === 'complete' ? $r('app.string.download_complete') : record.state === 'downloading' ?
-        downloadActivityText(record.activity, record.progress) : record.state === 'failed' && record.failureKind ?
-          downloadFailureText(record.failureKind) : record.failure || $r('app.string.download_interrupted')).fontColor(this.palette.muted).width('100%')
+        downloadActivityText(record.activity, record.progress) : record.state === 'failed' ?
+          downloadFailureMessage(record.failureKind, record.failure) || record.failure || $r('app.string.download_interrupted') :
+          $r('app.string.download_interrupted')).fontColor(this.palette.muted).width('100%')
       if (record.state === 'downloading' && record.activity === DownloadActivity.Waiting) {
         LoadingProgress().color(this.palette.accent).width(24).height(24).accessibilityText($r('app.string.download_waiting'))
       } else if (record.state === 'downloading') { Progress({ value: record.progress * 100, total: 100 }).color(this.palette.accent).width('100%') }
