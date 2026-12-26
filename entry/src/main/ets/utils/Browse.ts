@@ -24,15 +24,68 @@ export const searchTypeChoices: BrowseChoice[] = [
 ];
 export const librarySortFields: string[] = librarySortChoices.map((choice: BrowseChoice) => choice.value);
 export const searchTypes: string[] = searchTypeChoices.map((choice: BrowseChoice) => choice.value);
-// Reject broken pages instead of changing the offset or duplicating ArkUI card identities.
-export function searchPage(current: MediaItem[], page: MediaItem[], total: number, type: string = ''): MediaItem[] {
-  const values = current.concat(page); const ids = new Set<string>();
-  if (!Number.isSafeInteger(total) || total < values.length || (!page.length && total > current.length)) { throw new Error('api_response_invalid'); }
+// Count consumed server positions independently of the cards still visible after a DELETE.
+export function searchPage(current: MediaItem[], page: MediaItem[], total: number, type: string = '',
+  hidden: Set<string> = new Set<string>()): MediaItem[] {
+  const values = current.concat(page);
+  const ids = new Set<string>(hidden);
+  const start = current.length + hidden.size;
+  if (!Number.isSafeInteger(total) || total < start + page.length || (!page.length && total > start)) {
+    throw new Error('api_response_invalid');
+  }
   for (const item of values) {
-    if (!item.Id || ids.has(item.Id) || !searchTypes.slice(1).includes(item.Type) || (searchTypes.slice(1).includes(type) && item.Type !== type)) { throw new Error('api_response_invalid'); }
-    ids.add(item.Id);
+    const key = MediaIdentity.key(item.Id);
+    if (!item.Id || ids.has(key) || !searchTypes.slice(1).includes(item.Type) || (searchTypes.slice(1).includes(type) && item.Type !== type)) {
+      throw new Error('api_response_invalid');
+    }
+    ids.add(key);
   }
   return values;
+}
+
+// Owned by a single submitted search. An unseen deletion must not reduce unrelated totals.
+export class SearchPagination {
+  private removed: Set<string> = new Set<string>();
+  private hidden: Set<string> = new Set<string>();
+
+  offset(loaded: number): number { return loaded + this.hidden.size; }
+  visibleTotal(total: number): number { return total - this.hidden.size; }
+
+  remove(items: MediaItem[], id: string): MediaItem[] {
+    this.removed.add(MediaIdentity.key(id));
+    return this.visible(items);
+  }
+
+  visible(items: MediaItem[]): MediaItem[] {
+    if (!this.removed.size) { return items; }
+    return items.filter((item: MediaItem) => {
+      const key = MediaIdentity.key(item.Id);
+      if (!this.removed.has(key)) { return true; }
+      this.hidden.add(key);
+      return false;
+    });
+  }
+
+  // A live catalog may already have closed the holes in the loaded prefix.
+  shifted(current: MediaItem[], visibleTotal: number, page: MediaItem[], total: number, type: string): boolean {
+    if (!this.hidden.size || total !== visibleTotal) { return false; }
+    // The original offset can now be beyond the end. Only an empty tail is valid there.
+    if (page.length || total >= this.offset(current.length)) {
+      searchPage(current, page, total, type, this.hidden);
+    }
+    return true;
+  }
+
+  append(current: MediaItem[], page: MediaItem[], total: number, type: string, shifted: boolean): MediaItem[] {
+    if (shifted && page.some((item: MediaItem) => this.hidden.has(MediaIdentity.key(item.Id)))) {
+      throw new Error('api_response_invalid');
+    }
+    const hidden = shifted ? new Set<string>() : this.hidden;
+    const values = searchPage(current, page, total, type, hidden);
+    // A failed read or invalid page leaves the previous offset available for retry.
+    this.hidden = hidden;
+    return this.visible(values);
+  }
 }
 
 export function browseParams(mode: string, search: string, parentId: string, personId: string, sort: string = 'SortName', descending: boolean = false, collectionType: string = '', searchType: string = ''): QueryParam[] {

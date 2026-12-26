@@ -91,6 +91,146 @@ test('account reset and closing search clear submitted query and type', () => {
   const p = page({ searchType: 'Episode' }); p.resetAccountState(); assert.equal(p.searchQuery, ''); assert.equal(p.searchType, '');
   p.searchQuery = 'Island'; p.searchType = 'Movie'; p.load = () => {}; p.switchTab(4); assert.equal(p.searchQuery, ''); assert.equal(p.searchType, '');
 });
+const target = '1a0759abbc3d4aa88113ceee812b5571', alias = '1A0759AB-BC3D-4AA8-8113-CEEE812B5571';
+const tick = () => new Promise(setImmediate);
+const result = (rows, total = rows.length) => ({ Items: rows, TotalRecordCount: total });
+async function returning(searchOnly = false) {
+  const p = page({ searchOnly, search: 'Draft', items: [item(target), item('keep')], total: 2 });
+  const client = AppService.client, movie = { ...h.film(target), CanDelete: true };
+  const gate = h.deferred(), reply = h.deferred(), reads = [];
+  let writes = 0;
+  client.detail = async () => movie;
+  client.removeItem = async () => { ++writes; await gate.promise; };
+  client.items = async params => { reads.push(params); return reply.promise; };
+  p.onPageHide();
+  const deletion = AppService.deleteMedia(movie);
+  await tick(); assert.equal(writes, 1);
+  p.onPageShow(); await tick();
+  assert.equal(reads.length, 1);
+  const remove = async (failed = false) => {
+    if (failed) { gate.reject(Error('denied')); await assert.rejects(deletion, /denied/); }
+    else { gate.resolve(); await deletion; }
+    assert.equal(writes, 1);
+  };
+  const finish = async (rows, total = rows.length) => { reply.resolve(result(rows, total)); await tick(); assert.equal(p.busy, false); };
+  const offsets = () => reads.map(params => value(params, 'StartIndex'));
+  const next = (...pages) => {
+    client.items = async params => {
+      reads.push(params);
+      const data = pages.shift();
+      if (data instanceof Error) throw data;
+      return data;
+    };
+  };
+  return { p, remove, finish, next, offsets, reads, reply };
+}
+for (const standalone of [false, true]) for (const resultFirst of [false, true]) {
+  test('return to search during DELETE standalone=' + standalone + ', result first=' + resultFirst, async () => {
+    const { p, remove, finish, next, offsets } = await returning(standalone);
+    const rows = [item(alias), item('keep')];
+    if (resultFirst) { await finish(rows); assert.deepEqual(ids(p.items), [alias, 'keep']); }
+    await remove();
+    if (!resultFirst) await finish(rows);
+    assert.deepEqual(ids(p.items), ['keep']); assert.equal(p.total, 1); assert.equal(p.message, '');
+    assert.equal(p.search, 'Draft'); assert.equal(p.searchQuery, 'Island');
+    assert.deepEqual(offsets(), ['0']);
+    next(result(rows)); await p.load();
+    assert.deepEqual(ids(p.items), [alias, 'keep']); assert.equal(p.total, 2);
+    p.onPageHide();
+  });
+}
+test('a rejected removal cannot hide a returned card or change its total', async () => {
+  const { p, remove, finish } = await returning();
+  await remove(true); await finish([item(alias)]);
+  assert.deepEqual(ids(p.items), [alias]); assert.equal(p.total, 1); p.onPageHide();
+});
+for (const shifted of [false, true]) test('short search page follows the original offset, server shifted=' + shifted, async () => {
+  const { p, remove, finish, next, offsets, reads } = await returning();
+  await remove(); await finish([item(alias), item('keep')], 3);
+  assert.deepEqual(ids(p.items), ['keep']); assert.equal(p.total, 2);
+  const tail = item('tail', 'Episode');
+  if (shifted) next(result([], 2), result([tail], 2));
+  else next(result([tail], 3));
+  await p.load(true);
+  assert.equal(p.message, ''); assert.deepEqual(ids(p.items), ['keep', 'tail']); assert.equal(p.total, 2);
+  assert.deepEqual(offsets(), shifted ? ['0', '2', '1'] : ['0', '2']);
+  assert.ok(reads.every(q => value(q, 'SearchTerm') === 'Island' && value(q, 'Limit') === '60'));
+  p.onPageHide();
+});
+test('a removed-only page still advances and a duplicate UUID alias fails before filtering', async () => {
+  const { p, remove, finish, next, offsets } = await returning();
+  await remove(); await finish([item(alias)], 2);
+  assert.equal(p.total, 1); assert.deepEqual(ids(p.items), []);
+  next(result([item(target)], 2), result([item('tail')], 2));
+  await p.load(true); assert.ok(p.message); assert.deepEqual(ids(p.items), []); assert.equal(p.total, 1);
+  await p.load(true); assert.deepEqual(offsets(), ['0', '1', '1']); assert.deepEqual(ids(p.items), ['tail']); assert.equal(p.total, 1);
+  p.onPageHide();
+});
+test('a deletion not seen in the prefix only changes the total if the old page includes it', async () => {
+  const { p, remove, finish, next, offsets } = await returning();
+  await finish([item('keep')], 3); await remove(); assert.equal(p.total, 3);
+  next(result([item(alias), item('tail')], 3));
+  await p.load(true); assert.deepEqual(ids(p.items), ['keep', 'tail']); assert.equal(p.total, 2);
+  assert.deepEqual(offsets(), ['0', '1']); p.onPageHide();
+});
+test('a failed offset correction keeps the raw position and permits a clean retry', async () => {
+  const { p, remove, finish, next, offsets } = await returning();
+  await remove(); await finish([item(alias), item('keep')], 3);
+  next(result([], 2), Error('unavailable'), result([], 2), result([item('tail')], 2));
+  await p.load(true); assert.ok(p.message); assert.deepEqual(ids(p.items), ['keep']); assert.equal(p.total, 2);
+  await p.load(true); assert.deepEqual(ids(p.items), ['keep', 'tail']); assert.equal(p.message, '');
+  assert.deepEqual(offsets(), ['0', '2', '1', '2', '1']); p.onPageHide();
+});
+for (const loss of ['hide', 'account', 'type']) test('a shifted append cannot publish after ' + loss, async () => {
+  const { p, remove, finish, next, offsets } = await returning(true);
+  await remove(); await finish([item(alias), item('keep')], 3);
+  const gate = h.deferred(); next(result([], 2), gate.promise, result([item('new', 'Episode')]));
+  const loading = p.load(true); await tick(); assert.deepEqual(offsets(), ['0', '2', '1']);
+  if (loss === 'hide') p.onPageHide();
+  else if (loss === 'account') h.activate('another');
+  else { p.searchType = 'Episode'; await p.load(); }
+  gate.resolve(result([item('tail')], 2)); await loading;
+  if (loss === 'account') {
+    assert.deepEqual(ids(p.items), []); assert.equal(p.total, 0); assert.equal(p.searchQuery, '');
+  } else assert.deepEqual(ids(p.items), loss === 'type' ? ['new'] : ['keep']);
+  p.onPageHide();
+});
+for (const status of [403, 503]) test('a failed return after deletion respects cache policy: ' + status, async () => {
+  const { p, remove, reply } = await returning(true);
+  await remove();
+  // Simulate an old cache still available after the confirmed write.
+  AppService.snapshot = h.snapshot([item(alias), item('keep')]);
+  reply.reject(Object.assign(Error('http_' + status), { status }));
+  await tick(); assert.equal(p.busy, false);
+  assert.equal(p.usingCache, status === 503);
+  assert.deepEqual(ids(p.items), status === 503 ? ['keep'] : []);
+  assert.equal(p.total, status === 503 ? 1 : 0);
+  if (status === 403) assert.ok(p.browseError);
+  p.onPageHide();
+});
+test('an append already in flight is reconciled when its prefix loses a card', async () => {
+  const { p, remove, finish, next, offsets } = await returning();
+  await finish([item(alias), item('keep')], 3);
+  const gate = h.deferred(); next(gate.promise);
+  const loading = p.load(true); await tick();
+  await remove(); assert.deepEqual(ids(p.items), ['keep']); assert.equal(p.total, 2);
+  gate.resolve(result([item('tail')], 3)); await loading;
+  assert.deepEqual(ids(p.items), ['keep', 'tail']); assert.equal(p.total, 2);
+  assert.deepEqual(offsets(), ['0', '2']); p.onPageHide();
+});
+test('a malformed shortened page cannot trigger a second read or consume the offset', async () => {
+  const { p, remove, finish, next, offsets } = await returning();
+  await remove(); await finish([item(alias), item('keep')], 4);
+  next(result([item(target)], 3), result([item('next'), item('last')], 4));
+  await p.load(true); assert.ok(p.message); assert.deepEqual(offsets(), ['0', '2']);
+  await p.load(true); assert.deepEqual(ids(p.items), ['keep', 'next', 'last']);
+  assert.deepEqual(offsets(), ['0', '2', '2']); p.onPageHide();
+});
+test('UUID aliases are rejected within and across pages while opaque identifiers remain distinct', () => {
+  assert.throws(() => searchPage([], [item(alias), item(target)], 2), /api_response_invalid/);
+  assert.throws(() => searchPage([item(target)], [item(alias)], 2), /api_response_invalid/);
+  assert.deepEqual(ids(searchPage([], [item('KEY'), item('key')], 2)), ['KEY', 'key']);
+});
 if (require.main === module) (async () => {
   for (const [name, fn] of tests) { h.reset(); await fn(); console.log('PASS ' + name); }
   console.log(`${tests.length} search section regressions passed. Explicit HTTP/cache fixtures do not prove native layouts or real Jellyfin.`);
