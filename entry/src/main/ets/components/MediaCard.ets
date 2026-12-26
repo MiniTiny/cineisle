@@ -30,6 +30,13 @@ export struct MediaCard {
       this.downloadedIds.includes(MediaIdentity.key(this.item.Id));
   }
 
+  private cardTitle(): string {
+    if (this.item.Type === 'Episode' && this.item.SeriesName?.trim()) {
+      return this.item.SeriesName;
+    }
+    return this.item.Name;
+  }
+
   private typeLabel(): Resource {
     switch (this.item.Type) {
       case 'Movie': return $r('app.string.media_movie');
@@ -88,12 +95,18 @@ export struct MediaCard {
           }.width('100%').height('100%').position({ x: 0, y: 0 })
         }
       }.width('100%').aspectRatio(this.wide ? 16 / 9 : 2 / 3)
-      Text(this.wide ? this.item.SeriesName ?? this.item.Name : this.item.Name)
-        .fontSize(14).fontColor(this.palette.foreground).maxLines(2).height(40 * this.fontScale)
-        .textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
+      if (this.item.Type === 'Episode' && this.cardTitle() !== episodeTitle(this.item, text)) {
+        Column({ space: this.wide ? 4 : 0 }) {
+          Text(this.cardTitle()).fontSize(14).fontColor(this.palette.foreground).maxLines(this.wide ? 2 : 1)
+            .height((this.wide ? 40 : 22) * this.fontScale).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
+          Text(episodeTitle(this.item, text)).fontSize(12).fontColor(this.palette.muted).maxLines(this.wide ? 2 : 1)
+            .height((this.wide ? 32 : 18) * this.fontScale).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
+        }.width('100%')
+      } else {
+        Text(this.cardTitle()).fontSize(14).fontColor(this.palette.foreground).maxLines(2).height(40 * this.fontScale)
+          .textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
+      }
       if (this.wide && this.item.Type === 'Episode') {
-        Text(episodeTitle(this.item, text))
-          .fontSize(12).fontColor(this.palette.muted).height(32 * this.fontScale).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
         if (this.seasonEpisode && this.item.MissingEpisode === true) {
           Text($r('app.string.episode_missing')).fontSize(13).fontColor(this.palette.danger).width('100%')
         }
