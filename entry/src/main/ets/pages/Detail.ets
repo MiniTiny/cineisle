@@ -25,7 +25,7 @@ import common from '@ohos.app.ability.common';
 import { errorText, text } from '../utils/Strings';
 import { episodeTitle } from '../utils/MediaPresentation';
 import { DownloadRecord, MediaItem, MediaSource, Person } from '../model/Models';
-import { AppService } from '../service/AppService';
+import { AppService, MoviePlaybackVersion } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
 import { detailAfterFlag, authorizationFailure } from '../utils/Experience';
 import { failureCode } from '../utils/Failures';
@@ -56,6 +56,8 @@ struct Detail {
   @State private playReport: PlaybackPreparationReport | undefined = undefined;
   @State private playVisit: number = 0;
   private restartOnRetry: boolean = false;
+  private retryVersion: MoviePlaybackVersion | undefined = undefined;
+  private moviePrompt: number | undefined = undefined;
   @State busy: boolean = true;
   @State loaded: boolean = false;
   @State authorizationFailed: boolean = false;
@@ -348,6 +350,8 @@ struct Detail {
   }
   private expirePlayback(): void {
     ++this.playVisit;
+    this.moviePrompt = undefined;
+    this.retryVersion = undefined;
     if (this.playReport) {
       this.playReport = undefined;
       this.message = '';
@@ -370,7 +374,58 @@ struct Detail {
       this.item.Id === id && this.item.Type === type && this.sourceId === source && this.offlinePath === path;
   }
 
-  private async play(restart: boolean = false): Promise<void> {
+  private async requestPlayback(restart: boolean = false): Promise<void> {
+    if (!this.canPlay() || !this.canAct() || this.moviePrompt === this.actionPresentation) { return; }
+    const sources = this.item.MediaSources ?? [];
+    if (this.usingCache || this.item.Type !== 'Movie' || this.downloadPath || this.sourceId || sources.length < 2) {
+      return this.play(restart);
+    }
+    this.expirePlayback();
+    const current = this.playbackAccess();
+    const prompt = ++this.actionPresentation;
+    this.moviePrompt = prompt;
+    const choices: DownloadVersionChoice[] = [];
+    const targets = new Map<string, MoviePlaybackVersion>();
+    const add = (label: string, version: MoviePlaybackVersion): void => {
+      const id = String(choices.length);
+      const number = text('source_number', choices.length + 1);
+      const description = version.download ? number + ' · ' + text('download_complete') : number;
+      choices.push({ id: id, label: label || text('media_source'), ordinal: description });
+      targets.set(id, version);
+    };
+    for (const source of sources) {
+      add(source.Name || source.Container || '', { sourceId: source.Id });
+    }
+    for (const record of this.localRecords()) {
+      if (record.item.Type === 'Movie' && record.item.PlayAccess !== 'None') {
+        add(this.version(record), { sourceId: record.mediaSourceId ?? '', download: record, downloadPath: record.path });
+      }
+    }
+    const cancel = (): void => {
+      if (this.moviePrompt === prompt) { this.moviePrompt = undefined; }
+    };
+    try {
+      showDownloadVersionDialog(() => this.getUIContext(), {
+        choices: choices, notice: $r('app.string.media_source'),
+        playbackTitle: restart ? $r('app.string.start_over') :
+          (this.item.UserData?.PlaybackPositionTicks ?? 0) > 0 ? $r('app.string.continue_play') : $r('app.string.play'),
+        onCancel: cancel,
+        onSelect: async (id: string) => {
+          if (this.moviePrompt !== prompt) { return; }
+          cancel();
+          const target = targets.get(id);
+          if (!target || this.actionPresentation !== prompt || !current() || this.usingCache || this.downloadPath ||
+            !this.canPlay()) { return; }
+          await this.play(restart, target);
+        }
+      }, this.viewportWidth, this.viewportHeight);
+    } catch (e) {
+      cancel();
+      if (current()) { this.message = errorText(e as Error); }
+    }
+  }
+
+  private async play(restart: boolean = false, version?: MoviePlaybackVersion): Promise<void> {
     if (!this.canPlay() || !this.canAct()) { return; }
     const client = AppService.requireClient(); const token = this.generation;
     this.beginAction();
@@ -379,8 +434,9 @@ struct Detail {
     try {
       if (this.usingCache && (this.item.Type === 'Series' || this.item.Type === 'Season')) { localDetailRoute(this.item); }
       const selectedPath = this.usesFileSelection() ? this.offlinePath || this.record()?.path || '' : '';
-      const route = await AppService.detailPlayback(this.item, this.usingCache ? '' : this.sourceId, this.usingCache, restart, selectedPath);
-      if (!current()) { return; }
+      const route = version ? await AppService.movieVersionPlayback(this.item, version, restart) :
+        await AppService.detailPlayback(this.item, this.usingCache ? '' : this.sourceId, this.usingCache, restart, selectedPath);
+      if (!current() || this.item.PlayAccess === 'None') { return; }
       prepared = true;
       await router.pushUrl({ url: AppRoutes.player, params: route });
     } catch (e) {
@@ -391,6 +447,7 @@ struct Detail {
       this.message = report.summary;
       if (report.shareable && !this.usingCache && this.canReportReadFailure()) {
         this.restartOnRetry = restart;
+        this.retryVersion = version;
         this.playReport = report;
       }
     } finally {
@@ -876,17 +933,17 @@ struct Detail {
           if (this.playReport && !this.busy) {
             ForEach([this.playReport], (report: PlaybackPreparationReport) => {
               ReadErrorActions({ viewportWidth: this.viewportWidth, viewportHeight: this.viewportHeight,
-                report: report, current: this.playbackAccess(), retry: () => { this.play(this.restartOnRetry); } })
+                report: report, current: this.playbackAccess(), retry: () => { this.play(this.restartOnRetry, this.retryVersion); } })
             }, () => String(this.playVisit))
           }
           if (this.busy) { BrandState({ label: $r('app.string.loading'), loading: true }) }
           Column({ space: 12 }) {
             BrandHeading({ label: $r('app.string.detail_actions'), icon: $r('app.media.detail_play') })
             BrandButton({ label: this.nextUp && this.item.Type === 'Series' ? $r('app.string.play_next_episode') :
-              (this.item.UserData?.PlaybackPositionTicks ?? 0) > 0 ? $r('app.string.continue_play') : $r('app.string.play'), icon: $r('app.media.detail_play'), primary: true, available: this.canPlay(), onSelect: () => this.play() })
+              (this.item.UserData?.PlaybackPositionTicks ?? 0) > 0 ? $r('app.string.continue_play') : $r('app.string.play'), icon: $r('app.media.detail_play'), primary: true, available: this.canPlay(), onSelect: () => this.requestPlayback() })
             Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
               if ((this.item.Type === 'Movie' || this.item.Type === 'Episode') && (this.item.UserData?.PlaybackPositionTicks ?? 0) > 0) {
-                DetailAction({ label: $r('app.string.start_over'), icon: $r('app.media.menu_sync'), available: this.canPlay(), onSelect: () => this.play(true) }).width(this.actionWidth()).margin({ bottom: 8 })
+                DetailAction({ label: $r('app.string.start_over'), icon: $r('app.media.menu_sync'), available: this.canPlay(), onSelect: () => this.requestPlayback(true) }).width(this.actionWidth()).margin({ bottom: 8 })
               }
               if (trailerUrl(this.item)) {
                 DetailAction({ label: $r('app.string.trailer'), icon: $r('app.media.detail_film'), available: this.loaded && !this.busy && !this.deleted, onSelect: () => this.trailer() }).width(this.actionWidth()).margin({ bottom: 8 })
@@ -916,7 +973,8 @@ struct Detail {
               Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
                 ForEach(this.item.MediaSources ?? [], (source: MediaSource, index: number) => {
                   BrandButton({ label: source.Name || $r('app.string.source_number', index + 1), icon: $r('app.media.nav_library_active'),
-                    primary: (this.sourceId || this.item.MediaSources?.[0]?.Id) === source.Id, available: !this.busy && !this.deleted,
+                    primary: (this.sourceId || (this.item.Type === 'Movie' ? '' : this.item.MediaSources?.[0]?.Id)) === source.Id,
+                    available: !this.busy && !this.deleted,
                     onSelect: () => { this.expirePlayback(); this.sourceId = source.Id; this.downloadChoiceId = ''; this.updateDownload(); } }).width(this.actionWidth()).margin({ bottom: 8 })
                 }, (source: MediaSource) => `${source.Id}:${source.Name}`)
               }.width('100%')

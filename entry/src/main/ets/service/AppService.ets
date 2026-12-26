@@ -65,6 +65,7 @@ interface PreparedAccount { local: LocalStore; snapshot: LibrarySnapshot; record
 interface DownloadRetry { record: DownloadRecord; current: () => boolean }
 interface DownloadBindingOwner { client: JellyfinClient; local: LocalStore; agentId: string }
 export interface DownloadOutcome { preferenceSaved: boolean }
+export interface MoviePlaybackVersion { sourceId: string; download?: DownloadRecord; downloadPath?: string }
 class PreparationSuspended extends Error {}
 
 export class AppService {
@@ -616,22 +617,48 @@ export class AppService {
   static async playback(item: MediaItem, sourceId: string = '', offlineOnly: boolean = false): Promise<PlaybackRoute> {
     if (item.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
     offlineOnly = offlineOnly || (AppService.experience?.snapshot().offline ?? false);
-    const route = new PlaybackRoute(); route.item = item;
     const record = AppService.downloads.find((record: DownloadRecord) =>
       (offlineOnly || item.Type === 'Episode' ? MediaIdentity.same(record.id, item.Id) : record.id === item.Id) &&
       record.state === 'complete' &&
       (!sourceId || record.mediaSourceId === sourceId) && fs.accessSync(record.path));
     if (record) { return AppService.filePlayback(record, item); }
     if (offlineOnly) { throw new Error('next_not_downloaded'); }
+    return AppService.streamPlayback(item, sourceId);
+  }
+
+  private static async streamPlayback(item: MediaItem, sourceId: string): Promise<PlaybackRoute> {
+    const route = new PlaybackRoute(); route.item = item;
     const client = AppService.requireClient();
     const info = await client.playbackInfo(item.Id);
     if (client !== AppService.client) { throw new Error('login_required'); }
     route.sources = (info.MediaSources ?? []).filter((source: MediaSource) => !!source?.Id);
-    const source = sourceId ? route.sources.find((source: MediaSource) => source.Id === sourceId) : route.sources[0];
-    if (!source) { throw new Error('no_media_source'); }
+    const matches = sourceId ? route.sources.filter((source: MediaSource) => source.Id === sourceId) : route.sources;
+    if (!matches.length || (sourceId && matches.length !== 1)) { throw new Error('no_media_source'); }
+    const source = matches[0];
     route.mediaSourceId = source.Id; route.playSessionId = info.PlaySessionId ?? '';
     route.url = client.stream(item.Id, source.Id);
     return route;
+  }
+
+  // The user chose either a server stream or one saved copy. Never substitute one for the other.
+  static async movieVersionPlayback(item: MediaItem, version: MoviePlaybackVersion, restart: boolean): Promise<PlaybackRoute> {
+    if (item.Type !== 'Movie' || item.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
+    const record = version.download;
+    if (record) {
+      if (record.path !== version.downloadPath || record.item.Type !== 'Movie' || !MediaIdentity.same(record.id, item.Id) ||
+        !MediaIdentity.same(record.item.Id, item.Id) || (record.mediaSourceId ?? '') !== version.sourceId ||
+        !AppService.downloads.includes(record)) { throw new Error('next_not_downloaded'); }
+      return AppService.playbackStart(AppService.filePlayback(record, item), restart);
+    }
+    if (!version.sourceId || item.MediaSources?.filter((s: MediaSource) => s.Id === version.sourceId).length !== 1) {
+      throw new Error('no_media_source');
+    }
+    const client = AppService.requireClient();
+    if (AppService.experience?.snapshot().offline || NetworkPolicy.cacheRequired()) { throw new Error('offline_mode_enabled'); }
+    const route = await AppService.streamPlayback(item, version.sourceId);
+    if (client !== AppService.client) { throw new Error('login_required'); }
+    if (AppService.experience?.snapshot().offline || NetworkPolicy.cacheRequired()) { throw new Error('offline_mode_enabled'); }
+    return AppService.playbackStart(route, restart);
   }
 
   static downloadPlayback(record: DownloadRecord): PlaybackRoute {
@@ -783,6 +810,10 @@ export class AppService {
     const result = chosen ? AppService.filePlayback(chosen, target) : await AppService.playback(target, sourceId, offline);
     if (client !== AppService.client) { throw new Error('login_required'); }
     if (item.Type === 'Series' || item.Type === 'Season') { result.item = AppService.currentEpisode(result.item); }
+    return AppService.playbackStart(result, restart);
+  }
+
+  private static playbackStart(result: PlaybackRoute, restart: boolean): PlaybackRoute {
     if (restart) {
       const current = JSON.parse(JSON.stringify(result.item)) as MediaItem;
       if (!current.UserData) { current.UserData = {}; }
