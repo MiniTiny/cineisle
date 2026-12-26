@@ -1,6 +1,6 @@
 import { LibrarySnapshot, MediaItem } from '../model/Models';
 import { CatalogPeople } from './CatalogPeople';
-import { applyPending, ExperienceState } from './Experience';
+import { projectAccountItems, ExperienceState } from './Experience';
 import { MediaIdentity } from './MediaIdentity';
 import { catalogMillis } from './CatalogTime';
 
@@ -18,8 +18,7 @@ export class CachedCatalog {
 
   static items(snapshot: LibrarySnapshot, state?: ExperienceState, people?: CatalogPeople): MediaItem[] {
     const visible = people ? people.visibleItems(snapshot.items) : CatalogPeople.visibleSnapshotItems(snapshot);
-    return state && (state.pending.length || state.positions.length) ?
-      applyPending(visible, state.pending, state.positions) : visible;
+    return projectAccountItems(visible, state);
   }
 
   static identity(a: CatalogRecord, b: CatalogRecord): number {

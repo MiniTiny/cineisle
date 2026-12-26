@@ -59,7 +59,7 @@ import { CatalogWork } from './CatalogWork';
 import { CatalogRunner } from './CatalogRunner';
 import { CatalogSyncStore } from './CatalogSyncStore';
 import { CatalogSyncState, CatalogSyncPhase, activeCatalogSync } from '../utils/CatalogSync';
-import { ExperienceState, PlaybackPoint, OnlineCheckpoint, ProgressRecovery, applyPlaybackPositions, onlinePositions, authorizationFailure, PendingEdit, PendingPosition, PendingWork, applyPending, deletedSeedKeys, connectionFailure, uniqueWorks } from '../utils/Experience';
+import { ExperienceState, PlaybackPoint, OnlineCheckpoint, ProgressRecovery, applyPlaybackPositions, onlinePositions, authorizationFailure, PendingEdit, PendingPosition, PendingWork, applyPending, projectAccountItems, deletedSeedKeys, connectionFailure, uniqueWorks } from '../utils/Experience';
 
 interface PreparedAccount { local: LocalStore; snapshot: LibrarySnapshot; records: DownloadRecord[]; experience: ExperienceStore }
 interface DownloadRetry { record: DownloadRecord; current: () => boolean }
@@ -230,7 +230,7 @@ export class AppService {
   private static restoreIntents(snapshot: LibrarySnapshot, state: ExperienceState): void {
     const seeds = AppService.intentSeeds(state);
     // Catalog IDs take precedence over intent seeds. Use the same revision selection as publication.
-    snapshot.items = applyPending(uniqueWorks([...snapshot.items, ...seeds]), state.pending, state.positions);
+    snapshot.items = projectAccountItems(uniqueWorks([...snapshot.items, ...seeds]), state);
   }
 
   private static prepareClient(client: JellyfinClient): PreparedAccount {
@@ -814,7 +814,7 @@ export class AppService {
 
   private static currentEpisode(item: MediaItem): MediaItem {
     const state = AppService.experience?.snapshot();
-    return state ? applyPending([item], state.pending ?? [], state.positions ?? [])[0] : item;
+    return projectAccountItems([item], state)[0];
   }
 
   static async detailPlayback(item: MediaItem, sourceId: string = '', offline: boolean = false, restart: boolean = false, downloadPath: string = ''): Promise<PlaybackRoute> {
@@ -1547,7 +1547,7 @@ export class AppService {
 
   static cachedFavorites(state: ExperienceState | undefined, extras: MediaItem[] = []): MediaItem[] {
     let items = CachedCatalog.items(AppService.snapshot);
-    if (state && (extras.length || state.pending.length || state.positions.length)) {
+    if (state && (extras.length || state.pending.length)) {
       // A local favorite may predate its first catalog sync. Catalog metadata wins for known IDs.
       const seeds: MediaItem[] = [];
       const excluded = deletedSeedKeys(state);
@@ -1564,9 +1564,8 @@ export class AppService {
         }
       }
       if (seeds.length) { items = uniqueWorks([...items, ...seeds]); }
-      items = applyPending(items, state.pending, state.positions);
     }
-    return items.filter((item: MediaItem) => item.UserData?.IsFavorite === true &&
+    return projectAccountItems(items, state).filter((item: MediaItem) => item.UserData?.IsFavorite === true &&
       (item.Type === 'Movie' || item.Type === 'Series' || item.Type === 'Episode'));
   }
 
@@ -1589,7 +1588,7 @@ export class AppService {
       ], (items: MediaItem[]) => {
         if (!active()) { return; }
         const state = AppService.experience?.snapshot();
-        preview(applyPending(retained(items), state?.pending ?? [], state?.positions ?? [])
+        preview(projectAccountItems(retained(items), state)
           .filter((item: MediaItem) => item.UserData?.IsFavorite === true));
       }, active);
       if (!active()) { throw new Error('login_required'); }
@@ -1598,7 +1597,9 @@ export class AppService {
       // Preserve the same unacknowledged progress and item seeds that a cold start sees.
       AppService.restoreIntents(result.snapshot, result.state);
       AppService.snapshot = result.snapshot;
-      return result.favorites;
+      // Reconciliation already applied pending edits. Live positions belong to the displayed rows.
+      const live = onlinePositions(result.state);
+      return live.length ? applyPending(result.favorites, [], [], live) : result.favorites;
     } finally { stop(); }
   }
 

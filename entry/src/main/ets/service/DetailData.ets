@@ -5,7 +5,7 @@ import { DownloadRecord, MediaItem, MediaSource } from '../model/Models';
 import { AppService } from './AppService';
 import { JellyfinClient } from './JellyfinClient';
 import { errorText } from '../utils/Strings';
-import { applyPending } from '../utils/Experience';
+import { projectAccountItems } from '../utils/Experience';
 import { authorizationFailure, mediaReadConnectionFailure } from '../utils/Failures';
 import { orderedChildren } from '../utils/DetailPresentation';
 import { NetworkPolicy } from '../utils/NetworkOptions';
@@ -61,7 +61,7 @@ function belongsToParent(parent: MediaItem, child: MediaItem): boolean {
 
 function cachedChildren(item: MediaItem): MediaItem[] {
   const state = AppService.experience?.snapshot();
-  const items = applyPending(offlineDetailItems(AppService.snapshot.items, AppService.downloads), state?.pending ?? [], state?.positions ?? []);
+  const items = projectAccountItems(offlineDetailItems(AppService.snapshot.items, AppService.downloads), state);
   return orderedChildren(items.filter((value: MediaItem) => belongsToParent(item, value)));
 }
 // The download entry restricts only the child list. Catalog relationships and pending edits still win.
@@ -85,7 +85,7 @@ export function downloadedDetailChildren(parent: MediaItem, localItems?: MediaIt
   }
   const children = items.filter((item: MediaItem) => belongsToParent(parent, item) && members.has(MediaIdentity.key(item.Id)));
   const state = AppService.experience?.snapshot();
-  return orderedChildren(applyPending(children, state?.pending ?? [], state?.positions ?? []));
+  return orderedChildren(projectAccountItems(children, state));
 }
 
 function cachedDetail(id: string, warning: string, downloadPath: string, fromDownloads: boolean): DetailContent | undefined {
@@ -96,7 +96,7 @@ function cachedDetail(id: string, warning: string, downloadPath: string, fromDow
   const parent = !cached ? offlineDetailItems([], AppService.downloads).find((value: MediaItem) => MediaIdentity.same(value.Id, id) && (value.Type === 'Series' || value.Type === 'Season')) : undefined;
   const download = !cached && !parent ? detailDownload(id, downloadPath) : undefined;
   const stored = parent ?? download?.item;
-  const item = cached ?? (stored ? applyPending([JSON.parse(JSON.stringify(stored)) as MediaItem], state?.pending ?? [], state?.positions ?? [])[0] : undefined);
+  const item = cached ?? (stored ? projectAccountItems([JSON.parse(JSON.stringify(stored)) as MediaItem], state)[0] : undefined);
   if (!item) { return undefined; }
   const next = item.Type === 'Series' && AppService.snapshot.syncedAt ? CachedCatalog.seriesNextUp(items, item.Id) : undefined;
   return { item: cached && people ? people.cachedView(item) : item, children: fromDownloads ? downloadedDetailChildren(item) : cachedChildren(item), nextUp: next,
@@ -166,7 +166,7 @@ export async function loadDetail(client: JellyfinClient, id: string, downloadPat
   // Project one current account snapshot after child and Next Up reads have settled.
   const state = AppService.experience?.snapshot();
   if (state) {
-    const project = (items: MediaItem[]): MediaItem[] => applyPending(items, state.pending ?? [], state.positions ?? []);
+    const project = (items: MediaItem[]): MediaItem[] => projectAccountItems(items, state);
     result.item = project([item])[0];
     if (!fromDownloads && result.children.length) { result.children = project(result.children); }
     if (result.nextUp) { result.nextUp = project([result.nextUp])[0]; }

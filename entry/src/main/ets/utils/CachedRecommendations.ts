@@ -2,7 +2,7 @@ import { MediaIdentity } from './MediaIdentity';
 import { catalogMillis } from './CatalogTime';
 import { CatalogPeople } from './CatalogPeople';
 import { ActorSummary, LibrarySnapshot, MediaItem, Person } from '../model/Models';
-import { Discovery, ExperienceState, Follow, applyPending, rankDiscoveries, uniqueWorks } from './Experience';
+import { Discovery, ExperienceState, Follow, projectAccountItems, rankDiscoveries, uniqueWorks } from './Experience';
 import { DiscoveryRules } from './DiscoveryRules';
 import { catalogLowercase, catalogTrim } from './CatalogText';
 
@@ -21,7 +21,7 @@ export class CachedRecommendations {
 
   static select(snapshot: LibrarySnapshot, state: ExperienceState | undefined, discover: boolean): CachedRecommendationResult {
     const people = snapshot.personCache === undefined ? undefined : new CatalogPeople(snapshot.personCache);
-    const works = applyPending(uniqueWorks(people ? people.visibleItems(snapshot.items) : snapshot.items), state?.pending ?? [], state?.positions ?? [])
+    const works = projectAccountItems(uniqueWorks(people ? people.visibleItems(snapshot.items) : snapshot.items), state)
       .filter((item: MediaItem) => item.Type === 'Movie' || item.Type === 'Series');
     if (!discover) {
       const items = works.filter((item: MediaItem) => item.UserData?.Played === true)
