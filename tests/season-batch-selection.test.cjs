@@ -303,7 +303,9 @@ for (const agent of [true, false]) {
   });
   test(type + ' failed episode stays selected while a successful episode retains its original network', async check => {
     let fail = true;
+    const reads = [];
     const p = page(agent, undefined, { playbackInfo: async id => {
+      reads.push(id);
       if (fail && id === 'e2') throw Error('network_error');
       return { MediaSources: [{ Id: 'source', Name: 'HD', Container: 'mp4', Size: 100 }] };
     } });
@@ -317,7 +319,11 @@ for (const agent of [true, false]) {
     await p.confirm().secondaryButton.action();
     check(() => {
       assert.deepEqual(failed, ['e2']);
+      assert.deepEqual(reads, ['e0', 'e2', 'e2']);
+      assert.equal(p.transfers.made.length, 2);
+      assert.deepEqual(p.ids(), []);
       assert.equal(p.saved().length, 2);
+      assert.deepEqual(p.saved().find(r => r.id === 'e2').network, { mobile: true, roaming: true });
       assert.deepEqual(p.saved().find(r => r.id === 'e0').network, { mobile: false, roaming: false });
     });
   });

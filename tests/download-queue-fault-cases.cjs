@@ -4,12 +4,27 @@ for (const label of ['legacy', 'agent']) {
   add(label + '-guard', app, ".filter((r: DownloadRecord) => r.state === 'downloading').length < AppService.maxQueuedActiveDownloads", ".filter((r: DownloadRecord) => r.state === 'downloading').length < Number.MAX_SAFE_INTEGER", `queue ${label} count 5`);
   add(label + '-comparison', app, '.length < AppService.maxQueuedActiveDownloads', '.length <= AppService.maxQueuedActiveDownloads', `queue ${label} count 5`);
   for (const [cap, count] of [[3, 4], [5, 5]]) add(`${label}-cap-${cap}`, app, 'maxQueuedActiveDownloads: number = 4', 'maxQueuedActiveDownloads: number = ' + cap, `queue ${label} count ${count}`);
-  const signature = "static async download(item: MediaItem, sourceId: string = '', network?: DownloadNetwork): Promise<void> {";
+  const signature = "static async download(item: MediaItem, sourceId: string = '', network?: DownloadNetwork): Promise<DownloadOutcome> {";
   add(label + '-accidental-global-cap', app, signature, signature + "\n    if (AppService.downloads.filter((r: DownloadRecord) => r.state === 'downloading').length >= 4) { throw new Error('download_exists'); }", `queue ${label} direct fifth remains allowed`);
 }
 add('agent-terminal-pump', app, "if (record.state !== 'downloading') { AppService.pumpDownloads(); }", '', 'queue agent complete releases slot');
-add('legacy-complete-pump', app, "record.state = 'complete'; record.progress = 1; AppService.tasks.delete(downloadKey(record));\n      local.saveDownloads(AppService.downloads); AppService.downloadListener?.(); AppService.pumpDownloads();", "record.state = 'complete'; record.progress = 1; AppService.tasks.delete(downloadKey(record));\n      local.saveDownloads(AppService.downloads); AppService.downloadListener?.();", 'queue legacy complete releases slot');
-add('legacy-fail-pump', app, "record.state = 'failed'; record.failure = text('download_failure_reason', Number.isFinite(reason) ? reason : 0); AppService.tasks.delete(downloadKey(record));\n      local.saveDownloads(AppService.downloads); AppService.downloadListener?.(); AppService.pumpDownloads();", "record.state = 'failed'; record.failure = text('download_failure_reason', Number.isFinite(reason) ? reason : 0); AppService.tasks.delete(downloadKey(record));\n      local.saveDownloads(AppService.downloads); AppService.downloadListener?.();", 'queue legacy fail releases slot');
+for (const [state, beforeSave] of [
+  ['complete', "record.state = 'complete'; record.progress = 1; AppService.tasks.delete(downloadKey(record));"],
+  ['fail', 'record.failureKind = DownloadFailureAdapter.legacy(reason);']
+]) {
+  const saved = beforeSave + '\n      local.saveDownloads(AppService.downloads); AppService.notifyDownloads();';
+  add('legacy-' + state + '-pump', app, saved + ' AppService.pumpDownloads();', saved, `queue legacy ${state} releases slot`);
+}
+recipes.push({
+  id: 'queue-retry-preparation', file: app, suite: 'download-queue-admission.test.cjs',
+  old: '!AppService.canRequeueEpisode(existing[0], sourceId, local.directory)', replacement: 'true',
+  name: 'persistent restored preparation failure retries with the chosen source and rechecks permission'
+});
+recipes.push({
+  id: 'queue-retry-keep-file', file: app, suite: 'download-queue-admission.test.cjs',
+  old: 'record.progress === 0 && !fs.accessSync(record.path)', replacement: 'record.progress === 0',
+  name: 'legacy a failed transfer or a queue record with bytes needs an individual retry'
+});
 add('legacy-owned', app, "if (!owned()) { return; }\n      DownloadObservations.invalidate(record); record.activity = undefined;\n      record.state = 'complete';", "DownloadObservations.invalidate(record); record.activity = undefined;\n      record.state = 'complete';", 'queue legacy late old account event cannot save or pump');
 add('agent-owned', persistent, 'if (!owned() || finished || record.agentId !== task.tid)', 'if (finished || record.agentId !== task.tid)', 'queue agent late old account event cannot save or pump');
 const controls = [

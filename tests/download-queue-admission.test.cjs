@@ -78,6 +78,75 @@ for (const agent of [true, false]) {
     await b.emit(b.made[2], agent ? 'completed' : 'complete', 100);
     check(() => { assert.deepEqual(before, ['e4', 'e5', 'e6']); assert.equal(active().length, 4); assert.deepEqual(queued().map(r => r.id), ['e6']); assert.deepEqual(b.made.slice(5).map(t => t.options.url.split('/').slice(-2).join('/')), ['e4/b', 'e5/b']); });
   });
+  test(label + ' restored preparation failure retries with the chosen source and rechecks permission', async check => {
+    let state = 'network';
+    const b = backend(agent, { playbackInfo: info, detail: id => {
+      if (state === 'network') throw Error('network_error');
+      return state === 'other' ? episode('e8') : { ...episode(id), CanDownload: state === 'ok' };
+    } });
+    const retry = () => A.batchDownload([episode('e0')], 'b');
+    const initial = await retry();
+    A.downloads = b.local.downloads();
+    state = 'denied';
+    const denied = await retry(), failure = b.local.downloads()[0].failure;
+    state = 'other';
+    const other = await retry(), created = b.made.length;
+    state = 'ok';
+    const done = await retry();
+    check(() => {
+      assert.deepEqual(initial, ['e0']); assert.deepEqual(denied, ['e0']);
+      assert.equal(failure, 'download_not_allowed');
+      assert.deepEqual(other, ['e0']); assert.equal(created, 0);
+      assert.deepEqual(done, []); assert.equal(b.made.length, 1);
+      assert.deepEqual(b.local.downloads().map(r => [r.id, r.mediaSourceId, r.state]), [['e0', 'b', 'downloading']]);
+    });
+  });
+  test(label + ' failed requeue write preserves the failed entry in memory and on disk', async check => {
+    let calls = 0;
+    const b = backend(agent, { detail: id => { if (!calls++) throw Error('offline'); return episode(id); } });
+    const submit = () => A.batchDownload([episode('e0')]);
+    await submit();
+    const prior = A.downloads[0], before = b.local.downloads(), save = b.local.saveDownloads;
+    b.local.saveDownloads = () => { throw Error('disk_full'); };
+    const failed = await observe(submit());
+    b.local.saveDownloads = save;
+    const memory = A.downloads[0], disk = b.local.downloads();
+    const result = await submit();
+    check(() => {
+      assert.equal(failed.error?.message, 'disk_full');
+      assert.equal(memory, prior); assert.equal(prior.state, 'failed'); assert.deepEqual(disk, before);
+      assert.deepEqual(result, []); assert.equal(calls, 2); assert.equal(b.made.length, 1);
+    });
+  });
+  test(label + ' a failed transfer or a queue record with bytes needs an individual retry', async check => {
+    const b = backend(agent, { detail: id => { if (id === 'e1') throw Error('offline'); return episode(id); } });
+    const submit = () => A.batchDownload([episode('e0'), episode('e1')]);
+    await submit();
+    await b.emit(b.made[0], agent ? 'failed' : 'fail');
+    const path = A.downloads.find(r => r.id === 'e1').path;
+    f.fs.writeFileSync(path, 'keep');
+    const before = b.local.downloads(), failed = await submit();
+    check(() => {
+      assert.deepEqual(failed.sort(), ['e0', 'e1']); assert.deepEqual(b.local.downloads(), before);
+      assert.equal(b.made.length, 1); assert.equal(b.removed.length, 0);
+      assert.equal(f.fs.readFileSync(path, 'utf8'), 'keep');
+    });
+  });
+  test(label + ' confirmed retry waits behind active transfers and remains unique', async check => {
+    let first = true;
+    const b = backend(agent, { detail: id => { if (first) { first = false; throw Error('offline'); } return episode(id); } });
+    const retry = () => A.batchDownload([episode('e9')]);
+    await retry();
+    await A.batchDownload([0, 1, 2, 3].map(i => episode('e' + i)));
+    const result = await Promise.all([retry(), retry()]);
+    const waiting = b.local.downloads().filter(r => r.state === 'queued').map(r => r.id);
+    await b.emit(b.made[0], agent ? 'completed' : 'complete');
+    check(() => {
+      assert.deepEqual(result, [[], []]); assert.deepEqual(waiting, ['e9']);
+      assert.equal(active().length, 4); assert.equal(b.made.length, 5);
+      assert.equal(active().filter(r => r.id === 'e9').length, 1);
+    });
+  });
   test(label + ' explicit direct fifth remains allowed while an automatic queue is waiting', async check => {
     const b = backend(agent, { detail: episode, playbackInfo: info }); await A.batchDownload(Array.from({ length: 5 }, (_, n) => episode('e' + n)), 'b');
     await A.download(item('direct'), 'a'); await A.pumpDownloads();

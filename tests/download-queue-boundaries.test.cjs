@@ -4,9 +4,23 @@ const tests = [], test = (name, action) => tests.push({ name, action });
 for (const agent of [false, true]) {
   const label = agent ? 'agent' : 'legacy';
   for (const count of [3, 4, 5]) test(`queue ${label} count ${count}`, async check => {
-    const b = backend(agent), result = await observe(A.batchDownload(Array.from({ length: count }, (_, n) => item('m' + n))));
+    const requested = [];
+    const b = backend(agent, { detail: id => {
+      // An unexpected second read of a waiting item must not spin forever in a faulty pump.
+      if (requested.includes(id)) throw Error('duplicate_metadata_read');
+      requested.push(id);
+      return item(id);
+    } });
+    const result = await observe(A.batchDownload(Array.from({ length: count }, (_, n) => item('m' + n))));
     const durable = b.local.downloads();
-    check(() => { assert.equal(result.error, undefined); assert.equal(b.made.length, Math.min(count, 4)); assert.equal(A.downloads.filter(r => r.state === 'downloading').length, Math.min(count, 4)); assert.equal(A.downloads.filter(r => r.state === 'queued').length, Math.max(0, count - 4)); assert.equal(durable.length, count); });
+    check(() => {
+      assert.equal(result.error, undefined);
+      assert.deepEqual(requested, Array.from({ length: Math.min(count, 4) }, (_, n) => 'm' + n));
+      assert.equal(b.made.length, Math.min(count, 4));
+      assert.equal(A.downloads.filter(r => r.state === 'downloading').length, Math.min(count, 4));
+      assert.equal(A.downloads.filter(r => r.state === 'queued').length, Math.max(0, count - 4));
+      assert.equal(durable.length, count);
+    });
   });
   test(`queue ${label} direct fifth remains allowed`, async check => {
     const b = backend(agent), direct = []; for (let n = 0; n < 5; n++) direct.push(await observe(A.download(item('m' + n))));
