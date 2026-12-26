@@ -117,7 +117,7 @@ export class SubtitleContent {
 }
 interface FormatFrame {
   tag: string; style: SubtitleRun; paragraphStart?: number; linkStart?: number;
-  qualifiedTag?: string; qualifiedRoot?: boolean; preclosed?: boolean;
+  qualifiedTag?: string; preclosed?: boolean;
   container?: boolean; documentRoot?: boolean;
   transparent?: boolean; level?: number; noForceDepth?: number;
 }
@@ -388,8 +388,10 @@ export function inlineSubtitle(value: string): SubtitleContent {
       if (!names.length) { framesByName.delete(key); }
       const structure = !frame.qualifiedTag ? subtitleHtmlStructure(frame.tag) : undefined;
       if (structure) { --knownStructures; if (structure.noForce) { --noForceContainers; } }
-      else if (!frame.qualifiedTag && frame.container) { --genericContainers; }
+      else if (frame.container) { --genericContainers; }
       endStyle(frame.tag);
+      // A qualified br is not empty by definition. Its line break is an end effect.
+      if (frame.qualifiedTag && frame.tag === 'br') { append('\n'); }
       if (frame.linkStart !== undefined && frame.linkStart < pieces.length) {
         spans.push({ start: frame.linkStart, end: pieces.length, property: 'link', value: InlineSubtitleLimits.linkColor });
       }
@@ -404,7 +406,7 @@ export function inlineSubtitle(value: string): SubtitleContent {
       }
     }
   };
-  const openFrame = (name: string, attributes: FontAttributes = {}, qualifiedTag?: string, qualifiedRoot: boolean = false,
+  const openFrame = (name: string, attributes: FontAttributes = {}, qualifiedTag?: string,
     container: boolean = false, documentRoot: boolean = false): void => {
     const structure = !qualifiedTag ? subtitleHtmlStructure(name) : undefined;
     const transparent = container && !qualifiedTag && !structure && knownStructures === 0;
@@ -457,9 +459,9 @@ export function inlineSubtitle(value: string): SubtitleContent {
     if (alignment) { paragraphAlignments.push(new SubtitleParagraphSpan(textUnits, textUnits, alignment)); }
     const linkStart = name === 'a' && attributes.hasHref ? pieces.length : undefined;
     if (structure) { ++knownStructures; if (structure.noForce) { ++noForceContainers; } }
-    else if (!qualifiedTag && container) { ++genericContainers; }
+    else if (container) { ++genericContainers; }
     const frame: FormatFrame = { tag: name, style: style, paragraphStart: textUnits, linkStart: linkStart,
-      qualifiedTag: qualifiedTag, qualifiedRoot: qualifiedRoot, container: container,
+      qualifiedTag: qualifiedTag, container: container,
       documentRoot: documentRoot || (name === 'html' && stack.length === 1),
       transparent: transparent, level: stack.length, noForceDepth: noForceContainers };
     stack.push(frame);
@@ -547,17 +549,26 @@ export function inlineSubtitle(value: string): SubtitleContent {
       }
       if (match) {
         const rawName = match[2].toLowerCase(); const closing = !!match[1];
-        const qualifiedTag = rawName.includes(':') ? rawName : undefined;
-        const name = qualifiedTag ? rawName.slice(rawName.lastIndexOf(':') + 1) : rawName;
+      const selfClosing = !closing && !!attributes.selfClosing;
+      const first = !contentStarted;
+      contentStarted = true;
+      if (rawName.includes(':')) {
+        // TagSoup treats a qualified element as a container with its own
+        // name. Android Html applies the drawing effects of the local name.
+        const local = rawName.slice(rawName.lastIndexOf(':') + 1);
+        if (closing) { closeStructural(local, rawName); return; }
+        if (isSubtitleBlock(local)) { paragraph = true; blockBreak(); }
+        openFrame(local, attributes, rawName, true, first);
+        if (local === 'img') { append(InlineSubtitleImage.marker, true); }
+        restoreStructural();
+        if (selfClosing) { closeTop(); }
+        return;
+      }
+      const name = rawName;
       const heading = headingScale(name) > 0;
-        const anchor = name === 'a';
-        const selfClosing = !closing && !!attributes.selfClosing;
-        // A first unknown qualified element can itself occupy the body/root
-        // position. Parser.etag_basic cannot pop that root; a child can close.
-        const qualifiedRoot = !!qualifiedTag && !contentStarted;
-        const unknownRoot = !qualifiedTag && !contentStarted && subtitleHtmlUnknown(name);
-        contentStarted = true;
-        if (!closing && !qualifiedTag && (name === 'script' || name === 'style')) {
+      const anchor = name === 'a';
+      const unknownRoot = first && subtitleHtmlUnknown(name);
+      if (!closing && (name === 'script' || name === 'style')) {
           if (name === 'style') {
             // Unlike script, style is outside an anchor's legacy content model.
             for (let j = stack.length - 1; j > 0; j--) {
@@ -572,7 +583,7 @@ export function inlineSubtitle(value: string): SubtitleContent {
           rawSelfClosing = selfClosing && tag.endsWith('/>');
           rawLess = false;
         }
-      const structural = !qualifiedTag ? subtitleHtmlStructure(name) : undefined;
+      const structural = subtitleHtmlStructure(name);
       if (structural) {
         if (closing) { closeStructural(name); }
         else {
@@ -586,13 +597,12 @@ export function inlineSubtitle(value: string): SubtitleContent {
         }
         return;
       }
-      const inStructure = structuralContext() || (!qualifiedTag && (name === 'ul' || name === 'li'));
-      if (inStructure && closing) { closeStructural(name, qualifiedTag); return; }
+      const inStructure = structuralContext() || name === 'ul' || name === 'li';
+      if (inStructure && closing) { closeStructural(name); return; }
       if (inStructure) { rectifyStructure(name); }
       const formatting = heading || anchor || ['b', 'strong', 'i', 'em', 'cite', 'dfn', 'tt', 'u', 'font', 'span', 'p', 'div', 'ul', 'li', 'blockquote', 'big', 'small', 's', 'del', 'strike', 'sup', 'sub'].includes(name);
       if (!closing && !formatting && name !== 'img' && name !== 'br' && !rawElement) {
-        openFrame(name, attributes, qualifiedTag, qualifiedRoot, true,
-          qualifiedRoot || (unknownRoot && stack.length === 1)); restoreStructural();
+        openFrame(name, attributes, undefined, true, unknownRoot && stack.length === 1); restoreStructural();
         if (selfClosing) { closeTop(); }
         return;
       }
@@ -602,8 +612,7 @@ export function inlineSubtitle(value: string): SubtitleContent {
         const block = isSubtitleBlock(name);
         if (closing) {
           for (let j = stack.length - 1; j > 0; j--) {
-              if (stack[j].tag === name && (qualifiedTag ?
-                stack[j].qualifiedTag === qualifiedTag && !stack[j].qualifiedRoot : !stack[j].qualifiedTag)) {
+              if (stack[j].tag === name && !stack[j].qualifiedTag) {
                   // TagSoup restartably pops descendants at every matched end tag.
                   // Reopen supported phrasing elements; span/font/link attributes end here.
                   const restart = suspendInline(block ? 1 : j + 1);
@@ -611,7 +620,7 @@ export function inlineSubtitle(value: string): SubtitleContent {
             }
           }
         } else {
-            if (anchor && !qualifiedTag && stack[stack.length - 1].tag === 'a' && !stack[stack.length - 1].qualifiedTag) {
+            if (anchor && stack[stack.length - 1].tag === 'a' && !stack[stack.length - 1].qualifiedTag) {
               // A direct child anchor closes its parent; intervening phrasing elements admit nesting.
               closeTo(stack.length - 1);
             }
@@ -629,7 +638,7 @@ export function inlineSubtitle(value: string): SubtitleContent {
             for (let j = stack.length - 1; j > 0; j--) { if (stack[j].tag === 'p' || headingScale(stack[j].tag) > 0) { closeTo(j); break; } }
             blockBreak();
           }
-            openFrame(name, attributes, qualifiedTag, qualifiedRoot);
+            openFrame(name, attributes);
           restartInline(restart);
           restoreStructural();
           if (selfClosing) {
