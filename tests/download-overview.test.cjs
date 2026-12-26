@@ -29,6 +29,45 @@ for (const scale of [1, 2]) test('actual SDK category captions include current c
   const f = page([record('queued'), record('complete'), record('failed')], {}, scale); f.redraw();
   for (const category of ['active', 'complete', 'failed']) { const b = categoryButton(f, category); assert.ok(b); assert.equal(b.attrs.width[0], '100%'); b.attrs.onClick[0](); assert.equal(f.view.category, category); }
 });
+test('tab counters never read or sort titles and publish a single snapshot per update', () => {
+  let titles = 0, states = 0;
+  const values = Array.from({ length: 4000 }, (_, i) => {
+    const id = String(i % 2000);
+    return { id, path: '/fixture/' + i, mediaSourceId: String(i), progress: 1,
+      get state() { states++; return 'complete'; },
+      item: { Id: id, Type: 'Movie', get Name() { titles++; return 'Title ' + id; } } };
+  });
+  const f = page([record('queued')]); f.update(values);
+  const scanned = states;
+  for (let i = 0; i < 10; i++) {
+    assert.deepEqual(['active', 'complete', 'failed'].map(c => f.view.categoryCount(c)), [0, 2000, 0]);
+  }
+  assert.equal(titles, 0);
+  assert.equal(states, scanned); assert.equal(scanned, values.length);
+  f.redraw(); assert.ok(categoryButton(f, 'complete')); assert.equal(titles, 0);
+});
+test('counts follow active sources, UUID groups and ungrouped episodes through in-place updates', () => {
+  const a = 'AAAABBBB-CCCC-DDDD-EEEE-FFFFFFFFFFFF', b = 'aaaabbbbccccddddeeeeffffffffffff';
+  const film = (id, version) => ({ ...record('complete', version), id, item: { ...item, Id: id } });
+  const episode = (id, series) => ({ ...record('complete', id), id,
+    item: { Id: id, Type: 'Episode', SeriesId: series, SeasonId: 'season', Name: id } });
+  const values = [film(a, 'one'), film(b, 'two'), episode('e1', a), episode('e2', b),
+    episode('orphan', undefined), episode('season', 'show'), record('future'), record('missing')];
+  values[3].item.SeasonId = 'season-two';
+  const f = page(values);
+  function verify(expected) {
+    const keys = ['active', 'complete', 'failed'];
+    assert.deepEqual(keys.map(c => f.view.categoryCount(c)), expected);
+    for (const category of keys) {
+      f.view.selectCategory(category);
+      assert.equal(f.view.visibleRows().length, f.view.categoryCount(category));
+    }
+  }
+  verify([0, 4, 1]);
+  values[0].state = 'queued'; values[2].state = 'failed'; f.update(values); verify([1, 4, 2]);
+  values[1].state = 'downloading'; values[3].state = 'interrupted'; f.update(values); verify([2, 2, 3]);
+  f.update([]); verify([0, 0, 0]);
+});
 test('manual empty category survives poll updates and a page hide/show', () => {
   const f = page([record('queued')]); f.redraw(); categoryButton(f, 'complete').attrs.onClick[0](); f.update([record('failed')]); assert.equal(f.view.category, 'complete');
   f.view.onPageHide(); f.view.onPageShow(); assert.equal(f.view.category, 'complete'); assert.equal(f.view.categoryCount('failed'), 1);

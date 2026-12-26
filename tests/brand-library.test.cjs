@@ -17,7 +17,25 @@ test('short landscape places favorite filters inside a full-span scrollable grid
 const record=state=>({id:state,item:items[0],state,progress:.4,failure:state==='failed'?'fixture failure':''});
 for(const category of ['active','complete','failed'])test('download '+category+' category retains original status-specific actions',()=>{const records=['queued','downloading','complete','failed','interrupted','missing'].map(record),f=render('Downloads',{records,category});const cards=flat(f.roots).filter(n=>n.type==='Text'&&n.args[0]==='Island');assert.equal(cards.length,category==='active'?2:category==='failed'?3:1);assert.equal(!!button(f,'play'),category==='complete');assert.equal(!!button(f,'retry'),category==='failed');assert.equal(!!button(f,'stop_download'),category==='active')});
 test('download category buttons update the selected category',()=>{const f=render('Downloads');const compact=button(f,'download_completed'),row=compact.children[0],icon=flat(compact.children).find(n=>n.type==='Image');assert.equal(icon.attrs.width[0],20);assert.ok((360-64)*.31-icon.attrs.width[0]-row.args[0].space-2*row.attrs.padding[0].left>=14*3);button(f,'download_completed').attrs.onClick[0]();assert.equal(f.view.category,'complete');button(f,'download_failed').attrs.onClick[0]();assert.equal(f.view.category,'failed')});
-test('download removal opens confirmation and retry uses the same record',async()=>{const f=render('Downloads',{records:[record('failed')],category:'failed'});button(f,'remove_download').attrs.onClick[0]();assert.equal(f.events.at(-1)[0],'dialog');await button(f,'retry').attrs.onClick[0]();assert.deepEqual(f.events.find(e=>e[0]==='retry'),['retry','failed']);assert.equal(f.view.category,'active')});
+test('retry moves the same download into the active count and keeps the failed tab selected', async () => {
+  const failed = record('failed');
+  const f = render('Downloads', { records: [failed], category: 'failed' });
+  const retry = f.AppService.retryDownload;
+  f.AppService.retryDownload = async row => {
+    assert.equal(row, failed);
+    await retry(row);
+    row.state = 'queued';
+  };
+  button(f, 'remove_download').attrs.onClick[0]();
+  assert.equal(f.events.at(-1)[0], 'dialog');
+  await button(f, 'retry').attrs.onClick[0]();
+  assert.deepEqual(f.events.find(e => e[0] === 'retry'), ['retry', 'failed']);
+  assert.equal(f.view.category, 'failed');
+  assert.equal(f.view.visibleRows().length, 0);
+  f.roots.length = 0; f.view.initialRender();
+  assert.equal(button(f, 'download_active').attrs.accessibilityText[0], 'download_tab_count:download_active:1');
+  assert.equal(button(f, 'download_failed').attrs.accessibilityText[0], 'download_tab_count:download_failed:0');
+});
 test('completed download playback preserves offline=true and Player routing',async()=>{const f=render('Downloads',{records:[record('complete')],category:'complete'});await button(f,'play').attrs.onClick[0]();assert.deepEqual(f.events.find(e=>e[0]==='downloadPlayback'),['downloadPlayback','complete',undefined]);assert.equal(f.events.find(e=>e[0]==='route')[1],'pages/Player')});
 test('download empty state scrolls with list content in a short landscape viewport',()=>{const f=render('Downloads',{viewportWidth:760,viewportHeight:280,landscape:true},2);const list=flat(f.roots).find(n=>n.type==='List');assert.ok(flat(list.children).some(n=>n.type==='Text'&&n.args[0]==='app.string.no_downloads'));assert.equal(list.attrs.layoutWeight[0],1);assert.equal(flat(f.roots).filter(n=>n.type==='Scroll').length,0)});
 const libraryRows = [
