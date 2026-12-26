@@ -99,6 +99,7 @@ struct Index {
   @State searchOnly: boolean = false;
   @State searchHistoryError: string = '';
   @State searchRevision: number = 0;
+  @State private historyRevision: number = 0;
   @State searchRetryGeneration: number = 0;
   @State private searchShareFailed: boolean = false;
   private searchErrorReport: SearchErrorReport | undefined = undefined;
@@ -498,11 +499,24 @@ struct Index {
     return this.discoveryVisible && this.signedIn && !this.locked && AppLock.permit() &&
       this.sessionClient !== undefined && this.sessionClient === AppService.client;
   }
+  private searchFormCurrent(visit: number): boolean {
+    return visit === this.searchRevision && this.searchAllowed() && (this.searchExpanded || this.mode === 'search') &&
+      !(this.mode === 'search' && (this.browseError || this.libraryReport));
+  }
+  private searchMoreAction(visit: number): () => void {
+    const list = this.browseVisit;
+    return () => {
+      if (!this.searchFormCurrent(visit) || list !== this.browseVisit || this.mode !== 'search' || this.busy ||
+        this.searchRetryGeneration || this.items.length >= this.total) { return; }
+      this.load(true);
+    };
+  }
   private searchHistoryAccess(): () => boolean {
+    const history = this.historyRevision;
     const client = this.sessionClient;
     const store = AppService.experience;
     const revision = this.searchRevision;
-    return (): boolean => revision === this.searchRevision && client === this.sessionClient &&
+    return (): boolean => history === this.historyRevision && revision === this.searchRevision && client === this.sessionClient &&
       store !== undefined && store === AppService.experience && this.searchAllowed() &&
       (this.searchExpanded || this.mode === 'search');
   }
@@ -1082,20 +1096,29 @@ struct Index {
         Column({ space: 12 }) {
           BrandHeading({ label: $r('app.string.search_group'), icon: $r('app.media.nav_search_active') })
           Text($r('app.string.search_hint')).fontSize(12).fontColor(this.palette.muted).width('100%')
-          TextInput({ text: this.search, placeholder: $r('app.string.search_hint') }).height(UiLayout.buttonHeight(this.fontScale)).fontSize(14).fontColor(this.palette.foreground)
-            .placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12)
-            .enterKeyType(EnterKeyType.Search).onFocus(() => { this.searchFocused = true; }).onBlur(() => { this.searchFocused = false; })
-            .onChange((value: string) => { this.search = value; }).onSubmit(() => this.performSearch())
-          BrandButton({ label: $r('app.string.search_action'), icon: $r('app.media.nav_search_active'), primary: true, available: !this.busy && !!this.search.trim(), onSelect: () => this.performSearch() })
-          BrandButton({ label: $r('app.string.close_search'), icon: $r('app.media.menu_cancel'), onSelect: () => this.closeSearch() })
-          // Plain component callbacks bind at construction; renew only when page/account ownership changes.
-          ForEach([this.searchRevision], (_revision: number) => {
-            BrandButton({ label: $r('app.string.search_clear_history'), icon: $r('app.media.menu_cancel'), available: !this.busy && this.recentSearches.length > 0, onSelect: this.searchHistoryAction() })
-          }, (revision: number) => String(revision))
-          if (this.searchHistoryError) { Text(this.searchHistoryError).fontSize(12).fontColor(this.palette.danger).width('100%') }
-          BrandChoice({ label: $r('app.string.search_type'), icon: $r('app.media.nav_library_active'), available: !this.busy,
-            choices: searchTypeChoices.map((choice: BrowseChoice): SelectOption => ({ value: text(choice.caption) })),
-            selected: Math.max(0, searchTypes.indexOf(this.searchType)), onSelect: (index: number) => this.changeSearchType(index) })
+          ForEach([this.searchRevision], (visit: number) => {
+            TextInput({ text: this.search, placeholder: $r('app.string.search_hint') }).height(UiLayout.buttonHeight(this.fontScale)).fontSize(14).fontColor(this.palette.foreground)
+              .placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12)
+              .enterKeyType(EnterKeyType.Search)
+              .onFocus(() => { if (this.searchFormCurrent(visit)) { this.searchFocused = true; } })
+              .onBlur(() => { if (this.searchFormCurrent(visit)) { this.searchFocused = false; } })
+              .onChange((value: string) => { if (this.searchFormCurrent(visit)) { this.search = value; } })
+              .onSubmit(() => { if (this.searchFormCurrent(visit)) { this.performSearch(); } })
+            BrandButton({ label: $r('app.string.search_action'), icon: $r('app.media.nav_search_active'), primary: true,
+              available: !this.busy && !!this.search.trim(), onSelect: () => { if (this.searchFormCurrent(visit)) { this.performSearch(); } } })
+            BrandButton({ label: $r('app.string.close_search'), icon: $r('app.media.menu_cancel'),
+              onSelect: () => { if (this.searchFormCurrent(visit)) { this.closeSearch(); } } })
+            // Clearing history renews only history callbacks, so the draft keeps its input and focus.
+            ForEach([this.historyRevision], (_revision: number) => {
+              BrandButton({ label: $r('app.string.search_clear_history'), icon: $r('app.media.menu_cancel'),
+                available: !this.busy && this.recentSearches.length > 0, onSelect: this.searchHistoryAction() })
+            }, (revision: number) => String(revision))
+            if (this.searchHistoryError) { Text(this.searchHistoryError).fontSize(12).fontColor(this.palette.danger).width('100%') }
+            BrandChoice({ label: $r('app.string.search_type'), icon: $r('app.media.nav_library_active'), available: !this.busy,
+              choices: searchTypeChoices.map((choice: BrowseChoice): SelectOption => ({ value: text(choice.caption) })),
+              selected: Math.max(0, searchTypes.indexOf(this.searchType)),
+              onSelect: (index: number) => { if (this.searchFormCurrent(visit)) { this.changeSearchType(index); } } })
+          }, (visit: number) => 'search-input-' + String(visit))
           if (this.busy) { BrandState({ label: $r('app.string.loading'), loading: true }) }
           if (this.message) { Text(this.message).fontSize(12).fontColor(this.palette.danger).width('100%') }
           if (this.searchRetryGeneration > 0) {
@@ -1120,7 +1143,7 @@ struct Index {
               ForEach(this.recentSearches, (value: string) => {
                 Column() { BrandButton({ label: value, icon: $r('app.media.nav_search_muted'), compact: true, available: !this.busy, onSelect: this.searchHistoryAction(value) }) }
                   .width(this.viewportWidth < 400 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
-              }, (value: string) => String(this.searchRevision) + '-' + value)
+              }, (value: string) => String(this.searchRevision) + '-' + String(this.historyRevision) + '-' + value)
             }.width('100%')
           }.width('100%').padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
         }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
@@ -1161,8 +1184,12 @@ struct Index {
           }
         }, (type: string) => type)
         if (this.items.length < this.total) {
-          GridItem() { BrandButton({ label: $r('app.string.load_more'), icon: $r('app.media.menu_add'), available: !this.busy, onSelect: () => this.load(true) }) }
-            .columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
+          ForEach([this.searchRevision], (visit: number) => {
+            GridItem() {
+              BrandButton({ label: $r('app.string.load_more'), icon: $r('app.media.menu_add'),
+                available: !this.busy, onSelect: this.searchMoreAction(visit) })
+            }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
+          }, (visit: number) => String(visit) + '-' + String(this.browseVisit))
         }
       }
     }.columnsTemplate(UiLayout.columns(this.viewportWidth, this.fontScale)).columnsGap(12).rowsGap(16).width('100%').layoutWeight(1)
@@ -1481,7 +1508,7 @@ struct Index {
     try {
       store.clearSearches(allowed);
       if (allowed()) {
-        ++this.searchRevision;
+        ++this.historyRevision;
         this.refreshSearchHistory();
       }
     } catch (e) { if (allowed()) { this.searchHistoryError = errorText(e as Error); } }
@@ -1819,7 +1846,10 @@ struct Index {
       else {
         if (this.searchOnly) {
           Column() {
-            BrandHeader({ label: $r('app.string.search_group'), onBack: () => this.closeSearch() })
+            ForEach([this.searchRevision], (visit: number) => {
+              BrandHeader({ label: $r('app.string.search_group'),
+                onBack: () => { if (visit === this.searchRevision) { this.closeSearch(); } } })
+            }, (visit: number) => String(visit))
           }.width('100%').padding({ left: 16, right: 16, top: 8, bottom: 8 })
         }
         if (!this.searchOnly && !this.mode) {
