@@ -230,13 +230,17 @@ export class PlaybackController {
   }
 
   private beginClose(finalize: boolean): void {
-    this.requestPlayback(false);
-    this.interruptionPause = undefined;
     if (finalize) {
       this.clearManualTracks();
       this.audioDisabled = false; this.audioOffRequested = false;
       this.subtitleOffRequested = false; this.subtitleOffConfirmed = false;
     }
+    this.beginItemClose(finalize);
+  }
+
+  private beginItemClose(finalize: boolean): void {
+    this.requestPlayback(false);
+    this.interruptionPause = undefined;
     const status = this.snapshot();
     if (status.checkpoint === undefined && this.finalCheckpoint !== undefined) { status.checkpoint = this.finalCheckpoint; status.duration = this.finalDuration; }
     this.closed = true;
@@ -310,8 +314,9 @@ export class PlaybackController {
       route.mediaSourceId === this.route.mediaSourceId && route.filePath === this.route.filePath;
     if (!recovering || !sameSession || route !== this.route) { this.clearManualTracks(); }
     const resume = state.position >= 0 ? state.position : (route.item.UserData?.PlaybackPositionTicks ?? 0) / JellyfinTime.ticksPerMillisecond;
-    // Finalize a departing file on a queue switch, but keep recovery and surface replacements in the same session.
-    const closing = this.close(this.route.offline && !sameSession); const generation = this.generation;
+    // A departing file needs its own stop, while manual audio/subtitle off belongs to the whole queue.
+    this.beginItemClose(this.route.offline && !sameSession);
+    const closing = this.releasePlayer(); const generation = this.generation;
     this.finalized = false;
     this.route = route;
     this.position = 0;
