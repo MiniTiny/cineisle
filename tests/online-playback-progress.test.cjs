@@ -56,6 +56,64 @@ function progressHttp(f, code) {
   }});
   return calls;
 }
+for (const seconds of [23, 0, 95]) test('account feeds prefer live ' + seconds + 's over the earlier offline 70s', () => {
+  const f = setup(), {cachedHome} = h.load('service/HomeFeed.ets');
+  const {CachedRecommendations} = h.load('utils/CachedRecommendations.ts');
+  A.recordOfflinePosition(f.item, 70000); A.recordOnlineProgress(f.client, f.item, seconds * 1000);
+  const before = JSON.stringify(A.snapshot), state = f.store.snapshot(), journal = JSON.stringify(state);
+  assert.equal(state.positions[0].ticks, 700000000); assert.equal(state.onlineProgress[0].ticks, seconds * 10000000);
+  const resume = cachedHome(A.snapshot, state).find(section => section.kind === 'resume');
+  if (seconds === 0) assert.equal(resume, undefined);
+  else assert.equal(resume.items[0].UserData.PlaybackPositionTicks, seconds * 10000000);
+  assert.equal(A.cachedFavorites(state)[0].UserData.PlaybackPositionTicks, seconds * 10000000);
+  for (const discover of [false, true]) {
+    const item = {...f.item, UserData: {...f.item.UserData, Played: !discover}};
+    const feed = CachedRecommendations.select({...A.snapshot, items: [item]}, state, discover);
+    assert.equal(feed.items[0].UserData.PlaybackPositionTicks, seconds * 10000000);
+    assert.equal(item.UserData.PlaybackPositionTicks, 0);
+  }
+  assert.equal(JSON.stringify(A.snapshot), before); assert.equal(JSON.stringify(f.store.snapshot()), journal);
+  assert.equal(f.reports.length, 0);
+});
+
+for (const offline of [false, true]) test('detail and playback routes keep the current seek, offline=' + offline, async () => {
+  const f = setup(), {loadDetail} = h.load('service/DetailData.ets');
+  A.recordOfflinePosition(f.item, 70000);
+  const gate = hold();
+  f.client.detail = () => gate.promise;
+  f.store.update(s => { s.offline = offline; });
+  const loading = offline ? undefined : loadDetail(f.client, f.item.Id);
+  A.recordOnlineProgress(f.client, f.item, 23000);
+  gate.resolve({...f.item, Name: 'Refreshed title'});
+  const detail = await (loading ?? loadDetail(f.client, f.item.Id));
+  assert.equal(detail.offline, offline); assert.equal(detail.item.Name, offline ? f.item.Name : 'Refreshed title');
+  assert.equal(detail.item.UserData.PlaybackPositionTicks, 230000000);
+  const local = await A.detailPlayback(detail.item, '', offline);
+  assert.equal(local.offline, true); assert.equal(local.item.UserData.PlaybackPositionTicks, 230000000);
+  if (!offline) {
+    f.client.playbackInfo = async () => ({MediaSources: [{Id: 'online-source'}], PlaySessionId: 'new'});
+    f.client.stream = () => 'fixture-stream';
+    const stream = await A.detailPlayback(detail.item, 'online-source');
+    assert.equal(stream.offline, false); assert.equal(stream.item.UserData.PlaybackPositionTicks, 230000000);
+  }
+  const restart = await A.detailPlayback(detail.item, '', offline, true);
+  assert.equal(restart.item.UserData.PlaybackPositionTicks, 0);
+  assert.equal(detail.item.UserData.PlaybackPositionTicks, 230000000);
+  assert.equal(f.store.snapshot().positions[0].ticks, 700000000);
+  assert.equal(f.store.snapshot().onlineProgress[0].ticks, 230000000); assert.equal(f.reports.length, 0);
+});
+
+test('favorite refresh preserves current playback from preview to the final catalog', async () => {
+  const f = setup(), previews = [];
+  A.recordOfflinePosition(f.item, 70000); A.recordOnlineProgress(f.client, f.item, 23000);
+  f.client.items = async () => ({Items: [f.item], TotalRecordCount: 1});
+  const result = await A.refreshFavorites(() => true, rows => previews.push(rows[0].UserData.PlaybackPositionTicks));
+  assert.deepEqual(previews, [230000000]); assert.equal(result[0].UserData.PlaybackPositionTicks, 230000000);
+  assert.equal(A.snapshot.items[0].UserData.PlaybackPositionTicks, 230000000);
+  assert.equal(f.store.snapshot().positions[0].ticks, 700000000);
+  assert.equal(f.store.snapshot().onlineProgress[0].ticks, 230000000);
+});
+
 test('interrupted 503 recovers into detail and both playback routes, then sync sends just the position once', async () => {
   const f = setup(), calls = progressHttp(f, 503), {p, n} = await f.start();
   n.emit('timeUpdate', 37000); await p.controller.reports;

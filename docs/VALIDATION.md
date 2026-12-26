@@ -573,6 +573,7 @@ node tests/poster-cache-ui.test.cjs
 
 运行 `node tests/cached-series-next-up.test.cjs` 和 `node tests/cached-series-page.test.cjs`，同时复跑 detail-regression、cached-home、cached-home-page、home-contract、episode-contract、download-parent-details、offline-download-queue 和 multi-version。
 
+- 在 `online-playback-progress` 中保留未回传的 70 秒进度，再记录在线 23 秒、零点和 95 秒。核对首页继续观看、重温、发现、收藏预览与刷新结果、详情、下载和流媒体起点。检查从头播放仍从零开始，读取后原队列与当前进度都保留。
 - 运行 `node tests/online-playback-progress.test.cjs`、`node tests/playback-timing-contract.test.cjs` 和 `node tests/playback-stop-history.test.cjs`。检查在线进度的 4999、5000、5001 毫秒边界，延迟或拒绝上报后重新打开账号文件核对位置。暂停、恢复、未确认跳转、换源、切换账号、写盘失败与恢复重试均不能误记停止或观看时间。
 - 让进度请求返回 503，在 37 秒时中断进程。重新载入账号并让在线详情返回零进度，核对详情、下载版本和在线版本都从 37 秒继续，从头播放仍从零开始。回传完成后再次触发同步，确认只提交一次作品 ID 和位置。分别检查 401、403、未知结果、旧请求迟到、正常停止和恢复写入中断，保证不会越过权限限制或产生新观看时间。
 - 在设备上播放一部已缓存且有下载版本的影片，记录实际时间回调与服务端收到的进度。中断进程后先断网重启，核对目录、首页及下载详情的续播位置，再联网播放至自然结束并核对只有正常停止才改变已看状态。夹具未覆盖真实进程终止、文件锁、解码及服务端行为。

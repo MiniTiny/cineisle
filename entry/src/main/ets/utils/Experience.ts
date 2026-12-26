@@ -274,6 +274,16 @@ export function applyPending(items: MediaItem[], pending: PendingEdit[], positio
     return copy;
   });
 }
+
+// Read the account's current view without consuming the journal or changing shared metadata.
+export function projectAccountItems(items: MediaItem[], state?: ExperienceState): MediaItem[] {
+  if (!state) { return items; }
+  const live = onlinePositions(state);
+  const pending = state.pending ?? [];
+  const positions = state.positions ?? [];
+  return pending.length || positions.length || live.length ? applyPending(items, pending, positions, live) : items;
+}
+
 // A flag acknowledgement updates one field. The catalog can be older and less complete than the open detail.
 export function detailAfterFlag(item: MediaItem, favorite: boolean, value: boolean, state?: ExperienceState): MediaItem {
   const detail = JSON.parse(JSON.stringify(item)) as MediaItem;
@@ -284,9 +294,7 @@ export function detailAfterFlag(item: MediaItem, favorite: boolean, value: boole
     detail.UserData.Played = value;
     if (item.Type === 'Series' || item.Type === 'Season') { detail.UserData.UnplayedItemCount = undefined; }
   }
-  const updated = applyPending([detail], state?.pending ?? [], state?.positions ?? [])[0];
-  if (state) { applyPlaybackPositions([updated], onlinePositions(state)); }
-  return updated;
+  return projectAccountItems([detail], state)[0];
 }
 
 export function actorProfiles(items: MediaItem[], follows: Follow[] = [], personCache?: CatalogPersonState): ActorProfile[] {

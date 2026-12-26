@@ -46,7 +46,7 @@ import { JellyfinClient } from '../service/JellyfinClient';
 import { BrowseRequestLimits, browseParams, cachedItems, librarySortFields, searchTypes, BrowsePagination } from '../utils/Browse';
 
 import { ProgressiveHome, HomeFailure, HomeUpdate } from '../service/ProgressiveHome';
-import { ActorProfile, ActorTag, Discovery, ExperienceState, PendingWork, actorProfiles, sortActors, discovery, applyPending, onlinePositions } from '../utils/Experience';
+import { ActorProfile, ActorTag, Discovery, ExperienceState, PendingWork, actorProfiles, sortActors, discovery, projectAccountItems } from '../utils/Experience';
 
 interface PersonRoute { personId?: string; personName?: string }
 
@@ -622,12 +622,7 @@ struct Index {
 
   private useCache(state: ExperienceState | undefined = AppService.experience?.snapshot()): void {
     const recommendation = this.recommendationFeed();
-    const project = (rows: MediaItem[]): MediaItem[] => {
-      if (!state) { return rows; }
-      const live = onlinePositions(state);
-      return state.pending.length || state.positions.length || live.length ?
-        applyPending(rows, state.pending, state.positions, live) : rows;
-    };
+    const project = (rows: MediaItem[]): MediaItem[] => projectAccountItems(rows, state);
     if (!AppService.snapshot.syncedAt) {
       if (this.tab === MainTab.Library && !this.parentId) { this.libraries = []; }
       this.items = []; this.resume = []; this.homeSections = []; this.total = 0;
@@ -736,8 +731,8 @@ struct Index {
         if (!this.discover) { this.showRecommendations(visible, []); return; }
         const state = AppService.experience?.snapshot();
         const reasons = discovery(
-          applyPending(visible, state?.pending ?? [], state?.positions ?? []),
-          applyPending(AppService.snapshot.items, state?.pending ?? [], state?.positions ?? []),
+          projectAccountItems(visible, state),
+          projectAccountItems(AppService.snapshot.items, state),
           state?.follows ?? [], AppService.snapshot.actors.map((actor: ActorSummary) => actor.person), AppService.snapshot.personCache);
         this.showRecommendations(reasons.map((d: Discovery) => d.item), reasons);
       } else {
@@ -750,7 +745,7 @@ struct Index {
           const state = AppService.experience?.snapshot();
           this.showHome(value.sections.map((section: HomeSection): HomeSection => ({
             id: section.id, kind: section.kind, name: section.name, libraryId: section.libraryId,
-            collectionType: section.collectionType, items: applyPending(section.items, state?.pending ?? [], state?.positions ?? [])
+            collectionType: section.collectionType, items: projectAccountItems(section.items, state)
           })));
           this.homeFailures = value.failures; this.busy = value.busy; this.usingCache = value.cached;
           if (value.error) {
