@@ -54,7 +54,7 @@ for (const catalog of [true, false]) test('live file never replays a stop, synce
     assert.equal(JSON.stringify(body).includes(f.route.filePath), false);
   }
   await f.exit(); await f.flush();
-  assert.deepEqual(f.events().slice(4), ['played', 'Stopped']);
+  assert.deepEqual(f.events().slice(4), ['Stopped']);
   assert.deepEqual(f.calls.at(-1).body, {ItemId: 'movie', PositionTicks: 400000000});
   assert.deepEqual(fixture.ticks(), [400000000, undefined, 400000000]);
 });
@@ -93,7 +93,7 @@ for (const mode of ['manual', 'disconnected', 'locked', 'wrong-file', 'wrong-sou
     f.store.update(s => { s.offline = false; });
     await f.flush(); assert.deepEqual(f.events(), []);
     await f.tick(35); await f.flush(); assert.deepEqual(f.events(), ['Start', 'Progress']);
-    await f.exit(); assert.deepEqual(f.events().slice(2), ['played', 'Stopped']);
+    await f.exit(); assert.deepEqual(f.events().slice(2), ['Stopped']);
   });
 }
 test('manual offline through exit retains an ordinary stop without making an HTTP request', async () => {
@@ -110,8 +110,8 @@ test('defer only this item, with its own favorite sent in order on exit', async 
   assert.equal(PendingWork.replayReady(f.store.snapshot()), true);
   await f.flush(); assert.deepEqual(f.events(), ['Start', 'Progress', 'favorite']);
   assert.equal(f.calls.at(-1).id, 'other');
-  await f.exit(); assert.deepEqual(f.events().slice(3), ['played', 'favorite', 'Stopped']);
-  assert.equal(f.calls.at(-2).id, 'movie');
+  await f.exit(); assert.deepEqual(f.events().slice(3), ['Stopped', 'favorite']);
+  assert.equal(f.calls.at(-1).id, 'movie');
 });
 test('interrupted file remains recoverable without replaying a live session', async () => {
   const f = await open(); await f.tick(33); await f.flush();
@@ -127,17 +127,18 @@ test('interrupted file remains recoverable without replaying a live session', as
 });
 test('a finished download is settled once, even when the worker drains before navigation', async () => {
   const f = await open(); await f.tick(32); f.n.change('completed'); await h.settle(); await f.flush();
-  assert.deepEqual(f.events(), ['Start', 'Progress', 'played', 'Stopped']);
-  assert.equal(f.calls[2].value, true); assert.equal(f.calls[3].body.PositionTicks, 0);
+  assert.deepEqual(f.events(), ['Start', 'Progress', 'Stopped']);
+  assert.equal(fixture.cold().library.items[0].UserData.Played, true);
+  assert.deepEqual(f.calls[2].body, {ItemId: 'movie', PositionTicks: 1200000000});
   assert.ok(fixture.cold().library.items[0].UserData.LastPlayedDate);
-  await f.exit(); assert.equal(f.calls.length, 4);
+  await f.exit(); assert.equal(f.calls.length, 3);
 });
 test('a file switch settles the old item before the new load', async () => {
   const f = await open(); await f.tick(37);
   const next = {...f.route, item: {...f.route.item, Id: 'second-movie'}};
   const replacement = new h.NativePlayer(); h.nativeQueue.push(Promise.resolve(replacement));
   f.p.route = next; await f.p.controller.open(next, 'surface'); await h.settle(); await f.flush();
-  assert.deepEqual(f.events().slice(2), ['played', 'Stopped']);
+  assert.deepEqual(f.events().slice(2), ['Stopped']);
   assert.deepEqual(f.calls.at(-1).body, {ItemId: 'movie', PositionTicks: 370000000});
 });
 for (const code of [401, 403]) test('a refusal blocks automatic retries through exit ' + code, async () => {
@@ -161,7 +162,7 @@ test('a transient error leaves progress durable and allows the next sample', asy
   const f = await open({response: e => e === 'Progress' && fail ? 503 : 204});
   await f.tick(32); await f.flush(); assert.deepEqual(f.events(), ['Start', 'Progress']);
   fail = false; await f.tick(37); await f.flush(); await f.exit();
-  assert.deepEqual(f.events(), ['Start', 'Progress', 'Progress', 'played', 'Stopped']);
+  assert.deepEqual(f.events(), ['Start', 'Progress', 'Progress', 'Stopped']);
 });
 test('a slow start cannot send stale progress after exit or overtake the final stop', async () => {
   const hold = gate(), entered = gate();
@@ -175,7 +176,7 @@ test('a slow start cannot send stale progress after exit or overtake the final s
   await fixture.leave(f.p); page = undefined;
   const draining = f.flush(); await h.settle(); assert.deepEqual(f.events(), ['Start']);
   hold.resolve(); await draining; await f.p.controller.reports;
-  assert.deepEqual(f.events(), ['Start', 'played', 'Stopped']);
+  assert.deepEqual(f.events(), ['Start', 'Stopped']);
   assert.equal(f.calls.at(-1).body.PositionTicks, 350000000);
 });
 for (const mode of ['offline', 'owner', 'account-lock']) test('recheck ' + mode + ' behind a transfer', async () => {
@@ -190,6 +191,99 @@ for (const mode of ['offline', 'owner', 'account-lock']) test('recheck ' + mode 
   if (mode === 'owner') { assert.deepEqual(A.experience.snapshot().positions, []); }
 });
 
+for (const [seconds, resume, played] of [[5, 0, false], [12, 12, false], [108, 108, false], [111, 0, true]]) {
+  test('report raw stop before sync, normalized local position at ' + seconds, async () => {
+    const f = await open(); await f.tick(seconds);
+    f.p.immersive = false;
+    assert.equal(f.p.onBackPress(), false);
+    const ticks = resume * 10000000;
+    assert.deepEqual(fixture.ticks(), [ticks, ticks, ticks]);
+    assert.equal(f.store.snapshot().positions[0].liveDownload, true);
+    assert.equal(fixture.cold().library.items[0].UserData.Played, played);
+    await h.settle();
+    assert.deepEqual(f.events(), ['Start', 'Progress', 'Stopped']);
+    assert.deepEqual(f.calls.at(-1).body, {ItemId: 'movie', PositionTicks: seconds * 10000000});
+    await f.exit(); assert.equal(f.calls.length, 3);
+    assert.deepEqual(fixture.ticks(), [ticks, undefined, ticks]);
+    assert.equal(fixture.cold().downloads[0].item.UserData.Played, played);
+  });
+}
+for (const code of [401, 403, 503]) test('failed stop keeps the normalized pair for retry ' + code, async () => {
+  let first = true;
+  const f = await open({response: event => {
+    if (event === 'Stopped' && first) { first = false; return code; }
+    return 204;
+  }});
+  await f.tick(111);
+  await fixture.leave(f.p); page = undefined; await h.settle();
+  assert.deepEqual(f.events(), ['Start', 'Progress', 'Stopped']);
+  assert.equal(f.calls.at(-1).body.PositionTicks, 1110000000);
+  const state = f.store.snapshot();
+  assert.equal(state.syncBlocked === true, code !== 503);
+  assert.equal(state.positions[0].liveDownload, undefined);
+  assert.equal(state.pending.find(p => p.field === 'played').value, true);
+  assert.deepEqual(fixture.ticks(), [0, 0, 0]);
+  if (code !== 503) {
+    await f.flush(); assert.equal(f.calls.length, 3);
+    f.store.update(s => { s.syncBlocked = false; });
+  }
+  await f.flush(); await f.flush();
+  assert.deepEqual(f.events().slice(3), ['played', 'Stopped']);
+  assert.equal(f.calls.at(-2).value, true); assert.equal(f.calls.at(-1).body.PositionTicks, 0);
+  assert.deepEqual(fixture.ticks(), [0, undefined, 0]);
+});
+test('normal stop cannot race with a worker or consume a concurrent favorite', async () => {
+  const hold = gate(), entered = gate();
+  const f = await open({response: async event => {
+    if (event === 'Stopped') { entered.resolve(); await hold.promise; }
+    return 204;
+  }});
+  await f.tick(5); await fixture.leave(f.p); page = undefined; await entered.promise;
+  await A.edit(f.route.item, true, true, true);
+  assert.equal(PendingWork.replayReady(f.store.snapshot()), false);
+  const flush = f.flush(); await h.settle(); assert.equal(f.calls.length, 3);
+  hold.resolve(); await flush;
+  assert.deepEqual(f.events(), ['Start', 'Progress', 'Stopped', 'favorite']);
+  assert.equal(f.calls[2].body.PositionTicks, 50000000);
+  assert.equal(f.calls[3].value, true); assert.deepEqual(f.store.snapshot().pending, []);
+});
+test('a slow stop cannot release or acknowledge a newer playback checkpoint', async () => {
+  const hold = gate(), entered = gate();
+  const f = await open({response: async event => {
+    if (event === 'Stopped') { entered.resolve(); await hold.promise; }
+    return 204;
+  }});
+  await f.tick(111); await fixture.leave(f.p); page = undefined; await entered.promise;
+  A.recordOfflinePosition(f.route.item, 26000, false, true);
+  const next = f.store.snapshot().positions[0];
+  hold.resolve(); await f.flush(); await h.settle();
+  assert.equal(f.calls.length, 3);
+  assert.deepEqual(f.store.snapshot().positions, [next]);
+  assert.equal(next.liveDownload, true);
+  assert.deepEqual(fixture.ticks(), Array(3).fill(260000000));
+});
+for (const mode of ['offline', 'unavailable', 'superseded', 'owner']) {
+  test('queued stop revalidates ' + mode + ' behind a transfer', async () => {
+    const f = await open(); await f.tick(111);
+    const wait = gate(), pending = f.local.transfer(() => wait.promise);
+    await fixture.leave(f.p); page = undefined;
+    assert.equal(f.store.snapshot().positions[0].liveDownload, true);
+    if (mode === 'offline') f.store.update(s => { s.offline = true; });
+    if (mode === 'unavailable') NetworkPolicy.networkAvailable = () => false;
+    if (mode === 'superseded') A.recordOfflineStop(f.route.item, 23000, 120000);
+    if (mode === 'owner') A.useClient(new JellyfinClient({...f.client.session, userId: 'new-owner'}, '10.10.0'));
+    wait.resolve(); await pending; await h.settle();
+    assert.deepEqual(f.events(), ['Start', 'Progress']);
+    if (mode === 'owner') {
+      assert.deepEqual(A.experience.snapshot().positions, []);
+      A.useClient(f.client);
+    }
+    assert.equal(f.store.snapshot().positions[0].liveDownload, undefined);
+    NetworkPolicy.networkAvailable = () => true; f.store.update(s => { s.offline = false; });
+    await f.flush(); assert.deepEqual(f.events().slice(2), ['played', 'Stopped']);
+    assert.equal(f.calls.at(-1).body.PositionTicks, mode === 'superseded' ? 230000000 : 0);
+  });
+}
 let finished = 0;
 process.on('beforeExit', () => { if (finished !== tests.length) process.exitCode = 1; });
 (async () => {

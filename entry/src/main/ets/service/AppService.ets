@@ -1465,19 +1465,20 @@ export class AppService {
       if (MediaIdentity.same(record.item.Id, saved.id)) { record.item = AppService.withProgress(record.item, saved); }
     });
   }
+  private static canReportDownload(client: JellyfinClient, route: PlaybackRoute): boolean {
+    if (client !== AppService.client || !AppLock.permit() || !route.offline || !route.filePath ||
+      NetworkPolicy.cacheRequired()) { return false; }
+    const state = AppService.experience?.snapshot();
+    return !!state && !state.offline && !state.syncBlocked && AppService.downloads.some((record: DownloadRecord) =>
+      record.state === 'complete' && record.path === route.filePath && MediaIdentity.same(record.id, route.item.Id) &&
+      (record.mediaSourceId ?? '') === route.mediaSourceId);
+  }
   static async reportDownload(client: JellyfinClient, route: PlaybackRoute, current: () => boolean,
     transmit: () => Promise<void>): Promise<void> {
     const local = AppService.local;
-    const permitted = (): boolean => {
-      if (!current() || client !== AppService.client || local !== AppService.local || !AppLock.permit() ||
-        !route.offline || !route.filePath || NetworkPolicy.cacheRequired()) { return false; }
-      const state = AppService.experience?.snapshot();
-      return !!state && !state.offline && !state.syncBlocked && AppService.downloads.some((record: DownloadRecord) =>
-        record.state === 'complete' && record.path === route.filePath && MediaIdentity.same(record.id, route.item.Id) &&
-        (record.mediaSourceId ?? '') === route.mediaSourceId);
-    };
+    const permitted = (): boolean => local === AppService.local && current() && AppService.canReportDownload(client, route);
     if (!local || !permitted()) { return; }
-    // Serialize against final position replay. A queued report cannot outlive the page or its account.
+    // Serialize against replay. Recheck the active page or the exact stop intent after waiting.
     await local.transfer(async () => {
       if (!permitted()) { return; }
       try { await transmit(); }
@@ -1493,14 +1494,44 @@ export class AppService {
     if (!Number.isFinite(position) || position < 0) { return; }
     AppService.persistOfflinePosition(item, completed ? 0 : position, undefined, undefined, checkpointOnly && !completed);
   }
-  static recordOfflineStop(item: MediaItem, position: number, duration: number): void {
-    AppService.persistStoppedPosition(item, position, duration);
+  static recordOfflineStop(item: MediaItem, position: number, duration: number, route?: PlaybackRoute): Promise<void> | undefined {
+    const client = AppService.client, store = AppService.experience;
+    if (!route || !client || !store || !MediaIdentity.same(route.item.Id, item.Id) || !AppService.canReportDownload(client, route)) {
+      AppService.persistStoppedPosition(item, position, duration);
+      return undefined;
+    }
+    // Before returning to detail, save the normalized pair. Hold it out of replay until the raw stop settles.
+    const saved = AppService.persistStoppedPosition(item, position, duration, true);
+    if (!saved) { return undefined; }
+    return AppService.sendDownloadStop(client, store, route, saved, position, offlineStopState(position, duration)?.played);
   }
-  private static persistStoppedPosition(item: MediaItem, position: number, duration: number): PendingPosition | undefined {
+  private static async sendDownloadStop(client: JellyfinClient, store: ExperienceStore, route: PlaybackRoute,
+    saved: PendingPosition, position: number, played?: boolean): Promise<void> {
+    const owned = (): boolean => store === AppService.experience && client === AppService.client;
+    const current = (): boolean => owned() && ExperienceStore.ownsPlayback(store.snapshot(), saved, played);
+    try {
+      await AppService.reportDownload(client, route, current, async () => {
+        // Like Android, report the actual stop even when local resume is zero. No stream session exists.
+        await client.offlinePosition(saved.id, Math.round(position * JellyfinTime.ticksPerMillisecond));
+        if (owned()) { store.acknowledgePlayback(saved, played); }
+      });
+    } catch (e) {
+      // The normalized intent remains durable on transport, permission or acknowledgement failure.
+    }
+    if (!owned()) { return; }
+    // A blocked request, changed network or newer edit can leave this position queued. Never release another session.
+    const pending = (p: PendingPosition): boolean => p.liveDownload === true && PendingWork.samePosition(p, saved);
+    if (!store.snapshot().positions.some(pending)) { return; }
+    store.update((next: ExperienceState) => {
+      next.positions.forEach((p: PendingPosition) => { if (pending(p)) { p.liveDownload = undefined; } });
+    }, (next: ExperienceState): boolean => next.positions.some(pending));
+  }
+  private static persistStoppedPosition(item: MediaItem, position: number, duration: number,
+    reporting: boolean = false): PendingPosition | undefined {
     const stopped = offlineStopState(position, duration);
     // Capture viewing from the confirmed raw checkpoint, before short/completed playback normalizes it to zero.
     const viewedAt = Number.isFinite(position) && position > 0 ? Date.now() : undefined;
-    return AppService.persistOfflinePosition(item, stopped?.position ?? position, stopped?.played, viewedAt);
+    return AppService.persistOfflinePosition(item, stopped?.position ?? position, stopped?.played, viewedAt, false, reporting);
   }
   static async reportPlaybackProgress(client: JellyfinClient, id: string, revision: number, transmit: () => Promise<void>): Promise<void> {
     const local = AppService.local;
@@ -1543,7 +1574,7 @@ export class AppService {
     });
   }
   private static persistOfflinePosition(item: MediaItem, position: number, played?: boolean, viewedAt?: number,
-    checkpointOnly: boolean = false): PendingPosition | undefined {
+    checkpointOnly: boolean = false, reporting: boolean = false): PendingPosition | undefined {
     const store = AppService.experience; const local = AppService.local; if (!store || !local || !Number.isFinite(position) || position < 0) { return; }
     const pending = store.snapshot();
     const index = checkpointOnly && AppService.snapshot.syncedAt ? AppService.progressIndex(item.Id) : -1;
@@ -1560,7 +1591,7 @@ export class AppService {
     const revision = AppService.editRevision = Math.max(Date.now(), AppService.editRevision + 1);
     const saved: PendingPosition = { id: targetId, ticks: ticks, revision: revision, item: copy, viewedAt: viewedAt };
     if (index >= 0) { saved.checkpointOnly = true; }
-    if (checkpointOnly) { saved.liveDownload = true; }
+    if (checkpointOnly || reporting) { saved.liveDownload = true; }
     store.update((next: ExperienceState) => {
       const live = onlinePositions(next).filter((p: PlaybackPoint) => !MediaIdentity.same(p.id, targetId));
       next.onlineProgress = live.length ? live : undefined;
