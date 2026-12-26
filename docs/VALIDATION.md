@@ -94,6 +94,8 @@ CINEISLE_UI_CAPTURE_DIR=.local/ui-captures python3 tests/brand-forms-emulator.te
 
 设备验收时先完成同步，收藏超过一页并播放其中一项，再离线修改收藏并恢复网络。核对完整列表、勾选和离线冷启动时的进度。服务端重排或分页异常通过受控响应单独验证，主机临时文件和模拟 HTTP 不代替真实 Jellyfin 验收。
 
+`node tests/favorite-selection.test.cjs` 连续移除两批后调用前一批的撤销，确认当前列表、可撤销项和账号文件均不变。检查新按钮只恢复本批、重复点击、PIN 与离页后的旧确认、部分失败后删除再重试，以及重建账号后待回传意图。用 `node tests/favorite-refresh.test.cjs` 验证删除和刷新并发。
+
 `node tests/favorite-selection.test.cjs` 核对中文、英文、瑞典语的收藏分类名称及数量、当前选择的无障碍说明、短横屏和倍字号。覆盖缓存切换、分页预览、空结果、移除及撤销。读屏发音与下拉菜单的实际宽度另在设备核对。
 
 运行 `node tests/catalog-text-rules.test.cjs`、`node tests/favorite-selection.test.cjs` 和 `node tests/favorite-grid.test.cjs`。核对 Android 文本样例、同名不同 UUID 的正反序与续播顺序，确认筛选不重复读取元数据，相同 ID 的标题或风格更新后立即生效。大列表输入延迟、内存和快速滚动另在设备验收。

@@ -47,6 +47,7 @@ struct Favorites {
   @State @Watch('gridDataChanged') selection: boolean = false;
   @State selected: string[] = [];
   @State undoItems: MediaItem[] = [];
+  @State private editRevision: number = 0;
   @State message: string = '';
   @State private readReport: ReadErrorReport | undefined = undefined;
   @State private readVisit: number = 0;
@@ -321,14 +322,31 @@ struct Favorites {
     if (value && !this.selected.includes(id)) { this.selected = [...this.selected, id]; }
     else if (!value && this.selected.includes(id)) { this.selected = this.selected.filter((selected: string) => selected !== id); }
   }
+  private editAccess(): () => boolean {
+    const edit = this.editRevision;
+    const visit = this.readVisit;
+    const client = this.client;
+    return (): boolean => edit === this.editRevision && visit === this.readVisit && client === this.client &&
+      this.canAct() && !this.busy;
+  }
+
+  private undoAction(): () => void {
+    const allowed = this.editAccess();
+    return () => {
+      // A detail deletion can shrink this same batch while the button is visible.
+      if (allowed()) { this.batch(this.undoItems, true); }
+    };
+  }
+
   private remove(): void {
     if (!this.canAct() || this.busy) { return; }
     const selectedIds = new Set(this.selected);
     const chosen = this.all.filter((i: MediaItem) => selectedIds.has(i.Id)); const revision = this.revision;
     if (!chosen.length) { return; }
+    const allowed = this.editAccess();
     showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: $r('app.string.batch_unfavorite'), message: text('batch_unfavorite_confirm', chosen.length),
       buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: text('cancel'), fontColor: this.palette.accent, action: () => {} }, { value: text('confirm'), fontColor: this.palette.danger, action: () => {
-        if (this.current(revision) && this.canAct() && !this.busy) {
+        if (this.current(revision) && allowed()) {
           const currentSelectedIds = new Set(this.selected);
           const chosenIds = new Set(chosen.map((item: MediaItem) => item.Id));
           this.batch(this.all.filter((item: MediaItem) => currentSelectedIds.has(item.Id) && chosenIds.has(item.Id)), false);
@@ -346,6 +364,8 @@ struct Favorites {
       catch (e) { ++failed; if (!failure) { failure = errorText(e as Error); } }
     }
     if (!this.current(revision)) { return; }
+    // Renew the action even after a partial undo. Only failed targets may be retried.
+    ++this.editRevision;
     const successIds = new Set(success.map((item: MediaItem) => item.Id));
     if (restore) {
       const currentIds = new Set(this.all.map((item: MediaItem) => item.Id));
@@ -411,7 +431,12 @@ struct Favorites {
         Text($r('app.string.selected_count', this.selected.length)).fontSize(12).fontColor(this.palette.muted)
         BrandButton({ label: $r('app.string.batch_unfavorite'), icon: $r('app.media.detail_remove'), available: this.selected.length > 0 && !this.busy, destructive: true, onSelect: () => this.remove() })
       }
-      if (this.undoItems.length) { BrandButton({ label: $r('app.string.undo'), icon: $r('app.media.menu_back'), available: !this.busy, onSelect: () => this.batch(this.undoItems, true) }) }
+      if (this.undoItems.length) {
+        ForEach([this.editRevision], (_edit: number) => {
+          BrandButton({ label: $r('app.string.undo'), icon: $r('app.media.menu_back'),
+            available: !this.busy, onSelect: this.undoAction() })
+        }, (edit: number) => 'favorite-undo-' + String(edit) + '-' + String(this.readVisit))
+      }
       if (this.busy) { BrandState({ label: $r('app.string.loading'), loading: true }) }
       if (this.message) { Text(this.message).fontColor(this.palette.danger).fontSize(12) }
       if (!this.visibleItems.length && !this.busy && (this.all.length > 0 || this.cacheRetryRevision === 0)) { BrandState({ label: this.all.length ? $r('app.string.no_matches') : $r('app.string.no_favorites'), icon: $r('app.media.detail_heart') }) }
