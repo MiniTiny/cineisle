@@ -82,10 +82,17 @@ export function detailMetadata(item: MediaItem, sourceId: string = '', premiere:
 }
 
 export function episodeSeriesTarget(item: MediaItem): MediaItem | undefined {
-  const id = item?.SeriesId;
-  if (!item || item.Type !== 'Episode' || typeof id !== 'string' || !id ||
-    /[^a-zA-Z0-9-]/.test(id) || id === item.Id) { return undefined; }
-  // A parent route carries only its identity, never the episode's playback or permission state.
+  return item?.Type === 'Episode' ? parentSeries(item) : undefined;
+}
+
+export function seasonSeriesTarget(item: MediaItem): MediaItem | undefined {
+  return item?.Type === 'Season' ? parentSeries(item) : undefined;
+}
+
+function parentSeries(item: MediaItem): MediaItem | undefined {
+  const id = item.SeriesId;
+  if (typeof id !== 'string' || !id || /[^a-zA-Z0-9-]/.test(id) || MediaIdentity.same(id, item.Id)) { return undefined; }
+  // Never inherit artwork tags, playback or permission state from the child.
   return { Id: id, Name: typeof item.SeriesName === 'string' && item.SeriesName.trim() ? item.SeriesName : '', Type: 'Series' };
 }
 

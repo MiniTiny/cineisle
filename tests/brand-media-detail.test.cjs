@@ -10,6 +10,37 @@ const page=(props={},scale=1)=>render('Detail',{extraInfo:true,item:clone(movie)
 const images=b=>flat(b.children).filter(n=>n.type==='Image');
 const artwork = f => f.childViews.filter(v => typeof v.visibleArea === 'function');
 const positions = f => flat(f.roots).filter(n => n.type === 'Progress').map(n => n.args[0].value);
+const seasonHeader = { ...season, Name: 'Season 2', SeriesId: 'show', SeriesName: 'Lighthouse', People: [],
+  ImageTags: { Primary: 'poster' }, BackdropImageTags: ['season-tag'] };
+for (const [w, h, scale, usingCache] of [[320, 640, 1, false], [760, 280, 2, true]]) {
+  test('season header separates series and season images at ' + w, () => {
+    const f = page({ item: seasonHeader, viewportWidth: w, viewportHeight: h, usingCache }, scale);
+    assert.deepEqual(artwork(f).map(v => [v.imageId, v.tag, v.backdrop, v.pixelWidth, v.label]),
+      [['show', '', true, 1280, 'Lighthouse'], ['season', 'poster', false, 480, 'Season 2']]);
+    const scroll = flat(f.roots).find(n => n.type === 'Scroll');
+    const titles = flat(scroll.children).filter(n => n.type === 'Text' && ['Lighthouse', 'Season 2'].includes(n.args[0]));
+    assert.deepEqual(titles.map(n => n.args[0]), ['Lighthouse', 'Season 2']);
+    assert.ok(titles.every(n => !n.attrs.height && !n.attrs.maxLines));
+    assert.equal(flat(f.roots).some(n => n.attrs.id?.[0] === 'episodeSeries'), false);
+    assert.deepEqual(positions(f), []);
+  });
+}
+const sameId = 'AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA';
+for (const SeriesId of [undefined, 'wrong/path', 'a'.repeat(32), sameId]) {
+  test('season header rejects invalid parent ' + SeriesId, () => {
+    const item = { ...seasonHeader, Id: sameId, SeriesId, ImageTags: undefined };
+    const f = page({ item });
+    assert.deepEqual(artwork(f).map(v => [v.imageId, v.tag, v.backdrop]), [[sameId, 'season-tag', true], [sameId, '', false]]);
+    assert.ok(!flat(f.roots).some(n => n.type === 'Text' && n.args[0] === item.SeriesName));
+  });
+}
+test('season header allows an unnamed parent and respects the PIN screen', () => {
+  const item = { ...seasonHeader, SeriesName: '   ' };
+  assert.deepEqual(artwork(page({ item })).map(v => [v.imageId, v.label]), [['show', ''], ['season', 'Season 2']]);
+  assert.deepEqual(artwork(page({ item, locked: true })), []);
+  const alias = page({ item: { ...episode, Id: sameId, SeriesId: 'a'.repeat(32) } });
+  assert.equal(flat(alias.roots).some(n => n.attrs.id?.[0] === 'episodeSeries'), false);
+});
 const still = { ...episode, Name: 'Harbor', SeriesId: 'show', People: [], ImageTags: { Primary: 'still-tag' },
   BackdropImageTags: ['wrong-backdrop'], RunTimeTicks: 400000000, UserData: { PlaybackPositionTicks: 100000000 } };
 test('episode detail uses its own primary still and retains the chosen playback source', async () => {
