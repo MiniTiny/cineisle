@@ -25,6 +25,7 @@ export interface PlayerView {
   subtitle: (value: string) => void;
   subtitleAllowed?: () => boolean;
   subtitleLoading?: (key: string, applying: boolean) => void;
+  trackResult?: (audio: boolean, message: string) => void;
   caption?: (value: SubtitleContent) => void;
   error: (message: string) => void;
   reportError: (failed: boolean) => void;
@@ -47,6 +48,8 @@ interface PlaybackTrack extends TrackChoice {
   sourceCodec?: string;
   nativeEngine?: boolean;
 }
+
+enum SubtitleWait { None, Local, All }
 
 interface ManualTrack {
   itemId: string;
@@ -546,7 +549,7 @@ export class PlaybackController {
         this.recoverTrack(this.manualSubtitle, this.subtitles, preferences.subtitleLanguage, preferences.subtitlesOff);
       if (this.manualSubtitle) { this.subtitleKey = ''; }
       this.emitTracks(); this.view.time(0, player.duration);
-      await this.applyTrackPreferences(preferences, false, undefined, this.manualAudio?.track.key, this.manualSubtitle?.track.key);
+      await this.applyTrackPreferences(preferences, SubtitleWait.None, undefined, this.manualAudio?.track.key, this.manualSubtitle?.track.key);
       if (!this.active(player, generation)) { return; }
       if (Number.isFinite(resume) && resume > 0 && resume < player.duration) { this.seeking = true; player.seek(resume, media.SeekMode.SEEK_CLOSEST); this.position = resume; }
       player.setSpeed(this.speed);
@@ -643,6 +646,11 @@ export class PlaybackController {
     return saved;
   }
 
+  private reportTrackResult(audio: boolean, message: string = ''): void {
+    if (this.view.trackResult) { this.view.trackResult(audio, message); }
+    else if (message) { this.view.error(message); }
+  }
+
   selectAudio(key: string): Promise<void> {
     return this.selectAudioCandidate(key, true);
   }
@@ -665,6 +673,7 @@ export class PlaybackController {
         if (revision === this.audioSelection) {
           if (explicit || this.manualAudio?.track.key !== key) { this.manualAudio = manual; }
           this.audioDisabled = key === ''; this.audioKey = key; this.emitTracks();
+          this.reportTrackResult(true);
         }
       } catch (e) {
         if (!this.active(player, generation) || revision !== this.audioSelection) { return; }
@@ -682,7 +691,8 @@ export class PlaybackController {
           }
         }
         if (this.active(player, generation) && revision === this.audioSelection) {
-          this.audioOffRequested = this.audioDisabled; this.view.error(text('track_switch_failed'));
+          this.audioOffRequested = this.audioDisabled;
+          this.reportTrackResult(true, text('track_switch_failed'));
         }
       }
     });
@@ -690,11 +700,12 @@ export class PlaybackController {
     try { await selecting; } finally { if (generation === this.generation) { --this.pendingAudio; } }
   }
 
-  applyPreferences(preferences: PlaybackPreferences, waitForSubtitles: boolean = true, previous?: PlaybackPreferences): Promise<void> {
-    return this.applyTrackPreferences(preferences, waitForSubtitles, previous);
+  applyPreferences(preferences: PlaybackPreferences, waitForOnlineSubtitle: boolean = true, previous?: PlaybackPreferences): Promise<void> {
+    const wait = waitForOnlineSubtitle ? SubtitleWait.All : SubtitleWait.Local;
+    return this.applyTrackPreferences(preferences, wait, previous);
   }
 
-  private async applyTrackPreferences(preferences: PlaybackPreferences, waitForSubtitles: boolean,
+  private async applyTrackPreferences(preferences: PlaybackPreferences, wait: SubtitleWait,
     previous?: PlaybackPreferences, recoveredAudio?: string, recoveredSubtitle?: string): Promise<void> {
     const player = this.player; const generation = this.generation;
     if (!player) { return; }
@@ -717,8 +728,7 @@ export class PlaybackController {
     if (recoveredSubtitle && !this.subtitleOffRequested) {
       // A confirmed manual choice may override an unchanged default-off preference.
       // Like other external captions, restoration must not delay video playback.
-      const restoring = this.selectSubtitleCandidate(recoveredSubtitle, false);
-      if (waitForSubtitles) { await restoring; }
+      this.selectSubtitleCandidate(recoveredSubtitle, false);
       return;
     }
     if (preferences.subtitlesOff && !this.subtitleOffRequested && this.subtitleKey) {
@@ -736,9 +746,11 @@ export class PlaybackController {
       (preferredTrack(this.subtitles, preferences.subtitleLanguage, selectedSubtitle) ??
         (restoreAutomatic ? this.automaticSubtitleRestoreKey : (restoreNative ? this.subtitleKey : undefined)));
     if (subtitleKey !== undefined && (subtitleKey !== this.subtitleKey || (this.subtitleOffRequested && !this.subtitleOffConfirmed) || restoreNative || restoreAutomatic)) {
+      // Preparation never waits. A page save still waits for local/native changes,
+      // but the subtitle picker owns online extraction and its eventual result.
+      const online = this.subtitles.some((track: TrackChoice) => track.key === subtitleKey && track.remote);
       const selecting = this.selectSubtitleCandidate(subtitleKey, false);
-      // Online subtitle extraction can be slow. Audio is ready before playback; subtitle loading never blocks it.
-      if (waitForSubtitles) { await selecting; }
+      if (wait === SubtitleWait.All || (wait === SubtitleWait.Local && !online)) { await selecting; }
     }
   }
 
@@ -784,10 +796,10 @@ export class PlaybackController {
         if (!current()) { return false; }
         const read: PlaybackSubtitleRead = { current: current };
         this.subtitleRead = read;
-        if (explicit) { this.view.subtitleLoading?.(key, false); }
+        this.view.subtitleLoading?.(key, false);
         const content = await this.client.subtitle(this.route.item.Id, this.route.mediaSourceId, track.index, undefined, track.format ?? 'srt', read);
         if (!current()) { return false; }
-        if (explicit) { this.view.subtitleLoading?.(key, true); }
+        this.view.subtitleLoading?.(key, true);
         if (track.format === 'ass') { if (!validAssDocument(content)) { throw new Error('subtitle_failed'); } document = content; }
         else { cues = parseTextSubtitle(content, track.format ?? 'srt'); }
       }
@@ -798,7 +810,8 @@ export class PlaybackController {
           if (candidate && candidate === this.styled && this.active(player, generation)) { this.view.styledSubtitle?.(this.styledVisible && !this.seeking && !this.subtitleEnded ? frame : undefined); }
         }, () => {
           if (candidate && candidate === this.styled && this.active(player, generation)) {
-            this.closeStyled(); this.subtitleKey = ''; this.cues = []; this.emitTracks(); this.view.error(text('subtitle_failed'));
+            this.closeStyled(); this.subtitleKey = ''; this.cues = []; this.emitTracks();
+            this.reportTrackResult(false, text('subtitle_failed'));
           }
         });
       }
@@ -819,11 +832,11 @@ export class PlaybackController {
       if (explicit || this.manualSubtitle?.track.key !== key) { this.manualSubtitle = manual; }
       this.cues = cues; this.subtitleKey = key;
       this.subtitleOffConfirmed = this.subtitleOffRequested && key === '';
-      this.emitTracks(); this.renderSubtitle(); return true;
+      this.emitTracks(); this.reportTrackResult(false); this.renderSubtitle(); return true;
     } catch (e) {
       if (current()) {
         if (explicit) { this.subtitleOffRequested = this.subtitleOffConfirmed; }
-        this.view.error(text('subtitle_failed'));
+        this.reportTrackResult(false, text('subtitle_failed'));
       }
       return false;
     }
@@ -831,7 +844,7 @@ export class PlaybackController {
       if (candidate && candidate !== this.styled) { candidate.close(); }
       if (this.subtitleRead && revision === this.selection) {
         this.subtitleRead = undefined;
-        if (explicit) { this.view.subtitleLoading?.('', false); }
+        this.view.subtitleLoading?.('', false);
       }
     }
   }
