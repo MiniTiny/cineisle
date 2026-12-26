@@ -1063,9 +1063,24 @@ export class AppService {
     } finally { stop(); }
   }
 
+  static collectionItems(parentId: string, state: ExperienceState | undefined, current: () => boolean): Promise<MediaItem[]> {
+    return AppService.readItemPages([
+      { key: 'ParentId', value: parentId }, { key: 'Recursive', value: 'false' },
+      { key: 'IncludeItemTypes', value: 'Movie,Series,Episode' },
+      { key: 'SortBy', value: state?.librarySort ?? 'SortName' },
+      { key: 'SortOrder', value: state?.libraryDescending ? 'Descending' : 'Ascending' }
+    ], true, undefined, current);
+  }
+
   static async allItems(params: QueryParam[], onPage?: (items: MediaItem[]) => void,
     current?: () => boolean): Promise<MediaItem[]> {
     const favorites = params.some((param: QueryParam) => param.key === 'Filters' && param.value === 'IsFavorite');
+    return AppService.readItemPages(params, favorites, onPage, current);
+  }
+
+  // Collections and favorites reconcile confirmed deletions using canonical media identities.
+  private static async readItemPages(params: QueryParam[], strictPages: boolean,
+    onPage?: (items: MediaItem[]) => void, current?: () => boolean): Promise<MediaItem[]> {
     const client = AppService.requireClient(); const items: MediaItem[] = []; const seen = new Set<string>(); let total = -1;
     while (true) {
       if (current && !current()) { throw new Error('request_cancelled'); }
@@ -1074,10 +1089,10 @@ export class AppService {
       if (!page || !Array.isArray(page.Items) || !Number.isSafeInteger(page.TotalRecordCount) || page.TotalRecordCount < 0) { throw new Error('sync_incomplete'); }
       if (total >= 0 && page.TotalRecordCount !== total) { throw new Error('sync_incomplete'); } total = page.TotalRecordCount;
       if (!page.Items.length && items.length < total || items.length + page.Items.length > total) { throw new Error('sync_incomplete'); }
-      if (favorites && page.Items.length > BrowseRequestLimits.allItemsPageItems) { throw new Error('sync_incomplete'); }
+      if (strictPages && page.Items.length > BrowseRequestLimits.allItemsPageItems) { throw new Error('sync_incomplete'); }
       for (const item of page.Items) {
         if (!validMediaItem(item)) { throw new Error('sync_incomplete'); }
-        const key = favorites ? MediaIdentity.key(item.Id) : item.Id;
+        const key = strictPages ? MediaIdentity.key(item.Id) : item.Id;
         if (seen.has(key)) { throw new Error('sync_incomplete'); }
         seen.add(key);
         items.push(item);

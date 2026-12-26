@@ -1,0 +1,186 @@
+// Exercise the page lifecycle, confirmed DELETE and real local catalog with controlled server replies.
+const assert = require('node:assert/strict');
+const h = require('./feature-regression.test.cjs');
+const { Collection } = h.load('pages/Collection.ets');
+const { AppService: A } = h.load('service/AppService.ets');
+const { AppLock } = h.load('service/AppLock.ets');
+const router = h.platform.get('@ohos.router');
+const tests = [], test = (name, run) => tests.push([name, run]);
+const first = '86eb84388c97421e97d313c91374868e', alias = '86EB8438-8C97-421E-97D3-13C91374868E';
+const box = { Id: 'box', Type: 'BoxSet', Name: 'Harbor' };
+const movie = id => ({ ...h.film(id), CanDelete: true });
+const ids = items => Array.from(items, item => item.Id);
+const page = (items, total = items.length) => ({ Items: items, TotalRecordCount: total });
+const initial = () => page([movie(alias), movie('keep')]);
+const tick = async () => { for (let i = 0; i < 6; ++i) await new Promise(setImmediate); };
+function setup() {
+  h.reset();
+  const client = h.activate('owner'), local = A.local;
+  A.snapshot = h.snapshot([movie(alias), movie('keep')], [h.library('lib')], [{ libraryId: 'lib', itemIds: [alias, 'keep'] }]);
+  local.saveSnapshot(A.snapshot);
+  const p = new Collection(), calls = [], routes = [];
+  p.locked = false;
+  const run = { p, client, local, calls, routes, read: initial, writes: 0, send: async () => {} };
+  router.pushUrl = value => { routes.push(value); return Promise.resolve(); };
+  router.back = () => routes.push('back');
+  h.setRoute({ item: box });
+  client.items = async params => {
+    const query = Object.fromEntries(params.map(param => [param.key, param.value]));
+    calls.push(query);
+    return run.read(query);
+  };
+  client.detail = async id => movie(id);
+  client.removeItem = async (id, check) => { check(); ++run.writes; await run.send(id); };
+  return run;
+}
+async function enter(r, calls = 1) {
+  r.p.aboutToAppear(); r.p.onPageShow(); await tick();
+  assert.equal(r.calls.length, calls);
+}
+test('initial appearance reads once, returning reads new members and the current library sort once', async r => {
+  const { p, calls } = r;
+  await enter(r); assert.deepEqual(ids(p.items), [alias, 'keep']);
+  p.onPageHide(); A.experience.update(s => { s.librarySort = 'CommunityRating'; s.libraryDescending = true; });
+  r.read = () => page([{ Id: 'series', Type: 'Series', Name: 'Show' }, movie('new')]);
+  p.onPageShow(); p.onPageShow(); await tick();
+  assert.deepEqual(ids(p.items), ['series', 'new']); assert.equal(calls.length, 2);
+  assert.deepEqual(calls[1], { ParentId: 'box', Recursive: 'false', IncludeItemTypes: 'Movie,Series,Episode',
+    SortBy: 'CommunityRating', SortOrder: 'Descending', StartIndex: '0', Limit: '200' });
+});
+for (const order of ['hidden', 'delete-first', 'read-first', 'rejected']) {
+  test('confirmed movie removal and stale collection response, ' + order, async r => {
+    const { p, calls, local } = r, writing = h.deferred(), sent = h.deferred(), reading = h.deferred();
+    await enter(r);
+    const stale = p.items[0];
+    p.onPageHide(); r.send = () => { sent.resolve(); return writing.promise; };
+    const deletion = A.deleteMedia(movie(first)); await sent.promise;
+    if (order === 'hidden') { writing.resolve(); await deletion; }
+    r.read = () => reading.promise; p.onPageShow(); await tick();
+    assert.equal(calls.length, 2); assert.equal(p.busy, true); assert.deepEqual(ids(p.items), []);
+    if (order === 'read-first') { reading.resolve(initial()); await tick(); assert.deepEqual(ids(p.items), [alias, 'keep']); }
+    if (order === 'rejected') { writing.reject(Error('permission_denied')); await assert.rejects(deletion, /permission_denied/); }
+    else if (order !== 'hidden') { writing.resolve(); await deletion; }
+    if (order !== 'read-first') { reading.resolve(initial()); await tick(); }
+    const expected = order === 'rejected' ? [alias, 'keep'] : ['keep'];
+    assert.deepEqual(ids(p.items), expected); assert.deepEqual(ids(local.snapshot().items), expected);
+    assert.equal(r.writes, 1); assert.equal(calls.length, 2); assert.equal(p.loaded, true);
+    p.open(stale); assert.deepEqual(r.routes, []);
+    p.open(p.items.at(-1)); assert.equal(r.routes[0].params.item.Id, 'keep');
+    r.read = initial; await p.load(); assert.deepEqual(ids(p.items), [alias, 'keep']);
+  });
+}
+test('raw positions include the removed first-page UUID and publish the tail only after the last page', async r => {
+  const tail = h.deferred();
+  r.read = q => q.StartIndex === '0' ? page([movie(alias)], 2) : tail.promise;
+  await enter(r, 2);
+  assert.deepEqual(r.calls.map(q => q.StartIndex), ['0', '1']);
+  await A.deleteMedia(movie(first));
+  assert.equal(r.p.loaded, false); assert.deepEqual(ids(r.p.items), []);
+  tail.resolve(page([movie('last')], 2)); await tick();
+  assert.deepEqual(ids(r.p.items), ['last']); assert.equal(r.p.loaded, true);
+});
+test('a deletion does not turn a duplicate UUID on the next page into a complete collection', async r => {
+  const tail = h.deferred();
+  r.read = q => q.StartIndex === '0' ? page([movie(alias)], 2) : tail.promise;
+  await enter(r, 2); await A.deleteMedia(movie(first)); tail.resolve(page([movie(first)], 2)); await tick();
+  assert.equal(r.p.loaded, false); assert.ok(r.p.readReport); assert.deepEqual(ids(r.p.items), []);
+});
+test('return uses the latest pending progress for a surviving member without altering the catalog', async r => {
+  const next = h.deferred(), { p } = r;
+  await enter(r); p.onPageHide(); r.read = () => next.promise; p.onPageShow();
+  A.experience.update(s => { s.positions = [{ id: 'keep', item: movie('keep'), revision: 11, ticks: 9800000 }]; });
+  await A.deleteMedia(movie(first)); next.resolve(initial()); await tick();
+  assert.deepEqual(ids(p.items), ['keep']); assert.equal(p.items[0].UserData.PlaybackPositionTicks, 9800000);
+  assert.equal(A.experience.snapshot().positions[0].ticks, 9800000);
+  assert.notEqual(r.local.snapshot().items[0].UserData?.PlaybackPositionTicks, 9800000);
+});
+test('a confirmed deletion still removes the card when an independent cache write fails', async r => {
+  await enter(r);
+  r.local.removeHomeItem = () => { throw Error('disk failure'); };
+  await assert.rejects(A.deleteMedia(movie(first)), /media_deleted_cache_failed/);
+  assert.equal(r.writes, 1); assert.deepEqual(ids(r.p.items), ['keep']);
+});
+test('oversized page fails before a second request or display', async r => {
+  r.read = () => page(Array.from({ length: 201 }, (_, i) => movie('row-' + i)));
+  await enter(r); assert.equal(r.p.loaded, false); assert.ok(r.p.readReport); assert.deepEqual(ids(r.p.items), []);
+});
+test('only remaining member deleted while hidden, failed reload and retry produce a complete empty view', async r => {
+  r.read = () => page([movie(alias)]); await enter(r);
+  const { p } = r; p.onPageHide(); await A.deleteMedia(movie(first));
+  r.read = async () => { throw Error('network_failed'); };
+  p.onPageShow(); await tick(); assert.ok(p.readReport); assert.equal(p.loaded, false);
+  r.read = () => page([movie(alias)]); await p.load();
+  assert.equal(p.loaded, true); assert.deepEqual(ids(p.items), []); assert.equal(p.readReport, undefined);
+});
+for (const cause of ['hide', 'close', 'account', 'PIN', 'permit', 'different box', 'newer load']) {
+  test('an old first page cannot request the tail after ' + cause, async r => {
+    const part = h.deferred(), { p } = r;
+    r.read = () => part.promise; await enter(r);
+    if (cause === 'hide') p.onPageHide();
+    if (cause === 'close') p.aboutToDisappear();
+    if (cause === 'account') h.activate('other');
+    if (cause === 'PIN') { p.locked = true; p.lockChanged(); }
+    if (cause === 'permit') AppLock.locked = true;
+    if (cause === 'different box') p.item = { ...box, Id: 'different' };
+    if (cause === 'newer load') { r.read = () => page([movie('fresh')]); await p.load(); }
+    const before = r.calls.length;
+    part.resolve(page([movie('old')], 2)); await tick();
+    assert.equal(r.calls.length, before); assert.deepEqual(r.routes, []);
+    assert.deepEqual(ids(p.items), cause === 'newer load' ? ['fresh'] : []);
+    assert.equal(p.readReport, undefined);
+  });
+}
+for (const failure of ['success', 'login_expired', 'permission_denied', 'network_failed']) {
+  test('return supersedes old ' + failure + ' without clearing busy or routing', async r => {
+    const old = h.deferred(), fresh = h.deferred(), { p } = r;
+    r.read = () => old.promise; await enter(r);
+    p.onPageHide(); r.read = () => fresh.promise; p.onPageShow(); await tick();
+    if (failure === 'success') old.resolve(initial()); else old.reject(Error(failure));
+    await tick(); assert.equal(p.busy, true); assert.equal(p.authorizationFailed, false);
+    assert.equal(p.readReport, undefined); assert.deepEqual(ids(p.items), []); assert.deepEqual(r.routes, []);
+    fresh.resolve(page([movie('fresh')])); await tick();
+    assert.deepEqual(ids(p.items), ['fresh']); assert.equal(p.busy, false);
+  });
+}
+test('locked return defers the read until unlock, including offline policy', async r => {
+  await enter(r); const { p } = r;
+  p.onPageHide(); p.locked = true; p.lockChanged(); p.onPageShow(); await tick();
+  assert.equal(r.calls.length, 1); A.experience.update(s => { s.offline = true; });
+  p.locked = false; p.lockChanged(); await tick();
+  assert.equal(r.calls.length, 1); assert.equal(p.message, 'collection_online_required'); assert.deepEqual(ids(p.items), []);
+});
+test('unlock restarts an interrupted visit only once and ignores the earlier reply', async r => {
+  const old = h.deferred(), { p } = r; r.read = () => old.promise;
+  await enter(r); p.locked = true; p.lockChanged(); old.resolve(initial()); await tick();
+  assert.deepEqual(ids(p.items), []); assert.equal(p.busy, false);
+  r.read = () => page([movie('fresh')]); p.locked = false; p.lockChanged(); await tick();
+  assert.equal(r.calls.length, 2); assert.deepEqual(ids(p.items), ['fresh']);
+});
+test('return from a rejected login does not redirect again and manual retry still works', async r => {
+  r.read = async () => { throw Error('login_expired'); }; await enter(r);
+  const { p } = r; assert.equal(p.authorizationFailed, true); assert.equal(r.routes.length, 1);
+  p.onPageHide(); p.onPageShow(); await tick();
+  assert.equal(r.calls.length, 1); assert.equal(r.routes.length, 1);
+  r.read = initial; p.retryAuthorization()(); await tick(); assert.deepEqual(ids(p.items), [alias, 'keep']);
+});
+test('old owner cannot load or navigate, and return to a different account detaches the page', async r => {
+  await enter(r); const { p } = r, card = p.items[0];
+  p.onPageHide(); p.open(card); await p.load(); assert.equal(r.calls.length, 1); assert.deepEqual(r.routes, []);
+  h.activate('other'); p.onPageShow(); p.open(card); await tick();
+  assert.deepEqual(r.routes, ['back']); assert.equal(p.alive, false); assert.deepEqual(ids(p.items), []);
+});
+test('repeated shows subscribe once and leaving permanently removes the observer', async r => {
+  const before = A.removalListeners.size;
+  await enter(r); r.p.onPageShow(); r.p.onPageHide(); r.p.onPageShow(); await tick();
+  assert.equal(A.removalListeners.size, before + 1);
+  r.p.aboutToDisappear(); assert.equal(A.removalListeners.size, before);
+  r.p.onPageShow(); await tick(); assert.equal(A.removalListeners.size, before); assert.equal(r.calls.length, 2);
+});
+(async () => {
+  for (const [name, run] of tests) {
+    const { pushUrl, back } = router, r = setup();
+    try { await run(r); console.log('PASS ' + name); }
+    finally { r.p.aboutToDisappear(); AppLock.locked = false; Object.assign(router, { pushUrl, back }); }
+  }
+  console.log(tests.length + ' collection refresh tests passed. Host lifecycle, HTTP doubles and isolated local files only.');
+})().catch(e => { console.error(e); process.exitCode = 1; });

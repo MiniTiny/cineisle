@@ -13,7 +13,7 @@ const file = path.join(root, 'entry/src/main/ets/pages/Collection.ets');
 const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.ETS, options);
 const page = source.statements.find(n => ts.isStructDeclaration(n) && n.name.text === 'Collection');
 const names = new Set(['items', 'loaded', 'busy', 'authorizationFailed', 'readReport', 'message', 'memberSources', 'categories', 'scroller',
-  'collectionItemsChanged', 'memberSource', 'label', 'open', 'build']);
+  'collectionItemsChanged', 'memberSource', 'label', 'open', 'build', 'canRecover', 'owner', 'visible', 'alive', 'revision']);
 const resources = {
   string: Object.fromEntries(JSON.parse(fs.readFileSync(path.join(root, 'entry/src/main/resources/base/element/string.json'))).string.map((value, index) => [value.name, index + 1])),
   media: Object.fromEntries(fs.readdirSync(path.join(root, 'entry/src/main/resources/base/media')).filter(name => name.endsWith('.svg')).map((name, index) => [name.slice(0, -4), index + 10000]))
@@ -156,7 +156,7 @@ function fixture(code = current, window = { first: 0, count: 12 }, initial = [])
   const context = { ViewPU: View, ObservedPropertyObjectPU: Observed, ObservedPropertySimplePU: Observed,
     ObservedObject: { GetRawObject: v => v }, ViewStackProcessor: component,
     Column: component, Grid: gridComponent, GridItem: gridItem, ForEach: component, If: component,
-    Scroller: class { scrollTo() {} },
+    Scroller: class { scrollTo() {} }, AppService: { client: {} }, AppLock: { permit: () => true },
     Text: component, FontWeight: { Medium: 500 }, LazyForEach: lazyComponent,
     UiPalette: class { constructor() { this.danger = '#ff0000'; } },
     UiLayout: require('./ui-layout-fixture.cjs').UiLayout, AppRoutes: { detail: 'pages/Detail' },
@@ -167,7 +167,9 @@ function fixture(code = current, window = { first: 0, count: 12 }, initial = [])
     constructor(_owner, params) { this.kind = kind; this.params = params; }
   };
   vm.createContext(context); vm.runInContext(code + '\nthis.Probe = CollectionGridProbe;', context);
-  const view = new context.Probe(undefined, {}); view.items = initial; view.initialRender();
+  const view = new context.Probe(undefined, {});
+  view.owner = context.AppService.client; view.alive = true;
+  view.items = initial; view.initialRender();
   const orderedCards = () => [...view.lists.values()].flat().flatMap(identity => [...cards.values()].filter(v => v.scope === identity));
   return { view, created, routes, spans, gridArguments, cards: orderedCards, headings: () => [...headings.values()], states: () => [...states.values()],
     update(items) { view.items = items; view.rerender(); }, flush() { view.rerender(); },
@@ -225,7 +227,9 @@ test('actual card callback keeps full item route and captured action respects au
   f.view.readReport = { content: 'error' }; f.flush(); card.onSelect(card.item);
   assert.equal(f.routes.length, 1); assert.equal(f.cards().length, 0);
   f.view.readReport = undefined; f.update(movies(1)); assert.equal(f.cards().length, 1);
-  f.view.authorizationFailed = true; f.update([]); card.onSelect(card.item); assert.equal(f.routes.length, 1);
+  card.onSelect(card.item); assert.equal(f.routes.length, 1, 'replaced card is not the current row');
+  const current = f.cards()[0]; current.onSelect(current.item); assert.equal(f.routes.length, 2);
+  f.view.authorizationFailed = true; f.update([]); current.onSelect(current.item); assert.equal(f.routes.length, 2);
   assert.equal(f.cards().length, 0);
 });
 for (const [width, scale, end] of [[320, 1, 1], [320, 2, 0], [760, 2, 2]]) test('category heading full span at ' + width + 'vp/' + scale + 'x', () => {
