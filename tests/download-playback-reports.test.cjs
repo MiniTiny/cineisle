@@ -113,8 +113,9 @@ test('defer only this item, with its own favorite sent in order on exit', async 
   await f.exit(); assert.deepEqual(f.events().slice(3), ['Stopped', 'favorite']);
   assert.equal(f.calls.at(-1).id, 'movie');
 });
-test('interrupted file remains recoverable without replaying a live session', async () => {
-  const f = await open(); await f.tick(33); await f.flush();
+test('interrupted file after a failed progress report still replays its last position', async () => {
+  const f = await open({response: event => event === 'Progress' ? 503 : 204});
+  await f.tick(33); await f.flush();
   assert.equal(fixture.cold().pending.positions[0].liveDownload, true);
   const next = new JellyfinClient({...f.client.session}, '10.10.0');
   A.useClient(next);
@@ -284,6 +285,118 @@ for (const mode of ['offline', 'unavailable', 'superseded', 'owner']) {
     assert.equal(f.calls.at(-1).body.PositionTicks, mode === 'superseded' ? 230000000 : 0);
   });
 }
+async function restart(f) {
+  const next = new JellyfinClient({...f.client.session}, '10.10.0');
+  A.useClient(next);
+  await fixture.leave(f.p); page = undefined;
+  await f.p.controller.reports;
+  return () => A.local.transfer(() => PendingSync.flush(next, A.experience, async () => true));
+}
+for (const catalog of [true, false]) test('a reported file survives restart without another stop, synced ' + catalog, async () => {
+  const f = await open({catalog});
+  f.local.saveHome([{id: 'home', kind: 'recent', name: 'Home', libraryId: 'movies', items: [f.route.item]}]);
+  await f.tick(33); await f.flush();
+  assert.equal(PendingWork.countItems(f.store.snapshot()), 0);
+  assert.deepEqual(fixture.ticks(), Array(3).fill(330000000));
+  const flush = await restart(f);
+  assert.equal(A.experience.snapshot().positions.length, 0);
+  assert.deepEqual(fixture.ticks(), [330000000, undefined, 330000000]);
+  assert.equal(A.local.home()[0].items[0].UserData.PlaybackPositionTicks, 330000000);
+  await flush();
+  assert.deepEqual(f.events(), ['Start', 'Progress']);
+});
+test('a saved file with no server response is still recoverable', async () => {
+  const f = await open();
+  f.n.emit('timeUpdate', 33000);
+  const flush = await restart(f);
+  assert.deepEqual(fixture.ticks(), Array(3).fill(330000000));
+  await flush(); assert.deepEqual(f.events(), ['Stopped']);
+  assert.deepEqual(f.calls[0].body, {ItemId: 'movie', PositionTicks: 330000000});
+});
+test('offline progress remains pending until an actual report succeeds', async () => {
+  const f = await open({manual: true});
+  await f.tick(30); f.store.update(s => { s.offline = false; });
+  assert.equal(PendingWork.countItems(f.store.snapshot()), 1);
+  await f.flush(); assert.deepEqual(f.events(), []);
+  await f.tick(35); assert.equal(PendingWork.countItems(f.store.snapshot()), 0);
+  const flush = await restart(f); await flush();
+  assert.deepEqual(f.events(), ['Start', 'Progress']);
+  assert.deepEqual(fixture.ticks(), [350000000, undefined, 350000000]);
+});
+test('same-position pause failure and resume replace only that report result', async () => {
+  let fail = false;
+  const f = await open({response: event => event === 'Progress' && fail ? 503 : 204});
+  await f.tick(32);
+  const current = () => f.store.snapshot().positions[0];
+  const revision = current().revision;
+  assert.equal(PendingWork.countItems(f.store.snapshot()), 0);
+  fail = true; await f.p.controller.pausePlayback(); await f.p.controller.reports;
+  assert.equal(current().revision, revision);
+  assert.equal(PendingWork.countItems(f.store.snapshot()), 1);
+  fail = false; await f.p.system.play(); await h.settle(); await f.p.controller.reports;
+  assert.equal(current().revision, revision);
+  assert.equal(PendingWork.countItems(f.store.snapshot()), 0);
+});
+test('the confirmation never retires a concurrent favorite after reload', async () => {
+  const f = await open(); await f.tick(33);
+  await A.edit(f.route.item, true, true, true);
+  assert.equal(PendingWork.countItems(f.store.snapshot()), 1);
+  const flush = await restart(f);
+  assert.equal(A.experience.snapshot().pending[0].field, 'favorite');
+  assert.deepEqual(fixture.ticks(), [330000000, undefined, 330000000]);
+  f.client.favorite = async () => { throw Error('old owner'); };
+  A.client.favorite = async (id, value) => { f.calls.push({event: 'favorite', id, value}); };
+  await flush();
+  assert.deepEqual(f.events(), ['Start', 'Progress', 'favorite']);
+  assert.equal(f.calls.at(-1).value, true);
+});
+test('a pending unplayed request still needs its position restored after the server reset', async () => {
+  const f = await open(); await A.edit(f.route.item, false, false, true); await f.tick(33);
+  const flush = await restart(f);
+  A.client.played = async (id, value) => { f.calls.push({event: 'played', id, value}); };
+  await flush();
+  assert.deepEqual(f.events(), ['Start', 'Progress', 'played', 'Stopped']);
+  assert.equal(f.calls[2].value, false);
+  assert.deepEqual(f.calls.at(-1).body, {ItemId: 'movie', PositionTicks: 330000000});
+});
+for (const replacement of [30000, 37000]) test('a late confirmation cannot retire a newer save at ' + replacement, async () => {
+  const hold = gate(), entered = gate();
+  const f = await open({response: async event => {
+    if (event === 'Progress') { entered.resolve(); await hold.promise; }
+    return 204;
+  }});
+  f.n.emit('timeUpdate', 30000); await entered.promise;
+  A.recordOfflinePosition(f.route.item, replacement, false, true);
+  hold.resolve(); await f.p.controller.reports;
+  assert.equal(PendingWork.countItems(f.store.snapshot()), 1);
+  const flush = await restart(f); await flush();
+  assert.deepEqual(f.calls.at(-1).body, {ItemId: 'movie', PositionTicks: replacement * 10000});
+});
+for (const field of ['id', 'ticks', 'revision']) test('a mismatched persisted confirmation cannot discard progress, ' + field, async () => {
+  const f = await open(); await f.tick(33);
+  f.store.update(s => { s.positions[0].reportedProgress[field] = field === 'id' ? 'other' : 7; });
+  assert.equal(PendingWork.countItems(f.store.snapshot()), 1);
+  const flush = await restart(f); await flush();
+  assert.deepEqual(f.events(), ['Start', 'Progress', 'Stopped']);
+  assert.equal(f.calls.at(-1).body.PositionTicks, 330000000);
+});
+test('a failed confirmation write keeps the last durable recovery position', async () => {
+  const hold = gate(), entered = gate();
+  const f = await open({response: async event => {
+    if (event === 'Progress') { entered.resolve(); await hold.promise; }
+    return 204;
+  }});
+  f.n.emit('timeUpdate', 33000); await entered.promise;
+  const save = f.local.saveExperience;
+  try {
+    f.local.saveExperience = () => { throw Error('write failed'); };
+    hold.resolve(); await f.p.controller.reports;
+  } finally { f.local.saveExperience = save; }
+  assert.equal(PendingWork.countItems(f.store.snapshot()), 1);
+  assert.equal(f.p.reportMessage, 'progress_not_saved');
+  const flush = await restart(f); await flush();
+  assert.deepEqual(f.events(), ['Start', 'Progress', 'Stopped']);
+});
 let finished = 0;
 process.on('beforeExit', () => { if (finished !== tests.length) process.exitCode = 1; });
 (async () => {

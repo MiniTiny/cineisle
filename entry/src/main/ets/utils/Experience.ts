@@ -17,7 +17,13 @@ import { CachedPlaybackHistory } from './CachedPlaybackHistory';
 
 export interface PendingEdit { id: string; field: string; value: boolean; revision: number; item?: MediaItem; localOnly?: boolean }
 export interface PlaybackPoint { id: string; ticks: number; revision: number }
-export interface PendingPosition extends PlaybackPoint { item: MediaItem; viewedAt?: number; checkpointOnly?: boolean; liveDownload?: boolean }
+export interface PendingPosition extends PlaybackPoint {
+  item: MediaItem;
+  viewedAt?: number;
+  checkpointOnly?: boolean;
+  liveDownload?: boolean;
+  reportedProgress?: PlaybackPoint;
+}
 
 // While the session is alive a failed Progress must not become a synthetic Stopped.
 export enum ProgressRecovery { Retry = 'retry', Blocked = 'blocked' }
@@ -125,13 +131,22 @@ export class PendingWork {
   position?: PendingPosition;
   constructor(readonly id: string) {}
 
+  // A confirmed Progress keeps the local checkpoint available until the player stops or the owner reloads.
+  static reported(position: PendingPosition): boolean {
+    const report = position.reportedProgress;
+    return position.liveDownload === true && position.viewedAt === undefined && !!report &&
+      report.id === position.id && report.revision === position.revision && report.ticks === position.ticks;
+  }
+
   // Android's sync summary counts user data rows keyed by user and item. The store already scopes the account.
   static countItems(state: ExperienceState): number {
     const ids = new Set<string>();
     for (const edit of state.pending) {
       if (edit.localOnly !== true) { ids.add(MediaIdentity.key(edit.id)); }
     }
-    for (const position of state.positions) { ids.add(MediaIdentity.key(position.id)); }
+    for (const position of state.positions) {
+      if (!PendingWork.reported(position)) { ids.add(MediaIdentity.key(position.id)); }
+    }
     return ids.size;
   }
 
@@ -175,7 +190,8 @@ export class PendingWork {
 
   static samePosition(position: PendingPosition, expected: PendingPosition): boolean {
     return position.id === expected.id && position.revision === expected.revision && position.ticks === expected.ticks &&
-      position.liveDownload === expected.liveDownload && position.viewedAt === expected.viewedAt && position.item.Type === expected.item.Type &&
+      position.liveDownload === expected.liveDownload && PendingWork.reported(position) === PendingWork.reported(expected) &&
+      position.viewedAt === expected.viewedAt && position.item.Type === expected.item.Type &&
       position.item.SeriesId === expected.item.SeriesId && position.item.UserData?.LastPlayedDate === expected.item.UserData?.LastPlayedDate;
   }
 

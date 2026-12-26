@@ -33,7 +33,7 @@ export interface PlayerView {
   frame?: (ready: boolean) => void;
   closed?: (status: PlaybackStatus) => void;
   saveProgress?: (route: PlaybackRoute, position: number) => number | undefined;
-  reportDownload?: (route: PlaybackRoute, current: () => boolean, transmit: () => Promise<void>) => Promise<void>;
+  reportDownload?: (route: PlaybackRoute, current: () => boolean, transmit: () => Promise<void>, progressMs?: number) => Promise<void>;
   reportProgress?: (route: PlaybackRoute, revision: number, transmit: () => Promise<void>) => Promise<void>;
   reportStop?: (status: PlaybackStatus, transmit: () => Promise<void>) => Promise<void>;
   styledSubtitle?: (frame: StyledSubtitleFrame | undefined) => void;
@@ -193,7 +193,7 @@ export class PlaybackController {
           }
           if (this.downloadStarted) {
             await this.view.reportDownload(report.route, current, (): Promise<void> =>
-              client.report(event, report.route.item.Id, '', '', seconds, report.paused));
+              client.report(event, report.route.item.Id, '', '', seconds, report.paused), report.position);
           }
           return;
         }

@@ -222,12 +222,7 @@ export class AppService {
     const local = new LocalStore(AppService.context, client.session);
     local.recoverOnlineProgress();
     const experience = new ExperienceStore(local); experience.settleLocalEdits();
-    // A new account owner has no running file session. Resume ordinary position replay after process death.
-    if (experience.snapshot().positions.some((p: PendingPosition) => p.liveDownload === true)) {
-      experience.update((next: ExperienceState) => {
-        next.positions.forEach((p: PendingPosition) => { if (p.liveDownload === true) { p.liveDownload = undefined; } });
-      });
-    }
+    experience.recoverDownloadProgress();
     const snapshot = local.snapshot();
     const records = local.downloads();
     // Basic download migration does not claim process-death resume. Retain completed media only as playable.
@@ -1480,20 +1475,28 @@ export class AppService {
       (record.mediaSourceId ?? '') === route.mediaSourceId);
   }
   static async reportDownload(client: JellyfinClient, route: PlaybackRoute, current: () => boolean,
-    transmit: () => Promise<void>): Promise<void> {
-    const local = AppService.local;
-    const permitted = (): boolean => local === AppService.local && current() && AppService.canReportDownload(client, route);
-    if (!local || !permitted()) { return; }
+    transmit: () => Promise<void>, progressMs?: number): Promise<void> {
+    const local = AppService.local, store = AppService.experience;
+    const owned = (): boolean => local === AppService.local && store === AppService.experience &&
+      client === AppService.client && current();
+    const permitted = (): boolean => owned() && AppService.canReportDownload(client, route);
+    if (!local || !store || !permitted()) { return; }
+    // Capture only Progress. Neither a successful start nor a terminal report confirms an intervening save.
+    const saved = progressMs === undefined ? undefined : PendingWork.read(store.snapshot(), route.item.Id)?.position;
+    const sample = saved && progressMs !== undefined && saved.ticks === Math.round(progressMs * JellyfinTime.ticksPerMillisecond) ?
+      saved : undefined;
     // Serialize against replay. Recheck the active page or the exact stop intent after waiting.
     await local.transfer(async () => {
       if (!permitted()) { return; }
       try { await transmit(); }
       catch (e) {
         if (authorizationFailure(e as Error) && permitted()) {
-          AppService.experience?.update((next: ExperienceState) => { next.syncBlocked = true; });
+          store.update((next: ExperienceState) => { next.syncBlocked = true; });
         }
+        if (sample && owned()) { store.recordDownloadReport(sample, false); }
         throw e as Error;
       }
+      if (sample && owned()) { store.recordDownloadReport(sample, true); }
     });
   }
   static recordOfflinePosition(item: MediaItem, position: number, completed: boolean = false, checkpointOnly: boolean = false): void {
