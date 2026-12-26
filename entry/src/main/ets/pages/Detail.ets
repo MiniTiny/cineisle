@@ -425,6 +425,14 @@ struct Detail {
     }
   }
 
+  private playbackFilePath(): string {
+    if (this.usesFileSelection()) { return this.offlinePath || this.record()?.path || ''; }
+    if (this.item.Type !== 'Episode' || !this.downloadPath) { return ''; }
+    // Refreshing a downloaded episode online does not opt into streaming the next episode.
+    const selected = this.localRecords().find((record: DownloadRecord) => record.path === this.downloadPath);
+    return selected && selected.mediaSourceId !== this.sourceId ? '' : this.downloadPath;
+  }
+
   private async play(restart: boolean = false, version?: MoviePlaybackVersion): Promise<void> {
     if (!this.canPlay() || !this.canAct()) { return; }
     const client = AppService.requireClient(); const token = this.generation;
@@ -433,7 +441,7 @@ struct Detail {
     let prepared = false;
     try {
       if (this.usingCache && (this.item.Type === 'Series' || this.item.Type === 'Season')) { localDetailRoute(this.item); }
-      const selectedPath = this.usesFileSelection() ? this.offlinePath || this.record()?.path || '' : '';
+      const selectedPath = this.playbackFilePath();
       const route = version ? await AppService.movieVersionPlayback(this.item, version, restart) :
         await AppService.detailPlayback(this.item, this.usingCache ? '' : this.sourceId, this.usingCache, restart, selectedPath);
       if (!current() || this.item.PlayAccess === 'None') { return; }

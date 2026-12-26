@@ -75,6 +75,8 @@ export class PlaybackRoute {
   mediaSourceId: string = '';
   playSessionId: string = '';
   offline: boolean = false;
+  // A local episode can still belong to an online queue. Old file routes stay local.
+  onlineEpisodeQueue?: boolean;
   filePath: string = '';
   sources: MediaSource[] = [];
   subtitles: DownloadSubtitle[] = [];
