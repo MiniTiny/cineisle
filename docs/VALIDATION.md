@@ -191,6 +191,10 @@ CINEISLE_UI_CAPTURE_DIR=.local/ui-captures python3 tests/brand-player-emulator.t
 
 视频夹具可由ffmpeg生成640×360 H.264、双AAC音轨的有效MP4，通过`CINEISLE_VISUAL_VIDEO`传给`tests/visual-fixture-server.cjs`。启用该选项时服务支持字节范围读取和外部SRT字幕；默认无此选项时保持原有不可解码的布局夹具。测试视频只能证明对应模拟器/编码的显示、暂停及比例，不替代真实Jellyfin、其他编码、真机、画中画和后台/锁屏的完整生命周期验收。正式包覆盖安装和系统安全区单独验证。
 
+## 推荐页返回与删除
+
+运行 `node tests/recommendation-removals.test.cjs`。宿主夹具执行 SDK 转换后的首页与本地目录读写，用受控请求覆盖发现和重温两种列表。检查从详情返回时列表响应和删除确认的两种顺序、删除成功与失败、同一影片的不同 UUID 写法、缓存回退、旧卡片点击及长按、切换时清空理由。配合 `recommendation-reason-ownership` 和 `cached-recommendations-page` 检查跨账号及离线行为。真机操作和真实服务端删除需单独验收。
+
 ## 首页、推荐与演员品牌布局
 
 运行 `node tests/rewatch-experience.test.cjs`，用实际 SDK 编译的卡片长按回调核对两种推荐说明、初始重温状态及显式模式切换；覆盖不同窗口／字号、当前作品名称、发现理由保留，以及离页、PIN、账号、列表和非推荐页面的旧回调拒绝。实际页面／REST另验初始重温的可选推荐接口与已看回退路径。设备独立检查冷启动默认、两种模式的实际长按弹窗及大字号短横屏；本地夹具不代替原生或真实服务验收。

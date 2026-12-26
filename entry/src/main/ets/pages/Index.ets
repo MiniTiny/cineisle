@@ -211,7 +211,7 @@ struct Index {
   onPageHide(): void {
     ++this.dataActionRevision; ++this.searchRevision; this.discoveryVisible = false;
     ++this.actorTagRevision; ++this.actorRemovalRevision; this.actorRemoving = false; this.cancelLogin();
-    if (this.mode === 'search' || this.tab === MainTab.Library) {
+    if (this.mode === 'search' || this.tab === MainTab.Library || this.recommendationFeed()) {
       ++this.generation;
       this.clearSearchFailure();
       this.libraryReport = undefined;
@@ -220,6 +220,17 @@ struct Index {
     this.homeLoader?.cancel();
     AppService.unsubscribeDownloads(this.downloadChanged);
     AppService.unsubscribeAccount(this.accountChanged);
+  }
+
+  private recommendationFeed(): boolean {
+    return this.tab === MainTab.Discover && !this.mode && !this.parentId && !this.personId;
+  }
+
+  private showRecommendations(items: MediaItem[], reasons: Discovery[]): void {
+    const ids = new Set<string>(items.map((item: MediaItem) => item.Id));
+    this.items = items;
+    this.total = items.length;
+    this.discoveries = reasons.filter((reason: Discovery) => ids.has(reason.item.Id));
   }
 
   private pagedBrowse(): boolean {
@@ -231,7 +242,9 @@ struct Index {
     AppService.subscribeAccount(this.accountChanged, (id: string) => {
       if (!this.discoveryVisible || this.sessionClient !== AppService.client) { return; }
       this.homeLoader?.removeItem(id);
-      if (this.pagedBrowse()) {
+      if (this.recommendationFeed()) {
+        this.showRecommendations(this.browsePagination.remove(this.items, id), this.discoveries);
+      } else if (this.pagedBrowse()) {
         const remaining = this.browsePagination.remove(this.items, id);
         this.total -= this.items.length - remaining.length;
         this.items = remaining;
@@ -523,7 +536,7 @@ struct Index {
   }
 
   private useCache(): void {
-    const recommendation = this.tab === MainTab.Discover && !this.mode && !this.parentId && !this.personId;
+    const recommendation = this.recommendationFeed();
     if (!AppService.snapshot.syncedAt) {
       this.items = []; this.resume = []; this.homeSections = []; this.total = 0;
       if (recommendation) { this.discoveries = []; }
@@ -533,7 +546,7 @@ struct Index {
       this.showHome(cachedHome(AppService.snapshot, AppService.experience?.snapshot()));
     } else if (recommendation) {
       const feed = CachedRecommendations.select(AppService.snapshot, AppService.experience?.snapshot(), this.discover);
-      this.items = feed.items; this.discoveries = feed.discoveries; this.total = feed.items.length;
+      this.showRecommendations(this.browsePagination.visible(feed.items), feed.discoveries);
     } else if (this.tab === MainTab.Library && (!this.mode || this.mode === 'offline-library') && !this.parentId) {
       this.libraries = AppService.snapshot.libraries;
       if (this.libraries.length > 0) { this.mode = ''; this.items = []; this.total = 0; }
@@ -586,6 +599,7 @@ struct Index {
     if (this.sessionClient !== AppService.client) { this.resetAccountState(); }
     if (!more) {
       this.browsePagination = new BrowsePagination(this.mode === 'library' ? this.collectionType : undefined);
+      this.discoveries = [];
     }
     // A fresh standalone entry shows the existing form/history without a blank server query or home load.
     if (this.searchOnly && !this.searchQuery) { return; }
@@ -620,13 +634,14 @@ struct Index {
       } else if (this.tab === MainTab.Discover) {
         const candidates = this.discover ? await client.discoveryCandidates(DiscoveryRules.candidateLimit) : await client.recommend();
         if (!this.current(version, client)) { return; }
+        const visible = this.browsePagination.visible(candidates);
+        if (!this.discover) { this.showRecommendations(visible, []); return; }
         const state = AppService.experience?.snapshot();
-        this.discoveries = discovery(
-          applyPending(candidates, state?.pending ?? [], state?.positions ?? []),
+        const reasons = discovery(
+          applyPending(visible, state?.pending ?? [], state?.positions ?? []),
           applyPending(AppService.snapshot.items, state?.pending ?? [], state?.positions ?? []),
           state?.follows ?? [], AppService.snapshot.actors.map((actor: ActorSummary) => actor.person), AppService.snapshot.personCache);
-        const items = this.discover ? this.discoveries.map((d: Discovery) => d.item) : candidates;
-        this.items = items; this.total = items.length;
+        this.showRecommendations(reasons.map((d: Discovery) => d.item), reasons);
       } else {
         if (NetworkPolicy.cacheRequired() && AppService.snapshot.syncedAt) { this.useCache(); return; }
         // A completed catalog, including an empty one, supersedes an older saved online feed.
@@ -1112,8 +1127,13 @@ struct Index {
       }
 
         LazyForEach(this.mediaSource, (item: MediaItem) => {
-        GridItem() { MediaCard({ item: item, onReason: this.tab === MainTab.Discover && !this.mode ? (selected: MediaItem) => this.reason(selected) : undefined, onSelect: (selected: MediaItem) => this.open(selected) }) }
-      }, (item: MediaItem) => `${item.Id}|${JSON.stringify(item)}`)
+        GridItem() {
+          MediaCard({ item: item,
+            onReason: this.tab === MainTab.Discover && !this.mode ? () => this.reason(item) : undefined,
+            onSelect: this.tab === MainTab.Discover && !this.mode ? () => this.openRecommendation(item) : (selected: MediaItem) => this.open(selected) })
+        }
+      }, (item: MediaItem) => this.tab === MainTab.Discover && !this.mode ?
+        `${this.generation}|${item.Id}|${JSON.stringify(item)}` : `${item.Id}|${JSON.stringify(item)}`)
       if (this.mode && this.items.length < this.total) {
         GridItem() { BrandButton({ label: $r('app.string.load_more'), icon: $r('app.media.menu_add'), available: !this.busy, onSelect: () => this.load(true) }) }
           .columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
@@ -1300,12 +1320,17 @@ struct Index {
     this.searchQuery = this.search.trim();
     this.mode = 'search'; this.sectionTitle = ''; this.parentId = ''; this.personId = ''; this.searchExpanded = true; this.load();
   }
-  private reason(item: MediaItem): void {
+  private currentRecommendation(item: MediaItem): boolean {
     const client = this.sessionClient;
-    if (!this.discoveryVisible || this.locked || this.tab !== MainTab.Discover || this.mode ||
-      !client || !this.current(this.generation, client) || !AppLock.permit()) { return; }
-    const selected = this.items.find((current: MediaItem) => current.Id === item.Id);
-    if (!selected) { return; }
+    return !!client && this.pageActionCurrent(this.generation, client) && this.recommendationFeed() && this.items.includes(item);
+  }
+
+  private openRecommendation(item: MediaItem): void {
+    if (this.currentRecommendation(item)) { this.open(item); }
+  }
+
+  private reason(selected: MediaItem): void {
+    if (!this.currentRecommendation(selected)) { return; }
     let title: ResourceStr = selected.Name;
     let message: ResourceStr = $r('app.string.rewatch');
     if (this.discover) {
