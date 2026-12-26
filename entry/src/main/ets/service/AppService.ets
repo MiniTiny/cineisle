@@ -1010,9 +1010,11 @@ export class AppService {
     if (AppService.experience?.snapshot().offline) { throw new Error('offline_mode_enabled'); }
     const info = await client.playbackInfo(record.id);
     if (client !== AppService.client || local !== AppService.local || !AppService.downloads.includes(record)) { throw new Error('login_required'); }
-    const source = info.MediaSources.find((s: MediaSource) => s.Id === record.mediaSourceId);
-    if (!source) { throw new Error('no_media_source'); }
-    const plan = OfflineSubtitles.plan(record, source, local.directory);
+    const matches = info.MediaSources.filter((s: MediaSource) => s.Id === record.mediaSourceId);
+    if (!matches.length) { throw new Error('no_media_source'); }
+    // Only a complete list for one known version can retire a previous track.
+    if (matches.length !== 1 || !Array.isArray(matches[0].MediaStreams)) { throw new Error('api_response_invalid'); }
+    const plan = OfflineSubtitles.plan(record, matches[0], local.directory);
     const prepared = new DownloadRecord(); prepared.path = record.path;
     prepared.subtitles = plan.map((subtitle: DownloadSubtitle): DownloadSubtitle =>
       record.subtitles?.find((old: DownloadSubtitle) => OfflineSubtitles.reusable(old, subtitle)) ?? subtitle);
