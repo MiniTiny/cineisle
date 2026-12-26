@@ -63,13 +63,19 @@ struct Actor {
   private actionRevision: number = 0;
   private tagEvidenceRevision: number = 0;
   private client: JellyfinClient | undefined = undefined;
+  private stopRemovals: (() => void) | undefined = undefined;
+  private removedWorks: Set<string> = new Set<string>();
   aboutToAppear(): void {
     const route = router.getParams() as ActorRoute; if (!route?.personId) { router.back(); return; }
     this.person = { Id: route.personId, Name: route.personName ?? '' }; this.client = AppService.client; this.refresh();
   }
   onPageShow(): void {
     this.visible = true;
-    if (this.client && this.client !== AppService.client) { this.clear(); router.back(); return; }
+    if (this.client && this.client !== AppService.client) { this.release(); router.back(); return; }
+    if (this.client && !this.stopRemovals) {
+      // Keep listening while a work's detail page is on top of this actor.
+      this.stopRemovals = AppService.observeMediaRemovals((id: string) => this.removeWork(id));
+    }
     if (this.resumePending) { this.resumeRefresh(); return; }
     if (!this.busy && !this.unavailable()) {
       this.works = applyPending(this.works.map((item: MediaItem): MediaItem => {
@@ -86,13 +92,40 @@ struct Actor {
     this.visible = false;
     ++this.tagEvidenceRevision;
     ++this.revision;
-    // The old revision cannot publish after a hide. Resume unfinished reads only, never a denied request.
-    if ((this.busy || this.biographyLoading) && !this.authorizationFailed && !this.readFailed) {
+    // Re-read a completed visit on return, leaving denied and failed requests for manual recovery.
+    const completed = this.worksReady && !this.readReport;
+    if ((this.busy || this.biographyLoading || completed) && !this.authorizationFailed && !this.readFailed) {
       this.resumePending = true;
     }
     this.busy = false;
     this.biographyLoading = false;
   }
+  aboutToDisappear(): void { this.release(); }
+
+  private release(): void {
+    this.visible = false;
+    this.stopRemovals?.();
+    this.stopRemovals = undefined;
+    this.removedWorks.clear();
+    this.client = undefined;
+    this.clear();
+  }
+
+  private removeWork(id: string): void {
+    if (!this.client || this.client !== AppService.client) { return; }
+    const listed = this.works.some((item: MediaItem) => MediaIdentity.same(item.Id, id));
+    if (!listed && !this.busy && !this.resumePending) { return; }
+    if (this.busy || !this.visible || this.usingCachedWorks || this.resumePending) {
+      this.removedWorks.add(MediaIdentity.key(id));
+    }
+    if (listed) {
+      ++this.tagEvidenceRevision;
+      this.works = this.works.filter((item: MediaItem) => !MediaIdentity.same(item.Id, id));
+      this.describe();
+      this.acknowledgeWorks();
+    }
+  }
+
   private resumeRefresh(): void {
     if (this.client && this.canRecover(this.revision, this.client)) { this.refresh(); }
   }
@@ -180,6 +213,10 @@ struct Actor {
   private describe(): void {
     if (this.usingCachedWorks) { this.works = this.cachedWorks(); }
     else { this.refreshPeopleIndex(); }
+    // Server offsets count all rows. Filter only the published credits, before tags and acknowledgements.
+    if (this.removedWorks.size) {
+      this.works = this.works.filter((item: MediaItem) => !this.removedWorks.has(MediaIdentity.key(item.Id)));
+    }
     const state = AppService.experience?.snapshot();
     const canonical = this.peopleIndex?.person(this.person.Id);
     if (canonical && (state?.offline || this.biographyLoading)) { this.person = canonical; }
@@ -254,6 +291,7 @@ struct Actor {
           this.works = applyPending(works, AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []); this.describe();
         }
         if (canLoadWorks()) {
+          if (!this.usingCachedWorks) { this.removedWorks.clear(); }
           this.worksReady = true; this.acknowledgeWorks();
         }
       } catch (e) { fail(e as Error); }

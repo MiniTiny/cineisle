@@ -134,13 +134,18 @@ for (const first of ['neither', 'empty', 'credits error', 'biography error']) {
     current.resolve(); await f.settle();
     prior.resolve(response({}, 403)); await original;
     const done = draw(ui);
-    p.onPageHide(); p.onPageShow(); await f.settle();
+    const resumedCount = f.requests().length;
+    p.onPageHide();
+    f.provider(url => bio(url) ? profile() : response(page([{ ...work, Id: 'replacement' }])));
+    p.onPageShow(); p.onPageShow(); await f.settle();
+    const returned = draw(ui);
     check(() => {
       assert.deepEqual(waiting, missing(undefined));
       assert.equal(A.experience.snapshot().follows.length, 0);
       assert.deepEqual(done, { follow: true, filters: true, empty: false, retry: undefined, cards: ['film'] });
       assert.equal(p.overview, 'Biography'); assert.equal(p.message, '');
-      assert.equal(f.requests().length, 4);
+      assert.equal(resumedCount, 4); assert.equal(f.requests().length, 6);
+      assert.deepEqual(returned.cards, ['replacement']);
     });
   });
 }
