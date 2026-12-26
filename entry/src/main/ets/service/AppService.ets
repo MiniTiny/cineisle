@@ -1534,9 +1534,20 @@ export class AppService {
     }
   }
 
-  static cachedFavorites(state: ExperienceState | undefined): MediaItem[] {
+  // A full sync owns catalog membership. Retain only newer server favorites for this page.
+  static favoriteExtras(favorites: MediaItem[]): MediaItem[] {
+    if (!favorites.length || !AppService.snapshot.personCache?.catalogComplete) { return []; }
+    const missing = new Set(favorites.map((item: MediaItem) => MediaIdentity.key(item.Id)));
+    for (const item of AppService.snapshot.items) {
+      missing.delete(MediaIdentity.key(item.Id));
+      if (!missing.size) { return []; }
+    }
+    return favorites.filter((item: MediaItem) => missing.has(MediaIdentity.key(item.Id)));
+  }
+
+  static cachedFavorites(state: ExperienceState | undefined, extras: MediaItem[] = []): MediaItem[] {
     let items = CachedCatalog.items(AppService.snapshot);
-    if (state && (state.pending.length || state.positions.length)) {
+    if (state && (extras.length || state.pending.length || state.positions.length)) {
       // A local favorite may predate its first catalog sync. Catalog metadata wins for known IDs.
       const seeds: MediaItem[] = [];
       const excluded = deletedSeedKeys(state);
@@ -1547,6 +1558,11 @@ export class AppService {
           seeds.push(edit.item);
         }
       });
+      if (!state.offline) {
+        for (const item of extras) {
+          if (!excluded.has(MediaIdentity.key(item.Id))) { seeds.push(item); }
+        }
+      }
       if (seeds.length) { items = uniqueWorks([...items, ...seeds]); }
       items = applyPending(items, state.pending, state.positions);
     }

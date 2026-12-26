@@ -367,6 +367,8 @@ node tests/immersive-player-ui.test.cjs
 
 ### 收藏刷新与缓存提示
 
+运行 `node tests/favorite-refresh.test.cjs`。使用已完成目录同步的账户，在服务器收藏一部尚未收录的新片。完整刷新并勾选后，第二次刷新在第二页模拟 503，检查上次确认的收藏和勾选保留，半页结果丢弃。核对连续失败、后续成功、并发刷新、删除、待回传播放位置和收藏修改，以及账户切换、权限失败、禁用自动缓存、离页、替换目录和手动离线。比对目录与待回传文件，核实恢复时没有写入。
+
 用 `node tests/favorite-selection.test.cjs` 验证分页时的风格菜单。首页出现两个风格后打开菜单，下一页插入排在最前的新风格，点击旧菜单第二个风格，核对选中名称、卡片与持久化值。覆盖选项被删除、缩短、类型切换、锁定解锁、离页重入与换账户。设备另验展开的系统菜单在下一页到达时的交互。
 
 运行 `node tests/favorite-cache-retry.test.cjs`，回归 favorite-page-recovery、favorite-selection、favorite-refresh、favorite-grid、catalog-authorization-recovery 和 browse-error-details。清空隔离测试账户的本地收藏后模拟 503，核对首屏错误和成功空列表可区分。准备已缓存的多页收藏，第二页断线时核对缓存匹配数、列表回退、同一请求范围从头重试及勾选恢复。继续核对失败后筛选、双击、重叠请求、PIN、切换账户、权限错误、手动离线及本地撤销。

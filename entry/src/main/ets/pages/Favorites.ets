@@ -13,7 +13,7 @@ import { BrandButton } from '../components/BrandButton';
 import { UiLayout } from '../utils/UiLayout';
 import { PinGate } from '../components/PinGate';
 import router from '@ohos.router';
-import { MediaItem } from '../model/Models';
+import { LibrarySnapshot, MediaItem } from '../model/Models';
 import { AppService } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
 import { NetworkPolicy } from '../utils/NetworkOptions';
@@ -24,6 +24,11 @@ import { ReadFailure, authorizationFailure, mediaReadConnectionFailure } from '.
 import { errorText, text } from '../utils/Strings';
 import { MediaCard } from '../components/MediaCard';
 import { MediaGridDataSource } from '../components/MediaGridDataSource';
+
+interface ConfirmedFavorites {
+  catalog: LibrarySnapshot;
+  items: MediaItem[];
+}
 
 @Entry
 @Component
@@ -65,6 +70,7 @@ struct Favorites {
   @State private usingCache: boolean = false;
   @State private cacheRetryRevision: number = 0;
   private hasFavoriteIndex: boolean = false;
+  private confirmed: ConfirmedFavorites | undefined = undefined;
   private scroller: Scroller = new Scroller();
   private mediaSource: MediaGridDataSource = new MediaGridDataSource();
   private gridDataChanged(): void { this.mediaSource.replace(this.visibleItems); }
@@ -81,6 +87,7 @@ struct Favorites {
     if (this.client && this.client !== AppService.client) {
       this.favoriteIndex = undefined;
       this.categoryCounts.clear();
+      this.confirmed = undefined;
       this.all = []; this.visibleItems = [];
       router.back();
       return;
@@ -100,6 +107,9 @@ struct Favorites {
     if (this.busy) { this.removedDuringAction.add(MediaIdentity.key(id)); }
     this.selected = this.selected.filter((value: string) => !MediaIdentity.same(value, id));
     this.undoItems = this.undoItems.filter((item: MediaItem) => !MediaIdentity.same(item.Id, id));
+    if (this.confirmed) {
+      this.confirmed.items = this.confirmed.items.filter((item: MediaItem) => !MediaIdentity.same(item.Id, id));
+    }
     const remaining = this.all.filter((item: MediaItem) => !MediaIdentity.same(item.Id, id));
     if (remaining.length !== this.all.length) {
       this.all = remaining;
@@ -109,7 +119,7 @@ struct Favorites {
   private retained(item: MediaItem): boolean {
     return this.removedDuringAction.size === 0 || !this.removedDuringAction.has(MediaIdentity.key(item.Id));
   }
-  onPageHide(): void { ++this.readVisit; ++this.searchRevision; this.visible = false; ++this.revision; this.busy = false; }
+  onPageHide(): void { this.confirmed = undefined; ++this.readVisit; ++this.searchRevision; this.visible = false; ++this.revision; this.busy = false; }
   private current(revision: number): boolean { return revision === this.revision && this.client === AppService.client; }
   private canAct(): boolean { return this.visible && !this.authorizationFailed && !this.readReport && !this.locked && this.client !== undefined && this.client === AppService.client && AppLock.permit(); }
   private canRecover(revision: number, client: JellyfinClient): boolean {
@@ -241,6 +251,11 @@ struct Favorites {
       this.canRecover(revision, client) && !this.busy && !this.authorizationFailed;
   }
 
+  private localFavorites(state: ExperienceState | undefined): MediaItem[] {
+    if (state?.offline || this.confirmed?.catalog !== AppService.snapshot) { this.confirmed = undefined; }
+    return AppService.cachedFavorites(state, this.confirmed?.items);
+  }
+
   private async refresh(): Promise<void> {
     if (this.client !== AppService.client) { return; }
     const revision = ++this.revision;
@@ -255,7 +270,7 @@ struct Favorites {
       const offline = state?.offline ?? false;
       this.preview = !offline;
       this.all = (!this.authorizationFailed || offline) && NetworkPolicy.cacheAllowed(offline) ?
-        AppService.cachedFavorites(state) : [];
+        this.localFavorites(state) : [];
       this.usingCache = offline || this.all.length > 0;
       this.filter(false);
       if (offline) {
@@ -273,6 +288,9 @@ struct Favorites {
       });
       if (!this.current(revision)) { return; }
       this.all = favorites.filter((item: MediaItem) => this.retained(item));
+      // Only a completed read may supply missing titles. A partial preview is never a recovery source.
+      const extras = AppService.favoriteExtras(this.all);
+      this.confirmed = extras.length ? { catalog: AppService.snapshot, items: extras } : undefined;
       this.preview = false;
       this.usingCache = false;
       this.filter(false);
@@ -287,7 +305,7 @@ struct Favorites {
       if (!this.authorizationFailed && NetworkPolicy.cacheAllowed() && mediaReadConnectionFailure(error)) {
         try {
           // Never treat an empty local subset as a successful first server response.
-          const cached = AppService.cachedFavorites(AppService.experience?.snapshot())
+          const cached = this.localFavorites(AppService.experience?.snapshot())
             .filter((item: MediaItem) => this.retained(item));
           if (cached.length > 0 || this.hasFavoriteIndex) {
             this.all = cached;
@@ -303,6 +321,7 @@ struct Favorites {
         }
       }
       this.hasFavoriteIndex = false;
+      this.confirmed = undefined;
       this.favoriteIndex = undefined;
       this.categoryCounts.clear();
       this.usingCache = false;
@@ -404,6 +423,9 @@ struct Favorites {
       this.undoItems = targets.filter((item: MediaItem) => this.retained(item) && !successIds.has(MediaIdentity.key(item.Id)));
     } else {
       this.all = this.all.filter((item: MediaItem) => !successIds.has(MediaIdentity.key(item.Id)));
+      if (this.confirmed) {
+        this.confirmed.items = this.confirmed.items.filter((item: MediaItem) => !successIds.has(MediaIdentity.key(item.Id)));
+      }
       this.undoItems = accepted;
     }
     this.selected = []; this.selection = false; this.message = text('batch_result', success.length, failed) + (queued ? ` · ${text('batch_queued', queued)}` : '') + (queued && AppService.experience?.snapshot().syncBlocked ? ` · ${text('change_queued_blocked')}` : '') + (failure ? ` · ${failure}` : ''); this.busy = false; this.filter(false);
