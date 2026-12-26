@@ -37,6 +37,22 @@ async function enter(r, calls = 1) {
   r.p.aboutToAppear(); r.p.onPageShow(); await tick();
   assert.equal(r.calls.length, calls);
 }
+test('returning to a collection uses the live seek even when an older offline stop is queued', async r => {
+  const { p, client } = r, gate = h.deferred();
+  await enter(r);
+  p.onPageHide();
+  A.recordOfflinePosition(movie(first), 70000);
+  r.read = () => gate.promise; p.onPageShow(); await tick();
+  A.recordOnlineProgress(client, movie(first), 23000);
+  const fresh = { ...movie(alias), Name: 'New title', UserData: { PlaybackPositionTicks: 40000000 } };
+  gate.resolve(page([fresh, movie('keep')])); await tick();
+  assert.deepEqual(ids(p.items), [alias, 'keep']); assert.equal(p.items[0].Name, 'New title');
+  assert.equal(p.items[0].UserData.PlaybackPositionTicks, 230000000);
+  assert.equal(fresh.UserData.PlaybackPositionTicks, 40000000);
+  assert.equal(A.experience.snapshot().positions[0].ticks, 700000000);
+  assert.equal(A.experience.snapshot().onlineProgress[0].ticks, 230000000);
+});
+
 test('initial appearance reads once, returning reads new members and the current library sort once', async r => {
   const { p, calls } = r;
   await enter(r); assert.deepEqual(ids(p.items), [alias, 'keep']);

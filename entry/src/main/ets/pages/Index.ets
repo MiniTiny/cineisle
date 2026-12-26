@@ -667,7 +667,8 @@ struct Index {
     let result = await read(start);
     if (!this.current(version, client)) { return; }
     if (!paged) {
-      this.items = more ? [...this.items, ...(result.Items ?? [])] : result.Items ?? [];
+      const rows = more ? [...this.items, ...(result.Items ?? [])] : result.Items ?? [];
+      this.items = projectAccountItems(rows, AppService.experience?.snapshot());
       this.total = result.TotalRecordCount;
       return;
     }
@@ -680,7 +681,10 @@ struct Index {
       if (!this.pageActionCurrent(version, client)) { return; }
       if (offset !== this.items.length || result.TotalRecordCount !== this.total) { throw new Error('api_response_invalid'); }
     }
-    this.items = paging.append(this.items, result.Items ?? [], result.TotalRecordCount, this.searchType, shifted);
+    // A seek or local edit can change the loaded prefix while the next page is in flight.
+    const state = AppService.experience?.snapshot();
+    const rows = paging.append(this.items, result.Items ?? [], result.TotalRecordCount, this.searchType, shifted);
+    this.items = projectAccountItems(rows, state);
     this.total = paging.visibleTotal(result.TotalRecordCount);
   }
 
@@ -728,10 +732,11 @@ struct Index {
         const candidates = this.discover ? await client.discoveryCandidates(DiscoveryRules.candidateLimit) : await client.recommend();
         if (!this.current(version, client)) { return; }
         const visible = this.browsePagination.visible(candidates);
-        if (!this.discover) { this.showRecommendations(visible, []); return; }
         const state = AppService.experience?.snapshot();
+        const currentItems = projectAccountItems(visible, state);
+        if (!this.discover) { this.showRecommendations(currentItems, []); return; }
         const reasons = discovery(
-          projectAccountItems(visible, state),
+          currentItems,
           projectAccountItems(AppService.snapshot.items, state),
           state?.follows ?? [], AppService.snapshot.actors.map((actor: ActorSummary) => actor.person), AppService.snapshot.personCache);
         this.showRecommendations(reasons.map((d: Discovery) => d.item), reasons);
