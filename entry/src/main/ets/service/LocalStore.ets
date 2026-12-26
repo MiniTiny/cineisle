@@ -1,14 +1,14 @@
 import { FavoriteRefresh, reconcileFavorites } from '../utils/FavoriteRefresh';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { CatalogPeople } from '../utils/CatalogPeople';
-import { validCatalogEditTracking } from '../utils/CatalogEdits';
+import { rememberCatalogEdit, validCatalogEditTracking } from '../utils/CatalogEdits';
 import { IntroEntry, validIntroEntries } from '../utils/Intro';
 import fs from '@ohos.file.fs';
 import common from '@ohos.app.ability.common';
 import { DownloadRecord, LibraryMembership, LibrarySnapshot, MediaItem, Session, HomeSection } from '../model/Models';
 import { accountKey, rankActors } from '../utils/Protocol';
 import { validDownloads, validSnapshot, validMediaItem } from '../utils/Cache';
-import { ExperienceState, deletedSeedKeys, validExperience } from '../utils/Experience';
+import { ExperienceState, OnlineProgress, PendingWork, applyOnlineProgress, onlinePositions, deletedSeedKeys, validExperience } from '../utils/Experience';
 import { SeasonDownloadBatch } from '../utils/SeasonDownloadBatch';
 import { SeasonRetry } from '../utils/SeasonRetry';
 import { AppFailure } from '../utils/Failures';
@@ -51,6 +51,7 @@ export class LocalStore {
   snapshot(): LibrarySnapshot {
     const snapshot = this.read<LibrarySnapshot>('library', new LibrarySnapshot(), validSnapshot);
     snapshot.libraries = snapshot.libraries ?? []; snapshot.memberships = snapshot.memberships ?? [];
+    applyOnlineProgress(snapshot.items, onlinePositions(this.experience()));
     return snapshot;
   }
   private updateSnapshot(change: (current: LibrarySnapshot) => LibrarySnapshot, persist?: (current: LibrarySnapshot) => boolean): LibrarySnapshot {
@@ -128,7 +129,10 @@ export class LocalStore {
     // already read this movie even when it has never appeared in the local snapshot.
     this.lockExperience((state: ExperienceState) => {
       const tracking = state.catalogTracking;
-      let changed = false;
+      const live = onlinePositions(state);
+      const kept = live.filter((p: OnlineProgress) => !MediaIdentity.same(p.id, id));
+      let changed = kept.length !== live.length;
+      if (changed) { state.onlineProgress = kept.length ? kept : undefined; }
       if (tracking && validCatalogEditTracking(tracking)) {
         const removed = tracking.removedIds ?? [];
         if (!removed.some((value: string) => MediaIdentity.same(value, id))) {
@@ -176,6 +180,7 @@ export class LocalStore {
         if (record.state === 'queued') { record.state = 'failed'; record.failure = 'download_create_failed'; }
       }
     }
+    applyOnlineProgress(records.map((record: DownloadRecord) => record.item), onlinePositions(this.experience()));
     return records;
   }
   saveDownloads(records: DownloadRecord[]): void { this.write<DownloadRecord[]>('downloads', records); }
@@ -241,8 +246,42 @@ export class LocalStore {
     return result;
   }
   home(): HomeSection[] {
-    return this.read<HomeSection[]>('home', [], (sections: HomeSection[]) => Array.isArray(sections) && sections.every((s: HomeSection) =>
+    const home = this.read<HomeSection[]>('home', [], (sections: HomeSection[]) => Array.isArray(sections) && sections.every((s: HomeSection) =>
       !!s && typeof s.id === 'string' && typeof s.kind === 'string' && typeof s.name === 'string' && typeof s.libraryId === 'string' && Array.isArray(s.items) && s.items.every(validMediaItem)));
+    const live = onlinePositions(this.experience());
+    home.forEach((section: HomeSection) => applyOnlineProgress(section.items, live));
+    return home;
+  }
+  // A process may have ended before Stopped. Fold only into existing mirrors, once, before
+  // allowing another server refresh to supply the position. A partial write leaves the journal intact.
+  recoverOnlineProgress(): void {
+    if (!onlinePositions(this.experience()).length) { return; }
+    this.lockExperience((state: ExperienceState) => {
+      const live = onlinePositions(state);
+      if (!live.length) { return; }
+      const ids = new Set<string>(live.map((p: OnlineProgress) => MediaIdentity.key(p.id)));
+      const matches = (item: MediaItem): boolean => ids.has(MediaIdentity.key(item.Id));
+      this.updateSnapshot((current: LibrarySnapshot): LibrarySnapshot => current,
+        (current: LibrarySnapshot): boolean => current.items.some(matches));
+      const records = this.downloads();
+      if (records.some((record: DownloadRecord) => matches(record.item))) { this.saveDownloads(records); }
+      const sections = this.home();
+      if (sections.some((section: HomeSection) => section.items.some(matches))) { this.saveHome(sections); }
+      // A pre-existing unsent position would otherwise mask the newer checkpoint on cold start.
+      // Keep its watched state and viewing time, never create a new stop or restart blocked sync.
+      for (const progress of live) {
+        const pending = PendingWork.read(state, progress.id)?.position;
+        if (!pending) { continue; }
+        pending.ticks = progress.ticks;
+        pending.revision = Math.max(pending.revision, progress.revision);
+        applyOnlineProgress([pending.item], [progress]);
+        if (state.catalogTracking && validCatalogEditTracking(state.catalogTracking)) {
+          rememberCatalogEdit(state.catalogTracking, pending.id, 'position', pending.ticks, pending.revision, pending.item, pending.viewedAt);
+        }
+      }
+      state.onlineProgress = undefined;
+      this.saveExperience(state);
+    }, false);
   }
   removeHomeItem(id: string): void {
     // A playback or edit acknowledgement also reads and rewrites this file under the account lock.

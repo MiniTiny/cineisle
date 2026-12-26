@@ -17,10 +17,33 @@ import { CachedPlaybackHistory } from './CachedPlaybackHistory';
 
 export interface PendingEdit { id: string; field: string; value: boolean; revision: number; item?: MediaItem; localOnly?: boolean }
 export interface PendingPosition { id: string; ticks: number; revision: number; item: MediaItem; viewedAt?: number }
+// A live checkpoint is local to the account. PendingSync must never replay it as Stopped.
+export interface OnlineProgress { id: string; ticks: number; revision: number }
+
+export function onlinePositions(state: ExperienceState): OnlineProgress[] {
+  if (!Array.isArray(state.onlineProgress)) { return []; }
+  return state.onlineProgress.filter((p: OnlineProgress) => !!p && typeof p.id === 'string' && p.id.trim().length > 0 &&
+    Number.isSafeInteger(p.ticks) && p.ticks >= 0 && Number.isSafeInteger(p.revision) && p.revision > 0);
+}
+
+export function applyOnlineProgress(items: MediaItem[], positions: OnlineProgress[]): void {
+  if (!positions.length) { return; }
+  const ticks = new Map<string, number>();
+  positions.forEach((p: OnlineProgress) => ticks.set(MediaIdentity.key(p.id), p.ticks));
+  items.forEach((item: MediaItem) => {
+    const value = ticks.get(MediaIdentity.key(item.Id));
+    if (value !== undefined) {
+      item.UserData = item.UserData ?? {};
+      item.UserData.PlaybackPositionTicks = value;
+    }
+  });
+}
+
 export interface Follow { id: string; acknowledged: string[] }
 export class ExperienceState {
   // Optional task-scoped journal. Its corruption must not discard the independent user-edit outbox.
   catalogTracking?: CatalogEditTracking;
+  onlineProgress?: OnlineProgress[];
   // A retained download or outbox entry can outlive the server movie it describes.
   deletedSeedIds?: string[];
   playerUi?: PlayerOptions;

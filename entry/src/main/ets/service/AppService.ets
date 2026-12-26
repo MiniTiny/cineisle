@@ -59,7 +59,7 @@ import { CatalogWork } from './CatalogWork';
 import { CatalogRunner } from './CatalogRunner';
 import { CatalogSyncStore } from './CatalogSyncStore';
 import { CatalogSyncState, CatalogSyncPhase, activeCatalogSync } from '../utils/CatalogSync';
-import { ExperienceState, PendingEdit, PendingPosition, PendingWork, applyPending, deletedSeedKeys, connectionFailure, uniqueWorks } from '../utils/Experience';
+import { ExperienceState, OnlineProgress, applyOnlineProgress, onlinePositions, PendingEdit, PendingPosition, PendingWork, applyPending, deletedSeedKeys, connectionFailure, uniqueWorks } from '../utils/Experience';
 
 interface PreparedAccount { local: LocalStore; snapshot: LibrarySnapshot; records: DownloadRecord[]; experience: ExperienceStore }
 interface DownloadBindingOwner { client: JellyfinClient; local: LocalStore; agentId: string }
@@ -216,6 +216,7 @@ export class AppService {
 
   private static prepareClient(client: JellyfinClient): PreparedAccount {
     const local = new LocalStore(AppService.context, client.session);
+    local.recoverOnlineProgress();
     const experience = new ExperienceStore(local); experience.settleLocalEdits();
     const snapshot = local.snapshot();
     const records = local.downloads();
@@ -250,8 +251,11 @@ export class AppService {
       const remaining = data.experience.snapshot();
       AppService.snapshot = saved;
       AppService.snapshot.items = applyPending(saved.items, remaining.pending, remaining.positions);
+      const live = onlinePositions(remaining);
+      applyOnlineProgress(AppService.snapshot.items, live);
       AppService.snapshot.actors = rankActors(AppService.snapshot.items, saved.personCache);
       AppService.downloads.forEach((record: DownloadRecord) => { record.item = applyPending([record.item], pending, positions)[0]; });
+      applyOnlineProgress(AppService.downloads.map((record: DownloadRecord) => record.item), live);
       AppService.notifyDownloads();
     };
     client.onEndpointChange((address: string) => { if (AppService.client === client && !AppService.accountBusy) { SessionStore.rememberAddress(client.session.serverId, address).catch(() => {}); } });
@@ -1421,6 +1425,34 @@ export class AppService {
     return queued;
   }
 
+  private static withProgress(item: MediaItem, progress: OnlineProgress): MediaItem {
+    // Routes, details and downloaded versions may share the same object. Publish a new cached value.
+    const copy = JSON.parse(JSON.stringify(item)) as MediaItem;
+    applyOnlineProgress([copy], [progress]);
+    return copy;
+  }
+  static recordOnlineProgress(client: JellyfinClient, item: MediaItem, position: number): number | undefined {
+    const local = AppService.local;
+    if (!local || client !== AppService.client || !item.Id.trim() || !Number.isFinite(position) || position < 0) { return undefined; }
+    const ticks = Math.round(position * JellyfinTime.ticksPerMillisecond);
+    if (!Number.isSafeInteger(ticks)) { throw new Error('api_numeric_range'); }
+    // Write only the compact position under the account lock. Never rewrite a full catalog on a five-second timer.
+    const revision = AppService.editRevision = Math.max(Date.now(), AppService.editRevision + 1);
+    const saved: OnlineProgress = { id: item.Id, ticks: ticks, revision: revision };
+    local.changeExperience((state: ExperienceState) => {
+      const live = onlinePositions(state).filter((p: OnlineProgress) => !MediaIdentity.same(p.id, item.Id));
+      live.push(saved); state.onlineProgress = live;
+    });
+    // Catalog IDs are unique. Check the usual exact spelling before normalizing legacy UUIDs.
+    const items = AppService.snapshot.items;
+    let index = items.findIndex((cached: MediaItem) => cached.Id === item.Id);
+    if (index < 0) { index = items.findIndex((cached: MediaItem) => MediaIdentity.same(cached.Id, item.Id)); }
+    if (index >= 0) { items[index] = AppService.withProgress(items[index], saved); }
+    AppService.downloads.forEach((record: DownloadRecord) => {
+      if (MediaIdentity.same(record.item.Id, item.Id)) { record.item = AppService.withProgress(record.item, saved); }
+    });
+    return revision;
+  }
   static recordOfflinePosition(item: MediaItem, position: number, completed: boolean = false): void {
     if (!Number.isFinite(position) || position < 0) { return; }
     AppService.persistOfflinePosition(item, completed ? 0 : position);
@@ -1435,7 +1467,7 @@ export class AppService {
     return AppService.persistOfflinePosition(item, stopped?.position ?? position, stopped?.played, viewedAt);
   }
   static async reportPlaybackStop(client: JellyfinClient, item: MediaItem, position: number, duration: number,
-    transmit: () => Promise<void>): Promise<void> {
+    transmit: () => Promise<void>, progressRevision?: number): Promise<void> {
     const local = AppService.local, store = AppService.experience;
     const current = (): boolean => client === AppService.client && local === AppService.local && store === AppService.experience;
     if (!local || !store || !current()) { await transmit(); return; }
@@ -1444,8 +1476,12 @@ export class AppService {
       if (!current()) { await transmit(); return; }
       let saved: PendingPosition | undefined;
       let storageError: Error | undefined;
-      try { saved = AppService.persistStoppedPosition(item, position, duration); }
-      catch (e) { storageError = e as Error; }
+      try {
+        // The previous session's stop may have waited behind HTTP while a new source already advanced.
+        const ownsPosition = progressRevision === undefined || onlinePositions(store.snapshot()).some((p: OnlineProgress) =>
+          MediaIdentity.same(p.id, item.Id) && p.revision === progressRevision);
+        if (ownsPosition) { saved = AppService.persistStoppedPosition(item, position, duration); }
+      } catch (e) { storageError = e as Error; }
       await transmit();
       if (storageError) { throw storageError; }
       if (current() && saved) {
@@ -1467,6 +1503,8 @@ export class AppService {
     const revision = AppService.editRevision = Math.max(Date.now(), AppService.editRevision + 1);
     const saved: PendingPosition = { id: targetId, ticks: ticks, revision: revision, item: copy, viewedAt: viewedAt };
     store.update((next: ExperienceState) => {
+      const live = onlinePositions(next).filter((p: OnlineProgress) => !MediaIdentity.same(p.id, targetId));
+      next.onlineProgress = live.length ? live : undefined;
       // Alias spellings share a viewing history. A checkpoint must not drop an earlier confirmed stop.
       for (const previous of next.positions) {
         if (MediaIdentity.same(previous.id, targetId) && previous.viewedAt !== undefined) {
