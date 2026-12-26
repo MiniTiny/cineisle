@@ -40,6 +40,67 @@ const searches = f => flat(f.roots).find(n => n.type === 'TextInput');
 const unwatched = f => flat(f.roots).find(n => n.type === 'Checkbox');
 const scrolls = f => f.events.filter(e => e[0] === 'scroll');
 
+const finishEdits = async () => { for (let i = 0; i < 6; ++i) await new Promise(setImmediate); };
+function undoControl(f) {
+  f.roots.length = 0; f.forEachKeys.length = 0; f.view.initialRender();
+  return { click: button(f, 'undo').attrs.onClick[0],
+    key: f.forEachKeys.flat().find(value => String(value).startsWith('favorite-undo-')) };
+}
+test('an old undo cannot restore a later removal or rewrite its queued edit', async () => {
+  const f = form(), p = f.view, [first, second] = p.all;
+  await p.batch([first], false); const old = undoControl(f);
+  await p.batch([second], false); const current = undoControl(f);
+  const before = accountBytes(A.local);
+  old.click(); await finishEdits();
+  assert.equal(accountBytes(A.local), before);
+  assert.deepEqual(plain(p.undoItems.map(i => i.Id)), ['b']);
+  assert.deepEqual(plain(p.all.map(i => i.Id)), ['c']);
+  assert.ok(current.key && old.key); assert.notEqual(old.key, current.key);
+  current.click(); current.click(); await finishEdits();
+  assert.deepEqual(plain(p.all.map(i => i.Id)), ['c', 'b']);
+  assert.deepEqual(plain(A.experience.snapshot().pending.map(i => [i.id, i.value])), [['a', false], ['b', true]]);
+  h.activate('b'); assert.equal(A.experience.snapshot().pending.length, 0);
+  h.activate('a'); assert.deepEqual(plain(A.experience.snapshot().pending.map(i => [i.id, i.value])), [['a', false], ['b', true]]);
+});
+for (const loss of ['lock', 'hide']) test('captured undo expires across a ' + loss + ' cycle and the renewed button works', async () => {
+  const f = form(), p = f.view;
+  await p.batch([p.all[0]], false); const old = undoControl(f);
+  if (loss === 'lock') { p.locked = true; p.lockChanged(); p.locked = false; p.lockChanged(); }
+  else { p.onPageHide(); p.onPageShow(); await finishEdits(); }
+  const current = undoControl(f), before = accountBytes(A.local);
+  old.click(); await finishEdits(); assert.equal(accountBytes(A.local), before);
+  assert.notEqual(old.key, current.key); current.click(); await finishEdits();
+  assert.equal(p.undoItems.length, 0); assert.equal(A.experience.snapshot().pending[0].value, true);
+});
+test('a delayed confirmation cannot remove a restored title or survive a PIN cycle', async () => {
+  for (const pin of [false, true]) {
+    const f = form(), p = f.view;
+    button(f, 'batch_unfavorite').attrs.onClick[0]();
+    const accept = f.events.find(e => e[0] === 'dialog')[1].secondaryButton.action;
+    if (pin) { p.locked = true; p.lockChanged(); p.locked = false; }
+    else { await p.batch([p.all[0]], false); await p.batch(p.undoItems, true); p.selection = true; p.selected = ['a']; }
+    const before = accountBytes(A.local); accept(); await finishEdits();
+    assert.equal(accountBytes(A.local), before); assert.ok(p.all.some(item => item.Id === 'a'));
+  }
+});
+test('only the new undo retries a partial failure and excludes deleted items', async () => {
+  const f = form(), p = f.view, edit = A.edit, restored = [];
+  await p.batch([...p.all], false);
+  try {
+    A.edit = async (item, ...args) => {
+      restored.push(item.Id);
+      if (item.Id !== 'a' && restored.length <= 3) throw Error('controlled rejection');
+      return edit.call(A, item, ...args);
+    };
+    const old = undoControl(f); old.click(); await finishEdits();
+    assert.deepEqual(plain(p.undoItems.map(i => i.Id)), ['b', 'c']);
+    const retry = undoControl(f); p.removeMovie('b');
+    old.click(); await finishEdits(); assert.deepEqual(restored, ['a', 'b', 'c']);
+    retry.click(); await finishEdits(); assert.deepEqual(restored, ['a', 'b', 'c', 'c']);
+    assert.deepEqual(plain(p.all.map(i => i.Id)), ['a', 'c']); assert.equal(p.undoItems.length, 0);
+  } finally { A.edit = edit; }
+});
+
 function favoriteStrings(locale) {
   const data = require('../entry/src/main/resources/' + locale + '/element/string.json').string;
   const values = new Map(data.map(entry => [entry.name, entry.value]));
