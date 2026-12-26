@@ -1,0 +1,132 @@
+// SDK-transformed Index, real store and queue. HTTP, scheduler and lifecycle use fixtures.
+const assert = require('node:assert/strict');
+global.AppStorage ||= {setOrCreate() {}};
+const {setup, h, A} = require('./catalog-resume-fixture.cjs');
+const forms = require('./brand-forms.test.cjs');
+const {AppLock} = h.load('service/AppLock.ets');
+const {PendingSync} = h.load('service/PendingSync.ets');
+const {CatalogWork} = h.load('service/CatalogWork.ets');
+const {MainTab} = h.load('utils/Navigation.ts');
+const {SessionStore} = h.load('service/SessionStore.ets');
+const {JellyfinClient} = h.load('service/JellyfinClient.ets');
+async function screen() {
+  const {client, local, movie} = setup();
+  await SessionStore.save(client.session); CatalogWork.configure(h.context);
+  const store = A.experience, sent = [];
+  client.validateAccount = async () => {};
+  client.favorite = async id => { sent.push(['favorite', id]); };
+  client.played = async id => { sent.push(['played', id]); };
+  client.offlinePosition = async id => { sent.push(['position', id]); };
+  const {view} = forms.render('Index', {appService: A, appLock: AppLock, catalogWork: CatalogWork, ready: false,
+    signedIn: true, locked: false, tab: MainTab.More, sessionClient: client, syncIssue: '',
+    strings: {text: (key, ...args) => [key, ...args].join('|'), errorText: e => e.message}});
+  view.onPageShow(); view.ready = true; await view.load();
+  const flush = () => local.transfer(() => PendingSync.flush(client, store, async () => true));
+  return {client, local, movie, view, store, sent, flush};
+}
+
+const {PendingWork} = h.load('utils/Experience.ts');
+const tests = [], test = (name, run) => tests.push({name, run});
+const compact = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', dashed = 'AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA';
+function edit(id, revision, field = 'favorite') {
+  return {id, field, value: true, revision, item: h.film(id)};
+}
+function position(id, revision) {
+  return {id, revision, ticks: 123000000, item: h.film(id)};
+}
+test('settings count follows distinct media, including legacy UUIDs, without changing the outbox', async f => {
+  f.store.update(s => {
+    s.pending = [edit(compact, 1), edit(dashed, 2, 'played'), edit('film', 3), {...edit('local', 4), localOnly: true}];
+    s.positions = [position(compact.toUpperCase(), 5), position(dashed, 6), position('Film', 7)];
+  });
+  const state = f.store.snapshot();
+  assert.equal(f.view.pendingCount, 3);
+  await f.view.load(); assert.equal(f.view.pendingCount, 3);
+  assert.deepEqual(f.store.snapshot(), state);
+  assert.equal(state.pending.length, 4); assert.equal(state.positions.length, 3);
+});
+test('one film with three changes counts once and still replays in order', async f => {
+  await A.edit(f.movie, true, true, true);
+  A.recordOfflineStop(f.movie, 33000, 120000);
+  assert.equal(f.view.pendingCount, 1);
+  assert.equal(f.store.snapshot().pending.length, 2);
+  const load = f.view.load;
+  f.view.load = () => { throw Error('unexpected menu refresh'); };
+  await f.flush(); assert.equal(f.view.pendingCount, 0);
+  assert.deepEqual(f.sent.map(c => c[0]), ['played', 'favorite', 'position']);
+  f.view.load = load;
+});
+test('partial success leaves one work, retry drains it without another page load', async f => {
+  f.store.update(s => { s.pending = [edit('first', 1), edit('last', 2, 'played'), edit('last', 3)]; });
+  assert.equal(f.view.pendingCount, 2);
+  const favorite = f.client.favorite;
+  f.client.favorite = async id => { if (id === 'last') throw Error('refused'); await favorite(id); };
+  await f.view.manualSyncAction()();
+  assert.equal(f.view.pendingCount, 1); assert.equal(f.view.manualSyncError, 'refused');
+  assert.equal(f.store.snapshot().pending.length, 2);
+  f.client.favorite = favorite;
+  await f.flush();
+  assert.equal(f.view.pendingCount, 0); assert.equal(f.view.manualSyncError, '');
+});
+test('the scheduled worker updates the visible account on success', async f => {
+  h.context.applicationInfo = {name: 'com.cineisle.fixture'};
+  h.capabilities.add('SystemCapability.ResourceSchedule.WorkScheduler');
+  PendingSync.configure(h.context, () => ({client: f.client, local: f.local, store: f.store}));
+  PendingSync.interactive = false;
+  try {
+    await A.edit(f.movie, true, true, true);
+    assert.equal(f.view.pendingCount, 1);
+    await PendingSync.run();
+    assert.deepEqual(f.sent, [['favorite', f.movie.Id]]);
+    assert.equal(f.view.pendingCount, 0);
+  } finally {
+    await PendingSync.jobs; PendingSync.stop(); PendingSync.context = undefined; PendingSync.owner = undefined;
+  }
+});
+test('old account and captured store notifications cannot overwrite the next owner', async f => {
+  const old = f.store.changed;
+  await A.edit(f.movie, true, true, true); const previous = f.store.snapshot();
+  const next = new JellyfinClient({...f.client.session, userId: 'next-owner'}, '10.10.0');
+  A.useClient(next);
+  assert.equal(f.view.pendingCount, 0);
+  old(previous); assert.equal(f.view.pendingCount, 0);
+  f.view.tab = MainTab.More;
+  A.experience.update(s => { s.pending = [edit('one', 1), edit('two', 2)]; });
+  old(previous); assert.equal(f.view.pendingCount, 2);
+});
+test('hiding and showing again renews the subscription without retaining old responses', async f => {
+  await A.edit(f.movie, true, true, true);
+  f.view.onPageHide(); await f.flush(); assert.equal(f.view.pendingCount, 1);
+  f.view.onPageShow(); await Promise.resolve();
+  assert.equal(f.view.pendingCount, 0);
+  f.store.update(s => { s.positions = [position('one', 7)]; });
+  assert.equal(f.view.pendingCount, 1);
+});
+for (const reason of ['lock', 'PIN', 'tab', 'search', 'client']) test('no page mutation after ' + reason, async f => {
+  if (reason === 'lock') f.view.locked = true;
+  if (reason === 'PIN') AppLock.locked = true;
+  if (reason === 'tab') f.view.tab = MainTab.Home;
+  if (reason === 'search') f.view.searchExpanded = true;
+  if (reason === 'client') f.view.sessionClient = undefined;
+  f.store.update(s => { s.positions = [position('one', 7)]; });
+  assert.equal(f.view.pendingCount, 0);
+  assert.equal(PendingWork.countItems(f.store.snapshot()), 1);
+});
+test('failed atomic storage does not publish a speculative count', async f => {
+  const save = f.local.saveExperience;
+  f.local.saveExperience = () => { throw Error('write failed'); };
+  try {
+    assert.throws(() => f.store.update(s => { s.pending = [edit('one', 1)]; }), /write failed/);
+    assert.equal(f.view.pendingCount, 0); assert.equal(f.store.snapshot().pending.length, 0);
+  } finally { f.local.saveExperience = save; }
+});
+let finished = 0;
+process.on('beforeExit', () => { if (finished !== tests.length) process.exitCode = 1; });
+(async () => {
+  for (const {name, run} of tests) {
+    const f = await screen();
+    try { await run(f); finished++; console.log('PASS ' + name); }
+    finally { AppLock.locked = false; f.view.onPageHide(); }
+  }
+  console.log(finished + ' pending item checks passed. File-backed account and SDK fixtures only.');
+})().catch(e => { console.error(e); process.exitCode = 1; });

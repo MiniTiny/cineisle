@@ -5,6 +5,8 @@ const tests = [], test = (name, action) => tests.push([name, action]);
 const plain = value => JSON.parse(JSON.stringify(value));
 const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
 const settle = async () => { for (let i = 0; i < 12; ++i) await Promise.resolve(); };
+const edits = (...ids) => ids.map((id, i) => ({id, field: 'favorite', value: true, revision: i + 1}));
+const positions = (...ids) => ids.map((id, i) => ({id, item: {Id: id, Type: 'Movie'}, ticks: 310000000, revision: i + 1}));
 const completion = { completedAt: 1700000000000, movies: 11, shows: 7, episodes: 101, actors: 23 };
 function dialogPlatform(scale) {
   const options = [], alerts = [], contents = [], events = [], timers = [];
@@ -125,7 +127,7 @@ function catalog(f, action) {
 }
 test('manual replay has one count and keeps the acknowledged portion of a failed batch', async () => {
   const f = page({ pendingCount: 3 });
-  f.settings.pending = [{}, {}]; f.settings.positions = [{}];
+  f.settings.pending = edits('one', 'two'); f.settings.positions = positions('three');
   f.AppService.flushPending = async () => { f.settings.pending.shift(); throw Error('refused'); };
   await click(f, 'flush_changes');
   assert.equal(f.view.pendingCount, 2);
@@ -137,7 +139,7 @@ test('manual replay has one count and keeps the acknowledged portion of a failed
 });
 test('a pending total is read from one snapshot, including edits and positions', async () => {
   const f = page(); let reads = 0;
-  f.AppService.experience.snapshot = () => (++reads === 1 ? { pending: [{}], positions: [{}, {}] } : { pending: [], positions: [] });
+  f.AppService.experience.snapshot = () => (++reads === 1 ? { pending: edits('film'), positions: positions('ep-1', 'ep-2') } : { pending: [], positions: [] });
   await click(f, 'flush_changes');
   assert.equal(reads, 1); assert.equal(f.view.pendingCount, 3);
 });
@@ -156,7 +158,7 @@ test('a store change while reading the count cannot publish the previous total',
 });
 test('progress is temporary and the saved catalog completion and outbox appear once', async () => {
   const f = page({ pendingCount: 1 }), gate = deferred();
-  f.settings.pending = [{}];
+  f.settings.pending = edits('film');
   const run = catalog(f, async progress => {
     progress('reading library'); await gate.promise;
     f.settings.pending = []; progress('sync_complete|29|0');
@@ -170,7 +172,7 @@ test('progress is temporary and the saved catalog completion and outbox appear o
 });
 test('catalog failure after a partial replay keeps the error and refreshes remaining positions', async () => {
   const f = page({ pendingCount: 3 });
-  f.settings.positions = [{}];
+  f.settings.positions = positions('film');
   await catalog(f, async progress => { progress('reading library'); throw Error('catalog failed'); });
   assert.equal(f.view.pendingCount, 1);
   assert.ok(feedback(f).includes('catalog failed'));
@@ -180,7 +182,7 @@ test('catalog failure after a partial replay keeps the error and refreshes remai
 });
 test('catalog replay clears an earlier manual failure only after the outbox drains', async () => {
   const f = page();
-  f.settings.pending = [{}]; f.AppService.flushPending = async () => { throw Error('refused'); };
+  f.settings.pending = edits('film'); f.AppService.flushPending = async () => { throw Error('refused'); };
   await click(f, 'flush_changes');
   await catalog(f, async () => {});
   assert.ok(feedback(f).includes('refused'));
@@ -216,7 +218,7 @@ for (const reason of ['hidden', 'locked', 'client', 'store', 'generation']) {
 }
 test('changing account clears the previous manual error and replaces the pending count', async () => {
   const f = page({ pendingCount: 2 });
-  f.settings.pending = [{}, {}]; f.AppService.flushPending = async () => { throw Error('old error'); };
+  f.settings.pending = edits('one', 'two'); f.AppService.flushPending = async () => { throw Error('old error'); };
   await click(f, 'flush_changes'); assert.ok(feedback(f).includes('old error'));
   lose(f, 'store'); lose(f, 'client'); f.view.resetAccountState();
   assert.equal(f.view.pendingCount, 0); assert.ok(!feedback(f).includes('old error'));
@@ -224,7 +226,7 @@ test('changing account clears the previous manual error and replaces the pending
 test('same-owner failure remains visible and a later success refreshes the actual outbox total', async () => {
   const f = page(); f.AppService.flushPending = async () => { throw Error('server fixture failure'); };
   await click(f, 'flush_changes'); assert.ok(feedback(f).includes('server fixture failure'));
-  f.settings.pending = [{}, {}]; f.settings.positions = [{}]; f.AppService.flushPending = async () => {};
+  f.settings.pending = edits('one', 'two'); f.settings.positions = positions('three'); f.AppService.flushPending = async () => {};
   await click(f, 'flush_changes'); assert.equal(f.view.pendingCount, 3); assert.deepEqual(feedback(f), ['app.string.pending_changes']);
   assert.equal(f.settings.pending.length, 2); assert.equal(f.settings.positions.length, 1);
 });
