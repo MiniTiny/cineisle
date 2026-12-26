@@ -588,7 +588,8 @@ export class AppService {
     offlineOnly = offlineOnly || (AppService.experience?.snapshot().offline ?? false);
     const route = new PlaybackRoute(); route.item = item;
     const record = AppService.downloads.find((record: DownloadRecord) =>
-      (offlineOnly ? MediaIdentity.same(record.id, item.Id) : record.id === item.Id) && record.state === 'complete' &&
+      (offlineOnly || item.Type === 'Episode' ? MediaIdentity.same(record.id, item.Id) : record.id === item.Id) &&
+      record.state === 'complete' &&
       (!sourceId || record.mediaSourceId === sourceId) && fs.accessSync(record.path));
     if (record) { const local = AppService.downloadPlayback(record); local.item = item; return local; }
     if (offlineOnly) { throw new Error('next_not_downloaded'); }
@@ -624,8 +625,13 @@ export class AppService {
       total = page.TotalRecordCount;
       if ((page.Items.length === 0 && episodes.length < total) || episodes.length + page.Items.length > total) { throw new Error('episode_queue_failed'); }
       for (const episode of page.Items) {
-        if (!validMediaItem(episode) || episode.Type !== 'Episode' || episode.SeriesId !== seriesId || ids.has(episode.Id)) { throw new Error('episode_queue_failed'); }
-        ids.add(episode.Id); episodes.push(episode);
+        if (!validMediaItem(episode) || episode.Type !== 'Episode' || !MediaIdentity.same(episode.SeriesId, seriesId)) {
+          throw new Error('episode_queue_failed');
+        }
+        const key = MediaIdentity.key(episode.Id);
+        if (ids.has(key)) { throw new Error('episode_queue_failed'); }
+        ids.add(key);
+        episodes.push(episode);
       }
       if (episodes.length === total) { break; }
     }
@@ -707,7 +713,9 @@ export class AppService {
     if (!next) { return undefined; }
     if (next.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
     const current = AppService.downloads.find((record: DownloadRecord) => record.path === route.filePath);
-    const matching = route.offline && current?.sourceName ? AppService.downloads.find((record: DownloadRecord) => record.id === next.Id && record.state === 'complete' && record.sourceName === current.sourceName && fs.accessSync(record.path)) : undefined;
+    const matching = route.offline && current?.sourceName ? AppService.downloads.find((record: DownloadRecord) =>
+      MediaIdentity.same(record.id, next.Id) && record.state === 'complete' &&
+      record.sourceName === current.sourceName && fs.accessSync(record.path)) : undefined;
     const result = matching ? AppService.downloadPlayback(matching) : await AppService.playback(next, '', route.offline);
     if (matching) { result.item = next; }
     if (client !== AppService.client) { throw new Error('login_required'); }

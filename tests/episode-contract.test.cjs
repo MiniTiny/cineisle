@@ -29,4 +29,48 @@ test('episode queue switched account rejects late page',async check=>{
 for(const status of [401,403,500])test('episode queue HTTP error '+status,async check=>{
  client();f.provider(()=>response({},status));const result=await observed(A.seriesEpisodes('series'));check(()=>{assert.equal(result.error?.message,({401:'login_expired',403:'permission_denied',500:'http_failed:500'})[status]);if(status===500)assert.equal(result.error.status,500);});
 });
+const showId = '1c30901463354511ae94e45e6df724a4';
+const showAlias = '1C309014-6335-4511-AE94-E45E6DF724A4';
+const episodeId = 'a446096426b64fdcbb702729696414dd';
+const episodeAlias = 'A4460964-26B6-4FDC-BB70-2729696414DD';
+for (const version of ['10.8.9', '10.10.0']) {
+  for (const direction of ['nextPlayback', 'previousPlayback']) test('queue uses the refreshed UUID anchor ' + direction + ' ' + version, async check => {
+    client(version);
+    const current = episode(9, { Id: episodeId, SeriesId: showId });
+    const values = [episode(1, { SeriesId: showAlias }), episode(2, { Id: episodeAlias, SeriesId: showAlias }), episode(3, { SeriesId: showAlias })];
+    f.provider(url => {
+      if (url.pathname.endsWith('/PlaybackInfo')) return response({ MediaSources: [{ Id: 'source', Container: 'mp4' }] });
+      return response(page(Number(url.searchParams.get('startIndex')) === 0 ? values.slice(0, 1) : values.slice(1), 3));
+    });
+    const result = await observed(A[direction]({ item: current, offline: false }));
+    check(() => {
+      assert.ifError(result.error);
+      const expected = direction === 'nextPlayback' ? '3' : '1';
+      assert.equal(result.value.item.Id, expected);
+      assert.equal(result.value.item.SeriesId, showAlias);
+      const calls = f.requests().map(r => r.url);
+      assert.equal(calls.length, 3);
+      assert.ok(calls.slice(0, 2).every(url => url.pathname.endsWith('/Shows/' + showId + '/Episodes')));
+      assert.deepEqual(calls.slice(0, 2).map(url => url.searchParams.get('startIndex')), ['0', '1']);
+      assert.ok(calls[2].pathname.endsWith('/Items/' + expected + '/PlaybackInfo'));
+    });
+  });
+
+  test('queue rejects cross-page UUID duplicates before reading a source ' + version, async check => {
+    client(version);
+    f.provider(url => response(page([Number(url.searchParams.get('startIndex')) === 0 ?
+      episode(1, { Id: episodeId }) : episode(2, { Id: episodeAlias })], 2)));
+    const result = await observed(A.nextPlayback({ item: episode(0), offline: false }));
+    check(() => {
+      assert.equal(result.error?.message, 'episode_queue_failed');
+      assert.deepEqual(f.requests().map(r => r.url.searchParams.get('startIndex')), ['0', '1']);
+    });
+  });
+}
+test('queue keeps opaque IDs case sensitive', async check => {
+  client();
+  f.provider(() => response(page([episode(1, { Id: 'chapter' }), episode(2, { Id: 'CHAPTER' })])));
+  const result = await observed(A.seriesEpisodes('series'));
+  check(() => { assert.ifError(result.error); assert.deepEqual(ids(result.value), ['chapter', 'CHAPTER']); });
+});
 if(require.main===module)f.run(tests).catch(error=>{console.error(error);process.exitCode=1;});module.exports=tests;

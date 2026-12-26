@@ -1,5 +1,6 @@
 import { SubtitleDocumentLimits, CaptionRenderLimits } from './SubtitleLimits';
 import { MediaItem, MediaStream } from '../model/Models';
+import { MediaIdentity } from './MediaIdentity';
 import { inlineSubtitle, SubtitleContent, SubtitleRun, PositionedSubtitle, EMPTY_SUBTITLE_RUNS } from './InlineSubtitle';
 import { SubtitleParagraphSpan, SubtitleParagraphLimits, shiftSubtitleParagraphs, EMPTY_SUBTITLE_PARAGRAPHS } from './SubtitleParagraph';
 
@@ -17,12 +18,12 @@ export function precedingEpisode(current: MediaItem, items: MediaItem[]): MediaI
 }
 function adjacentEpisode(current: MediaItem, items: MediaItem[], forward: boolean): MediaItem | undefined {
   if (current.Type !== 'Episode' || !current.SeriesId) { return undefined; }
-  const episodes = items.filter((item: MediaItem) => item.Type === 'Episode' && item.SeriesId === current.SeriesId);
-  const anchor = episodes.find((item: MediaItem) => item.Id === current.Id) ?? current;
+  const episodes = items.filter((item: MediaItem) => item.Type === 'Episode' && MediaIdentity.same(item.SeriesId, current.SeriesId));
+  const anchor = episodes.find((item: MediaItem) => MediaIdentity.same(item.Id, current.Id)) ?? current;
   if (!Number.isSafeInteger(anchor.IndexNumber) || anchor.IndexNumber! < 0) { throw new Error('episode_order_unknown'); }
   const numbered = Number.isSafeInteger(anchor.ParentIndexNumber) && anchor.ParentIndexNumber! >= 0;
-  const candidates = episodes.filter((item: MediaItem) => item.Id !== current.Id && Number.isSafeInteger(item.IndexNumber) && item.IndexNumber! >= 0 &&
-    (numbered ? Number.isSafeInteger(item.ParentIndexNumber) && item.ParentIndexNumber! >= 0 : !!anchor.SeasonId && item.SeasonId === anchor.SeasonId));
+  const candidates = episodes.filter((item: MediaItem) => !MediaIdentity.same(item.Id, current.Id) && Number.isSafeInteger(item.IndexNumber) && item.IndexNumber! >= 0 &&
+    (numbered ? Number.isSafeInteger(item.ParentIndexNumber) && item.ParentIndexNumber! >= 0 : !!anchor.SeasonId && MediaIdentity.same(item.SeasonId, anchor.SeasonId)));
   const direction = forward ? 1 : -1;
   const compare = (a: MediaItem, b: MediaItem): number => (numbered ? a.ParentIndexNumber! - b.ParentIndexNumber! : 0) || a.IndexNumber! - b.IndexNumber!;
   const ordered = candidates.filter((item: MediaItem) => compare(item, anchor) * direction > 0)
