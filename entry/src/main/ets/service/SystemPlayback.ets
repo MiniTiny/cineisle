@@ -40,6 +40,7 @@ export class SystemPlayback {
   private static sessionHandoff: Promise<void> = Promise.resolve();
   private autoPiP: () => boolean;
   private autoQueued: boolean = false;
+  private autoRefreshPending: boolean = false;
   private autoArmed: boolean = false;
   private autoRetryAt: number = 0;
   private autoWait: (() => void) | undefined = undefined;
@@ -227,7 +228,7 @@ export class SystemPlayback {
     }
   }
 
-  private setTask(wanted: boolean): Promise<boolean> {
+  private setTask(wanted: boolean, automatic: boolean = false): Promise<boolean> {
     this.taskWanted = wanted;
     const operation = this.tasks.then(async (): Promise<boolean> => {
       try {
@@ -239,7 +240,11 @@ export class SystemPlayback {
         if (this.taskActive && (!this.taskWanted || this.disposed)) {
           await BackgroundLease.set(this.context, backgroundTaskManager.BackgroundMode.AUDIO_PLAYBACK, false); this.taskActive = false;
         }
-      } catch (e) { if (!this.disposed || this.taskActive) { this.view.error(text(this.taskWanted ? 'background_unavailable' : 'background_stop_failed')); } }
+      } catch (e) {
+        if (this.taskActive) { this.view.error(text('background_stop_failed')); }
+        else if (!this.disposed && this.taskWanted && (!automatic || this.canPrepareAutoPiP() ||
+          this.backgroundEnabled || this.pipActive || this.pipStarting)) { this.view.error(text('background_unavailable')); }
+      }
       return this.taskActive && this.taskWanted && !this.disposed;
     });
     this.tasks = operation.then(() => {}); return operation;
@@ -260,8 +265,10 @@ export class SystemPlayback {
     } else {
       this.backgroundEnabled = false;
       ++this.commandRevision;
-      if (this.hidden && !this.pipActive && !await this.controller.hide(false)) { await this.stop(); return; }
-      await this.setTask(this.pipActive && this.controller.snapshot().state === 'playing');
+      if (this.hidden && !this.pipActive && !this.pipStarting && !await this.controller.hide(false)) { await this.stop(); return; }
+      if (this.disposed || revision !== this.preferenceRevision) { return; }
+      const preparing = this.canPrepareAutoPiP() && (this.autoArmed || (this.autoQueued && this.taskWanted));
+      await this.setTask((this.pipActive || this.pipStarting || preparing) && this.controller.snapshot().state === 'playing');
     }
     if (this.disposed || revision !== this.preferenceRevision) { return; }
     if (this.hidden && !await this.controller.hide(this.canContinue)) { await this.stop(); return; }
@@ -368,31 +375,45 @@ export class SystemPlayback {
     try { this.pip.setAutoStartEnabled(enabled); this.autoArmed = enabled; return true; }
     catch (e) { this.view.error(text('auto_pip_failed')); return false; }
   }
+  private canPrepareAutoPiP(): boolean {
+    return !this.hidden && !this.pipActive && !this.pipStarting && this.wantsAutoPiP();
+  }
+
   refreshAutoPiP(): void {
     if (this.disposed) { return; }
     const wanted = this.wantsAutoPiP() && !this.pipActive;
-    if (!wanted) { this.setAutoStart(false); }
-    if (!this.ready || !this.pipSupported || this.autoQueued) { return; }
-    if (wanted && (this.autoArmed || Date.now() < this.autoRetryAt)) { return; }
+    if (!wanted) {
+      this.setAutoStart(false);
+      if (this.autoWait && !this.pipActive) { this.pipStarting = false; this.autoWait(); }
+    }
+    if (!this.ready || !this.pipSupported) { return; }
+    if (this.autoQueued) { this.autoRefreshPending = true; return; }
+    if (wanted && (this.hidden || this.pipStarting || (this.autoArmed && this.taskActive && this.taskWanted) ||
+      Date.now() < this.autoRetryAt)) { return; }
     if (!wanted && (!this.taskActive || this.backgroundEnabled || this.pipActive || this.pipStarting)) { return; }
     this.autoQueued = true;
     const work = this.pipWork.then(async () => {
       try {
-        if (this.wantsAutoPiP() && !this.hidden && !this.pipActive) {
-          await this.ensurePiP();
-          if (!this.wantsAutoPiP() || this.hidden) { return; }
-          if (!await this.setTask(true)) { throw new Error('background_unavailable'); }
-          if (this.wantsAutoPiP() && !this.hidden && !this.setAutoStart(true)) { throw new Error('auto_pip_failed'); }
-        } else {
-          this.setAutoStart(false);
-          if (!this.backgroundEnabled && !this.pipActive && !this.pipStarting) { await this.setTask(false); }
-        }
+        if (!this.canPrepareAutoPiP()) { return; }
+        await this.ensurePiP();
+        if (!this.canPrepareAutoPiP()) { return; }
+        const granted = await this.setTask(true, true);
+        // A pause or lock may have cancelled this request while the OS was deciding.
+        if (!this.canPrepareAutoPiP() || (!granted && !this.taskWanted)) { return; }
+        if (!granted) { throw new Error('background_unavailable'); }
+        if (!this.setAutoStart(true)) { this.autoRetryAt = Date.now() + SystemPlayback.autoPiPRetryMs; }
       } catch (e) {
-        this.autoRetryAt = Date.now() + SystemPlayback.autoPiPRetryMs;
-        if (!this.disposed) { this.setAutoStart(false); this.view.error(text('auto_pip_failed'));
-          if (!this.backgroundEnabled && !this.pipActive && !this.pipStarting) { await this.setTask(false); } }
+        if (this.canPrepareAutoPiP()) {
+          this.autoRetryAt = Date.now() + SystemPlayback.autoPiPRetryMs;
+          this.setAutoStart(false); this.view.error(text('auto_pip_failed'));
+        }
+      } finally {
+        // Reconcile a late grant without stopping an independent audio or PiP owner.
+        if (!this.disposed && (!this.autoArmed || !this.wantsAutoPiP()) && !this.backgroundEnabled &&
+          !this.pipActive && !this.pipStarting && (this.taskActive || this.taskWanted)) { await this.setTask(false); }
+        this.autoQueued = false;
+        if (this.autoRefreshPending) { this.autoRefreshPending = false; this.refreshAutoPiP(); }
       }
-      finally { this.autoQueued = false; }
     });
     this.pipWork = work;
   }
@@ -407,8 +428,9 @@ export class SystemPlayback {
       await new Promise<void>((resolve) => { this.autoWait = resolve; timer = setTimeout(resolve, SystemPlayback.autoPiPWaitMs); });
       if (timer >= 0) { clearTimeout(timer); } this.autoWait = undefined;
       if (!this.pipActive) {
+        const timedOut = this.pipStarting && this.wantsAutoPiP();
         this.pipStarting = false;
-        if (this.hidden) { this.setAutoStart(false); if (!this.disposed && this.playIntent) { this.view.error(text('auto_pip_failed')); } }
+        if (this.hidden) { this.setAutoStart(false); if (timedOut) { this.view.error(text('auto_pip_failed')); } }
       }
     }
     if (!this.disposed && this.hidden && !await this.controller.hide(this.canContinue)) { await this.stop(); }
@@ -443,6 +465,9 @@ export class SystemPlayback {
       }
       if (this.disposed) { return; }
       if (state === PiPWindow.PiPState.STARTED) {
+        if (!this.pipActive && this.autoWait && !this.wantsAutoPiP()) {
+          this.pipStarting = false; this.autoWait(); this.setAutoStart(false);
+        }
         if (this.hidden && !this.pipStarting && !this.pipActive && !this.autoArmed) { pip.stopPiP().catch(() => {}); return; }
         this.pipActive = true; this.pipStarting = false; this.emit();
         this.autoWait?.();
@@ -500,6 +525,7 @@ export class SystemPlayback {
     const restoring = this.restoring; this.restoring = false; this.emit();
     if (failed) { this.view.error(text('pip_failed')); }
     if (this.hidden && !restoring) { await this.pause(); }
+    else if (restoring && !failed && this.canPrepareAutoPiP() && Date.now() >= this.autoRetryAt) { this.refreshAutoPiP(); }
     else { await this.setTask(this.backgroundEnabled && this.controller.snapshot().state === 'playing'); }
   }
 
