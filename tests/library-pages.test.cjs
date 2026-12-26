@@ -14,6 +14,62 @@ const library = type => ({ ...h.library('lib'), CollectionType: type });
 const view = (type = 'movies') => h.page({ tab: 2, mode: 'library', parentId: 'lib', collectionType: type,
   locked: false, librarySort: 'DateCreated', libraryDescending: true });
 
+const directoryRows = ['music', 'tvshows', 'homevideos', 'movies', 'playlists', 'boxsets', 'books', 'livetv', 'unknown', 'photos']
+  .map(type => ({ ...h.library(type), CollectionType: type }));
+const visible = ['tvshows', 'movies', 'boxsets', 'legacy', 'blank'];
+const mixedViews = [...directoryRows, h.library('legacy'), { ...h.library('blank'), CollectionType: '' }];
+const hiddenViews = directoryRows.filter(item => !visible.includes(item.Id));
+
+for (const source of ['10.8.13', '10.10.0', 'offline', '503']) {
+  for (const empty of [false, true]) test('directory filters unsupported libraries from ' + source + ', empty=' + empty, async () => {
+    const client = h.activate();
+    const incoming = empty ? hiddenViews : mixedViews;
+    const online = source.startsWith('10.');
+    A.snapshot = h.snapshot([row('unrelated')], online ? [h.library('cached')] : incoming);
+    const before = structuredClone(A.snapshot.libraries);
+    if (online) {
+      client.api.setServerVersion(source);
+      h.queue.push(h.response(records(incoming)));
+    } else if (source === 'offline') {
+      A.experience.update(s => { s.offline = true; });
+    } else {
+      h.queue.push({ responseCode: 503, result: '' });
+    }
+    const p = h.page({ tab: 2, locked: false, libraries: [h.library('stale')] });
+    await p.load();
+    assert.deepEqual(Array.from(p.libraries, item => item.Id), empty ? [] : visible);
+    assert.equal(p.mode, ''); assert.equal(p.usingCache, !online);
+    assert.deepEqual(ids(p), []); assert.equal(p.total, 0);
+    const { render, flat } = require('./brand-forms.test.cjs');
+    const tree = render('Index', { ready: true, signedIn: true, tab: 2, locked: false, mode: p.mode,
+      libraries: p.libraries, busy: p.busy, message: p.message, usingCache: p.usingCache, offline: p.offline });
+    assert.equal(flat(tree.roots).some(n => n.type === 'Text' && n.args[0] === 'app.string.no_items'), empty);
+    assert.deepEqual(A.snapshot.libraries, before);
+    assert.equal(h.requests.length, source === 'offline' ? 0 : 1);
+  });
+}
+
+for (const offline of [true, false]) test('only an unscoped legacy cache opens flat media, offline=' + offline, async () => {
+  h.activate();
+  A.experience.update(s => { s.offline = offline; });
+  A.snapshot = h.snapshot([row('legacy')]);
+  if (!offline) h.queue.push({ responseCode: 503, result: '' });
+  const p = h.page({ tab: 2, locked: false });
+  await p.load();
+  assert.equal(p.mode, 'offline-library'); assert.deepEqual(ids(p), ['legacy']);
+  A.snapshot = h.snapshot([row('unrelated')], hiddenViews);
+  if (!offline) h.queue.push({ responseCode: 503, result: '' });
+  await p.load();
+  assert.equal(p.mode, ''); assert.deepEqual(ids(p), []); assert.deepEqual(p.libraries, []);
+});
+
+test('offline without a snapshot clears previously visible directory entries', async () => {
+  h.activate(); A.experience.update(s => { s.offline = true; });
+  const p = h.page({ tab: 2, locked: false, libraries: [h.library('old')] });
+  await p.load();
+  assert.deepEqual(p.libraries, []); assert.equal(h.requests.length, 0);
+});
+
 for (const [type, types] of [['movies', ['Movie']], ['tvshows', ['Series']], ['boxsets', ['BoxSet']],
   ['', ['Movie', 'Series']], ['unknown', ['Movie', 'Series']]]) {
   for (const version of ['10.8.13', '10.10.0']) test(version + ' scope and order survive both pages of ' + (type || 'legacy'), async () => {

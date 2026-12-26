@@ -41,7 +41,7 @@ import { AppLock } from '../service/AppLock';
 import { MediaCard } from '../components/MediaCard';
 import { MediaGridDataSource, ListDataSource } from '../components/MediaGridDataSource';
 import { HomeShelf } from '../components/HomeShelf';
-import { cachedHome } from '../service/HomeFeed';
+import { cachedHome, supportsHomeLibrary } from '../service/HomeFeed';
 import { JellyfinClient } from '../service/JellyfinClient';
 import { BrowseRequestLimits, browseParams, cachedItems, librarySortFields, searchTypes, BrowsePagination } from '../utils/Browse';
 
@@ -594,6 +594,7 @@ struct Index {
   private useCache(): void {
     const recommendation = this.recommendationFeed();
     if (!AppService.snapshot.syncedAt) {
+      if (this.tab === MainTab.Library && !this.parentId) { this.libraries = []; }
       this.items = []; this.resume = []; this.homeSections = []; this.total = 0;
       if (recommendation) { this.discoveries = []; }
       return;
@@ -604,8 +605,10 @@ struct Index {
       const feed = CachedRecommendations.select(AppService.snapshot, AppService.experience?.snapshot(), this.discover);
       this.showRecommendations(this.browsePagination.visible(feed.items), feed.discoveries);
     } else if (this.tab === MainTab.Library && (!this.mode || this.mode === 'offline-library') && !this.parentId) {
-      this.libraries = AppService.snapshot.libraries;
-      if (this.libraries.length > 0) { this.mode = ''; this.items = []; this.total = 0; }
+      const libraries = AppService.snapshot.libraries;
+      this.libraries = libraries.filter(supportsHomeLibrary);
+      // Only a legacy snapshot without a directory can fall back to the flat list.
+      if (libraries.length > 0) { this.mode = ''; this.items = []; this.total = 0; }
       else {
         this.mode = 'offline-library';
         this.sectionTitle = getContext(this).resourceManager.getStringSync($r('app.string.cached_media').id);
@@ -686,7 +689,7 @@ struct Index {
       if (this.tab === MainTab.Library && (!this.mode || this.mode === 'offline-library') && !this.parentId) {
         this.libraries = [];
         const libraries = await client.libraries();
-        if (this.current(version, client)) { this.libraries = libraries; this.mode = ''; }
+        if (this.current(version, client)) { this.libraries = libraries.filter(supportsHomeLibrary); this.mode = ''; }
         return;
       }
       if (this.mode || this.parentId || this.personId) {
