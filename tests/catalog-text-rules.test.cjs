@@ -13,6 +13,35 @@ const fromUnits = values => String.fromCharCode(...values);
 const root = path.resolve(__dirname, '..');
 const generator = path.join(root, 'scripts/generate-catalog-case-data.cjs');
 
+test('favorite ties compare canonical UUID text in name, reverse and continuing order', () => {
+  const first = 'abcdef01000000000000000000000001', second = 'B1234567-0000-0000-0000-000000000002';
+  const items = [h.film(second), h.film(first), h.film('ABCDEF01-0000-0000-0000-000000000001')];
+  items.forEach(item => { item.Name = 'Harbor'; });
+  const filter = { category: '', query: '', genre: '', unwatched: false, order: 'name' };
+  for (const order of ['name', 'nameDesc', 'continue']) {
+    const result = E.filterFavorites(items, { ...filter, order });
+    assert.deepEqual(result.map(item => item.Id), order === 'nameDesc' ? [second, first] : [first, second]);
+    assert.equal(result.find(item => item.Id === first), items[1]);
+  }
+});
+
+test('prepared favorites retain the first identity and independent per-category genre lists', () => {
+  const { FavoriteIndex } = h.load('utils/FavoriteIndex.ts');
+  const film = { ...h.film('a'), Genres: [' Drama ', 'Crime', 'crime'] };
+  const show = { ...h.film('s'), Type: 'Series', Genres: ['drama'] };
+  const episode = { ...h.film('e'), Type: 'Episode', Genres: ['Hidden'], SeriesName: 'Island' };
+  const original = [film, show, { ...show, Id: 'a', Genres: ['Extra'] }, episode];
+  const index = new FavoriteIndex(original);
+  assert.deepEqual(['', 'Movie', 'Series', 'Episode'].map(type => index.count(type)), [3, 1, 1, 1]);
+  index.genres('').push('not a genre');
+  assert.deepEqual(index.genres(''), ['Crime', 'Drama']);
+  assert.deepEqual(index.genres('Series'), ['drama']); assert.deepEqual(index.genres('Episode'), []);
+  const filter = { category: '', query: '', genre: 'DRAMA', unwatched: false, order: 'name' };
+  assert.deepEqual(index.filter(filter), [film, show]);
+  assert.deepEqual(index.filter({ ...filter, genre: '', query: 'island' }), [episode]);
+  assert.deepEqual(original.map(item => item.Id), ['a', 's', 'a', 'e']);
+});
+
 test('captured inputs are bound to actual independent Android output', () => {
   assert.equal(reference.api, 34); assert.equal(reference.kotlinVersion, '1.9.22');
   assert.equal(reference.cases.length, 127); assert.equal(input.cases.length, 127);

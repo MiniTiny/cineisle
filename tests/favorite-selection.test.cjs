@@ -40,6 +40,25 @@ const searches = f => flat(f.roots).find(n => n.type === 'TextInput');
 const unwatched = f => flat(f.roots).find(n => n.type === 'Checkbox');
 const scrolls = f => f.events.filter(e => e[0] === 'scroll');
 
+test('repeated favorite queries reuse metadata until the list is replaced', () => {
+  const f = form({ selected: [] });
+  let reads = 0;
+  const old = { ...h.film('a'), get Name() { ++reads; return 'Old'; }, get Genres() { ++reads; return ['Crime']; } };
+  f.view.all = [old]; f.view.filter(false);
+  assert.ok(reads > 0); const prepared = reads;
+  for (const query of ['o', 'old', 'no match', '']) {
+    f.view.query = query; f.view.filter(false);
+    assert.equal(f.view.visibleItems.length, query === 'no match' ? 0 : 1);
+  }
+  assert.equal(reads, prepared);
+  f.view.all = [{ ...h.film('a'), Name: 'New', Genres: ['Comedy'] }];
+  f.view.query = 'new'; f.view.filter(false);
+  assert.deepEqual(plain(f.view.genres), ['Comedy']);
+  assert.equal(f.view.visibleItems[0].Name, 'New');
+  f.view.query = 'old'; f.view.filter(false);
+  assert.deepEqual(plain(f.view.visibleItems), []);
+});
+
 test('category keeps a shared genre and saves both fields in the current account', () => {
   const f = form({ genre: 'Crime', query: 'Harbor', unwatched: true, order: 'continue' });
   const pick = selects(f)[0].attrs.onSelect[0];

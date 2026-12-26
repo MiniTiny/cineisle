@@ -11,6 +11,7 @@ import { ActorProfileRules } from './ActorProfileRules';
 import { CatalogPersonState, MediaItem, Person, UserData } from '../model/Models';
 import { PlayerOptions, validPlayerOptions } from './PlayerOptions';
 export { connectionFailure, authorizationFailure } from './Failures';
+export { FavoriteFilter, favoriteGenres, filterFavorites } from './FavoriteIndex';
 import { SyncRetryPolicy } from './SyncPolicy';
 import { CatalogEditTracking } from './CatalogEdits';
 import { CachedPlaybackHistory } from './CachedPlaybackHistory';
@@ -99,7 +100,6 @@ export interface ActorProfile {
   person: Person; works: MediaItem[]; watched: number; unplayed: number; favorite: number;
   playCount: number; lastViewed: number; tags: ActorTag[]; followed: boolean; newCount: number;
 }
-export interface FavoriteFilter { category: string; genre: string; query: string; unwatched: boolean; order: string }
 export interface Discovery { item: MediaItem; actors: string[]; genres: string[]; score: number }
 
 const aliases: Map<string, string> = new Map([
@@ -327,33 +327,6 @@ export function sortActors(actors: ActorProfile[], order: string, query: string,
   filtered.forEach((actor: ActorProfile) => { names.set(actor, catalogLowercase(actor.person.Name)); });
   return filtered.sort((a: ActorProfile, b: ActorProfile) => (order === 'name' ? 0 : score(b) - score(a)) ||
     (order === 'recommended' ? b.unplayed - a.unplayed : 0) || catalogTextOrder(names.get(a)!, names.get(b)!) || catalogTextOrder(a.person.Id, b.person.Id));
-}
-export function favoriteGenres(items: MediaItem[], category: string): string[] {
-  const genres = new Map<string, string>();
-  uniqueWorks(items).filter((i: MediaItem) => (!category || i.Type === category) && i.Type !== 'Episode').forEach((i: MediaItem) => {
-    (i.Genres ?? []).forEach((g: string) => {
-      const value = catalogTrim(g); const key = catalogLowercase(value);
-      if (value && !genres.has(key)) { genres.set(key, value); }
-    });
-  });
-  return Array.from(genres.values()).sort((a: string, b: string) => catalogTextOrder(catalogLowercase(a), catalogLowercase(b)));
-}
-export function filterFavorites(items: MediaItem[], filter: FavoriteFilter): MediaItem[] {
-  const query = catalogLowercase(catalogTrim(filter.query)); const genre = filter.genre ? catalogCaseKey(filter.genre) : '';
-  const result = uniqueWorks(items).filter((i: MediaItem) => (!filter.category || i.Type === filter.category) &&
-    (!filter.unwatched || i.UserData?.Played !== true) && (!filter.genre || (i.Type !== 'Episode' &&
-      (i.Genres ?? []).some((g: string) => catalogCaseKey(catalogTrim(g)) === genre))) &&
-    catalogLowercase([i.Name, i.OriginalTitle ?? '', i.Type === 'Episode' ? i.SeriesName ?? '' : ''].join('\n')).includes(query));
-  const names = new Map<MediaItem, string>();
-  result.forEach((item: MediaItem) => { names.set(item, catalogLowercase(item.Name)); });
-  const name = (a: MediaItem, b: MediaItem): number => catalogTextOrder(names.get(a)!, names.get(b)!) || catalogTextOrder(a.Id, b.Id);
-  return result.sort((a: MediaItem, b: MediaItem) => {
-    if (filter.order === 'continue') {
-      const continuing = (i: MediaItem): number => i.UserData?.Played ? 0 : (i.UserData?.PlaybackPositionTicks ?? 0) > 0 ? 2 : 1;
-      return continuing(b) - continuing(a) || name(a, b);
-    }
-    return filter.order === 'nameDesc' ? -name(a, b) : name(a, b);
-  });
 }
 export function discovery(items: MediaItem[], signals: MediaItem[], follows: Follow[], people: Person[] = [], personCache?: CatalogPersonState): Discovery[] {
   const authority = personCache === undefined ? undefined : new CatalogPeople(personCache);

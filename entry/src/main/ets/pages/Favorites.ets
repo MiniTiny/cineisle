@@ -18,7 +18,8 @@ import { AppService } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
 import { NetworkPolicy } from '../utils/NetworkOptions';
 import { JellyfinClient } from '../service/JellyfinClient';
-import { ExperienceState, FavoriteFilter, filterFavorites, favoriteGenres } from '../utils/Experience';
+import { ExperienceState } from '../utils/Experience';
+import { FavoriteFilter, FavoriteIndex } from '../utils/FavoriteIndex';
 import { ReadFailure, authorizationFailure, mediaReadConnectionFailure } from '../utils/Failures';
 import { errorText, text } from '../utils/Strings';
 import { MediaCard } from '../components/MediaCard';
@@ -57,6 +58,7 @@ struct Favorites {
   private searchOpening: boolean = false;
   @State searchRevision: number = 0;
   private appliedFilter: string = '';
+  private favoriteIndex: FavoriteIndex | undefined = undefined;
   @State private usingCache: boolean = false;
   @State private cacheRetryRevision: number = 0;
   private hasFavoriteIndex: boolean = false;
@@ -73,7 +75,7 @@ struct Favorites {
   private removedDuringAction: Set<string> = new Set<string>();
   onPageShow(): void {
     this.searchOpening = false; this.visible = true;
-    if (this.client && this.client !== AppService.client) { this.all = []; this.visibleItems = []; router.back(); return; }
+    if (this.client && this.client !== AppService.client) { this.favoriteIndex = undefined; this.all = []; this.visibleItems = []; router.back(); return; }
     // Keep observing behind details so a deletion there also invalidates undo.
     if (!this.stopRemovals) {
       this.stopRemovals = AppService.observeMediaRemovals((id: string) => this.removeMovie(id));
@@ -130,7 +132,11 @@ struct Favorites {
   }
   private filter(save: boolean = true, categoryChanged: boolean = false): void {
     if (save && !this.canAct()) { return; }
-    this.genres = favoriteGenres(this.all, this.category);
+    // Every data update replaces all. Text and option changes reuse that exact snapshot.
+    if (!this.favoriteIndex || this.favoriteIndex.source !== this.all) {
+      this.favoriteIndex = new FavoriteIndex(this.all);
+    }
+    this.genres = this.favoriteIndex.genres(this.category);
     if (this.genre && (categoryChanged || !this.preview) && !this.genres.includes(this.genre)) {
       // A passive refresh may show only a subset. An explicit category change uses its available genres.
       if (!categoryChanged && this.usingCache) { this.genres = [...this.genres, this.genre]; }
@@ -140,7 +146,7 @@ struct Favorites {
     const key = JSON.stringify(filter); const changed = key !== this.appliedFilter;
     if (save && changed) { this.selected = []; }
     this.appliedFilter = key;
-    this.visibleItems = filterFavorites(this.all, filter);
+    this.visibleItems = this.favoriteIndex.filter(filter);
     // Later pages may still contain selected IDs. Filter changes above always clear selection.
     if (!this.preview && this.selected.length) {
       const visible = new Map<string, string>();
@@ -254,6 +260,7 @@ struct Favorites {
         }
       }
       this.hasFavoriteIndex = false;
+      this.favoriteIndex = undefined;
       this.usingCache = false;
       this.all = [];
       this.visibleItems = [];
