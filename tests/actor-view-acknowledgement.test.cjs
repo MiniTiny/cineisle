@@ -164,6 +164,73 @@ for (const reason of ['current', 'hide', 'account']) test('navigation failure fe
   try { await navigation; } finally { router.pushUrl = push; }
   assert.equal(f.page.message, reason === 'current' ? 'controlled navigation failure' : 'current owner message');
 });
+for (const timing of ['hidden', 'earlier response', 'later response', 'not confirmed']) {
+  test('return resolves confirmed deletion against actor credits: ' + timing, async () => {
+    const first = '8ff714da916145949856ff67549a9910', alias = '8FF714DA-9161-4594-9856-FF67549A9910';
+    const { page: p, client } = seed(false, []), before = A.removalListeners.size;
+    const sent = h.deferred(), write = h.deferred(), reply = h.deferred();
+    const values = items => ({ Items: items, TotalRecordCount: items.length });
+    const target = { ...work(first), CanDelete: true };
+    const readPerson = client.detail;
+    client.detail = id => id === person.Id ? readPerson(id) : Promise.resolve(target);
+    let reads = 0, writes = 0;
+    client.items = async () => ++reads === 1 ? values([work('old')]) : reply.promise;
+    client.removeItem = async (id, check) => { check(); ++writes; sent.resolve(); return write.promise; };
+    await open(p);
+    try {
+      p.onPageHide();
+      const removal = A.deleteMedia(target); await sent.promise;
+      if (timing === 'hidden') { write.resolve(); await removal; }
+      p.onPageShow(); p.onPageShow(); await settle();
+      assert.equal(reads, 2); assert.deepEqual(ack(), ['old']);
+      const finish = async () => { reply.resolve(values([work(alias), work('keep', 'Series')])); await settle(); };
+      if (timing === 'earlier response') await finish();
+      if (timing === 'not confirmed') {
+        write.reject(Error('permission_denied')); await assert.rejects(removal, /permission_denied/);
+      } else if (timing !== 'hidden') { write.resolve(); await removal; }
+      if (timing !== 'earlier response') await finish();
+      const expected = timing === 'not confirmed' ? [alias, 'keep'] : ['keep'];
+      assert.deepEqual(Array.from(p.works, item => item.Id), expected);
+      assert.deepEqual(Array.from(p.profile.works, item => item.Id).sort(), expected.slice().sort());
+      assert.deepEqual(ack(), expected); assert.equal(writes, 1);
+      assert.equal(A.removalListeners.size, before + 1);
+    } finally { p.aboutToDisappear(); }
+    assert.equal(A.removalListeners.size, before);
+  });
+}
+test('deleting while another page is due keeps the original offset and invalidates the old card', async () => {
+  const { page: p, client } = seed(false, []), tail = h.deferred(), offsets = [];
+  const target = { ...work('gone'), CanDelete: true }, readPerson = client.detail;
+  client.detail = id => id === person.Id ? readPerson(id) : Promise.resolve(target);
+  client.removeItem = async () => {};
+  client.items = async params => {
+    const offset = params.find(x => x.key === 'StartIndex').value; offsets.push(offset);
+    return offset === '0' ? { Items: [target], TotalRecordCount: 2 } : tail.promise;
+  };
+  const pending = p.refresh(); p.onPageShow(); await settle();
+  try {
+    await A.deleteMedia(target); assert.deepEqual(ack(), ['old']);
+    tail.resolve({ Items: [work('tail')], TotalRecordCount: 2 }); await pending;
+    assert.deepEqual(offsets, ['0', '1']); assert.deepEqual(Array.from(p.works, i => i.Id), ['tail']);
+    assert.deepEqual(ack(), ['tail']);
+    const router = h.platform.get('@ohos.router'), push = router.pushUrl, routes = [];
+    router.pushUrl = async value => routes.push(value);
+    try { await p.openWork(target); await p.openWork(p.works[0]); } finally { router.pushUrl = push; }
+    assert.deepEqual(routes.map(r => r.params.item.Id), ['tail']);
+  } finally { p.aboutToDisappear(); }
+});
+test('return while PIN locked waits for unlock and does not acknowledge stale credits', async () => {
+  const { page: p, client } = seed(false, []);
+  let reads = 0;
+  client.items = async () => ({ Items: [work(++reads === 1 ? 'old' : 'fresh')], TotalRecordCount: 1 });
+  await open(p);
+  try {
+    p.onPageHide(); p.locked = true; p.lockChanged(); p.onPageShow(); await settle();
+    assert.equal(reads, 1); assert.deepEqual(ack(), ['old']);
+    p.locked = false; p.lockChanged(); await settle();
+    assert.equal(reads, 2); assert.deepEqual(ack(), ['fresh']);
+  } finally { p.aboutToDisappear(); }
+});
 (async () => { for (const [name, run] of tests) { h.reset(); await run(); console.log('PASS ' + name); }
   console.log(`${tests.length} actor view acknowledgement regressions passed. Native UI and real-server acceptance are separate.`);
 })().catch(error => { console.error(error); process.exitCode = 1; });

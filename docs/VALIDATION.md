@@ -396,6 +396,10 @@ node tests/search-sections-ui.test.cjs
 
 原生验收通过原始登录和导航进入媒体库内容／搜索结果，受控HTTP分别返回403后重试、401后重新登录；检查中文／瑞典语、默认／最大字号和短横屏的错误说明及完整按钮。绑定候选源码和QA包，不替换页面方法或注入浏览／凭据状态。SDK／文件夹具、模拟器HTTP和真实Jellyfin／真机验证分别报告。
 
+## 演员作品返回专项
+
+运行 `node tests/actor-load-state.test.cjs` 和 `node tests/actor-view-acknowledgement.test.cjs`。核对从作品返回的成员替换、删除先后顺序、跨页别名、锁屏恢复和关注未读。确认失败的删除保留作品，成功删除不恢复旧卡片，过期作品控件不能打开详情。离线和本地署名路径不额外请求在线作品。
+
 ## 根媒体库、演员与收藏的授权错误恢复
 
 运行 `node tests/catalog-authorization-recovery.test.cjs`，并回归browse／home／detail授权、actor-detail-retry、演员关注所有权、收藏批量及主题契约。原始SDK页面控件接入实际客户端、完整分页及隔离真实账户文件，核对三个入口初次／已加载后的401／403，当前账户登录与原目标重试，错误与空状态互斥，恢复期间旧内容和操作保持隐藏。
