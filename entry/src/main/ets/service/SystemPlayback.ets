@@ -404,7 +404,7 @@ export class SystemPlayback {
     const request: SystemQueueRequest = {
       paused: !this.playIntent, revision: revision, fromSession: fromSession,
       seekRevision: this.controller.seekRevision,
-      restartCurrent: previous && this.controller.currentPosition() > SystemPlayback.previousRestartThresholdMs
+      restartCurrent: previous && this.controller.relativeSeekPosition > SystemPlayback.previousRestartThresholdMs
     };
     this.queueRequest = request;
     const current = (): boolean => this.ownsQueueRequest(request) && this.controlAllowed() &&

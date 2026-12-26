@@ -42,6 +42,46 @@ test('a pending seek remains the requested target while a new Surface is prepare
   await r.c.openSurface(r.route, 'new'); await h.settle();
   assert.deepEqual(seeks(h.nativePlayers.at(-1)), [44000]); assert.equal(r.c.snapshot().checkpoint, 44000);
 });
+for (const paused of [false, true]) for (const target of [0, 44000]) {
+  test('Surface restores pending ' + target + 'ms after an old tick, paused=' + paused, async () => {
+    const r = await loaded();
+    r.native.emit('timeUpdate', 17000);
+    if (paused) await r.c.pausePlayback();
+    r.native.seek = ms => r.native.calls.push(['seek', ms]);
+    r.c.seek(30000);
+    r.c.seek(target);
+    r.native.emit('timeUpdate', 17100);
+    assert.equal(r.c.snapshot().checkpoint, 17000);
+    await r.c.openSurface(r.route, 'replacement');
+    await h.settle();
+    const player = h.nativePlayers.at(-1);
+    r.native.emit('seekDone', 30000);
+    r.native.emit('timeUpdate', 17200);
+    assert.deepEqual(seeks(player), target === 0 ? [] : [target]);
+    assert.equal(plays(player), paused ? 0 : 1);
+    assert.equal(r.c.snapshot().position, target);
+    assert.equal(r.c.snapshot().state, paused ? 'prepared' : 'playing');
+  });
+}
+test('Surface prefers the acknowledged landing point over the requested target', async () => {
+  const r = await loaded();
+  r.native.seek = ms => r.native.calls.push(['seek', ms]);
+  r.c.seek(44000);
+  r.native.emit('timeUpdate', 17100);
+  r.native.emit('seekDone', 43800);
+  await r.c.openSurface(r.route, 'confirmed');
+  await h.settle();
+  assert.deepEqual(seeks(h.nativePlayers.at(-1)), [43800]);
+});
+test('a new route with the same item ID never inherits an unconfirmed seek', async () => {
+  const r = await loaded();
+  r.native.seek = ms => r.native.calls.push(['seek', ms]);
+  r.c.seek(44000);
+  r.native.emit('timeUpdate', 17100);
+  await r.c.openSurface(item(9000), 'other');
+  await h.settle();
+  assert.deepEqual(seeks(h.nativePlayers.at(-1)), [9000]);
+});
 test('an unconfirmed initial resume survives a second Surface while the first factory is pending', async () => {
   const r = rig(), route = item(23000), gate = h.deferred(), late = new h.NativePlayer(); h.nativeQueue.push(gate.promise);
   const initial = r.c.openSurface(route, 'first'); await h.settle();
