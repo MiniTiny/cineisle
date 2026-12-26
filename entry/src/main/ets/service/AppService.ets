@@ -32,6 +32,7 @@ import { DownloadActivity } from '../utils/DownloadActivity';
 import { DownloadObservations } from './DownloadObservations';
 import { OfflineSubtitles } from './OfflineSubtitles';
 import { DownloadSpace } from './DownloadSpace';
+import { SeasonDownloadBatch } from '../utils/SeasonDownloadBatch';
 import { DownloadedMedia } from './DownloadedMedia';
 import { loadDownloadParents } from './DownloadParents';
 import { DownloadNetworkGuard } from './DownloadNetworkGuard';
@@ -814,6 +815,8 @@ export class AppService {
     // Other tasks can save progress while creation is suspended. Replace only this
     // exact queue entry, using the latest list, when the new task is ready to save.
     const publish = (): void => {
+      // A newer selection may have replaced this one during platform creation.
+      record.batchSeasonId = queued?.batchSeasonId;
       const records = AppService.downloads.filter((value: DownloadRecord) => value !== queued);
       records.push(record);
       local.saveDownloads(records);
@@ -835,7 +838,10 @@ export class AppService {
       catch (e) {
         if (published && owned()) {
           AppService.downloads = AppService.downloads.filter((value: DownloadRecord) => value !== record);
-          if (queued) { AppService.downloads.push(queued); }
+          if (queued) {
+            queued.batchSeasonId = record.batchSeasonId;
+            AppService.downloads.push(queued);
+          }
           local.saveDownloads(AppService.downloads);
         }
         throw e as Error;
@@ -1054,7 +1060,7 @@ export class AppService {
       record.sourceName === undefined && record.subtitles === undefined && record.progress === 0 && !fs.accessSync(record.path);
   }
 
-  static async batchDownload(items: MediaItem[], sourceId: string = ''): Promise<string[]> {
+  static async batchDownload(items: MediaItem[], sourceId: string = '', seasonId: string = ''): Promise<string[]> {
     const client = AppService.requireClient();
     const local = AppService.local!;
     const failed: string[] = [];
@@ -1080,7 +1086,9 @@ export class AppService {
     }
     // Commit replacements and additions together before exposing the new queue.
     const records = [...AppService.downloads.filter((record: DownloadRecord) => !replaced.has(record)), ...queued];
-    local.saveDownloads(records);
+    const rollback = SeasonDownloadBatch.select(records, seasonId, chosen);
+    try { local.saveDownloads(records); }
+    catch (e) { rollback(); throw e as Error; }
     AppService.downloads = records;
     AppService.notifyDownloads();
     if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
@@ -1106,6 +1114,7 @@ export class AppService {
           if (record.item.Type === 'Episode' && (!validMediaItem(latest) || latest.Type !== 'Episode' ||
             !MediaIdentity.same(latest.Id, record.id) ||
             (record.item.SeriesId && !MediaIdentity.same(latest.SeriesId, record.item.SeriesId)) ||
+            (record.batchSeasonId && latest.SeasonId && !MediaIdentity.same(latest.SeasonId, record.batchSeasonId)) ||
             (record.item.SeasonId && !MediaIdentity.same(latest.SeasonId, record.item.SeasonId)))) {
             throw new Error('api_response_invalid');
           }

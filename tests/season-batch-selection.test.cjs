@@ -12,7 +12,9 @@ function page(agent, children = ['e0', 'e1', 'e2'].map(id => episode(id)), hooks
   const transfers = backend(agent, { detail: id => id === 'series' ? { Id: id, Name: 'Series', Type: 'Series' } :
     id === 'season' ? season : episode(id), ...hooks });
   const result = { item: season, children, offline: false, warning: '' };
-  const ui = render('Detail', { appService: A, appLock: AppLock, strings, detailData: { loadDetail: async () => result },
+  const timers = new Map(); let timer = 0;
+  const intervals = { setInterval(fn) { timers.set(++timer, fn); return timer; }, clearInterval(id) { timers.delete(id); } };
+  const ui = render('Detail', { intervals, appService: A, appLock: AppLock, strings, detailData: { loadDetail: async () => result },
     loaded: true, visible: true, busy: false, locked: false, pageClient: A.client, item: season, children });
   const view = ui.view;
   function draw() { ui.roots.length = 0; ui.events.length = 0; view.initialRender(); }
@@ -32,7 +34,16 @@ function page(agent, children = ['e0', 'e1', 'e2'].map(id => episode(id)), hooks
   const boxes = () => flat(ui.roots).filter(n => n.type === 'Checkbox');
   const ids = () => Array.from(view.selectedEpisodes);
   const saved = () => transfers.local.downloads().map(r => ({ id: r.id, network: r.network }));
-  return { ui, view, result, draw, click, confirm, all, boxes, ids, saved, transfers };
+  return { ui, view, result, timers, draw, click, confirm, all, boxes, ids, saved, transfers };
+}
+function counts(waiting, active, complete, failed) {
+  return [['waiting', waiting], ['active', active], ['completed', complete], ['failed', failed]]
+    .filter(([, n]) => n).map(([key, n]) => 'download_tab_count:download_' + key + ':,' + n).sort();
+}
+function status(p) {
+  p.draw();
+  return flat(p.ui.roots).filter(n => n.type === 'Text').map(n => n.args[0])
+    .filter(s => typeof s === 'string' && /^download_tab_count:download_(waiting|active|completed|failed):,/.test(s)).sort();
 }
 function policy(mobile, roaming) {
   A.experience.update(s => { s.downloadMobile = mobile; s.downloadRoaming = roaming; });
@@ -107,6 +118,133 @@ test('refresh prunes revoked episodes, ignores old checkbox and exits on cached 
 });
 for (const agent of [true, false]) {
   const type = agent ? 'agent' : 'legacy';
+  test(type + ' observes a queued batch when other transfers occupy every slot', async check => {
+    let reads = 0;
+    const p = page(agent, [episode('e5')], {
+      show: id => { reads++; return { progress: { state: id === '1' ? 65 : 32, processed: 50, sizes: [100] } }; },
+      info: task => { reads++; return { status: task.tid === '1' ? 9 : 0, downloadId: Number(task.tid), downloadedBytes: 50, downloadTotalBytes: 100 }; }
+    });
+    for (const n of [0, 2, 3, 4]) await A.download(episode('e' + n));
+    p.view.onPageShow(); await settle(); p.draw(); p.all();
+    await p.confirm().secondaryButton.action();
+    const before = status(p);
+    const tick = [...p.timers.values()][0];
+    if (tick) tick();
+    await settle();
+    const after = status(p);
+    await p.transfers.emit(p.transfers.made[4], agent ? 'completed' : 'complete', 100);
+    const complete = status(p), timers = p.timers.size;
+    await A.removeDownload(A.downloads.find(r => r.id === 'e5'));
+    const removed = status(p);
+    p.view.onPageHide();
+    check(() => {
+      assert.deepEqual(before, counts(1, 0, 0, 0)); assert.ok(reads >= 4);
+      assert.deepEqual(after, counts(0, 1, 0, 0)); assert.deepEqual(complete, counts(0, 0, 1, 0));
+      assert.equal(timers, 0); assert.deepEqual(removed, []);
+    });
+  });
+  test(type + ' rejects a conflicting season when metadata initially omits it', async check => {
+    const p = page(agent, [episode('e0', { SeasonId: undefined })], {
+      detail: id => episode(id, { SeasonId: 'wrong' })
+    });
+    p.all(); await p.confirm().secondaryButton.action();
+    const failed = status(p);
+    check(() => {
+      assert.deepEqual(failed, counts(0, 0, 0, 1)); assert.deepEqual(p.ids(), ['e0']);
+      assert.equal(p.transfers.made.length, 0); assert.equal(p.transfers.local.downloads()[0].failure, 'api_response_invalid');
+    });
+  });
+  test(type + ' batch status follows deferred failure and actual disk reload', async check => {
+    const rows = [0, 2, 3, 4, 5].map(n => episode('e' + n));
+    const p = page(agent, rows, { playbackInfo: id => {
+      if (id === 'e5') throw Error('offline');
+      return { MediaSources: [{ Id: 'hd', Container: 'mp4' }] };
+    } });
+    p.view.onPageShow(); await settle(); p.draw(); p.all();
+    await p.confirm().secondaryButton.action(); await settle();
+    p.ui.elementUpdates.length = 0;
+    const initial = status(p), jobs = p.timers.size;
+    const mounted = p.ui.elementUpdates.filter(u => u.kind === 'Text' && u.dependencies.has(p.view.__batchStatus));
+    p.view.message = 'separate notice';
+    await p.transfers.emit(p.transfers.made[0], agent ? 'completed' : 'complete', 100);
+    // Re-run the SDK's mounted text updates before any full redraw of the page.
+    p.ui.roots.length = 0;
+    for (const update of mounted) p.ui.updateText(update);
+    const updated = flat(p.ui.roots).map(n => n.args[0]);
+    const later = status(p), message = p.view.message;
+    p.view.onPageHide();
+    const hidden = p.timers.size;
+    p.view.onPageShow(); await settle();
+    const returned = status(p);
+    p.view.aboutToDisappear();
+    const cold = page(agent, rows);
+    cold.result.offline = true;
+    await cold.view.refresh();
+    const restored = status(cold);
+    check(() => {
+      assert.deepEqual(initial, counts(1, 4, 0, 0)); assert.equal(jobs, 1);
+      assert.ok(updated.includes('download_tab_count:download_active:,3'));
+      assert.ok(!updated.includes('download_tab_count:download_active:,4'));
+      assert.deepEqual(later, counts(0, 3, 1, 1)); assert.equal(message, 'separate notice');
+      assert.equal(hidden, 0); assert.deepEqual(returned, later);
+      assert.deepEqual(restored, agent ? later : counts(0, 0, 1, 4));
+      assert.deepEqual(cold.ids(), []); assert.equal(button(cold.ui, 'batch_download'), undefined);
+      assert.equal(cold.transfers.made.length, 0);
+    });
+  });
+  test(type + ' summary replaces only this season and rolls back on save failure', async check => {
+    const p = page(agent);
+    const detail = p.transfers.client.detail;
+    p.transfers.client.detail = async id => id === 'second' ? { ...season, Id: 'second' } :
+      id === 'e7' ? episode(id, { SeasonId: 'second' }) : detail(id);
+    await A.download(episode('e3'));
+    p.all();
+    await p.confirm().secondaryButton.action();
+    const first = status(p);
+    p.click('select_all');
+    p.boxes()[0].attrs.onChange[0](false); p.draw();
+    const save = A.local.saveDownloads;
+    A.local.saveDownloads = () => { throw Error('disk_full'); };
+    await p.confirm().secondaryButton.action();
+    A.local.saveDownloads = save;
+    const afterError = status(p), error = p.view.batchError;
+    await p.confirm().secondaryButton.action();
+    const latest = status(p), cleared = p.view.batchError;
+    await A.batchDownload([episode('e7', { SeasonId: 'second' })], '', 'second');
+    await p.view.refresh();
+    const other = status(p);
+    const cold = page(agent);
+    await cold.view.refresh();
+    const restored = status(cold);
+    check(() => {
+      assert.equal(error, 'disk_full:'); assert.equal(cleared, '');
+      assert.deepEqual(first, counts(0, 2, 0, 0)); assert.deepEqual(afterError, first);
+      assert.deepEqual(latest, counts(0, 1, 0, 0)); assert.deepEqual(other, latest);
+      assert.deepEqual(restored, agent ? latest : counts(0, 0, 0, 1));
+      assert.equal(p.transfers.made.length, 4);
+    });
+  });
+  test(type + ' season observer stops on lock and ignores a late notification for a different account', async check => {
+    const p = page(agent);
+    p.view.onPageShow(); await settle(); p.draw(); p.all();
+    await p.confirm().secondaryButton.action();
+    const before = status(p), listener = A.downloadListener;
+    const tick = [...p.timers.values()][0];
+    p.view.locked = true; p.view.actionLockChanged();
+    const locked = p.timers.size;
+    p.view.locked = false; p.view.actionLockChanged();
+    const resumed = p.timers.size;
+    h.activate('another'); listener();
+    if (tick) tick();
+    const switched = status(p);
+    p.view.onPageHide();
+    check(() => {
+      assert.deepEqual(before, counts(0, 2, 0, 0));
+      assert.equal(locked, 0); assert.equal(resumed, 1);
+      assert.deepEqual(switched, []); assert.equal(p.timers.size, 0);
+      assert.equal(A.downloads.length, 0);
+    });
+  });
   test(type + ' a new selection rejects queued controls from the cancelled selection', async check => {
     const p = page(agent);
     const oldStart = button(p.ui, 'batch_download').attrs.onClick[0];
@@ -328,6 +466,62 @@ for (const agent of [true, false]) {
     });
   });
 }
+test('batch selection during platform start supersedes the old result even if start fails', async check => {
+  const gate = h.deferred(); let entered = false;
+  const p = page(true, undefined, { start: async task => {
+    if (task.tid === '1') { entered = true; await gate.promise; throw Error('start rejected'); }
+  } });
+  fixture.expectFailure('agent-start');
+  const first = A.batchDownload([episode('e0')], '', 'season');
+  await settle();
+  await A.batchDownload([episode('e2')], '', 'season');
+  gate.resolve(); await first; await settle();
+  await p.view.refresh();
+  const latest = status(p);
+  const disk = p.transfers.local.downloads();
+  check(() => {
+    assert.ok(entered); assert.deepEqual(latest, counts(0, 1, 0, 0));
+    assert.equal(disk.find(r => r.id === 'e0').state, 'failed');
+    assert.equal(disk.find(r => r.id === 'e0').batchSeasonId, undefined);
+    assert.equal(disk.find(r => r.id === 'e2').batchSeasonId, 'season');
+  });
+});
+test('two existing versions and an alternate episode UUID count once and retain the failure', async check => {
+  const id = 'abcdefab-cdef-abcd-efab-cdefabcdefab';
+  const alias = id.replace(/-/g, '').toUpperCase();
+  const selected = episode(alias, { IndexNumber: 1 });
+  const p = page(true, [selected], { playbackInfo: () => ({
+    MediaSources: ['a', 'b'].map(Id => ({ Id, Container: 'mp4' }))
+  }) });
+  await A.download(episode(id, { IndexNumber: 1 }), 'a');
+  await A.download(episode(id, { IndexNumber: 1 }), 'b');
+  p.all(); await p.confirm().secondaryButton.action();
+  const active = status(p);
+  await p.transfers.emit(p.transfers.made[1], 'failed');
+  await p.view.refresh();
+  const failed = status(p);
+  check(() => {
+    assert.deepEqual(active, counts(0, 1, 0, 0));
+    assert.deepEqual(failed, counts(0, 0, 0, 1)); assert.equal(p.transfers.made.length, 2);
+  });
+});
+test('malformed or unrelated hints do not discard old downloads or invent season membership', async check => {
+  const p = page(true);
+  for (const n of [0, 2, 3, 4]) await A.download(episode('e' + n));
+  const records = A.local.downloads();
+  records[0].batchSeasonId = { name: 'unexpected' };
+  records[1].batchSeasonId = 'wrong';
+  records[2].batchSeasonId = '../not-a-season';
+  A.local.saveDownloads(records);
+  const cold = page(true);
+  await cold.view.refresh();
+  const visible = status(cold);
+  const disk = cold.transfers.local.downloads();
+  check(() => {
+    assert.equal(disk.length, 4); assert.ok(disk.every(r => r.batchSeasonId === undefined));
+    assert.deepEqual(visible, []); assert.equal(p.transfers.made.length, 4);
+  });
+});
 test('all language packs distinguish deselection and the three network choices with one count', async check => {
   const root = path.join(__dirname, '../entry/src/main/resources');
   const files = fs.readdirSync(root).map(name => path.join(root, name, 'element/string.json')).filter(p => fs.existsSync(p));

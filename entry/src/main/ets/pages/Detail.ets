@@ -9,6 +9,7 @@ import { canStopDownload, downloadRemovalGuard, downloadVersion } from '../utils
 import { downloadFailureText } from '../utils/DownloadFailureText';
 import { downloadActivityText } from '../utils/DownloadActivityText';
 import { downloadRefreshIntervalMs } from '../utils/DownloadRefresh';
+import { SeasonBatchStatus, SeasonDownloadBatch } from '../utils/SeasonDownloadBatch';
 import { chooseDownloadSource, needsDownloadVersionChoice } from '../utils/DownloadSource';
 import { showBrandDialog } from '../components/CompactDialog';
 import { DownloadVersionChoice, showDownloadVersionDialog } from '../components/DownloadVersionDialog';
@@ -64,6 +65,9 @@ struct Detail {
   @State sourceId: string = '';
   @State offlinePath: string = '';
   @State downloadState: string = '';
+  @State batchStatus: SeasonBatchStatus | undefined = undefined;
+  @State batchRefreshFailed: boolean = false;
+  @State batchError: string = '';
   @State private downloadActive: boolean = false;
   @State preferredDownloadName: string = '';
   @State useDownloadDefaults: boolean = true;
@@ -87,7 +91,7 @@ struct Detail {
     this.updateDownload(); AppService.subscribeDownloads(this.downloadChanged);
     if (this.loaded && !this.busy && !this.deleted) { this.refresh(); }
   }
-  onPageHide(): void { ++this.readVisit; ++this.selectionVisit; this.visible = false; this.downloadRefreshVisible = false; this.stopDownloadRefresh(); this.generation++; this.busy = false; AppService.unsubscribeDownloads(this.downloadChanged); }
+  onPageHide(): void { ++this.readVisit; ++this.selectionVisit; this.visible = false; this.batchStatus = undefined; this.downloadRefreshVisible = false; this.stopDownloadRefresh(); this.generation++; this.busy = false; AppService.unsubscribeDownloads(this.downloadChanged); }
   aboutToDisappear(): void { this.onPageHide(); }
 
   async aboutToAppear(): Promise<void> {
@@ -103,6 +107,8 @@ struct Detail {
   }
   private clearPage(): void {
     this.selectionVisit++;
+    this.batchStatus = undefined;
+    this.batchError = '';
     this.downloadRefreshVisible = false; this.stopDownloadRefresh();
     this.selectingEpisodes = false; this.selectedEpisodes = [];
     this.readReport = undefined;
@@ -152,6 +158,7 @@ struct Detail {
     let nextReport: ReadErrorReport | undefined = undefined;
     // Keep the private content hidden until a new read succeeds.
     if (!this.authorizationFailed) { this.message = ''; }
+    this.batchError = '';
     try {
       const client = AppService.requireClient();
       if (this.pageClient && this.pageClient !== client) { this.clearPage(); router.back(); return; }
@@ -184,7 +191,7 @@ struct Detail {
         this.sourceId = '';
       }
       if (this.downloadChoiceId && !chooseDownloadSource(sources ?? this.item.MediaSources, this.downloadChoiceId)) { this.downloadChoiceId = ''; }
-      this.updateDownload();
+      if (this.item.Type !== 'Season') { this.updateDownload(); }
     } catch (e) {
       const client = this.pageClient;
       if (this.visible && token === this.generation && client === AppService.client) {
@@ -209,7 +216,13 @@ struct Detail {
         }
       }
     }
-    finally { if (this.visible && token === this.generation) { this.readReport = nextReport; this.busy = false; } }
+    finally {
+      if (this.visible && token === this.generation) {
+        this.readReport = nextReport;
+        this.busy = false;
+        if (this.item.Type === 'Season') { this.updateSeasonBatch(); }
+      }
+    }
   }
   private localRecords(): DownloadRecord[] { return AppService.downloads.filter((record: DownloadRecord) => MediaIdentity.same(record.id, this.item.Id) && record.state === 'complete'); }
   private selectOfflineVersion(record: DownloadRecord): void {
@@ -244,7 +257,21 @@ struct Detail {
     return records.find((record: DownloadRecord) => record.mediaSourceId === selected) ?? (!this.sourceId ?
       records.find((record: DownloadRecord) => !record.mediaSourceId) ?? (!this.item.MediaSources?.length ? records[0] : undefined) : undefined);
   }
+  private updateSeasonBatch(): void {
+    if (this.pageClient !== AppService.client) { this.batchError = ''; }
+    const next = this.loaded && !this.deleted && this.canAct() ?
+      SeasonDownloadBatch.status(AppService.downloads, this.item.Id) : undefined;
+    const previous = this.batchStatus;
+    if (previous?.active !== next?.active || previous?.waiting !== next?.waiting ||
+      previous?.completed !== next?.completed || previous?.failed !== next?.failed || previous?.refresh !== next?.refresh) {
+      this.batchStatus = next;
+    }
+    this.batchRefreshFailed = next?.refresh === true && AppService.downloadRefreshFailed;
+    this.updateDownloadRefresh(undefined);
+  }
   private updateDownload(): void {
+    if (this.item.Type === 'Season') { this.updateSeasonBatch(); return; }
+    this.batchStatus = undefined;
     if (this.pageClient !== AppService.client) { this.stopDownloadRefresh(); this.downloadState = ''; this.preferredDownloadName = ''; return; }
     const preference = AppService.experience?.snapshot();
     this.preferredDownloadName = preference?.sourcePreference ?? '';
@@ -262,12 +289,14 @@ struct Detail {
     if (this.downloadTimer >= 0) { clearInterval(this.downloadTimer); this.downloadTimer = -1; }
   }
   private updateDownloadRefresh(record: DownloadRecord | undefined): void {
-    if (!this.downloadRefreshVisible || !this.visible || record?.state !== 'downloading') { this.stopDownloadRefresh(); return; }
+    const needed = this.item.Type === 'Season' ? this.batchStatus?.refresh : record?.state === 'downloading';
+    if (!this.downloadRefreshVisible || !this.visible || !needed) { this.stopDownloadRefresh(); return; }
     if (this.downloadTimer >= 0) { return; }
     const version = ++this.downloadTimerVersion;
     this.downloadTimer = setInterval(() => {
       if (version !== this.downloadTimerVersion || !this.visible || !this.downloadRefreshVisible || this.locked ||
-        !AppLock.permit() || this.pageClient !== AppService.client || this.downloadRecord()?.state !== 'downloading') { return; }
+        !AppLock.permit() || this.pageClient !== AppService.client) { return; }
+      if (this.item.Type === 'Season' ? !this.batchStatus?.refresh : this.downloadRecord()?.state !== 'downloading') { return; }
       AppService.pollDownloads();
     }, downloadRefreshIntervalMs);
   }
@@ -355,6 +384,7 @@ struct Detail {
       this.batchPresentation++;
       this.selectionVisit++;
     }
+    if (this.item.Type === 'Season') { this.updateSeasonBatch(); }
   }
   private currentDownloadNetwork(): DownloadNetwork {
     const preference = AppService.experience?.snapshot();
@@ -621,15 +651,19 @@ struct Detail {
         if (this.selectedEpisodes.length !== ids.length || chosen.length !== ids.length ||
           chosen.some((child: MediaItem, index: number) => child.Id !== ids[index])) { return; }
         this.busy = true;
+        this.batchError = '';
         try {
-          const failures = await AppService.batchDownload(chosen);
+          const failures = await AppService.batchDownload(chosen, '', season);
           if (this.canRecover(token, client) && owner === AppService.experience && revision === this.childrenRevision) {
-            this.message = text('batch_result', chosen.length - failures.length, failures.length);
+            this.updateSeasonBatch();
+            if (!this.batchStatus || failures.length > this.batchStatus.failed) {
+              this.batchError = text('batch_result', chosen.length - failures.length, failures.length);
+            }
             this.selectedEpisodes = failures;
           }
         } catch (e) {
           if (this.canRecover(token, client) && owner === AppService.experience && revision === this.childrenRevision) {
-            this.message = errorText(e as Error);
+            this.batchError = errorText(e as Error);
           }
         } finally { if (this.current(token, client)) { this.busy = false; } }
       } }] }, this.viewportWidth, this.viewportHeight);
@@ -651,6 +685,34 @@ struct Detail {
         }
       }.width('100%').padding(20)
     }.layoutWeight(1).width('100%')
+  }
+
+  // Each mounted Text and visibility check must observe the current batch, not a captured count.
+  @Builder
+  private batchCount(label: string, count: () => number, attention: boolean) {
+    if (count() > 0) {
+      Text(text('download_tab_count', text(label), count())).fontSize(14)
+        .fontColor(attention ? this.palette.danger : this.palette.foreground).margin({ right: 14, bottom: 8 })
+    }
+  }
+
+  @Builder
+  private batchPanel() {
+    if (this.batchStatus && this.item.Type === 'Season' && !this.deleted) {
+      Column({ space: 8 }) {
+        BrandHeading({ label: $r('app.string.download_status'), icon: $r('app.media.detail_download') })
+        Flex({ wrap: FlexWrap.Wrap }) {
+          this.batchCount('download_waiting', () => this.batchStatus?.waiting ?? 0, false)
+          this.batchCount('download_active', () => this.batchStatus?.active ?? 0, false)
+          this.batchCount('download_completed', () => this.batchStatus?.completed ?? 0, false)
+          this.batchCount('download_failed', () => this.batchStatus?.failed ?? 0, true)
+        }.width('100%')
+        if (this.batchRefreshFailed) {
+          Text($r('app.string.download_status_refresh_failed')).fontSize(13).fontColor(this.palette.danger).width('100%')
+        }
+      }.width('100%').padding(16).borderRadius(20).backgroundColor(this.amoled ? this.palette.amoledBackground : this.palette.raised)
+        .alignItems(HorizontalAlign.Start)
+    }
   }
 
   @Builder
@@ -789,6 +851,10 @@ struct Detail {
               }, (episode: MediaItem) => `${episode.Id}:${this.childrenRevision}`)
             }.width('100%').padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).alignItems(HorizontalAlign.Start)
           }
+          if (this.batchError && this.item.Type === 'Season' && !this.deleted) {
+            Text(this.batchError).fontColor(this.palette.danger).fontSize(13).width('100%')
+          }
+          this.batchPanel()
           this.childrenPanel()
         }.padding(16).width('100%')
       }.layoutWeight(1).width('100%').align(Alignment.TopStart)

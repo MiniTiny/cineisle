@@ -9,6 +9,7 @@ import { DownloadRecord, LibraryMembership, LibrarySnapshot, MediaItem, Session,
 import { accountKey, rankActors } from '../utils/Protocol';
 import { validDownloads, validSnapshot, validMediaItem } from '../utils/Cache';
 import { ExperienceState, deletedSeedKeys, validExperience } from '../utils/Experience';
+import { SeasonDownloadBatch } from '../utils/SeasonDownloadBatch';
 import { AppFailure } from '../utils/Failures';
 import { FileLockErrors } from './FileLockErrors';
 
@@ -162,7 +163,14 @@ export class LocalStore {
     return updated;
   }
   downloads(): DownloadRecord[] {
-    return this.read<DownloadRecord[]>('downloads', [], (records: DownloadRecord[]) => validDownloads(records, this.directory));
+    const records = this.read<DownloadRecord[]>('downloads', [], (rows: DownloadRecord[]) => validDownloads(rows, this.directory));
+    // A corrupt optional selection hint must not discard the user's downloads.
+    for (const record of records) {
+      if (record.batchSeasonId !== undefined && !SeasonDownloadBatch.belongs(record, record.batchSeasonId)) {
+        record.batchSeasonId = undefined;
+      }
+    }
+    return records;
   }
   saveDownloads(records: DownloadRecord[]): void { this.write<DownloadRecord[]>('downloads', records); }
   intros(): IntroEntry[] { return this.read<IntroEntry[]>('intros', [], validIntroEntries); }
