@@ -20,6 +20,76 @@ test('download category buttons update the selected category',()=>{const f=rende
 test('download removal opens confirmation and retry uses the same record',async()=>{const f=render('Downloads',{records:[record('failed')],category:'failed'});button(f,'remove_download').attrs.onClick[0]();assert.equal(f.events.at(-1)[0],'dialog');await button(f,'retry').attrs.onClick[0]();assert.deepEqual(f.events.find(e=>e[0]==='retry'),['retry','failed']);assert.equal(f.view.category,'active')});
 test('completed download playback preserves offline=true and Player routing',async()=>{const f=render('Downloads',{records:[record('complete')],category:'complete'});await button(f,'play').attrs.onClick[0]();assert.deepEqual(f.events.find(e=>e[0]==='downloadPlayback'),['downloadPlayback','complete',undefined]);assert.equal(f.events.find(e=>e[0]==='route')[1],'pages/Player')});
 test('download empty state scrolls with list content in a short landscape viewport',()=>{const f=render('Downloads',{viewportWidth:760,viewportHeight:280,landscape:true},2);const list=flat(f.roots).find(n=>n.type==='List');assert.ok(flat(list.children).some(n=>n.type==='Text'&&n.args[0]==='app.string.no_downloads'));assert.equal(list.attrs.layoutWeight[0],1);assert.equal(flat(f.roots).filter(n=>n.type==='Scroll').length,0)});
+const libraryRows = [
+  { Id: 'films', Name: 'Harbor', CollectionType: 'movies', ImageTags: { Primary: 'films-tag' } },
+  { Id: 'shows', Name: 'Harbor', CollectionType: 'tvshows', BackdropImageTags: ['unrelated'] },
+  { Id: 'sets', Name: 'Sets', CollectionType: 'boxsets' }
+];
+function directory(extra = {}, scale = 1) {
+  const visits = [];
+  const f = render('Index', { signedIn: true, ready: true, tab: 2, libraries: libraryRows,
+    load() { visits.push([this.parentId, this.collectionType, this.sectionTitle]); }, ...extra }, scale);
+  const choices = flat(f.roots).filter(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === 'Harbor');
+  return { ...f, visits, choices };
+}
+for (const [viewportWidth, viewportHeight, scale, columns] of [
+  [320, 700, 1, 2], [320, 700, 2, 1], [760, 280, 1, 2], [599, 880, 1, 2], [600, 880, 1, 3], [600, 880, 2, 2]
+]) test('library artwork and type at ' + viewportWidth + '/' + scale, () => {
+  const f = directory({ viewportWidth, viewportHeight, landscape: viewportWidth > viewportHeight, usingCache: scale === 2 }, scale);
+  const art = f.childViews.filter(v => typeof v.visibleArea === 'function');
+  assert.deepEqual(art.map(v => [v.imageId, v.tag, v.backdrop, v.pixelWidth]), [
+    ['films', 'films-tag', false, 480], ['shows', '', false, 480], ['sets', '', false, 480]
+  ]);
+  assert.equal(f.normalize(art[0].placeholder), 'app.media.detail_film'); assert.equal(f.normalize(art[1].placeholder), 'app.media.nav_library_active');
+  const grid = flat(f.roots).find(n => n.type === 'Grid');
+  assert.equal(grid.attrs.columnsTemplate[0], Array(columns).fill('1fr').join(' '));
+  assert.equal(f.choices.length, 2);
+  for (const choice of f.choices) {
+    const picture = flat(choice.children).find(n => n.attrs.aspectRatio?.[0] === 16 / 9);
+    assert.equal(picture.attrs.width[0], viewportHeight < 440 ? '30%' : '100%');
+    assert.ok(flat(choice.children).some(n => n.type === 'Text' && n.args[0] === 'Harbor'));
+  }
+  f.choices[1].attrs.onClick[0](); f.choices[0].attrs.onClick[0]();
+  assert.deepEqual(f.visits, [['shows', 'tvshows', 'Harbor']]);
+});
+test('directory requests only visible library art for its owner and keeps the icon on offline miss', async () => {
+  const calls = [];
+  const f = directory({ posterCache: {
+    request(owner, target, fetch, online, allowed) {
+      calls.push({ owner, target, online, allowed });
+      return { result: Promise.reject(Error('poster_missing')), cancel() {} };
+    }
+  } });
+  f.AppService.client.session.serverId = 'server'; f.settings.offline = true;
+  const art = f.childViews.find(v => v.imageId === 'films');
+  art.aboutToAppear(); assert.equal(calls.length, 0); art.visibleArea(true);
+  await new Promise(setImmediate);
+  assert.equal(calls.length, 1);
+  const { owner, target, online, allowed } = calls[0];
+  assert.equal(owner, 'server\u0000a'); assert.equal(online(), false);
+  assert.equal(target.id, 'films'); assert.equal(target.tag, 'films-tag');
+  assert.equal(f.normalize(art.source), 'app.media.detail_film');
+  assert.equal(allowed(), true); art.aboutToDisappear(); assert.equal(allowed(), false);
+});
+test('directory resolves the current library and ignores deleted and foreign selections', () => {
+  const f = directory(), old = f.choices[0].attrs.onClick[0];
+  f.view.libraries = [libraryRows[1]]; old();
+  f.view.libraries = [{ ...libraryRows[0], Name: 'Changed', CollectionType: 'boxsets' }];
+  f.view.browseError = 'permission_denied'; old();
+  f.view.browseError = ''; f.view.locked = true; old(); f.view.locked = false;
+  f.view.discoveryVisible = false; old(); f.view.discoveryVisible = true;
+  f.view.searchExpanded = true; old(); f.view.searchExpanded = false;
+  assert.deepEqual(f.visits, []); old(); assert.deepEqual(f.visits, [['films', 'boxsets', 'Changed']]);
+  const g = directory(); g.AppService.client = {}; g.choices[1].attrs.onClick[0](); assert.deepEqual(g.visits, []);
+});
+test('directory refresh replaces the artwork key and locked pages create no image requests', () => {
+  const f = directory(), keys = () => f.forEachKeys.find(list => list.some(k => k.startsWith('films|')));
+  const first = keys()[0];
+  f.view.libraries = [{ ...libraryRows[0], ImageTags: { Primary: 'changed' } }];
+  f.roots.length = 0; f.forEachKeys.length = 0; f.view.initialRender();
+  assert.notEqual(keys()[0], first);
+  assert.equal(directory({ locked: true }).childViews.filter(v => typeof v.visibleArea === 'function').length, 0);
+});
 test('library directory uses full-width native icon/label/chevron buttons and opens the selected parent',()=>{let loads=0;const f=render('Index',{signedIn:true,ready:true,tab:2,libraries:[{Id:'movies',Name:'My movies',CollectionType:'movies'},{Id:'series',Name:'My series',CollectionType:'tvshows'}],load:()=>{loads++}}),bs=flat(f.roots).filter(n=>n.type==='Button'&&['My movies','My series'].includes(n.attrs.accessibilityText?.[0]));assert.equal(bs.length,2);for(const b of bs){assert.equal(b.attrs.width[0],'100%');assert.equal(b.attrs.borderRadius[0],20);assert.equal(flat(b.children).filter(n=>n.type==='Image').length,2)}bs[1].attrs.onClick[0]();assert.equal(f.view.parentId,'series');assert.equal(f.view.mode,'library');assert.equal(f.view.sectionTitle,'My series');assert.equal(loads,1)});
 test('library content has one shared header with live refresh and back',()=>{let loads=0,tab;const f=render('Index',{signedIn:true,ready:true,tab:2,mode:'library',sectionTitle:'My library',load:()=>{loads++},switchTab:t=>{tab=t}},2);assert.equal(flat(f.roots).filter(n=>n.type==='Text'&&n.args[0]==='My library').length,1);button(f,'refresh').attrs.onClick[0]();button(f,'back').attrs.onClick[0]();assert.equal(loads,1);assert.equal(tab,2);assert.equal(flat(f.roots).filter(n=>n.type==='Text'&&n.args[0]==='app.string.tab_library').length,0)});
 test('a removed prefix with a remaining library page offers more without an empty-success state', () => {
@@ -29,7 +99,7 @@ test('a removed prefix with a remaining library page offers more without an empt
 });
 test('library pagination is branded and passes append=true while busy blocks it',()=>{let append;const f=render('Index',{signedIn:true,ready:true,tab:2,mode:'library',sectionTitle:'My library',items:[],total:10,load:v=>{append=v}});button(f,'load_more').attrs.onClick[0]();assert.equal(append,true);const busy=render('Index',{signedIn:true,tab:2,mode:'library',busy:true,total:10});assert.equal(button(busy,'load_more').attrs.enabled[0],false)});
 test('library content retains its search toggle alongside the combined header',()=>{const f=render('Index',{signedIn:true,ready:true,tab:2,mode:'library',sectionTitle:'Library'});button(f,'search_hint').attrs.onClick[0]();assert.equal(f.view.searchExpanded,true);assert.equal(button(f,'search_hint').attrs.width[0],44)});
-test('short landscape library cards reduce vertical padding while retaining the full native target',()=>{const f=render('Index',{signedIn:true,ready:true,tab:2,landscape:true,viewportWidth:760,viewportHeight:280,libraries:[{Id:'a',Name:'Library',CollectionType:'movies'}]},2),b=flat(f.roots).find(n=>n.type==='Button'&&n.attrs.accessibilityText?.[0]==='Library'),row=b.children[0];assert.equal(row.attrs.padding[0].top,8);assert.equal(row.attrs.padding[0].bottom,8);assert.equal(row.attrs.padding[0].left,16);assert.equal(b.attrs.width[0],'100%')});
+test('short landscape library cards reduce vertical padding while retaining the full native target',()=>{const f=render('Index',{signedIn:true,ready:true,tab:2,landscape:true,viewportWidth:760,viewportHeight:280,libraries:[{Id:'a',Name:'Library',CollectionType:'movies'}]},2),b=flat(f.roots).find(n=>n.type==='Button'&&n.attrs.accessibilityText?.[0]==='Library'),row=flat(b.children).find(n=>n.type==='Row');assert.ok(row);assert.equal(row.attrs.padding[0].top,8);assert.equal(row.attrs.padding[0].bottom,8);assert.equal(row.attrs.padding[0].left,16);assert.equal(b.attrs.width[0],'100%')});
 test('library directory back returns to More and keeps search/refresh available',()=>{const f=render('Index',{signedIn:true,ready:true,tab:2,libraries:[],load:()=>{}});assert.equal(button(f,'back').attrs.width[0],44);button(f,'search_hint').attrs.onClick[0]();assert.equal(f.view.searchExpanded,true);assert.ok(button(f,'refresh'));button(f,'back').attrs.onClick[0]();assert.equal(f.view.tab,4);assert.equal(f.view.mode,'');assert.equal(f.view.searchExpanded,false);assert.equal(f.settings.tab,4)});
 test('native Back follows library content to directory to More without intercepting other pages or PIN',()=>{const f=render('Index',{signedIn:true,ready:true,tab:2,mode:'library',sectionTitle:'Library',parentId:'a',load:()=>{}});assert.equal(f.view.onBackPress(),true);assert.equal(f.view.tab,2);assert.equal(f.view.mode,'');assert.equal(f.view.parentId,'');assert.equal(f.view.onBackPress(),true);assert.equal(f.view.tab,4);assert.equal(f.view.onBackPress(),false);f.view.tab=2;f.view.locked=true;assert.equal(f.view.onBackPress(),false)});
 
