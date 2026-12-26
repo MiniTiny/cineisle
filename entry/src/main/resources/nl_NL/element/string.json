@@ -881,6 +881,14 @@
       "value": "Synchronisatie geannuleerd. De vorige bibliotheek en downloads zijn behouden."
     },
     {
+      "name": "sync_changes_active",
+      "value": "Lokale wijzigingen worden geüpload…"
+    },
+    {
+      "name": "sync_changes_done",
+      "value": "Alle lokale wijzigingen zijn geüpload"
+    },
+    {
       "name": "pending_changes",
       "value": "Wachtende wijzigingen: %d"
     },

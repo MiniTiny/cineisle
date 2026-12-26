@@ -881,6 +881,14 @@
       "value": "Synchronisierung abgebrochen. Die bisherige Mediathek und Downloads bleiben erhalten."
     },
     {
+      "name": "sync_changes_active",
+      "value": "Lokale Änderungen werden hochgeladen…"
+    },
+    {
+      "name": "sync_changes_done",
+      "value": "Alle lokalen Änderungen wurden hochgeladen"
+    },
+    {
       "name": "pending_changes",
       "value": "Ausstehende Änderungen: %d"
     },

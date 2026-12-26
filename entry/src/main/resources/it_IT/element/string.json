@@ -881,6 +881,14 @@
       "value": "Sincronizzazione annullata. La libreria precedente e i download sono stati conservati."
     },
     {
+      "name": "sync_changes_active",
+      "value": "Caricamento delle modifiche locali…"
+    },
+    {
+      "name": "sync_changes_done",
+      "value": "Tutte le modifiche locali sono state caricate"
+    },
+    {
       "name": "pending_changes",
       "value": "Modifiche in attesa: %d"
     },

@@ -130,7 +130,8 @@ struct Index {
   @State homeDownloadRevision: number = 0;
   @State total: number = 0;
   @State lastSyncedAt: number = 0;
-  @State pendingCount: number = 0;
+  @State pendingCount: number = -1;
+  @State replaying: boolean = false;
   @State syncMessage: string = '';
   @State syncProgress: string = '';
   @State manualSyncError: string = '';
@@ -256,12 +257,15 @@ struct Index {
         this.total -= this.items.length - remaining.length;
         this.items = remaining;
       }
-    }, (state: ExperienceState) => {
+    }, (state?: ExperienceState) => {
       if (!this.dataActionCurrent(this.dataActionRevision, this.sessionClient)) { return; }
+      this.replaying = AppService.replaying;
+      if (!state) { return; }
       const count = this.pendingTotal(state);
       if (this.pendingCount > 0 && count === 0) { this.manualSyncError = ''; }
       this.pendingCount = count;
     });
+    this.replaying = AppService.replaying;
     if (this.sessionClient !== AppService.client) { this.resetAccountState(); }
     else {
       this.observeDownloads();
@@ -366,6 +370,7 @@ struct Index {
     this.syncProgress = '';
     this.manualSyncError = '';
     this.pendingCount = this.pendingTotal(state);
+    this.replaying = AppService.replaying;
     this.catalogTask = undefined; this.catalogReadError = ''; this.catalogIssue = ''; this.catalogCleanupFailed = false; this.catalogRepairing = false;
     this.lastSyncedAt = AppService.snapshot.syncedAt;
     this.refreshCatalog();
@@ -640,8 +645,10 @@ struct Index {
     if (!more) { this.items = []; this.resume = []; this.homeSections = []; this.homeError = ''; this.browseError = ''; this.total = 0; this.usingCache = false; }
     try {
       if (!client) { throw new Error('login_required'); }
+      if (this.pendingCount === 0) { this.pendingCount = -1; }
       const state = AppService.experience?.snapshot();
       this.pendingCount = this.pendingTotal(state);
+      this.replaying = AppService.replaying;
       if (this.tab === MainTab.Actors && !this.mode) { this.refreshActors(); return; }
       this.offline = state?.offline ?? false;
       if (this.offline && (this.tab === MainTab.Home || this.tab === MainTab.Library || this.mode)) { this.useCache(); return; }
@@ -757,7 +764,7 @@ struct Index {
       this.pageActionCurrent(this.generation, client) && this.tab === MainTab.More && !this.mode && !this.searchExpanded;
   }
   private pendingTotal(state: ExperienceState | undefined): number {
-    return state ? PendingWork.countItems(state) : 0;
+    return state ? PendingWork.countItems(state) : -1;
   }
   private refreshPendingCount(current: () => boolean): string {
     // A failed batch can still have acknowledged earlier items.
@@ -1615,7 +1622,14 @@ struct Index {
           }, (revision: number) => String(revision))
           if (this.syncIssue) { Text(text(this.syncIssue)).fontSize(12).fontColor(this.palette.warm).width('100%') }
           if (this.manualSyncError) { Text(this.manualSyncError).fontSize(12).fontColor(this.palette.warm).width('100%') }
-          Text($r('app.string.pending_changes', this.pendingCount)).fontSize(12).fontColor(this.palette.muted).width('100%').padding({ left: 4 })
+          if (this.replaying) {
+            Text($r('app.string.sync_changes_active')).fontSize(12).fontColor(this.palette.muted).width('100%').padding({ left: 4 })
+          }
+          if (this.pendingCount > 0) {
+            Text($r('app.string.pending_changes', this.pendingCount)).fontSize(12).fontColor(this.palette.muted).width('100%').padding({ left: 4 })
+          } else if (this.pendingCount === 0 && !this.replaying && !this.syncIssue && !this.manualSyncError) {
+            Text($r('app.string.sync_changes_done')).fontSize(12).fontColor(this.palette.muted).width('100%').padding({ left: 4 })
+          }
           Text(this.lastSyncedAt ? $r('app.string.last_sync', new Date(this.lastSyncedAt).toLocaleString()) : $r('app.string.not_synced'))
             .fontSize(12).fontColor(this.palette.muted).width('100%').padding({ left: 4 })
           if (this.syncMessage) { Text(this.syncMessage).fontSize(13).fontColor(this.palette.muted).width('100%') }

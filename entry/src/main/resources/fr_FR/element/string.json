@@ -881,6 +881,14 @@
       "value": "Synchronisation annulée. La médiathèque précédente et les téléchargements ont été conservés."
     },
     {
+      "name": "sync_changes_active",
+      "value": "Envoi des modifications locales…"
+    },
+    {
+      "name": "sync_changes_done",
+      "value": "Toutes les modifications locales ont été envoyées"
+    },
+    {
       "name": "pending_changes",
       "value": "Modifications en attente d’envoi : %d"
     },

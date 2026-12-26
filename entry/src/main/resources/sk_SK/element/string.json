@@ -881,6 +881,14 @@
       "value": "Synchronizácia bola zrušená. Predchádzajúca knižnica a stiahnuté položky zostali zachované."
     },
     {
+      "name": "sync_changes_active",
+      "value": "Nahrávajú sa miestne zmeny…"
+    },
+    {
+      "name": "sync_changes_done",
+      "value": "Všetky miestne zmeny boli nahrané"
+    },
+    {
       "name": "pending_changes",
       "value": "Čakajúce zmeny: %d"
     },

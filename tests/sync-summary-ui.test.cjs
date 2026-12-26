@@ -117,7 +117,7 @@ function feedback(f) {
   const data = ui.flat(f.roots).find(n => n.type === 'Column' && n.children.some(c => c.args[0] === 'app.string.menu_data'));
   assert.ok(data);
   return ui.flat(data.children).filter(n => n.type === 'Text').map(n => n.args[0])
-    .filter(t => typeof t === 'string' && (t === 'app.string.pending_changes' || !t.startsWith('app.')));
+    .filter(t => typeof t === 'string' && (['app.string.pending_changes', 'app.string.sync_changes_active', 'app.string.sync_changes_done'].includes(t) || !t.startsWith('app.')));
 }
 function catalog(f, action) {
   f.view.refreshActors = () => {};
@@ -135,7 +135,7 @@ test('manual replay has one count and keeps the acknowledged portion of a failed
   f.AppService.flushPending = async () => { f.settings.pending = []; f.settings.positions = []; };
   await click(f, 'flush_changes');
   assert.equal(f.view.pendingCount, 0);
-  assert.deepEqual(feedback(f), ['app.string.pending_changes']);
+  assert.deepEqual(feedback(f), ['app.string.sync_changes_done']);
 });
 test('a pending total is read from one snapshot, including edits and positions', async () => {
   const f = page(); let reads = 0;
@@ -166,9 +166,9 @@ test('progress is temporary and the saved catalog completion and outbox appear o
   assert.ok(feedback(f).includes('reading library'));
   gate.resolve(); await run;
   assert.equal(f.view.pendingCount, 0);
-  assert.deepEqual(feedback(f).sort(), ['app.string.pending_changes', 'sync_complete|29|0']);
+  assert.deepEqual(feedback(f).sort(), ['app.string.sync_changes_done', 'sync_complete|29|0']);
   f.view.catalogTask = { phase: 'complete', publishedItems: 4, publishedActors: 2 };
-  assert.deepEqual(feedback(f).sort(), ['app.string.pending_changes', 'sync_complete|4|2']);
+  assert.deepEqual(feedback(f).sort(), ['app.string.sync_changes_done', 'sync_complete|4|2']);
 });
 test('catalog failure after a partial replay keeps the error and refreshes remaining positions', async () => {
   const f = page({ pendingCount: 3 });

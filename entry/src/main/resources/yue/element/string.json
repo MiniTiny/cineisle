@@ -881,6 +881,14 @@
       "value": "Synchronization cancelled. The previous library and downloads were kept."
     },
     {
+      "name": "sync_changes_active",
+      "value": "上傳緊本機嘅改動…"
+    },
+    {
+      "name": "sync_changes_done",
+      "value": "本機嘅改動已經全部上傳"
+    },
+    {
       "name": "pending_changes",
       "value": "Pending changes: %d"
     },

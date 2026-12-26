@@ -17,12 +17,19 @@ async function screen() {
   client.favorite = async id => { sent.push(['favorite', id]); };
   client.played = async id => { sent.push(['played', id]); };
   client.offlinePosition = async id => { sent.push(['position', id]); };
-  const {view} = forms.render('Index', {appService: A, appLock: AppLock, catalogWork: CatalogWork, ready: false,
+  const {view, roots} = forms.render('Index', {appService: A, appLock: AppLock, catalogWork: CatalogWork, ready: false,
     signedIn: true, locked: false, tab: MainTab.More, sessionClient: client, syncIssue: '',
     strings: {text: (key, ...args) => [key, ...args].join('|'), errorText: e => e.message}});
   view.onPageShow(); view.ready = true; await view.load();
   const flush = () => local.transfer(() => PendingSync.flush(client, store, async () => true));
-  return {client, local, movie, view, store, sent, flush};
+  const labels = () => {
+    roots.length = 0; view.morePanel();
+    const data = forms.flat(roots).find(n => n.type === 'Column' && n.children.some(c => c.args[0] === 'app.string.menu_data'));
+    return forms.flat(data.children).filter(n => n.type === 'Text').map(n => n.args[0])
+      .filter(x => ['app.string.pending_changes', 'app.string.sync_changes_active', 'app.string.sync_changes_done'].includes(x))
+      .map(x => x.slice(11));
+  };
+  return {client, local, movie, view, store, sent, flush, labels};
 }
 
 const {PendingWork} = h.load('utils/Experience.ts');
@@ -119,6 +126,92 @@ test('failed atomic storage does not publish a speculative count', async f => {
     assert.throws(() => f.store.update(s => { s.pending = [edit('one', 1)]; }), /write failed/);
     assert.equal(f.view.pendingCount, 0); assert.equal(f.store.snapshot().pending.length, 0);
   } finally { f.local.saveExperience = save; }
+});
+function hold() {
+  let open;
+  const wait = new Promise(resolve => { open = resolve; });
+  return {open, wait};
+}
+const done = ['sync_changes_done'], pending = ['pending_changes'], active = ['sync_changes_active', ...pending];
+test('manual upload shows the remaining count while active and completion after the server reply', async f => {
+  assert.deepEqual(f.labels(), done);
+  await A.edit(f.movie, true, true, true);
+  assert.deepEqual(f.labels(), pending);
+  const started = hold(), reply = hold();
+  f.client.favorite = async () => { started.open(); await reply.wait; };
+  const run = f.view.manualSyncAction()();
+  await started.wait;
+  try { assert.deepEqual(f.labels(), active); }
+  finally { reply.open(); await run; }
+  assert.equal(A.replaying, false);
+  assert.deepEqual(f.labels(), done);
+});
+test('the background activity indicator survives a hide and return without another store write', async f => {
+  h.context.applicationInfo = {name: 'com.cineisle.fixture'};
+  h.capabilities.add('SystemCapability.ResourceSchedule.WorkScheduler');
+  PendingSync.configure(h.context, () => ({client: f.client, local: f.local, store: f.store}));
+  PendingSync.interactive = false;
+  const started = hold(), reply = hold();
+  try {
+    await A.edit(f.movie, true, true, true);
+    f.client.favorite = async () => { started.open(); await reply.wait; };
+    const run = PendingSync.run();
+    await started.wait;
+    try {
+      assert.deepEqual(f.labels(), active);
+      f.view.onPageHide(); f.view.replaying = false;
+      f.view.onPageShow(); await Promise.resolve();
+      assert.deepEqual(f.labels(), active);
+    } finally { reply.open(); await run; }
+    assert.deepEqual(f.labels(), done);
+  } finally {
+    await PendingSync.jobs; PendingSync.stop(); PendingSync.context = undefined; PendingSync.owner = undefined;
+  }
+});
+test('a rejected first attempt cannot clear a queued manual retry or replace its result', async f => {
+  await A.edit(f.movie, true, true, true);
+  const a = hold(), b = hold(), reject = hold(), complete = hold();
+  let calls = 0;
+  f.client.favorite = async () => {
+    if (++calls === 1) { a.open(); await reject.wait; throw Error('first failed'); }
+    b.open(); await complete.wait;
+  };
+  const click = f.view.manualSyncAction();
+  const first = click(); await a.wait;
+  const second = click(); reject.open();
+  await first; await b.wait;
+  try {
+    assert.deepEqual(f.labels(), active);
+    assert.equal(f.view.manualSyncError, '');
+  } finally { complete.open(); await second; }
+  assert.equal(calls, 2); assert.deepEqual(f.labels(), done);
+});
+test('after switching accounts, only the new owner can publish upload activity', async f => {
+  await A.edit(f.movie, true, true, true);
+  const started = hold(), reply = hold();
+  f.client.favorite = async () => { started.open(); await reply.wait; };
+  const run = f.view.manualSyncAction()();
+  await started.wait;
+  try {
+    assert.deepEqual(f.labels(), active);
+    A.useClient(new JellyfinClient({...f.client.session, userId: 'different-account'}, '10.10.0'));
+    f.view.tab = MainTab.More;
+    A.experience.update(s => { s.pending = [edit('other', 1)]; });
+    assert.deepEqual(f.labels(), pending);
+  } finally { reply.open(); await run; }
+  assert.equal(PendingSync.replaying(f.store), false);
+  assert.deepEqual(f.labels(), pending);
+});
+test('an error, unknown count or unfinished request never claims completion', async f => {
+  f.view.manualSyncError = 'failed'; assert.deepEqual(f.labels(), []);
+  f.view.manualSyncError = ''; f.view.syncIssue = 'sync_blocked'; assert.deepEqual(f.labels(), []);
+  f.view.syncIssue = ''; f.view.pendingCount = f.view.pendingTotal(undefined);
+  assert.deepEqual(f.labels(), []);
+  f.view.pendingCount = 0;
+  const release = PendingSync.beginReplay(f.store);
+  try { assert.deepEqual(f.labels(), ['sync_changes_active']); }
+  finally { release(); }
+  assert.deepEqual(f.labels(), done);
 });
 let finished = 0;
 process.on('beforeExit', () => { if (finished !== tests.length) process.exitCode = 1; });

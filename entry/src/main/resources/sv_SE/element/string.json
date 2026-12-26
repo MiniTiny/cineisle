@@ -881,6 +881,14 @@
       "value": "Synkroniseringen avbröts. Det tidigare biblioteket och hämtningarna behölls."
     },
     {
+      "name": "sync_changes_active",
+      "value": "Laddar upp lokala ändringar…"
+    },
+    {
+      "name": "sync_changes_done",
+      "value": "Alla lokala ändringar har laddats upp"
+    },
+    {
       "name": "pending_changes",
       "value": "Väntande ändringar: %d"
     },

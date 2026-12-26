@@ -881,6 +881,14 @@
       "value": "Synchronization cancelled. The previous library and downloads were kept."
     },
     {
+      "name": "sync_changes_active",
+      "value": "Uploading local changes…"
+    },
+    {
+      "name": "sync_changes_done",
+      "value": "All local changes uploaded"
+    },
+    {
       "name": "pending_changes",
       "value": "Pending changes: %d"
     },
