@@ -26,6 +26,58 @@ const buttons = (f, label) => flat(f.roots).filter(node => node.type === 'Button
 const click = node => node.attrs.onClick[0]();
 const rows = values => Array.from(values, row => Array.from(row.records, record => record.path));
 
+const showId = 'aaaaaaaabbbbccccddddeeeeeeeeeeee', showAlias = 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE';
+const seasonId = '11111111222233334444555555555555', seasonAlias = '11111111-2222-3333-4444-555555555555';
+const id = '0123456789abcdef0123456789abcdef', alias = '01234567-89AB-CDEF-0123-456789ABCDEF';
+function versions() {
+  const a = episode(id, seasonId, 1), b = episode(alias, seasonAlias, 1, 'b');
+  a.item.SeriesId = showId; b.item.SeriesId = showAlias;
+  a.parents = { series: { Id: showAlias, Type: 'Series', Name: 'Stored series' },
+    season: { Id: seasonAlias, SeriesId: showAlias, Type: 'Season', Name: 'Stored season' } };
+  return [a, b];
+}
+test('UUID aliases group through three levels without replacing a file or its identity', () => {
+  const records = versions(), before = JSON.stringify(records);
+  for (const list of [downloadRows(records, 'complete'), downloadedSeasons(records, showAlias),
+    downloadedEpisodes(records, showId, seasonAlias)]) {
+    assert.deepEqual(rows(list), [records.map(r => r.path)]);
+    assert.equal(list[0].records[0], records[0]); assert.equal(list[0].records[1], records[1]);
+  }
+  assert.equal(JSON.stringify(records), before);
+});
+test('aliases cannot turn an episode or its series into its own parent', () => {
+  const [a, b] = versions(); a.item.SeriesId = alias; b.item.SeasonId = showId;
+  assert.deepEqual(Array.from(downloadRows([a, b], 'complete'), r => r.key), ['record:' + a.path, 'record:' + b.path]);
+  assert.equal(downloadedSeasons([a, b], showAlias).length, 0);
+});
+test('SDK parent actions accept validated parent UUID aliases and preserve real metadata', async () => {
+  const [record] = versions(), extra = { detailData: { localDetailRoute: item => ({ item }) } };
+  for (const [params, key] of [[{}, 'series'], [{ seriesId: showAlias }, 'season']]) {
+    const f = page([record], params, extra); f.redraw();
+    assert.equal(buttons(f, 'media_detail').length, 1);
+    await click(buttons(f, 'media_detail')[0]);
+    assert.equal(f.routeEvents[0][2].item.Id, record.parents[key].Id);
+    assert.equal(f.routeEvents[0][2].item.Name, record.parents[key].Name);
+  }
+});
+test('SDK mixed spelling routes survive version removal and preserve the selected file', async () => {
+  const records = versions();
+  const root = page(records); root.redraw();
+  assert.equal(root.view.categoryCount('complete'), 1); await click(buttons(root, 'seasons')[0]);
+  const route = root.routeEvents[0][2]; assert.equal(route.seriesId, showId);
+  const series = page(records, { ...route, seriesId: showAlias }); series.redraw();
+  assert.equal(series.view.browserTitle(), 'Stored series');
+  assert.equal(buttons(series, 'episodes').length, 1); await click(buttons(series, 'episodes')[0]);
+  const season = page(records, { ...series.routeEvents[0][2], seriesId: showId, seasonId: seasonAlias }); season.redraw();
+  assert.equal(season.view.browserTitle(), 'Stored season');
+  assert.equal(buttons(season, 'play').length, 2);
+  await click(buttons(season, 'play')[1]); assert.equal(season.routeEvents.at(-1)[2].filePath, records[1].path);
+  await click(buttons(season, 'remove_download')[0]);
+  await season.events.find(e => e[0] === 'dialog')[1].secondaryButton.action();
+  season.redraw();
+  assert.equal(buttons(season, 'play').length, 1);
+  await click(buttons(season, 'play')[0]); assert.equal(season.calls.at(-1)[1], records[1]);
+});
 test('one downloaded show owns two seasons, two episodes and three independent source versions', () => {
   const records = [episode('e2', 's2', 1), episode('e1', 's1', 2, 'a'), episode('e1', 's1', 2, 'b')], before = JSON.stringify(records);
   assert.equal(downloadRows(records, 'complete').length, 1);

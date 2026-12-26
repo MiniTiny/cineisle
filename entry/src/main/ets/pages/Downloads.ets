@@ -1,5 +1,6 @@
 import { AppRoutes, SearchRoute } from '../utils/Navigation';
 import { UiPalette } from '../utils/UiPalette';
+import { MediaIdentity } from '../utils/MediaIdentity';
 import { canStopDownload, downloadRemovalGuard, downloadVersion } from '../utils/DownloadIdentity';
 import { episodeTitle, playbackPercent } from '../utils/MediaPresentation';
 import { downloadFailureText } from '../utils/DownloadFailureText';
@@ -142,8 +143,8 @@ struct Downloads {
   }
   private browserTitle(): string {
     if (!this.seriesId) { return text('downloads'); }
-    const rows = this.seasonId ? downloadedSeasons(this.records, this.seriesId).filter((row: DownloadRow) => row.seasonId === this.seasonId) :
-      downloadRows(this.records, 'complete').filter((row: DownloadRow) => row.seriesId === this.seriesId);
+    const rows = this.seasonId ? downloadedSeasons(this.records, this.seriesId).filter((row: DownloadRow) => MediaIdentity.same(row.seasonId, this.seasonId)) :
+      downloadRows(this.records, 'complete').filter((row: DownloadRow) => MediaIdentity.same(row.seriesId, this.seriesId));
     return rows.length ? this.rowTitle(rows[0]) : text(this.seasonId ? 'media_season' : 'media_series');
   }
   private browserOverview(): string {
@@ -169,7 +170,8 @@ struct Downloads {
   private parentItem(row: DownloadRow): MediaItem | undefined {
     if (!row.seriesId) { return undefined; }
     return offlineDetailItems([], row.records).find((item: MediaItem) => row.seasonId ?
-      item.Type === 'Season' && item.Id === row.seasonId && item.SeriesId === row.seriesId : item.Type === 'Series' && item.Id === row.seriesId);
+      item.Type === 'Season' && MediaIdentity.same(item.Id, row.seasonId) && MediaIdentity.same(item.SeriesId, row.seriesId) :
+      item.Type === 'Series' && MediaIdentity.same(item.Id, row.seriesId));
   }
   private async parentDetails(row: DownloadRow): Promise<void> {
     if (!this.currentRow(row)) { return; }

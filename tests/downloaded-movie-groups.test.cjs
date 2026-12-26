@@ -32,6 +32,21 @@ test('grouping sorts Movie titles and preserves first title, version order and r
   const input = [a, b, c], before = JSON.stringify(input), rows = downloadRows(input, 'complete');
   assert.deepEqual(ids(rows), [['other'], ['one', 'two']]); assert.equal(rows[0].records[0], b); assert.equal(rows[1].records[0], a); assert.equal(rows[1].records[1], c); assert.equal(rows[1].records[0].item.Name, 'One movie'); assert.equal(JSON.stringify(input), before);
 });
+test('SDK completed UUID aliases share one movie title but keep both independent versions', async () => {
+  const values = ['AAAABBBB-CCCC-DDDD-EEEE-FFFFFFFFFFFF', 'aaaabbbbccccddddeeeeffffffffffff'].map((id, i) =>
+    record('v' + i, { id, item: { Id: id, Type: 'Movie', Name: 'First movie' } }));
+  assert.deepEqual(ids(downloadRows(values, 'complete')), [['v0', 'v1']]);
+  const f = page(values); f.redraw();
+  assert.equal(f.view.categoryCount('complete'), 1);
+  assert.equal(buttons(f, 'play').length, 2);
+  await click(buttons(f, 'play')[1]);
+  assert.equal(f.calls.at(-1)[1], values[1]);
+});
+test('opaque movie IDs and failed download tasks stay distinct', () => {
+  const values = ['film', 'FILM'].map((id, i) => record('v' + i, { id, item: { Id: id, Type: 'Movie', Name: 'Title' } }));
+  assert.equal(downloadRows(values, 'complete').length, 2);
+  assert.equal(downloadRows([record('a', {state:'failed'}), record('b', {state:'failed'})], 'failed').length, 2);
+});
 test('same title with different Movie ids never coalesces', () => {
   const a = record('one'), b = record('two', { id: 'other', item: { ...a.item, Id: 'other' } });
   assert.deepEqual(ids(downloadRows([a, b], 'complete')), [['one'], ['two']]);
