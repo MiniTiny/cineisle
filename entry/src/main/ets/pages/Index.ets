@@ -46,7 +46,7 @@ import { JellyfinClient } from '../service/JellyfinClient';
 import { BrowseRequestLimits, browseParams, cachedItems, librarySortFields, searchTypes, BrowsePagination } from '../utils/Browse';
 
 import { ProgressiveHome, HomeFailure, HomeUpdate } from '../service/ProgressiveHome';
-import { ActorProfile, ActorTag, Discovery, ExperienceState, PendingWork, actorProfiles, sortActors, discovery, applyPending } from '../utils/Experience';
+import { ActorProfile, ActorTag, Discovery, ExperienceState, PendingWork, actorProfiles, sortActors, discovery, applyPending, onlinePositions } from '../utils/Experience';
 
 interface PersonRoute { personId?: string; personName?: string }
 
@@ -620,8 +620,14 @@ struct Index {
     this.total = this.items.length;
   }
 
-  private useCache(): void {
+  private useCache(state: ExperienceState | undefined = AppService.experience?.snapshot()): void {
     const recommendation = this.recommendationFeed();
+    const project = (rows: MediaItem[]): MediaItem[] => {
+      if (!state) { return rows; }
+      const live = onlinePositions(state);
+      return state.pending.length || state.positions.length || live.length ?
+        applyPending(rows, state.pending, state.positions, live) : rows;
+    };
     if (!AppService.snapshot.syncedAt) {
       if (this.tab === MainTab.Library && !this.parentId) { this.libraries = []; }
       this.items = []; this.resume = []; this.homeSections = []; this.total = 0;
@@ -629,9 +635,9 @@ struct Index {
       return;
     }
     if (this.tab === MainTab.Home && !this.mode) {
-      this.showHome(cachedHome(AppService.snapshot, AppService.experience?.snapshot()));
+      this.showHome(cachedHome(AppService.snapshot, state));
     } else if (recommendation) {
-      const feed = CachedRecommendations.select(AppService.snapshot, AppService.experience?.snapshot(), this.discover);
+      const feed = CachedRecommendations.select(AppService.snapshot, state, this.discover);
       this.showRecommendations(this.browsePagination.visible(feed.items), feed.discoveries);
     } else if (this.tab === MainTab.Library && (!this.mode || this.mode === 'offline-library') && !this.parentId) {
       const libraries = AppService.snapshot.libraries;
@@ -641,13 +647,13 @@ struct Index {
       else {
         this.mode = 'offline-library';
         this.sectionTitle = getContext(this).resourceManager.getStringSync($r('app.string.cached_media').id);
-        const items = cachedItems(AppService.snapshot, this.mode, '', '', '', this.librarySort, this.libraryDescending);
+        const items = cachedItems(AppService.snapshot, this.mode, '', '', '', this.librarySort, this.libraryDescending, '', '', project);
         this.items = this.browsePagination.visible(items);
         this.total = this.items.length;
       }
     } else {
       const items = cachedItems(AppService.snapshot, this.mode, this.searchQuery || this.search, this.parentId, this.personId,
-        this.librarySort, this.libraryDescending, this.searchType, this.collectionType);
+        this.librarySort, this.libraryDescending, this.searchType, this.collectionType, project);
       this.items = this.pagedBrowse() ? this.browsePagination.visible(items) : items;
       this.total = this.items.length;
     }
@@ -712,7 +718,7 @@ struct Index {
       this.replaying = AppService.replaying;
       if (this.tab === MainTab.Actors && !this.mode) { this.refreshActors(); return; }
       this.offline = state?.offline ?? false;
-      if (this.offline && (this.tab === MainTab.Home || this.tab === MainTab.Library || this.mode)) { this.useCache(); return; }
+      if (this.offline && (this.tab === MainTab.Home || this.tab === MainTab.Library || this.mode)) { this.useCache(state); return; }
       if (this.mode === 'downloads') { this.downloads = [...AppService.downloads]; return; }
       if (this.tab === MainTab.More && !this.mode) { return; }
       if (this.tab === MainTab.Library && (!this.mode || this.mode === 'offline-library') && !this.parentId) {
