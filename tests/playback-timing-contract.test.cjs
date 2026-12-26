@@ -6,8 +6,8 @@ for(const at of [29999,30000,30001])test('playback timing MPV startup '+at,async
 for(const at of [199,200,201])test('playback timing MPV poll '+at,async(check,time)=>{
  const r=await f.engine('sdk',time.bindings),before=r.calls.filter(c=>c[0]==='snapshot').length;time.tick(at);await h.settle();const after=r.calls.filter(c=>c[0]==='snapshot').length;await r.player.release();check(()=>{assert.equal(after-before,at>=200?1:0);assert.equal(time.pending.size,0);});
 });
-for(const at of [9999,10000,10001])test('playback timing report '+at,async(check,time)=>{
- const r=await f.native(),n=h.nativePlayers.at(-1);n.emit('timeUpdate',1);await h.settle();const before=r.reportCalls.filter(c=>c[0]==='Progress').length;time.tick(at);n.emit('timeUpdate',2);await h.settle();const after=r.reportCalls.filter(c=>c[0]==='Progress').length;await r.c.close();check(()=>{assert.equal(before,1);assert.equal(after-before,at>=10000?1:0);});
+for(const at of [4999,5000,5001])test('playback timing report '+at,async(check,time)=>{
+ const r=await f.native(),n=h.nativePlayers.at(-1);n.emit('timeUpdate',1);await h.settle();const before=r.reportCalls.filter(c=>c[0]==='Progress').length;time.tick(at);n.emit('timeUpdate',2);await h.settle();const after=r.reportCalls.filter(c=>c[0]==='Progress').length;await r.c.close();check(()=>{assert.equal(before,1);assert.equal(after-before,at>=5000?1:0);});
 });
 test('playback timing paused report stays suppressed',async(check,time)=>{
  const r=await f.native(),n=h.nativePlayers.at(-1);n.emit('timeUpdate',1);await h.settle();await r.c.pausePlayback();const before=r.reportCalls.filter(c=>c[0]==='Progress').length;time.tick(20000);n.emit('timeUpdate',2);await h.settle();check(()=>assert.equal(r.reportCalls.filter(c=>c[0]==='Progress').length,before));

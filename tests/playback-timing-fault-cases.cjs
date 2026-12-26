@@ -1,10 +1,10 @@
 const mpv='entry/src/main/ets/service/MpvPlaybackEngine.ets',controller='entry/src/main/ets/service/PlaybackController.ets',system='entry/src/main/ets/service/SystemPlayback.ets',page='entry/src/main/ets/pages/Player.ets',suite='playback-timing-contract.test.cjs',recipes=[];
 const add=(id,file,old,replacement,name)=>recipes.push({id,file,old,replacement,name,suite});
-for(const [file,key,value,low,high]of [[mpv,'startupTimeoutMs',30000,'MPV startup 29999','MPV startup 30000'],[mpv,'snapshotIntervalMs',200,'MPV poll 199','MPV poll 200'],[controller,'progressReportIntervalMs',10000,'report 9999','report 10000'],[controller,'styledRenderIntervalMs',50,'ASS render 49','ASS render 50'],[system,'publicationIntervalMs',1000,'session publication 999','session publication 1000'],[system,'autoPiPWaitMs',1200,'native PiP wait 1199','native PiP wait 1200'],[system,'autoPiPRetryMs',30000,'PiP retry 29999','PiP retry 30000'],[page,'offlineProgressSaveIntervalMs',10000,'actual offline save 10000','actual offline save 10001'],[page,'controlsHideDelayMs',3000,'controls hide 2999','controls hide 3000']])for(const delta of [-1,1])add(key+'-'+delta,file,`${key}: number = ${value};`,`${key}: number = ${value+delta};`,'playback timing '+(delta<0?low:high));
+for(const [file,key,value,low,high]of [[mpv,'startupTimeoutMs',30000,'MPV startup 29999','MPV startup 30000'],[mpv,'snapshotIntervalMs',200,'MPV poll 199','MPV poll 200'],[controller,'progressReportIntervalMs',5000,'report 4999','report 5000'],[controller,'styledRenderIntervalMs',50,'ASS render 49','ASS render 50'],[system,'publicationIntervalMs',1000,'session publication 999','session publication 1000'],[system,'autoPiPWaitMs',1200,'native PiP wait 1199','native PiP wait 1200'],[system,'autoPiPRetryMs',30000,'PiP retry 29999','PiP retry 30000'],[page,'offlineProgressSaveIntervalMs',10000,'actual offline save 10000','actual offline save 10001'],[page,'controlsHideDelayMs',3000,'controls hide 2999','controls hide 3000']])for(const delta of [-1,1])add(key+'-'+delta,file,`${key}: number = ${value};`,`${key}: number = ${value+delta};`,'playback timing '+(delta<0?low:high));
 for(const [id,file,old,replacement,name]of [
  ['MPV-startup-argument',mpv,'this.fail(); }, MpvPlaybackEngine.startupTimeoutMs)','this.fail(); }, 30001)','MPV startup 30000'],
  ['MPV-poll-argument',mpv,'this.refresh(); }, MpvPlaybackEngine.snapshotIntervalMs)','this.refresh(); }, 201)','MPV poll 200'],
- ['report-argument',controller,'Date.now() - this.lastReport >= PlaybackController.progressReportIntervalMs','Date.now() - this.lastReport >= 10001','report 10000'],
+ ['report-argument',controller,'Date.now() - this.lastReport >= PlaybackController.progressReportIntervalMs','Date.now() - this.lastReport >= 5001','report 5000'],
  ['ASS-argument',controller,'this.renderStyled(); }, PlaybackController.styledRenderIntervalMs)','this.renderStyled(); }, 51)','ASS render 50'],
  ['session-argument',system,'Date.now() - this.lastPublication < SystemPlayback.publicationIntervalMs','Date.now() - this.lastPublication < 1001','session publication 1000'],
  ['PiP-wait-argument',system,'setTimeout(resolve, SystemPlayback.autoPiPWaitMs)','setTimeout(resolve, 1201)','native PiP wait 1200'],
@@ -13,8 +13,8 @@ for(const [id,file,old,replacement,name]of [
  ['controls-argument',page,'}, controlsHideDelayMs)','}, 3001)','controls hide 3000'],
  ['MPV-startup-remove',mpv,'this.timeout = setTimeout(() => { this.fail(); }, MpvPlaybackEngine.startupTimeoutMs);','this.timeout = -1;','MPV startup 30000'],
  ['MPV-poll-remove',mpv,'this.timer = setInterval(() => { this.refresh(); }, MpvPlaybackEngine.snapshotIntervalMs);','this.timer = -1;','MPV poll 200'],
- ['report-remove',controller,'Date.now() - this.lastReport >= PlaybackController.progressReportIntervalMs','true','report 9999'],
- ['report-comparison',controller,'Date.now() - this.lastReport >= PlaybackController.progressReportIntervalMs','Date.now() - this.lastReport > PlaybackController.progressReportIntervalMs','report 10000'],
+ ['report-remove',controller,'Date.now() - this.lastReport >= PlaybackController.progressReportIntervalMs','true','report 4999'],
+ ['report-comparison',controller,'Date.now() - this.lastReport >= PlaybackController.progressReportIntervalMs','Date.now() - this.lastReport > PlaybackController.progressReportIntervalMs','report 5000'],
  ['paused-report-guard',controller,'this.started && !this.paused && Date.now() - this.lastReport','this.started && Date.now() - this.lastReport','paused report stays suppressed'],
  ['ASS-ticker-remove',controller,'this.styledTimer = setInterval(() => { this.renderStyled(); }, PlaybackController.styledRenderIntervalMs);','this.styledTimer = -1;','ASS render 50'],
  ['publication-remove',system,'Date.now() - this.lastPublication < SystemPlayback.publicationIntervalMs','false','session publication 999'],
@@ -32,8 +32,8 @@ const controls=[
  {name:'playback timing MPV startup 29999',phase:'bridge-create',nativeInit:true,requiredCalls:{'font-prepare':1}},
  {name:'playback timing MPV startup 30000',phase:'timer-set',requiredCalls:{'bridge-capability':1},details:{duration:30000}},
  {name:'playback timing MPV poll 200',phase:'interval-set',requiredCalls:{'bridge-create':1},details:{duration:200}},
- {name:'playback timing report 9999',phase:'av-create',nativeInit:true,requiredCalls:{'sdk-declarations':1}},
- {name:'playback timing report 10000',phase:'report',requiredCalls:{'av-create':1}},
+ {name:'playback timing report 4999',phase:'av-create',nativeInit:true,requiredCalls:{'sdk-declarations':1}},
+ {name:'playback timing report 5000',phase:'report',requiredCalls:{'av-create':1}},
  {name:'playback timing ASS render 50',phase:'ASS-create',nativeInit:'ass',requiredCalls:{'subtitle-http':1}},
  {name:'playback timing ASS render 50',phase:'subtitle-http',requiredCalls:{'av-create':1}},
  {name:'playback timing session publication 1000',phase:'session-setAVPlaybackState',requiredCalls:{'session-create':1}},

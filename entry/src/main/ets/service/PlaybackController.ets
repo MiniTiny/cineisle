@@ -32,6 +32,7 @@ export interface PlayerView {
   interrupted?: () => void;
   frame?: (ready: boolean) => void;
   closed?: (status: PlaybackStatus) => void;
+  saveProgress?: (route: PlaybackRoute, position: number) => number | undefined;
   reportStop?: (status: PlaybackStatus, transmit: () => Promise<void>) => Promise<void>;
   styledSubtitle?: (frame: StyledSubtitleFrame | undefined) => void;
   createStyledSubtitle?: (document: string, publish: (frame: StyledSubtitleFrame | undefined) => void, failure: () => void) => Promise<StyledSubtitleSession>;
@@ -54,18 +55,19 @@ interface ManualTrack {
   subtitlesOff: boolean;
 }
 
-interface PendingReport { route: PlaybackRoute; position: number; paused: boolean }
+interface PendingReport { route: PlaybackRoute; position: number; paused: boolean; saveFailed?: boolean }
 interface PlaybackLoadState { position: number; paused: boolean; completed: boolean }
 export interface PlaybackStatus {
   route: PlaybackRoute; state: string; position: number; duration: number; speed: number; width: number; height: number;
   checkpoint?: number;
+  progressRevision?: number;
   checkpointCompleted?: boolean;
   backend?: PlaybackBackendInfo;
 }
 
 // Owns the native player and its FD. Every asynchronous callback is tied to one load.
 export class PlaybackController {
-  private static readonly progressReportIntervalMs: number = 10000;
+  private static readonly progressReportIntervalMs: number = 5000;
   private static readonly styledRenderIntervalMs: number = 50;
   private player: PlaybackEngine | undefined = undefined;
   private nativeContent: SubtitleContent | undefined;
@@ -121,6 +123,8 @@ export class PlaybackController {
   private preparation: Promise<void> | undefined;
   private hidden: boolean = false;
   private lastReport: number = 0;
+  private progressRevision: number | undefined = undefined;
+  private savedPosition: number | undefined = undefined;
   private speed: media.PlaybackSpeed = media.PlaybackSpeed.SPEED_FORWARD_1_00_X;
   private rate: number = PlaybackRate.Normal;
   private volume: number = 1;
@@ -146,9 +150,21 @@ export class PlaybackController {
     if (status && status.checkpoint === undefined && this.finalCheckpoint !== undefined) {
       status.checkpoint = this.finalCheckpoint; status.duration = this.finalDuration;
     }
+    if (status) { status.progressRevision = this.progressRevision; }
     if (event === 'Progress') {
+      // A stalled start or progress request may coalesce HTTP reports, never confirmed local positions.
+      if (this.started && !this.seeking && this.checkpoint !== undefined && !this.checkpointCompleted &&
+        this.checkpoint !== this.savedPosition && this.view.saveProgress) {
+        try {
+          const revision = this.view.saveProgress(this.route, this.checkpoint);
+          if (revision !== undefined) { this.progressRevision = revision; this.savedPosition = this.checkpoint; }
+        } catch (e) { report.saveFailed = true; }
+      }
       const pending = this.pendingProgress.get(generation);
-      if (pending) { pending.position = report.position; pending.paused = report.paused; return; }
+      if (pending) {
+        pending.position = report.position; pending.paused = report.paused; pending.saveFailed = report.saveFailed;
+        return;
+      }
       this.pendingProgress.set(generation, report);
     }
     // Capture identity before enqueueing, so old stop/progress cannot be attributed to a new source.
@@ -159,13 +175,16 @@ export class PlaybackController {
           report.route.playSessionId, report.position / JellyfinTime.millisecondsPerSecond, report.paused);
         if (status && this.view.reportStop) { await this.view.reportStop(status, transmit); }
         else { await transmit(); }
-        if (generation === this.generation) { this.view.reportError(false); }
+        if (generation === this.generation) { this.view.reportError(report.saveFailed === true); }
       } catch (e) { if (generation === this.generation) { this.view.reportError(true); } }
     });
   }
 
   private stopReport(): void {
-    if (this.started) { this.paused = true; this.send('Stopped'); this.started = false; }
+    if (this.started) {
+      this.paused = true; this.send('Stopped'); this.started = false;
+      this.progressRevision = undefined; this.savedPosition = undefined;
+    }
   }
 
   // The detail page can resume while SystemPlayback is still releasing PiP.
@@ -271,6 +290,7 @@ export class PlaybackController {
     this.paused = state.paused;
     this.requestPlayback(!state.paused);
     this.checkpoint = state.completed ? this.finalCheckpoint : undefined;
+    this.progressRevision = undefined; this.savedPosition = undefined;
     this.seeking = false;
     this.duration = state.completed ? this.finalDuration : 0;
     this.checkpointCompleted = state.completed;
@@ -338,7 +358,7 @@ export class PlaybackController {
           if (this.started || position > 0) { this.retryPosition = position; }
         }
         this.view.time(position, player.duration); this.renderSubtitle();
-        if (this.started && !this.paused && Date.now() - this.lastReport >= PlaybackController.progressReportIntervalMs) { this.lastReport = Date.now(); this.send('Progress'); }
+        if (!this.seeking && this.started && !this.paused && Date.now() - this.lastReport >= PlaybackController.progressReportIntervalMs) { this.lastReport = Date.now(); this.send('Progress'); }
       }, seek: (position: number) => {
         if (!this.active(player, generation) || !Number.isFinite(position) || position < 0) { return; }
         this.seeking = false; this.position = position; this.retryPosition = position; this.confirmPosition(position, player.duration);
