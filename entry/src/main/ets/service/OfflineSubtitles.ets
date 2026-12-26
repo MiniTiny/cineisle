@@ -60,7 +60,8 @@ export class OfflineSubtitles {
   }
 
   static async fetch(record: DownloadRecord, client: JellyfinClient, owned: () => boolean, save: () => void, context: common.UIAbilityContext,
-    plan: DownloadSubtitle[] = record.subtitles ?? []): Promise<void> {
+    refreshedPlan?: DownloadSubtitle[]): Promise<void> {
+    const plan = refreshedPlan ?? record.subtitles ?? [];
     let failed = false;
     for (const planned of plan) {
       if (!owned()) { return; }
@@ -107,8 +108,25 @@ export class OfflineSubtitles {
     }
     if (owned()) {
       const previous = record.subtitleState;
+      const tracks = record.subtitles;
+      const retired: DownloadSubtitle[] = [];
+      if (refreshedPlan && tracks) {
+        const current = new Set<number>(refreshedPlan.map((s: DownloadSubtitle) => s.index));
+        // A local copy remains playable even if its server track is gone.
+        record.subtitles = tracks.filter((s: DownloadSubtitle) => {
+          if (s.state === 'ready' || current.has(s.index)) { return true; }
+          retired.push(s);
+          return false;
+        });
+      }
       record.subtitleState = !failed && (record.subtitles ?? []).every((s: DownloadSubtitle) => s.state === 'ready') ? 'ready' : 'failed';
-      try { save(); } catch (e) { record.subtitleState = previous; throw e as Error; }
+      try { save(); }
+      catch (e) { record.subtitles = tracks; record.subtitleState = previous; throw e as Error; }
+      if (owned()) {
+        for (const track of retired) {
+          try { OfflineSubtitles.removeTrack(track); } catch (e) { /* The saved index no longer references these partial files. */ }
+        }
+      }
     }
   }
 
@@ -117,12 +135,14 @@ export class OfflineSubtitles {
   }
 
   static remove(record: DownloadRecord): void {
-    for (const subtitle of record.subtitles ?? []) {
-      const stem = subtitle.path.slice(0, subtitle.path.lastIndexOf('.'));
-      for (const extension of subtitleFileFormats()) {
-        for (const suffix of ['', '.tmp', '.fetch', '.previous']) {
-          const path = `${stem}.${extension}${suffix}`; if (fs.accessSync(path)) { fs.unlinkSync(path); }
-        }
+    for (const subtitle of record.subtitles ?? []) { OfflineSubtitles.removeTrack(subtitle); }
+  }
+
+  private static removeTrack(subtitle: DownloadSubtitle): void {
+    const stem = subtitle.path.slice(0, subtitle.path.lastIndexOf('.'));
+    for (const extension of subtitleFileFormats()) {
+      for (const suffix of ['', '.tmp', '.fetch', '.previous']) {
+        const path = `${stem}.${extension}${suffix}`; if (fs.accessSync(path)) { fs.unlinkSync(path); }
       }
     }
   }

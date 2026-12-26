@@ -127,6 +127,91 @@ for (const mode of ['remove', 'switch']) test('late subtitle ignored after ' + m
   if (mode === 'remove') assert.equal(fs.existsSync(f.old.path), false);
   else verify(f, 'Swedish', 'swe', 'Original');
 });
+function partialCache() {
+  const f = setup({title: 'Swedish', language: 'swe', partial: true});
+  f.pending = f.record.subtitles[1];
+  f.fragment = f.pending.path + '.fetch';
+  fs.writeFileSync(f.fragment, 'partial');
+  delete f.client.playbackInfo;
+  return f;
+}
+const current = stream(8, 'swe', 'Swedish');
+const chosen = MediaStreams => ({Id: 'chosen', MediaStreams});
+const playback = (...sources) => h.queue.push(h.response({MediaSources: sources}));
+for (const [label, tracks] of [
+  ['remaining text', [current]], ['empty', []], ['only video', [{Index: 0, Type: 'Video'}]],
+  ['bitmap replacement', [current, stream(9, 'deu', 'Other', 'pgssub')]]
+]) test('confirmed removal with ' + label + ' preserves local text and retires the failed track', async () => {
+  const f = partialCache();
+  playback({Id: 'other', MediaStreams: [stream(9, 'deu', 'Other')]}, chosen(tracks));
+  await A.retrySubtitles(f.record);
+  const saved = f.cold();
+  assert.equal(saved.subtitleState, 'ready'); assert.deepEqual(Array.from(saved.subtitles, s => s.index), [8]);
+  assert.equal(f.reads.length, 0); verify(f, 'Swedish', 'swe', 'Original');
+  assert.equal(fs.existsSync(f.fragment), false);
+  assert.equal(A.downloadPlayback(f.record).subtitles.length, 1);
+});
+for (const [label, sources] of [
+  ['missing', [chosen()]], ['null', [chosen(null)]], ['duplicate versions', [chosen([]), chosen([current])]],
+  ['wrong version', [{Id: 'other', MediaStreams: []}]], ['invalid index', [chosen([stream(-1, 'swe', 'Bad')])]]
+]) test('uncertain stream list keeps the prior retry state, ' + label, async () => {
+  const f = partialCache();
+  playback(...sources);
+  await assert.rejects(A.retrySubtitles(f.record), label === 'wrong version' ? /no_media_source/ : /api_response_invalid/);
+  assert.equal(f.reads.length, 0); assert.equal(f.cold().subtitleState, 'failed');
+  assert.equal(f.cold().subtitles[1].state, 'failed'); assert.equal(fs.readFileSync(f.fragment, 'utf8'), 'partial');
+  verify(f, 'Swedish', 'swe', 'Original');
+});
+test('withdrawn pending label does not hide a new failure and the next retry downloads only the new track', async () => {
+  const f = partialCache(), fetch = f.client.subtitle;
+  f.pending.state = 'pending'; f.record.subtitleState = 'pending'; A.local.saveDownloads(A.downloads);
+  const source = chosen([current, stream(11, 'deu', 'Other')]);
+  f.client.subtitle = async () => { throw Error('network failed'); };
+  playback(source); await A.retrySubtitles(f.record);
+  assert.equal(f.cold().subtitleState, 'failed');
+  assert.deepEqual(Array.from(f.cold().subtitles, s => [s.index, s.state]), [[8, 'ready'], [11, 'failed']]);
+  assert.equal(fs.existsSync(f.fragment), false);
+  f.client.subtitle = fetch; playback(source); await A.retrySubtitles(f.record);
+  assert.deepEqual(f.reads, [['movie', 'chosen', 11]]); assert.equal(f.cold().subtitleState, 'ready');
+  verify(f, 'Swedish', 'swe', 'Original');
+});
+test('failed retirement commit restores metadata and leaves the fragment until successful retry', async () => {
+  const f = partialCache(), save = A.local.saveDownloads.bind(A.local), original = f.record.subtitles;
+  A.local.saveDownloads = rows => {
+    if (rows[0].subtitles.length === 1) throw Error('save failed');
+    save(rows);
+  };
+  playback(chosen([current]));
+  try { await assert.rejects(A.retrySubtitles(f.record), /save failed/); }
+  finally { A.local.saveDownloads = save; }
+  assert.equal(f.record.subtitles, original); assert.equal(f.record.subtitleState, 'failed');
+  assert.equal(f.cold().subtitles.length, 2); assert.equal(fs.existsSync(f.fragment), true);
+  playback(chosen([current])); await A.retrySubtitles(f.record);
+  assert.equal(f.cold().subtitleState, 'ready'); assert.equal(fs.existsSync(f.fragment), false);
+  verify(f, 'Swedish', 'swe', 'Original');
+});
+test('switch while fetching replacement leaves withdrawn entries with the previous account', async () => {
+  const f = partialCache(), entered = h.deferred(), reply = h.deferred();
+  playback(chosen([current, stream(11, 'deu', 'Other')]));
+  f.client.subtitle = async () => { entered.resolve(); return reply.promise; };
+  const running = A.retrySubtitles(f.record); await entered.promise;
+  h.activate('other'); reply.resolve(srt('late')); await running;
+  assert.equal(A.local.downloads().length, 0); assert.equal(f.cold().subtitleState, 'failed');
+  assert.equal(f.cold().subtitles[1].index, 9); assert.equal(fs.existsSync(f.fragment), true);
+  verify(f, 'Swedish', 'swe', 'Original');
+});
+for (const confirmed of [true, false]) test('retry button after reloading, removal confirmed=' + confirmed, async () => {
+  const f = partialCache();
+  playback(chosen(confirmed ? [current] : undefined));
+  const render = () => forms.render('Downloads', {appService: A, appLock: AppLock, detailData, records: A.downloads, category: 'complete',
+    visible: true, locked: false, categoryChosen: true, strings: {text: key => key, errorText: e => e.message}});
+  const ui = render(); ui.view.client = A.client; ui.view.onPageShow();
+  try { await forms.button(ui, 'retry_subtitles').attrs.onClick[0](); }
+  finally { ui.view.onPageHide(); }
+  A.downloads = [f.cold()];
+  assert.equal(Boolean(forms.button(render(), 'retry_subtitles')), !confirmed);
+  assert.equal(f.reads.length, 0); verify(f, 'Swedish', 'swe', 'Original');
+});
 let finished = 0;
 process.on('beforeExit', () => { if (finished !== tests.length) process.exitCode = 1; });
 (async () => {

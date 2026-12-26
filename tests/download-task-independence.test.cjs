@@ -71,8 +71,18 @@ for (const agent of [false, true]) {
     const a = await create(b, 'a', 'one', 'complete'); const other = await create(b, 'b', 'one', 'complete'); a.subtitleState = 'failed'; b.local.saveDownloads(A.downloads); hold = true;
     const ui = page('complete'), pending = invoke(action(ui, 'retry_subtitles', 'a')); await settle(); redraw(ui);
     const sameDisabled = action(ui, 'remove_download', 'a').attrs.enabled[0], otherEnabled = action(ui, 'remove_download', 'b').attrs.enabled[0];
-    invoke(action(ui, 'remove_download', 'b')); if (otherEnabled) await confirm(ui)(); gate.resolve(info()); await pending; ui.view.onPageHide();
-    check(() => { assert.equal(sameDisabled, false); assert.equal(otherEnabled, true); assert.ok(fs.existsSync(a.path)); assert.ok(!fs.existsSync(other.path)); assert.deepEqual(cold(b).map(r => r.id), ['a']); assert.equal(a.subtitleState, 'ready'); });
+    invoke(action(ui, 'remove_download', 'b')); if (otherEnabled) await confirm(ui)(); gate.resolve(info()); await pending;
+    // A response that omitted the list cannot clear the failure. An explicit empty list can.
+    const before = [a.subtitleState, cold(b)[0].subtitleState];
+    const confirmed = info(); confirmed.MediaSources[0].MediaStreams = [];
+    b.client.playbackInfo = async () => confirmed;
+    redraw(ui); const retry = action(ui, 'retry_subtitles', 'a');
+    await invoke(retry); ui.view.onPageHide();
+    check(() => {
+      assert.equal(sameDisabled, false); assert.equal(otherEnabled, true); assert.ok(fs.existsSync(a.path)); assert.ok(!fs.existsSync(other.path));
+      assert.deepEqual(cold(b).map(r => r.id), ['a']); assert.deepEqual(before, ['failed', 'failed']); assert.equal(retry.attrs.enabled[0], true);
+      assert.equal(a.subtitleState, 'ready'); assert.equal(cold(b)[0].subtitleState, 'ready');
+    });
   });
 }
 
