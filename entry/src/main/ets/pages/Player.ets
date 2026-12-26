@@ -424,7 +424,8 @@ struct Player {
       error: (message: string) => { if (this.alive) { this.setMessage(message); } },
       next: async (request?: SystemQueueRequest) => { await this.next(false, false, request); },
       previous: async (request?: SystemQueueRequest) => { await this.next(false, true, request); },
-      canNavigate: (fromSession: boolean = false) => this.alive && !this.locked && (fromSession || !this.controlsLocked) && !this.busy && this.ownerClient === AppService.client,
+      canControl: () => this.ownsPlayback() && !this.locked,
+      canNavigate: (fromSession: boolean = false) => (fromSession || !this.controlsLocked) && !this.busy,
       stopped: () => { if (this.alive) { ++this.menuRevision; this.finishTrack?.(); this.clearRipples(); ++this.loadRevision; this.busy = false; if (this.state !== 'error') { this.state = 'released'; } this.system = undefined; } }
     }, () => this.alive && !this.locked && !this.controlsLocked && !this.busy && this.ui.autoPiP);
     this.system.initialize();
