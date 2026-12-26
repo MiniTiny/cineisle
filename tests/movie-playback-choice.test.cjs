@@ -108,12 +108,24 @@ for (const mode of ['cancel', 'outside']) test(mode + ' leaves playback idle and
 });
 for (const config of [
   {name: 'episode', type: 'Episode'}, {name: 'single version', list: [sources()[1]]},
-  {name: 'manual choice', props: {sourceId: 'b'}}, {name: 'cached detail', props: {usingCache: true}},
-  {name: 'download entry', props: {sourceId: 'b', downloadPath: 'entry'}}
+  {name: 'manual choice', props: {sourceId: 'b'}}, {name: 'cached detail', props: {usingCache: true}}
 ]) test('direct play remains available for ' + config.name, async () => {
   const p = setup(config); await p.click('continue_play'); await settle();
   assert.equal(p.events('customDialog').length, 0); assert.equal(p.routes().length, 1);
   assert.equal(p.routes()[0].filePath, p.record.path); assert.equal(h.requests.length, 0);
+});
+test('direct play remains available for the selected download path', async () => {
+  const p = setup({props: {sourceId: 'b'}});
+  p.view.downloadPath = p.record.path;
+  await p.click('continue_play'); await settle();
+  assert.equal(p.events('customDialog').length, 0); assert.equal(p.routes().length, 1);
+  assert.equal(p.routes()[0].filePath, p.record.path); assert.equal(h.requests.length, 0);
+});
+test('a stale download path never substitutes another file with the same source id', async () => {
+  const p = setup({props: {sourceId: 'b', downloadPath: 'entry'}});
+  await p.click('continue_play'); await settle();
+  assert.equal(p.events('customDialog').length, 0); assert.equal(p.routes().length, 0);
+  assert.equal(h.requests.length, 0); assert.ok(p.view.message); assert.equal(p.view.busy, false);
 });
 test('legacy file can be picked without a server source id', async () => {
   const p = setup({legacy: true}), data = await p.open();

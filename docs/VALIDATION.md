@@ -395,6 +395,10 @@ node tests/immersive-player-ui.test.cjs
 
 运行 `node tests/browse-error-details.test.cjs` 和 `node tests/search-error-details.test.cjs`。用隔离服务让首页单个分区、媒体库目录与内容、收藏、合集、演员及各级影像详情返回 HTTP 429。核对错误预览与系统分享正文一致，且不含服务器、账号、片名、媒体库名或请求地址。检查取消、重复确认、替换错误、切换账户、应用锁、离页和分享失败。重试应沿用当前读取范围，首页不能重载无关分区。另验短横屏、大字号、真机和真实服务，打开面板不代表对外分享成功。
 
+### 首次播放位置
+
+运行 `online-playback-progress`、`movie-playback-choice`、`player-source-choice` 和 `episode-mixed-queue`。延迟电影、单集和指定版本的片源响应，期间写入新的播放位置。核对传给播放器的首个跳转目标，检查零点、从头播放、下载文件、旧账号响应和播放中切源。设备上另核对实际跳转、画面与声音。
+
 ### 多版本电影播放选择
 
 运行 `node tests/movie-playback-choice.test.cjs`。同一影片准备两种服务端版本和同名本机副本。核对续播、从头播放、取消、重试、过期回调、下载偏好和离线字幕。调整播放信息中的顺序，移除或重复所选源，确认不会转播其他版本。真机另验收短横屏、大字号、焦点、锁屏隐藏、真实服务切源与本机解码。

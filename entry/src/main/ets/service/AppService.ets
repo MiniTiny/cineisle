@@ -679,7 +679,9 @@ export class AppService {
       }
       return AppService.playbackStart(AppService.selectedFilePlayback(item, record, item.MediaSources ?? []), restart);
     }
+    const client = AppService.client;
     const route = await AppService.playback(item, version.sourceId, false, item.MediaSources ?? []);
+    if (client !== AppService.client) { throw new Error('login_required'); }
     return AppService.playbackStart(route, restart);
   }
 
@@ -696,7 +698,7 @@ export class AppService {
   }
 
   static downloadPlayback(record: DownloadRecord): PlaybackRoute {
-    return AppService.filePlayback(record);
+    return AppService.playbackStart(AppService.filePlayback(record), false);
   }
 
   private static filePlayback(record: DownloadRecord, target?: MediaItem): PlaybackRoute {
@@ -812,11 +814,6 @@ export class AppService {
     return firstEpisode(offlineEpisodes(items, AppService.downloads), seriesId, seasonId);
   }
 
-  private static currentEpisode(item: MediaItem): MediaItem {
-    const state = AppService.experience?.snapshot();
-    return projectAccountItems([item], state)[0];
-  }
-
   static async detailPlayback(item: MediaItem, sourceId: string = '', offline: boolean = false, restart: boolean = false, downloadPath: string = ''): Promise<PlaybackRoute> {
     const client = AppService.client;
     if (item.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
@@ -859,11 +856,12 @@ export class AppService {
     if (downloadPath && !chosen) { throw new Error('next_not_downloaded'); }
     const result = chosen ? AppService.filePlayback(chosen, target) : await AppService.playback(target, sourceId, offline);
     if (client !== AppService.client) { throw new Error('login_required'); }
-    if (item.Type === 'Series' || item.Type === 'Season') { result.item = AppService.currentEpisode(result.item); }
     return AppService.playbackStart(result, restart);
   }
 
   private static playbackStart(result: PlaybackRoute, restart: boolean): PlaybackRoute {
+    // Resolve the initial position after source selection. An in-player switch supplies its own position.
+    result.item = projectAccountItems([result.item], AppService.experience?.snapshot())[0];
     if (restart) {
       const current = JSON.parse(JSON.stringify(result.item)) as MediaItem;
       if (!current.UserData) { current.UserData = {}; }
@@ -927,8 +925,7 @@ export class AppService {
       result.onlineEpisodeQueue = true;
       if (!localOnly) { result.sources = next.MediaSources ?? []; }
     }
-    result.item = AppService.currentEpisode(result.item);
-    return result;
+    return AppService.playbackStart(result, false);
   }
 
   static trickplay(id: string, offline: boolean, allowed: () => boolean): BifTicket | undefined {
