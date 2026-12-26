@@ -323,12 +323,12 @@ export class JellyfinClient {
     return playbackInfo(await this.api.getPlaybackInfo({ itemId: id, userId: this.session.userId }));
   }
 
-  async episodePage(seriesId: string, start: number, resume?: MediaItem): Promise<EpisodeQueuePage> {
+  async episodePage(seriesId: string, start: number, resume?: MediaItem, seasonId?: string): Promise<EpisodeQueuePage> {
     await this.ready();
     // Keep a virtual starting item in the response so its identity can be checked before filtering.
     return episodeQueuePage(await this.api.getEpisodes({
       seriesId: seriesId, userId: this.session.userId, fields: [ItemFields.MediaSources],
-      seasonId: resume?.SeasonId || undefined, startItemId: resume?.Id, isMissing: resume ? undefined : false,
+      seasonId: resume?.SeasonId || seasonId || undefined, startItemId: resume?.Id, isMissing: resume ? undefined : false,
       startIndex: start, limit: EpisodeQueueRequests.pageItems
     }));
   }

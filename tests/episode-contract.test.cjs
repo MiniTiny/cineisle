@@ -76,6 +76,24 @@ test('queue keeps opaque IDs case sensitive', async check => {
 const available = number => episode(number, { LocationType: 'FileSystem', MediaSources: [{ Id: 'v' + number }] });
 const virtual = number => episode(number, { LocationType: 'Virtual', MediaSources: [{ Id: 'placeholder' }] });
 const empty = number => episode(number, { LocationType: 'Remote', MediaSources: [] });
+test('a missing season identity cannot expand playback to the entire show', async check => {
+  client();
+  const invalid = { ...movie('season', { Type: 'Season', SeriesId: 'series' }), Id: '' };
+  const result = await observed(A.detailPlayback(invalid));
+  check(() => {
+    assert.equal(result.error?.message, 'episode_order_unknown');
+    assert.equal(f.requests().length, 0);
+  });
+});
+test('a season from a different series cannot open an episode queue', async check => {
+  client();
+  const other = movie('season', { Type: 'Season', SeriesId: 'another' });
+  const result = await observed(A.seriesEpisodes('series', other));
+  check(() => {
+    assert.equal(result.error?.message, 'episode_order_unknown');
+    assert.equal(f.requests().length, 0);
+  });
+});
 function queueReplies(values) {
   f.provider(url => {
     if (url.pathname.endsWith('/PlaybackInfo')) return response({ MediaSources: [{ Id: 'stream' }] });
@@ -85,6 +103,44 @@ function queueReplies(values) {
   });
 }
 for (const version of ['10.8.9', '10.10.0']) {
+  test('season playback requests only the selected season on every page ' + version, async check => {
+    client(version);
+    const selected = movie('season', { Type: 'Season', SeriesId: 'series' });
+    const rows = [virtual(1), available(5), available(2)];
+    f.provider(url => {
+      if (url.pathname.endsWith('/PlaybackInfo')) return response({ MediaSources: [{ Id: 'stream' }] });
+      if (url.searchParams.get('seasonId') !== 'season') return response({}, 500);
+      const offset = Number(url.searchParams.get('startIndex'));
+      return response(page(rows.slice(offset, offset + 1), rows.length));
+    });
+    const result = await observed(A.detailPlayback(selected));
+    check(() => {
+      assert.ifError(result.error);
+      assert.equal(result.value.item.Id, '2');
+      const calls = f.requests().map(r => r.url);
+      assert.equal(calls.length, 4);
+      assert.ok(calls.at(-1).pathname.endsWith('/Items/2/PlaybackInfo'));
+      for (const [index, url] of calls.slice(0, -1).entries()) {
+        assert.ok(url.pathname.endsWith('/Shows/series/Episodes'));
+        const q = url.searchParams;
+        assert.deepEqual(q.getAll('seasonId'), ['season']);
+        assert.equal(q.has('startItemId'), false);
+        assert.equal(q.get('startIndex'), String(index));
+        assert.equal(q.get('isMissing'), 'false');
+        assert.deepEqual(q.getAll('fields'), ['MediaSources']);
+      }
+    });
+  });
+  test('a server ignoring seasonId cannot substitute another season ' + version, async check => {
+    client(version);
+    queueReplies([episode(1, { SeasonId: 'different' }), virtual(2)]);
+    const result = await observed(A.detailPlayback(movie('season', { Type: 'Season', SeriesId: 'series' })));
+    check(() => {
+      assert.equal(result.error?.message, 'no_playable_episode');
+      assert.equal(f.requests().length, 1);
+      assert.equal(f.requests()[0].url.searchParams.get('seasonId'), 'season');
+    });
+  });
   for (const mode of ['next', 'previous', 'series', 'season']) test('online queue availability ' + mode + ' ' + version, async check => {
     client(version);
     queueReplies([virtual(1), empty(2), available(3), empty(4), virtual(5), available(6)]);
@@ -97,6 +153,10 @@ for (const version of ['10.8.9', '10.10.0']) {
       assert.equal(result.value.item.Id, expected);
       const calls = f.requests().map(r => r.url);
       assert.deepEqual(calls.filter(u => u.pathname.endsWith('/Episodes')).map(u => u.searchParams.get('startIndex')), ['0', '2', '4']);
+      for (const url of calls.filter(u => u.pathname.endsWith('/Episodes'))) {
+        assert.equal(url.searchParams.get('seasonId'), mode === 'season' ? 'season' : null);
+        assert.equal(url.searchParams.has('startItemId'), false);
+      }
       assert.deepEqual(calls.filter(u => u.pathname.endsWith('/PlaybackInfo')).map(u => u.pathname.split('/').at(-2)), [expected]);
     });
   });
