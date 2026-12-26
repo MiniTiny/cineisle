@@ -33,6 +33,7 @@ export interface PlayerView {
   frame?: (ready: boolean) => void;
   closed?: (status: PlaybackStatus) => void;
   saveProgress?: (route: PlaybackRoute, position: number) => number | undefined;
+  reportProgress?: (route: PlaybackRoute, revision: number, transmit: () => Promise<void>) => Promise<void>;
   reportStop?: (status: PlaybackStatus, transmit: () => Promise<void>) => Promise<void>;
   styledSubtitle?: (frame: StyledSubtitleFrame | undefined) => void;
   createStyledSubtitle?: (document: string, publish: (frame: StyledSubtitleFrame | undefined) => void, failure: () => void) => Promise<StyledSubtitleSession>;
@@ -55,7 +56,7 @@ interface ManualTrack {
   subtitlesOff: boolean;
 }
 
-interface PendingReport { route: PlaybackRoute; position: number; paused: boolean; saveFailed?: boolean }
+interface PendingReport { route: PlaybackRoute; position: number; paused: boolean; saveFailed?: boolean; revision?: number }
 interface PlaybackLoadState { position: number; paused: boolean; completed: boolean }
 export interface PlaybackStatus {
   route: PlaybackRoute; state: string; position: number; duration: number; speed: number; width: number; height: number;
@@ -160,9 +161,13 @@ export class PlaybackController {
           if (revision !== undefined) { this.progressRevision = revision; this.savedPosition = this.checkpoint; }
         } catch (e) { report.saveFailed = true; }
       }
+      if (!this.seeking && !report.saveFailed && report.position === this.savedPosition) {
+        report.revision = this.progressRevision;
+      }
       const pending = this.pendingProgress.get(generation);
       if (pending) {
         pending.position = report.position; pending.paused = report.paused; pending.saveFailed = report.saveFailed;
+        pending.revision = report.revision;
         return;
       }
       this.pendingProgress.set(generation, report);
@@ -174,7 +179,9 @@ export class PlaybackController {
         const transmit = (): Promise<void> => client.report(event, report.route.item.Id, report.route.mediaSourceId,
           report.route.playSessionId, report.position / JellyfinTime.millisecondsPerSecond, report.paused);
         if (status && this.view.reportStop) { await this.view.reportStop(status, transmit); }
-        else { await transmit(); }
+        else if (report.revision !== undefined && this.view.reportProgress) {
+          await this.view.reportProgress(report.route, report.revision, transmit);
+        } else { await transmit(); }
         if (generation === this.generation) { this.view.reportError(report.saveFailed === true); }
       } catch (e) { if (generation === this.generation) { this.view.reportError(true); } }
     });

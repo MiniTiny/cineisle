@@ -59,7 +59,7 @@ import { CatalogWork } from './CatalogWork';
 import { CatalogRunner } from './CatalogRunner';
 import { CatalogSyncStore } from './CatalogSyncStore';
 import { CatalogSyncState, CatalogSyncPhase, activeCatalogSync } from '../utils/CatalogSync';
-import { ExperienceState, PlaybackPoint, applyPlaybackPositions, onlinePositions, PendingEdit, PendingPosition, PendingWork, applyPending, deletedSeedKeys, connectionFailure, uniqueWorks } from '../utils/Experience';
+import { ExperienceState, PlaybackPoint, OnlineCheckpoint, ProgressRecovery, applyPlaybackPositions, onlinePositions, authorizationFailure, PendingEdit, PendingPosition, PendingWork, applyPending, deletedSeedKeys, connectionFailure, uniqueWorks } from '../utils/Experience';
 
 interface PreparedAccount { local: LocalStore; snapshot: LibrarySnapshot; records: DownloadRecord[]; experience: ExperienceStore }
 interface DownloadBindingOwner { client: JellyfinClient; local: LocalStore; agentId: string }
@@ -1444,7 +1444,7 @@ export class AppService {
     if (!Number.isSafeInteger(ticks)) { throw new Error('api_numeric_range'); }
     // Write only the compact position under the account lock. Never rewrite a full catalog on a five-second timer.
     const revision = AppService.editRevision = Math.max(Date.now(), AppService.editRevision + 1);
-    const saved: PlaybackPoint = { id: item.Id, ticks: ticks, revision: revision };
+    const saved: OnlineCheckpoint = { id: item.Id, ticks: ticks, revision: revision };
     local.changeExperience((state: ExperienceState) => {
       const live = onlinePositions(state).filter((p: PlaybackPoint) => !MediaIdentity.same(p.id, item.Id));
       live.push(saved); state.onlineProgress = live;
@@ -1471,6 +1471,23 @@ export class AppService {
     // Capture viewing from the confirmed raw checkpoint, before short/completed playback normalizes it to zero.
     const viewedAt = Number.isFinite(position) && position > 0 ? Date.now() : undefined;
     return AppService.persistOfflinePosition(item, stopped?.position ?? position, stopped?.played, viewedAt);
+  }
+  static async reportPlaybackProgress(client: JellyfinClient, id: string, revision: number, transmit: () => Promise<void>): Promise<void> {
+    const local = AppService.local;
+    const current = (): boolean => client === AppService.client && local === AppService.local;
+    if (!local || !current()) { await transmit(); return; }
+    try {
+      await transmit();
+    } catch (e) {
+      if (current()) {
+        const error = e as Error;
+        if (authorizationFailure(error)) { local.recordProgressResult(id, revision, ProgressRecovery.Blocked); }
+        else if (connectionFailure(error)) { local.recordProgressResult(id, revision, ProgressRecovery.Retry); }
+      }
+      throw e as Error;
+    }
+    // Pause or resume can confirm the exact same revision after a failed periodic request.
+    if (current()) { local.recordProgressResult(id, revision); }
   }
   static async reportPlaybackStop(client: JellyfinClient, item: MediaItem, position: number, duration: number,
     transmit: () => Promise<void>, progressRevision?: number): Promise<void> {
