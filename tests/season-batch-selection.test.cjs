@@ -116,6 +116,99 @@ test('refresh prunes revoked episodes, ignores old checkbox and exits on cached 
     assert.equal(button(p.ui, 'batch_download'), undefined);
   });
 });
+function stopDialog(p) {
+  p.draw();
+  const stop = button(p.ui, 'stop_download');
+  assert.ok(stop, 'waiting season action');
+  stop.attrs.onClick[0]();
+  const dialog = p.ui.events.filter(e => e[0] === 'dialog').at(-1)?.[1];
+  assert.ok(dialog, 'stop dialog');
+  return dialog;
+}
+const seven = () => [0, 2, 3, 4, 5, 6, 7].map(n => episode('e' + n));
+for (const agent of [true, false]) {
+  const type = agent ? 'agent' : 'legacy';
+  test(type + ' stop waiting preserves completed and newly admitted transfers', async check => {
+    const p = page(agent, seven());
+    p.view.onPageShow(); await settle(); p.draw(); p.all();
+    await p.confirm().secondaryButton.action();
+    const dialog = stopDialog(p);
+    await p.transfers.emit(p.transfers.made[0], agent ? 'completed' : 'complete', 100);
+    const before = status(p), saves = p.transfers.saves.length;
+    dialog.secondaryButton.action(); dialog.secondaryButton.action();
+    const after = status(p), stop = button(p.ui, 'stop_download'), saved = p.transfers.local.downloads();
+    p.view.onPageHide();
+    check(() => {
+      assert.equal(dialog.primaryButton.defaultFocus, true);
+      assert.equal(dialog.message, 'download_tab_count:download_waiting:,3');
+      assert.deepEqual(before, counts(2, 4, 1, 0)); assert.deepEqual(after, counts(0, 4, 1, 0));
+      assert.equal(p.transfers.saves.length, saves + 1); assert.equal(stop, undefined);
+      assert.deepEqual(saved.map(r => r.id), ['e0', 'e2', 'e3', 'e4', 'e5']);
+      assert.equal(fs.readFileSync(saved[0].path, 'utf8'), 'video');
+      assert.deepEqual(p.transfers.removed, []); assert.equal(p.transfers.made.length, 5);
+    });
+  });
+  for (const phase of ['read', 'create']) {
+    test(type + ' stop waiting during ' + phase + ' prevents late publication', async check => {
+      const gate = h.deferred(); let entered = false;
+      const wait = async () => { entered = true; await gate.promise; };
+      const p = page(agent, undefined, phase === 'create' ? { create: wait } :
+        { playbackInfo: async () => { await wait(); return { MediaSources: [{ Id: 'hd', Container: 'mp4' }] }; } });
+      p.view.onPageShow(); await settle(); p.draw(); p.all();
+      const pending = p.confirm().secondaryButton.action();
+      await settle();
+      const loading = p.view.busy;
+      try { stopDialog(p).secondaryButton.action(); }
+      finally { gate.resolve(); await pending; await settle(); }
+      const after = status(p);
+      p.view.onPageHide();
+      check(() => {
+        assert.ok(entered && loading); assert.deepEqual(after, []); assert.equal(p.view.batchError, '');
+        assert.deepEqual(A.downloads, []); assert.deepEqual(p.transfers.local.downloads(), []);
+        assert.deepEqual(p.transfers.removed, phase === 'create' ? ['1'] : []);
+        assert.equal(p.transfers.events.includes('start'), false);
+      });
+    });
+  }
+}
+test('stop confirmation expires on dismissal, supersession, lock, hide, season or account change', async check => {
+  const p = page(true, seven());
+  p.view.onPageShow(); await settle(); p.draw(); p.all(); await p.confirm().secondaryButton.action();
+  const before = p.transfers.saves.length;
+  const cancelled = stopDialog(p);
+  cancelled.primaryButton.action(); cancelled.secondaryButton.action();
+  const old = stopDialog(p), newer = stopDialog(p);
+  old.secondaryButton.action();
+  p.view.locked = true; p.view.actionLockChanged(); p.view.locked = false; p.view.actionLockChanged();
+  newer.secondaryButton.action();
+  const hidden = stopDialog(p);
+  p.view.onPageHide(); p.view.visible = true; hidden.secondaryButton.action();
+  p.view.updateDownload();
+  const other = stopDialog(p); p.view.item = { ...season, Id: 'other' }; other.secondaryButton.action();
+  p.view.item = season;
+  const changed = stopDialog(p); h.activate('b'); changed.secondaryButton.action();
+  p.view.onPageHide();
+  check(() => {
+    assert.equal(p.transfers.saves.length, before);
+    assert.equal(p.transfers.local.downloads().filter(r => r.state === 'queued').length, 3);
+    assert.deepEqual(A.downloads, []);
+  });
+});
+test('failed stop write keeps queue and allows another confirmation', async check => {
+  const p = page(true, seven());
+  p.view.onPageShow(); await settle(); p.draw(); p.all(); await p.confirm().secondaryButton.action();
+  const save = A.local.saveDownloads;
+  A.local.saveDownloads = () => { throw Error('disk_full'); };
+  try { stopDialog(p).secondaryButton.action(); }
+  finally { A.local.saveDownloads = save; }
+  const after = status(p), problem = p.view.batchError, saved = p.transfers.local.downloads();
+  stopDialog(p).secondaryButton.action();
+  const final = status(p); p.view.onPageHide();
+  check(() => {
+    assert.equal(problem, 'disk_full:'); assert.deepEqual(after, counts(3, 4, 0, 0)); assert.equal(saved.length, 7);
+    assert.deepEqual(final, counts(0, 4, 0, 0)); assert.equal(p.view.batchError, '');
+  });
+});
 for (const agent of [true, false]) {
   const type = agent ? 'agent' : 'legacy';
   test(type + ' observes a queued batch when other transfers occupy every slot', async check => {

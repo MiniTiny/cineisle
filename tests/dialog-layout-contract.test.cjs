@@ -106,10 +106,16 @@ for (const entry of f.entries) {
   });
 }
 for (const entry of f.entries.filter(e => e.action)) test('action error ' + entry.id, async check => {
-  const r = f.makePage(entry, 600, 439, { businessFailure: true }); await r.trigger();
-  f.clickDialog(r,1); await f.settle();
-  check(() => assert.equal(entry.id === 'posters-clear' ? r.view.posterMessage : r.view.message,
-    entry.id === 'posters-clear' ? 'poster_cache_clear_failed' : entry.id === 'favorites-remove' ? 'batch_result · business action failed: EIO' : 'business action failed: EIO'));
+  const r = f.makePage(entry, 600, 439, { businessFailure: true });
+  const batch = entry.id === 'detail-batch' || entry.id === 'detail-stop-batch';
+  if (batch) r.view.message = 'existing detail notice';
+  await r.trigger(); f.clickDialog(r,1); await f.settle();
+  check(() => {
+    const message = batch ? r.view.batchError : entry.id === 'posters-clear' ? r.view.posterMessage : r.view.message;
+    assert.equal(message, entry.id === 'posters-clear' ? 'poster_cache_clear_failed' :
+      entry.id === 'favorites-remove' ? 'batch_result · business action failed: EIO' : 'business action failed: EIO');
+    if (batch) assert.equal(r.view.message, 'existing detail notice');
+  });
 });
 test('custom button cancellation closes without running the page action',async check=>{
  const r=f.makePage(f.entries[0],600,439);await r.trigger();f.clickDialog(r,0);await f.settle();r.native.flush();
