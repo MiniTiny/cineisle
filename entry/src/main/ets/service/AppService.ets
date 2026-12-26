@@ -631,7 +631,7 @@ export class AppService {
     offlineOnly = offlineOnly || (AppService.experience?.snapshot().offline ?? false) ||
       (item.Type === 'Episode' && NetworkPolicy.cacheRequired());
     const record = AppService.downloads.find((record: DownloadRecord) =>
-      (offlineOnly || item.Type === 'Episode' ? MediaIdentity.same(record.id, item.Id) : record.id === item.Id) &&
+      MediaIdentity.same(record.id, item.Id) &&
       record.state === 'complete' &&
       (!sourceId || record.mediaSourceId === sourceId) && fs.accessSync(record.path));
     if (record) {

@@ -258,7 +258,20 @@ struct Detail {
       }
     }
   }
-  private localRecords(): DownloadRecord[] { return AppService.downloads.filter((record: DownloadRecord) => MediaIdentity.same(record.id, this.item.Id) && record.state === 'complete'); }
+  private matchingRecords(): DownloadRecord[] {
+    return AppService.downloads.filter((record: DownloadRecord) => MediaIdentity.same(record.id, this.item.Id));
+  }
+  private localRecords(): DownloadRecord[] {
+    return this.matchingRecords().filter((record: DownloadRecord) => record.state === 'complete');
+  }
+  private recordForSource(records: DownloadRecord[], selected: string): DownloadRecord | undefined {
+    // Old indexes can contain two spellings of one item and source. Keep the file the user opened.
+    if (this.downloadPath) {
+      const routed = records.find((record: DownloadRecord) => record.path === this.downloadPath);
+      if (!routed || routed.mediaSourceId === selected) { return routed; }
+    }
+    return records.find((record: DownloadRecord) => record.mediaSourceId === selected);
+  }
   private selectOfflineVersion(record: DownloadRecord): void {
     if (this.busy || this.deleted || !this.usingCache || !this.visible || this.locked || !AppLock.permit() || this.pageClient !== AppService.client ||
       !AppService.downloads.includes(record) || !MediaIdentity.same(record.id, this.item.Id) || record.state !== 'complete') { return; }
@@ -282,14 +295,13 @@ struct Detail {
   }
   private record(): DownloadRecord | undefined {
     const byFile = this.usesFileSelection();
-    const records = AppService.downloads.filter((record: DownloadRecord) =>
-      byFile ? MediaIdentity.same(record.id, this.item.Id) : record.id === this.item.Id);
+    const records = this.matchingRecords();
     if (byFile) {
       if (this.offlinePath) { return records.find((record: DownloadRecord) => record.path === this.offlinePath); }
       return records.find((record: DownloadRecord) => record.state === 'complete') ?? records[0];
     }
     const selected = this.sourceId || this.item.MediaSources?.[0]?.Id || '';
-    return records.find((record: DownloadRecord) => record.mediaSourceId === selected) ?? (!this.sourceId ?
+    return this.recordForSource(records, selected) ?? (!this.sourceId ?
       records.find((record: DownloadRecord) => !record.mediaSourceId) ?? (!this.item.MediaSources?.length ? records[0] : undefined) : undefined);
   }
   private updateSeasonBatch(): void {
@@ -340,7 +352,7 @@ struct Detail {
   }
   private downloadRecord(): DownloadRecord | undefined {
     if (this.usesFileSelection()) { return this.record(); }
-    const records = AppService.downloads.filter((record: DownloadRecord) => record.id === this.item.Id);
+    const records = this.matchingRecords();
     const source = this.downloadSource();
     const explicitId = this.sourceId || this.downloadChoiceId;
     if (!explicitId && (!source || this.downloadSources === undefined) && this.preferredDownloadName) {
@@ -348,7 +360,7 @@ struct Detail {
       if (remembered) { return remembered; }
     }
     const selected = source?.Id || explicitId;
-    const exact = records.find((record: DownloadRecord) => record.mediaSourceId === selected);
+    const exact = this.recordForSource(records, selected);
     if (exact || explicitId) { return exact; }
     const legacy = records.find((record: DownloadRecord) => !record.mediaSourceId);
     // PlaybackInfo can identify a download even when the detail response omits playback sources.
@@ -454,8 +466,8 @@ struct Detail {
 
   private playbackFilePath(): string {
     if (this.usesFileSelection()) { return this.offlinePath || this.record()?.path || ''; }
-    if (this.item.Type !== 'Episode' || !this.downloadPath) { return ''; }
-    // Refreshing a downloaded episode online does not opt into streaming the next episode.
+    if (!this.downloadPath) { return ''; }
+    // An online refresh must keep the selected file until the user chooses another source.
     const selected = this.localRecords().find((record: DownloadRecord) => record.path === this.downloadPath);
     return selected && selected.mediaSourceId !== this.sourceId ? '' : this.downloadPath;
   }

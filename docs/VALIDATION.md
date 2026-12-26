@@ -1215,6 +1215,8 @@ MPV 初始字幕可见性采用可选布尔字段，省略时保留开启默认�
 
 原生分别检查多个电影卡片的实际顺序、同名作品、每个版本的操作归属、通知后重排、返回与冷恢复，以及普通／大字体和短横屏。SQLite 参考证明查询比较行为，不能代替完整 Android 应用或鸿蒙页面验收；受控资料不代表真实下载传输或解码。
 
+运行 `node tests/download-retry-target.test.cjs` 和 `node tests/download-choice-flow.test.cjs`。同一作品用紧凑和带连字符的 UUID 请求同一来源时，创建和重试均应避免重复任务。检查不同大小写的来源仍能独立下载，详情刷新、播放和移除仍指向所选文件。
+
 运行 `node tests/downloaded-series-ui.test.cjs` 和 `node tests/downloaded-movie-groups.test.cjs`，以不同 UUID 写法保存同一作品的两个版本。核对下载页计数、父级详情、分层路由和标题。播放第二个版本、移除第一个版本后，第二个文件仍可单独操作。补测不同作品同名、非 UUID 标识、无效父子关系和未完成任务。
 
 运行 `node tests/downloaded-movie-groups.test.cjs` 和 `node tests/download-overview.test.cjs`，检查同电影多版本只计一组、不同电影同名不合并、非连续版本及混合状态、剧集保持独立、首次记录顺序与标题、副本身份和通知后记录替换。实际 SDK 构建器验证每个版本的详情／播放路由、字幕重试、确认移除一个版本、兄弟版本保留，以及过期控件和确认的所有权保护。
