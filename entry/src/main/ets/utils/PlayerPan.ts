@@ -43,3 +43,18 @@ export function playerPanSeekDifference(offset: number): number | undefined {
   const difference = Math.trunc(Math.fround(Math.fround(offset) * seekMillisecondsPerPixel));
   return Math.max(-Number.MAX_SAFE_INTEGER, Math.min(Number.MAX_SAFE_INTEGER, difference));
 }
+
+// The phone scrubber truncates seconds and always displays hours. The regular
+// playback clock uses Media3 rounding and does not share this format.
+export function playerPanTimestamp(ms: number): string {
+  const seconds = Math.trunc(Math.abs(ms) / 1000);
+  if (!Number.isSafeInteger(seconds)) { return '00:00:00'; }
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds / 60) % 60;
+  return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}`;
+}
+
+export function playerPanSeekHint(difference: number, target: number): string {
+  const sign = difference < 0 ? '-' : '+';
+  return `${sign}${playerPanTimestamp(difference)} [${playerPanTimestamp(target)}]`;
+}

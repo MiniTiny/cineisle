@@ -60,7 +60,7 @@ test('sdk pan physical pixel density maps seek', async check => {
   verify(check, result, ({ preview, end }) => { assert.equal(preview.preview, 41500); assert.deepEqual(end.seeks, [41500]); });
 });
 test('sdk pan per-sample ownership and current clock', async check => {
-  const result = await f.invoke('sdk', r => { r.beginPan(); r.preview(60); const first = r.snapshot(); r.preview(61, 120); const crossed = r.snapshot(); r.p.playbackPosition = 11000; r.preview(80, 120); r.endPan(); return { first, crossed, end: r.snapshot() }; });
+  const result = await f.invoke('sdk', r => { r.beginPan(); r.preview(60); const first = r.snapshot(); r.preview(61, 120); const crossed = r.snapshot(); r.n.currentTime = 11000; r.preview(80, 120); r.endPan(); return { first, crossed, end: r.snapshot() }; });
   verify(check, result, ({ first, crossed, end }) => { assert.equal(first.preview, 15400); assert.equal(crossed.preview, 15400); assert.deepEqual(end.seeks, [18200]); });
 });
 for (const [name, dy, mode] of [['diagonal below2', 199.99, 'seek'], ['vertical boundary2', 200, 'brightness']]) test('sdk pan ' + name, async check => {
