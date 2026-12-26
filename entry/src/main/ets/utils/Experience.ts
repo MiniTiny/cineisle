@@ -17,7 +17,7 @@ import { CachedPlaybackHistory } from './CachedPlaybackHistory';
 
 export interface PendingEdit { id: string; field: string; value: boolean; revision: number; item?: MediaItem; localOnly?: boolean }
 export interface PlaybackPoint { id: string; ticks: number; revision: number }
-export interface PendingPosition extends PlaybackPoint { item: MediaItem; viewedAt?: number; checkpointOnly?: boolean }
+export interface PendingPosition extends PlaybackPoint { item: MediaItem; viewedAt?: number; checkpointOnly?: boolean; liveDownload?: boolean }
 
 // While the session is alive a failed Progress must not become a synthetic Stopped.
 export enum ProgressRecovery { Retry = 'retry', Blocked = 'blocked' }
@@ -125,6 +125,15 @@ export class PendingWork {
   position?: PendingPosition;
   constructor(readonly id: string) {}
 
+  // A file in use can still have pending edits. Replay the entire intent in order after playback ends.
+  static replayReady(state: ExperienceState): boolean {
+    if (!state.positions.some((p: PendingPosition) => p.liveDownload === true)) {
+      return state.pending.length > 0 || state.positions.length > 0;
+    }
+    const groups = PendingWork.group(state.pending, state.positions);
+    return Array.from(groups.values()).some((work: PendingWork) => work.position?.liveDownload !== true);
+  }
+
   static group(edits: PendingEdit[], positions: PendingPosition[]): Map<string, PendingWork> {
     const groups = new Map<string, PendingWork>();
     const group = (id: string): PendingWork => {
@@ -156,7 +165,7 @@ export class PendingWork {
 
   static samePosition(position: PendingPosition, expected: PendingPosition): boolean {
     return position.id === expected.id && position.revision === expected.revision && position.ticks === expected.ticks &&
-      position.viewedAt === expected.viewedAt && position.item.Type === expected.item.Type &&
+      position.liveDownload === expected.liveDownload && position.viewedAt === expected.viewedAt && position.item.Type === expected.item.Type &&
       position.item.SeriesId === expected.item.SeriesId && position.item.UserData?.LastPlayedDate === expected.item.UserData?.LastPlayedDate;
   }
 

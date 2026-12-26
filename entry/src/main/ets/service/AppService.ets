@@ -218,6 +218,12 @@ export class AppService {
     const local = new LocalStore(AppService.context, client.session);
     local.recoverOnlineProgress();
     const experience = new ExperienceStore(local); experience.settleLocalEdits();
+    // A new account owner has no running file session. Resume ordinary position replay after process death.
+    if (experience.snapshot().positions.some((p: PendingPosition) => p.liveDownload === true)) {
+      experience.update((next: ExperienceState) => {
+        next.positions.forEach((p: PendingPosition) => { if (p.liveDownload === true) { p.liveDownload = undefined; } });
+      });
+    }
     const snapshot = local.snapshot();
     const records = local.downloads();
     // Basic download migration does not claim process-death resume. Retain completed media only as playable.
@@ -1459,6 +1465,30 @@ export class AppService {
       if (MediaIdentity.same(record.item.Id, saved.id)) { record.item = AppService.withProgress(record.item, saved); }
     });
   }
+  static async reportDownload(client: JellyfinClient, route: PlaybackRoute, current: () => boolean,
+    transmit: () => Promise<void>): Promise<void> {
+    const local = AppService.local;
+    const permitted = (): boolean => {
+      if (!current() || client !== AppService.client || local !== AppService.local || !AppLock.permit() ||
+        !route.offline || !route.filePath || NetworkPolicy.cacheRequired()) { return false; }
+      const state = AppService.experience?.snapshot();
+      return !!state && !state.offline && !state.syncBlocked && AppService.downloads.some((record: DownloadRecord) =>
+        record.state === 'complete' && record.path === route.filePath && MediaIdentity.same(record.id, route.item.Id) &&
+        (record.mediaSourceId ?? '') === route.mediaSourceId);
+    };
+    if (!local || !permitted()) { return; }
+    // Serialize against final position replay. A queued report cannot outlive the page or its account.
+    await local.transfer(async () => {
+      if (!permitted()) { return; }
+      try { await transmit(); }
+      catch (e) {
+        if (authorizationFailure(e as Error) && permitted()) {
+          AppService.experience?.update((next: ExperienceState) => { next.syncBlocked = true; });
+        }
+        throw e as Error;
+      }
+    });
+  }
   static recordOfflinePosition(item: MediaItem, position: number, completed: boolean = false, checkpointOnly: boolean = false): void {
     if (!Number.isFinite(position) || position < 0) { return; }
     AppService.persistOfflinePosition(item, completed ? 0 : position, undefined, undefined, checkpointOnly && !completed);
@@ -1530,6 +1560,7 @@ export class AppService {
     const revision = AppService.editRevision = Math.max(Date.now(), AppService.editRevision + 1);
     const saved: PendingPosition = { id: targetId, ticks: ticks, revision: revision, item: copy, viewedAt: viewedAt };
     if (index >= 0) { saved.checkpointOnly = true; }
+    if (checkpointOnly) { saved.liveDownload = true; }
     store.update((next: ExperienceState) => {
       const live = onlinePositions(next).filter((p: PlaybackPoint) => !MediaIdentity.same(p.id, targetId));
       next.onlineProgress = live.length ? live : undefined;
@@ -1542,7 +1573,8 @@ export class AppService {
       next.positions = next.positions.filter((p: PendingPosition) => !MediaIdentity.same(p.id, targetId));
       next.positions.push(saved);
       if (played !== undefined) { next.pending = next.pending.filter((p: PendingEdit) => !MediaIdentity.same(p.id, targetId) || p.field !== 'played'); next.pending.push({ id: targetId, field: 'played', value: played, revision: revision, item: copy }); }
-      next.syncAttempts = 0; next.syncNextAt = 0; next.syncBlocked = false;
+      // Periodic file saves must not restart retries for unrelated items or clear an account refusal.
+      if (!checkpointOnly && !next.syncBlocked) { next.syncAttempts = 0; next.syncNextAt = 0; }
     });
     // For existing catalog members the durable position journal also serves cold readers.
     // Final stop and sync acknowledgement still materialize all mirrors before retiring it.

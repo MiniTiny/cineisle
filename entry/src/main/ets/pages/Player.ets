@@ -167,6 +167,7 @@ struct Player {
   private rippleSequence: number = 0;
   private seekAnchor: number = -1;
   private heldSpeed: number = 0;
+  private savedCompletion: boolean = false;
   private lastOfflineSave: number = 0;
   private lastOfflinePosition: number | undefined = undefined;
   @State audioLanguage: string = '';
@@ -230,7 +231,7 @@ struct Player {
           if (this.finished) { this.finished = false; ++this.completionRevision; }
         }
         this.state = state;
-        if (state === 'loading') { this.lastOfflineSave = 0; this.lastOfflinePosition = undefined; }
+        if (state === 'loading') { this.lastOfflineSave = 0; this.lastOfflinePosition = undefined; this.savedCompletion = false; }
         if (state === 'paused') { this.saveOffline(); }
         this.syncBackend(this.controller?.snapshot());
         if (state === 'error') {
@@ -244,6 +245,10 @@ struct Player {
       saveProgress: (route: PlaybackRoute, position: number): number | undefined => {
         if (!this.alive || !playbackClient || playbackClient !== AppService.client || route.offline) { return undefined; }
         return AppService.recordOnlineProgress(playbackClient, route.item, position);
+      },
+      reportDownload: async (route: PlaybackRoute, current: () => boolean, transmit: () => Promise<void>): Promise<void> => {
+        if (!playbackClient) { return; }
+        await AppService.reportDownload(playbackClient, route, (): boolean => this.alive && current(), transmit);
       },
       reportProgress: (route: PlaybackRoute, revision: number, transmit: () => Promise<void>): Promise<void> => {
         if (!playbackClient || playbackClient !== AppService.client || route.offline) { return transmit(); }
@@ -439,15 +444,23 @@ struct Player {
     const finished = completed || (status.checkpointCompleted ?? false);
     const position = finished ? 0 : status.checkpoint;
     // Pause, hide and native seek callbacks may confirm the same position. Only a durable write can suppress a retry.
-    if (this.lastOfflinePosition === position) { return; }
+    const confirmedEnd = finished && status.checkpointCompleted === true && status.duration > 0;
+    if (this.lastOfflinePosition === position && this.savedCompletion === confirmedEnd) { return; }
     try {
-      AppService.recordOfflinePosition(this.route.item, status.checkpoint, finished, !finished);
+      if (confirmedEnd) {
+        // Natural completion may be acknowledged before the page disappears.
+        AppService.recordOfflineStop(this.route.item, status.checkpoint, status.duration);
+      } else {
+        AppService.recordOfflinePosition(this.route.item, status.checkpoint, finished, !finished);
+      }
+      this.savedCompletion = confirmedEnd;
       this.lastOfflinePosition = position; this.lastOfflineSave = Date.now();
       this.reportMessage = '';
     } catch (e) { this.reportMessage = text('progress_not_saved'); }
   }
   private finishOffline(status: PlaybackStatus): void {
     if (this.ownerClient !== AppService.client || !status.route.offline || status.checkpoint === undefined) { return; }
+    if (this.savedCompletion && status.checkpointCompleted) { return; }
     try { AppService.recordOfflineStop(status.route.item, status.checkpoint, status.duration); }
     catch (e) { this.reportMessage = text('progress_not_saved'); }
   }
@@ -503,7 +516,9 @@ struct Player {
     const canFinish = knownQueue && !this.busy && !this.settingsBusy && !this.locked && AppLock.permit() && this.atPlaybackEnd();
     const current = (): boolean => this.ownsPlayback() && this.finished && this.route === route &&
       completion === this.completionRevision && system === this.system && !system?.isClosed;
-    if (route.offline) {
+    // A confirmed stop already committed played and position together. Only legacy or unknown-duration
+    // completion needs the separate edit. Never clear a permission block or mask an atomic write failure.
+    if (route.offline && !this.savedCompletion && !this.reportMessage) {
       try { await AppService.edit(route.item, false, true, true); }
       catch (_) { if (current()) { this.reportMessage = text('progress_not_saved'); } }
       if (!current()) { return; }

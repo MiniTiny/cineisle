@@ -346,11 +346,15 @@ export class JellyfinClient {
     if (!Number.isSafeInteger(position)) { throw new Error('api_numeric_range'); }
     if (event !== '' && event !== 'Progress' && event !== 'Stopped') { throw new Error('api_parameter_invalid'); }
     await this.ready();
+    // A downloaded file has no server playback session. Omit both identifiers from the wire.
+    const file = !sourceId && !playSessionId;
     switch (event) {
       case '':
-        return this.api.reportPlaybackStart({ body: { ItemId: id, MediaSourceId: sourceId, PlaySessionId: playSessionId, PositionTicks: position, IsPaused: paused, CanSeek: true, PlayMethod: PlayMethod.DirectPlay } });
+        return this.api.reportPlaybackStart({ body: { ItemId: id, MediaSourceId: file ? undefined : sourceId,
+          PlaySessionId: file ? undefined : playSessionId, PositionTicks: position, IsPaused: paused, CanSeek: true, PlayMethod: PlayMethod.DirectPlay } });
       case 'Progress':
-        return this.api.reportPlaybackProgress({ body: { ItemId: id, MediaSourceId: sourceId, PlaySessionId: playSessionId, PositionTicks: position, IsPaused: paused, CanSeek: true, PlayMethod: PlayMethod.DirectPlay } });
+        return this.api.reportPlaybackProgress({ body: { ItemId: id, MediaSourceId: file ? undefined : sourceId,
+          PlaySessionId: file ? undefined : playSessionId, PositionTicks: position, IsPaused: paused, CanSeek: true, PlayMethod: PlayMethod.DirectPlay } });
       case 'Stopped':
         return this.api.reportPlaybackStopped({ body: { ItemId: id, MediaSourceId: sourceId, PlaySessionId: playSessionId, PositionTicks: position } });
       default: throw new Error('api_parameter_invalid');
