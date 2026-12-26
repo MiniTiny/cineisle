@@ -137,23 +137,11 @@ export class SystemPlayback {
       this.agent = await wantAgent.getWantAgent({ wants: [{ bundleName: this.context.abilityInfo.bundleName, abilityName: this.context.abilityInfo.name }],
         operationType: wantAgent.OperationType.START_ABILITY, requestCode: 0, wantAgentFlags: [wantAgent.WantAgentFlags.UPDATE_PRESENT_FLAG] });
       if (this.disposed) { return; }
-      session.on('play', () => { this.play(); });
-      session.on('pause', () => { this.pause(); });
-      session.on('stop', () => { this.stop(); });
-      session.on('seek', (position: number) => { if (!this.disposed) { this.controller.seek(position); this.sync(true); } });
-        session.on('fastForward', (amount?: number) => { this.skip(amount ?? SystemPlayback.defaultSkipMs); });
-        session.on('rewind', (amount?: number) => { this.skip(-(amount ?? SystemPlayback.defaultSkipMs)); });
-      session.on('setSpeed', (speed: number) => {
-        if (this.disposed) { return; }
-        if (!isPlaybackRate(speed)) { this.view.error(text('speed_failed')); return; }
-        this.controller.setSpeed(speed); this.sync(true);
-      });
-      if (this.latest.route.item.Type === 'Episode') {
-        session.on('playNext', () => { this.navigate(false, true); });
-        if (this.view.previous) { session.on('playPrevious', () => { this.navigate(true, true); }); }
-      }
+      this.bindCommands(session);
       await session.setLaunchAbility(this.agent);
+      if (this.disposed) { return; }
       await session.setAVMetadata(this.metadata(this.latest));
+      if (this.disposed) { return; }
       await session.setAVPlaybackState(this.playbackState(this.latest));
       if (this.disposed) { return; }
       await session.activate();
@@ -164,6 +152,35 @@ export class SystemPlayback {
         this.ready = false; this.view.error(text('session_unavailable')); this.emit();
         const session = this.session; this.session = undefined;
         if (session) { try { await session.destroy(); } catch (error) { this.session = session; this.view.error(text('system_playback_cleanup_failed')); } }
+      }
+    }
+  }
+
+  private bindCommands(session: avSession.AVSession): void {
+    // A failed activation can leave an object awaiting destruction. Callbacks
+    // already queued by the platform can also outlive a successful destroy.
+    const active = (): boolean => this.ready && !this.disposed && this.session === session && SystemPlayback.current === this;
+    session.on('play', () => { if (active()) { this.play(); } });
+    session.on('pause', () => { if (active()) { this.pause(); } });
+    session.on('stop', () => { if (active()) { this.stop(); } });
+    session.on('seek', (position: number) => {
+      if (active()) { this.controller.seek(position); this.sync(true); }
+    });
+    session.on('fastForward', (amount?: number) => {
+      if (active()) { this.skip(amount ?? SystemPlayback.defaultSkipMs); }
+    });
+    session.on('rewind', (amount?: number) => {
+      if (active()) { this.skip(-(amount ?? SystemPlayback.defaultSkipMs)); }
+    });
+    session.on('setSpeed', (speed: number) => {
+      if (!active()) { return; }
+      if (!isPlaybackRate(speed)) { this.view.error(text('speed_failed')); return; }
+      this.controller.setSpeed(speed); this.sync(true);
+    });
+    if (this.latest.route.item.Type === 'Episode') {
+      session.on('playNext', () => { if (active()) { this.navigate(false, true); } });
+      if (this.view.previous) {
+        session.on('playPrevious', () => { if (active()) { this.navigate(true, true); } });
       }
     }
   }
