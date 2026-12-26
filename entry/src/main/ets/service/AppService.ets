@@ -753,12 +753,11 @@ export class AppService {
       if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
       if (queued) {
         // Metadata may have waited while a direct admission used the free slot.
-        // Check and consume the queued record under the same lock as task creation.
+        // Keep the slot visible until the platform task and its index can replace it together.
         if (!AppService.downloads.includes(queued) || queued.state !== 'queued' ||
           AppService.downloads.filter((value: DownloadRecord) => value.state === 'downloading').length >= AppService.maxQueuedActiveDownloads) { return; }
-        AppService.downloads = AppService.downloads.filter((value: DownloadRecord) => value !== queued);
       }
-      record = await AppService.startDownload(item, sourceId, network);
+      record = await AppService.startDownload(item, sourceId, network, queued);
       if (client !== AppService.client || local !== AppService.local || experience !== AppService.experience || !AppService.downloads.includes(record)) {
         throw new Error('login_required');
       }
@@ -783,8 +782,10 @@ export class AppService {
     return outcome;
   }
 
-  private static async startDownload(item: MediaItem, sourceId: string, network?: DownloadNetwork): Promise<DownloadRecord> {
+  private static async startDownload(item: MediaItem, sourceId: string, network?: DownloadNetwork,
+    queued?: DownloadRecord): Promise<DownloadRecord> {
     const client = AppService.requireClient(); const local = AppService.local!;
+    const pending = (): boolean => !queued || (queued.state === 'queued' && AppService.downloads.includes(queued));
     if (item.CanDownload !== true) { throw new Error('download_not_allowed'); }
     const info = await client.playbackInfo(item.Id);
     if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
@@ -792,7 +793,8 @@ export class AppService {
     const preferred = !sourceId && preference?.rememberDownloadSource ? preference.sourcePreference : '';
     const source = chooseDownloadSource(info.MediaSources, sourceId, preferred);
     if (!source) { throw new Error('no_download_source'); }
-    if (AppService.downloads.some((record: DownloadRecord) => sameDownload(record, item.Id, source.Id))) { throw new Error('download_exists'); }
+    if (!pending() || AppService.downloads.some((value: DownloadRecord) =>
+      value !== queued && sameDownload(value, item.Id, source.Id))) { throw new Error('download_exists'); }
     const record = new DownloadRecord(); record.id = item.Id; record.item = JSON.parse(JSON.stringify(item)) as MediaItem; record.item.MediaSources = info.MediaSources; record.mediaSourceId = source.Id;
     record.fileId = util.generateRandomUUID().replace(/-/g, '').toLowerCase();
     if (!/^[a-f0-9]{32}$/.test(record.fileId)) { throw new Error('download_create_failed'); }
@@ -807,26 +809,51 @@ export class AppService {
     if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
     const parents = await loadDownloadParents(client, record.item, () => client === AppService.client && local === AppService.local);
     if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
+    if (!pending()) { throw new Error('download_exists'); }
     if (parents) { record.parents = parents; }
+    // Other tasks can save progress while creation is suspended. Replace only this
+    // exact queue entry, using the latest list, when the new task is ready to save.
+    const publish = (): void => {
+      const records = AppService.downloads.filter((value: DownloadRecord) => value !== queued);
+      records.push(record);
+      local.saveDownloads(records);
+      AppService.downloads = records;
+    };
     if (PersistentDownload.available()) {
-      const owned = (): boolean => client === AppService.client && local === AppService.local && AppService.downloads.includes(record);
-      AppService.downloads.push(record);
-      const save = (): void => { if (owned()) { local.saveDownloads(AppService.downloads); AppService.notifyDownloads(); if (record.state !== 'downloading') { AppService.pumpDownloads(); } } };
+      let published = !queued;
+      if (published) { AppService.downloads.push(record); }
+      const owned = (): boolean => client === AppService.client && local === AppService.local &&
+        (published ? AppService.downloads.includes(record) : pending());
+      const save = (): void => {
+        if (!owned()) { return; }
+        if (!published) { publish(); published = true; }
+        else { local.saveDownloads(AppService.downloads); }
+        AppService.notifyDownloads();
+        if (record.state !== 'downloading') { AppService.pumpDownloads(); }
+      };
       try { await PersistentDownload.create(AppService.context, record, client.stream(item.Id, source.Id), owned, save); }
-      catch (e) { AppService.downloads = AppService.downloads.filter((r: DownloadRecord) => r !== record); if (client === AppService.client) { local.saveDownloads(AppService.downloads); } throw e as Error; }
+      catch (e) {
+        if (published && owned()) {
+          AppService.downloads = AppService.downloads.filter((value: DownloadRecord) => value !== record);
+          if (queued) { AppService.downloads.push(queued); }
+          local.saveDownloads(AppService.downloads);
+        }
+        throw e as Error;
+      }
       return record;
     }
     await DownloadNetworkGuard.legacy(record.network);
     if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
+    if (!pending()) { throw new Error('download_exists'); }
     const task = await request.downloadFile(AppService.context, { url: client.stream(item.Id, source.Id),
       filePath: record.path, enableMetered: record.network.mobile, enableRoaming: record.network.mobile && record.network.roaming });
-    if (client !== AppService.client || local !== AppService.local || AppService.downloads.some((value: DownloadRecord) => sameDownload(value, record.id, record.mediaSourceId ?? ''))) {
+    if (client !== AppService.client || local !== AppService.local || !pending() || AppService.downloads.some((value: DownloadRecord) =>
+      value !== queued && sameDownload(value, record.id, record.mediaSourceId ?? ''))) {
       if (!await task.delete()) { throw new Error('cancel_download_failed'); }
       throw new Error(client !== AppService.client ? 'login_required' : 'download_exists');
     }
-    const records = [...AppService.downloads, record];
-    try { local.saveDownloads(records); } catch (e) { await task.delete(); throw new Error('download_create_failed'); }
-    AppService.tasks.set(downloadKey(record), task); AppService.downloads = records;
+    try { publish(); } catch (e) { await task.delete(); throw new Error('download_create_failed'); }
+    AppService.tasks.set(downloadKey(record), task);
     const owned = (): boolean => client === AppService.client && local === AppService.local && AppService.downloads.includes(record) && AppService.tasks.get(downloadKey(record)) === task;
     task.on('progress', (received: number, total: number) => {
       if (!owned()) { return; }
@@ -1085,10 +1112,17 @@ export class AppService {
           await AppService.downloadItem(latest, record.mediaSourceId ?? '', record.network, record);
         } catch (e) {
           if (client !== AppService.client || local !== AppService.local) { return; }
-          if ((e as Error).message === 'download_exists') { local?.saveDownloads(AppService.downloads); AppService.notifyDownloads(); continue; }
+          // Cancellation, a replacement or a successful admission owns the outcome now.
+          if (!AppService.downloads.includes(record) || record.state !== 'queued') { continue; }
+          if ((e as Error).message === 'download_exists') {
+            const remaining = AppService.downloads.filter((value: DownloadRecord) => value !== record);
+            local?.saveDownloads(remaining);
+            AppService.downloads = remaining;
+            AppService.notifyDownloads();
+            continue;
+          }
           record.state = 'failed'; record.failure = (e as Error).message;
           record.failureKind = undefined; record.activity = undefined;
-          if (!AppService.downloads.some((r: DownloadRecord) => sameDownload(r, record.id, record.mediaSourceId ?? ''))) { AppService.downloads.push(record); }
           local?.saveDownloads(AppService.downloads); AppService.notifyDownloads();
         }
       }

@@ -16,6 +16,72 @@ async function pending(agent, hooks = {}, count = 5) {
 }
 for (const agent of [true, false]) {
   const label = agent ? 'persistent' : 'legacy';
+  for (const phase of ['source', 'create']) {
+    for (const cancel of [false, true]) test(label + ' waiting for ' + phase + (cancel ? ' allows cancellation' : ' survives overlapping saves'), async check => {
+      const gate = h.deferred(); let entered = false;
+      const wait = async () => { entered = true; await gate.promise; };
+      const b = backend(agent, {
+        detail: episode,
+        playbackInfo: async id => { if (id === 'e1' && phase === 'source') await wait(); return info(); },
+        create: async options => { if (options.url.includes('/e1/') && phase === 'create') await wait(); }
+      });
+      const pending = observe(A.batchDownload([episode('e0'), episode('e1')], 'b'));
+      await settle();
+      const waiting = queued().find(r => r.id === 'e1');
+      await b.emit(b.made[0], agent ? 'completed' : 'complete', 100);
+      const disk = b.local.downloads().find(r => r.id === 'e1');
+      if (cancel && waiting) await A.removeDownload(waiting);
+      if (!cancel) await A.batchDownload([episode('e1')], 'b');
+      const stillWaiting = queued().find(r => r.id === 'e1');
+      gate.resolve();
+      const result = await pending;
+      const final = b.local.downloads().filter(r => r.id === 'e1');
+      check(() => {
+        assert.ok(entered); assert.equal(result.error, undefined);
+        assert.equal(disk?.state, 'queued'); assert.ok(waiting); assert.equal(waiting.path, disk.path);
+        assert.equal(stillWaiting, cancel ? undefined : waiting);
+        assert.deepEqual(final.map(r => [r.mediaSourceId, r.state]), cancel ? [] : [['b', 'downloading']]);
+        assert.equal(b.made.length, cancel && phase === 'source' ? 1 : 2);
+        assert.equal(b.removed.length, cancel && phase === 'create' ? 1 : 0);
+        assert.equal(A.downloads.length, cancel ? 1 : 2);
+      });
+    });
+  }
+  for (const failure of agent ? ['save', 'start'] : ['save']) {
+    test(label + ' failed ' + failure + ' during handoff keeps one retryable failure', async check => {
+      let injected = false;
+      const b = backend(agent, { detail: episode, playbackInfo: info, start: async () => {
+        if (!injected && failure === 'start') { injected = true; throw Error('rejected'); }
+      } });
+      if (failure === 'start') f.expectFailure('agent-start');
+      const save = b.local.saveDownloads;
+      b.local.saveDownloads = records => {
+        if (!injected && failure === 'save' && records.some(r => r.state === 'downloading')) {
+          injected = true; throw Error('disk_full');
+        }
+        save(records);
+      };
+      const submit = () => A.batchDownload([episode('e0')], 'b');
+      const failed = await submit(), disk = b.local.downloads();
+      const retried = await submit();
+      check(() => {
+        assert.ok(injected); assert.deepEqual(failed, ['e0']);
+        assert.deepEqual(disk.map(r => [r.id, r.state, r.agentId]), [['e0', 'failed', undefined]]);
+        assert.equal(b.saves[0][0].path, disk[0].path);
+        assert.deepEqual(retried, []); assert.equal(b.made.length, 2); assert.deepEqual(b.removed, ['1']);
+        assert.deepEqual(b.local.downloads().map(r => [r.id, r.state]), [['e0', 'downloading']]);
+      });
+    });
+  }
+  test(label + ' late metadata error cannot revive a cancelled job', async check => {
+    const b = await pending(agent, { playbackInfo: info });
+    await A.removeDownload(b.waiting);
+    b.metadata.reject(Error('offline')); await settle();
+    check(() => {
+      assert.ok(!b.local.downloads().some(r => r.id === 'e4'));
+      assert.equal(A.downloads.length, 4); assert.equal(b.made.length, 4);
+    });
+  });
   test(label + ' queued promotion uses the free slot when no direct admission overlaps', async check => {
     const b = await pending(agent, { playbackInfo: info }); b.metadata.resolve(episode('e4')); await settle();
     check(() => { assert.equal(active().length, 4); assert.equal(queued().length, 0); assert.equal(b.made.length, 5); assert.equal(active().find(r => r.id === 'e4').mediaSourceId, 'b'); });
