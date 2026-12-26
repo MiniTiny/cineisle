@@ -1014,7 +1014,8 @@ export class AppService {
     if (!source) { throw new Error('no_media_source'); }
     const plan = OfflineSubtitles.plan(record, source, local.directory);
     const prepared = new DownloadRecord(); prepared.path = record.path;
-    prepared.subtitles = plan.map((subtitle) => record.subtitles?.find((old) => old.index === subtitle.index && old.path === subtitle.path && old.state === 'ready') ?? subtitle);
+    prepared.subtitles = plan.map((subtitle: DownloadSubtitle): DownloadSubtitle =>
+      record.subtitles?.find((old: DownloadSubtitle) => OfflineSubtitles.reusable(old, subtitle)) ?? subtitle);
     let releaseReservation: (() => void) | undefined;
     await AppService.mutation('download-admission', async () => {
       await DownloadSpace.check(local.directory, prepared, AppService.downloads.filter((value: DownloadRecord) => value !== record), true);
@@ -1026,7 +1027,8 @@ export class AppService {
       const previousNetwork = record.network;
       record.network = downloadNetwork(preference?.downloadMobile, preference?.downloadRoaming);
       try { local.saveDownloads(AppService.downloads); } catch (e) { record.network = previousNetwork; throw e as Error; }
-      await AppService.cacheSubtitles(record, client, local, prepared.subtitles);
+      // Space accounting can use a prior file. Fetch always uses current stream metadata.
+      await AppService.cacheSubtitles(record, client, local, plan);
     } finally { releaseReservation?.(); }
   }
 
