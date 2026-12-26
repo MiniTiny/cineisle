@@ -8,7 +8,10 @@ const { NetworkPolicy, NetworkOptions } = network;
 const { render, flat, button } = require('./brand-forms.test.cjs');
 const tests = [], test = (name, run) => tests.push({ name, action: async check => {
   NetworkPolicy.publish(new NetworkOptions()); NetworkPolicy.networkAvailable = undefined;
-  try { await run(check); } finally { NetworkPolicy.networkAvailable = undefined; NetworkPolicy.publish(new NetworkOptions()); }
+  try { await run(check); } finally {
+    f.strings.initializeStrings(h.context.resourceManager);
+    NetworkPolicy.networkAvailable = undefined; NetworkPolicy.publish(new NetworkOptions());
+  }
 }});
 const date = n => new Date(Date.UTC(2026, 0, n)).toISOString();
 const item = (id, day, ticks = 0) => ({ ...media(id), DateCreated: date(day), UserData: {
@@ -138,6 +141,8 @@ const pop = (version = '10.10.0', library = 'lib') => {
   return c;
 };
 function ui(scale = 1) {
+  // The page renderer returns resource keys. Use the same convention in real service reports.
+  f.strings.initializeStrings({ getStringByNameSync: key => key });
   const routes = [];
   const tree = render('Index', { appService: A, appLock: AppLock, networkOptionsModule: network, realMediaCard: true, ready: true,
     signedIn: true, tab: 1, discoveryVisible: true, router: { pushUrl: async route => routes.push(route) } }, scale);

@@ -10,7 +10,7 @@ import { UiPalette } from '../utils/UiPalette';
 import { canStopDownload, downloadRemovalGuard, downloadVersion } from '../utils/DownloadIdentity';
 import { unfinishedDownloadCount } from '../utils/DownloadOverview';
 import { SearchErrorReport } from '../utils/SearchErrorReport';
-import { ReadArea, ReadErrorReport } from '../utils/ReadErrorReport';
+import { PlaybackPreparationReport, ReadArea, ReadErrorReport } from '../utils/ReadErrorReport';
 import { ReadErrorActions } from '../components/ReadErrorActions';
 import { showBrandDialog } from '../components/CompactDialog';
 import { BrandState } from '../components/BrandState';
@@ -87,6 +87,11 @@ struct Index {
   private browsePagination: BrowsePagination = new BrowsePagination();
   @State resume: MediaItem[] = [];
   @State homeSections: HomeSection[] = [];
+  @State private preparingPlayback: boolean = false;
+  @State private quickReport: PlaybackPreparationReport | undefined = undefined;
+  @State private quickVisit: number = 0;
+  private quickCurrent: () => boolean = () => false;
+  private quickRetry: (() => void) | undefined = undefined;
   @State searchExpanded: boolean = false;
   @State searchOnly: boolean = false;
   @State searchHistoryError: string = '';
@@ -209,6 +214,7 @@ struct Index {
   }
 
   onPageHide(): void {
+    this.clearQuickPlay();
     ++this.dataActionRevision; ++this.searchRevision; this.discoveryVisible = false;
     ++this.actorTagRevision; ++this.actorRemovalRevision; this.actorRemoving = false; this.cancelLogin();
     if (this.mode === 'search' || this.tab === MainTab.Library || this.recommendationFeed()) {
@@ -331,6 +337,7 @@ struct Index {
   }
 
   private resetAccountState(): void {
+    this.clearQuickPlay();
     this.browsePagination = new BrowsePagination();
     ++this.dataActionRevision;
     ++this.searchRevision;
@@ -527,8 +534,18 @@ struct Index {
       .catch((error: Error) => { if (allowed()) { this.message = errorText(error); } });
   }
 
+  private clearQuickPlay(): void {
+    ++this.quickVisit;
+    this.preparingPlayback = false;
+    if (this.quickReport?.summary === this.message) { this.message = ''; }
+    this.quickReport = undefined;
+    this.quickCurrent = () => false;
+    this.quickRetry = undefined;
+  }
+
   private showHome(sections: HomeSection[]): void {
     this.homeSections = sections;
+    if ((this.preparingPlayback || this.quickReport) && !this.quickCurrent()) { this.clearQuickPlay(); }
     this.resume = sections.find((section: HomeSection) => section.kind === 'resume')?.items ?? [];
     this.items = sections.filter((section: HomeSection) => section.kind === 'latest' || section.kind === 'cached')
       .flatMap((section: HomeSection) => section.items);
@@ -596,6 +613,7 @@ struct Index {
   }
 
   private async load(more: boolean = false): Promise<void> {
+    this.clearQuickPlay();
     if (this.sessionClient !== AppService.client) { this.resetAccountState(); }
     if (!more) {
       this.browsePagination = new BrowsePagination(this.mode === 'library' ? this.collectionType : undefined);
@@ -842,7 +860,7 @@ struct Index {
     }
   }
   private catalogUpdated(): void {
-    if (this.locked) { ++this.removalRevision; ++this.logoutRevision; this.cancelLogin(); }
+    if (this.locked) { this.clearQuickPlay(); ++this.removalRevision; ++this.logoutRevision; this.cancelLogin(); }
     if (this.locked && (this.searchOnly || this.searchExpanded || this.mode === 'search')) { ++this.searchRevision; }
     if (!this.discoveryVisible || !this.ready || this.locked || !AppLock.permit() || this.sessionClient !== AppService.client) { return; }
     this.refreshCatalog();
@@ -1258,23 +1276,62 @@ struct Index {
       if (current?.libraryId) { this.openLibrary(current); }
     };
   }
+  private quickOffline(sectionId: string): boolean {
+    return this.offline || (this.homeLoader?.isCached(sectionId) ?? this.usingCache);
+  }
+
   private async quickPlay(item: MediaItem, sectionId: string = ''): Promise<void> {
     const client = this.sessionClient;
     const version = this.generation;
-    if (!client || !this.homeActionCurrent(version, client) || this.homeError) { return; }
+    if (!client || !this.homeActionCurrent(version, client) || this.homeError || this.preparingPlayback) { return; }
+    const owner = AppService.experience;
+    const loader = this.homeLoader;
+    const offline = this.quickOffline(sectionId);
     const shelf = this.currentShelf(sectionId);
-    const allowed = (): boolean => sectionId ? !!shelf()?.items.some((row: MediaItem) => row.Id === item.Id) :
-      this.homeActionCurrent(version, client) && !this.homeError;
-    const offline = this.offline || (this.homeLoader?.isCached(sectionId) ?? this.usingCache);
+    const target = (): MediaItem | undefined => sectionId ?
+      shelf()?.items.find((row: MediaItem) => row.Id === item.Id && row.Type === item.Type) : item;
+    if (!target()) { return; }
+    this.clearQuickPlay();
+    const visit = this.quickVisit;
+    // Other shelves can finish while this request is in flight. Only this card owns the result.
+    const current = (): boolean => visit === this.quickVisit && owner === AppService.experience &&
+      this.homeActionCurrent(version, client) && !this.homeError && loader === this.homeLoader &&
+      offline === this.quickOffline(sectionId) && !!target();
+    this.quickCurrent = current;
+    this.preparingPlayback = true;
+    this.message = '';
+    let prepared = false;
     try {
       const route = await AppService.detailPlayback(item, '', offline);
-      if (allowed()) { router.pushUrl({ url: AppRoutes.player, params: route }); }
+      if (!current()) { return; }
+      prepared = true;
+      await router.pushUrl({ url: AppRoutes.player, params: route });
     } catch (e) {
-      if (allowed()) { this.message = errorText(e as Error); }
+      if (!current()) { return; }
+      if (prepared) {
+        this.message = text('read_error_unknown');
+      } else {
+        const report = new PlaybackPreparationReport(e as Error);
+        this.message = report.summary;
+        if (!offline && report.shareable) {
+          this.quickRetry = () => {
+            const row = target();
+            if (row && current()) { this.quickPlay(row, sectionId); }
+          };
+          this.quickReport = report;
+        }
+      }
+      this.homeScroller.scrollTo({ xOffset: 0, yOffset: 0 });
+    } finally {
+      if (visit === this.quickVisit) {
+        this.preparingPlayback = false;
+        if (!this.quickReport) { this.quickCurrent = () => false; }
+      }
     }
   }
   private toggleSearch(): void {
     if (!this.searchAllowed()) { return; }
+    this.clearQuickPlay();
     this.searchExpanded = !this.searchExpanded;
     if (this.searchExpanded) { this.refreshSearchHistory(); }
     else { ++this.searchRevision; }
@@ -1559,6 +1616,14 @@ struct Index {
       if (this.busy || this.message || this.cacheMessage || this.usingCache) {
         ListItem() { this.statusPanel() }.padding({ left: 20, right: 20 })
       }
+      if (this.quickReport) {
+        ForEach([this.quickVisit], (_visit: number) => {
+          ListItem() {
+            ReadErrorActions({ viewportWidth: this.viewportWidth, viewportHeight: this.viewportHeight,
+              report: this.quickReport, current: this.quickCurrent, retry: this.quickRetry })
+          }.padding({ left: 20, right: 20 })
+        }, (visit: number) => String(visit))
+      }
       ListItem() { Column({ space: 8 }) {
     Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
       Column() { this.menuAction($r('app.string.favorites'), $r('app.media.detail_heart'), () => router.pushUrl({ url: AppRoutes.favorites }), true, false, true) }
@@ -1644,7 +1709,12 @@ struct Index {
         if ((this.browseError || this.libraryReport) && (!this.searchExpanded || this.mode === 'search')) { this.browseFailurePanel() }
         else if (this.searchExpanded || this.mode === 'search') { this.searchPanel() }
         else {
-        if (this.tab === MainTab.Home && !this.mode) { this.homePanel() }
+        if (this.tab === MainTab.Home && !this.mode) {
+          if (this.preparingPlayback) {
+            BrandState({ label: $r('app.string.playback_loading'), loading: true }).padding({ left: 20, right: 20 })
+          }
+          this.homePanel()
+        }
         else {
           Column({ space: 12 }) {
             if (this.mode === 'downloads') { this.downloadsPanel() }

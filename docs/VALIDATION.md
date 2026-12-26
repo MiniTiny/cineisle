@@ -353,6 +353,8 @@ node tests/immersive-player-ui.test.cjs
 
 ### 播放准备错误详情与分享
 
+运行 `node tests/home-quick-play.test.cjs` 和 `node tests/cached-home-page.test.cjs`。延迟播放信息响应和路由完成，连续点击继续观看及下一集，核对只准备第一项并且只跳转一次。确认准备提示独立于分区加载，其他分区更新不会打断当前请求，缓存分区缺文件时不转在线。模拟 HTTP 503 和重复失败，核对原卡片重试、当前进度、预览与分享正文，并检查换号、锁定、刷新、搜索、离页、移除卡片和缓存状态改变会使旧回调失效。
+
 执行 `node tests/playback-preparation-errors.test.cjs`、`node tests/detail-regression.test.cjs` 和 `node tests/browse-error-details.test.cjs`。分别在电影、单集、剧集与季详情模拟网络失败、HTTP 503 和无可用版本。核对页面仍可操作、预览和分享正文一致且不含原始错误、账号、片名或地址。确认分享不重发请求，重试保留原版本和起播位置，授权、文件、路由错误不出现分享入口。
 
 重放锁屏、离页、切账号、切换版本以及后一次请求已完成时的旧回调，核对不会导航、分享或替换新的提示。设备上另验短横屏、大字、系统面板取消与不可用、真实 Jellyfin 失败恢复和实际起播。
