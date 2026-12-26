@@ -1,6 +1,7 @@
 import { PosterImagePolicy } from '../utils/PosterOptions';
 import { UiPalette } from '../utils/UiPalette';
 import { UiLayout } from '../utils/UiLayout';
+import { MediaIdentity } from '../utils/MediaIdentity';
 import { MediaItem } from '../model/Models';
 import { CachedImage } from './CachedImage';
 import { episodeTitle, playbackPercent, posterTarget, unplayedCount } from '../utils/MediaPresentation';
@@ -25,7 +26,8 @@ export struct MediaCard {
   }
 
   private downloaded(): boolean {
-    return (this.item.Type === 'Movie' || this.item.Type === 'Episode') && this.downloadedIds.includes(this.item.Id);
+    return (this.item.Type === 'Movie' || this.item.Type === 'Episode') &&
+      this.downloadedIds.includes(MediaIdentity.key(this.item.Id));
   }
 
   private typeLabel(): Resource {
