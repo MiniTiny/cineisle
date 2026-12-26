@@ -33,9 +33,13 @@ export class SeasonRetry {
     }
   }
 
+  static metadataUnavailable(error: Error): boolean {
+    return error instanceof PreparationUnavailable;
+  }
+
   static next(record: DownloadRecord, error: Error, now: number): SeasonPreparation | undefined {
     const plan = record.seasonPreparation;
-    if (!plan || !(error instanceof PreparationUnavailable) || plan.attempt >= SeasonRetry.delaysMs.length) { return undefined; }
+    if (!plan || !SeasonRetry.metadataUnavailable(error) || plan.attempt >= SeasonRetry.delaysMs.length) { return undefined; }
     return { seasonId: plan.seasonId, attempt: plan.attempt + 1, readyAt: now + SeasonRetry.delaysMs[plan.attempt] };
   }
 }

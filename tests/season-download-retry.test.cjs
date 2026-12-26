@@ -161,6 +161,80 @@ for (const agent of [true, false]) {
       assert.deepEqual(A.local.downloads(), []); assert.deepEqual(clock.delays(), []);
     });
   });
+  for (const phase of ['detail', 'source', 'parent']) for (const pause of ['offline', 'PIN']) {
+    test(label + pause + ' preserves due work after a late ' + phase + ' connection failure', async (check, clock) => {
+      const entered = h.deferred(), gate = h.deferred();
+      let waiting = true;
+      const held = () => { waiting = false; entered.resolve(); return gate.promise; };
+      const b = backend(agent, {
+        detail(id) {
+          if (waiting && ((phase === 'detail' && id === 'e0') || (phase === 'parent' && id === 'show'))) return held();
+          return detail(id);
+        },
+        playbackInfo() { return waiting && phase === 'source' ? held() : media(); }
+      });
+      const run = submit('e0');
+      await entered.promise;
+      const before = head(), saves = b.saves.length;
+      if (pause === 'offline') A.experience.update(s => { s.offline = true; });
+      else AppLock.locked = true;
+      gate.reject(unavailable());
+      const failed = await run;
+      const paused = [head(), clock.delays(), b.saves.length, b.made.length];
+      if (pause === 'offline') {
+        await reload(b);
+        A.experience.update(s => { s.offline = false; });
+      } else AppLock.locked = false;
+      A.scheduleSeasonDownloads(); await clock.tick(0);
+      check(() => {
+        assert.deepEqual(failed, []); assert.deepEqual(paused, [before, [], saves, 0]);
+        assert.equal(head().state, 'downloading'); assert.equal(b.made.length, 1);
+        assert.equal(head().mediaSourceId, 'b'); assert.deepEqual(clock.delays(), []);
+      });
+    });
+  }
+  test(label + 'offline on the last metadata retry does not exhaust the season plan', async (check, clock) => {
+    const gate = h.deferred();
+    let reads = 0;
+    const b = backend(agent, { playbackInfo: media, detail(id) {
+      if (id === 'e0' && ++reads <= 5) throw unavailable();
+      if (id === 'e0' && reads === 6) return gate.promise;
+      return detail(id);
+    } });
+    await submit('e0');
+    for (const delay of [30000, 60000, 120000, 240000, 480000]) await clock.tick(delay);
+    const due = head();
+    A.experience.update(s => { s.offline = true; });
+    gate.reject(unavailable()); await settle();
+    const paused = head();
+    A.experience.update(s => { s.offline = false; });
+    A.scheduleSeasonDownloads(); await clock.tick(0);
+    check(() => {
+      assert.equal(due.seasonPreparation.attempt, 5); assert.deepEqual(paused, due);
+      assert.equal(reads, 7); assert.equal(b.made.length, 1); assert.equal(head().state, 'downloading');
+    });
+  });
+  for (const phase of ['denied', 'create']) test(label + 'offline never replays ' + phase, async (check, clock) => {
+    const hold = () => A.experience.update(s => { s.offline = true; });
+    if (phase === 'create') f.expectFailure(agent ? 'agent-create' : 'legacy-create');
+    let reads = 0;
+    const b = backend(agent, {
+      detail(id) {
+        ++reads;
+        if (phase === 'denied') { hold(); throw new AppFailure('permission_denied', 'authorization'); }
+        return detail(id);
+      },
+      playbackInfo: media,
+      create() { hold(); throw unavailable(); }
+    });
+    const failed = await submit('e0'), count = reads;
+    A.experience.update(s => { s.offline = false; });
+    A.scheduleSeasonDownloads(); await clock.tick(60000);
+    check(() => {
+      assert.deepEqual(failed, ['e0']); assert.equal(head().state, 'failed'); assert.equal(head().seasonPreparation, undefined);
+      assert.equal(reads, count); assert.equal(b.events.filter(e => e === 'create').length, phase === 'create' ? 1 : 0);
+    });
+  });
   test(label + 'no automatic replay after a platform creation error', async (check, clock) => {
     f.expectFailure(agent ? 'agent-create' : 'legacy-create');
     const b = backend(agent, { detail, playbackInfo: media, create() { throw unavailable(); } });
