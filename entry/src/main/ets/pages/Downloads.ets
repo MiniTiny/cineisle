@@ -7,7 +7,7 @@ import { downloadFailureMessage } from '../utils/DownloadFailureText';
 import { DownloadActivity } from '../utils/DownloadActivity';
 import { downloadActivityText } from '../utils/DownloadActivityText';
 import { downloadRefreshIntervalMs } from '../utils/DownloadRefresh';
-import { DownloadCategory, DownloadRow, downloadRows, downloadedSeasons, downloadedEpisodes, downloadRowName, seasonIndex } from '../utils/DownloadOverview';
+import { DownloadCategory, DownloadRow, downloadCategoryCounts, downloadRows, downloadedSeasons, downloadedEpisodes, downloadRowName, seasonIndex } from '../utils/DownloadOverview';
 import { showBrandDialog } from '../components/CompactDialog';
 import { BrandState } from '../components/BrandState';
 import { BrandHeader } from '../components/BrandHeader';
@@ -37,6 +37,7 @@ struct Downloads {
   @State viewportHeight: number = 800;
   @StorageLink('cineIsleLocked') @Watch('invalidateTaskActions') locked: boolean = true;
   @State records: DownloadRecord[] = [];
+  @State private categoryCounts: Map<string, number> = new Map<string, number>();
   @State category: DownloadCategory = 'active';
   @State message: string = '';
   @State busy: boolean = false;
@@ -79,7 +80,7 @@ struct Downloads {
   }
   onPageShow(): void {
     this.searchOpening = false;
-    if (this.client && this.client !== AppService.client) { this.visible = false; this.records = []; router.back(); return; }
+    if (this.client && this.client !== AppService.client) { this.visible = false; this.records = []; this.categoryCounts.clear(); router.back(); return; }
     this.visible = true;
     AppService.subscribeDownloads(this.changed); this.changed();
     if (this.timer >= 0) { clearInterval(this.timer); }
@@ -87,7 +88,7 @@ struct Downloads {
   }
   onPageHide(): void { this.invalidateTaskActions(); this.viewing = new DownloadViewing(); ++this.searchRevision; this.visible = false; this.generation++; AppService.unsubscribeDownloads(this.changed); if (this.timer >= 0) { clearInterval(this.timer); this.timer = -1; } }
   aboutToDisappear(): void { this.onPageHide(); }
-  private categoryCount(category: DownloadCategory): number { return downloadRows(this.records, category).length; }
+  private categoryCount(category: DownloadCategory): number { return this.categoryCounts.get(category) ?? 0; }
   private updateRecords(): void {
     if (this.client !== AppService.client) { return; }
     const items = AppService.snapshot?.items;
@@ -106,6 +107,7 @@ struct Downloads {
     this.recordVersions = versions;
     this.recordsRevision++;
     this.records = [...AppService.downloads];
+    if (!this.seriesId && !this.invalidBrowser) { this.categoryCounts = downloadCategoryCounts(this.records); }
     if (!this.categoryChosen) {
       this.category = this.categoryCount('active') > 0 ? 'active' : this.categoryCount('failed') > 0 ? 'failed' : 'complete';
       this.categoryChosen = true;

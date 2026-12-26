@@ -9,9 +9,11 @@ export function unfinishedDownloadCount(records: DownloadRecord[]): number {
   return records.filter((record: DownloadRecord) => ['queued', 'downloading', 'failed', 'interrupted'].includes(record.state)).length;
 }
 
-function inCategory(record: DownloadRecord, category: DownloadCategory): boolean {
-  return category === 'active' ? ['queued', 'downloading'].includes(record.state) :
-    category === 'complete' ? record.state === 'complete' : ['failed', 'interrupted', 'missing'].includes(record.state);
+function downloadCategory(state: string): DownloadCategory | undefined {
+  if (state === 'queued' || state === 'downloading') { return 'active'; }
+  if (state === 'complete') { return 'complete'; }
+  if (state === 'failed' || state === 'interrupted' || state === 'missing') { return 'failed'; }
+  return undefined;
 }
 
 export function downloadedSeriesId(record: DownloadRecord): string {
@@ -28,24 +30,53 @@ export function downloadRowName(row: DownloadRow): string {
     first.parents?.series.Name || first.item.SeriesName || '' : first.item.Name;
 }
 
+function completedGroup(record: DownloadRecord, seriesId: string): string {
+  if (seriesId) { return `series:${MediaIdentity.key(seriesId)}`; }
+  if (record.item.Type === 'Movie' && record.id && record.item.Id === record.id) {
+    return `movie:${MediaIdentity.key(record.id)}`;
+  }
+  return '';
+}
+
+// Count each task or completed group once without reading titles or ordering hidden lists.
+export function downloadCategoryCounts(records: DownloadRecord[]): Map<string, number> {
+  const groups = new Set<string>();
+  let active = 0;
+  let failed = 0;
+  let complete = 0;
+  for (const record of records) {
+    const category = downloadCategory(record.state);
+    if (category === 'active') { active++; }
+    if (category === 'failed') { failed++; }
+    if (category === 'complete') {
+      const key = completedGroup(record, downloadedSeriesId(record));
+      if (key) { groups.add(key); }
+      else { complete++; }
+    }
+  }
+  const counts = new Map<string, number>();
+  counts.set('active', active);
+  counts.set('failed', failed);
+  counts.set('complete', complete + groups.size);
+  return counts;
+}
+
 // Group completed works only. Every source remains available to the leaf's per-version actions.
 export function downloadRows(records: DownloadRecord[], category: DownloadCategory): DownloadRow[] {
   const rows: DownloadRow[] = [];
-  const movies = new Map<string, DownloadRow>();
-  const shows = new Map<string, DownloadRow>();
+  const groups = new Map<string, DownloadRow>();
   for (const record of records) {
-    if (!inCategory(record, category)) { continue; }
-    const movie = category === 'complete' && record.item.Type === 'Movie' && !!record.id && record.item.Id === record.id;
+    if (downloadCategory(record.state) !== category) { continue; }
     const seriesId = category === 'complete' ? downloadedSeriesId(record) : '';
-    const key = movie ? MediaIdentity.key(record.id) : MediaIdentity.key(seriesId);
-    const existing = movie ? movies.get(key) : seriesId ? shows.get(key) : undefined;
+    const key = category === 'complete' ? completedGroup(record, seriesId) : '';
+    const existing = key ? groups.get(key) : undefined;
     if (existing) { existing.records.push(record); continue; }
-    const row: DownloadRow = { key: movie ? `movie:${key}` : seriesId ? `series:${key}` : `record:${record.path}`, records: [record] };
-    if (seriesId) { row.seriesId = seriesId; shows.set(key, row); }
+    const row: DownloadRow = { key: key || `record:${record.path}`, records: [record] };
+    if (seriesId) { row.seriesId = seriesId; }
+    if (key) { groups.set(key, row); }
     rows.push(row);
-    if (movie) { movies.set(key, row); }
   }
-  return orderNamedRows(orderNamedRows(rows, 'movie:'), 'series:');
+  return category === 'complete' ? orderNamedRows(orderNamedRows(rows, 'movie:'), 'series:') : rows;
 }
 
 export function downloadedSeasons(records: DownloadRecord[], seriesId: string): DownloadRow[] {
