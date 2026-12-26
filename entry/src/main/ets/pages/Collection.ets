@@ -9,7 +9,7 @@ import { AppLock } from '../service/AppLock';
 import { JellyfinClient } from '../service/JellyfinClient';
 import { MediaItem } from '../model/Models';
 import { MediaIdentity } from '../utils/MediaIdentity';
-import { applyPending, authorizationFailure } from '../utils/Experience';
+import { projectAccountItems, authorizationFailure } from '../utils/Experience';
 import { errorText } from '../utils/Strings';
 import { UiLayout } from '../utils/UiLayout';
 import { MediaCard } from '../components/MediaCard';
@@ -181,7 +181,7 @@ struct Collection {
       const members = this.removed.size === 0 ? values :
         values.filter((value: MediaItem) => !this.removed.has(MediaIdentity.key(value.Id)));
       const latest = AppService.experience?.snapshot();
-      this.items = applyPending(members, latest?.pending ?? [], latest?.positions ?? []);
+      this.items = projectAccountItems(members, latest);
       this.removed.clear();
       this.loaded = true;
       this.authorizationFailed = false;

@@ -17,6 +17,47 @@ const view = (type = 'movies') => h.page({ tab: 2, mode: 'library', parentId: 'l
 const searchPage = (term = 'River', type = '') => h.page({ tab: 1, mode: 'search', searchOnly: true,
   searchQuery: term, search: 'unsent', searchType: type, locked: false });
 
+for (const mode of ['search', 'library']) test(mode + ' projects the latest account state on both pages after a slow append', async () => {
+  const client = h.activate(), gate = h.deferred(), starts = [];
+  const first = { ...row(movieId), Name: 'River One', UserData: { PlaybackPositionTicks: 40000000, Played: false } };
+  const second = { ...row('second'), Name: 'River Two', UserData: { IsFavorite: false } };
+  const original = JSON.stringify([first, second]);
+  client.items = async params => {
+    starts.push(query(params).StartIndex);
+    return starts.length === 1 ? records([first], 2) : gate.promise;
+  };
+  const p = mode === 'library' ? view() : searchPage();
+  A.experience.update(s => { s.positions = [{ id: alias, item: row(alias), ticks: 700000000, revision: 1 }]; });
+  await p.load();
+  assert.equal(p.items[0].UserData.PlaybackPositionTicks, 700000000);
+  const result = p.load(true); await tick(); assert.equal(p.busy, true);
+  A.recordOnlineProgress(client, row(alias), 23000);
+  A.experience.update(s => { s.pending = [
+    { id: alias, item: row(alias), field: 'played', value: true, revision: 2 },
+    { id: 'second', item: second, field: 'favorite', value: true, revision: 3 },
+    { id: 'ghost', item: row('ghost'), field: 'favorite', value: true, revision: 4 }
+  ]; });
+  gate.resolve(records([second], 2)); await result;
+  assert.deepEqual(starts, ['0', '1']); assert.deepEqual(ids(p), [movieId, 'second']); assert.equal(p.total, 2);
+  assert.equal(p.items[0].UserData.PlaybackPositionTicks, 230000000);
+  assert.equal(p.items[0].UserData.Played, true); assert.equal(p.items[1].UserData.IsFavorite, true);
+  assert.equal(p.items[0].Name, 'River One'); assert.equal(p.usingCache, false);
+  assert.equal(JSON.stringify([first, second]), original); assert.equal(A.experience.snapshot().pending.length, 3);
+});
+
+test('online rewatch keeps server order and current seek including zero', async () => {
+  const client = h.activate(), gate = h.deferred();
+  const source = ['z', 'a'].map(id => ({ ...row(id), UserData: { Played: true, PlaybackPositionTicks: 40000000 } }));
+  client.recommend = () => gate.promise;
+  const p = h.page({ tab: 0, discover: false, locked: false });
+  const result = p.load(); await tick();
+  A.recordOnlineProgress(client, source[0], 0); A.recordOnlineProgress(client, source[1], 23000);
+  gate.resolve(source); await result;
+  assert.deepEqual(ids(p), ['z', 'a']); assert.equal(p.total, 2); assert.equal(p.usingCache, false);
+  assert.deepEqual(Array.from(p.items, x => x.UserData.PlaybackPositionTicks), [0, 230000000]);
+  assert.deepEqual(source.map(x => x.UserData.PlaybackPositionTicks), [40000000, 40000000]);
+});
+
 for (const mode of ['library', 'search', 'legacy']) test(mode + ' reads the durable edit after a cache mirror write fails', async () => {
   h.activate(); A.experience.update(s => { s.offline = true; });
   const item = { ...row(movieId), Name: 'River', UserData: { Played: false } };
