@@ -1117,6 +1117,8 @@ MPV 初始字幕可见性采用可选布尔字段，省略时保留开启默认�
 
 ### 单集所属剧集导航
 
+用 `node tests/brand-media-detail.test.cjs` 和 `node tests/episode-series-navigation.test.cjs` 核对季详情背景、海报的 ID 和标签，覆盖缓存、窄屏、短横屏大字号、PIN 遮挡和父级 ID 异常。季页只显示剧名，保留单集的返回剧集入口。设备上另验海报比例、文字换行和真实服务图片加载。
+
 运行 `node tests/brand-media-detail.test.cjs`，核对单集详情使用单集主图，电影与剧集仍用背景图。检查缓存详情、短横屏大字号、无片长、越界进度、继续播放所选来源和 PIN 遮挡。
 
 运行 `node tests/episode-series-navigation.test.cjs`，核对实际 SDK 构建的剧名按钮、目标字段、缺失及非法身份、禁用与 PIN 状态、重复点击、页面／账号变化和迟到导航错误。使用真实客户端和详情加载器连接明确 HTTP 夹具，验证新旧 API 请求路径、剧集和季列表、拒绝权限不回退缓存，以及实际 LocalStore 往返后的离线打开和未缓存错误；手动离线不得发起 HTTP。
