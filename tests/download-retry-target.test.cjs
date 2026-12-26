@@ -1,6 +1,7 @@
 // Real AppService, filesystem and account index. HTTP and both download APIs use fixtures.
 const f = require('./download-contract-fixture.cjs');
 const { A, h, assert, backend, item, record, observe, settle, fs, path } = f;
+const { NetworkPolicy } = h.load('utils/NetworkOptions.ts');
 const tests = [], test = (name, action) => tests.push({ name, action });
 const info = () => ({ MediaSources: [{ Id: 'other' }, { Id: 'source', Container: 'mp4', Size: 210 }] });
 const episode = { Type: 'Episode', SeriesId: 'series', SeasonId: 'first' };
@@ -79,6 +80,78 @@ for (const agent of [false, true]) {
       check(() => { assert.equal(b.reads(), 2); replaced(b); });
     });
   }
+  for (const [mode, reason] of [['manual', 'offline_mode'], ['auto', 'network_failed']]) {
+    test(label + mode + ' offline blocks manual retry and new admission before metadata', async check => {
+      let calls = 0;
+      const b = setup(agent, { detail: async id => { ++calls; return item(id); } });
+      const network = NetworkPolicy.networkAvailable;
+      try {
+        if (mode === 'manual') A.experience.update(s => { s.offline = true; });
+        else NetworkPolicy.networkAvailable = () => false;
+        const retry = await observe(A.retryDownload(b.old)), direct = await observe(A.download(item('new')));
+        check(() => {
+          assert.equal(retry.error?.message, reason); assert.equal(direct.error?.message, reason);
+          assert.equal(calls, 0); assert.equal(b.reads(), 0); assert.equal(b.made.length, 0);
+          assert.equal(b.removed.length, 0); retained(b); retained(b, b.sibling, 'other');
+        });
+      } finally { NetworkPolicy.networkAvailable = network; }
+    });
+  }
+  test(label + 'auto cache disabled allows preparation and offline does not revoke accepted tasks', async check => {
+    const b = setup(agent);
+    const network = NetworkPolicy.networkAvailable, options = NetworkPolicy.snapshot();
+    try {
+      NetworkPolicy.publish({ ...options, autoCache: false }); NetworkPolicy.networkAvailable = () => false;
+      await A.retryDownload(b.old);
+      A.experience.update(s => { s.offline = true; });
+      await b.emit(b.made[0], agent ? 'completed' : 'complete', 100);
+      check(() => {
+        assert.equal(b.made.length, 1);
+        assert.equal(b.local.downloads().find(row => row.mediaSourceId === 'source').state, 'complete');
+        retained(b, b.sibling, 'other');
+      });
+    } finally { NetworkPolicy.networkAvailable = network; NetworkPolicy.publish(options); }
+  });
+  for (const phase of ['detail', 'sources', 'space']) {
+    test(label + 'offline during ' + phase + ' keeps the failed record and permits a later retry', async check => {
+      const gate = h.deferred(), entered = h.deferred();
+      const wait = async result => { entered.resolve(); await gate.promise; return result; };
+      const b = setup(agent, {
+        detail: async id => phase === 'detail' ? wait(item(id)) : item(id),
+        playbackInfo: async () => phase === 'sources' ? wait(info()) : info()
+      });
+      b.old.failure = 'original failure'; b.local.saveDownloads(A.downloads);
+      const previous = b.local.downloads(), saved = f.D.check;
+      if (phase === 'space') f.D.check = async (...args) => { await saved.apply(f.D, args); await wait(); };
+      try {
+        const pending = observe(A.retryDownload(b.old));
+        await Promise.race([entered.promise, pending.then(() => { throw Error('preparation did not reach ' + phase); })]);
+        A.experience.update(s => { s.offline = true; }); gate.resolve();
+        const { error } = await pending;
+        const after = b.local.downloads(), made = b.made.length, removed = b.removed.length, reads = b.reads();
+        const contents = fs.existsSync(b.old.path) && fs.readFileSync(b.old.path, 'utf8');
+        A.experience.update(s => { s.offline = false; });
+        const later = await observe(A.retryDownload(b.old));
+        check(() => {
+          assert.equal(error?.message, 'offline_mode'); assert.deepEqual(after, previous);
+          assert.equal(made, 0); assert.equal(removed, 0); assert.equal(contents, 'old');
+          assert.equal(reads, phase === 'detail' ? 0 : 1); assert.equal(later.error, undefined);
+          assert.equal(b.made.length, 1); replaced(b);
+        });
+      } finally { gate.resolve(); f.D.check = saved; }
+    });
+  }
+  test(label + 'manual offline while waiting for admission never creates the new task', async check => {
+    const b = setup(agent), held = h.deferred();
+    const lock = A.mutation('download-admission', () => held.promise);
+    const pending = observe(A.download(item('new')));
+    A.experience.update(s => { s.offline = true; }); held.resolve(); await lock;
+    const { error } = await pending;
+    check(() => {
+      assert.equal(error?.message, 'offline_mode'); assert.equal(b.reads(), 0); assert.equal(b.made.length, 0);
+      retained(b); retained(b, b.sibling, 'other');
+    });
+  });
   const choices = [{ Id: 'first', Name: 'Original' }, { Id: 'later', Name: 'Remembered' }];
   function oldTask(id, sources = choices) {
     const b = setup(agent, { playbackInfo: async () => ({ MediaSources: sources }) });
