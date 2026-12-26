@@ -22,6 +22,26 @@ for (const c of reference.direct) {
   test(`Android HTML whitespace ${c.id}`, () => assert.equal(inlineSubtitle(c.html).text, c.text));
 }
 
+// Android API 34, Media3 1.2.1 SubripParser. A reference starts a new text
+// chunk. Once a visible chunk starts the document, its whitespace is retained.
+for (const [source, expected] of [
+  ['&emsp;&amp;', '&'], ['&emsp &amp;', '&'], ['&ensp;&emsp;Z', '\u2003Z'],
+  ['&emsp;&emsp;&amp;', '&'], ['&#8195; &bogus;', '&bogus;'], ['&emsp; &#0;', '&#0;'],
+  ['&emsp;&nbsp;', '\u00A0'], ['&nbsp;&amp;', '\u00A0&'], ['\u3000\t&amp;', '&'],
+  ['&emsp; Z', '\u2003 Z'], ['&emsp;x&amp;', '\u2003x&'], ['&unknown;&amp;', '&unknown;&'],
+  ['&emsp;&&amp;', '&&'], ['&emsp;  &#65;', 'A'], ['&emsp;&ensp;', '']
+]) test('SRT leading character data before ' + source, () => {
+  const [cue, next] = parseSubtitles(doc(source + '<b>B</b>'));
+  assert.equal(cue.text, expected + 'B');
+  assert.equal(cue.runs.at(-1).text, 'B'); assert.equal(cue.runs.at(-1).bold, true);
+  assert.equal(next.text, 'NEXT'); assert.equal(next.start, 6000);
+});
+test('only initial character data drops whitespace chunks, without consuming formatting runs', () => {
+  assert.equal(inlineSubtitle('<i>&emsp;&amp;</i>Z').text, '\u2003&Z');
+  assert.equal(inlineSubtitle('<![CDATA[&emsp;&amp;]]>').text, '&emsp;&amp;');
+  const cue = inlineSubtitle('&emsp;'.repeat(4096) + '&#65;<i>B</i>');
+  assert.equal(cue.text, 'AB'); assert.equal(cue.runs.length, 2);
+});
 test('styled lines retain spacing, cue boundaries, placement and seek clearing', () => {
   const cues = parseSubtitles(doc('{\\an7}<b>\u00a0A\u00a0</b>\n \n<i>B</i>'));
   assert.equal(cues[0].text, '\u00a0A\u00a0\n\nB');

@@ -773,6 +773,8 @@ MPV 配置运行 `node tests/mpv-options.test.cjs`、`node tests/mpv-options-ui.
 
 ### SRT 物理行与空白兼容
 
+另用 API 34 上实际执行的 Media3 1.2.1 SubripParser 核对正文开头相邻实体的分段。比较普通空格、全角空格、不可断空格、数字引用和未知引用，保留同段文字与标签内空白。长串空白实体不消耗可见样式片段，后续字幕的时间和文字独立。
+
 运行`node tests/srt-whitespace.test.cjs`及原有SRT专项、协议、完整回归与`./scripts/build.sh`。参考夹具独立采集Android API34的实际`Html.fromHtml`结果；SRT部分使用固定SubripParser的逐行trim与文本循环合约，明确BufferedReader适配边界，不声称完整Media3解码器执行。覆盖不换行/数字/窄不换行空格、其他Unicode空白、文首BOM、全部ASCII控制字符、首个元素前后差别、空行和裁剪空行、LF/CRLF/CR、文件尾无换行、样式与定位。检查原始离线文件冷读零HTTP、在线控制器跨空行的完整对白与清空、时间码兼容及深度/并发预算。预期不得由被测实现重新生成。
 
 协议和控制器夹具证明解析文字与时序，不代替Harmony实际字形、主窗口/PiP布局、实体API12/15设备、真实Jellyfin或长时播放验收；这些仍分别记证。其余HTML/TagSoup恢复与布局差距继续保留。

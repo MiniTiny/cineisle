@@ -48,6 +48,19 @@ function markupWhitespace(value: string): boolean {
   return /^[\u0009-\u000D\u001C-\u0020\u1680\u2000-\u2006\u2008-\u200A\u2028\u2029\u205F\u3000]*$/.test(value);
 }
 
+// The legacy scanner publishes pending character data at each '&'. Until
+// the first visible chunk, discard only complete Java-whitespace chunks.
+// Decode disjoint slices so long sequences of references stay linear.
+function initialSubtitleText(value: string): string {
+  let start = 0;
+  for (let end = value.indexOf('&', 1); end >= 0; end = value.indexOf('&', start + 1)) {
+    const chunk = subtitleTextEntities(value.slice(start, end));
+    if (!markupWhitespace(chunk)) { return chunk + subtitleTextEntities(value.slice(end)); }
+    start = end;
+  }
+  return subtitleTextEntities(value.slice(start));
+}
+
 export class SubtitleBaseline {
   constructor(public direction: number, public sizeScale: number, public family: string,
     public bold: boolean, public italic: boolean) {}
@@ -347,11 +360,11 @@ export function inlineSubtitle(value: string): SubtitleContent {
   const appendText = (raw: string, decodeReferences: boolean = true): void => {
     // Physical scanner normalization precedes markup. Only PCDATA decodes
     // optional references; CDATA/script/style keep their spelling.
-    let text = (decodeReferences ? subtitleTextEntities(raw) : raw).replace(/[ \n]+/g, ' ');
-      // Before the first element/text, TagSoup ignores an all-Java-whitespace
-      // chunk. Nonbreaking spaces (NBSP/figure/narrow) are not in that set.
-      if (!contentStarted && markupWhitespace(text)) { return; }
-      if (text) { contentStarted = true; }
+    let text = raw;
+    if (decodeReferences) { text = contentStarted ? subtitleTextEntities(raw) : initialSubtitleText(raw); }
+    text = text.replace(/[ \n]+/g, ' ');
+    if (!contentStarted && markupWhitespace(text)) { return; }
+    if (text) { contentStarted = true; }
     // TagSoup closes an ul before direct non-whitespace character content;
     // only list items belong to that container's content model.
     if (structuralContext() && !rawElement) {
