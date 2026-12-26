@@ -8,7 +8,7 @@ import common from '@ohos.app.ability.common';
 import { DownloadRecord, LibraryMembership, LibrarySnapshot, MediaItem, Session, HomeSection } from '../model/Models';
 import { accountKey, rankActors } from '../utils/Protocol';
 import { validDownloads, validSnapshot, validMediaItem } from '../utils/Cache';
-import { ExperienceState, OnlineProgress, PendingWork, applyOnlineProgress, onlinePositions, deletedSeedKeys, validExperience } from '../utils/Experience';
+import { ExperienceState, PlaybackPoint, PendingWork, applyPlaybackPositions, onlinePositions, deletedSeedKeys, validExperience } from '../utils/Experience';
 import { SeasonDownloadBatch } from '../utils/SeasonDownloadBatch';
 import { SeasonRetry } from '../utils/SeasonRetry';
 import { AppFailure } from '../utils/Failures';
@@ -48,10 +48,16 @@ export class LocalStore {
     fs.renameSync(path + '.tmp', path);
   }
 
+  private checkpointPositions(): PlaybackPoint[] {
+    const state = this.experience();
+    const positions: PlaybackPoint[] = state.positions.filter((p) => p.checkpointOnly === true);
+    // A live online session may have advanced past an earlier offline checkpoint.
+    return positions.concat(onlinePositions(state));
+  }
   snapshot(): LibrarySnapshot {
     const snapshot = this.read<LibrarySnapshot>('library', new LibrarySnapshot(), validSnapshot);
     snapshot.libraries = snapshot.libraries ?? []; snapshot.memberships = snapshot.memberships ?? [];
-    applyOnlineProgress(snapshot.items, onlinePositions(this.experience()));
+    applyPlaybackPositions(snapshot.items, this.checkpointPositions());
     return snapshot;
   }
   private updateSnapshot(change: (current: LibrarySnapshot) => LibrarySnapshot, persist?: (current: LibrarySnapshot) => boolean): LibrarySnapshot {
@@ -130,7 +136,7 @@ export class LocalStore {
     this.lockExperience((state: ExperienceState) => {
       const tracking = state.catalogTracking;
       const live = onlinePositions(state);
-      const kept = live.filter((p: OnlineProgress) => !MediaIdentity.same(p.id, id));
+      const kept = live.filter((p: PlaybackPoint) => !MediaIdentity.same(p.id, id));
       let changed = kept.length !== live.length;
       if (changed) { state.onlineProgress = kept.length ? kept : undefined; }
       if (tracking && validCatalogEditTracking(tracking)) {
@@ -180,7 +186,7 @@ export class LocalStore {
         if (record.state === 'queued') { record.state = 'failed'; record.failure = 'download_create_failed'; }
       }
     }
-    applyOnlineProgress(records.map((record: DownloadRecord) => record.item), onlinePositions(this.experience()));
+    applyPlaybackPositions(records.map((record: DownloadRecord) => record.item), this.checkpointPositions());
     return records;
   }
   saveDownloads(records: DownloadRecord[]): void { this.write<DownloadRecord[]>('downloads', records); }
@@ -249,7 +255,7 @@ export class LocalStore {
     const home = this.read<HomeSection[]>('home', [], (sections: HomeSection[]) => Array.isArray(sections) && sections.every((s: HomeSection) =>
       !!s && typeof s.id === 'string' && typeof s.kind === 'string' && typeof s.name === 'string' && typeof s.libraryId === 'string' && Array.isArray(s.items) && s.items.every(validMediaItem)));
     const live = onlinePositions(this.experience());
-    home.forEach((section: HomeSection) => applyOnlineProgress(section.items, live));
+    home.forEach((section: HomeSection) => applyPlaybackPositions(section.items, live));
     return home;
   }
   // A process may have ended before Stopped. Fold only into existing mirrors, once, before
@@ -259,7 +265,7 @@ export class LocalStore {
     this.lockExperience((state: ExperienceState) => {
       const live = onlinePositions(state);
       if (!live.length) { return; }
-      const ids = new Set<string>(live.map((p: OnlineProgress) => MediaIdentity.key(p.id)));
+      const ids = new Set<string>(live.map((p: PlaybackPoint) => MediaIdentity.key(p.id)));
       const matches = (item: MediaItem): boolean => ids.has(MediaIdentity.key(item.Id));
       this.updateSnapshot((current: LibrarySnapshot): LibrarySnapshot => current,
         (current: LibrarySnapshot): boolean => current.items.some(matches));
@@ -274,7 +280,7 @@ export class LocalStore {
         if (!pending) { continue; }
         pending.ticks = progress.ticks;
         pending.revision = Math.max(pending.revision, progress.revision);
-        applyOnlineProgress([pending.item], [progress]);
+        applyPlaybackPositions([pending.item], [progress]);
         if (state.catalogTracking && validCatalogEditTracking(state.catalogTracking)) {
           rememberCatalogEdit(state.catalogTracking, pending.id, 'position', pending.ticks, pending.revision, pending.item, pending.viewedAt);
         }

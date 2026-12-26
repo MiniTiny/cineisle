@@ -74,5 +74,81 @@ test('late page teardown after account replacement cannot write its position int
 test('pending route replacement never assigns the previous media checkpoint to the new item',async()=>{
  const {route:r}=setup(),{p,n}=await start(r);n.emit('timeUpdate',25000);const item={Id:'other',Name:'Other',Type:'Movie',UserData:{PlaybackPositionTicks:320000000}};AppService.recordOfflinePosition(item,32000);const gate=h.deferred();n.releaseWait=gate.promise;const next={...r,item};p.route=next;const replacement=new NativePlayer();replacement.prepare=async()=>{throw Error('bad next')};nativeQueue.push(Promise.resolve(replacement));const opening=p.controller.open(next,'surface');await settle();p.saveOffline();assert.deepEqual(ticks(AppService.client,'other').slice(0,2),[320000000,320000000]);gate.resolve();await opening;await settle();await leave(p);assert.deepEqual(ticks(AppService.client,'other').slice(0,2),[320000000,320000000]);
 });
+test('five-second checkpoints and a pause within the next interval save the raw position without viewing history', async () => {
+ const {route}=setup(0),{p,n}=await start(route),clock=Date.now;
+ let now=clock(); Date.now=()=>now;
+ try {
+  for(const seconds of [30,35,40]) {
+   n.emit('timeUpdate',seconds*1000);
+   assert.deepEqual(ticks(),Array(3).fill(seconds*10000000));
+   now+=5000;
+  }
+  now-=3000; n.emit('timeUpdate',42000); assert.deepEqual(ticks(),Array(3).fill(400000000));
+  await p.controller.pausePlayback();
+  assert.deepEqual(ticks(),Array(3).fill(420000000));
+  const state=cold().pending;
+  assert.equal(state.positions.length,1); assert.equal(state.positions[0].viewedAt,undefined);
+  assert.equal(state.pending.some(e=>e.field==='played'),false);
+  const revision=state.positions[0].revision;
+  n.change('paused'); p.saveOffline(); now+=5000; n.emit('timeUpdate',42000);
+  assert.equal(cold().pending.positions[0].revision,revision);
+ } finally {Date.now=clock; await leave(p);}
+});
+test('paused native seek only writes confirmed zero and preserves the existing watched flag', async () => {
+ const {route}=setup(0),{p,n}=await start(route);
+ try {
+  n.emit('timeUpdate',42000); await p.controller.pausePlayback();
+  n.seek=()=>{}; p.controller.seek(0); n.emit('timeUpdate',0);
+  assert.deepEqual(ticks(),Array(3).fill(420000000));
+  n.emit('seekDone',0); assert.deepEqual(ticks(),[0,0,0]);
+  assert.equal(cold().pending.positions[0].viewedAt,undefined);
+  assert.equal(cold().pending.pending.some(e=>e.field==='played'),false);
+ } finally {await leave(p);}
+});
+test('failed pause write retries identical progress before exit', async () => {
+ const {route}=setup(0),{p,n}=await start(route),rename=api.renameSync;
+ try {
+  n.emit('timeUpdate',30000); n.emit('timeUpdate',36000);
+  api.renameSync=(from,to)=>{if(path.basename(to)==='experience.json')throw Error('disk write failed');return rename(from,to)};
+  await p.controller.pausePlayback(); assert.ok(p.reportMessage);
+  assert.deepEqual(ticks(),Array(3).fill(300000000)); api.renameSync=rename;
+  n.change('paused'); assert.equal(p.reportMessage,'');
+  assert.deepEqual(ticks(),Array(3).fill(360000000));
+ } finally {api.renameSync=rename;await leave(p);}
+});
+test('a replacement media load has its own first progress checkpoint', async () => {
+ const {route}=setup(0),{p,n}=await start(route);
+ try {
+  n.emit('timeUpdate',30000);
+  const second={...route,item:{...route.item,Id:'second-movie',UserData:{PlaybackPositionTicks:0}}};
+  const replacement=new NativePlayer(); nativeQueue.push(Promise.resolve(replacement));
+  p.route=second; await p.controller.open(second,'surface'); await settle();
+  replacement.emit('timeUpdate',30000);
+  assert.deepEqual(ticks(AppService.client,'second-movie').slice(0,2),[300000000,300000000]);
+  n.emit('timeUpdate',1000);
+  assert.deepEqual(ticks(),Array(3).fill(300000000));
+ } finally {await leave(p);}
+});
+test('synced catalog checkpoints write only the account journal and stop repairs the physical mirrors', async () => {
+ const {route}=setup(0), local=AppService.local;
+ AppService.snapshot.syncedAt=1;
+ local.saveSnapshot(AppService.snapshot);
+ const {p,n}=await start(route), rename=api.renameSync, writes=[];
+ const read=name=>JSON.parse(fs.readFileSync(path.join(local.directory,name+'.json'),'utf8'));
+ try {
+  api.renameSync=(from,to)=>{writes.push(path.basename(to));return rename(from,to)};
+  n.emit('timeUpdate',30000); n.emit('timeUpdate',36000); await p.controller.pausePlayback();
+  assert.deepEqual(writes,['experience.json','experience.json']);
+  assert.equal(read('library').items[0].UserData.PlaybackPositionTicks,0);
+  assert.equal(read('downloads')[0].item.UserData.PlaybackPositionTicks,0);
+  assert.equal(read('experience').positions[0].checkpointOnly,true);
+  assert.deepEqual(ticks(),Array(3).fill(360000000));
+  assert.equal(AppService.snapshot.items[0].UserData.PlaybackPositionTicks,360000000);
+  assert.equal(AppService.downloads[0].item.UserData.PlaybackPositionTicks,360000000);
+ } finally {api.renameSync=rename;await leave(p);}
+ assert.equal(read('library').items[0].UserData.PlaybackPositionTicks,360000000);
+ assert.equal(read('downloads')[0].item.UserData.PlaybackPositionTicks,360000000);
+ assert.equal(read('experience').positions[0].checkpointOnly,undefined);
+});
 module.exports={setup,start,cold,ticks,leave,h};
 if(require.main===module)(async()=>{for(const [name,fn]of tests){await fn();await settle();console.log('PASS '+name)}console.log(`${tests.length} offline progress regressions passed. Real temp files/cold stores with SDK fixtures do not prove native playback or real Jellyfin.`)})().catch(e=>{console.error(e);process.exitCode=1});

@@ -33,8 +33,8 @@ for(const at of [2999,3000,3001])test('playback timing controls hide '+at,async(
 for(const [key,value]of [['options',true],['locked',true],['state','paused']])test('playback timing controls callback guard '+key,async(check,time)=>{
  const p=new h.Player();Object.assign(p,{alive:true,visible:true,immersive:true,locked:false,busy:false,state:'playing',options:false});p.showControls();p[key]=value;time.tick(3000);const visible=p.controlsVisible;p.clearHide();check(()=>assert.equal(visible,true));
 });
-for(const at of [9999,10000,10001])test('playback timing actual offline save '+at,async(check,time)=>{
- const r=await f.offlinePage();r.player.emit('timeUpdate',1);await h.settle();const before=r.store.snapshot().positions.find(p=>p.id==='one')?.ticks;time.tick(at);r.player.emit('timeUpdate',2);await h.settle();const after=r.store.snapshot().positions.find(p=>p.id==='one')?.ticks;check(()=>{assert.equal(before,10000);assert.equal(after,at>10000?20000:10000);});
+for(const at of [4999,5000,5001])test('playback timing actual offline save '+at,async(check,time)=>{
+ const r=await f.offlinePage();r.player.emit('timeUpdate',1);await h.settle();const before=r.store.snapshot().positions.find(p=>p.id==='one')?.ticks;time.tick(at);r.player.emit('timeUpdate',2);await h.settle();const after=r.store.snapshot().positions.find(p=>p.id==='one')?.ticks;check(()=>{assert.equal(before,10000);assert.equal(after,at>=5000?20000:10000);});
 });
 test('playback timing native PiP precreation',async check=>{const r=await f.system(h.route(),true,()=>true),armed=r.s.autoArmed,count=h.systemPlatform.windows.length;await r.s.dispose();check(()=>{assert.equal(armed,true);assert.equal(count,1);});});
 if(require.main===module)f.run(tests).catch(error=>{console.error(error);process.exitCode=1;});module.exports=tests;
