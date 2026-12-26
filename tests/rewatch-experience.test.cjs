@@ -50,6 +50,29 @@ test('rewatch explanation uses the currently listed title rather than a stale ca
   const ui = index({ discover: false }); ui.view.items = [{ ...film, Name: 'Fresh current title' }];
   assert.equal(longPress(ui).title, 'Fresh current title');
 });
+test('retained rewatch long press follows a UUID alias while navigation stays bound to its card', () => {
+  const compact = '10000000000040008000000000000001', dashed = '10000000-0000-4000-8000-000000000001';
+  const old = {...film, Id: compact}, ui = index({discover: false, items: [old]});
+  ui.view.items = [{...film, Id: dashed, Name: 'Updated movie'}];
+  ui.view.openRecommendation(old);
+  assert.equal(ui.events.some(event => event[0] === 'route'), false);
+  assert.equal(longPress(ui).title, 'Updated movie');
+});
+for (const [name, replace] of [
+  ['same ID in another account', ui => {
+    ui.AppService.client = {session: {userId: 'other'}};
+    ui.view.sessionClient = ui.AppService.client;
+    ui.view.items = [{...film, Name: 'Other account'}];
+  }],
+  ['different media type', ui => { ui.view.items = [{...film, Type: 'Series'}]; }],
+  ['discovery mode on the same card', ui => {
+    ui.view.discover = true;
+    ui.view.discoveries = [{item: ui.view.items[0], actors: ['Actor'], genres: []}];
+  }]
+]) test('retained rewatch gesture refuses ' + name, () => {
+  const ui = index({discover: false}); replace(ui); longPress(ui);
+  assert.deepEqual(dialogs(ui), []);
+});
 test('discovery explanation preserves actor and genre evidence', () => {
   const ui = index({ discover: true, discoveries: [{ item: film, actors: ['Followed actor'], genres: ['Crime'] }] });
   const dialog = longPress(ui); assert.equal(ui.normalize(dialog.title), 'app.string.discovery_reason');

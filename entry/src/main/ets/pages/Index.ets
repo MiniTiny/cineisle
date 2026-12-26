@@ -5,6 +5,7 @@ import { BrowseChoice, librarySortChoices, searchTypeChoices } from '../utils/Br
 import { actorOrders, ActorOrderChoice, defaultActorOrder } from '../utils/ActorOrder';
 import { actorTagTitle, actorTagEvidence } from '../utils/ActorTagEvidence';
 import { DiscoveryRules } from '../utils/DiscoveryRules';
+import { MediaIdentity } from '../utils/MediaIdentity';
 import { CachedRecommendations } from '../utils/CachedRecommendations';
 import { UiPalette } from '../utils/UiPalette';
 import { canStopDownload, downloadRemovalGuard, downloadVersion } from '../utils/DownloadIdentity';
@@ -1147,7 +1148,7 @@ struct Index {
         LazyForEach(this.mediaSource, (item: MediaItem) => {
         GridItem() {
           MediaCard({ item: item,
-            onReason: this.tab === MainTab.Discover && !this.mode ? () => this.reason(item) : undefined,
+            onReason: this.tab === MainTab.Discover && !this.mode ? this.reasonAction(item) : undefined,
             onSelect: this.tab === MainTab.Discover && !this.mode ? () => this.openRecommendation(item) : (selected: MediaItem) => this.open(selected) })
         }
       }, (item: MediaItem) => this.tab === MainTab.Discover && !this.mode ?
@@ -1384,6 +1385,18 @@ struct Index {
 
   private openRecommendation(item: MediaItem): void {
     if (this.currentRecommendation(item)) { this.open(item); }
+  }
+
+  private reasonAction(item: MediaItem): () => void {
+    const client = AppService.client;
+    const discover = this.discover;
+    const id = item.Id, type = item.Type;
+    return (): void => {
+      if (!client || client !== this.sessionClient || discover !== this.discover) { return; }
+      // Rewatch titles can change while a card is retained. Discovery evidence belongs to its original card.
+      const current = discover ? item : this.items.find((row: MediaItem) => row.Type === type && MediaIdentity.same(row.Id, id));
+      if (current) { this.reason(current); }
+    };
   }
 
   private reason(selected: MediaItem): void {
