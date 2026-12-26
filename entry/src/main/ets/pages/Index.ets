@@ -44,7 +44,7 @@ import { JellyfinClient } from '../service/JellyfinClient';
 import { BrowseRequestLimits, browseParams, cachedItems, librarySortFields, searchTypes, BrowsePagination } from '../utils/Browse';
 
 import { ProgressiveHome, HomeFailure, HomeUpdate } from '../service/ProgressiveHome';
-import { ActorProfile, ActorTag, Discovery, ExperienceState, actorProfiles, sortActors, discovery, applyPending } from '../utils/Experience';
+import { ActorProfile, ActorTag, Discovery, ExperienceState, PendingWork, actorProfiles, sortActors, discovery, applyPending } from '../utils/Experience';
 
 interface PersonRoute { personId?: string; personName?: string }
 
@@ -256,6 +256,11 @@ struct Index {
         this.total -= this.items.length - remaining.length;
         this.items = remaining;
       }
+    }, (state: ExperienceState) => {
+      if (!this.dataActionCurrent(this.dataActionRevision, this.sessionClient)) { return; }
+      const count = this.pendingTotal(state);
+      if (this.pendingCount > 0 && count === 0) { this.manualSyncError = ''; }
+      this.pendingCount = count;
     });
     if (this.sessionClient !== AppService.client) { this.resetAccountState(); }
     else {
@@ -752,7 +757,7 @@ struct Index {
       this.pageActionCurrent(this.generation, client) && this.tab === MainTab.More && !this.mode && !this.searchExpanded;
   }
   private pendingTotal(state: ExperienceState | undefined): number {
-    return (state?.pending.length ?? 0) + (state?.positions.length ?? 0);
+    return state ? PendingWork.countItems(state) : 0;
   }
   private refreshPendingCount(current: () => boolean): string {
     // A failed batch can still have acknowledged earlier items.

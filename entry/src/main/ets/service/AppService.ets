@@ -75,6 +75,7 @@ export class AppService {
   static intros: IntroRepository | undefined;
   private static accountBusy: boolean = false;
   private static accountListener: (() => void) | undefined = undefined;
+  private static pendingListener: ((state: ExperienceState) => void) | undefined = undefined;
   private static stopAccountRemovals: (() => void) | undefined = undefined;
   private static removalListeners: Set<(id: string) => void> = new Set<(id: string) => void>();
   static observeMediaRemovals(listener: (id: string) => void): () => void {
@@ -86,14 +87,17 @@ export class AppService {
     const listener = AppService.accountListener;
     try { listener?.(); } catch (e) { if (listener) { AppService.unsubscribeAccount(listener); } }
   }
-  static subscribeAccount(listener: () => void, mediaRemoved?: (id: string) => void): void {
+  static subscribeAccount(listener: () => void, mediaRemoved?: (id: string) => void,
+    pendingChanged?: (state: ExperienceState) => void): void {
     AppService.accountListener = listener;
+    AppService.pendingListener = pendingChanged;
     AppService.stopAccountRemovals?.();
     AppService.stopAccountRemovals = mediaRemoved ? AppService.observeMediaRemovals(mediaRemoved) : undefined;
   }
   static unsubscribeAccount(listener: () => void): void {
     if (AppService.accountListener !== listener) { return; }
     AppService.accountListener = undefined;
+    AppService.pendingListener = undefined;
     AppService.stopAccountRemovals?.();
     AppService.stopAccountRemovals = undefined;
   }
@@ -248,6 +252,8 @@ export class AppService {
     data.experience.changed = (state: ExperienceState) => {
       if (AppService.experience !== data.experience) { return; }
       if (offline !== state.offline) { offline = state.offline; AppService.scheduleSeasonDownloads(); }
+      // Publish the committed state only. A hidden or replaced page cannot delay scheduling durable work.
+      try { AppService.pendingListener?.(state); } catch (e) { /* The next page load reads the store again. */ }
       PendingSync.wake({ store: data.experience, state: state });
       CatalogWork.wake();
     };

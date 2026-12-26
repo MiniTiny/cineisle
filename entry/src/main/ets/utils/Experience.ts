@@ -125,6 +125,16 @@ export class PendingWork {
   position?: PendingPosition;
   constructor(readonly id: string) {}
 
+  // Android's sync summary counts user data rows keyed by user and item. The store already scopes the account.
+  static countItems(state: ExperienceState): number {
+    const ids = new Set<string>();
+    for (const edit of state.pending) {
+      if (edit.localOnly !== true) { ids.add(MediaIdentity.key(edit.id)); }
+    }
+    for (const position of state.positions) { ids.add(MediaIdentity.key(position.id)); }
+    return ids.size;
+  }
+
   // A file in use can still have pending edits. Replay the entire intent in order after playback ends.
   static replayReady(state: ExperienceState): boolean {
     if (!state.positions.some((p: PendingPosition) => p.liveDownload === true)) {
