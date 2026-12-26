@@ -10,7 +10,7 @@ import { authorizationFailure, mediaReadConnectionFailure } from '../utils/Failu
 import { orderedChildren } from '../utils/DetailPresentation';
 import { NetworkPolicy } from '../utils/NetworkOptions';
 import { NextUpRequests } from '../utils/FeedRequests';
-import { offlineDetailItems } from '../utils/OfflineDetails';
+import { offlineCatalogItem, offlineDetailItems } from '../utils/OfflineDetails';
 
 export interface DetailContent { item: MediaItem; children: MediaItem[]; nextUp?: MediaItem; offline: boolean; warning: string }
 export interface DetailRoute { item: MediaItem; downloadPath?: string }
@@ -59,7 +59,7 @@ function cachedDetail(id: string, warning: string, downloadPath: string): Detail
   const people = AppService.snapshot.personCache === undefined ? undefined : new CatalogPeople(AppService.snapshot.personCache);
   const state = AppService.experience?.snapshot();
   const items = CachedCatalog.items(AppService.snapshot, state, people);
-  const cached = items.find((value: MediaItem) => MediaIdentity.same(value.Id, id));
+  const cached = offlineCatalogItem(items, id);
   const parent = !cached ? offlineDetailItems([], AppService.downloads).find((value: MediaItem) => MediaIdentity.same(value.Id, id) && (value.Type === 'Series' || value.Type === 'Season')) : undefined;
   const download = !cached && !parent ? detailDownload(id, downloadPath) : undefined;
   const stored = parent ?? download?.item;
