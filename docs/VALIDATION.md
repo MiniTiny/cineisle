@@ -307,6 +307,10 @@ node tests/immersive-player-ui.test.cjs
 
 ## 搜索类型分组与分页
 
+### 搜索过程中删除影片
+
+运行 `node tests/search-sections.test.cjs` 与 `node tests/search-sections-ui.test.cjs`。在首页搜索和独立搜索分别验证删除确认早于、晚于返回查询。准备一页两部且有下一页的结果，确认删除一部后立即返回。核对卡片、分类计数和总数，分别用保留原页与立即缩短列表的服务验证后继作品仍可加载。覆盖首次删除失败、补读失败重试、跨页 UUID 别名、当前页全部移除、切换类型、离页和换账户。重新提交查询后允许服务器重新返回该片。
+
 ### 离线搜索排序
 
 运行 `node tests/cached-search-order.test.cjs`，同时回归搜索分组、分页、缓存回退和媒体标识。按固定 Android 查询的 `ORDER BY c.name COLLATE NOCASE ASC, c.itemId ASC` 核对电影、剧集和单集各组内的卡片顺序。覆盖大小写平局、带重音标题、符号、补充平面字符、同名不同 UUID 及旧缓存标识。分别验证手动离线零请求、连接失败回退、在线顺序、类型筛选及超过 200 条的完整缓存结果。

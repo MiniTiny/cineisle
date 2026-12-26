@@ -37,6 +37,11 @@ test('network/auth error does not render an empty-success state', () => {
   }
   assert.ok(flat(page({ items: [], total: 0 }).roots).some(n => n.type === 'Text' && n.args[0] === 'app.string.no_items'));
 });
+test('a fully removed prefix with more results is not an empty result', () => {
+  const f = page({ items: [], total: 1 });
+  assert.ok(button(f, 'load_more'));
+  assert.ok(!flat(f.roots).some(n => n.type === 'Text' && n.args[0] === 'app.string.no_items'));
+});
 test('offline counts explicitly refer to account cache and never imply server totals', () => {
   const f = page({ usingCache: true, total: 3 }); const nodes = flat(f.roots);
   assert.ok(nodes.some(n => n.type === 'Text' && n.args[0] === 'app.string.search_cached_count'));
