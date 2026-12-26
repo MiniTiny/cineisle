@@ -522,7 +522,13 @@ struct Player {
     const knownQueue = !episode || (this.autoNextReady && !this.autoNextLoadFailed);
     const visibleAtEnd = this.visible;
     const pipAtEnd = this.pipActive;
-    const canFinish = knownQueue && !this.busy && !this.settingsBusy && !this.locked && AppLock.permit() && this.atPlaybackEnd();
+    const ended = this.atPlaybackEnd();
+    if (ended && this.finishTrack) {
+      // Only the outgoing track picker yields to completion. Other operations still own their wait.
+      ++this.menuRevision;
+      this.finishTrack();
+    }
+    const canFinish = knownQueue && ended && !this.busy && !this.settingsBusy && !this.locked && AppLock.permit();
     const current = (): boolean => this.ownsPlayback() && this.finished && this.route === route &&
       completion === this.completionRevision && system === this.system && !system?.isClosed;
     // A confirmed stop already committed played and position together. Only legacy or unknown-duration
@@ -595,7 +601,8 @@ struct Player {
         }
         return false;
       }
-      this.route = route; this.finished = false; this.reportMessage = '';
+      // A track on the outgoing episode may have failed while the queue was resolving.
+      this.route = route; this.finished = false; this.message = ''; this.reportMessage = '';
       await this.controller?.open(this.route, this.surfaceId, 0, request?.paused ?? false);
     } catch (e) {
       if (current() && (!request || permitted())) {
