@@ -1,0 +1,106 @@
+import { MediaItem } from '../model/Models';
+import { catalogTextOrder, catalogTrim, catalogCaseKey, catalogLowercase } from './CatalogText';
+import { MediaIdentity } from './MediaIdentity';
+
+export interface FavoriteFilter { category: string; genre: string; query: string; unwatched: boolean; order: string }
+
+interface FavoriteEntry {
+  item: MediaItem;
+  id: string;
+  name: string;
+  search: string;
+  genres: string[];
+  played: boolean;
+  continuing: boolean;
+}
+
+class FavoriteCategory {
+  count: number = 0;
+  private labels: Map<string, string> = new Map<string, string>();
+  private ordered: string[] = [];
+
+  addGenre(key: string, value: string): void {
+    if (!this.labels.has(key)) { this.labels.set(key, value); }
+  }
+  prepare(): void {
+    this.ordered = Array.from(this.labels.keys()).sort(catalogTextOrder).map((key: string) => this.labels.get(key)!);
+    this.labels.clear();
+  }
+  genres(): string[] { return this.ordered.slice(); }
+}
+
+// One page owns one immutable input snapshot. Replacing the list invalidates all derived data together.
+export class FavoriteIndex {
+  private categories: Map<string, FavoriteCategory> = new Map<string, FavoriteCategory>();
+  private names: FavoriteEntry[] = [];
+  private continuing: FavoriteEntry[] = [];
+  readonly source: MediaItem[];
+
+  constructor(items: MediaItem[]) {
+    this.source = items;
+    const seen = new Set<string>();
+    const all = new FavoriteCategory();
+    this.categories.set('', all);
+    items.forEach((item: MediaItem) => {
+      const id = MediaIdentity.key(item.Id);
+      if (seen.has(id)) { return; }
+      seen.add(id);
+      let category = this.categories.get(item.Type);
+      if (!category) {
+        category = new FavoriteCategory();
+        this.categories.set(item.Type, category);
+      }
+      ++all.count;
+      ++category.count;
+      const genres: string[] = [];
+      if (item.Type !== 'Episode') {
+        for (const raw of item.Genres ?? []) {
+          const label = catalogTrim(raw);
+          if (!label) { continue; }
+          const key = catalogLowercase(label);
+          all.addGenre(key, label);
+          category.addGenre(key, label);
+          // Kotlin distinctBy(lowercase) and equals(ignoreCase) have different Unicode semantics.
+          genres.push(catalogCaseKey(label));
+        }
+      }
+      const title = item.Name;
+      const search = [title, item.OriginalTitle ?? '', item.Type === 'Episode' ? item.SeriesName ?? '' : ''].join('\n');
+      const played = item.UserData?.Played === true;
+      this.names.push({ item, id, name: catalogLowercase(title), search: catalogLowercase(search), genres, played,
+        continuing: !played && (item.UserData?.PlaybackPositionTicks ?? 0) > 0 });
+    });
+    this.categories.forEach((category: FavoriteCategory) => category.prepare());
+    this.names.sort((a: FavoriteEntry, b: FavoriteEntry) => catalogTextOrder(a.name, b.name) || catalogTextOrder(a.id, b.id));
+    // Stable partitions retain the name and identity order within each playback group.
+    const started = this.names.filter((row: FavoriteEntry) => row.continuing);
+    const unwatched = this.names.filter((row: FavoriteEntry) => !row.played && !row.continuing);
+    this.continuing = started.concat(unwatched, this.names.filter((row: FavoriteEntry) => row.played));
+  }
+
+  count(category: string): number { return this.categories.get(category)?.count ?? 0; }
+  genres(category: string): string[] { return this.categories.get(category)?.genres() ?? []; }
+
+  filter(filter: FavoriteFilter): MediaItem[] {
+    const query = catalogLowercase(catalogTrim(filter.query));
+    const genre = filter.genre ? catalogCaseKey(filter.genre) : '';
+    const rows = filter.order === 'continue' ? this.continuing : this.names;
+    const result: MediaItem[] = [];
+    for (const row of rows) {
+      if (filter.category && row.item.Type !== filter.category) { continue; }
+      if (filter.unwatched && row.played) { continue; }
+      if (filter.genre && !row.genres.includes(genre)) { continue; }
+      if (query && !row.search.includes(query)) { continue; }
+      result.push(row.item);
+    }
+    return filter.order === 'nameDesc' ? result.reverse() : result;
+  }
+}
+
+export function favoriteGenres(items: MediaItem[], category: string): string[] {
+  return new FavoriteIndex(items).genres(category);
+}
+
+export function filterFavorites(items: MediaItem[], filter: FavoriteFilter): MediaItem[] {
+  return new FavoriteIndex(items).filter(filter);
+}
