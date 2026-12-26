@@ -154,6 +154,7 @@ struct Index {
   @State librarySort: string = 'SortName';
   @State libraryDescending: boolean = false;
   @State private generation: number = 0;
+  @State private browseVisit: number = 0;
   private sessionClient: JellyfinClient | undefined = undefined;
   private accountChanged: () => void = () => { if (this.discoveryVisible && this.ready) { this.resetAccountState(); if (this.signedIn) { this.load(); } } };
   private downloadChanged: () => void = () => {};
@@ -227,6 +228,7 @@ struct Index {
 
   onPageHide(): void {
     this.clearQuickPlay();
+    ++this.browseVisit;
     ++this.dataActionRevision; ++this.searchRevision; this.discoveryVisible = false;
     ++this.actorTagRevision; ++this.actorRemovalRevision; this.actorRemoving = false; this.cancelLogin();
     if (this.mode === 'search' || this.tab === MainTab.Library || this.recommendationFeed()) {
@@ -359,6 +361,7 @@ struct Index {
   private resetAccountState(): void {
     this.clearQuickPlay();
     this.browsePagination = new BrowsePagination();
+    ++this.browseVisit;
     ++this.dataActionRevision;
     ++this.searchRevision;
     this.clearSearchFailure();
@@ -455,6 +458,21 @@ struct Index {
       ((!this.mode || this.mode === 'offline-library') && !this.parentId && !this.personId)));
     return () => supported && this.pageActionCurrent(version, client) && context === this.browseContext() &&
       (!this.searchExpanded || this.mode === 'search');
+  }
+  private browseCard(item: MediaItem): () => void {
+    const client = this.sessionClient;
+    const visit = this.browseVisit;
+    const context = this.browseContext();
+    const id = item.Id;
+    const type = item.Type;
+    return (): void => {
+      // Appending advances the request generation while the existing cards remain live.
+      if (!client || !this.signedIn || visit !== this.browseVisit || !this.pageActionCurrent(this.generation, client) ||
+        this.browseError || this.libraryReport || this.searchRetryGeneration || context !== this.browseContext() ||
+        (this.searchExpanded && this.mode !== 'search')) { return; }
+      const current = this.items.find((row: MediaItem) => row.Id === id && row.Type === type);
+      if (current) { this.open(current); }
+    };
   }
   private browseRetry(): () => void {
     const client = AppService.client;
@@ -637,6 +655,7 @@ struct Index {
     this.clearQuickPlay();
     if (this.sessionClient !== AppService.client) { this.resetAccountState(); }
     if (!more) {
+      ++this.browseVisit;
       this.browsePagination = new BrowsePagination(this.mode === 'library' ? this.collectionType : undefined);
       this.discoveries = [];
     }
@@ -883,7 +902,7 @@ struct Index {
     }
   }
   private catalogUpdated(): void {
-    if (this.locked) { this.clearQuickPlay(); ++this.removalRevision; ++this.logoutRevision; this.cancelLogin(); }
+    if (this.locked) { ++this.browseVisit; this.clearQuickPlay(); ++this.removalRevision; ++this.logoutRevision; this.cancelLogin(); }
     if (this.locked && (this.searchOnly || this.searchExpanded || this.mode === 'search')) { ++this.searchRevision; }
     if (!this.discoveryVisible || !this.ready || this.locked || !AppLock.permit() || this.sessionClient !== AppService.client) { return; }
     this.refreshCatalog();
@@ -1097,13 +1116,13 @@ struct Index {
             if (type === 'Episode') {
               LazyForEach(this.searchSource(type), (item: MediaItem, index: number) => {
                 GridItem() {
-                  MediaCard({ item: item, wide: true, onSelect: (selected: MediaItem) => this.open(selected) })
+                  MediaCard({ item: item, wide: true, onSelect: this.browseCard(item) })
                 }.columnStart(this.episodeColumn(index, false)).columnEnd(this.episodeColumn(index, true))
-              }, (item: MediaItem, index: number) => `${index}|${item.Id}|${JSON.stringify(item)}`)
+              }, (item: MediaItem, index: number) => `${item.Id}|${index}|${this.browseVisit}|${JSON.stringify(item)}`)
             } else {
               LazyForEach(this.searchSource(type), (item: MediaItem) => {
-                GridItem() { MediaCard({ item: item, onSelect: (selected: MediaItem) => this.open(selected) }) }
-              }, (item: MediaItem) => `${item.Id}|${JSON.stringify(item)}`)
+                GridItem() { MediaCard({ item: item, onSelect: this.browseCard(item) }) }
+              }, (item: MediaItem) => `${item.Id}|${this.browseVisit}|${JSON.stringify(item)}`)
             }
           }
         }, (type: string) => type)
@@ -1179,10 +1198,10 @@ struct Index {
         GridItem() {
           MediaCard({ item: item,
             onReason: this.tab === MainTab.Discover && !this.mode ? this.reasonAction(item) : undefined,
-            onSelect: this.tab === MainTab.Discover && !this.mode ? () => this.openRecommendation(item) : (selected: MediaItem) => this.open(selected) })
+            onSelect: this.tab === MainTab.Discover && !this.mode ? () => this.openRecommendation(item) : this.browseCard(item) })
         }
       }, (item: MediaItem) => this.tab === MainTab.Discover && !this.mode ?
-        `${this.generation}|${item.Id}|${JSON.stringify(item)}` : `${item.Id}|${JSON.stringify(item)}`)
+        `${this.generation}|${item.Id}|${JSON.stringify(item)}` : `${item.Id}|${this.browseVisit}|${JSON.stringify(item)}`)
       if (this.mode && this.items.length < this.total) {
         GridItem() { BrandButton({ label: $r('app.string.load_more'), icon: $r('app.media.menu_add'), available: !this.busy, onSelect: () => this.load(true) }) }
           .columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)

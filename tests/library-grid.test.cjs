@@ -48,7 +48,8 @@ function compile(method, call, home = false, detail = false) {
       .map(name => page.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n') : '';
   const state = detail ? "@State children: MediaItem[] = [];\n@State childrenRevision: number = 0;\n@State item: MediaItem = { Id: 'show', Type: 'Series' };" : home ?
     page.members.filter(n => ['homeSections', 'homeFailures', 'usingCache', 'busy', 'generation',
-      'currentShelf', 'homeCard', 'homeLibrary'].includes(n.name?.getText(source))).map(n => n.getText(source)).join('\n') : page.members.filter(n => ['items', 'busy', 'usingCache', 'showEmptyBrowseResult', 'mediaSource', 'mediaItemsChanged', 'searchSources', 'searchSource', 'recentSearches', 'search', 'searchQuery', 'searchType', 'searchFocused', 'searchRevision', 'searchHistoryError'].includes(n.name?.getText(source))).map(n => n.getText(source)).join('\n');
+      'currentShelf', 'homeCard', 'homeLibrary'].includes(n.name?.getText(source))).map(n => n.getText(source)).join('\n') : page.members.filter(n => ['items', 'busy', 'usingCache', 'showEmptyBrowseResult', 'mediaSource', 'mediaItemsChanged', 'searchSources', 'searchSource', 'episodeColumn', 'reasonAction',
+      'browseCard', 'browseVisit', 'browseContext', 'pageActionCurrent', 'current', 'generation', 'recentSearches', 'search', 'searchQuery', 'searchType', 'searchFocused', 'searchRevision', 'searchHistoryError'].includes(n.name?.getText(source))).map(n => n.getText(source)).join('\n');
   const text = `interface HomeSection { id: string; items: MediaItem[] }\ninterface MediaItem { Id: string; Type?: string; Name?: string; UserData?: Object }\n@Component\nstruct GridProbe {\n@State palette: UiPalette = new UiPalette();\n@State fontScale: number = 1; @State homeDownloadCount: number = 0; @State homeDownloadRevision: number = 0; private sessionClient: Object | undefined = undefined; @State discoveryVisible: boolean = false; @State locked: boolean = true; @State viewportWidth: number = 360; @State viewportHeight: number = 800;\n@State message: string = ''; @State cacheMessage: string = ''; @State total: number = 0; @State tab: number = 1; @State mode: string = ''; @State landscape: boolean = false; @State discover: boolean = true;\n${state}\n${page.members.filter(n=>['menuAction','menuHeading','statusPanel','libraryFilters','homeDownloadLabel','homeDownloadAction'].includes(n.name?.getText(source))).map(n=>n.getText(source)).join('\n')}\n${historyMethods}\n${method}\n${page.members.find(n=>n.name?.getText(source)==='recommendFilters').getText(source)}\nprivate open(item: MediaItem): void {}\nprivate actionWidth(): string { return '100%'; }\n${detailMethods}\nprivate openChild(item: MediaItem, revision?: number): void {}\nprivate openLibrary(section: HomeSection): void {}\nbuild() { ${call} }\n}`;
   const input = ts.createSourceFile(path.join(root, 'GridProbe.ets'), text, ts.ScriptTarget.Latest, true, ts.ScriptKind.ETS, options);
   assert.equal(input.parseDiagnostics.length, 0);
@@ -99,11 +100,11 @@ function fixture(code, window = { first: 0, count: Infinity }) {
       const id = this.nextId++; this.callbacks.set(id, fn); this.observe(id, true);
     }
     observe(id, initial) { const previous = active; active = { owner: this, id }; try { this.callbacks.get(id)?.(id, initial); } finally { active = previous; } }
-    forEachUpdateFunction(id, items, generate, key) {
-      const before = new Set(this.lists.get(id) || []), next = items.map(key);
+    forEachUpdateFunction(id, items, generate, key, first = 0) {
+      const before = new Set(this.lists.get(id) || []), next = items.map((item, i) => key(item, first + i));
       assert.equal(new Set(next).size, next.length); this.lists.set(id, next);
       const previous = renderingList; renderingList = id;
-      try { items.forEach(item => { if (!before.has(key(item))) generate(item); }); }
+      try { items.forEach((item, i) => { if (!before.has(next[i])) generate(item, first + i); }); }
       finally { renderingList = previous; }
     }
     updateDirtyElements() { const dirty = [...this.dirty]; this.dirty.clear(); dirty.forEach(id => this.observe(id, false)); }
@@ -146,7 +147,7 @@ function fixture(code, window = { first: 0, count: Infinity }) {
       const render = () => {
         const end = Math.min(source.totalCount(), window.first + window.count), values = [];
         for (let i = window.first; i < end; ++i) values.push(source.getData(i));
-        owner.forEachUpdateFunction(elementId, values, generate, key);
+        owner.forEachUpdateFunction(elementId, values, generate, key, window.first);
       };
       const listener = { onDataReloaded: render };
       lazy.set(elementId, { source, listener, render }); source.registerDataChangeListener(listener); render();
@@ -224,6 +225,15 @@ tests.push(['search type sections update metadata and remove prior account and t
   f.update([]); assert.equal(f.created.length, 10);
   f.update([{ Id: 'account-b', Name: 'New account', Type: 'Series' }]);
   assert.deepEqual(f.visible().filter(id => !['Movie', 'Series', 'Episode'].includes(id)), ['account-b']);
+}]);
+tests.push(['search episode placement uses absolute list indices across viewport windows', () => {
+  const f = fixture(search, { first: 1, count: 2 });
+  f.view.mode = 'search'; f.view.viewportWidth = 760; f.view.rerender();
+  f.update(movies(8, 'episode').map(item => ({ ...item, Type: 'Episode' })));
+  assert.deepEqual(f.created, ['episode-1', 'episode-2']);
+  assert.deepEqual(f.spans.slice(-2).map(s => [s.columnStart, s.columnEnd]), [[2, 3], [4, 5]]);
+  f.scrollTo(3);
+  assert.deepEqual(f.spans.slice(-2).map(s => [s.columnStart, s.columnEnd]), [[0, 1], [2, 3]]);
 }]);
 tests.push(['40000 cached records retain the last item while only the explicit viewport creates cards', () => {
   const f = fixture(current, { first: 0, count: 12 }), data = movies(40000);

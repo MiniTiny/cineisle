@@ -41,6 +41,47 @@ for (const [viewportWidth, viewportHeight, scale, slots] of [
   assert.equal(routes.length, 1); assert.equal(routes[0].url, 'pages/Detail');
   assert.equal(routes[0].params.item.Id, 'two');
 });
+function cardPage(mode, item) {
+  const routes = [];
+  const f = page({ tab: 2, mode, searchExpanded: mode === 'search', searchQuery: mode === 'search' ? 'Island' : '',
+    items: [item], realMediaCard: true, router: { pushUrl: route => routes.push(route) } });
+  function click() {
+    const card = flat(f.roots).find(n => n.type === 'Column' && n.attrs.onClick &&
+      flat(n.children).some(t => t.type === 'Text' && t.args[0] === item.Name));
+    assert.ok(card, mode); return card.attrs.onClick[0];
+  }
+  return { ...f, routes, click };
+}
+for (const mode of ['search', 'library', 'offline-library']) {
+  const item = mode === 'search' ? { ...items[0], SeriesName: 'Beacon' } : { ...items[1], Type: mode === 'library' ? 'BoxSet' : 'Movie' };
+  test(mode + ' cards reject removed, mismatched and unauthorized items', () => {
+    const f = cardPage(mode, item), tap = f.click(), p = f.view;
+    p.items = []; tap();
+    p.items = [{ ...item, Type: 'Series' }]; tap();
+    p.items = [item]; p.browseError = 'permission_denied'; tap();
+    p.browseError = ''; p.discoveryVisible = false; tap();
+    p.discoveryVisible = true; p.locked = true; tap();
+    p.locked = false; f.AppService.client = {}; tap();
+    assert.equal(f.routes.length, 0);
+  });
+  test(mode + ' cards keep the current row through append and expire across a PIN cycle', () => {
+    const f = cardPage(mode, item), tap = f.click(), p = f.view;
+    if (mode === 'search') p.search = 'Unsubmitted';
+    p.generation++;
+    p.items = [{ ...item, Name: 'Current' }, items[2]];
+    tap();
+    assert.deepEqual(f.routes.map(r => [r.url, r.params.item.Name]), [[mode === 'library' ? 'pages/Collection' : 'pages/Detail', 'Current']]);
+    p.items = [item]; p.locked = true; p.catalogUpdated(); p.locked = false; tap();
+    assert.equal(f.routes.length, 1);
+    f.roots.length = 0; p.mediaItemsChanged(); p.initialRender(); f.click()();
+    assert.equal(f.routes.length, 2); assert.equal(f.routes[1].params.item.Id, item.Id);
+  });
+}
+test('same ID from a different submitted search never opens under the prior result', () => {
+  const f = cardPage('search', items[1]), tap = f.click();
+  f.view.searchQuery = 'Different'; tap();
+  assert.equal(f.routes.length, 0);
+});
 test('native type selector binds a new server query instead of filtering the loaded page', async () => {
   let calls = 0; const f = page({ load: () => calls++ });
   const select = flat(f.roots).find(n => n.type === 'Select' && n.attrs.accessibilityText?.[0] === 'app.string.search_type');

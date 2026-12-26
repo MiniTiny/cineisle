@@ -243,6 +243,8 @@ CINEISLE_UI_CAPTURE_DIR=.local/ui-captures python3 tests/brand-media-detail-emul
 
 ## 登录、Quick Connect与搜索品牌布局
 
+联合运行 `node tests/library-grid.test.cjs` 和 `node tests/search-sections-ui.test.cjs`。检查搜索与在线、离线媒体库的旧卡片在条目删除、类型变更、授权失效、PIN 往返和切换账号后不可操作，分页保留前页，合集仍进入合集页。验证四万条数据的可见窗口及单集非零起点的列位置。
+
 运行 `node tests/search-sections-ui.test.cjs`，核对混合搜索的电影和剧集海报、同剧多集剧照及标题、观看进度与点击身份。检查窄屏、奇数列、横屏、倍字号、缓存和加载更多。设备上另验旋转后的网格重排与滚动复用。
 
 `node tests/brand-auth-search.test.cjs` 使用实际ArkUI编译器检查登录/账户/搜索页面及共享品牌组件。覆盖四组尺寸/字号构建树、可滚动标签与掩码、主/禁用操作、登录成功/失败、地址保留与配对入口、等待/取消/晚到结果、键盘与按钮提交、历史复用、搜索库标题重置、分页、空状态、关闭、键盘焦点/首次返回保留查询和系统返回/PIN优先级；纳入全套回归。
