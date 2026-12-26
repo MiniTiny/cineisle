@@ -67,6 +67,8 @@ export class SystemPlayback {
   private pipSupported: boolean = false;
   private pipActive: boolean = false;
   private pipStarting: boolean = false;
+  private pipRevision: number = 0;
+  private pendingPiP: (() => boolean) | undefined = undefined;
   private restoring: boolean = false;
   private preferenceRevision: number = 0;
   private commandRevision: number = 0;
@@ -228,7 +230,7 @@ export class SystemPlayback {
     }
   }
 
-  private setTask(wanted: boolean, automatic: boolean = false): Promise<boolean> {
+  private setTask(wanted: boolean, stillNeeded?: () => boolean): Promise<boolean> {
     this.taskWanted = wanted;
     const operation = this.tasks.then(async (): Promise<boolean> => {
       try {
@@ -242,8 +244,8 @@ export class SystemPlayback {
         }
       } catch (e) {
         if (this.taskActive) { this.view.error(text('background_stop_failed')); }
-        else if (!this.disposed && this.taskWanted && (!automatic || this.canPrepareAutoPiP() ||
-          this.backgroundEnabled || this.pipActive || this.pipStarting)) { this.view.error(text('background_unavailable')); }
+        else if (!this.disposed && this.taskWanted && (!stillNeeded || stillNeeded() ||
+          this.backgroundEnabled || this.pipActive)) { this.view.error(text('background_unavailable')); }
       }
       return this.taskActive && this.taskWanted && !this.disposed;
     });
@@ -397,7 +399,7 @@ export class SystemPlayback {
         if (!this.canPrepareAutoPiP()) { return; }
         await this.ensurePiP();
         if (!this.canPrepareAutoPiP()) { return; }
-        const granted = await this.setTask(true, true);
+        const granted = await this.setTask(true, () => this.canPrepareAutoPiP());
         // A pause or lock may have cancelled this request while the OS was deciding.
         if (!this.canPrepareAutoPiP() || (!granted && !this.taskWanted)) { return; }
         if (!granted) { throw new Error('background_unavailable'); }
@@ -465,21 +467,26 @@ export class SystemPlayback {
       }
       if (this.disposed) { return; }
       if (state === PiPWindow.PiPState.STARTED) {
+        // A cancelled native start still needs STOPPED confirmation, but owns no controls.
+        if (this.pendingPiP && !this.pendingPiP()) { return; }
         if (!this.pipActive && this.autoWait && !this.wantsAutoPiP()) {
           this.pipStarting = false; this.autoWait(); this.setAutoStart(false);
         }
-        if (this.hidden && !this.pipStarting && !this.pipActive && !this.autoArmed) { pip.stopPiP().catch(() => {}); return; }
+        if (!this.pipStarting && !this.pipActive && !this.autoArmed) {
+          pip.stopPiP().catch(() => { if (!this.disposed) { this.view.error(text('pip_failed')); } });
+          return;
+        }
         this.pipActive = true; this.pipStarting = false; this.emit();
         this.autoWait?.();
         if (!AppLock.permit()) { this.pause().then(() => this.stopPiP()); }
         else if (this.controller.snapshot().state === 'playing') {
           this.setTask(true).then(async (granted: boolean) => { if (!granted && !this.disposed) { await this.pause(); await this.stopPiP(); } });
         }
-      } else if (state === PiPWindow.PiPState.ABOUT_TO_RESTORE) { this.restoring = true; this.foreground(); }
+      } else if (state === PiPWindow.PiPState.ABOUT_TO_RESTORE && this.pipActive) { this.restoring = true; this.foreground(); }
       else if (state === PiPWindow.PiPState.ERROR) { this.pipStopped(true); }
     });
     pip.on('controlPanelActionEvent', (event: PiPWindow.PiPActionEventType, status?: number) => {
-      if (this.disposed) { return; }
+      if (this.disposed || !this.pipActive || (this.pendingPiP && !this.pendingPiP())) { return; }
       if (event === 'playbackStateChanged') { if (status === PiPWindow.PiPControlStatus.PLAY) { this.play(); } else { this.pause(); } }
       else if (event === 'nextVideo') { this.next(); }
       else if (event === 'previousVideo') { this.previous(); }
@@ -491,34 +498,64 @@ export class SystemPlayback {
       pip.setPiPControlEnabled(PiPWindow.PiPControlType.VIDEO_PREVIOUS, !!this.view.previous);
     }
   }
+  private async abandonPiPStart(failed: boolean): Promise<void> {
+    this.pendingPiP = undefined; this.pipStarting = false;
+    if (this.disposed || this.pipActive) { return; }
+    if (failed) { this.view.error(text('pip_failed')); }
+    this.captions?.aboutToDisappear();
+    if (this.hidden && !this.backgroundEnabled) { await this.pause(); }
+    const retain = this.backgroundEnabled || (this.autoArmed && this.canPrepareAutoPiP());
+    await this.setTask(retain && this.controller.snapshot().state === 'playing');
+    if (!this.disposed) { this.emit(); }
+  }
+
   startPiP(automatic: boolean = false): Promise<void> {
+    const revision = this.pipRevision;
+    const current = (): boolean => !this.disposed && revision === this.pipRevision && AppLock.permit() &&
+      (!automatic || this.wantsAutoPiP());
     const operation = this.pipWork.then(async () => {
-      if (this.disposed || this.pipActive || this.pipStarting || !AppLock.permit() || (automatic && !this.wantsAutoPiP())) { return; }
+      if (!current() || this.pipActive || this.pipStarting) { return; }
       if (!this.pipSupported || !['playing', 'paused', 'prepared'].includes(this.controller.snapshot().state)) { this.view.error(text('pip_unavailable')); return; }
-      await this.initialize(); if (this.disposed || !this.ready) { return; }
+      await this.initialize(); if (!current() || !this.ready) { return; }
       if (this.pipStopRequest) {
         try { await this.stopPiPWindow(); }
         catch (e) { this.view.error(text('pip_failed')); return; }
       }
+      if (!current() || this.pipActive || this.pipStarting) { return; }
       this.pipStarting = true;
       try {
-        if (this.controller.snapshot().state === 'playing' && !await this.setTask(true)) { throw new Error('background_unavailable'); }
-        await this.ensurePiP();
-        if (this.disposed || !AppLock.permit() || (automatic && !this.wantsAutoPiP())) { this.pipStarting = false; return; }
-        await this.pip?.startPiP();
-        if (!this.disposed) { this.pipActive = true; this.pipStarting = false; this.sync(true); this.emit(); }
-      } catch (e) {
-        if (!this.disposed && !this.pipActive) {
-          this.pipStarting = false; this.view.error(text('pip_failed')); this.captions?.aboutToDisappear();
-          if (this.hidden && !this.backgroundEnabled) { await this.pause(); }
-          await this.setTask(this.backgroundEnabled && this.controller.snapshot().state === 'playing'); this.emit();
+        if (this.controller.snapshot().state === 'playing' && !await this.setTask(true, current)) {
+          await this.abandonPiPStart(current()); return;
         }
+        if (!current()) { await this.abandonPiPStart(false); return; }
+        await this.ensurePiP();
+        if (!current()) { await this.abandonPiPStart(false); return; }
+        this.pendingPiP = current;
+        await this.pip?.startPiP();
+      } catch (e) {
+        await this.abandonPiPStart(current()); return;
       }
+      if (this.disposed || this.pendingPiP !== current) { return; }
+      if (!current()) {
+        // Explicit stop is already serialized behind this operation. A lost permission
+        // without a stop command needs the same native close independently.
+        if (revision === this.pipRevision) {
+          try { await this.stopPiPWindow(); }
+          catch (e) { this.view.error(text('pip_failed')); }
+        }
+        return;
+      }
+      this.pendingPiP = undefined;
+      this.pipActive = true; this.pipStarting = false; this.sync(true); this.emit();
     });
     this.pipWork = operation; return operation;
   }
 
   private async pipStopped(failed: boolean): Promise<void> {
+    if (!this.pipActive && this.pendingPiP && !this.pendingPiP()) {
+      await this.abandonPiPStart(false); return;
+    }
+    this.pendingPiP = undefined;
     this.pipActive = false; this.pipStarting = false;
     this.autoWait?.();
     this.captions?.aboutToDisappear();
@@ -530,6 +567,7 @@ export class SystemPlayback {
   }
 
   stopPiP(): Promise<void> {
+    ++this.pipRevision;
     this.setAutoStart(false);
     const operation = this.pipWork.then(async () => {
       if (this.disposed) { return; }
@@ -595,7 +633,7 @@ export class SystemPlayback {
       try { this.pip.setAutoStartEnabled(false);
         await this.stopPiPWindow();
         this.pip.off('stateChange'); this.pip.off('controlPanelActionEvent');
-          this.pip = undefined; this.autoArmed = false; this.pipActive = false; this.pipStarting = false; this.emit();
+        this.pip = undefined; this.pendingPiP = undefined; this.autoArmed = false; this.pipActive = false; this.pipStarting = false; this.emit();
       } catch (e) { this.view.error(text('system_playback_cleanup_failed')); }
     }
   }
