@@ -287,6 +287,150 @@ for (const mode of ['account', 'lock']) {
     } finally { h.AppService.client = owner; p.locked = false; }
   }));
 }
+function appLock(p, value) {
+  p.locked = value;
+  p.windowStateChanged();
+}
+const subtitleText = text => '1\n00:00:00,000 --> 00:00:07,000\n' + text;
+for (const oldFirst of [true, false]) {
+  test('app lock revokes a read even after immediate unlock and a fresh request, oldFirst=' + oldFirst,
+    () => withDelayedTrack(async p => {
+      const gates = [h.deferred(), h.deferred()], reads = [], canceled = [];
+      p.controller.client.subtitle = async (item, source, index, start, format, read) => {
+        const id = reads.length;
+        reads.push(read);
+        read.cancel = () => canceled.push(id);
+        await gates[id].promise;
+        if (id === 0 && !oldFirst) throw Error('late failure');
+        return subtitleText(id === 0 ? 'stale' : 'fresh');
+      };
+      try {
+        await p.track('native:12', false);
+        const first = p.track('server:20', false);
+        await h.settle();
+        appLock(p, true);
+        assert.deepEqual(canceled, [0]);
+        assert.equal(p.loadingSubtitle, '');
+        assert.equal(p.subtitleKey, 'native:12');
+        appLock(p, false);
+        assert.equal(reads[0].current(), false);
+        const next = p.track('server:20', false);
+        await h.settle();
+        assert.equal(reads.length, 2);
+        if (oldFirst) {
+          gates[0].resolve();
+          await first;
+          assert.equal(p.loadingSubtitle, 'server:20');
+          assert.equal(p.subtitleKey, 'native:12');
+        }
+        gates[1].resolve();
+        await next;
+        if (!oldFirst) { gates[0].resolve(); await first; }
+        assert.equal(p.subtitle, 'fresh');
+        assert.equal(p.message, '');
+        assert.equal(p.loadingSubtitle, '');
+        assert.deepEqual(canceled, [0]);
+      } finally { for (const gate of gates) gate.resolve(); }
+    }));
+}
+for (const mode of ['app lock', 'permission', 'account']) {
+  test('failed enable keeps manual off through the next episode after ' + mode, () =>
+    withDelayedTrack(async (p, begin) => {
+      const client = h.AppService.client;
+      p.controller.preferences = () => ({ version: 1, audioLanguage: '', subtitleLanguage: 'en', subtitlesOff: false });
+      await p.track('', false);
+      const finish = await begin();
+      try {
+        if (mode === 'app lock') { appLock(p, true); appLock(p, false); }
+        if (mode === 'permission') p.locked = true;
+        if (mode === 'account') h.AppService.client = {};
+        await finish();
+      } finally { h.AppService.client = client; p.locked = false; }
+      assert.equal(p.subtitleKey, '');
+      assert.equal(p.message, '');
+      await p.controller.open(h.route(h.episode('e2', 1, 2)), '456');
+      await h.settle();
+      assert.equal(p.subtitleKey, '');
+      assert.equal(p.state, 'playing');
+    }));
+}
+test('the playback control lock does not revoke an ordinary subtitle read', () =>
+  withDelayedTrack(async (p, begin) => {
+    const finish = await begin();
+    p.lockControls();
+    p.lockControls();
+    await finish();
+    assert.equal(p.subtitleKey, 'server:20');
+  }));
+test('app lock also revokes preferred online subtitles before the next request', () =>
+  withDelayedTrack(async p => {
+    const gate = h.deferred(), prefs = { version: 1, audioLanguage: '', subtitleLanguage: 'zh', subtitlesOff: false };
+    const r = h.route();
+    r.sources = structuredClone(r.sources);
+    r.sources[0].MediaStreams[1].Language = 'zh';
+    p.controller.client.subtitle = async () => { await gate.promise; return subtitleText('retired'); };
+    try {
+      p.controller.preferences = () => prefs;
+      await p.controller.open(r, '234');
+      await h.settle();
+      assert.equal(p.loadingSubtitle, 'server:20');
+      appLock(p, true);
+      appLock(p, false);
+      assert.equal(p.loadingSubtitle, '');
+      gate.resolve();
+      await h.settle();
+      assert.equal(p.subtitleKey, '');
+      assert.equal(p.subtitle, '');
+    } finally { gate.resolve(); }
+  }));
+test('app lock releases a late ASS candidate without changing the existing selection', () =>
+  withDelayedTrack(async p => {
+    const gate = h.deferred();
+    let closed = 0;
+    p.controller.client.subtitle = async () => require('./ass-test-fixture.cjs').ass;
+    p.controller.view.createStyledSubtitle = async () => {
+      await gate.promise;
+      return { close() { ++closed; }, clear() {}, render() {} };
+    };
+    await p.track('native:12', false);
+    const pending = p.track('server:21', false);
+    try {
+      await h.settle();
+      assert.equal(p.applyingSubtitle, true);
+      appLock(p, true);
+      assert.equal(p.applyingSubtitle, false);
+      appLock(p, false);
+    } finally { gate.resolve(); await pending; }
+    assert.equal(p.subtitleKey, 'native:12');
+    assert.equal(closed, 1);
+    assert.equal(p.message, '');
+  }));
+for (const mode of ['restore', 'failed restore', 'off', 'newer', 'replace']) {
+  test('app lock during native hide respects current visibility and ownership, ' + mode, () =>
+    withDelayedTrack(async p => {
+      const calls = [], gate = h.deferred();
+      p.controller.client.subtitle = async () => subtitleText('retired');
+      await p.track(mode === 'off' ? '' : 'native:12', false);
+      p.controller.player.setNativeSubtitleVisible = async visible => {
+        calls.push(visible);
+        if (calls.length === 1) await gate.promise;
+        if (visible && mode === 'failed restore') throw Error('restore failed');
+      };
+      const work = p.track('server:20', false);
+      try {
+        await h.settle();
+        assert.equal(p.applyingSubtitle, true);
+        appLock(p, true);
+        appLock(p, false);
+        if (mode === 'newer') await p.track('', false);
+        if (mode === 'replace') await p.controller.open(h.route(h.episode('e2', 1, 2)), '456');
+      } finally { gate.resolve(); await work; await h.settle(); }
+      const original = mode === 'restore' || mode === 'failed restore';
+      assert.deepEqual(calls, original ? [false, true] : mode === 'newer' ? [false, false] : [false]);
+      assert.equal(p.subtitleKey, original ? 'native:12' : '');
+      assert.equal(p.message, mode === 'failed restore' ? 'subtitle_failed' : '');
+    }));
+}
 test('the outgoing subtitle read cannot release a pending audio operation', () => withDelayedTrack(async (p, begin) => {
   const finish = await begin(), gate = h.deferred(), player = h.nativePlayers[0];
   const select = player.selectTrack.bind(player);

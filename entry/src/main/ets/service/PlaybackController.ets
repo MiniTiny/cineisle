@@ -51,6 +51,10 @@ interface PlaybackTrack extends TrackChoice {
 
 enum SubtitleWait { None, Local, All }
 
+interface ActiveSubtitleRead extends PlaybackSubtitleRead {
+  revokedAt?: number;
+}
+
 interface NativeSubtitleCue {
   start: number;
   end: number;
@@ -107,7 +111,7 @@ export class PlaybackController {
   private finalized: boolean = true;
   private releasing: Promise<void> = Promise.resolve();
   private selection: number = 0;
-  private subtitleRead: PlaybackSubtitleRead | undefined = undefined;
+  private subtitleRead: ActiveSubtitleRead | undefined = undefined;
   private audioSelection: number = 0;
   private preferenceRevision: number = 0;
   private audioOperations: Promise<void> = Promise.resolve();
@@ -791,6 +795,15 @@ export class PlaybackController {
     if (this.subtitleRead) { this.advanceSubtitleSelection(); }
   }
 
+  revokeSubtitleRead(): void {
+    const read = this.subtitleRead;
+    if (!read) { return; }
+    // A rejected enable is not a new session choice. Ordinary media replacement
+    // still carries the latest user intent to the replacement player.
+    this.subtitleOffRequested = this.subtitleOffConfirmed;
+    read.revokedAt = this.advanceSubtitleSelection();
+  }
+
   async selectSubtitle(key: string): Promise<void> {
     await this.selectSubtitleCandidate(key, true);
   }
@@ -825,9 +838,19 @@ export class PlaybackController {
     if (!player || typeof key !== 'string' || (key !== '' && !track)) { return false; }
     const manual = explicit ? this.manualChoice(track) : undefined;
     const revision = this.advanceSubtitleSelection();
-    const current = (): boolean => this.active(player, generation) && revision === this.selection &&
-      (!track?.remote || this.view.subtitleAllowed?.() !== false);
+    const current = (): boolean => {
+      if (!this.active(player, generation) || revision !== this.selection) { return false; }
+      if (track?.remote && this.view.subtitleAllowed?.() === false) {
+        // The permission check can itself publish the lock and cancel this read.
+        if (revision === this.selection) { this.revokeSubtitleRead(); }
+        return false;
+      }
+      return true;
+    };
+    if (!current()) { return false; }
     if (explicit) { this.subtitleOffRequested = key === ''; }
+    let read: ActiveSubtitleRead | undefined;
+    let restoreNative = false;
     let candidate: StyledSubtitleSession | undefined;
     try {
       let cues: SubtitleCue[] = [];
@@ -839,8 +862,7 @@ export class PlaybackController {
         else { cues = OfflineSubtitles.read(subtitle); }
       } else if (track?.remote) {
         if (!this.client) { throw new Error('login_required'); }
-        if (!current()) { return false; }
-        const read: PlaybackSubtitleRead = { current: current };
+        read = { current: current };
         this.subtitleRead = read;
         this.view.subtitleLoading?.(key, false);
         const content = await this.client.subtitle(this.route.item.Id, this.route.mediaSourceId, track.index, undefined, track.format ?? 'srt', read);
@@ -865,6 +887,7 @@ export class PlaybackController {
       if (track?.key.startsWith('native:')) {
         await this.selectNativeSubtitle(player, track, current);
       } else {
+        restoreNative = !!read && this.subtitleKey.startsWith('native:') && !this.initialSubtitlesHidden;
         await player.setNativeSubtitleVisible(false);
       }
       if (!current()) { return false; }
@@ -889,6 +912,16 @@ export class PlaybackController {
       if (this.subtitleRead && revision === this.selection) {
         this.subtitleRead = undefined;
         this.view.subtitleLoading?.('', false);
+      }
+      // Revocation may arrive after the engine has started hiding a confirmed
+      // native track. A newer request or another player owns its own visibility.
+      if (restoreNative && read?.revokedAt === this.selection && this.active(player, generation)) {
+        try { await player.setNativeSubtitleVisible(true); }
+        catch (e) {
+          if (read.revokedAt === this.selection && this.active(player, generation)) {
+            this.reportTrackResult(false, text('subtitle_failed'));
+          }
+        }
       }
     }
   }
