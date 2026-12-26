@@ -13,7 +13,7 @@ import { displaySubtitleContent } from '../utils/SubtitlePresentation';
 import { StyledSubtitleFrame, StyledSubtitleSession } from '../utils/StyledSubtitle';
 import { text } from '../utils/Strings';
 import { nativeTrackLabel } from './MediaTrackLabels';
-import { JellyfinClient } from './JellyfinClient';
+import { JellyfinClient, PlaybackSubtitleRead } from './JellyfinClient';
 import { OfflineSubtitles } from './OfflineSubtitles';
 import { PlaybackPreferences, preferredTrack } from '../utils/PlaybackPreferences';
 import { PlaybackEngine, PlaybackEngineFactory, NativePlaybackEngine, EngineSubtitle, PlaybackBackendInfo, PlaybackInterruption } from './PlaybackEngine';
@@ -89,6 +89,7 @@ export class PlaybackController {
   private finalized: boolean = true;
   private releasing: Promise<void> = Promise.resolve();
   private selection: number = 0;
+  private subtitleRead: PlaybackSubtitleRead | undefined = undefined;
   private audioSelection: number = 0;
   private preferenceRevision: number = 0;
   private audioOperations: Promise<void> = Promise.resolve();
@@ -251,7 +252,7 @@ export class PlaybackController {
   }
 
   private async releasePlayer(): Promise<void> {
-    this.stopReport(); ++this.generation; ++this.selection; ++this.audioSelection; ++this.preferenceRevision;
+    this.stopReport(); ++this.generation; this.advanceSubtitleSelection(); ++this.audioSelection; ++this.preferenceRevision;
     this.audioOperations = Promise.resolve(); this.pendingAudio = 0;
     this.audioOutputMayBeOff = false;
     this.initialSubtitlesHidden = false;
@@ -695,7 +696,7 @@ export class PlaybackController {
     recoveredAudio?: string, recoveredSubtitle?: string): Promise<void> {
     const player = this.player; const generation = this.generation; const revision = ++this.preferenceRevision;
     // Even an unchanged/off preference must invalidate an earlier, still-loading subtitle selection.
-    const subtitleRevision = ++this.selection;
+    const subtitleRevision = this.advanceSubtitleSelection();
     if (!player) { return; }
     const audioKey = recoveredAudio ?? preferredTrack(this.audio, preferences.audioLanguage, this.audioKey);
     if (!this.audioDisabled && !this.audioOffRequested && ((audioKey && audioKey !== this.audioKey) || this.pendingAudio > 0)) {
@@ -730,6 +731,14 @@ export class PlaybackController {
     }
   }
 
+  private advanceSubtitleSelection(): number {
+    const revision = ++this.selection;
+    const previous = this.subtitleRead;
+    this.subtitleRead = undefined;
+    previous?.cancel?.();
+    return revision;
+  }
+
   async selectSubtitle(key: string): Promise<void> {
     await this.selectSubtitleCandidate(key, true);
   }
@@ -739,7 +748,7 @@ export class PlaybackController {
     const track = this.subtitles.find((track: TrackChoice) => track.key === key);
     if (!player || typeof key !== 'string' || (key !== '' && !track)) { return false; }
     const manual = explicit ? this.manualChoice(track) : undefined;
-    const revision = ++this.selection;
+    const revision = this.advanceSubtitleSelection();
     if (explicit) { this.subtitleOffRequested = key === ''; }
     let candidate: StyledSubtitleSession | undefined;
     try {
@@ -752,7 +761,17 @@ export class PlaybackController {
         else { cues = OfflineSubtitles.read(subtitle); }
       } else if (track?.remote) {
         if (!this.client) { throw new Error('login_required'); }
-        const content = await this.client.subtitle(this.route.item.Id, this.route.mediaSourceId, track.index, undefined, track.format ?? 'srt');
+        const read: PlaybackSubtitleRead = {
+          current: (): boolean => this.active(player, generation) && revision === this.selection
+        };
+        this.subtitleRead = read;
+        let content: string;
+        try {
+          content = await this.client.subtitle(this.route.item.Id, this.route.mediaSourceId, track.index, undefined, track.format ?? 'srt', read);
+        } finally {
+          if (this.subtitleRead === read) { this.subtitleRead = undefined; }
+        }
+        if (!read.current()) { return false; }
         if (track.format === 'ass') { if (!validAssDocument(content)) { throw new Error('subtitle_failed'); } document = content; }
         else { cues = parseTextSubtitle(content, track.format ?? 'srt'); }
       }
