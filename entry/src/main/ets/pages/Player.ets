@@ -356,7 +356,7 @@ struct Player {
     this.autoNextLoadFailed = false;
     this.autoNextReady = false; this.autoNextMode = AppService.experience?.snapshot().autoNextMode ?? 'server';
     try {
-      const enabled = await AppService.loadAutoNext(this.route.offline);
+      const enabled = await AppService.loadAutoNext(AppService.localPlaybackQueue(this.route));
       if (this.alive && revision === this.autoNextRevision && client === AppService.client) { this.autoNext = enabled; this.autoNextReady = true; }
     } catch (e) {
       if (this.alive && revision === this.autoNextRevision && client === AppService.client) { this.autoNextLoadFailed = true; this.autoNext = false; this.autoNextReady = true; this.settingsMessage = text('auto_next_load_failed'); }

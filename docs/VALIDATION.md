@@ -519,6 +519,10 @@ node tests/poster-cache-ui.test.cjs
 
 运行 `node tests/episode-contract.test.cjs` 和 `node tests/offline-download-queue.test.cjs`。分别验证两版协议的分页、剧集和单集 UUID 写法变化、跨页重复及当前集序号更新。冷启动恢复两个下载版本，核对前后集选中的视频与字幕文件、缓存权限、缺文件和账户隔离。真机使用同一剧集的多版本下载，断网后从第二个版本切换前后集，检查实际解码和字幕。
 
+## 在线剧集经过本机下载
+
+运行 `node tests/episode-mixed-queue.test.cjs`，核对两版协议下前后切集、下载版本与字幕、连播偏好、连接故障、权限和账号切换。另跑 episode-contract、offline-download-queue 和 player-queue-finish。设备验收时只下载第二集，在线从第一集自然播至第三集再返回，核对实际片源、字幕、进度回传与片尾行为。从下载页直接播放第二集时检查不会联网补播。
+
 ## 剧集详情的离线下一集
 
 运行 `node tests/cached-series-next-up.test.cjs` 和 `node tests/cached-series-page.test.cjs`，同时复跑 detail-regression、cached-home、cached-home-page、home-contract、episode-contract、download-parent-details、offline-download-queue 和 multi-version。
