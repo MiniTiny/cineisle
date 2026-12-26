@@ -42,7 +42,7 @@ import { AVVolumePanel } from '@ohos.multimedia.avVolumePanel';
 import { PlaybackVolume } from '../service/PlaybackVolume';
 import { SystemVolumeState, systemVolumeFraction } from '../utils/SystemVolume';
 import { VerticalDisplayGesture } from '../utils/VerticalDisplayGesture';
-import { playerDoubleTapAction, playerPanAxis, playerPanDisplay, playerPanSeekEligible, playerPanSeekDifference } from '../utils/PlayerPan';
+import { playerDoubleTapAction, PlayerDoubleTapAction, playerPanAxis, playerPanDisplay, playerPanSeekEligible, playerPanSeekDifference } from '../utils/PlayerPan';
 import { PlayerPinchSeek } from '../utils/PlayerPinchSeek';
 import { PlayerPinchScale } from '../utils/PlayerPinchScale';
 import systemDateTime from '@ohos.systemDateTime';
@@ -52,6 +52,25 @@ const offlineProgressSaveIntervalMs: number = 10000;
 const controlsHideDelayMs: number = 3000;
 const speedHoldTriggerMs: number = 500;
 const seekSliderStepMs: number = 1000;
+
+// Match the phone's 50dp circle and quadratic expansion / fade on the video surface.
+const rippleDiameterVp: number = 50;
+const rippleExpandMs: number = 180;
+const rippleFadeMs: number = 150;
+const rippleDecelerate: string = 'cubic-bezier(0.333333, 0.666667, 0.666667, 1)';
+const rippleAccelerate: string = 'cubic-bezier(0.333333, 0, 0.666667, 0.333333)';
+
+class TapRipple {
+  attempt: number = 0;
+  scale: number = 1;
+  opacity: number = 0;
+
+  clear(): void {
+    this.attempt = 0;
+    this.scale = 1;
+    this.opacity = 0;
+  }
+}
 
 @Entry
 @Component
@@ -141,6 +160,10 @@ struct Player {
   private ui: PlayerOptions = new PlayerOptions();
   @State seekPreview: number = -1;
   @State gestureHint: string = '';
+  @State private backRipple: TapRipple = new TapRipple();
+  @State private centerRipple: TapRipple = new TapRipple();
+  @State private forwardRipple: TapRipple = new TapRipple();
+  private rippleSequence: number = 0;
   private seekAnchor: number = -1;
   private heldSpeed: number = 0;
   private lastOfflineSave: number = 0;
@@ -186,7 +209,7 @@ struct Player {
     this.showPreferences(AppService.playbackPreferences.snapshot());
     this.settingsMessage = AppService.playbackPreferences.issue ? text(AppService.playbackPreferences.issue) : '';
     this.controller = new PlaybackController(AppService.client, {
-      state: (state: string) => { if (this.alive) { this.state = state; this.syncBackend(this.controller?.snapshot()); if (state === 'error') { this.options = false; this.clearIntro(); this.clearTrickplay(); this.system?.stopPiP(); } if (!['playing', 'prepared'].includes(state)) { this.cancelGesture(); } this.system?.sync(true); this.syncWindow(); this.showControls(); } },
+      state: (state: string) => { if (this.alive) { this.state = state; this.syncBackend(this.controller?.snapshot()); if (state === 'error') { this.options = false; this.clearIntro(); this.clearTrickplay(); this.system?.stopPiP(); } if (!['playing', 'prepared'].includes(state)) { this.cancelGesture(state !== 'paused'); } this.system?.sync(true); this.syncWindow(); this.showControls(); } },
       frame: (ready: boolean) => { if (this.alive) { this.frameReady = ready; } },
       closed: (status: PlaybackStatus) => { this.finishOffline(status); },
       reportStop: (status: PlaybackStatus, transmit: () => Promise<void>): Promise<void> => {
@@ -321,12 +344,12 @@ struct Player {
   private connectSystem(): void {
     if (!this.controller) { return; }
     this.system = new SystemPlayback(getContext(this) as common.UIAbilityContext, this.controller, this.surface, this.route, {
-      changed: (state: SystemPlayerState) => { if (this.alive) { this.systemReady = state.ready; this.backgroundEnabled = state.backgroundEnabled; this.pipSupported = state.pipSupported; const changedPiP = this.pipActive !== state.pipActive; this.pipActive = state.pipActive; if (changedPiP) { if (this.pipActive) { this.clearIntro(); this.clearTrickplay(); } else if (this.visible) { this.restoreIntro(); this.restoreTrickplay(); } } this.syncWindow(); } },
+      changed: (state: SystemPlayerState) => { if (this.alive) { this.systemReady = state.ready; this.backgroundEnabled = state.backgroundEnabled; this.pipSupported = state.pipSupported; const changedPiP = this.pipActive !== state.pipActive; this.pipActive = state.pipActive; if (changedPiP) { if (this.pipActive) { this.clearRipples(); this.clearIntro(); this.clearTrickplay(); } else if (this.visible) { this.restoreIntro(); this.restoreTrickplay(); } } this.syncWindow(); } },
       error: (message: string) => { if (this.alive) { this.message = message; } },
       next: async (request?: SystemQueueRequest) => { await this.next(false, false, request); },
       previous: async (request?: SystemQueueRequest) => { await this.next(false, true, request); },
       canNavigate: (fromSession: boolean = false) => this.alive && !this.locked && (fromSession || !this.controlsLocked) && !this.busy && this.ownerClient === AppService.client,
-      stopped: () => { if (this.alive) { ++this.loadRevision; this.busy = false; if (this.state !== 'error') { this.state = 'released'; } this.system = undefined; } }
+      stopped: () => { if (this.alive) { this.clearRipples(); ++this.loadRevision; this.busy = false; if (this.state !== 'error') { this.state = 'released'; } this.system = undefined; } }
     }, () => this.alive && !this.locked && !this.controlsLocked && !this.busy && this.ui.autoPiP);
     this.system.initialize();
   }
@@ -487,7 +510,48 @@ struct Player {
   private insideGesture(x: number, y: number): boolean {
     return Number.isFinite(x) && Number.isFinite(y) && x >= 24 && x <= this.surfaceWidth - 24 && y >= 24 && y <= this.surfaceHeight - 24;
   }
-  private cancelGesture(): void {
+  private rippleFor(action: PlayerDoubleTapAction): TapRipple {
+    if (action === 'back') { return this.backRipple; }
+    return action === 'forward' ? this.forwardRipple : this.centerRipple;
+  }
+
+  private clearRipples(): void {
+    this.backRipple.clear();
+    this.centerRipple.clear();
+    this.forwardRipple.clear();
+  }
+
+  private showTapRipple(action: PlayerDoubleTapAction): void {
+    if (!this.canGesture() || this.ownerClient !== AppService.client) { return; }
+    if (action === 'toggle' ? !this.system : !this.controller) { return; }
+    const ripple = this.rippleFor(action);
+    const attempt = ++this.rippleSequence;
+    const scale = this.surfaceWidth / rippleDiameterVp;
+    ripple.clear();
+    ripple.attempt = attempt;
+    const clear = (): void => {
+      if (ripple.attempt === attempt) { ripple.clear(); }
+    };
+    try {
+      this.getUIContext().keyframeAnimateTo({ onFinish: clear }, [
+        { duration: rippleExpandMs, curve: rippleDecelerate, event: () => {
+          if (ripple.attempt !== attempt) { return; }
+          if (!this.canGesture() || this.ownerClient !== AppService.client) { clear(); return; }
+          ripple.scale = scale;
+          ripple.opacity = 1;
+        } },
+        { duration: rippleFadeMs, curve: rippleAccelerate, event: () => {
+          if (ripple.attempt === attempt) { ripple.opacity = 0; }
+        } }
+      ]);
+    } catch (_) {
+      // Losing the window must not replay the already issued command.
+      clear();
+    }
+  }
+
+  private cancelGesture(clearFeedback: boolean = true): void {
+    if (clearFeedback) { this.clearRipples(); }
     this.pinchScale.reset();
     this.cancelSingleFingerGesture();
   }
@@ -504,12 +568,17 @@ struct Player {
     const scale = this.pixelsPerVp();
     const action = playerDoubleTapAction(x * scale, Math.round(this.surfaceWidth * scale));
     if (!action) { return; }
-    this.cancelGesture();
-    if (action === 'toggle') { this.toggle(); return; }
+    this.cancelGesture(false);
+    if (action === 'toggle') {
+      this.toggle();
+      this.showTapRipple(action);
+      return;
+    }
     if (!Number.isFinite(this.duration) || this.duration <= 0) { return; }
     const position = this.controller?.relativeSeekPosition ?? this.playbackPosition;
     const difference = action === 'back' ? -this.ui.back : this.ui.forward;
     this.controller?.seek(Math.max(0, Math.min(this.duration, position + difference)));
+    this.showTapRipple(action);
   }
   private beginSeek(x: number, y: number): void {
     if (!this.ui.seek || !this.canGesture() || !this.insideGesture(x, y) || !Number.isFinite(this.duration) || this.duration <= 0) { return; }
@@ -642,7 +711,10 @@ struct Player {
     return this.panWidth === this.surfaceWidth && this.panHeight === this.surfaceHeight && this.panPixelScale === this.pixelsPerVp();
   }
   private measureSurface(width: number, height: number): void {
-    if (this.panX >= 0 && (width !== this.surfaceWidth || height !== this.surfaceHeight)) { this.cancelGesture(); }
+    if (width !== this.surfaceWidth || height !== this.surfaceHeight) {
+      if (this.panX >= 0) { this.cancelGesture(); }
+      else { this.clearRipples(); }
+    }
     this.surfaceWidth = width; this.surfaceHeight = height;
   }
   private beginPan(x: number, y: number): void {
@@ -747,6 +819,9 @@ struct Player {
                 if (this.state !== 'error') { this.controller?.openSurface(this.route, this.surfaceId); }
               })
             if (!this.frameReady) { Column() {}.id('playbackFrameCover').width('100%').height('100%').backgroundColor('#000000').hitTestBehavior(HitTestMode.None) }
+            this.tapRippleView('back', 0)
+            this.tapRippleView('toggle', (this.surfaceWidth - rippleDiameterVp) / 2)
+            this.tapRippleView('forward', this.surfaceWidth - rippleDiameterVp)
             if (this.styledFrame && this.canShowMainSubtitle()) {
               Stack({ alignContent: Alignment.TopStart }) {
                 Image(this.styledFrame.bitmap).id('playbackAssSubtitle').objectFit(ImageFit.Fill)
@@ -822,6 +897,18 @@ struct Player {
     }.width('100%').height('100%').onAreaChange((_old: Area, area: Area) => {
       this.viewportWidth = Number.parseFloat(String(area.width)); this.viewportHeight = Number.parseFloat(String(area.height));
     })
+  }
+
+  @Builder
+  private tapRippleView(action: PlayerDoubleTapAction, left: number) {
+    if (this.rippleFor(action).attempt > 0 && !this.pipActive && !this.controlsLocked) {
+      Column() {}.id('playbackTapRipple-' + action)
+        .width(rippleDiameterVp).height(rippleDiameterVp).borderRadius(rippleDiameterVp / 2)
+        .backgroundColor('#22FFFFFF').opacity(this.rippleFor(action).opacity)
+        .scale({ x: this.rippleFor(action).scale, y: this.rippleFor(action).scale })
+        .position({ x: left, y: (this.surfaceHeight - rippleDiameterVp) / 2 })
+        .accessibilityLevel('no').hitTestBehavior(HitTestMode.None)
+    }
   }
 
   @Builder
