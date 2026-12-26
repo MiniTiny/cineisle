@@ -221,17 +221,20 @@ test('offline completion is durable before navigation, including an observed rou
 test('offline save errors remain on the page', async () => {
   const local = require('./offline-progress.test.cjs');
   const { route } = local.setup(), { p, n } = await local.start(route);
-  const back = router.back, edit = service.edit, calls = [];
+  const back = router.back, stop = service.recordOfflineStop, calls = [];
   try {
     router.back = () => calls.push('back');
-    service.edit = async () => { throw Error('disk_full'); };
+    const before = local.ticks();
+    service.recordOfflineStop = () => { throw Error('disk_full'); };
     n.change('completed');
     await settle();
     assert.deepEqual(calls, []);
     assert.equal(p.reportMessage, 'progress_not_saved');
+    assert.deepEqual(local.ticks(), before);
+    assert.equal(local.cold().pending.pending.some(edit => edit.field === 'played'), false);
   } finally {
     router.back = back;
-    service.edit = edit;
+    service.recordOfflineStop = stop;
     await local.leave(p);
   }
 });

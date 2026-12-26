@@ -33,6 +33,7 @@ export interface PlayerView {
   frame?: (ready: boolean) => void;
   closed?: (status: PlaybackStatus) => void;
   saveProgress?: (route: PlaybackRoute, position: number) => number | undefined;
+  reportDownload?: (route: PlaybackRoute, current: () => boolean, transmit: () => Promise<void>) => Promise<void>;
   reportProgress?: (route: PlaybackRoute, revision: number, transmit: () => Promise<void>) => Promise<void>;
   reportStop?: (status: PlaybackStatus, transmit: () => Promise<void>) => Promise<void>;
   styledSubtitle?: (frame: StyledSubtitleFrame | undefined) => void;
@@ -124,6 +125,7 @@ export class PlaybackController {
   private preparation: Promise<void> | undefined;
   private hidden: boolean = false;
   private lastReport: number = 0;
+  private downloadStarted: boolean = false;
   private progressRevision: number | undefined = undefined;
   private savedPosition: number | undefined = undefined;
   private speed: media.PlaybackSpeed = media.PlaybackSpeed.SPEED_FORWARD_1_00_X;
@@ -144,7 +146,11 @@ export class PlaybackController {
   }
 
   private send(event: string): void {
-    if (this.route.offline || !this.client) { return; }
+    const download = this.route.offline;
+    // Wait for a confirmed sample. Opening a file and immediately leaving must not orphan a server session.
+    // The page commits download stops synchronously for the account outbox.
+    if (!this.client || (download && (!this.view.reportDownload || event !== 'Progress' ||
+      this.seeking || this.checkpoint === undefined || this.checkpointCompleted))) { return; }
     const generation = this.generation; const client = this.client;
     const report: PendingReport = { route: this.route, position: this.position, paused: this.paused };
     const status = event === 'Stopped' ? this.snapshot() : undefined;
@@ -154,7 +160,7 @@ export class PlaybackController {
     if (status) { status.progressRevision = this.progressRevision; }
     if (event === 'Progress') {
       // A stalled start or progress request may coalesce HTTP reports, never confirmed local positions.
-      if (this.started && !this.seeking && this.checkpoint !== undefined && !this.checkpointCompleted &&
+      if (!download && this.started && !this.seeking && this.checkpoint !== undefined && !this.checkpointCompleted &&
         this.checkpoint !== this.savedPosition && this.view.saveProgress) {
         try {
           const revision = this.view.saveProgress(this.route, this.checkpoint);
@@ -176,6 +182,21 @@ export class PlaybackController {
     this.reports = this.reports.then(async () => {
       if (event === 'Progress') { this.pendingProgress.delete(generation); }
       try {
+        if (download && this.view.reportDownload) {
+          const current = (): boolean => generation === this.generation && !this.closed && this.started;
+          const seconds = report.position / JellyfinTime.millisecondsPerSecond;
+          if (!this.downloadStarted) {
+            await this.view.reportDownload(report.route, current, async (): Promise<void> => {
+              await client.report('', report.route.item.Id, '', '', seconds, report.paused);
+              if (current()) { this.downloadStarted = true; }
+            });
+          }
+          if (this.downloadStarted) {
+            await this.view.reportDownload(report.route, current, (): Promise<void> =>
+              client.report(event, report.route.item.Id, '', '', seconds, report.paused));
+          }
+          return;
+        }
         const transmit = (): Promise<void> => client.report(event, report.route.item.Id, report.route.mediaSourceId,
           report.route.playSessionId, report.position / JellyfinTime.millisecondsPerSecond, report.paused);
         if (status && this.view.reportStop) { await this.view.reportStop(status, transmit); }
@@ -190,6 +211,7 @@ export class PlaybackController {
   private stopReport(): void {
     if (this.started) {
       this.paused = true; this.send('Stopped'); this.started = false;
+      this.downloadStarted = false;
       this.progressRevision = undefined; this.savedPosition = undefined;
     }
   }
@@ -288,7 +310,8 @@ export class PlaybackController {
       route.mediaSourceId === this.route.mediaSourceId && route.filePath === this.route.filePath;
     if (!recovering || !sameSession || route !== this.route) { this.clearManualTracks(); }
     const resume = state.position >= 0 ? state.position : (route.item.UserData?.PlaybackPositionTicks ?? 0) / JellyfinTime.ticksPerMillisecond;
-    const closing = this.close(false); const generation = this.generation;
+    // Finalize a departing file on a queue switch, but keep recovery and surface replacements in the same session.
+    const closing = this.close(this.route.offline && !sameSession); const generation = this.generation;
     this.finalized = false;
     this.route = route;
     this.position = 0;

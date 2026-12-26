@@ -112,7 +112,7 @@ export class PendingSync {
         for (const account of await SessionStore.list()) {
           const session = await SessionStore.get(account.key);
           const state = new LocalStore(PendingSync.context, session).experience();
-          if (!state.offline && !state.syncBlocked && (state.syncAttempts ?? 0) < SyncRetryPolicy.maxAttempts && (state.pending.length || state.positions.length)) { pending = true; break; }
+          if (!state.offline && !state.syncBlocked && (state.syncAttempts ?? 0) < SyncRetryPolicy.maxAttempts && PendingWork.replayReady(state)) { pending = true; break; }
         }
         let existing: workScheduler.WorkInfo | undefined;
         try { existing = await workScheduler.getWorkStatus(PendingSync.WORK_ID); } catch (e) { /* Not registered. */ }
@@ -144,7 +144,7 @@ export class PendingSync {
       const store = active && local === active.local ? active.store : new ExperienceStore(local);
       const state = store.snapshot();
       let stamp = PendingSync.stamp(state);
-      if (state.offline || (!state.pending.length && !state.positions.length)) { continue; }
+      if (state.offline || !PendingWork.replayReady(state)) { continue; }
       if (state.syncBlocked || (state.syncAttempts ?? 0) >= SyncRetryPolicy.maxAttempts) { continue; }
       if ((state.syncNextAt ?? 0) > Date.now()) { retryAt = Math.min(retryAt, state.syncNextAt!); continue; }
       const client = active && local === active.local ? active.client : new JellyfinClient(session);
@@ -158,13 +158,13 @@ export class PendingSync {
           if (!await allowed()) { return; }
             store.settleLocalEdits();
             stamp = PendingSync.stamp(store.snapshot());
-            if (!store.snapshot().pending.length && !store.snapshot().positions.length) { return; }
+            if (!PendingWork.replayReady(store.snapshot())) { return; }
           await client.validateAccount();
           await PendingSync.flush(client, store, allowed);
         });
         if (!await allowed()) { continue; }
         store.update((next: ExperienceState) => { next.syncAttempts = 0; next.syncNextAt = 0; next.syncBlocked = false; });
-        if (store.snapshot().pending.length || store.snapshot().positions.length) { retryAt = Math.min(retryAt, Date.now() + SyncSchedule.continuationDelayMs); }
+        if (PendingWork.replayReady(store.snapshot())) { retryAt = Math.min(retryAt, Date.now() + SyncSchedule.continuationDelayMs); }
       } catch (e) {
         if (!await allowed()) { continue; }
         if (PendingSync.stamp(store.snapshot()) !== stamp) { retryAt = Math.min(retryAt, Date.now() + SyncSchedule.continuationDelayMs); continue; }
@@ -219,7 +219,8 @@ export class PendingSync {
     const ids = Array.from(PendingWork.group(initial.pending, initial.positions).keys());
     for (const id of ids) {
       const intent = PendingWork.read(store.snapshot(), id);
-      if (!intent || intent.edits.some((edit: PendingEdit) => edit.localOnly === true)) { continue; }
+      // offlinePosition sends Stopped. Never use it for the current player's periodic saves.
+      if (!intent || intent.position?.liveDownload === true || intent.edits.some((edit: PendingEdit) => edit.localOnly === true)) { continue; }
       let stale = false;
       // Frozen Android sync applies played, favorite, then position. Marking unplayed resets the server position.
       for (const edit of [intent.played, intent.favorite]) {
