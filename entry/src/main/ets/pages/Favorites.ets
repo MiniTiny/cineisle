@@ -69,7 +69,35 @@ struct Favorites {
     this.category = prefs.favoriteCategory; this.genre = prefs.favoriteGenre; this.query = prefs.favoriteQuery;
     this.unwatched = prefs.favoriteUnwatched; this.order = prefs.favoriteOrder; this.refresh();
   }
-  onPageShow(): void { this.searchOpening = false; this.visible = true; if (this.client && this.client !== AppService.client) { this.all = []; this.visibleItems = []; router.back(); return; } if (!this.busy) { this.refresh(); } }
+  private stopRemovals: (() => void) | undefined = undefined;
+  private removedDuringAction: Set<string> = new Set<string>();
+  onPageShow(): void {
+    this.searchOpening = false; this.visible = true;
+    if (this.client && this.client !== AppService.client) { this.all = []; this.visibleItems = []; router.back(); return; }
+    // Keep observing behind details so a deletion there also invalidates undo.
+    if (!this.stopRemovals) {
+      this.stopRemovals = AppService.observeMediaRemovals((id: string) => this.removeMovie(id));
+    }
+    if (!this.busy) { this.refresh(); }
+  }
+  aboutToDisappear(): void {
+    this.stopRemovals?.();
+    this.stopRemovals = undefined;
+  }
+  private removeMovie(id: string): void {
+    if (!this.client || this.client !== AppService.client) { return; }
+    if (this.busy) { this.removedDuringAction.add(MediaIdentity.key(id)); }
+    this.selected = this.selected.filter((value: string) => !MediaIdentity.same(value, id));
+    this.undoItems = this.undoItems.filter((item: MediaItem) => !MediaIdentity.same(item.Id, id));
+    const remaining = this.all.filter((item: MediaItem) => !MediaIdentity.same(item.Id, id));
+    if (remaining.length !== this.all.length) {
+      this.all = remaining;
+      this.filter(false);
+    }
+  }
+  private retained(item: MediaItem): boolean {
+    return this.removedDuringAction.size === 0 || !this.removedDuringAction.has(MediaIdentity.key(item.Id));
+  }
   onPageHide(): void { ++this.readVisit; ++this.searchRevision; this.visible = false; ++this.revision; this.busy = false; }
   private current(revision: number): boolean { return revision === this.revision && this.client === AppService.client; }
   private canAct(): boolean { return this.visible && !this.authorizationFailed && !this.readReport && !this.locked && this.client !== undefined && this.client === AppService.client && AppLock.permit(); }
@@ -169,6 +197,7 @@ struct Favorites {
     const revision = ++this.revision;
     let nextReport: ReadErrorReport | undefined = undefined;
     let requested = false;
+    this.removedDuringAction.clear();
     this.cacheRetryRevision = 0;
     this.busy = true;
     if (!this.authorizationFailed) { this.message = ''; }
@@ -194,7 +223,7 @@ struct Favorites {
         }
       });
       if (!this.current(revision)) { return; }
-      this.all = favorites;
+      this.all = favorites.filter((item: MediaItem) => this.retained(item));
       this.preview = false;
       this.usingCache = false;
       this.filter(false);
@@ -209,7 +238,8 @@ struct Favorites {
       if (!this.authorizationFailed && NetworkPolicy.cacheAllowed() && mediaReadConnectionFailure(error)) {
         try {
           // Never treat an empty local subset as a successful first server response.
-          const cached = AppService.cachedFavorites(AppService.experience?.snapshot());
+          const cached = AppService.cachedFavorites(AppService.experience?.snapshot())
+            .filter((item: MediaItem) => this.retained(item));
           if (cached.length > 0 || this.hasFavoriteIndex) {
             this.all = cached;
             this.preview = false;
@@ -282,9 +312,11 @@ struct Favorites {
   }
   private async batch(items: MediaItem[], restore: boolean): Promise<void> {
     if (!this.canAct() || this.busy || !items.length) { return; }
+    this.removedDuringAction.clear();
     const revision = this.revision; this.busy = true; this.message = ''; const success: MediaItem[] = []; let failed = 0; let queued = 0; let failure = '';
     for (const item of items) {
       if (!this.current(revision)) { return; }
+      if (!this.retained(item)) { continue; }
       try { const deferred = await AppService.edit(item, true, restore); if (!this.current(revision)) { return; } if (deferred) { ++queued; } success.push(item); }
       catch (e) { ++failed; if (!failure) { failure = errorText(e as Error); } }
     }
@@ -292,10 +324,10 @@ struct Favorites {
     const successIds = new Set(success.map((item: MediaItem) => item.Id));
     if (restore) {
       const currentIds = new Set(this.all.map((item: MediaItem) => item.Id));
-      this.all = [...this.all, ...success.filter((i: MediaItem) => !currentIds.has(i.Id))];
-      this.undoItems = items.filter((i: MediaItem) => !successIds.has(i.Id));
+      this.all = [...this.all, ...success.filter((i: MediaItem) => this.retained(i) && !currentIds.has(i.Id))];
+      this.undoItems = items.filter((i: MediaItem) => this.retained(i) && !successIds.has(i.Id));
     } else {
-      this.all = this.all.filter((i: MediaItem) => !successIds.has(i.Id)); this.undoItems = success;
+      this.all = this.all.filter((i: MediaItem) => !successIds.has(i.Id)); this.undoItems = success.filter((item: MediaItem) => this.retained(item));
     }
     this.selected = []; this.selection = false; this.message = text('batch_result', success.length, failed) + (queued ? ` · ${text('batch_queued', queued)}` : '') + (queued && AppService.experience?.snapshot().syncBlocked ? ` · ${text('change_queued_blocked')}` : '') + (failure ? ` · ${failure}` : ''); this.busy = false; this.filter(false);
   }

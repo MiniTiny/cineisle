@@ -38,8 +38,139 @@ async function startWaiting(typed) {
   return { ...data, finish: async items => { reply.resolve({ Items: items, TotalRecordCount: items.length }); await done; } };
 }
 
+async function removeMovie(client, reject = false) {
+  const target = { ...movie(first), CanDelete: true };
+  client.detail = async () => target;
+  client.removeItem = async () => { if (reject) throw Error('permission denied'); };
+  await A.deleteMedia(target);
+}
+
+test('unsynced favorites remove the disk alias without publishing in-memory seeds or losing disk-only rows', async () => {
+  const { client, local } = setup(false);
+  A.snapshot.syncedAt = 0;
+  const stored = plain(A.snapshot);
+  stored.items = [movie(alias), movie(second), movie('only-disk')];
+  stored.memberships[0].itemIds = [alias, second];
+  local.saveSnapshot(stored);
+  A.snapshot.items.push(movie('only-memory'));
+  await removeMovie(client);
+  assert.deepEqual(ids(disk().items), [second, 'only-disk']);
+  assert.deepEqual(disk().memberships[0].itemIds, [second]);
+  assert.deepEqual(ids(A.snapshot.items), [second, 'only-memory']);
+  h.activate('owner');
+  assert.deepEqual(ids(A.cachedFavorites(A.experience.snapshot())), [second, 'only-disk']);
+});
+
+test('confirmed deletions still count towards server offsets and cross-page duplicate checks', async () => {
+  const { client } = setup(false), response = h.deferred();
+  h.queue.push(response.promise, page([movie(first)], 2));
+  const previews = [];
+  const reading = A.refreshFavorites(() => true, rows => previews.push(ids(rows)));
+  await removeMovie(client);
+  const after = bytes(A.local);
+  response.resolve(page([movie(alias)], 2));
+  await assert.rejects(reading, /sync_incomplete/);
+  assert.deepEqual(offsets(), ['0', '1']);
+  assert.deepEqual(previews, [[]]);
+  assert.equal(bytes(A.local), after);
+});
+
+test('a failed DELETE leaves in-flight favorites intact', async () => {
+  const { client, view, finish } = await startWaiting(false);
+  await assert.rejects(removeMovie(client, true), /permission denied/);
+  await finish([movie(alias), movie(second)]);
+  assert.deepEqual(ids(view.all), [alias, second]);
+  assert.equal(disk().items[0].UserData.IsFavorite, true);
+});
+
+for (const restore of [false, true]) test('delete during a batch cannot re-create an undo or send a later edit, restore=' + restore, async () => {
+  const { client, view } = setup(false);
+  const start = h.deferred(), finish = h.deferred(), calls = [], edit = A.edit;
+  h.queue.push(page([movie(alias), movie(second)]));
+  view.onPageShow(); await new Promise(setImmediate);
+  const rows = [movie(second), movie(alias)];
+  if (restore) { view.all = []; view.undoItems = rows; }
+  A.edit = async item => { calls.push(item.Id); start.resolve(); return finish.promise; };
+  try {
+    const running = view.batch(rows, restore);
+    await start.promise; await removeMovie(client);
+    finish.resolve(false); await running;
+    assert.deepEqual(calls, [second]);
+    assert.deepEqual(ids(view.undoItems), restore ? [] : [second]);
+    assert.deepEqual(ids(view.visibleItems), restore ? [second] : []);
+    assert.equal(view.busy, false);
+  } finally { A.edit = edit; view.onPageHide(); view.aboutToDisappear(); }
+});
+
+for (const reason of ['return', 'switch', 'dispose']) test('deletion behind details respects page and account ownership on ' + reason, async () => {
+  const { view, client } = setup(true);
+  h.queue.push(page([movie(alias), movie(second)]));
+  view.onPageShow(); await new Promise(setImmediate);
+  view.onPageHide();
+  view.undoItems = [movie(alias), movie('other')];
+  if (reason === 'dispose') view.aboutToDisappear();
+  await removeMovie(reason === 'switch' ? h.activate('other') : client);
+  assert.deepEqual(ids(view.undoItems), reason === 'return' ? ['other'] : [alias, 'other']);
+  if (reason === 'return') {
+    h.queue.push(page([movie(first), movie(second)]));
+    view.onPageShow(); await new Promise(setImmediate);
+    assert.deepEqual(ids(view.all), [first, second]);
+  }
+  view.aboutToDisappear();
+});
+
 for (const typed of [false, true]) {
   const label = typed ? 'indexed' : 'flat';
+  test(label + ' a late page cannot put a deleted UUID back into preview, cache or pending seeds', async () => {
+    const { client, local } = setup(typed);
+    A.experience.update(s => {
+      s.pending = [{ id: alias, item: movie(alias), field: 'favorite', value: true, revision: 8 }];
+    });
+    const response = h.deferred(), previews = [];
+    h.queue.push(response.promise, page([movie(second)], 2));
+    const reading = A.refreshFavorites(() => true, rows => previews.push(ids(rows)));
+    await removeMovie(client);
+    response.resolve(page([movie(alias)], 2));
+    const result = await reading;
+    assert.deepEqual(previews, [[], [second]]);
+    assert.deepEqual(offsets(), ['0', '1']);
+    assert.deepEqual(ids(result), [second]);
+    assert.deepEqual(ids(disk().items), [second]);
+    assert.deepEqual(ids(A.snapshot.items), [second]);
+    assert.equal(local.experience().pending.length, 1);
+    h.queue.push(page([movie(first), movie(second)]));
+    assert.deepEqual(ids(await A.refreshFavorites(() => true, () => {})), [first, second]);
+  });
+
+  test(label + ' returning before DELETE completes drops the card, selection and undo while keeping home subscribed', async () => {
+    const { client, view } = setup(typed);
+    const removed = [], listener = () => {};
+    A.subscribeAccount(listener, id => removed.push(id));
+    const sent = h.deferred(), release = h.deferred();
+    const target = { ...movie(first), CanDelete: true };
+    client.detail = async () => target;
+    client.removeItem = async () => { sent.resolve(); await release.promise; };
+    view.onPageHide();
+    const deletion = A.deleteMedia(target);
+    await sent.promise;
+    h.queue.push(page([movie(alias), movie(second)]));
+    view.onPageShow();
+    await new Promise(setImmediate);
+    assert.equal(view.busy, false);
+    assert.deepEqual(ids(view.visibleItems).sort(), [alias, second].sort());
+    view.selected = [alias, second]; view.undoItems = [movie(first), movie('other')];
+    release.resolve(); await deletion;
+    assert.deepEqual(removed, [first]);
+    assert.deepEqual(ids(view.all), [second]);
+    assert.deepEqual(ids(view.visibleItems), [second]);
+    assert.deepEqual(Array.from(view.selected), [second]);
+    assert.deepEqual(ids(view.undoItems), ['other']);
+    assert.deepEqual(ids(disk().items), [second]);
+    assert.deepEqual(offsets(), ['0']);
+    view.onPageHide(); view.aboutToDisappear(); A.unsubscribeAccount(listener);
+  });
+
+
   test(label + ' deleted favorite stays out of cold and refreshed results without losing other intent seeds', async () => {
     const { client, local } = setup(typed);
     const target = { ...movie(first), CanDelete: true };

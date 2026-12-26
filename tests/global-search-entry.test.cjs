@@ -13,6 +13,7 @@ const source = (name, props = {}) => {
   const appService = props.appService || {
     client, snapshot: { items: [], actors: [], syncedAt: 0 }, downloads: [],
     experience: { snapshot: () => ({ offline: true, searches: [], pending: [], positions: [] }) },
+    observeMediaRemovals: A.observeMediaRemovals,
     subscribeDownloads() {}, unsubscribeDownloads() {}, pollDownloads: async () => {},
   };
   return { ...ui.render(name, { client, visible: true, ...props, appService }), AppService: appService };
@@ -79,6 +80,7 @@ for (const name of ['Favorites', 'Downloads']) {
     assert.equal(f.view.message, 'new page'); assert.equal(f.view.searchOpening, true);
     f.view.busy = true; f.view.onPageShow(); assert.equal(f.view.searchOpening, false);
     f.view.onPageHide();
+    if (name === 'Favorites') f.view.aboutToDisappear();
   });
 }
 test('history action remains usable after an ordinary query request generation changes', () => {
