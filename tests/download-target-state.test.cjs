@@ -188,6 +188,61 @@ test('an explicit invalid source does not silently download the preferred or fir
 for(const [width,height,scale]of[[320,640,1],[360,740,2],[760,280,1],[760,280,2]])test(`effective download caption remains in Detail scroll at ${width}/${height}/${scale}`,()=>{
  const f=page({viewportWidth:width,viewportHeight:height},scale),nodes=forms.flat(f.roots),caption=nodes.find(n=>n.type==='Text'&&n.args[0]==='app.string.download_target_version');assert.ok(caption);assert.equal(caption.attrs.width[0],'100%');assert.equal(caption.attrs.maxLines,undefined);assert.ok(nodes.filter(n=>n.type==='Scroll').some(n=>forms.flat(n.children).includes(caption)));
 });
+function transferMeters(f) {
+  f.view.updateDownload();
+  f.roots.length = 0;
+  f.view.initialRender();
+  return forms.flat(f.roots).filter(n => n.attrs.id?.[0] === 'detailTransferProgress')
+    .map(n => n.type === 'LoadingProgress' ? 'pending' : n.args[0].value);
+}
+for (const Type of ['Movie', 'Episode']) test(Type + ' detail transfer meter follows waiting, threshold, pause and completion', () => {
+  const r = record('B', 'queued');
+  r.item.Type = Type;
+  const f = page({ item: r.item, records: [r], viewportWidth: 760, viewportHeight: 280 }, 2);
+  assert.deepEqual(transferMeters(f), ['pending']);
+  assert.equal(f.view.downloadState, 'download_queued');
+  assert.ok(forms.button(f, 'stop_download'));
+  r.state = 'downloading';
+  for (const [progress, activity, value] of [[.8, 'waiting', 'pending'], [0, undefined, 'pending'],
+    [.0499, undefined, 'pending'], [.05, undefined, 5], [.758, undefined, 75], [.02, 'paused', 2],
+    [.81, 'paused', 81], [NaN, undefined, 'pending'], [1, undefined, 100]]) {
+    Object.assign(r, { progress, activity });
+    assert.deepEqual(transferMeters(f), [value]);
+    assert.ok(forms.button(f, 'stop_download'));
+  }
+  for (const state of ['complete', 'failed', 'interrupted', 'missing']) {
+    r.state = state;
+    assert.deepEqual(transferMeters(f), []);
+    assert.ok(forms.button(f, 'remove_download'));
+  }
+});
+test('detail transfer meter follows the selected version without changing episode playback progress', () => {
+  const a = record('A', 'downloading'), b = record('B', 'downloading');
+  b.progress = .75;
+  const media = item({ Type: 'Episode', RunTimeTicks: 100, UserData: { PlaybackPositionTicks: 15 } });
+  a.item = b.item = media;
+  const f = page({ item: media, records: [a, b], viewportWidth: 320, viewportHeight: 640 });
+  assert.deepEqual(transferMeters(f), [75]);
+  const choice = forms.flat(f.roots).find(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === 'Original 4K');
+  choice.attrs.onClick[0]();
+  assert.equal(f.view.sourceId, 'A');
+  assert.deepEqual(transferMeters(f), [25]);
+  assert.deepEqual(forms.flat(f.roots).filter(n => n.type === 'Progress').map(n => n.args[0].value), [15, 25]);
+  f.AppService.downloads = [b];
+  assert.deepEqual(transferMeters(f), []);
+  assert.equal(f.view.downloadState, '');
+});
+test('detail transfer meter is hidden after PIN lock and client change', () => {
+  const f = page({ records: [record('B', 'downloading')] });
+  assert.deepEqual(transferMeters(f), [25]);
+  f.view.locked = true;
+  assert.deepEqual(transferMeters(f), []);
+  f.view.locked = false;
+  f.AppService.client = {};
+  assert.deepEqual(transferMeters(f), []);
+  assert.equal(f.view.downloadState, '');
+  assert.equal(f.view.downloadActive, false);
+});
 test('download notifications refresh the target and a hidden page unsubscribes its listener',()=>{
  const f=page();f.AppService.subscribeDownloads(f.view.downloadChanged);f.settings.sourcePreference='Original 4K';f.AppService.notifyDownloads();assert.equal(f.view.downloadSource().Id,'A');f.view.onPageHide();f.settings.sourcePreference='Compatible 1080p';f.AppService.notifyDownloads();assert.equal(f.view.preferredDownloadName,'Original 4K');
 });

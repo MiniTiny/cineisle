@@ -7,6 +7,7 @@ import { UiPalette } from '../utils/UiPalette';
 import { downloadNetwork, DownloadNetwork } from '../utils/Downloads';
 import { canStopDownload, downloadRemovalGuard, downloadVersion } from '../utils/DownloadIdentity';
 import { downloadFailureMessage } from '../utils/DownloadFailureText';
+import { detailDownloadPercent } from '../utils/DownloadActivity';
 import { downloadActivityText } from '../utils/DownloadActivityText';
 import { downloadRefreshIntervalMs } from '../utils/DownloadRefresh';
 import { SeasonBatchStatus, SeasonDownloadBatch } from '../utils/SeasonDownloadBatch';
@@ -74,6 +75,7 @@ struct Detail {
   @State batchRefreshFailed: boolean = false;
   @State batchError: string = '';
   @State private downloadActive: boolean = false;
+  @State private transferPercent: number | undefined = undefined;
   @State preferredDownloadName: string = '';
   @State useDownloadDefaults: boolean = true;
   @State downloadChoiceId: string = '';
@@ -144,7 +146,7 @@ struct Detail {
     this.selectingEpisodes = false; this.selectedEpisodes = [];
     this.readReport = undefined;
     this.generation++; this.loaded = false; this.authorizationFailed = false; this.busy = false;
-    this.item = { Id: '', Name: '', Type: '' }; this.children = []; this.nextUp = undefined; this.downloadState = ''; this.preferredDownloadName = ''; this.useDownloadDefaults = true; this.downloadChoiceId = ''; this.downloadSources = undefined; this.sourceId = ''; this.offlinePath = ''; this.downloadPath = '';
+    this.item = { Id: '', Name: '', Type: '' }; this.children = []; this.nextUp = undefined; this.clearDownloadStatus(); this.preferredDownloadName = ''; this.useDownloadDefaults = true; this.downloadChoiceId = ''; this.downloadSources = undefined; this.sourceId = ''; this.offlinePath = ''; this.downloadPath = '';
   }
   private current(token: number, client: JellyfinClient): boolean {
     return this.visible && token === this.generation && client === this.pageClient && client === AppService.client;
@@ -244,7 +246,7 @@ struct Detail {
           this.selectedEpisodes = [];
           this.selectingEpisodes = false;
           this.downloadSources = undefined;
-          this.downloadState = '';
+          this.clearDownloadStatus();
           this.stopDownloadRefresh();
           if (client && (e as Error).message === 'login_expired') { this.reauthenticate(token, client); }
         }
@@ -316,15 +318,23 @@ struct Detail {
     this.batchRefreshFailed = next?.refresh === true && AppService.downloadRefreshFailed;
     this.updateDownloadRefresh(undefined);
   }
+  private clearDownloadStatus(): void {
+    this.downloadState = '';
+    this.downloadActive = false;
+    this.transferPercent = undefined;
+  }
   private updateDownload(): void {
-    if (this.item.Type === 'Season') { this.updateSeasonBatch(); return; }
+    if (this.item.Type === 'Season') { this.clearDownloadStatus(); this.updateSeasonBatch(); return; }
     this.batchStatus = undefined;
-    if (this.pageClient !== AppService.client) { this.stopDownloadRefresh(); this.downloadState = ''; this.preferredDownloadName = ''; return; }
+    if (this.pageClient !== AppService.client || this.authorizationFailed) {
+      this.stopDownloadRefresh(); this.clearDownloadStatus(); this.preferredDownloadName = ''; return;
+    }
     const preference = AppService.experience?.snapshot();
     this.preferredDownloadName = preference?.sourcePreference ?? '';
     this.useDownloadDefaults = preference?.rememberDownloadSource ?? true;
     const record = this.downloadRecord();
     this.downloadActive = canStopDownload(record);
+    this.transferPercent = record?.state === 'downloading' ? detailDownloadPercent(record.activity, record.progress) : undefined;
     this.updateDownloadRefresh(record);
     this.downloadState = !record ? '' : record.state === 'complete' ? text('download_complete') :
       record.state === 'queued' ? text('download_queued') :
@@ -1045,7 +1055,21 @@ struct Detail {
               }
             }.width('100%')
           }.width('100%').alignItems(HorizontalAlign.Start).padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
-          if (this.downloadState) { Text(this.downloadState).fontSize(13).fontColor(this.palette.muted).width('100%') }
+          if (this.downloadState) {
+            Column({ space: 6 }) {
+              Row({ space: 8 }) {
+                if (this.downloadActive && this.transferPercent === undefined) {
+                  LoadingProgress().id('detailTransferProgress').color(this.palette.accent)
+                    .width(24).height(24).flexShrink(0).accessibilityLevel('no')
+                }
+                Text(this.downloadState).fontSize(13).fontColor(this.palette.muted).layoutWeight(1)
+              }.width('100%')
+              if (this.downloadActive && this.transferPercent !== undefined) {
+                Progress({ value: this.transferPercent ?? 0, total: 100, type: ProgressType.Linear })
+                  .id('detailTransferProgress').color(this.palette.accent).width('100%')
+              }
+            }.width('100%')
+          }
           if (this.canDownload()) { Text(this.downloadNeedsChoice() ? $r('app.string.download_choose_version') : $r('app.string.download_target_version', this.downloadLabel())).fontSize(13).fontColor(this.palette.muted).width('100%') }
           if (!this.usingCache && (this.item.Type === 'Movie' || this.item.Type === 'Episode') && (this.item.MediaSources?.length ?? 0) > 1) {
             Column({ space: 12 }) {
