@@ -105,6 +105,8 @@ struct Player {
   @State subtitles: TrackChoice[] = [];
   @State audioKey: string = '';
   @State subtitleKey: string = '';
+  @State loadingSubtitle: string = '';
+  @State applyingSubtitle: boolean = false;
   @State options: boolean = false;
   @State thumbnail: image.PixelMap | undefined = undefined;
   @State thumbnailTime: number = 0;
@@ -261,6 +263,10 @@ struct Player {
         return AppService.reportPlaybackStop(playbackClient, status.route.item, status.checkpoint, status.duration, transmit, status.progressRevision);
       },
       time: (position: number, duration: number) => { if (this.alive) { this.playbackPosition = position; this.duration = duration; const status = this.controller?.snapshot(); this.syncBackend(status); this.speed = status?.speed ?? 1; if (status && status.width > 0 && status.height > 0) { this.videoAspect = status.width / status.height; } this.system?.sync(); if (this.route.offline && (this.state === 'paused' || Date.now() - this.lastOfflineSave >= offlineProgressSaveIntervalMs)) { this.saveOffline(); } } },
+      subtitleAllowed: (): boolean => this.ownsPlayback() && !this.locked && AppLock.permit() && !this.system?.isClosed,
+      subtitleLoading: (key: string, applying: boolean) => {
+        if (this.alive) { this.loadingSubtitle = key; this.applyingSubtitle = applying; }
+      },
       tracks: (audio: TrackChoice[], subtitles: TrackChoice[], audioKey: string, subtitleKey: string) => {
         if (this.alive) { this.audio = audio; this.subtitles = subtitles; this.audioKey = audioKey; this.subtitleKey = subtitleKey; }
       },
@@ -491,6 +497,7 @@ struct Player {
     this.cancelSourceLookup();
     this.stopCaptions?.(); this.stopCaptions = undefined;
     this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.clearHide();
+    if (this.loadingSubtitle) { this.controller?.cancelSubtitleRead(); }
     if (this.route?.offline) { this.controller?.settleOfflineExit(); }
     this.alive = false;
     ++this.loadRevision;
@@ -503,7 +510,7 @@ struct Player {
   onPageShow(): void { this.returning = false; this.visible = true; if (!this.ownsPlayback()) { return; } this.watchCaptions(); this.introEnabled = playerOptions(AppService.experience?.snapshot().playerUi).introSkipper ?? true; this.trickplayEnabled = playerOptions(AppService.experience?.snapshot().playerUi).trickplay ?? true; if (!this.intro && !this.introTicket) { this.restoreIntro(); this.restoreTrickplay(); } this.syncWindow(); this.showControls(); if (this.system) { this.system.foreground(); } else { this.controller?.show(); } }
 
   private atPlaybackEnd(): boolean {
-    if (this.state !== 'completed' || !this.finished) { return false; }
+    if (this.state !== 'completed') { return false; }
     const status = this.controller?.snapshot();
     if (!status || status.state !== 'completed' || !status.checkpointCompleted || status.position < status.duration) { return false; }
     const current = status.route;
@@ -514,6 +521,10 @@ struct Player {
 
   private async completed(): Promise<void> {
     if (this.finished || !this.ownsPlayback() || this.system?.isClosed) { return; }
+    const ended = this.atPlaybackEnd();
+    // Playback remains interactive while a subtitle loads. A stale completion must
+    // not retire the picker, commit a watched flag or advance the live episode.
+    if ((this.loadingSubtitle || this.finishTrack) && !ended) { return; }
     this.cancelGesture(); this.finished = true; this.saveOffline(true);
     const route = this.route;
     const system = this.system;
@@ -524,11 +535,11 @@ struct Player {
     const knownQueue = !episode || (this.autoNextReady && !this.autoNextLoadFailed);
     const visibleAtEnd = this.visible;
     const pipAtEnd = this.pipActive;
-    const ended = this.atPlaybackEnd();
-    if (ended && this.finishTrack) {
-      // Only the outgoing track picker yields to completion. Other operations still own their wait.
+    if (this.loadingSubtitle || this.finishTrack) {
+      // Only the outgoing track pickers yield to completion. Other operations still own their wait.
       ++this.menuRevision;
-      this.finishTrack();
+      if (this.loadingSubtitle) { this.controller?.cancelSubtitleRead(); }
+      this.finishTrack?.();
     }
     const canFinish = knownQueue && ended && !this.busy && !this.settingsBusy && !this.locked && AppLock.permit();
     const current = (): boolean => this.ownsPlayback() && this.finished && this.route === route &&
@@ -616,7 +627,7 @@ struct Player {
       // A revoked lookup must still release its completed item's background task.
       // Replay, a replaced route or a different media session owns its own task.
       if (automatic && !current() && system === this.system && system?.canContinue &&
-        this.route === completedRoute && this.completionRevision === completion && this.atPlaybackEnd()) {
+        this.route === completedRoute && this.finished && this.completionRevision === completion && this.atPlaybackEnd()) {
         await system.queueEnded();
       }
       if (this.alive && transition === this.loadRevision) {
@@ -637,10 +648,16 @@ struct Player {
     this.sourceLookup = 0;
   }
 
+  private hasSourceChoices(): boolean {
+    // Old download routes can retain source metadata but never opted into an online queue.
+    return this.route.sources.length > 0 && (!this.route.offline || this.route.item.Type !== 'Episode' ||
+      this.route.onlineEpisodeQueue === true);
+  }
+
   private async source(index: number, copy?: DownloadRecord): Promise<void> {
     const original = this.route;
     const source = original.sources[index];
-    if (!this.canControlPlayback() || this.busy || this.settingsBusy || !original.sources.length) { return; }
+    if (!this.canControlPlayback() || this.busy || this.settingsBusy || !this.hasSourceChoices()) { return; }
     if (copy ? original.offline && original.filePath === copy.path :
       !source?.Id || (!original.offline && source.Id === original.mediaSourceId)) { return; }
     const system = this.system;
@@ -653,10 +670,10 @@ struct Player {
     try {
       const route = copy ? AppService.selectedFilePlayback(original.item, copy, original.sources) :
         await AppService.playback(original.item, source.Id, false, original.sources);
-      if (!current() || this.route !== original) { return; }
+      if (!current() || this.route !== original || !this.hasSourceChoices()) { return; }
       this.sourceLookup = 0;
       const position = this.playbackPosition; const paused = this.state !== 'playing';
-      this.route = route; this.finished = false; this.reportMessage = '';
+      this.route = route; this.finished = false; this.message = ''; this.reportMessage = '';
       await this.controller?.open(this.route, this.surfaceId, position, paused);
     } catch (_) {
       if (current()) { this.message = text('source_switch_failed'); }
@@ -714,7 +731,7 @@ struct Player {
     const paths = copies.map((record: DownloadRecord) => record.path);
     const sources = copies.map((record: DownloadRecord) => record.mediaSourceId);
     return (index: number): void => {
-      if (!current() || this.route.sources.length !== ids.length) { return; }
+      if (!current() || !this.hasSourceChoices() || this.route.sources.length !== ids.length) { return; }
       if (index < ids.length) {
         if (ids[index] && this.route.sources[index]?.Id === ids[index]) { this.source(index); }
         return;
@@ -742,7 +759,16 @@ struct Player {
 
   private async track(key: string, audio: boolean): Promise<void> {
     if (!this.canControlPlayback() || this.busy || this.settingsBusy) { return; }
-    // Loading or failure can supersede a slow subtitle read before it settles.
+    if (!audio) {
+      if (this.applyingSubtitle || (key !== '' && key === this.loadingSubtitle)) { return; }
+      // Network extraction belongs to the subtitle picker. The confirmed track stays visible.
+      if (this.subtitles.some((track: TrackChoice) => track.remote && track.key === key)) {
+        this.message = '';
+        await this.controller?.selectSubtitle(key);
+        return;
+      }
+    }
+    // Local and native selections still own the exclusive player operation until confirmed.
     const finish = (): void => {
       if (this.finishTrack !== finish) { return; }
       this.finishTrack = undefined;
@@ -1320,7 +1346,7 @@ struct Player {
           .accessibilityText($r('app.string.player_trickplay')).onChange((enabled: boolean) => this.changeTrickplay(enabled))
       }.width('100%')
       Text($r('app.string.player_trickplay_hint')).fontColor(this.palette.muted).fontSize(12).width('100%')
-      if (this.route.sources.length > 0) {
+      if (this.hasSourceChoices()) {
         PlayerChoice({ label: $r('app.string.media_source'), icon: $r('app.media.nav_library_active'),
           choices: this.sourceOptions(), selected: this.sourceIndex(),
           available: !this.busy && !this.settingsBusy, revision: this.menuRevision,
@@ -1341,8 +1367,9 @@ struct Player {
         choices: [{ value: text('subtitles_off') }, ...this.subtitles.map((track: TrackChoice): SelectOption => ({ value: track.label }))],
         selected: this.subtitles.findIndex((track: TrackChoice) => track.key === this.subtitleKey) + 1,
         detail: this.subtitles.find((track: TrackChoice) => track.key === this.subtitleKey)?.label ?? '',
-        available: !this.busy && !this.settingsBusy, revision: this.menuRevision,
+        available: !this.busy && !this.settingsBusy && !this.applyingSubtitle, revision: this.menuRevision,
         bindSelection: (revision: number) => this.trackMenu(revision, false) })
+      if (this.loadingSubtitle) { BrandState({ label: $r('app.string.loading'), loading: true }) }
       Text($r('app.string.subtitle_format_hint')).fontColor(this.palette.muted).fontSize(12).width('100%')
     }.padding(16).width('100%').borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).alignItems(HorizontalAlign.Start)
   }
