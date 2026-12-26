@@ -8,12 +8,14 @@ import { BrandButton } from './BrandButton';
 
 export interface DownloadVersionChoice { id: string; label: string; ordinal: string }
 export interface DownloadVersionDialogOptions {
+  playbackTitle?: Resource;
   choices: DownloadVersionChoice[];
   notice: Resource;
   onSelect: (id: string) => Promise<void>;
   onCancel: () => void;
 }
 interface DownloadVersionDialogData {
+  playbackTitle?: Resource;
   choices: DownloadVersionChoice[];
   notice: Resource;
   width: number;
@@ -34,13 +36,13 @@ export struct DownloadVersionDialog {
     if (!this.locked) {
       Scroll() {
         Column({ space: 12 }) {
-          Text($r('app.string.download_choose_version')).fontSize(16).fontWeight(FontWeight.Bold)
+          Text(this.data.playbackTitle ?? $r('app.string.download_choose_version')).fontSize(16).fontWeight(FontWeight.Bold)
             .fontColor(this.palette.foreground).width('100%')
           Text(this.data.notice).fontSize(14).fontColor(this.palette.foreground).width('100%')
           ForEach(this.data.choices, (choice: DownloadVersionChoice, index: number) => {
             Button() {
               Row({ space: 12 }) {
-                Image($r('app.media.detail_download')).width(20).height(20).flexShrink(0)
+                Image(this.data.playbackTitle ? $r('app.media.detail_play') : $r('app.media.detail_download')).width(20).height(20).flexShrink(0)
                   .colorFilter(this.palette.filter(this.palette.accent)).accessibilityLevel('no')
                 Column({ space: 4 }) {
                   Text(choice.label).fontSize(14).fontColor(this.palette.foreground).width('100%')
@@ -56,7 +58,7 @@ export struct DownloadVersionDialog {
         }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
       }.width(UiLayout.dialogWidth(this.data.width)).height(UiLayout.dialogHeight(this.data.height))
         .align(Alignment.TopStart).backgroundColor(this.amoled ? this.palette.amoledBackground : this.palette.raised)
-        .borderRadius(20).id('CineIsleDownloadVersionDialog')
+        .borderRadius(20).id(this.data.playbackTitle ? 'CineIslePlaybackVersionDialog' : 'CineIsleDownloadVersionDialog')
     }
   }
 }
@@ -82,7 +84,7 @@ export function showDownloadVersionDialog(context: () => UIContext, options: Dow
     if (!closing) { detach?.(); cancel(); }
     setTimeout(() => content.dispose(), 0);
   };
-  const data: DownloadVersionDialogData = { choices: choices, notice: options.notice,
+  const data: DownloadVersionDialogData = { choices: choices, notice: options.notice, playbackTitle: options.playbackTitle,
     width: width, height: height, release: release,
     choose: (index: number) => {
       if (finished || closing || released || !Number.isInteger(index) || index < -1 || index >= choices.length) { return; }
@@ -98,7 +100,11 @@ export function showDownloadVersionDialog(context: () => UIContext, options: Dow
       });
     } };
   const content = new ComponentContent(ui, wrapBuilder(downloadVersionDialogBuilder), data);
-  const opened = prompt.openCustomDialog(content, { alignment: DialogAlignment.Center, autoCancel: true });
+  // A synchronous platform exception must release the same prompt as an asynchronous rejection.
+  const open = async (): Promise<void> => {
+    await prompt.openCustomDialog(content, { alignment: DialogAlignment.Center, autoCancel: true });
+  };
+  const opened = open();
   if (AppLock.enabled) {
     detach = AppLock.onConceal(() => {
       cancel();

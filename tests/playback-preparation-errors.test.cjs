@@ -47,7 +47,8 @@ function page(kind = 'Movie', options = {}) {
   b.client.nextUp = async () => [ep];
   b.client.episodePage = async () => ({ Items: [ep], TotalRecordCount: 1 });
   const ui = render('Detail', { appService: A, appLock: AppLock, strings, pageClient: b.client,
-    loaded: true, visible: true, locked: false, busy: false, item: media, sourceId: options.source || '',
+    // Exercise the preparation error after choosing an explicit version for a multi-source movie.
+    loaded: true, visible: true, locked: false, busy: false, item: media, sourceId: options.source || (kind === 'Movie' ? 'a' : ''),
     children: [], viewportWidth: options.compact ? 760 : 360, viewportHeight: options.compact ? 320 : 800,
     ...(options.router ? { router: options.router } : {}) }, options.compact ? 2 : 1);
   const view = ui.view;
