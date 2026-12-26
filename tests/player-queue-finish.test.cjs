@@ -58,6 +58,95 @@ test('a playable next item opens without returning and only the final item retur
     await settle();
     assert.deepEqual(calls, ['next', 'next', 'back']);
   }, { episode: true, next: async route => route.item.Id === 'e1' ? h.route(h.episode('e2', 1, 2)) : undefined }));
+async function holdTrack(p, n, audio) {
+  const gate = h.deferred();
+  let entered = false;
+  const delayed = async () => {
+    entered = true;
+    if (await gate.promise) throw Error('fixture');
+    return '1\n00:00:00,000 --> 00:00:01,000\nold';
+  };
+  if (audio) n.selectTrack = delayed;
+  else service.client.subtitle = delayed;
+  const pending = p.track(audio ? 'native:8' : 'server:20', audio);
+  await settle();
+  assert.ok(entered && p.busy);
+  return async (fail = false) => {
+    gate.resolve(fail);
+    await pending;
+    await settle();
+  };
+}
+for (const kind of ['subtitle', 'audio']) {
+  for (const mode of ['movie', 'off', 'last', 'next']) {
+    test('natural end during ' + kind + ' selection, ' + mode, () => playback(async ({ p, n, calls, finish }) => {
+      const release = await holdTrack(p, n, kind === 'audio');
+      await finish();
+      const expected = mode === 'next' ? ['next'] : mode === 'last' ? ['next', 'back'] : ['back'];
+      assert.deepEqual(calls, expected);
+      assert.equal(p.busy, false);
+      await release();
+      assert.deepEqual(calls, expected);
+      if (mode === 'next') {
+        assert.equal(p.route.item.Id, 'e2');
+        assert.equal(p.state, 'playing');
+        assert.equal(p.subtitleKey, '');
+        assert.equal(p.audioKey, 'native:5');
+      }
+    }, { episode: mode !== 'movie', auto: async () => mode !== 'off',
+      next: async () => mode === 'next' ? h.route(h.episode('e2', 1, 2)) : undefined }));
+  }
+  for (const timing of ['during lookup', 'after open']) {
+    test('late ' + kind + ' failure ' + timing + ' does not affect the next episode', () => {
+      const gate = h.deferred();
+      return playback(async ({ p, n, calls, finish }) => {
+        const reject = await holdTrack(p, n, kind === 'audio');
+        await finish();
+        assert.deepEqual(calls, ['next']);
+        if (timing === 'during lookup') {
+          await reject(true);
+          assert.equal(p.busy, true);
+        }
+        gate.resolve(h.route(h.episode('e2', 1, 2)));
+        await settle();
+        assert.equal(p.route.item.Id, 'e2');
+        if (timing === 'after open') {
+          const fresh = await holdTrack(p, h.nativePlayers[1], false);
+          await reject(true);
+          assert.equal(p.busy, true);
+          await fresh();
+          assert.equal(p.subtitleKey, 'server:20');
+        }
+        assert.equal(p.busy, false);
+        assert.equal(p.message, '');
+        assert.deepEqual(calls, ['next']);
+      }, { episode: true, next: () => gate.promise });
+    });
+  }
+}
+test('synthetic completion cannot free a track selection on a playing item', () => playback(async ({ p, n, calls }) => {
+  const release = await holdTrack(p, n, false);
+  await p.completed();
+  assert.equal(p.busy, true);
+  assert.deepEqual(calls, []);
+  await release();
+  assert.equal(p.subtitleKey, 'server:20');
+}, { episode: true }));
+test('a pending source switch still owns its wait at completion', () => playback(async ({ p, calls, finish }) => {
+  const gate = h.deferred(), original = service.playback;
+  service.playback = () => gate.promise;
+  try {
+    const pending = p.source(1);
+    await settle();
+    assert.equal(p.busy, true);
+    await finish();
+    assert.equal(p.busy, true);
+    assert.deepEqual(calls, []);
+    gate.resolve(h.route(p.route.item, 'source-b'));
+    await pending;
+    assert.equal(p.route.mediaSourceId, 'source-b');
+  } finally { service.playback = original; }
+}, { episode: true }));
 test('manual next at the end reports the queue boundary and keeps playing', () => playback(
   async ({ system, p, calls }) => {
     await system.next();
