@@ -46,6 +46,48 @@ function undoControl(f) {
   return { click: button(f, 'undo').attrs.onClick[0],
     key: f.forEachKeys.flat().find(value => String(value).startsWith('favorite-undo-')) };
 }
+const compactMovie = 'aaaaaaaa111122223333bbbbbbbbbbbb';
+const dashedMovie = 'AAAAAAAA-1111-2222-3333-BBBBBBBBBBBB';
+const title = (id, name) => ({ ...h.film(id), Name: name, UserData: { IsFavorite: true } });
+test('undo after a UUID spelling change keeps refreshed metadata and permits durable removal', async () => {
+  const old = title(compactMovie, 'Old');
+  const f = form({ all: [old], selected: [compactMovie] }), p = f.view;
+  A.snapshot = h.snapshot([old]); A.local.saveSnapshot(A.snapshot);
+  await p.batch([old], false);
+  A.experience.update(s => { s.pending = []; s.offline = false; });
+  h.queue.push(h.response({ Items: [title(dashedMovie, 'Fresh')], TotalRecordCount: 1 }));
+  await p.refresh();
+  assert.deepEqual(plain(p.all.map(i => i.Name)), ['Fresh']);
+  A.experience.update(s => { s.offline = true; });
+  undoControl(f).click(); await finishEdits();
+  assert.deepEqual(plain(p.all.map(i => i.Name)), ['Fresh']);
+  assert.equal(p.categoryCounts.get(''), 1); assert.equal(p.undoItems.length, 0);
+  p.selection = true; p.selectVisible(); p.remove();
+  f.events.filter(e => e[0] === 'dialog').at(-1)[1].secondaryButton.action(); await finishEdits();
+  assert.equal(p.all.length, 0); assert.equal(p.visibleItems.length, 0);
+  assert.deepEqual(plain(p.undoItems.map(i => i.Name)), ['Fresh']);
+  h.activate();
+  assert.deepEqual(plain(A.experience.snapshot().pending.map(m => [m.id, m.value])), [[compactMovie, false]]);
+});
+test('batch aliases are written once while opaque IDs stay distinct after a partial failure', async () => {
+  const a = title(compactMovie, 'One'), b = title(dashedMovie, 'Alias');
+  const all = [a, b, title('copy', 'Lower'), title('COPY', 'Upper')];
+  const f = form({ all, selected: [compactMovie, dashedMovie, 'copy', 'COPY'] });
+  const p = f.view, edit = A.edit, calls = [];
+  assert.deepEqual(selected(f), [compactMovie, 'copy', 'COPY']);
+  try {
+    A.edit = async item => { calls.push(item.Id); if (item.Id === 'copy') throw Error('unavailable'); return false; };
+    await p.batch(all, false);
+    assert.deepEqual(calls, [compactMovie, 'copy', 'COPY']);
+    assert.deepEqual(plain(p.all.map(i => i.Id)), ['copy']);
+    assert.deepEqual(plain(p.undoItems.map(i => i.Id)), [compactMovie, 'COPY']);
+    calls.length = 0;
+    await p.batch([b, a, ...p.undoItems], true);
+    assert.deepEqual(calls, [dashedMovie, 'COPY']);
+    assert.deepEqual(plain(p.all.map(i => i.Id)), ['copy', dashedMovie, 'COPY']);
+    assert.equal(p.undoItems.length, 0);
+  } finally { A.edit = edit; }
+});
 test('an old undo cannot restore a later removal or rewrite its queued edit', async () => {
   const f = form(), p = f.view, [first, second] = p.all;
   await p.batch([first], false); const old = undoControl(f);

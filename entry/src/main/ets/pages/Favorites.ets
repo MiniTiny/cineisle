@@ -18,7 +18,7 @@ import { AppService } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
 import { NetworkPolicy } from '../utils/NetworkOptions';
 import { JellyfinClient } from '../service/JellyfinClient';
-import { ExperienceState } from '../utils/Experience';
+import { ExperienceState, uniqueWorks } from '../utils/Experience';
 import { FavoriteFilter, FavoriteIndex } from '../utils/FavoriteIndex';
 import { ReadFailure, authorizationFailure, mediaReadConnectionFailure } from '../utils/Failures';
 import { errorText, text } from '../utils/Strings';
@@ -171,8 +171,12 @@ struct Favorites {
       this.visibleItems.forEach((item: MediaItem) => visible.set(MediaIdentity.key(item.Id), item.Id));
       const retained: string[] = [];
       this.selected.forEach((id: string) => {
-        const active = visible.get(MediaIdentity.key(id));
-        if (active) { retained.push(active); }
+        const key = MediaIdentity.key(id);
+        const active = visible.get(key);
+        if (active) {
+          retained.push(active);
+          visible.delete(key);
+        }
       });
       this.selected = retained;
     }
@@ -340,16 +344,20 @@ struct Favorites {
 
   private remove(): void {
     if (!this.canAct() || this.busy) { return; }
-    const selectedIds = new Set(this.selected);
-    const chosen = this.all.filter((i: MediaItem) => selectedIds.has(i.Id)); const revision = this.revision;
+    const selectedIds = new Set(this.selected.map((id: string) => MediaIdentity.key(id)));
+    const chosen = uniqueWorks(this.all.filter((item: MediaItem) => selectedIds.has(MediaIdentity.key(item.Id))));
+    const revision = this.revision;
     if (!chosen.length) { return; }
     const allowed = this.editAccess();
     showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: $r('app.string.batch_unfavorite'), message: text('batch_unfavorite_confirm', chosen.length),
       buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: text('cancel'), fontColor: this.palette.accent, action: () => {} }, { value: text('confirm'), fontColor: this.palette.danger, action: () => {
         if (this.current(revision) && allowed()) {
-          const currentSelectedIds = new Set(this.selected);
-          const chosenIds = new Set(chosen.map((item: MediaItem) => item.Id));
-          this.batch(this.all.filter((item: MediaItem) => currentSelectedIds.has(item.Id) && chosenIds.has(item.Id)), false);
+          const currentSelectedIds = new Set(this.selected.map((id: string) => MediaIdentity.key(id)));
+          const chosenIds = new Set(chosen.map((item: MediaItem) => MediaIdentity.key(item.Id)));
+          this.batch(this.all.filter((item: MediaItem) => {
+            const key = MediaIdentity.key(item.Id);
+            return currentSelectedIds.has(key) && chosenIds.has(key);
+          }), false);
         }
       } }] }, this.viewportWidth, this.viewportHeight);
   }
@@ -357,7 +365,8 @@ struct Favorites {
     if (!this.canAct() || this.busy || !items.length) { return; }
     this.removedDuringAction.clear();
     const revision = this.revision; this.busy = true; this.message = ''; const success: MediaItem[] = []; let failed = 0; let queued = 0; let failure = '';
-    for (const item of items) {
+    const targets = uniqueWorks(items);
+    for (const item of targets) {
       if (!this.current(revision)) { return; }
       if (!this.retained(item)) { continue; }
       try { const deferred = await AppService.edit(item, true, restore); if (!this.current(revision)) { return; } if (deferred) { ++queued; } success.push(item); }
@@ -366,13 +375,15 @@ struct Favorites {
     if (!this.current(revision)) { return; }
     // Renew the action even after a partial undo. Only failed targets may be retried.
     ++this.editRevision;
-    const successIds = new Set(success.map((item: MediaItem) => item.Id));
+    const successIds = new Set(success.map((item: MediaItem) => MediaIdentity.key(item.Id)));
+    const accepted = success.filter((item: MediaItem) => this.retained(item));
     if (restore) {
-      const currentIds = new Set(this.all.map((item: MediaItem) => item.Id));
-      this.all = [...this.all, ...success.filter((i: MediaItem) => this.retained(i) && !currentIds.has(i.Id))];
-      this.undoItems = items.filter((i: MediaItem) => this.retained(i) && !successIds.has(i.Id));
+      // A refresh may already have restored a movie under a different UUID spelling.
+      this.all = uniqueWorks([...this.all, ...accepted]);
+      this.undoItems = targets.filter((item: MediaItem) => this.retained(item) && !successIds.has(MediaIdentity.key(item.Id)));
     } else {
-      this.all = this.all.filter((i: MediaItem) => !successIds.has(i.Id)); this.undoItems = success.filter((item: MediaItem) => this.retained(item));
+      this.all = this.all.filter((item: MediaItem) => !successIds.has(MediaIdentity.key(item.Id)));
+      this.undoItems = accepted;
     }
     this.selected = []; this.selection = false; this.message = text('batch_result', success.length, failed) + (queued ? ` · ${text('batch_queued', queued)}` : '') + (queued && AppService.experience?.snapshot().syncBlocked ? ` · ${text('change_queued_blocked')}` : '') + (failure ? ` · ${failure}` : ''); this.busy = false; this.filter(false);
   }
