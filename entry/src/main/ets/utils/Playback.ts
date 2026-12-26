@@ -1,5 +1,6 @@
 import { SubtitleDocumentLimits, CaptionRenderLimits } from './SubtitleLimits';
 import { MediaItem, MediaStream } from '../model/Models';
+import { subtitleUnsignedInteger } from './SubtitleDecimalDigit';
 import { MediaIdentity } from './MediaIdentity';
 import { inlineSubtitle, SubtitleContent, SubtitleRun, PositionedSubtitle, EMPTY_SUBTITLE_RUNS } from './InlineSubtitle';
 import { SubtitleParagraphSpan, SubtitleParagraphLimits, shiftSubtitleParagraphs, EMPTY_SUBTITLE_PARAGRAPHS } from './SubtitleParagraph';
@@ -68,10 +69,16 @@ function assTime(value: string): number {
 }
 
 function cueTime(value: string): number {
-  const match = /^(?:(\d+):)?(\d+):(\d+)(?:,(\d+)|\.(\d{3}))?$/.exec(value.trim());
+  // Split by syntax first. Java reads BMP decimal digits, while JS \d only reads ASCII.
+  const match = /^(?:([^:,.]+):)?([^:,.]+):([^:,.]+)(?:,([^:,.]+)|\.(\d{3}))?$/.exec(value.trim());
   if (!match) { return -1; }
+  const hours = subtitleUnsignedInteger(match[1] ?? '0');
+  const minutes = subtitleUnsignedInteger(match[2]);
+  const seconds = subtitleUnsignedInteger(match[3]);
+  const millis = subtitleUnsignedInteger(match[4] ?? match[5] ?? '0');
+  if (hours === undefined || minutes === undefined || seconds === undefined || millis === undefined) { return -1; }
   // SubRip fields accumulate; its comma field counts milliseconds, not decimal fractions.
-  const time = ((Number(match[1] ?? '0') * 60 + Number(match[2])) * 60 + Number(match[3])) * 1000 + Number(match[4] ?? match[5] ?? '0');
+  const time = ((hours * 60 + minutes) * 60 + seconds) * 1000 + millis;
   return Number.isSafeInteger(time) ? time : -1;
 }
 

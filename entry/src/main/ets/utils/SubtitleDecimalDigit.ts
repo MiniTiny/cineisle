@@ -13,3 +13,15 @@ export function subtitleDecimalDigit(codeUnit: number): number {
   }
   return -1;
 }
+
+export function subtitleUnsignedInteger(value: string): number | undefined {
+  if (value.length === 0) { return undefined; }
+  let number = 0;
+  for (let i = 0; i < value.length; ++i) {
+    const digit = subtitleDecimalDigit(value.charCodeAt(i));
+    if (digit < 0) { return undefined; }
+    number = number * 10 + digit;
+    if (!Number.isSafeInteger(number)) { return undefined; }
+  }
+  return number;
+}
