@@ -125,6 +125,7 @@ export class AppService {
   private static downloadRefreshClient: JellyfinClient | undefined = undefined;
   private static downloadRefreshLocal: LocalStore | undefined = undefined;
   private static downloadRefreshUnavailable: boolean = false;
+  private static subtitleRetries: WeakMap<DownloadRecord, Promise<void>> = new WeakMap();
   private static bindingDownloads: WeakMap<DownloadRecord, string> = new WeakMap();
   private static unboundDownloads: WeakMap<DownloadRecord, DownloadBindingOwner> = new WeakMap();
   static get downloadRefreshFailed(): boolean {
@@ -1102,24 +1103,47 @@ export class AppService {
     return record;
   }
 
-  private static async cacheSubtitles(record: DownloadRecord, client: JellyfinClient, local: LocalStore, plan?: DownloadSubtitle[]): Promise<void> {
-    const owned = (): boolean => client === AppService.client && local === AppService.local && AppService.downloads.includes(record);
-    await AppService.mutation(`subtitles:${downloadKey(record)}`, async () => {
-      await OfflineSubtitles.fetch(record, client, owned, () => {
-        if (owned()) {
-          local.saveDownloads(AppService.downloads);
-          try { AppService.notifyDownloads(); } catch (e) { /* UI notification cannot roll back an already persisted file index. */ }
-        }
-      }, AppService.context, plan);
-    });
+  private static cacheSubtitles(record: DownloadRecord, client: JellyfinClient, local: LocalStore): Promise<void> {
+    return AppService.mutation(`subtitles:${downloadKey(record)}`, () => AppService.fetchSubtitles(record, client, local));
+  }
+
+  private static async fetchSubtitles(record: DownloadRecord, client: JellyfinClient, local: LocalStore,
+    plan?: DownloadSubtitle[], unchanged?: () => boolean): Promise<void> {
+    const owned = (): boolean => client === AppService.client && local === AppService.local &&
+      AppService.downloads.includes(record) && (!unchanged || unchanged());
+    await OfflineSubtitles.fetch(record, client, owned, () => {
+      if (owned()) {
+        local.saveDownloads(AppService.downloads);
+        try { AppService.notifyDownloads(); } catch (e) { /* UI notification cannot roll back an already persisted file index. */ }
+      }
+    }, AppService.context, plan);
   }
 
   static async retrySubtitles(record: DownloadRecord): Promise<void> {
     const client = AppService.requireClient(); const local = AppService.local;
     if (!local || !AppService.downloads.includes(record) || record.state !== 'complete') { throw new Error('offline_subtitle_failed'); }
-    if (AppService.experience?.snapshot().offline) { throw new Error('offline_mode_enabled'); }
+    const unchanged = downloadRemovalGuard(record);
+    const check = (): void => {
+      if (client !== AppService.client || local !== AppService.local || !AppService.downloads.includes(record)) { throw new Error('login_required'); }
+      if (!unchanged()) { throw new Error('offline_subtitle_failed'); }
+      AppService.requireDownloadOnline('offline_mode_enabled');
+    };
+    check();
+    const active = AppService.subtitleRetries.get(record);
+    if (active) { return active; }
+    // Queue the metadata read behind the initial fetch. Duplicate taps share the entire operation.
+    const task = AppService.mutation(`subtitles:${downloadKey(record)}`,
+      () => AppService.prepareSubtitleRetry(record, client, local, check, unchanged));
+    AppService.subtitleRetries.set(record, task);
+    try { await task; }
+    finally { AppService.subtitleRetries.delete(record); }
+  }
+
+  private static async prepareSubtitleRetry(record: DownloadRecord, client: JellyfinClient, local: LocalStore,
+    check: () => void, unchanged: () => boolean): Promise<void> {
+    check();
     const info = await client.playbackInfo(record.id);
-    if (client !== AppService.client || local !== AppService.local || !AppService.downloads.includes(record)) { throw new Error('login_required'); }
+    check();
     const matches = info.MediaSources.filter((s: MediaSource) => s.Id === record.mediaSourceId);
     if (!matches.length) { throw new Error('no_media_source'); }
     // Only a complete list for one known version can retire a previous track.
@@ -1130,17 +1154,19 @@ export class AppService {
       record.subtitles?.find((old: DownloadSubtitle) => OfflineSubtitles.reusable(old, subtitle)) ?? subtitle);
     let releaseReservation: (() => void) | undefined;
     await AppService.mutation('download-admission', async () => {
+      check();
       await DownloadSpace.check(local.directory, prepared, AppService.downloads.filter((value: DownloadRecord) => value !== record), true);
-      if (client !== AppService.client || local !== AppService.local || !AppService.downloads.includes(record)) { throw new Error('login_required'); }
+      check();
       releaseReservation = DownloadSpace.reserveSubtitles(record, prepared.subtitles?.length ?? 0);
     });
     try {
+      check();
       const preference = AppService.experience?.snapshot();
       const previousNetwork = record.network;
       record.network = downloadNetwork(preference?.downloadMobile, preference?.downloadRoaming);
       try { local.saveDownloads(AppService.downloads); } catch (e) { record.network = previousNetwork; throw e as Error; }
       // Space accounting can use a prior file. Fetch always uses current stream metadata.
-      await AppService.cacheSubtitles(record, client, local, plan);
+      await AppService.fetchSubtitles(record, client, local, plan, unchanged);
     } finally { releaseReservation?.(); }
   }
 
@@ -1388,8 +1414,8 @@ export class AppService {
     catch (_) { return false; }
   }
 
-  private static requireDownloadOnline(): void {
-    if (AppService.experience?.snapshot().offline) { throw new DownloadPreparationOffline('offline_mode'); }
+  private static requireDownloadOnline(offlineMessage: string = 'offline_mode'): void {
+    if (AppService.experience?.snapshot().offline) { throw new DownloadPreparationOffline(offlineMessage); }
     if (NetworkPolicy.cacheRequired()) { throw new DownloadPreparationOffline('network_failed'); }
   }
 
