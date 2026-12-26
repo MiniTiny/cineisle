@@ -45,6 +45,8 @@ export class PersistentDownload {
   private static bind(task: request.agent.Task, record: DownloadRecord, owned: () => boolean, save: () => void): void {
     let finished = false; let lastSave = 0;
     const update = (progress: request.agent.Progress): void => {
+      // A poll can settle this task before a delayed progress event arrives.
+      finished = finished || record.state !== 'downloading';
       if (!owned() || finished || record.agentId !== task.tid) { return; }
       DownloadObservations.invalidate(record);
       const activity = record.activity;
