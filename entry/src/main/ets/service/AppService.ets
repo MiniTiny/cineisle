@@ -711,12 +711,14 @@ export class AppService {
     route.mediaSourceId = record.mediaSourceId ?? ''; route.subtitles = record.subtitles ?? []; return route;
   }
 
-  static async seriesEpisodes(seriesId: string, start?: MediaItem): Promise<MediaItem[]> {
+  // Adjacent playback also needs the original positions, including rows excluded from playback.
+  static async seriesEpisodes(seriesId: string, start?: MediaItem, catalog: MediaItem[] = []): Promise<MediaItem[]> {
+    if (catalog.length) { throw new Error('episode_queue_failed'); }
     if (start?.Type === 'Season') {
       if (!start.Id || !MediaIdentity.same(start.SeriesId, seriesId)) { throw new Error('episode_order_unknown'); }
-      return AppService.readEpisodePages(seriesId, [], undefined, start.Id);
+      return AppService.readEpisodePages(seriesId, catalog, undefined, start.Id);
     }
-    return AppService.readEpisodePages(seriesId, [], start);
+    return AppService.readEpisodePages(seriesId, catalog, start);
   }
 
   private static async readEpisodePages(seriesId: string, episodes: MediaItem[], resume?: MediaItem,
@@ -889,17 +891,17 @@ export class AppService {
     if (item.Type !== 'Episode' || !item.SeriesId) { return undefined; }
     const client = AppService.client;
     let localOnly = AppService.localPlaybackQueue(route);
+    const catalog: MediaItem[] = [];
     let episodes: MediaItem[] = [];
     let failure: Error | undefined = undefined;
     if (!localOnly) {
       try {
-        episodes = route.offline ? await AppService.readEpisodePages(item.SeriesId, episodes) :
-          await AppService.seriesEpisodes(item.SeriesId);
+        episodes = await AppService.seriesEpisodes(item.SeriesId, undefined, catalog);
       } catch (e) {
         if (client !== AppService.client) { throw new Error('login_required'); }
         // Do not discard a partially read catalog, which may already contain a denial.
         const error = e as Error;
-        if (!route.offline || episodes.length || !NetworkPolicy.cacheAllowed() || !mediaReadConnectionFailure(error)) { throw error; }
+        if (!route.offline || catalog.length || !NetworkPolicy.cacheAllowed() || !mediaReadConnectionFailure(error)) { throw error; }
         failure = error;
         localOnly = true;
       }
@@ -907,7 +909,9 @@ export class AppService {
       if (!localOnly && AppService.offlinePlaybackRequired()) { throw new Error('offline_mode_enabled'); }
     }
     if (localOnly) { episodes = offlineEpisodes(AppService.snapshot.items, AppService.downloads); }
-    const next = previous ? precedingEpisode(item, episodes) : followingEpisode(item, episodes);
+    // The current item may have lost its sources or become virtual since playback began.
+    const position = catalog.find((row: MediaItem) => MediaIdentity.same(row.Id, item.Id)) ?? item;
+    const next = previous ? precedingEpisode(position, episodes) : followingEpisode(position, episodes);
     if (!next && failure) { throw failure; }
     if (!next) { return undefined; }
     if (next.PlayAccess === 'None') { throw new Error('play_not_allowed'); }

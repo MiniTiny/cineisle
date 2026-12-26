@@ -103,6 +103,34 @@ function queueReplies(values) {
   });
 }
 for (const version of ['10.8.9', '10.10.0']) {
+  for (const [kind, row] of [['empty', empty(2)], ['virtual', virtual(2)]]) {
+    for (const direction of ['nextPlayback', 'previousPlayback']) {
+      for (const local of [false, true]) test('updated ' + kind + ' position ' + direction + (local ? ' from file ' : ' from stream ') + version, async check => {
+        client(version);
+        const item = episode(9, { Id: episodeId });
+        queueReplies([available(1), virtual(8), { ...row, Id: episodeAlias }, available(3), available(4)]);
+        const result = await observed(A[direction]({ item, offline: local, onlineEpisodeQueue: true }));
+        check(() => {
+          assert.ifError(result.error);
+          const target = direction === 'nextPlayback' ? '3' : '1';
+          assert.equal(result.value?.item.Id, target);
+          assert.equal(item.IndexNumber, 9);
+          const calls = f.requests().map(r => r.url);
+          assert.deepEqual(calls.slice(0, -1).map(url => url.searchParams.get('startIndex')), ['0', '2', '4']);
+          assert.ok(calls.at(-1).pathname.endsWith('/Items/' + target + '/PlaybackInfo'));
+        });
+      });
+    }
+  }
+  test('refreshed empty position cannot skip a denied next item ' + version, async check => {
+    client(version);
+    queueReplies([available(1), { ...empty(2), Id: episodeAlias }, { ...available(3), PlayAccess: 'None' }, available(4)]);
+    const result = await observed(A.nextPlayback({ item: episode(1, { Id: episodeId, IndexNumber: 3 }), offline: false }));
+    check(() => {
+      assert.equal(result.error?.message, 'play_not_allowed');
+      assert.ok(f.requests().every(r => r.url.pathname.endsWith('/Episodes')));
+    });
+  });
   test('season playback requests only the selected season on every page ' + version, async check => {
     client(version);
     const selected = movie('season', { Type: 'Season', SeriesId: 'series' });
