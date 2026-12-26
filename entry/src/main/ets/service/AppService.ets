@@ -33,6 +33,7 @@ import { DownloadObservations } from './DownloadObservations';
 import { OfflineSubtitles } from './OfflineSubtitles';
 import { DownloadSpace } from './DownloadSpace';
 import { SeasonDownloadBatch } from '../utils/SeasonDownloadBatch';
+import { SeasonRetry } from '../utils/SeasonRetry';
 import { DownloadedMedia } from './DownloadedMedia';
 import { loadDownloadParents } from './DownloadParents';
 import { DownloadNetworkGuard } from './DownloadNetworkGuard';
@@ -62,6 +63,8 @@ import { ExperienceState, PendingEdit, PendingPosition, PendingWork, applyPendin
 interface PreparedAccount { local: LocalStore; snapshot: LibrarySnapshot; records: DownloadRecord[]; experience: ExperienceStore }
 interface DownloadBindingOwner { client: JellyfinClient; local: LocalStore; agentId: string }
 export interface DownloadOutcome { preferenceSaved: boolean }
+class PreparationSuspended extends Error {}
+
 export class AppService {
   private static readonly catalogRevisionStateKey: string = 'cineIsleCatalogRevision';
   // Applies to queue pumping only; direct single downloads retain their own admission path.
@@ -127,6 +130,7 @@ export class AppService {
     catch (_) { if (AppService.downloadListener === listener) { AppService.downloadListener = undefined; } }
   }
   private static pumping: boolean = false;
+  private static cancelSeasonWake: (() => void) | undefined;
   static playbackPreferences: PlaybackPreferenceStore = new PlaybackPreferenceStore();
   static client: JellyfinClient | undefined = undefined;
   static context: common.UIAbilityContext;
@@ -227,12 +231,15 @@ export class AppService {
 
   private static useClient(client: JellyfinClient, prepared?: PreparedAccount): void {
     const data = prepared ?? AppService.prepareClient(client);
+    AppService.cancelSeasonWake?.(); AppService.cancelSeasonWake = undefined;
     if (AppService.experience) { AppService.experience.changed = undefined; AppService.experience.acknowledged = undefined; }
     AppService.local = data.local; AppService.snapshot = data.snapshot; AppService.downloads = data.records; AppService.experience = data.experience;
     AppService.client = client; AppService.cacheRecovered = data.local.recovered;
     AppService.posters?.cancelAll();
+    let offline: boolean | undefined;
     data.experience.changed = (state: ExperienceState) => {
       if (AppService.experience !== data.experience) { return; }
+      if (offline !== state.offline) { offline = state.offline; AppService.scheduleSeasonDownloads(); }
       PendingSync.wake({ store: data.experience, state: state });
       CatalogWork.wake();
     };
@@ -252,6 +259,7 @@ export class AppService {
     CatalogWork.wake();
   }
   private static clearClient(): void {
+    AppService.cancelSeasonWake?.(); AppService.cancelSeasonWake = undefined;
     if (AppService.experience) { AppService.experience.changed = undefined; AppService.experience.acknowledged = undefined; }
     AppService.client = undefined; AppService.local = undefined; AppService.experience = undefined; AppService.snapshot = new LibrarySnapshot();
     AppService.posters?.cancelAll();
@@ -792,8 +800,10 @@ export class AppService {
     const client = AppService.requireClient(); const local = AppService.local!;
     const pending = (): boolean => !queued || (queued.state === 'queued' && AppService.downloads.includes(queued));
     if (item.CanDownload !== true) { throw new Error('download_not_allowed'); }
-    const info = await client.playbackInfo(item.Id);
+    AppService.checkPreparation(queued);
+    const info = await SeasonRetry.read(queued, client.playbackInfo(item.Id));
     if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
+    AppService.checkPreparation(queued);
     const preference = AppService.experience?.snapshot();
     const preferred = !sourceId && preference?.rememberDownloadSource ? preference.sourcePreference : '';
     const source = chooseDownloadSource(info.MediaSources, sourceId, preferred);
@@ -812,8 +822,11 @@ export class AppService {
     record.subtitles = OfflineSubtitles.plan(record, source, local.directory); record.subtitleState = record.subtitles.length ? 'pending' : 'ready';
     await DownloadSpace.check(local.directory, record, AppService.downloads);
     if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
-    const parents = await loadDownloadParents(client, record.item, () => client === AppService.client && local === AppService.local);
+    AppService.checkPreparation(queued);
+    const parents = await SeasonRetry.read(queued, loadDownloadParents(client, record.item,
+      () => client === AppService.client && local === AppService.local));
     if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
+    AppService.checkPreparation(queued);
     if (!pending()) { throw new Error('download_exists'); }
     if (parents) { record.parents = parents; }
     // Other tasks can save progress while creation is suspended. Replace only this
@@ -854,6 +867,7 @@ export class AppService {
     }
     await DownloadNetworkGuard.legacy(record.network);
     if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
+    AppService.checkPreparation(queued);
     if (!pending()) { throw new Error('download_exists'); }
     const task = await request.downloadFile(AppService.context, { url: client.stream(item.Id, source.Id),
       filePath: record.path, enableMetered: record.network.mobile, enableRoaming: record.network.mobile && record.network.roaming });
@@ -1135,6 +1149,10 @@ export class AppService {
       if (!/^[a-f0-9]{32}$/.test(record.fileId)) { throw new Error('download_create_failed'); }
       record.path = `${local.directory}/${downloadStem(record)}.media`;
       if ([...AppService.downloads, ...queued].some((value: DownloadRecord) => downloadStem(value) === downloadStem(record)) || fs.accessSync(record.path)) { throw new Error('download_create_failed'); }
+      // The latest selection tag is mutable. Retry authority belongs to the original confirmation.
+      if (SeasonDownloadBatch.belongs(record, seasonId)) {
+        record.seasonPreparation = { seasonId: seasonId, attempt: 0, readyAt: 0 };
+      }
       queued.push(record);
     }
     // Commit replacements and additions together before exposing the new queue.
@@ -1154,20 +1172,62 @@ export class AppService {
     }
     return failed;
   }
+  private static canPrepareSeason(): boolean {
+    if (AppService.accountBusy || !AppLock.permit()) { return false; }
+    try { return AppService.experience?.snapshot().offline === false; }
+    catch (_) { return false; }
+  }
+
+  private static checkPreparation(record?: DownloadRecord): void {
+    if (!record?.seasonPreparation) { return; }
+    if (!AppService.downloads.includes(record) || !AppService.canPrepareSeason()) { throw new PreparationSuspended(); }
+    if (AppService.tasks.has(downloadKey(record)) || fs.accessSync(record.path)) { throw new Error('download_create_failed'); }
+  }
+
+  // One alarm per account. A full queue is woken by its existing transfer callbacks.
+  static scheduleSeasonDownloads(): void {
+    AppService.cancelSeasonWake?.();
+    AppService.cancelSeasonWake = undefined;
+    const client = AppService.client; const local = AppService.local;
+    if (!client || !local || AppService.pumping || AppService.accountBusy) { return; }
+    let earliest: number | undefined;
+    let active = 0;
+    for (const record of AppService.downloads) {
+      if (record.state === 'downloading') { active++; }
+      if (record.state !== 'queued' || !record.seasonPreparation) { continue; }
+      const due = record.seasonPreparation.readyAt;
+      if (earliest === undefined || due < earliest) { earliest = due; }
+    }
+    if (earliest === undefined || active >= AppService.maxQueuedActiveDownloads || !AppService.canPrepareSeason()) { return; }
+    const timer = setTimeout(() => {
+      if (AppService.cancelSeasonWake !== cancel) { return; }
+      AppService.cancelSeasonWake = undefined;
+      AppService.wakeDownloadQueue(client, local);
+    }, Math.max(0, earliest - Date.now()));
+    const cancel = (): void => { clearTimeout(timer); };
+    AppService.cancelSeasonWake = cancel;
+  }
+
   private static async pumpDownloads(): Promise<void> {
     if (AppService.accountBusy || AppService.pumping || !AppService.client) { return; } AppService.pumping = true;
+    AppService.cancelSeasonWake?.(); AppService.cancelSeasonWake = undefined;
     const client = AppService.client; const local = AppService.local;
     try {
       while (client === AppService.client && AppService.downloads.filter((r: DownloadRecord) => r.state === 'downloading').length < AppService.maxQueuedActiveDownloads) {
-        const record = AppService.downloads.find((r: DownloadRecord) => r.state === 'queued'); if (!record) { return; }
+        const now = Date.now();
+        const record = AppService.downloads.find((r: DownloadRecord) => r.state === 'queued' &&
+          (!r.seasonPreparation || (r.seasonPreparation.readyAt <= now && AppService.canPrepareSeason())));
+        if (!record) { return; }
         try {
-          const latest = await client.detail(record.id);
+          AppService.checkPreparation(record);
+          const latest = await SeasonRetry.read(record, client.detail(record.id));
           if (client !== AppService.client || local !== AppService.local) { return; }
           if (!AppService.downloads.includes(record)) { continue; }
           if (record.item.Type === 'Episode' && (!validMediaItem(latest) || latest.Type !== 'Episode' ||
             !MediaIdentity.same(latest.Id, record.id) ||
             (record.item.SeriesId && !MediaIdentity.same(latest.SeriesId, record.item.SeriesId)) ||
             (record.batchSeasonId && latest.SeasonId && !MediaIdentity.same(latest.SeasonId, record.batchSeasonId)) ||
+            (record.seasonPreparation && latest.SeasonId && !MediaIdentity.same(latest.SeasonId, record.seasonPreparation.seasonId)) ||
             (record.item.SeasonId && !MediaIdentity.same(latest.SeasonId, record.item.SeasonId)))) {
             throw new Error('api_response_invalid');
           }
@@ -1183,12 +1243,27 @@ export class AppService {
             AppService.notifyDownloads();
             continue;
           }
-          record.state = 'failed'; record.failure = (e as Error).message;
-          record.failureKind = undefined; record.activity = undefined;
-          local?.saveDownloads(AppService.downloads); AppService.notifyDownloads();
+          if (e instanceof PreparationSuspended) { continue; }
+          record.seasonPreparation = SeasonRetry.next(record, e as Error, Date.now());
+          if (!record.seasonPreparation) {
+            record.state = 'failed'; record.failure = (e as Error).message;
+            record.failureKind = undefined; record.activity = undefined;
+          }
+          try { local?.saveDownloads(AppService.downloads); }
+          catch (writeError) {
+            // Do not launch a retry whose attempt counter could not be saved.
+            record.seasonPreparation = undefined; record.state = 'failed'; record.failure = 'cache_write_failed';
+            try { local?.saveDownloads(AppService.downloads); }
+            catch (_) { /* Preserve the original storage error. */ }
+            throw writeError as Error;
+          }
+          AppService.notifyDownloads();
         }
       }
-    } finally { AppService.pumping = false; }
+    } finally {
+      AppService.pumping = false;
+      AppService.scheduleSeasonDownloads();
+    }
   }
 
   static cachedFavorites(state: ExperienceState | undefined): MediaItem[] {
@@ -1531,5 +1606,6 @@ export class AppService {
     AppService.local?.saveDownloads(AppService.downloads);
     AppService.notifyDownloads();
     if (wasActive && local) { AppService.wakeDownloadQueue(client, local); }
+    else if (record.seasonPreparation) { AppService.scheduleSeasonDownloads(); }
   }
 }
