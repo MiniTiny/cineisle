@@ -54,6 +54,7 @@ function render(name,overrides={},scale=1){
   if(id.endsWith('/CatalogPeople'))return require('./feature-regression.test.cjs').load('utils/CatalogPeople.ts');
   if(id.endsWith('/FavoriteIndex'))return require('./feature-regression.test.cjs').load('utils/FavoriteIndex.ts');
   if(id.endsWith('/MediaIdentity'))return require('./feature-regression.test.cjs').load('utils/MediaIdentity.ts');
+  if(id.endsWith('/CatalogTime'))return require('./feature-regression.test.cjs').load('utils/CatalogTime.ts');
   if(id.endsWith('/CachedPlaybackHistory'))return require('./feature-regression.test.cjs').load('utils/CachedPlaybackHistory.ts');
   if(id.endsWith('/LockPolicy'))return require('./feature-regression.test.cjs').load('utils/LockPolicy.ts');
   if(id.endsWith('/CatalogPresentation'))return require('./feature-regression.test.cjs').load('utils/CatalogPresentation.ts');

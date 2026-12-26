@@ -1,4 +1,5 @@
 import { MediaIdentity } from './MediaIdentity';
+import { catalogMillis } from './CatalogTime';
 import { CatalogPeople } from './CatalogPeople';
 import { LibrarySnapshot, MediaItem, QueryParam } from '../model/Models';
 
@@ -220,5 +221,5 @@ function sortValue(item: MediaItem, field: string): number | undefined {
   if (field === 'CommunityRating') { return Number.isFinite(item.CommunityRating) ? item.CommunityRating : undefined; }
   if (field === 'CriticRating') { return Number.isFinite(item.CriticRating) ? item.CriticRating : undefined; }
   const value = field === 'DateCreated' ? item.DateCreated : field === 'DatePlayed' ? item.UserData?.LastPlayedDate : item.PremiereDate;
-  const number = Date.parse(value ?? ''); return Number.isFinite(number) ? number : undefined;
+  return catalogMillis(value);
 }

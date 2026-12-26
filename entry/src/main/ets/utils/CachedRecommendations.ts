@@ -1,4 +1,5 @@
 import { MediaIdentity } from './MediaIdentity';
+import { catalogMillis } from './CatalogTime';
 import { CatalogPeople } from './CatalogPeople';
 import { ActorSummary, LibrarySnapshot, MediaItem, Person } from '../model/Models';
 import { Discovery, ExperienceState, Follow, applyPending, rankDiscoveries, uniqueWorks } from './Experience';
@@ -18,11 +19,6 @@ export class CachedRecommendations {
     const a = MediaIdentity.key(left), b = MediaIdentity.key(right); return a < b ? -1 : a > b ? 1 : 0;
   }
 
-  private static date(value: string | undefined): number {
-    const result = Date.parse(value ?? '');
-    return Number.isFinite(result) ? result : 0;
-  }
-
   static select(snapshot: LibrarySnapshot, state: ExperienceState | undefined, discover: boolean): CachedRecommendationResult {
     const people = snapshot.personCache === undefined ? undefined : new CatalogPeople(snapshot.personCache);
     const works = applyPending(uniqueWorks(people ? people.visibleItems(snapshot.items) : snapshot.items), state?.pending ?? [], state?.positions ?? [])
@@ -30,7 +26,7 @@ export class CachedRecommendations {
     if (!discover) {
       const items = works.filter((item: MediaItem) => item.UserData?.Played === true)
         .sort((left: MediaItem, right: MediaItem) =>
-          CachedRecommendations.date(right.UserData?.LastPlayedDate) - CachedRecommendations.date(left.UserData?.LastPlayedDate) ||
+          (catalogMillis(right.UserData?.LastPlayedDate) ?? 0) - (catalogMillis(left.UserData?.LastPlayedDate) ?? 0) ||
           CachedRecommendations.identity(left.Id, right.Id))
         .slice(0, CachedRecommendations.rewatchResults);
       return { items: items, discoveries: [] };
@@ -38,7 +34,7 @@ export class CachedRecommendations {
 
     const candidates = works.filter((item: MediaItem) => item.UserData?.Played !== true)
       .sort((left: MediaItem, right: MediaItem) =>
-        CachedRecommendations.date(right.DateCreated) - CachedRecommendations.date(left.DateCreated) ||
+        (catalogMillis(right.DateCreated) ?? 0) - (catalogMillis(left.DateCreated) ?? 0) ||
         CachedRecommendations.identity(left.Id, right.Id))
       .slice(0, DiscoveryRules.candidateLimit);
     const followed = new Set((state?.follows ?? []).map((follow: Follow) => MediaIdentity.key(follow.id)));

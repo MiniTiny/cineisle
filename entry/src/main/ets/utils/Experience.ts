@@ -1,4 +1,5 @@
 import { MediaIdentity } from './MediaIdentity';
+import { catalogMillis } from './CatalogTime';
 import { CatalogPeople } from './CatalogPeople';
 import { catalogTextOrder, catalogTrim, catalogCaseKey, catalogLowercase } from './CatalogText';
 import { MainTab, persistedTabs } from './Navigation';
@@ -307,7 +308,7 @@ export function actorProfiles(items: MediaItem[], follows: Follow[] = [], person
     actor.unplayed = actor.works.length - actor.watched;
     actor.favorite = actor.works.filter((work: MediaItem) => work.UserData?.IsFavorite === true).length;
     actor.playCount = actor.works.reduce((sum: number, work: MediaItem) => sum + Math.max(0, work.UserData?.PlayCount ?? 0), 0);
-    actor.lastViewed = actor.works.reduce((last: number, work: MediaItem) => Math.max(last, Date.parse(work.UserData?.LastPlayedDate ?? '') || 0), 0);
+    actor.lastViewed = actor.works.reduce((last: number, work: MediaItem) => Math.max(last, catalogMillis(work.UserData?.LastPlayedDate) ?? 0), 0);
     const supporting = new Map<string, ActorTag>();
     actor.works.forEach((work: MediaItem) => {
       const keys = new Set<string>();
@@ -384,7 +385,7 @@ export function discovery(items: MediaItem[], signals: MediaItem[], follows: Fol
 export function rankDiscoveries(values: Discovery[], compareIdentity: (left: string, right: string) => number =
   (left: string, right: string): number => MediaIdentity.key(left).localeCompare(MediaIdentity.key(right))): Discovery[] {
   return [...values].sort((a: Discovery, b: Discovery) => b.score - a.score ||
-    (Date.parse(b.item.DateCreated ?? '') || 0) - (Date.parse(a.item.DateCreated ?? '') || 0) ||
+    (catalogMillis(b.item.DateCreated) ?? 0) - (catalogMillis(a.item.DateCreated) ?? 0) ||
     compareIdentity(a.item.Id, b.item.Id)).slice(0, DiscoveryRules.maximumResults);
 }
 export function validExperience(value: ExperienceState): boolean {
