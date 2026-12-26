@@ -8,6 +8,7 @@ export struct BrandChoice {
   @Prop icon: Resource;
   @Prop choices: SelectOption[] = [];
   @Prop selected: number = 0;
+  @Prop describeSelection: boolean = false;
   @Prop available: boolean = true;
   onSelect: (index: number) => void = () => {};
   build() {
@@ -21,7 +22,9 @@ export struct BrandChoice {
         .fontColor(this.palette.foreground).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(14)
         .optionBgColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).optionFontColor(this.palette.foreground)
         .selectedOptionBgColor(this.palette.selected).selectedOptionFontColor(this.palette.accent)
-        .enabled(this.available).accessibilityText(this.label).onSelect((index: number) => {
+        .enabled(this.available).accessibilityText(this.label)
+        .accessibilityDescription(this.describeSelection ? (this.choices[this.selected]?.value ?? '') : '')
+        .onSelect((index: number) => {
           if (this.available && Number.isInteger(index) && index >= 0 && index < this.choices.length) { this.onSelect(index); }
         })
     }.width('100%').alignItems(HorizontalAlign.Start)
