@@ -1,6 +1,11 @@
 import { MediaItem } from '../model/Models';
 export interface PosterTarget { id: string; tag: string; backdrop: boolean }
 
+// Older shelf snapshots may omit access. Playback preparation still checks the current source.
+export function canQuickPlay(item: MediaItem): boolean {
+  return item.PlayAccess !== 'None';
+}
+
 export function posterTarget(item: MediaItem, wide: boolean = false): PosterTarget {
   const seriesPoster = !wide && !!item.SeriesId && (item.Type === 'Episode' || (item.Type === 'Season' && !item.ImageTags?.Primary));
   return { id: seriesPoster ? item.SeriesId! : item.Id, tag: seriesPoster ? '' :

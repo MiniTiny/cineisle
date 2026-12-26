@@ -6,6 +6,7 @@ import { actorOrders, ActorOrderChoice, defaultActorOrder } from '../utils/Actor
 import { actorTagTitle, actorTagEvidence } from '../utils/ActorTagEvidence';
 import { DiscoveryRules } from '../utils/DiscoveryRules';
 import { MediaIdentity } from '../utils/MediaIdentity';
+import { canQuickPlay } from '../utils/MediaPresentation';
 import { CachedRecommendations } from '../utils/CachedRecommendations';
 import { UiPalette } from '../utils/UiPalette';
 import { canStopDownload, downloadRemovalGuard, downloadVersion } from '../utils/DownloadIdentity';
@@ -1278,7 +1279,7 @@ struct Index {
   private homeCard(id: string, play: boolean): (item: MediaItem) => void {
     const shelf = this.currentShelf(id);
     return (item: MediaItem): void => {
-      const current = shelf()?.items.find((row: MediaItem) => row.Id === item.Id);
+      const current = shelf()?.items.find((row: MediaItem) => row.Id === item.Id && row.Type === item.Type);
       if (!current) { return; }
       if (play) { this.quickPlay(current, id); } else { this.open(current); }
     };
@@ -1302,8 +1303,10 @@ struct Index {
     const loader = this.homeLoader;
     const offline = this.quickOffline(sectionId);
     const shelf = this.currentShelf(sectionId);
-    const target = (): MediaItem | undefined => sectionId ?
-      shelf()?.items.find((row: MediaItem) => row.Id === item.Id && row.Type === item.Type) : item;
+    const target = (): MediaItem | undefined => {
+      const row = sectionId ? shelf()?.items.find((value: MediaItem) => value.Id === item.Id && value.Type === item.Type) : item;
+      return row && canQuickPlay(row) ? row : undefined;
+    };
     if (!target()) { return; }
     this.clearQuickPlay();
     const visit = this.quickVisit;

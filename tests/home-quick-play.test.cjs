@@ -51,7 +51,7 @@ function home(request, options = {}) {
     viewportWidth: options.compact ? 720 : 360, viewportHeight: options.compact ? 320 : 800 }, options.compact ? 2 : 1);
   const p = ui.view;
   function draw() { ui.roots.length = 0; p.initialRender(); return flat(ui.roots); }
-  function controls() {
+  function controls(expectedCount = 2) {
     // Nested SDK list builders run after their enclosing ListItem unwinds.
     const start = ui.childViews.length;
     draw();
@@ -59,7 +59,7 @@ function home(request, options = {}) {
     ui.roots.length = 0;
     for (const shelf of shelves) shelf.initialRender();
     const actions = flat(ui.roots).filter(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === 'app.string.play');
-    assert.equal(actions.length, 2);
+    assert.equal(actions.length, expectedCount);
     return actions.map(n => n.attrs.onClick[0]);
   }
   const action = key => {
@@ -78,6 +78,44 @@ function home(request, options = {}) {
   const start = async () => { controls()[0](); await settle(); draw(); };
   return { c, p, ui, reads, routes, sections, draw, action, controls, loading, preview, start };
 }
+function deny(x, index) {
+  const sections = structuredClone(x.sections);
+  sections[index].items[0].PlayAccess = 'None';
+  x.p.showHome(sections);
+}
+for (const [index, id] of ['resume', 'nextup'].entries()) {
+  test(id + ' denies only quick play while keeping detail and the other shelf available', async check => {
+    const x = home(ready, { compact: index === 1 });
+    const stale = x.controls()[index], row = x.sections[index].items[0];
+    deny(x, index);
+    const [allowed] = x.controls(1);
+    stale(); await settle();
+    const before = [x.reads.length, x.routes.length, x.p.message, x.loading()];
+    x.p.homeCard(id, false)(row); await settle();
+    allowed(); await settle();
+    check(() => {
+      assert.deepEqual(before, [0, 0, '', 0]);
+      assert.deepEqual(x.reads, [x.sections[1 - index].items[0].Id]);
+      assert.equal(x.routes.length, 2); assert.equal(x.routes[0].url, 'pages/Detail');
+      assert.equal(x.routes[0].params.item.PlayAccess, 'None');
+      assert.equal(x.routes[1].url, 'pages/Player');
+    });
+  });
+}
+test('revoked next up cannot finish or clear a newer resume request', async check => {
+  const old = h.deferred(), next = h.deferred(), x = home(n => n === 1 ? old.promise : next.promise);
+  x.controls()[1](); await settle(); deny(x, 1);
+  const released = x.loading();
+  x.controls(1)[0](); await settle();
+  old.resolve(ready()); await settle();
+  const during = [x.loading(), x.routes.length];
+  next.resolve(ready()); await settle();
+  check(() => {
+    assert.equal(released, 0); assert.deepEqual(during, [1, 0]);
+    assert.deepEqual(x.reads, ['next-episode', 'private-film']);
+    assert.equal(x.routes.length, 1); assert.equal(x.routes[0].params.item.Id, 'private-film');
+  });
+});
 test('only the first tap starts playback across shelves, through router completion', async check => {
   const pending = h.deferred(), navigation = h.deferred();
   const x = home(() => pending.promise, { push: () => navigation.promise });
@@ -143,6 +181,7 @@ const changes = {
   account: x => { h.activate('different'); },
   refresh: async x => { await x.p.load(); x.p.showHome(x.sections); },
   removal: x => { x.p.showHome([x.sections[1]]); x.p.showHome(x.sections); },
+  revocation: x => { deny(x, 0); x.p.showHome(x.sections); },
   cached: x => { x.p.usingCache = true; x.p.showHome(x.sections); }
 };
 for (const [reason, change] of Object.entries(changes)) {
