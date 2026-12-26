@@ -28,6 +28,70 @@ function setup(items, offline = true) {
 function replace(p, items) {
   p.onPageHide(); A.snapshot = h.snapshot(items); p.onPageShow();
 }
+test('actor library and cached works use the same pending flags and live seek', async check => {
+  const item = work('film', 'Movie', false, 40000000), p = setup([item]);
+  A.experience.update(s => {
+    s.pending = ['favorite', 'played'].map((field, i) => ({ id: item.Id, item, field, value: true, revision: i + 1 }));
+    s.positions = [{ id: item.Id, item, ticks: 700000000, revision: 3 }];
+    s.onlineProgress = [{ id: item.Id, ticks: 230000000, revision: 4 }];
+  });
+  const before = JSON.stringify(A.snapshot);
+  await p.refresh();
+  const ui = f.trace().call('ui-render', () => require('./brand-forms.test.cjs').render('Index', {
+    appService: A, networkOptionsModule: network, ready: true, signedIn: true, locked: false, discoveryVisible: true, tab: 3
+  }));
+  ui.view.refreshActors(); p.unwatched = true;
+  check(() => {
+    assert.equal(p.works[0].UserData.PlaybackPositionTicks, 230000000);
+    for (const profile of [p.profile, ui.view.profiles[0]]) {
+      assert.equal(profile.watched, 1); assert.equal(profile.favorite, 1); assert.equal(profile.unplayed, 0);
+      assert.equal(profile.works[0].UserData.PlaybackPositionTicks, 230000000);
+    }
+    assert.deepEqual(ids(p.shown()), []); assert.equal(JSON.stringify(A.snapshot), before);
+    assert.equal(A.experience.snapshot().pending.length, 2); assert.equal(f.requests().length, 0);
+  });
+});
+
+test('late actor credits use the current account and preserve online metadata', async check => {
+  const p = setup([], false), gate = h.deferred(), item = work('film', 'Movie', false, 40000000);
+  f.provider(url => url.pathname.endsWith('/Items/person') ? response({...person, Type: 'Person'}) : gate.promise);
+  const loading = p.refresh(); await f.settle();
+  A.experience.update(s => {
+    s.positions = [{ id: item.Id, item, ticks: 700000000, revision: 3 }];
+    s.onlineProgress = [{ id: item.Id, ticks: 0, revision: 4 }];
+  });
+  gate.resolve(response(page([item]))); await loading;
+  check(() => {
+    assert.equal(p.usingCachedWorks, false); assert.equal(p.works[0].Name, item.Name);
+    assert.equal(p.works[0].UserData.PlaybackPositionTicks, 0); assert.equal(p.profile.works[0].UserData.PlaybackPositionTicks, 0);
+    assert.equal(f.requests().length, 2); assert.equal(item.UserData.PlaybackPositionTicks, 40000000);
+  });
+});
+
+test('partial biography return reads account state and matches cached credits in a single pass', async check => {
+  const p = setup([], false), compact = '0123456789abcdef0123456789abcdef', dashed = '01234567-89ab-cdef-0123-456789abcdef';
+  const remote = Array.from({length: 60}, (_, i) => work('m' + (899 - i), 'Movie'));
+  remote.push(work(compact, 'Series'), work('unrelated', 'Movie', true, 123));
+  f.provider(url => url.pathname.endsWith('/Items/person') ? response({}, 503) : response(page(remote)));
+  await p.refresh(); assert.ok(p.readReport); assert.equal(p.works.length, 62);
+  p.onPageHide();
+  let reads = 0, visits = 0;
+  const catalog = Array.from({length: 900}, (_, i) => ({ ...work('m' + i, 'Movie', true),
+    get Id() { visits++; return 'm' + i; } }));
+  catalog.push(work(dashed, 'Series', false, 77), work(compact, 'Series', false, 99), work('unrelated', 'Series', false, 55));
+  A.snapshot = h.snapshot(catalog);
+  const store = A.experience, snapshot = store.snapshot;
+  store.snapshot = function() { reads++; return snapshot.call(this); };
+  try { p.onPageShow(); } finally { store.snapshot = snapshot; }
+  check(() => {
+    assert.equal(f.requests().length, 2); assert.ok(reads <= 3, 'account reads: ' + reads);
+    assert.ok(visits <= 900, 'catalog ID reads: ' + visits);
+    assert.deepEqual(ids(p.works), ids(remote)); assert.equal(p.profile.watched, 61);
+    assert.equal(p.works[60].Name, 'Work ' + compact); assert.equal(p.works[60].UserData.PlaybackPositionTicks, 77);
+    assert.equal(p.works[61].UserData.PlaybackPositionTicks, 123);
+  });
+});
+
 for (const unwatched of [false, true]) for (const clear of [false, true]) {
   test('lost and restored evidence with unwatched=' + unwatched + ' and explicit clear=' + clear, async check => {
     const p = setup(credits());

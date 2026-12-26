@@ -1395,7 +1395,8 @@ struct Index {
   }
 
   private refreshActors(): void {
-    const profiles = actorProfiles(AppService.snapshot.items, AppService.experience?.snapshot().follows ?? [], AppService.snapshot.personCache);
+    const state = AppService.experience?.snapshot();
+    const profiles = actorProfiles(projectAccountItems(AppService.snapshot.items, state), state?.follows ?? [], AppService.snapshot.personCache);
     this.actorIndexPresent = profiles.length > 0;
     this.profiles = sortActors(profiles, this.actorOrder, this.actorQuery, this.actorTag, this.followedOnly);
   }

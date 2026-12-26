@@ -14,7 +14,7 @@ import { UiLayout } from '../utils/UiLayout';
 import { PinGate } from '../components/PinGate';
 import router from '@ohos.router';
 import { CatalogPersonState, MediaItem, Person } from '../model/Models';
-import { ActorProfile, ActorTag, ExperienceState, actorProfiles, applyPending, authorizationFailure, uniqueWorks } from '../utils/Experience';
+import { ActorProfile, ActorTag, ExperienceState, actorProfiles, refreshActorWorkData, projectAccountItems, authorizationFailure, uniqueWorks } from '../utils/Experience';
 import { AppService } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
 import { JellyfinClient } from '../service/JellyfinClient';
@@ -78,13 +78,11 @@ struct Actor {
     }
     if (this.resumePending) { this.resumeRefresh(); return; }
     if (!this.busy && !this.unavailable()) {
-      this.works = applyPending(this.works.map((item: MediaItem): MediaItem => {
-        const cached = NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false) ? AppService.snapshot.items.find((value: MediaItem) => MediaIdentity.same(value.Id, item.Id)) : undefined;
-        if (!cached) { return item; }
-        const updated = JSON.parse(JSON.stringify(item)) as MediaItem;
-        updated.UserData = cached.UserData; return updated;
-      }), AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []);
-      this.describe(); this.acknowledgeWorks();
+      const state = AppService.experience?.snapshot();
+      if (!this.usingCachedWorks && NetworkPolicy.cacheAllowed(state?.offline ?? false)) {
+        this.works = refreshActorWorkData(this.works, AppService.snapshot.items);
+      }
+      this.describe(state); this.acknowledgeWorks();
     }
   }
   onPageHide(): void {
@@ -203,21 +201,18 @@ struct Actor {
     const source = this.usingCachedWorks ? AppService.snapshot.personCache : undefined;
     if (source !== this.peopleSource) { this.peopleSource = source; this.peopleIndex = source === undefined ? undefined : new CatalogPeople(source); }
   }
-  private cachedWorks(): MediaItem[] {
-    this.refreshPeopleIndex();
-    const state = AppService.experience?.snapshot();
-    return applyPending(AppService.snapshot.items, state?.pending ?? [], state?.positions ?? [])
+  private cachedWorks(state?: ExperienceState): MediaItem[] {
+    return projectAccountItems(AppService.snapshot.items, state)
       .filter((item: MediaItem) => ['Movie', 'Series'].includes(item.Type) && (this.peopleIndex ?
         this.peopleIndex.hasCredit(item, this.person.Id) : (item.People ?? []).some((person: Person) => MediaIdentity.same(person.Id, this.person.Id))));
   }
-  private describe(): void {
-    if (this.usingCachedWorks) { this.works = this.cachedWorks(); }
-    else { this.refreshPeopleIndex(); }
+  private describe(state: ExperienceState | undefined = AppService.experience?.snapshot()): void {
+    this.refreshPeopleIndex();
+    this.works = this.usingCachedWorks ? this.cachedWorks(state) : projectAccountItems(this.works, state);
     // Server offsets count all rows. Filter only the published credits, before tags and acknowledgements.
     if (this.removedWorks.size) {
       this.works = this.works.filter((item: MediaItem) => !this.removedWorks.has(MediaIdentity.key(item.Id)));
     }
-    const state = AppService.experience?.snapshot();
     const canonical = this.peopleIndex?.person(this.person.Id);
     if (canonical && (state?.offline || this.biographyLoading)) { this.person = canonical; }
     this.followed = state?.follows.some((follow) => MediaIdentity.same(follow.id, this.person.Id)) ?? false;
@@ -244,9 +239,10 @@ struct Actor {
     // Only denied or invalid reads require both requests to succeed before showing partial content again.
     const recovering = this.authorizationFailed || this.readFailed;
     if (!recovering) { this.message = ''; }
-    this.usingCachedWorks = NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false);
-    this.works = this.usingCachedWorks ? this.cachedWorks() : []; this.describe();
-    if (AppService.experience?.snapshot().offline) {
+    const state = AppService.experience?.snapshot();
+    this.usingCachedWorks = NetworkPolicy.cacheAllowed(state?.offline ?? false);
+    this.works = []; this.describe(state);
+    if (state?.offline) {
       this.detailLoaded = false;
       this.authorizationFailed = false; this.readFailed = false; this.message = ''; this.worksReady = true;
       this.busy = false; this.biographyLoading = false; this.acknowledgeWorks(); return;
@@ -288,7 +284,7 @@ struct Actor {
           ], undefined, canLoadWorks);
           if (!canLoadWorks()) { return; }
           this.usingCachedWorks = false;
-          this.works = applyPending(works, AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []); this.describe();
+          this.works = works; this.describe();
         }
         if (canLoadWorks()) {
           if (!this.usingCachedWorks) { this.removedWorks.clear(); }

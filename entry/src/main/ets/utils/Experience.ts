@@ -297,6 +297,24 @@ export function detailAfterFlag(item: MediaItem, favorite: boolean, value: boole
   return projectAccountItems([detail], state)[0];
 }
 
+// A partial actor read can retain online works while the user visits their details.
+// Refresh only matching work state, keeping the original order, IDs and credits.
+export function refreshActorWorkData(works: MediaItem[], catalog: MediaItem[]): MediaItem[] {
+  if (!works.length || !catalog.length) { return works; }
+  const key = (item: MediaItem): string => item.Type + ':' + MediaIdentity.key(item.Id);
+  const wanted = new Set<string>(works.map(key));
+  const matches = new Map<string, MediaItem>();
+  for (const item of catalog) {
+    const id = key(item);
+    if (wanted.delete(id)) { matches.set(id, item); }
+    if (!wanted.size) { break; }
+  }
+  return works.map((item: MediaItem): MediaItem => {
+    const cached = matches.get(key(item));
+    return cached?.UserData ? { ...item, UserData: { ...cached.UserData } } : item;
+  });
+}
+
 export function actorProfiles(items: MediaItem[], follows: Follow[] = [], personCache?: CatalogPersonState): ActorProfile[] {
   const actors = new Map<string, ActorProfile>();
   const people = personCache === undefined ? undefined : new CatalogPeople(personCache);
