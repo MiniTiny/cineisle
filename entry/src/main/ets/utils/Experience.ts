@@ -36,10 +36,15 @@ export function onlinePositions(state: ExperienceState): OnlineCheckpoint[] {
     Number.isSafeInteger(p.ticks) && p.ticks >= 0 && Number.isSafeInteger(p.revision) && p.revision > 0);
 }
 
-export function applyPlaybackPositions(items: MediaItem[], positions: PlaybackPoint[]): void {
-  if (!positions.length) { return; }
+function playbackTicks(positions: PlaybackPoint[]): Map<string, number> {
   const ticks = new Map<string, number>();
   positions.forEach((p: PlaybackPoint) => ticks.set(MediaIdentity.key(p.id), p.ticks));
+  return ticks;
+}
+
+export function applyPlaybackPositions(items: MediaItem[], positions: PlaybackPoint[]): void {
+  if (!positions.length) { return; }
+  const ticks = playbackTicks(positions);
   items.forEach((item: MediaItem) => {
     const value = ticks.get(MediaIdentity.key(item.Id));
     if (value !== undefined) {
@@ -208,8 +213,10 @@ export class PendingWork {
   }
 }
 
-export function applyPending(items: MediaItem[], pending: PendingEdit[], positions: PendingPosition[] = []): MediaItem[] {
-  if (!pending.length && !positions.length) { return items.slice(); }
+export function applyPending(items: MediaItem[], pending: PendingEdit[], positions: PendingPosition[] = [],
+  live: PlaybackPoint[] = []): MediaItem[] {
+  if (!pending.length && !positions.length && !live.length) { return items.slice(); }
+  const checkpoints = live.length ? playbackTicks(live) : undefined;
   const groups = PendingWork.group(pending, positions);
   const viewed = new Map<string, number>(), seriesViewed = new Map<string, number>();
   positions.forEach((position: PendingPosition) => {
@@ -248,7 +255,8 @@ export function applyPending(items: MediaItem[], pending: PendingEdit[], positio
       (item.Type === 'Series' || item.Type === 'Season') &&
       (changedCounts.has(key) || (item.Type === 'Season' && playedSeries.has(MediaIdentity.key(item.SeriesId ?? ''))));
     const viewedAt = Math.max(viewed.get(key) ?? -1, item.Type === 'Series' ? seriesViewed.get(key) ?? -1 : -1);
-    if (!work && !countUnknown && viewedAt < 0) { return item; }
+    const checkpoint = checkpoints?.get(key);
+    if (!work && !countUnknown && viewedAt < 0 && checkpoint === undefined) { return item; }
     const copy = JSON.parse(JSON.stringify(item)) as MediaItem; copy.UserData = copy.UserData ?? {};
     if (countUnknown) { copy.UserData.UnplayedItemCount = undefined; }
     if (position) {
@@ -258,6 +266,8 @@ export function applyPending(items: MediaItem[], pending: PendingEdit[], positio
     if (viewedAt >= 0) {
       copy.UserData.LastPlayedDate = CachedPlaybackHistory.latestDate(copy.UserData.LastPlayedDate, new Date(viewedAt).toISOString());
     }
+    // Live progress overrides the queued stop position without replacing its viewing history.
+    if (checkpoint !== undefined) { copy.UserData.PlaybackPositionTicks = checkpoint; }
     if (work?.favorite) { copy.UserData.IsFavorite = work.favorite.value; }
     if (work?.played) { copy.UserData.Played = work.played.value; }
     return copy;

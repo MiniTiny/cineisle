@@ -128,9 +128,12 @@ export function browseParams(mode: string, search: string, parentId: string, per
   return params;
 }
 
-export function cachedItems(snapshot: LibrarySnapshot, mode: string, search: string, parentId: string, personId: string, sort: string = 'SortName', descending: boolean = false, searchType: string = '', collectionType: string = ''): MediaItem[] {
-  const people = snapshot.personCache === undefined ? undefined : new CatalogPeople(snapshot.personCache);
-  let items = (people ? people.visibleItems(snapshot.items) : snapshot.items).filter((item: MediaItem) =>
+export function cachedItems(snapshot: LibrarySnapshot, mode: string, search: string, parentId: string, personId: string, sort: string = 'SortName', descending: boolean = false, searchType: string = '', collectionType: string = '',
+  project?: (rows: MediaItem[]) => MediaItem[]): MediaItem[] {
+  const people = personId && snapshot.personCache !== undefined ? new CatalogPeople(snapshot.personCache) : undefined;
+  const members = people ? people.visibleItems(snapshot.items) : CatalogPeople.visibleSnapshotItems(snapshot);
+  // An episode outside the visible type or library can still change the parent series.
+  let items = (project ? project(members) : members).filter((item: MediaItem) =>
     item.Type === 'Movie' || item.Type === 'Series' || ((mode === 'search' || mode === 'favorites') && item.Type === 'Episode'));
   if (parentId) {
     const membership = (snapshot.memberships ?? []).find((entry) => MediaIdentity.same(entry.libraryId, parentId));

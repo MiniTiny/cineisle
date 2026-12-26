@@ -14,6 +14,81 @@ const library = type => ({ ...h.library('lib'), CollectionType: type });
 const view = (type = 'movies') => h.page({ tab: 2, mode: 'library', parentId: 'lib', collectionType: type,
   locked: false, librarySort: 'DateCreated', libraryDescending: true });
 
+const searchPage = (term = 'River', type = '') => h.page({ tab: 1, mode: 'search', searchOnly: true,
+  searchQuery: term, search: 'unsent', searchType: type, locked: false });
+
+for (const mode of ['library', 'search', 'legacy']) test(mode + ' reads the durable edit after a cache mirror write fails', async () => {
+  h.activate(); A.experience.update(s => { s.offline = true; });
+  const item = { ...row(movieId), Name: 'River', UserData: { Played: false } };
+  A.snapshot = mode === 'legacy' ? h.snapshot([item]) : h.snapshot([item], [library('movies')], [{ libraryId: 'lib', itemIds: [movieId] }]);
+  A.local.saveSnapshot(A.snapshot);
+  const save = A.local.saveSnapshot;
+  A.local.saveSnapshot = () => { throw Error('disk_full'); };
+  try { await assert.rejects(A.edit(item, false, true, true), /sync_cache_write_failed/); }
+  finally { A.local.saveSnapshot = save; }
+  const p = mode === 'library' ? view() : mode === 'search' ? searchPage() : h.page({ tab: 2, locked: false });
+  await p.load();
+  assert.equal(p.usingCache, true); assert.deepEqual(ids(p), [movieId]); assert.equal(p.items[0].UserData.Played, true);
+  assert.equal(A.experience.snapshot().pending[0].value, true);
+  assert.equal(A.snapshot.items[0].UserData.Played, false); assert.equal(A.local.snapshot().items[0].UserData.Played, false);
+  assert.equal(h.requests.length, 0);
+});
+
+for (const mode of ['library', 'search']) test(mode + ' uses the latest flags and playback at connection fallback', async () => {
+  h.activate();
+  const other = { ...row('other'), Name: 'River 1', UserData: { LastPlayedDate: '2024-01-01' } };
+  const current = { ...row(movieId), Name: 'River 2', UserData: { LastPlayedDate: '2019-01-01', IsFavorite: false } };
+  A.snapshot = h.snapshot([other, current], [library('movies')], [{ libraryId: 'lib', itemIds: ['other', movieId] }]);
+  const before = JSON.stringify(A.snapshot), p = mode === 'library' ? view() : searchPage();
+  p.librarySort = 'DatePlayed'; p.libraryDescending = true;
+  const gate = h.deferred(); h.queue.push(gate.promise);
+  const loading = p.load(); await tick(); assert.equal(h.requests.length, 1); assert.equal(p.busy, true);
+  A.experience.update(s => {
+    s.pending = [{ id: alias, field: 'favorite', value: true, revision: 2, item: row(alias) },
+      { id: 'ghost', field: 'favorite', value: true, revision: 3, item: { ...row('ghost'), Name: 'River 3' } }];
+    s.positions = [{ id: alias, item: row(alias), ticks: 1200, viewedAt: Date.parse('2026-01-01'), revision: 4 }];
+    s.onlineProgress = [{ id: movieId, ticks: 650, revision: 5 }, { id: 'other', ticks: 880, revision: 6 }];
+  });
+  gate.resolve({ responseCode: 503, result: '' }); await loading;
+  assert.equal(p.usingCache, true); assert.equal(p.total, 2);
+  assert.deepEqual(ids(p), mode === 'library' ? [movieId, 'other'] : ['other', movieId]);
+  const projected = p.items.find(item => item.Id === movieId);
+  assert.equal(projected.Name, 'River 2'); assert.equal(projected.UserData.IsFavorite, true);
+  assert.equal(projected.UserData.PlaybackPositionTicks, 650); assert.equal(projected.UserData.LastPlayedDate, '2026-01-01T00:00:00.000Z');
+  assert.equal(p.items.find(item => item.Id === 'other').UserData.PlaybackPositionTicks, 880);
+  assert.equal(JSON.stringify(A.snapshot), before); assert.equal(A.experience.snapshot().pending.length, 2);
+});
+
+test('filtered search resolves parent counts before excluding episodes and does not leak edits between accounts', async () => {
+  h.activate();
+  const show = { ...row('show', 'Series'), Name: 'River', UserData: { UnplayedItemCount: 7 } };
+  const ep = { ...row('ep', 'Episode'), SeriesId: 'show', SeasonId: 'season' };
+  const load = async () => {
+    A.snapshot = h.snapshot([show, ep]);
+    A.experience.update(s => { s.offline = true; });
+    const p = searchPage('River', 'Series'); await p.load(); assert.deepEqual(ids(p), ['show']);
+    return p.items[0].UserData.UnplayedItemCount;
+  };
+  A.experience.update(s => { s.pending = [{ id: 'ep', field: 'played', value: true, revision: 1 }]; });
+  assert.equal(await load(), undefined); assert.equal(show.UserData.UnplayedItemCount, 7);
+  h.activate('b'); assert.equal(await load(), 7); assert.equal(h.requests.length, 0);
+});
+
+test('library orders series by pending episode history even when the episode is outside the selected library', async () => {
+  h.activate();
+  const series = id => ({ ...row(id, 'Series'), UserData: { LastPlayedDate: id === 'a' ? '2024-01-01' : '2019-01-01' } });
+  const ep = { ...row('ep', 'Episode'), SeriesId: 'b', SeasonId: 's' };
+  A.snapshot = h.snapshot([series('a'), series('b'), ep], [library('tvshows')], [{ libraryId: 'lib', itemIds: ['a', 'b'] }]);
+  A.experience.update(s => {
+    s.offline = true;
+    s.positions = [{ id: 'ep', item: ep, revision: 1, ticks: 800, viewedAt: Date.parse('2026-01-01') }];
+  });
+  const p = view('tvshows'); p.librarySort = 'DatePlayed'; await p.load();
+  assert.deepEqual(ids(p), ['b', 'a']); assert.equal(p.items[0].UserData.PlaybackPositionTicks, undefined);
+  const search = searchPage('ep', 'Episode'); await search.load();
+  assert.deepEqual(ids(search), ['ep']); assert.equal(search.items[0].UserData.PlaybackPositionTicks, 800);
+});
+
 const directoryRows = ['music', 'tvshows', 'homevideos', 'movies', 'playlists', 'boxsets', 'books', 'livetv', 'unknown', 'photos']
   .map(type => ({ ...h.library(type), CollectionType: type }));
 const visible = ['tvshows', 'movies', 'boxsets', 'legacy', 'blank'];
