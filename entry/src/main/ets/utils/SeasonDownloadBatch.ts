@@ -7,6 +7,7 @@ export class SeasonBatchStatus {
   completed: number = 0;
   failed: number = 0;
   refresh: boolean = false;
+  canStop: boolean = false;
 }
 
 // A selected episode counts once, even if it already has multiple versions.
@@ -36,6 +37,12 @@ export class SeasonDownloadBatch {
     };
   }
 
+  static preparing(record: DownloadRecord, season: string): boolean {
+    return record.state === 'queued' && !!record.seasonPreparation &&
+      MediaIdentity.same(record.seasonPreparation.seasonId, season) &&
+      MediaIdentity.same(record.batchSeasonId, season) && SeasonDownloadBatch.belongs(record, season);
+  }
+
   static status(records: DownloadRecord[], season: string): SeasonBatchStatus | undefined {
     const episodes = new Map<string, EpisodeState>();
     let transferring = false;
@@ -52,6 +59,7 @@ export class SeasonDownloadBatch {
     }
     if (!episodes.size) { return undefined; }
     const result = new SeasonBatchStatus();
+    result.canStop = records.some((record: DownloadRecord) => SeasonDownloadBatch.preparing(record, season));
     episodes.forEach((state: EpisodeState) => {
       if (state === EpisodeState.Completed) { result.completed++; }
       else if (state === EpisodeState.Active) { result.active++; }

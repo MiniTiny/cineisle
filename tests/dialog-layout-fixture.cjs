@@ -64,6 +64,11 @@ const entries = [
   ['detail-download', 'Detail', 'download', { item: movie, loaded: true }, 'download'],
   ['detail-delete', 'Detail', 'server_delete', { item: movie, loaded: true }, 'deleteMedia'],
   ['detail-batch', 'Detail', 'download', { item: { Id: 'season', Name: 'Season', Type: 'Season' }, children: [episode], loaded: true, selectingEpisodes: true, selectedEpisodes: ['episode'] }, 'batchDownload'],
+  ['detail-stop-batch', 'Detail', 'stop_download', {
+    item: { Id: 'season', Name: 'Season', Type: 'Season' }, loaded: true, batchStatus: { waiting: 1, canStop: true },
+    records: [{ item: episode, id: episode.Id, state: 'queued', batchSeasonId: 'season',
+      seasonPreparation: { seasonId: 'season', attempt: 0, readyAt: 0 } }]
+  }, 'stopSeasonPreparation'],
   ['downloads-remove', 'Downloads', 'remove_download', { visible: true, category: 'complete', records: [record] }, 'removeDownload'],
   ['favorites-remove', 'Favorites', 'batch_unfavorite', { all: [movie], visibleItems: [movie], selected: ['movie'], selection: true }, 'edit'],
   ['posters-clear', 'Settings', 'poster_cache_clear', { deviceVisible: true, posterKnown: true }, 'posterClear'],
@@ -79,7 +84,11 @@ function makePage(entry, width, height, options = {}) {
   if (entry.id === 'index-reason') f.view.sessionClient = f.AppService.client;
   // Terminal I/O remains a business fixture; every page guard/action closure stays real.
   f.AppService.logout = async () => f.events.push(['logout']);
-  if (options.businessFailure) {
+  f.AppService.stopSeasonPreparation = (season, rows) => {
+    if (options.businessFailure) throw Error('business action failed: EIO');
+    f.events.push(['stopSeasonPreparation', season, rows.map(row => row.id)]);
+  };
+  if (options.businessFailure && entry.action !== 'stopSeasonPreparation') {
     const fail = async () => { throw Error('business action failed: EIO'); };
     if (entry.action === 'posterClear') f.AppService.posters.clear = fail;
     else f.AppService[({remove:'removeAccount',reset:'resetAccounts'})[entry.action] || entry.action] = fail;

@@ -272,4 +272,47 @@ test('old in-flight retry has no authority after account replacement', async (ch
     assert.equal(b.local.downloads()[0].state, 'queued'); assert.deepEqual(clock.delays(), []);
   });
 });
+test('one stop cancels only this selection and preserves the earlier alarm', async (check, clock) => {
+  const reads = [];
+  const b = backend(false, { detail(id) { reads.push(id); throw unavailable(); } });
+  await submit('e0'); await clock.tick(10000);
+  await submit('e1', 'e2');
+  const snapshot = [...A.downloads];
+  const saves = b.saves.length;
+  A.stopSeasonPreparation('s', snapshot);
+  const remaining = head().id, alarms = clock.delays(), stopped = b.saves.length - saves;
+  await clock.tick(30000);
+  check(() => {
+    assert.equal(stopped, 1); assert.equal(remaining, 'e0'); assert.deepEqual(alarms, [20000]);
+    assert.deepEqual(reads, ['e0', 'e1', 'e2', 'e0']); assert.equal(b.made.length, 0);
+  });
+});
+test('stop excludes another season, a replacement for the same episode and an unrelated queue', async (check, clock) => {
+  backend(true, { detail() { throw unavailable(); } });
+  await submit('e0', 'e1');
+  const snapshot = [...A.downloads];
+  await A.removeDownload(snapshot[0]);
+  await submit('e0', 'e1');
+  await A.batchDownload([{ ...episode('e2'), SeasonId: 'other' }], 'b', 'other');
+  A.stopSeasonPreparation('s', [...snapshot, A.downloads.find(r => r.id === 'e2')]);
+  const remaining = A.local.downloads().map(r => r.id);
+  const alarms = clock.delays();
+  check(() => {
+    assert.deepEqual(remaining, ['e0', 'e2']); assert.deepEqual(alarms, [30000]);
+    assert.notEqual(A.downloads[0].fileId, snapshot[0].fileId);
+  });
+});
+test('a residual file prevents the entire batch stop without unlink or partial save', async (check, clock) => {
+  const b = backend(true, { detail() { throw unavailable(); } });
+  await submit('e0', 'e1');
+  const path = A.downloads[1].path, saves = b.saves.length;
+  fs.writeFileSync(path, 'precious');
+  const result = await observe(Promise.resolve().then(() => A.stopSeasonPreparation('s', A.downloads)));
+  const alarms = clock.delays();
+  check(() => {
+    assert.equal(result.error?.message, 'cancel_download_failed'); assert.equal(fs.readFileSync(path, 'utf8'), 'precious');
+    assert.equal(A.local.downloads().length, 2); assert.equal(A.downloads.length, 2);
+    assert.equal(b.saves.length, saves); assert.deepEqual(alarms, [30000]);
+  });
+});
 f.run(tests, 'season download retry').catch(error => { console.error(error); process.exitCode = 1; });

@@ -262,7 +262,7 @@ struct Detail {
     const next = this.loaded && !this.deleted && this.canAct() ?
       SeasonDownloadBatch.status(AppService.downloads, this.item.Id) : undefined;
     const previous = this.batchStatus;
-    if (previous?.active !== next?.active || previous?.waiting !== next?.waiting ||
+    if (previous?.active !== next?.active || previous?.waiting !== next?.waiting || previous?.canStop !== next?.canStop ||
       previous?.completed !== next?.completed || previous?.failed !== next?.failed || previous?.refresh !== next?.refresh) {
       this.batchStatus = next;
     }
@@ -627,6 +627,42 @@ struct Detail {
       this.selectedEpisodes = value ? [...this.selectedEpisodes, id] : this.selectedEpisodes.filter((current: string) => current !== id);
     };
   }
+  private stopSeasonPreparation(): void {
+    const client = this.pageClient;
+    if (!client || !this.canAct() || !this.loaded || this.deleted || this.item.Type !== 'Season') { return; }
+    const season = this.item.Id;
+    const records = AppService.downloads.filter((record: DownloadRecord) => SeasonDownloadBatch.preparing(record, season));
+    if (!records.length) { return; }
+    const revision = this.childrenRevision;
+    const visit = this.generation;
+    const owner = AppService.experience;
+    const presentation = ++this.batchPresentation;
+    const dismiss = (): void => { if (presentation === this.batchPresentation) { this.batchPresentation++; } };
+    const stop = (): void => {
+      if (presentation !== this.batchPresentation) { return; }
+      this.batchPresentation++;
+      if (!this.current(visit, client) || !this.canAct() || !this.loaded || this.deleted ||
+        this.item.Type !== 'Season' || this.item.Id !== season || this.childrenRevision !== revision ||
+        owner !== AppService.experience) { return; }
+      try {
+        AppService.stopSeasonPreparation(season, records);
+        this.batchError = '';
+        this.updateSeasonBatch();
+      } catch (e) { this.batchError = errorText(e as Error); }
+    };
+    const compact = UiLayout.compactDialog(this.viewportHeight);
+    showBrandDialog(() => this.getUIContext(), {
+      width: compact ? UiLayout.dialogWidth(this.viewportWidth) : undefined,
+      height: compact ? UiLayout.dialogHeightPercent() : undefined,
+      buttonDirection: compact && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL,
+      backgroundColor: this.amoled ? this.palette.amoledBackground : this.palette.raised,
+      backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: text('stop_download'), cancel: dismiss,
+      message: text('download_tab_count', text('download_waiting'), records.length),
+      buttons: [{ defaultFocus: true, value: text('cancel'), fontColor: this.palette.accent, action: dismiss },
+        { value: text('stop_download'), fontColor: this.palette.danger, action: stop }]
+    }, this.viewportWidth, this.viewportHeight);
+  }
+
   private batchEpisodes(): void {
     const client = this.pageClient;
     if (!client || !this.selectingEpisodes || !this.canSelectEpisodes()) { return; }
@@ -656,7 +692,8 @@ struct Detail {
           const failures = await AppService.batchDownload(chosen, '', season);
           if (this.canRecover(token, client) && owner === AppService.experience && revision === this.childrenRevision) {
             this.updateSeasonBatch();
-            if (!this.batchStatus || failures.length > this.batchStatus.failed) {
+            // A stopped preparation can leave no status. Do not report removed episodes as processed.
+            if (failures.length > (this.batchStatus?.failed ?? 0)) {
               this.batchError = text('batch_result', chosen.length - failures.length, failures.length);
             }
             this.selectedEpisodes = failures;
@@ -707,6 +744,10 @@ struct Detail {
           this.batchCount('download_completed', () => this.batchStatus?.completed ?? 0, false)
           this.batchCount('download_failed', () => this.batchStatus?.failed ?? 0, true)
         }.width('100%')
+        if (this.batchStatus?.canStop) {
+          BrandButton({ label: $r('app.string.stop_download'), icon: $r('app.media.menu_cancel'),
+            destructive: true, onSelect: () => this.stopSeasonPreparation() }).width(this.actionWidth())
+        }
         if (this.batchRefreshFailed) {
           Text($r('app.string.download_status_refresh_failed')).fontSize(13).fontColor(this.palette.danger).width('100%')
         }

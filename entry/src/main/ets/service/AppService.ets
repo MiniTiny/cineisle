@@ -1585,6 +1585,30 @@ export class AppService {
     });
   }
 
+  // Commit the still-waiting part of the confirmed selection in one index write.
+  // An admitted task has a new record, even if it has the same episode and source.
+  static stopSeasonPreparation(season: string, expected: DownloadRecord[]): void {
+    AppService.requireClient();
+    if (!AppLock.permit()) { throw new Error('lock_pin_wrong'); }
+    const local = AppService.local;
+    if (!local || !expected.length) { return; }
+    const confirmed = new Set<DownloadRecord>(expected);
+    const stopping = new Set<DownloadRecord>();
+    for (const record of AppService.downloads) {
+      if (!confirmed.has(record) || !SeasonDownloadBatch.preparing(record, season)) { continue; }
+      if (!SeasonRetry.valid(record, local.directory, Date.now()) || AppService.tasks.has(downloadKey(record)) ||
+        fs.accessSync(record.path)) { throw new Error('cancel_download_failed'); }
+      stopping.add(record);
+    }
+    if (!stopping.size) { return; }
+    const remaining = AppService.downloads.filter((record: DownloadRecord) => !stopping.has(record));
+    local.saveDownloads(remaining);
+    AppService.downloads = remaining;
+    AppService.scheduleSeasonDownloads();
+    try { AppService.notifyDownloads(); }
+    catch (_) { console.warn('download_queue_notification_failed'); }
+  }
+
   static async removeDownload(record: DownloadRecord): Promise<void> {
     const client = AppService.requireClient(); const local = AppService.local;
     if (!AppService.downloads.includes(record)) { throw new Error('login_required'); }
