@@ -182,6 +182,8 @@ struct Player {
   @State captionStyle: CaptionRenderStyle = new CaptionRenderStyle();
   private stopCaptions: (() => void) | undefined = undefined;
   @State visible: boolean = true;
+  @State private menuRevision: number = 0;
+  private finishTrack: (() => void) | undefined;
   private loadRevision: number = 0;
   private sourceLookup: number = 0;
   private finished: boolean = false;
@@ -210,7 +212,20 @@ struct Player {
     this.showPreferences(AppService.playbackPreferences.snapshot());
     this.settingsMessage = AppService.playbackPreferences.issue ? text(AppService.playbackPreferences.issue) : '';
     this.controller = new PlaybackController(AppService.client, {
-      state: (state: string) => { if (this.alive) { this.state = state; this.syncBackend(this.controller?.snapshot()); if (state === 'error') { this.options = false; this.clearIntro(); this.clearTrickplay(); this.system?.stopPiP(); } if (!['playing', 'prepared'].includes(state)) { this.cancelGesture(state !== 'paused'); } this.system?.sync(true); this.syncWindow(); this.showControls(); } },
+      state: (state: string) => {
+        if (!this.alive) { return; }
+        if (state === 'loading' || state === 'error' || state === 'released') {
+          ++this.menuRevision;
+          this.finishTrack?.();
+        }
+        this.state = state;
+        this.syncBackend(this.controller?.snapshot());
+        if (state === 'error') {
+          this.options = false; this.clearIntro(); this.clearTrickplay(); this.system?.stopPiP();
+        }
+        if (!['playing', 'prepared'].includes(state)) { this.cancelGesture(state !== 'paused'); }
+        this.system?.sync(true); this.syncWindow(); this.showControls();
+      },
       frame: (ready: boolean) => { if (this.alive) { this.frameReady = ready; } },
       closed: (status: PlaybackStatus) => { this.finishOffline(status); },
       reportStop: (status: PlaybackStatus, transmit: () => Promise<void>): Promise<void> => {
@@ -356,12 +371,12 @@ struct Player {
   private connectSystem(): void {
     if (!this.controller) { return; }
     this.system = new SystemPlayback(getContext(this) as common.UIAbilityContext, this.controller, this.surface, this.route, {
-      changed: (state: SystemPlayerState) => { if (this.alive) { this.systemReady = state.ready; this.backgroundEnabled = state.backgroundEnabled; this.pipSupported = state.pipSupported; const changedPiP = this.pipActive !== state.pipActive; this.pipActive = state.pipActive; if (changedPiP) { if (this.pipActive) { this.clearRipples(); this.clearIntro(); this.clearTrickplay(); } else if (this.visible) { this.restoreIntro(); this.restoreTrickplay(); } } this.syncWindow(); } },
+      changed: (state: SystemPlayerState) => { if (this.alive) { this.systemReady = state.ready; this.backgroundEnabled = state.backgroundEnabled; this.pipSupported = state.pipSupported; const changedPiP = this.pipActive !== state.pipActive; this.pipActive = state.pipActive; if (changedPiP) { ++this.menuRevision; if (this.pipActive) { this.clearRipples(); this.clearIntro(); this.clearTrickplay(); } else if (this.visible) { this.restoreIntro(); this.restoreTrickplay(); } } this.syncWindow(); } },
       error: (message: string) => { if (this.alive) { this.message = message; } },
       next: async (request?: SystemQueueRequest) => { await this.next(false, false, request); },
       previous: async (request?: SystemQueueRequest) => { await this.next(false, true, request); },
       canNavigate: (fromSession: boolean = false) => this.alive && !this.locked && (fromSession || !this.controlsLocked) && !this.busy && this.ownerClient === AppService.client,
-      stopped: () => { if (this.alive) { this.clearRipples(); ++this.loadRevision; this.busy = false; if (this.state !== 'error') { this.state = 'released'; } this.system = undefined; } }
+      stopped: () => { if (this.alive) { ++this.menuRevision; this.finishTrack?.(); this.clearRipples(); ++this.loadRevision; this.busy = false; if (this.state !== 'error') { this.state = 'released'; } this.system = undefined; } }
     }, () => this.alive && !this.locked && !this.controlsLocked && !this.busy && this.ui.autoPiP);
     this.system.initialize();
   }
@@ -430,7 +445,7 @@ struct Player {
     this.window?.dispose();
     if (this.system) { this.system.dispose(); } else { this.controller?.close(); }
   }
-  onPageHide(): void { this.cancelSourceLookup(); this.stopCaptions?.(); this.stopCaptions = undefined; this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.clearHide(); this.saveOffline(); this.visible = false; this.syncWindow(); if (this.system) { this.system.background(); } else { this.controller?.pause(); } }
+  onPageHide(): void { ++this.menuRevision; this.cancelSourceLookup(); this.stopCaptions?.(); this.stopCaptions = undefined; this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.clearHide(); this.saveOffline(); this.visible = false; this.syncWindow(); if (this.system) { this.system.background(); } else { this.controller?.pause(); } }
   onPageShow(): void { this.visible = true; if (!this.ownsPlayback()) { return; } this.watchCaptions(); this.introEnabled = playerOptions(AppService.experience?.snapshot().playerUi).introSkipper ?? true; this.trickplayEnabled = playerOptions(AppService.experience?.snapshot().playerUi).trickplay ?? true; if (!this.intro && !this.introTicket) { this.restoreIntro(); this.restoreTrickplay(); } this.syncWindow(); this.showControls(); if (this.system) { this.system.foreground(); } else { this.controller?.show(); } }
 
   private async completed(): Promise<void> {
@@ -487,7 +502,7 @@ struct Player {
         return;
       }
       this.route = route; this.finished = false; this.reportMessage = '';
-      await this.controller?.open(route, this.surfaceId, 0, request?.paused ?? false);
+      await this.controller?.open(this.route, this.surfaceId, 0, request?.paused ?? false);
     } catch (e) {
       if (current() && (!request || permitted())) {
         this.message = text(previous ? 'previous_episode_failed' : 'next_episode_failed');
@@ -530,7 +545,7 @@ struct Player {
       this.sourceLookup = 0;
       const position = this.playbackPosition; const paused = this.state !== 'playing';
       this.route = route; this.finished = false; this.reportMessage = '';
-      await this.controller?.open(route, this.surfaceId, position, paused);
+      await this.controller?.open(this.route, this.surfaceId, position, paused);
     } catch (_) {
       if (current()) { this.message = text('source_switch_failed'); }
     } finally {
@@ -542,11 +557,51 @@ struct Player {
     }
   }
 
+  private menuOwner(revision: number): () => boolean {
+    const route = this.route;
+    const itemId = route.item?.Id;
+    const session = route.playSessionId;
+    const source = route.mediaSourceId;
+    const offline = route.offline;
+    const file = route.filePath;
+    return (): boolean => this.options && this.menuRevision === revision && this.route === route &&
+      this.route.offline === offline && this.route.filePath === file &&
+      this.route.item?.Id === itemId && this.route.playSessionId === session && this.route.mediaSourceId === source;
+  }
+
+  private sourceMenu(revision: number): (index: number) => void {
+    const current = this.menuOwner(revision);
+    const ids = this.route.sources.map((source: MediaSource) => source.Id);
+    return (index: number): void => {
+      if (current() && ids[index] && this.route.sources[index]?.Id === ids[index]) { this.source(index); }
+    };
+  }
+
+  private trackMenu(revision: number, audio: boolean): (index: number) => void {
+    const current = this.menuOwner(revision);
+    const tracks = audio ? this.audio : this.subtitles;
+    const keys = tracks.map((track: TrackChoice) => track.key);
+    return (index: number): void => {
+      if (!current() || tracks !== (audio ? this.audio : this.subtitles) || keys.length !== tracks.length ||
+        keys.some((key: string, row: number) => tracks[row]?.key !== key)) { return; }
+      if (index === 0) { this.track('', audio); return; }
+      const key = keys[index - 1];
+      if (key) { this.track(key, audio); }
+    };
+  }
+
   private async track(key: string, audio: boolean): Promise<void> {
     if (!this.canControlPlayback() || this.busy || this.settingsBusy) { return; }
+    // Loading or failure can supersede a slow subtitle read before it settles.
+    const finish = (): void => {
+      if (this.finishTrack !== finish) { return; }
+      this.finishTrack = undefined;
+      if (this.alive) { this.busy = false; }
+    };
+    this.finishTrack = finish;
     this.busy = true; this.message = '';
     try { if (audio) { await this.controller?.selectAudio(key); } else { await this.controller?.selectSubtitle(key); } }
-    finally { if (this.alive) { this.busy = false; } }
+    finally { finish(); }
   }
 
   private clock(ms: number): string {
@@ -743,7 +798,7 @@ struct Player {
     return this.alive && this.visible && this.frameReady && this.state !== 'error' && !this.pipActive &&
       !this.locked && AppLock.permit() && this.ownerClient === AppService.client;
   }
-  private windowStateChanged(): void { if (this.locked) { this.cancelSourceLookup(); this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.clearHide(); this.controlsVisible = true; } else if (this.visible) { this.restoreIntro(); this.restoreTrickplay(); } this.syncWindow(); }
+  private windowStateChanged(): void { if (this.locked) { ++this.menuRevision; this.cancelSourceLookup(); this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.clearHide(); this.controlsVisible = true; } else if (this.visible) { this.restoreIntro(); this.restoreTrickplay(); } this.syncWindow(); }
   private clearHide(): void { if (this.hideTimer >= 0) { clearTimeout(this.hideTimer); this.hideTimer = -1; } }
   private showControls(): void {
     this.clearHide(); this.controlsVisible = true;
@@ -756,10 +811,11 @@ struct Player {
     if (this.controlsVisible && !this.controlsLocked && this.state === 'playing' && !this.options) { this.clearHide(); this.controlsVisible = false; }
     else { this.showControls(); }
   }
-  private toggleImmersive(): void { if (this.controlsLocked || this.locked) { return; } this.cancelGesture(); this.immersive = !this.immersive; this.options = false; this.syncWindow(); this.showControls(); }
+  private toggleImmersive(): void { if (this.controlsLocked || this.locked) { return; } ++this.menuRevision; this.cancelGesture(); this.immersive = !this.immersive; this.options = false; this.syncWindow(); this.showControls(); }
   private lockControls(): void {
     if (!this.alive || !this.visible || this.locked || !AppLock.permit() || this.ownerClient !== AppService.client || this.pipActive) { return; }
     const waitingForSource = this.sourceLookup !== 0 && this.sourceLookup === this.loadRevision;
+    ++this.menuRevision;
     this.cancelSourceLookup(); this.cancelGesture(); this.controlsLocked = !this.controlsLocked; this.options = false;
     if (waitingForSource) { this.restoreIntro(); this.restoreTrickplay(); }
     this.syncWindow(); this.system?.refreshAutoPiP(); this.showControls();
@@ -1042,6 +1098,7 @@ struct Player {
               Column() {
                 BrandButton({ label: $r('app.string.playback_options'), icon: $r('app.media.menu_settings'), primary: this.options,
                     onSelect: () => {
+                      ++this.menuRevision;
                       this.options = !this.options;
                       if (this.options) { this.windowBrightness = this.window?.brightness ?? this.windowBrightness; }
                       this.showControls();
@@ -1117,14 +1174,16 @@ struct Player {
         PlayerChoice({ label: $r('app.string.media_source'), icon: $r('app.media.nav_library_active'),
           choices: this.route.sources.map((source: MediaSource, index: number): SelectOption => ({ value: source.Name || `${source.Container || text('media_source')} ${index + 1}` })),
           selected: this.route.sources.findIndex((source: MediaSource) => source.Id === this.route.mediaSourceId),
-          available: !this.busy && !this.settingsBusy, onSelect: (index: number) => { this.source(index); } })
+          available: !this.busy && !this.settingsBusy, revision: this.menuRevision,
+          bindSelection: (revision: number) => this.sourceMenu(revision) })
       }
       if (this.audio.length) {
         PlayerChoice({ label: $r('app.string.audio_track'), icon: $r('app.media.player_audio'),
             choices: [{ value: text('audio_off') }, ...this.audio.map((track: TrackChoice): SelectOption => ({ value: track.label }))],
             selected: this.audio.findIndex((track: TrackChoice) => track.key === this.audioKey) + 1,
             detail: this.audio.find((track: TrackChoice) => track.key === this.audioKey)?.label ?? '',
-            available: !this.busy && !this.settingsBusy, onSelect: (index: number) => { this.track(index === 0 ? '' : this.audio[index - 1].key, true); } })
+            available: !this.busy && !this.settingsBusy, revision: this.menuRevision,
+            bindSelection: (revision: number) => this.trackMenu(revision, true) })
       } else {
         BrandHeading({ label: $r('app.string.audio_track'), icon: $r('app.media.player_audio') })
         BrandState({ label: $r('app.string.no_audio_tracks'), icon: $r('app.media.player_audio') })
@@ -1133,7 +1192,8 @@ struct Player {
         choices: [{ value: text('subtitles_off') }, ...this.subtitles.map((track: TrackChoice): SelectOption => ({ value: track.label }))],
         selected: this.subtitles.findIndex((track: TrackChoice) => track.key === this.subtitleKey) + 1,
         detail: this.subtitles.find((track: TrackChoice) => track.key === this.subtitleKey)?.label ?? '',
-        available: !this.busy && !this.settingsBusy, onSelect: (index: number) => { this.track(index === 0 ? '' : this.subtitles[index - 1].key, false); } })
+        available: !this.busy && !this.settingsBusy, revision: this.menuRevision,
+        bindSelection: (revision: number) => this.trackMenu(revision, false) })
       Text($r('app.string.subtitle_format_hint')).fontColor(this.palette.muted).fontSize(12).width('100%')
     }.padding(16).width('100%').borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).alignItems(HorizontalAlign.Start)
   }
