@@ -38,6 +38,7 @@ struct Favorites {
   @State all: MediaItem[] = [];
   @State @Watch('gridDataChanged') visibleItems: MediaItem[] = [];
   @State genres: string[] = [];
+  @State private genreRevision: number = 0;
   @State category: string = defaultFavoriteCategory;
   @State genre: string = '';
   @State query: string = '';
@@ -144,6 +145,20 @@ struct Favorites {
     return count === undefined ? label : text('download_tab_count', label, count);
   }
 
+  private genreAction(): (index: number) => void {
+    const visit = this.readVisit;
+    const category = this.category;
+    const labels = this.genres.slice();
+    return (index: number) => {
+      if (!this.canAct() || visit !== this.readVisit || category !== this.category || !this.genres.length) { return; }
+      // A later page can insert an option before the one the user tapped.
+      const genre = index === 0 ? '' : labels[index - 1];
+      if (genre === undefined || genre === this.genre || (genre && !this.genres.includes(genre))) { return; }
+      this.genre = genre;
+      this.filter();
+    };
+  }
+
   private filter(save: boolean = true, categoryChanged: boolean = false): void {
     if (save && !this.canAct()) { return; }
     // Every data update replaces all. Text and option changes reuse that exact snapshot.
@@ -154,11 +169,17 @@ struct Favorites {
       this.favoriteIndex = index;
       this.categoryCounts = counts;
     }
+    const previousGenres = this.genres;
     this.genres = this.favoriteIndex.genres(this.category);
     if (this.genre && (categoryChanged || !this.preview) && !this.genres.includes(this.genre)) {
       // A passive refresh may show only a subset. An explicit category change uses its available genres.
       if (!categoryChanged && this.usingCache) { this.genres = [...this.genres, this.genre]; }
       else { this.genre = ''; }
+    }
+    // BrandChoice binds its callback on construction. Keep it while the same labels are displayed.
+    if (categoryChanged || previousGenres.length !== this.genres.length ||
+      previousGenres.some((value: string, index: number) => value !== this.genres[index])) {
+      ++this.genreRevision;
     }
     const filter: FavoriteFilter = { category: this.category, genre: this.genre, query: this.query, unwatched: this.unwatched, order: this.order };
     const key = JSON.stringify(filter); const changed = key !== this.appliedFilter;
@@ -410,10 +431,12 @@ struct Favorites {
           if (!this.canAct() || category === undefined || category === this.category) { return; }
           this.category = category; this.filter(true, true);
         } })
-      BrandChoice({ label: $r('app.string.favorite_genre'), icon: $r('app.media.nav_star_active'),
-        choices: [{ value: text('all_genres') }, ...this.genres.map((g: string): SelectOption => ({ value: g }))],
-        selected: this.genres.indexOf(this.genre) + 1, available: this.genres.length > 0,
-        onSelect: (i: number) => { if (!this.canAct()) { return; } this.genre = i ? this.genres[i - 1] : ''; this.filter(); } })
+      ForEach([this.genreRevision], (_version: number) => {
+        BrandChoice({ label: $r('app.string.favorite_genre'), icon: $r('app.media.nav_star_active'),
+          choices: [{ value: text('all_genres') }, ...this.genres.map((g: string): SelectOption => ({ value: g }))],
+          selected: this.genres.indexOf(this.genre) + 1, available: this.genres.length > 0,
+          onSelect: this.genreAction() })
+      }, (version: number) => 'favorite-genre-' + String(version) + '-' + this.category + '-' + String(this.readVisit))
       Text($r('app.string.favorite_search')).fontSize(12).fontColor(this.palette.muted)
       TextInput({ text: this.query, placeholder: text('favorite_search') }).height(UiLayout.buttonHeight(this.fontScale)).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).onChange((v: string) => { if (!this.canAct()) { return; } this.query = v; this.filter(); })
       Flex({ wrap: FlexWrap.Wrap }) {

@@ -49,6 +49,57 @@ function undoControl(f) {
 const compactMovie = 'aaaaaaaa111122223333bbbbbbbbbbbb';
 const dashedMovie = 'AAAAAAAA-1111-2222-3333-BBBBBBBBBBBB';
 const title = (id, name) => ({ ...h.film(id), Name: name, UserData: { IsFavorite: true } });
+function genreControl(f) {
+  f.roots.length = 0; f.forEachKeys.length = 0; f.view.initialRender();
+  const control = selects(f)[1];
+  return { select: control.attrs.onSelect[0], choices: Array.from(control.args[0], item => item.value),
+    key: f.forEachKeys.flat().find(value => String(value).startsWith('favorite-genre-')) };
+}
+test('genre selection follows the original label when a later page inserts an earlier option', async () => {
+  const f = form(), p = f.view, reply = h.deferred();
+  A.experience.update(s => { s.offline = false; });
+  const films = p.all.slice(0, 2);
+  h.queue.push(h.response({ Items: films, TotalRecordCount: 3 }), reply.promise);
+  const running = p.refresh(); await finishEdits();
+  const first = genreControl(f);
+  assert.equal(p.preview, true);
+  assert.deepEqual(first.choices.slice(1), ['Crime', 'Drama']);
+  reply.resolve(h.response({ Items: [{ ...title('d', 'Film'), Genres: ['Action'] }], TotalRecordCount: 3 }));
+  await running;
+  const latest = genreControl(f);
+  assert.deepEqual(latest.choices.slice(1), ['Action', 'Crime', 'Drama']);
+  first.select(2);
+  assert.equal(p.genre, 'Drama'); assert.equal(A.experience.snapshot().favoriteGenre, 'Drama');
+  assert.deepEqual(plain(p.visibleItems.map(i => i.Id)), ['b']);
+  assert.ok(first.key && latest.key); assert.notEqual(first.key, latest.key);
+  assert.equal(genreControl(f).key, latest.key);
+  latest.select(1);
+  assert.deepEqual(plain(p.visibleItems.map(i => i.Id)), ['d']);
+  h.activate(); assert.equal(A.experience.snapshot().favoriteGenre, 'Action');
+});
+for (const change of ['label removed', 'list shrunk', 'type changed', 'lock cycle', 'page return', 'account']) {
+  test('obsolete genre menu cannot rewrite preferences after ' + change, async () => {
+    const f = form(), p = f.view, local = A.local, old = genreControl(f);
+    if (change === 'label removed' || change === 'list shrunk') {
+      p.all = [{ ...p.all[0], Genres: change === 'label removed' ? ['Action', 'Thriller'] : ['Action'] }];
+      p.filter(false);
+    }
+    // The same two labels are still available in Movies. The earlier All menu must expire.
+    if (change === 'type changed') selects(f)[0].attrs.onSelect[0](1);
+    if (change === 'lock cycle') { p.locked = true; p.lockChanged(); p.locked = false; }
+    if (change === 'page return') { p.onPageHide(); p.onPageShow(); await finishEdits(); }
+    if (change === 'account') h.activate('other');
+    const before = accountBytes(local), snapshot = selected(f);
+    old.select(2);
+    assert.equal(p.genre, ''); assert.equal(accountBytes(local), before);
+    assert.deepEqual(selected(f), snapshot);
+    if (change === 'account') { assert.equal(accountBytes(A.local), undefined); return; }
+    const current = genreControl(f); assert.notEqual(old.key, current.key);
+    assert.ok(current.choices.length > 1);
+    current.select(1);
+    assert.equal(p.genre, current.choices[1]); assert.equal(A.experience.snapshot().favoriteGenre, current.choices[1]);
+  });
+}
 test('undo after a UUID spelling change keeps refreshed metadata and permits durable removal', async () => {
   const old = title(compactMovie, 'Old');
   const f = form({ all: [old], selected: [compactMovie] }), p = f.view;
