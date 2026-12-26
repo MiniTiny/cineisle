@@ -40,7 +40,7 @@ import { MediaGridDataSource, ListDataSource } from '../components/MediaGridData
 import { HomeShelf } from '../components/HomeShelf';
 import { cachedHome } from '../service/HomeFeed';
 import { JellyfinClient } from '../service/JellyfinClient';
-import { BrowseRequestLimits, browseParams, cachedItems, librarySortFields, searchTypes, SearchPagination } from '../utils/Browse';
+import { BrowseRequestLimits, browseParams, cachedItems, librarySortFields, searchTypes, BrowsePagination } from '../utils/Browse';
 
 import { ProgressiveHome, HomeFailure, HomeUpdate } from '../service/ProgressiveHome';
 import { ActorProfile, ActorTag, Discovery, ExperienceState, actorProfiles, sortActors, discovery, applyPending } from '../utils/Experience';
@@ -84,7 +84,7 @@ struct Index {
   @State @Watch('mediaItemsChanged') items: MediaItem[] = [];
   private mediaSource: MediaGridDataSource = new MediaGridDataSource();
   private searchSources: Map<string, MediaGridDataSource> = new Map<string, MediaGridDataSource>();
-  private searchPagination: SearchPagination = new SearchPagination();
+  private browsePagination: BrowsePagination = new BrowsePagination();
   @State resume: MediaItem[] = [];
   @State homeSections: HomeSection[] = [];
   @State searchExpanded: boolean = false;
@@ -208,15 +208,31 @@ struct Index {
     } catch (e) { this.message = errorText(e as Error); this.ready = true; }
   }
 
-  onPageHide(): void { ++this.dataActionRevision; ++this.searchRevision; this.discoveryVisible = false; ++this.actorTagRevision; ++this.actorRemovalRevision; this.actorRemoving = false; this.cancelLogin(); if (this.mode === 'search') { ++this.generation; this.clearSearchFailure(); this.busy = false; } this.homeLoader?.cancel(); AppService.unsubscribeDownloads(this.downloadChanged); AppService.unsubscribeAccount(this.accountChanged); }
+  onPageHide(): void {
+    ++this.dataActionRevision; ++this.searchRevision; this.discoveryVisible = false;
+    ++this.actorTagRevision; ++this.actorRemovalRevision; this.actorRemoving = false; this.cancelLogin();
+    if (this.mode === 'search' || this.tab === MainTab.Library) {
+      ++this.generation;
+      this.clearSearchFailure();
+      this.libraryReport = undefined;
+      this.busy = false;
+    }
+    this.homeLoader?.cancel();
+    AppService.unsubscribeDownloads(this.downloadChanged);
+    AppService.unsubscribeAccount(this.accountChanged);
+  }
+
+  private pagedBrowse(): boolean {
+    return this.mode === 'search' || this.mode === 'library' || this.mode === 'offline-library';
+  }
 
   onPageShow(): void {
     this.discoveryVisible = true;
     AppService.subscribeAccount(this.accountChanged, (id: string) => {
       if (!this.discoveryVisible || this.sessionClient !== AppService.client) { return; }
       this.homeLoader?.removeItem(id);
-      if (this.mode === 'search') {
-        const remaining = this.searchPagination.remove(this.items, id);
+      if (this.pagedBrowse()) {
+        const remaining = this.browsePagination.remove(this.items, id);
         this.total -= this.items.length - remaining.length;
         this.items = remaining;
       }
@@ -302,7 +318,7 @@ struct Index {
   }
 
   private resetAccountState(): void {
-    this.searchPagination = new SearchPagination();
+    this.browsePagination = new BrowsePagination();
     ++this.dataActionRevision;
     ++this.searchRevision;
     this.clearSearchFailure();
@@ -390,7 +406,7 @@ struct Index {
     return this.pageActionCurrent(version, client) && this.tab === MainTab.Home && !this.mode && !this.searchExpanded;
   }
   private browseContext(): string {
-    return JSON.stringify([this.tab, this.mode, this.parentId, this.personId, this.searchQuery || this.search, this.searchType, this.librarySort, this.libraryDescending]);
+    return JSON.stringify([this.tab, this.mode, this.parentId, this.collectionType, this.personId, this.searchQuery || this.search, this.searchType, this.librarySort, this.libraryDescending]);
   }
   private browseAction(version: number, client: JellyfinClient): () => boolean {
     const context = this.browseContext();
@@ -524,11 +540,14 @@ struct Index {
       else {
         this.mode = 'offline-library';
         this.sectionTitle = getContext(this).resourceManager.getStringSync($r('app.string.cached_media').id);
-        this.items = cachedItems(AppService.snapshot, this.mode, '', '', '', this.librarySort, this.libraryDescending); this.total = this.items.length;
+        const items = cachedItems(AppService.snapshot, this.mode, '', '', '', this.librarySort, this.libraryDescending);
+        this.items = this.browsePagination.visible(items);
+        this.total = this.items.length;
       }
     } else {
-      const items = cachedItems(AppService.snapshot, this.mode, this.searchQuery || this.search, this.parentId, this.personId, this.librarySort, this.libraryDescending, this.searchType);
-      this.items = this.mode === 'search' ? this.searchPagination.visible(items) : items;
+      const items = cachedItems(AppService.snapshot, this.mode, this.searchQuery || this.search, this.parentId, this.personId,
+        this.librarySort, this.libraryDescending, this.searchType, this.collectionType);
+      this.items = this.pagedBrowse() ? this.browsePagination.visible(items) : items;
       this.total = this.items.length;
     }
     if (this.tab !== MainTab.Home || this.mode) { this.resume = []; }
@@ -536,16 +555,16 @@ struct Index {
   }
 
   private async loadBrowsePage(client: JellyfinClient, version: number, more: boolean): Promise<void> {
-    const search = this.mode === 'search';
-    const paging = this.searchPagination;
+    const paged = this.pagedBrowse();
+    const paging = this.browsePagination;
     const params = this.params();
     const read = (start: number): Promise<ItemsResult> => client.items([...params,
       { key: 'StartIndex', value: String(start) }, { key: 'Limit', value: String(BrowseRequestLimits.pageItems) }]);
     const loaded = more ? this.items.length : 0;
-    const start = search ? paging.offset(loaded) : loaded;
+    const start = paged ? paging.offset(loaded) : loaded;
     let result = await read(start);
     if (!this.current(version, client)) { return; }
-    if (!search) {
+    if (!paged) {
       this.items = more ? [...this.items, ...(result.Items ?? [])] : result.Items ?? [];
       this.total = result.TotalRecordCount;
       return;
@@ -564,8 +583,10 @@ struct Index {
   }
 
   private async load(more: boolean = false): Promise<void> {
-    if (!more) { this.searchPagination = new SearchPagination(); }
     if (this.sessionClient !== AppService.client) { this.resetAccountState(); }
+    if (!more) {
+      this.browsePagination = new BrowsePagination(this.mode === 'library' ? this.collectionType : undefined);
+    }
     // A fresh standalone entry shows the existing form/history without a blank server query or home load.
     if (this.searchOnly && !this.searchQuery) { return; }
     this.homeLoader?.cancel();
@@ -1085,7 +1106,7 @@ struct Index {
         GridItem() { this.recommendFilters() }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
       }
 
-      if (this.showEmptyBrowseResult(this.items.length)) {
+      if (this.total === 0 && this.showEmptyBrowseResult(this.items.length)) {
         GridItem() { BrandState({ label: $r('app.string.no_items'), icon: this.tab === MainTab.Discover ? $r('app.media.nav_star_active') : $r('app.media.nav_library_active') }) }
           .columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
       }
