@@ -128,12 +128,12 @@ struct Favorites {
     router.pushUrl({ url: AppRoutes.accounts, params: { expectedServerId: client.session.serverId, reauthenticateUserId: client.session.userId } })
       .catch((error: Error) => { if (this.canRecover(revision, client)) { this.message = errorText(error); } });
   }
-  private filter(save: boolean = true): void {
+  private filter(save: boolean = true, categoryChanged: boolean = false): void {
     if (save && !this.canAct()) { return; }
     this.genres = favoriteGenres(this.all, this.category);
-    if (this.genre && !this.preview && !this.genres.includes(this.genre)) {
-      // Missing from a local subset does not mean that the chosen genre disappeared online.
-      if (this.usingCache) { this.genres = [...this.genres, this.genre]; }
+    if (this.genre && (categoryChanged || !this.preview) && !this.genres.includes(this.genre)) {
+      // A passive refresh may show only a subset. An explicit category change uses its available genres.
+      if (!categoryChanged && this.usingCache) { this.genres = [...this.genres, this.genre]; }
       else { this.genre = ''; }
     }
     const filter: FavoriteFilter = { category: this.category, genre: this.genre, query: this.query, unwatched: this.unwatched, order: this.order };
@@ -351,7 +351,7 @@ struct Favorites {
         onSelect: (i: number) => {
           const category = favoriteCategories[i]?.value;
           if (!this.canAct() || category === undefined || category === this.category) { return; }
-          this.category = category; this.genre = ''; this.filter();
+          this.category = category; this.filter(true, true);
         } })
       BrandChoice({ label: $r('app.string.favorite_genre'), icon: $r('app.media.nav_star_active'),
         choices: [{ value: text('all_genres') }, ...this.genres.map((g: string): SelectOption => ({ value: g }))],
