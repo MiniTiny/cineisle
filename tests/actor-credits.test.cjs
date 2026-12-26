@@ -28,6 +28,59 @@ function setup(items, offline = true) {
 function replace(p, items) {
   p.onPageHide(); A.snapshot = h.snapshot(items); p.onPageShow();
 }
+test('cached actor detail reuses the same index without enumerating unrelated people', async check => {
+  const { CatalogPeople } = h.load('utils/CatalogPeople.ts');
+  const { CatalogPersonState } = h.load('model/Models.ts');
+  const items = credits(), p = setup(items), state = new CatalogPersonState();
+  const other = Array.from({length: 240}, (_, i) => ({...person, Id: 'other' + i}));
+  state.people = [...other, { ...person, Name: 'Canonical' }];
+  state.credits = items.map(item => ({itemId: item.Id, itemType: item.Type, personId: person.Id}));
+  state.credits.push(...other.map(a => ({itemId: items[0].Id, itemType: 'Movie', personId: a.Id})));
+  A.snapshot.personCache = state;
+  const before = JSON.stringify(state), expected = actorProfiles(items, [], state).find(a => a.person.Id === person.Id);
+  let copies = 0, scans = 0;
+  const copy = CatalogPeople.copyPerson, all = CatalogPeople.prototype.persons;
+  CatalogPeople.copyPerson = function(value) { ++copies; return copy.call(this, value); };
+  CatalogPeople.prototype.persons = function() { ++scans; return all.call(this); };
+  try {
+    await p.refresh(); const cold = copies; copies = 0;
+    p.describe();
+    check(() => {
+      assert.equal(scans, 0); assert.ok(cold <= state.people.length + 2); assert.ok(copies <= 2);
+      assert.equal(p.person.Name, 'Canonical'); assert.equal(JSON.stringify(p.profile), JSON.stringify(expected));
+      assert.equal(JSON.stringify(state), before); assert.equal(f.requests().length, 0);
+    });
+  } finally { CatalogPeople.copyPerson = copy; CatalogPeople.prototype.persons = all; }
+});
+
+test('replacing the credit index preserves zero-work people and never revives a removed actor', async check => {
+  const { CatalogPersonState } = h.load('model/Models.ts');
+  const p = setup(credits()), state = new CatalogPersonState();
+  state.people = [{...person, Name: 'Authoritative'}];
+  A.snapshot.personCache = state; await p.refresh(); const empty = p.profile;
+  A.snapshot.personCache = new CatalogPersonState(); p.describe();
+  check(() => {
+    assert.equal(empty.person.Name, 'Authoritative'); assert.equal(empty.works.length, 0);
+    assert.equal(p.profile, undefined); assert.deepEqual(ids(p.works), []); assert.equal(f.requests().length, 0);
+  });
+});
+
+test('detail matches the actor list for aliases, same names, duplicate credits and follows', async check => {
+  const compact = '0123456789abcdef0123456789abcdef', dashed = '01234567-89ab-cdef-0123-456789abcdef';
+  const items = credits(), p = setup([], false), lead = {...person, Id: dashed.toUpperCase(), Role: 'Lead'};
+  for (const item of items) item.People = [person, {...lead, Type: 'Director'}, lead, {...lead, Id: compact}];
+  items.push({...items[0], UserData: {Played: true}}, {...items[1], Id: 'episode', Type: 'Episode'});
+  const follows = [{id: compact, acknowledged: ['z']}, {id: dashed, acknowledged: ['a']}];
+  p.person = {...lead, Id: compact}; p.works = items; p.usingCachedWorks = false;
+  p.describe({...A.experience.snapshot(), follows});
+  const expected = actorProfiles(items, follows).find(a => a.person.Id === lead.Id);
+  check(() => {
+    assert.equal(p.profile.person.Role, 'Lead'); assert.equal(p.profile.newCount, 6);
+    assert.deepEqual(ids(p.profile.works), ids(credits())); assert.equal(p.profile.watched, 2);
+    assert.equal(JSON.stringify(p.profile), JSON.stringify(expected)); assert.equal(f.requests().length, 0);
+  });
+});
+
 test('actor library and cached works use the same pending flags and live seek', async check => {
   const item = work('film', 'Movie', false, 40000000), p = setup([item]);
   A.experience.update(s => {
