@@ -240,6 +240,164 @@ test('exit during session creation destroys late session without activation', as
   const wait = deferred(); sdk.sessionWait = wait.promise; const pending = rig(); await settle(); const closing = all[0].dispose(); wait.resolve();
   const { session } = await pending; await closing; assert.equal(session.destroyed, 1); assert.equal(session.activations, 0); assert.equal(SystemPlayback.current, undefined);
 });
+for (const stage of ['queued', 'grant', 'create', 'start']) {
+  test('closing manual PiP cancels the old request during ' + stage, async () => {
+    const { s, n, v } = await rig();
+    const wait = deferred();
+    if (stage === 'grant') sdk.taskWait = wait.promise;
+    if (stage === 'create') sdk.createPiPWait = wait.promise;
+    if (stage === 'start') sdk.startPiPWait = wait.promise;
+    const starting = s.startPiP();
+    if (stage !== 'queued') await settle();
+    const closing = s.stopPiP();
+    if (stage === 'start') await sdk.windows[0].emit('controlPanelActionEvent', 'playbackStateChanged', 0);
+    wait.resolve();
+    await Promise.all([starting, closing]);
+    await settle();
+    assert.equal(sdk.windows.length, ['create', 'start'].includes(stage) ? 1 : 0);
+    assert.equal(sdk.windows[0]?.started ?? 0, stage === 'start' ? 1 : 0);
+    assert.equal(sdk.windows[0]?.stopped ?? 0, stage === 'start' ? 1 : 0);
+    assert.equal(v.states.some(state => state.pipActive), false);
+    assert.equal(n.state, 'playing');
+    assert.equal(sdk.taskActive, false);
+    assert.deepEqual(v.errors, []);
+    await s.startPiP();
+    assert.equal(v.flags.pipActive, true);
+    assert.equal(sdk.windows.length, 1);
+    assert.equal(sdk.taskActive, true);
+  });
+}
+test('a lock during window creation releases an unused PiP audio task', async () => {
+  const { AppLock } = load('service/AppLock.ets');
+  const { s, v } = await rig();
+  const gate = deferred();
+  sdk.createPiPWait = gate.promise;
+  const starting = s.startPiP();
+  await settle();
+  AppLock.locked = true;
+  try {
+    gate.resolve();
+    await starting;
+    assert.equal(sdk.windows[0].started, 0);
+    assert.equal(sdk.taskActive, false);
+    assert.deepEqual(v.errors, []);
+  } finally { AppLock.locked = false; }
+});
+test('unlocking before creation completes cannot revive the request stopped by the lock', async () => {
+  const { AppLock } = load('service/AppLock.ets');
+  const { s, v } = await rig();
+  const gate = deferred();
+  sdk.createPiPWait = gate.promise;
+  const starting = s.startPiP();
+  await settle();
+  AppLock.locked = true;
+  const pause = s.pause(), close = s.stopPiP();
+  await settle();
+  AppLock.locked = false;
+  gate.resolve();
+  await Promise.all([starting, pause, close]);
+  assert.equal(sdk.windows[0].started, 0);
+  assert.equal(v.states.some(state => state.pipActive), false);
+  assert.deepEqual(v.errors, []);
+  await s.startPiP();
+  assert.equal(sdk.windows[0].started, 1);
+  assert.equal(v.flags.pipActive, true);
+  assert.equal(sdk.taskActive, false, 'paused manual entry needs no playback task');
+});
+for (const stage of ['grant', 'start']) {
+  test('manual PiP rejection after cancellation during ' + stage + ' cannot report a stale failure', async () => {
+    const { s, v } = await rig();
+    const gate = deferred();
+    if (stage === 'grant') sdk.taskWait = gate.promise;
+    else sdk.startPiPWait = gate.promise;
+    const starting = s.startPiP();
+    await settle();
+    const closing = s.stopPiP();
+    sdk.failTask = stage === 'grant';
+    sdk.failPiP = stage === 'start';
+    gate.resolve();
+    await Promise.all([starting, closing]);
+    assert.deepEqual(v.errors, []);
+    assert.equal(sdk.taskActive, false);
+    assert.equal(v.flags.pipActive, false);
+  });
+}
+test('an already submitted PiP start cannot take down independent hidden audio when cancelled', async () => {
+  const { s, n, v } = await rig();
+  await s.setBackground(true);
+  const gate = deferred();
+  sdk.startPiPWait = gate.promise;
+  const starting = s.startPiP();
+  await settle();
+  await s.background();
+  const closing = s.stopPiP();
+  gate.resolve();
+  await Promise.all([starting, closing]);
+  await settle();
+  assert.equal(sdk.windows[0].stopped, 1);
+  assert.equal(v.states.some(state => state.pipActive), false);
+  assert.equal(n.state, 'playing');
+  assert.equal(s.canContinue, true);
+  assert.equal(sdk.taskActive, true);
+  assert.deepEqual(v.errors, []);
+});
+test('a cancelled controller ignores late actions and rejects an unexpected foreground STARTED', async () => {
+  const { s, n, v } = await rig();
+  const gate = deferred();
+  sdk.createPiPWait = gate.promise;
+  const starting = s.startPiP();
+  await settle();
+  const closing = s.stopPiP();
+  gate.resolve();
+  await Promise.all([starting, closing]);
+  const window = sdk.windows[0];
+  await window.emit('controlPanelActionEvent', 'playbackStateChanged', 0);
+  await window.emit('controlPanelActionEvent', 'nextVideo');
+  await window.emit('stateChange', 2);
+  await settle();
+  assert.equal(n.state, 'playing');
+  assert.equal(v.next, 0);
+  assert.equal(v.flags.pipActive, false);
+  assert.equal(window.stopped, 1);
+  assert.equal(sdk.taskActive, false);
+  assert.deepEqual(v.errors, []);
+});
+test('permission lost during native submission closes the late window without a second stop command', async () => {
+  const { AppLock } = load('service/AppLock.ets');
+  const { s, v } = await rig();
+  const gate = deferred();
+  sdk.startPiPWait = gate.promise;
+  const starting = s.startPiP();
+  await settle();
+  AppLock.locked = true;
+  try {
+    gate.resolve();
+    await starting;
+    await settle();
+    assert.equal(sdk.windows[0].stopped, 1);
+    assert.equal(v.states.some(state => state.pipActive), false);
+    assert.equal(sdk.taskActive, false);
+    assert.deepEqual(v.errors, []);
+  } finally { AppLock.locked = false; }
+});
+test('a terminal window event before start resolves cannot reactivate a stopped window', async () => {
+  const { s, v } = await rig();
+  const platform = h.platform.get('@ohos.PiPWindow'), create = platform.create;
+  platform.create = async config => {
+    const window = await create(config);
+    window.startPiP = async () => {
+      await window.emit('stateChange', 2);
+      await window.emit('stateChange', 4);
+    };
+    return window;
+  };
+  try {
+    await s.startPiP();
+    await settle();
+    assert.equal(v.flags.pipActive, false);
+    assert.equal(sdk.taskActive, false);
+  } finally { platform.create = create; }
+});
 test('exit during PiP creation leaves late window inactive and auto-start disabled', async () => {
   const { s } = await rig(); const wait = deferred(); sdk.createPiPWait = wait.promise;
   const starting = s.startPiP(); await settle(); const closing = s.dispose(); assert.equal(s.controller.snapshot().state, 'paused'); wait.resolve(); await Promise.all([starting, closing]);
