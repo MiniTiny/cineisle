@@ -11,7 +11,24 @@ export struct PlayerChoice {
   @Prop selected: number = -1;
   @Prop available: boolean = true;
   @Prop detail: string = '';
-  onSelect: (index: number) => void = () => {};
+  @Prop revision: number = 0;
+  bindSelection?: (revision: number) => (index: number) => void;
+
+  // Bind each rendered Select, not just the first creation of the child component.
+  private selectionHandler(): (index: number, value: string) => void {
+    const revision = this.revision;
+    const options = this.choices;
+    const enabled = this.available;
+    const select = this.bindSelection?.(revision);
+    return (index: number, value: string): void => {
+      if (!enabled || !this.available || revision !== this.revision || options !== this.choices ||
+        !Number.isInteger(index) || index < 0 || index >= options.length) { return; }
+      const label = options[index].value;
+      if (typeof label === 'string' && typeof value === 'string' && value !== label) { return; }
+      select?.(index);
+    };
+  }
+
   build() {
     Column({ space: 8 }) {
       Row({ space: 8 }) {
@@ -23,9 +40,7 @@ export struct PlayerChoice {
         .fontColor(this.palette.foreground).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(14)
         .optionBgColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).optionFontColor(this.palette.foreground)
         .selectedOptionBgColor(this.palette.selected).selectedOptionFontColor(this.palette.accent)
-        .enabled(this.available).accessibilityText(this.label).onSelect((index: number) => {
-          if (this.available && Number.isInteger(index) && index >= 0 && index < this.choices.length) { this.onSelect(index); }
-        })
+        .enabled(this.available).accessibilityText(this.label).onSelect(this.selectionHandler())
       if (this.detail) {
         Text(this.detail).fontSize(12).fontColor(this.palette.muted).width('100%').wordBreak(WordBreak.BREAK_ALL)
       }
