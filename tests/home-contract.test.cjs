@@ -75,7 +75,17 @@ test('home scoped next up through detail consumer',async check=>{
   check(()=>{assert.ifError(result.error);assert.equal(result.value.nextUp.Id,'episode');assert.equal(f.requests().find(r=>r.phase==='nextup').url.searchParams.get('limit'),'1');});
 });
 test('home scoped next up through playback consumer',async check=>{
-  client();f.provider((phase,url)=>phase==='nextup'?response(page([{...media('episode'),Type:'Episode',SeriesId:'series'}])):url.pathname.endsWith('/PlaybackInfo')?response({MediaSources:[{Id:'source'}]}):assert.fail('Unexpected playback operation'));
+  client();
+  const next = {...media('episode'), Type: 'Episode', SeriesId: 'series'};
+  f.provider((phase, url) => {
+    if (phase === 'nextup') return response(page([next]));
+    if (url.pathname.endsWith('/Episodes')) {
+      assert.equal(url.searchParams.get('startItemId'), next.Id);
+      return response(page([next]));
+    }
+    if (url.pathname.endsWith('/PlaybackInfo')) return response({MediaSources:[{Id:'source'}]});
+    assert.fail('Unexpected playback operation');
+  });
   const result=await observed(A.detailPlayback({...media('series'),Type:'Series'}));
   check(()=>{assert.ifError(result.error);assert.equal(result.value.item.Id,'episode');assert.equal(f.requests().find(r=>r.phase==='nextup').url.searchParams.get('limit'),'1');});
 });

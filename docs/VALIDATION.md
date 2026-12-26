@@ -503,6 +503,8 @@ node tests/poster-cache-ui.test.cjs
 
 ## 在线剧集的可播放单集
 
+运行 `node tests/series-resume-queue.test.cjs`。核对从剧集详情续播时的起点和季、短分页偏移、虚拟集、空源及已下载版本。分别验证跟随服务器、开启与关闭连播，确认新权限、续播位置及本机待回传进度生效。真机接入 Jellyfin 复核服务端起点分页、缺集跳转与实际解码。
+
 运行 `node tests/episode-contract.test.cjs`。准备跨页的虚拟单集、空源单集和可播放单集，检查从头播放、上一集和下一集只为选中目标请求媒体源。核对所有候选均不可用时结束队列，空源但已下载时命中本机文件。省略媒体源、明确禁播、异常字段、跨页重复和错误剧集要分别验证。用 `node tests/contract-fault-probes.cjs episode` 检查保护分支能否捕获故意注入的错误。真实 Jellyfin 的占位单集返回值和设备片尾切集需要单独验收。
 
 ## 前后集和离线下载的身份匹配

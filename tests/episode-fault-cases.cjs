@@ -3,7 +3,7 @@ const add=(id,file,old,replacement,name)=>recipes.push({id,file,old,replacement,
 for(const delta of [-1,1])add('page-'+delta,policy,'pageItems: number = 200;',`pageItems: number = ${200+delta};`,'episode queue actual 10.10.0 201');
 for(const consumer of ['detail-series','detail-season','next','previous'])add('consumer-'+consumer,adapter,'limit: EpisodeQueueRequests.pageItems','limit: 201','episode queue actual consumer '+consumer);
 add('first-load-10.8',adapter,'limit: EpisodeQueueRequests.pageItems','limit: 199','episode queue actual 10.8.9 201');
-add('offset-fixed',service,'client.episodePage(seriesId, episodes.length)','client.episodePage(seriesId, Math.floor(episodes.length / 200) * 200)','episode queue actual short-page offsets');
+add('offset-fixed',service,'client.episodePage(seriesId, episodes.length, resume)','client.episodePage(seriesId, Math.floor(episodes.length / 200) * 200, resume)','episode queue actual short-page offsets');
 add('total-drift',service,"(total >= 0 && total !== page.TotalRecordCount)) { throw new Error('episode_queue_failed'); }","false) { throw new Error('episode_queue_failed'); }",'episode queue independent total-drift');
 const capacity='(page.Items.length === 0 && episodes.length < total) || episodes.length + page.Items.length > total';
 add('gap-remove',service,capacity,'episodes.length + page.Items.length > total','episode queue independent gap');

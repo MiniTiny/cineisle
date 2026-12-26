@@ -300,7 +300,12 @@ test('late playback cannot navigate after page hide or account change', async ()
 });
 test('series playback uses scoped next-up first', async () => {
   const { p, client } = await detail(show()); let scope;
-  client.nextUp = async id => { scope = id; return [episode(5)]; }; client.playbackInfo = async () => ({ MediaSources: [source('one')] });
+  client.nextUp = async id => { scope = id; return [episode(5)]; };
+  client.episodePage = async (id, offset, anchor) => {
+    assert.equal(id, 'show'); assert.equal(offset, 0); assert.equal(anchor.Id, 'episode-1-5');
+    return { Items: [episode(5)], TotalRecordCount: 1 };
+  };
+  client.playbackInfo = async () => ({ MediaSources: [source('one')] });
   await p.play(); assert.equal(scope, 'show'); assert.equal(navigation.at(-1).params.item.Id, 'episode-1-5');
 });
 test('empty next-up falls back to first episode from complete pagination', async () => {

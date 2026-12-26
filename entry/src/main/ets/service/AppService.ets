@@ -649,12 +649,12 @@ export class AppService {
     route.mediaSourceId = record.mediaSourceId ?? ''; route.subtitles = record.subtitles ?? []; return route;
   }
 
-  static async seriesEpisodes(seriesId: string): Promise<MediaItem[]> {
+  static async seriesEpisodes(seriesId: string, resume?: MediaItem): Promise<MediaItem[]> {
     const client = AppService.requireClient();
     const episodes: MediaItem[] = []; let total = -1; const ids = new Set<string>();
     const virtualIds = new Set<string>();
     while (true) {
-      const page: EpisodeQueuePage = await client.episodePage(seriesId, episodes.length);
+      const page: EpisodeQueuePage = await client.episodePage(seriesId, episodes.length, resume);
       if (client !== AppService.client) { throw new Error('login_required'); }
       if (!page || !Array.isArray(page.Items) || !Number.isSafeInteger(page.TotalRecordCount) || page.TotalRecordCount < 0 ||
         (total >= 0 && total !== page.TotalRecordCount)) { throw new Error('episode_queue_failed'); }
@@ -662,6 +662,9 @@ export class AppService {
       if ((page.Items.length === 0 && episodes.length < total) || episodes.length + page.Items.length > total) { throw new Error('episode_queue_failed'); }
       for (const episode of page.Items) {
         if (!validMediaItem(episode) || episode.Type !== 'Episode' || !MediaIdentity.same(episode.SeriesId, seriesId)) {
+          throw new Error('episode_queue_failed');
+        }
+        if (resume?.SeasonId && !MediaIdentity.same(episode.SeasonId, resume.SeasonId)) {
           throw new Error('episode_queue_failed');
         }
         const key = MediaIdentity.key(episode.Id);
@@ -674,12 +677,47 @@ export class AppService {
     }
     // Consume and validate all server positions before dropping placeholders. A missing
     // MediaSources field still allows PlaybackInfo, unlike an explicitly empty list.
-    return episodes.filter((episode: MediaItem) => {
+    const candidates = resume ? AppService.resumeCandidates(episodes, resume) : episodes;
+    return candidates.filter((episode: MediaItem) => {
       if (virtualIds.has(episode.Id)) { return false; }
       if (episode.PlayAccess === 'None' || episode.MediaSources?.length !== 0) { return true; }
       return AppService.downloads.some((record: DownloadRecord) => record.state === 'complete' &&
         record.item.Type === 'Episode' && MediaIdentity.same(record.id, episode.Id) && fs.accessSync(record.path));
     });
+  }
+
+  private static resumeCandidates(episodes: MediaItem[], resume: MediaItem): MediaItem[] {
+    if (!episodes.length) { return []; }
+    const start = episodes.findIndex((row: MediaItem) => MediaIdentity.same(row.Id, resume.Id));
+    if (start < 0) { throw new Error('episode_queue_failed'); }
+    const anchor = episodes[start];
+    if (anchor.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
+    // Some servers omit SeasonId in NextUp. Only advance within a confirmed season.
+    const candidates: MediaItem[] = [anchor];
+    if (anchor.SeasonId) {
+      for (let i = start + 1; i < episodes.length && MediaIdentity.same(episodes[i].SeasonId, anchor.SeasonId); i++) {
+        candidates.push(episodes[i]);
+      }
+    }
+    return candidates;
+  }
+
+  private static async resumeEpisode(seriesId: string, resume: MediaItem): Promise<MediaItem | undefined> {
+    if (resume.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
+    const client = AppService.requireClient();
+    const episodes = await AppService.seriesEpisodes(seriesId, resume);
+    if (client !== AppService.client) { throw new Error('login_required'); }
+    const first = episodes[0];
+    if (!first) { return undefined; }
+    if (MediaIdentity.same(first.Id, resume.Id)) {
+      if (first.UserData || !resume.UserData) { return first; }
+      const current = JSON.parse(JSON.stringify(first)) as MediaItem;
+      current.UserData = resume.UserData;
+      return current;
+    }
+    if (!await AppService.loadAutoNext()) { return undefined; }
+    if (client !== AppService.client) { throw new Error('login_required'); }
+    return first;
   }
 
   static canUseCachedNextUp(error: Error): boolean {
@@ -729,7 +767,9 @@ export class AppService {
       const seasonId = item.Type === 'Season' ? item.Id : '';
       if (offline) {
         episode = AppService.offlineStart(item, seriesId, seasonId);
-      } else if (!episode) {
+      } else if (episode) {
+        episode = await AppService.resumeEpisode(seriesId, episode);
+      } else {
         episode = firstEpisode(await AppService.seriesEpisodes(seriesId), seriesId, seasonId);
       }
       if (!episode) { throw new Error('no_playable_episode'); }

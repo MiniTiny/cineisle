@@ -36,6 +36,11 @@ function online(next) {
     if (url.pathname.endsWith('/Items/show')) return response({ ...show, Name: 'Live' });
     if (url.pathname.endsWith('/Seasons')) return response(page([season]));
     if (url.pathname.endsWith('/NextUp')) return next(url);
+    if (url.pathname.endsWith('/Episodes')) {
+      assert.equal(url.searchParams.get('seasonId'), season.Id);
+      assert.equal(url.searchParams.get('startItemId'), 'e7');
+      return response(page([ep(7)]));
+    }
     if (url.pathname.endsWith('/PlaybackInfo')) return response({ MediaSources: [{ Id: 'live' }] });
     assert.fail('unexpected HTTP path ' + url.pathname);
   });
