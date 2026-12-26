@@ -1,0 +1,211 @@
+// SDK Select callbacks and actual playback orchestration. The engine and server are fixtures.
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), path = require('node:path');
+const h = require('./player-regression.test.cjs');
+const { render, flat } = require('./brand-forms.test.cjs');
+const { AppService: A } = h;
+const { NetworkPolicy } = h.load('utils/NetworkOptions.ts');
+const tests = [], test = (name, run) => tests.push([name, run]);
+const settle = async () => { await h.settle(); await h.settle(); };
+const movie = () => ({ Id: 'movie', Type: 'Movie', Name: 'Film' });
+const episode = () => h.episode('e1', 1, 1);
+function setup(item = movie()) {
+  h.reset();
+  const route = h.route(item);
+  route.sources = structuredClone(route.sources);
+  const file = path.join(h.directory, item.Id + '.mp4');
+  fs.writeFileSync(file, 'local fixture');
+  fs.writeFileSync(file + '.srt', '1\n00:00:16,000 --> 00:00:21,000\nlocal caption');
+  const record = { id: item.Id, item: structuredClone(item), state: 'complete', mediaSourceId: 'source-b',
+    sourceName: 'B', path: file,
+    subtitles: [{ title: 'Local', language: 'en', state: 'ready', index: 20, path: file + '.srt' }] };
+  A.downloads = [record];
+  const client = A.client, reads = [];
+  client.report = async () => {};
+  client.playbackInfo = async id => {
+    reads.push(id);
+    return { MediaSources: route.sources.slice().reverse(), PlaySessionId: 'server-' + reads.length };
+  };
+  return { route, item, record, client, reads };
+}
+async function play(f, action) {
+  h.setRoute(f.route);
+  const stops = [], stop = A.recordOfflineStop, position = A.recordOfflinePosition;
+  A.recordOfflineStop = (item, ms, duration, route) => { stops.push([item.Id, ms, route.filePath]); };
+  A.recordOfflinePosition = () => {};
+  const p = new h.Player();
+  p.aboutToAppear();
+  const system = p.system;
+  try {
+    await system.initialize();
+    p.surfaceId = '123';
+    await p.controller.open(f.route, p.surfaceId);
+    await settle();
+    p.options = true;
+    const select = async row => { p.sourceMenu(p.menuRevision)(row); await settle(); };
+    await action({ ...f, p, system, stops, select });
+  } finally {
+    p.aboutToDisappear();
+    await system.dispose();
+    await settle();
+    A.recordOfflineStop = stop;
+    A.recordOfflinePosition = position;
+  }
+}
+for (const item of [movie, episode]) for (const paused of [false, true]) {
+  test(item.name + ' switches between server and local copies with the same source, paused=' + paused,
+    () => play(setup(item()), async ({ p, select, record, reads, stops }) => {
+      h.nativePlayers[0].emit('timeUpdate', 17000);
+      if (paused) await p.system.pause();
+      await select(1);
+      assert.equal(p.route.offline, false);
+      assert.equal(p.route.mediaSourceId, 'source-b');
+      assert.equal(p.route.playSessionId, 'server-1');
+      assert.equal(p.sourceIndex(), 0);
+      assert.deepEqual(reads, [record.id]);
+      await select(0);
+      assert.equal(h.nativePlayers.length, 2);
+      await select(2);
+      assert.equal(p.sourceIndex(), 2);
+      assert.equal(p.route.filePath, record.path);
+      assert.equal(p.route.offline, true);
+      assert.equal(p.route.playSessionId, '');
+      assert.equal(p.route.mediaSourceId, 'source-b');
+      assert.equal(p.state, paused ? 'prepared' : 'playing');
+      assert.deepEqual(reads, [record.id]);
+      assert.deepEqual(p.subtitles.map(t => t.key).filter(k => !k.startsWith('native:')), ['local:20']);
+      await p.track('local:20', false);
+      p.controller.seek(18000);
+      await settle();
+      assert.equal(p.controller.snapshot().checkpoint, 18000);
+      assert.equal(p.subtitle, 'local caption');
+      await select(2);
+      assert.equal(h.nativePlayers.length, 3);
+      await select(0);
+      assert.equal(p.route.offline, false);
+      assert.equal(p.route.playSessionId, 'server-2');
+      assert.equal(p.route.mediaSourceId, 'source-b');
+      assert.equal(p.sourceIndex(), 0);
+      assert.equal(p.state, paused ? 'prepared' : 'playing');
+      assert.equal(p.subtitle, '');
+      assert.deepEqual(p.route.subtitles, []);
+      assert.deepEqual(reads, [record.id, record.id]);
+      assert.deepEqual(stops, [[record.id, 18000, record.path]]);
+      for (const [i, ms] of [[1, 17000], [2, 17000], [3, 18000]]) {
+        const calls = h.nativePlayers[i].calls;
+        assert.ok(calls.some(c => c[0] === 'seek' && c[1] === ms));
+        assert.equal(calls.some(c => c[0] === 'play'), !paused);
+      }
+    }));
+}
+test('online file continues to the server and direct download never gains server choices', async () => {
+  const f = setup(episode());
+  const item = { ...f.item, MediaSources: f.route.sources };
+  const automatic = await A.detailPlayback(item);
+  const picked = A.selectedFilePlayback(item, f.record, f.route.sources);
+  f.client.episodePage = async () => ({ Items: [item, h.episode('e2', 1, 2)], TotalRecordCount: 2 });
+  for (const route of [automatic, picked]) {
+    assert.equal(route.filePath, f.record.path);
+    assert.equal(route.sources.length, 2);
+    assert.equal((await A.nextPlayback(route)).item.Id, 'e2');
+  }
+  assert.deepEqual(f.reads, ['e2', 'e2']);
+  for (const route of [A.downloadPlayback(f.record), await A.detailPlayback(item, '', true),
+    await A.detailPlayback(item, 'source-b', false, false, f.record.path)]) {
+    assert.equal(route.sources.length, 0);
+    assert.equal(await A.nextPlayback(route), undefined);
+  }
+  assert.deepEqual(f.reads, ['e2', 'e2']);
+});
+for (const mode of ['missing', 'duplicate', 'offline', 'offline after lookup', 'failed']) {
+  test('server selection never substitutes the available file on ' + mode, () => play(setup(), async ({ p, client, route }) => {
+    let reads = 0;
+    const network = NetworkPolicy.networkAvailable;
+    try {
+      if (mode === 'offline') NetworkPolicy.networkAvailable = () => false;
+      client.playbackInfo = async () => {
+        ++reads;
+        if (mode === 'failed') throw Error('network_failed');
+        if (mode === 'offline after lookup') NetworkPolicy.networkAvailable = () => false;
+        return { MediaSources: mode === 'missing' ? [route.sources[0]] :
+          mode === 'duplicate' ? [...route.sources, route.sources[1]] : route.sources };
+      };
+      await p.source(1);
+      assert.equal(reads, mode === 'offline' ? 0 : 1);
+      assert.equal(p.route, route);
+      assert.equal(p.message, 'source_switch_failed');
+      assert.equal(p.busy, false);
+      assert.equal(h.nativePlayers.length, 1);
+    } finally { NetworkPolicy.networkAvailable = network; }
+  }));
+}
+for (const mode of ['removed', 'replaced', 'another path', 'another source', 'denied', 'pending', 'wrong item', 'file missing']) {
+  test('saved copy refuses ' + mode + ' without a stream fallback', () => play(setup(), async ({ p, route, record, reads }) => {
+    const pick = p.sourceMenu(p.menuRevision);
+    if (mode === 'removed') A.downloads = [];
+    if (mode === 'replaced') A.downloads = [{ ...record }];
+    if (mode === 'another path') record.path += '-replaced';
+    if (mode === 'another source') record.mediaSourceId = 'source-c';
+    if (mode === 'denied') record.item.PlayAccess = 'None';
+    if (mode === 'pending') record.state = 'queued';
+    if (mode === 'wrong item') record.item.Id = 'other';
+    if (mode === 'file missing') fs.unlinkSync(record.path);
+    pick(2);
+    await settle();
+    assert.equal(p.route, route);
+    assert.equal(p.message, mode === 'file missing' ? 'source_switch_failed' : '');
+    assert.equal(h.nativePlayers.length, 1);
+    assert.deepEqual(reads, []);
+  }));
+}
+test('source admission checks record ownership, playback rights and item type', () => {
+  const f = setup(), open = record => A.selectedFilePlayback(f.item, record, f.route.sources);
+  assert.throws(() => open({ ...f.record }), /next_not_downloaded/);
+  f.item.PlayAccess = 'None';
+  assert.throws(() => open(f.record), /play_not_allowed/);
+  f.item.PlayAccess = 'Full';
+  f.record.item.Type = 'Episode';
+  assert.throws(() => open(f.record), /next_not_downloaded/);
+});
+test('movie version dialog file keeps the server menu without making a stream request', async () => {
+  const f = setup();
+  const target = { ...f.item, MediaSources: f.route.sources };
+  const route = await A.movieVersionPlayback(target, { sourceId: 'source-b', download: f.record, downloadPath: f.record.path }, false);
+  assert.equal(route.filePath, f.record.path);
+  assert.deepEqual(route.sources.map(s => s.Id), ['source-a', 'source-b']);
+  assert.deepEqual(f.reads, []);
+});
+for (const local of [false, true]) {
+  test('SDK Select identifies both B rows and rejects stale choices, file=' + local, () => {
+    const f = setup();
+    const route = local ? A.selectedFilePlayback(f.item, f.record, f.route.sources) : f.route;
+    const calls = [];
+    const records = [f.record, { ...f.record, item: episode() }, { ...f.record, state: 'failed' }];
+    const ui = render('Player', {
+      records, route, alive: true, visible: true, locked: false, state: 'playing', options: true,
+      introEnabled: false, trickplayEnabled: false,
+      source: (index, record) => calls.push([index, record?.path])
+    }, local ? 2 : 1);
+    const picker = flat(ui.roots).find(n => n.type === 'Select' &&
+      n.attrs.accessibilityText[0] === 'app.string.media_source');
+    assert.deepEqual(Array.from(picker.args[0], o => o.value), ['A', 'B', 'downloads · B']);
+    assert.equal(picker.attrs.selected[0], local ? 2 : 0);
+    const select = picker.attrs.onSelect[0];
+    select(1, 'B');
+    select(2, 'downloads · B');
+    select(2, 'B');
+    records[0] = { ...f.record };
+    select(2, 'downloads · B');
+    assert.deepEqual(calls, [[1, undefined], [2, f.record.path]]);
+  });
+}
+let passed = 0;
+process.once('beforeExit', () => { if (passed !== tests.length) process.exitCode = 1; });
+(async () => {
+  for (const [name, run] of tests) {
+    await run();
+    ++passed;
+    console.log('PASS', name);
+  }
+  console.log(passed + ' player source choice tests passed. SDK and player fixtures only.');
+})().catch(error => { console.error(error); process.exitCode = 1; });
