@@ -209,6 +209,7 @@ export class PendingWork {
 }
 
 export function applyPending(items: MediaItem[], pending: PendingEdit[], positions: PendingPosition[] = []): MediaItem[] {
+  if (!pending.length && !positions.length) { return items.slice(); }
   const groups = PendingWork.group(pending, positions);
   const viewed = new Map<string, number>(), seriesViewed = new Map<string, number>();
   positions.forEach((position: PendingPosition) => {
@@ -221,13 +222,25 @@ export function applyPending(items: MediaItem[], pending: PendingEdit[], positio
     }
   });
   const changedCounts = new Set<string>(), playedSeries = new Set<string>();
-  pending.filter((edit: PendingEdit) => edit.field === 'played').forEach((edit: PendingEdit) => {
-    const edited = edit.item ?? items.find((item: MediaItem) => MediaIdentity.same(item.Id, edit.id));
-    changedCounts.add(MediaIdentity.key(edit.id));
-    if (edited?.SeriesId) { changedCounts.add(MediaIdentity.key(edited.SeriesId)); }
-    if (edited?.SeasonId) { changedCounts.add(MediaIdentity.key(edited.SeasonId)); }
-    if (edited?.Type === 'Series') { playedSeries.add(MediaIdentity.key(edit.id)); }
-  });
+  const unresolved = new Set<string>();
+  const invalidateParents = (key: string, edited: MediaItem): void => {
+    if (edited.SeriesId) { changedCounts.add(MediaIdentity.key(edited.SeriesId)); }
+    if (edited.SeasonId) { changedCounts.add(MediaIdentity.key(edited.SeasonId)); }
+    if (edited.Type === 'Series') { playedSeries.add(key); }
+  };
+  for (const edit of pending) {
+    if (edit.field !== 'played') { continue; }
+    const key = MediaIdentity.key(edit.id);
+    changedCounts.add(key);
+    if (edit.item) { invalidateParents(key, edit.item); }
+    else { unresolved.add(key); }
+  }
+  // Older edits lack a media snapshot. Match the first catalog row for each ID, as a single lookup would.
+  for (const item of items) {
+    if (unresolved.size === 0) { break; }
+    const key = MediaIdentity.key(item.Id);
+    if (unresolved.delete(key)) { invalidateParents(key, item); }
+  }
   return items.map((item: MediaItem) => {
     const key = MediaIdentity.key(item.Id), work = groups.get(key), position = work?.position;
     // A partial cache cannot recompute a server aggregate after a played edit.

@@ -42,6 +42,48 @@ test('season edit invalidates its parent but preserves sibling season counts',()
 test('whole-series edit invalidates its cached seasons and leaves other series untouched',()=>{
  const other={...season,Id:'other-season',SeriesId:'other'};const result=applyPending([series,season,other],[played(series)]);assert.equal(result[0].UserData.UnplayedItemCount,undefined);assert.equal(result[1].UserData.UnplayedItemCount,undefined);assert.equal(result[2].UserData.UnplayedItemCount,3);
 });
+test('legacy played edits resolve parents in one catalog pass even for missing items', () => {
+  const size = 2000;
+  let reads = 0;
+  const rows = Array.from({ length: size }, (_, i) => ({
+    ...episode, get Id() { reads++; return 'child-' + i; }
+  }));
+  const pending = Array.from({ length: 200 }, (_, i) => ({
+    id: 'child-' + (size + 99 - i), field: 'played', value: true, revision: i
+  }));
+  const result = applyPending([series, season, ...rows], pending);
+  assert.ok(reads <= 3 * size, 'unexpected media ID reads ' + reads);
+  assert.equal(result[0].UserData.UnplayedItemCount, undefined);
+  assert.equal(result[1].UserData.UnplayedItemCount, undefined);
+  assert.equal(result.filter(item => item.UserData?.Played).length, 100);
+  assert.ok(rows.every(row => !row.UserData.Played));
+});
+test('legacy lookups retain first UUID match and explicit parent information', () => {
+  const a = 'AAAABBBB-CCCC-DDDD-EEEE-FFFFFFFFFFFF', b = 'aaaabbbbccccddddeeeeffffffffffff';
+  const other = { ...series, Id: 'other' };
+  const first = { ...episode, Id: a }, second = { ...episode, Id: b, SeriesId: 'other' };
+  const input = [series, other, first, second];
+  const legacy = { id: b, field: 'played', value: true, revision: 2 };
+  const one = applyPending(input, [legacy]);
+  assert.equal(one[0].UserData.UnplayedItemCount, undefined);
+  assert.equal(one[1], other);
+  assert.equal(one[2].UserData.Played, true); assert.equal(one[3].UserData.Played, true);
+  const both = applyPending(input, [legacy, { ...played(second, false), revision: 1 }]);
+  assert.equal(both[0].UserData.UnplayedItemCount, undefined);
+  assert.equal(both[1].UserData.UnplayedItemCount, undefined);
+  assert.equal(both[3].UserData.Played, true);
+  const explicit = applyPending(input, [played(second)]);
+  assert.equal(explicit[0], series);
+  assert.equal(explicit[1].UserData.UnplayedItemCount, undefined);
+});
+test('empty intent lists copy only the list and preserve the original media objects', () => {
+  let reads = 0;
+  const source = [{ ...episode, get Id() { reads++; return episode.Id; } }];
+  const result = applyPending(source, []);
+  assert.notEqual(result, source); assert.equal(result[0], source[0]);
+  assert.equal(reads, 0);
+  result.pop(); assert.equal(source.length, 1);
+});
 test('legacy intent without an item resolves known ancestry from the current items',()=>{
  const edit=played(episode);delete edit.item;const result=applyPending([series,season,episode],[edit]);assert.equal(result[0].UserData.UnplayedItemCount,undefined);assert.equal(result[1].UserData.UnplayedItemCount,undefined);
 });
