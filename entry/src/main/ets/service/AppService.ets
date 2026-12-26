@@ -1484,6 +1484,8 @@ export class AppService {
             continue;
           }
           if (e instanceof PreparationSuspended) { continue; }
+          // A transient read can finish after PIN lock or manual offline. Keep even the last due attempt intact.
+          if (record.seasonPreparation && SeasonRetry.metadataUnavailable(e as Error) && !AppService.canPrepareSeason()) { continue; }
           record.seasonPreparation = SeasonRetry.next(record, e as Error, Date.now());
           if (!record.seasonPreparation) {
             record.state = 'failed'; record.failure = (e as Error).message;
