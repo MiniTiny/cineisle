@@ -133,7 +133,7 @@ function render(name,overrides={},scale=1){
   if(id.includes('DeviceOptions')){const e={exports:{},require:()=>({})};vm.runInNewContext(ts.transpileModule(fs.readFileSync('entry/src/main/ets/utils/DeviceOptions.ts','utf8'),{compilerOptions:options}).outputText,e);return e.exports;}
   if(id.includes('Browse')){const e={exports:{},require:c.require};vm.runInNewContext(ts.transpileModule(fs.readFileSync('entry/src/main/ets/utils/Browse.ts','utf8'),{compilerOptions:options}).outputText,e);return e.exports;}
   if(id.includes('UiLayout'))return require('./ui-layout-fixture.cjs');
-  if(id.includes('DownloadOverview')){const e={exports:{},require:()=>({})};vm.runInNewContext(ts.transpileModule(fs.readFileSync('entry/src/main/ets/utils/DownloadOverview.ts','utf8'),{compilerOptions:options}).outputText,e);return e.exports;}
+  if(id.endsWith('/DownloadOverview'))return require('./feature-regression.test.cjs').load('utils/DownloadOverview.ts');
   if(id.endsWith('/utils/Accounts'))return require('./feature-regression.test.cjs').load('utils/Accounts.ts');
   if(id.endsWith('/OfflineDetails'))return require('./feature-regression.test.cjs').load('utils/OfflineDetails.ts');
   if(id.endsWith('/DetailData'))return overrides.detailData||{};

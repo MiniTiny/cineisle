@@ -1,4 +1,5 @@
 import { DownloadRecord } from '../model/Models';
+import { MediaIdentity } from './MediaIdentity';
 
 export type DownloadCategory = 'active' | 'complete' | 'failed';
 export interface DownloadRow { key: string; records: DownloadRecord[]; seriesId?: string; seasonId?: string }
@@ -17,7 +18,8 @@ export function downloadedSeriesId(record: DownloadRecord): string {
   const item = record.item;
   return item.Type === 'Episode' && item.Id === record.id && !!item.SeriesId && !!item.SeasonId &&
     /^[a-zA-Z0-9-]+$/.test(item.SeriesId) && /^[a-zA-Z0-9-]+$/.test(item.SeasonId) &&
-    item.SeriesId !== item.Id && item.SeasonId !== item.Id && item.SeriesId !== item.SeasonId ? item.SeriesId : '';
+    !MediaIdentity.same(item.SeriesId, item.Id) && !MediaIdentity.same(item.SeasonId, item.Id) &&
+    !MediaIdentity.same(item.SeriesId, item.SeasonId) ? item.SeriesId : '';
 }
 
 export function downloadRowName(row: DownloadRow): string {
@@ -35,12 +37,13 @@ export function downloadRows(records: DownloadRecord[], category: DownloadCatego
     if (!inCategory(record, category)) { continue; }
     const movie = category === 'complete' && record.item.Type === 'Movie' && !!record.id && record.item.Id === record.id;
     const seriesId = category === 'complete' ? downloadedSeriesId(record) : '';
-    const existing = movie ? movies.get(record.id) : seriesId ? shows.get(seriesId) : undefined;
+    const key = movie ? MediaIdentity.key(record.id) : MediaIdentity.key(seriesId);
+    const existing = movie ? movies.get(key) : seriesId ? shows.get(key) : undefined;
     if (existing) { existing.records.push(record); continue; }
-    const row: DownloadRow = { key: movie ? `movie:${record.id}` : seriesId ? `series:${seriesId}` : `record:${record.path}`, records: [record] };
-    if (seriesId) { row.seriesId = seriesId; shows.set(seriesId, row); }
+    const row: DownloadRow = { key: movie ? `movie:${key}` : seriesId ? `series:${key}` : `record:${record.path}`, records: [record] };
+    if (seriesId) { row.seriesId = seriesId; shows.set(key, row); }
     rows.push(row);
-    if (movie) { movies.set(record.id, row); }
+    if (movie) { movies.set(key, row); }
   }
   return orderNamedRows(orderNamedRows(rows, 'movie:'), 'series:');
 }
@@ -48,11 +51,12 @@ export function downloadRows(records: DownloadRecord[], category: DownloadCatego
 export function downloadedSeasons(records: DownloadRecord[], seriesId: string): DownloadRow[] {
   const seasons = new Map<string, DownloadRow>();
   for (const record of records) {
-    if (record.state !== 'complete' || !seriesId || downloadedSeriesId(record) !== seriesId) { continue; }
+    if (record.state !== 'complete' || !seriesId || !MediaIdentity.same(downloadedSeriesId(record), seriesId)) { continue; }
     const seasonId = record.item.SeasonId!;
-    const existing = seasons.get(seasonId);
+    const key = MediaIdentity.key(seasonId);
+    const existing = seasons.get(key);
     if (existing) { existing.records.push(record); }
-    else { seasons.set(seasonId, { key: `season:${seasonId}`, records: [record], seriesId: seriesId, seasonId: seasonId }); }
+    else { seasons.set(key, { key: `season:${key}`, records: [record], seriesId: seriesId, seasonId: seasonId }); }
   }
   return Array.from(seasons.values()).sort((left: DownloadRow, right: DownloadRow) => seasonIndex(left) - seasonIndex(right));
 }
@@ -60,10 +64,12 @@ export function downloadedSeasons(records: DownloadRecord[], seriesId: string): 
 export function downloadedEpisodes(records: DownloadRecord[], seriesId: string, seasonId: string): DownloadRow[] {
   const episodes = new Map<string, DownloadRow>();
   for (const record of records) {
-    if (record.state !== 'complete' || !seriesId || !seasonId || downloadedSeriesId(record) !== seriesId || record.item.SeasonId !== seasonId) { continue; }
-    const existing = episodes.get(record.id);
+    if (record.state !== 'complete' || !seriesId || !seasonId || !MediaIdentity.same(downloadedSeriesId(record), seriesId) ||
+      !MediaIdentity.same(record.item.SeasonId, seasonId)) { continue; }
+    const key = MediaIdentity.key(record.id);
+    const existing = episodes.get(key);
     if (existing) { existing.records.push(record); }
-    else { episodes.set(record.id, { key: `episode:${record.id}`, records: [record] }); }
+    else { episodes.set(key, { key: `episode:${key}`, records: [record] }); }
   }
   return Array.from(episodes.values()).sort((left: DownloadRow, right: DownloadRow) =>
     (left.records[0].item.IndexNumber ?? Number.MAX_SAFE_INTEGER) - (right.records[0].item.IndexNumber ?? Number.MAX_SAFE_INTEGER));
