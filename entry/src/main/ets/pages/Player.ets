@@ -89,6 +89,7 @@ struct Player {
   @StorageLink('cineIsleLocked') @Watch('windowStateChanged') locked: boolean = true;
   @State route: PlaybackRoute = new PlaybackRoute();
   @State message: string = '';
+  private trackMessageAudio: boolean | undefined = undefined;
   @State reportMessage: string = '';
   @State speed: number = PlaybackRate.Normal;
   @State state: string = 'loading';
@@ -216,7 +217,7 @@ struct Player {
     this.ownerClient = AppService.client; this.immersive = true;
     this.ui = playerOptions(AppService.experience?.snapshot().playerUi); this.introEnabled = this.ui.introSkipper ?? true; this.trickplayEnabled = this.ui.trickplay ?? true; this.zoomed = this.ui.startMaximized;
     this.dimOpacity = this.ui.dimOpacity ?? PlayerOptionRules.defaultDimOpacity;
-    this.window = new PlaybackWindow(getContext(this) as common.UIAbilityContext, (code: string) => { if (this.alive) { this.message = text(code); this.showControls(); } });
+    this.window = new PlaybackWindow(getContext(this) as common.UIAbilityContext, (code: string) => { if (this.alive) { this.setMessage(text(code)); this.showControls(); } });
     if (this.ui.rememberBrightness && (this.ui.brightness ?? PlayerOptionRules.systemBrightness) >= 0) { this.windowBrightness = this.ui.brightness!; this.window.setBrightness(this.windowBrightness); }
     this.syncWindow();
     if (this.route.item.Type === 'Episode') { this.restoreAutoNext(); }
@@ -265,6 +266,11 @@ struct Player {
       },
       time: (position: number, duration: number) => { if (this.alive) { this.playbackPosition = position; this.duration = duration; const status = this.controller?.snapshot(); this.syncBackend(status); this.speed = status?.speed ?? 1; if (status && status.width > 0 && status.height > 0) { this.videoAspect = status.width / status.height; } this.system?.sync(); if (this.route.offline && (this.state === 'paused' || Date.now() - this.lastOfflineSave >= offlineProgressSaveIntervalMs)) { this.saveOffline(); } } },
       subtitleAllowed: (): boolean => this.ownsPlayback() && !this.locked && AppLock.permit() && !this.system?.isClosed,
+      trackResult: (audio: boolean, message: string) => {
+        if (!this.alive || (!message && this.trackMessageAudio !== audio)) { return; }
+        this.setMessage(message, audio);
+        this.showControls();
+      },
       subtitleLoading: (key: string, applying: boolean) => {
         if (this.alive) { this.loadingSubtitle = key; this.applyingSubtitle = applying; }
       },
@@ -280,7 +286,7 @@ struct Player {
       },
       createStyledSubtitle: (document: string, publish: (frame: StyledSubtitleFrame | undefined) => void, failure: () => void) =>
         AssSubtitle.create(document, (getContext(this) as common.UIAbilityContext).cacheDir, publish, failure),
-      error: (message: string) => { if (this.alive) { this.message = message; this.showControls(); } },
+      error: (message: string) => { if (this.alive) { this.setMessage(message); this.showControls(); } },
       reportError: (failed: boolean) => { if (this.alive) { this.reportMessage = failed ? text('progress_not_saved') : ''; } },
       complete: () => { this.completed(); },
       beforePlay: async () => { if (!this.alive || this.ownerClient !== AppService.client || !AppLock.permit()) { return false; } return this.system ? this.system.permitPlay() : this.visible; },
@@ -355,6 +361,12 @@ struct Player {
     } catch (e) { this.settingsMessage = text('player_intro_save_failed'); }
   }
 
+  private setMessage(message: string, audio?: boolean): void {
+    // A late successful selection may only retire its own track type's failure.
+    this.trackMessageAudio = message ? audio : undefined;
+    this.message = message;
+  }
+
   private showPreferences(value: PlaybackPreferences): void {
     this.savedLanguages = value;
     this.audioLanguage = value.audioLanguage; this.subtitleLanguage = value.subtitleLanguage; this.subtitlesOff = value.subtitlesOff;
@@ -383,7 +395,7 @@ struct Player {
   }
 
   private async savePreferences(reset: boolean = false): Promise<void> {
-    if (!this.canControlPlayback() || this.settingsBusy || this.busy) { return; }
+    if (!this.canControlPlayback() || this.settingsBusy || this.busy || this.applyingSubtitle) { return; }
     this.settingsBusy = true; this.stopMediaVolume(); this.settingsMessage = '';
     const value: PlaybackPreferences = reset ? new PlaybackPreferences() : {
       version: 1, audioLanguage: this.audioLanguage, subtitleLanguage: this.subtitleLanguage, subtitlesOff: this.subtitlesOff
@@ -395,7 +407,7 @@ struct Player {
       if (!this.canControlPlayback()) { return; }
       const previous = reset ? undefined : this.savedLanguages;
       this.showPreferences(saved); this.settingsMessage = text('playback_preferences_saved');
-      await this.controller?.applyPreferences(saved, true, previous);
+      await this.controller?.applyPreferences(saved, false, previous);
     } catch (e) {
       if (this.canControlPlayback()) {
         const code = (e as Error).message;
@@ -409,7 +421,7 @@ struct Player {
     if (!this.controller) { return; }
     this.system = new SystemPlayback(getContext(this) as common.UIAbilityContext, this.controller, this.surface, this.route, {
       changed: (state: SystemPlayerState) => { if (this.alive) { this.systemReady = state.ready; this.backgroundEnabled = state.backgroundEnabled; this.pipSupported = state.pipSupported; const changedPiP = this.pipActive !== state.pipActive; this.pipActive = state.pipActive; if (changedPiP) { ++this.menuRevision; if (this.pipActive) { ++this.playbackVisit; this.clearRipples(); this.clearIntro(); this.clearTrickplay(); } else if (this.visible) { this.restoreIntro(); this.restoreTrickplay(); } } this.syncWindow(); } },
-      error: (message: string) => { if (this.alive) { this.message = message; } },
+      error: (message: string) => { if (this.alive) { this.setMessage(message); } },
       next: async (request?: SystemQueueRequest) => { await this.next(false, false, request); },
       previous: async (request?: SystemQueueRequest) => { await this.next(false, true, request); },
       canNavigate: (fromSession: boolean = false) => this.alive && !this.locked && (fromSession || !this.controlsLocked) && !this.busy && this.ownerClient === AppService.client,
@@ -426,7 +438,7 @@ struct Player {
   private async retry(): Promise<void> {
     if (!this.canRetry()) { return; }
     this.saveOffline(); this.finished = false;
-    const revision = ++this.loadRevision; this.busy = true; this.message = ''; this.reportMessage = '';
+    const revision = ++this.loadRevision; this.busy = true; this.setMessage(''); this.reportMessage = '';
     this.stopMediaVolume();
     this.clearIntro(); this.clearTrickplay(); this.cancelGesture();
     if (!this.system || this.system.isClosed) { this.connectSystem(); }
@@ -582,7 +594,7 @@ struct Player {
     if (!this.ownsPlayback() || system?.isClosed || (request && (!system || !system.ownsQueueRequest(request)))) { return false; }
     // Touch lock does not block automation or an owned media-session request.
     if (this.busy || (this.controlsLocked && !automatic && !request?.fromSession) || this.locked || !AppLock.permit()) { return false; }
-    this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.saveOffline(); this.busy = true; this.message = ''; this.showControls(); const transition = ++this.loadRevision; const client = AppService.client;
+    this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.saveOffline(); this.busy = true; this.setMessage(''); this.showControls(); const transition = ++this.loadRevision; const client = AppService.client;
     this.stopMediaVolume();
     const current = (): boolean => this.ownsPlayback() && client === AppService.client &&
       transition === this.loadRevision && system === this.system && !system?.isClosed &&
@@ -609,7 +621,7 @@ struct Player {
         if (previous && request) {
           system?.restartPrevious(request);
         } else {
-          this.message = text(previous ? 'queue_first_episode' : 'queue_finished');
+          this.setMessage(text(previous ? 'queue_first_episode' : 'queue_finished'));
         }
         if (automatic) {
           await system?.queueEnded();
@@ -618,11 +630,11 @@ struct Player {
         return false;
       }
       // A track on the outgoing episode may have failed while the queue was resolving.
-      this.route = route; this.finished = false; this.message = ''; this.reportMessage = '';
+      this.route = route; this.finished = false; this.setMessage(''); this.reportMessage = '';
       await this.controller?.open(this.route, this.surfaceId, 0, request?.paused ?? false);
     } catch (e) {
       if (current() && (!request || permitted())) {
-        this.message = text(previous ? 'previous_episode_failed' : 'next_episode_failed');
+        this.setMessage(text(previous ? 'previous_episode_failed' : 'next_episode_failed'));
         if (automatic) { await system?.queueEnded(); }
       }
     }
@@ -668,7 +680,7 @@ struct Player {
     this.sourceLookup = transition;
     const current = (): boolean => transition === this.loadRevision && system === this.system && this.canControlPlayback();
     this.clearIntro(); this.clearTrickplay(); this.cancelGesture();
-    this.busy = true; this.message = '';
+    this.busy = true; this.setMessage('');
     this.stopMediaVolume();
     try {
       const route = copy ? AppService.selectedFilePlayback(original.item, copy, original.sources) :
@@ -676,10 +688,10 @@ struct Player {
       if (!current() || this.route !== original || !this.hasSourceChoices()) { return; }
       this.sourceLookup = 0;
       const position = this.playbackPosition; const paused = this.state !== 'playing';
-      this.route = route; this.finished = false; this.message = ''; this.reportMessage = '';
+      this.route = route; this.finished = false; this.setMessage(''); this.reportMessage = '';
       await this.controller?.open(this.route, this.surfaceId, position, paused);
     } catch (_) {
-      if (current()) { this.message = text('source_switch_failed'); }
+      if (current()) { this.setMessage(text('source_switch_failed')); }
     } finally {
       if (this.sourceLookup === transition) { this.sourceLookup = 0; }
       if (this.alive && transition === this.loadRevision) {
@@ -766,7 +778,6 @@ struct Player {
       if (this.applyingSubtitle || (key !== '' && key === this.loadingSubtitle)) { return; }
       // Network extraction belongs to the subtitle picker. The confirmed track stays visible.
       if (this.subtitles.some((track: TrackChoice) => track.remote && track.key === key)) {
-        this.message = '';
         await this.controller?.selectSubtitle(key);
         return;
       }
@@ -778,7 +789,7 @@ struct Player {
       if (this.alive) { this.busy = false; }
     };
     this.finishTrack = finish;
-    this.busy = true; this.message = '';
+    this.busy = true;
     try { if (audio) { await this.controller?.selectAudio(key); } else { await this.controller?.selectSubtitle(key); } }
     finally { finish(); }
   }
@@ -1074,7 +1085,7 @@ struct Player {
       if (brightness) { if (!options.rememberBrightness) { return; } options.brightness = value; }
       else { options.dimOpacity = value; }
       AppService.experience.update((state: ExperienceState) => { state.playerUi = options; }); this.ui = options;
-    } catch (e) { this.message = text('player_display_save_failed'); this.showControls(); }
+    } catch (e) { this.setMessage(text('player_display_save_failed')); this.showControls(); }
   }
   private async changeBrightness(value: number, remember: boolean = false): Promise<void> {
     if (!this.alive || !this.visible || this.locked || !AppLock.permit() || this.controlsLocked || this.pipActive || !Number.isFinite(value)) { return; }
@@ -1389,11 +1400,11 @@ struct Player {
       Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
         Column() {
           BrandButton({ label: $r('app.string.save_playback_preferences'), icon: $r('app.media.menu_save'), primary: true,
-            available: !this.settingsBusy && !this.busy, onSelect: () => { this.savePreferences(); } })
+            available: !this.settingsBusy && !this.busy && !this.applyingSubtitle, onSelect: () => { this.savePreferences(); } })
         }.width(this.controlWidth >= 480 && this.fontScale < 1.5 ? '48%' : '100%').margin({ bottom: 8 })
         Column() {
           BrandButton({ label: $r('app.string.reset_playback_preferences'), icon: $r('app.media.menu_reset'),
-            available: !this.settingsBusy && !this.busy, onSelect: () => { this.savePreferences(true); } })
+            available: !this.settingsBusy && !this.busy && !this.applyingSubtitle, onSelect: () => { this.savePreferences(true); } })
         }.width(this.controlWidth >= 480 && this.fontScale < 1.5 ? '48%' : '100%').margin({ bottom: 8 })
       }.width('100%')
       Text($r('app.string.playback_preferences_hint')).fontColor(this.palette.muted).fontSize(12).width('100%')
