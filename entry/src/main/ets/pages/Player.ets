@@ -119,6 +119,7 @@ struct Player {
   @State autoNextReady: boolean = false;
   @State autoNextMode: string = 'server';
   private autoNextRevision: number = 0;
+  private autoNextLoadFailed: boolean = false;
   @State busy: boolean = false;
   @State systemReady: boolean = false;
   @State backgroundEnabled: boolean = false;
@@ -187,6 +188,9 @@ struct Player {
   private loadRevision: number = 0;
   private sourceLookup: number = 0;
   private finished: boolean = false;
+  private completionRevision: number = 0;
+  private playbackVisit: number = 0;
+  private returning: boolean = false;
   @State backendKnown: boolean = false;
   @State backendHardware: string = '';
   @State backendVideo: string = '';
@@ -217,6 +221,11 @@ struct Player {
         if (state === 'loading' || state === 'error' || state === 'released') {
           ++this.menuRevision;
           this.finishTrack?.();
+        }
+        if (state === 'playing') {
+          this.returning = false;
+          // System controls can replay a completed item without using the page's toggle.
+          if (this.finished) { this.finished = false; ++this.completionRevision; }
         }
         this.state = state;
         this.syncBackend(this.controller?.snapshot());
@@ -328,19 +337,20 @@ struct Player {
   private async restoreAutoNext(): Promise<void> {
     if (!this.ownsPlayback()) { return; }
     const revision = ++this.autoNextRevision; const client = AppService.client;
+    this.autoNextLoadFailed = false;
     this.autoNextReady = false; this.autoNextMode = AppService.experience?.snapshot().autoNextMode ?? 'server';
     try {
       const enabled = await AppService.loadAutoNext(this.route.offline);
       if (this.alive && revision === this.autoNextRevision && client === AppService.client) { this.autoNext = enabled; this.autoNextReady = true; }
     } catch (e) {
-      if (this.alive && revision === this.autoNextRevision && client === AppService.client) { this.autoNext = false; this.autoNextReady = true; this.settingsMessage = text('auto_next_load_failed'); }
+      if (this.alive && revision === this.autoNextRevision && client === AppService.client) { this.autoNextLoadFailed = true; this.autoNext = false; this.autoNextReady = true; this.settingsMessage = text('auto_next_load_failed'); }
     }
   }
 
   private changeAutoNext(mode: string): void {
     if (!this.canControlPlayback() || this.busy || this.settingsBusy) { return; }
     try {
-      AppService.saveAutoNext(mode); this.settingsMessage = ''; ++this.autoNextRevision; this.autoNextMode = mode;
+      AppService.saveAutoNext(mode); this.autoNextLoadFailed = false; this.settingsMessage = ''; ++this.autoNextRevision; this.autoNextMode = mode;
       if (mode === 'server') { this.restoreAutoNext(); }
       else { this.autoNext = mode === 'on'; this.autoNextReady = true; }
     } catch (e) { this.settingsMessage = text('auto_next_save_failed'); }
@@ -371,7 +381,7 @@ struct Player {
   private connectSystem(): void {
     if (!this.controller) { return; }
     this.system = new SystemPlayback(getContext(this) as common.UIAbilityContext, this.controller, this.surface, this.route, {
-      changed: (state: SystemPlayerState) => { if (this.alive) { this.systemReady = state.ready; this.backgroundEnabled = state.backgroundEnabled; this.pipSupported = state.pipSupported; const changedPiP = this.pipActive !== state.pipActive; this.pipActive = state.pipActive; if (changedPiP) { ++this.menuRevision; if (this.pipActive) { this.clearRipples(); this.clearIntro(); this.clearTrickplay(); } else if (this.visible) { this.restoreIntro(); this.restoreTrickplay(); } } this.syncWindow(); } },
+      changed: (state: SystemPlayerState) => { if (this.alive) { this.systemReady = state.ready; this.backgroundEnabled = state.backgroundEnabled; this.pipSupported = state.pipSupported; const changedPiP = this.pipActive !== state.pipActive; this.pipActive = state.pipActive; if (changedPiP) { ++this.menuRevision; if (this.pipActive) { ++this.playbackVisit; this.clearRipples(); this.clearIntro(); this.clearTrickplay(); } else if (this.visible) { this.restoreIntro(); this.restoreTrickplay(); } } this.syncWindow(); } },
       error: (message: string) => { if (this.alive) { this.message = message; } },
       next: async (request?: SystemQueueRequest) => { await this.next(false, false, request); },
       previous: async (request?: SystemQueueRequest) => { await this.next(false, true, request); },
@@ -424,8 +434,10 @@ struct Player {
     catch (e) { this.reportMessage = text('progress_not_saved'); }
   }
   onBackPress(): boolean {
-    if (this.controlsLocked) { return true; }
+    if (this.returning || this.controlsLocked) { return true; }
+    ++this.playbackVisit;
     if (this.immersive) { this.toggleImmersive(); return true; }
+    this.returning = true;
     if (this.route?.offline) {
       ++this.loadRevision;
       this.controller?.settleOfflineExit();
@@ -445,35 +457,72 @@ struct Player {
     this.window?.dispose();
     if (this.system) { this.system.dispose(); } else { this.controller?.close(); }
   }
-  onPageHide(): void { ++this.menuRevision; this.cancelSourceLookup(); this.stopCaptions?.(); this.stopCaptions = undefined; this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.clearHide(); this.saveOffline(); this.visible = false; this.syncWindow(); if (this.system) { this.system.background(); } else { this.controller?.pause(); } }
-  onPageShow(): void { this.visible = true; if (!this.ownsPlayback()) { return; } this.watchCaptions(); this.introEnabled = playerOptions(AppService.experience?.snapshot().playerUi).introSkipper ?? true; this.trickplayEnabled = playerOptions(AppService.experience?.snapshot().playerUi).trickplay ?? true; if (!this.intro && !this.introTicket) { this.restoreIntro(); this.restoreTrickplay(); } this.syncWindow(); this.showControls(); if (this.system) { this.system.foreground(); } else { this.controller?.show(); } }
+  onPageHide(): void { ++this.playbackVisit; ++this.menuRevision; this.cancelSourceLookup(); this.stopCaptions?.(); this.stopCaptions = undefined; this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.clearHide(); this.saveOffline(); this.visible = false; this.syncWindow(); if (this.system) { this.system.background(); } else { this.controller?.pause(); } }
+  onPageShow(): void { this.returning = false; this.visible = true; if (!this.ownsPlayback()) { return; } this.watchCaptions(); this.introEnabled = playerOptions(AppService.experience?.snapshot().playerUi).introSkipper ?? true; this.trickplayEnabled = playerOptions(AppService.experience?.snapshot().playerUi).trickplay ?? true; if (!this.intro && !this.introTicket) { this.restoreIntro(); this.restoreTrickplay(); } this.syncWindow(); this.showControls(); if (this.system) { this.system.foreground(); } else { this.controller?.show(); } }
+
+  private atPlaybackEnd(): boolean {
+    if (this.state !== 'completed' || !this.finished) { return false; }
+    const status = this.controller?.snapshot();
+    if (!status || status.state !== 'completed' || !status.checkpointCompleted || status.position < status.duration) { return false; }
+    const current = status.route;
+    return current.item.Id === this.route.item.Id && current.mediaSourceId === this.route.mediaSourceId &&
+      current.playSessionId === this.route.playSessionId && current.offline === this.route.offline &&
+      current.filePath === this.route.filePath;
+  }
 
   private async completed(): Promise<void> {
     if (this.finished || !this.ownsPlayback() || this.system?.isClosed) { return; }
     this.cancelGesture(); this.finished = true; this.saveOffline(true);
     const route = this.route;
     const system = this.system;
+    const completion = ++this.completionRevision;
+    const visit = this.playbackVisit;
+    const preference = this.autoNextRevision;
+    const episode = route.item.Type === 'Episode';
+    const knownQueue = !episode || (this.autoNextReady && !this.autoNextLoadFailed);
+    const visibleAtEnd = this.visible;
+    const pipAtEnd = this.pipActive;
+    const canFinish = knownQueue && !this.busy && !this.settingsBusy && !this.locked && AppLock.permit() && this.atPlaybackEnd();
     const current = (): boolean => this.ownsPlayback() && this.finished && this.route === route &&
-      system === this.system && !system?.isClosed;
+      completion === this.completionRevision && system === this.system && !system?.isClosed;
     if (route.offline) {
       try { await AppService.edit(route.item, false, true, true); }
       catch (_) { if (current()) { this.reportMessage = text('progress_not_saved'); } }
       if (!current()) { return; }
     }
-    if (this.autoNextReady && this.autoNext && (this.visible || system?.canContinue) && route.item.Type === 'Episode') {
-      await this.next(true);
-    } else { await system?.queueEnded(); }
+    if (episode && this.autoNextReady && this.autoNext && (this.visible || system?.canContinue)) {
+      if (!await this.next(true)) { return; }
+    } else {
+      await system?.queueEnded();
+      if (episode && this.autoNext) { return; }
+    }
+    // A completed item is not necessarily the end of the queue. Only a confirmed
+    // terminal result can dismiss the window that actually received completion.
+    const terminal = (): boolean => current() && this.atPlaybackEnd() && preference === this.autoNextRevision &&
+      !this.busy && !this.settingsBusy && !this.locked && AppLock.permit();
+    if (!canFinish || visit !== this.playbackVisit || !terminal()) { return; }
+    if (pipAtEnd && this.pipActive) { await system?.stopPiP(); }
+    if (!visibleAtEnd || !this.visible || this.pipActive || visit !== this.playbackVisit ||
+      this.returning || this.reportMessage || !terminal()) { return; }
+    // Completion already published the offline checkpoint. Finalize only when
+    // the page actually exits, so a pending navigation cannot disable replay.
+    this.returning = true;
+    router.back();
   }
 
-  private async next(automatic: boolean = false, previous: boolean = false, request?: SystemQueueRequest): Promise<void> {
+  // True only for the natural end of an automatically advancing queue.
+  private async next(automatic: boolean = false, previous: boolean = false, request?: SystemQueueRequest): Promise<boolean> {
     const system = this.system;
-    if (!this.ownsPlayback() || system?.isClosed || (request && (!system || !system.ownsQueueRequest(request)))) { return; }
+    const completedRoute = this.route;
+    const completion = this.completionRevision;
+    if (!this.ownsPlayback() || system?.isClosed || (request && (!system || !system.ownsQueueRequest(request)))) { return false; }
     // Touch lock does not block automation or an owned media-session request.
-    if (this.busy || (this.controlsLocked && !automatic && !request?.fromSession) || this.locked || !AppLock.permit()) { return; }
+    if (this.busy || (this.controlsLocked && !automatic && !request?.fromSession) || this.locked || !AppLock.permit()) { return false; }
     this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.saveOffline(); this.busy = true; this.message = ''; this.showControls(); const transition = ++this.loadRevision; const client = AppService.client;
     this.stopMediaVolume();
     const current = (): boolean => this.ownsPlayback() && client === AppService.client &&
-      transition === this.loadRevision && system === this.system && !system?.isClosed;
+      transition === this.loadRevision && system === this.system && !system?.isClosed &&
+      (!automatic || completion === this.completionRevision);
     const permitted = (): boolean => {
       const owned = request ? system?.ownsQueueRequest(request) === true : system?.canAutoAdvance === true;
       return current() && !this.locked && AppLock.permit() && (!this.controlsLocked || automatic || request?.fromSession === true) &&
@@ -485,12 +534,12 @@ struct Player {
         if (permitted()) {
           system?.restartPrevious(request);
         }
-        return;
+        return false;
       }
       const route = previous ? await AppService.previousPlayback(this.route) : await AppService.nextPlayback(this.route);
-      if (!current()) { return; }
+      if (!current()) { return false; }
       if (!permitted()) {
-        if (automatic) { await system?.queueEnded(); } return;
+        if (automatic) { await system?.queueEnded(); } return false;
       }
       if (!route) {
         if (previous && request) {
@@ -498,8 +547,11 @@ struct Player {
         } else {
           this.message = text(previous ? 'queue_first_episode' : 'queue_finished');
         }
-        if (automatic) { await system?.queueEnded(); }
-        return;
+        if (automatic) {
+          await system?.queueEnded();
+          return current() && this.autoNextReady && this.autoNext;
+        }
+        return false;
       }
       this.route = route; this.finished = false; this.reportMessage = '';
       await this.controller?.open(this.route, this.surfaceId, 0, request?.paused ?? false);
@@ -510,11 +562,18 @@ struct Player {
       }
     }
     finally {
+      // A revoked lookup must still release its completed item's background task.
+      // Replay, a replaced route or a different media session owns its own task.
+      if (automatic && !current() && system === this.system && system?.canContinue &&
+        this.route === completedRoute && this.completionRevision === completion && this.atPlaybackEnd()) {
+        await system.queueEnded();
+      }
       if (this.alive && transition === this.loadRevision) {
         this.busy = false;
         if (current()) { this.syncMediaVolume(); this.showControls(); this.restoreIntro(); this.restoreTrickplay(); }
       }
     }
+    return false;
   }
 
   // Retire the lookup only before the new route is handed to the controller.
@@ -798,7 +857,7 @@ struct Player {
     return this.alive && this.visible && this.frameReady && this.state !== 'error' && !this.pipActive &&
       !this.locked && AppLock.permit() && this.ownerClient === AppService.client;
   }
-  private windowStateChanged(): void { if (this.locked) { ++this.menuRevision; this.cancelSourceLookup(); this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.clearHide(); this.controlsVisible = true; } else if (this.visible) { this.restoreIntro(); this.restoreTrickplay(); } this.syncWindow(); }
+  private windowStateChanged(): void { if (this.locked) { ++this.playbackVisit; ++this.menuRevision; this.cancelSourceLookup(); this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.clearHide(); this.controlsVisible = true; } else if (this.visible) { this.restoreIntro(); this.restoreTrickplay(); } this.syncWindow(); }
   private clearHide(): void { if (this.hideTimer >= 0) { clearTimeout(this.hideTimer); this.hideTimer = -1; } }
   private showControls(): void {
     this.clearHide(); this.controlsVisible = true;
