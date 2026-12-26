@@ -17,7 +17,13 @@ import { PiPSubtitleController } from '../components/PiPSubtitle';
 import { StyledSubtitleFrame } from '../utils/StyledSubtitle';
 
 export interface SystemPlayerState { ready: boolean; backgroundEnabled: boolean; pipSupported: boolean; pipActive: boolean }
-export interface SystemQueueRequest { readonly paused: boolean; readonly revision: number; readonly fromSession: boolean; readonly restartCurrent: boolean }
+export interface SystemQueueRequest {
+  readonly paused: boolean;
+  readonly revision: number;
+  readonly seekRevision: number;
+  readonly fromSession: boolean;
+  readonly restartCurrent: boolean;
+}
 export interface SystemPlayerView {
   changed: (state: SystemPlayerState) => void;
   error: (message: string) => void;
@@ -371,6 +377,9 @@ export class SystemPlayback {
   async next(): Promise<void> { await this.navigate(false); }
   async previous(): Promise<void> { await this.navigate(true); }
   ownsQueueRequest(request: SystemQueueRequest): boolean {
+    return this.ownsQueueIntent(request) && request.seekRevision === this.controller.seekRevision;
+  }
+  private ownsQueueIntent(request: SystemQueueRequest): boolean {
     return !this.disposed && this.queueRequest === request && request.revision === this.commandRevision && request.paused === !this.playIntent;
   }
   restartPrevious(request: SystemQueueRequest): void {
@@ -385,6 +394,7 @@ export class SystemPlayback {
     // Explicit navigation keeps its dispatch intent and is revoked by newer commands.
     const request: SystemQueueRequest = {
       paused: !this.playIntent, revision: revision, fromSession: fromSession,
+      seekRevision: this.controller.seekRevision,
       restartCurrent: previous && this.controller.currentPosition() > SystemPlayback.previousRestartThresholdMs
     };
     this.queueRequest = request;
@@ -402,8 +412,9 @@ export class SystemPlayback {
       }
     } finally {
       if (this.queueRequest === request) {
-        // A later explicit play owns its lease; stale paused work must not revoke it.
-        if (request.paused && this.ownsQueueRequest(request)) { await this.setTask(false); }
+        // A seek revokes the episode change, but leaves the temporary task
+        // with the paused request. A newer play owns its own task.
+        if (request.paused && this.ownsQueueIntent(request)) { await this.setTask(false); }
         if (this.queueRequest === request) { this.queueRequest = undefined; }
       }
     }

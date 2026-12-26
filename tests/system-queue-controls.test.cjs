@@ -227,6 +227,95 @@ test('duplicate OS queue commands do not supersede an already running lookup', a
     assert.equal(r.p.route.item.Id, 'e2'); assert.equal(h.nativePlayers.length, 2); assert.equal(h.nativePlayers[1].calls.some(c => c[0] === 'play'), false);
   });
 });
+for (const direction of ['next', 'previous']) for (const result of ['route', 'boundary', 'failure']) {
+  test('a newer seek supersedes ' + direction + ' lookup ' + result, async () => {
+    const gate = h.deferred();
+    await page({ paused: true, direction, lookup: async () => {
+      await gate.promise;
+      if (result === 'failure') throw Error('late queue error');
+      if (result === 'route') return h.route(h.episode('replacement', 1, 3));
+    } }, async r => {
+      const route = r.p.route;
+      await r.emit();
+      assert.equal(r.calls(), 1);
+      await r.session.emit('seek', 9000);
+      gate.resolve();
+      await h.settle();
+      assert.equal(r.p.controller.snapshot().position, 9000);
+      assert.equal(r.p.route, route);
+      assert.equal(h.nativePlayers.length, 1);
+      assert.equal(r.first.state, 'paused');
+      assert.equal(r.p.message, '');
+      assert.equal(r.p.busy, false);
+    });
+  });
+}
+for (const pip of [false, true]) for (const forward of [false, true]) {
+  test('a newer relative seek supersedes next, PiP=' + pip + ', forward=' + forward, async () => {
+    const gate = h.deferred();
+    await page({ locked: false, lookup: () => gate.promise }, async r => {
+      if (pip) await r.system.startPiP();
+      r.p.controller.seek(21000);
+      await r.emit();
+      assert.equal(r.calls(), 1);
+      if (pip) {
+        await h.systemPlatform.windows.at(-1).emit('controlPanelActionEvent', forward ? 'fastForward' : 'fastBackward', 1);
+      } else {
+        await r.session.emit(forward ? 'fastForward' : 'rewind', 9000);
+      }
+      gate.resolve(h.route(h.episode('e2', 1, 2)));
+      await h.settle();
+      assert.equal(r.p.controller.snapshot().position, 21000 + (forward ? 1 : -1) * (pip ? 15000 : 9000));
+      assert.equal(r.p.route.item.Id, 'e1');
+      assert.equal(r.first.state, 'playing');
+      assert.equal(r.p.busy, false);
+      assert.equal(h.systemPlatform.taskActive, true);
+    });
+  });
+}
+for (const resume of [false, true]) {
+  test('hidden navigation after a seek retains only the current task, resume=' + resume, async () => {
+    const gate = h.deferred();
+    await page({ paused: true, lookup: () => gate.promise }, async r => {
+      r.p.ui.autoPiP = false;
+      r.p.visible = false;
+      await r.system.background();
+      await r.emit();
+      assert.equal(r.calls(), 1);
+      assert.equal(h.systemPlatform.taskActive, true);
+      await r.session.emit('seek', 9000);
+      if (resume) await r.system.play();
+      gate.resolve(h.route(h.episode('e2', 1, 2)));
+      await h.settle();
+      assert.equal(r.p.route.item.Id, 'e1');
+      assert.equal(r.p.controller.snapshot().position, 9000);
+      assert.equal(r.first.state, resume ? 'playing' : 'paused');
+      assert.equal(h.systemPlatform.taskActive, resume);
+    });
+  });
+}
+for (const reason of ['tick', 'invalid', 'rejected']) {
+  test(reason + ' does not supersede an explicit episode lookup', async () => {
+    const gate = h.deferred();
+    await page({ lookup: () => gate.promise }, async r => {
+      await r.emit();
+      assert.equal(r.calls(), 1);
+      if (reason === 'tick') {
+        r.first.currentTime = 12500;
+        await r.first.emit('timeUpdate', 12500);
+        assert.equal(r.p.controller.snapshot().position, 12500);
+      } else {
+        if (reason === 'rejected') r.first.seek = () => { throw Error('seek rejected'); };
+        await r.session.emit('seek', reason === 'invalid' ? NaN : 9000);
+      }
+      gate.resolve(h.route(h.episode('e2', 1, 2)));
+      await h.settle();
+      assert.equal(r.p.route.item.Id, 'e2');
+      assert.equal(h.nativePlayers.length, 2);
+      assert.equal(r.p.busy, false);
+    });
+  });
+}
 test('a forged navigation request is not an owned OS request', () => page({ locked: false }, async r => {
   await r.p.next(false, false, { paused: false, revision: 0 }); await h.settle(); assert.equal(r.calls(), 0);
 }));

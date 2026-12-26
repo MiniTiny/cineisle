@@ -104,6 +104,7 @@ export class PlaybackController {
   private retryPosition: number = 0;
   private checkpoint: number | undefined = undefined;
   private seeking: boolean = false;
+  private acceptedSeeks: number = 0;
   private duration: number = 0;
   private checkpointCompleted: boolean = false;
   private finalCheckpoint: number | undefined = undefined;
@@ -1004,10 +1005,15 @@ export class PlaybackController {
     return this.seeking ? this.retryPosition : this.currentPosition();
   }
 
+  // Only a submitted user seek supersedes an episode lookup. Clock events,
+  // restored progress and native seek acknowledgements do not express intent.
+  get seekRevision(): number { return this.acceptedSeeks; }
+
   seek(position: number): void {
     if (!Number.isFinite(position) || !this.player || !['prepared', 'playing', 'paused', 'completed'].includes(this.player.state)) { return; }
     const priorSeeking = this.seeking;
     try { this.seeking = true; this.syncStyled(); this.player.seek(Math.max(0, Math.min(position, this.player.duration)), media.SeekMode.SEEK_CLOSEST);
+      ++this.acceptedSeeks;
       this.position = Math.max(0, Math.min(position, this.player.duration)); this.retryPosition = this.position; this.clearNativeCues(); this.renderSubtitle();
     } catch (e) { this.seeking = priorSeeking; this.view.error(text('play_error')); }
   }
