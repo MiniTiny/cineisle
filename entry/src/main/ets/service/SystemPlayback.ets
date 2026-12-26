@@ -371,7 +371,9 @@ export class SystemPlayback {
   }
 
   private skip(amount: number): void {
-    if (Number.isFinite(amount) && this.controlAllowed()) { this.controller.seek(this.controller.snapshot().position + amount); this.sync(true); }
+    if (!Number.isFinite(amount) || !this.controlAllowed()) { return; }
+    this.controller.seek(this.controller.relativeSeekPosition + amount);
+    this.sync(true);
   }
 
   async next(): Promise<void> { await this.navigate(false); }

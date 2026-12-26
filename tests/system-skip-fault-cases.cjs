@@ -64,18 +64,34 @@ const recipes = [
     "suite": "system-skip-contract.test.cjs"
   },
   {
+    "id": "stale-clock",
+    "file": "entry/src/main/ets/service/SystemPlayback.ets",
+    "old": "this.controller.relativeSeekPosition + amount",
+    "replacement": "this.controller.snapshot().position + amount",
+    "name": "session skip reads the engine clock before the next time event",
+    "suite": "system-skip-contract.test.cjs"
+  },
+  {
+    "id": "lost-pending-target",
+    "file": "entry/src/main/ets/service/SystemPlayback.ets",
+    "old": "this.controller.relativeSeekPosition + amount",
+    "replacement": "this.controller.currentPosition() + amount",
+    "name": "pip skip retains pending targets, paused=true",
+    "suite": "system-skip-contract.test.cjs"
+  },
+  {
     "id": "finite-protection-remove",
     "file": "entry/src/main/ets/service/SystemPlayback.ets",
-    "old": "!this.disposed && Number.isFinite(amount)",
-    "replacement": "!this.disposed",
+    "old": "if (!Number.isFinite(amount) || !this.controlAllowed())",
+    "replacement": "if (!this.controlAllowed())",
     "name": "session explicit skip forward NaN",
     "suite": "system-skip-contract.test.cjs"
   },
   {
     "id": "disposed-protection-remove",
     "file": "entry/src/main/ets/service/SystemPlayback.ets",
-    "old": "!this.disposed && Number.isFinite(amount)",
-    "replacement": "Number.isFinite(amount)",
+    "old": "if (active()) { this.skip(amount ?? SystemPlayback.defaultSkipMs); }",
+    "replacement": "this.skip(amount ?? SystemPlayback.defaultSkipMs);",
     "name": "session late default skip callback cannot reach the controller after disposal",
     "suite": "system-skip-contract.test.cjs"
   }
