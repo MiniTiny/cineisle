@@ -1658,11 +1658,11 @@
     },
     {
       "name": "player_back_seconds",
-      "value": "Dupla koppintás vissza: másodperc (1–300)"
+      "value": "Ugrás vissza (1–300 másodperc)"
     },
     {
       "name": "player_forward_seconds",
-      "value": "Dupla koppintás előre: másodperc (1–300)"
+      "value": "Ugrás előre (1–300 másodperc)"
     },
     {
       "name": "player_save_steps",
@@ -1678,7 +1678,7 @@
     },
     {
       "name": "player_ui_preferences_hint",
-      "value": "A beállítások az aktuális fiókhoz tartoznak, és a lejátszó következő megnyitásakor lépnek életbe. Az automatikus kép a képben alapból ki van kapcsolva, és a rendszertámogatástól, a lejátszástól és a zárolás állapotától függ. A kép a képben mód és a zárolási képernyő gombjai megtartják saját ugrási időközüket."
+      "value": "A beállítások az aktuális fiókhoz tartoznak, és a lejátszó következő megnyitásakor lépnek életbe. Az automatikus kép a képben alapból ki van kapcsolva, és a rendszertámogatástól, a lejátszástól és a zárolás állapotától függ. Ezek az időközök a kép a képben módban és a zárolási képernyőn is érvényesek, ha a rendszer nem ír elő más időtartamot."
     },
     {
       "name": "auto_pip_failed",

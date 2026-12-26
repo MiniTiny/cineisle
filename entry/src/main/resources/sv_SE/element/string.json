@@ -1658,11 +1658,11 @@
     },
     {
       "name": "player_back_seconds",
-      "value": "Dubbeltryck bakåt: sekunder (1–300)"
+      "value": "Hoppa bakåt (1–300 sekunder)"
     },
     {
       "name": "player_forward_seconds",
-      "value": "Dubbeltryck framåt: sekunder (1–300)"
+      "value": "Hoppa framåt (1–300 sekunder)"
     },
     {
       "name": "player_save_steps",
@@ -1678,7 +1678,7 @@
     },
     {
       "name": "player_ui_preferences_hint",
-      "value": "Sparas för det aktuella kontot och används nästa gång spelaren öppnas. Automatisk bild i bild är av som standard och beror på systemstöd, uppspelning och låsstatus. Knapparna för PiP och låsskärmen behåller sina egna hoppintervall."
+      "value": "Sparas för det aktuella kontot och används nästa gång spelaren öppnas. Automatisk bild i bild är av som standard och beror på systemstöd, uppspelning och låsstatus. Intervallen gäller även för PiP och på låsskärmen om inte systemet anger en annan längd."
     },
     {
       "name": "auto_pip_failed",

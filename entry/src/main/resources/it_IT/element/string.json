@@ -1658,11 +1658,11 @@
     },
     {
       "name": "player_back_seconds",
-      "value": "Doppio tocco indietro: secondi (1–300)"
+      "value": "Indietro (1–300 secondi)"
     },
     {
       "name": "player_forward_seconds",
-      "value": "Doppio tocco avanti: secondi (1–300)"
+      "value": "Avanti (1–300 secondi)"
     },
     {
       "name": "player_save_steps",
@@ -1678,7 +1678,7 @@
     },
     {
       "name": "player_ui_preferences_hint",
-      "value": "Salvato per l'account attuale e applicato al prossimo ingresso nel lettore. L'immagine nell'immagine automatica è disattivata per impostazione predefinita e dipende dal sistema, dalla riproduzione e dallo stato di blocco. I pulsanti PiP e della schermata di blocco mantengono i propri intervalli di salto."
+      "value": "Salvato per l'account attuale e applicato al prossimo ingresso nel lettore. L'immagine nell'immagine automatica è disattivata per impostazione predefinita e dipende dal sistema, dalla riproduzione e dallo stato di blocco. Questi intervalli valgono anche in modalità PiP e nella schermata di blocco, salvo quando il sistema specifica una durata diversa."
     },
     {
       "name": "auto_pip_failed",

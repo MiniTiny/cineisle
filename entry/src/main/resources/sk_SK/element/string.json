@@ -1658,11 +1658,11 @@
     },
     {
       "name": "player_back_seconds",
-      "value": "Dvojité ťuknutie dozadu: sekundy (1–300)"
+      "value": "Posun dozadu (1–300 s)"
     },
     {
       "name": "player_forward_seconds",
-      "value": "Dvojité ťuknutie dopredu: sekundy (1–300)"
+      "value": "Posun dopredu (1–300 s)"
     },
     {
       "name": "player_save_steps",
@@ -1678,7 +1678,7 @@
     },
     {
       "name": "player_ui_preferences_hint",
-      "value": "Nastavenia sa ukladajú pre aktuálny účet a použijú sa pri ďalšom otvorení prehrávača. Automatický obraz v obraze je predvolene vypnutý a závisí od podpory systému, prehrávania a stavu zámku. Tlačidlá obrazu v obraze a zamknutej obrazovky si ponechajú vlastné intervaly preskakovania."
+      "value": "Nastavenia sa ukladajú pre aktuálny účet a použijú sa pri ďalšom otvorení prehrávača. Automatický obraz v obraze je predvolene vypnutý a závisí od podpory systému, prehrávania a stavu zámku. Tieto intervaly platia aj v režime obrazu v obraze a na zamknutej obrazovke, ak systém neurčí inú dĺžku posunu."
     },
     {
       "name": "auto_pip_failed",

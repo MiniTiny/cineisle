@@ -427,7 +427,7 @@ struct Player {
       canControl: () => this.ownsPlayback() && !this.locked,
       canNavigate: (fromSession: boolean = false) => (fromSession || !this.controlsLocked) && !this.busy,
       stopped: () => { if (this.alive) { ++this.menuRevision; this.finishTrack?.(); this.clearRipples(); ++this.loadRevision; this.busy = false; if (this.state !== 'error') { this.state = 'released'; } this.system = undefined; } }
-    }, () => this.alive && !this.locked && !this.controlsLocked && !this.busy && this.ui.autoPiP);
+    }, () => this.alive && !this.locked && !this.controlsLocked && !this.busy && this.ui.autoPiP, this.ui);
     this.system.initialize();
   }
 

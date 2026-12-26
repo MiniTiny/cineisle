@@ -1658,11 +1658,11 @@
     },
     {
       "name": "player_back_seconds",
-      "value": "Dvojni tap za nazaj: sekunde (1–300)"
+      "value": "Preskok nazaj (1–300 sekund)"
     },
     {
       "name": "player_forward_seconds",
-      "value": "Dvojni tap za naprej: sekunde (1–300)"
+      "value": "Preskok naprej (1–300 sekund)"
     },
     {
       "name": "player_save_steps",
@@ -1678,7 +1678,7 @@
     },
     {
       "name": "player_ui_preferences_hint",
-      "value": "Nastavitve se shranijo za trenutni račun in uporabijo ob naslednjem odprtju predvajalnika. Samodejna slika v sliki je privzeto izklopljena in je odvisna od podpore sistema, predvajanja in zaklepa. Gumbi v sliki v sliki in na zaklenjenem zaslonu ohranijo lastne časovne preskoke."
+      "value": "Nastavitve se shranijo za trenutni račun in uporabijo ob naslednjem odprtju predvajalnika. Samodejna slika v sliki je privzeto izklopljena in je odvisna od podpore sistema, predvajanja in zaklepa. Ti intervali veljajo tudi za način slike v sliki in zaklenjeni zaslon, razen če sistem določi drugačno trajanje."
     },
     {
       "name": "auto_pip_failed",

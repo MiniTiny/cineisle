@@ -127,7 +127,7 @@ test('PiP pause and resume buttons share background and native playback control'
 test('PiP next and forward/backward call real shared commands', async () => {
   const { s, c, v } = await rig(); await s.startPiP(); const window = sdk.windows[0];
   await window.emit('controlPanelActionEvent', 'fastForward'); assert.equal(c.snapshot().position, 15000);
-  await window.emit('controlPanelActionEvent', 'fastBackward'); assert.equal(c.snapshot().position, 0);
+  await window.emit('controlPanelActionEvent', 'fastBackward'); assert.equal(c.snapshot().position, 10000);
   await window.emit('controlPanelActionEvent', 'nextVideo'); await settle(); assert.equal(v.next, 1);
 });
 test('PiP close in background pauses even when background preference is enabled', async () => {

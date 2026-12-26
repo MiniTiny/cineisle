@@ -1,65 +1,65 @@
 const recipes = [
   {
-    "id": "default--1",
+    "id": "forward-default-minus-one",
     "file": "entry/src/main/ets/service/SystemPlayback.ets",
-    "old": "defaultSkipMs: number = 15000",
-    "replacement": "defaultSkipMs: number = 14999",
+    "old": "this.skipForwardMs = options.forward;",
+    "replacement": "this.skipForwardMs = options.forward - 1;",
     "name": "session default skip forward at 30000",
     "suite": "system-skip-contract.test.cjs"
   },
   {
-    "id": "default-1",
+    "id": "back-default-plus-one",
     "file": "entry/src/main/ets/service/SystemPlayback.ets",
-    "old": "defaultSkipMs: number = 15000",
-    "replacement": "defaultSkipMs: number = 15001",
-    "name": "session default skip forward at 30000",
+    "old": "this.skipBackMs = options.back;",
+    "replacement": "this.skipBackMs = options.back + 1;",
+    "name": "session default skip backward at 30000",
     "suite": "system-skip-contract.test.cjs"
   },
   {
     "id": "session-forward-consumer",
     "file": "entry/src/main/ets/service/SystemPlayback.ets",
-    "old": "this.skip(amount ?? SystemPlayback.defaultSkipMs);",
-    "replacement": "this.skip((amount ?? SystemPlayback.defaultSkipMs) + 1);",
+    "old": "this.skip(amount ?? this.skipForwardMs);",
+    "replacement": "this.skip((amount ?? this.skipForwardMs) + 1);",
     "name": "session default skip forward at 30000",
     "suite": "system-skip-contract.test.cjs"
   },
   {
     "id": "session-backward-consumer",
     "file": "entry/src/main/ets/service/SystemPlayback.ets",
-    "old": "this.skip(-(amount ?? SystemPlayback.defaultSkipMs));",
-    "replacement": "this.skip(-((amount ?? SystemPlayback.defaultSkipMs) + 1));",
+    "old": "this.skip(-(amount ?? this.skipBackMs));",
+    "replacement": "this.skip(-((amount ?? this.skipBackMs) + 1));",
     "name": "session default skip backward at 30000",
     "suite": "system-skip-contract.test.cjs"
   },
   {
     "id": "pip-forward-consumer",
     "file": "entry/src/main/ets/service/SystemPlayback.ets",
-    "old": "this.skip(SystemPlayback.defaultSkipMs);",
-    "replacement": "this.skip(SystemPlayback.defaultSkipMs + 1);",
+    "old": "this.skip(this.skipForwardMs);",
+    "replacement": "this.skip(this.skipForwardMs + 1);",
     "name": "pip default skip forward at 30000",
     "suite": "system-skip-contract.test.cjs"
   },
   {
     "id": "pip-backward-consumer",
     "file": "entry/src/main/ets/service/SystemPlayback.ets",
-    "old": "this.skip(-SystemPlayback.defaultSkipMs);",
-    "replacement": "this.skip(-(SystemPlayback.defaultSkipMs + 1));",
+    "old": "this.skip(-this.skipBackMs);",
+    "replacement": "this.skip(-(this.skipBackMs + 1));",
     "name": "pip default skip backward at 30000",
     "suite": "system-skip-contract.test.cjs"
   },
   {
     "id": "forward-nullish-drift",
     "file": "entry/src/main/ets/service/SystemPlayback.ets",
-    "old": "this.skip(amount ?? SystemPlayback.defaultSkipMs);",
-    "replacement": "this.skip(amount || SystemPlayback.defaultSkipMs);",
+    "old": "this.skip(amount ?? this.skipForwardMs);",
+    "replacement": "this.skip(amount || this.skipForwardMs);",
     "name": "session explicit skip forward zero",
     "suite": "system-skip-contract.test.cjs"
   },
   {
     "id": "backward-nullish-drift",
     "file": "entry/src/main/ets/service/SystemPlayback.ets",
-    "old": "this.skip(-(amount ?? SystemPlayback.defaultSkipMs));",
-    "replacement": "this.skip(-(amount || SystemPlayback.defaultSkipMs));",
+    "old": "this.skip(-(amount ?? this.skipBackMs));",
+    "replacement": "this.skip(-(amount || this.skipBackMs));",
     "name": "session explicit skip backward zero",
     "suite": "system-skip-contract.test.cjs"
   },
@@ -90,8 +90,8 @@ const recipes = [
   {
     "id": "disposed-protection-remove",
     "file": "entry/src/main/ets/service/SystemPlayback.ets",
-    "old": "if (active()) { this.skip(amount ?? SystemPlayback.defaultSkipMs); }",
-    "replacement": "this.skip(amount ?? SystemPlayback.defaultSkipMs);",
+    "old": "if (active()) { this.skip(amount ?? this.skipForwardMs); }",
+    "replacement": "this.skip(amount ?? this.skipForwardMs);",
     "name": "session late default skip callback cannot reach the controller after disposal",
     "suite": "system-skip-contract.test.cjs"
   }

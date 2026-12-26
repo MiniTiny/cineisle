@@ -1,5 +1,6 @@
 import { JellyfinTime } from '../utils/JellyfinTime';
 import { isPlaybackRate } from '../utils/PlaybackRate';
+import { PlayerOptions, playerOptions } from '../utils/PlayerOptions';
 import { BackgroundLease } from './BackgroundLease';
 import { AppLock } from './AppLock';
 import common from '@ohos.app.ability.common';
@@ -40,7 +41,8 @@ export class SystemPlayback {
   private static readonly autoPiPWaitMs: number = 1200;
   private static readonly autoPiPRetryMs: number = 30000;
   private static readonly pipStopConfirmationMs: number = 3000;
-  private static readonly defaultSkipMs: number = 15000;
+  private readonly skipBackMs: number;
+  private readonly skipForwardMs: number;
   // Fixed Media3 1.2.1 generic previous command restarts after three seconds.
   private static readonly previousRestartThresholdMs: number = 3000;
   static current: SystemPlayback | undefined = undefined;
@@ -92,7 +94,12 @@ export class SystemPlayback {
   private publication: Promise<void> | undefined = undefined;
   private lastPublication: number = 0;
 
-  constructor(context: common.UIAbilityContext, controller: PlaybackController, surface: XComponentController, route: PlaybackRoute, view: SystemPlayerView, autoPiP: () => boolean = () => false) {
+  constructor(context: common.UIAbilityContext, controller: PlaybackController, surface: XComponentController, route: PlaybackRoute, view: SystemPlayerView,
+    autoPiP: () => boolean = () => false, ui?: PlayerOptions) {
+    // Bind both intervals to this account's playback session, independently of touch gestures.
+    const options = playerOptions(ui);
+    this.skipBackMs = options.back;
+    this.skipForwardMs = options.forward;
     this.autoPiP = autoPiP;
     this.context = context; this.controller = controller; this.surface = surface; this.view = view;
     this.latest = { route: route, state: 'loading', position: 0, duration: (route.item.RunTimeTicks ?? 0) / JellyfinTime.ticksPerMillisecond, speed: 1, width: 0, height: 0 };
@@ -174,10 +181,10 @@ export class SystemPlayback {
       if (active() && this.controlAllowed()) { this.controller.seek(position); this.sync(true); }
     });
     session.on('fastForward', (amount?: number) => {
-      if (active()) { this.skip(amount ?? SystemPlayback.defaultSkipMs); }
+      if (active()) { this.skip(amount ?? this.skipForwardMs); }
     });
     session.on('rewind', (amount?: number) => {
-      if (active()) { this.skip(-(amount ?? SystemPlayback.defaultSkipMs)); }
+      if (active()) { this.skip(-(amount ?? this.skipBackMs)); }
     });
     session.on('setSpeed', (speed: number) => {
       if (!active() || !this.controlAllowed()) { return; }
@@ -544,8 +551,8 @@ export class SystemPlayback {
       if (event === 'playbackStateChanged') { if (status === PiPWindow.PiPControlStatus.PLAY) { this.play(); } else { this.pause(); } }
       else if (event === 'nextVideo') { this.next(); }
       else if (event === 'previousVideo') { this.previous(); }
-      else if (event === 'fastForward') { this.skip(SystemPlayback.defaultSkipMs); }
-      else if (event === 'fastBackward') { this.skip(-SystemPlayback.defaultSkipMs); }
+      else if (event === 'fastForward') { this.skip(this.skipForwardMs); }
+      else if (event === 'fastBackward') { this.skip(-this.skipBackMs); }
     });
     if (status.route.item.Type === 'Episode') {
       pip.setPiPControlEnabled(PiPWindow.PiPControlType.VIDEO_NEXT, true);

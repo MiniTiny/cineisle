@@ -1658,11 +1658,11 @@
     },
     {
       "name": "player_back_seconds",
-      "value": "Atingere dublă înapoi: secunde (1–300)"
+      "value": "Salt înapoi (1–300 de secunde)"
     },
     {
       "name": "player_forward_seconds",
-      "value": "Atingere dublă înainte: secunde (1–300)"
+      "value": "Salt înainte (1–300 de secunde)"
     },
     {
       "name": "player_save_steps",
@@ -1678,7 +1678,7 @@
     },
     {
       "name": "player_ui_preferences_hint",
-      "value": "Setările sunt salvate pentru contul curent și se aplică la următoarea deschidere a playerului. Imaginea în imagine automată este dezactivată implicit și depinde de suportul sistemului, de redare și de starea de blocare. Butoanele din fereastra imagine în imagine și de pe ecranul blocat păstrează propriile intervale de salt."
+      "value": "Setările sunt salvate pentru contul curent și se aplică la următoarea deschidere a playerului. Imaginea în imagine automată este dezactivată implicit și depinde de suportul sistemului, de redare și de starea de blocare. Aceste intervale se aplică și în modul imagine în imagine și pe ecranul blocat, dacă sistemul nu specifică o altă durată."
     },
     {
       "name": "auto_pip_failed",

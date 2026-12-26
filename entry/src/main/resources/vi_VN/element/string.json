@@ -1658,11 +1658,11 @@
     },
     {
       "name": "player_back_seconds",
-      "value": "Chạm hai lần để tua lùi: số giây (1–300)"
+      "value": "Tua lùi (1–300 giây)"
     },
     {
       "name": "player_forward_seconds",
-      "value": "Chạm hai lần để tua tới: số giây (1–300)"
+      "value": "Tua tới (1–300 giây)"
     },
     {
       "name": "player_save_steps",
@@ -1678,7 +1678,7 @@
     },
     {
       "name": "player_ui_preferences_hint",
-      "value": "Cài đặt được lưu cho tài khoản hiện tại và áp dụng khi mở trình phát lần sau. Tự động bật hình trong hình mặc định tắt và phụ thuộc vào khả năng hỗ trợ của hệ thống, trạng thái phát và khóa. Các nút trong cửa sổ hình trong hình và trên màn hình khóa vẫn dùng khoảng tua riêng."
+      "value": "Cài đặt được lưu cho tài khoản hiện tại và áp dụng khi mở trình phát lần sau. Tự động bật hình trong hình mặc định tắt và phụ thuộc vào khả năng hỗ trợ của hệ thống, trạng thái phát và khóa. Khoảng tua này cũng áp dụng cho chế độ hình trong hình và màn hình khóa, trừ khi hệ thống chỉ định thời lượng khác."
     },
     {
       "name": "auto_pip_failed",
