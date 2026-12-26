@@ -18,7 +18,7 @@ import common from '@ohos.app.ability.common';
 import request from '@ohos.request';
 import fs from '@ohos.file.fs';
 import fileUri from '@ohos.file.fileuri';
-import { Session, DownloadRecord, DownloadSubtitle, ItemsResult, LibraryMembership, LibrarySnapshot, MediaItem, MediaSource, PlaybackRoute, QueryParam } from '../model/Models';
+import { Session, DownloadRecord, DownloadSubtitle, EpisodeQueuePage, LibraryMembership, LibrarySnapshot, MediaItem, MediaSource, PlaybackRoute, QueryParam } from '../model/Models';
 import { rankActors } from '../utils/Protocol';
 import { JellyfinClient } from './JellyfinClient';
 import { AppLock } from './AppLock';
@@ -617,8 +617,9 @@ export class AppService {
   static async seriesEpisodes(seriesId: string): Promise<MediaItem[]> {
     const client = AppService.requireClient();
     const episodes: MediaItem[] = []; let total = -1; const ids = new Set<string>();
+    const virtualIds = new Set<string>();
     while (true) {
-      const page: ItemsResult = await client.episodePage(seriesId, episodes.length);
+      const page: EpisodeQueuePage = await client.episodePage(seriesId, episodes.length);
       if (client !== AppService.client) { throw new Error('login_required'); }
       if (!page || !Array.isArray(page.Items) || !Number.isSafeInteger(page.TotalRecordCount) || page.TotalRecordCount < 0 ||
         (total >= 0 && total !== page.TotalRecordCount)) { throw new Error('episode_queue_failed'); }
@@ -633,9 +634,17 @@ export class AppService {
         ids.add(key);
         episodes.push(episode);
       }
+      page.virtualIds?.forEach((id: string) => virtualIds.add(id));
       if (episodes.length === total) { break; }
     }
-    return episodes;
+    // Consume and validate all server positions before dropping placeholders. A missing
+    // MediaSources field still allows PlaybackInfo, unlike an explicitly empty list.
+    return episodes.filter((episode: MediaItem) => {
+      if (virtualIds.has(episode.Id)) { return false; }
+      if (episode.PlayAccess === 'None' || episode.MediaSources?.length !== 0) { return true; }
+      return AppService.downloads.some((record: DownloadRecord) => record.state === 'complete' &&
+        record.item.Type === 'Episode' && MediaIdentity.same(record.id, episode.Id) && fs.accessSync(record.path));
+    });
   }
 
   static canUseCachedNextUp(error: Error): boolean {

@@ -65,6 +65,7 @@ export interface MediaItem {
   MediaSources?: MediaSource[];
 }
 export interface ItemsResult { Items: MediaItem[]; TotalRecordCount: number }
+export interface EpisodeQueuePage extends ItemsResult { virtualIds: string[] }
 export interface PlaybackInfo { MediaSources: MediaSource[]; PlaySessionId?: string }
 export interface QueryParam { key: string; value: string }
 export class PlaybackRoute {
