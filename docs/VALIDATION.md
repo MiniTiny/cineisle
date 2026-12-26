@@ -378,6 +378,12 @@ node tests/search-sections-ui.test.cjs
 
 设备验收时先同步非空目录，在各入口分别触发服务端 408、503 和无响应超时。核对错误、缓存标识、条目及空状态，恢复网络后刷新。手动离线时检查首页、媒体库和搜索结果，缓存提示应只显示一次，无前置分隔点。连接失败后读到缓存时，错误和缓存提示分别显示。恢复在线结果后，缓存提示应消失。真机和真实 Jellyfin 的结果另行记录。
 
+## 媒体库类型、删除与翻页
+
+运行 `node tests/library-pages.test.cjs`，并复跑 android-parity、other-parity、brand-library、browse-authorization-recovery、browse-contract 和 search-sections。核对首页“查看全部”和“更多”中的媒体库，电影、剧集、合集与未知类型的请求各自保留父目录、类型、排序和每页 60 项上限。核对离线、503 回退和 401／403 恢复。
+
+用受控测试影片在详情确认删除后立即返回，分别延迟删除响应和媒体库响应。准备三部影片，首屏只返回两部，验证服务器总数保持或缩短时均能读到末项。核对删除失败、空前缀、跨页 UUID 别名、错误类型、补读重试以及锁屏、切换账户、离页和排序变化后的迟到结果。
+
 ## 媒体库与搜索的授权错误恢复
 
 运行 `node tests/browse-authorization-recovery.test.cjs` 与 `node tests/home-authorization-recovery.test.cjs`。通过原始SDK页面按钮、Index加载方法、JellyfinClient与隔离真实账户文件，核对媒体库／搜索初次401与403的完整错误、相同参数重试和重复点击去重；401复用当前服务器／用户的登录路由，既有账户页继续校验身份并保持密码为空。核对本机缓存字节、凭据、搜索历史和待回传意图保持。

@@ -308,8 +308,12 @@ test('SDK cached shelf view-all resolves the library across ID spellings after a
   });
   const { tree, p } = ui(); await p.load(); redraw(tree);
   button(tree, 'view_all').attrs.onClick[0](); await settle();
-  check(() => { assert.equal(p.parentId, server); assert.equal(p.usingCache, true);
-    assert.deepEqual(Array.from(p.items, i => i.Id).sort(), ['show', 'watch']); });
+  check(() => {
+    assert.equal(p.parentId, server); assert.equal(p.usingCache, true);
+    assert.equal(p.collectionType, 'tvshows'); assert.deepEqual(Array.from(p.items, i => i.Id), ['show']);
+    const movie = A.local.snapshot().items.find(i => i.Id === 'watch');
+    assert.equal(movie.Type, 'Movie'); assert.equal(movie.UserData.PlaybackPositionTicks, 90);
+  });
 });
 for (const cause of ['new account', 'authorization failure', 'new generation', 'replaced section']) {
   test('stale SDK play buttons cannot reach playback after ' + cause, async check => {
@@ -340,7 +344,8 @@ test('SDK fresh library control works while a prior generation with identical co
   old(); await settle(); const former = [p.tab, p.parentId, p.mode];
   live(); await settle();
   check(() => { assert.deepEqual(former, [1, '', '']); assert.equal(p.parentId, 'lib');
-    assert.equal(p.items.length, 2); assert.equal(f.requests().length, 0); });
+    assert.equal(p.collectionType, 'tvshows'); assert.deepEqual(Array.from(p.items, i => i.Id), ['show']);
+    assert.equal(f.requests().length, 0); });
 });
 test('SDK late PlaybackInfo cannot open a player after another home request denies access', async check => {
   pop(); const info = h.deferred(), next = h.deferred(); let requests = 0;

@@ -24,9 +24,25 @@ export const searchTypeChoices: BrowseChoice[] = [
 ];
 export const librarySortFields: string[] = librarySortChoices.map((choice: BrowseChoice) => choice.value);
 export const searchTypes: string[] = searchTypeChoices.map((choice: BrowseChoice) => choice.value);
-// Count consumed server positions independently of the cards still visible after a DELETE.
+function libraryItemTypes(collectionType: string): string[] {
+  if (collectionType === 'movies') { return ['Movie']; }
+  if (collectionType === 'tvshows') { return ['Series']; }
+  if (collectionType === 'boxsets') { return ['BoxSet']; }
+  return ['Movie', 'Series'];
+}
+
+function searchItemTypes(type: string): string[] {
+  const all = searchTypes.slice(1);
+  return all.includes(type) ? [type] : all;
+}
+
 export function searchPage(current: MediaItem[], page: MediaItem[], total: number, type: string = '',
   hidden: Set<string> = new Set<string>()): MediaItem[] {
+  return checkedPage(current, page, total, searchItemTypes(type), hidden);
+}
+
+// Count consumed server positions independently of the cards still visible after a DELETE.
+function checkedPage(current: MediaItem[], page: MediaItem[], total: number, types: string[], hidden: Set<string>): MediaItem[] {
   const values = current.concat(page);
   const ids = new Set<string>(hidden);
   const start = current.length + hidden.size;
@@ -35,7 +51,7 @@ export function searchPage(current: MediaItem[], page: MediaItem[], total: numbe
   }
   for (const item of values) {
     const key = MediaIdentity.key(item.Id);
-    if (!item.Id || ids.has(key) || !searchTypes.slice(1).includes(item.Type) || (searchTypes.slice(1).includes(type) && item.Type !== type)) {
+    if (!item.Id || ids.has(key) || !types.includes(item.Type)) {
       throw new Error('api_response_invalid');
     }
     ids.add(key);
@@ -43,10 +59,20 @@ export function searchPage(current: MediaItem[], page: MediaItem[], total: numbe
   return values;
 }
 
-// Owned by a single submitted search. An unseen deletion must not reduce unrelated totals.
-export class SearchPagination {
+// One submitted query or library listing. Never subtract a deletion outside the loaded prefix.
+export class BrowsePagination {
+  private readonly libraryTypes: string[] | undefined;
   private removed: Set<string> = new Set<string>();
   private hidden: Set<string> = new Set<string>();
+
+  constructor(collectionType?: string) {
+    this.libraryTypes = collectionType === undefined ? undefined : libraryItemTypes(collectionType);
+  }
+
+  private validate(current: MediaItem[], page: MediaItem[], total: number, type: string, hidden: Set<string>): MediaItem[] {
+    if (this.libraryTypes) { return checkedPage(current, page, total, this.libraryTypes, hidden); }
+    return searchPage(current, page, total, type, hidden);
+  }
 
   offset(loaded: number): number { return loaded + this.hidden.size; }
   visibleTotal(total: number): number { return total - this.hidden.size; }
@@ -71,7 +97,7 @@ export class SearchPagination {
     if (!this.hidden.size || total !== visibleTotal) { return false; }
     // The original offset can now be beyond the end. Only an empty tail is valid there.
     if (page.length || total >= this.offset(current.length)) {
-      searchPage(current, page, total, type, this.hidden);
+      this.validate(current, page, total, type, this.hidden);
     }
     return true;
   }
@@ -81,7 +107,7 @@ export class SearchPagination {
       throw new Error('api_response_invalid');
     }
     const hidden = shifted ? new Set<string>() : this.hidden;
-    const values = searchPage(current, page, total, type, hidden);
+    const values = this.validate(current, page, total, type, hidden);
     // A failed read or invalid page leaves the previous offset available for retry.
     this.hidden = hidden;
     return this.visible(values);
@@ -90,8 +116,9 @@ export class SearchPagination {
 
 export function browseParams(mode: string, search: string, parentId: string, personId: string, sort: string = 'SortName', descending: boolean = false, collectionType: string = '', searchType: string = ''): QueryParam[] {
   const library = mode === 'library' || mode === 'offline-library';
-  const types = mode === 'search' && searchTypes.slice(1).includes(searchType) ? searchType : library && collectionType === 'boxsets' ? 'BoxSet' : mode === 'search' || mode === 'favorites' ? 'Movie,Series,Episode' : 'Movie,Series';
-  const params: QueryParam[] = [{ key: 'IncludeItemTypes', value: types },
+  const types = library ? libraryItemTypes(collectionType) :
+    mode === 'search' || mode === 'favorites' ? searchItemTypes(mode === 'search' ? searchType : '') : ['Movie', 'Series'];
+  const params: QueryParam[] = [{ key: 'IncludeItemTypes', value: types.join(',') },
     { key: 'SortBy', value: library && librarySortFields.includes(sort) ? sort : 'SortName' },
     { key: 'SortOrder', value: library && descending ? 'Descending' : 'Ascending' }];
   if (mode === 'search') { params.push({ key: 'SearchTerm', value: search.trim() }); }
@@ -101,7 +128,7 @@ export function browseParams(mode: string, search: string, parentId: string, per
   return params;
 }
 
-export function cachedItems(snapshot: LibrarySnapshot, mode: string, search: string, parentId: string, personId: string, sort: string = 'SortName', descending: boolean = false, searchType: string = ''): MediaItem[] {
+export function cachedItems(snapshot: LibrarySnapshot, mode: string, search: string, parentId: string, personId: string, sort: string = 'SortName', descending: boolean = false, searchType: string = '', collectionType: string = ''): MediaItem[] {
   const people = snapshot.personCache === undefined ? undefined : new CatalogPeople(snapshot.personCache);
   let items = (people ? people.visibleItems(snapshot.items) : snapshot.items).filter((item: MediaItem) =>
     item.Type === 'Movie' || item.Type === 'Series' || ((mode === 'search' || mode === 'favorites') && item.Type === 'Episode'));
@@ -110,6 +137,10 @@ export function cachedItems(snapshot: LibrarySnapshot, mode: string, search: str
     if (!membership) { throw new Error('cache_library_unavailable'); }
     const ids = new Set(membership.itemIds);
     items = items.filter((item: MediaItem) => ids.has(item.Id));
+    if (mode === 'library') {
+      const types = libraryItemTypes(collectionType);
+      items = items.filter((item: MediaItem) => types.includes(item.Type));
+    }
   }
   if (personId) { items = items.filter((item: MediaItem) => people ? people.hasCredit(item, personId) : (item.People ?? []).some((person) => person.Id === personId)); }
   if (mode === 'favorites') { items = items.filter((item: MediaItem) => item.UserData?.IsFavorite === true); }

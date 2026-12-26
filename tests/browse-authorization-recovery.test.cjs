@@ -29,6 +29,7 @@ function invalidate(r, change) {
   if (change === 'tab') r.p.tab = 4;
   if (change === 'mode') r.p.mode = 'favorites';
   if (change === 'parent') r.p.parentId = 'other-parent';
+  if (change === 'library-type') r.p.collectionType = 'tvshows';
   if (change === 'query') r.p.searchQuery = 'other-query';
   if (change === 'type') r.p.searchType = 'Series';
   if (change === 'sort') r.p.librarySort = 'ProductionYear';
@@ -56,7 +57,8 @@ for (const mode of ['library', 'search']) for (const status of [401, 403]) test(
     if (status === 401) assert.deepEqual(initial.routes[0], { url: 'pages/Accounts', params: { expectedServerId: 'server', reauthenticateUserId: 'a' } });
     assert.equal(after.length, 1); assert.deepEqual(Object.fromEntries(after[0].url.searchParams), initial.query);
     assert.equal(initial.query.startIndex, '0'); assert.equal(initial.query.limit, '60');
-    assert.deepEqual(initial.types, mode === 'library' ? ['Movie', 'Series'] : ['Movie']);
+    assert.deepEqual(initial.types, ['Movie']);
+    assert.deepEqual(after[0].url.searchParams.getAll('includeItemTypes'), initial.types);
     assert.equal(initial.query.sortBy, mode === 'library' ? 'DateCreated' : 'SortName');
     assert.equal(initial.query.sortOrder, mode === 'library' ? 'Descending' : 'Ascending');
     assert.equal(initial.query.parentId, mode === 'library' ? 'movies' : undefined);
@@ -68,7 +70,7 @@ for (const mode of ['library', 'search']) for (const status of [401, 403]) test(
     assert.equal(session.token, r.c.session.token); assert.equal(session.userId, 'a'); assert.equal((A.downloads ?? []).length, 0);
   }); r.p.onPageHide();
 });
-for (const mode of ['library', 'search']) for (const change of ['hidden', 'PIN', 'permit', 'account', 'no-client', 'tab', 'mode', 'parent', 'query', 'type', 'sort', 'direction', 'new-generation']) {
+for (const mode of ['library', 'search']) for (const change of ['hidden', 'PIN', 'permit', 'account', 'no-client', 'tab', 'mode', 'parent', 'library-type', 'query', 'type', 'sort', 'direction', 'new-generation']) {
   test(mode + ' captured authorization retry is inert after ' + change, async check => {
     const r = browse(mode); f.provider(() => response({}, 403)); await r.p.load(); redraw(r.ui);
     const retry = button(r.ui, 'retry'), before = f.requests().length, directory = A.local.directory, saved = files(directory);
