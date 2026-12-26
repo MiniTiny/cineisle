@@ -46,6 +46,7 @@ import { validMediaItem } from '../utils/Cache';
 import { followingEpisode, precedingEpisode } from '../utils/Playback';
 import { firstEpisode } from '../utils/DetailPresentation';
 import { offlineEpisodes } from '../utils/OfflineEpisodes';
+import { DownloadViewing } from '../utils/OfflineDetails';
 
 import { PlaybackPreferenceStore } from './PlaybackPreferenceStore';
 import { EnginePreferences } from './EnginePreferences';
@@ -604,7 +605,7 @@ export class AppService {
       (offlineOnly || item.Type === 'Episode' ? MediaIdentity.same(record.id, item.Id) : record.id === item.Id) &&
       record.state === 'complete' &&
       (!sourceId || record.mediaSourceId === sourceId) && fs.accessSync(record.path));
-    if (record) { const local = AppService.downloadPlayback(record); local.item = item; return local; }
+    if (record) { return AppService.filePlayback(record, item); }
     if (offlineOnly) { throw new Error('next_not_downloaded'); }
     const client = AppService.requireClient();
     const info = await client.playbackInfo(item.Id);
@@ -618,11 +619,17 @@ export class AppService {
   }
 
   static downloadPlayback(record: DownloadRecord): PlaybackRoute {
+    return AppService.filePlayback(record);
+  }
+
+  private static filePlayback(record: DownloadRecord, target?: MediaItem): PlaybackRoute {
     AppService.requireClient();
     if (!AppService.downloads.includes(record)) { throw new Error('login_required'); }
-    if (record.item.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
+    // Detail and queue playback already resolved the target. Direct download actions need the current catalog.
+    const item = target ?? new DownloadViewing(AppService.snapshot.items, record.id).resolve(record.item);
+    if (record.item.PlayAccess === 'None' || item.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
     if (record.state !== 'complete' || !fs.accessSync(record.path)) { throw new Error('next_not_downloaded'); }
-    const route = new PlaybackRoute(); route.item = record.item;
+    const route = new PlaybackRoute(); route.item = item;
     route.url = fileUri.getUriFromPath(record.path); route.filePath = record.path; route.offline = true;
     route.mediaSourceId = record.mediaSourceId ?? ''; route.subtitles = record.subtitles ?? []; return route;
   }
@@ -712,8 +719,7 @@ export class AppService {
     if (target.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
     const chosen = downloadPath ? AppService.downloads.find((record: DownloadRecord) => record.path === downloadPath && MediaIdentity.same(record.id, target.Id)) : undefined;
     if (downloadPath && !chosen) { throw new Error('next_not_downloaded'); }
-    const result = chosen ? AppService.downloadPlayback(chosen) : await AppService.playback(target, sourceId, offline);
-    if (chosen) { result.item = target; }
+    const result = chosen ? AppService.filePlayback(chosen, target) : await AppService.playback(target, sourceId, offline);
     if (client !== AppService.client) { throw new Error('login_required'); }
     if (restart) {
       const current = JSON.parse(JSON.stringify(result.item)) as MediaItem;
@@ -738,8 +744,7 @@ export class AppService {
     const matching = route.offline && current?.sourceName ? AppService.downloads.find((record: DownloadRecord) =>
       MediaIdentity.same(record.id, next.Id) && record.state === 'complete' &&
       record.sourceName === current.sourceName && fs.accessSync(record.path)) : undefined;
-    const result = matching ? AppService.downloadPlayback(matching) : await AppService.playback(next, '', route.offline);
-    if (matching) { result.item = next; }
+    const result = matching ? AppService.filePlayback(matching, next) : await AppService.playback(next, '', route.offline);
     if (client !== AppService.client) { throw new Error('login_required'); }
     return result;
   }

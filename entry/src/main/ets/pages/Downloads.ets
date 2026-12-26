@@ -1,7 +1,7 @@
 import { AppRoutes, SearchRoute } from '../utils/Navigation';
 import { UiPalette } from '../utils/UiPalette';
 import { canStopDownload, downloadRemovalGuard, downloadVersion } from '../utils/DownloadIdentity';
-import { episodeTitle } from '../utils/MediaPresentation';
+import { episodeTitle, playbackPercent } from '../utils/MediaPresentation';
 import { downloadFailureText } from '../utils/DownloadFailureText';
 import { DownloadActivity } from '../utils/DownloadActivity';
 import { downloadActivityText } from '../utils/DownloadActivityText';
@@ -18,7 +18,7 @@ import router from '@ohos.router';
 import { DownloadRecord, MediaItem } from '../model/Models';
 import { AppService } from '../service/AppService';
 import { downloadDetailRoute, localDetailRoute } from '../service/DetailData';
-import { offlineDetailItems } from '../utils/OfflineDetails';
+import { DownloadViewing, offlineDetailItems } from '../utils/OfflineDetails';
 import { AppLock } from '../service/AppLock';
 import { JellyfinClient } from '../service/JellyfinClient';
 import { errorText, text } from '../utils/Strings';
@@ -51,6 +51,7 @@ struct Downloads {
   private actionRevision: number = 0;
   private removalRevision: number = 0;
   private invalidateRemoval(): void { ++this.removalRevision; }
+  private viewing: DownloadViewing = new DownloadViewing();
   private recordOwners: Map<string, DownloadRecord> = new Map<string, DownloadRecord>();
   private recordVersions: Map<string, number> = new Map<string, number>();
   private generation: number = 0;
@@ -81,11 +82,13 @@ struct Downloads {
     if (this.timer >= 0) { clearInterval(this.timer); }
     this.timer = setInterval(() => { AppService.pollDownloads(); }, downloadRefreshIntervalMs);
   }
-  onPageHide(): void { ++this.searchRevision; this.visible = false; this.generation++; AppService.unsubscribeDownloads(this.changed); if (this.timer >= 0) { clearInterval(this.timer); this.timer = -1; } }
+  onPageHide(): void { this.viewing = new DownloadViewing(); ++this.searchRevision; this.visible = false; this.generation++; AppService.unsubscribeDownloads(this.changed); if (this.timer >= 0) { clearInterval(this.timer); this.timer = -1; } }
   aboutToDisappear(): void { this.onPageHide(); }
   private categoryCount(category: DownloadCategory): number { return downloadRows(this.records, category).length; }
   private updateRecords(): void {
     if (this.client !== AppService.client) { return; }
+    const items = AppService.snapshot?.items;
+    if (items && items !== this.viewing.items) { this.viewing = new DownloadViewing(items); }
     this.refreshFailed = AppService.downloadRefreshFailed === true;
     this.refreshBusy = AppService.downloadRefreshBusy === true;
     // Restored records can have identical fields and new identity; renew their action callbacks.
@@ -178,10 +181,18 @@ struct Downloads {
     catch (e) { if (generation === this.generation && this.currentPage()) { this.message = errorText(e as Error); } }
     finally { this.busy = false; }
   }
+  private parentPlayed(row: DownloadRow): boolean {
+    return !!row.seriesId && this.viewing.parentPlayed(row.seriesId, row.seasonId, this.parentItem(row));
+  }
+  private viewingKey(record: DownloadRecord): string {
+    if (record.state !== 'complete') { return ''; }
+    const item = this.viewing.resolve(record.item);
+    return `${item.UserData?.Played}:${item.UserData?.PlaybackPositionTicks}:${item.RunTimeTicks}`;
+  }
   private rowKey(row: DownloadRow): string {
-    return JSON.stringify([row.key, ...row.records.map((record: DownloadRecord) => JSON.stringify([
+    return JSON.stringify([row.key, String(this.parentPlayed(row)), ...row.records.map((record: DownloadRecord) => JSON.stringify([
       String(this.recordVersions.get(record.path) ?? 0), record.path, record.state, record.failure ?? '', record.failureKind ?? '', record.activity ?? '', record.subtitleState ?? '',
-      record.item.Name, downloadVersion(record), String(record.expectedSize)
+      record.item.Name, downloadVersion(record), String(record.expectedSize), row.seriesId ? '' : this.viewingKey(record)
     ]))]);
   }
   private searchAction(): () => Promise<void> {
@@ -263,7 +274,11 @@ struct Downloads {
       } }] }, this.viewportWidth, this.viewportHeight);
   }
   @Builder
-  private versionPanel(record: DownloadRecord) {
+  private watched() {
+    Text($r('app.string.watched_indicator')).fontColor(this.palette.accent).fontSize(14).width('100%')
+  }
+  @Builder
+  private versionPanel(record: DownloadRecord, item: MediaItem) {
     Column({ space: 10 }) {
       // Progress refreshes its own subtree so a live transfer cannot replace a pressed action.
       ForEach([this.recordsRevision], (_revision: number) => {
@@ -280,10 +295,16 @@ struct Downloads {
       }, (revision: number) => String(revision))
       Column({ space: 8 }) {
         if (record.state === 'complete') {
+          if (item.UserData?.Played) { this.watched() }
+          if (playbackPercent(item) > 0) {
+            Progress({ value: playbackPercent(item), total: 100, type: ProgressType.Linear })
+              .color(this.palette.accent).backgroundColor(this.palette.selected).height(4).width('100%')
+              .accessibilityText($r('app.string.player_seek'))
+          }
           if (record.item.Type === 'Movie' || record.item.Type === 'Episode') {
             BrandButton({ label: $r('app.string.media_detail'), icon: $r('app.media.detail_film'), available: !this.recordBusy(record), onSelect: () => this.details(record) })
           }
-          BrandButton({ label: $r('app.string.play'), icon: $r('app.media.detail_play'), primary: true, available: !this.recordBusy(record), onSelect: () => this.play(record) })
+          BrandButton({ label: (item.UserData?.PlaybackPositionTicks ?? 0) > 0 ? $r('app.string.continue_play') : $r('app.string.play'), icon: $r('app.media.detail_play'), primary: true, available: !this.recordBusy(record), onSelect: () => this.play(record) })
           if (record.subtitleState !== 'ready') {
             Text(record.subtitleState === 'pending' ? $r('app.string.offline_subtitles_pending') : $r('app.string.offline_subtitles_incomplete')).fontColor(this.palette.warm).fontSize(12).width('100%')
             BrandButton({ label: $r('app.string.retry_subtitles'), icon: $r('app.media.menu_sync'), available: !this.recordBusy(record), onSelect: () => this.retrySubtitles(record) })
@@ -352,13 +373,14 @@ struct Downloads {
             Column({ space: 10 }) {
               Text(this.rowTitle(row)).fontColor(this.palette.foreground).fontSize(18).width('100%')
               if (row.seriesId) {
+                  if (this.parentPlayed(row)) { this.watched() }
                   if (this.parentItem(row)) {
                     BrandButton({ label: $r('app.string.media_detail'), icon: $r('app.media.detail_film'), available: !this.busy, onSelect: () => this.parentDetails(row) })
                   }
                 BrandButton({ label: row.seasonId ? $r('app.string.episodes') : $r('app.string.seasons'), icon: $r('app.media.detail_film'), available: !this.busy, onSelect: () => this.openGroup(row) })
               } else {
                 ForEach(row.records, (record: DownloadRecord) => {
-                  this.versionPanel(record)
+                  this.versionPanel(record, this.viewing.resolve(record.item))
                 }, (record: DownloadRecord) => record.path)
               }
             }.padding(16).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20).width('100%')
