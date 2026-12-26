@@ -3,6 +3,11 @@ import { CatalogCredit, CatalogItemFingerprint, CatalogPersonInput, CatalogPerso
 
 // The authoritative format is stricter than legacy nested credits and is checked before legacy cache fallbacks.
 export function validCatalogPeople(value: CatalogPersonState): boolean {
+  return validateCatalogPeople(value, new Set<string>());
+}
+
+// Validation already needs every fingerprint key to reject duplicates.
+function validateCatalogPeople(value: CatalogPersonState, items: Set<string>): boolean {
   if (!value || typeof value !== 'object' || value.version !== CatalogPersonState.formatVersion ||
     !Array.isArray(value.people) || !Array.isArray(value.credits) || !Array.isArray(value.fingerprints)) { return false; }
   if (value.catalogComplete !== undefined && typeof value.catalogComplete !== 'boolean') { return false; }
@@ -21,7 +26,6 @@ export function validCatalogPeople(value: CatalogPersonState): boolean {
     const key = JSON.stringify([MediaIdentity.key(credit.personId), MediaIdentity.key(credit.itemId)]);
     if (credits.has(key)) { return false; } credits.add(key);
   }
-  const items = new Set<string>();
   for (const row of value.fingerprints) {
     if (!row || typeof row.itemId !== 'string' || !/^[a-zA-Z0-9-]+$/.test(row.itemId) || items.has(MediaIdentity.key(row.itemId)) ||
       !CatalogPeople.validSignature(row.signature)) { return false; }
@@ -128,8 +132,18 @@ export class CatalogPeople {
   }
   persons(): Person[] { return Array.from(this.people.values()).map((person: Person) => CatalogPeople.copyPerson(person)); }
   hasCatalogItem(id: string): boolean { return !this.catalogComplete || this.fingerprints.has(MediaIdentity.key(id)); }
+  private static filterMembers(items: MediaItem[], complete: boolean, has: (key: string) => boolean): MediaItem[] {
+    return complete ? items.filter((item: MediaItem) => has(MediaIdentity.key(item.Id))) : items;
+  }
+  static visibleSnapshotItems(snapshot: LibrarySnapshot): MediaItem[] {
+    const state = snapshot.personCache;
+    if (state === undefined) { return snapshot.items; }
+    const keys = new Set<string>();
+    if (!validateCatalogPeople(state, keys)) { throw new Error('catalog_sync_state_invalid'); }
+    return CatalogPeople.filterMembers(snapshot.items, state.catalogComplete === true, (key: string) => keys.has(key));
+  }
   visibleItems(items: MediaItem[]): MediaItem[] {
-    return this.catalogComplete ? items.filter((item: MediaItem) => this.fingerprints.has(MediaIdentity.key(item.Id))) : items;
+    return CatalogPeople.filterMembers(items, this.catalogComplete, (key: string) => this.fingerprints.has(key));
   }
   hasCredit(item: MediaItem, personId: string): boolean {
     return this.hasCatalogItem(item.Id) && this.credits.get(MediaIdentity.key(item.Id))?.get(MediaIdentity.key(personId))?.itemType === item.Type;
