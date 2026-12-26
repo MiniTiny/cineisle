@@ -927,13 +927,38 @@ export class AppService {
     }
   }
 
+  private static wakeDownloadQueue(client: JellyfinClient, local: LocalStore): void {
+    if (client !== AppService.client || local !== AppService.local) { return; }
+    // The status change is already durable. Do not hold up a refresh or cancellation for a new transfer.
+    AppService.pumpDownloads().catch(() => {
+      if (client !== AppService.client || local !== AppService.local) { return; }
+      console.warn('download_queue_refresh_failed');
+      try { AppService.notifyDownloads(); }
+      catch (_) { console.warn('download_queue_notification_failed'); }
+    });
+  }
+
   private static async restoreDownloads(): Promise<void> {
     const client = AppService.client; const local = AppService.local;
+    // Callers drain the queue once after startup. Later events on restored tasks must also release slots.
+    let restoring = true;
     for (const record of AppService.downloads.filter((r: DownloadRecord) => !!r.agentId && r.state === 'downloading')) {
       const owned = (): boolean => client === AppService.client && local === AppService.local && AppService.downloads.includes(record);
-      try { await PersistentDownload.restore(AppService.context, record, owned, () => { if (owned()) { local?.saveDownloads(AppService.downloads); AppService.notifyDownloads(); } }); }
+      try {
+        await PersistentDownload.restore(AppService.context, record, owned, () => {
+          if (!owned()) { return; }
+          local?.saveDownloads(AppService.downloads);
+          try { AppService.notifyDownloads(); }
+          finally {
+            if (!restoring && client && local && record.state !== 'downloading') {
+              AppService.wakeDownloadQueue(client, local);
+            }
+          }
+        });
+      }
       catch (e) { if (owned()) { record.state = 'interrupted'; local?.saveDownloads(AppService.downloads); } }
     }
+    restoring = false;
   }
   static async pollDownloads(): Promise<void> {
     if (AppService.polling) { return; } AppService.polling = true;
@@ -942,6 +967,12 @@ export class AppService {
     AppService.downloadRefreshClient = client; AppService.downloadRefreshLocal = local;
     AppService.downloadRefreshUnavailable = previousFailure;
     const unavailable: Map<DownloadRecord, number> = new Map();
+    let released = false;
+    const save = (record: DownloadRecord): void => {
+      local?.saveDownloads(AppService.downloads);
+      if (record.state !== 'downloading') { released = true; }
+      AppService.notifyDownloads();
+    };
     try {
     if (previousFailure) { AppService.notifyDownloadRefresh(); }
     for (const record of AppService.downloads.filter((r: DownloadRecord) => r.state === 'downloading')) {
@@ -951,7 +982,7 @@ export class AppService {
         const owned = (): boolean => client === AppService.client && local === AppService.local && AppService.downloads.includes(record);
         try {
           await PersistentDownload.poll(record, owned,
-            () => { if (owned()) { local?.saveDownloads(AppService.downloads); AppService.notifyDownloads(); } },
+            () => { if (owned()) { save(record); } },
             (version: number) => { unavailable.set(record, version); });
         } catch (_) { /* Current read failures are reported without overriding transfer events. */ }
         continue;
@@ -967,7 +998,7 @@ export class AppService {
         record.progress = info.downloadTotalBytes > 0 ? Math.max(0, Math.min(1, info.downloadedBytes / info.downloadTotalBytes)) : 0;
         if (info.status === request.SESSION_SUCCESSFUL && fs.accessSync(record.path)) { record.state = 'complete'; record.progress = 1; AppService.tasks.delete(downloadKey(record)); }
         if (info.status === request.SESSION_FAILED) { record.state = 'failed'; record.failure = text('download_failure_reason', info.failedReason); record.failureKind = DownloadFailureAdapter.legacy(info.failedReason); AppService.tasks.delete(downloadKey(record)); }
-        local?.saveDownloads(AppService.downloads); AppService.notifyDownloads();
+        save(record);
       } catch (_) {
         if (client === AppService.client && local === AppService.local && AppService.downloads.includes(record) &&
           AppService.tasks.get(downloadKey(record)) === task && DownloadObservations.current(record, observation)) { unavailable.set(record, observation); }
@@ -982,6 +1013,7 @@ export class AppService {
         const changed = AppService.downloadRefreshUnavailable !== failed;
         AppService.downloadRefreshUnavailable = failed;
         if (previousFailure || changed) { AppService.notifyDownloadRefresh(); }
+        if (released && client && local) { AppService.wakeDownloadQueue(client, local); }
       }
     }
   }
@@ -1402,14 +1434,6 @@ export class AppService {
     if (fs.accessSync(record.path)) { fs.unlinkSync(record.path); }
     AppService.local?.saveDownloads(AppService.downloads);
     AppService.notifyDownloads();
-    if (wasActive && local && client === AppService.client && local === AppService.local) {
-      // Removal is committed; independent admission must not turn it into a failed cancellation.
-      AppService.pumpDownloads().catch(() => {
-        if (client !== AppService.client || local !== AppService.local) { return; }
-        console.warn('download_queue_refresh_failed');
-        try { AppService.notifyDownloads(); }
-        catch (_) { console.warn('download_queue_notification_failed'); }
-      });
-    }
+    if (wasActive && local) { AppService.wakeDownloadQueue(client, local); }
   }
 }
