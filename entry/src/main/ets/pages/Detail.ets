@@ -30,7 +30,7 @@ import { AppLock } from '../service/AppLock';
 import { detailAfterFlag, authorizationFailure } from '../utils/Experience';
 import { failureCode } from '../utils/Failures';
 import { JellyfinClient } from '../service/JellyfinClient';
-import { DetailRoute, loadDetail, loadDownloadSources, localDetailRoute } from '../service/DetailData';
+import { DetailRoute, downloadedDetailChildren, loadDetail, loadDownloadSources, localDetailRoute } from '../service/DetailData';
 import { detailMetadata, trailerUrl, episodeSeriesTarget } from '../utils/DetailPresentation';
 import { MediaCard } from '../components/MediaCard';
 import { DetailAction } from '../components/DetailAction';
@@ -84,7 +84,18 @@ struct Detail {
   private generation: number = 0;
   private pageClient: JellyfinClient | undefined = undefined;
   private downloadPath: string = '';
-  private downloadChanged: () => void = () => this.updateDownload();
+  private fromDownloads: boolean = false;
+  private completedEpisodes: DownloadRecord[] = [];
+  private downloadChanged: () => void = () => {
+    this.updateDownload();
+    if (!this.fromDownloads || !this.loaded || this.deleted || !this.canAct()) { return; }
+    const records = this.completedRecords();
+    if (records.length === this.completedEpisodes.length &&
+      records.every((record: DownloadRecord, index: number) => record === this.completedEpisodes[index])) { return; }
+    this.completedEpisodes = records;
+    this.childrenRevision++;
+    this.children = downloadedDetailChildren(this.item);
+  };
   private downloadRefreshVisible: boolean = false;
   private downloadTimer: number = -1;
   private downloadTimerVersion: number = 0;
@@ -102,6 +113,15 @@ struct Detail {
   async aboutToAppear(): Promise<void> {
     const params = router.getParams() as DetailRoute;
     if (!params?.item?.Id || (params.downloadPath !== undefined && typeof params.downloadPath !== 'string')) { router.back(); return; }
+    const group = params.downloadGroup;
+    if (group !== undefined) {
+      const session = AppService.client?.session;
+      if (!session || !group || group.serverId !== session.serverId || group.userId !== session.userId ||
+        params.downloadPath !== undefined || (params.item.Type !== 'Series' && params.item.Type !== 'Season')) {
+        router.back(); return;
+      }
+    }
+    this.fromDownloads = group !== undefined;
     this.item = params.item; this.pageClient = AppService.client; this.visible = true;
     this.downloadPath = params.downloadPath ?? '';
     if (this.downloadPath) {
@@ -110,7 +130,12 @@ struct Detail {
     }
     await this.refresh();
   }
+  private completedRecords(): DownloadRecord[] {
+    return AppService.downloads.filter((record: DownloadRecord) => record.state === 'complete' && record.item.Type === 'Episode');
+  }
   private clearPage(): void {
+    this.fromDownloads = false;
+    this.completedEpisodes = [];
     this.expirePlayback();
     this.selectionVisit++;
     this.batchStatus = undefined;
@@ -170,8 +195,9 @@ struct Detail {
       const client = AppService.requireClient();
       if (this.pageClient && this.pageClient !== client) { this.clearPage(); router.back(); return; }
       this.pageClient = client;
-      const result = await loadDetail(client, this.item.Id, this.downloadPath);
+      const result = await loadDetail(client, this.item.Id, this.downloadPath, this.fromDownloads);
       if (!this.current(token, client)) { return; }
+      if (this.fromDownloads && result.item.Type !== this.item.Type) { throw new Error('api_response_invalid'); }
       let sources: MediaSource[] | undefined = undefined;
       if (!result.offline && result.item.CanDownload === true && (result.item.Type === 'Movie' || result.item.Type === 'Episode')) {
         try { sources = await loadDownloadSources(client, result.item.Id); }
@@ -182,6 +208,7 @@ struct Detail {
         }
         if (!this.current(token, client)) { return; }
       }
+      if (this.fromDownloads) { this.completedEpisodes = this.completedRecords(); }
       this.item = result.item; this.childrenRevision++; this.children = result.children; this.nextUp = result.nextUp;
       if (this.selectingEpisodes) {
         const eligible = result.offline ? [] : this.downloadableEpisodes();
@@ -492,6 +519,9 @@ struct Detail {
       this.actionPresentation++;
       this.batchPresentation++;
       this.selectionVisit++;
+    } else if (this.fromDownloads) {
+      this.downloadChanged();
+      return;
     }
     if (this.item.Type === 'Season') { this.updateSeasonBatch(); }
   }
@@ -649,7 +679,8 @@ struct Detail {
     const client = AppService.requireClient(); const token = this.generation;
     this.beginAction();
     try {
-      const params: DetailRoute = this.usingCache ? localDetailRoute(item) : { item: item };
+      const downloadedChild = this.fromDownloads && this.children.some((child: MediaItem) => child.Id === item.Id && child.Type === item.Type);
+      const params: DetailRoute = this.usingCache || downloadedChild ? localDetailRoute(item, downloadedChild) : { item: item };
       await router.pushUrl({ url: AppRoutes.detail, params: params });
     } catch (e) { if (this.current(token, client)) { this.message = errorText(e as Error); } }
     finally { if (this.current(token, client)) { this.busy = false; } }
@@ -674,7 +705,7 @@ struct Detail {
   }
 
   private canSelectEpisodes(): boolean {
-    return this.loaded && !this.busy && !this.usingCache && !this.deleted && this.item.Type === 'Season' && this.canAct();
+    return this.loaded && !this.busy && !this.usingCache && !this.fromDownloads && !this.deleted && this.item.Type === 'Season' && this.canAct();
   }
   private downloadableEpisode(child: MediaItem): boolean {
     return child.Type === 'Episode' && child.CanDownload === true && !!child.Id &&
@@ -878,7 +909,7 @@ struct Detail {
             }, (child: MediaItem) => `${child.Id}:${child.Name}:${child.UserData?.Played}:${child.ImageTags?.Primary}:${child.ProductionYear}:${child.CommunityRating}:${child.SeriesName}:${child.ParentIndexNumber}:${child.IndexNumber}:${child.IndexNumberEnd}:${child.UserData?.UnplayedItemCount}:${this.childrenRevision}`)
           }.listDirection(Axis.Horizontal).height(UiLayout.shelfHeight(this.viewportWidth - 32, this.fontScale, false)).width('100%')
         } else {
-          if (!this.usingCache && this.downloadableEpisodes().length > 0) {
+          if (!this.usingCache && !this.fromDownloads && this.downloadableEpisodes().length > 0) {
             // DetailAction stores its callback at creation. Rebind it when the selection or list is replaced.
             ForEach([`${this.selectionVisit}:${this.childrenRevision}`], (_key: string) => {
               Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {

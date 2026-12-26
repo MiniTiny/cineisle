@@ -168,6 +168,118 @@ for (const kind of ['Series', 'Season']) test('actual SDK ' + kind + ' child key
   await old.onSelect(old.item); assert.ok(!ui.events.some(e => e[0] === 'route')); const current = ui.childViews.findLast(v => v.item?.Id === id && typeof v.onSelect === 'function'); assert.ok(current);
   await current.onSelect(current.item); const route = ui.events.find(e => e[0] === 'route'); assert.equal(route[2].item.Id, id); if (kind === 'Season') assert.equal(route[2].downloadPath, f.records[2].path);
 });
+async function groupRoute(f, season = false) {
+  const ui = browser(f, season ? { seriesId: 'show' } : {});
+  await detailButtons(ui)[0].attrs.onClick[0]();
+  return ui.events.find(e => e[0] === 'route')[2];
+}
+async function openDetail(params) {
+  h.setRoute(params);
+  const page = new Detail(); page.locked = false; await page.aboutToAppear();
+  return page;
+}
+function partialLibrary(online) {
+  const f = setup();
+  A.downloads = [f.records[2], f.records[3]];
+  A.experience.update(s => { s.offline = !online; });
+  A.snapshot = h.snapshot([structuredClone(f.series), ...f.seasons, ...f.episodes.map(e => ({ ...e, CanDownload: true }))]);
+  f.client.children = async item => {
+    f.scans++;
+    return item.Type === 'Series' ? structuredClone(f.seasons) : structuredClone(f.episodes.slice(0, 2));
+  };
+  f.scans = 0;
+  f.client.nextUp = async () => [structuredClone(f.episodes[2])];
+  return f;
+}
+for (const mode of ['online', 'manual offline', 'connection fallback']) test(mode + ' download groups only list completed children across both pages', async () => {
+  const f = partialLibrary(mode !== 'manual offline');
+  if (mode === 'connection fallback') f.client.detail = async () => { throw Error('network_failed'); };
+  f.series.Name = 'Online name';
+  const show = await openDetail(await groupRoute(f));
+  assert.equal(show.loaded, true); assert.deepEqual(ids(show.children), ['season-1']);
+  assert.equal(show.usingCache, mode !== 'online');
+  assert.equal(show.item.Name, mode === 'online' ? 'Online name' : 'Stored Show');
+  if (mode === 'online') {
+    assert.equal(show.nextUp.Id, f.episodes[2].Id);
+    const next = (await routes(() => show.openChild(show.nextUp)))[0].params;
+    assert.equal(next.item.Id, f.episodes[2].Id); assert.equal(next.downloadGroup, undefined);
+  }
+  const seasonRoute = (await routes(() => show.openChild(show.children[0])))[0].params;
+  const part = await openDetail(seasonRoute);
+  assert.deepEqual(ids(part.children), ['episode-1-1']); assert.equal(part.canSelectEpisodes(), false);
+  const target = (await routes(() => part.openChild(part.children[0])))[0].params;
+  assert.equal(target.downloadPath, f.records[2].path); assert.equal(f.scans, 0);
+  const normal = await openDetail({ item: f.series });
+  assert.deepEqual(ids(normal.children), ['season-1', 'season-2']);
+  assert.equal(f.scans, mode === 'online' ? 1 : 0);
+});
+test('download group observes completion and removal without another parent or episode request', async () => {
+  const f = partialLibrary(true), page = await openDetail(await groupRoute(f, true));
+  assert.deepEqual(ids(page.children), ['episode-1-1']);
+  const child = page.children[0], old = page.childNavigation(child);
+  const waiting = { ...f.records[1], state: 'downloading' };
+  A.downloads.push(waiting); page.downloadChanged(); assert.deepEqual(ids(page.children), ['episode-1-1']);
+  waiting.state = 'complete'; page.downloadChanged();
+  assert.deepEqual(ids(page.children), ['episode-1-1', 'episode-1-2']);
+  assert.equal((await routes(() => old(child))).length, 0);
+  A.downloads = [waiting];
+  assert.equal((await routes(() => page.openChild(child))).length, 0);
+  page.downloadChanged(); assert.deepEqual(ids(page.children), ['episode-1-2']);
+  assert.equal(f.scans, 0); assert.equal(f.requests(), 1);
+});
+test('unlock rechecks downloads that changed while the group was protected by PIN', async () => {
+  const f = partialLibrary(true), page = await openDetail(await groupRoute(f, true));
+  const first = page.children[0];
+  page.locked = true; page.actionLockChanged();
+  A.downloads = [f.records[1]]; page.downloadChanged();
+  assert.equal((await routes(() => page.openChild(first))).length, 0);
+  page.locked = false; page.actionLockChanged();
+  assert.deepEqual(ids(page.children), ['episode-1-2']);
+  assert.equal(f.scans, 0); assert.equal(f.requests(), 1);
+});
+test('switching accounts during the group read cannot publish the previous library', async () => {
+  const f = partialLibrary(true), entered = h.deferred(), wait = h.deferred();
+  f.client.nextUp = () => { entered.resolve(); return wait.promise; };
+  const pending = openDetail(await groupRoute(f)); await entered.promise;
+  h.activate('other'); wait.resolve([f.episodes[0]]);
+  const page = await pending;
+  assert.equal(page.loaded, false); assert.deepEqual(ids(page.children), []); assert.equal(page.nextUp, undefined);
+});
+test('stale list never opens a season after the last local copy was removed', async () => {
+  const f = partialLibrary(true), page = await openDetail(await groupRoute(f));
+  const child = page.children[0];
+  A.downloads = [];
+  assert.equal((await routes(() => page.openChild(child))).length, 0);
+  page.downloadChanged(); assert.deepEqual(ids(page.children), []);
+  assert.equal(f.scans, 0);
+});
+test('a different media type cannot replace the downloaded parent on refresh', async () => {
+  const f = partialLibrary(true), route = await groupRoute(f);
+  f.client.detail = async () => ({ ...f.seasons[0], Id: f.series.Id });
+  const page = await openDetail(route);
+  assert.equal(page.loaded, false); assert.deepEqual(ids(page.children), []);
+});
+test('downloads removed during NextUp do not escape into the final list', async () => {
+  const f = partialLibrary(true), entered = h.deferred(), wait = h.deferred();
+  f.client.nextUp = () => { entered.resolve(); return wait.promise; };
+  const pending = openDetail(await groupRoute(f)); await entered.promise;
+  A.downloads = []; wait.resolve([]);
+  const page = await pending;
+  assert.deepEqual(ids(page.children), []); assert.equal(f.scans, 0);
+});
+test('download group cannot reuse its route under another account', async () => {
+  const f = partialLibrary(true), route = await groupRoute(f);
+  const other = h.activate('other'); let calls = 0;
+  other.detail = async () => { calls++; return f.series; };
+  const page = await openDetail(route);
+  assert.equal(calls, 0); assert.equal(page.loaded, false);
+});
+test('downloaded child lists never conceal parent authentication failure', async () => {
+  const f = partialLibrary(true);
+  f.client.detail = async () => { throw Error('permission_denied'); };
+  const page = await openDetail(await groupRoute(f));
+  assert.equal(page.authorizationFailed, true); assert.deepEqual(ids(page.children), []); assert.equal(f.scans, 0);
+});
 test('SDK download root and season rows open original parent details with real stored metadata', async () => {
   const f = setup(), show = browser(f); assert.equal(detailButtons(show).length, 1); await detailButtons(show)[0].attrs.onClick[0](); assert.equal(show.events.find(x => x[0] === 'route')[2].item.Id, 'show');
   const parts = browser(f, { seriesId: 'show' }); assert.equal(detailButtons(parts).length, 2); await detailButtons(parts)[0].attrs.onClick[0](); assert.equal(parts.events.find(x => x[0] === 'route')[2].item.Id, 'season-1');

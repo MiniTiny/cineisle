@@ -13,7 +13,8 @@ import { NextUpRequests } from '../utils/FeedRequests';
 import { offlineCatalogItem, offlineDetailItems } from '../utils/OfflineDetails';
 
 export interface DetailContent { item: MediaItem; children: MediaItem[]; nextUp?: MediaItem; offline: boolean; warning: string }
-export interface DetailRoute { item: MediaItem; downloadPath?: string }
+interface DownloadGroupOwner { serverId: string; userId: string }
+export interface DetailRoute { item: MediaItem; downloadPath?: string; downloadGroup?: DownloadGroupOwner }
 // Download admission uses PlaybackInfo; detail metadata can have different names/order.
 export async function loadDownloadSources(client: JellyfinClient, id: string): Promise<MediaSource[]> {
   if (client !== AppService.client) { throw new Error('login_required'); }
@@ -32,15 +33,23 @@ export function downloadDetailRoute(record: DownloadRecord): DetailRoute {
   return { item: JSON.parse(JSON.stringify(record.item)) as MediaItem, downloadPath: record.path };
 }
 // A child tap chooses a current owned download explicitly; ordinary Episode ID loads keep their existing contract.
-export function localDetailRoute(item: MediaItem): DetailRoute {
-  AppService.requireClient();
-  const current = offlineDetailItems(AppService.snapshot.items, AppService.downloads).find((value: MediaItem) => MediaIdentity.same(value.Id, item.Id));
+export function localDetailRoute(item: MediaItem, fromDownloads: boolean = false): DetailRoute {
+  const client = AppService.requireClient();
+  const items = offlineDetailItems(AppService.snapshot.items, AppService.downloads);
+  const current = items.find((value: MediaItem) => MediaIdentity.same(value.Id, item.Id));
   if (!current || current.Type !== item.Type) { throw new Error('offline_detail_missing'); }
   if (current.Type === 'Episode') {
     const record = AppService.downloads.find((value: DownloadRecord) => MediaIdentity.same(value.id, current.Id) && value.state === 'complete');
     if (record) { return downloadDetailRoute(record); }
   }
-  return { item: JSON.parse(JSON.stringify(current)) as MediaItem };
+  const route: DetailRoute = { item: JSON.parse(JSON.stringify(current)) as MediaItem };
+  if (fromDownloads) {
+    if ((current.Type !== 'Series' && current.Type !== 'Season') ||
+      (current.Type === 'Season' && !MediaIdentity.same(current.SeriesId, item.SeriesId)) ||
+      !downloadedDetailChildren(current, items).length) { throw new Error('offline_detail_missing'); }
+    route.downloadGroup = { serverId: client.session.serverId, userId: client.session.userId };
+  }
+  return route;
 }
 function belongsToParent(parent: MediaItem, child: MediaItem): boolean {
   if (parent.Type === 'Series') {
@@ -55,7 +64,31 @@ function cachedChildren(item: MediaItem): MediaItem[] {
   const items = applyPending(offlineDetailItems(AppService.snapshot.items, AppService.downloads), state?.pending ?? [], state?.positions ?? []);
   return orderedChildren(items.filter((value: MediaItem) => belongsToParent(item, value)));
 }
-function cachedDetail(id: string, warning: string, downloadPath: string): DetailContent | undefined {
+// The download entry restricts only the child list. Catalog relationships and pending edits still win.
+export function downloadedDetailChildren(parent: MediaItem, localItems?: MediaItem[]): MediaItem[] {
+  const files = new Set<string>();
+  for (const record of AppService.downloads) {
+    if (record.state === 'complete' && record.item.Type === 'Episode' && record.item.Id === record.id) {
+      files.add(MediaIdentity.key(record.id));
+    }
+  }
+  if (!files.size) { return []; }
+  const items = localItems ?? offlineDetailItems(AppService.snapshot.items, AppService.downloads);
+  const members = new Set<string>();
+  for (const item of items) {
+    if (item.Type !== 'Episode' || !item.SeasonId || !files.has(MediaIdentity.key(item.Id))) { continue; }
+    if (parent.Type === 'Series' && MediaIdentity.same(item.SeriesId, parent.Id)) {
+      members.add(MediaIdentity.key(item.SeasonId));
+    } else if (parent.Type === 'Season' && belongsToParent(parent, item)) {
+      members.add(MediaIdentity.key(item.Id));
+    }
+  }
+  const children = items.filter((item: MediaItem) => belongsToParent(parent, item) && members.has(MediaIdentity.key(item.Id)));
+  const state = AppService.experience?.snapshot();
+  return orderedChildren(applyPending(children, state?.pending ?? [], state?.positions ?? []));
+}
+
+function cachedDetail(id: string, warning: string, downloadPath: string, fromDownloads: boolean): DetailContent | undefined {
   const people = AppService.snapshot.personCache === undefined ? undefined : new CatalogPeople(AppService.snapshot.personCache);
   const state = AppService.experience?.snapshot();
   const items = CachedCatalog.items(AppService.snapshot, state, people);
@@ -66,13 +99,14 @@ function cachedDetail(id: string, warning: string, downloadPath: string): Detail
   const item = cached ?? (stored ? applyPending([JSON.parse(JSON.stringify(stored)) as MediaItem], state?.pending ?? [], state?.positions ?? [])[0] : undefined);
   if (!item) { return undefined; }
   const next = item.Type === 'Series' && AppService.snapshot.syncedAt ? CachedCatalog.seriesNextUp(items, item.Id) : undefined;
-  return { item: cached && people ? people.cachedView(item) : item, children: cachedChildren(item), nextUp: next,
+  return { item: cached && people ? people.cachedView(item) : item, children: fromDownloads ? downloadedDetailChildren(item) : cachedChildren(item), nextUp: next,
     offline: true, warning: warning };
 }
-export async function loadDetail(client: JellyfinClient, id: string, downloadPath: string = ''): Promise<DetailContent> {
+export async function loadDetail(client: JellyfinClient, id: string, downloadPath: string = '',
+  fromDownloads: boolean = false): Promise<DetailContent> {
   if (client !== AppService.client) { throw new Error('login_required'); }
   if (AppService.experience?.snapshot().offline) {
-    const cached = cachedDetail(id, '', downloadPath);
+    const cached = cachedDetail(id, '', downloadPath, fromDownloads);
     if (!cached) { throw new Error('offline_detail_missing'); }
     return cached;
   }
@@ -83,13 +117,14 @@ export async function loadDetail(client: JellyfinClient, id: string, downloadPat
   } catch (e) {
     if (client !== AppService.client) { throw new Error('login_required'); }
     if (!NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false) || !mediaReadConnectionFailure(e as Error)) { throw e as Error; }
-    const cached = cachedDetail(id, errorText(e as Error), downloadPath);
+    const cached = cachedDetail(id, errorText(e as Error), downloadPath, fromDownloads);
     if (!cached) { throw e as Error; }
     return cached;
   }
   if (client !== AppService.client) { throw new Error('login_required'); }
   const result: DetailContent = { item: item, children: [], offline: false, warning: '' };
-  if (item.Type === 'Series' || item.Type === 'Season') {
+  if (fromDownloads && item.Type !== 'Series' && item.Type !== 'Season') { throw new Error('api_response_invalid'); }
+  if (!fromDownloads && (item.Type === 'Series' || item.Type === 'Season')) {
     try {
       const children = await client.children(item);
       if (client !== AppService.client) { throw new Error('login_required'); }
@@ -126,12 +161,14 @@ export async function loadDetail(client: JellyfinClient, id: string, downloadPat
     }
   }
   if (client !== AppService.client) { throw new Error('login_required'); }
+  // Re-read membership after Next Up. A local file may have finished or disappeared during the request.
+  if (fromDownloads) { result.children = downloadedDetailChildren(item); }
   // Project one current account snapshot after child and Next Up reads have settled.
   const state = AppService.experience?.snapshot();
   if (state) {
     const project = (items: MediaItem[]): MediaItem[] => applyPending(items, state.pending ?? [], state.positions ?? []);
     result.item = project([item])[0];
-    if (result.children.length) { result.children = project(result.children); }
+    if (!fromDownloads && result.children.length) { result.children = project(result.children); }
     if (result.nextUp) { result.nextUp = project([result.nextUp])[0]; }
   }
   return result;

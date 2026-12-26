@@ -179,7 +179,7 @@ struct Downloads {
     if (!item) { return; }
     const generation = this.generation;
     this.busy = true; this.message = '';
-    try { await router.pushUrl({ url: AppRoutes.detail, params: localDetailRoute(item) }); }
+    try { await router.pushUrl({ url: AppRoutes.detail, params: localDetailRoute(item, true) }); }
     catch (e) { if (generation === this.generation && this.currentPage()) { this.message = errorText(e as Error); } }
     finally { this.busy = false; }
   }
