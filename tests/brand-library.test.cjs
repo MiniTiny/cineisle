@@ -103,6 +103,51 @@ test('short landscape library cards reduce vertical padding while retaining the 
 test('library directory back returns to More and keeps search/refresh available',()=>{const f=render('Index',{signedIn:true,ready:true,tab:2,libraries:[],load:()=>{}});assert.equal(button(f,'back').attrs.width[0],44);button(f,'search_hint').attrs.onClick[0]();assert.equal(f.view.searchExpanded,true);assert.ok(button(f,'refresh'));button(f,'back').attrs.onClick[0]();assert.equal(f.view.tab,4);assert.equal(f.view.mode,'');assert.equal(f.view.searchExpanded,false);assert.equal(f.settings.tab,4)});
 test('native Back follows library content to directory to More without intercepting other pages or PIN',()=>{const f=render('Index',{signedIn:true,ready:true,tab:2,mode:'library',sectionTitle:'Library',parentId:'a',load:()=>{}});assert.equal(f.view.onBackPress(),true);assert.equal(f.view.tab,2);assert.equal(f.view.mode,'');assert.equal(f.view.parentId,'');assert.equal(f.view.onBackPress(),true);assert.equal(f.view.tab,4);assert.equal(f.view.onBackPress(),false);f.view.tab=2;f.view.locked=true;assert.equal(f.view.onBackPress(),false)});
 
+function sortControls(props = {}) {
+  let loads = 0;
+  const f = render('Index', { signedIn: true, ready: true, tab: 2, mode: 'library', parentId: 'lib',
+    collectionType: 'movies', load() { ++loads; ++this.browseVisit; }, ...props });
+  const controls = () => flat(f.roots).filter(n => n.type === 'Select').map(n => n.attrs.onSelect[0]);
+  return { ...f, controls, loads: () => loads };
+}
+
+test('library sort rejects a locked or hidden page and a different account before writing', () => {
+  const f = sortControls(), [sort, order] = f.controls(), initial = structuredClone(f.settings);
+  const select = () => { sort(3); order(1); };
+  f.view.locked = true; select(); f.view.locked = false;
+  f.view.discoveryVisible = false; select(); f.view.discoveryVisible = true;
+  f.view.busy = true; select(); f.view.busy = false;
+  f.view.searchExpanded = true; select(); f.view.searchExpanded = false;
+  f.view.parentId = 'other'; select(); f.view.parentId = 'lib';
+  f.view.browseError = 'permission_denied'; select(); f.view.browseError = '';
+  assert.deepEqual(f.settings, initial); assert.equal(f.loads(), 0);
+  const writes = [];
+  f.AppService.client = { session: { userId: 'b' } };
+  f.AppService.experience = { update(fn) { const values = {}; fn(values); writes.push(values); } };
+  select(); assert.deepEqual(writes, []); assert.equal(f.loads(), 0);
+});
+
+for (const mode of ['library', 'offline-library']) test('library sort rebinds after refresh and survives append in ' + mode, () => {
+  const f = sortControls({ mode, parentId: mode === 'library' ? 'lib' : '' });
+  const [sort, staleOrder] = f.controls();
+  const key = () => f.forEachKeys.flat().find(k => String(k).startsWith('library-sort-'));
+  const first = key(); assert.ok(first);
+  ++f.view.generation;
+  sort(3); assert.equal(f.settings.librarySort, 'DateCreated'); assert.equal(f.loads(), 1);
+  staleOrder(1); assert.equal(f.loads(), 1);
+  f.roots.length = 0; f.forEachKeys.length = 0; f.view.initialRender();
+  assert.ok(key()); assert.notEqual(key(), first);
+  const [staleSort, order] = f.controls();
+  order(1); assert.equal(f.settings.libraryDescending, true); assert.equal(f.loads(), 2);
+  staleSort(0); assert.equal(f.settings.librarySort, 'DateCreated'); assert.equal(f.loads(), 2);
+});
+
+test('library sort choices from before a PIN lock stay expired after unlock', () => {
+  const f = sortControls(), [sort, order] = f.controls();
+  f.view.locked = true; f.view.catalogUpdated(); f.view.locked = false;
+  sort(4); order(1); assert.equal(f.loads(), 0);
+});
+
 test('library sorting is scrollable, account-persisted and busy selects are disabled',async()=>{
  const f=render('Index',{signedIn:true,ready:true,tab:2,mode:'library',parentId:'lib',viewportWidth:760,viewportHeight:280,landscape:true,load:()=>{}},2);
  const selects=flat(f.roots).filter(n=>n.type==='Select');assert.equal(selects.length,2);assert.equal(selects[0].args[0].length,6);
