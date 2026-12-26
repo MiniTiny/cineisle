@@ -9,6 +9,64 @@ const movie = (id, date = old, extra = {}) => ({ Id: id, Name: id, Type: 'Movie'
 const episode = movie('episode', old, { Type: 'Episode', SeriesId: 'show', SeasonId: 'season' });
 const position = (item = episode, viewedAt = stamp) => ({ id: item.Id, item, ticks: 500000000, revision: 10, viewedAt });
 const plain = value => JSON.parse(JSON.stringify(value));
+const { cachedItems } = h.load('utils/Browse.ts');
+const { CachedCatalog } = h.load('utils/CachedCatalog.ts');
+const { CachedRecommendations } = h.load('utils/CachedRecommendations.ts');
+const { actorProfiles, discovery } = h.load('utils/Experience.ts');
+const wall = '2026-01-01T04:00:00.0000000', earlier = '2026-01-01T10:00:00+08:00', later = '2025-12-31T21:00:00-08:00';
+const ids = items => Array.from(items, item => item.Id);
+function inZone(zone, check) {
+  const original = process.env.TZ;
+  try { process.env.TZ = zone; check(); }
+  finally { if (original === undefined) delete process.env.TZ; else process.env.TZ = original; }
+}
+
+for (const zone of ['Asia/Shanghai', 'UTC', 'America/Los_Angeles']) {
+  test('catalog history retains the newest instant and original spelling in ' + zone, () => inZone(zone, () => {
+    assert.equal(History.latestDate(earlier, wall), wall);
+    assert.equal(History.latestDate(wall, later), later);
+    assert.equal(History.latestDate(wall, '2026-01-01T04:00:00.000Z'), wall);
+    assert.equal(History.latestDate('2026-01-01T04:00', earlier), '2026-01-01T04:00');
+    const fresh = movie('m', earlier), saved = movie('m', wall);
+    assert.equal(History.retain([fresh], [saved])[0].UserData.LastPlayedDate, wall);
+    assert.equal(fresh.UserData.LastPlayedDate, earlier);
+    const [changed] = applyPending([saved], [], [position(saved, Date.parse(later))]);
+    assert.equal(changed.UserData.LastPlayedDate, '2026-01-01T05:00:00.000Z');
+    assert.equal(saved.UserData.LastPlayedDate, wall);
+  }));
+  test('library, home, actors and rewatch agree on mixed timestamps in ' + zone, () => inZone(zone, () => {
+    const rows = [wall, earlier, later].map((date, i) => ({
+      ...movie('work' + i), People: [{ Id: 'p' + i, Type: 'Actor', Name: 'Actor ' + i }],
+      DateCreated: date, PremiereDate: date, UserData: { LastPlayedDate: date, Played: true }
+    }));
+    const before = plain(rows), expected = ['work2', 'work0', 'work1'];
+    const snapshot = h.snapshot(rows.concat(h.film('unknown')));
+    for (const sort of ['DateCreated', 'DatePlayed', 'PremiereDate']) {
+      assert.deepEqual(ids(cachedItems(snapshot, 'library', '', '', '', sort, true)), [...expected, 'unknown']);
+      assert.deepEqual(ids(cachedItems(snapshot, 'offline-library', '', '', '', sort)), [...expected].reverse().concat('unknown'));
+    }
+    assert.deepEqual(ids(CachedRecommendations.select(snapshot, undefined, false).items), expected);
+    const records = Array.from(CachedCatalog.index(rows).values()).sort(CachedCatalog.byAdded);
+    assert.deepEqual(ids(records.map(r => r.item)), expected);
+    assert.equal(actorProfiles(rows).find(a => a.person.Id === 'p0').lastViewed, 1767240000000);
+    assert.deepEqual(plain(rows), before);
+  }));
+  test('discovery uses UTC for the 200th candidate and equal-score ranking in ' + zone, () => inZone(zone, () => {
+    const people = [{ Id: 'p', Name: 'Actor', Type: 'Actor' }];
+    const edge = [wall, earlier, later].map((date, i) => ({ ...h.film('m' + i, people), DateCreated: date }));
+    const state = new ExperienceState(); state.follows = [{ id: 'p', acknowledged: [] }];
+    const fresh = Array.from({ length: 198 }, (_, i) => ({ ...h.film('new' + i), DateCreated: '2026-01-02T00:00:00Z' }));
+    const result = CachedRecommendations.select(h.snapshot(fresh.concat(edge)), state, true);
+    assert.deepEqual(ids(result.items.slice(0, 2)), ['m2', 'm0']); assert.equal(ids(result.items).includes('m1'), false);
+    assert.deepEqual(ids(discovery(edge, [], state.follows).map(d => d.item)), ['m2', 'm0', 'm1']);
+  }));
+}
+
+test('a local daylight saving gap cannot normalize a UTC catalog time', () => inZone('America/Los_Angeles', () => {
+  const spring = '2026-03-08T02:30:00', after = '2026-03-08T02:31:00Z';
+  assert.equal(History.latestDate(spring, after), after);
+}));
+
 for (const [label, left, right, expected] of [
   ['missing', undefined, undefined, undefined], ['older remote', old, recent, recent],
   ['newer remote', recent, old, recent], ['equal', recent, recent, recent],

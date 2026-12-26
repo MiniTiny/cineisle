@@ -2,6 +2,7 @@ import { LibrarySnapshot, MediaItem } from '../model/Models';
 import { CatalogPeople } from './CatalogPeople';
 import { applyPending, ExperienceState } from './Experience';
 import { MediaIdentity } from './MediaIdentity';
+import { catalogMillis } from './CatalogTime';
 
 export interface CatalogRecord {
   item: MediaItem;
@@ -19,14 +20,6 @@ export class CachedCatalog {
     const visible = people ? people.visibleItems(snapshot.items) : CatalogPeople.visibleSnapshotItems(snapshot);
     return state && (state.pending.length || state.positions.length) ?
       applyPending(visible, state.pending, state.positions) : visible;
-  }
-
-  private static millis(value?: string): number {
-    if (!value) { return 0; }
-    // The catalog stores Jellyfin's zone-less dates as UTC.
-    const utc = /^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d+)?)?$/.test(value) ? value + 'Z' : value;
-    const time = Date.parse(utc);
-    return Number.isFinite(time) ? time : 0;
   }
 
   static identity(a: CatalogRecord, b: CatalogRecord): number {
@@ -47,8 +40,8 @@ export class CachedCatalog {
       if (item.Type !== 'Movie' && item.Type !== 'Series' && item.Type !== 'Episode') { return; }
       const key = MediaIdentity.key(item.Id);
       if (!index.has(key)) {
-        index.set(key, { item: item, key: key, addedAt: CachedCatalog.millis(item.DateCreated),
-          playedAt: Math.max(0, CachedCatalog.millis(item.UserData?.LastPlayedDate)) });
+        index.set(key, { item: item, key: key, addedAt: catalogMillis(item.DateCreated) ?? 0,
+          playedAt: Math.max(0, catalogMillis(item.UserData?.LastPlayedDate) ?? 0) });
       }
     });
     return index;
