@@ -88,6 +88,63 @@ for (const agent of [false, true]) {
 
 for (const agent of [false, true]) {
   const label = agent ? 'persistent' : 'legacy';
+  for (const tab of ['failed', 'complete', 'active']) test(label + ' retry keeps selected tab ' + tab, async check => {
+    const gate = h.deferred();
+    const b = rig(agent, { detail: id => id === 'a' ? gate.promise : title(id) });
+    await create(b, 'a'); await create(b, 'b'); await create(b, 'c', 'one', 'complete');
+    const ui = page(), pending = invoke(action(ui, 'retry', 'a'));
+    await settle();
+    if (tab !== 'failed') ui.view.selectCategory(tab);
+    gate.resolve(title('a')); await pending; redraw(ui);
+    const ids = ui.view.visibleRows().map(row => row.records[0].id);
+    const counts = ['active', 'failed', 'complete'].map(c => ui.view.categoryCount(c));
+    ui.view.onPageHide();
+    check(() => {
+      assert.equal(ui.view.category, tab);
+      assert.deepEqual(ids, [tab === 'failed' ? 'b' : tab === 'complete' ? 'c' : 'a']);
+      assert.deepEqual(counts, [1, 1, 1]);
+      assert.equal(cold(b).find(r => r.id === 'a').state, 'downloading');
+    });
+  });
+  test(label + ' late retry error respects newer tab feedback', async check => {
+    const gate = h.deferred();
+    const b = rig(agent, { detail: () => gate.promise });
+    await create(b, 'a'); const ui = page(), pending = invoke(action(ui, 'retry', 'a'));
+    await settle(); ui.view.selectCategory('complete'); ui.view.message = 'New feedback';
+    gate.reject(Error('network_failed')); await pending; ui.view.onPageHide();
+    check(() => {
+      assert.equal(ui.view.message, 'New feedback'); assert.equal(ui.view.category, 'complete');
+      assert.equal(ui.view.changing.length, 0); assert.equal(cold(b)[0].state, 'failed');
+    });
+  });
+  for (const change of ['other tab', 'return to tab', 'page return', 'relock', 'task replaced']) test(label + ' retry button expires after ' + change, async check => {
+    let reads = 0;
+    const b = rig(agent, { detail: id => { reads++; return title(id); } });
+    const r = await create(b, 'a'), ui = page(), retry = action(ui, 'retry', 'a');
+    const key = ui.view.rowKey(ui.view.visibleRows()[0]);
+    if (change === 'page return') { ui.view.onPageHide(); ui.view.onPageShow(); }
+    else if (change === 'relock') { ui.view.locked = true; ui.view.invalidateTaskActions(); ui.view.locked = false; }
+    else if (change === 'task replaced') {
+      if (agent) r.agentId = '200'; else r.taskId = 200;
+      A.notifyDownloads();
+    } else {
+      ui.view.selectCategory('complete');
+      if (change === 'return to tab') ui.view.selectCategory('failed');
+    }
+    await invoke(retry);
+    const stale = [reads, b.made.length, r.state];
+    if (change === 'other tab') ui.view.selectCategory('failed');
+    const fresh = ui.view.visibleRows()[0];
+    const updated = fresh && ui.view.rowKey(fresh);
+    if (fresh) await invoke(action(redraw(ui), 'retry', 'a'));
+    ui.view.onPageHide();
+    check(() => {
+      assert.deepEqual(stale, [0, 1, 'failed']);
+      assert.notEqual(updated, key);
+      assert.equal(reads, 1); assert.equal(b.made.length, 2);
+      assert.equal(cold(b)[0].state, 'downloading');
+    });
+  });
   for (const fault of ['hidden', 'PIN', 'permit', 'account']) test(label + ' pending retry cannot publish late page feedback after ' + fault, async check => {
     const gate = h.deferred(); const b = rig(agent, { detail: () => gate.promise }); await create(b, 'a'); const ui = page(), op = invoke(action(ui, 'retry', 'a'));
     await settle(); if (fault === 'hidden') ui.view.onPageHide(); if (fault === 'PIN') ui.view.locked = true; if (fault === 'permit') AppLock.locked = true;
