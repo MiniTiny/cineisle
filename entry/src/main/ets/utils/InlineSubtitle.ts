@@ -320,6 +320,9 @@ export function inlineSubtitle(value: string): SubtitleContent {
   const framesByName: Map<string, FormatFrame[]> = new Map<string, FormatFrame[]>();
   let knownStructures = 0; let genericContainers = 0; let noForceContainers = 0;
   const structuralRestarts: string[] = [];
+  // Between bodies the virtual html root cannot contain phrasing elements.
+  // Keep pending emphasis in the normal depth budget until content resumes.
+  let betweenBodies = false;
   const colorMarks: StyleMark[] = []; const backgroundMarks: StyleMark[] = []; const strikeMarks: StyleMark[] = [];
   const familyMarks: StyleMark[] = []; const monospaceMarks: StyleMark[] = [];
   const baselineMarks: StyleMark[] = [];
@@ -462,7 +465,7 @@ export function inlineSubtitle(value: string): SubtitleContent {
     else if (container) { ++genericContainers; }
     const frame: FormatFrame = { tag: name, style: style, paragraphStart: textUnits, linkStart: linkStart,
       qualifiedTag: qualifiedTag, container: container,
-      documentRoot: documentRoot || (name === 'html' && stack.length === 1),
+      documentRoot: documentRoot,
       transparent: transparent, level: stack.length, noForceDepth: noForceContainers };
     stack.push(frame);
     const key = qualifiedTag ?? name;
@@ -485,9 +488,14 @@ export function inlineSubtitle(value: string): SubtitleContent {
   const restartInline = (names: string[]): void => { names.forEach((name: string): void => openFrame(name)); };
   // A list admits list items, not direct character data or inline elements.
   // Keep emphasis suspended until there is a container that can own it.
-  const structuralContext = (): boolean => knownStructures > 0 || genericContainers > 0 || framesByName.has('ul');
+  const structuralContext = (): boolean => betweenBodies || knownStructures > 0 || genericContainers > 0 || framesByName.has('ul');
   const containsStructural = (frame: FormatFrame, name: string): boolean => {
-    if (!frame.tag && stack[1]?.documentRoot) { return subtitleHtmlCanContainRoot(name); }
+    if (!frame.tag && betweenBodies) { return name === 'html' || subtitleHtmlCanContain('html', name); }
+    // Even a nested html element needs its own body before it can admit
+    // ordinary text. Only the actual root is protected against explicit ends.
+    if (!frame.tag && (stack[1]?.documentRoot || stack[1]?.tag === 'html')) {
+      return subtitleHtmlCanContainRoot(name);
+    }
     return !!frame.qualifiedTag || subtitleHtmlCanContain(frame.tag, name);
   };
   const popStructural = (floor: number): void => {
@@ -506,6 +514,10 @@ export function inlineSubtitle(value: string): SubtitleContent {
       (!next || subtitleHtmlCanContain(structuralRestarts[0], next))) { openFrame(structuralRestarts.shift()!); }
   };
   const rectifyStructure = (name: string): void => {
+    if (betweenBodies && stack.length === 1) {
+      betweenBodies = false;
+      restoreStructural(name);
+    }
     const chain: string[] = [name]; let ancestor = name; let owner = -1;
     while (owner < 0) {
       for (let i = stack.length - 1; i >= 0; --i) { if (containsStructural(stack[i], ancestor)) { owner = i; break; } }
@@ -520,12 +532,21 @@ export function inlineSubtitle(value: string): SubtitleContent {
   const closeStructural = (name: string, qualifiedTag?: string): void => {
     const names = framesByName.get(qualifiedTag ?? name);
     const frame = names?.[names.length - 1];
+    // Ordinary SRT starts in an implied body. An explicit body end can
+    // terminate it, but cannot pop an actual root or force a table/form.
+    if (!frame && !qualifiedTag && name === 'body' && stack.length > 1 &&
+      !stack[1].documentRoot && noForceContainers === 0) {
+      popStructural(1);
+      betweenBodies = true;
+      return;
+    }
     if (!frame || frame.documentRoot) { return; }
     if (noForceContainers > frame.noForceDepth!) {
       frame.preclosed = true; return;
     }
     popStructural(frame.level! + 1); closeTo(frame.level!);
     while (stack.length > 1 && stack[stack.length - 1].preclosed) { closeTo(stack.length - 1); }
+    if (!qualifiedTag && stack.length === 1 && (name === 'body' || name === 'html')) { betweenBodies = true; }
     restoreStructural();
   };
   const closeTop = (): void => {
@@ -588,7 +609,7 @@ export function inlineSubtitle(value: string): SubtitleContent {
         if (closing) { closeStructural(name); }
         else {
           rectifyStructure(name);
-          if (!structural.empty) { openFrame(name); }
+          if (!structural.empty) { openFrame(name, {}, undefined, false, first && name === 'html'); }
           restoreStructural();
           if (!structural.empty && selfClosing) {
             // stage() closes the current top, which can be a restored style.

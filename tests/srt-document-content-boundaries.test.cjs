@@ -22,6 +22,30 @@ for (const mode of ['html', 'srt']) for (const f of reference.cases) {
     assert.deepEqual(JSON.parse(JSON.stringify(value.paragraphs || [])), f.paragraphs);
   });
 }
+// Real API 34 Media3 1.2.1 text and spans. An explicit closing body may
+// apply to an implied body. Reopened emphasis waits for new document content.
+for (const [source, text, styles] of [
+  ['<p>A</body>BZ', 'A\n\nBZ', '-----'], ['<p>A</html>BZ', 'ABZ\n\n', '-----'],
+  ['<font color=red>A</body>B</font>Z', 'ABZ', 'R--'],
+  ['<p><i>A</body></i>Z', 'A\n\nZ', 'I--I'],
+  ['<i>A</body></i>Z', 'AZ', 'II'], ['P<i>A</html></i>Z', 'PAZ', '-I-'],
+  ['<body><i>A</body></i>Z', 'AZ', 'II'], ['<i><body>B</body></i>Z', 'BZ', 'II'],
+  ['P<i><html>B</html></i>Z', 'PBZ', '-II'],
+  ['<html><i><body>B</body></i>Z', 'BZ', 'II'],
+  ['<center><i>A</body></i>Z', 'AZ', 'II'], ['<p><x:body>B</body>C</p>Z', 'B\n\nCZ', '-----']
+]) test('SRT implicit document body ' + source, () => {
+  const cue = parseSubtitles(doc(source))[0];
+  assert.equal(cue.text, text);
+  assert.deepEqual(units(cue).map(u => [u.italic, u.color]), Array.from(styles, s =>
+    [s === 'I', s === 'R' ? '#FFFF0000' : '#FFFFFFFF']));
+});
+test('emphasis waiting across a body boundary shares the 64-frame limit', () => {
+  const prefix = '<b>'.repeat(64) + 'X</body>';
+  const value = inlineSubtitle(prefix + 'Y');
+  assert.equal(value.text, 'XY'); assert.deepEqual(units(value).map(u => u.bold), [true, true]);
+  assert.throws(() => inlineSubtitle(prefix + '<i>Y'), /subtitle_failed/);
+  assert.equal(inlineSubtitle('Z').runs.length, 0);
+});
 test('plain unknown wrappers preserve acceptance and cannot bypass the64-style budget', () => {
   assert.equal(inlineSubtitle('<widget>'.repeat(65) + 'X' + '</widget>'.repeat(65)).text, 'X');
   assert.equal(inlineSubtitle('<widget>'.repeat(65) + '<b>'.repeat(64) + 'X').text, 'X');
