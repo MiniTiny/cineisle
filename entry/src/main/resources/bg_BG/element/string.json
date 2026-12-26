@@ -665,6 +665,10 @@
       "value": "Видео"
     },
     {
+      "name": "episode_missing",
+      "value": "Епизодът липсва на сървъра"
+    },
+    {
       "name": "episode_label",
       "value": "Сезон %d · Епизод %d · %s"
     },

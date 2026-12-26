@@ -665,6 +665,10 @@
       "value": "Відео"
     },
     {
+      "name": "episode_missing",
+      "value": "Епізод відсутній на сервері"
+    },
+    {
       "name": "episode_label",
       "value": "Сезон %d · Епізод %d · %s"
     },

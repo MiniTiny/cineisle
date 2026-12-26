@@ -665,6 +665,10 @@
       "value": "동영상"
     },
     {
+      "name": "episode_missing",
+      "value": "서버에 이 에피소드가 없습니다"
+    },
+    {
       "name": "episode_label",
       "value": "시즌 %d · 에피소드 %d · %s"
     },

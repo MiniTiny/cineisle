@@ -665,6 +665,10 @@
       "value": "Vídeo"
     },
     {
+      "name": "episode_missing",
+      "value": "Falta este episodio en el servidor"
+    },
+    {
       "name": "episode_label",
       "value": "Temporada %d · Episodio %d · %s"
     },

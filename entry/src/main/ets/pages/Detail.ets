@@ -836,7 +836,7 @@ struct Detail {
                     Text(episodeTitle(child, text)).fontSize(14).fontColor(this.palette.foreground).layoutWeight(1)
                 }.width('100%')
               }
-              MediaCard({ item: child, wide: true, onSelect: this.childNavigation(child) }).width('100%')
+              MediaCard({ item: child, wide: true, seasonEpisode: true, onSelect: this.childNavigation(child) }).width('100%')
             }.width('100%')
           }, (child: MediaItem) => `${child.Id}:${child.Name}:${child.UserData?.Played}:${child.ImageTags?.Primary}:${child.ProductionYear}:${child.CommunityRating}:${child.SeriesName}:${child.ParentIndexNumber}:${child.IndexNumber}:${child.IndexNumberEnd}:${child.UserData?.UnplayedItemCount}:${this.childrenRevision}`)
         }

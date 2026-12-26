@@ -665,6 +665,10 @@
       "value": "Videó"
     },
     {
+      "name": "episode_missing",
+      "value": "Az epizód hiányzik a szerverről"
+    },
+    {
       "name": "episode_label",
       "value": "%d. évad · %d. epizód · %s"
     },

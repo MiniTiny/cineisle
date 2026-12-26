@@ -22,7 +22,7 @@ import { PosterTransport } from '../api/PosterTransport';
 import { PosterTarget, PosterTransfer } from '../utils/PosterOptions';
 import { ApiTransport, JellyfinApi, getItemsFromQuery } from '../api/generated/JellyfinApi';
 import { BaseItemKind, ImageType, ItemFields, MediaType, PlayMethod, RecommendationDto, AuthenticationResult, PublicSystemInfo, QuickConnectResult } from '../api/generated/Models';
-import { episodeQueuePage, itemPage, listItems, mediaItem, mediaItems, playbackInfo } from '../api/DomainMapping';
+import { episodeQueuePage, itemPage, listItems, mediaItem, mediaItems, playbackInfo, seasonEpisodes } from '../api/DomainMapping';
 
 export interface CatalogCalendar { zone: string; offsetAt: CatalogZoneOffset }
 
@@ -279,10 +279,11 @@ export class JellyfinClient {
 
   async children(item: MediaItem): Promise<MediaItem[]> {
     await this.ready();
-    const result = item.Type === 'Series'
-      ? await this.api.getSeasons({ seriesId: item.Id, userId: this.session.userId })
-      : await this.api.getEpisodes({ seriesId: item.SeriesId ?? '', userId: this.session.userId, seasonId: item.Type === 'Season' ? item.Id : undefined });
-    return listItems(result);
+    if (item.Type === 'Series') {
+      return listItems(await this.api.getSeasons({ seriesId: item.Id, userId: this.session.userId }));
+    }
+    return seasonEpisodes(await this.api.getEpisodes({ seriesId: item.SeriesId ?? '', userId: this.session.userId,
+      seasonId: item.Type === 'Season' ? item.Id : undefined, fields: [ItemFields.Overview] }));
   }
 
   async favorite(id: string, enabled: boolean): Promise<void> {

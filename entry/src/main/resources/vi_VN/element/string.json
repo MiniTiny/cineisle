@@ -665,6 +665,10 @@
       "value": "Video"
     },
     {
+      "name": "episode_missing",
+      "value": "Máy chủ thiếu tập này"
+    },
+    {
       "name": "episode_label",
       "value": "Mùa %d · Tập %d · %s"
     },

@@ -34,6 +34,7 @@ export interface MediaItem {
   Name: string;
   Type: string;
   Overview?: string;
+  MissingEpisode?: boolean;
   DateCreated?: string;
   CollectionType?: string;
   OriginalTitle?: string;
