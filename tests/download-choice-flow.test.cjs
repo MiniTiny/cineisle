@@ -59,6 +59,33 @@ test('record arriving during version choice cannot be duplicated or deleted', as
   const r = page(); r.view.download(); r.AppService.downloads = [{ id: 'choice-film', item: item(), mediaSourceId: 'B', sourceName: 'Compatible 1080p', path: '/fixture/B', state: 'complete' }];
   await chooser(r).onSelect('B'); assert.equal(writes(r).length, 0); assert.equal(r.view.message, 'download_exists');
 });
+const compact = 'a'.repeat(32), alias = 'AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA';
+const saved = id => ({ id, item: { ...item(), Id: id }, mediaSourceId: 'B', path: '/fixture/' + id, state: 'complete' });
+test('online detail finds a downloaded UUID alias and keeps source IDs exact', () => {
+  const b = saved(compact);
+  const r = page({ item: saved(alias).item, records: [b], sourceId: 'B' });
+  assert.equal(r.view.record(), b); assert.equal(r.view.downloadRecord(), b);
+  r.view.sourceId = 'A';
+  assert.equal(r.view.record(), undefined); assert.equal(r.view.downloadRecord(), undefined);
+});
+test('a selected file takes precedence over an older duplicate with the same source', () => {
+  const b = saved(compact), other = saved(alias);
+  const r = page({ item: other.item, records: [other, b], sourceId: 'B', downloadPath: b.path, offlinePath: b.path });
+  assert.equal(r.view.record(), b); assert.equal(r.view.downloadRecord(), b);
+  assert.equal(r.view.playbackFilePath(), b.path);
+  r.AppService.downloads = [other];
+  assert.equal(r.view.downloadRecord(), undefined); assert.equal(r.view.playbackFilePath(), b.path);
+});
+test('pending actions lock only the same item and source across UUID aliases', () => {
+  const b = saved(compact), other = saved(alias);
+  const { view } = ui.render('Downloads', { visible: true, busy: false, records: [b, other] });
+  const key = view.beginRecord(b);
+  assert.equal(view.recordBusy(other), true);
+  assert.equal(view.recordBusy({ ...other, mediaSourceId: 'b' }), false);
+  view.finishRecord(key); assert.equal(view.recordBusy(other), false);
+  const opaque = view.beginRecord(saved('Title'));
+  assert.equal(view.recordBusy(saved('title')), false); view.finishRecord(opaque);
+});
 test('disabled reuse still targets the saved existing B record after reopening', () => {
   const b = { id: 'choice-film', item: item(), mediaSourceId: 'B', sourceName: 'Compatible 1080p', path: '/fixture/B', state: 'complete' };
   const r = page({ records: [b], useDownloadDefaults: false, preferredDownloadName: 'Compatible 1080p' });

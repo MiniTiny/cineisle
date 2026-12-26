@@ -211,7 +211,7 @@ struct Downloads {
   }
   private currentPage(): boolean { return !this.invalidBrowser && this.visible && !this.locked && AppLock.permit() && this.client === AppService.client; }
   // The page client fixes the account; item/source identity survives retry file replacement.
-  private recordKey(record: DownloadRecord): string { return JSON.stringify([record.id, record.mediaSourceId ?? '']); }
+  private recordKey(record: DownloadRecord): string { return JSON.stringify([MediaIdentity.key(record.id), record.mediaSourceId ?? '']); }
   private recordBusy(record: DownloadRecord): boolean { return this.busy || this.changing.includes(this.recordKey(record)); }
   private beginRecord(record: DownloadRecord): string {
     const key = this.recordKey(record);

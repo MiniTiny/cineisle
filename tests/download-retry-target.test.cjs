@@ -79,6 +79,42 @@ for (const agent of [false, true]) {
       check(() => { assert.equal(b.reads(), 2); replaced(b); });
     });
   }
+  const compact = 'a'.repeat(32), alias = 'AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA';
+  test(label + 'UUID alias cannot duplicate a completed source', async check => {
+    const b = setup(agent, {}, item(compact));
+    const { error } = await observe(A.download(item(alias), 'other'));
+    check(() => {
+      assert.equal(error?.message, 'download_exists');
+      assert.equal(b.made.length, 0); assert.equal(b.removed.length, 0);
+      retained(b); retained(b, b.sibling, 'other');
+    });
+  });
+  test(label + 'retry respects a completed alias of the same source', async check => {
+    const b = setup(agent, {}, item(compact));
+    b.sibling.id = alias; b.sibling.item = item(alias); b.sibling.mediaSourceId = 'source';
+    b.local.saveDownloads(A.downloads);
+    const { error } = await observe(A.retryDownload(b.old));
+    check(() => {
+      assert.equal(error?.message, 'download_exists');
+      assert.equal(b.made.length, 0); assert.equal(b.removed.length, 0);
+      retained(b); retained(b, b.sibling, 'other');
+    });
+  });
+  test(label + 'source IDs remain case sensitive across item aliases', async check => {
+    const b = setup(agent, { playbackInfo: async () => ({ MediaSources: [{ Id: 'OTHER' }] }) }, item(compact));
+    await A.download(item(alias), 'OTHER');
+    check(() => {
+      assert.equal(b.made.length, 1); assert.ok(b.made[0].options.url.endsWith('/' + alias + '/OTHER'));
+      retained(b); retained(b, b.sibling, 'other');
+    });
+  });
+  test(label + 'default movie playback resolves an existing file across UUID aliases', async check => {
+    const b = setup(agent, {}, item(compact));
+    const route = await A.playback(item(alias), 'other');
+    check(() => {
+      assert.equal(route.filePath, b.sibling.path); assert.equal(b.reads(), 0);
+    });
+  });
   test(label + 'UUID alias keeps the original account key and version', async check => {
     const alias = 'AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA';
     const b = setup(agent, { detail: async () => item(alias) }, item('a'.repeat(32)));
