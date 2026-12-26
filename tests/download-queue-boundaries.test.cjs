@@ -40,8 +40,18 @@ for (const agent of [false, true]) {
     });
     if (reason === 'platform') f.expectFailure(agent ? 'agent-create' : 'legacy-create');
     const result = await observe(A.batchDownload([item('bad'), item('good')]));
-    const expected = reason === 'detail' || reason === 'platform' ? 'unavailable fixture' : reason === 'source' ? 'no_download_source' : 'download_space_insufficient';
-    check(() => { assert.equal(result.error, undefined); assert.deepEqual(result.value, ['bad']); assert.equal(A.downloads.find(r => r.id === 'good').state, 'downloading'); assert.equal(A.downloads.find(r => r.id === 'bad').state, 'failed'); assert.ok(A.downloads.find(r => r.id === 'bad').failure.includes(expected)); assert.equal(A.pumping, false); });
+    const expected = reason === 'platform' ? 'download_create_failed' : reason === 'detail' ? 'unavailable fixture' :
+      reason === 'source' ? 'no_download_source' : 'download_space_insufficient';
+    check(() => {
+      assert.equal(result.error, undefined); assert.deepEqual(result.value, ['bad']);
+      assert.equal(A.downloads.find(r => r.id === 'good').state, 'downloading');
+      const bad = A.downloads.find(r => r.id === 'bad');
+      assert.equal(bad.state, 'failed'); assert.equal(A.pumping, false);
+      if (reason === 'space') assert.ok(bad.failure.includes(expected));
+      else assert.equal(bad.failure, expected);
+      assert.equal(b.local.downloads().find(r => r.id === 'bad').failure, bad.failure);
+      if (reason === 'platform') assert.ok(!JSON.stringify(b.saves).includes(error.message));
+    });
   });
   test(`queue ${label} overlap and repeated clicks remain serialized`, async check => {
     const gate = h.deferred(); let details = 0;

@@ -54,6 +54,20 @@ for (const agent of [false, true]) {
       retained(b); retained(b, b.sibling, 'other');
     });
   });
+  for (const mode of ['direct', 'retry']) test(label + mode + ' hides platform diagnostics when creation is rejected', async check => {
+    f.expectFailure(agent ? 'agent-create' : 'legacy-create');
+    const b = setup(agent, { create() { throw Error('opaque platform diagnostic'); } });
+    const { error } = await observe(mode === 'retry' ? A.retryDownload(b.old) : A.download(item('second'), 'source'));
+    const rows = b.local.downloads();
+    check(() => {
+      assert.equal(error?.message, 'download_create_failed');
+      assert.equal(rows.length, 2); assert.equal(A.downloads.length, 2);
+      assert.equal(b.made.length, 0);
+      assert.ok(!JSON.stringify(b.saves).includes('opaque platform diagnostic'));
+      if (mode === 'retry') assert.equal(rows.find(row => row.path === b.old.path).failure, 'download_create_failed');
+      retained(b); retained(b, b.sibling, 'other');
+    });
+  });
   for (const failure of ['source', 'space', 'create', 'save', ...(agent ? ['start'] : [])]) {
     test(label + 'retains the old files after ' + failure + ' failure, then replaces only the requested version', async check => {
       let failing = true;

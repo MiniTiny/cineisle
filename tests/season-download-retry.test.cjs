@@ -235,6 +235,40 @@ for (const agent of [true, false]) {
       assert.equal(reads, count); assert.equal(b.events.filter(e => e === 'create').length, phase === 'create' ? 1 : 0);
     });
   });
+  for (const phase of ['create', 'metadata']) test(label + phase + ' text cannot discard a queued episode as a duplicate', async (check, clock) => {
+    if (phase === 'create') f.expectFailure(agent ? 'agent-create' : 'legacy-create');
+    const b = backend(agent, {
+      detail(id) { if (phase === 'metadata') throw Error('download_exists'); return detail(id); },
+      playbackInfo: media,
+      create() { throw Error('download_exists'); }
+    });
+    const failed = await submit('e0');
+    await reload(b); await clock.tick(60000);
+    check(() => {
+      assert.deepEqual(failed, ['e0']); assert.equal(head().state, 'failed'); assert.equal(head().mediaSourceId, 'b');
+      assert.equal(head().seasonPreparation, undefined); assert.deepEqual(clock.delays(), []);
+      if (phase === 'create') assert.equal(head().failure, 'download_create_failed');
+      assert.equal(b.events.filter(e => e === 'create').length, phase === 'create' ? 1 : 0);
+    });
+  });
+  test(label + 'confirmed duplicate removes only its queued placeholder', async check => {
+    const entered = h.deferred(), resume = h.deferred();
+    const b = backend(agent, { playbackInfo: media, detail(id) {
+      if (id !== 'e0') return detail(id);
+      entered.resolve(); return resume.promise;
+    } });
+    const batch = A.batchDownload([episode('e0')], '', 's');
+    await entered.promise;
+    await A.download(episode('e0'), 'a');
+    const active = A.downloads.find(row => row.state === 'downloading');
+    resume.resolve(episode('e0'));
+    const failed = await batch;
+    check(() => {
+      assert.deepEqual(failed, []); assert.equal(b.made.length, 1); assert.equal(b.removed.length, 0);
+      assert.equal(A.downloads.length, 1); assert.equal(A.downloads[0], active);
+      assert.equal(head().path, active.path); assert.equal(head().mediaSourceId, 'a');
+    });
+  });
   test(label + 'no automatic replay after a platform creation error', async (check, clock) => {
     f.expectFailure(agent ? 'agent-create' : 'legacy-create');
     const b = backend(agent, { detail, playbackInfo: media, create() { throw unavailable(); } });
@@ -246,6 +280,29 @@ for (const agent of [true, false]) {
     });
   });
 }
+test('late duplicate gone during native cancellation leaves a retryable episode', async check => {
+  const b = backend(false, { detail, playbackInfo: media });
+  const create = f.api.downloadFile;
+  const fileId = 'e'.repeat(32);
+  const sibling = f.record({ id: 'e0', item: episode('e0'), mediaSourceId: 'a', fileId, state: 'complete',
+    path: f.path.join(b.local.directory, 'download-' + fileId + '.mp4') });
+  f.api.downloadFile = async (...args) => {
+    const task = await create(...args);
+    fs.writeFileSync(sibling.path, 'video');
+    A.downloads.push(sibling); b.local.saveDownloads(A.downloads);
+    const cancel = task.delete;
+    task.delete = async () => { await A.removeDownload(sibling); return cancel(); };
+    return task;
+  };
+  try {
+    const failed = await A.batchDownload([episode('e0')], '', 's');
+    check(() => {
+      assert.equal(b.made.length, 1); assert.deepEqual(b.removed, ['1']); assert.equal(fs.existsSync(sibling.path), false);
+      assert.deepEqual(failed, ['e0']); assert.equal(head().state, 'failed');
+      assert.equal(head().failure, 'download_create_failed'); assert.equal(head().seasonPreparation, undefined);
+    });
+  } finally { f.api.downloadFile = create; }
+});
 for (const status of [401, 403, 404, 408, 429, 500, 503, 599]) {
   test('native HTTP adapter classifies ' + status, async (check, clock) => {
     const b = backend(true, { playbackInfo: media });

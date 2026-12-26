@@ -68,6 +68,13 @@ export interface DownloadOutcome { preferenceSaved: boolean }
 export interface MoviePlaybackVersion { sourceId: string; download?: DownloadRecord; downloadPath?: string }
 class PreparationSuspended extends Error {}
 class DownloadPreparationOffline extends Error {}
+class DuplicateDownload extends Error {
+  readonly sourceId: string;
+  constructor(sourceId: string) {
+    super('download_exists');
+    this.sourceId = sourceId;
+  }
+}
 
 export class AppService {
   private static readonly catalogRevisionStateKey: string = 'cineIsleCatalogRevision';
@@ -994,8 +1001,9 @@ export class AppService {
     const source = retry ? chooseRetryDownloadSource(info.MediaSources, sourceId) :
       chooseDownloadSource(info.MediaSources, sourceId, preferred);
     if (!source) { throw new Error('no_download_source'); }
-    if (!pending() || AppService.downloads.some((value: DownloadRecord) =>
-      value !== original && sameDownload(value, item.Id, source.Id))) { throw new Error('download_exists'); }
+    if (!pending()) { throw new Error('download_exists'); }
+    if (AppService.downloads.some((value: DownloadRecord) =>
+      value !== original && sameDownload(value, item.Id, source.Id))) { throw new DuplicateDownload(source.Id); }
     const record = new DownloadRecord(); record.id = item.Id; record.item = JSON.parse(JSON.stringify(item)) as MediaItem; record.item.MediaSources = info.MediaSources; record.mediaSourceId = source.Id;
     record.fileId = util.generateRandomUUID().replace(/-/g, '').toLowerCase();
     if (!/^[a-f0-9]{32}$/.test(record.fileId)) { throw new Error('download_create_failed'); }
@@ -1033,6 +1041,7 @@ export class AppService {
       AppService.downloads = records;
     };
     if (PersistentDownload.available()) {
+      const url = client.stream(item.Id, source.Id);
       let published = !original;
       if (published) { AppService.downloads.push(record); }
       const owned = (): boolean => client === AppService.client && local === AppService.local &&
@@ -1047,9 +1056,10 @@ export class AppService {
         AppService.notifyDownloads();
         if (record.state !== 'downloading') { AppService.pumpDownloads(); }
       };
-      try { await PersistentDownload.create(AppService.context, record, client.stream(item.Id, source.Id), owned, save); }
-      catch (e) {
-        if (published && owned()) {
+      try { await PersistentDownload.create(AppService.context, record, url, owned, save); }
+      catch (_) {
+        if (!owned()) { throw new Error('login_required'); }
+        if (published) {
           AppService.downloads = AppService.downloads.filter((value: DownloadRecord) => value !== record);
           if (original) {
             original.batchSeasonId = record.batchSeasonId;
@@ -1057,7 +1067,8 @@ export class AppService {
           }
           local.saveDownloads(AppService.downloads);
         }
-        throw e as Error;
+        // Platform diagnostics may contain the request URL. Only expose a stable application error.
+        throw new Error('download_create_failed');
       }
       return record;
     }
@@ -1065,12 +1076,19 @@ export class AppService {
     if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
     AppService.checkPreparation(queued);
     if (!pending()) { throw new Error('download_exists'); }
-    const task = await request.downloadFile(AppService.context, { url: client.stream(item.Id, source.Id),
-      filePath: record.path, enableMetered: record.network.mobile, enableRoaming: record.network.mobile && record.network.roaming });
-    if (client !== AppService.client || local !== AppService.local || !pending() || AppService.downloads.some((value: DownloadRecord) =>
-      value !== original && sameDownload(value, record.id, record.mediaSourceId ?? ''))) {
+    const url = client.stream(item.Id, source.Id);
+    let task: request.DownloadTask;
+    try {
+      task = await request.downloadFile(AppService.context, { url: url, filePath: record.path,
+        enableMetered: record.network.mobile, enableRoaming: record.network.mobile && record.network.roaming });
+    } catch (_) { throw new Error('download_create_failed'); }
+    const duplicate = client === AppService.client && local === AppService.local && AppService.downloads.some((value: DownloadRecord) =>
+      value !== original && sameDownload(value, record.id, source.Id));
+    if (client !== AppService.client || local !== AppService.local || !pending() || duplicate) {
       if (!await task.delete()) { throw new Error('cancel_download_failed'); }
-      throw new Error(client !== AppService.client ? 'login_required' : 'download_exists');
+      if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
+      if (duplicate) { throw new DuplicateDownload(source.Id); }
+      throw new Error('download_exists');
     }
     try { publish(); } catch (e) { await task.delete(); throw new Error('download_create_failed'); }
     AppService.tasks.set(downloadKey(record), task);
@@ -1476,7 +1494,10 @@ export class AppService {
           if (client !== AppService.client || local !== AppService.local) { return; }
           // Cancellation, a replacement or a successful admission owns the outcome now.
           if (!AppService.downloads.includes(record) || record.state !== 'queued') { continue; }
-          if ((e as Error).message === 'download_exists') {
+          // Native cancellation may have waited while the other version was removed.
+          const duplicate = e instanceof DuplicateDownload ? e : undefined;
+          if (duplicate && AppService.downloads.some((value: DownloadRecord) =>
+            value !== record && sameDownload(value, record.id, duplicate.sourceId))) {
             const remaining = AppService.downloads.filter((value: DownloadRecord) => value !== record);
             local?.saveDownloads(remaining);
             AppService.downloads = remaining;
@@ -1488,7 +1509,8 @@ export class AppService {
           if (record.seasonPreparation && SeasonRetry.metadataUnavailable(e as Error) && !AppService.canPrepareSeason()) { continue; }
           record.seasonPreparation = SeasonRetry.next(record, e as Error, Date.now());
           if (!record.seasonPreparation) {
-            record.state = 'failed'; record.failure = (e as Error).message;
+            record.state = 'failed';
+            record.failure = duplicate ? 'download_create_failed' : (e as Error).message;
             record.failureKind = undefined; record.activity = undefined;
           }
           try { local?.saveDownloads(AppService.downloads); }
