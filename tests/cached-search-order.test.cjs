@@ -71,6 +71,81 @@ test('library sort metadata and direction remain independent of cached search', 
   });
 });
 
+const mixed = () => ['Åland', 'Zurich', 'alpha', 'ALPHA', '鱼', '阿', '一']
+  .map((Name, i) => ({ ...media('w' + (7 - i)), Name }));
+const ascending = ['w4', 'w5', 'w6', 'w7', 'w1', 'w2', 'w3'];
+const descending = ['w3', 'w2', 'w1', 'w7', 'w6', 'w4', 'w5'];
+for (const mode of ['library', 'offline-library']) {
+  test(mode + ' matches SQLite title collation in both directions', async check => {
+    const rows = mixed(), before = JSON.stringify(rows);
+    const read = down => ids(cachedItems(h.snapshot(rows), mode, '', '', '', 'SortName', down));
+    check(() => {
+      assert.deepEqual(read(false), ascending);
+      assert.deepEqual(read(true), descending);
+      assert.equal(JSON.stringify(rows), before);
+    });
+  });
+}
+
+for (const field of ['SortName', 'CommunityRating', 'CriticRating', 'DateCreated', 'DatePlayed', 'PremiereDate']) {
+  test('library canonical identity breaks equal ' + field + ' in both directions', async check => {
+    const short = '1-0-0-0-1', compact = '00000002000000000000000000000001';
+    const dashed = '00000000-0000-0000-0000-00000000000B', upper = '0000000000000000000000000000000A';
+    const date = '2025-01-01T00:00:00Z';
+    const rows = [compact, short, dashed, upper, 'opaque-a', 'opaque-A'].map((id, i) => Object.freeze({
+      ...media(id), Name: 'Name' + i, SortName: i % 2 ? 'Twin' : 'TWIN', CommunityRating: 7, CriticRating: 40,
+      DateCreated: date, UserData: { LastPlayedDate: date }, PremiereDate: date
+    }));
+    const expected = [upper, dashed, short, compact, 'opaque-A', 'opaque-a'];
+    check(() => {
+      for (const down of [true, false]) {
+        for (const input of [rows, [...rows].reverse()]) {
+          assert.deepEqual(ids(cachedItems(h.snapshot(input), 'library', '', '', '', field, down)), expected);
+        }
+      }
+    });
+  });
+}
+
+test('missing numeric fields remain last and real zero scores sort normally', async check => {
+  const rows = [media('z'), { ...media('low'), CommunityRating: 0 }, media('A'), { ...media('high'), CommunityRating: 9 }];
+  const sort = down => ids(cachedItems(h.snapshot(rows), 'library', '', '', '', 'CommunityRating', down));
+  check(() => {
+    assert.deepEqual(sort(false), ['low', 'high', 'A', 'z']);
+    assert.deepEqual(sort(true), ['high', 'low', 'A', 'z']);
+  });
+});
+
+test('library derives the selected time once per visible work and skips other libraries', async check => {
+  let reads = 0;
+  const rows = Array.from({ length: 1000 }, (_, i) => ({ ...media(id(i)),
+    get DateCreated() { reads++; return i % 2 ? '2026-01-01T01:00:00' : '2026-01-01T02:00:00Z'; }
+  }));
+  const snapshot = h.snapshot(rows, [h.library('lib')], [{ libraryId: 'lib', itemIds: ids(rows.slice(0, 900)) }]);
+  const result = cachedItems(snapshot, 'library', '', 'lib', '', 'DateCreated', true);
+  check(() => {
+    assert.equal(reads, 900);
+    assert.deepEqual(ids(result), Array.from({ length: 900 }, (_, i) => id((i % 450) * 2 + (i >= 450 ? 1 : 0))));
+  });
+});
+
+for (const source of ['offline', 'fallback', 'online']) {
+  test('library title order through actual page for ' + source, async check => {
+    const c = client(), rows = mixed(), lib = { ...h.library('lib'), CollectionType: 'movies' };
+    A.snapshot = h.snapshot(rows, [lib], [{ libraryId: 'lib', itemIds: ids(rows) }]);
+    A.experience.update(s => { s.offline = source === 'offline'; });
+    const p = h.page({ mode: 'library', tab: 2, sessionClient: c, locked: false, parentId: 'lib', collectionType: 'movies',
+      librarySort: 'SortName', libraryDescending: true });
+    f.provider(() => source === 'online' ? response(page(rows)) : response({}, 503));
+    await p.load();
+    check(() => {
+      assert.equal(f.requests().length, source === 'offline' ? 0 : 1);
+      assert.equal(p.usingCache, source !== 'online');
+      assert.deepEqual(ids(p.items), source === 'online' ? ids(rows) : descending);
+    });
+  });
+}
+
 for (const mode of ['offline', 'fallback', 'online']) {
   for (const filter of ['', 'Episode']) {
     test('search card order for ' + mode + ' with ' + (filter || 'all types'), async check => {
