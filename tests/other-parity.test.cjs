@@ -10,7 +10,7 @@ const { validDownloads } = h.load('utils/Cache.ts');
 const tests=[], test=(name,fn)=>tests.push([name,fn]), ids=items=>items.map(i=>i.Id);
 const M=1024*1024, box={Id:'box',Name:'合集',Type:'BoxSet'};
 const film=(id='movie')=>({...h.film(id),CanDownload:true});
-function collection(client) { const page=new Collection();Object.assign(page,{owner:client,alive:true,item:box});return page; }
+function collection(client) { const page=new Collection();Object.assign(page,{owner:client,alive:true,locked:false,item:box});return page; }
 function transfer(size=20*M,subs=[]) {
   const client=h.activate(), made=[],callbacks={};
   client.playbackInfo=async()=>({MediaSources:[{Id:'source',Container:'mp4',Size:size,MediaStreams:subs}]});

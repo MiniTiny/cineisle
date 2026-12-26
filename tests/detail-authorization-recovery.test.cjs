@@ -93,12 +93,16 @@ for (const status of [401, 403]) for (const previous of [false, true]) for (cons
   if (previous) { await r.load(); assert.equal(r.p.items.length, 2); }
   r.stage = 'denied'; await r.load(); const error = snapshot(r), count = r.p.items.length, routes = JSON.parse(JSON.stringify(r.routes)), retry = button(r.ui, 'retry'), before = f.requests().length;
   r.stage = 'normal'; invoke(retry); invoke(retry); await settle(); redraw(r); const rows = f.requests().slice(before), recoveredIds = Array.from(r.p.items, v => v.Id);
+  // The contract runner evaluates check() after close() has already disposed the collection.
+  const recovered = { loaded: r.p.loaded, failed: r.p.authorizationFailed, busy: r.p.busy, message: r.p.message };
   check(() => {
     assert.equal(error.failed, true); assert.equal(error.loaded, false); assert.equal(error.empty, false); assert.equal(count, 0); assert.equal(routes.length, status === 401 ? 1 : 0);
     if (status === 401) assert.deepEqual(routes[0], { url: 'pages/Accounts', params: { expectedServerId: 'server', reauthenticateUserId: 'a' } });
     assert.equal(error.message, status === 401 ? 'login_expired' : 'permission_denied'); assert.deepEqual(rows.map(v => v.url.searchParams.get('startIndex')), ['0', '1']);
     assert.ok(rows.every(v => v.url.searchParams.get('limit') === '200' && v.url.searchParams.get('parentId') === 'box' && v.url.searchParams.get('recursive') === 'false'));
-    assert.equal(r.p.loaded, true); assert.equal(r.p.authorizationFailed, false); assert.equal(r.p.busy, false); assert.equal(r.p.message, ''); assert.deepEqual(recoveredIds, ['collection-first', 'collection-last']);
+    assert.deepEqual(recovered, { loaded: true, failed: false, busy: false, message: '' });
+    assert.deepEqual(recoveredIds, ['collection-first', 'collection-last']);
+    assert.equal(r.p.alive, false); assert.equal(r.p.loaded, false); assert.equal(r.p.items.length, 0);
     assert.deepEqual(files(saved.directory), saved.files); assert.equal(JSON.stringify(A.experience.snapshot().pending), saved.pending);
   }); r.close();
 });
@@ -126,7 +130,12 @@ for (const type of ['Movie', 'Collection']) test(type + ' recovery keeps old con
   const r = rig(type, type === 'Collection' ? 'collection' : 'detail'); await r.load(); r.stage = 'denied'; await r.load(); redraw(r);
   const retry = button(r.ui, 'retry'), before = f.requests().length; r.stage = 'pending'; r.deferred = h.deferred(); invoke(retry); await settle(); const during = snapshot(r), waiting = f.requests().length; invoke(retry);
   r.stage = 'normal'; r.deferred.resolve(r.normal(f.requests().at(-1).url)); await settle();
-  check(() => { assert.equal(during.failed, true); assert.equal(during.private, false); assert.equal(during.play, false); assert.equal(during.loaded, false); assert.equal(waiting, before + 1); assert.equal(r.p.loaded, true); assert.equal(r.p.authorizationFailed, false); }); r.close();
+  const recovered = { loaded: r.p.loaded, failed: r.p.authorizationFailed };
+  check(() => {
+    assert.equal(during.failed, true); assert.equal(during.private, false); assert.equal(during.play, false);
+    assert.equal(during.loaded, false); assert.equal(waiting, before + 1);
+    assert.deepEqual(recovered, { loaded: true, failed: false });
+  }); r.close();
 });
 for (const type of ['Movie', 'Series', 'Season']) test(type + ' previous private control callbacks cannot act after authorization failure', async check => {
   const r = rig(type); await r.load(); redraw(r); const actions = [type === 'Series' ? 'play_next_episode' : 'play', 'favorite', 'mark_played'].map(label => button(r.ui, label)).filter(Boolean);

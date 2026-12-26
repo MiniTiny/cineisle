@@ -8,6 +8,7 @@ import { AppService } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
 import { JellyfinClient } from '../service/JellyfinClient';
 import { MediaItem } from '../model/Models';
+import { MediaIdentity } from '../utils/MediaIdentity';
 import { applyPending, authorizationFailure } from '../utils/Experience';
 import { errorText } from '../utils/Strings';
 import { UiLayout } from '../utils/UiLayout';
@@ -25,7 +26,7 @@ interface CollectionRoute { item: MediaItem }
 struct Collection {
   @StorageLink('cineIslePalette') palette: UiPalette = new UiPalette();
   @StorageLink('cineIsleAmoled') amoled: boolean = false;
-  @StorageLink('cineIsleLocked') locked: boolean = true;
+  @StorageLink('cineIsleLocked') @Watch('lockChanged') locked: boolean = true;
   @StorageLink('cineIsleFontScale') fontScale: number = 1;
   @State viewportWidth: number = 360;
   @State viewportHeight: number = 800;
@@ -42,6 +43,8 @@ struct Collection {
   private alive: boolean = false;
   private visible: boolean = true;
   private revision: number = 0;
+  private stopRemovals: (() => void) | undefined = undefined;
+  private removed: Set<string> = new Set<string>();
   private scroller: Scroller = new Scroller();
   private categories: string[] = ['Movie', 'Series', 'Episode'];
 
@@ -65,12 +68,72 @@ struct Collection {
   aboutToAppear(): void {
     const route = router.getParams() as CollectionRoute;
     if (route?.item?.Type !== 'BoxSet' || !route.item.Id) { router.back(); return; }
-    this.item = route.item; this.owner = AppService.client; this.alive = true; this.visible = true; this.load();
+    this.item = route.item;
+    this.owner = AppService.client;
+    this.alive = true;
+    this.visible = true;
+    this.observeRemovals();
+    this.load();
   }
-  onPageShow(): void { this.visible = true; if (this.owner !== AppService.client) { this.items = []; this.alive = false; router.back(); } }
-  onPageHide(): void { ++this.readVisit; this.visible = false; }
-  aboutToDisappear(): void { this.visible = false; this.alive = false; ++this.revision; this.items = []; }
-  private canRecover(revision: number, client: JellyfinClient): boolean {
+
+  private observeRemovals(): void {
+    if (this.stopRemovals || !this.owner) { return; }
+    // The detail page can finish deleting before this page becomes visible again.
+    this.stopRemovals = AppService.observeMediaRemovals((id: string) => {
+      if (!this.alive || this.owner !== AppService.client) { return; }
+      if (this.busy || !this.visible || this.locked) { this.removed.add(MediaIdentity.key(id)); }
+      const remaining = this.items.filter((item: MediaItem) => !MediaIdentity.same(item.Id, id));
+      if (remaining.length !== this.items.length) { this.items = remaining; }
+    });
+  }
+
+  onPageShow(): void {
+    if (!this.alive) { return; }
+    if (this.owner !== AppService.client) {
+      this.release();
+      router.back();
+      return;
+    }
+    const returning = !this.visible;
+    this.visible = true;
+    this.observeRemovals();
+    // Initial appearance already started the read. Returning from login must not reopen it.
+    if (returning && !this.authorizationFailed) { this.load(); }
+  }
+
+  private cancelRead(): void {
+    ++this.readVisit;
+    ++this.revision;
+    this.busy = false;
+  }
+
+  onPageHide(): void {
+    this.visible = false;
+    this.cancelRead();
+  }
+
+  private lockChanged(): void {
+    if (this.locked) {
+      this.cancelRead();
+    } else if (this.visible && this.alive && !this.authorizationFailed && !this.busy) {
+      this.load();
+    }
+  }
+
+  private release(): void {
+    this.visible = false;
+    this.alive = false;
+    this.cancelRead();
+    this.stopRemovals?.();
+    this.stopRemovals = undefined;
+    this.removed.clear();
+    this.items = [];
+    this.loaded = false;
+  }
+
+  aboutToDisappear(): void { this.release(); }
+
+  private canRecover(revision: number, client: JellyfinClient | undefined): boolean {
     return this.alive && this.visible && revision === this.revision && client === this.owner && client === AppService.client && !this.locked && AppLock.permit();
   }
   private retryAuthorization(): () => void {
@@ -95,7 +158,11 @@ struct Collection {
   }
 
   private async load(): Promise<void> {
-    const client = this.owner; const revision = ++this.revision;
+    const client = this.owner;
+    if (!this.canRecover(this.revision, client)) { return; }
+    const id = this.item.Id;
+    const revision = ++this.revision;
+    const current = (): boolean => this.item.Id === id && this.canRecover(revision, client);
     let nextReport: ReadErrorReport | undefined = undefined;
     let requested = false;
     this.scroller.scrollTo({ xOffset: 0, yOffset: 0 });
@@ -107,22 +174,22 @@ struct Collection {
       const state = AppService.experience?.snapshot();
       if (state?.offline) { throw new Error('collection_online_required'); }
       requested = true;
-      const values = await AppService.allItems([{ key: 'ParentId', value: this.item.Id }, { key: 'Recursive', value: 'false' },
-        { key: 'IncludeItemTypes', value: 'Movie,Series,Episode' }, { key: 'SortBy', value: state?.librarySort ?? 'SortName' },
-        { key: 'SortOrder', value: state?.libraryDescending ? 'Descending' : 'Ascending' }], () => {
-        if (!this.alive || revision !== this.revision || client !== AppService.client) { throw new Error('collection_cancelled'); }
-      });
-      if (!this.alive || revision !== this.revision || client !== AppService.client) { return; }
+      const values = await AppService.collectionItems(id, state, current);
+      if (!current()) { return; }
       if (values.some((value: MediaItem) => !this.categories.includes(value.Type))) { throw new Error('api_response_invalid'); }
-      this.items = applyPending(values, AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []);
+      // Filter only after validating all raw pages so omitted rows still count towards the next offset.
+      const members = this.removed.size === 0 ? values :
+        values.filter((value: MediaItem) => !this.removed.has(MediaIdentity.key(value.Id)));
+      const latest = AppService.experience?.snapshot();
+      this.items = applyPending(members, latest?.pending ?? [], latest?.positions ?? []);
+      this.removed.clear();
       this.loaded = true;
       this.authorizationFailed = false;
       this.message = '';
     } catch (e) {
-      if (this.alive && revision === this.revision && client === AppService.client) {
+      if (current()) {
         this.items = []; this.message = errorText(e as Error);
-        if (requested && client && !this.authorizationFailed && !authorizationFailure(e as Error) &&
-          (e as Error).message !== 'collection_cancelled') {
+        if (requested && client && !this.authorizationFailed && !authorizationFailure(e as Error)) {
           nextReport = new ReadErrorReport(new ReadFailure(e as Error), ReadArea.Collection);
         }
         if (authorizationFailure(e as Error)) {
@@ -130,9 +197,15 @@ struct Collection {
           if (client && (e as Error).message === 'login_expired') { this.reauthenticate(revision, client); }
         }
       }
-    } finally { if (this.alive && revision === this.revision) { this.readReport = nextReport; this.busy = false; } }
+    } finally {
+      if (current()) { this.readReport = nextReport; this.busy = false; }
+    }
   }
-  private open(item: MediaItem): void { if (!this.authorizationFailed && !this.readReport) { router.pushUrl({ url: AppRoutes.detail, params: { item: item } }); } }
+  private open(item: MediaItem): void {
+    if (!this.owner || !this.canRecover(this.revision, this.owner) || this.busy || this.authorizationFailed ||
+      this.readReport || !this.items.includes(item)) { return; }
+    router.pushUrl({ url: AppRoutes.detail, params: { item: item } });
+  }
   private label(type: string): Resource { return type === 'Movie' ? $r('app.string.media_movie') : type === 'Series' ? $r('app.string.media_series') : $r('app.string.media_episode'); }
   @Builder
   private readFailurePanel() {
@@ -174,7 +247,7 @@ struct Collection {
               GridItem() { BrandHeading({ label: this.label(type), icon: $r('app.media.nav_library_active') }) }
                 .columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
               LazyForEach(this.memberSource(type), (item: MediaItem) => {
-                GridItem() { MediaCard({ item: item, onSelect: (selected: MediaItem) => this.open(selected) }) }
+                GridItem() { MediaCard({ item: item, onSelect: () => this.open(item) }) }
               }, (item: MediaItem) => `${item.Id}|${JSON.stringify(item)}`)
             }
           }, (type: string) => type)
