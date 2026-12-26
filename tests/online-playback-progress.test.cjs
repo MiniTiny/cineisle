@@ -56,6 +56,66 @@ function progressHttp(f, code) {
   }});
   return calls;
 }
+for (const entry of ['movie', 'episode', 'version']) {
+  test('initial seek uses the live position after slow source preparation for ' + entry, async () => {
+    const f = setup(), gate = hold(), calls = [];
+    const item = { ...f.item, UserData: { PlaybackPositionTicks: 40000000 }, MediaSources: [{Id: 'remote'}] };
+    if (entry === 'episode') Object.assign(item, {Type: 'Episode', Id: 'episode', SeriesId: 'series', SeasonId: 'season'});
+    f.client.playbackInfo = id => { calls.push(id); return gate.promise; };
+    f.client.stream = () => 'fixture-stream';
+    const preparing = entry === 'version' ? A.movieVersionPlayback(item, { sourceId: 'remote' }, false) :
+      A.detailPlayback(item, 'remote');
+    assert.deepEqual(calls, [item.Id]);
+    A.recordOnlineProgress(f.client, item, 23000);
+    gate.resolve({ MediaSources: item.MediaSources, PlaySessionId: 'current-session' });
+    const route = await preparing;
+    assert.equal(route.mediaSourceId, 'remote'); assert.equal(route.offline, false);
+    assert.equal(route.item.UserData.PlaybackPositionTicks, 230000000);
+    assert.equal(item.UserData.PlaybackPositionTicks, 40000000);
+    const {p, n} = await fixture.start(route); players.push(p);
+    assert.deepEqual(n.calls.filter(c => c[0] === 'seek').map(c => c[1]), [23000]);
+  });
+}
+
+test('direct downloads and selected local versions use queued state without consuming it', async () => {
+  const f = setup(), copy = A.downloads[0];
+  f.store.update(s => { s.positions = [{ id: f.item.Id, item: f.item, revision: 10, ticks: 290000000 }]; });
+  const version = { sourceId: copy.mediaSourceId, download: copy, downloadPath: copy.path };
+  const original = JSON.stringify(f.store.snapshot());
+  for (const route of [A.downloadPlayback(copy), await A.detailPlayback(f.item), await A.movieVersionPlayback(f.item, version, false)]) {
+    assert.equal(route.item.UserData.PlaybackPositionTicks, 290000000); assert.equal(route.offline, true);
+    assert.equal(route.filePath, copy.path); assert.equal(route.mediaSourceId, copy.mediaSourceId);
+  }
+  const restart = await A.movieVersionPlayback(f.item, version, true);
+  assert.equal(restart.item.UserData.PlaybackPositionTicks, 0);
+  assert.equal(JSON.stringify(f.store.snapshot()), original);
+  assert.equal(f.item.UserData.PlaybackPositionTicks, 0);
+  assert.equal(copy.item.UserData.PlaybackPositionTicks, 0);
+});
+
+for (const restart of [true, false]) test('a zero position remains authoritative after selection, restart=' + restart, async () => {
+  const f = setup(), target = { ...f.item, UserData: { PlaybackPositionTicks: 700000000 } };
+  A.recordOnlineProgress(f.client, target, restart ? 43000 : 0);
+  const route = await A.detailPlayback(target, '', false, restart);
+  assert.equal(route.item.UserData.PlaybackPositionTicks, 0);
+  assert.equal(target.UserData.PlaybackPositionTicks, 700000000);
+  assert.equal(f.store.snapshot().onlineProgress[0].ticks, restart ? 430000000 : 0);
+});
+
+test('a server version prepared by a retired client cannot read the new account position', async () => {
+  const f = setup(), original = A.playback, gate = hold();
+  try {
+    A.playback = () => gate.promise;
+    const prepared = A.movieVersionPlayback(f.item, {sourceId: 'source'}, false);
+    const other = new JellyfinClient({...f.client.session, userId: 'other-progress'}, '10.10.0');
+    A.useClient(other); A.recordOnlineProgress(other, f.item, 41000);
+    gate.resolve({item: f.item, mediaSourceId: 'source'});
+    await assert.rejects(prepared, /login_required/);
+    assert.equal(A.experience.snapshot().onlineProgress[0].ticks, 410000000);
+    assert.equal(f.item.UserData.PlaybackPositionTicks, 0);
+  } finally { A.playback = original; }
+});
+
 for (const seconds of [23, 0, 95]) test('account feeds prefer live ' + seconds + 's over the earlier offline 70s', () => {
   const f = setup(), {cachedHome} = h.load('service/HomeFeed.ets');
   const {CachedRecommendations} = h.load('utils/CachedRecommendations.ts');
