@@ -732,8 +732,11 @@ struct Player {
       if (mode !== SliderChangeMode.Begin && this.volumeScene() && revision === this.loadRevision && volume === this.mediaVolume && volume?.changeLevel(value)) { this.systemVolumeIssue = false; }
     };
   }
+  // Keep the page's pinch choice while the PiP window shows the full frame.
+  private cropVideo(): boolean { return this.zoomed && !this.pipActive; }
+
   private styledBounds(): StyledSubtitleBounds {
-    return this.styledFrame ? styledSubtitleBounds(this.styledFrame, this.surfaceWidth, this.surfaceHeight, this.zoomed) ??
+    return this.styledFrame ? styledSubtitleBounds(this.styledFrame, this.surfaceWidth, this.surfaceHeight, this.cropVideo()) ??
       { left: 0, top: 0, width: 0, height: 0 } : { left: 0, top: 0, width: 0, height: 0 };
   }
   private canShowMainSubtitle(): boolean {
@@ -872,8 +875,8 @@ struct Player {
             alignItems: ItemAlign.Stretch }) {
           Stack({ alignContent: Alignment.Center }) {
             XComponent({ id: 'playbackSurface', type: XComponentType.SURFACE, controller: this.surface })
-              .width(UiLayout.videoFrame(this.surfaceWidth, this.surfaceHeight, this.videoAspect, this.zoomed).width)
-              .height(UiLayout.videoFrame(this.surfaceWidth, this.surfaceHeight, this.videoAspect, this.zoomed).height)
+              .width(UiLayout.videoFrame(this.surfaceWidth, this.surfaceHeight, this.videoAspect, this.cropVideo()).width)
+              .height(UiLayout.videoFrame(this.surfaceWidth, this.surfaceHeight, this.videoAspect, this.cropVideo()).height)
               .onLoad(() => {
                 if (!this.alive || this.ownerClient !== AppService.client) { return; }
                 this.surfaceId = this.surface.getXComponentSurfaceId(); this.surface.publish();
