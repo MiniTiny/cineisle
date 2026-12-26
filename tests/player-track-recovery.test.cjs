@@ -263,6 +263,105 @@ for (const action of ['disable', 'switch', 'replace', 'close']) {
     assert.deepEqual(r.values.errors, []);
   });
 }
+function localEpisode(n) {
+  const filePath = path.join(h.directory, 'episode-' + n + '.mp4');
+  fs.writeFileSync(filePath, 'fixture');
+  return Object.assign(h.route(h.episode('e' + n, 1, n)), { offline: true, filePath });
+}
+function withDefaultTracks() {
+  const player = new h.NativePlayer();
+  player.selected = [5, 12];
+  h.nativeQueue.push(player);
+  return player;
+}
+for (const local of [true, false]) for (const paused of [true, false]) {
+  for (const mode of ['audio', 'subtitle', 'both']) {
+    test('leaving a file keeps ' + mode + ' off, next file=' + local + ', paused=' + paused, async () => {
+      const r = setup(), stops = [];
+      r.route = localEpisode(1);
+      r.c.view.closed = status => stops.push([status.route.item.Id, status.checkpoint]);
+      const first = withDefaultTracks();
+      await start(r);
+      first.emit('timeUpdate', 17300);
+      if (mode !== 'subtitle') await r.c.selectAudio('');
+      if (mode !== 'audio') await r.c.selectSubtitle('');
+      const expected = [mode === 'subtitle' ? 'native:5' : '', mode === 'audio' ? 'native:12' : ''];
+      assert.deepEqual(keys(r), expected);
+      const next = withDefaultTracks();
+      await r.c.open(local ? localEpisode(2) : h.route(h.episode('e2', 1, 2)), '456', 0, paused);
+      await h.settle();
+      assert.equal(first.state, 'released');
+      assert.deepEqual(stops, [['e1', 17300]]);
+      assert.deepEqual(keys(r), expected);
+      assert.equal(next.state, paused ? 'prepared' : 'playing');
+      const mute = next.calls.findIndex(call => call[0] === 'muted' && call[2] === true);
+      assert.equal(mute >= 0, mode !== 'subtitle');
+      if (!paused && mute >= 0) assert.ok(mute < next.calls.findIndex(call => call[0] === 'play'));
+      await r.c.close();
+      assert.equal(stops.filter(([id]) => id === 'e1').length, 1);
+      withDefaultTracks();
+      await r.c.open(h.route(h.episode('e3', 1, 3)), '789');
+      await h.settle();
+      assert.deepEqual(keys(r), ['native:5', 'native:12']);
+      assert.deepEqual(r.values.errors, []);
+    });
+  }
+}
+test('offline exit before session disposal clears both choices and finalizes once', async () => {
+  const r = setup(), stops = [];
+  r.route = localEpisode(1);
+  r.c.view.closed = status => stops.push(status.route.item.Id);
+  withDefaultTracks();
+  await start(r);
+  await r.c.selectAudio('');
+  await r.c.selectSubtitle('');
+  r.c.settleOfflineExit();
+  r.c.settleOfflineExit();
+  assert.deepEqual(stops, ['e1']);
+  await r.c.close();
+  assert.deepEqual(stops, ['e1']);
+  withDefaultTracks();
+  await r.c.open(localEpisode(2), '456');
+  await h.settle();
+  assert.deepEqual(keys(r), ['native:5', 'native:12']);
+});
+test('the new player confirms off before the old file mute resolves', async () => {
+  const r = setup(), gate = h.deferred();
+  r.route = localEpisode(1);
+  const old = withDefaultTracks();
+  await start(r);
+  old.muteWait = gate.promise;
+  const pending = r.c.selectAudio('');
+  await h.settle();
+  assert.ok(old.calls.some(call => call[0] === 'muted' && call[2] === true));
+  const next = withDefaultTracks();
+  await r.c.open(localEpisode(2), '456');
+  await h.settle();
+  assert.deepEqual(keys(r), ['', 'native:12']);
+  assert.ok(next.calls.some(call => call[0] === 'muted' && call[2] === true));
+  await r.c.selectAudio('native:8');
+  gate.resolve();
+  await pending;
+  assert.deepEqual(keys(r), ['native:8', 'native:12']);
+});
+test('MPV receives off choices before playing after a file', async () => {
+  const r = setup(), engine = mpvRig();
+  r.route = localEpisode(1);
+  withDefaultTracks();
+  await start(r);
+  await r.c.selectAudio('');
+  await r.c.selectSubtitle('');
+  r.c.engineFactory = () => engine.Engine.create('/cache');
+  await r.c.open(h.route(h.episode('e2', 1, 2)), '456');
+  await h.settle();
+  const calls = engine.calls;
+  assert.equal(calls.find(call => call[0] === 'create')[1].subtitleVisible, false);
+  const muted = calls.findIndex(call => call[0] === 'audio-off' && call[1] === 1);
+  const playing = calls.findIndex(call => call[0] === 'pause' && call[1] === 0);
+  assert.ok(muted >= 0 && muted < playing);
+  assert.equal(r.values.state, 'playing');
+  assert.deepEqual(keys(r), ['', '']);
+});
 test('offline restoration reads the current file only while its path matches', async () => {
   const r = setup(), file = path.join(h.directory, 'track.srt'), video = path.join(h.directory, 'movie.mp4');
   const item = { index: 9, title: 'Text', language: 'en', path: file, state: 'ready', format: 'srt' };
