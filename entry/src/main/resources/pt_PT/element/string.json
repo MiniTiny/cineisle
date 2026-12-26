@@ -881,6 +881,14 @@
       "value": "Sincronização cancelada. A biblioteca anterior e as transferências foram mantidas."
     },
     {
+      "name": "sync_changes_active",
+      "value": "A enviar alterações locais…"
+    },
+    {
+      "name": "sync_changes_done",
+      "value": "Todas as alterações locais foram enviadas"
+    },
+    {
       "name": "pending_changes",
       "value": "Alterações pendentes: %d"
     },

@@ -881,6 +881,14 @@
       "value": "同步已取消，原目錄和下載檔案已保留"
     },
     {
+      "name": "sync_changes_active",
+      "value": "正在上傳本機變更…"
+    },
+    {
+      "name": "sync_changes_done",
+      "value": "本機變更已全部上傳"
+    },
+    {
       "name": "pending_changes",
       "value": "待回傳修改：%d"
     },

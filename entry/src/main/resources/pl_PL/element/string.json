@@ -881,6 +881,14 @@
       "value": "Synchronizacja anulowana. Poprzednia biblioteka i pobrane pliki zostały zachowane."
     },
     {
+      "name": "sync_changes_active",
+      "value": "Wysyłanie lokalnych zmian…"
+    },
+    {
+      "name": "sync_changes_done",
+      "value": "Wszystkie lokalne zmiany zostały wysłane"
+    },
+    {
       "name": "pending_changes",
       "value": "Oczekujące zmiany: %d"
     },

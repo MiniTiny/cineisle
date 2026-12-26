@@ -88,9 +88,12 @@ export class AppService {
     try { listener?.(); } catch (e) { if (listener) { AppService.unsubscribeAccount(listener); } }
   }
   static subscribeAccount(listener: () => void, mediaRemoved?: (id: string) => void,
-    pendingChanged?: (state: ExperienceState) => void): void {
+    pendingChanged?: (state?: ExperienceState) => void): void {
     AppService.accountListener = listener;
     AppService.pendingListener = pendingChanged;
+    PendingSync.activityChanged = (store: ExperienceStore): void => {
+      if (store === AppService.experience) { pendingChanged?.(); }
+    };
     AppService.stopAccountRemovals?.();
     AppService.stopAccountRemovals = mediaRemoved ? AppService.observeMediaRemovals(mediaRemoved) : undefined;
   }
@@ -98,6 +101,7 @@ export class AppService {
     if (AppService.accountListener !== listener) { return; }
     AppService.accountListener = undefined;
     AppService.pendingListener = undefined;
+    PendingSync.activityChanged = undefined;
     AppService.stopAccountRemovals?.();
     AppService.stopAccountRemovals = undefined;
   }
@@ -1666,6 +1670,8 @@ export class AppService {
     });
   }
 
+  static get replaying(): boolean { return PendingSync.replaying(AppService.experience); }
+
   static async flushPending(): Promise<void> {
     const client = AppService.requireClient(); const store = AppService.experience; const local = AppService.local;
     if (!store || !local) { return; }
@@ -1673,7 +1679,9 @@ export class AppService {
     if (!AppLock.permit()) { throw new Error('lock_pin_wrong'); }
     const current = (): boolean => client === AppService.client && store === AppService.experience &&
       local === AppService.local && AppLock.permit();
-    await AppService.mutation('sync/' + sessionKey(client.session), async () => {
+    const key = 'sync/' + sessionKey(client.session);
+    const finishReplay = PendingSync.beginReplay(store);
+    await AppService.mutation(key, async () => {
       try {
         await local.transfer(async () => {
           // A queued retry must not wake the worker before it owns this account's transfer lock.
@@ -1687,7 +1695,7 @@ export class AppService {
           await PendingSync.flush(client, store, async (): Promise<boolean> => current() && !store.snapshot().offline);
         });
       } catch (e) { if (!connectionFailure(e as Error)) { throw e as Error; } }
-    });
+    }).finally(finishReplay);
     PendingSync.wake();
   }
 

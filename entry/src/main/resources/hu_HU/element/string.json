@@ -881,6 +881,14 @@
       "value": "A szinkronizálás megszakadt. A korábbi médiatár és a letöltések megmaradtak."
     },
     {
+      "name": "sync_changes_active",
+      "value": "Helyi módosítások feltöltése…"
+    },
+    {
+      "name": "sync_changes_done",
+      "value": "Minden helyi módosítás feltöltve"
+    },
+    {
       "name": "pending_changes",
       "value": "Függőben lévő módosítások: %d"
     },

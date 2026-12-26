@@ -33,9 +33,33 @@ export class PendingSync {
   private static net: connection.NetConnection | undefined = undefined;
   private static jobs: Promise<void> = Promise.resolve();
   private static scheduleUnavailable: boolean = false;
+  private static readonly replayCounts: Map<ExperienceStore, number> = new Map<ExperienceStore, number>();
+  static activityChanged: ((store: ExperienceStore) => void) | undefined = undefined;
+
+  static replaying(store?: ExperienceStore): boolean {
+    return !!store && PendingSync.replayCounts.has(store);
+  }
+  private static publishActivity(store: ExperienceStore): void {
+    try { PendingSync.activityChanged?.(store); } catch (e) { /* A detached view cannot cancel replay. */ }
+  }
+  // Manual, catalog and automatic attempts may queue behind each other for one account.
+  static beginReplay(store: ExperienceStore): () => void {
+    const count = PendingSync.replayCounts.get(store) ?? 0;
+    PendingSync.replayCounts.set(store, count + 1);
+    if (!count) { PendingSync.publishActivity(store); }
+    let finished = false;
+    return (): void => {
+      if (finished) { return; }
+      finished = true;
+      const remaining = (PendingSync.replayCounts.get(store) ?? 1) - 1;
+      if (remaining > 0) { PendingSync.replayCounts.set(store, remaining); return; }
+      PendingSync.replayCounts.delete(store);
+      PendingSync.publishActivity(store);
+    };
+  }
 
   private static accountIssue(state: ExperienceState, interrupted: boolean): string {
-    if (!state.pending.length && !state.positions.length) { return ''; }
+    if (!PendingWork.countItems(state)) { return ''; }
     if (state.syncBlocked) { return 'sync_auth_required'; }
     if ((state.syncAttempts ?? 0) >= SyncRetryPolicy.maxAttempts) { return 'sync_retry_exhausted'; }
     if ((state.syncNextAt ?? 0) > 0 || interrupted) { return 'sync_retry_waiting'; }
@@ -153,6 +177,7 @@ export class PendingSync {
         try { const saved = await SessionStore.get(account.key); return saved.token === session.token && saved.deviceId === session.deviceId; }
         catch (e) { return false; }
       };
+      const finishReplay = PendingSync.beginReplay(store);
       try {
         await local.transfer(async () => {
           if (!await allowed()) { return; }
@@ -182,7 +207,7 @@ export class PendingSync {
           return;
         }
         if (transient && result.syncAttempts! < SyncRetryPolicy.maxAttempts) { retryAt = Math.min(retryAt, result.syncNextAt!); }
-      }
+      } finally { finishReplay(); }
     }
     PendingSync.refreshIssue();
     PendingSync.clearTimer();

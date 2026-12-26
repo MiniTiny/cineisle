@@ -881,6 +881,14 @@
       "value": "동기화를 취소했습니다. 이전 라이브러리와 다운로드는 유지했습니다."
     },
     {
+      "name": "sync_changes_active",
+      "value": "로컬 변경 사항 업로드 중…"
+    },
+    {
+      "name": "sync_changes_done",
+      "value": "로컬 변경 사항을 모두 업로드했습니다"
+    },
+    {
       "name": "pending_changes",
       "value": "업로드 대기 중인 변경 사항: %d개"
     },

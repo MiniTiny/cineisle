@@ -881,6 +881,14 @@
       "value": "Synchronizace byla zrušena. Předchozí knihovna a stažené soubory byly zachovány."
     },
     {
+      "name": "sync_changes_active",
+      "value": "Nahrávání místních změn…"
+    },
+    {
+      "name": "sync_changes_done",
+      "value": "Všechny místní změny byly nahrány"
+    },
+    {
       "name": "pending_changes",
       "value": "Čekající změny: %d"
     },

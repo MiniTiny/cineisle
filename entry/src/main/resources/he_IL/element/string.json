@@ -881,6 +881,14 @@
       "value": "הסנכרון בוטל. הספרייה הקודמת וההורדות נשמרו."
     },
     {
+      "name": "sync_changes_active",
+      "value": "מעלה שינויים מקומיים…"
+    },
+    {
+      "name": "sync_changes_done",
+      "value": "כל השינויים המקומיים הועלו"
+    },
+    {
       "name": "pending_changes",
       "value": "שינויים ממתינים: %d"
     },

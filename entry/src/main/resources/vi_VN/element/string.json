@@ -881,6 +881,14 @@
       "value": "Đã hủy đồng bộ. Thư viện trước đó và các bản tải xuống vẫn được giữ lại."
     },
     {
+      "name": "sync_changes_active",
+      "value": "Đang tải các thay đổi cục bộ lên…"
+    },
+    {
+      "name": "sync_changes_done",
+      "value": "Đã tải tất cả thay đổi cục bộ lên"
+    },
+    {
       "name": "pending_changes",
       "value": "Thay đổi đang chờ: %d"
     },

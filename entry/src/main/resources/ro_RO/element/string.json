@@ -881,6 +881,14 @@
       "value": "Sincronizarea a fost anulată. Biblioteca anterioară și descărcările au fost păstrate."
     },
     {
+      "name": "sync_changes_active",
+      "value": "Se încarcă modificările locale…"
+    },
+    {
+      "name": "sync_changes_done",
+      "value": "Toate modificările locale au fost încărcate"
+    },
+    {
       "name": "pending_changes",
       "value": "Modificări în așteptare: %d"
     },

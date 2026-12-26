@@ -881,6 +881,14 @@
       "value": "同步已取消，原目录和下载文件已保留"
     },
     {
+      "name": "sync_changes_active",
+      "value": "正在回传本地修改…"
+    },
+    {
+      "name": "sync_changes_done",
+      "value": "本地修改已全部回传"
+    },
+    {
       "name": "pending_changes",
       "value": "待回传修改：%d"
     },

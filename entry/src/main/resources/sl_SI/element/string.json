@@ -881,6 +881,14 @@
       "value": "Sinhronizacija je bila preklicana. Prejšnja knjižnica in prenosi so ohranjeni."
     },
     {
+      "name": "sync_changes_active",
+      "value": "Nalaganje lokalnih sprememb…"
+    },
+    {
+      "name": "sync_changes_done",
+      "value": "Vse lokalne spremembe so naložene"
+    },
+    {
       "name": "pending_changes",
       "value": "Čakajoče spremembe: %d"
     },
