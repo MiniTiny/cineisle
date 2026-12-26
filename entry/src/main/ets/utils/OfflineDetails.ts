@@ -3,6 +3,23 @@ import { validDownloadParents } from './Cache';
 import { offlineEpisodes } from './OfflineEpisodes';
 import { MediaIdentity } from './MediaIdentity';
 
+// A legacy catalog can contain both UUID spellings. Prefer an explicit playback denial within the same type.
+function preferCatalogItem(previous: MediaItem | undefined, item: MediaItem): boolean {
+  return !previous || (previous.Type === item.Type && previous.PlayAccess !== 'None' && item.PlayAccess === 'None');
+}
+
+export function offlineCatalogItem(items: MediaItem[], id: string, type?: string): MediaItem | undefined {
+  const key = MediaIdentity.key(id);
+  let match: MediaItem | undefined = undefined;
+  for (const item of items) {
+    if (type && item.Type !== type) { continue; }
+    if (MediaIdentity.key(item.Id) !== key || !preferCatalogItem(match, item)) { continue; }
+    match = item;
+    if (item.PlayAccess === 'None') { break; }
+  }
+  return match;
+}
+
 // Files and subtitles belong to a version. Viewing history belongs to the account and work.
 export class DownloadViewing {
   private readonly byId = new Map<string, MediaItem>();
@@ -14,7 +31,7 @@ export class DownloadViewing {
       if (wanted !== undefined && wanted !== id) { continue; }
       const key = item.Type + ':' + id;
       const previous = this.byId.get(key);
-      if (!previous || (item.PlayAccess === 'None' && previous.PlayAccess !== 'None')) {
+      if (preferCatalogItem(previous, item)) {
         this.byId.set(key, item);
       }
     }
@@ -44,16 +61,19 @@ export class DownloadViewing {
 export function offlineDetailItems(items: MediaItem[], downloads: DownloadRecord[]): MediaItem[] {
   const result = new Map<string, MediaItem>();
   for (const item of items) {
-    if (!result.has(item.Id)) { result.set(item.Id, item); }
+    const key = MediaIdentity.key(item.Id);
+    if (preferCatalogItem(result.get(key), item)) { result.set(key, item); }
   }
-  for (const episode of offlineEpisodes(items, downloads)) {
-    if (!result.has(episode.Id)) { result.set(episode.Id, episode); }
+  for (const episode of offlineEpisodes([], downloads)) {
+    const key = MediaIdentity.key(episode.Id);
+    if (!result.has(key)) { result.set(key, episode); }
   }
   for (const record of downloads) {
     if (record.state !== 'complete' || record.id !== record.item.Id || !record.parents ||
       !validDownloadParents(record.item, record.parents)) { continue; }
     for (const parent of [record.parents.series, record.parents.season]) {
-      if (!result.has(parent.Id)) { result.set(parent.Id, parent); }
+      const key = MediaIdentity.key(parent.Id);
+      if (!result.has(key)) { result.set(key, parent); }
     }
   }
   return Array.from(result.values());

@@ -140,6 +140,19 @@ for (const direction of ['nextPlayback', 'previousPlayback']) {
     await assert.rejects(A[direction](A.downloadPlayback(start)), /play_not_allowed/);
   });
 }
+for (const type of ['Series', 'Season']) test('a later denial in a legacy parent alias prevents offline ' + type + ' playback', async () => {
+  const parent = { Id: showId, Type: type, Name: 'Parent', SeriesId: type === 'Season' ? 'series' : undefined };
+  add(1, 'A', type === 'Season' ? { SeasonId: showAlias } : { SeriesId: showAlias });
+  A.snapshot = h.snapshot([parent, { ...parent, Id: showAlias, PlayAccess: 'None' }]);
+  await assert.rejects(A.detailPlayback(parent, '', true), /play_not_allowed/);
+});
+test('next-up selection cannot drop an offline denial on a second UUID spelling', async () => {
+  add(1, 'A', { Id: episodeId, SeriesId: showId });
+  const first = episode(1, { Id: episodeId, SeriesId: showId });
+  A.snapshot = h.snapshot([first, { ...first, Id: episodeAlias, PlayAccess: 'None' }]);
+  assert.ok(A.snapshot.syncedAt);
+  await assert.rejects(A.detailPlayback({ Id: showId, Type: 'Series', Name: 'Show' }, '', true), /play_not_allowed/);
+});
 test('a conflicting legacy catalog alias cannot erase a denial', async () => {
   const start = add(1);
   add(2, 'A', { Id: episodeId });

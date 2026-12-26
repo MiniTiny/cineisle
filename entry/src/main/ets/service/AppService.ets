@@ -46,7 +46,7 @@ import { validMediaItem } from '../utils/Cache';
 import { followingEpisode, precedingEpisode } from '../utils/Playback';
 import { firstEpisode } from '../utils/DetailPresentation';
 import { offlineEpisodes } from '../utils/OfflineEpisodes';
-import { DownloadViewing } from '../utils/OfflineDetails';
+import { DownloadViewing, offlineCatalogItem } from '../utils/OfflineDetails';
 
 import { PlaybackPreferenceStore } from './PlaybackPreferenceStore';
 import { EnginePreferences } from './EnginePreferences';
@@ -789,11 +789,14 @@ export class AppService {
 
   private static offlineStart(item: MediaItem, seriesId: string, seasonId: string): MediaItem | undefined {
     const items = CachedCatalog.items(AppService.snapshot, AppService.experience?.snapshot());
-    const current = items.find((row: MediaItem) => MediaIdentity.same(row.Id, item.Id));
+    const current = offlineCatalogItem(items, item.Id, item.Type);
     if (current?.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
     if (item.Type === 'Series' && AppService.snapshot.syncedAt) {
       const next = CachedCatalog.seriesNextUp(items, seriesId);
-      if (next) { return next; }
+      if (next) {
+        if (offlineCatalogItem(items, next.Id, 'Episode')?.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
+        return next;
+      }
     }
     return firstEpisode(offlineEpisodes(items, AppService.downloads), seriesId, seasonId);
   }

@@ -39,6 +39,50 @@ test('cold complete downloads expose real Series and Season metadata without any
   assert.equal(show.offline, true); assert.equal(A.snapshot.items.length, 0); assert.equal(f.requests(), 0);
   assert.ok(A.downloads.every(r => fs.existsSync(r.path))); show.item.Name = 'Route copy'; assert.equal(A.downloads[0].parents.series.Name, 'Stored Show');
 });
+const seasonId = '11111111222233334444555555555555';
+const seasonAlias = '11111111-2222-3333-4444-555555555555';
+function aliasedSeason() {
+  const f = setup();
+  for (const [i, record] of f.records.entries()) {
+    if (record.item.ParentIndexNumber !== 1) continue;
+    record.item.SeasonId = record.parents.season.Id = i === 1 ? seasonAlias : seasonId;
+  }
+  A.local.saveDownloads(f.records);
+  return f;
+}
+test('a cold download-only hierarchy merges equivalent parent IDs and retains every episode and file', async () => {
+  const f = aliasedSeason(), client = h.activate();
+  const show = await data.loadDetail(client, 'show');
+  assert.deepEqual(ids(show.children), [seasonAlias, 'season-2']);
+  const part = await data.loadDetail(client, seasonId);
+  assert.deepEqual(ids(part.children), ['episode-1-1', 'episode-1-2']);
+  const route = data.localDetailRoute(part.children[0]);
+  assert.equal(route.downloadPath, f.records[2].path);
+  assert.equal(A.downloads.length, 4);
+});
+test('current catalog parent identity and relations outrank downloaded spellings', async () => {
+  const f = aliasedSeason(), before = JSON.stringify(A.downloads);
+  const current = { ...f.seasons[0], Id: seasonId, Name: 'New name', PlayAccess: 'None' };
+  A.snapshot = h.snapshot([current]);
+  const show = await data.loadDetail(f.client, 'show');
+  assert.deepEqual(ids(show.children), [seasonId, 'season-2']);
+  assert.equal(show.children[0].Name, 'New name'); assert.equal(show.children[0].PlayAccess, 'None');
+  A.snapshot = h.snapshot([{ ...current, SeriesId: 'another' }]);
+  assert.deepEqual(ids((await data.loadDetail(f.client, 'show')).children), ['season-2']);
+  assert.equal(JSON.stringify(A.downloads), before);
+});
+for (const reverse of [true, false]) test('legacy catalog aliases keep the denied copy in lists and direct details ' + reverse, async () => {
+  const f = aliasedSeason();
+  const a = { ...f.seasons[0], Id: seasonId }, b = { ...a, Id: seasonAlias, PlayAccess: 'None' };
+  A.snapshot = h.snapshot(reverse ? [b, a] : [a, b]);
+  const show = await data.loadDetail(f.client, 'show');
+  assert.deepEqual(ids(show.children), [seasonAlias, 'season-2']);
+  assert.equal(data.localDetailRoute(a).item.PlayAccess, 'None');
+  const page = await parent(f, a);
+  assert.equal(page.item.PlayAccess, 'None'); assert.equal(page.canPlay(), false);
+  assert.deepEqual(await routes(() => page.play()), []);
+  assert.equal(f.requests(), 0);
+});
 test('current metadata wins parent and child ID conflicts, including changed relations', async () => {
   const f = setup(); A.snapshot = h.snapshot([{ ...f.series, Overview: 'Current show overview' }, { ...f.seasons[0], Name: 'Current Season' }, { ...f.episodes[0], Name: 'Current Episode' }, { ...f.episodes[1], SeasonId: 'different-season' }]);
   const show = await data.loadDetail(f.client, 'show'), part = await data.loadDetail(f.client, 'season-1');
