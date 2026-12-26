@@ -21,7 +21,7 @@ const inlineMember = HtmlContent.Inline | HtmlContent.NonLink;
 const body = new SubtitleHtmlStructure(flow | HtmlContent.Root | HtmlContent.Html, 0);
 const inline = new SubtitleHtmlStructure(textInline, inlineMember);
 const unknown = new SubtitleHtmlStructure(-1, -1);
-const phrasing = new Set<string>(('abbr acronym b bdo big blink br canvas cite code comment dfn em font i iframe img input ins kbd label marquee nobr object q rb rbc rp rt rtc ruby s samp small span strike strong sub sup tt u var wbr basefont').split(' '));
+const phrasing = new Set<string>(('abbr acronym b bdo big blink br canvas cite code comment dfn em font i iframe img input kbd label marquee nobr object q rb rbc rp rt rtc ruby s samp small span strike strong sub sup tt u var wbr basefont').split(' '));
 const structures: Map<string, SubtitleHtmlStructure> = new Map<string, SubtitleHtmlStructure>();
 function structural(names: string, model: number, member: number, parent: string = '',
   empty: boolean = false, noForce: boolean = false): void {
@@ -88,14 +88,14 @@ function contentType(name: string): SubtitleHtmlStructure {
   if (name === 'ul') { return new SubtitleHtmlStructure(HtmlContent.ListItem, HtmlContent.Block); }
   if (name === 'li') { return new SubtitleHtmlStructure(flow, HtmlContent.ListItem, 'ul'); }
   if (name === 'a') { return new SubtitleHtmlStructure(HtmlContent.Text | HtmlContent.NonLink, HtmlContent.Inline); }
-  if (name === 'del') { return new SubtitleHtmlStructure(flow, inlineMember | HtmlContent.Block); }
+  // Unlike s/strike, both edit elements admit nested blocks in the legacy schema.
+  if (name === 'del' || name === 'ins') { return new SubtitleHtmlStructure(flow, inlineMember | HtmlContent.Block); }
   if (name === 'style') { return new SubtitleHtmlStructure(HtmlContent.Text, HtmlContent.Head | HtmlContent.Inline); }
   if (name === 'script') { return new SubtitleHtmlStructure(HtmlContent.Text, ~HtmlContent.Root); }
   // TagSoup bogons admit every content category. A new HTML5 name must not
   // accidentally close a legacy list or become a legacy block itself.
   return phrasing.has(name) ? inline : unknown;
 }
-export function subtitleHtmlOwnsItems(name: string): boolean { return contentType(name).model === HtmlContent.ListItem; }
 export function subtitleHtmlCanContain(parent: string, child: string): boolean {
   return (contentType(parent).model & contentType(child).member) !== 0;
 }

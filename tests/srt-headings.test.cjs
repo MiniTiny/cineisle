@@ -34,6 +34,66 @@ for (const c of reference.cases) test(`Android heading ${c.id}`, () => {
   assert.equal(actual.text, invisible ? '' : c.text);
   equal(units(actual), invisible ? [] : units({ text: c.text, runs: c.runs }), c.id);
 });
+// API 34 Media3 1.2.1, 100px TextPaint. Script shifts see only the
+// metric spans already applied, which can differ from the final glyph.
+for (const [tag, direction] of [['sup', 1], ['sub', -1]]) {
+  test('nested headings before outer ' + tag + ' displacement', () => {
+    const cue = parseSubtitles(doc('P<' + tag + '>A<x:h2><h2>X</h2></x:h2>B</' + tag + '>Z'))[0];
+    assert.equal(cue.text, 'PA\n\nX\n\nBZ');
+    const rows = units(cue);
+    equal(rows.map(x => x.sizeScale), [1, 1, 1, 1, 1.96, 1.4, 1.4, 1, 1], tag);
+    equal(rows[4].baselines, [{ direction, sizeScale: 1.96, family: '', bold: true, italic: false }], tag);
+    assert.deepEqual(rows[8].baselines, []);
+  });
+  test('nested headings after inner ' + tag + ' displacement', () => {
+    const cue = parseSubtitles(doc('P<x:h2>A<' + tag + '><h2>X</h2></' + tag + '></x:h2>Z'))[0];
+    assert.equal(cue.text, 'P\n\nA\n\nX\n\nZ');
+    const glyph = units(cue)[6];
+    equal(glyph.sizeScale, 1.96, tag);
+    equal(glyph.baselines, [{ direction, sizeScale: 1, family: '', bold: false, italic: false }], tag);
+  });
+}
+for (const [source, text, start, end, scale] of [
+  ['<x:h1><p>X</p></x:h1>Z', 'X\n\nZ\n\n', 0, 4, 1.5],
+  ['P<h2>A<widget>B<p>X</p>C</widget>D</h2>Z', 'P\n\nAB\n\nX\n\nCD\n\nZ', 3, 12, 1.4],
+  ['P<h2>AB<p>X</p>CD</h2>Z', 'P\n\nAB\n\nX\n\nCDZ', 3, 5, 1.4]
+]) test('heading scope across nested blocks ' + source, () => {
+  const cue = parseSubtitles(doc(source))[0];
+  assert.equal(cue.text, text);
+  equal(units(cue).map(u => u.sizeScale), Array.from(text, (_, i) => i >= start && i < end ? scale : 1), source);
+});
+test('structural list ownership preserves distinct bullet bounds', () => {
+  const cue = parseSubtitles(doc('P<li>A<x:li>B<li>X</li>C</x:li>D</li>Z'))[0];
+  assert.equal(cue.text, 'P\n\nA\n\nB\n\nX\n\nC\n\nD\n\nZ');
+  assert.deepEqual(Array.from(cue.paragraphs, p => [p.start, p.end, p.kind]), [
+    [9,11,'bullet'], [6,14,'bullet'], [3,17,'bullet']
+  ]);
+});
+for (const [tag, block, familyEnd, strikes] of [
+  ['del', 'p', 10, [2,3,4,5]], ['del', 'h2', 10, [2,3,4,5,6,7,8]],
+  ['ins', 'h2', 10, []], ['s', 'h2', 3, [2,5,8]], ['strike', 'div', 3, [2,5,8]]
+]) test('font and strike ranges across ' + tag + '/' + block, () => {
+  const source = 'P<font face=serif>A<' + tag + '>B<' + block + '>X</' + block + '>C</' + tag + '>D</font>Z';
+  const cue = parseSubtitles(doc(source))[0], rows = units(cue);
+  assert.equal(cue.text, 'PAB\n\nX\n\nCDZ');
+  assert.deepEqual(rows.map(row => row.family), rows.map((_, i) => i >= 1 && i < familyEnd ? 'serif' : ''));
+  assert.deepEqual(rows.flatMap((row, i) => row.strike ? [i] : []), strikes);
+});
+for (const tag of ['abbr','acronym','bdo','blink','code','ins','kbd','q','rb','rbc','rp','rt','rtc','ruby','samp']) {
+  test('restore structural wrapper before anonymous close ' + tag, () => {
+    const cue = parseSubtitles(doc('P<li>A<' + tag + '>B<li>C</>D</li>F</' + tag + '>G</li>Z'))[0];
+    assert.equal(cue.text, 'P\n\nAB\n\nCD\n\nFGZ');
+    assert.deepEqual(Array.from(cue.paragraphs, p => [p.start, p.end]), [[3,6],[7,10]]);
+  });
+}
+test('non-restarting containers and pending wrapper depth stay distinct', () => {
+  for (const tag of ['span', 'font', 'var']) {
+    const cue = parseSubtitles(doc('P<li>A<' + tag + '>B<li>C</>D</li>F</' + tag + '>G</li>Z'))[0];
+    assert.equal(cue.text, 'P\n\nAB\n\nC\n\nDFGZ');
+  }
+  assert.equal(inlineSubtitle('<code>'.repeat(63) + '<h2>X').text, 'X\n\n');
+  assert.throws(() => inlineSubtitle('<code>'.repeat(64) + '<h2>X'), /subtitle_failed/);
+});
 test('all six levels are bold blocks with independently specified legacy proportions', () => {
   for (const [i, ratio] of [1.5, 1.4, 1.3, 1.2, 1.1, 1].entries()) {
     const c = inlineSubtitle(`<h${i + 1}>TITLE</h${i + 1}>body`);
