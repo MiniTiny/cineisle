@@ -3,7 +3,7 @@ import { CachedCatalog } from '../utils/CachedCatalog';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { CatalogPeople } from '../utils/CatalogPeople';
 import { JellyfinTime } from '../utils/JellyfinTime';
-import { chooseDownloadSource } from '../utils/DownloadSource';
+import { chooseDownloadSource, chooseRetryDownloadSource } from '../utils/DownloadSource';
 import { TrickplayRepository } from './TrickplayRepository';
 import { NextUpRequests } from '../utils/FeedRequests';
 import { BrowseRequestLimits } from '../utils/Browse';
@@ -986,7 +986,8 @@ export class AppService {
     AppService.checkPreparation(queued);
     const preference = AppService.experience?.snapshot();
     const preferred = !sourceId && preference?.rememberDownloadSource ? preference.sourcePreference : '';
-    const source = chooseDownloadSource(info.MediaSources, sourceId, preferred);
+    const source = retry ? chooseRetryDownloadSource(info.MediaSources, sourceId) :
+      chooseDownloadSource(info.MediaSources, sourceId, preferred);
     if (!source) { throw new Error('no_download_source'); }
     if (!pending() || AppService.downloads.some((value: DownloadRecord) =>
       value !== original && sameDownload(value, item.Id, source.Id))) { throw new Error('download_exists'); }
