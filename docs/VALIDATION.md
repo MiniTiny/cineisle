@@ -482,6 +482,8 @@ node tests/search-sections-ui.test.cjs
 
 ## 演员作品返回专项
 
+运行 `node tests/actor-credits.test.cjs`，核对演员列表、详情、仅未看筛选的当前状态。模拟作品请求期间回到零点，以及人物简介返回 503 后从作品详情返回。用大目录检查账号状态读取不会随卡片数增长，匹配时只扫描一次目录，并覆盖 UUID 别名与同 ID 不同媒体类型。
+
 运行 `node tests/actor-load-state.test.cjs` 和 `node tests/actor-view-acknowledgement.test.cjs`。核对从作品返回的成员替换、删除先后顺序、跨页别名、锁屏恢复和关注未读。确认失败的删除保留作品，成功删除不恢复旧卡片，过期作品控件不能打开详情。离线和本地署名路径不额外请求在线作品。
 
 ## 根媒体库、演员与收藏的授权错误恢复
