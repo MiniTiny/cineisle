@@ -315,48 +315,78 @@ export function refreshActorWorkData(works: MediaItem[], catalog: MediaItem[]): 
   });
 }
 
+function emptyActorProfile(person: Person): ActorProfile {
+  return { person: person, works: [], watched: 0, unplayed: 0, favorite: 0, playCount: 0, lastViewed: 0, tags: [], followed: false, newCount: 0 };
+}
+
+function profileWorks(items: MediaItem[], people?: CatalogPeople): MediaItem[] {
+  return uniqueWorks(people ? people.visibleItems(items) : items)
+    .filter((item: MediaItem) => item.Type === 'Movie' || item.Type === 'Series');
+}
+
+// Only the selected person needs statistics on the detail page. A canonical index owns
+// both membership and credits, including the absence of a removed person.
+export function actorDetailProfile(personId: string, items: MediaItem[], follows: Follow[], people?: CatalogPeople): ActorProfile | undefined {
+  const canonical = people?.person(personId);
+  if (people && !canonical) { return undefined; }
+  let actor = canonical ? emptyActorProfile(canonical) : undefined;
+  for (const work of profileWorks(items, people)) {
+    if (people) {
+      if (people.hasCredit(work, personId)) { actor?.works.push(work); }
+      continue;
+    }
+    const credit = work.People?.find((p: Person) => p.Type === 'Actor' && MediaIdentity.same(p.Id, personId));
+    if (!credit) { continue; }
+    if (!actor) { actor = emptyActorProfile(credit); }
+    actor.works.push(work);
+  }
+  if (actor) { summarizeActor(actor, follows); }
+  return actor;
+}
+
 export function actorProfiles(items: MediaItem[], follows: Follow[] = [], personCache?: CatalogPersonState): ActorProfile[] {
   const actors = new Map<string, ActorProfile>();
   const people = personCache === undefined ? undefined : new CatalogPeople(personCache);
-  const profile = (person: Person): ActorProfile => ({ person: person, works: [], watched: 0, unplayed: 0, favorite: 0, playCount: 0, lastViewed: 0, tags: [], followed: false, newCount: 0 });
-  people?.persons().forEach((person: Person) => actors.set(MediaIdentity.key(person.Id), profile(person)));
-  uniqueWorks(people ? people.visibleItems(items) : items).filter((item: MediaItem) => ['Movie', 'Series'].includes(item.Type)).forEach((work: MediaItem) => {
+  people?.persons().forEach((person: Person) => actors.set(MediaIdentity.key(person.Id), emptyActorProfile(person)));
+  profileWorks(items, people).forEach((work: MediaItem) => {
     const seen = new Set<string>();
     (people ? people.actorsFor(work) : (work.People ?? []).filter((p: Person) => p.Type === 'Actor')).forEach((p: Person) => {
       if (seen.has(MediaIdentity.key(p.Id))) { return; } seen.add(MediaIdentity.key(p.Id));
       let actor = actors.get(MediaIdentity.key(p.Id));
-      if (!actor) { actor = profile(p); actors.set(MediaIdentity.key(p.Id), actor); }
+      if (!actor) { actor = emptyActorProfile(p); actors.set(MediaIdentity.key(p.Id), actor); }
       actor.works.push(work);
     });
   });
-  actors.forEach((actor: ActorProfile) => {
-    actor.watched = actor.works.filter((work: MediaItem) => work.UserData?.Played === true).length;
-    actor.unplayed = actor.works.length - actor.watched;
-    actor.favorite = actor.works.filter((work: MediaItem) => work.UserData?.IsFavorite === true).length;
-    actor.playCount = actor.works.reduce((sum: number, work: MediaItem) => sum + Math.max(0, work.UserData?.PlayCount ?? 0), 0);
-    actor.lastViewed = actor.works.reduce((last: number, work: MediaItem) => Math.max(last, catalogMillis(work.UserData?.LastPlayedDate) ?? 0), 0);
-    const supporting = new Map<string, ActorTag>();
-    actor.works.forEach((work: MediaItem) => {
-      const keys = new Set<string>();
-      const add = (key: string, title: string, theme: boolean): void => {
-        if (keys.has(key)) { return; } keys.add(key);
-        const tag = supporting.get(key) ?? { key: key, title: title, theme: theme, works: [] };
-        tag.works.push(work); supporting.set(key, tag);
-      };
-      (work.Genres ?? []).forEach((genre: string) => {
-        const key = genreKey(genre); if (key && key !== 'drama' && key !== '剧情') { add('genre:' + key, genre.trim(), false); }
-      });
-      themes.forEach((rule: ThemeRule) => { if (rule.expression.test(work.Overview ?? '')) { add('theme:' + rule.key, rule.key, true); } });
-    });
-    const minimum = ActorProfileRules.minimumSupport(actor.works.length);
-    actor.tags = Array.from(supporting.values()).filter((tag: ActorTag) => tag.works.length >= minimum)
-      .sort((a: ActorTag, b: ActorTag) => b.works.length - a.works.length || a.key.localeCompare(b.key)).slice(0, ActorProfileRules.maximumTags);
-    const matchingFollows = follows.filter((follow: Follow) => MediaIdentity.same(follow.id, actor.person.Id));
-    const acknowledged = new Set<string>(matchingFollows.flatMap((follow: Follow) => follow.acknowledged.map((id: string) => MediaIdentity.key(id))));
-    actor.followed = matchingFollows.length > 0;
-    actor.newCount = actor.followed ? actor.works.filter((work: MediaItem) => !acknowledged.has(MediaIdentity.key(work.Id))).length : 0;
-  });
+  actors.forEach((actor: ActorProfile) => summarizeActor(actor, follows));
   return Array.from(actors.values());
+}
+
+function summarizeActor(actor: ActorProfile, follows: Follow[]): void {
+  actor.watched = actor.works.filter((work: MediaItem) => work.UserData?.Played === true).length;
+  actor.unplayed = actor.works.length - actor.watched;
+  actor.favorite = actor.works.filter((work: MediaItem) => work.UserData?.IsFavorite === true).length;
+  actor.playCount = actor.works.reduce((sum: number, work: MediaItem) => sum + Math.max(0, work.UserData?.PlayCount ?? 0), 0);
+  actor.lastViewed = actor.works.reduce((last: number, work: MediaItem) => Math.max(last, catalogMillis(work.UserData?.LastPlayedDate) ?? 0), 0);
+  const supporting = new Map<string, ActorTag>();
+  actor.works.forEach((work: MediaItem) => {
+    const keys = new Set<string>();
+    const add = (key: string, title: string, theme: boolean): void => {
+      if (keys.has(key)) { return; } keys.add(key);
+      const tag = supporting.get(key) ?? { key: key, title: title, theme: theme, works: [] };
+      tag.works.push(work); supporting.set(key, tag);
+    };
+    (work.Genres ?? []).forEach((genre: string) => {
+      const key = genreKey(genre); if (key && key !== 'drama' && key !== '剧情') { add('genre:' + key, genre.trim(), false); }
+    });
+    themes.forEach((rule: ThemeRule) => { if (rule.expression.test(work.Overview ?? '')) { add('theme:' + rule.key, rule.key, true); } });
+  });
+  const minimum = ActorProfileRules.minimumSupport(actor.works.length);
+  actor.tags = Array.from(supporting.values()).filter((tag: ActorTag) => tag.works.length >= minimum)
+    .sort((a: ActorTag, b: ActorTag) => b.works.length - a.works.length || a.key.localeCompare(b.key)).slice(0, ActorProfileRules.maximumTags);
+  const matchingFollows = follows.filter((follow: Follow) => MediaIdentity.same(follow.id, actor.person.Id));
+  const acknowledged = new Set<string>(matchingFollows.flatMap((follow: Follow) => follow.acknowledged.map((id: string) => MediaIdentity.key(id))));
+  actor.followed = matchingFollows.length > 0;
+  actor.newCount = actor.followed ? actor.works.filter((work: MediaItem) => !acknowledged.has(MediaIdentity.key(work.Id))).length : 0;
 }
 export function sortActors(actors: ActorProfile[], order: string, query: string, tag: string, followed: boolean): ActorProfile[] {
   const score = (actor: ActorProfile): number => {

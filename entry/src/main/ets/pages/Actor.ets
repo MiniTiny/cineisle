@@ -14,7 +14,7 @@ import { UiLayout } from '../utils/UiLayout';
 import { PinGate } from '../components/PinGate';
 import router from '@ohos.router';
 import { CatalogPersonState, MediaItem, Person } from '../model/Models';
-import { ActorProfile, ActorTag, ExperienceState, actorProfiles, refreshActorWorkData, projectAccountItems, authorizationFailure, uniqueWorks } from '../utils/Experience';
+import { ActorProfile, ActorTag, ExperienceState, actorDetailProfile, refreshActorWorkData, projectAccountItems, authorizationFailure, uniqueWorks } from '../utils/Experience';
 import { AppService } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
 import { JellyfinClient } from '../service/JellyfinClient';
@@ -216,8 +216,7 @@ struct Actor {
     const canonical = this.peopleIndex?.person(this.person.Id);
     if (canonical && (state?.offline || this.biographyLoading)) { this.person = canonical; }
     this.followed = state?.follows.some((follow) => MediaIdentity.same(follow.id, this.person.Id)) ?? false;
-    this.profile = actorProfiles(this.works, state?.follows ?? [], this.usingCachedWorks ? AppService.snapshot.personCache : undefined)
-      .find((value: ActorProfile) => MediaIdentity.same(value.person.Id, this.person.Id));
+    this.profile = actorDetailProfile(this.person.Id, this.works, state?.follows ?? [], this.peopleIndex);
   }
   private readFailureAccess(): () => boolean {
     const client = this.client;
