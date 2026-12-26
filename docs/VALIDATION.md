@@ -877,6 +877,8 @@ SDK编译UI分别核对普通Span、段落原生请求、定位、Player、PiP�
 
 ### SRT 交叉格式恢复
 
+用 Android API 34 的 Media3 1.2.1 原始样本核对空名称、仅含空白、额外斜杠和未匹配名称。分开检查嵌套的粗斜体、段落换行、颜色停止位置和脚本原文，含中文和补充平面字符的样本按 UTF-16 单元对照。
+
 运行`node tests/srt-format-recovery.test.cjs`、`node tests/srt-format-recovery-ui.test.cjs`及既有SRT专项，再执行协议、完整回归与真实SDK构建。独立Android框架和固定Media3解析/绘制参考分别核对67例交叉及正常控制，保留原始span、逐UTF-16文字、字体、颜色、背景、字号、字重和上下标操作前的有序度量状态；期望不从Harmony候选生成。
 
 覆盖多层/同名交叉、强调别名、限定名、无匹配结束、空元素结束、EOF、段落/列表/引用、颜色/font/链接属性不复活，以及64层和4096片段预算边界。验证在线同文字变化、定位/重叠/结束边界、字幕关闭、原始离线缓存冷读且无HTTP，以及SDK Span/原生请求/Player/PiP重建。实际Harmony分别采集Span与原生栅格、同文字格式清除、主窗/PiP、跳转、离线和字号/方向证据；绑定源码与实际包，不由独立Android参考或SDK树替代。物理API12/15、真实Jellyfin、可听音频和完整TagSoup分别保留验收。
