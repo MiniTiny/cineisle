@@ -16,7 +16,9 @@ import { AppLock } from '../service/AppLock';
 import { PinGate } from '../components/PinGate';
 import router from '@ohos.router';
 import common from '@ohos.app.ability.common';
-import { PlaybackRoute, MediaSource } from '../model/Models';
+import { DownloadRecord, PlaybackRoute, MediaSource } from '../model/Models';
+import { downloadVersion } from '../utils/DownloadIdentity';
+import { MediaIdentity } from '../utils/MediaIdentity';
 import { TrackChoice } from '../utils/Playback';
 import { text } from '../utils/Strings';
 import { episodeTitle } from '../utils/MediaPresentation';
@@ -635,11 +637,12 @@ struct Player {
     this.sourceLookup = 0;
   }
 
-  private async source(index: number): Promise<void> {
+  private async source(index: number, copy?: DownloadRecord): Promise<void> {
     const original = this.route;
     const source = original.sources[index];
-    if (!source || !this.canControlPlayback() || this.busy || this.settingsBusy ||
-      source.Id === original.mediaSourceId) { return; }
+    if (!this.canControlPlayback() || this.busy || this.settingsBusy || !original.sources.length) { return; }
+    if (copy ? original.offline && original.filePath === copy.path :
+      !source?.Id || (!original.offline && source.Id === original.mediaSourceId)) { return; }
     const system = this.system;
     const transition = ++this.loadRevision;
     this.sourceLookup = transition;
@@ -648,7 +651,8 @@ struct Player {
     this.busy = true; this.message = '';
     this.stopMediaVolume();
     try {
-      const route = await AppService.playback(original.item, source.Id);
+      const route = copy ? AppService.selectedFilePlayback(original.item, copy, original.sources) :
+        await AppService.playback(original.item, source.Id, false, original.sources);
       if (!current() || this.route !== original) { return; }
       this.sourceLookup = 0;
       const position = this.playbackPosition; const paused = this.state !== 'playing';
@@ -677,11 +681,49 @@ struct Player {
       this.route.item?.Id === itemId && this.route.playSessionId === session && this.route.mediaSourceId === source;
   }
 
+  private sourceCopies(): DownloadRecord[] {
+    const item = this.route.item;
+    if (!this.ownsPlayback() || !item?.Id || item.PlayAccess === 'None') { return []; }
+    return AppService.downloads.filter((record: DownloadRecord) => record.state === 'complete' &&
+      record.item.Type === item.Type && record.item.PlayAccess !== 'None' &&
+      MediaIdentity.same(record.id, item.Id) && MediaIdentity.same(record.item.Id, item.Id));
+  }
+
+  private sourceOptions(): SelectOption[] {
+    const options = this.route.sources.map((source: MediaSource, index: number): SelectOption =>
+      ({ value: source.Name || `${source.Container || text('media_source')} ${index + 1}` }));
+    for (const record of this.sourceCopies()) {
+      const label = downloadVersion(record) || text('download_legacy_version');
+      options.push({ value: text('downloads') + ' · ' + label });
+    }
+    return options;
+  }
+
+  private sourceIndex(): number {
+    if (!this.route.offline) {
+      return this.route.sources.findIndex((source: MediaSource) => source.Id === this.route.mediaSourceId);
+    }
+    const index = this.sourceCopies().findIndex((record: DownloadRecord) => record.path === this.route.filePath);
+    return index < 0 ? -1 : this.route.sources.length + index;
+  }
+
   private sourceMenu(revision: number): (index: number) => void {
     const current = this.menuOwner(revision);
     const ids = this.route.sources.map((source: MediaSource) => source.Id);
+    const copies = this.sourceCopies();
+    const paths = copies.map((record: DownloadRecord) => record.path);
+    const sources = copies.map((record: DownloadRecord) => record.mediaSourceId);
     return (index: number): void => {
-      if (current() && ids[index] && this.route.sources[index]?.Id === ids[index]) { this.source(index); }
+      if (!current() || this.route.sources.length !== ids.length) { return; }
+      if (index < ids.length) {
+        if (ids[index] && this.route.sources[index]?.Id === ids[index]) { this.source(index); }
+        return;
+      }
+      const row = index - ids.length;
+      const copy = copies[row];
+      if (copy && copy === this.sourceCopies()[row] && copy.path === paths[row] && copy.mediaSourceId === sources[row]) {
+        this.source(index, copy);
+      }
     };
   }
 
@@ -1278,10 +1320,9 @@ struct Player {
           .accessibilityText($r('app.string.player_trickplay')).onChange((enabled: boolean) => this.changeTrickplay(enabled))
       }.width('100%')
       Text($r('app.string.player_trickplay_hint')).fontColor(this.palette.muted).fontSize(12).width('100%')
-      if (!this.route.offline && this.route.sources.length > 0) {
+      if (this.route.sources.length > 0) {
         PlayerChoice({ label: $r('app.string.media_source'), icon: $r('app.media.nav_library_active'),
-          choices: this.route.sources.map((source: MediaSource, index: number): SelectOption => ({ value: source.Name || `${source.Container || text('media_source')} ${index + 1}` })),
-          selected: this.route.sources.findIndex((source: MediaSource) => source.Id === this.route.mediaSourceId),
+          choices: this.sourceOptions(), selected: this.sourceIndex(),
           available: !this.busy && !this.settingsBusy, revision: this.menuRevision,
           bindSelection: (revision: number) => this.sourceMenu(revision) })
       }
