@@ -50,17 +50,26 @@ export class OfflineSubtitles {
     catch (e) { throw new Error('offline_subtitle_failed'); }
   }
 
+  // Jellyfin can reassign a stream index while the downloaded video stays the same.
+  static reusable(old: DownloadSubtitle | undefined, planned: DownloadSubtitle): boolean {
+    if (!old || old.state !== 'ready' || old.index !== planned.index || old.path !== planned.path ||
+      old.language !== planned.language || old.title !== planned.title ||
+      (old.format ?? 'srt') !== (planned.format ?? 'srt')) { return false; }
+    try { OfflineSubtitles.document(old); return true; }
+    catch (e) { return false; }
+  }
+
   static async fetch(record: DownloadRecord, client: JellyfinClient, owned: () => boolean, save: () => void, context: common.UIAbilityContext,
     plan: DownloadSubtitle[] = record.subtitles ?? []): Promise<void> {
     let failed = false;
     for (const planned of plan) {
       if (!owned()) { return; }
       const old = record.subtitles?.find((value: DownloadSubtitle) => value.index === planned.index);
-      try {
-        if (old?.state === 'ready' && old.path === planned.path && (old.format ?? 'srt') === (planned.format ?? 'srt')) { OfflineSubtitles.document(old); continue; }
-      } catch (e) { /* A missing or invalid file needs a new validated download. */ }
+      if (OfflineSubtitles.reusable(old, planned)) { continue; }
       const subtitle: DownloadSubtitle = { index: planned.index, title: planned.title, language: planned.language,
         path: planned.path, format: planned.format, state: 'pending' };
+      const backup = subtitle.path + '.previous';
+      let backedUp = false;
       let downloaded = false;
       try {
         const content = await client.subtitle(record.id, record.mediaSourceId ?? '', subtitle.index,
@@ -70,12 +79,18 @@ export class OfflineSubtitles {
         OfflineSubtitles.validate(content, subtitle.format ?? 'srt');
         const file = fs.openSync(subtitle.path + '.tmp', fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNC);
         try { fs.writeSync(file.fd, content); fs.fsyncSync(file.fd); } finally { fs.closeSync(file); }
+        // Keep the old bytes until the matching title and language have been saved.
+        if (old?.state === 'ready' && old.path === subtitle.path && fs.accessSync(old.path)) {
+          fs.renameSync(old.path, backup);
+          backedUp = true;
+        }
         fs.renameSync(subtitle.path + '.tmp', subtitle.path); subtitle.state = 'ready'; downloaded = true;
       } catch (e) {
         if (!owned()) { return; }
         failed = true; subtitle.state = 'failed'; OfflineSubtitles.unlink(subtitle.path + '.tmp');
-        // A failed format upgrade leaves the usable previous document and its metadata intact.
-        if (old?.state === 'ready' && old.path !== subtitle.path) { continue; }
+        if (backedUp) { fs.renameSync(backup, subtitle.path); }
+        // A usable sidecar must retain its own label if the replacement failed.
+        if (old && OfflineSubtitles.reusable(old, old)) { continue; }
       }
       const previous = record.subtitles;
       record.subtitles = (previous ?? []).map((value: DownloadSubtitle) => value.index === subtitle.index ? subtitle : value);
@@ -83,9 +98,11 @@ export class OfflineSubtitles {
       try { save(); }
       catch (e) {
         record.subtitles = previous;
-        if (downloaded) { OfflineSubtitles.unlink(subtitle.path); }
+        if (backedUp) { fs.renameSync(backup, subtitle.path); }
+        else if (downloaded) { OfflineSubtitles.unlink(subtitle.path); }
         throw e as Error;
       }
+      if (backedUp) { OfflineSubtitles.unlink(backup); }
       if (downloaded && old && old.path !== subtitle.path) { OfflineSubtitles.unlink(old.path); }
     }
     if (owned()) {
@@ -103,7 +120,7 @@ export class OfflineSubtitles {
     for (const subtitle of record.subtitles ?? []) {
       const stem = subtitle.path.slice(0, subtitle.path.lastIndexOf('.'));
       for (const extension of subtitleFileFormats()) {
-        for (const suffix of ['', '.tmp', '.fetch']) {
+        for (const suffix of ['', '.tmp', '.fetch', '.previous']) {
           const path = `${stem}.${extension}${suffix}`; if (fs.accessSync(path)) { fs.unlinkSync(path); }
         }
       }
