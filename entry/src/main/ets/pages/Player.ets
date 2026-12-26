@@ -174,6 +174,7 @@ struct Player {
   private savedCompletion: boolean = false;
   private lastOfflineSave: number = 0;
   private lastOfflinePosition: number | undefined = undefined;
+  private savedLanguages: PlaybackPreferences = new PlaybackPreferences();
   @State audioLanguage: string = '';
   @State subtitleLanguage: string = '';
   @State subtitlesOff: boolean = false;
@@ -355,6 +356,7 @@ struct Player {
   }
 
   private showPreferences(value: PlaybackPreferences): void {
+    this.savedLanguages = value;
     this.audioLanguage = value.audioLanguage; this.subtitleLanguage = value.subtitleLanguage; this.subtitlesOff = value.subtitlesOff;
   }
 
@@ -391,8 +393,9 @@ struct Player {
       if (!this.canControlPlayback()) { return; }
       const saved = await AppService.playbackPreferences.save(value);
       if (!this.canControlPlayback()) { return; }
+      const previous = reset ? undefined : this.savedLanguages;
       this.showPreferences(saved); this.settingsMessage = text('playback_preferences_saved');
-      await this.controller?.applyPreferences(saved);
+      await this.controller?.applyPreferences(saved, true, previous);
     } catch (e) {
       if (this.canControlPlayback()) {
         const code = (e as Error).message;
