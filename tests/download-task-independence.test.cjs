@@ -126,8 +126,20 @@ for (const agent of [false, true]) {
   });
 }
 test('persistent replacement file for the same version stays excluded until retry task creation settles', async check => {
-  const gate = h.deferred(); let held = false; const b = rig(true, { create: async () => { if (held) await gate.promise; } });
+  const created = h.deferred(), gate = h.deferred(); let held = false;
+  const b = rig(true, {
+    create: async () => { if (held) await created.promise; },
+    start: async () => { if (held) await gate.promise; }
+  });
   const old = await create(b, 'a'); await create(b, 'b'); const ui = page(); held = true; const pending = invoke(action(ui, 'retry', 'a')); await settle();
+  // Before create returns, even unrelated saves and a page restart must retain the original row.
+  assert.equal(A.downloads.find(r => r.id === 'a'), old);
+  assert.equal(cold(b).find(r => r.id === 'a').path, old.path);
+  ui.view.onPageHide(); ui.view.onPageShow(); ui.view.selectCategory('failed'); redraw(ui);
+  assert.equal(action(ui, 'retry', 'a').attrs.enabled[0], false);
+  assert.equal(action(ui, 'retry', 'b').attrs.enabled[0], true);
+  created.resolve(); await settle();
+  // Once the platform ID is saved, the replacement stays protected until start returns.
   const replacement = A.downloads.find(r => r.id === 'a'); assert.ok(replacement && replacement !== old && replacement.path !== old.path);
   ui.view.onPageHide(); ui.view.onPageShow(); ui.view.selectCategory('active'); redraw(ui); const sameEnabled = action(ui, 'stop_download', 'a').attrs.enabled[0], dialogs = ui.events.length; invoke(action(ui, 'stop_download', 'a')); const afterDialogs = ui.events.length;
   ui.view.selectCategory('failed'); redraw(ui); const otherEnabled = action(ui, 'retry', 'b').attrs.enabled[0]; gate.resolve(); await pending; ui.view.selectCategory('active'); redraw(ui); const released = action(ui, 'stop_download', 'a').attrs.enabled[0]; ui.view.onPageHide();
