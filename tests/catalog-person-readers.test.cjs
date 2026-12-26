@@ -3,6 +3,7 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
 const h = require('./feature-regression.test.cjs');
 const { AppService: A } = h.load('service/AppService.ets');
 const { CatalogPeople } = h.load('utils/CatalogPeople.ts');
+const { CachedCatalog } = h.load('utils/CachedCatalog.ts');
 const { rankActors } = h.load('utils/Protocol.ts');
 const { actorProfiles, discovery } = h.load('utils/Experience.ts');
 const { CachedRecommendations } = h.load('utils/CachedRecommendations.ts');
@@ -41,6 +42,56 @@ function form(name, overrides = {}) {
   return sdk().render(name, { appService: A, networkOptionsModule: network, locked: false, ready: true, signedIn: true,
     discoveryVisible: true, sessionClient: A.client, person: { Id: 'p', Name: 'Old route' }, ...overrides });
 }
+
+test('membership reads validate credits once without copying people or rebuilding the credit index', () => {
+  const snapshot = data(), { credits } = snapshot.personCache, copy = CatalogPeople.copyPerson;
+  let copies = 0, reads = 0;
+  for (const credit of credits) {
+    const type = credit.itemType;
+    Object.defineProperty(credit, 'itemType', { enumerable: true, get() { reads++; return type; } });
+  }
+  try {
+    CatalogPeople.copyPerson = p => { copies++; return copy(p); };
+    assert.deepEqual(ids(CachedCatalog.items(snapshot)), ['A', 'B']);
+    assert.deepEqual({ copies, reads }, { copies: 0, reads: credits.length });
+  } finally { CatalogPeople.copyPerson = copy; }
+});
+test('membership and full person index agree on UUID aliases and distinct opaque ids', () => {
+  const snapshot = data(), id = 'aa112233-4455-6677-8899-aabbccddeeff', alias = id.replaceAll('-', '').toUpperCase();
+  snapshot.items.push(movie('a', []), movie(alias, []));
+  snapshot.personCache.fingerprints.push({ itemId: id, signature: FIRST });
+  const indexed = new CatalogPeople(snapshot.personCache), rows = CachedCatalog.items(snapshot);
+  assert.deepEqual(ids(rows), ['A', 'B', alias]); assert.deepEqual(rows, indexed.visibleItems(snapshot.items));
+  snapshot.personCache.fingerprints.pop();
+  assert.deepEqual(ids(CachedCatalog.items(snapshot)), ['A', 'B']);
+  assert.deepEqual(ids(CachedCatalog.items(snapshot, undefined, indexed)), ['A', 'B', alias]);
+});
+test('partial and legacy catalogs retain items without fingerprints', () => {
+  const snapshot = data(); snapshot.personCache.fingerprints = [];
+  for (const complete of [false, undefined]) {
+    snapshot.personCache.catalogComplete = complete;
+    assert.equal(CachedCatalog.items(snapshot), snapshot.items);
+  }
+  delete snapshot.personCache; assert.equal(CachedCatalog.items(snapshot), snapshot.items);
+});
+test('membership reads still reject corrupt person state even for partial catalogs', () => {
+  for (const complete of [true, false]) {
+    for (const damage of [s => s.version++, s => s.catalogComplete = 1, s => s.people[0].Name = null,
+      s => s.credits[0].personId = 'missing', s => s.credits[0].role = 2,
+      s => s.fingerprints[0].signature = 'bad', s => s.fingerprints.push(s.fingerprints[0])]) {
+      const snapshot = data(); snapshot.personCache.catalogComplete = complete; damage(snapshot.personCache);
+      assert.throws(() => CachedCatalog.items(snapshot), /catalog_sync_state_invalid/);
+    }
+  }
+});
+test('local favorite edits overlay members without reviving absent titles or changing the source', () => {
+  const snapshot = data(); snapshot.personCache = new CatalogPeople(snapshot.personCache).snapshot(['A']);
+  const before = JSON.stringify(snapshot);
+  const pending = snapshot.items.map((item, i) => ({ id: item.Id, field: 'favorite', value: true, revision: i + 1, item }));
+  const rows = CachedCatalog.items(snapshot, { pending, positions: [] });
+  assert.deepEqual(ids(rows), ['A']); assert.equal(rows[0].UserData.IsFavorite, true);
+  assert.equal(JSON.stringify(snapshot), before);
+});
 
 test('summary and profile readers use canonical names with current per-work statistics', () => {
   const snapshot = data(), actors = rankActors(snapshot.items, snapshot.personCache), profiles = actorProfiles(snapshot.items, [], snapshot.personCache);

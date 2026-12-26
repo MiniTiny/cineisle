@@ -16,8 +16,7 @@ export class CachedCatalog {
   private static readonly seriesLimit: number = 20;
 
   static items(snapshot: LibrarySnapshot, state?: ExperienceState, people?: CatalogPeople): MediaItem[] {
-    const catalog = people ?? (snapshot.personCache === undefined ? undefined : new CatalogPeople(snapshot.personCache));
-    const visible = catalog ? catalog.visibleItems(snapshot.items) : snapshot.items;
+    const visible = people ? people.visibleItems(snapshot.items) : CatalogPeople.visibleSnapshotItems(snapshot);
     return state && (state.pending.length || state.positions.length) ?
       applyPending(visible, state.pending, state.positions) : visible;
   }
