@@ -88,6 +88,19 @@ export class NativeHttpTransport implements ApiTransport {
     return this.read(path, method, query, body, 'text/plain');
   }
 
+  // A player may cancel one text request without closing its account's other requests.
+  // Closing the account must still reach this request and any of its recovery probes.
+  async isolatedText(run: (owned: NativeHttpTransport) => Promise<string>): Promise<string> {
+    this.remaining();
+    const owned = new NativeHttpTransport(this.session, this.budget);
+    owned.admitRead = this.admitRead;
+    owned.endpointChanged = (address: string): void => { this.endpointChanged?.(address); };
+    const cancel = (): void => owned.close(this.closed!);
+    this.pending.add(cancel);
+    try { return await run(owned); }
+    finally { this.pending.delete(cancel); }
+  }
+
   private async read(path: string, method: string, params: ApiQuery[], body: string, accept: string): Promise<string> {
     this.remaining();
     if (method === 'GET' && NetworkPolicy.cacheRequired()) { throw new AppFailure('network_failed', 'network'); }

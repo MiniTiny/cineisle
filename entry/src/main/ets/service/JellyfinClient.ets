@@ -21,8 +21,13 @@ import { HttpRequestBudget } from '../api/HttpRequestBudget';
 import { PosterTransport } from '../api/PosterTransport';
 import { PosterTarget, PosterTransfer } from '../utils/PosterOptions';
 import { ApiTransport, JellyfinApi, getItemsFromQuery } from '../api/generated/JellyfinApi';
-import { BaseItemKind, ImageType, ItemFields, MediaType, PlayMethod, RecommendationDto, AuthenticationResult, PublicSystemInfo, QuickConnectResult } from '../api/generated/Models';
+import { BaseItemKind, GetSubtitleRequest, ImageType, ItemFields, MediaType, PlayMethod, RecommendationDto, AuthenticationResult, PublicSystemInfo, QuickConnectResult } from '../api/generated/Models';
 import { episodeQueuePage, itemPage, listItems, mediaItem, mediaItems, playbackInfo, seasonEpisodes } from '../api/DomainMapping';
+
+export interface PlaybackSubtitleRead {
+  current: () => boolean;
+  cancel?: () => void;
+}
 
 export interface CatalogCalendar { zone: string; offsetAt: CatalogZoneOffset }
 
@@ -328,11 +333,27 @@ export class JellyfinClient {
     }));
   }
 
-  async subtitle(id: string, sourceId: string, index: number, transfer?: ApiTransport, format: string = 'srt'): Promise<string> {
+  async subtitle(id: string, sourceId: string, index: number, transfer?: ApiTransport, format: string = 'srt',
+    read?: PlaybackSubtitleRead): Promise<string> {
     if (!Number.isSafeInteger(index) || index < 0 || !validSubtitleFormat(format)) { throw new Error('subtitle_failed'); }
     await this.ready();
-    const api = transfer ? new JellyfinApi(transfer) : this.api;
-    return api.getSubtitle({ routeItemId: id, routeMediaSourceId: sourceId, routeIndex: index, routeFormat: format, startPositionTicks: 0 });
+    const options: GetSubtitleRequest = {
+      routeItemId: id, routeMediaSourceId: sourceId, routeIndex: index, routeFormat: format, startPositionTicks: 0
+    };
+    if (!read || transfer) {
+      const api = transfer ? new JellyfinApi(transfer) : this.api;
+      return api.getSubtitle(options);
+    }
+    // Version negotiation is shared. Only open a private read if this choice still owns it.
+    if (!read.current()) { throw new Error('subtitle_cancelled'); }
+    return this.transport.isolatedText(async (owned: NativeHttpTransport): Promise<string> => {
+      read.cancel = (): void => owned.close(new Error('subtitle_cancelled'));
+      try {
+        const api = new JellyfinApi(owned);
+        api.setServerVersion(this.negotiatedVersion);
+        return await api.getSubtitle(options);
+      } finally { read.cancel = undefined; }
+    });
   }
 
   subtitleTransport(): ApiTransport { return this.transport; }
