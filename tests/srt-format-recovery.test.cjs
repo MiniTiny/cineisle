@@ -26,6 +26,25 @@ for (const fixture of reference.cases) test(`Android formatting recovery ${fixtu
   assert.equal(actual.text, fixture.text);
   assert.deepEqual(units(actual), fixture.units);
 });
+// Android 34 Media3 1.2.1 SubripParser spans, one marker per UTF-16 code unit.
+// B is bold, I is italic, X is both, and R is red.
+for (const [source, text, styles] of [
+  ['前<b>粗体</>尾', '前粗体尾', '-BB-'], ['<b>字</>😀', '字😀', 'B--'],
+  ['<b><i>B</>C</>D', 'BCD', 'XB-'], ['A<font color=red>B</>C', 'ABC', '-R-'],
+  ['<font color=red>A</ >B', 'AB', 'R-'], ['A<b>BC</\t>D</b>Z', 'ABCDZ', '-BB--'],
+  ['<p>A</>B', 'A\n\nB', '----'], ['<p><i>A</>B</>C', 'AB\n\nC', 'I----'],
+  ['<b>B</b/other>C', 'BC', 'BB'], ['<strong>A</str/ong>B', 'AB', 'B-'],
+  ['<b>B<//b>C', 'BC', 'B-'], ['<i>B<//>C', 'BC', 'II'],
+  ['A<b>B<</>CZ', 'ABCZ', '-BBB'], ['A<b>B<</>C</>D</b>Z', 'ABCDZ', '-BB--'],
+  ['A<b>B<<</b>C</>D</b>Z', 'ABCDZ', '-B---'],
+  ['<script>A</>B</script>Z', 'A</>BZ', '------'], ['</>ZZ', 'ZZ', '--']
+]) test('SRT end tag recovery ' + source, () => {
+  const cue = parseSubtitles(doc(source))[0];
+  assert.equal(cue.text, text);
+  assert.deepEqual(units(cue).map(u => [u.bold, u.italic, u.color]), Array.from(styles, key => [
+    key === 'B' || key === 'X', key === 'I' || key === 'X', key === 'R' ? 0xFFFF0000 : 0xFFFFFFFF
+  ]));
+});
 test('restored emphasis does not retain parent color or link attributes', () => {
   const value = inlineSubtitle('<font color="red"><b>A<i>B</font>C</i>D</b>E');
   assert.deepEqual(units(value).map(u => [u.bold, u.italic, u.color]), [

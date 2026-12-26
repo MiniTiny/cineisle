@@ -512,11 +512,19 @@ export function inlineSubtitle(value: string): SubtitleContent {
     while (stack.length > 1 && stack[stack.length - 1].preclosed) { closeTo(stack.length - 1); }
     restoreStructural();
   };
+  const closeTop = (): void => {
+    const top = stack[stack.length - 1];
+    closeStructural(top.tag, top.qualifiedTag);
+  };
   // Lexical behavior follows Android API34 TagSoup HTMLScanner and independent runtime captures.
   // Copyright 2002-2008 John Cowan; Apache-2.0, see rawfile/third_party/srt/notice.txt.
   // States are reimplemented separately from the existing style/paragraph stack; input is consumed once.
   const consumeTag = (tag: string, attributes: FontAttributes = {}): void => {
-    const match = /^<(\/?)(>?[^ \t\n/>]+)/.exec(tag);
+    // ETAG keeps the whole name up to '>', even embedded slashes. A truly
+    // empty name closes the current element. A nonempty name that normalizes
+    // to '_' (such as '/') must still target that specific name.
+    if (tag === '</>') { closeTop(); return; }
+    const match = tag.startsWith('</') ? /^<(\/)([^>]+)>$/.exec(tag) : /^<(\/?)(>?[^ \t\n/>]+)/.exec(tag);
       if (match) {
         const tail = tag.slice(match[0].length);
         // A slash before the name is emitted can discard the pending start tag.
@@ -559,7 +567,7 @@ export function inlineSubtitle(value: string): SubtitleContent {
           restoreStructural();
           if (!structural.empty && selfClosing) {
             // stage() closes the current top, which can be a restored style.
-            const top = stack[stack.length - 1]; closeStructural(top.tag, top.qualifiedTag);
+            closeTop();
           }
         }
         return;
@@ -571,7 +579,7 @@ export function inlineSubtitle(value: string): SubtitleContent {
       if (!closing && !formatting && name !== 'img' && name !== 'br' && !rawElement) {
         openFrame(name, attributes, qualifiedTag, qualifiedRoot, true,
           qualifiedRoot || (unknownRoot && stack.length === 1)); restoreStructural();
-        if (selfClosing) { const top = stack[stack.length - 1]; closeStructural(top.tag, top.qualifiedTag); }
+        if (selfClosing) { closeTop(); }
         return;
       }
       if (name === 'img' && !closing) { append(InlineSubtitleImage.marker, true); }
@@ -611,7 +619,7 @@ export function inlineSubtitle(value: string): SubtitleContent {
           restartInline(restart);
           restoreStructural();
           if (selfClosing) {
-            const top = stack[stack.length - 1]; closeStructural(top.tag, top.qualifiedTag);
+            closeTop();
           }
         }
       }
@@ -663,7 +671,10 @@ export function inlineSubtitle(value: string): SubtitleContent {
     if (value[next] === '/') {
       const end = value.indexOf('>', next + 1);
       if (end < 0) { plainStart = value.length; break; }
-      consumeTag('</' + value.slice(next + 1, end).replace(/[ \t\n]/g, '') + '>');
+      // Repeated '<' characters remain part of the pending name. They
+      // normalize away later, but '<</>' is not an anonymous close.
+      const pending = value.slice(i, markup) + value.slice(next + 1, end).replace(/[ \t\n]/g, '');
+      consumeTag('</' + pending + '>');
       i = end; plainStart = end + 1; continue;
     }
     // The first character (even '>') belongs to the pending tag name.
