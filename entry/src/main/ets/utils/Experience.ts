@@ -250,6 +250,21 @@ export function applyPending(items: MediaItem[], pending: PendingEdit[], positio
     return copy;
   });
 }
+// A flag acknowledgement updates one field. The catalog can be older and less complete than the open detail.
+export function detailAfterFlag(item: MediaItem, favorite: boolean, value: boolean, state?: ExperienceState): MediaItem {
+  const detail = JSON.parse(JSON.stringify(item)) as MediaItem;
+  detail.UserData = detail.UserData ?? {};
+  if (favorite) {
+    detail.UserData.IsFavorite = value;
+  } else {
+    detail.UserData.Played = value;
+    if (item.Type === 'Series' || item.Type === 'Season') { detail.UserData.UnplayedItemCount = undefined; }
+  }
+  const updated = applyPending([detail], state?.pending ?? [], state?.positions ?? [])[0];
+  if (state) { applyPlaybackPositions([updated], onlinePositions(state)); }
+  return updated;
+}
+
 export function actorProfiles(items: MediaItem[], follows: Follow[] = [], personCache?: CatalogPersonState): ActorProfile[] {
   const actors = new Map<string, ActorProfile>();
   const people = personCache === undefined ? undefined : new CatalogPeople(personCache);

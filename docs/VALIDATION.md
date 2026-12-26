@@ -341,6 +341,10 @@ node tests/immersive-player-ui.test.cjs
 
 设备验收时在相同账户同步混合语言的片名，切换系统区域后再次离线搜索，核对各组首尾、同名卡片打开的详情以及恢复联网后的服务器顺序。主机 SQLite 对照和 SDK 控件夹具不能替代设备和真实服务验收。
 
+### 详情页修改标记后的播放与权限
+
+运行 `node tests/detail-flag-metadata.test.cjs`。用不同步的旧目录和当前详情分别测试播放、下载、删除权限，选择第二个版本后收藏或标记已看。核对片名、演员、版本、另一标记和续播位置，检查回传失败、并发进度、切换账户及离页重入。设备上另验收刷新后的操作按钮、版本选中态和实际续播。
+
 ### 收藏刷新与缓存提示
 
 运行 `node tests/favorite-cache-retry.test.cjs`，回归 favorite-page-recovery、favorite-selection、favorite-refresh、favorite-grid、catalog-authorization-recovery 和 browse-error-details。清空隔离测试账户的本地收藏后模拟 503，核对首屏错误和成功空列表可区分。准备已缓存的多页收藏，第二页断线时核对缓存匹配数、列表回退、同一请求范围从头重试及勾选恢复。继续核对失败后筛选、双击、重叠请求、PIN、切换账户、权限错误、手动离线及本地撤销。

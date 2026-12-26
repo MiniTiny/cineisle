@@ -27,7 +27,7 @@ import { episodeTitle } from '../utils/MediaPresentation';
 import { DownloadRecord, MediaItem, MediaSource, Person } from '../model/Models';
 import { AppService } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
-import { applyPending, authorizationFailure } from '../utils/Experience';
+import { detailAfterFlag, authorizationFailure } from '../utils/Experience';
 import { failureCode } from '../utils/Failures';
 import { JellyfinClient } from '../service/JellyfinClient';
 import { DetailRoute, loadDetail, loadDownloadSources, localDetailRoute } from '../service/DetailData';
@@ -189,7 +189,7 @@ struct Detail {
       this.downloadSources = sources;
       this.usingCache = result.offline; this.loaded = true; this.message = result.warning;
       this.authorizationFailed = false;
-      // Flag edits can reload an older catalog item. Only online detail can renew a delete grant.
+      // Only a fresh online detail can renew a delete grant.
       this.deletePermissionStale = result.offline || result.item.CanDelete !== true;
       // A download entry carries its own selection even if fresh online metadata omits that version.
       if (!this.downloadPath && this.sourceId && !this.item.MediaSources?.some((source: MediaSource) => source.Id === this.sourceId)) {
@@ -406,13 +406,10 @@ struct Detail {
     try {
       if (this.usingCache && (original.Type === 'Series' || original.Type === 'Season')) { localDetailRoute(original); }
       const queued = await AppService.edit(original, favorite, enabled, this.usingCache);
-      if (queued && this.current(token, client)) { this.message = text(AppService.experience?.snapshot().syncBlocked ? 'change_queued_blocked' : 'change_queued'); }
       if (!this.current(token, client)) { return; }
-      const latest = AppService.snapshot.items.find((value: MediaItem) => value.Id === original.Id);
-      const item = JSON.parse(JSON.stringify(latest ?? original)) as MediaItem;
-      if (!latest) { item.UserData = item.UserData ?? {}; if (favorite) { item.UserData.IsFavorite = enabled; } else { item.UserData.Played = enabled; } }
       const state = AppService.experience?.snapshot();
-      this.item = applyPending([item], state?.pending ?? [], state?.positions ?? [])[0];
+      if (queued) { this.message = text(state?.syncBlocked ? 'change_queued_blocked' : 'change_queued'); }
+      this.item = detailAfterFlag(original, favorite, enabled, state);
     } catch (e) { if (this.current(token, client)) { this.message = errorText(e as Error); } }
     finally { if (this.current(token, client)) { this.busy = false; } }
   }
