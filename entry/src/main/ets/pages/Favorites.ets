@@ -59,6 +59,7 @@ struct Favorites {
   @State searchRevision: number = 0;
   private appliedFilter: string = '';
   private favoriteIndex: FavoriteIndex | undefined = undefined;
+  @State private categoryCounts: Map<string, number> = new Map<string, number>();
   @State private usingCache: boolean = false;
   @State private cacheRetryRevision: number = 0;
   private hasFavoriteIndex: boolean = false;
@@ -75,7 +76,13 @@ struct Favorites {
   private removedDuringAction: Set<string> = new Set<string>();
   onPageShow(): void {
     this.searchOpening = false; this.visible = true;
-    if (this.client && this.client !== AppService.client) { this.favoriteIndex = undefined; this.all = []; this.visibleItems = []; router.back(); return; }
+    if (this.client && this.client !== AppService.client) {
+      this.favoriteIndex = undefined;
+      this.categoryCounts.clear();
+      this.all = []; this.visibleItems = [];
+      router.back();
+      return;
+    }
     // Keep observing behind details so a deletion there also invalidates undo.
     if (!this.stopRemovals) {
       this.stopRemovals = AppService.observeMediaRemovals((id: string) => this.removeMovie(id));
@@ -130,11 +137,21 @@ struct Favorites {
     router.pushUrl({ url: AppRoutes.accounts, params: { expectedServerId: client.session.serverId, reauthenticateUserId: client.session.userId } })
       .catch((error: Error) => { if (this.canRecover(revision, client)) { this.message = errorText(error); } });
   }
+  private categoryLabel(choice: FavoriteChoice): string {
+    const label = text(choice.caption);
+    const count = this.categoryCounts.get(choice.value);
+    return count === undefined ? label : text('download_tab_count', label, count);
+  }
+
   private filter(save: boolean = true, categoryChanged: boolean = false): void {
     if (save && !this.canAct()) { return; }
     // Every data update replaces all. Text and option changes reuse that exact snapshot.
     if (!this.favoriteIndex || this.favoriteIndex.source !== this.all) {
-      this.favoriteIndex = new FavoriteIndex(this.all);
+      const index = new FavoriteIndex(this.all);
+      const counts = new Map<string, number>();
+      favoriteCategories.forEach((choice: FavoriteChoice) => { counts.set(choice.value, index.count(choice.value)); });
+      this.favoriteIndex = index;
+      this.categoryCounts = counts;
     }
     this.genres = this.favoriteIndex.genres(this.category);
     if (this.genre && (categoryChanged || !this.preview) && !this.genres.includes(this.genre)) {
@@ -261,6 +278,7 @@ struct Favorites {
       }
       this.hasFavoriteIndex = false;
       this.favoriteIndex = undefined;
+      this.categoryCounts.clear();
       this.usingCache = false;
       this.all = [];
       this.visibleItems = [];
@@ -353,7 +371,8 @@ struct Favorites {
       }
       BrandHeading({ label: $r('app.string.favorite_filters'), icon: $r('app.media.menu_settings') })
       BrandChoice({ label: $r('app.string.favorite_type'), icon: $r('app.media.detail_film'),
-        choices: favoriteCategories.map((choice: FavoriteChoice): SelectOption => ({ value: text(choice.caption) })),
+        describeSelection: true,
+        choices: favoriteCategories.map((choice: FavoriteChoice): SelectOption => ({ value: this.categoryLabel(choice) })),
         selected: favoriteCategories.findIndex((choice: FavoriteChoice) => choice.value === this.category),
         onSelect: (i: number) => {
           const category = favoriteCategories[i]?.value;

@@ -40,6 +40,52 @@ const searches = f => flat(f.roots).find(n => n.type === 'TextInput');
 const unwatched = f => flat(f.roots).find(n => n.type === 'Checkbox');
 const scrolls = f => f.events.filter(e => e[0] === 'scroll');
 
+function favoriteStrings(locale) {
+  const data = require('../entry/src/main/resources/' + locale + '/element/string.json').string;
+  const values = new Map(data.map(entry => [entry.name, entry.value]));
+  return { text(key, ...args) { return (values.get(key) ?? key).replace(/%[sd]/g, () => String(args.shift())); },
+    errorText: e => e.message };
+}
+function categoryPicker(f) {
+  f.roots.length = 0; f.view.initialRender();
+  const picker = selects(f)[0];
+  return { choices: Array.from(picker.args[0], option => option.value),
+    value: picker.attrs.value[0], description: picker.attrs.accessibilityDescription?.[0],
+    select: picker.attrs.onSelect[0] };
+}
+for (const [locale, expected] of [
+  ['base', ['全部 (3)', '电影 (2)', '剧集 (0)', '单集 (1)']],
+  ['en_US', ['All (3)', 'Movie (2)', 'Series (0)', 'Episode (1)']],
+  ['sv_SE', ['Alla (3)', 'Film (2)', 'Serie (0)', 'Avsnitt (1)']]
+]) test('favorite category counts describe the snapshot independently of filters in ' + locale, () => {
+  const f = form({ strings: favoriteStrings(locale), query: 'not here', unwatched: true, category: 'Movie',
+    landscape: true, viewportWidth: 760, viewportHeight: 280 }, 2);
+  const before = categoryPicker(f);
+  assert.deepEqual(before.choices, expected); assert.equal(f.view.visibleItems.length, 0);
+  assert.equal(before.value, expected[1]); assert.equal(before.description, expected[1]);
+  before.select(3); const after = categoryPicker(f);
+  assert.deepEqual(after.choices, expected); assert.equal(after.description, expected[3]);
+  assert.equal(A.experience.snapshot().favoriteCategory, 'Episode');
+});
+test('favorite category counts follow cached, partial, authoritative and empty data', () => {
+  const f = form({ strings: favoriteStrings('en_US'), usingCache: true });
+  const rows = f.view.all;
+  assert.equal(categoryPicker(f).value, 'All (3)');
+  f.view.usingCache = false; f.view.preview = true; f.view.all = [rows[0]]; f.view.filter(false);
+  assert.deepEqual(categoryPicker(f).choices, ['All (1)', 'Movie (1)', 'Series (0)', 'Episode (0)']);
+  f.view.preview = false; f.view.all = [...rows, { ...h.film('s'), Type: 'Series' }]; f.view.filter(false);
+  assert.deepEqual(categoryPicker(f).choices, ['All (4)', 'Movie (2)', 'Series (1)', 'Episode (1)']);
+  f.view.all = []; f.view.filter(false);
+  assert.deepEqual(categoryPicker(f).choices, ['All (0)', 'Movie (0)', 'Series (0)', 'Episode (0)']);
+});
+test('favorite category counts reflect a durable removal and undo', async () => {
+  const f = form({ strings: favoriteStrings('en_US') });
+  await f.view.batch([f.view.all[0]], false);
+  assert.deepEqual(categoryPicker(f).choices, ['All (2)', 'Movie (1)', 'Series (0)', 'Episode (1)']);
+  await f.view.batch(f.view.undoItems, true);
+  assert.deepEqual(categoryPicker(f).choices, ['All (3)', 'Movie (2)', 'Series (0)', 'Episode (1)']);
+});
+
 test('repeated favorite queries reuse metadata until the list is replaced', () => {
   const f = form({ selected: [] });
   let reads = 0;
