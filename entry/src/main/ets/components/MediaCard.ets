@@ -4,7 +4,7 @@ import { UiLayout } from '../utils/UiLayout';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { MediaItem } from '../model/Models';
 import { CachedImage } from './CachedImage';
-import { episodeTitle, playbackPercent, posterTarget, unplayedCount } from '../utils/MediaPresentation';
+import { canQuickPlay, episodeTitle, playbackPercent, posterTarget, unplayedCount } from '../utils/MediaPresentation';
 import { text } from '../utils/Strings';
 
 @Component
@@ -75,7 +75,7 @@ export struct MediaCard {
               .color(this.palette.accent).backgroundColor(this.palette.selected).height(4).width('92%').margin({ bottom: 8 })
           }.width('100%').height('100%').position({ x: 0, y: 0 }).hitTestBehavior(HitTestMode.None)
         }
-        if (this.wide && this.onPlay) {
+        if (this.wide && this.onPlay && canQuickPlay(this.item)) {
           Column() {
             Blank()
             Row() {
