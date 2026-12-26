@@ -28,6 +28,24 @@ for (const row of reference.cases) {
     assert.deepEqual(units(cue, false), row.srtUnits);
   });
 }
+// Media3 1.2.1 / API 34. The local name controls the visible effect, but
+// the prefixed element owns a distinct frame, including when it is the root.
+for (const [source, expected, start, end] of [
+  ['<x:br>B</x:br>CZ', 'BCZ\n', 0, 0], ['A<x:br>B</x:br>CZ', 'AB\nCZ', 0, 0],
+  ['<x:br/>BZ', 'BZ\n', 0, 0], ['A<x:br/>BZ', 'A\nBZ', 0, 0],
+  ['A<b><x:br>B</b>Z', 'AB\nZ', 1, 3],
+  ['A<b><x:p>B</x:p>C</b>Z', 'A\n\nB\n\nCZ', 1, 7],
+  ['A<b><x:p>B</b>Z', 'A\n\nB\n\nZ', 1, 6],
+  ['<b><x:p>B</p>C</b>Z', 'BC\n\nZ', 0, 4],
+  ['<x:p>B</>CZ', 'BCZ\n\n', 0, 0], ['<x:b>B</>CZ', 'BCZ', 0, 3],
+  ['<x:div>B<br>C</x:div>DZ', 'B\nCDZ\n\n', 0, 0],
+  ['A<b><x:img>B</>C</b>Z', 'A\uFFFCBCZ', 1, 4]
+]) test('prefixed SRT frame ' + source, () => {
+  const cue = parseSubtitles('1\n00:00 --> 00:10\n' + source + '\n\n')[0];
+  assert.equal(cue.text, expected);
+  assert.deepEqual(units(cue, true).map(u => u.bold), Array.from(expected, (_, i) => i >= start && i < end));
+  if (source.includes('x:img')) assert.equal(cue.runs.find(r => r.image).text, '\uFFFC');
+});
 for (const row of reference.qualifiedCases) test('Android qualified root/child ' + row.id, () =>
   assert.deepEqual(units(inlineSubtitle(row.source), true), row.htmlUnits));
 for (const row of reference.attributes) test('Android terminated attribute ' + row.id, () => {

@@ -849,6 +849,8 @@ SDK编译UI分别核对普通Span、段落原生请求、定位、Player、PiP�
 
 ### SRT 实体上下文与 UTF-16 显示
 
+运行 `tests/srt-entity-context.test.cjs` 中的带前缀元素对照，分别检查根元素、子元素、无名关闭、不同前缀和普通名称的边界。对照固定 Media3 1.2.1 在 API 34 的换行时机、图片标记位置及跨段强调范围。图片仅验收文本占位，设备绘制另验。
+
 运行`node tests/srt-entity-context.test.cjs`、`node tests/subtitle-presentation.test.cjs`、`node tests/native-caption-unicode.test.cjs`及既有SRT/原生段落专项，再执行协议、完整回归与真实SDK构建。独立Android框架、固定Media3解析/绘制及URLSpan属性捕获以UTF-16整数核对输入与结果；JSON的UTF-8序列化可能替换孤立代理项，不能将可读字符串相同当作码元相同。原始Java字符串、SRT传输字节和解析后的正文分开验证，保留采集器身份校验失败与修正证据。
 
 覆盖可选分号、完整名称边界、单次解码、未知/零引用、32位整数上下界、长前导零、BMP非ASCII数字、C0/C1、直接代理项与旧char运算结果、属性分号及异常双ampersand、原始文本实体拼写、控制字符/标点名称和限定名根部/子元素。验证长顺序输入保持线性；显示适配不得改写原始缓存、样式、定位身份、修订号或UTF-16段落范围。原生入口独立检查有效代理对、孤立高/低代理项、NUL拒绝、UTF-8预算N−1/N/N+1以及跨行字节/码元游标，不把主机Drawing失败边界算作像素验收。
