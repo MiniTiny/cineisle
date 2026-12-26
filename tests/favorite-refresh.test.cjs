@@ -349,6 +349,91 @@ for (const cause of ['hide', 'switch', 'newer response']) test('discard late res
   if (cause === 'switch') assert.equal(disk().items.length, 0);
 });
 
+const later = 'badc0ffe333344445555666677778888';
+const laterAlias = 'BADC0FFE-3333-4444-5555-666677778888';
+const outage = () => ({ responseCode: 503, result: '{}' });
+test('a failed later refresh keeps confirmed favorites outside the synced catalog until success', async () => {
+  const { view, local } = setup(true);
+  h.queue.push(page([movie(alias), movie(later)]));
+  await view.refresh();
+  const saved = bytes(local);
+  assert.deepEqual(ids(view.all), [alias, later]);
+  assert.deepEqual(ids(disk().items), [first, second]);
+  view.selection = true; view.selected = [later, alias];
+  h.queue.push(page([movie('partial')], 2), outage());
+  await view.refresh();
+  assert.equal(view.usingCache, true); assert.ok(view.cacheRetryRevision);
+  assert.deepEqual(ids(view.all), [first, later]);
+  assert.equal(view.all[0].Name, 'Cached');
+  assert.deepEqual(plain(view.selected), [later, first]);
+  assert.equal(bytes(local), saved);
+  h.queue.push(outage()); await view.refresh();
+  assert.deepEqual(ids(view.all), [first, later]);
+  h.queue.push(page([movie(second)]), outage());
+  await view.refresh(); await view.refresh();
+  assert.deepEqual(ids(view.all), [second]);
+  assert.deepEqual(plain(view.selected), []);
+});
+test('recovery overlays the latest changes and never reintroduces a removed favorite', async () => {
+  const { view, local } = setup(true);
+  h.queue.push(page([movie(later), movie('to-delete'), movie('pending-remove')]));
+  await view.refresh();
+  const stored = bytes(local);
+  A.experience.update(s => {
+    s.pending = [{ id: 'pending-remove', field: 'favorite', value: false, revision: 10 },
+      { id: 'pending-add', item: movie('pending-add'), field: 'favorite', value: true, revision: 11 }];
+    s.positions = [{ id: laterAlias, item: movie(laterAlias), revision: 12, ticks: 12300000 }];
+  });
+  const pending = bytes(local, 'experience');
+  view.removeMovie('to-delete'); h.queue.push(outage());
+  await view.refresh();
+  assert.deepEqual(ids(view.all).sort(), [later, 'pending-add'].sort());
+  assert.equal(view.all.find(i => i.Id === later).UserData.PlaybackPositionTicks, 12300000);
+  assert.equal(bytes(local), stored); assert.equal(bytes(local, 'experience'), pending);
+});
+for (const change of ['offline', 'new page', 'replaced catalog', '403', 'broken page', 'automatic disabled', 'new account']) {
+  test('confirmed extras are not reused after ' + change, async () => {
+    const { view } = setup(true);
+    h.queue.push(page([movie(first), movie(later)])); await view.refresh();
+    assert.deepEqual(ids(view.all), [first, later]);
+    if (change === 'new account') {
+      h.activate('other'); view.onPageShow();
+      assert.deepEqual(ids(view.all), []); assert.deepEqual(ids(view.visibleItems), []); return;
+    }
+    if (change === 'new page') { view.onPageHide(); view.visible = true; }
+    if (change === 'replaced catalog') A.snapshot = disk();
+    if (change === 'offline') { A.experience.update(s => { s.offline = true; }); await view.refresh(); }
+    if (change === 'automatic disabled') {
+      const next = new NetworkOptions(); next.autoCache = false; NetworkPolicy.publish(next);
+      h.queue.push(outage()); await view.refresh();
+      assert.deepEqual(ids(view.all), []); NetworkPolicy.publish(new NetworkOptions());
+    }
+    if (change === '403' || change === 'broken page') {
+      h.queue.push(change === '403' ? { responseCode: 403, result: '{}' } : page([movie(first), movie(alias)]));
+      await view.refresh(); assert.deepEqual(ids(view.all), []);
+    }
+    if (change !== 'offline') { h.queue.push(outage()); await view.refresh(); }
+    assert.deepEqual(ids(view.all), change === '403' ? [] : [first]);
+    assert.deepEqual(ids(disk().items), [first, second]);
+  });
+}
+test('a superseding refresh cannot promote the previous partial preview into a confirmed list', async () => {
+  const { view, client } = setup(true);
+  h.queue.push(page([movie(later)])); await view.refresh();
+  const entered = h.deferred(), finish = h.deferred();
+  const items = client.items.bind(client);
+  client.items = async params => {
+    if (params.some(p => p.key === 'StartIndex' && p.value === '1')) entered.resolve();
+    return items(params);
+  };
+  h.queue.push(page([movie('partial')], 2), finish.promise, outage());
+  const old = view.refresh(); await entered.promise;
+  assert.deepEqual(ids(view.all), ['partial']);
+  await view.refresh();
+  finish.resolve(page([movie('late')], 2)); await old;
+  assert.deepEqual(ids(view.all), [later]);
+  assert.equal(view.usingCache, true);
+});
 test('raw non-UUID IDs stay distinct, with alias validation scoped to favorites', async () => {
   const { view } = setup(false); h.queue.push(page([movie('key'), movie('KEY')]));
   await view.refresh(); assert.deepEqual(ids(view.all), ['key', 'KEY']);
