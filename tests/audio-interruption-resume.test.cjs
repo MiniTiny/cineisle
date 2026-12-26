@@ -11,6 +11,145 @@ async function open(paused=false){const r=p.rig();await r.c.open(p.route(),'surf
 function forced(r,event=pause){r.n.change('paused');r.n.emit('audioInterrupt',event);}
 async function gain(r,event=resume){r.n.emit('audioInterrupt',event);await p.settle();}
 async function runCase(body,paused=false){p.reset();const r=await open(paused);try{await body(r);}finally{await r.c.close();}}
+// Public SDK InterruptHint 4/5. Media3 1.2.1 AudioFocusManager with movie attributes
+// reported 1 -> .2 -> .2 -> 1 for GAIN, MAY_DUCK, MAY_DUCK, GAIN on Android API 34.
+Object.assign(audio.InterruptHint, { INTERRUPT_HINT_DUCK: 4, INTERRUPT_HINT_UNDUCK: 5 });
+const duck = { eventType: 1, forceType: 1, hintType: 4 };
+const restore = { eventType: 2, forceType: 1, hintType: 5 };
+const emitFocus = (r, event) => r.n.emit('audioInterrupt', event);
+const volumes = r => r.n.calls.filter(c => c[0] === 'volume').map(c => c[1]);
+
+test('shared duck is idempotent and never pauses, resumes, reports or changes user gain', () => runCase(async r => {
+  let interruptions = 0;
+  r.c.view.interrupted = () => ++interruptions;
+  const reports = r.values.reports.length;
+  for (const event of [restore, duck, duck, restore, restore]) emitFocus(r, event);
+  await p.settle();
+  assert.deepEqual(volumes(r), [.2, 1]);
+  assert.equal(r.c.relativeVolume, 1);
+  assert.equal(plays(r.n), 1);
+  assert.equal(r.n.state, 'playing');
+  assert.equal(interruptions, 0);
+  assert.equal(r.values.reports.length, reports);
+}));
+for (const level of [0, .25, .5, 1]) {
+  test('volume while ducked uses the latest accepted relative gain ' + level, () => runCase(async r => {
+    assert.equal(r.c.setVolume(.5), true);
+    emitFocus(r, duck);
+    assert.equal(r.n.volume, .1);
+    assert.equal(r.c.setVolume(level), true);
+    assert.equal(r.c.relativeVolume, level);
+    assert.ok(Math.abs(r.n.volume - level / 5) < 1e-7);
+    r.n.failVolume = true;
+    assert.equal(r.c.setVolume(.6), false);
+    r.n.failVolume = false;
+    emitFocus(r, restore);
+    assert.equal(r.n.volume, level);
+    assert.equal(r.c.relativeVolume, level);
+  }));
+}
+test('forced or engine-owned duck and invalid event directions never double-attenuate', () => runCase(async r => {
+  for (const event of [{ ...duck, forceType: 0 }, { ...duck, handled: true }, { ...duck, eventType: 2 },
+    { ...duck, forceType: 3 }, { ...duck, hintType: '4' }, { ...restore, eventType: 1 }]) emitFocus(r, event);
+  assert.deepEqual(volumes(r), []);
+  emitFocus(r, duck);
+  for (const event of [{ ...restore, forceType: 0 }, { ...restore, handled: true }, { ...restore, eventType: 1 }]) emitFocus(r, event);
+  assert.deepEqual(volumes(r), [.2]);
+  emitFocus(r, restore);
+  assert.deepEqual(volumes(r), [.2, 1]);
+}));
+for (const event of [pause, stop]) {
+  test('focus loss takes over from duck without granting new playback ' + event.hintType, () => runCase(async r => {
+    emitFocus(r, duck);
+    forced(r, event);
+    assert.deepEqual(volumes(r), [.2, 1]);
+    emitFocus(r, restore);
+    assert.equal(r.n.state, 'paused');
+    await gain(r);
+    assert.equal(r.n.state, event === pause ? 'playing' : 'paused');
+  }));
+}
+test('manual pause and muted audio remain in effect after unduck', () => runCase(async r => {
+  await r.c.selectAudio('');
+  emitFocus(r, duck);
+  await r.c.pausePlayback();
+  emitFocus(r, restore);
+  assert.deepEqual(volumes(r), [.2, 1]);
+  assert.equal(r.n.state, 'paused');
+  assert.equal(plays(r.n), 1);
+  assert.equal(r.values.audioKey, '');
+  assert.equal(r.n.calls.filter(call => call[0] === 'muted').at(-1)[2], true);
+}));
+test('completion restores full gain without replaying and ignores late duck', () => runCase(async r => {
+  emitFocus(r, duck);
+  r.n.change('completed');
+  emitFocus(r, duck);
+  assert.deepEqual(volumes(r), [.2, 1]);
+  assert.equal(r.n.state, 'completed');
+  assert.equal(plays(r.n), 1);
+}));
+test('replacement inherits user volume only and stale callbacks affect neither player', () => runCase(async r => {
+  r.c.setVolume(.5);
+  emitFocus(r, duck);
+  await r.c.open(p.route(p.episode('next-audio-owner', 1, 2)), 'next');
+  await p.settle();
+  const next = p.nativePlayers.at(-1);
+  emitFocus(r, restore);
+  emitFocus(r, duck);
+  assert.deepEqual(volumes(r), [.5, .1]);
+  assert.equal(next.volume, .5);
+  assert.equal(r.c.relativeVolume, .5);
+  next.emit('audioInterrupt', duck);
+  await r.c.close();
+  next.emit('audioInterrupt', restore);
+  assert.deepEqual(volumes({ n: next }), [.5, .1]);
+}));
+test('native duck or restore rejection permits retry and keeps user gain independent', () => runCase(async r => {
+  r.n.failVolume = true;
+  emitFocus(r, duck);
+  assert.equal(r.values.errors.at(-1), 'volume_failed');
+  r.n.failVolume = false;
+  emitFocus(r, duck);
+  assert.equal(r.n.volume, .2);
+  r.n.failVolume = true;
+  emitFocus(r, restore);
+  assert.equal(r.values.errors.filter(e => e === 'volume_failed').length, 2);
+  r.n.failVolume = false;
+  r.c.setVolume(.5);
+  assert.equal(r.n.volume, .5);
+  assert.equal(r.c.relativeVolume, .5);
+  emitFocus(r, restore);
+  assert.deepEqual(volumes(r), [.2, .5]);
+}));
+
+test('replay retries failed gain restoration without waiting for another focus notification', () => runCase(async r => {
+  assert.equal(r.c.setVolume(.5), true);
+  emitFocus(r, duck);
+  r.n.failVolume = true;
+  r.n.change('completed');
+  assert.equal(r.values.errors.at(-1), 'volume_failed');
+  r.n.failVolume = false;
+  assert.equal(await r.c.play(), true);
+  assert.equal(r.n.volume, .5);
+  assert.equal(r.c.relativeVolume, .5);
+  assert.deepEqual(volumes(r), [.5, .1, .5]);
+}));
+test('a short shared duck overlapping a pending play grant never consumes that grant', () => runCase(async r => {
+  const permit = p.deferred();
+  r.c.view.beforePlay = () => permit.promise;
+  forced(r);
+  emitFocus(r, resume);
+  await p.settle();
+  emitFocus(r, duck);
+  permit.resolve(true);
+  await p.settle();
+  assert.equal(r.n.state, 'playing');
+  assert.equal(r.n.volume, .2);
+  emitFocus(r, restore);
+  assert.deepEqual(volumes(r), [.2, 1]);
+  assert.equal(plays(r.n), 2);
+}));
+
 test('forced pause delivered after paused state resumes once without a duplicate native pause',()=>runCase(async r=>{forced(r);assert.equal(r.n.calls.filter(x=>x[0]==='pause').length,0);await gain(r);assert.equal(r.n.state,'playing');assert.equal(plays(r.n),2);}));
 test('forced pause delivered before paused state retains the prior play request',()=>runCase(async r=>{r.n.emit('audioInterrupt',pause);r.n.change('paused');await gain(r);assert.equal(r.n.state,'playing');assert.equal(plays(r.n),2);}));
 test('shared pause is applied by the controller and remains eligible for matching resume',()=>runCase(async r=>{r.n.emit('audioInterrupt',{...pause,forceType:1});await p.settle();assert.equal(r.n.state,'paused');assert.equal(r.n.calls.filter(x=>x[0]==='pause').length,1);await gain(r);assert.equal(r.n.state,'playing');}));
