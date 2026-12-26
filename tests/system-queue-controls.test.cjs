@@ -39,6 +39,130 @@ for (const locked of [false, true]) for (const paused of [false, true]) for (con
     assert.equal(h.systemPlatform.taskActive, !paused);
   }));
 }
+function revoke(r, reason) {
+  if (reason === 'page lock') r.p.locked = true;
+  if (reason === 'PIN') AppLock.locked = true;
+  if (reason === 'account') h.AppService.client = { report: async () => {} };
+}
+const commands = [['seek', 5000], ['fastForward', 2000], ['rewind', 1000], ['setSpeed', 1.5], ['play']];
+async function control(r, pip) {
+  if (pip) {
+    const window = h.systemPlatform.windows.at(-1);
+    for (const action of ['fastForward', 'fastBackward', 'playbackStateChanged']) {
+      await window.emit('controlPanelActionEvent', action, 1);
+      await h.settle();
+    }
+  } else {
+    for (const [name, value] of commands) {
+      await r.session.emit(name, value);
+      await h.settle();
+    }
+  }
+}
+for (const reason of ['account', 'PIN', 'page lock']) {
+  for (const pip of [false, true]) {
+    test((pip ? 'PiP' : 'session') + ' rejects play and position changes after ' + reason, () =>
+      page({ paused: true }, async r => {
+        if (pip) await r.system.startPiP();
+        const n = r.first, start = n.calls.length, tasks = h.systemPlatform.calls.length;
+        revoke(r, reason);
+        await control(r, pip);
+        await r.session.emit('setSpeed', -1);
+        await h.settle();
+        assert.equal(n.state, 'paused');
+        assert.deepEqual(n.calls.slice(start), []);
+        assert.equal(r.p.controller.snapshot().speed, 1);
+        assert.equal(r.p.controller.snapshot().position, 0);
+        assert.equal(r.p.message, '');
+        assert.deepEqual(h.systemPlatform.calls.slice(tasks), []);
+        assert.equal(h.systemPlatform.taskActive, false);
+      }));
+  }
+  test('late audio grant cannot unpause or retain a task after ' + reason, () =>
+    page({ paused: true }, async r => {
+      const gate = h.deferred(), sdk = h.systemPlatform, start = sdk.calls.length;
+      sdk.taskWait = gate.promise;
+      try {
+        await r.emit('play');
+        assert.deepEqual(sdk.calls.slice(start).map(c => c[0]), ['taskStart']);
+        revoke(r, reason);
+      } finally { gate.resolve(); await h.settle(); }
+      assert.equal(r.first.state, 'paused');
+      assert.equal(sdk.taskActive, false);
+      assert.deepEqual(sdk.calls.slice(start).map(c => c[0]), ['taskStart', 'taskStop']);
+      assert.equal(r.system.canAutoAdvance, false);
+    }));
+  test('late hidden navigation grant leaves controller untouched after ' + reason, () =>
+    page({ paused: true }, async r => {
+      r.p.ui.autoPiP = false;
+      r.p.visible = false;
+      await r.system.background();
+      await h.settle();
+      const gate = h.deferred(), sdk = h.systemPlatform, start = sdk.calls.length;
+      const controller = r.p.controller, hide = controller.hide.bind(controller);
+      let changes = 0;
+      controller.hide = (...args) => { changes++; return hide(...args); };
+      sdk.taskWait = gate.promise;
+      try {
+        await r.emit();
+        assert.deepEqual(sdk.calls.slice(start).map(c => c[0]), ['taskStart']);
+        revoke(r, reason);
+      } finally { gate.resolve(); await h.settle(); }
+      assert.equal(changes, 0);
+      assert.equal(r.calls(), 0);
+      assert.equal(r.first.state, 'paused');
+      assert.equal(sdk.taskActive, false);
+      assert.deepEqual(sdk.calls.slice(start).map(c => c[0]), ['taskStart', 'taskStop']);
+    }));
+  test('in-flight native play is paused if its owner loses access, ' + reason, () =>
+    page({ paused: true }, async r => {
+      const gate = h.deferred(), start = r.first.calls.length;
+      r.first.playWait = gate.promise;
+      try {
+        await r.emit('play');
+        assert.equal(r.first.calls.at(-1)[0], 'play');
+        revoke(r, reason);
+      } finally { gate.resolve(); await h.settle(); }
+      assert.deepEqual(r.first.calls.slice(start).map(c => c[0]), ['play', 'pause']);
+      assert.equal(r.first.state, 'paused');
+      assert.equal(h.systemPlatform.taskActive, false);
+    }));
+}
+for (const hidden of [false, true]) {
+  test('system commands work while touch controls are locked, hidden=' + hidden, () =>
+    page({ paused: true, locked: true }, async r => {
+      if (hidden) r.p.onPageHide();
+      await control(r, false);
+      assert.equal(r.p.controller.snapshot().position, 6000);
+      assert.equal(r.p.controller.snapshot().speed, 1.5);
+      assert.equal(r.first.state, 'playing');
+      assert.equal(h.systemPlatform.taskActive, true);
+      assert.equal(r.p.controlsLocked, true);
+    }));
+}
+test('app lock leaves stop and pause available for safety and cleanup', () =>
+  page({}, async r => {
+    AppLock.locked = true;
+    await r.emit('pause');
+    assert.equal(r.first.state, 'paused');
+    assert.equal(h.systemPlatform.taskActive, false);
+    await r.emit('stop');
+    assert.equal(r.first.state, 'released');
+    assert.equal(r.session.destroyed, 1);
+  }));
+test('a superseded play grant cannot release a later permitted playback task', () =>
+  page({ paused: true }, async r => {
+    const gate = h.deferred();
+    h.systemPlatform.taskWait = gate.promise;
+    try {
+      await r.emit('play');
+      await r.emit('pause');
+      await r.emit('play');
+    } finally { gate.resolve(); await h.settle(); }
+    assert.equal(r.first.state, 'playing');
+    assert.equal(h.systemPlatform.taskActive, true);
+    assert.equal(r.first.calls.filter(call => call[0] === 'play').length, 2);
+  }));
 test('touch next and previous remain blocked while controls are locked', () => page({}, async r => {
   await r.system.next(); await r.system.previous(); await r.p.next(); await r.p.next(false, true); await h.settle();
   assert.equal(r.calls(), 0); assert.equal(h.nativePlayers.length, 1);
