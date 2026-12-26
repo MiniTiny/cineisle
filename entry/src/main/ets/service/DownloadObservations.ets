@@ -6,6 +6,21 @@ export class DownloadObservations {
   private static reads: WeakMap<DownloadRecord, number> = new WeakMap();
   private static revisions: WeakMap<DownloadRecord, number> = new WeakMap();
 
+  // Only query-owned fields can change before the synchronous index write.
+  // Preserve object identity, including all callbacks bound to this record.
+  static rollback(record: DownloadRecord): () => void {
+    const state = record.state; const activity = record.activity;
+    const progress = record.progress; const received = record.received; const total = record.total;
+    const agentId = record.agentId; const taskId = record.taskId;
+    const failure = record.failure; const failureKind = record.failureKind;
+    return (): void => {
+      record.state = state; record.activity = activity;
+      record.progress = progress; record.received = received; record.total = total;
+      record.agentId = agentId; record.taskId = taskId;
+      record.failure = failure; record.failureKind = failureKind;
+    };
+  }
+
   static begin(record: DownloadRecord): number {
     const version = ++DownloadObservations.version;
     DownloadObservations.reads.set(record, version);

@@ -35,9 +35,10 @@ for (const agent of [false, true]) {
     await A.pollDownloads(); await settle();
     const started = b.made.length;
     await b.emit(b.made[0], 'progress', 10, 32);
+    const afterLateProgress = byId('m0').state;
     await A.pollDownloads(); await settle();
     check(() => {
-      assert.equal(started, 5);
+      assert.equal(started, 5); assert.equal(afterLateProgress, complete ? 'complete' : 'failed');
       checkNext(b, complete ? 'complete' : 'failed');
       assert.equal(byId('m5').state, 'queued');
     });
@@ -82,9 +83,13 @@ for (const agent of [false, true]) {
     b.local.saveDownloads = () => { throw Error('disk_full'); };
     try { await A.pollDownloads(); } finally { b.local.saveDownloads = save; }
     await settle();
+    const before = { created: b.made.length, queued: b.local.downloads().find(r => r.id === 'm4').state,
+      active: active(), warning: A.downloadRefreshFailed, first: byId('m0').state };
+    await A.pollDownloads(); await settle();
     check(() => {
-      assert.equal(b.made.length, 4);
-      assert.equal(b.local.downloads().find(r => r.id === 'm4').state, 'queued');
+      assert.deepEqual(before, { created: 4, queued: 'queued', active: 4, warning: true, first: 'downloading' });
+      checkNext(b, 'failed');
+      assert.equal(A.downloadRefreshFailed, false);
     });
   });
   test(name + ' account change during the terminal notification cannot wake a foreign queue', async check => {
@@ -127,6 +132,125 @@ for (const missing of [true, false]) test('only a confirmed missing agent task r
     else {
       assert.equal(b.made.length, 4); assert.equal(byId('m0').state, 'downloading');
       assert.equal(byId('m4').state, 'queued'); assert.equal(A.downloadRefreshFailed, true);
+    }
+  });
+});
+async function coldBatch(hooks) {
+  const b = await batch(true, { ...hooks, getTask: async id => {
+    await hooks.getTask?.(id);
+    return b.made.find(task => task.tid === id);
+  } });
+  const client = h.activate();
+  Object.assign(client, { detail: b.client.detail, playbackInfo: b.client.playbackInfo, stream: b.client.stream });
+  const first = byId('m0');
+  fs.writeFileSync(first.path, 'partial');
+  await A.restoreDownloads(); await A.pumpDownloads();
+  return { ...b, first, local: A.local };
+}
+function unavailable() { return Object.assign(Error('service unavailable'), { code: 13400003 }); }
+for (const lookup of ['show', 'getTask']) {
+  test('cold ' + lookup + ' can reconnect without releasing capacity or restarting the transfer', async check => {
+    f.expectFailure(lookup === 'show' ? 'agent-show' : 'agent-getTask');
+    let available = false, binds = 0;
+    const b = await coldBatch({
+      show: id => { if (!available && lookup === 'show' && id === '1') throw unavailable(); return running; },
+      getTask: id => {
+        if (id !== '1') return;
+        if (!available && lookup === 'getTask') throw unavailable();
+        binds++;
+      }
+    });
+    const snapshot = () => [byId('m0').state, byId('m0').agentId, byId('m4').state, active(), b.made.length, A.downloadRefreshFailed];
+    const first = snapshot(), cold = b.local.downloads().find(r => r.id === 'm0');
+    await A.pollDownloads(); await settle();
+    const second = snapshot(), bytes = fs.readFileSync(b.first.path, 'utf8');
+    available = true;
+    await A.pollDownloads(); await A.pollDownloads();
+    const reconnected = snapshot();
+    await b.emit(b.made[0], 'completed', 100);
+    const final = snapshot();
+    check(() => {
+      assert.deepEqual(first, ['downloading', '1', 'queued', 4, 4, true]);
+      assert.deepEqual(second, first); assert.equal(cold.state, 'downloading'); assert.equal(cold.agentId, '1');
+      assert.equal(bytes, 'partial'); assert.equal(binds, 1);
+      assert.deepEqual(reconnected, ['downloading', '1', 'queued', 4, 4, false]);
+      assert.deepEqual(final, ['complete', '1', 'downloading', 4, 5, false]);
+      assert.equal(b.events.filter(e => e === 'start').length, 5); assert.deepEqual(b.removed, []);
+    });
+  });
+}
+for (const missing of [false, true]) test('recovery refresh settles a previously unavailable transfer once ' + missing, async check => {
+  f.expectFailure('agent-show');
+  let first = true;
+  const b = await coldBatch({ show: id => {
+    if (id !== '1') return running;
+    if (first) { first = false; throw unavailable(); }
+    if (missing) throw Object.assign(Error('removed'), { code: 21900006 });
+    return terminal(false).show(id);
+  } });
+  const before = b.made.length;
+  await A.pollDownloads(); await settle(); await A.pollDownloads();
+  check(() => {
+    assert.equal(before, 4); checkNext(b, missing ? 'interrupted' : 'failed');
+    assert.equal(A.downloadRefreshFailed, false);
+    assert.equal(byId('m0').agentId, missing ? undefined : '1');
+    assert.equal(fs.readFileSync(b.first.path, 'utf8'), 'partial');
+  });
+});
+test('unavailable binding belongs only to the exact active store and task', async check => {
+  f.expectFailure('agent-show');
+  const b = await coldBatch({ show: id => { if (id === '1') throw unavailable(); return running; } });
+  const activeWarning = A.downloadRefreshFailed;
+  A.local = new f.LocalStore(h.context, A.client.session);
+  const replaced = A.downloadRefreshFailed;
+  A.local = b.local;
+  b.first.agentId = 'another';
+  check(() => { assert.equal(activeWarning, true); assert.equal(replaced, false); assert.equal(A.downloadRefreshFailed, false); });
+});
+test('unwritable reconnect keeps a missing task retryable until the index is saved', async check => {
+  f.expectFailure('agent-show');
+  let restoring = true;
+  const b = await coldBatch({ show: id => {
+    if (id !== '1') return running;
+    if (restoring) throw unavailable();
+    throw Object.assign(Error('removed'), { code: 21900006 });
+  } });
+  restoring = false;
+  const save = b.local.saveDownloads;
+  b.local.saveDownloads = () => { throw Error('disk_full'); };
+  try { await A.pollDownloads(); } finally { b.local.saveDownloads = save; }
+  const before = [byId('m0').state, byId('m0').agentId, b.made.length, A.downloadRefreshFailed];
+  await A.pollDownloads(); await settle();
+  check(() => {
+    assert.deepEqual(before, ['downloading', '1', 4, true]);
+    checkNext(b, 'interrupted'); assert.equal(A.downloadRefreshFailed, false);
+    assert.equal(b.local.downloads().find(r => r.id === 'm0').agentId, undefined);
+  });
+});
+for (const change of ['remove', 'account']) test('late reconnect never binds after ' + change, async check => {
+  const gate = h.deferred();
+  f.expectFailure('agent-getTask');
+  let initial = true, entered = false;
+  const b = await coldBatch({ getTask: async id => {
+    if (id !== '1') return;
+    if (initial) throw unavailable();
+    entered = true; await gate.promise;
+  } });
+  initial = false;
+  const poll = A.pollDownloads(); await settle();
+  if (change === 'remove') await A.removeDownload(b.first);
+  else h.activate('other');
+  await settle();
+  const disk = b.local.downloads(), binds = b.events.length;
+  gate.resolve(); await poll; await settle();
+  check(() => {
+    assert.equal(entered, true); assert.equal(A.downloadRefreshFailed, false);
+    assert.equal(b.events.length, binds); assert.deepEqual(b.local.downloads(), disk);
+    if (change === 'remove') {
+      assert.equal(byId('m0'), undefined); assert.equal(byId('m4').state, 'downloading');
+      assert.deepEqual(b.removed, ['1']);
+    } else {
+      assert.equal(A.downloads.length, 0); assert.equal(b.made.length, 4);
     }
   });
 });

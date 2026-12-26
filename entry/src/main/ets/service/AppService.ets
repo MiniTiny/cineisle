@@ -60,6 +60,7 @@ import { CatalogSyncState, CatalogSyncPhase, activeCatalogSync } from '../utils/
 import { ExperienceState, PendingEdit, PendingPosition, PendingWork, applyPending, deletedSeedKeys, connectionFailure, uniqueWorks } from '../utils/Experience';
 
 interface PreparedAccount { local: LocalStore; snapshot: LibrarySnapshot; records: DownloadRecord[]; experience: ExperienceStore }
+interface DownloadBindingOwner { client: JellyfinClient; local: LocalStore; agentId: string }
 export interface DownloadOutcome { preferenceSaved: boolean }
 export class AppService {
   private static readonly catalogRevisionStateKey: string = 'cineIsleCatalogRevision';
@@ -109,9 +110,12 @@ export class AppService {
   private static downloadRefreshClient: JellyfinClient | undefined = undefined;
   private static downloadRefreshLocal: LocalStore | undefined = undefined;
   private static downloadRefreshUnavailable: boolean = false;
+  private static bindingDownloads: WeakMap<DownloadRecord, string> = new WeakMap();
+  private static unboundDownloads: WeakMap<DownloadRecord, DownloadBindingOwner> = new WeakMap();
   static get downloadRefreshFailed(): boolean {
-    return AppService.client !== undefined && AppService.client === AppService.downloadRefreshClient &&
-      AppService.local === AppService.downloadRefreshLocal && AppService.downloadRefreshUnavailable;
+    return AppService.client !== undefined && ((AppService.client === AppService.downloadRefreshClient &&
+      AppService.local === AppService.downloadRefreshLocal && AppService.downloadRefreshUnavailable) ||
+      AppService.downloads.some((record: DownloadRecord) => AppService.needsDownloadBinding(record)));
   }
   static get downloadRefreshBusy(): boolean {
     return AppService.polling && AppService.client !== undefined && AppService.client === AppService.downloadRefreshClient &&
@@ -971,27 +975,64 @@ export class AppService {
     });
   }
 
+  private static needsDownloadBinding(record: DownloadRecord): boolean {
+    const owner = AppService.unboundDownloads.get(record);
+    return owner !== undefined && owner.client === AppService.client && owner.local === AppService.local &&
+      record.state === 'downloading' && owner.agentId === record.agentId;
+  }
+
+  private static async bindDownload(record: DownloadRecord, client: JellyfinClient, local: LocalStore,
+    starting: () => boolean): Promise<boolean> {
+    const agentId = record.agentId;
+    const owned = (): boolean => client === AppService.client && local === AppService.local && AppService.downloads.includes(record);
+    if (!agentId || !owned() || record.state !== 'downloading' || AppService.bindingDownloads.has(record)) { return false; }
+    AppService.bindingDownloads.set(record, agentId);
+    // Roll back only synchronous writes for this restore query. Later task events
+    // have their own lifetime and must never revert to the old query's progress.
+    let rollback: (() => void) | undefined = DownloadObservations.rollback(record);
+    let released = false;
+    try {
+      await PersistentDownload.restore(AppService.context, record, owned, () => {
+        if (!owned()) { return; }
+        try { local.saveDownloads(AppService.downloads); }
+        catch (e) { rollback?.(); throw e as Error; }
+        if (rollback) { rollback = DownloadObservations.rollback(record); }
+        try { AppService.notifyDownloads(); }
+        catch (_) { console.warn('download_queue_notification_failed'); }
+        if (record.state !== 'downloading') {
+          if (rollback) { released = true; }
+          else if (!starting()) { AppService.wakeDownloadQueue(client, local); }
+        }
+      });
+      AppService.unboundDownloads.delete(record);
+    } catch (_) {
+      // Only a confirmed missing task is retired by the adapter. An unavailable
+      // service can still own a running transfer, including its network and slot.
+      if (owned() && record.state === 'downloading' && record.agentId === agentId) {
+        const owner: DownloadBindingOwner = { client: client, local: local, agentId: agentId };
+        AppService.unboundDownloads.set(record, owner);
+      }
+    } finally {
+      rollback = undefined;
+      AppService.bindingDownloads.delete(record);
+    }
+    return released;
+  }
+
   private static async restoreDownloads(): Promise<void> {
     const client = AppService.client; const local = AppService.local;
-    // Callers drain the queue once after startup. Later events on restored tasks must also release slots.
+    if (!client || !local) { return; }
+    const failed = AppService.downloadRefreshFailed;
+    // Startup drains once after all bindings. Subsequent events can wake the queue.
     let restoring = true;
     for (const record of AppService.downloads.filter((r: DownloadRecord) => !!r.agentId && r.state === 'downloading')) {
-      const owned = (): boolean => client === AppService.client && local === AppService.local && AppService.downloads.includes(record);
-      try {
-        await PersistentDownload.restore(AppService.context, record, owned, () => {
-          if (!owned()) { return; }
-          local?.saveDownloads(AppService.downloads);
-          try { AppService.notifyDownloads(); }
-          finally {
-            if (!restoring && client && local && record.state !== 'downloading') {
-              AppService.wakeDownloadQueue(client, local);
-            }
-          }
-        });
-      }
-      catch (e) { if (owned()) { record.state = 'interrupted'; local?.saveDownloads(AppService.downloads); } }
+      if (client !== AppService.client || local !== AppService.local) { return; }
+      await AppService.bindDownload(record, client, local, () => restoring);
     }
     restoring = false;
+    if (client === AppService.client && local === AppService.local && failed !== AppService.downloadRefreshFailed) {
+      AppService.notifyDownloadRefresh();
+    }
   }
   static async pollDownloads(): Promise<void> {
     if (AppService.polling) { return; } AppService.polling = true;
@@ -1001,10 +1042,15 @@ export class AppService {
     AppService.downloadRefreshUnavailable = previousFailure;
     const unavailable: Map<DownloadRecord, number> = new Map();
     let released = false;
-    const save = (record: DownloadRecord): void => {
-      local?.saveDownloads(AppService.downloads);
-      if (record.state !== 'downloading') { released = true; }
-      AppService.notifyDownloads();
+    const save = (record: DownloadRecord, rollback: () => void): void => {
+      try { local?.saveDownloads(AppService.downloads); }
+      catch (e) { rollback(); throw e as Error; }
+      if (record.state !== 'downloading') {
+        AppService.tasks.delete(downloadKey(record));
+        released = true;
+      }
+      try { AppService.notifyDownloads(); }
+      catch (_) { console.warn('download_queue_notification_failed'); }
     };
     try {
     if (previousFailure) { AppService.notifyDownloadRefresh(); }
@@ -1012,10 +1058,16 @@ export class AppService {
       if (client !== AppService.client || local !== AppService.local) { return; }
       if (!AppService.downloads.includes(record)) { continue; }
       if (record.agentId) {
+        if (AppService.bindingDownloads.has(record)) { continue; }
+        if (client && local && AppService.needsDownloadBinding(record)) {
+          if (await AppService.bindDownload(record, client, local, () => false)) { released = true; }
+          continue;
+        }
         const owned = (): boolean => client === AppService.client && local === AppService.local && AppService.downloads.includes(record);
+        const rollback = DownloadObservations.rollback(record);
         try {
           await PersistentDownload.poll(record, owned,
-            () => { if (owned()) { save(record); } },
+            () => { if (owned()) { save(record, rollback); } },
             (version: number) => { unavailable.set(record, version); });
         } catch (_) { /* Current read failures are reported without overriding transfer events. */ }
         continue;
@@ -1026,12 +1078,13 @@ export class AppService {
         const info = await task.getTaskInfo();
         if (client !== AppService.client || local !== AppService.local || !AppService.downloads.includes(record) || AppService.tasks.get(downloadKey(record)) !== task) { return; }
         if (!DownloadObservations.current(record, observation)) { continue; }
+        const rollback = DownloadObservations.rollback(record);
         record.activity = DownloadActivityAdapter.legacy(info.status);
         record.taskId = info.downloadId; record.received = info.downloadedBytes; record.total = info.downloadTotalBytes;
         record.progress = info.downloadTotalBytes > 0 ? Math.max(0, Math.min(1, info.downloadedBytes / info.downloadTotalBytes)) : 0;
-        if (info.status === request.SESSION_SUCCESSFUL && fs.accessSync(record.path)) { record.state = 'complete'; record.progress = 1; AppService.tasks.delete(downloadKey(record)); }
-        if (info.status === request.SESSION_FAILED) { record.state = 'failed'; record.failure = text('download_failure_reason', info.failedReason); record.failureKind = DownloadFailureAdapter.legacy(info.failedReason); AppService.tasks.delete(downloadKey(record)); }
-        save(record);
+        if (info.status === request.SESSION_SUCCESSFUL && fs.accessSync(record.path)) { record.state = 'complete'; record.progress = 1; }
+        if (info.status === request.SESSION_FAILED) { record.state = 'failed'; record.failure = text('download_failure_reason', info.failedReason); record.failureKind = DownloadFailureAdapter.legacy(info.failedReason); }
+        save(record, rollback);
       } catch (_) {
         if (client === AppService.client && local === AppService.local && AppService.downloads.includes(record) &&
           AppService.tasks.get(downloadKey(record)) === task && DownloadObservations.current(record, observation)) { unavailable.set(record, observation); }
