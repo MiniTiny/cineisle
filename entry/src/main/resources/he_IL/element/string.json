@@ -665,6 +665,10 @@
       "value": "וידאו"
     },
     {
+      "name": "episode_missing",
+      "value": "הפרק חסר בשרת"
+    },
+    {
       "name": "episode_label",
       "value": "עונה %d · פרק %d · %s"
     },

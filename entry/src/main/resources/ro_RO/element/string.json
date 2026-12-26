@@ -665,6 +665,10 @@
       "value": "Videoclip"
     },
     {
+      "name": "episode_missing",
+      "value": "Episodul lipsește de pe server"
+    },
+    {
       "name": "episode_label",
       "value": "Sezonul %d · Episodul %d · %s"
     },

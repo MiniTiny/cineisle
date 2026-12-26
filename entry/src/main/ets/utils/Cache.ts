@@ -45,6 +45,7 @@ export function validMediaItem(item: MediaItem): boolean {
   if (item.IndexNumberEnd != undefined && (!Number.isSafeInteger(item.IndexNumberEnd) || item.IndexNumberEnd < 0)) { return false; }
   if (item.ParentIndexNumber != undefined && (!Number.isSafeInteger(item.ParentIndexNumber) || item.ParentIndexNumber < 0)) { return false; }
   if (item.Overview != undefined && typeof item.Overview !== 'string') { return false; }
+  if (item.MissingEpisode != undefined && typeof item.MissingEpisode !== 'boolean') { return false; }
   if (item.DateCreated != undefined && typeof item.DateCreated !== 'string') { return false; }
   const strings: Array<string | undefined> = [item.OriginalTitle, item.OfficialRating, item.PremiereDate, item.EndDate, item.Status, item.PlayAccess];
   if (!strings.every((v: string | undefined) => v == undefined || typeof v === 'string')) { return false; }

@@ -665,6 +665,10 @@
       "value": "Video"
     },
     {
+      "name": "episode_missing",
+      "value": "Epizóda na serveri chýba"
+    },
+    {
       "name": "episode_label",
       "value": "Séria %d · Epizóda %d · %s"
     },

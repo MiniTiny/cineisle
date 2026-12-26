@@ -88,7 +88,6 @@ export async function loadDetail(client: JellyfinClient, id: string, downloadPat
     return cached;
   }
   if (client !== AppService.client) { throw new Error('login_required'); }
-  item = applyPending([item], AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? [])[0];
   const result: DetailContent = { item: item, children: [], offline: false, warning: '' };
   if (item.Type === 'Series' || item.Type === 'Season') {
     try {
@@ -127,5 +126,13 @@ export async function loadDetail(client: JellyfinClient, id: string, downloadPat
     }
   }
   if (client !== AppService.client) { throw new Error('login_required'); }
+  // Project one current account snapshot after child and Next Up reads have settled.
+  const state = AppService.experience?.snapshot();
+  if (state) {
+    const project = (items: MediaItem[]): MediaItem[] => applyPending(items, state.pending ?? [], state.positions ?? []);
+    result.item = project([item])[0];
+    if (result.children.length) { result.children = project(result.children); }
+    if (result.nextUp) { result.nextUp = project([result.nextUp])[0]; }
+  }
   return result;
 }

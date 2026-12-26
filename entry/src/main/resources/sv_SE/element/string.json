@@ -665,6 +665,10 @@
       "value": "Video"
     },
     {
+      "name": "episode_missing",
+      "value": "Avsnittet saknas på servern"
+    },
+    {
       "name": "episode_label",
       "value": "Säsong %d · Avsnitt %d · %s"
     },

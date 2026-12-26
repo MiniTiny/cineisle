@@ -13,6 +13,7 @@ export struct MediaCard {
   @StorageLink('cineIsleDownloadedIds') downloadedIds: string[] = [];
   @Prop item: MediaItem;
   @Prop wide: boolean = false;
+  @Prop seasonEpisode: boolean = false;
   onSelect: (item: MediaItem) => void = () => {};
   onPlay: ((item: MediaItem) => void) | undefined = undefined;
   onReason: ((item: MediaItem) => void) | undefined = undefined;
@@ -91,6 +92,13 @@ export struct MediaCard {
       if (this.wide && this.item.Type === 'Episode') {
         Text(episodeTitle(this.item, text))
           .fontSize(12).fontColor(this.palette.muted).height(32 * this.fontScale).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
+        if (this.seasonEpisode && this.item.MissingEpisode === true) {
+          Text($r('app.string.episode_missing')).fontSize(13).fontColor(this.palette.danger).width('100%')
+        }
+        if (this.seasonEpisode && this.item.Overview?.trim()) {
+          Text(this.item.Overview?.trim() ?? '').fontSize(13).fontColor(this.palette.muted)
+            .maxLines(3).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
+        }
       } else if (!this.wide) {
         Row() {
           Text(this.item.ProductionYear?.toString() ?? this.typeLabel()).fontSize(12).fontColor(this.palette.muted)

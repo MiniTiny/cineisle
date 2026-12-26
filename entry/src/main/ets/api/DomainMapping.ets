@@ -62,18 +62,31 @@ export function itemPage(dto: BaseItemDtoQueryResult): ItemsResult {
   return { Items: mediaItems(dto.Items), TotalRecordCount: dto.TotalRecordCount! };
 }
 
-// Keep queue-only availability separate from the catalog and from the server's page count.
+function virtualEpisode(row: BaseItemDto): boolean {
+  const location = row.LocationType;
+  if (location === LocationType.Virtual) { return true; }
+  if (location != undefined && location !== LocationType.FileSystem &&
+    location !== LocationType.Remote && location !== LocationType.Offline) {
+    throw new Error('api_response_invalid');
+  }
+  return false;
+}
+
+// The season list includes placeholders. Keep their identity and navigation intact.
+export function seasonEpisodes(dto: BaseItemDtoQueryResult): MediaItem[] {
+  const episodes = listItems(dto);
+  dto.Items!.forEach((row: BaseItemDto, index: number) => {
+    if (virtualEpisode(row)) { episodes[index].MissingEpisode = true; }
+  });
+  return episodes;
+}
+
+// Queue exclusions are separate from display metadata and from the server's page count.
 export function episodeQueuePage(dto: BaseItemDtoQueryResult): EpisodeQueuePage {
   const page = itemPage(dto);
   const virtualIds: string[] = [];
   dto.Items!.forEach((row: BaseItemDto, index: number) => {
-    const location = row.LocationType;
-    if (location === LocationType.Virtual) {
-      virtualIds.push(page.Items[index].Id);
-    } else if (location != undefined && location !== LocationType.FileSystem &&
-      location !== LocationType.Remote && location !== LocationType.Offline) {
-      throw new Error('api_response_invalid');
-    }
+    if (virtualEpisode(row)) { virtualIds.push(page.Items[index].Id); }
     if (row.MediaSources?.length && !page.Items[index].MediaSources?.length) {
       throw new Error('api_response_invalid');
     }

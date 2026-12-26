@@ -682,6 +682,11 @@ export class AppService {
     return firstEpisode(offlineEpisodes(items, AppService.downloads), seriesId, seasonId);
   }
 
+  private static currentEpisode(item: MediaItem): MediaItem {
+    const state = AppService.experience?.snapshot();
+    return state ? applyPending([item], state.pending ?? [], state.positions ?? [])[0] : item;
+  }
+
   static async detailPlayback(item: MediaItem, sourceId: string = '', offline: boolean = false, restart: boolean = false, downloadPath: string = ''): Promise<PlaybackRoute> {
     const client = AppService.client;
     if (item.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
@@ -721,6 +726,7 @@ export class AppService {
     if (downloadPath && !chosen) { throw new Error('next_not_downloaded'); }
     const result = chosen ? AppService.filePlayback(chosen, target) : await AppService.playback(target, sourceId, offline);
     if (client !== AppService.client) { throw new Error('login_required'); }
+    if (item.Type === 'Series' || item.Type === 'Season') { result.item = AppService.currentEpisode(result.item); }
     if (restart) {
       const current = JSON.parse(JSON.stringify(result.item)) as MediaItem;
       if (!current.UserData) { current.UserData = {}; }
@@ -746,6 +752,7 @@ export class AppService {
       record.sourceName === current.sourceName && fs.accessSync(record.path)) : undefined;
     const result = matching ? AppService.filePlayback(matching, next) : await AppService.playback(next, '', route.offline);
     if (client !== AppService.client) { throw new Error('login_required'); }
+    result.item = AppService.currentEpisode(result.item);
     return result;
   }
 
