@@ -143,6 +143,27 @@ for (const agent of [true, false]) {
       assert.equal(timers, 0); assert.deepEqual(removed, []);
     });
   });
+  test(type + ' retry wait is visible until a single actual transfer starts', async check => {
+    const { AppFailure } = h.load('utils/Failures.ts');
+    let reads = 0, now = 1710000000000;
+    Date.now = () => now;
+    const p = page(agent, [episode('e0')], { playbackInfo: () => {
+      if (++reads === 1) throw new AppFailure('network_failed', 'network');
+      return { MediaSources: [{ Id: 'hd', Container: 'mp4' }] };
+    } });
+    p.view.onPageShow(); await settle(); p.draw(); p.all();
+    await p.confirm().secondaryButton.action(); await settle();
+    const waiting = status(p), selected = p.ids(), transfers = p.transfers.made.length;
+    now += 30000;
+    await A.pumpDownloads(); await settle();
+    const active = status(p);
+    p.view.onPageHide();
+    check(() => {
+      assert.deepEqual(waiting, counts(1, 0, 0, 0)); assert.deepEqual(selected, []);
+      assert.equal(transfers, 0); assert.deepEqual(active, counts(0, 1, 0, 0));
+      assert.equal(reads, 2); assert.equal(p.transfers.made.length, 1);
+    });
+  });
   test(type + ' rejects a conflicting season when metadata initially omits it', async check => {
     const p = page(agent, [episode('e0', { SeasonId: undefined })], {
       detail: id => episode(id, { SeasonId: 'wrong' })

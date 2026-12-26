@@ -80,8 +80,10 @@ export class PlaybackRoute {
 }
 export interface DownloadSubtitle { index: number; title: string; language: string; path: string; state: string; format?: string }
 export interface DownloadParents { series: MediaItem; season: MediaItem }
+export interface SeasonPreparation { seasonId: string; attempt: number; readyAt: number }
 export class DownloadRecord {
   batchSeasonId?: string;
+  seasonPreparation?: SeasonPreparation;
   parents?: DownloadParents;
   fileId?: string;
   sourceName?: string;

@@ -44,6 +44,7 @@ export default class EntryAbility extends UIAbility {
         PlaybackWindow.current?.setLocked(AppLock.locked);
         if (AppLock.locked) { SystemPlayback.current?.pause(); SystemPlayback.current?.stopPiP(); CatalogWork.stop(); }
         if (!AppLock.locked) { PendingSync.wake(); CatalogWork.wake(); }
+        AppService.scheduleSeasonDownloads();
         this.main?.setWindowPrivacyMode(AppLock.enabled && AppLock.locked).catch(() => {});
       };
       this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_DARK);
@@ -54,6 +55,6 @@ export default class EntryAbility extends UIAbility {
     } catch (e) { console.warn('CineIsle window theme unavailable'); }
   }
   onBackground(): void { AppearancePreferences.background(); AppLock.background(); PendingSync.background(); CatalogWork.background(); PlaybackWindow.current?.background(); if (AppLock.enabled) { this.main?.setWindowPrivacyMode(true).catch(() => {}); } SystemPlayback.current?.background(); }
-  onForeground(): void { AppService.refreshDownloadedMedia(); AppearancePreferences.foreground(); LanguagePreferences.systemChanged(); AppLock.foreground(); PendingSync.foreground(); CatalogWork.foreground(); PlaybackWindow.current?.foreground(); this.main?.setWindowPrivacyMode(AppLock.enabled && AppLock.locked).catch(() => {}); SystemPlayback.current?.foreground(); }
+  onForeground(): void { AppService.refreshDownloadedMedia(); AppearancePreferences.foreground(); LanguagePreferences.systemChanged(); AppLock.foreground(); AppService.scheduleSeasonDownloads(); PendingSync.foreground(); CatalogWork.foreground(); PlaybackWindow.current?.foreground(); this.main?.setWindowPrivacyMode(AppLock.enabled && AppLock.locked).catch(() => {}); SystemPlayback.current?.foreground(); }
   onDestroy(): void { DownloadedMedia.unbind(this.downloadsChanged); AppearancePreferences.detach(this.main); PendingSync.background(); CatalogWork.background(); AppLock.changed = undefined; PlaybackWindow.current?.dispose(); SystemPlayback.current?.dispose(); }
 }

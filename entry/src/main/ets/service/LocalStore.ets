@@ -10,6 +10,7 @@ import { accountKey, rankActors } from '../utils/Protocol';
 import { validDownloads, validSnapshot, validMediaItem } from '../utils/Cache';
 import { ExperienceState, deletedSeedKeys, validExperience } from '../utils/Experience';
 import { SeasonDownloadBatch } from '../utils/SeasonDownloadBatch';
+import { SeasonRetry } from '../utils/SeasonRetry';
 import { AppFailure } from '../utils/Failures';
 import { FileLockErrors } from './FileLockErrors';
 
@@ -168,6 +169,11 @@ export class LocalStore {
     for (const record of records) {
       if (record.batchSeasonId !== undefined && !SeasonDownloadBatch.belongs(record, record.batchSeasonId)) {
         record.batchSeasonId = undefined;
+      }
+      // A damaged retry deadline cannot turn into an immediate network request.
+      if (record.seasonPreparation !== undefined && !SeasonRetry.valid(record, this.directory, Date.now())) {
+        record.seasonPreparation = undefined;
+        if (record.state === 'queued') { record.state = 'failed'; record.failure = 'download_create_failed'; }
       }
     }
     return records;
