@@ -41,6 +41,174 @@ function checkpoint(seconds) {
 }
 function hold() { const gate = h.deferred(); gates.push(gate); return gate; }
 function file(local, name) { return fs.readFileSync(path.join(local.directory, name + '.json'), 'utf8'); }
+function reopen(f) {
+  const client = new JellyfinClient({...f.client.session}, '10.10.0');
+  A.useClient(client);
+  return client;
+}
+function progressHttp(f, code) {
+  const calls = [];
+  delete f.client.report;
+  http.createHttp = () => ({destroy() {}, async request(address, options) {
+    const path = new URL(address).pathname;
+    calls.push({path, body: options.extraData ? JSON.parse(options.extraData) : {}});
+    return {responseCode: path.endsWith('/Progress') ? code : 204, result: ''};
+  }});
+  return calls;
+}
+test('interrupted 503 recovers into detail and both playback routes, then sync sends just the position once', async () => {
+  const f = setup(), calls = progressHttp(f, 503), {p, n} = await f.start();
+  n.emit('timeUpdate', 37000); await p.controller.reports;
+  assert.ok(p.reportMessage); checkpoint(37);
+  const stops = () => calls.filter(c => c.path.endsWith('/Stopped'));
+  await f.local.transfer(() => PendingSync.flush(f.client, f.store, async () => true));
+  assert.equal(stops().length, 0);
+  const client = reopen(f), stored = A.experience.snapshot();
+  assert.deepEqual(fixture.ticks(), [370000000, 370000000, 370000000]);
+  assert.equal(stored.onlineProgress, undefined); assert.deepEqual(stored.pending, []);
+  assert.equal(stored.positions[0].viewedAt, undefined); assert.equal(stored.positions[0].item.UserData.LastPlayedDate, date);
+  client.detail = async () => ({...f.item, Name: 'From server', UserData: {PlaybackPositionTicks: 0, Played: false}});
+  const {loadDetail} = h.load('service/DetailData.ets');
+  const detail = await loadDetail(client, f.item.Id);
+  assert.equal(detail.offline, false); assert.equal(detail.item.Name, 'From server');
+  assert.equal(detail.item.UserData.PlaybackPositionTicks, 370000000);
+  const downloaded = await A.detailPlayback(detail.item);
+  assert.equal(downloaded.offline, true); assert.equal(downloaded.item.UserData.PlaybackPositionTicks, 370000000);
+  client.playbackInfo = async () => ({MediaSources: [{Id: 'online-source'}], PlaySessionId: 'new'});
+  client.stream = () => 'fixture-stream';
+  const stream = await A.detailPlayback(detail.item, 'online-source');
+  assert.equal(stream.offline, false); assert.equal(stream.item.UserData.PlaybackPositionTicks, 370000000);
+  const restart = await A.detailPlayback(detail.item, 'online-source', false, true);
+  assert.equal(restart.item.UserData.PlaybackPositionTicks, 0);
+  assert.equal(A.experience.snapshot().positions[0].ticks, 370000000);
+  for (let attempt = 0; attempt < 2; ++attempt) {
+    await A.local.transfer(() => PendingSync.flush(client, A.experience, async () => true));
+  }
+  assert.deepEqual(stops().map(c => c.body), [{ItemId: f.item.Id, PositionTicks: 370000000}]);
+  assert.deepEqual(fixture.ticks(), [370000000, undefined, 370000000]);
+  assert.deepEqual(A.local.home()[0].items[0].UserData, {PlaybackPositionTicks: 370000000, Played: false, IsFavorite: true, LastPlayedDate: date});
+});
+for (const status of [401, 403]) test('progress refusal ' + status + ' preserves the position but blocks automatic replay', async () => {
+  const f = setup(), calls = progressHttp(f, status), {p, n} = await f.start();
+  n.emit('timeUpdate', 54000); await p.controller.reports;
+  assert.ok(p.reportMessage);
+  assert.equal(f.store.snapshot().positions.length, 0);
+  reopen(f);
+  const state = A.experience.snapshot();
+  assert.equal(state.syncBlocked, true);
+  assert.deepEqual(state.positions.map(row => row.ticks), [540000000]);
+  assert.equal(calls.filter(c => c.path.endsWith('/Stopped')).length, 0);
+});
+test('successful same-position pause retires the failed report without a synthetic sync', async () => {
+  const f = setup(), {p, n} = await f.start();
+  let attempts = 0;
+  f.client.report = async event => { if (event === 'Progress' && ++attempts === 1) throw Error('offline'); };
+  n.emit('timeUpdate', 20000); await p.controller.reports;
+  const point = f.store.snapshot().onlineProgress[0]; assert.equal(point.recovery, 'retry');
+  await p.controller.pausePlayback(); await p.controller.reports;
+  const updated = f.store.snapshot().onlineProgress[0]; assert.equal(updated.revision, point.revision);
+  assert.equal(updated.recovery, undefined); assert.equal(attempts, 2);
+  reopen(f); checkpoint(20);
+});
+test('coalesced latest failure survives an older in-flight result without inheriting its position', async () => {
+  const f = setup(), gate = hold(), {p, n} = await f.start(), calls = [];
+  f.client.report = async (event, id, source, session, seconds) => {
+    if (event !== 'Progress') return;
+    calls.push(seconds); if (calls.length === 1) await gate.promise; else throw Error('network');
+  };
+  for (const s of [25, 30, 35]) { now += 5000; n.emit('timeUpdate', s * 1000); await h.settle(); }
+  assert.deepEqual(calls, [25]); gate.resolve(); await p.controller.reports;
+  assert.deepEqual(calls, [25, 35]); reopen(f);
+  assert.deepEqual(fixture.ticks(), [350000000, 350000000, 350000000]);
+});
+test('late failure cannot attach to a newer saved revision or a replacement account', async () => {
+  const f = setup(), gate = hold(), {p, n} = await f.start();
+  f.client.report = async event => { if (event === 'Progress') { await gate.promise; throw Error('network'); } };
+  n.emit('timeUpdate', 22000); await h.settle();
+  A.recordOnlineProgress(f.client, f.item, 39000);
+  const saved = file(f.local, 'experience');
+  gate.resolve(); await p.controller.reports;
+  assert.equal(file(f.local, 'experience'), saved);
+  const next = hold();
+  f.client.report = async event => { if (event === 'Progress') { await next.promise; throw Error('network'); } };
+  now += 5000; n.emit('timeUpdate', 44000); await h.settle();
+  const prior = file(f.local, 'experience');
+  A.useClient(new JellyfinClient({...f.client.session, userId: 'replacement'}, '10.10.0'));
+  A.recordOnlineProgress(A.client, f.item, 46000);
+  const other = file(A.local, 'experience');
+  next.resolve(); await p.controller.reports;
+  assert.equal(file(f.local, 'experience'), prior); assert.equal(file(A.local, 'experience'), other);
+});
+test('normal stop owns the final thresholds and clears an earlier failed progress mark', async () => {
+  const f = setup(), calls = progressHttp(f, 503), {p, n} = await f.start();
+  n.emit('timeUpdate', 4500); await p.controller.reports;
+  assert.equal(f.store.snapshot().onlineProgress[0].recovery, 'retry');
+  await p.controller.close(); await p.controller.reports;
+  assert.equal(calls.filter(c => c.path.endsWith('/Stopped')).length, 1);
+  reopen(f);
+  assert.deepEqual(fixture.ticks(), [0, undefined, 0]);
+  assert.equal(A.experience.snapshot().onlineProgress, undefined);
+});
+for (const source of ['download', 'home']) test('recovery from ' + source + ' alone respects the stored episode ID and series', async () => {
+  const f = setup(), id = '10000000000040008000000000000001';
+  const episode = {...f.item, Id: id, Type: 'Episode', SeriesId: 'show', SeasonId: 'season'};
+  f.play.item = {...episode, Id: '10000000-0000-4000-8000-000000000001'};
+  A.snapshot.items = []; f.local.saveSnapshot(A.snapshot);
+  if (source === 'download') {
+    A.downloads[0].id = id; A.downloads[0].item = episode;
+    f.local.saveDownloads(A.downloads); f.local.saveHome([]);
+  } else {
+    f.local.saveDownloads([]);
+    f.local.saveHome([{id: 'h', kind: 'recent', name: 'Home', libraryId: 'tv', items: [episode]}]);
+  }
+  const {p, n} = await f.start();
+  f.client.report = async event => { if (event === 'Progress') throw Error('network'); };
+  n.emit('timeUpdate', 27000); await p.controller.reports;
+  const client = reopen(f);
+  const pending = A.experience.snapshot().positions;
+  assert.equal(pending.length, 1); assert.equal(pending[0].id, id);
+  assert.equal(pending[0].item.SeriesId, 'show'); assert.equal(pending[0].viewedAt, undefined);
+  client.detail = async () => f.play.item;
+  const detail = await h.load('service/DetailData.ets').loadDetail(client, id);
+  assert.equal(detail.item.UserData.PlaybackPositionTicks, 270000000);
+});
+test('a new read from the server still wins after acknowledged progress and interrupted playback', async () => {
+  const f = setup(), {p, n} = await f.start();
+  n.emit('timeUpdate', 37000); await p.controller.reports;
+  const client = reopen(f); checkpoint(37);
+  client.detail = async () => ({...f.item, UserData: {PlaybackPositionTicks: 0, Played: true}});
+  const detail = await h.load('service/DetailData.ets').loadDetail(client, f.item.Id);
+  assert.equal(detail.item.UserData.PlaybackPositionTicks, 0); assert.equal(detail.item.UserData.Played, true);
+});
+test('deleted, unowned and invalid recovery markers never create new playback work', () => {
+  const f = setup();
+  f.store.update(s => {
+    s.deletedSeedIds = [f.item.Id];
+    s.onlineProgress = [{id: f.item.Id, ticks: 10, revision: 91, recovery: 'retry'},
+      {id: 'absent', ticks: 20, revision: 92, recovery: 'retry'}, {id: 'other', ticks: 30, revision: 93, recovery: 'unknown'}];
+  });
+  reopen(f);
+  assert.deepEqual(A.experience.snapshot().positions, []);
+  assert.ok(!A.snapshot.items.some(item => item.Id === 'absent'));
+});
+test('failed recovery commit remains recoverable without resetting a blocked account or losing a favorite', async () => {
+  const f = setup(), {p, n} = await f.start();
+  f.store.update(s => {
+    s.syncBlocked = true; s.syncAttempts = 2;
+    s.pending = [{id: f.item.Id, field: 'favorite', revision: 91, value: false}];
+  });
+  f.client.report = async event => { if (event === 'Progress') throw Error('network'); };
+  n.emit('timeUpdate', 50000); await p.controller.reports;
+  io.renameSync = (from, to) => { if (path.basename(to) === 'experience.json') throw Error('interrupted'); return rename(from, to); };
+  assert.throws(() => f.local.recoverOnlineProgress(), /interrupted/);
+  io.renameSync = rename;
+  assert.equal(f.store.snapshot().onlineProgress[0].recovery, 'retry');
+  assert.equal(f.store.snapshot().positions.length, 0);
+  reopen(f); const state = A.experience.snapshot();
+  assert.equal(state.positions.length, 1); assert.equal(state.positions[0].ticks, 500000000);
+  assert.equal(state.syncBlocked, true); assert.equal(state.syncAttempts, 2);
+  assert.deepEqual(state.pending, [{id: f.item.Id, field: 'favorite', revision: 91, value: false}]);
+});
 test('actual progress request observes the saved position and pause flag before any stop', async () => {
   const f = setup(), calls = [];
   delete f.client.report;

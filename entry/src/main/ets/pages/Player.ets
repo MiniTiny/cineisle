@@ -216,7 +216,8 @@ struct Player {
     if (this.route.item.Type === 'Episode') { this.restoreAutoNext(); }
     this.showPreferences(AppService.playbackPreferences.snapshot());
     this.settingsMessage = AppService.playbackPreferences.issue ? text(AppService.playbackPreferences.issue) : '';
-    this.controller = new PlaybackController(AppService.client, {
+    const playbackClient = this.ownerClient;
+    this.controller = new PlaybackController(playbackClient, {
       state: (state: string) => {
         if (!this.alive) { return; }
         if (state === 'loading' || state === 'error' || state === 'released') {
@@ -241,14 +242,16 @@ struct Player {
       frame: (ready: boolean) => { if (this.alive) { this.frameReady = ready; } },
       closed: (status: PlaybackStatus) => { this.finishOffline(status); },
       saveProgress: (route: PlaybackRoute, position: number): number | undefined => {
-        const client = this.ownerClient;
-        if (!this.alive || !client || client !== AppService.client || route.offline) { return undefined; }
-        return AppService.recordOnlineProgress(client, route.item, position);
+        if (!this.alive || !playbackClient || playbackClient !== AppService.client || route.offline) { return undefined; }
+        return AppService.recordOnlineProgress(playbackClient, route.item, position);
+      },
+      reportProgress: (route: PlaybackRoute, revision: number, transmit: () => Promise<void>): Promise<void> => {
+        if (!playbackClient || playbackClient !== AppService.client || route.offline) { return transmit(); }
+        return AppService.reportPlaybackProgress(playbackClient, route.item.Id, revision, transmit);
       },
       reportStop: (status: PlaybackStatus, transmit: () => Promise<void>): Promise<void> => {
-        const client = this.ownerClient;
-        if (!client || client !== AppService.client || status.route.offline || status.checkpoint === undefined) { return transmit(); }
-        return AppService.reportPlaybackStop(client, status.route.item, status.checkpoint, status.duration, transmit, status.progressRevision);
+        if (!playbackClient || playbackClient !== AppService.client || status.route.offline || status.checkpoint === undefined) { return transmit(); }
+        return AppService.reportPlaybackStop(playbackClient, status.route.item, status.checkpoint, status.duration, transmit, status.progressRevision);
       },
       time: (position: number, duration: number) => { if (this.alive) { this.playbackPosition = position; this.duration = duration; const status = this.controller?.snapshot(); this.syncBackend(status); this.speed = status?.speed ?? 1; if (status && status.width > 0 && status.height > 0) { this.videoAspect = status.width / status.height; } this.system?.sync(); if (this.route.offline && (this.state === 'paused' || Date.now() - this.lastOfflineSave >= offlineProgressSaveIntervalMs)) { this.saveOffline(); } } },
       tracks: (audio: TrackChoice[], subtitles: TrackChoice[], audioKey: string, subtitleKey: string) => {

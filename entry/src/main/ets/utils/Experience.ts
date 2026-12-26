@@ -19,8 +19,11 @@ export interface PendingEdit { id: string; field: string; value: boolean; revisi
 export interface PlaybackPoint { id: string; ticks: number; revision: number }
 export interface PendingPosition extends PlaybackPoint { item: MediaItem; viewedAt?: number; checkpointOnly?: boolean }
 
-// An online checkpoint is local to the account. PendingSync must never replay it as Stopped.
-export function onlinePositions(state: ExperienceState): PlaybackPoint[] {
+// While the session is alive a failed Progress must not become a synthetic Stopped.
+export enum ProgressRecovery { Retry = 'retry', Blocked = 'blocked' }
+export interface OnlineCheckpoint extends PlaybackPoint { recovery?: ProgressRecovery }
+
+export function onlinePositions(state: ExperienceState): OnlineCheckpoint[] {
   if (!Array.isArray(state.onlineProgress)) { return []; }
   return state.onlineProgress.filter((p: PlaybackPoint) => !!p && typeof p.id === 'string' && p.id.trim().length > 0 &&
     Number.isSafeInteger(p.ticks) && p.ticks >= 0 && Number.isSafeInteger(p.revision) && p.revision > 0);
@@ -43,7 +46,7 @@ export interface Follow { id: string; acknowledged: string[] }
 export class ExperienceState {
   // Optional task-scoped journal. Its corruption must not discard the independent user-edit outbox.
   catalogTracking?: CatalogEditTracking;
-  onlineProgress?: PlaybackPoint[];
+  onlineProgress?: OnlineCheckpoint[];
   // A retained download or outbox entry can outlive the server movie it describes.
   deletedSeedIds?: string[];
   playerUi?: PlayerOptions;

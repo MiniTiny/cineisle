@@ -8,7 +8,7 @@ import common from '@ohos.app.ability.common';
 import { DownloadRecord, LibraryMembership, LibrarySnapshot, MediaItem, Session, HomeSection } from '../model/Models';
 import { accountKey, rankActors } from '../utils/Protocol';
 import { validDownloads, validSnapshot, validMediaItem } from '../utils/Cache';
-import { ExperienceState, PlaybackPoint, PendingWork, applyPlaybackPositions, onlinePositions, deletedSeedKeys, validExperience } from '../utils/Experience';
+import { ExperienceState, PlaybackPoint, ProgressRecovery, PendingWork, applyPlaybackPositions, onlinePositions, deletedSeedKeys, validExperience } from '../utils/Experience';
 import { SeasonDownloadBatch } from '../utils/SeasonDownloadBatch';
 import { SeasonRetry } from '../utils/SeasonRetry';
 import { AppFailure } from '../utils/Failures';
@@ -258,6 +258,19 @@ export class LocalStore {
     home.forEach((section: HomeSection) => applyPlaybackPositions(section.items, live));
     return home;
   }
+  recordProgressResult(id: string, revision: number, recovery?: ProgressRecovery): void {
+    // Successful periodic reports normally have nothing to clear. Avoid taking a second writer lock for those.
+    if (recovery === undefined && !onlinePositions(this.experience()).some((p) =>
+      p.recovery !== undefined && p.revision === revision && MediaIdentity.same(p.id, id))) { return; }
+    this.lockExperience((state: ExperienceState) => {
+      const point = onlinePositions(state).find((p) => p.revision === revision && MediaIdentity.same(p.id, id));
+      if (!point || point.recovery === recovery) { return; }
+      if (point.recovery === ProgressRecovery.Blocked && recovery === ProgressRecovery.Retry) { return; }
+      point.recovery = recovery;
+      this.saveExperience(state);
+    }, false);
+  }
+
   // A process may have ended before Stopped. Fold only into existing mirrors, once, before
   // allowing another server refresh to supply the position. A partial write leaves the journal intact.
   recoverOnlineProgress(): void {
@@ -267,17 +280,33 @@ export class LocalStore {
       if (!live.length) { return; }
       const ids = new Set<string>(live.map((p: PlaybackPoint) => MediaIdentity.key(p.id)));
       const matches = (item: MediaItem): boolean => ids.has(MediaIdentity.key(item.Id));
-      this.updateSnapshot((current: LibrarySnapshot): LibrarySnapshot => current,
+      const snapshot = this.updateSnapshot((current: LibrarySnapshot): LibrarySnapshot => current,
         (current: LibrarySnapshot): boolean => current.items.some(matches));
       const records = this.downloads();
       if (records.some((record: DownloadRecord) => matches(record.item))) { this.saveDownloads(records); }
       const sections = this.home();
       if (sections.some((section: HomeSection) => section.items.some(matches))) { this.saveHome(sections); }
-      // A pre-existing unsent position would otherwise mask the newer checkpoint on cold start.
-      // Keep its watched state and viewing time, never create a new stop or restart blocked sync.
+      // Only an explicit report failure can add work. Unknown results and legacy points remain local.
+      // Recover from owned media, never from an arbitrary ID in an auxiliary record.
+      const deleted = deletedSeedKeys(state);
       for (const progress of live) {
-        const pending = PendingWork.read(state, progress.id)?.position;
+        let pending = PendingWork.read(state, progress.id)?.position;
+        const failed = progress.recovery === ProgressRecovery.Retry || progress.recovery === ProgressRecovery.Blocked;
+        if (!pending && failed && !deleted.has(MediaIdentity.key(progress.id))) {
+          const belongs = (item: MediaItem): boolean => MediaIdentity.same(item.Id, progress.id) &&
+            (item.Type === 'Movie' || item.Type === 'Episode');
+          let item = snapshot.items.find(belongs) ?? records.find((record: DownloadRecord) => belongs(record.item))?.item;
+          for (const section of sections) {
+            if (item) { break; }
+            item = section.items.find(belongs);
+          }
+          if (!item) { continue; }
+          pending = { id: item.Id, ticks: progress.ticks, revision: progress.revision, item: item };
+          state.positions.push(pending);
+        }
         if (!pending) { continue; }
+        if (progress.recovery === ProgressRecovery.Blocked) { state.syncBlocked = true; }
+        // Preserve the earlier stop's viewed date, played edit and retry limits.
         pending.ticks = progress.ticks;
         pending.revision = Math.max(pending.revision, progress.revision);
         applyPlaybackPositions([pending.item], [progress]);
