@@ -351,6 +351,12 @@ node tests/immersive-player-ui.test.cjs
 
 运行 `node tests/browse-error-details.test.cjs` 和 `node tests/search-error-details.test.cjs`。用隔离服务让首页单个分区、媒体库目录与内容、收藏、合集、演员及各级影像详情返回 HTTP 429。核对错误预览与系统分享正文一致，且不含服务器、账号、片名、媒体库名或请求地址。检查取消、重复确认、替换错误、切换账户、应用锁、离页和分享失败。重试应沿用当前读取范围，首页不能重载无关分区。另验短横屏、大字号、真机和真实服务，打开面板不代表对外分享成功。
 
+### 播放准备错误详情与分享
+
+执行 `node tests/playback-preparation-errors.test.cjs`、`node tests/detail-regression.test.cjs` 和 `node tests/browse-error-details.test.cjs`。分别在电影、单集、剧集与季详情模拟网络失败、HTTP 503 和无可用版本。核对页面仍可操作、预览和分享正文一致且不含原始错误、账号、片名或地址。确认分享不重发请求，重试保留原版本和起播位置，授权、文件、路由错误不出现分享入口。
+
+重放锁屏、离页、切账号、切换版本以及后一次请求已完成时的旧回调，核对不会导航、分享或替换新的提示。设备上另验短横屏、大字、系统面板取消与不可用、真实 Jellyfin 失败恢复和实际起播。
+
 ### 搜索错误详情与分享
 
 执行 `node tests/search-error-details.test.cjs` 和 `node tests/search-retry.test.cjs`。覆盖 HTTP 错误、网络失败、数据格式异常和未知错误，检查预览与分享载荷相等、敏感值不出现、打开详情不触发新请求。分别测试取消、锁定、切换账户、离页、重复点击、重试成功、旧请求晚到及系统分享不可用。

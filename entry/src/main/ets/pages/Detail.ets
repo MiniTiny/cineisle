@@ -1,5 +1,5 @@
 import { ReadErrorActions } from '../components/ReadErrorActions';
-import { ReadErrorReport } from '../utils/ReadErrorReport';
+import { PlaybackPreparationReport, ReadErrorReport } from '../utils/ReadErrorReport';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { PosterImagePolicy } from '../utils/PosterOptions';
 import { AppRoutes } from '../utils/Navigation';
@@ -53,6 +53,9 @@ struct Detail {
   @State message: string = '';
   @State private readReport: ReadErrorReport | undefined = undefined;
   @State private readVisit: number = 0;
+  @State private playReport: PlaybackPreparationReport | undefined = undefined;
+  @State private playVisit: number = 0;
+  private restartOnRetry: boolean = false;
   @State busy: boolean = true;
   @State loaded: boolean = false;
   @State authorizationFailed: boolean = false;
@@ -91,7 +94,7 @@ struct Detail {
     this.updateDownload(); AppService.subscribeDownloads(this.downloadChanged);
     if (this.loaded && !this.busy && !this.deleted) { this.refresh(); }
   }
-  onPageHide(): void { ++this.readVisit; ++this.selectionVisit; this.visible = false; this.batchStatus = undefined; this.downloadRefreshVisible = false; this.stopDownloadRefresh(); this.generation++; this.busy = false; AppService.unsubscribeDownloads(this.downloadChanged); }
+  onPageHide(): void { this.expirePlayback(); ++this.readVisit; ++this.selectionVisit; this.visible = false; this.batchStatus = undefined; this.downloadRefreshVisible = false; this.stopDownloadRefresh(); this.generation++; this.busy = false; AppService.unsubscribeDownloads(this.downloadChanged); }
   aboutToDisappear(): void { this.onPageHide(); }
 
   async aboutToAppear(): Promise<void> {
@@ -106,6 +109,7 @@ struct Detail {
     await this.refresh();
   }
   private clearPage(): void {
+    this.expirePlayback();
     this.selectionVisit++;
     this.batchStatus = undefined;
     this.batchError = '';
@@ -154,6 +158,7 @@ struct Detail {
 
   private async refresh(): Promise<void> {
     if (!this.visible || this.deleted || !this.item.Id) { return; }
+    this.expirePlayback();
     const token = ++this.generation; this.busy = true;
     let nextReport: ReadErrorReport | undefined = undefined;
     // Keep the private content hidden until a new read succeeds.
@@ -228,6 +233,7 @@ struct Detail {
   private selectOfflineVersion(record: DownloadRecord): void {
     if (this.busy || this.deleted || !this.usingCache || !this.visible || this.locked || !AppLock.permit() || this.pageClient !== AppService.client ||
       !AppService.downloads.includes(record) || !MediaIdentity.same(record.id, this.item.Id) || record.state !== 'complete') { return; }
+    this.expirePlayback();
     this.offlinePath = record.path;
     if (this.downloadPath) {
       this.downloadPath = record.path;
@@ -340,23 +346,63 @@ struct Detail {
     return (this.item.Type === 'Movie' || this.item.Type === 'Episode') &&
       (!!this.downloadRecord() || (this.loaded && !this.usingCache && this.item.CanDownload === true && !!(this.downloadSources ?? this.item.MediaSources)?.length));
   }
+  private expirePlayback(): void {
+    ++this.playVisit;
+    if (this.playReport) {
+      this.playReport = undefined;
+      this.message = '';
+    }
+  }
+
+  private beginAction(): void {
+    this.expirePlayback();
+    this.busy = true;
+    this.message = '';
+  }
+
+  private playbackAccess(): () => boolean {
+    const client = this.pageClient; const owner = AppService.experience;
+    const generation = this.generation; const visit = this.playVisit;
+    const id = this.item.Id; const type = this.item.Type;
+    const source = this.sourceId; const path = this.offlinePath;
+    return () => !!client && this.current(generation, client) && owner === AppService.experience &&
+      visit === this.playVisit && this.loaded && !this.deleted && this.canAct() &&
+      this.item.Id === id && this.item.Type === type && this.sourceId === source && this.offlinePath === path;
+  }
+
   private async play(restart: boolean = false): Promise<void> {
     if (!this.canPlay() || !this.canAct()) { return; }
-    const client = AppService.requireClient(); const token = this.generation; this.busy = true; this.message = '';
+    const client = AppService.requireClient(); const token = this.generation;
+    this.beginAction();
+    const current = this.playbackAccess();
+    let prepared = false;
     try {
       if (this.usingCache && (this.item.Type === 'Series' || this.item.Type === 'Season')) { localDetailRoute(this.item); }
       const selectedPath = this.usesFileSelection() ? this.offlinePath || this.record()?.path || '' : '';
       const route = await AppService.detailPlayback(this.item, this.usingCache ? '' : this.sourceId, this.usingCache, restart, selectedPath);
-      if (this.current(token, client) && this.canAct()) { await router.pushUrl({ url: AppRoutes.player, params: route }); }
-    } catch (e) { if (this.current(token, client)) { this.message = errorText(e as Error); } }
-    finally { if (this.current(token, client)) { this.busy = false; } }
+      if (!current()) { return; }
+      prepared = true;
+      await router.pushUrl({ url: AppRoutes.player, params: route });
+    } catch (e) {
+      if (!current()) { return; }
+      // Navigation failures do not describe the server request.
+      if (prepared) { this.message = text('read_error_unknown'); return; }
+      const report = new PlaybackPreparationReport(e as Error);
+      this.message = report.summary;
+      if (report.shareable && !this.usingCache && this.canReportReadFailure()) {
+        this.restartOnRetry = restart;
+        this.playReport = report;
+      }
+    } finally {
+      if (this.current(token, client)) { this.busy = false; }
+    }
   }
   private async setFlag(favorite: boolean): Promise<void> {
     if (this.busy || !this.loaded || this.deleted || !this.canAct() ||
       (this.usingCache && !!this.offlinePath && this.record()?.state !== 'complete')) { return; }
     const client = AppService.requireClient(); const token = this.generation; const original = this.item;
     const enabled = favorite ? !original.UserData?.IsFavorite : !original.UserData?.Played;
-    this.busy = true; this.message = '';
+    this.beginAction();
     try {
       if (this.usingCache && (original.Type === 'Series' || original.Type === 'Season')) { localDetailRoute(original); }
       const queued = await AppService.edit(original, favorite, enabled, this.usingCache);
@@ -373,13 +419,14 @@ struct Detail {
   private async trailer(): Promise<void> {
     const uri = trailerUrl(this.item);
     if (!uri || this.busy || !this.loaded || this.deleted) { return; }
-    const client = AppService.requireClient(); const token = this.generation; this.busy = true; this.message = '';
+    const client = AppService.requireClient(); const token = this.generation; this.beginAction();
     try { await (getContext(this) as common.UIAbilityContext).startAbility({ action: 'ohos.want.action.viewData', uri: uri }); }
     catch (e) { if (this.current(token, client)) { this.message = text('trailer_failed'); } }
     finally { if (this.current(token, client)) { this.busy = false; } }
   }
   private actionLockChanged(): void {
     if (this.locked) {
+      this.expirePlayback();
       this.actionPresentation++;
       this.batchPresentation++;
       this.selectionVisit++;
@@ -407,6 +454,7 @@ struct Detail {
     const itemType = this.item.Type;
     const record = this.downloadRecord();
     const sourceId = this.downloadSource()?.Id ?? '';
+    this.expirePlayback();
     const stopping = canStopDownload(record);
     const unchanged = record ? downloadRemovalGuard(record) : undefined;
     const network = this.currentDownloadNetwork();
@@ -454,7 +502,7 @@ struct Detail {
     token: number, client: JellyfinClient, network: DownloadNetwork): Promise<void> {
     if (!this.current(token, client) || !this.canAct() || this.busy || this.deleted || !this.canDownload() ||
       this.downloadRecord() !== record || (this.downloadSource()?.Id ?? '') !== sourceId) { return; }
-    this.busy = true; this.message = '';
+    this.beginAction();
     try {
       if (record) { await AppService.removeDownload(record); }
       else {
@@ -489,8 +537,7 @@ struct Detail {
       const allowed = (): boolean => this.actionPresentation === request && ownsMovie() &&
         !this.deleted && this.canDeleteMovie() && this.canAct();
       if (this.busy || !allowed()) { return; }
-      this.busy = true;
-      this.message = '';
+      this.beginAction();
       try {
         await AppService.deleteMedia(item, allowed);
         if (ownsMovie()) {
@@ -538,7 +585,7 @@ struct Detail {
       (!(this.nextUp?.Id === item.Id && this.nextUp.Type === item.Type) &&
       !this.children.some((child: MediaItem) => child.Id === item.Id && child.Type === item.Type))) { return; }
     const client = AppService.requireClient(); const token = this.generation;
-    this.busy = true; this.message = '';
+    this.beginAction();
     try {
       const params: DetailRoute = this.usingCache ? localDetailRoute(item) : { item: item };
       await router.pushUrl({ url: AppRoutes.detail, params: params });
@@ -552,7 +599,7 @@ struct Detail {
       this.busy || this.deleted || this.locked || !AppLock.permit()) { return; }
     if (!target.Name) { target.Name = text('media_series'); }
     const token = this.generation;
-    this.busy = true; this.message = '';
+    this.beginAction();
     try {
       const params: DetailRoute = { item: target };
       await router.pushUrl({ url: AppRoutes.detail, params: params });
@@ -686,6 +733,7 @@ struct Detail {
         const chosen = this.chosenEpisodes(this.downloadableEpisodes());
         if (this.selectedEpisodes.length !== ids.length || chosen.length !== ids.length ||
           chosen.some((child: MediaItem, index: number) => child.Id !== ids[index])) { return; }
+        this.expirePlayback();
         this.busy = true;
         this.batchError = '';
         try {
@@ -828,6 +876,12 @@ struct Detail {
           }.width('100%').alignItems(HorizontalAlign.Start)
           if (this.usingCache) { Text($r('app.string.offline_cache')).fontColor(this.palette.warm).fontSize(13).width('100%') }
           if (this.message) { Text(this.message).fontColor(this.palette.danger).fontSize(13).width('100%') }
+          if (this.playReport && !this.busy) {
+            ForEach([this.playReport], (report: PlaybackPreparationReport) => {
+              ReadErrorActions({ viewportWidth: this.viewportWidth, viewportHeight: this.viewportHeight,
+                report: report, current: this.playbackAccess(), retry: () => { this.play(this.restartOnRetry); } })
+            }, () => String(this.playVisit))
+          }
           if (this.busy) { BrandState({ label: $r('app.string.loading'), loading: true }) }
           Column({ space: 12 }) {
             BrandHeading({ label: $r('app.string.detail_actions'), icon: $r('app.media.detail_play') })
@@ -866,7 +920,7 @@ struct Detail {
                 ForEach(this.item.MediaSources ?? [], (source: MediaSource, index: number) => {
                   BrandButton({ label: source.Name || $r('app.string.source_number', index + 1), icon: $r('app.media.nav_library_active'),
                     primary: (this.sourceId || this.item.MediaSources?.[0]?.Id) === source.Id, available: !this.busy && !this.deleted,
-                    onSelect: () => { this.sourceId = source.Id; this.downloadChoiceId = ''; this.updateDownload(); } }).width(this.actionWidth()).margin({ bottom: 8 })
+                    onSelect: () => { this.expirePlayback(); this.sourceId = source.Id; this.downloadChoiceId = ''; this.updateDownload(); } }).width(this.actionWidth()).margin({ bottom: 8 })
                 }, (source: MediaSource) => `${source.Id}:${source.Name}`)
               }.width('100%')
             }.width('100%').alignItems(HorizontalAlign.Start).padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
