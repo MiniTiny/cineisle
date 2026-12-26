@@ -417,7 +417,8 @@ struct Favorites {
         GridItem() {
           Column() {
             if (this.selection) { Checkbox().select(this.selected.includes(item.Id)).selectedColor(this.palette.action).enabled(!this.busy).onChange((value: boolean) => this.select(item.Id, value)) }
-            MediaCard({ item: item, onSelect: (selected: MediaItem) => this.choose(selected), onLongPress: (selected: MediaItem) => this.hold(selected) })
+            MediaCard({ item: item, highlighted: this.selection && this.selected.includes(item.Id),
+              onSelect: (selected: MediaItem) => this.choose(selected), onLongPress: (selected: MediaItem) => this.hold(selected) })
           }
         }
       }, (item: MediaItem) => `${item.Id}|${JSON.stringify(item)}:${this.selection}`)

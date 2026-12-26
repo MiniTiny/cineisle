@@ -40,6 +40,23 @@ const searches = f => flat(f.roots).find(n => n.type === 'TextInput');
 const unwatched = f => flat(f.roots).find(n => n.type === 'Checkbox');
 const scrolls = f => f.events.filter(e => e[0] === 'scroll');
 
+for (const scale of [1, 2]) test('selected favorite draws a noninteractive poster border at ' + scale, () => {
+  const f = form({ selected: ['b'], viewportWidth: 760, viewportHeight: 280 }, scale);
+  const rows = flat(f.roots).filter(n => n.type === 'Column' && n.attrs.onClick);
+  function borders(name) {
+    const row = rows.find(n => flat(n.children).some(t => t.type === 'Text' && t.args[0] === name));
+    assert.ok(row);
+    return flat(row.children).filter(n => n.attrs.border?.[0]?.width === 3);
+  }
+  assert.equal(borders('Harbor A').length, 0);
+  const selectedBorders = borders('Harbor B'); assert.equal(selectedBorders.length, 1);
+  const attrs = selectedBorders[0].attrs;
+  assert.equal(attrs.border[0].color, 'app.color.brand_accent');
+  assert.equal(attrs.hitTestBehavior[0], 1);
+  assert.equal(attrs.accessibilityLevel[0], 'no');
+  click(f, 'Harbor B')(); assert.deepEqual(selected(f), []);
+  press(f, 'a')(); assert.deepEqual(selected(f), ['a']);
+});
 test('a second select-all clears the full visible selection while retaining manage mode', () => {
   const f = form({ selected: ['a', 'b', 'c'] }); button(f, 'select_all').attrs.onClick[0]();
   assert.deepEqual(selected(f), []); assert.equal(f.view.selection, true);

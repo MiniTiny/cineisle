@@ -15,6 +15,7 @@ export struct MediaCard {
   @Prop item: MediaItem;
   @Prop wide: boolean = false;
   @Prop seasonEpisode: boolean = false;
+  @Prop highlighted: boolean = false;
   onSelect: (item: MediaItem) => void = () => {};
   onPlay: ((item: MediaItem) => void) | undefined = undefined;
   onReason: ((item: MediaItem) => void) | undefined = undefined;
@@ -54,6 +55,12 @@ export struct MediaCard {
         CachedImage({ imageId: posterTarget(this.item, this.wide).id, tag: posterTarget(this.item, this.wide).tag ?? '',
           backdrop: posterTarget(this.item, this.wide).backdrop, pixelWidth: this.wide ? PosterImagePolicy.largeWidthPx : PosterImagePolicy.mediumWidthPx, label: this.item.Name })
           .width('100%').aspectRatio(this.wide ? 16 / 9 : 2 / 3)
+        if (this.highlighted) {
+          Column() {}
+            .width('100%').height('100%').position({ x: 0, y: 0 })
+            .border({ width: 3, color: this.palette.accent, radius: 8 })
+            .hitTestBehavior(HitTestMode.None).accessibilityLevel('no')
+        }
         if (this.item.UserData?.Played || unplayedCount(this.item) > 0 || this.downloaded()) {
           Row() {
             if (this.downloaded()) {

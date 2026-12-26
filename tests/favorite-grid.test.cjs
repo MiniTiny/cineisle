@@ -38,6 +38,15 @@ function compile(control = false) {
   main.projectConfig.projectPath = root; main.projectConfig.compileMode = 'jsbundle';
   main.partialUpdateConfig.partialUpdateMode = true; utils.storedFileInfo.setCurrentArkTsFile();
   validation.resetValidateUiSyntax(); ui.resetLog(); validation.componentCollection.customComponents.add('MediaCard');
+  // This isolated page compilation has no import pass. Register the actual child props
+  // so the SDK emits partial updates as well as the initial MediaCard constructor.
+  const cardPath = path.join(root, 'entry/src/main/ets/components/MediaCard.ets');
+  const cardSource = ts.createSourceFile(cardPath, fs.readFileSync(cardPath, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.ETS, options);
+  assert.deepEqual(cardSource.parseDiagnostics, []);
+  const card = cardSource.statements.find(n => ts.isStructDeclaration(n) && n.name.text === 'MediaCard');
+  const props = card.members.filter(n => ts.isPropertyDeclaration(n) &&
+    ts.getDecorators(n)?.some(d => d.expression.getText(cardSource) === 'Prop'));
+  validation.propCollection.set(card.name.text, new Set(props.map(n => n.name.text)));
   const collect = node => {
     if (ts.isMethodDeclaration(node) || ts.isFunctionDeclaration(node)) validation.methodDecoratorCollect(node);
     ts.forEachChild(node, collect);
@@ -105,7 +114,10 @@ function fixture(code = current, window = { first: 0, count: 12 }, initialItems 
         const ids = [...this.dirty]; this.dirty.clear(); ids.forEach(id => this.observe(id, false));
       }
     }
-    updateStateVarsOfChildByElmtId() {}
+    updateStateVarsOfChildByElmtId(id, params) {
+      const card = cards.get(id);
+      if (card) Object.assign(card, params);
+    }
     static create(card) { cards.set(active.id, { scope, ...card.params }); created.push(card.params.item.Id); }
   }
   class Observed {
@@ -186,6 +198,22 @@ test('visible checkbox and long press callbacks update selection through actual 
   assert.deepEqual([...f.view.selected], ['movie-0']); assert.equal(f.checkboxes()[0].select, true);
   f.checkboxes()[0].onChange(false); f.flush(); assert.equal(f.view.selected.length, 0);
   f.checkboxes()[1].onChange(true); f.flush(); assert.deepEqual([...f.view.selected], ['movie-1']);
+});
+test('poster selection follows checkbox updates and scrolling without rebuilding unchanged cards', () => {
+  const f = fixture(); f.update(movies(40000));
+  const first = f.cards()[0]; first.onLongPress(first.item); f.flush();
+  const created = f.created.length;
+  const marked = () => f.cards().filter(c => c.highlighted).map(c => c.item.Id);
+  assert.deepEqual(marked(), ['movie-0']);
+  f.checkboxes()[1].onChange(true); f.flush();
+  f.cards()[0].onSelect(first.item); f.flush();
+  assert.deepEqual(marked(), ['movie-1']); assert.equal(f.created.length, created);
+  f.scrollTo(39988); assert.deepEqual(marked(), []);
+  f.view.selectVisible(); f.flush();
+  assert.equal(marked().length, 12); assert.equal(marked().at(-1), 'movie-39999');
+  f.scrollTo(0); assert.equal(marked().length, 12);
+  f.view.selectVisible(); f.flush(); assert.deepEqual(marked(), []);
+  f.view.selection = false; f.flush(); assert.deepEqual(marked(), []);
 });
 test('busy changes disable actual generated checkboxes and ignore captured edits', () => {
   const f = fixture(); f.update(movies(2)); f.view.selection = true; f.flush();
