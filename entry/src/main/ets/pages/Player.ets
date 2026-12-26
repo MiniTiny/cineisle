@@ -48,7 +48,7 @@ import { PlayerPinchScale } from '../utils/PlayerPinchScale';
 import systemDateTime from '@ohos.systemDateTime';
 
 // Persistence, control visibility and interaction parameters remain independent.
-const offlineProgressSaveIntervalMs: number = 10000;
+const offlineProgressSaveIntervalMs: number = 5000;
 const controlsHideDelayMs: number = 3000;
 const speedHoldTriggerMs: number = 500;
 const seekSliderStepMs: number = 1000;
@@ -168,6 +168,7 @@ struct Player {
   private seekAnchor: number = -1;
   private heldSpeed: number = 0;
   private lastOfflineSave: number = 0;
+  private lastOfflinePosition: number | undefined = undefined;
   @State audioLanguage: string = '';
   @State subtitleLanguage: string = '';
   @State subtitlesOff: boolean = false;
@@ -228,6 +229,8 @@ struct Player {
           if (this.finished) { this.finished = false; ++this.completionRevision; }
         }
         this.state = state;
+        if (state === 'loading') { this.lastOfflineSave = 0; this.lastOfflinePosition = undefined; }
+        if (state === 'paused') { this.saveOffline(); }
         this.syncBackend(this.controller?.snapshot());
         if (state === 'error') {
           this.options = false; this.clearIntro(); this.clearTrickplay(); this.system?.stopPiP();
@@ -247,7 +250,7 @@ struct Player {
         if (!client || client !== AppService.client || status.route.offline || status.checkpoint === undefined) { return transmit(); }
         return AppService.reportPlaybackStop(client, status.route.item, status.checkpoint, status.duration, transmit, status.progressRevision);
       },
-      time: (position: number, duration: number) => { if (this.alive) { this.playbackPosition = position; this.duration = duration; const status = this.controller?.snapshot(); this.syncBackend(status); this.speed = status?.speed ?? 1; if (status && status.width > 0 && status.height > 0) { this.videoAspect = status.width / status.height; } this.system?.sync(); if (this.route.offline && Date.now() - this.lastOfflineSave > offlineProgressSaveIntervalMs) { this.saveOffline(); } } },
+      time: (position: number, duration: number) => { if (this.alive) { this.playbackPosition = position; this.duration = duration; const status = this.controller?.snapshot(); this.syncBackend(status); this.speed = status?.speed ?? 1; if (status && status.width > 0 && status.height > 0) { this.videoAspect = status.width / status.height; } this.system?.sync(); if (this.route.offline && (this.state === 'paused' || Date.now() - this.lastOfflineSave >= offlineProgressSaveIntervalMs)) { this.saveOffline(); } } },
       tracks: (audio: TrackChoice[], subtitles: TrackChoice[], audioKey: string, subtitleKey: string) => {
         if (this.alive) { this.audio = audio; this.subtitles = subtitles; this.audioKey = audioKey; this.subtitleKey = subtitleKey; }
       },
@@ -430,8 +433,15 @@ struct Player {
     // Loading clocks and pending seeks are presentation, not a new durable playback position.
     if (!status || status.state === 'released' || !status.route.offline || status.route.item.Id !== this.route.item.Id ||
       status.route.mediaSourceId !== this.route.mediaSourceId || status.route.filePath !== this.route.filePath || status.checkpoint === undefined) { return; }
-    try { AppService.recordOfflinePosition(this.route.item, status.checkpoint, completed || (status.checkpointCompleted ?? false)); this.lastOfflineSave = Date.now(); }
-    catch (e) { this.reportMessage = text('progress_not_saved'); }
+    const finished = completed || (status.checkpointCompleted ?? false);
+    const position = finished ? 0 : status.checkpoint;
+    // Pause, hide and native seek callbacks may confirm the same position. Only a durable write can suppress a retry.
+    if (this.lastOfflinePosition === position) { return; }
+    try {
+      AppService.recordOfflinePosition(this.route.item, status.checkpoint, finished, !finished);
+      this.lastOfflinePosition = position; this.lastOfflineSave = Date.now();
+      this.reportMessage = '';
+    } catch (e) { this.reportMessage = text('progress_not_saved'); }
   }
   private finishOffline(status: PlaybackStatus): void {
     if (this.ownerClient !== AppService.client || !status.route.offline || status.checkpoint === undefined) { return; }
