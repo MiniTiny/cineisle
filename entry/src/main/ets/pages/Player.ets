@@ -427,6 +427,15 @@ struct Player {
     this.system = new SystemPlayback(getContext(this) as common.UIAbilityContext, this.controller, this.surface, this.route, {
       changed: (state: SystemPlayerState) => { if (this.alive) { this.systemReady = state.ready; this.backgroundEnabled = state.backgroundEnabled; this.pipSupported = state.pipSupported; const changedPiP = this.pipActive !== state.pipActive; this.pipActive = state.pipActive; if (changedPiP) { ++this.menuRevision; if (this.pipActive) { ++this.playbackVisit; this.cancelGesture(); this.clearIntro(); this.clearTrickplay(); } else if (this.visible) { this.restoreIntro(); this.restoreTrickplay(); } } this.syncWindow(); } },
       error: (message: string) => { if (this.alive) { this.setMessage(message); } },
+      speedChanged: (speed: number) => {
+        if (!this.ownsPlayback()) { return; }
+        // A newer session selection owns the rate even when it also selects 2x.
+        if (this.heldSpeed > 0) {
+          this.heldSpeed = 0;
+          this.gestureHint = '';
+        }
+        this.speed = speed;
+      },
       next: async (request?: SystemQueueRequest) => { await this.next(false, false, request); },
       previous: async (request?: SystemQueueRequest) => { await this.next(false, true, request); },
       canControl: () => this.ownsPlayback() && !this.locked,
@@ -873,11 +882,19 @@ struct Player {
     this.displayGesture.clear();
     this.panPreviousX = 0; this.panPreviousY = 0; this.displayOffset = 0;
     const previous = this.heldSpeed; this.heldSpeed = 0; this.seekAnchor = -1; this.seekPreview = -1; this.gestureHint = ''; this.panMode = ''; this.panX = -1; this.panY = -1; ++this.brightnessRevision;
-    if (previous > 0) { this.speed = previous; this.controller?.setSpeed(previous); this.system?.sync(true); }
+    if (previous > 0) { this.applySpeed(previous); }
+  }
+  private applySpeed(speed: number, temporary: boolean = false): boolean {
+    if (!this.controller?.setSpeed(speed, temporary)) { return false; }
+    this.speed = speed;
+    this.system?.sync(true);
+    return true;
   }
   private changeSpeed(speed: number): void {
     if (!this.canControlPlayback() || this.busy || this.settingsBusy) { return; }
-    this.cancelGesture(); this.speed = speed; this.controller?.setSpeed(speed); this.system?.sync(true);
+    if (!this.applySpeed(speed)) { return; }
+    this.heldSpeed = 0;
+    this.cancelGesture();
   }
   private doubleTap(x: number, y: number): void {
     if (!this.canGesture() || !this.insideGesture(x, y)) { return; }
@@ -946,7 +963,11 @@ struct Player {
   }
   private holdSpeed(x: number, y: number): void {
     if (!this.canGesture() || !this.insideGesture(x, y) || this.state !== 'playing' || this.heldSpeed > 0) { return; }
-    this.cancelGesture(); this.heldSpeed = this.speed; this.speed = PlaybackRate.Double; this.controller?.setSpeed(PlaybackRate.Double); this.gestureHint = text('gesture_speed_hold'); this.system?.sync(true);
+    this.cancelGesture();
+    const previous = this.speed;
+    if (!this.applySpeed(PlaybackRate.Double, true)) { return; }
+    this.heldSpeed = previous;
+    this.gestureHint = text('gesture_speed_hold');
   }
   private beginPinch(scale: number): void {
     this.cancelGesture();

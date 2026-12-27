@@ -7,11 +7,11 @@ add('forward-compare',adapter,'binding.rate === rate','binding.rate !== rate','p
 add('inverse-compare',adapter,'binding.speed === speed','binding.speed !== speed','playback rate actual MPV synthetic 0.5');
 add('normalize-guard',policy,'playbackRates().includes(value)','true','playback rate invalid normalizes 0.49');
 add('normalize-fallback',policy,'? value : PlaybackRate.Normal','? value : PlaybackRate.Double','playback rate invalid normalizes 0.49');
-add('controller-argument',controller,'nativePlaybackSpeed(this.rate)','nativePlaybackSpeed(1)','playback rate actual page AV sdk 2');
+add('controller-argument',controller,'nativePlaybackSpeed(rate)','nativePlaybackSpeed(1)','playback rate actual page AV sdk 2');
 add('engine-argument',mpv,'playbackRateFromNative(speed)','playbackRateFromNative(media.PlaybackSpeed.SPEED_FORWARD_1_00_X)','playback rate actual MPV sdk 2');
 add('MPV-guard',mpv,"if (value === undefined) { throw new Error('mpv_speed_invalid'); }",'if (false) {}','playback rate MPV invalid enum 0.25');
 add('UI-choices-wire',page,'ForEach(playbackRates(), (speed: number)','ForEach(playbackRates().slice(1), (speed: number)','playback rates actual UI expression');
-add('hold-consumer',page,'this.speed = PlaybackRate.Double; this.controller?.setSpeed(PlaybackRate.Double);','this.speed = PlaybackRate.Double; this.controller?.setSpeed(PlaybackRate.Normal);','playback rate actual hold restores selected speed');
+add('hold-consumer',page,'this.applySpeed(PlaybackRate.Double, true)','this.applySpeed(PlaybackRate.Normal, true)','playback rate actual hold restores selected speed');
 add('error-display',controller,"this.view.error(text('speed_failed'));","this.view.error(text('play_error'));",'playback rate native rejection retains error display');
 add('session-guard','entry/src/main/ets/service/SystemPlayback.ets','if (!isPlaybackRate(speed))','if (false)','playback rate AVSession rejects 3');
 const controls=[{name:'playback rate actual AVSession 2',phase:'session-create',requiredCalls:{'av-create':1}},{name:'playback rate actual page AV sdk 2',phase:'av-speed',requiredCalls:{'av-create':1}},{name:'playback rate actual page AV sdk 2',phase:'av-create',nativeInit:true,requiredCalls:{'sdk-declarations':1}},{name:'playback rate actual page AV sdk 2',phase:'sdk-declarations'},{name:'playback rate actual MPV sdk 2',phase:'bridge-create',nativeInit:true,requiredCalls:{'font-prepare':1}},{name:'playback rate actual MPV sdk 2',phase:'bridge-command',requiredCalls:{'bridge-create':1}},{name:'playback rates actual UI expression',phase:'setup'}].map(c=>({...c,scope:'playback-rate',suite}));

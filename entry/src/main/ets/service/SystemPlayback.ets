@@ -28,6 +28,7 @@ export interface SystemQueueRequest {
 export interface SystemPlayerView {
   changed: (state: SystemPlayerState) => void;
   error: (message: string) => void;
+  speedChanged?: (speed: number) => void;
   next: (request?: SystemQueueRequest) => Promise<void>;
   previous?: (request?: SystemQueueRequest) => Promise<void>;
   canControl?: () => boolean;
@@ -189,7 +190,8 @@ export class SystemPlayback {
     session.on('setSpeed', (speed: number) => {
       if (!active() || !this.controlAllowed()) { return; }
       if (!isPlaybackRate(speed)) { this.view.error(text('speed_failed')); return; }
-      this.controller.setSpeed(speed); this.sync(true);
+      if (this.controller.setSpeed(speed)) { this.view.speedChanged?.(speed); }
+      this.sync(true);
     });
     if (this.latest.route.item.Type === 'Episode') {
       session.on('playNext', () => { if (active()) { this.navigate(false, true); } });
