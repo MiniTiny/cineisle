@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 const h = require('./feature-regression.test.cjs');
-const { render, button } = require('./brand-forms.test.cjs');
+const { render, button, flat } = require('./brand-forms.test.cjs');
 const { AppService: A } = h.load('service/AppService.ets');
 const { SessionStore: S } = h.load('service/SessionStore.ets');
 const { JellyfinClient: Client } = h.load('service/JellyfinClient.ets');
@@ -43,7 +43,53 @@ async function page({ addresses, offline, active = false, onReplace } = {}) {
     busy: false, adding: false, viewportWidth: 400, viewportHeight: 800 });
   const control = button(ui, 'switch_account');
   const press = async () => { await control.attrs.onClick[0](); await tick(); };
-  return { owner, target, row, view: ui.view, control, press, routes, before: bytes() };
+  return { owner, target, row, ui, view: ui.view, control, press, routes, before: bytes() };
+}
+test('a committed switch survives a failed home route and can retry from the current server card', async () => {
+  let attempts = 0;
+  const p = await page({ onReplace: () => { if (++attempts === 1) throw Error('route-failure'); } });
+  h.queue.push(info(), valid());
+  await p.press();
+  assert.equal(A.client.session.userId, 'b');
+  assert.equal((await S.load()).userId, 'b');
+  const committed = bytes();
+  assert.deepEqual(p.routes, ['pages/Index']);
+  assert.equal(p.view.message, 'route-failure');
+  assert.equal(p.view.busy, false);
+  assert.equal(p.view.addressClient === A.client, true, 'account screen still belongs to the previous session');
+  assert.deepEqual(Array.from(p.view.accounts, row => [row.userId, row.active]), [['a', false], ['b', true]]);
+  await p.press();
+  assert.equal(attempts, 1);
+  p.ui.roots.length = 0;
+  p.view.initialRender();
+  const retry = flat(p.ui.roots).find(n => n.type === 'Button' &&
+    n.attrs.accessibilityText?.[0] === 'server_continue_as Updated name');
+  assert.ok(retry);
+  await retry.attrs.onClick[0]();
+  await tick();
+  assert.deepEqual(p.routes, ['pages/Index', 'pages/Index', 'clear']);
+  assert.deepEqual(bytes(), committed);
+  assert.equal(h.requests.length, 2);
+});
+for (const event of ['hide', 'lock', 'replacement']) {
+  test('rejected home route cannot reclaim the account screen after ' + event, async () => {
+    const gate = h.deferred();
+    const p = await page({ onReplace: () => gate.promise });
+    h.queue.push(info(), valid());
+    const pending = p.press();
+    await tick();
+    assert.deepEqual(p.routes, ['pages/Index']);
+    if (event === 'hide') p.view.onPageHide();
+    if (event === 'lock') cycle(p);
+    if (event === 'replacement') p.view.addressClient = h.activate('c');
+    const owner = p.view.addressClient;
+    p.view.message = 'new feedback';
+    gate.reject(Error('late rejection'));
+    await pending;
+    assert.equal(p.view.addressClient === owner, true);
+    assert.equal(p.view.message, 'new feedback');
+    assert.deepEqual(p.routes, ['pages/Index']);
+  });
 }
 function cycle(p) {
   p.view.locked = true;

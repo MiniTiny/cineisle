@@ -111,6 +111,26 @@ function unchanged(p, owner = p.owner) {
 
 for (const kind of ['password', 'quick']) {
   const count = kind === 'quick' ? 5 : 2;
+  test(kind + ' shows the committed account after a failed home route without resubmitting', async () => {
+    const p = await form(kind);
+    p.respond();
+    p.pause = async phase => { if (phase === 'route') throw Error('route-failure'); };
+    await p.submit();
+    assert.deepEqual(p.routes, ['pages/Index']);
+    assert.deepEqual(p.steps, ['close', 'restore', 'pump']);
+    assert.equal(p.view.message, 'route-failure');
+    assert.equal(p.view.password, '');
+    assert.equal(p.view.busy, false);
+    assert.equal(p.view.adding, false, 'committed login must leave the login form');
+    assert.equal(p.view.quickEntry, false);
+    assert.equal(p.view.quickCode, '');
+    assert.equal(p.view.addressClient === A.client, true);
+    assert.equal(p.view.accounts.find(row => row.active).userId, 'b');
+    await p.press();
+    assert.equal(h.requests.length, count);
+    assert.equal((await S.load()).userId, 'b');
+    assert.deepEqual(p.routes, ['pages/Index']);
+  });
   test(kind + ' commits once, restores downloads and opens home in order', async () => {
     const p = await form(kind);
     A.subscribeAccount(() => p.steps.push('use-' + A.client.session.userId));
