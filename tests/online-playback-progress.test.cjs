@@ -370,6 +370,34 @@ test('failed progress survives cold reads without publishing a synthetic stop or
   assert.equal(A.experience.snapshot().onlineProgress, undefined);
   for (const name of ['library', 'downloads', 'home']) assert.ok(file(f.local, name).includes('"PlaybackPositionTicks":20000000'));
 });
+test('pause refreshes the page, system session, account file and report between time callbacks', async () => {
+  const f = setup(), calls = progressHttp(f, 204), {p, n} = await f.start();
+  n.emit('timeUpdate', 30000);
+  await p.controller.reports;
+  n.currentTime = 31875;
+  assert.equal(await p.controller.pausePlayback(), true);
+  await p.controller.reports;
+  await h.settle();
+  assert.equal(p.playbackPosition, 31875);
+  assert.equal(h.systemPlatform.sessions.at(-1).states.at(-1).position.elapsedTime, 31875);
+  checkpoint(31.875);
+  assert.deepEqual(calls.filter(c => c.path.endsWith('/Progress')).map(c =>
+    [c.body.PositionTicks, c.body.IsPaused]), [[300000000, false], [318750000, true]]);
+});
+test('a pending seek keeps even a readable native clock out of pause and stop reports', async () => {
+  const f = setup(), calls = progressHttp(f, 204), {p, n} = await f.start();
+  n.emit('timeUpdate', 30000);
+  await p.controller.reports;
+  n.seek = () => {};
+  p.controller.seek(95000);
+  n.currentTime = 94500;
+  await p.controller.pausePlayback();
+  await p.controller.close();
+  await p.controller.reports;
+  assert.deepEqual(calls.filter(c => c.path.endsWith('/Progress') || c.path.endsWith('/Stopped'))
+    .map(c => c.body.PositionTicks), [300000000, 300000000]);
+  assert.equal(fixture.ticks()[0], 300000000);
+});
 async function pausedOnline(f) {
   const {p, n} = await f.start();
   n.emit('timeUpdate', 30000); await p.controller.reports;

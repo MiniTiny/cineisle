@@ -40,6 +40,25 @@ async function stop(f,position,duration=120000) {
   assert.equal(p.controller.snapshot().checkpoint,position);
   const controller=p.controller;await controller.close();await controller.reports;return {p,n,controller};
 }
+for (const [clock, raw, ticks, played] of [
+  [60375, 60375, 603750000, false], [109200, 109200, 0, true],
+  [0, 60000, 600000000, false], [59500, 60000, 600000000, false],
+  [-1, 60000, 600000000, false], [NaN, 60000, 600000000, false],
+  [120001, 60000, 600000000, false], ['throws', 60000, 600000000, false]
+]) {
+  test('online close uses a valid advancing clock for both stop and history, clock=' + clock, async () => {
+    const f = setup(), {p, n} = await f.start();
+    n.emit('timeUpdate', 60000);
+    await p.controller.reports;
+    if (clock === 'throws') Object.defineProperty(n, 'currentTime', { get() { throw Error('unavailable'); } });
+    else n.currentTime = clock;
+    await p.controller.close();
+    await p.controller.reports;
+    assert.deepEqual(f.requests.filter(stopped).map(r => r.body.PositionTicks), [raw * 10000]);
+    assert.equal(media(f).UserData.PlaybackPositionTicks, ticks);
+    assert.equal(media(f).UserData.Played, played);
+  });
+}
 for (const [position,expectedTicks,expectedPlayed] of [[0,0,false],[1000,0,false],[60000,600000000,false],[108000,1080000000,false],[109200,0,true],[120000,0,true]]) {
   test('online stop materializes and confirms raw progress '+position,async()=>{
     const f=setup(),started=Date.now();let during;

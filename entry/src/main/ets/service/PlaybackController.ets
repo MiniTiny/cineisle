@@ -274,7 +274,22 @@ export class PlaybackController {
     await this.releasePlayer();
   }
 
+  // Native playback can advance between time callbacks. Only seek/time events
+  // may move the checkpoint backwards or confirm a jump.
+  private captureProgress(player: PlaybackEngine): boolean {
+    if (!this.started || this.seeking || this.closed || this.failed || this.checkpointCompleted) { return false; }
+    const position = this.currentPosition();
+    const duration = player.duration;
+    if (position <= this.position || (duration > 0 && position > duration)) { return false; }
+    this.position = position;
+    this.retryPosition = position;
+    this.confirmPosition(position, duration);
+    return true;
+  }
+
   private beginClose(finalize: boolean): void {
+    // Paused playback already captured its clock before notifying the page.
+    if (this.player?.state === 'playing') { this.captureProgress(this.player); }
     if (finalize) {
       this.clearManualTracks();
       this.audioDisabled = false; this.audioOffRequested = false;
@@ -403,6 +418,10 @@ export class PlaybackController {
         if (!this.active(player, generation)) { return; }
         if (state === 'playing' && this.paused) { this.pausePlayback(); return; }
         if (state === 'error') { this.fail(generation); return; }
+        if (state === 'paused' && this.captureProgress(player)) {
+          this.view.time(this.position, player.duration);
+          this.renderSubtitle();
+        }
         this.view.state(state);
         if (state === 'initialized') {
           try {
