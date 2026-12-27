@@ -67,6 +67,7 @@ const rippleAccelerate: string = 'cubic-bezier(0.333333, 0, 0.666667, 0.333333)'
 type TransportAction = 'previous' | 'back' | 'toggle' | 'forward' | 'next' | 'options';
 
 type QuickSetting = 'speed' | 'audio' | 'subtitle';
+type QuickAction = QuickSetting | 'night' | 'pip';
 
 interface PlaybackPicker {
   kind: QuickSetting;
@@ -145,6 +146,7 @@ struct Player {
   @State backgroundEnabled: boolean = false;
   @State pipSupported: boolean = false;
   @State pipActive: boolean = false;
+  @State private pipRequested: boolean = false;
   @State controlsLocked: boolean = false;
   @State zoomed: boolean = false;
   @State immersive: boolean = false;
@@ -919,9 +921,46 @@ struct Player {
     this.picker = undefined;
   }
 
-  private quickAvailable(kind: QuickSetting): boolean {
-    return this.transportReady() && this.canControlPlayback() && !this.pipActive && !this.busy && !this.settingsBusy &&
-      (!this.immersive || this.controlsVisible) && (kind !== 'subtitle' || !this.applyingSubtitle);
+  private pipActionAvailable(): boolean {
+    return this.systemReady && this.pipSupported && !this.busy && ['prepared', 'playing', 'paused'].includes(this.state) &&
+      (this.pipActive || (!this.pipRequested && !this.settingsBusy && this.canControlPlayback()));
+  }
+
+  private async enterPiP(): Promise<void> {
+    const system = this.system;
+    if (!system || this.pipActive || this.picker || !this.pipActionAvailable()) { return; }
+    const current = this.menuOwner(this.menuRevision, this.options);
+    this.cancelGesture();
+    this.showControls();
+    this.pipRequested = true;
+    // Only the system window callback confirms activation. Both entry points share the in-flight request.
+    try { await system.startPiP(); }
+    catch (error) {
+      if (current() && this.system === system && this.canControlPlayback() && !this.pipActive) {
+        this.setMessage(text('pip_failed'));
+        this.showControls();
+      }
+    } finally {
+      if (this.alive && this.system === system) { this.pipRequested = false; }
+    }
+  }
+
+  private setNight(value: boolean): void {
+    if (!this.canControlPlayback() || this.pipActive) { return; }
+    this.night = value;
+    this.showControls();
+  }
+
+  private inlineQuickButtons(): boolean {
+    // Keep at least 96vp for the title beside the actions, back, lock and full-screen buttons.
+    return this.viewportWidth >= (this.pipSupported ? 552 : 500);
+  }
+
+  private quickAvailable(kind: QuickAction): boolean {
+    if (!this.transportReady() || this.pipActive || (this.immersive && !this.controlsVisible)) { return false; }
+    if (kind === 'pip') { return this.pipActionAvailable(); }
+    return this.canControlPlayback() && !this.busy && !this.settingsBusy &&
+      (kind !== 'subtitle' || !this.applyingSubtitle);
   }
 
   private trackLabels(audio: boolean): string[] {
@@ -935,10 +974,18 @@ struct Player {
     return tracks.findIndex((track: TrackChoice) => track.key === key) + 1;
   }
 
-  private quickClick(kind: QuickSetting, revision: number): () => void {
+  private quickClick(kind: QuickAction, revision: number): () => void {
     const current = this.menuOwner(revision, false);
     return (): void => {
-      if (current() && !this.picker && this.quickAvailable(kind)) { this.openPicker(kind); }
+      if (!current() || this.picker || !this.quickAvailable(kind)) { return; }
+      if (kind === 'night') {
+        this.cancelGesture();
+        this.setNight(!this.night);
+      } else if (kind === 'pip') {
+        this.enterPiP();
+      } else {
+        this.openPicker(kind);
+      }
     };
   }
 
@@ -1479,17 +1526,24 @@ struct Player {
   }
 
   @Builder
-  private quickButton(kind: QuickSetting, icon: Resource, label: Resource) {
+  private quickButton(kind: QuickAction, icon: Resource, label: Resource) {
     Button({ type: ButtonType.Normal }) {
-      Image(icon).colorFilter(this.palette.filter(this.palette.accent)).width(24).height(24).accessibilityLevel('no')
+      Image(icon).colorFilter(this.palette.filter(kind === 'night' && this.night ? this.palette.onAction : this.palette.accent))
+        .width(24).height(24).accessibilityLevel('no')
     }.id('playerQuick-' + kind).width(44).height(44).padding(0).borderRadius(14)
-      .backgroundColor(this.amoled ? this.palette.amoledBackground : this.palette.surface)
-      .enabled(this.quickAvailable(kind)).accessibilityText(label).onClick(this.quickClick(kind, this.menuRevision))
+      .backgroundColor(kind === 'night' && this.night ? this.palette.action :
+        (this.amoled ? this.palette.amoledBackground : this.palette.surface))
+      .accessibilityText(kind === 'night' && this.night ? $r('app.string.player_selected_choice', text('player_night_mode')) : label)
+      .enabled(this.quickAvailable(kind)).onClick(this.quickClick(kind, this.menuRevision))
   }
 
   @Builder
   private quickButtons() {
     Row({ space: 8 }) {
+      this.quickButton('night', $r('app.media.player_brightness'), $r('app.string.player_night_mode'))
+      if (this.pipSupported) {
+        this.quickButton('pip', $r('app.media.player_pip'), $r('app.string.pip_enter'))
+      }
       this.quickButton('speed', $r('app.media.player_speed'), $r('app.string.player_playback_speed'))
       this.quickButton('audio', $r('app.media.player_audio'), $r('app.string.audio_track'))
       this.quickButton('subtitle', $r('app.media.player_subtitle'), $r('app.string.subtitle_track'))
@@ -1547,7 +1601,7 @@ struct Player {
           .enabled(!this.controlsLocked).accessibilityText($r('app.string.back')).onClick(() => this.goBack())
         Text(episodeTitle(this.route.item, text)).fontColor(this.palette.foreground).fontSize(18).fontWeight(FontWeight.Medium)
           .maxLines(this.route.item.Type === 'Episode' ? 2 : 1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
-        if (this.viewportWidth >= 420 && this.transportReady() && !this.controlsLocked && !this.pipActive) {
+        if (this.inlineQuickButtons() && this.transportReady() && !this.controlsLocked && !this.pipActive) {
           this.quickButtons()
         }
         Button({ type: ButtonType.Normal }) {
@@ -1562,7 +1616,7 @@ struct Player {
         }.width(44).height(44).padding(0).borderRadius(14).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).enabled(!this.controlsLocked)
           .accessibilityText(this.immersive ? $r('app.string.player_exit_fullscreen') : $r('app.string.player_fullscreen')).onClick(() => this.toggleImmersive())
       }.width('100%')
-      if (this.viewportWidth < 420 && this.transportReady() && !this.controlsLocked && !this.pipActive) {
+      if (!this.inlineQuickButtons() && this.transportReady() && !this.controlsLocked && !this.pipActive) {
         this.quickButtons()
       }
     }.padding(12).width('100%').backgroundColor(this.immersive ? '#B30D1924' : (this.amoled ? this.palette.amoledBackground : this.palette.background))
@@ -1686,8 +1740,8 @@ struct Player {
       }
       BrandButton({ label: this.pipActive ? $r('app.string.pip_exit') : $r('app.string.pip_enter'),
         icon: this.pipActive ? $r('app.media.player_pip_exit') : $r('app.media.player_pip'), primary: this.pipActive,
-        available: this.systemReady && this.pipSupported && !this.busy && ['prepared', 'playing', 'paused'].includes(this.state),
-        onSelect: () => { if (this.pipActive) { this.system?.stopPiP(); } else { this.system?.startPiP(); } } })
+        available: this.pipActionAvailable(),
+        onSelect: () => { if (this.pipActive) { this.system?.stopPiP(); } else { this.enterPiP(); } } })
       if (!this.pipSupported) { Text($r('app.string.pip_unavailable')).fontColor(this.palette.muted).fontSize(12) }
       Row({ space: 12 }) {
         Text($r('app.string.background_playback')).fontColor(this.palette.foreground).fontSize(14).layoutWeight(1)
@@ -1795,7 +1849,7 @@ struct Player {
       Row({ space: 12 }) {
         Text($r('app.string.player_night_mode')).fontColor(this.palette.foreground).fontSize(14).layoutWeight(1)
         Toggle({ type: ToggleType.Switch, isOn: this.night }).selectedColor(this.palette.action).accessibilityText($r('app.string.player_night_mode'))
-          .onChange((value: boolean) => { this.night = value; this.showControls(); })
+          .onChange((value: boolean) => this.setNight(value))
       }.width('100%')
       Text($r('app.string.player_dim_value', Math.round(this.dimOpacity * 100))).fontColor(this.palette.muted).fontSize(12).width('100%')
       Slider({ value: this.dimOpacity * 100, min: PlayerOptionRules.minDimOpacity * 100, max: PlayerOptionRules.maxDimOpacity * 100, step: 1 }).width('100%').selectedColor(this.palette.accent)

@@ -24018,10 +24018,14 @@
           "colors": {}
         },
         {
-          "type": "Row",
+          "type": "Column",
           "colors": {
             "backgroundColor": "app.color.brand_background"
           }
+        },
+        {
+          "type": "Row",
+          "colors": {}
         },
         {
           "type": "Button",
@@ -24292,10 +24296,14 @@
           "colors": {}
         },
         {
-          "type": "Row",
+          "type": "Column",
           "colors": {
             "backgroundColor": "app.color.brand_background"
           }
+        },
+        {
+          "type": "Row",
+          "colors": {}
         },
         {
           "type": "Button",
@@ -24566,10 +24574,14 @@
           "colors": {}
         },
         {
-          "type": "Row",
+          "type": "Column",
           "colors": {
             "backgroundColor": "#0F0F15"
           }
+        },
+        {
+          "type": "Row",
+          "colors": {}
         },
         {
           "type": "Button",
@@ -24965,10 +24977,14 @@
           "colors": {}
         },
         {
-          "type": "Row",
+          "type": "Column",
           "colors": {
             "backgroundColor": "#0F0F15"
           }
+        },
+        {
+          "type": "Row",
+          "colors": {}
         },
         {
           "type": "Button",
@@ -25364,10 +25380,14 @@
           "colors": {}
         },
         {
-          "type": "Row",
+          "type": "Column",
           "colors": {
             "backgroundColor": "#000000"
           }
+        },
+        {
+          "type": "Row",
+          "colors": {}
         },
         {
           "type": "Button",
@@ -25638,10 +25658,14 @@
           "colors": {}
         },
         {
-          "type": "Row",
+          "type": "Column",
           "colors": {
             "backgroundColor": "#000000"
           }
+        },
+        {
+          "type": "Row",
+          "colors": {}
         },
         {
           "type": "Button",
@@ -25912,10 +25936,14 @@
           "colors": {}
         },
         {
-          "type": "Row",
+          "type": "Column",
           "colors": {
             "backgroundColor": "#000000"
           }
+        },
+        {
+          "type": "Row",
+          "colors": {}
         },
         {
           "type": "Button",
@@ -26311,10 +26339,14 @@
           "colors": {}
         },
         {
-          "type": "Row",
+          "type": "Column",
           "colors": {
             "backgroundColor": "#000000"
           }
+        },
+        {
+          "type": "Row",
+          "colors": {}
         },
         {
           "type": "Button",

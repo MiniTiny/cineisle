@@ -650,6 +650,10 @@ node tests/ass-ui.test.cjs
 
 在会话重建专项中保留已登记的命令回调，分别于激活确认前、失败清理后、销毁失败和新页面接管后调用。核对播放器调用、切集、停止通知和错误，包含重复停止。逐阶段挂起启动目标、元数据和状态写入并销毁页面，检查不再进入下一步且只销毁一次。真实系统命令投递和持续重建需单独在设备上验证。
 
+### 夜间模式与画中画快捷操作
+
+运行 `node tests/player-display-shortcuts.test.cjs`、`node tests/player-pip-fit.test.cjs`、`node tests/auto-pip.test.cjs` 和 `node tests/pip-stop-order.test.cjs`。用同一暂停画面切换夜间模式并检查按钮选中反馈、视频遮罩和设置开关。核对不支持画中画、会话未就绪、连续点击、启动失败重试、切账号及旧菜单回调。模拟器与真机分别检查横竖屏布局、实点进入小窗、恢复播放器后字幕和遮罩状态以及销毁清理。
+
 ### 播放页直接选择倍速、音轨和字幕
 
 运行 `node tests/player-quick-pickers.test.cjs`、`node tests/player-menu-ownership.test.cjs` 和 `node tests/player-transport.test.cjs`。检查标题栏三个入口、当前选择、同名轨道、关闭、取消、返回和倍速失败。延迟选轨回调后换源、切集、启用 PIN、进入画中画或切账号，确认旧选择不会应用。保持控制栏可见，不重建页面，连续播放、暂停、再播放，核对主按钮图标和无障碍操作随状态更新。分别用窄屏、大字号、短横屏和全屏实点列表，核对选中标识、可滚动性、实际播放速度与字幕变化。原生选轨、可听音频、真机及真实服务分别验收。
