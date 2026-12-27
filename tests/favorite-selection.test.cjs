@@ -299,6 +299,76 @@ for (const preview of [false, true]) test('explicit incompatible category clears
   assert.deepEqual(plain(f.view.visibleItems.map(item => item.Id)), ['c']);
   assert.equal(A.experience.snapshot().favoriteGenre, '');
 });
+for (const compact of [false, true]) {
+  for (const empty of [false, true]) test('empty favorites message is in the result grid, compact=' + compact + ' empty=' + empty, () => {
+    h.reset(); h.activate();
+    const items = empty ? [] : [title('available', 'Other genre')];
+    const f = render('Favorites', { appService: A, appLock: AppLock, all: items, visibleItems: [], genre: 'Crime',
+      genres: ['Crime'], viewportWidth: compact ? 760 : 360, viewportHeight: compact ? 300 : 800, landscape: compact }, compact ? 2 : 1);
+    const label = empty ? 'app.string.no_favorites' : 'app.string.no_matches';
+    const messages = roots => flat(roots).filter(n => n.type === 'Text' && n.args[0] === label);
+    const grid = flat(f.roots).find(n => n.type === 'Grid');
+    assert.equal(messages(f.roots).length, 1);
+    const item = flat(grid.children).find(n => n.type === 'GridItem' && messages(n.children).length);
+    assert.ok(item);
+    assert.equal(item.attrs.columnStart[0], 0);
+    assert.equal(item.attrs.columnEnd[0], grid.attrs.columnsTemplate[0].split(' ').length - 1);
+    assert.ok(!flat(item.children).some(n => n.type === 'Select'));
+  });
+}
+test('a completed refresh with no matching genre keeps the filter until explicitly cleared', async () => {
+  const f = form({ genre: 'Crime' }), p = f.view;
+  A.experience.update(s => { s.offline = false; });
+  const before = accountBytes(A.local);
+  const drama = { ...title('b', 'Only drama'), Genres: ['Drama'] };
+  h.queue.push(h.response({ Items: [drama], TotalRecordCount: 1 }));
+  await p.refresh();
+  assert.equal(p.message, ''); assert.equal(p.preview, false); assert.equal(p.usingCache, false);
+  assert.equal(p.genre, 'Crime'); assert.deepEqual(plain(p.visibleItems), []);
+  assert.deepEqual(selected(f), []); assert.equal(scrolls(f).length, 0);
+  const picker = genreControl(f);
+  assert.deepEqual(picker.choices.slice(1), ['Drama', 'Crime']);
+  assert.equal(selects(f)[1].attrs.value[0], 'Crime');
+  assert.equal(accountBytes(A.local), before);
+  picker.select(0);
+  assert.equal(p.genre, ''); assert.deepEqual(plain(p.visibleItems.map(i => i.Id)), ['b']);
+  assert.deepEqual(genreControl(f).choices.slice(1), ['Drama']);
+  h.activate(); assert.equal(A.experience.snapshot().favoriteGenre, '');
+});
+test('genre stays visible during pagination and a case-only server change keeps the matching selection', async () => {
+  const f = form({ genre: 'Crime' }), p = f.view, later = h.deferred();
+  A.experience.update(s => { s.offline = false; });
+  const drama = { ...title('b', 'Unrelated'), Genres: ['Drama'] };
+  const crime = { ...title('a', 'Renamed'), Genres: [' CRIME '] };
+  h.queue.push(h.response({ Items: [drama], TotalRecordCount: 2 }), later.promise);
+  const running = p.refresh(); await finishEdits();
+  const during = genreControl(f);
+  const preview = [p.preview, selects(f)[1].attrs.value[0], selected(f), p.visibleItems.length];
+  later.resolve(h.response({ Items: [crime], TotalRecordCount: 2 })); await running;
+  assert.equal(p.message, ''); assert.equal(p.preview, false);
+  assert.deepEqual(preview, [true, 'Crime', ['a'], 0]);
+  assert.equal(p.genre, 'Crime'); assert.deepEqual(plain(p.visibleItems.map(i => i.Id)), ['a']);
+  assert.deepEqual(selected(f), ['a']); assert.equal(scrolls(f).length, 0);
+  assert.deepEqual(genreControl(f).choices.slice(1), ['Crime', 'Drama']);
+  assert.equal(selects(f)[1].attrs.value[0], 'Crime');
+  during.select(1);
+  assert.equal(p.genre, 'Drama'); assert.deepEqual(selected(f), []);
+  assert.deepEqual(genreControl(f).choices.slice(1), ['CRIME', 'Drama']);
+});
+test('an empty snapshot keeps a removable genre and the next refresh applies it again', async () => {
+  const f = form({ genre: 'Crime' }), p = f.view;
+  A.experience.update(s => { s.offline = false; });
+  const rows = p.all.slice(0, 2);
+  h.queue.push(h.response({ Items: [], TotalRecordCount: 0 }), h.response({ Items: rows, TotalRecordCount: 2 }));
+  await p.refresh();
+  assert.equal(p.message, ''); assert.equal(p.all.length, 0);
+  assert.deepEqual(genreControl(f).choices.slice(1), ['Crime']);
+  assert.equal(selects(f)[1].attrs.enabled[0], true);
+  await p.refresh();
+  assert.equal(p.genre, 'Crime'); assert.deepEqual(plain(p.visibleItems.map(i => i.Id)), ['a']);
+  assert.deepEqual(genreControl(f).choices.slice(1), ['Crime', 'Drama']);
+  assert.deepEqual(selected(f), []); assert.equal(scrolls(f).length, 0);
+});
 test('refreshing a cached subset alone never forgets a missing genre', () => {
   const f = form({ category: 'Movie', genre: 'Crime', usingCache: true });
   f.view.all = [f.view.all[1]]; f.view.filter(false);
