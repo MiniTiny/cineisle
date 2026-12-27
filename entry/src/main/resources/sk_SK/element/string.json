@@ -2715,6 +2715,14 @@
     {
       "name": "login_rejected",
       "value": "Nesprávne meno používateľa alebo heslo. Skúste to znova."
+    },
+    {
+      "name": "player_rewind_step",
+      "value": "Späť o %d s"
+    },
+    {
+      "name": "player_forward_step",
+      "value": "Dopredu o %d s"
     }
   ]
 }

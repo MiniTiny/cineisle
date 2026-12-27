@@ -2715,6 +2715,14 @@
     {
       "name": "login_rejected",
       "value": "用户名或密码错误，请重新输入。"
+    },
+    {
+      "name": "player_rewind_step",
+      "value": "快退 %d 秒"
+    },
+    {
+      "name": "player_forward_step",
+      "value": "快进 %d 秒"
     }
   ]
 }

@@ -2715,6 +2715,14 @@
     {
       "name": "login_rejected",
       "value": "Грешно потребителско име или парола. Опитайте отново."
+    },
+    {
+      "name": "player_rewind_step",
+      "value": "Назад с %d сек."
+    },
+    {
+      "name": "player_forward_step",
+      "value": "Напред с %d сек."
     }
   ]
 }

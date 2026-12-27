@@ -2715,6 +2715,14 @@
     {
       "name": "login_rejected",
       "value": "Onjuiste gebruikersnaam of onjuist wachtwoord. Probeer het opnieuw."
+    },
+    {
+      "name": "player_rewind_step",
+      "value": "%d sec. terug"
+    },
+    {
+      "name": "player_forward_step",
+      "value": "%d sec. vooruit"
     }
   ]
 }

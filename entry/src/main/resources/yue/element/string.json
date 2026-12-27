@@ -2715,6 +2715,14 @@
     {
       "name": "login_rejected",
       "value": "用戶名或者密碼唔啱，請重新輸入。"
+    },
+    {
+      "name": "player_rewind_step",
+      "value": "Skip back %d s"
+    },
+    {
+      "name": "player_forward_step",
+      "value": "Skip forward %d s"
     }
   ]
 }

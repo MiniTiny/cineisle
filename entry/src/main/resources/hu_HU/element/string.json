@@ -2715,6 +2715,14 @@
     {
       "name": "login_rejected",
       "value": "Hibás felhasználónév vagy jelszó. Próbáld újra."
+    },
+    {
+      "name": "player_rewind_step",
+      "value": "Ugrás vissza %d mp-et"
+    },
+    {
+      "name": "player_forward_step",
+      "value": "Ugrás előre %d mp-et"
     }
   ]
 }

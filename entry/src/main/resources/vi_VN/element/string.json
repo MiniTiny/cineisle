@@ -2715,6 +2715,14 @@
     {
       "name": "login_rejected",
       "value": "Tên người dùng hoặc mật khẩu không đúng. Vui lòng thử lại."
+    },
+    {
+      "name": "player_rewind_step",
+      "value": "Tua lùi %d giây"
+    },
+    {
+      "name": "player_forward_step",
+      "value": "Tua tới %d giây"
     }
   ]
 }

@@ -2715,6 +2715,14 @@
     {
       "name": "login_rejected",
       "value": "Неправильне ім’я користувача або пароль. Спробуйте ще раз."
+    },
+    {
+      "name": "player_rewind_step",
+      "value": "Назад на %d с"
+    },
+    {
+      "name": "player_forward_step",
+      "value": "Уперед на %d с"
     }
   ]
 }

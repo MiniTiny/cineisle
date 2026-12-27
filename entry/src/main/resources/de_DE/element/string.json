@@ -2715,6 +2715,14 @@
     {
       "name": "login_rejected",
       "value": "Benutzername oder Passwort falsch. Bitte erneut eingeben."
+    },
+    {
+      "name": "player_rewind_step",
+      "value": "%d Sek. zurückspringen"
+    },
+    {
+      "name": "player_forward_step",
+      "value": "%d Sek. vorspringen"
     }
   ]
 }
