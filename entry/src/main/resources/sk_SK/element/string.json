@@ -2731,6 +2731,14 @@
     {
       "name": "player_selected_choice",
       "value": "Vybraté %s"
+    },
+    {
+      "name": "switch_server_user",
+      "value": "Prepnúť používateľa na aktuálnom serveri"
+    },
+    {
+      "name": "add_server_user",
+      "value": "Pridať používateľa"
     }
   ]
 }

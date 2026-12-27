@@ -2731,6 +2731,14 @@
     {
       "name": "player_selected_choice",
       "value": "Избрано %s"
+    },
+    {
+      "name": "switch_server_user",
+      "value": "Смяна на потребителя на текущия сървър"
+    },
+    {
+      "name": "add_server_user",
+      "value": "Добавяне на потребител"
     }
   ]
 }

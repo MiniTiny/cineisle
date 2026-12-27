@@ -2731,6 +2731,14 @@
     {
       "name": "player_selected_choice",
       "value": "%s geselecteerd"
+    },
+    {
+      "name": "switch_server_user",
+      "value": "Van gebruiker wisselen op deze server"
+    },
+    {
+      "name": "add_server_user",
+      "value": "Gebruiker toevoegen"
     }
   ]
 }

@@ -112,6 +112,32 @@ struct Settings {
   private posterRevision: number = 0;
   private networkRevision: number = 0;
   private deviceRevision: number = 0;
+  @State private userVisit: number = 0;
+  @State private usersMessage: string = '';
+  private openingUsers: boolean = false;
+  private invalidateUserEntry(): void {
+    this.userVisit++;
+    this.openingUsers = false;
+    this.usersMessage = '';
+  }
+  private usersAction(visit: number): () => void {
+    const owner = this.ownerClient;
+    const serverId = owner?.session.serverId;
+    const allowed = (): boolean => visit === this.userVisit && this.deviceVisible && !this.locked && AppLock.permit() &&
+      !!owner && owner === this.ownerClient && owner === AppService.client && owner.session.serverId === serverId;
+    return async () => {
+      if (!serverId || this.openingUsers || !allowed()) { return; }
+      this.openingUsers = true;
+      this.usersMessage = '';
+      try {
+        await router.pushUrl({ url: AppRoutes.accounts, params: { switchUserServerId: serverId } });
+      } catch (e) {
+        if (allowed()) { this.usersMessage = errorText(e as Error); }
+      } finally {
+        if (visit === this.userVisit) { this.openingUsers = false; }
+      }
+    };
+  }
   private deviceVisible: boolean = false;
   private owner: string = '';
   private ownerClient: JellyfinClient | undefined;
@@ -130,7 +156,7 @@ struct Settings {
     this.seekBack = (this.playerUi.back / 1000).toString(); this.seekForward = (this.playerUi.forward / 1000).toString();
     this.loadDeviceName();
   }
-  onPageHide(): void { this.resetDimDraft(); this.deviceVisible = false; ++this.engineRevision; this.engineBusy = false; ++this.mpvOptionsRevision; this.mpvOptionsBusy = false; ++this.appearanceRevision; this.appearanceBusy = false; ++this.languageRevision; this.languageBusy = false; this.invalidateMediaLanguages(); ++this.networkRevision; this.invalidatePosters(); this.invalidateDevice(); }
+  onPageHide(): void { this.invalidateUserEntry(); this.resetDimDraft(); this.deviceVisible = false; ++this.engineRevision; this.engineBusy = false; ++this.mpvOptionsRevision; this.mpvOptionsBusy = false; ++this.appearanceRevision; this.appearanceBusy = false; ++this.languageRevision; this.languageBusy = false; this.invalidateMediaLanguages(); ++this.networkRevision; this.invalidatePosters(); this.invalidateDevice(); }
   aboutToDisappear(): void { this.onPageHide(); }
   private resetDimDraft(): void {
     this.dimDraft = this.playerUi.dimOpacity ?? PlayerOptionRules.defaultDimOpacity;
@@ -223,7 +249,7 @@ struct Settings {
   }
 
   private invalidateDevice(): void { ++this.deviceRevision; this.deviceLoaded = false; this.deviceBusy = false; }
-  private deviceLockChanged(): void { if (this.locked) { this.resetDimDraft(); ++this.engineRevision; this.engineBusy = false; ++this.mpvOptionsRevision; this.mpvOptionsBusy = false; ++this.appearanceRevision; this.appearanceBusy = false; ++this.languageRevision; this.languageBusy = false; this.invalidateMediaLanguages(); ++this.networkRevision; this.invalidatePosters(); this.invalidateDevice(); } }
+  private deviceLockChanged(): void { if (this.locked) { this.invalidateUserEntry(); this.resetDimDraft(); ++this.engineRevision; this.engineBusy = false; ++this.mpvOptionsRevision; this.mpvOptionsBusy = false; ++this.appearanceRevision; this.appearanceBusy = false; ++this.languageRevision; this.languageBusy = false; this.invalidateMediaLanguages(); ++this.networkRevision; this.invalidatePosters(); this.invalidateDevice(); } }
   private enginePermit(revision: number): boolean {
     return revision === this.engineRevision && this.deviceVisible && !this.locked && AppLock.permit() && this.ownerClient === AppService.client;
   }
@@ -652,6 +678,13 @@ struct Settings {
           Scroll() {
             Column({ space: 18 }) {
               BrandButton({ label: $r('app.string.about_title'), icon: $r('app.media.app_icon'), onSelect: () => { if (this.deviceVisible && !this.locked && AppLock.permit()) { router.pushUrl({ url: AppRoutes.about }); } } })
+              if (this.ownerClient?.session.serverId) {
+                ForEach([this.userVisit], (visit: number) => {
+                  BrandButton({ label: $r('app.string.switch_server_user'), icon: $r('app.media.menu_accounts'),
+                    onSelect: this.usersAction(visit) })
+                }, (visit: number) => visit.toString())
+                if (this.usersMessage) { Text(this.usersMessage).fontColor(this.palette.danger).fontSize(13).width('100%') }
+              }
               this.appearanceSettings()
               this.languageSettings()
               this.mediaLanguageSettings()

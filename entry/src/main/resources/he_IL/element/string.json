@@ -2731,6 +2731,14 @@
     {
       "name": "player_selected_choice",
       "value": "נבחר %s"
+    },
+    {
+      "name": "switch_server_user",
+      "value": "החלפת משתמש בשרת הנוכחי"
+    },
+    {
+      "name": "add_server_user",
+      "value": "הוספת משתמש"
     }
   ]
 }

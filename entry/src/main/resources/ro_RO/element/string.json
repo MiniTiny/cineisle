@@ -2731,6 +2731,14 @@
     {
       "name": "player_selected_choice",
       "value": "Selecția curentă, %s"
+    },
+    {
+      "name": "switch_server_user",
+      "value": "Schimbă utilizatorul pe acest server"
+    },
+    {
+      "name": "add_server_user",
+      "value": "Adaugă utilizator"
     }
   ]
 }

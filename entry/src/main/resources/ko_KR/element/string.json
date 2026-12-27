@@ -2731,6 +2731,14 @@
     {
       "name": "player_selected_choice",
       "value": "%s 선택됨"
+    },
+    {
+      "name": "switch_server_user",
+      "value": "현재 서버에서 사용자 전환"
+    },
+    {
+      "name": "add_server_user",
+      "value": "사용자 추가"
     }
   ]
 }

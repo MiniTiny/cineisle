@@ -2731,6 +2731,14 @@
     {
       "name": "player_selected_choice",
       "value": "Вибрано %s"
+    },
+    {
+      "name": "switch_server_user",
+      "value": "Змінити користувача на цьому сервері"
+    },
+    {
+      "name": "add_server_user",
+      "value": "Додати користувача"
     }
   ]
 }

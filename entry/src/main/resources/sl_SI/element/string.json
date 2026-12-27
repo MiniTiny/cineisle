@@ -2731,6 +2731,14 @@
     {
       "name": "player_selected_choice",
       "value": "Izbrano %s"
+    },
+    {
+      "name": "switch_server_user",
+      "value": "Zamenjaj uporabnika na tem strežniku"
+    },
+    {
+      "name": "add_server_user",
+      "value": "Dodaj uporabnika"
     }
   ]
 }
