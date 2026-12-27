@@ -2731,6 +2731,14 @@
     {
       "name": "player_selected_choice",
       "value": "已選取 %s"
+    },
+    {
+      "name": "switch_server_user",
+      "value": "切換目前伺服器的使用者"
+    },
+    {
+      "name": "add_server_user",
+      "value": "新增使用者"
     }
   ]
 }

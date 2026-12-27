@@ -2731,6 +2731,14 @@
     {
       "name": "player_selected_choice",
       "value": "%s kiválasztva"
+    },
+    {
+      "name": "switch_server_user",
+      "value": "Felhasználóváltás ezen a szerveren"
+    },
+    {
+      "name": "add_server_user",
+      "value": "Felhasználó hozzáadása"
     }
   ]
 }

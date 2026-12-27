@@ -395,6 +395,178 @@ test('a replacement session during router replace keeps its navigation stack', a
   assert.deepEqual(p.routes, ['pages/Index']);
   assert.equal(A.client.session.userId, 'c');
 });
+const click = async control => {
+  assert.ok(control, 'expected user control');
+  await control.attrs.onClick[0]();
+  await tick();
+};
+function redraw(ui) {
+  ui.roots.length = 0;
+  ui.view.initialRender();
+}
+function settings(owner, pushUrl) {
+  const ui = render('Settings', { router: { pushUrl }, deviceVisible: true, locked: false, appService: A, appLock: lock });
+  ui.view.aboutToAppear();
+  assert.equal(ui.view.ownerClient === owner, true);
+  ui.view.initialRender();
+  return ui;
+}
+test('Settings opens the current server once and passes only its ID', async () => {
+  const { owner } = await page();
+  const gate = h.deferred(), routes = [];
+  const ui = settings(owner, r => { routes.push(r); return gate.promise; });
+  const action = button(ui, 'switch_server_user');
+  assert.ok(action, 'missing current server switch in Settings');
+  const pending = click(action);
+  try {
+    await click(action);
+    assert.deepEqual(JSON.parse(JSON.stringify(routes)), [{ url: 'pages/Accounts', params: { switchUserServerId: 'server' } }]);
+  } finally { gate.resolve(); await pending; }
+});
+test('old Settings controls cannot route after a lock, hide or replacement', async () => {
+  const { owner } = await page();
+  const routes = [];
+  for (const event of ['lock', 'hide', 'replacement']) {
+    const ui = settings(owner, async r => routes.push(r));
+    const stale = button(ui, 'switch_server_user');
+    if (event === 'lock') {
+      ui.view.locked = true;
+      ui.view.deviceLockChanged();
+      ui.view.locked = false;
+    } else if (event === 'hide') {
+      ui.view.onPageHide();
+      ui.view.deviceVisible = true;
+    } else {
+      h.activate('c');
+    }
+    await click(stale);
+  }
+  assert.deepEqual(routes, []);
+});
+async function users(id = 'server', options = {}) {
+  const p = await page(options);
+  await S.save({ ...p.target, serverId: 'other', serverName: 'Foreign', server: 'https://other.invalid' });
+  await S.save(p.owner.session);
+  assert.equal((await S.list()).length, 3);
+  const router = {
+    getParams: () => ({ switchUserServerId: id, quick: true, server: 'https://other.invalid' }),
+    replaceUrl: async r => p.routes.push(r.url), clear: () => p.routes.push('clear')
+  };
+  const strings = { text: (key, ...args) => [key, ...args].join(' '), errorText: e => e.message };
+  const ui = render('Accounts', { router, strings, appService: A, sessionStore: S, appLock: lock,
+    locked: false, viewportWidth: 400, viewportHeight: 800 });
+  const view = ui.view;
+  view.aboutToAppear();
+  view.onPageShow();
+  await view.reload();
+  redraw(ui);
+  assert.equal(view.quickEntry, false);
+  assert.equal(view.adding, false);
+  for (const name of ['manage_addresses', 'reset_saved_accounts', 'add_account_server']) {
+    assert.equal(button(ui, name), undefined, name);
+  }
+  return { owner: p.owner, routes: p.routes, ui, view, before: bytes() };
+}
+test('same name and user ID on another server cannot leak into user choice or activation', async () => {
+  const p = await users();
+  assert.deepEqual(Array.from(p.view.accounts, row => [row.serverId, row.userId]).sort(), [['server', 'a'], ['server', 'b']]);
+  assert.deepEqual(Array.from(p.view.servers, row => row.id), ['server']);
+  h.queue.push(info(), valid());
+  await click(button(p.ui, 'switch_account'));
+  assert.deepEqual(p.routes, ['pages/Index', 'clear']);
+  assert.equal(A.client.session.userId, 'b');
+  assert.equal(A.client.session.serverId, 'server');
+  assert.equal((await S.list()).find(row => row.serverId === 'other').active, false);
+});
+test('continue with the active local user needs no extra authentication', async () => {
+  const p = await users();
+  await click(flat(p.ui.roots).find(n => n.type === 'Button' &&
+    n.attrs.accessibilityText?.[0]?.startsWith('server_continue_as ')));
+  assert.deepEqual(p.routes, ['pages/Index', 'clear']);
+  assert.equal(A.client, p.owner);
+  assert.deepEqual(bytes(), p.before);
+  assert.equal(h.requests.length, 0);
+});
+test('add user pins password and Quick Connect to the current server and clears cancelled input', async () => {
+  const p = await users();
+  await click(button(p.ui, 'add_server_user'));
+  redraw(p.ui);
+  assert.equal(p.view.server, p.owner.session.server);
+  assert.equal(p.view.discoveredId, 'server');
+  assert.equal(p.view.canLogin(), true);
+  assert.ok(button(p.ui, 'quick_connect_login'));
+  assert.equal(button(p.ui, 'save_server_only'), undefined);
+  assert.equal(flat(p.ui.roots).filter(n => n.type === 'TextInput').length, 2);
+  p.view.username = 'draft';
+  p.view.password = 'fixture';
+  p.view.discoveredId = 'other';
+  await p.view.login();
+  await p.view.startQuick();
+  assert.equal(h.requests.length, 0);
+  await click(button(p.ui, 'saved_accounts'));
+  assert.equal(p.view.adding, false);
+  assert.equal(p.view.username + p.view.password, '');
+  assert.deepEqual(bytes(), p.before);
+});
+for (const id of ['', 'other', null, 42]) test('invalid server scope never opens the global manager ' + id, async () => {
+  const p = await users(id);
+  assert.equal(p.view.accounts.length + p.view.servers.length, 0);
+  assert.equal(button(p.ui, 'add_server_user'), undefined);
+  assert.deepEqual(p.routes, []);
+});
+test('expired user can cancel reauthentication without changing the current user', async () => {
+  const p = await users();
+  h.queue.push(info(), reply({}, 401));
+  await click(button(p.ui, 'switch_account'));
+  assert.equal(p.view.adding, true);
+  assert.equal(p.view.username, 'Beryl');
+  assert.equal(p.view.discoveredId, 'server');
+  redraw(p.ui);
+  await click(button(p.ui, 'saved_accounts'));
+  assert.equal(p.view.message + p.view.username, '');
+  assert.equal(A.client, p.owner);
+  assert.deepEqual(bytes(), p.before);
+  assert.deepEqual(p.routes, []);
+});
+test('scoped offline switch reuses saved data without a request', async () => {
+  const p = await users('server', { offline: true });
+  await click(button(p.ui, 'switch_account'));
+  assert.equal(A.client.session.userId, 'b');
+  assert.equal(A.experience.snapshot().offline, true);
+  assert.equal(h.requests.length, 0);
+});
+test('pre-lock selection and hidden user list cannot switch the visible user', async () => {
+  const p = await users();
+  const stale = button(p.ui, 'switch_account');
+  cycle(p);
+  await click(stale);
+  redraw(p.ui);
+  const hidden = button(p.ui, 'switch_account');
+  p.view.onPageHide();
+  await click(hidden);
+  assert.equal(p.view.accounts.length + p.view.servers.length, 0);
+  assert.deepEqual(bytes(), p.before);
+  assert.equal(h.requests.length, 0);
+  assert.equal(A.client, p.owner);
+});
+test('cancel preserves both namesakes and confirmation removes only the local inactive account', async () => {
+  const p = await users();
+  const remove = flat(p.ui.roots).filter(n => n.type === 'Button' &&
+    n.attrs.accessibilityText?.[0] === 'app.string.remove_saved_account');
+  assert.equal(remove.length, 2);
+  const open = async () => {
+    await click(remove.find(n => n.attrs.enabled[0]));
+    return p.ui.events.findLast(e => e[0] === 'dialog')[1];
+  };
+  const first = await open();
+  first.primaryButton.action();
+  await first.secondaryButton.action();
+  assert.deepEqual(bytes(), p.before);
+  await (await open()).secondaryButton.action();
+  assert.deepEqual(Array.from(await S.list(), row => [row.serverId, row.userId]).sort(), [['other', 'b'], ['server', 'a']]);
+  assert.equal(A.client, p.owner);
+  assert.equal(p.view.accounts.length, 1);
+});
 async function main() {
   for (const { name, run } of tests) {
     h.reset();

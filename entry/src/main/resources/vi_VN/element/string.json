@@ -2731,6 +2731,14 @@
     {
       "name": "player_selected_choice",
       "value": "Đã chọn %s"
+    },
+    {
+      "name": "switch_server_user",
+      "value": "Đổi người dùng trên máy chủ này"
+    },
+    {
+      "name": "add_server_user",
+      "value": "Thêm người dùng"
     }
   ]
 }

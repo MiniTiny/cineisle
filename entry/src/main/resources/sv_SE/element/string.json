@@ -2731,6 +2731,14 @@
     {
       "name": "player_selected_choice",
       "value": "Valt alternativ, %s"
+    },
+    {
+      "name": "switch_server_user",
+      "value": "Byt användare på den här servern"
+    },
+    {
+      "name": "add_server_user",
+      "value": "Lägg till användare"
     }
   ]
 }
