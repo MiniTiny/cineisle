@@ -2715,6 +2715,14 @@
     {
       "name": "login_rejected",
       "value": "Napačno uporabniško ime ali geslo. Poskusite znova."
+    },
+    {
+      "name": "player_rewind_step",
+      "value": "Nazaj za %d s"
+    },
+    {
+      "name": "player_forward_step",
+      "value": "Naprej za %d s"
     }
   ]
 }

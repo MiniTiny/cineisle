@@ -2715,6 +2715,14 @@
     {
       "name": "login_rejected",
       "value": "Nome de usuário ou senha incorretos. Tente novamente."
+    },
+    {
+      "name": "player_rewind_step",
+      "value": "Voltar %d s"
+    },
+    {
+      "name": "player_forward_step",
+      "value": "Avançar %d s"
     }
   ]
 }

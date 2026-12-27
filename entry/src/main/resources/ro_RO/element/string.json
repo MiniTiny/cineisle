@@ -2715,6 +2715,14 @@
     {
       "name": "login_rejected",
       "value": "Nume de utilizator sau parolă incorectă. Încearcă din nou."
+    },
+    {
+      "name": "player_rewind_step",
+      "value": "Înapoi cu %d s"
+    },
+    {
+      "name": "player_forward_step",
+      "value": "Înainte cu %d s"
     }
   ]
 }

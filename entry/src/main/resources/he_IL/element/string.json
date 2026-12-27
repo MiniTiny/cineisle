@@ -2715,6 +2715,14 @@
     {
       "name": "login_rejected",
       "value": "שם המשתמש או הסיסמה שגויים. נסו שוב."
+    },
+    {
+      "name": "player_rewind_step",
+      "value": "דילוג %d שנ׳ אחורה"
+    },
+    {
+      "name": "player_forward_step",
+      "value": "דילוג %d שנ׳ קדימה"
     }
   ]
 }

@@ -2715,6 +2715,14 @@
     {
       "name": "login_rejected",
       "value": "Fel användarnamn eller lösenord. Försök igen."
+    },
+    {
+      "name": "player_rewind_step",
+      "value": "Hoppa bakåt %d s"
+    },
+    {
+      "name": "player_forward_step",
+      "value": "Hoppa framåt %d s"
     }
   ]
 }

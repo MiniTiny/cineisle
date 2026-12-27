@@ -64,6 +64,8 @@ const rippleFadeMs: number = 150;
 const rippleDecelerate: string = 'cubic-bezier(0.333333, 0.666667, 0.666667, 1)';
 const rippleAccelerate: string = 'cubic-bezier(0.333333, 0, 0.666667, 0.333333)';
 
+type TransportAction = 'previous' | 'back' | 'toggle' | 'forward' | 'next' | 'options';
+
 class TapRipple {
   attempt: number = 0;
   scale: number = 1;
@@ -718,14 +720,14 @@ struct Player {
     }
   }
 
-  private menuOwner(revision: number): () => boolean {
+  private menuOwner(revision: number, expanded: boolean = true): () => boolean {
     const route = this.route;
     const itemId = route.item?.Id;
     const session = route.playSessionId;
     const source = route.mediaSourceId;
     const offline = route.offline;
     const file = route.filePath;
-    return (): boolean => this.options && this.menuRevision === revision && this.route === route &&
+    return (): boolean => this.options === expanded && this.menuRevision === revision && this.route === route &&
       this.route.offline === offline && this.route.filePath === file &&
       this.route.item?.Id === itemId && this.route.playSessionId === session && this.route.mediaSourceId === source;
   }
@@ -898,6 +900,50 @@ struct Player {
     this.heldSpeed = 0;
     this.cancelGesture();
   }
+  private transportReady(): boolean {
+    return !this.options && ['prepared', 'playing', 'paused', 'completed'].includes(this.state);
+  }
+
+  private transportEnabled(action: TransportAction): boolean {
+    if (!this.transportReady() || !this.canControlPlayback() || this.pipActive || this.busy || this.settingsBusy) { return false; }
+    if (action === 'back' || action === 'forward') {
+      return this.canScrub() && (action !== 'forward' || this.state !== 'completed');
+    }
+    if (action === 'previous' || action === 'next') { return this.route.item.Type === 'Episode'; }
+    return true;
+  }
+
+  private toggleOptions(): void {
+    ++this.menuRevision;
+    this.options = !this.options;
+    if (this.options) { this.windowBrightness = this.window?.brightness ?? this.windowBrightness; }
+    this.showControls();
+  }
+
+  private transportClick(action: TransportAction, revision: number): () => void {
+    const current = this.menuOwner(revision, false);
+    return (): void => {
+      if (!current() || (this.immersive && !this.controlsVisible) || !this.transportEnabled(action)) { return; }
+      this.cancelGesture();
+      if (action === 'options') { this.toggleOptions(); return; }
+      if (action === 'previous') { this.system?.previous(); }
+      else if (action === 'next') { this.system?.next(); }
+      else if (action === 'toggle') { this.toggle(); }
+      else { this.seekStep(action); }
+      this.showControls();
+    };
+  }
+
+  private seekStep(action: 'back' | 'forward'): void {
+    const position = this.controller?.relativeSeekPosition ?? this.playbackPosition;
+    const difference = action === 'back' ? -this.ui.back : this.ui.forward;
+    this.controller?.seek(Math.max(0, Math.min(this.duration, position + difference)));
+  }
+
+  private stepSeconds(action: TransportAction): number {
+    return (action === 'back' ? this.ui.back : this.ui.forward) / 1000;
+  }
+
   private doubleTap(x: number, y: number): void {
     if (!this.canGesture() || !this.insideGesture(x, y)) { return; }
     const scale = this.pixelsPerVp();
@@ -910,9 +956,7 @@ struct Player {
       return;
     }
     if (!Number.isFinite(this.duration) || this.duration <= 0) { return; }
-    const position = this.controller?.relativeSeekPosition ?? this.playbackPosition;
-    const difference = action === 'back' ? -this.ui.back : this.ui.forward;
-    this.controller?.seek(Math.max(0, Math.min(this.duration, position + difference)));
+    this.seekStep(action);
     this.showTapRipple(action);
   }
   private beginSeek(x: number, y: number): void {
@@ -1388,6 +1432,49 @@ struct Player {
   }
 
   @Builder
+  private transportButton(action: TransportAction, icon: Resource, label: Resource) {
+    Button({ type: ButtonType.Normal }) {
+      if (action === 'back' || action === 'forward') {
+        Stack({ alignContent: Alignment.Center }) {
+          Image(icon).width(36).height(36).colorFilter(this.palette.filter(this.palette.accent)).accessibilityLevel('no')
+          Text(this.stepSeconds(action).toString()).width(24).height(18).margin({ top: 4 })
+            .fontSize(12).maxFontSize(13).minFontSize(10).maxLines(1).textAlign(TextAlign.Center)
+            .fontWeight(FontWeight.Medium).fontColor(this.palette.foreground).accessibilityLevel('no')
+        }.width(44).height(44).hitTestBehavior(HitTestMode.None)
+      } else {
+        Image(icon).width(24).height(24).accessibilityLevel('no')
+          .colorFilter(this.palette.filter(action === 'toggle' ? this.palette.onAction : this.palette.accent))
+      }
+    }.id('playerTransport-' + action).width(action === 'toggle' ? 52 : 44).height(action === 'toggle' ? 52 : 44)
+      .padding(0).borderRadius(26)
+      .backgroundColor(action === 'toggle' ? this.palette.action : action === 'options' ?
+        (this.amoled ? this.palette.amoledBackground : this.palette.surface) : Color.Transparent)
+      .accessibilityText(label).enabled(this.transportEnabled(action))
+      .onClick(this.transportClick(action, this.menuRevision))
+  }
+
+  @Builder
+  private transportBar() {
+    Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center, justifyContent: FlexAlign.SpaceBetween }) {
+      // Balance the settings button when there is room for a full row.
+      if (this.controlWidth >= (this.route.item.Type === 'Episode' ? 364 : 276)) {
+        Blank().width(44).height(1).hitTestBehavior(HitTestMode.None)
+      }
+      if (this.route.item.Type === 'Episode') {
+        this.transportButton('previous', $r('app.media.player_previous'), $r('app.string.previous_episode'))
+      }
+      this.transportButton('back', $r('app.media.player_rewind'), $r('app.string.player_rewind_step', this.stepSeconds('back')))
+      this.transportButton('toggle', this.state === 'playing' ? $r('app.media.player_pause') : $r('app.media.detail_play'),
+        this.state === 'playing' ? $r('app.string.pause') : $r('app.string.play'))
+      this.transportButton('forward', $r('app.media.player_forward'), $r('app.string.player_forward_step', this.stepSeconds('forward')))
+      if (this.route.item.Type === 'Episode') {
+        this.transportButton('next', $r('app.media.player_next'), $r('app.string.next_episode'))
+      }
+      this.transportButton('options', $r('app.media.menu_settings'), $r('app.string.playback_options'))
+    }.id('playerTransport').direction(Direction.Ltr).width('100%').constraintSize({ maxWidth: 480 })
+  }
+
+  @Builder
   private playbackControls() {
     Scroll() {
       Column({ space: 12 }) {
@@ -1406,23 +1493,22 @@ struct Player {
               Text(this.clock(this.duration)).fontColor(this.palette.muted).fontSize(12).flexShrink(0)
             }.width('100%')
             }
-            Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
-              Column() {
-                BrandButton({ label: this.state === 'error' ? $r('app.string.player_retry') : this.state === 'playing' ? $r('app.string.pause') : $r('app.string.play'),
-                  icon: this.state === 'playing' ? $r('app.media.player_pause') : $r('app.media.detail_play'), primary: true,
-                  available: this.state === 'error' ? this.canRetry() : !this.busy && ['prepared', 'playing', 'paused', 'completed', 'released'].includes(this.state),
-                  onSelect: () => { this.toggle(); } })
-              }.width(this.controlWidth >= 360 && this.fontScale < 1.5 ? '48%' : '100%').margin({ bottom: 8 })
-              Column() {
-                BrandButton({ label: $r('app.string.playback_options'), icon: $r('app.media.menu_settings'), primary: this.options,
-                    onSelect: () => {
-                      ++this.menuRevision;
-                      this.options = !this.options;
-                      if (this.options) { this.windowBrightness = this.window?.brightness ?? this.windowBrightness; }
-                      this.showControls();
-                    } })
-              }.width(this.controlWidth >= 360 && this.fontScale < 1.5 ? '48%' : '100%').margin({ bottom: 8 })
-            }.width('100%')
+            if (this.transportReady()) {
+              this.transportBar()
+            } else {
+              Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
+                Column() {
+                  BrandButton({ label: this.state === 'error' ? $r('app.string.player_retry') : this.state === 'playing' ? $r('app.string.pause') : $r('app.string.play'),
+                    icon: this.state === 'playing' ? $r('app.media.player_pause') : $r('app.media.detail_play'), primary: true,
+                    available: this.state === 'error' ? this.canRetry() : !this.busy && ['prepared', 'playing', 'paused', 'completed', 'released'].includes(this.state),
+                    onSelect: () => { this.toggle(); } })
+                }.width(this.controlWidth >= 360 && this.fontScale < 1.5 ? '48%' : '100%').margin({ bottom: 8 })
+                Column() {
+                  BrandButton({ label: $r('app.string.playback_options'), icon: $r('app.media.menu_settings'), primary: this.options,
+                      onSelect: () => this.toggleOptions() })
+                }.width(this.controlWidth >= 360 && this.fontScale < 1.5 ? '48%' : '100%').margin({ bottom: 8 })
+              }.width('100%')
+            }
           }.width('100%').padding(12).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
           if (this.options) {
             this.displayOptions()
