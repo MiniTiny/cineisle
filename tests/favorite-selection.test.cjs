@@ -221,6 +221,17 @@ for (const [locale, expected] of [
   assert.deepEqual(after.choices, expected); assert.equal(after.description, expected[3]);
   assert.equal(A.experience.snapshot().favoriteCategory, 'Episode');
 });
+test('only an existing category announces a count, independent of genre and sort labels', () => {
+  const f = form({ strings: favoriteStrings('en_US'), category: 'Movie' });
+  assert.equal(categoryPicker(f).description, 'Movie (2)');
+  const others = selects(f).slice(1);
+  assert.ok(others.length >= 2);
+  for (const picker of others) assert.equal(picker.attrs.accessibilityDescription[0], '');
+  f.view.category = 'unknown';
+  assert.equal(categoryPicker(f).description, '');
+  f.view.category = 'Series';
+  assert.equal(categoryPicker(f).description, 'Series (0)');
+});
 test('favorite category counts follow cached, partial, authoritative and empty data', () => {
   const f = form({ strings: favoriteStrings('en_US'), usingCache: true });
   const rows = f.view.all;

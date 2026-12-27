@@ -149,7 +149,8 @@ struct Favorites {
     router.pushUrl({ url: AppRoutes.accounts, params: { expectedServerId: client.session.serverId, reauthenticateUserId: client.session.userId } })
       .catch((error: Error) => { if (this.canRecover(revision, client)) { this.message = errorText(error); } });
   }
-  private categoryLabel(choice: FavoriteChoice): string {
+  private categoryLabel(choice: FavoriteChoice | undefined): string {
+    if (!choice) { return ''; }
     const label = text(choice.caption);
     const count = this.categoryCounts.get(choice.value);
     return count === undefined ? label : text('download_tab_count', label, count);
@@ -445,7 +446,7 @@ struct Favorites {
       }
       BrandHeading({ label: $r('app.string.favorite_filters'), icon: $r('app.media.menu_settings') })
       BrandChoice({ label: $r('app.string.favorite_type'), icon: $r('app.media.detail_film'),
-        describeSelection: true,
+        selectionDescription: this.categoryLabel(favoriteCategories.find((choice: FavoriteChoice) => choice.value === this.category)),
         choices: favoriteCategories.map((choice: FavoriteChoice): SelectOption => ({ value: this.categoryLabel(choice) })),
         selected: favoriteCategories.findIndex((choice: FavoriteChoice) => choice.value === this.category),
         onSelect: (i: number) => {
