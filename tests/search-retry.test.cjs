@@ -13,8 +13,8 @@ function test(name, run) {
     }
   } });
 }
-function setup({ standalone = true, scale = 1, autoCache = true } = {}) {
-  const c = client(), options = new network.NetworkOptions();
+function setup({ standalone = true, scale = 1, autoCache = true, cold = false } = {}) {
+  const c = client('10.10.0', cold), options = new network.NetworkOptions();
   options.autoCache = autoCache;
   network.NetworkPolicy.publish(options);
   A.snapshot = h.snapshot([{ ...media('saved'), Name: 'Northern Lights' }]);
@@ -174,6 +174,115 @@ test('append failure keeps the next offset and only offers load more', async che
   });
   p.onPageHide();
 });
+
+// Observe the native request lifecycle independently of whether the simulated server replies.
+function trackConnections() {
+  const http = h.platform.get('@ohos.net.http'), create = http.createHttp, closed = [];
+  http.createHttp = () => {
+    const connection = create(), index = closed.push(0) - 1;
+    return { ...connection, destroy() { closed[index]++; connection.destroy(); } };
+  };
+  return { closed, restore: () => { http.createHttp = create; } };
+}
+
+for (const stage of ['first', 'retry', 'append', 'embedded']) {
+  test('a new explicit query replaces an unfinished ' + stage + ' search only', async check => {
+    const { ui, p, redraw, input } = setup({ standalone: stage !== 'embedded' });
+    const old = h.deferred(), next = h.deferred(), sibling = h.deferred();
+    if (stage === 'retry') {
+      f.provider(fails); await p.load(); redraw();
+    }
+    if (stage === 'append') {
+      p.items = Array.from({ length: 60 }, (_, i) => media('item-' + i)); p.total = 61;
+    }
+    const connections = trackConnections();
+    try {
+      f.provider((_, url) => {
+        const term = url.searchParams.get('searchTerm');
+        return (term === 'Northern' ? old : term === 'South' ? next : sibling).promise;
+      });
+      if (stage === 'retry') click(button(ui, 'retry'));
+      else p.load(stage === 'append');
+      await settle();
+      const other = A.client.items(); await settle();
+      input().attrs.onChange[0](' Northern '); redraw();
+      const same = button(ui, 'search_action').attrs.enabled[0];
+      input().attrs.onSubmit[0](); await settle();
+      input().attrs.onChange[0](' South '); redraw();
+      const before = [...connections.closed], canReplace = button(ui, 'search_action').attrs.enabled[0];
+      if (stage === 'first' || stage === 'append') input().attrs.onSubmit[0]();
+      else click(button(ui, 'search_action'));
+      input().attrs.onSubmit[0]();
+      await settle(); redraw();
+      const during = { closed: [...connections.closed], busy: p.busy, term: p.searchQuery, rows: ids(p) };
+      input().attrs.onChange[0]('New draft');
+      next.resolve(success()); await settle();
+      const early = ids(p);
+      old.resolve(stage === 'retry' ? response({}, 401) : response(page([media('late')])));
+      sibling.resolve(response(page([media('other')]))); await settle(); redraw();
+      const unrelated = await other;
+      check(() => {
+        assert.deepEqual(queries().slice(stage === 'retry' ? 1 : 0), ['Northern', null, 'South'],
+          'a different draft was lost while searching');
+        assert.equal(same, false); assert.equal(canReplace, true);
+        assert.deepEqual(before, [0, 0]);
+        assert.deepEqual(during, { closed: [1, 0, 0], busy: true, term: 'South', rows: [] });
+        assert.deepEqual(connections.closed, [1, 1, 1]);
+        const params = f.requests().at(-1).url.searchParams;
+        assert.equal(params.get('startIndex'), '0');
+        assert.deepEqual(params.getAll('includeItemTypes'), ['Movie']);
+        assert.deepEqual(early, ['fresh']); assert.deepEqual(ids(p), early);
+        assert.equal(unrelated.Items[0].Id, 'other');
+        assert.deepEqual(Array.from(A.experience.snapshot().searches), ['South', 'Older']);
+        assert.equal(p.search, 'New draft'); assert.equal(p.searchQuery, 'South');
+        assert.equal(p.message, ''); assert.equal(p.browseError, ''); assert.equal(p.busy, false);
+        assert.equal(button(ui, 'retry'), undefined);
+      });
+    } finally {
+      old.resolve(fails()); next.resolve(fails()); sibling.resolve(fails());
+      connections.restore(); p.onPageHide();
+    }
+  });
+}
+
+test('replacement while negotiating a restored account keeps one version probe and only the latest query', async check => {
+  const { p, input } = setup({ cold: true }), probe = h.deferred();
+  f.provider(phase => phase === 'version' ? probe.promise : success());
+  const first = p.load(); await settle();
+  for (const term of ['South', 'East']) {
+    input().attrs.onChange[0](term); input().attrs.onSubmit[0](); await settle();
+  }
+  const before = queries();
+  probe.resolve(response({ Id: 'server', Version: '10.10.0' })); await first; await settle();
+  check(() => {
+    assert.deepEqual(before, [null]); assert.deepEqual(queries(), [null, 'East']);
+    assert.deepEqual(ids(p), ['fresh']); assert.equal(p.busy, false);
+    assert.deepEqual(Array.from(A.experience.snapshot().searches), ['East', 'South', 'Older']);
+  });
+  p.onPageHide();
+});
+
+for (const action of ['hide', 'account', 'client close']) {
+  test('unfinished search is released on ' + action, async check => {
+    const { p } = setup(), slow = h.deferred();
+    const connections = trackConnections();
+    try {
+      f.provider(() => slow.promise);
+      const pending = p.load(); await settle();
+      if (action === 'hide') p.onPageHide();
+      else if (action === 'account') { h.activate('b'); p.resetAccountState(); }
+      else A.client.closeRequests(Error('closed'));
+      await settle();
+      const released = [...connections.closed];
+      slow.resolve(success()); await pending;
+      check(() => {
+        assert.deepEqual(released, [1]); assert.deepEqual(connections.closed, [1]);
+        assert.deepEqual(ids(p), []); assert.equal(p.busy, false);
+        if (action !== 'client close') assert.equal(p.message, '');
+      });
+    } finally { slow.resolve(fails()); connections.restore(); p.onPageHide(); }
+  });
+}
 
 test('a late failure cannot offer retry over newer results', async check => {
   const { ui, p, redraw } = setup(), delayed = h.deferred();

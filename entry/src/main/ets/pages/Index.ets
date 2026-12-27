@@ -42,7 +42,7 @@ import { MediaCard } from '../components/MediaCard';
 import { MediaGridDataSource, ListDataSource } from '../components/MediaGridDataSource';
 import { HomeShelf } from '../components/HomeShelf';
 import { cachedHome, supportsHomeLibrary } from '../service/HomeFeed';
-import { JellyfinClient } from '../service/JellyfinClient';
+import { ClientRead, JellyfinClient } from '../service/JellyfinClient';
 import { BrowseRequestLimits, browseParams, cachedItems, librarySortFields, searchTypes, BrowsePagination } from '../utils/Browse';
 
 import { ProgressiveHome, HomeFailure, HomeUpdate } from '../service/ProgressiveHome';
@@ -99,6 +99,7 @@ struct Index {
   @State searchOnly: boolean = false;
   @State searchHistoryError: string = '';
   @State searchRevision: number = 0;
+  private searchRead: ClientRead | undefined = undefined;
   @State private historyRevision: number = 0;
   @State searchRetryGeneration: number = 0;
   @State private searchShareFailed: boolean = false;
@@ -228,6 +229,7 @@ struct Index {
   }
 
   onPageHide(): void {
+    this.cancelSearchRead();
     this.clearQuickPlay();
     ++this.browseVisit;
     ++this.dataActionRevision; ++this.searchRevision; this.discoveryVisible = false;
@@ -375,6 +377,7 @@ struct Index {
   }
 
   private resetAccountState(): void {
+    this.cancelSearchRead();
     this.clearQuickPlay();
     this.browsePagination = new BrowsePagination();
     ++this.browseVisit;
@@ -656,12 +659,18 @@ struct Index {
     this.usingCache = true;
   }
 
-  private async loadBrowsePage(client: JellyfinClient, version: number, more: boolean): Promise<void> {
+  private cancelSearchRead(): void {
+    const read = this.searchRead;
+    this.searchRead = undefined;
+    read?.cancel?.();
+  }
+
+  private async loadBrowsePage(client: JellyfinClient, version: number, more: boolean, search?: ClientRead): Promise<void> {
     const paged = this.pagedBrowse();
     const paging = this.browsePagination;
     const params = this.params();
     const read = (start: number): Promise<ItemsResult> => client.items([...params,
-      { key: 'StartIndex', value: String(start) }, { key: 'Limit', value: String(BrowseRequestLimits.pageItems) }]);
+      { key: 'StartIndex', value: String(start) }, { key: 'Limit', value: String(BrowseRequestLimits.pageItems) }], search);
     const loaded = more ? this.items.length : 0;
     const start = paged ? paging.offset(loaded) : loaded;
     let result = await read(start);
@@ -689,6 +698,7 @@ struct Index {
   }
 
   private async load(more: boolean = false): Promise<void> {
+    this.cancelSearchRead();
     this.clearQuickPlay();
     if (this.sessionClient !== AppService.client) { this.resetAccountState(); }
     if (!more) {
@@ -727,7 +737,10 @@ struct Index {
         return;
       }
       if (this.mode || this.parentId || this.personId) {
-        await this.loadBrowsePage(client, version, more);
+        if (this.mode === 'search') {
+          this.searchRead = { current: (): boolean => this.current(version, client) };
+        }
+        await this.loadBrowsePage(client, version, more, this.searchRead);
       } else if (this.tab === MainTab.Discover) {
         const candidates = this.discover ? await client.discoveryCandidates(DiscoveryRules.candidateLimit) : await client.recommend();
         if (!this.current(version, client)) { return; }
@@ -792,7 +805,12 @@ struct Index {
         this.message = report.summary;
         this.searchRetryGeneration = version;
       }
-    } finally { if (version === this.generation && AppService.client === client) { this.busy = false; } }
+    } finally {
+      if (version === this.generation && AppService.client === client) {
+        this.searchRead = undefined;
+        this.busy = false;
+      }
+    }
   }
 
   private switchTab(index: number): void {
@@ -1111,7 +1129,7 @@ struct Index {
               .onChange((value: string) => { if (this.searchFormCurrent(visit)) { this.search = value; } })
               .onSubmit(() => { if (this.searchFormCurrent(visit)) { this.performSearch(); } })
             BrandButton({ label: $r('app.string.search_action'), icon: $r('app.media.nav_search_active'), primary: true,
-              available: !this.busy && !!this.search.trim(), onSelect: () => { if (this.searchFormCurrent(visit)) { this.performSearch(); } } })
+              available: this.canSubmitSearch(), onSelect: () => { if (this.searchFormCurrent(visit)) { this.performSearch(); } } })
             BrandButton({ label: $r('app.string.close_search'), icon: $r('app.media.menu_cancel'),
               onSelect: () => { if (this.searchFormCurrent(visit)) { this.closeSearch(); } } })
             // Clearing history renews only history callbacks, so the draft keeps its input and focus.
@@ -1520,8 +1538,12 @@ struct Index {
       }
     } catch (e) { if (allowed()) { this.searchHistoryError = errorText(e as Error); } }
   }
+  private canSubmitSearch(): boolean {
+    const term = this.search.trim();
+    return !!term && (!this.busy || (this.searchRead !== undefined && term !== this.searchQuery));
+  }
   private performSearch(): void {
-    if (this.busy || !this.search.trim() || !this.searchAllowed()) { return; }
+    if (!this.canSubmitSearch() || !this.searchAllowed()) { return; }
     const store = AppService.experience; const generation = this.generation;
     const allowed = (): boolean => generation === this.generation && this.searchAllowed() && store === AppService.experience;
     this.getUIContext().getFocusController().clearFocus(); this.searchFocused = false;
