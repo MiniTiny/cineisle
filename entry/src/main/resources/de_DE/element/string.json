@@ -38,11 +38,11 @@
     },
     {
       "name": "actor_remove_confirm",
-      "value": "„%s“ aus dem lokalen Schauspielerindex dieses Kontos entfernen? Medien, gefolgte Personen und Downloads bleiben erhalten. Eine vollständige Mediathek-Synchronisierung kann den Index wiederherstellen."
+      "value": "„%s“ aus dem lokalen Schauspielerindex dieses Kontos entfernen? Medien, gefolgte Personen und Downloads bleiben erhalten. Bei Titeln mit unveränderten Daten stellt die Synchronisierung entfernte Besetzungsangaben nicht wieder her."
     },
     {
       "name": "actor_clear_confirm",
-      "value": "Den lokalen Schauspielerindex dieses Kontos leeren? Medien, gefolgte Personen und Downloads bleiben erhalten. Eine vollständige Mediathek-Synchronisierung kann den Index wiederherstellen."
+      "value": "Den lokalen Schauspielerindex dieses Kontos leeren? Medien, gefolgte Personen und Downloads bleiben erhalten. Bei Titeln mit unveränderten Daten stellt die Synchronisierung entfernte Besetzungsangaben nicht wieder her."
     },
     {
       "name": "player_retry",

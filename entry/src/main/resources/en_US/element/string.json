@@ -38,11 +38,11 @@
     },
     {
       "name": "actor_remove_confirm",
-      "value": "Remove “%s” from this account’s local actor index? Media, follows and downloads are kept. A full library sync can restore the index."
+      "value": "Remove “%s” from this account’s local actor index? Media, follows and downloads are kept. Sync won’t restore removed cast links for titles whose details haven’t changed."
     },
     {
       "name": "actor_clear_confirm",
-      "value": "Clear this account’s local actor index? Media, follows and downloads are kept. A full library sync can restore the index."
+      "value": "Clear this account’s local actor index? Media, follows and downloads are kept. Sync won’t restore removed cast links for titles whose details haven’t changed."
     },
     {
       "name": "player_retry",

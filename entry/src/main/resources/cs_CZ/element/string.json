@@ -38,11 +38,11 @@
     },
     {
       "name": "actor_remove_confirm",
-      "value": "Odebrat „%s“ z místního rejstříku herců tohoto účtu? Média, sledovaní herci a stažené soubory zůstanou zachovány. Úplná synchronizace knihovny může rejstřík obnovit."
+      "value": "Odebrat „%s“ z místního rejstříku herců tohoto účtu? Média, sledovaní herci a stažené soubory zůstanou zachovány. U titulů s nezměněnými údaji synchronizace neobnoví odebrané vazby na herce."
     },
     {
       "name": "actor_clear_confirm",
-      "value": "Vymazat místní rejstřík herců tohoto účtu? Média, sledovaní herci a stažené soubory zůstanou zachovány. Úplná synchronizace knihovny může rejstřík obnovit."
+      "value": "Vymazat místní rejstřík herců tohoto účtu? Média, sledovaní herci a stažené soubory zůstanou zachovány. U titulů s nezměněnými údaji synchronizace neobnoví odebrané vazby na herce."
     },
     {
       "name": "player_retry",

@@ -38,11 +38,11 @@
     },
     {
       "name": "actor_remove_confirm",
-      "value": "Xóa “%s” khỏi chỉ mục diễn viên cục bộ của tài khoản này? Nội dung, lượt theo dõi và tệp đã tải vẫn được giữ lại. Đồng bộ toàn bộ thư viện có thể khôi phục chỉ mục."
+      "value": "Xóa “%s” khỏi chỉ mục diễn viên cục bộ của tài khoản này? Nội dung, lượt theo dõi và tệp đã tải vẫn được giữ lại. Nếu thông tin tác phẩm không đổi, việc đồng bộ sẽ không khôi phục các liên kết đã xóa với diễn viên."
     },
     {
       "name": "actor_clear_confirm",
-      "value": "Xóa chỉ mục diễn viên cục bộ của tài khoản này? Nội dung, lượt theo dõi và tệp đã tải vẫn được giữ lại. Đồng bộ toàn bộ thư viện có thể khôi phục chỉ mục."
+      "value": "Xóa chỉ mục diễn viên cục bộ của tài khoản này? Nội dung, lượt theo dõi và tệp đã tải vẫn được giữ lại. Nếu thông tin tác phẩm không đổi, việc đồng bộ sẽ không khôi phục các liên kết đã xóa với diễn viên."
     },
     {
       "name": "player_retry",

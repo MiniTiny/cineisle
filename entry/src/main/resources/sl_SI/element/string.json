@@ -38,11 +38,11 @@
     },
     {
       "name": "actor_remove_confirm",
-      "value": "Želite odstraniti »%s« iz lokalnega indeksa igralcev tega računa? Predstavnost, sledenja in prenosi se ohranijo. Popolna sinhronizacija knjižnice lahko obnovi indeks."
+      "value": "Želite odstraniti »%s« iz lokalnega indeksa igralcev tega računa? Predstavnost, sledenja in prenosi se ohranijo. Če se podatki o naslovu niso spremenili, sinhronizacija ne obnovi odstranjenih povezav z igralci."
     },
     {
       "name": "actor_clear_confirm",
-      "value": "Želite počistiti lokalni indeks igralcev tega računa? Predstavnost, sledenja in prenosi se ohranijo. Popolna sinhronizacija knjižnice lahko obnovi indeks."
+      "value": "Želite počistiti lokalni indeks igralcev tega računa? Predstavnost, sledenja in prenosi se ohranijo. Če se podatki o naslovu niso spremenili, sinhronizacija ne obnovi odstranjenih povezav z igralci."
     },
     {
       "name": "player_retry",

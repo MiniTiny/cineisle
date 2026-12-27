@@ -38,11 +38,11 @@
     },
     {
       "name": "actor_remove_confirm",
-      "value": "Rimuovere «%s» dall’indice locale degli attori di questo account? Contenuti, attori seguiti e download vengono conservati. Una sincronizzazione completa della raccolta può ripristinare l’indice."
+      "value": "Rimuovere «%s» dall’indice locale degli attori di questo account? Contenuti, attori seguiti e download vengono conservati. Se i dati di un titolo non cambiano, la sincronizzazione non ripristina i collegamenti rimossi con il cast."
     },
     {
       "name": "actor_clear_confirm",
-      "value": "Svuotare l’indice locale degli attori di questo account? Contenuti, attori seguiti e download vengono conservati. Una sincronizzazione completa della raccolta può ripristinare l’indice."
+      "value": "Svuotare l’indice locale degli attori di questo account? Contenuti, attori seguiti e download vengono conservati. Se i dati di un titolo non cambiano, la sincronizzazione non ripristina i collegamenti rimossi con il cast."
     },
     {
       "name": "player_retry",

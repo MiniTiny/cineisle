@@ -38,11 +38,11 @@
     },
     {
       "name": "actor_remove_confirm",
-      "value": "Eltávolítja „%s” bejegyzését a fiók helyi színészindexéből? A média, a követések és a letöltések megmaradnak. A médiatár teljes szinkronizálása visszaállíthatja az indexet."
+      "value": "Eltávolítja „%s” bejegyzését a fiók helyi színészindexéből? A média, a követések és a letöltések megmaradnak. Ha egy mű adatai nem változtak, a szinkronizálás nem állítja vissza a törölt szereplőkapcsolatokat."
     },
     {
       "name": "actor_clear_confirm",
-      "value": "Törli a fiók helyi színészindexét? A média, a követések és a letöltések megmaradnak. A médiatár teljes szinkronizálása visszaállíthatja az indexet."
+      "value": "Törli a fiók helyi színészindexét? A média, a követések és a letöltések megmaradnak. Ha egy mű adatai nem változtak, a szinkronizálás nem állítja vissza a törölt szereplőkapcsolatokat."
     },
     {
       "name": "player_retry",
