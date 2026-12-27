@@ -1,5 +1,5 @@
 import { MediaItem } from '../model/Models';
-import { catalogTextOrder, catalogTrim, catalogCaseKey, catalogLowercase } from './CatalogText';
+import { catalogTextOrder, catalogTrim, catalogCaseKey, catalogLowercase, catalogIgnoreCase } from './CatalogText';
 import { MediaIdentity } from './MediaIdentity';
 
 export interface FavoriteFilter { category: string; genre: string; query: string; unwatched: boolean; order: string }
@@ -79,7 +79,15 @@ export class FavoriteIndex {
   }
 
   count(category: string): number { return this.categories.get(category)?.count ?? 0; }
-  genres(category: string): string[] { return this.categories.get(category)?.genres() ?? []; }
+  genres(category: string, active: string = ''): string[] {
+    const labels = this.categories.get(category)?.genres() ?? [];
+    if (!active || labels.includes(active)) { return labels; }
+    // Keep the active filter visible across snapshots without offering a second spelling of the same choice.
+    const match = labels.findIndex((label: string) => catalogIgnoreCase(label, active));
+    if (match < 0) { labels.push(active); }
+    else { labels[match] = active; }
+    return labels;
+  }
 
   filter(filter: FavoriteFilter): MediaItem[] {
     const query = catalogLowercase(catalogTrim(filter.query));

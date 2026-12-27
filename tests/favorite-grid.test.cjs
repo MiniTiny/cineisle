@@ -27,9 +27,9 @@ function compile(control = false) {
     '@State viewportWidth: number = 360; @State viewportHeight: number = 800;',
     '@State landscape: boolean = false; @State fontScale: number = 1;',
     members,
-    // Only the grid is isolated here; original filters/dialogs/navigation are tested
+    // Only the lazy card consumer is isolated here; filters, empty states and navigation are tested
     // by favorite-selection/brand-forms and the unchanged native product page.
-    '@Builder private filtersPanel() {}', 'private open(item: MediaItem): void {}',
+    '@Builder private filtersPanel() {}', '@Builder private emptyResults() {}', 'private open(item: MediaItem): void {}',
     'build() { this.grid() }', '}'
   ].join('\n');
   const input = ts.createSourceFile(path.join(root, 'FavoriteGridProbe.ets'), text, ts.ScriptTarget.Latest, true, ts.ScriptKind.ETS, options);

@@ -181,12 +181,9 @@ struct Favorites {
       this.categoryCounts = counts;
     }
     const previousGenres = this.genres;
-    this.genres = this.favoriteIndex.genres(this.category);
-    if (this.genre && (categoryChanged || !this.preview) && !this.genres.includes(this.genre)) {
-      // A passive refresh may show only a subset. An explicit category change uses its available genres.
-      if (!categoryChanged && this.usingCache) { this.genres = [...this.genres, this.genre]; }
-      else { this.genre = ''; }
-    }
+    // Only a deliberate category change checks the genre against the new category's own labels.
+    this.genres = this.favoriteIndex.genres(this.category, categoryChanged ? '' : this.genre);
+    if (categoryChanged && this.genre && !this.genres.includes(this.genre)) { this.genre = ''; }
     // BrandChoice binds its callback on construction. Keep it while the same labels are displayed.
     if (categoryChanged || previousGenres.length !== this.genres.length ||
       previousGenres.some((value: string, index: number) => value !== this.genres[index])) {
@@ -496,7 +493,6 @@ struct Favorites {
       }
       if (this.busy) { BrandState({ label: $r('app.string.loading'), loading: true }) }
       if (this.message) { Text(this.message).fontColor(this.palette.danger).fontSize(12) }
-      if (!this.visibleItems.length && !this.busy && (this.all.length > 0 || this.cacheRetryRevision === 0)) { BrandState({ label: this.all.length ? $r('app.string.no_matches') : $r('app.string.no_favorites'), icon: $r('app.media.detail_heart') }) }
       }.padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).width('100%').alignItems(HorizontalAlign.Start)
   }
   @Builder
@@ -517,10 +513,20 @@ struct Favorites {
     }.width('100%').layoutWeight(1)
   }
   @Builder
+  private emptyResults() {
+    if (!this.visibleItems.length && !this.busy && (this.all.length > 0 || this.cacheRetryRevision === 0)) {
+      GridItem() {
+        BrandState({ label: this.all.length ? $r('app.string.no_matches') : $r('app.string.no_favorites'),
+          icon: $r('app.media.detail_heart') })
+      }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
+    }
+  }
+  @Builder
   grid() {
     Grid(this.scroller) {
       if (!UiLayout.separateFilters(this.viewportHeight, this.landscape)) { GridItem() { this.filtersPanel() }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1) }
 
+      this.emptyResults()
       LazyForEach(this.mediaSource, (item: MediaItem) => {
         GridItem() {
           Column() {
