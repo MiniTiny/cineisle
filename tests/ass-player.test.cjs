@@ -50,6 +50,51 @@ test('pending seek clears ASS until seekDone confirms the clock; paused video ha
   await new Promise(resolve=>setTimeout(resolve,80));assert.equal(engine.calls.length,count);r.player.completeSeek(7000,7100);
   assert.deepEqual(engine.calls.at(-1),[7100,1920,1080]);assert.equal(r.c.styledTimer,-1);
 });
+for (const paused of [false, true]) {
+  test('a rejected seek leaves ASS on the confirmed clock, paused=' + paused, async () => {
+    const r = await rig();
+    r.player.emit('timeUpdate', 2100);
+    await r.c.selectSubtitle('server:21');
+    if (paused) await r.c.pausePlayback();
+    const engine = r.engines[0], frame = picture();
+    engine.render = ms => { assert.equal(ms, 2100); engine.publish(frame); };
+    engine.publish(frame);
+    r.player.seek = () => { throw Error('refused'); };
+    r.c.seek(7000);
+    assert.equal(r.values.errors.at(-1), 'play_error');
+    assert.equal(r.pictures.at(-1), frame);
+    assert.equal(r.c.styledTimer === -1, paused);
+    assert.equal(r.c.pendingSeekTarget, undefined);
+  });
+}
+test('a failed replacement cannot restart ASS until the accepted seek settles', async () => {
+  const r = await rig();
+  await r.c.selectSubtitle('server:21');
+  r.player.seek = () => {};
+  r.c.seek(7000);
+  const engine = r.engines[0], before = engine.calls.length;
+  r.player.seek = () => { throw Error('refused'); };
+  r.c.seek(5000);
+  engine.publish(picture());
+  assert.equal(r.pictures.at(-1), undefined);
+  assert.equal(r.c.styledTimer, -1);
+  assert.equal(engine.calls.length, before);
+  r.player.completeSeek(7000, 7100);
+  assert.deepEqual(engine.calls.at(-1), [7100,1920,1080]);
+  assert.notEqual(r.c.styledTimer, -1);
+});
+test('a temporarily unreadable clock still renders ASS at the acknowledged position', async () => {
+  const r = await rig();
+  await r.c.selectSubtitle('server:21');
+  await r.c.pausePlayback();
+  r.player.seek = () => {};
+  r.c.seek(7000);
+  Object.defineProperty(r.player, 'currentTime', { get() { throw Error('unavailable'); } });
+  r.player.emit('seekDone', 7000);
+  r.player.emit('timeUpdate', 6800);
+  assert.deepEqual(r.engines[0].calls.at(-1), [6800,1920,1080]);
+  assert.equal(r.c.styledTimer, -1);
+});
 test('audio-only background and PIN visibility gates stop the ticker and reject late frames',async()=>{
   const r=await rig();await r.c.selectSubtitle('server:21');const engine=r.engines[0];await r.c.hide(true);
   assert.equal(r.c.styledTimer,-1);engine.publish(picture());assert.equal(r.pictures.at(-1),undefined);
