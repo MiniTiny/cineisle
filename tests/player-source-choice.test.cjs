@@ -98,6 +98,75 @@ for (const item of [movie, episode]) for (const paused of [false, true]) {
       }
     }));
 }
+for (const target of [42375, 0]) for (const paused of [false, true]) {
+  test('pending seek survives a switch to a download, target=' + target + ', paused=' + paused,
+    () => play(setup(), async ({ p, select, record, client }) => {
+      const stopped = [];
+      client.report = async (event, id, source, session, seconds) => {
+        if (event === 'Stopped') stopped.push([source, seconds]);
+      };
+      const old = h.nativePlayers[0];
+      old.emit('timeUpdate', 17000);
+      if (paused) await p.system.pause();
+      old.seek = ms => old.calls.push(['seek', ms]);
+      p.controller.seek(target);
+      old.emit('timeUpdate', 17500);
+      assert.equal(p.playbackPosition, 17500);
+      assert.equal(p.controller.snapshot().checkpoint, 17000);
+      await select(2);
+      assert.equal(p.route.filePath, record.path);
+      const calls = h.nativePlayers[1].calls;
+      assert.deepEqual(calls.filter(c => c[0] === 'seek'), target ? [['seek', target]] : []);
+      assert.equal(calls.some(c => c[0] === 'play'), !paused);
+      old.emit('seekDone', 41000);
+      assert.equal(p.playbackPosition, target);
+      await p.controller.reports;
+      assert.deepEqual(stopped, [['source-a', 17]]);
+    }));
+}
+for (const mode of ['pending', 'confirmed', 'rejected', 'superseded']) {
+  test('server source resolves after a ' + mode + ' seek', () => play(setup(episode()), async ({ p, client, route }) => {
+    const old = h.nativePlayers[0];
+    old.emit('timeUpdate', 17000);
+    const wait = h.deferred();
+    client.playbackInfo = async () => {
+      await wait.promise;
+      return { MediaSources: route.sources, PlaySessionId: 'next-session' };
+    };
+    const switching = p.source(1);
+    await settle();
+    assert.equal(p.busy, true);
+    old.seek = ms => {
+      if (mode === 'rejected') throw Error('seek rejected');
+      old.calls.push(['seek', ms]);
+    };
+    p.controller.seek(42000);
+    old.emit('timeUpdate', 17700);
+    if (mode === 'confirmed') old.emit('seekDone', 41500);
+    if (mode === 'superseded') p.controller.seek(24500);
+    wait.resolve();
+    await switching;
+    await settle();
+    const expected = { pending: 42000, confirmed: 41500, rejected: 17700, superseded: 24500 }[mode];
+    assert.equal(p.route.playSessionId, 'next-session');
+    assert.deepEqual(h.nativePlayers[1].calls.filter(c => c[0] === 'seek'), [['seek', expected]]);
+    old.emit('seekDone', 40000);
+    assert.equal(p.playbackPosition, expected);
+  }));
+}
+test('leaving a download carries a pending seek but saves only its confirmed stop', () =>
+  play(setup(episode()), async ({ p, select, stops, record }) => {
+    await select(2);
+    const file = h.nativePlayers[1];
+    file.emit('timeUpdate', 17000);
+    file.seek = ms => file.calls.push(['seek', ms]);
+    p.controller.seek(42000);
+    file.emit('timeUpdate', 17500);
+    await select(1);
+    assert.equal(p.route.offline, false);
+    assert.deepEqual(stops, [[record.id, 17000, record.path]]);
+    assert.deepEqual(h.nativePlayers[2].calls.filter(c => c[0] === 'seek'), [['seek', 42000]]);
+  }));
 test('online file continues to the server and direct download never gains server choices', async () => {
   const f = setup(episode());
   const item = { ...f.item, MediaSources: f.route.sources };

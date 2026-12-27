@@ -1059,7 +1059,9 @@ export class PlaybackController {
     this.hide(false);
   }
   show(): void { this.hidden = false; this.syncStyled(); }
-  private get pendingSeekTarget(): number | undefined {
+
+  // Use only to carry live intent, never as a confirmed progress checkpoint.
+  get pendingSeekTarget(): number | undefined {
     // Before seekDone, a time update may still describe the outgoing frame.
     // Zero is a valid target even when the previous checkpoint was nonzero.
     return this.seeking ? this.retryPosition : undefined;
