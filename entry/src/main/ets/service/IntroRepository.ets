@@ -1,9 +1,16 @@
 import { IntroLimits, IntroEntry, IntroSegment, IntroTicket, validIntro } from '../utils/Intro';
 import { JellyfinClient } from './JellyfinClient';
 import { LocalStore } from './LocalStore';
+import { MediaIdentity } from '../utils/MediaIdentity';
 
 // Per-account LocalStore owns cached data. A ticket never publishes or saves after its owner is invalid.
 export class IntroRepository {
+  remove(local: LocalStore, id: string): void {
+    const entries = local.intros();
+    const remaining = entries.filter((entry: IntroEntry) => !MediaIdentity.same(entry.id, id));
+    if (remaining.length !== entries.length) { local.saveIntros(remaining); }
+  }
+
   load(client: JellyfinClient, local: LocalStore | undefined, id: string, offline: boolean, allowed: () => boolean): IntroTicket {
     let active = true; let transfer: IntroTicket | undefined;
     const live = (): boolean => { try { return active && allowed(); } catch (e) { return false; } };

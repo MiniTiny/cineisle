@@ -18,6 +18,44 @@ function delayedRemoval(b, agent, gate) {
 }
 for (const agent of [true, false]) {
   const label = agent ? 'persistent' : 'legacy';
+  test(label + ' cancelled platform task survives failed index commit as a removable interrupted row', async check => {
+    const b = await batch(agent), first = A.downloads.find(r => r.id === 'e0');
+    fs.writeFileSync(first.path, 'partial');
+    const rename = io.renameSync;
+    let outcome;
+    try {
+      io.renameSync = (from, to) => {
+        if (f.path.basename(to) === 'downloads.json') throw Error('stop index unavailable');
+        return rename(from, to);
+      };
+      outcome = await observe(A.removeDownload(first));
+      await settle();
+    } finally { io.renameSync = rename; }
+    const retained = A.downloads.includes(first), saved = b.local.downloads().some(r => r.id === 'e0');
+    const bytes = fs.existsSync(first.path) && fs.readFileSync(first.path, 'utf8');
+    const before = b.made.length;
+    if (agent) b.made[0].handlers.completed({ state: 64, processed: 100, sizes: [100] });
+    else b.made[0].handlers.complete();
+    const state = first.state;
+    check(() => {
+      assert.equal(outcome.error?.message, 'stop index unavailable');
+      assert.ok(retained && saved);
+      assert.equal(state, 'interrupted');
+      assert.equal(first.agentId, undefined);
+      assert.equal(first.taskId, undefined);
+      assert.equal(before, 4);
+      assert.equal(bytes, 'partial');
+    });
+    if (!retained) return;
+    await A.removeDownload(first);
+    await settle();
+    check(() => {
+      assert.equal(b.removed.length, 1);
+      assert.equal(b.made.length, 5);
+      assert.ok(!fs.existsSync(first.path));
+      assert.ok(!b.local.downloads().some(r => r.id === 'e0'));
+    });
+  });
   test(label + ' successful active Stop admits the fifth without another completion or poll', async check => {
     const b = await batch(agent), first = A.downloads.find(r => r.id === 'e0');
     fs.writeFileSync(first.path, 'partial');

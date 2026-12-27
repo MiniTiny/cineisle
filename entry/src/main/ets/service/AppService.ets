@@ -1,4 +1,5 @@
-import { mediaReadConnectionFailure } from '../utils/Failures';
+import { BusinessError } from '@ohos.base';
+import { AppFailure, mediaReadConnectionFailure } from '../utils/Failures';
 import { CachedCatalog } from '../utils/CachedCatalog';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { CatalogPeople } from '../utils/CatalogPeople';
@@ -134,6 +135,7 @@ export class AppService {
   private static downloadRefreshUnavailable: boolean = false;
   private static subtitleRetries: WeakMap<DownloadRecord, Promise<void>> = new WeakMap();
   private static bindingDownloads: WeakMap<DownloadRecord, string> = new WeakMap();
+  private static stoppedDownloads: WeakMap<DownloadRecord, boolean> = new WeakMap();
   private static unboundDownloads: WeakMap<DownloadRecord, DownloadBindingOwner> = new WeakMap();
   static get downloadRefreshFailed(): boolean {
     return AppService.client !== undefined && ((AppService.client === AppService.downloadRefreshClient &&
@@ -2026,8 +2028,47 @@ export class AppService {
   }
 
   private static removeDownloadFiles(record: DownloadRecord): void {
-    OfflineSubtitles.remove(record);
     if (fs.accessSync(record.path)) { fs.unlinkSync(record.path); }
+    OfflineSubtitles.remove(record);
+  }
+
+  private static async removeDownloadExtras(client: JellyfinClient, local: LocalStore, id: string): Promise<void> {
+    const unused = (): boolean => client === AppService.client && local === AppService.local &&
+      !AppService.downloads.some((other: DownloadRecord) => MediaIdentity.same(other.id, id));
+    if (!unused()) { return; }
+    try { AppService.intros?.remove(local, id); }
+    catch (_) { console.warn('intro_cache_cleanup_failed'); }
+    try { await AppService.trickplays?.remove(local, id, unused); }
+    catch (_) { console.warn('trickplay_cache_cleanup_failed'); }
+  }
+
+  private static commitDownloadRemoval(local: LocalStore, record: DownloadRecord): void {
+    const remaining = AppService.downloads.filter((item: DownloadRecord) => item !== record);
+    // Keep the old row and every file until the replacement index has committed.
+    let committed = false;
+    try {
+      local.saveDownloads(remaining);
+      committed = true;
+      AppService.removeDownloadFiles(record);
+    } catch (e) {
+      if (record.state === 'downloading') {
+        // A confirmed system cancellation cannot be rolled back with the index.
+        // Invalidate late events and remember the slot until this row is removed.
+        record.state = 'interrupted';
+        record.activity = undefined;
+        record.agentId = undefined;
+        record.taskId = undefined;
+        record.failure = undefined;
+        record.failureKind = undefined;
+        AppService.stoppedDownloads.set(record, true);
+      } else if (committed && record.state === 'complete' && !fs.accessSync(record.path)) {
+        record.state = 'missing';
+      }
+      // Keep a retry target even if only sidecars remain after a partial removal.
+      if (committed) { local.saveDownloads(AppService.downloads); }
+      throw e as Error;
+    }
+    AppService.downloads = remaining;
   }
 
   static async removeDownload(record: DownloadRecord): Promise<void> {
@@ -2036,7 +2077,7 @@ export class AppService {
 
   private static async retireDownload(record: DownloadRecord, keepRecord: boolean): Promise<void> {
     const client = AppService.requireClient(); const local = AppService.local;
-    if (!AppService.downloads.includes(record)) { throw new Error('login_required'); }
+    if (!local || !AppService.downloads.includes(record)) { throw new Error('login_required'); }
     const wasActive = record.state === 'downloading';
     const unchanged = downloadRemovalGuard(record);
     const key = downloadKey(record);
@@ -2050,11 +2091,26 @@ export class AppService {
     if (!unchanged() || AppService.tasks.get(key) !== task) { throw new Error('cancel_download_failed'); }
     if (task) { AppService.tasks.delete(key); }
     if (keepRecord) { return; }
-    AppService.downloads = AppService.downloads.filter((item: DownloadRecord) => item !== record);
-    AppService.removeDownloadFiles(record);
-    AppService.local?.saveDownloads(AppService.downloads);
-    AppService.notifyDownloads();
-    if (wasActive && local) { AppService.wakeDownloadQueue(client, local); }
-    else if (record.seasonPreparation) { AppService.scheduleSeasonDownloads(); }
+    DownloadObservations.invalidate(record);
+    try {
+      AppService.commitDownloadRemoval(local, record);
+    } catch (e) {
+      try { AppService.notifyDownloads(); }
+      catch (_) { console.warn('download_queue_notification_failed'); }
+      // File kit messages can contain a private sandbox path. Resolve the resource in the UI.
+      if (typeof (e as BusinessError).code === 'number') {
+        throw new AppFailure('sync_cache_write_failed', 'storage');
+      }
+      throw e as Error;
+    }
+    const released = AppService.stoppedDownloads.delete(record) || wasActive;
+    const cleanup = AppService.removeDownloadExtras(client, local, record.id);
+    try { AppService.notifyDownloads(); }
+    catch (_) { console.warn('download_queue_notification_failed'); }
+    if (released) { AppService.wakeDownloadQueue(client, local); }
+    else if (record.seasonPreparation && client === AppService.client && local === AppService.local) {
+      AppService.scheduleSeasonDownloads();
+    }
+    await cleanup;
   }
 }
