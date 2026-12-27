@@ -74,6 +74,30 @@ test('late page teardown after account replacement cannot write its position int
 test('pending route replacement never assigns the previous media checkpoint to the new item',async()=>{
  const {route:r}=setup(),{p,n}=await start(r);n.emit('timeUpdate',25000);const item={Id:'other',Name:'Other',Type:'Movie',UserData:{PlaybackPositionTicks:320000000}};AppService.recordOfflinePosition(item,32000);const gate=h.deferred();n.releaseWait=gate.promise;const next={...r,item};p.route=next;const replacement=new NativePlayer();replacement.prepare=async()=>{throw Error('bad next')};nativeQueue.push(Promise.resolve(replacement));const opening=p.controller.open(next,'surface');await settle();p.saveOffline();assert.deepEqual(ticks(AppService.client,'other').slice(0,2),[320000000,320000000]);gate.resolve();await opening;await settle();await leave(p);assert.deepEqual(ticks(AppService.client,'other').slice(0,2),[320000000,320000000]);
 });
+test('offline back saves the last playing frame synchronously and ignores later teardown', async () => {
+ const {route}=setup(), {p,n}=await start(route);
+ n.emit('timeUpdate',25000);
+ n.currentTime=25750;
+ assert.equal(p.onBackPress(),true);
+ assert.equal(p.immersive,false);
+ assert.equal(p.onBackPress(),false);
+ assert.deepEqual(ticks(),[257500000,257500000,257500000]);
+ const revision=cold().pending.positions[0].revision;
+ n.emit('timeUpdate',66000);
+ await leave(p);
+ assert.deepEqual(ticks(),[257500000,257500000,257500000]);
+ assert.equal(cold().pending.positions[0].revision,revision);
+});
+test('offline pause observes a newer clock without waiting for a periodic save or recording a stop', async () => {
+ const {route}=setup(), {p,n}=await start(route);
+ n.emit('timeUpdate',25000);
+ n.currentTime=25750;
+ await p.controller.pausePlayback();
+ assert.deepEqual(ticks(),[257500000,257500000,257500000]);
+ assert.equal(cold().pending.positions[0].viewedAt,undefined);
+ assert.equal(p.playbackPosition,25750);
+ await leave(p);
+});
 test('five-second checkpoints and a pause within the next interval save the raw position without viewing history', async () => {
  const {route}=setup(0),{p,n}=await start(route),clock=Date.now;
  let now=clock(); Date.now=()=>now;
