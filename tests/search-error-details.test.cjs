@@ -177,16 +177,38 @@ for (const mode of ['new search', 'new dialog', 'hide', 'new account']) test('pa
   gate.reject(Error(secret)); await sending;
   check(() => { assert.equal(sends.length, 1); assert.equal(p.searchShareFailed, false); });
 });
-for (const mode of ['cache', 'offline', 'embedded', 'empty', 'permission', 'append']) test('no additional branch for ' + mode, async check => {
-  const { ui, p, load, sends } = setup({ standalone: mode !== 'embedded', autoCache: mode === 'cache' });
-  if (mode === 'offline') A.experience.update(s => { s.offline = true; });
-  if (mode === 'append') await load(200, { Items: [media('first')], TotalRecordCount: 2 });
-  await load(mode === 'permission' ? 403 : mode === 'empty' ? 200 : 503, page([]), mode === 'append');
+test('embedded preview is private and a refreshed search invalidates pending share', async check => {
+  const { p, ui, open, load, sends } = setup({ standalone: false, compact: true, type: 'Episode' });
+  await load(503, { ErrorMessage: secret });
+  assert.ok(button(ui, 'error_details'), 'embedded search needs error details');
+  const first = open();
+  await first.choose(1); await settle();
+  const second = open();
+  const count = f.requests().length;
+  f.provider(() => response(page([])));
+  click(button(ui, 'refresh')); await settle();
+  await second.choose(1); await settle();
   check(() => {
-    assert.equal(button(ui, 'error_details'), undefined); assert.equal(sends.length, 0);
-    if (mode === 'cache' || mode === 'offline') assert.equal(p.usingCache, true);
-    if (mode === 'append') assert.equal(p.items[0].Id, 'first');
+    assert.equal(first.data.message, 'CineIsle\nSearch type: Episode\nServer request failed (HTTP 503)');
+    assert.equal(count, 1); assert.equal(sends.length, 1);
+    assert.equal(sends[0].record.content, first.data.message);
+    assert.equal(f.requests().length, 2); assert.equal(p.search, 'Private draft');
+    assert.equal(p.searchErrorReport, undefined); assert.equal(p.searchShareFailed, false);
   });
 });
+
+for (const standalone of [false, true]) for (const mode of ['cache', 'offline', 'empty', 'permission', 'append']) {
+  test('no additional branch for ' + mode + ', standalone=' + standalone, async check => {
+    const { ui, p, load, sends } = setup({ standalone, autoCache: mode === 'cache' });
+    if (mode === 'offline') A.experience.update(s => { s.offline = true; });
+    if (mode === 'append') await load(200, { Items: [media('first')], TotalRecordCount: 2 });
+    await load(mode === 'permission' ? 403 : mode === 'empty' ? 200 : 503, page([]), mode === 'append');
+    check(() => {
+      assert.equal(button(ui, 'error_details'), undefined); assert.equal(sends.length, 0);
+      if (mode === 'cache' || mode === 'offline') assert.equal(p.usingCache, true);
+      if (mode === 'append') assert.equal(p.items[0].Id, 'first');
+    });
+  });
+}
 if (require.main === module) f.run(tests).catch(error => { console.error(error); process.exitCode = 1; });
 module.exports = tests;

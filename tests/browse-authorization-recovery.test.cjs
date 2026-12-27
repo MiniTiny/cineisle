@@ -102,11 +102,22 @@ for (const mode of ['library', 'search']) for (const autoCache of [true, false])
   const r = browse(mode), options = new NetworkOptions(); options.autoCache = autoCache; NetworkPolicy.publish(options);
   A.snapshot = h.snapshot([media('cached')], [h.library('movies')], [{ libraryId: 'movies', itemIds: ['cached'] }]);
   f.provider(() => response({}, 503)); await r.p.load(); redraw(r.ui);
+  const retry = button(r.ui, 'retry');
+  const details = button(r.ui, 'error_details');
+  assert.equal(r.p.browseError, ''); assert.equal(r.routes.length, 0); assert.equal(r.p.usingCache, autoCache);
+  if (!autoCache) {
+    f.provider(() => response(page([media('recovered')])));
+    invoke(retry); invoke(retry); await settle(); redraw(r.ui);
+  }
   check(() => {
-    assert.equal(r.p.browseError, ''); assert.equal(r.routes.length, 0); assert.equal(r.p.usingCache, autoCache);
-    const failedLibrary = mode === 'library' && !autoCache;
-    assert.equal(Boolean(button(r.ui, 'retry')), failedLibrary);
-    assert.equal(Boolean(button(r.ui, 'error_details')), failedLibrary);
+    assert.equal(Boolean(retry), !autoCache);
+    assert.equal(Boolean(details), !autoCache);
+    assert.equal(f.requests().length, autoCache ? 1 : 2);
+    if (!autoCache) {
+      assert.deepEqual([...f.requests()[1].url.searchParams], [...f.requests()[0].url.searchParams]);
+      assert.deepEqual(Array.from(r.p.items, v => v.Id), ['recovered']);
+      assert.equal(button(r.ui, 'error_details'), undefined);
+    }
   });
   r.p.onPageHide(); NetworkPolicy.publish(new NetworkOptions());
 });

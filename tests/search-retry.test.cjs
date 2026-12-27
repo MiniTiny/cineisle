@@ -137,6 +137,59 @@ test('unlock creates an actionable control without reviving the pre-lock callbac
   p.onPageHide();
 });
 
+for (const tab of [1, 2]) {
+  test('embedded search refresh and retry share one submitted query on tab ' + tab, async check => {
+    const { ui, p, redraw, input } = setup({ standalone: false, scale: tab === 2 ? 2 : 1 });
+    p.tab = tab;
+    f.provider(fails); await p.load(); redraw();
+    const retry = button(ui, 'retry'), refresh = button(ui, 'refresh');
+    assert.ok(retry && refresh, 'embedded search must offer both retry and refresh');
+    const draft = tab === 1 ? 'Another' : '';
+    input().attrs.onChange[0](draft);
+    const history = JSON.stringify(A.experience.snapshot());
+    const pending = h.deferred();
+    f.provider(() => pending.promise);
+    click(retry); click(refresh); click(retry); await settle();
+    const count = f.requests().length;
+    pending.resolve(fails()); await settle(); redraw();
+    const next = button(ui, 'refresh');
+    click(refresh); click(retry); await settle();
+    const countAfterStale = f.requests().length;
+    f.provider(success);
+    click(next); click(next); await settle(); redraw();
+    check(() => {
+      assert.equal(count, 2); assert.equal(countAfterStale, 2);
+      assert.deepEqual(queries(), ['Northern', 'Northern', 'Northern']);
+      for (const { url } of f.requests()) {
+        assert.equal(url.searchParams.get('startIndex'), '0');
+        assert.deepEqual(url.searchParams.getAll('includeItemTypes'), ['Movie']);
+      }
+      assert.equal(p.search, draft); assert.equal(p.tab, tab);
+      assert.equal(JSON.stringify(A.experience.snapshot()), history);
+      assert.deepEqual(ids(p), ['fresh']);
+      assert.equal(button(ui, 'retry'), undefined);
+      assert.ok(button(ui, 'refresh'));
+    });
+    p.onPageHide();
+  });
+}
+
+test('embedded actions expire on lock, route change and exit', async check => {
+  const { p, ui, redraw } = setup({ standalone: false });
+  f.provider(fails); await p.load(); redraw();
+  const old = [button(ui, 'retry'), button(ui, 'refresh')];
+  p.locked = true; p.catalogUpdated();
+  p.locked = false; p.catalogUpdated(); redraw();
+  old.forEach(click); await settle();
+  const current = [button(ui, 'retry'), button(ui, 'refresh')];
+  p.searchOnly = true;
+  current.forEach(click); await settle();
+  p.searchOnly = false;
+  p.onPageHide();
+  current.forEach(click); await settle();
+  check(() => assert.deepEqual(queries(), ['Northern']));
+});
+
 for (const state of ['empty', 'cached', 'empty-cache', 'offline', 'embedded', 'forbidden']) {
   test('preserves the existing recovery path for ' + state, async check => {
     const { ui, p, redraw } = setup({ standalone: state !== 'embedded' });
@@ -147,7 +200,7 @@ for (const state of ['empty', 'cached', 'empty-cache', 'offline', 'embedded', 'f
     await p.load(); redraw();
     check(() => {
       assert.equal(f.requests().length, state === 'offline' ? 0 : 1);
-      assert.equal(!!button(ui, 'retry'), state === 'forbidden');
+      assert.equal(!!button(ui, 'retry'), state === 'forbidden' || state === 'embedded');
       assert.equal(!!button(ui, 'refresh'), state === 'embedded');
       assert.equal(p.browseError, state === 'forbidden' ? 'permission_denied' : '');
       assert.equal(p.usingCache, ['cached', 'empty-cache', 'offline'].includes(state));
@@ -185,11 +238,12 @@ function trackConnections() {
   return { closed, restore: () => { http.createHttp = create; } };
 }
 
-for (const stage of ['first', 'retry', 'append', 'embedded']) {
+for (const stage of ['first', 'retry', 'append', 'embedded', 'embedded-retry']) {
   test('a new explicit query replaces an unfinished ' + stage + ' search only', async check => {
-    const { ui, p, redraw, input } = setup({ standalone: stage !== 'embedded' });
+    const { ui, p, redraw, input } = setup({ standalone: !stage.startsWith('embedded') });
+    const retrying = stage === 'retry' || stage === 'embedded-retry';
     const old = h.deferred(), next = h.deferred(), sibling = h.deferred();
-    if (stage === 'retry') {
+    if (retrying) {
       f.provider(fails); await p.load(); redraw();
     }
     if (stage === 'append') {
@@ -201,7 +255,7 @@ for (const stage of ['first', 'retry', 'append', 'embedded']) {
         const term = url.searchParams.get('searchTerm');
         return (term === 'Northern' ? old : term === 'South' ? next : sibling).promise;
       });
-      if (stage === 'retry') click(button(ui, 'retry'));
+      if (retrying) click(button(ui, 'retry'));
       else p.load(stage === 'append');
       await settle();
       const other = A.client.items(); await settle();
@@ -218,11 +272,11 @@ for (const stage of ['first', 'retry', 'append', 'embedded']) {
       input().attrs.onChange[0]('New draft');
       next.resolve(success()); await settle();
       const early = ids(p);
-      old.resolve(stage === 'retry' ? response({}, 401) : response(page([media('late')])));
+      old.resolve(retrying ? response({}, 401) : response(page([media('late')])));
       sibling.resolve(response(page([media('other')]))); await settle(); redraw();
       const unrelated = await other;
       check(() => {
-        assert.deepEqual(queries().slice(stage === 'retry' ? 1 : 0), ['Northern', null, 'South'],
+        assert.deepEqual(queries().slice(retrying ? 1 : 0), ['Northern', null, 'South'],
           'a different draft was lost while searching');
         assert.equal(same, false); assert.equal(canReplace, true);
         assert.deepEqual(before, [0, 0]);
