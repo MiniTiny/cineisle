@@ -1525,11 +1525,17 @@ struct Index {
     const store = AppService.experience; const generation = this.generation;
     const allowed = (): boolean => generation === this.generation && this.searchAllowed() && store === AppService.experience;
     this.getUIContext().getFocusController().clearFocus(); this.searchFocused = false;
-    try { store?.search(this.search, allowed); if (allowed()) { this.recentSearches = store?.snapshot().searches ?? []; } }
-    catch (e) { if (allowed()) { this.message = errorText(e as Error); } }
+    this.searchExpanded = true;
+    try {
+      store?.search(this.search, allowed);
+      if (allowed()) { this.refreshSearchHistory(); }
+    } catch (e) {
+      if (allowed()) { this.searchHistoryError = errorText(e as Error); }
+    }
     if (!allowed()) { return; }
     this.searchQuery = this.search.trim();
-    this.mode = 'search'; this.sectionTitle = ''; this.parentId = ''; this.personId = ''; this.searchExpanded = true; this.load();
+    this.mode = 'search'; this.sectionTitle = ''; this.parentId = ''; this.personId = '';
+    this.load();
   }
   private currentRecommendation(item: MediaItem): boolean {
     const client = this.sessionClient;
