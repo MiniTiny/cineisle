@@ -6704,6 +6704,10 @@
           "colors": {}
         },
         {
+          "type": "Stack",
+          "colors": {}
+        },
+        {
           "type": "__Common__",
           "colors": {}
         },
@@ -7062,6 +7066,10 @@
           "colors": {}
         },
         {
+          "type": "Stack",
+          "colors": {}
+        },
+        {
           "type": "__Common__",
           "colors": {}
         },
@@ -7467,6 +7475,10 @@
         },
         {
           "type": "Column",
+          "colors": {}
+        },
+        {
+          "type": "Stack",
           "colors": {}
         },
         {
@@ -8000,6 +8012,10 @@
         },
         {
           "type": "Column",
+          "colors": {}
+        },
+        {
+          "type": "Stack",
           "colors": {}
         },
         {
@@ -8486,6 +8502,10 @@
           "colors": {}
         },
         {
+          "type": "Stack",
+          "colors": {}
+        },
+        {
           "type": "__Common__",
           "colors": {}
         },
@@ -8841,6 +8861,10 @@
         },
         {
           "type": "Column",
+          "colors": {}
+        },
+        {
+          "type": "Stack",
           "colors": {}
         },
         {
@@ -9249,6 +9273,10 @@
         },
         {
           "type": "Column",
+          "colors": {}
+        },
+        {
+          "type": "Stack",
           "colors": {}
         },
         {
@@ -9782,6 +9810,10 @@
         },
         {
           "type": "Column",
+          "colors": {}
+        },
+        {
+          "type": "Stack",
           "colors": {}
         },
         {
