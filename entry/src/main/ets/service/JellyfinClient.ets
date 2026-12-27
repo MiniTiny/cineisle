@@ -24,10 +24,12 @@ import { ApiTransport, JellyfinApi, getItemsFromQuery } from '../api/generated/J
 import { BaseItemKind, GetSubtitleRequest, ImageType, ItemFields, MediaType, PlayMethod, RecommendationDto, AuthenticationResult, PublicSystemInfo, QuickConnectResult } from '../api/generated/Models';
 import { episodeQueuePage, itemPage, listItems, mediaItem, mediaItems, playbackInfo, seasonEpisodes } from '../api/DomainMapping';
 
-export interface PlaybackSubtitleRead {
+export interface ClientRead {
   current: () => boolean;
   cancel?: () => void;
 }
+
+export type PlaybackSubtitleRead = ClientRead;
 
 export interface CatalogCalendar { zone: string; offsetAt: CatalogZoneOffset }
 
@@ -210,7 +212,20 @@ export class JellyfinClient {
     return listItems(result);
   }
 
-  async items(params: QueryParam[] = []): Promise<ItemsResult> {
+  // Keep version negotiation shared. A replaced query or subtitle owns only its data request.
+  private async isolatedRead<T>(read: ClientRead, cancellation: string, run: (api: JellyfinApi) => Promise<T>): Promise<T> {
+    if (!read.current()) { throw new Error(cancellation); }
+    return this.transport.isolatedRead<T>(async (owned: NativeHttpTransport): Promise<T> => {
+      read.cancel = (): void => owned.close(new Error(cancellation));
+      try {
+        const api = new JellyfinApi(owned);
+        api.setServerVersion(this.negotiatedVersion);
+        return await run(api);
+      } finally { read.cancel = undefined; }
+    });
+  }
+
+  async items(params: QueryParam[] = [], read?: ClientRead): Promise<ItemsResult> {
     const options = getItemsFromQuery([
       { key: 'Fields', value: 'Overview,People,Genres,MediaSources,SortName,DateCreated' },
       { key: 'Recursive', value: 'true' },
@@ -218,6 +233,10 @@ export class JellyfinClient {
     ]);
     options.userId = this.session.userId;
     await this.ready();
+    if (read) {
+      return this.isolatedRead<ItemsResult>(read, 'items_cancelled', async (api: JellyfinApi): Promise<ItemsResult> =>
+        itemPage(await api.getItems(options)));
+    }
     return itemPage(await this.api.getItems(options));
   }
 
@@ -344,16 +363,7 @@ export class JellyfinClient {
       const api = transfer ? new JellyfinApi(transfer) : this.api;
       return api.getSubtitle(options);
     }
-    // Version negotiation is shared. Only open a private read if this choice still owns it.
-    if (!read.current()) { throw new Error('subtitle_cancelled'); }
-    return this.transport.isolatedText(async (owned: NativeHttpTransport): Promise<string> => {
-      read.cancel = (): void => owned.close(new Error('subtitle_cancelled'));
-      try {
-        const api = new JellyfinApi(owned);
-        api.setServerVersion(this.negotiatedVersion);
-        return await api.getSubtitle(options);
-      } finally { read.cancel = undefined; }
-    });
+    return this.isolatedRead<string>(read, 'subtitle_cancelled', (api: JellyfinApi): Promise<string> => api.getSubtitle(options));
   }
 
   subtitleTransport(): ApiTransport { return this.transport; }
