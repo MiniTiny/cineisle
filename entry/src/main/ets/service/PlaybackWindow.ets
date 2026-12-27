@@ -1,4 +1,5 @@
 import window from '@ohos.window';
+import display from '@ohos.display';
 import settings from '@ohos.settings';
 import common from '@ohos.app.ability.common';
 import { PlayerOptionRules } from '../utils/PlayerOptions';
@@ -17,6 +18,8 @@ export class PlaybackWindow {
   private original: window.WindowProperties | undefined;
   private orientation: window.Orientation = window.Orientation.UNSPECIFIED;
   private appliedOrientation: window.Orientation | undefined;
+  private lockDirection: window.Orientation | undefined;
+  private lockSuspended: boolean = false;
   private appliedLayout: boolean | undefined;
   private appliedBars: boolean | undefined;
   private appliedKeep: boolean | undefined;
@@ -55,7 +58,51 @@ export class PlaybackWindow {
     } catch (_) { /* An unavailable system reading keeps the existing bounded fallback. */ }
     return PlaybackWindow.fallbackBrightness;
   }
-  update(state: PlaybackWindowState): Promise<void> { if (!this.closed) { this.state = state; } return this.schedule(); }
+  private get visible(): boolean {
+    return !this.closed && !this.hidden && !this.locked && this.state.visible && !this.state.locked && !this.state.pip;
+  }
+
+  private readDirection(main: window.Window): window.Orientation {
+    // Display and window orientations are different enums even on the same screen.
+    try {
+      const id = main.getWindowProperties().displayId;
+      const screen = id === undefined ? display.getDefaultDisplaySync() : display.getDisplayByIdSync(id);
+      switch (screen.orientation) {
+        case display.Orientation.PORTRAIT: return window.Orientation.PORTRAIT;
+        case display.Orientation.PORTRAIT_INVERTED: return window.Orientation.PORTRAIT_INVERTED;
+        // On phones the landscape directions are reversed between the display
+        // reading and the window request. LANDSCAPE produces display value 3.
+        case display.Orientation.LANDSCAPE: return window.Orientation.LANDSCAPE_INVERTED;
+        case display.Orientation.LANDSCAPE_INVERTED: return window.Orientation.LANDSCAPE;
+      }
+    } catch (_) { /* A detached display cannot provide a reliable direction. */ }
+    return window.Orientation.LOCKED;
+  }
+
+  private desiredOrientation(main: window.Window): window.Orientation {
+    if (!this.visible) { return this.orientation; }
+    if (!this.state.controlsLocked) {
+      return this.state.immersive ? window.Orientation.AUTO_ROTATION_LANDSCAPE : this.orientation;
+    }
+    // The initial lock may arrive before the main window has been acquired.
+    if (this.lockDirection === undefined) { this.lockDirection = this.readDirection(main); }
+    // LOCKED would freeze the launcher's orientation after a trip to Home.
+    return this.lockSuspended ? this.lockDirection : window.Orientation.LOCKED;
+  }
+
+  update(state: PlaybackWindowState): Promise<void> {
+    if (!this.closed) {
+      this.state = state;
+      if (!state.controlsLocked) {
+        this.lockDirection = undefined;
+        this.lockSuspended = false;
+      } else if (this.lockDirection === undefined && this.main && this.visible) {
+        // Capture at the tap, before an outstanding brightness or screen-on write can yield to Home.
+        this.lockDirection = this.readDirection(this.main);
+      }
+    }
+    return this.schedule();
+  }
   background(): Promise<void> { this.hidden = true; return this.schedule(); }
   foreground(): Promise<void> { this.hidden = false; return this.schedule(); }
   setLocked(locked: boolean): Promise<void> { this.locked = locked; return this.schedule(); }
@@ -64,8 +111,15 @@ export class PlaybackWindow {
     this.requestedBrightness = value; await this.schedule();
     return !this.closed && this.appliedBrightness === value;
   }
-  dispose(): Promise<void> { this.closed = true; return this.schedule(); }
+  dispose(): Promise<void> {
+    this.closed = true;
+    this.lockDirection = undefined;
+    this.lockSuspended = false;
+    return this.schedule();
+  }
   private schedule(): Promise<void> {
+    // A complete Home/return cycle can fit inside one pending window write.
+    if (!this.visible && this.lockDirection !== undefined) { this.lockSuspended = true; }
     this.dirty = true;
     this.work = (this.work ?? Promise.resolve()).then(() => this.drain());
     return this.work;
@@ -99,12 +153,11 @@ export class PlaybackWindow {
     while (this.dirty) {
       this.dirty = false;
       const main = this.main!; const original = this.original!;
-      const visible = !this.closed && !this.hidden && !this.locked && this.state.visible && !this.state.locked && !this.state.pip;
+      const visible = this.visible;
       const immersive = visible && this.state.immersive;
       const keep = visible && this.state.playing ? true : this.closed ? original.isKeepScreenOn : false;
       const brightness = visible && this.requestedBrightness >= 0 ? this.requestedBrightness : original.brightness;
-      const orientation = visible && this.state.controlsLocked ? window.Orientation.LOCKED :
-        immersive ? window.Orientation.AUTO_ROTATION_LANDSCAPE : this.orientation;
+      const orientation = this.desiredOrientation(main);
       const layout = immersive || original.isLayoutFullScreen;
       // The normal CineIsle window enables both bars. Never overwrite their colors/privacy settings.
       const bars = immersive || original.isFullScreen;
