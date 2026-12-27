@@ -55,6 +55,72 @@ for (const change of ['hide', 'PIN', 'permit', 'account', 'owner', 'busy', 'biog
     await click(); check(() => assert.equal(calls, 0));
   });
 }
+for (const status of [408, 503]) {
+  test('PIN unlock renews the retry and error details for HTTP ' + status, async check => {
+    const c = client();
+    const ui = render({ appService: A, appLock: h.load('service/AppLock.ets').AppLock, client: c });
+    const p = ui.view;
+    const redraw = () => { ui.roots.length = 0; ui.events.length = 0; p.initialRender(); };
+    f.provider(url => url.pathname.endsWith('/person-1') ? response({}, status) : success(url));
+    await p.refresh(); redraw();
+    assert.equal(p.works.length, status === 503 ? 1 : 0);
+    const oldRetry = button(ui).attrs.onClick[0], oldDetails = p.readFailureAccess();
+    assert.equal(oldDetails(), true);
+    p.locked = true; p.lockChanged(); redraw();
+    assert.equal(button(ui), undefined);
+    p.locked = false; p.lockChanged(); redraw();
+    const newRetry = button(ui).attrs.onClick[0], newDetails = p.readFailureAccess();
+    const wasAllowed = oldDetails(), isAllowed = newDetails();
+    f.provider(success);
+    oldRetry(); await f.settle();
+    const afterStale = f.requests().length;
+    newRetry(); newRetry(); await f.settle();
+    check(() => {
+      assert.equal(afterStale, 2, 'pre-lock retry sent requests after unlocking');
+      assert.equal(wasAllowed, false); assert.equal(isAllowed, true);
+      assert.equal(newDetails(), false);
+      assert.equal(f.requests().length, 4);
+      assert.equal(p.message, ''); assert.equal(p.overview, 'Recovered biography');
+      assert.deepEqual(Array.from(p.works, item => item.Id), ['movie-1']);
+    });
+    p.onPageHide();
+  });
+}
+test('consecutive partial failures replace the retry control even with the same error', async check => {
+  const c = client();
+  const ui = render({ appService: A, appLock: h.load('service/AppLock.ets').AppLock, client: c });
+  const p = ui.view;
+  // A full fixture render recreates every callback. Track the key ArkUI uses to reuse the retry button.
+  const renderItems = p.forEachUpdateFunction.bind(p);
+  let retryKey;
+  p.forEachUpdateFunction = (id, items, renderItem, key) => renderItems(id, items, (item, index) => {
+    const before = button(ui);
+    renderItem(item, index);
+    if (!before && button(ui)) retryKey = key?.(item, index);
+  }, key);
+  const redraw = () => {
+    ui.roots.length = 0; ui.events.length = 0; retryKey = undefined;
+    p.initialRender();
+    return { key: retryKey, click: button(ui).attrs.onClick[0] };
+  };
+  f.provider(url => url.pathname.endsWith('/person-1') ? response({}, 503) : success(url));
+  await p.refresh();
+  const first = redraw();
+  first.click(); await f.settle();
+  const second = redraw();
+  assert.equal(p.works.length, 1);
+  f.provider(success);
+  first.click(); await f.settle();
+  const beforeRetry = f.requests().length;
+  second.click(); await f.settle();
+  check(() => {
+    assert.ok(first.key && second.key, 'partial retry needs a keyed control');
+    assert.notEqual(first.key, second.key);
+    assert.equal(beforeRetry, 4); assert.equal(f.requests().length, 6);
+    assert.equal(p.message, ''); assert.equal(p.overview, 'Recovered biography');
+  });
+  p.onPageHide();
+});
 test('actual retry recovers biography and person-scoped credits with read-only HTTP', async check => {
   const c = client(); f.provider(success); const value = actor(c); await value.retry();
   check(() => { assert.equal(value.message, ''); assert.equal(value.overview, 'Recovered biography');
