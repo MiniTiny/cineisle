@@ -36,4 +36,223 @@ test('offline detail selects a concrete local record, including legacy source-le
 test('offline episode continuation prefers the same version name without requiring equal source IDs',async()=>{const ep=n=>({...item('ep-'+n),Type:'Episode',SeriesId:'series',SeasonId:'season',IndexNumber:n,ParentIndexNumber:1});const originalDetail=client.detail;client.detail=async id=>id==='series'?{Id:'series',Name:'Series',Type:'Series'}:id==='season'?{Id:'season',Name:'Season',Type:'Season',SeriesId:'series',IndexNumber:1}:originalDetail(id);for(const n of [1,2]){client.playbackInfo=async()=>({MediaSources:sources.map(s=>({...s,Id:n===2?s.Id+'2':s.Id}))});for(const source of ['a','b']){const selected=n===2?source+'2':source;await A.download(ep(n),selected);complete(find(selected,'ep-'+n));}}A.snapshot=h.snapshot([ep(1),ep(2)]);const current=A.downloadPlayback(find('b','ep-1'));const next=await A.nextPlayback(current);assert.equal(next.filePath,find('b2','ep-2').path);assert.equal(next.mediaSourceId,'b2');});
 test('current media playback permissions still block a matching downloaded source',async()=>{const [a]=await pair();complete(a);await assert.rejects(A.playback({...item(),PlayAccess:'None'},'a',true),/play_not_allowed/);});
 test('native agent tasks and cold restoration preserve independent version identities',async()=>{const request=h.platform.get('@ohos.request'),created=[],removed=[],State={RUNNING:1,COMPLETED:2,FAILED:3,STOPPED:4,REMOVED:5};h.capabilities.add('SystemCapability.Request.FileTransferAgent');request.agent={State,Action:{DOWNLOAD:1},Mode:{BACKGROUND:1},Network:{ANY:1,WIFI:2},async create(_context,options){const task={tid:String(created.length+1),handlers:{},options,on(n,f){this.handlers[n]=f},async start(){}};fs.writeFileSync(options.saveas,'native synthetic');created.push(task);return task},async show(id){return {progress:{state:State.RUNNING,sizes:[100],processed:Number(id)*10}}},async getTask(_context,id){return created.find(t=>t.tid===id)},async remove(id){removed.push(id)}};const [a,b]=await pair();assert.notEqual(a.agentId,b.agentId);h.activate();await A.restoreDownloads();assert.deepEqual(A.downloads.map(r=>r.progress),[.1,.2]);const restoredB=find('b');created[1].handlers.completed({state:State.COMPLETED,sizes:[100],processed:100});assert.equal(restoredB.state,'complete');await A.removeDownload(find('a'));assert.deepEqual(removed,['1']);assert.equal(fs.existsSync(restoredB.path),true);});
+// Last-source eviction is per account and per media identity, never per filename prefix.
+const { IntroRepository } = h.load('service/IntroRepository.ets');
+const { TrickplayRepository } = h.load('service/TrickplayRepository.ets');
+const { bif } = require('./bif-fixture.cjs');
+const io = h.platform.get('@ohos.file.fs');
+const segment = { start: 10000, end: 30000, show: 5000, hide: 25000 };
+const preview = (local, id) => path.join(local.directory, 'trickplay-v1', id + '.bif');
+function seed(local, ids) {
+  fs.mkdirSync(path.dirname(preview(local, ids[0])), { recursive: true });
+  for (const id of ids) fs.writeFileSync(preview(local, id), Buffer.from(bif()));
+  local.saveIntros(ids.map((id, i) => ({ id, touched: 100 + i, segment })));
+}
+function cached(local, ids) {
+  assert.deepEqual(Array.from(local.intros(), entry => entry.id), ids);
+  for (const id of ids) assert.deepEqual(fs.readFileSync(preview(local, id)), Buffer.from(bif()));
+}
+function repositories() {
+  require('./poster-platform.cjs').install(h);
+  A.intros = new IntroRepository();
+  A.trickplays = new TrickplayRepository();
+}
+test('only the last source retires account-local intro and BIF, including equivalent UUID spellings', async () => {
+  repositories();
+  const id = 'deadbeef000040008000000000000001', alias = 'DEADBEEF-0000-4000-8000-000000000001';
+  const other = 'deadbeef000040008000000000000002';
+  await A.download(item(id), 'a');
+  await A.download(item(alias), 'b');
+  const a = find('a', id), b = find('b', alias);
+  complete(a); complete(b);
+  const local = A.local, ids = [id, alias, other];
+  seed(local, ids);
+  const files = [id + '.bif.old', other + '.part', 'unrelated.txt'];
+  const dir = path.dirname(preview(local, id));
+  for (const name of [...files, alias + '.part']) fs.writeFileSync(path.join(dir, name), 'partial');
+  const second = A.prepareClient(new (h.load('service/JellyfinClient.ets').JellyfinClient)(
+    { ...client.session, userId: 'other' }, '10.10.0')).local;
+  seed(second, ids);
+  await A.removeDownload(a);
+  cached(local, ids);
+  assert.ok(fs.existsSync(b.path));
+  assert.ok(await A.intros.load(client, local, id, true, () => true).result);
+  assert.ok(await A.trickplay(alias, true, () => true).result);
+  await A.removeDownload(b);
+  h.activate();
+  assert.equal(A.downloads.length, 0);
+  cached(A.local, [other]);
+  cached(second, ids);
+  for (const key of [id, alias]) assert.ok(!fs.existsSync(preview(A.local, key)));
+  assert.ok(!fs.existsSync(path.join(dir, alias + '.part')));
+  for (const name of files) assert.equal(fs.readFileSync(path.join(dir, name), 'utf8'), 'partial');
+  assert.equal(await A.trickplay(id, true, () => true).result, undefined);
+  assert.equal(await A.intros.load(A.client, A.local, alias, true, () => true).result, undefined);
+});
+for (const fault of ['short write', 'fsync', 'rename']) test('failed index ' + fault + ' preserves both versions and subtitles on disk and in memory', async () => {
+  const [a, b] = await pair();
+  complete(a); complete(b);
+  repositories();
+  seed(A.local, ['movie']);
+  b.item.Name = '海岛 · Å';
+  A.local.saveDownloads(A.downloads);
+  const files = [a.path, b.path, a.subtitles[0].path, b.subtitles[0].path, path.join(A.local.directory, 'downloads.json')];
+  const bytes = files.map(p => fs.readFileSync(p));
+  const { writeSync, fsyncSync, renameSync } = io;
+  const reject = () => { throw Object.assign(Error('file failure in a private path'), { code: 13900005 }); };
+  try {
+    if (fault === 'short write') io.writeSync = fd => writeSync(fd, '[');
+    if (fault === 'fsync') io.fsyncSync = reject;
+    if (fault === 'rename') io.renameSync = reject;
+    await assert.rejects(A.removeDownload(a), { message: 'sync_cache_write_failed',
+      failureCode: 'sync_cache_write_failed', category: 'storage' });
+  } finally { Object.assign(io, { writeSync, fsyncSync, renameSync }); }
+  assert.ok(A.downloads.includes(a) && A.downloads.includes(b));
+  assert.deepEqual(files.map(p => fs.readFileSync(p)), bytes);
+  cached(A.local, ['movie']);
+  h.activate();
+  assert.equal(A.downloads.length, 2);
+  await A.removeDownload(find('a'));
+  assert.equal(A.local.downloads()[0].item.Name, '海岛 · Å');
+  assert.ok(!fs.existsSync(a.path) && !fs.existsSync(a.subtitles[0].path));
+  cached(A.local, ['movie']);
+});
+test('legacy records release only exact opaque media names after a recoverable unlink error', async () => {
+  repositories();
+  const r = legacy(undefined);
+  // Some hosts alias filenames that differ only by case. Seed one file spelling and both metadata keys.
+  seed(A.local, ['Movie', 'movie2']);
+  A.local.saveIntros([...A.local.intros(), { id: 'movie', touched: 102, segment }]);
+  const unlink = io.unlinkSync;
+  try {
+    io.unlinkSync = file => { if (file === r.path) throw Error('video busy'); unlink(file); };
+    await assert.rejects(A.removeDownload(r), /video busy/);
+  } finally { io.unlinkSync = unlink; }
+  assert.ok(A.downloads.includes(r));
+  assert.equal(A.local.downloads()[0].path, r.path);
+  assert.ok(fs.existsSync(r.path));
+  assert.ok(fs.existsSync(r.subtitles[0].path));
+  assert.deepEqual(Array.from(A.local.intros(), entry => entry.id), ['Movie', 'movie2', 'movie']);
+  await A.removeDownload(r);
+  cached(A.local, ['Movie', 'movie2']);
+  assert.deepEqual(fs.readdirSync(path.dirname(preview(A.local, 'movie'))).sort(), ['Movie.bif', 'movie2.bif']);
+});
+test('a delayed BIF save cannot republish a retired download after disk cleanup', async () => {
+  repositories();
+  const r = legacy('a'), local = A.local;
+  const gate = h.deferred(), entered = h.deferred(), rename = io.rename;
+  client.trickplay = () => ({ result: Promise.resolve(bif()), cancel() {} });
+  const stillOwned = () => A.downloads.includes(r);
+  io.rename = async (...args) => { entered.resolve(); await gate.promise; return rename(...args); };
+  try {
+    const ticket = A.trickplays.load(client, local, 'movie', false, stillOwned, work => work());
+    await Promise.race([entered.promise, ticket.result.then(() => { throw Error('BIF never reached disk rename'); })]);
+    const removal = A.removeDownload(r);
+    await wait();
+    gate.resolve();
+    await Promise.all([ticket.result, removal]);
+    assert.ok(!fs.existsSync(preview(local, 'movie')));
+    assert.equal(A.local.downloads().length, 0);
+  } finally { gate.resolve(); io.rename = rename; }
+});
+test('an intervening new source keeps the shared preview during delayed eviction', async () => {
+  repositories();
+  const r = legacy('a'), local = A.local, gate = h.deferred(), entered = h.deferred();
+  seed(local, ['movie']);
+  const listFile = io.listFile;
+  io.listFile = async dir => { const names = await listFile(dir); entered.resolve(); await gate.promise; return names; };
+  try {
+    const removal = A.removeDownload(r);
+    await Promise.race([entered.promise, removal.then(() => { throw Error('preview cleanup did not inspect the cache'); })]);
+    const replacement = { ...r, mediaSourceId: 'b' };
+    A.downloads = [replacement];
+    local.saveDownloads([replacement]);
+    seed(local, ['movie']);
+    gate.resolve();
+    await removal;
+    cached(local, ['movie']);
+    assert.equal(local.downloads()[0].mediaSourceId, 'b');
+  } finally { gate.resolve(); io.listFile = listFile; }
+});
+test('a sidecar unlink failure keeps a missing row instead of advertising a deleted video', async () => {
+  repositories();
+  const r = legacy('a'), file = r.subtitles[0].path, unlink = io.unlinkSync;
+  seed(A.local, ['movie']);
+  try {
+    io.unlinkSync = p => { if (p === file) throw Error('subtitle busy'); unlink(p); };
+    await assert.rejects(A.removeDownload(r), /subtitle busy/);
+  } finally { io.unlinkSync = unlink; }
+  assert.equal(r.state, 'missing');
+  assert.equal(A.local.downloads()[0].state, 'missing');
+  assert.ok(!fs.existsSync(r.path) && fs.existsSync(file));
+  cached(A.local, ['movie']);
+  h.activate();
+  await A.removeDownload(A.downloads[0]);
+  assert.equal(A.local.downloads().length, 0);
+  assert.ok(!fs.existsSync(file));
+});
+test('changing accounts while preview eviction is pending cannot touch the new owner', async () => {
+  repositories();
+  const r = legacy('a'), local = A.local;
+  seed(local, ['movie']);
+  const gate = h.deferred(), entered = h.deferred(), list = io.listFile;
+  io.listFile = async dir => { const names = await list(dir); entered.resolve(); await gate.promise; return names; };
+  try {
+    const removal = A.removeDownload(r);
+    await Promise.race([entered.promise, removal.then(() => { throw Error('missing preview cleanup'); })]);
+    h.activate('second');
+    const sibling = legacy('a');
+    seed(A.local, ['movie']);
+    gate.resolve();
+    await removal;
+    assert.deepEqual(A.downloads, [sibling]);
+    assert.ok(fs.existsSync(sibling.path));
+    cached(A.local, ['movie']);
+    assert.ok(fs.existsSync(preview(local, 'movie')));
+  } finally { gate.resolve(); io.listFile = list; }
+});
+test('an optional BIF unlink failure does not undo removal and unrelated previews remain intact', async () => {
+  repositories();
+  const r = legacy('a'), unlink = io.unlink;
+  seed(A.local, ['movie', 'other']);
+  const warnings = [], warn = console.warn;
+  try {
+    console.warn = s => warnings.push(s);
+    io.unlink = async p => { if (p === preview(A.local, 'movie')) throw Error('locked'); await unlink(p); };
+    await A.removeDownload(r);
+  } finally { io.unlink = unlink; console.warn = warn; }
+  assert.deepEqual(warnings, ['trickplay_cache_cleanup_failed']);
+  assert.equal(A.local.downloads().length, 0);
+  assert.ok(!fs.existsSync(r.path));
+  cached(A.local, ['other']);
+});
+test('replacing a failed source keeps the shared intro and BIF while the replacement is active', async () => {
+  repositories();
+  const r = legacy('a');
+  r.state = 'failed';
+  A.local.saveDownloads([r]);
+  seed(A.local, ['movie']);
+  await A.retryDownload(r);
+  assert.equal(find('a').state, 'downloading');
+  assert.notEqual(find('a').path, r.path);
+  assert.ok(!fs.existsSync(r.path));
+  cached(A.local, ['movie']);
+});
+test('throwing intro storage does not suppress preview cleanup or reject a committed removal', async () => {
+  repositories();
+  const r = legacy('a'), local = A.local;
+  seed(local, ['movie', 'movie2']);
+  local.saveIntros = () => { throw Error('optional cache full'); };
+  const warnings = [], warn = console.warn;
+  try {
+    console.warn = s => warnings.push(s);
+    await A.removeDownload(r);
+  } finally { console.warn = warn; }
+  assert.deepEqual(warnings, ['intro_cache_cleanup_failed']);
+  assert.equal(local.downloads().length, 0);
+  assert.equal(fs.existsSync(r.path), false);
+  assert.equal(fs.existsSync(preview(local, 'movie')), false);
+  assert.deepEqual(Array.from(local.intros(), entry => entry.id), ['movie', 'movie2']);
+  assert.ok(fs.existsSync(preview(local, 'movie2')));
+});
 (async()=>{try{for(const [name,fn] of tests){setup();await fn();console.log('PASS '+name)}console.log(tests.length+' multi-version regressions passed. Native transfers, HTTP and file URI APIs are fixtures; no real decode or Jellyfin acceptance.')}finally{fs.rmSync(h.directory,{recursive:true,force:true})}})().catch(e=>{console.error(e);process.exitCode=1});

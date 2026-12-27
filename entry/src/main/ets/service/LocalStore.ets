@@ -4,6 +4,7 @@ import { CatalogPeople } from '../utils/CatalogPeople';
 import { rememberCatalogEdit, validCatalogEditTracking } from '../utils/CatalogEdits';
 import { IntroEntry, validIntroEntries } from '../utils/Intro';
 import fs from '@ohos.file.fs';
+import util from '@ohos.util';
 import common from '@ohos.app.ability.common';
 import { DownloadRecord, LibraryMembership, LibrarySnapshot, MediaItem, Session, HomeSection } from '../model/Models';
 import { accountKey, rankActors } from '../utils/Protocol';
@@ -44,7 +45,15 @@ export class LocalStore {
   private write<T>(name: string, value: T): void {
     const path = `${this.directory}/${name}.json`;
     const file = fs.openSync(path + '.tmp', fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNC);
-    try { fs.writeSync(file.fd, JSON.stringify(value)); fs.fsyncSync(file.fd); } finally { fs.closeSync(file); }
+    try {
+      const data = JSON.stringify(value);
+      const written = fs.writeSync(file.fd, data);
+      // A short UTF-8 write must not replace the last good media index.
+      if ((name === 'downloads' || name === 'intros') && written !== new util.TextEncoder().encodeInto(data).byteLength) {
+        throw new AppFailure('sync_cache_write_failed', 'storage');
+      }
+      fs.fsyncSync(file.fd);
+    } finally { fs.closeSync(file); }
     fs.renameSync(path + '.tmp', path);
   }
 

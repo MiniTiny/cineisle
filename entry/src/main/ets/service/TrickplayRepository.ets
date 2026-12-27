@@ -2,6 +2,7 @@ import fs from '@ohos.file.fs';
 import { BIF_LIMIT, BifFormat, BifData, BifTicket, BifTransfer, parseBif } from '../utils/Bif';
 import { JellyfinClient } from './JellyfinClient';
 import { LocalStore } from './LocalStore';
+import { MediaIdentity } from '../utils/MediaIdentity';
 
 interface CacheFile { name: string; size: number; modified: number }
 interface Job { run: () => Promise<void>; live: () => boolean; done: () => void }
@@ -15,6 +16,24 @@ export class TrickplayRepository {
   private active: number = 0;
   private waiting: Job[] = [];
   private disk<T>(work: () => Promise<T>): Promise<T> { const result = this.serial.then(work); this.serial = result.then(() => {}, () => {}); return result; }
+
+  // A rename already submitted to the platform can finish after the transfer loses ownership.
+  // Run eviction on the same disk queue, then recheck for a newly admitted source.
+  remove(local: LocalStore, id: string, allowed: () => boolean): Promise<void> {
+    return this.disk(async () => {
+      const root = local.directory + '/trickplay-v1';
+      if (!allowed() || !fs.accessSync(root)) { return; }
+      const names = await fs.listFile(root);
+      for (const name of names) {
+        const match = /^([a-zA-Z0-9-]{1,128})\.(bif|part)$/.exec(name);
+        if (!match || !MediaIdentity.same(match[1], id)) { continue; }
+        if (!allowed()) { return; }
+        try { await fs.unlink(root + '/' + name); }
+        catch (_) { console.warn('trickplay_cache_cleanup_failed'); }
+      }
+    });
+  }
+
   load(client: JellyfinClient, local: LocalStore | undefined, id: string, offline: boolean, allowed: () => boolean,
     admit: (work: () => Promise<void>) => Promise<void>): BifTicket {
     let active = true; let transfer: BifTransfer | undefined; let finish: (data?: BifData) => void = () => {};
