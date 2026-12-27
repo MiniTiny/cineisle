@@ -97,6 +97,38 @@ test('actual SDK selection drives the real HTTP validation and Asset transaction
   assert.equal(h.requests.length, 2); assert.equal((await S.load()).server, second);
   assert.deepEqual(routes(v), [['route', 'pages/Index']]); assert.equal(v.view.busy, false);
 });
+test('a rejected home route keeps the committed address active and the editor usable', async () => {
+  await setup();
+  const recorded = [], router = {
+    replaceUrl: async r => { recorded.push(r.url); throw Error('route-failure'); },
+    clear: () => recorded.push('clear')
+  };
+  h.queue.push(info(), user());
+  const v = require('./brand-forms.test.cjs').render('Accounts', {
+    servers: await S.servers(), accounts: await S.list(), appService: A, sessionStore: S,
+    addressClient: A.client, router, visible: true, locked: false
+  });
+  choice(v).attrs.onSelect[0](1);
+  await settle();
+  assert.equal((await S.load()).server, second);
+  assert.equal(v.view.message, 'route-failure');
+  assert.equal(v.view.busy, false);
+  assert.equal(v.view.addressClient === A.client, true, 'address selection left the previous client on screen');
+  assert.equal(v.view.servers[0].preferred, second);
+  assert.equal(v.view.accounts[0].address, second);
+  assert.deepEqual(recorded, ['pages/Index']);
+  assert.equal(h.requests.length, 2);
+});
+test('address route completion cannot clear another session navigation stack', async () => {
+  const calls = [];
+  const v = render({ router: {
+    replaceUrl: async r => { calls.push(r.url); v.service.client = { session: { userId: 'c' } }; },
+    clear: () => calls.push('clear')
+  } });
+  choice(v).attrs.onSelect[0](1);
+  await settle();
+  assert.deepEqual(calls, ['pages/Index']);
+});
 test('SDK navigation rejection reports feedback after a successful address commit', async () => {
   const v = render({ openHome: async () => { throw Error('route-failure'); } });
   choice(v).attrs.onSelect[0](1); await settle();

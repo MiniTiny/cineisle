@@ -105,10 +105,10 @@ struct Accounts {
   }
   aboutToDisappear(): void { this.onPageHide(); }
   onBackPress(): boolean { if (this.quickCode) { this.cancelQuick(); this.top(); return true; } return false; }
-  private async reload(): Promise<void> {
+  private async reload(allowed: () => boolean = (): boolean => true): Promise<void> {
     const revision = this.revision;
     const client = AppService.client;
-    const current = (): boolean => revision === this.revision && client === AppService.client;
+    const current = (): boolean => revision === this.revision && client === AppService.client && allowed();
     try {
       const accounts = await SessionStore.list();
       if (!current()) { return; }
@@ -116,9 +116,31 @@ struct Accounts {
       if (current()) { this.accounts = accounts; this.servers = servers; }
     } catch (e) { if (current()) { this.message = errorText(e as Error); } }
   }
-  private async openHome(selected?: JellyfinClient): Promise<void> {
-    await router.replaceUrl({ url: AppRoutes.index });
-    if (!selected || (AppService.client === selected && AppLock.permit())) { router.clear(); }
+  private resetLoginForm(): void {
+    this.adding = false;
+    this.quickEntry = false;
+    this.reauthenticating = false;
+    this.username = '';
+    this.password = '';
+    this.server = '';
+    this.discoveredId = '';
+  }
+  private async openHome(selected: JellyfinClient, visible: () => boolean): Promise<void> {
+    if (!visible() || AppService.client !== selected) { return; }
+    try {
+      await router.replaceUrl({ url: AppRoutes.index });
+      if (AppService.client === selected && AppLock.permit()) { router.clear(); }
+    } catch (e) {
+      if (!visible() || AppService.client !== selected) { return; }
+      // The session is already committed. Retry from the active server card without signing in again.
+      this.addressClient = selected;
+      this.resetLoginForm();
+      this.accounts = [];
+      this.servers = [];
+      this.endEditing();
+      this.message = errorText(e as Error);
+      await this.reload(visible);
+    }
   }
   private canLogin(): boolean {
     return this.visible && !this.locked && AppLock.permit() && this.addressClient === AppService.client;
@@ -154,7 +176,7 @@ struct Accounts {
     let selected: JellyfinClient | undefined = undefined;
     try {
       selected = await AppService.login(this.server, this.username, this.password, allowed, this.discoveredId);
-      if (this.loginVisible(revision) && selected === AppService.client) { await this.openHome(selected); }
+      await this.openHome(selected, (): boolean => this.loginVisible(revision));
     } catch (e) {
       if (selected ? this.loginVisible(revision) && selected === AppService.client : allowed()) {
         if (!selected && failureCode(e as Error) === 'login_rejected') { this.loginRejected = true; }
@@ -167,7 +189,7 @@ struct Accounts {
   }
 
   private async startQuick(): Promise<void> {
-    if (this.busy || this.quickCode || !this.canLogin()) { return; }
+    if (this.busy || this.quickCode || !this.server.trim() || !this.canLogin()) { return; }
     this.cancelQuick();
     const revision = this.beginLogin();
     this.password = '';
@@ -213,7 +235,7 @@ struct Accounts {
       if (!client || !allowed()) { return; }
       this.quickCode = '';
       selected = await AppService.loginQuick(client, allowed);
-      if (this.loginVisible(revision) && selected === AppService.client) { await this.openHome(selected); }
+      await this.openHome(selected, (): boolean => this.loginVisible(revision));
     } catch (e) {
       if (selected ? this.loginVisible(revision) && selected === AppService.client : allowed()) {
         this.message = errorText(e as Error);
@@ -256,7 +278,7 @@ struct Accounts {
       } else {
         selected = await AppService.switchAccount(account.key, current, account);
       }
-      if (selected && visible() && AppService.client === selected) { await this.openHome(selected); }
+      if (selected) { await this.openHome(selected, visible); }
     } catch (e) {
       if (selected ? !visible() || selected !== AppService.client : !current()) { return; }
       this.message = errorText(e as Error);
@@ -350,17 +372,20 @@ struct Accounts {
     const address = server.addresses[index];
     if (address === client.session.server) { return; }
     const revision = this.revision;
-    const current = (): boolean => this.visible && !this.locked && AppLock.permit() && revision === this.revision &&
-      AppService.client === client && saved() && !this.editingId && !this.adding;
+    const request = this.switchRevision;
+    const visible = (): boolean => revision === this.revision && request === this.switchRevision &&
+      this.visible && !this.locked && AppLock.permit() && !this.editingId && !this.adding;
+    const current = (): boolean => visible() && AppService.client === client && saved();
     let selected: JellyfinClient | undefined = undefined;
-    this.busy = true; this.message = '';
+    this.busy = true; this.switching = true; this.message = '';
     try {
       selected = await AppService.switchServerAddress(server.id, address, current);
-      if (this.visible && !this.locked && AppLock.permit() && revision === this.revision && AppService.client === selected) { await this.openHome(); }
+      await this.openHome(selected, visible);
     } catch (e) {
-      if (current() || (selected && this.visible && !this.locked && AppLock.permit() && revision === this.revision && AppService.client === selected)) { this.message = errorText(e as Error); }
+      if (selected ? visible() && AppService.client === selected : current()) { this.message = errorText(e as Error); }
+    } finally {
+      if (revision === this.revision) { this.switching = false; this.busy = false; }
     }
-    finally { if (revision === this.revision) { this.busy = false; } }
   }
   private cancelServerSave(): void {
     this.saveRevision++;
@@ -406,14 +431,7 @@ struct Accounts {
       }
       if (!active() || AppService.client !== selected) { return; }
       this.addressClient = selected;
-      if (!id) {
-        this.adding = false;
-        this.username = '';
-        this.password = '';
-        this.server = '';
-        this.discoveredId = '';
-        this.reauthenticating = false;
-      }
+      if (!id) { this.resetLoginForm(); }
       this.endEditing();
       await this.reload();
     } catch (e) {
