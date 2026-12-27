@@ -66,6 +66,16 @@ const rippleAccelerate: string = 'cubic-bezier(0.333333, 0, 0.666667, 0.333333)'
 
 type TransportAction = 'previous' | 'back' | 'toggle' | 'forward' | 'next' | 'options';
 
+type QuickSetting = 'speed' | 'audio' | 'subtitle';
+
+interface PlaybackPicker {
+  kind: QuickSetting;
+  values: string[];
+  selected: number;
+  select: (index: number) => void;
+  close: () => void;
+}
+
 class TapRipple {
   attempt: number = 0;
   scale: number = 1;
@@ -113,6 +123,7 @@ struct Player {
   @State loadingSubtitle: string = '';
   @State applyingSubtitle: boolean = false;
   @State options: boolean = false;
+  @State private picker: PlaybackPicker | undefined = undefined;
   @State thumbnail: image.PixelMap | undefined = undefined;
   @State thumbnailTime: number = 0;
   @State sliderPreview: number = -1;
@@ -235,7 +246,7 @@ struct Player {
       state: (state: string) => {
         if (!this.alive) { return; }
         if (state === 'loading' || state === 'error' || state === 'released') {
-          ++this.menuRevision;
+          this.invalidateMenus();
           this.finishTrack?.();
         }
         if (state === 'playing') {
@@ -283,7 +294,9 @@ struct Player {
         if (this.alive) { this.loadingSubtitle = key; this.applyingSubtitle = applying; }
       },
       tracks: (audio: TrackChoice[], subtitles: TrackChoice[], audioKey: string, subtitleKey: string) => {
-        if (this.alive) { this.audio = audio; this.subtitles = subtitles; this.audioKey = audioKey; this.subtitleKey = subtitleKey; }
+        if (!this.alive) { return; }
+        if (this.picker && this.picker.kind !== 'speed') { this.picker.close(); }
+        this.audio = audio; this.subtitles = subtitles; this.audioKey = audioKey; this.subtitleKey = subtitleKey;
       },
         subtitle: (value: string) => { if (this.alive) { this.subtitle = value; this.subtitleRevision = ''; this.subtitleRuns = EMPTY_SUBTITLE_RUNS; this.subtitleParagraphs = EMPTY_SUBTITLE_PARAGRAPHS; this.positionedSubtitles = EMPTY_POSITIONED_SUBTITLES; this.system?.updateSubtitle(value); } },
       caption: (value: SubtitleContent) => {
@@ -428,7 +441,7 @@ struct Player {
   private connectSystem(): void {
     if (!this.controller) { return; }
     this.system = new SystemPlayback(getContext(this) as common.UIAbilityContext, this.controller, this.surface, this.route, {
-      changed: (state: SystemPlayerState) => { if (this.alive) { this.systemReady = state.ready; this.backgroundEnabled = state.backgroundEnabled; this.pipSupported = state.pipSupported; const changedPiP = this.pipActive !== state.pipActive; this.pipActive = state.pipActive; if (changedPiP) { ++this.menuRevision; if (this.pipActive) { ++this.playbackVisit; this.cancelGesture(); this.clearIntro(); this.clearTrickplay(); } else if (this.visible) { this.restoreIntro(); this.restoreTrickplay(); } } this.syncWindow(); } },
+      changed: (state: SystemPlayerState) => { if (this.alive) { this.systemReady = state.ready; this.backgroundEnabled = state.backgroundEnabled; this.pipSupported = state.pipSupported; const changedPiP = this.pipActive !== state.pipActive; this.pipActive = state.pipActive; if (changedPiP) { this.invalidateMenus(); if (this.pipActive) { ++this.playbackVisit; this.cancelGesture(); this.clearIntro(); this.clearTrickplay(); } else if (this.visible) { this.restoreIntro(); this.restoreTrickplay(); } } this.syncWindow(); } },
       error: (message: string) => { if (this.alive) { this.setMessage(message); } },
       speedChanged: (speed: number) => {
         if (!this.ownsPlayback()) { return; }
@@ -443,7 +456,7 @@ struct Player {
       previous: async (request?: SystemQueueRequest) => { await this.next(false, true, request); },
       canControl: () => this.ownsPlayback() && !this.locked,
       canNavigate: (fromSession: boolean = false) => (fromSession || !this.controlsLocked) && !this.busy,
-      stopped: () => { if (this.alive) { ++this.menuRevision; this.finishTrack?.(); this.clearRipples(); ++this.loadRevision; this.busy = false; if (this.state !== 'error') { this.state = 'released'; } this.system = undefined; } }
+      stopped: () => { if (this.alive) { this.invalidateMenus(); this.finishTrack?.(); this.clearRipples(); ++this.loadRevision; this.busy = false; if (this.state !== 'error') { this.state = 'released'; } this.system = undefined; } }
     }, () => this.alive && !this.locked && !this.controlsLocked && !this.busy && this.ui.autoPiP, this.ui);
     this.system.initialize();
   }
@@ -515,6 +528,7 @@ struct Player {
     catch (e) { this.reportMessage = text('progress_not_saved'); }
   }
   onBackPress(): boolean {
+    if (this.picker) { this.picker.close(); return true; }
     if (this.returning || this.controlsLocked) { return true; }
     ++this.playbackVisit;
     if (this.immersive) { this.toggleImmersive(); return true; }
@@ -539,7 +553,7 @@ struct Player {
     this.window?.dispose();
     if (this.system) { this.system.dispose(); } else { this.controller?.close(); }
   }
-  onPageHide(): void { ++this.playbackVisit; ++this.menuRevision; this.cancelSourceLookup(); this.stopCaptions?.(); this.stopCaptions = undefined; this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.clearHide(); this.saveOffline(); this.visible = false; this.syncWindow(); if (this.system) { this.system.background(); } else { this.controller?.pause(); } }
+  onPageHide(): void { ++this.playbackVisit; this.invalidateMenus(); this.cancelSourceLookup(); this.stopCaptions?.(); this.stopCaptions = undefined; this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.clearHide(); this.saveOffline(); this.visible = false; this.syncWindow(); if (this.system) { this.system.background(); } else { this.controller?.pause(); } }
   onPageShow(): void { this.returning = false; this.visible = true; if (!this.ownsPlayback()) { return; } this.watchCaptions(); this.introEnabled = playerOptions(AppService.experience?.snapshot().playerUi).introSkipper ?? true; this.trickplayEnabled = playerOptions(AppService.experience?.snapshot().playerUi).trickplay ?? true; if (!this.intro && !this.introTicket) { this.restoreIntro(); this.restoreTrickplay(); } this.syncWindow(); this.showControls(); if (this.system) { this.system.foreground(); } else { this.controller?.show(); } }
 
   private atPlaybackEnd(): boolean {
@@ -570,7 +584,7 @@ struct Player {
     const pipAtEnd = this.pipActive;
     if (this.loadingSubtitle || this.finishTrack) {
       // Only the outgoing track pickers yield to completion. Other operations still own their wait.
-      ++this.menuRevision;
+      this.invalidateMenus();
       if (this.loadingSubtitle) { this.controller?.cancelSubtitleRead(); }
       this.finishTrack?.();
     }
@@ -778,8 +792,8 @@ struct Player {
     };
   }
 
-  private trackMenu(revision: number, audio: boolean): (index: number) => void {
-    const current = this.menuOwner(revision);
+  private trackMenu(revision: number, audio: boolean, expanded: boolean = true): (index: number) => void {
+    const current = this.menuOwner(revision, expanded);
     const tracks = audio ? this.audio : this.subtitles;
     const keys = tracks.map((track: TrackChoice) => track.key);
     return (index: number): void => {
@@ -824,7 +838,7 @@ struct Player {
   }
 
   private canGesture(): boolean {
-    return this.ui.gestures && this.canControlPlayback() && !this.busy && !this.settingsBusy && !this.pipActive &&
+    return !this.picker && this.ui.gestures && this.canControlPlayback() && !this.busy && !this.settingsBusy && !this.pipActive &&
       ['prepared', 'playing', 'paused', 'completed'].includes(this.state);
   }
   private insideGesture(x: number, y: number): boolean {
@@ -900,12 +914,65 @@ struct Player {
     this.heldSpeed = 0;
     this.cancelGesture();
   }
+  private invalidateMenus(): void {
+    ++this.menuRevision;
+    this.picker = undefined;
+  }
+
+  private quickAvailable(kind: QuickSetting): boolean {
+    return this.transportReady() && this.canControlPlayback() && !this.pipActive && !this.busy && !this.settingsBusy &&
+      (!this.immersive || this.controlsVisible) && (kind !== 'subtitle' || !this.applyingSubtitle);
+  }
+
+  private trackLabels(audio: boolean): string[] {
+    const tracks = audio ? this.audio : this.subtitles;
+    return [audio ? text('audio_off') : text('subtitles_off'), ...tracks.map((track: TrackChoice) => track.label)];
+  }
+
+  private trackIndex(audio: boolean): number {
+    const tracks = audio ? this.audio : this.subtitles;
+    const key = audio ? this.audioKey : this.subtitleKey;
+    return tracks.findIndex((track: TrackChoice) => track.key === key) + 1;
+  }
+
+  private quickClick(kind: QuickSetting, revision: number): () => void {
+    const current = this.menuOwner(revision, false);
+    return (): void => {
+      if (current() && !this.picker && this.quickAvailable(kind)) { this.openPicker(kind); }
+    };
+  }
+
+  private openPicker(kind: QuickSetting): void {
+    this.cancelGesture();
+    this.invalidateMenus();
+    const current = this.menuOwner(this.menuRevision, false);
+    const close = (): void => {
+      if (!this.alive || !current()) { return; }
+      this.invalidateMenus();
+      this.showControls();
+    };
+    const audio = kind === 'audio';
+    const rates = playbackRates();
+    const values = kind === 'speed' ? rates.map((rate: number) => `${rate}×`) : this.trackLabels(audio);
+    const selected = kind === 'speed' ? rates.indexOf(this.speed) : this.trackIndex(audio);
+    // Keep the exact track keys shown at open, including duplicate display names and the off row.
+    const chooseTrack = this.trackMenu(this.menuRevision, audio, false);
+    const select = (index: number): void => {
+      if (!current() || !this.quickAvailable(kind) || !Number.isInteger(index) || index < 0 || index >= values.length) { return; }
+      if (kind === 'speed') { this.changeSpeed(rates[index]); }
+      else { chooseTrack(index); }
+      close();
+    };
+    this.picker = { kind: kind, values: values, selected: selected, select: select, close: close };
+    this.showControls();
+  }
+
   private transportReady(): boolean {
     return !this.options && ['prepared', 'playing', 'paused', 'completed'].includes(this.state);
   }
 
   private transportEnabled(action: TransportAction): boolean {
-    if (!this.transportReady() || !this.canControlPlayback() || this.pipActive || this.busy || this.settingsBusy) { return false; }
+    if (this.picker || !this.transportReady() || !this.canControlPlayback() || this.pipActive || this.busy || this.settingsBusy) { return false; }
     if (action === 'back' || action === 'forward') {
       return this.canScrub() && (action !== 'forward' || this.state !== 'completed');
     }
@@ -914,7 +981,7 @@ struct Player {
   }
 
   private toggleOptions(): void {
-    ++this.menuRevision;
+    this.invalidateMenus();
     this.options = !this.options;
     if (this.options) { this.windowBrightness = this.window?.brightness ?? this.windowBrightness; }
     this.showControls();
@@ -1099,7 +1166,7 @@ struct Player {
   }
   private windowStateChanged(): void {
     if (this.locked) {
-      ++this.playbackVisit; ++this.menuRevision;
+      ++this.playbackVisit; this.invalidateMenus();
       if (this.loadingSubtitle) { this.controller?.revokeSubtitleRead(); }
       this.cancelSourceLookup(); this.clearIntro(); this.clearTrickplay();
       this.cancelGesture(); this.clearHide(); this.controlsVisible = true;
@@ -1111,20 +1178,20 @@ struct Player {
   private clearHide(): void { if (this.hideTimer >= 0) { clearTimeout(this.hideTimer); this.hideTimer = -1; } }
   private showControls(): void {
     this.clearHide(); this.controlsVisible = true;
-    if (this.alive && this.visible && this.immersive && !this.controlsLocked && !this.locked && !this.options && !this.busy && !this.message && !this.systemVolumeIssue && this.state === 'playing') {
-      this.hideTimer = setTimeout(() => { this.hideTimer = -1; if (this.alive && this.visible && this.immersive && !this.locked && !this.busy && !this.message && !this.systemVolumeIssue && !this.options && !this.controlsLocked && this.state === 'playing') { this.controlsVisible = false; } }, controlsHideDelayMs);
+    if (this.alive && this.visible && this.immersive && !this.controlsLocked && !this.locked && !this.options && !this.picker && !this.busy && !this.message && !this.systemVolumeIssue && this.state === 'playing') {
+      this.hideTimer = setTimeout(() => { this.hideTimer = -1; if (this.alive && this.visible && this.immersive && !this.locked && !this.busy && !this.message && !this.systemVolumeIssue && !this.options && !this.picker && !this.controlsLocked && this.state === 'playing') { this.controlsVisible = false; } }, controlsHideDelayMs);
     }
   }
   private singleTap(): void {
     if (!this.alive || !this.visible || this.locked || this.pipActive || !this.immersive) { return; }
-    if (this.controlsVisible && !this.controlsLocked && this.state === 'playing' && !this.options) { this.clearHide(); this.controlsVisible = false; }
+    if (this.controlsVisible && !this.controlsLocked && this.state === 'playing' && !this.options && !this.picker) { this.clearHide(); this.controlsVisible = false; }
     else { this.showControls(); }
   }
-  private toggleImmersive(): void { if (this.controlsLocked || this.locked) { return; } ++this.menuRevision; this.cancelGesture(); this.immersive = !this.immersive; this.options = false; this.syncWindow(); this.showControls(); }
+  private toggleImmersive(): void { if (this.controlsLocked || this.locked) { return; } this.invalidateMenus(); this.cancelGesture(); this.immersive = !this.immersive; this.options = false; this.syncWindow(); this.showControls(); }
   private lockControls(): void {
     if (!this.alive || !this.visible || this.locked || !AppLock.permit() || this.ownerClient !== AppService.client || this.pipActive) { return; }
     const waitingForSource = this.sourceLookup !== 0 && this.sourceLookup === this.loadRevision;
-    ++this.menuRevision;
+    this.invalidateMenus();
     this.cancelSourceLookup(); this.cancelGesture(); this.controlsLocked = !this.controlsLocked; this.options = false;
     if (waitingForSource) { this.restoreIntro(); this.restoreTrickplay(); }
     this.syncWindow(); this.system?.refreshAutoPiP(); this.showControls();
@@ -1353,6 +1420,9 @@ struct Player {
           if (!this.immersive) { this.playbackControls() }
           }.width('100%').layoutWeight(1)
         }.width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
+          .hitTestBehavior(this.picker ? HitTestMode.None : HitTestMode.Default)
+          .accessibilityLevel(this.picker ? 'no-hide-descendants' : 'auto')
+        if (this.picker && !this.controlsLocked && !this.pipActive) { this.playbackPicker(this.picker) }
       }
     }.width('100%').height('100%').onAreaChange((_old: Area, area: Area) => {
       this.viewportWidth = Number.parseFloat(String(area.width)); this.viewportHeight = Number.parseFloat(String(area.height));
@@ -1409,25 +1479,92 @@ struct Player {
   }
 
   @Builder
+  private quickButton(kind: QuickSetting, icon: Resource, label: Resource) {
+    Button({ type: ButtonType.Normal }) {
+      Image(icon).colorFilter(this.palette.filter(this.palette.accent)).width(24).height(24).accessibilityLevel('no')
+    }.id('playerQuick-' + kind).width(44).height(44).padding(0).borderRadius(14)
+      .backgroundColor(this.amoled ? this.palette.amoledBackground : this.palette.surface)
+      .enabled(this.quickAvailable(kind)).accessibilityText(label).onClick(this.quickClick(kind, this.menuRevision))
+  }
+
+  @Builder
+  private quickButtons() {
+    Row({ space: 8 }) {
+      this.quickButton('speed', $r('app.media.player_speed'), $r('app.string.player_playback_speed'))
+      this.quickButton('audio', $r('app.media.player_audio'), $r('app.string.audio_track'))
+      this.quickButton('subtitle', $r('app.media.player_subtitle'), $r('app.string.subtitle_track'))
+    }
+  }
+
+  @Builder
+  private playbackPicker(menu: PlaybackPicker) {
+    Stack() {
+      Column() {}.width('100%').height('100%').backgroundColor('#90000000').id('playerPickerShade')
+        .accessibilityLevel('no').onClick(menu.close)
+      Column({ space: 8 }) {
+        Text(menu.kind === 'speed' ? $r('app.string.player_playback_speed') :
+          menu.kind === 'audio' ? $r('app.string.audio_track') : $r('app.string.subtitle_track'))
+          .fontSize(18).fontWeight(FontWeight.Medium).fontColor(this.palette.foreground)
+          .width('100%').maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+        Scroll() {
+          Column({ space: 4 }) {
+            if (menu.kind === 'audio' && menu.values.length === 1) {
+              Text($r('app.string.no_audio_tracks')).fontColor(this.palette.muted).fontSize(14).width('100%')
+            }
+            ForEach(menu.values, (value: string, index: number) => {
+              Button({ type: ButtonType.Normal }) {
+                Row({ space: 8 }) {
+                  Text(value).fontSize(16).fontColor(this.palette.foreground).layoutWeight(1).wordBreak(WordBreak.BREAK_ALL)
+                  if (menu.selected === index) {
+                    Image($r('app.media.nav_check_active')).width(22).height(22).colorFilter(this.palette.filter(this.palette.accent))
+                      .accessibilityLevel('no')
+                  }
+                }.width('100%')
+              }.id('playerChoice-' + index).width('100%').constraintSize({ minHeight: 48 }).padding(12).borderRadius(12)
+                .backgroundColor(menu.selected === index ? this.palette.selected :
+                  (this.amoled ? this.palette.amoledBackground : this.palette.surface))
+                .accessibilityText(menu.selected === index ? text('player_selected_choice', value) : value)
+                .onClick(() => menu.select(index))
+            }, (_value: string, index: number) => index.toString())
+          }.width('100%')
+        }.width('100%').layoutWeight(1).align(Alignment.TopStart)
+        Button($r('app.string.cancel')).id('playerPickerCancel').width('100%').constraintSize({ minHeight: 44 })
+          .fontSize(16).fontColor(this.palette.accent).backgroundColor(Color.Transparent)
+          .accessibilityText($r('app.string.cancel')).onClick(menu.close)
+      }.id('playerPicker').width('92%').constraintSize({ maxWidth: 440 })
+        .height(Math.min(this.viewportHeight * 0.92, 120 + Math.max(menu.values.length, 2) * 56 * this.fontScale))
+        .padding(16).borderRadius(20).backgroundColor(this.amoled ? this.palette.amoledBackground : this.palette.raised)
+    }.width('100%').height('100%').position({ x: 0, y: 0 })
+  }
+
+  @Builder
   private playerHeader() {
-    Row({ space: 12 }) {
-      Button({ type: ButtonType.Normal }) {
-        Image($r('app.media.menu_back')).matchTextDirection(true).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(24).height(24).accessibilityLevel('no')
-      }.width(44).height(44).padding(0).borderRadius(14).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface))
-        .enabled(!this.controlsLocked).accessibilityText($r('app.string.back')).onClick(() => this.goBack())
+    Column({ space: 6 }) {
+      Row({ space: 12 }) {
+        Button({ type: ButtonType.Normal }) {
+          Image($r('app.media.menu_back')).matchTextDirection(true).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(24).height(24).accessibilityLevel('no')
+        }.width(44).height(44).padding(0).borderRadius(14).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface))
+          .enabled(!this.controlsLocked).accessibilityText($r('app.string.back')).onClick(() => this.goBack())
         Text(episodeTitle(this.route.item, text)).fontColor(this.palette.foreground).fontSize(18).fontWeight(FontWeight.Medium)
           .maxLines(this.route.item.Type === 'Episode' ? 2 : 1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
-      Button({ type: ButtonType.Normal }) {
-        Image(this.controlsLocked ? $r('app.media.menu_unlock') : $r('app.media.menu_lock')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined))
-          .width(24).height(24).accessibilityLevel('no')
-      }.width(44).height(44).padding(0).borderRadius(14)
-        .backgroundColor(this.controlsLocked ? this.palette.action : (this.amoled ? this.palette.amoledBackground : this.palette.surface))
-        .accessibilityText(this.controlsLocked ? $r('app.string.controls_unlock') : $r('app.string.controls_lock'))
-        .onClick(() => this.lockControls())
-      Button({ type: ButtonType.Normal }) {
-        Image(this.immersive ? $r('app.media.player_exit_fullscreen') : $r('app.media.player_fullscreen')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(24).height(24).accessibilityLevel('no')
-      }.width(44).height(44).padding(0).borderRadius(14).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).enabled(!this.controlsLocked)
-        .accessibilityText(this.immersive ? $r('app.string.player_exit_fullscreen') : $r('app.string.player_fullscreen')).onClick(() => this.toggleImmersive())
+        if (this.viewportWidth >= 420 && this.transportReady() && !this.controlsLocked && !this.pipActive) {
+          this.quickButtons()
+        }
+        Button({ type: ButtonType.Normal }) {
+          Image(this.controlsLocked ? $r('app.media.menu_unlock') : $r('app.media.menu_lock')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined))
+            .width(24).height(24).accessibilityLevel('no')
+        }.width(44).height(44).padding(0).borderRadius(14)
+          .backgroundColor(this.controlsLocked ? this.palette.action : (this.amoled ? this.palette.amoledBackground : this.palette.surface))
+          .accessibilityText(this.controlsLocked ? $r('app.string.controls_unlock') : $r('app.string.controls_lock'))
+          .onClick(() => this.lockControls())
+        Button({ type: ButtonType.Normal }) {
+          Image(this.immersive ? $r('app.media.player_exit_fullscreen') : $r('app.media.player_fullscreen')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(24).height(24).accessibilityLevel('no')
+        }.width(44).height(44).padding(0).borderRadius(14).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).enabled(!this.controlsLocked)
+          .accessibilityText(this.immersive ? $r('app.string.player_exit_fullscreen') : $r('app.string.player_fullscreen')).onClick(() => this.toggleImmersive())
+      }.width('100%')
+      if (this.viewportWidth < 420 && this.transportReady() && !this.controlsLocked && !this.pipActive) {
+        this.quickButtons()
+      }
     }.padding(12).width('100%').backgroundColor(this.immersive ? '#B30D1924' : (this.amoled ? this.palette.amoledBackground : this.palette.background))
   }
 
@@ -1464,8 +1601,12 @@ struct Player {
         this.transportButton('previous', $r('app.media.player_previous'), $r('app.string.previous_episode'))
       }
       this.transportButton('back', $r('app.media.player_rewind'), $r('app.string.player_rewind_step', this.stepSeconds('back')))
-      this.transportButton('toggle', this.state === 'playing' ? $r('app.media.player_pause') : $r('app.media.detail_play'),
-        this.state === 'playing' ? $r('app.string.pause') : $r('app.string.play'))
+      // Recreate the action when playback changes. Builder arguments are captured by value.
+      if (this.state === 'playing') {
+        this.transportButton('toggle', $r('app.media.player_pause'), $r('app.string.pause'))
+      } else {
+        this.transportButton('toggle', $r('app.media.detail_play'), $r('app.string.play'))
+      }
       this.transportButton('forward', $r('app.media.player_forward'), $r('app.string.player_forward_step', this.stepSeconds('forward')))
       if (this.route.item.Type === 'Episode') {
         this.transportButton('next', $r('app.media.player_next'), $r('app.string.next_episode'))
@@ -1582,8 +1723,8 @@ struct Player {
       }
       if (this.audio.length) {
         PlayerChoice({ label: $r('app.string.audio_track'), icon: $r('app.media.player_audio'),
-            choices: [{ value: text('audio_off') }, ...this.audio.map((track: TrackChoice): SelectOption => ({ value: track.label }))],
-            selected: this.audio.findIndex((track: TrackChoice) => track.key === this.audioKey) + 1,
+            choices: this.trackLabels(true).map((label: string): SelectOption => ({ value: label })),
+            selected: this.trackIndex(true),
             detail: this.audio.find((track: TrackChoice) => track.key === this.audioKey)?.label ?? '',
             available: !this.busy && !this.settingsBusy, revision: this.menuRevision,
             bindSelection: (revision: number) => this.trackMenu(revision, true) })
@@ -1592,8 +1733,8 @@ struct Player {
         BrandState({ label: $r('app.string.no_audio_tracks'), icon: $r('app.media.player_audio') })
       }
       PlayerChoice({ label: $r('app.string.subtitle_track'), icon: $r('app.media.player_subtitle'),
-        choices: [{ value: text('subtitles_off') }, ...this.subtitles.map((track: TrackChoice): SelectOption => ({ value: track.label }))],
-        selected: this.subtitles.findIndex((track: TrackChoice) => track.key === this.subtitleKey) + 1,
+        choices: this.trackLabels(false).map((label: string): SelectOption => ({ value: label })),
+        selected: this.trackIndex(false),
         detail: this.subtitles.find((track: TrackChoice) => track.key === this.subtitleKey)?.label ?? '',
         available: !this.busy && !this.settingsBusy && !this.applyingSubtitle, revision: this.menuRevision,
         bindSelection: (revision: number) => this.trackMenu(revision, false) })

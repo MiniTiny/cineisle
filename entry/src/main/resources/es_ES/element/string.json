@@ -2723,6 +2723,14 @@
     {
       "name": "player_forward_step",
       "value": "Avanzar %d s"
+    },
+    {
+      "name": "player_playback_speed",
+      "value": "Velocidad de reproducción"
+    },
+    {
+      "name": "player_selected_choice",
+      "value": "Selección actual, %s"
     }
   ]
 }

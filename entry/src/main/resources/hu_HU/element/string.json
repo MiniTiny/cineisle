@@ -2723,6 +2723,14 @@
     {
       "name": "player_forward_step",
       "value": "Ugrás előre %d mp-et"
+    },
+    {
+      "name": "player_playback_speed",
+      "value": "Lejátszási sebesség"
+    },
+    {
+      "name": "player_selected_choice",
+      "value": "%s kiválasztva"
     }
   ]
 }

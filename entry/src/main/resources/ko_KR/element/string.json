@@ -2723,6 +2723,14 @@
     {
       "name": "player_forward_step",
       "value": "%d초 앞으로 이동"
+    },
+    {
+      "name": "player_playback_speed",
+      "value": "재생 속도"
+    },
+    {
+      "name": "player_selected_choice",
+      "value": "%s 선택됨"
     }
   ]
 }

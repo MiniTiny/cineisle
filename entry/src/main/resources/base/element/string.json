@@ -2723,6 +2723,14 @@
     {
       "name": "player_forward_step",
       "value": "快进 %d 秒"
+    },
+    {
+      "name": "player_playback_speed",
+      "value": "播放速度"
+    },
+    {
+      "name": "player_selected_choice",
+      "value": "已选中 %s"
     }
   ]
 }

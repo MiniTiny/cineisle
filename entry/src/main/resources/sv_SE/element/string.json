@@ -2723,6 +2723,14 @@
     {
       "name": "player_forward_step",
       "value": "Hoppa framåt %d s"
+    },
+    {
+      "name": "player_playback_speed",
+      "value": "Uppspelningshastighet"
+    },
+    {
+      "name": "player_selected_choice",
+      "value": "Valt alternativ, %s"
     }
   ]
 }
