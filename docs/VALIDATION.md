@@ -672,6 +672,10 @@ node tests/ass-ui.test.cjs
 
 运行 `node tests/system-playback.test.cjs` 与 `node tests/playback-rate-contract.test.cjs`。在播放和暂停状态下从系统选择 1.5 倍速，未收到时间回调时核对页面选中项、控制器和系统媒体会话。长按加速后分别松手、从系统改为 0.75 和 2 倍速，检查旧手势不能覆盖新选择。模拟引擎拒绝选速、长按或恢复，核对错误提示与下一集的倍速。真机另查系统控制卡片、触摸取消和解码时钟。
 
+### 播放控制锁的显隐
+
+运行 `node tests/player-control-lock.test.cjs`、`node tests/controls-orientation-lock.test.cjs`、`node tests/locked-autoplay.test.cjs` 和 `node tests/plain-subtitle-ui.test.cjs`。在普通模式和全屏下锁定，确认只显示解锁按钮和必要提示，播放时自动收起。单击切换解锁按钮的显隐，返回键只唤出解锁入口，双击、拖动、过期按钮与旧定时器不得改变播放或新的锁定状态。检查暂停、播放失败、加载、字幕、夜间最暗状态、系统切集、应用上锁及画中画。模拟器和真机分别检查画面与字幕连续性、方向保持、解锁触控区域和原布局恢复。
+
 ### 系统播放控制的账号与应用锁
 
 运行 `node tests/system-queue-controls.test.cjs`。通过已注册的会话和画中画回调，在应用上锁、页面锁状态延迟、切换账号、触摸控件锁和获准后台播放时验证实际引擎调用、播放位置、倍速和任务次数。阻塞后台授权及原生播放确认，交错执行权限撤销和新命令，检查暂停、停止及释放。真实锁屏控制卡片、PiP 和后台任务生命周期另行验收。

@@ -168,6 +168,7 @@ struct Player {
   private window: PlaybackWindow | undefined;
   private ownerClient: JellyfinClient | undefined;
   private hideTimer: number = -1;
+  private hideRevision: number = 0;
   private panMode: string = '';
   private panX: number = -1;
   private panY: number = -1;
@@ -572,7 +573,11 @@ struct Player {
   }
   onBackPress(): boolean {
     if (this.picker) { this.picker.close(); return true; }
-    if (this.returning || this.controlsLocked) { return true; }
+    if (this.returning) { return true; }
+    if (this.controlsLocked) {
+      if (this.ownsVisiblePlayer()) { this.showControls(); }
+      return true;
+    }
     ++this.playbackVisit;
     if (this.immersive) { this.toggleImmersive(); return true; }
     this.returning = true;
@@ -1260,25 +1265,57 @@ struct Player {
       this.cancelGesture(); this.clearHide(); this.controlsVisible = true;
     } else if (this.visible) {
       this.restoreIntro(); this.restoreTrickplay();
+      if (this.controlsLocked) { this.showControls(); }
     }
     this.syncWindow();
   }
-  private clearHide(): void { if (this.hideTimer >= 0) { clearTimeout(this.hideTimer); this.hideTimer = -1; } }
+  private ownsVisiblePlayer(): boolean {
+    return this.ownsPlayback() && this.visible && !this.locked && AppLock.permit() && !this.pipActive;
+  }
+  private hasPlaybackNotice(): boolean {
+    return this.busy || !!this.message || this.systemVolumeIssue || this.state === 'error' || !!this.reportMessage;
+  }
+  private canHideControls(manual: boolean = false): boolean {
+    if (!this.ownsVisiblePlayer() || this.state !== 'playing' || this.options || this.picker || this.sliderPreview >= 0) { return false; }
+    if (this.controlsLocked) { return !this.hasPlaybackNotice(); }
+    return this.immersive && (manual || (!this.busy && !this.message && !this.systemVolumeIssue));
+  }
+  private clearHide(): void {
+    ++this.hideRevision;
+    if (this.hideTimer >= 0) { clearTimeout(this.hideTimer); this.hideTimer = -1; }
+  }
   private showControls(): void {
-    this.clearHide(); this.controlsVisible = true;
-    if (this.sliderPreview >= 0) { return; }
-    if (this.alive && this.visible && this.immersive && !this.controlsLocked && !this.locked && !this.options && !this.picker && !this.busy && !this.message && !this.systemVolumeIssue && this.state === 'playing') {
-      this.hideTimer = setTimeout(() => { this.hideTimer = -1; if (this.alive && this.visible && this.immersive && !this.locked && !this.busy && !this.message && !this.systemVolumeIssue && !this.options && !this.picker && !this.controlsLocked && this.state === 'playing') { this.controlsVisible = false; } }, controlsHideDelayMs);
-    }
+    this.clearHide();
+    this.controlsVisible = true;
+    if (!this.canHideControls()) { return; }
+    // A queued timeout from the previous overlay must not consume a newer tap.
+    const revision = this.hideRevision;
+    this.hideTimer = setTimeout(() => {
+      if (revision !== this.hideRevision) { return; }
+      this.hideTimer = -1;
+      if (this.canHideControls()) { this.controlsVisible = false; }
+    }, controlsHideDelayMs);
   }
   private singleTap(): void {
-    if (this.sliderPreview >= 0 || !this.alive || !this.visible || this.locked || this.pipActive || !this.immersive) { return; }
-    if (this.controlsVisible && !this.controlsLocked && this.state === 'playing' && !this.options && !this.picker) { this.clearHide(); this.controlsVisible = false; }
-    else { this.showControls(); }
+    if (!this.ownsVisiblePlayer() || (!this.immersive && !this.controlsLocked) || this.sliderPreview >= 0) { return; }
+    if (this.controlsVisible && this.canHideControls(true)) {
+      this.clearHide();
+      this.controlsVisible = false;
+    } else {
+      this.showControls();
+    }
+  }
+  private lockClick(unlock: boolean, revision: number): () => void {
+    const current = this.menuOwner(revision, this.options);
+    return (): void => {
+      if (!current() || this.controlsLocked !== unlock || this.picker) { return; }
+      if (!this.controlsVisible && (unlock ? !this.hasPlaybackNotice() : this.immersive)) { return; }
+      this.lockControls();
+    };
   }
   private toggleImmersive(): void { if (this.controlsLocked || this.locked) { return; } this.invalidateMenus(); this.cancelGesture(); this.immersive = !this.immersive; this.options = false; this.syncWindow(); this.showControls(); }
   private lockControls(): void {
-    if (!this.alive || !this.visible || this.locked || !AppLock.permit() || this.ownerClient !== AppService.client || this.pipActive) { return; }
+    if (!this.ownsVisiblePlayer()) { return; }
     const waitingForSource = this.sourceLookup !== 0 && this.sourceLookup === this.loadRevision;
     this.invalidateMenus();
     this.cancelSourceLookup(); this.cancelGesture(); this.controlsLocked = !this.controlsLocked; this.options = false;
@@ -1415,7 +1452,7 @@ struct Player {
       if (this.locked) { PinGate() }
       else {
         Column({ space: 8 }) {
-          if (!this.immersive) { this.playerHeader() }
+          if (!this.immersive && !this.controlsLocked) { this.playerHeader() }
           Flex({ direction: this.viewportWidth > this.viewportHeight ? FlexDirection.Row : FlexDirection.Column,
             alignItems: ItemAlign.Stretch }) {
           Stack({ alignContent: Alignment.Center }) {
@@ -1439,7 +1476,7 @@ struct Player {
               }.width('100%').height('100%').clip(true).hitTestBehavior(HitTestMode.None)
             }
             if (this.night && !this.pipActive) { Column() {}.width('100%').height('100%').backgroundColor('#000000').opacity(this.dimOpacity).hitTestBehavior(HitTestMode.None) }
-            if (this.subtitle && this.canShowMainSubtitle() && (!this.immersive || !this.controlsVisible)) {
+            if (this.subtitle && this.canShowMainSubtitle() && (!this.immersive || !this.controlsVisible || this.controlsLocked)) {
               Column() {
                 this.plainSubtitle()
               }.width('100%').height('100%').justifyContent(FlexAlign.End).alignItems(HorizontalAlign.Center)
@@ -1480,7 +1517,9 @@ struct Player {
                 }.width('100%')
               }.width('100%').height('100%').padding(16).hitTestBehavior(HitTestMode.Transparent)
             }
-            if (this.immersive && this.controlsVisible && !this.pipActive) {
+            if (this.controlsLocked) {
+              if (this.ownsVisiblePlayer() && (this.controlsVisible || this.hasPlaybackNotice())) { this.lockedOverlay() }
+            } else if (this.immersive && this.controlsVisible && !this.pipActive) {
               Flex({ direction: FlexDirection.Column, alignItems: ItemAlign.Center }) {
                 Column() { this.playerHeader() }.width('100%').flexShrink(0)
                 Blank().flexGrow(1).flexShrink(1).hitTestBehavior(HitTestMode.None)
@@ -1502,9 +1541,10 @@ struct Player {
             }
           }.layoutWeight(1).backgroundColor('#000000')
             .clip(true)
-            .margin({ right: !this.immersive && this.viewportWidth > this.viewportHeight ? 12 : 0, bottom: this.immersive || this.viewportWidth > this.viewportHeight ? 0 : 8 })
+            .margin({ right: !this.controlsLocked && !this.immersive && this.viewportWidth > this.viewportHeight ? 12 : 0,
+              bottom: this.controlsLocked || this.immersive || this.viewportWidth > this.viewportHeight ? 0 : 8 })
             .onAreaChange((_old: Area, area: Area) => this.measureSurface(Number.parseFloat(String(area.width)), Number.parseFloat(String(area.height))))
-          if (!this.immersive) { this.playbackControls() }
+          if (!this.immersive && !this.controlsLocked) { this.playbackControls() }
           }.width('100%').layoutWeight(1)
         }.width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
           .hitTestBehavior(this.picker ? HitTestMode.None : HitTestMode.Default)
@@ -1653,6 +1693,32 @@ struct Player {
   }
 
   @Builder
+  private playbackNotices() {
+    if (this.busy) { BrandState({ label: $r('app.string.playback_loading'), loading: true }) }
+    if (this.message) { Text(this.message).fontColor(this.palette.danger).fontSize(12).width('100%') }
+    if (this.systemVolumeIssue) { Text($r('app.string.volume_failed')).fontColor(this.palette.danger).fontSize(12).width('100%') }
+    if (this.state === 'error') { Text($r('app.string.player_failure_hint')).fontColor(this.palette.muted).fontSize(12).width('100%') }
+    if (this.reportMessage) { Text(this.reportMessage).fontColor(this.palette.danger).fontSize(12).width('100%') }
+  }
+
+  @Builder
+  private lockedOverlay() {
+    if (this.hasPlaybackNotice()) {
+      Scroll() {
+        Column({ space: 8 }) { this.playbackNotices() }.width('100%').padding(12)
+      }.width(Math.max(1, this.surfaceWidth - 92)).constraintSize({ maxHeight: Math.max(44, this.surfaceHeight - 24) })
+        .backgroundColor(this.palette.background).borderRadius(14).position({ x: 12, y: 12 })
+    }
+    Button({ type: ButtonType.Normal }) {
+      Image($r('app.media.menu_unlock')).colorFilter(this.palette.filter(this.palette.onAction))
+        .width(24).height(24).accessibilityLevel('no')
+    }.id('playerUnlock').width(56).height(56).padding(0).borderRadius(16).backgroundColor(this.palette.action)
+      .position({ x: Math.max(0, this.surfaceWidth - 68), y: 12 })
+      .accessibilityText($r('app.string.controls_unlock')).accessibilityDescription($r('app.string.player_locked_hint'))
+      .onClick(this.lockClick(true, this.menuRevision))
+  }
+
+  @Builder
   private playerHeader() {
     Column({ space: 6 }) {
       Row({ space: 12 }) {
@@ -1666,12 +1732,11 @@ struct Player {
           this.quickButtons()
         }
         Button({ type: ButtonType.Normal }) {
-          Image(this.controlsLocked ? $r('app.media.menu_unlock') : $r('app.media.menu_lock')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined))
+          Image($r('app.media.menu_lock')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined))
             .width(24).height(24).accessibilityLevel('no')
-        }.width(44).height(44).padding(0).borderRadius(14)
-          .backgroundColor(this.controlsLocked ? this.palette.action : (this.amoled ? this.palette.amoledBackground : this.palette.surface))
-          .accessibilityText(this.controlsLocked ? $r('app.string.controls_unlock') : $r('app.string.controls_lock'))
-          .onClick(() => this.lockControls())
+        }.id('playerLock').width(44).height(44).padding(0).borderRadius(14)
+          .backgroundColor(this.amoled ? this.palette.amoledBackground : this.palette.surface)
+          .accessibilityText($r('app.string.controls_lock')).onClick(this.lockClick(false, this.menuRevision))
         Button({ type: ButtonType.Normal }) {
           Image(this.immersive ? $r('app.media.player_exit_fullscreen') : $r('app.media.player_fullscreen')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(24).height(24).accessibilityLevel('no')
         }.width(44).height(44).padding(0).borderRadius(14).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).enabled(!this.controlsLocked)
@@ -1734,10 +1799,9 @@ struct Player {
   private playbackControls() {
     Scroll() {
       Column({ space: 12 }) {
-        if (!this.controlsLocked) {
-          if (this.canSkipIntro()) { BrandButton({ label: $r('app.string.player_skip_intro'), icon: $r('app.media.player_next'), onSelect: () => this.skipIntro() }) }
-          Column({ space: 12 }) {
-            if (this.state !== 'error') {
+        if (this.canSkipIntro()) { BrandButton({ label: $r('app.string.player_skip_intro'), icon: $r('app.media.player_next'), onSelect: () => this.skipIntro() }) }
+        Column({ space: 12 }) {
+          if (this.state !== 'error') {
             Row({ space: 8 }) {
               Text(this.clock(this.sliderPreview >= 0 ? this.sliderPreview : this.playbackPosition)).fontColor(this.palette.muted).fontSize(12).flexShrink(0)
               Slider({ value: this.sliderPreview >= 0 ? this.sliderPreview : this.playbackPosition, min: 0, max: Math.max(1, this.duration), step: seekSliderStepMs })
@@ -1750,39 +1814,32 @@ struct Player {
                 .onChange(this.sliderAction(this.menuRevision, this.options))
               Text(this.clock(this.duration)).fontColor(this.palette.muted).fontSize(12).flexShrink(0)
             }.width('100%')
-            }
-            if (this.transportReady()) {
-              this.transportBar()
-            } else {
-              Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
-                Column() {
-                  BrandButton({ label: this.state === 'error' ? $r('app.string.player_retry') : this.state === 'playing' ? $r('app.string.pause') : $r('app.string.play'),
-                    icon: this.state === 'playing' ? $r('app.media.player_pause') : $r('app.media.detail_play'), primary: true,
-                    available: this.state === 'error' ? this.canRetry() : !this.busy && ['prepared', 'playing', 'paused', 'completed', 'released'].includes(this.state),
-                    onSelect: () => { this.toggle(); } })
-                }.width(this.controlWidth >= 360 && this.fontScale < 1.5 ? '48%' : '100%').margin({ bottom: 8 })
-                Column() {
-                  BrandButton({ label: $r('app.string.playback_options'), icon: $r('app.media.menu_settings'), primary: this.options,
-                      onSelect: () => this.toggleOptions() })
-                }.width(this.controlWidth >= 360 && this.fontScale < 1.5 ? '48%' : '100%').margin({ bottom: 8 })
-              }.width('100%')
-            }
-          }.width('100%').padding(12).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
-          if (this.options) {
-            this.displayOptions()
-            this.systemOptions()
-            this.mediaOptions()
-            this.languageOptions()
-            this.queueOptions()
           }
-        } else {
-          Text($r('app.string.player_locked_hint')).fontSize(14).fontColor(this.palette.muted).width('100%')
+          if (this.transportReady()) {
+            this.transportBar()
+          } else {
+            Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
+              Column() {
+                BrandButton({ label: this.state === 'error' ? $r('app.string.player_retry') : this.state === 'playing' ? $r('app.string.pause') : $r('app.string.play'),
+                  icon: this.state === 'playing' ? $r('app.media.player_pause') : $r('app.media.detail_play'), primary: true,
+                  available: this.state === 'error' ? this.canRetry() : !this.busy && ['prepared', 'playing', 'paused', 'completed', 'released'].includes(this.state),
+                  onSelect: () => { this.toggle(); } })
+              }.width(this.controlWidth >= 360 && this.fontScale < 1.5 ? '48%' : '100%').margin({ bottom: 8 })
+              Column() {
+                BrandButton({ label: $r('app.string.playback_options'), icon: $r('app.media.menu_settings'), primary: this.options,
+                    onSelect: () => this.toggleOptions() })
+              }.width(this.controlWidth >= 360 && this.fontScale < 1.5 ? '48%' : '100%').margin({ bottom: 8 })
+            }.width('100%')
+          }
+        }.width('100%').padding(12).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
+        if (this.options) {
+          this.displayOptions()
+          this.systemOptions()
+          this.mediaOptions()
+          this.languageOptions()
+          this.queueOptions()
         }
-        if (this.busy) { BrandState({ label: $r('app.string.playback_loading'), loading: true }) }
-        if (this.message) { Text(this.message).fontColor(this.palette.danger).fontSize(12).width('100%') }
-          if (this.systemVolumeIssue) { Text($r('app.string.volume_failed')).fontColor(this.palette.danger).fontSize(12).width('100%') }
-        if (this.state === 'error') { Text($r('app.string.player_failure_hint')).fontColor(this.palette.muted).fontSize(12).width('100%') }
-        if (this.reportMessage) { Text(this.reportMessage).fontColor(this.palette.danger).fontSize(12).width('100%') }
+        this.playbackNotices()
         Text(this.route.offline ? $r('app.string.offline_playback') : $r('app.string.direct_play_hint'))
           .fontColor(this.palette.muted).fontSize(12).width('100%')
       }.padding({ left: 12, right: 12, bottom: 12 }).width('100%').alignItems(HorizontalAlign.Start)
