@@ -98,6 +98,97 @@ test('lock-screen speed sets real native rate and rejects unsupported values', a
   assert.deepEqual(n.calls.at(-1), ['speed', 2]); assert.equal(session.states.at(-1).speed, 1.25);
   await command(session, 'setSpeed', 3); assert.equal(c.snapshot().speed, 1.25); assert.ok(v.errors.includes('speed_failed'));
 });
+async function speedPage() {
+  const p = await page();
+  p.surfaceWidth = 400; p.surfaceHeight = 300;
+  const n = nativePlayers.at(-1), session = sdk.sessions.at(-1);
+  const speeds = () => n.calls.filter(c => c[0] === 'speed').map(c => c[1]);
+  const published = () => [p.speed, p.controller.snapshot().speed, session.states.at(-1).speed];
+  return { p, n, session, speeds, published };
+}
+for (const paused of [false, true]) {
+  test('session speed reaches the page before any time callback, paused=' + paused, async () => {
+    const { p, session, speeds, published } = await speedPage();
+    if (paused) await command(session, 'pause');
+    await command(session, 'setSpeed', 1.5);
+    assert.deepEqual(published(), [1.5, 1.5, 1.5]);
+    if (paused) await command(session, 'play');
+    p.holdSpeed(200, 150);
+    assert.equal(p.heldSpeed, 1.5);
+    p.cancelGesture();
+    await settle();
+    assert.deepEqual(speeds().slice(-3), [3, 4, 3]);
+    assert.deepEqual(published(), [1.5, 1.5, 1.5]);
+  });
+}
+for (const selected of [0.75, 2]) {
+  test('explicit session speed supersedes an active hold even at the same rate ' + selected, async () => {
+    const { p, n, session, speeds, published } = await speedPage();
+    p.changeSpeed(1.25);
+    p.holdSpeed(200, 150);
+    assert.equal(p.speed, 2);
+    assert.ok(p.gestureHint);
+    await command(session, 'setSpeed', selected);
+    const count = speeds().length;
+    assert.equal(p.heldSpeed, 0);
+    assert.equal(p.gestureHint, '');
+    n.emit('timeUpdate', 31000);
+    p.cancelGesture();
+    await settle();
+    assert.equal(speeds().length, count);
+    assert.deepEqual(published(), [selected, selected, selected]);
+  });
+}
+test('rejected page, system and hold commands retain the selected rate through source replacement', async () => {
+  const { p, n, session, published } = await speedPage();
+  p.changeSpeed(1.25);
+  await settle();
+  n.setSpeed = () => { throw Error('refused'); };
+  p.changeSpeed(0.75);
+  assert.equal(p.message, 'speed_failed');
+  assert.deepEqual(published(), [1.25, 1.25, 1.25]);
+  await command(session, 'setSpeed', 1.75);
+  n.emit('timeUpdate', 17000);
+  assert.deepEqual(published(), [1.25, 1.25, 1.25]);
+  p.holdSpeed(200, 150);
+  assert.equal(p.heldSpeed, 0);
+  assert.equal(p.gestureHint, '');
+  p.cancelGesture();
+  await p.controller.open(route(undefined, 'source-b'), p.surfaceId);
+  await settle();
+  assert.deepEqual(nativePlayers.at(-1).calls.find(c => c[0] === 'speed'), ['speed', 2]);
+  assert.deepEqual(published(), [1.25, 1.25, 1.25]);
+});
+test('invalid and refused session commands cannot cancel a temporary hold', async () => {
+  const { p, n, session, published } = await speedPage();
+  p.changeSpeed(1.25);
+  p.holdSpeed(200, 150);
+  const original = n.setSpeed;
+  n.setSpeed = () => { throw Error('refused'); };
+  await command(session, 'setSpeed', 3);
+  await command(session, 'setSpeed', 1.5);
+  assert.equal(p.heldSpeed, 1.25);
+  assert.ok(p.gestureHint);
+  assert.deepEqual(published(), [2, 2, 2]);
+  n.setSpeed = original;
+  p.cancelGesture();
+  await settle();
+  assert.deepEqual(published(), [1.25, 1.25, 1.25]);
+});
+test('refusing release does not carry temporary double speed into the next item', async () => {
+  const { p, n, published } = await speedPage();
+  p.changeSpeed(1.5);
+  p.holdSpeed(200, 150);
+  n.setSpeed = () => { throw Error('refused'); };
+  p.cancelGesture();
+  await settle();
+  assert.equal(p.message, 'speed_failed');
+  assert.deepEqual(published(), [2, 2, 2]);
+  await p.controller.open(route(episode('e2', 1, 2)), p.surfaceId);
+  await settle();
+  assert.deepEqual(nativePlayers.at(-1).calls.find(c => c[0] === 'speed'), ['speed', 3]);
+  assert.deepEqual(published(), [1.5, 1.5, 1.5]);
+});
 test('lock-screen next only exists for episodes; no fake previous command', async () => {
   const { session, v } = await rig(); await command(session, 'playNext'); assert.equal(v.next, 1); assert.equal(session.handlers.playPrevious, undefined);
   const movie = await rig(route({ Id: 'film', Name: 'film', Type: 'Movie' })); assert.equal(movie.session.handlers.playNext, undefined);

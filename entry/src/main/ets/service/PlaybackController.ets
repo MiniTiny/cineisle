@@ -154,7 +154,8 @@ export class PlaybackController {
   private downloadStarted: boolean = false;
   private progressRevision: number | undefined = undefined;
   private savedPosition: number | undefined = undefined;
-  private speed: media.PlaybackSpeed = media.PlaybackSpeed.SPEED_FORWARD_1_00_X;
+  // Only an explicit selection carries across loads, even if releasing a hold fails.
+  private selectedRate: number = PlaybackRate.Normal;
   private rate: number = PlaybackRate.Normal;
   private volume: number = 1;
   private ducked: boolean = false;
@@ -384,6 +385,7 @@ export class PlaybackController {
     const closing = this.releasePlayer(); const generation = this.generation;
     this.finalized = false;
     this.route = route;
+    this.rate = this.selectedRate;
     this.position = 0;
     this.retryPosition = Number.isFinite(resume) && resume >= 0 ? resume : 0;
     // Publish the pending request before release yields; a newer pause or Surface must own the latest intent.
@@ -659,7 +661,7 @@ export class PlaybackController {
       if (Number.isFinite(resume) && resume > 0 && resume < player.duration) {
         this.submitSeek(player, resume);
       }
-      player.setSpeed(this.speed);
+      player.setSpeed(nativePlaybackSpeed(this.rate)!);
       if (this.volume !== 1 && !this.volumePending) { this.writeVolume(player, this.volume); }
       if (!this.paused && !this.hidden) {
         const permitted = this.view.beforePlay ? await this.view.beforePlay() : true;
@@ -1131,10 +1133,18 @@ export class PlaybackController {
     }
   }
 
-  setSpeed(speed: number): void {
-    this.rate = normalizePlaybackRate(speed);
-    this.speed = nativePlaybackSpeed(this.rate)!;
-    try { if (this.player && ['prepared', 'playing', 'paused'].includes(this.player.state)) { this.player.setSpeed(this.speed); } }
-    catch (e) { this.view.error(text('speed_failed')); }
+  setSpeed(speed: number, temporary: boolean = false): boolean {
+    const rate = normalizePlaybackRate(speed);
+    try {
+      if (this.player && ['prepared', 'playing', 'paused', 'completed'].includes(this.player.state)) {
+        this.player.setSpeed(nativePlaybackSpeed(rate)!);
+      }
+    } catch (e) {
+      this.view.error(text('speed_failed'));
+      return false;
+    }
+    this.rate = rate;
+    if (!temporary) { this.selectedRate = rate; }
+    return true;
   }
 }
