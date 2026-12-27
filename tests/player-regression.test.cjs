@@ -38,7 +38,16 @@ class NativePlayer {
     this.tracks = tracks; this.selected = [5]; this.handlers = {}; this.calls = []; this.state = 'idle'; this.duration = 60000; this.width = 1920; this.height = 1080;
   }
   on(event, callback) { this.handlers[event] = callback; }
-  emit(event, value) { this.handlers[event]?.(value); }
+  get currentTime() { return this.clock; }
+  set currentTime(value) { this.clock = value; }
+  emit(event, value) {
+    if (event === 'timeUpdate') this.clock = value;
+    this.handlers[event]?.(value);
+  }
+  completeSeek(request, landing) {
+    this.clock = landing;
+    this.emit('seekDone', request);
+  }
   change(state) { this.state = state; this.emit('stateChange', state); }
   set url(value) { this.source = value; queueMicrotask(() => this.change('initialized')); }
   set fdSrc(value) { this.fd = value; queueMicrotask(() => this.change('initialized')); }

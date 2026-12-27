@@ -47,7 +47,7 @@ test('native renderer failure clears the frame without stopping video and allows
 test('pending seek clears ASS until seekDone confirms the clock; paused video has no render ticker',async()=>{
   const r=await rig();await r.c.selectSubtitle('server:21');await r.c.pausePlayback();const engine=r.engines[0];
   r.player.seek=()=>{};r.c.seek(7000);const count=engine.calls.length;assert.equal(r.pictures.at(-1),undefined);
-  await new Promise(resolve=>setTimeout(resolve,80));assert.equal(engine.calls.length,count);r.player.currentTime=7100;r.player.emit('seekDone',7100);
+  await new Promise(resolve=>setTimeout(resolve,80));assert.equal(engine.calls.length,count);r.player.completeSeek(7000,7100);
   assert.deepEqual(engine.calls.at(-1),[7100,1920,1080]);assert.equal(r.c.styledTimer,-1);
 });
 test('audio-only background and PIN visibility gates stop the ticker and reject late frames',async()=>{

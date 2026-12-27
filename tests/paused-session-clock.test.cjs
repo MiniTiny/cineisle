@@ -19,12 +19,88 @@ async function rig(run) {
   try {
     await system.initialize(); await controller.open(h.route(), 'surface'); await h.settle();
     const session = h.systemPlatform.sessions.at(-1);
-    await run({ system, controller, native, session, ui, advance: ms => { now += ms; } });
+    await run({ system, controller, native, session, ui, errors, advance: ms => { now += ms; } });
     assert.deepEqual(errors, []);
   } finally {
     delete h.systemPlatform.metadataWait; await system.dispose(); Date.now = rawNow;
   }
 }
+test('AVPlayer seekDone identifies the request while currentTime supplies the landing point', () => rig(async r => {
+  await r.system.pause();
+  r.native.seek = () => {};
+  r.controller.seek(97000);
+  r.native.currentTime = 96500;
+  r.native.emit('seekDone', 97000);
+  await h.settle();
+  assert.equal(r.controller.snapshot().checkpoint, 96500);
+  assert.equal(r.ui.at(-1), 96500);
+  assert.equal(r.session.states.at(-1).position.elapsedTime, 96500);
+}));
+for (const target of [0, 42000]) {
+  test('old and repeated AVPlayer acknowledgements cannot replace the latest seek to ' + target, () => rig(async r => {
+    r.native.emit('timeUpdate', 17000);
+    await r.system.pause();
+    r.native.seek = () => {};
+    r.controller.seek(25000);
+    r.controller.seek(target);
+    r.native.currentTime = 24500;
+    r.native.emit('seekDone', 25000);
+    assert.equal(r.controller.snapshot().checkpoint, 17000);
+    assert.equal(r.controller.relativeSeekPosition, target);
+    const landed = target === 0 ? 0 : 41500;
+    r.native.currentTime = landed;
+    r.native.emit('seekDone', target);
+    r.native.currentTime = 24500;
+    r.native.emit('seekDone', 25000);
+    r.native.emit('seekDone', target);
+    await h.settle();
+    assert.equal(r.ui.at(-1), landed);
+    assert.equal(r.controller.snapshot().checkpoint, landed);
+    assert.equal(r.session.states.at(-1).position.elapsedTime, landed);
+  }));
+}
+for (const invalid of [-1, NaN, Infinity, 'throws']) {
+  test('an unavailable native clock waits for a valid position after seekDone ' + invalid, () => rig(async r => {
+    r.native.emit('timeUpdate', 17000);
+    await r.system.pause();
+    r.native.seek = () => {};
+    r.controller.seek(40000);
+    if (invalid === 'throws') Object.defineProperty(r.native, 'currentTime', { get() { throw Error('unavailable'); } });
+    else r.native.currentTime = invalid;
+    r.native.emit('seekDone', 40000);
+    r.native.emit('timeUpdate', -1);
+    assert.equal(r.controller.snapshot().checkpoint, 17000);
+    r.native.emit('timeUpdate', 39500);
+    await h.settle();
+    assert.equal(r.controller.snapshot().checkpoint, 39500);
+    assert.equal(r.session.states.at(-1).position.elapsedTime, 39500);
+  }));
+}
+test('a rejected replacement keeps the earlier accepted native seek', () => rig(async r => {
+  await r.system.pause();
+  r.native.seek = () => {};
+  r.controller.seek(17000);
+  r.native.seek = () => { throw Error('refused'); };
+  r.controller.seek(35000);
+  assert.deepEqual(r.errors.splice(0), ['play_error']);
+  r.native.currentTime = 16800;
+  r.native.emit('seekDone', 17000);
+  assert.equal(r.controller.snapshot().checkpoint, 16800);
+}));
+test('a new request supersedes an acknowledgement still waiting for its clock', () => rig(async r => {
+  r.native.emit('timeUpdate', 17000);
+  await r.system.pause();
+  r.native.seek = () => {};
+  r.controller.seek(5000);
+  r.native.currentTime = -1;
+  r.native.emit('seekDone', 5000);
+  r.controller.seek(27000);
+  r.native.emit('timeUpdate', 4950);
+  assert.equal(r.controller.snapshot().checkpoint, 17000);
+  r.native.currentTime = 26750;
+  r.native.emit('seekDone', 27000);
+  assert.equal(r.controller.snapshot().checkpoint, 26750);
+}));
 test('rapid paused forward and backward seeks publish each confirmed millisecond position', () => rig(async r => {
   await r.system.pause(); await h.settle();
   for (const target of [5415000, 85000, 10000, 5415123]) {

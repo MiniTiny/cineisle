@@ -142,7 +142,7 @@ for (const mode of ['pending', 'confirmed', 'rejected', 'superseded']) {
     };
     p.controller.seek(42000);
     old.emit('timeUpdate', 17700);
-    if (mode === 'confirmed') old.emit('seekDone', 41500);
+    if (mode === 'confirmed') old.completeSeek(42000, 41500);
     if (mode === 'superseded') p.controller.seek(24500);
     wait.resolve();
     await switching;

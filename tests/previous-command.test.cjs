@@ -139,7 +139,7 @@ for (const origin of ['system', 'touch']) for (const paused of [false, true]) {
         assert.equal(h.systemPlatform.taskActive, !paused);
         if (!changeEpisode) {
           assert.equal(r.p.controller.snapshot().checkpoint, position);
-          r.first.emit('seekDone', 0);
+          r.first.completeSeek(0, 0);
           assert.equal(r.p.controller.snapshot().checkpoint, 0);
         }
       }));
