@@ -2723,6 +2723,14 @@
     {
       "name": "player_forward_step",
       "value": "Dopredu o %d s"
+    },
+    {
+      "name": "player_playback_speed",
+      "value": "Rýchlosť prehrávania"
+    },
+    {
+      "name": "player_selected_choice",
+      "value": "Vybraté %s"
     }
   ]
 }

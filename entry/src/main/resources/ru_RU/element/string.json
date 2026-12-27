@@ -2723,6 +2723,14 @@
     {
       "name": "player_forward_step",
       "value": "Вперёд на %d с"
+    },
+    {
+      "name": "player_playback_speed",
+      "value": "Скорость воспроизведения"
+    },
+    {
+      "name": "player_selected_choice",
+      "value": "Выбрано %s"
     }
   ]
 }

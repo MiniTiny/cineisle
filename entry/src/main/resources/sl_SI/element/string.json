@@ -2723,6 +2723,14 @@
     {
       "name": "player_forward_step",
       "value": "Naprej za %d s"
+    },
+    {
+      "name": "player_playback_speed",
+      "value": "Hitrost predvajanja"
+    },
+    {
+      "name": "player_selected_choice",
+      "value": "Izbrano %s"
     }
   ]
 }
