@@ -44,7 +44,7 @@ import { AVVolumePanel } from '@ohos.multimedia.avVolumePanel';
 import { PlaybackVolume } from '../service/PlaybackVolume';
 import { SystemVolumeState, systemVolumeFraction } from '../utils/SystemVolume';
 import { VerticalDisplayGesture } from '../utils/VerticalDisplayGesture';
-import { playerDoubleTapAction, PlayerDoubleTapAction, playerPanAxis, playerPanDisplay, playerPanSeekEligible, playerPanSeekDifference,
+import { playerDoubleTapAction, PlayerDoubleTapAction, PlayerPanDisplay, playerPanAxis, playerPanDisplay, playerPanSeekEligible, playerPanSeekDifference,
   playerPanSeekHint, playerPanTimestamp } from '../utils/PlayerPan';
 import { PlayerPinchSeek } from '../utils/PlayerPinchSeek';
 import { PlayerPinchScale } from '../utils/PlayerPinchScale';
@@ -53,7 +53,7 @@ import systemDateTime from '@ohos.systemDateTime';
 // Persistence, control visibility and interaction parameters remain independent.
 const offlineProgressSaveIntervalMs: number = 5000;
 const controlsHideDelayMs: number = 3000;
-const seekHintDurationMs: number = 1000;
+const panFeedbackDurationMs: number = 1000;
 const speedHoldTriggerMs: number = 500;
 const seekSliderStepMs: number = 1000;
 
@@ -168,8 +168,9 @@ struct Player {
   private ui: PlayerOptions = new PlayerOptions();
   @State seekPreview: number = -1;
   @State gestureHint: string = '';
-  private seekHintRevision: number = 0;
-  private seekHintTimer: number | undefined = undefined;
+  @State private displayIndicator: PlayerPanDisplay | '' = '';
+  private panHintRevision: number = 0;
+  private panHintTimer: number | undefined = undefined;
   @State private backRipple: TapRipple = new TapRipple();
   @State private centerRipple: TapRipple = new TapRipple();
   @State private forwardRipple: TapRipple = new TapRipple();
@@ -873,13 +874,14 @@ struct Player {
     this.cancelSingleFingerGesture();
   }
   private cancelSingleFingerGesture(): void {
-    if (this.seekHintTimer !== undefined) {
-      ++this.seekHintRevision;
-      clearTimeout(this.seekHintTimer);
-      this.seekHintTimer = undefined;
+    if (this.panHintTimer !== undefined) {
+      ++this.panHintRevision;
+      clearTimeout(this.panHintTimer);
+      this.panHintTimer = undefined;
     }
     this.sliderPreview = -1; this.preview.hide();
     this.displayGesture.clear();
+    this.displayIndicator = '';
     this.panPreviousX = 0; this.panPreviousY = 0; this.displayOffset = 0;
     const previous = this.heldSpeed; this.heldSpeed = 0; this.seekAnchor = -1; this.seekPreview = -1; this.gestureHint = ''; this.panMode = ''; this.panX = -1; this.panY = -1; ++this.brightnessRevision;
     if (previous > 0) { this.applySpeed(previous); }
@@ -946,20 +948,23 @@ struct Player {
       const before = controller?.seekRevision;
       controller?.seek(position);
       if (hint && controller && controller === this.controller && before !== controller.seekRevision && this.canGesture()) {
-        this.showSeekFeedback(hint);
+        this.gestureHint = hint;
+        this.schedulePanDismissal();
       }
     }
     this.showControls();
   }
 
-  private showSeekFeedback(hint: string): void {
-    const revision = ++this.seekHintRevision;
-    this.gestureHint = hint;
-    this.seekHintTimer = setTimeout(() => {
-      if (revision !== this.seekHintRevision) { return; }
-      this.seekHintTimer = undefined;
+  // All three pan overlays expire one second after release, independent of SDK readback.
+  private schedulePanDismissal(): void {
+    const revision = ++this.panHintRevision;
+    const hint = this.gestureHint;
+    this.panHintTimer = setTimeout(() => {
+      if (revision !== this.panHintRevision) { return; }
+      this.panHintTimer = undefined;
+      this.displayIndicator = '';
       if (this.gestureHint === hint) { this.gestureHint = ''; }
-    }, seekHintDurationMs);
+    }, panFeedbackDurationMs);
   }
   private holdSpeed(x: number, y: number): void {
     if (!this.canGesture() || !this.insideGesture(x, y) || this.state !== 'playing' || this.heldSpeed > 0) { return; }
@@ -997,6 +1002,7 @@ struct Player {
       !this.pipActive && !this.busy && !this.settingsBusy && this.ownerClient === AppService.client;
   }
   private stopMediaVolume(): void {
+    if (this.displayIndicator === 'volume') { this.displayIndicator = ''; }
     this.mediaVolume?.dispose(); this.mediaVolume = undefined;
     this.systemVolumeState = undefined; this.systemVolumeRequest = undefined; this.systemVolumePanelLevel = undefined; this.systemVolumeIssue = false;
   }
@@ -1013,7 +1019,6 @@ struct Player {
         this.systemVolumeState = value;
         if (value) {
           this.systemVolumeIssue = false; this.volume = systemVolumeFraction(value);
-          if (this.panMode === 'volume') { this.gestureHint = text('player_volume_value', Math.round(this.volume * 100)); }
         }
       },
       request: (level: number | undefined) => {
@@ -1144,8 +1149,14 @@ struct Player {
   private endPan(): void {
     if (this.panX >= 0 && !this.panGeometryCurrent()) { this.cancelGesture(); this.showControls(); return; }
     const mode = this.panMode; const value = this.brightnessTarget;
-    if (mode === 'seek') { this.endSeek(); }
-    else { this.cancelGesture(); if (mode === 'brightness' && this.canGesture()) { this.changeBrightness(value, true); } }
+    if (mode === 'seek') { this.endSeek(); return; }
+    const indicator = this.displayIndicator;
+    this.cancelGesture();
+    if (this.canGesture() && (mode === 'brightness' || (mode === 'volume' && indicator === 'volume'))) {
+      this.displayIndicator = indicator;
+      this.schedulePanDismissal();
+      if (mode === 'brightness') { this.changeBrightness(value, true, true); }
+    }
     this.showControls();
   }
   private saveDisplay(brightness: boolean, value: number): void {
@@ -1157,12 +1168,14 @@ struct Player {
       AppService.experience.update((state: ExperienceState) => { state.playerUi = options; }); this.ui = options;
     } catch (e) { this.setMessage(text('player_display_save_failed')); this.showControls(); }
   }
-  private async changeBrightness(value: number, remember: boolean = false): Promise<void> {
+  private async changeBrightness(value: number, remember: boolean = false, released: boolean = false): Promise<void> {
     if (!this.alive || !this.visible || this.locked || !AppLock.permit() || this.controlsLocked || this.pipActive || !Number.isFinite(value)) { return; }
     value = Math.max(PlayerOptionRules.minBrightness, Math.min(PlayerOptionRules.maxBrightness, value)); this.brightnessTarget = value; const revision = ++this.brightnessRevision;
     if (!await this.window?.setBrightness(value) || !this.alive || this.locked || this.ownerClient !== AppService.client || revision !== this.brightnessRevision) { return; }
     this.windowBrightness = value;
-    if (this.panMode === 'brightness') { this.gestureHint = text('player_brightness_value', Math.round(value * 100)); }
+    if ((this.panMode === 'brightness' || (released && this.panHintTimer !== undefined)) && this.canGesture()) {
+      this.displayIndicator = 'brightness';
+    }
     if (remember) { this.saveDisplay(true, value); }
   }
   private changeVolume(value: number): void {
@@ -1170,12 +1183,28 @@ struct Player {
     value = Math.max(0, Math.min(1, value));
     if (this.systemVolumeSupported) {
       this.syncMediaVolume();
-      if (this.volumeScene() && this.mediaVolume?.change(value)) { this.systemVolumeIssue = false; }
-      return;
+      if (!this.volumeScene() || !this.mediaVolume?.change(value)) { return; }
+      this.systemVolumeIssue = false;
+    } else {
+      if (!this.controller?.setVolume(value)) { return; }
+      this.volume = value;
     }
-    if (this.controller?.setVolume(value)) { this.volume = value; if (this.panMode === 'volume') { this.gestureHint = text('player_volume_value', Math.round(value * 100)); } }
+    // Only state observations update system volume, including late confirmations.
+    if (this.panMode === 'volume') { this.displayIndicator = 'volume'; }
   }
   private changeDim(value: number): void { if (!this.locked && !this.controlsLocked && Number.isFinite(value)) { this.dimOpacity = Math.max(PlayerOptionRules.minDimOpacity, Math.min(PlayerOptionRules.maxDimOpacity, value)); this.saveDisplay(false, this.dimOpacity); } }
+
+  // Match the phone's integer percentage without rounding a near-maximum level up.
+  private displayPercent(): number {
+    const fraction = this.displayIndicator === 'brightness' ? this.windowBrightness : this.volume;
+    return Math.trunc(Math.fround(Math.fround(fraction) * 100));
+  }
+
+  private displayLabel(): string {
+    if (this.displayIndicator === 'brightness') { return text('player_brightness_value', this.displayPercent()); }
+    if (this.systemVolumeSupported) { return text('player_system_volume') + ' ' + this.displayPercent() + '%'; }
+    return text('player_volume_value', this.displayPercent());
+  }
 
   build() {
     Column() {
@@ -1262,6 +1291,9 @@ struct Player {
                 this.playbackControls()
               }.width('100%').height('100%').hitTestBehavior(HitTestMode.Transparent)
             }
+            if (this.displayIndicator && this.canGesture() && this.surfaceHeight >= 80 && this.surfaceWidth >= 96) {
+              this.displayMeter()
+            }
             if (this.thumbnail && this.canScrub() && (this.sliderPreview >= 0 || this.seekPreview >= 0)) {
               Column({ space: 4 }) {
                 Image(this.thumbnail).width(160).height(90).objectFit(ImageFit.Contain).borderRadius(8)
@@ -1281,6 +1313,28 @@ struct Player {
     }.width('100%').height('100%').onAreaChange((_old: Area, area: Area) => {
       this.viewportWidth = Number.parseFloat(String(area.width)); this.viewportHeight = Number.parseFloat(String(area.height));
     })
+  }
+
+  @Builder
+  private displayMeter() {
+    // Keep the indicator opposite the active finger. Short surfaces keep the value and icon.
+    Row() {
+      if (this.displayIndicator === 'brightness') { Blank().layoutWeight(1) }
+      Column() {
+        Text(this.displayPercent() + '%').width('100%').height(24).textAlign(TextAlign.Center)
+          .fontSize(16).maxFontSize(18).minFontSize(12).maxLines(1).fontColor('#FFFFFF')
+        if (this.surfaceHeight >= 128) {
+          Stack({ alignContent: Alignment.Bottom }) {
+            Column() {}.id('playerDisplayFill').width('100%').height(this.displayPercent() + '%').backgroundColor('#8DE8D2')
+          }.width(8).height(Math.min(125, this.surfaceHeight - 104)).borderRadius(4).clip(true)
+            .backgroundColor('#55FFFFFF').margin({ top: 8, bottom: 8 })
+        }
+        Image(this.displayIndicator === 'brightness' ? $r('app.media.player_brightness') : $r('app.media.player_audio'))
+          .width(24).height(24).objectFit(ImageFit.Contain)
+      }.id('playerDisplayIndicator').width(64).padding({ top: 8, bottom: 8, left: 4, right: 4 })
+        .backgroundColor('#DD0D1924').borderRadius(12).accessibilityGroup(true).accessibilityText(this.displayLabel())
+      if (this.displayIndicator === 'volume') { Blank().layoutWeight(1) }
+    }.id('playerDisplayOverlay').width('100%').padding({ left: 16, right: 16 }).hitTestBehavior(HitTestMode.None)
   }
 
   @Builder

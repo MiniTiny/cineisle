@@ -21,13 +21,13 @@ function android(kind, initial, samples, height = 1280) {
   });
 }
 
-function page(layer, kind, initial) {
+function page(layer, kind, initial, timerPlatform, scale = 1) {
   const writes = [], controller = { setVolume(value) { writes.push(['volume', value]); return true; }, setStyledSubtitleVisible() {} };
   const window = { brightness: kind === 'brightness' ? initial : .5, async setBrightness(value) { this.brightness = value; writes.push(['brightness', value]); return true; } };
   const values = { alive: true, visible: true, locked: false, state: 'paused', ownerClient: h.AppService.client,
     surfaceWidth: 800, surfaceHeight: 1280, volume: kind === 'volume' ? initial / 15 : .5,
     windowBrightness: window.brightness, controller, window, route: h.route(), systemVolumeSupported: false };
-  const ui = layer === 'sdk' ? require('./brand-forms.test.cjs').render('Player', values) : undefined;
+  const ui = layer === 'sdk' ? require('./brand-forms.test.cjs').render('Player', { ...values, timerPlatform }, scale) : undefined;
   const p = ui?.view || Object.assign(new h.Player(), values); owners.push(p);
   const gesture = ui?.gestures.find(g => g.type === 'PanGesture');
   const x = kind === 'brightness' ? 150 : 650, y = 640;
@@ -122,6 +122,96 @@ test('SDK surface area callback clears vertical trajectory even if geometry late
   assert.ok(frame); frame.attrs.onAreaChange[0]({}, { width: '800', height: '640' });
   frame.attrs.onAreaChange[0]({}, { width: '800', height: '1280' });
   r.move(-200); r.end(); await h.settle(); assert.equal(r.writes.length, n);
+});
+// Pinned phone releaseAction keeps volume and brightness visible for 1000 ms.
+function indicatorPage(kind, scale = 1) {
+  const timers = new Map(); let now = 0, next = 0;
+  const timerPlatform = {
+    setTimeout(fn, delay) { timers.set(++next, { fn, at: now + delay }); return next; },
+    clearTimeout(id) { timers.delete(id); }
+  };
+  const r = page('sdk', kind, kind === 'brightness' ? .5 : 7, timerPlatform, scale);
+  return { ...r, timers,
+    tick(ms) {
+      now += ms;
+      for (const [id, timer] of [...timers]) if (timer.at <= now) { timers.delete(id); timer.fn(); }
+    },
+    nodes() {
+      const { flat } = require('./brand-forms.test.cjs');
+      const before = new Set(flat(r.ui.roots));
+      r.p.initialRender();
+      return flat(r.ui.roots).filter(node => !before.has(node));
+    }
+  };
+}
+for (const kind of ['brightness', 'volume']) {
+  for (const scale of [1, 2]) test('SDK ' + kind + ' meter shows the confirmed value opposite the finger for one second at ' + scale + 'x', async () => {
+    const r = indicatorPage(kind, scale);
+    r.begin(); r.move(-320); await h.settle();
+    const expected = kind === 'brightness' ? 87 : 84;
+    const meter = nodes => nodes.find(n => n.attrs.id?.[0] === 'playerDisplayIndicator');
+    const active = r.nodes();
+    assert.ok(meter(active), 'drag should expose the level meter');
+    assert.ok(active.some(n => n.type === 'Text' && n.args[0] === expected + '%'));
+    const side = active.find(n => n.attrs.id?.[0] === 'playerDisplayOverlay');
+    assert.equal(side.attrs.hitTestBehavior[0], 1);
+    const items = side.children.flatMap(n => n.type === 'If' ? n.children : [n]);
+    assert.deepEqual(items.map(n => n.type), kind === 'brightness' ? ['Blank', 'Column'] : ['Column', 'Blank']);
+    assert.equal(active.find(n => n.attrs.id?.[0] === 'playerDisplayFill').attrs.height[0], expected + '%');
+    assert.equal(meter(active).attrs.accessibilityText[0], kind === 'brightness' ? 'player_brightness_value' : 'player_volume_value');
+    r.end(); await h.settle(); assert.equal(r.p.panX, -1);
+    r.tick(999); const released = r.nodes(); assert.ok(meter(released));
+    assert.ok(released.some(n => n.type === 'Text' && n.args[0] === expected + '%'));
+    r.tick(1); assert.equal(meter(r.nodes()), undefined);
+  });
+  test('SDK ' + kind + ' new contact supersedes the previous release timer even at the same level', async () => {
+    const r = indicatorPage(kind);
+    r.begin(); r.move(-1400); await h.settle(); r.end(); await h.settle();
+    const first = [...r.timers.values()].find(t => t.at === 1000); assert.ok(first);
+    r.tick(650); r.begin(); r.move(-1400); await h.settle(); r.end(); await h.settle();
+    first.fn(); r.tick(350);
+    assert.ok(r.nodes().some(n => n.type === 'Text' && n.args[0] === '100%'));
+    r.tick(650); assert.equal(r.p.displayIndicator, '');
+    r.begin(); r.move(1400); await h.settle();
+    assert.ok(r.nodes().some(n => n.type === 'Text' && n.args[0] === '0%'));
+    r.cancel(); assert.equal(r.p.displayIndicator, ''); assert.equal(r.timers.size, 0);
+  });
+}
+test('short player retains the icon and percentage without clipping a tall bar', async () => {
+  const r = indicatorPage('brightness', 2);
+  r.begin(); r.move(-320); await h.settle(); r.end(); await h.settle();
+  r.p.measureSurface(300, 100);
+  const nodes = r.nodes();
+  assert.ok(nodes.some(n => n.type === 'Text' && n.args[0] === '87%'));
+  assert.ok(nodes.some(n => n.type === 'Image' && n.args[0] === 'app.media.player_brightness'));
+  assert.ok(!nodes.some(n => n.attrs.id?.[0] === 'playerDisplayFill'));
+  const updates = [];
+  r.window.update = state => updates.push(state);
+  r.p.lockControls();
+  assert.equal(updates.at(-1).controlsLocked, true);
+  assert.equal(r.p.displayIndicator, '');
+});
+for (const outcome of ['confirmed', 'failed', 'expired', 'superseded', 'hidden', 'locked', 'new owner']) {
+  test('SDK delayed brightness confirmation after release: ' + outcome, async () => {
+    const r = indicatorPage('brightness'), gate = h.deferred();
+    r.window.setBrightness = () => gate.promise;
+    r.begin(); r.move(-320); r.end();
+    assert.equal(r.p.displayIndicator, '');
+    if (outcome === 'expired') r.tick(1000);
+    if (outcome === 'superseded') r.begin();
+    if (outcome === 'hidden') r.p.visible = false;
+    if (outcome === 'locked') r.p.controlsLocked = true;
+    if (outcome === 'new owner') r.p.ownerClient = {};
+    gate.resolve(outcome !== 'failed'); await h.settle();
+    assert.equal(r.p.displayIndicator, outcome === 'confirmed' ? 'brightness' : '');
+    r.tick(1000); assert.equal(r.p.displayIndicator, '');
+  });
+}
+test('unaccepted relative volume and settings changes do not show a gesture meter', async () => {
+  const r = indicatorPage('volume');
+  r.p.controller.setVolume = () => false;
+  r.begin(); r.move(-320); r.end(); assert.equal(r.p.displayIndicator, '');
+  await r.p.changeBrightness(.4, true); assert.equal(r.p.displayIndicator, '');
 });
 (async () => {
   for (const [name, run] of tests) {

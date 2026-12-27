@@ -183,6 +183,40 @@ test('compiled real Player bridge forwards requests to its panel and accepts onl
   f.emit(5); assert.equal(ui.view.volume, 5 / 15); assert.equal(ui.view.systemVolumePanelLevel, 3); assert.equal(ui.view.systemVolumeRequest, undefined);
   ui.view.onPageHide(); assert.equal(f.listeners.size, 0); assert.equal(ui.view.systemVolumeState, undefined); assert.equal(ui.view.systemVolumePanelLevel, undefined);
 });
+test('a released volume swipe follows confirmed MEDIA levels without extending its one-second window', async () => {
+  const time = clock(), f = rig(), { p, engine } = player(f); await h.settle();
+  Object.assign(p, { state: 'paused', surfaceWidth: 800, surfaceHeight: 1280 });
+  p.beginPan(650, 640); p.updatePan(0, -320);
+  assert.equal(p.systemVolumeRequest, 12);
+  assert.equal(p.displayIndicator, 'volume');
+  assert.equal(p.displayPercent(), 46);
+  p.endPan(); await time.tick(350);
+  f.emit(12); assert.equal(p.displayPercent(), 80);
+  await time.tick(649); assert.equal(p.displayIndicator, 'volume');
+  f.emit(9); assert.equal(p.displayPercent(), 60);
+  await time.tick(1); assert.equal(p.displayIndicator, '');
+  f.emit(13); assert.equal(p.displayIndicator, ''); assert.equal(p.volume, 13 / 15);
+  assert.deepEqual(engine, []); assert.equal(time.pending.size, 0);
+});
+test('missing volume acknowledgement keeps the last known level and cannot revive a hidden indicator', async () => {
+  const time = clock(), f = rig(), { p } = player(f); await h.settle();
+  Object.assign(p, { state: 'paused', surfaceWidth: 800, surfaceHeight: 1280 });
+  p.beginPan(650, 640); p.updatePan(0, -320); p.endPan();
+  await time.tick(999); assert.equal(p.displayPercent(), 46);
+  await time.tick(1); assert.equal(p.displayIndicator, '');
+  await time.tick(1000); assert.equal(p.systemVolumeIssue, true);
+  assert.equal(p.displayIndicator, ''); assert.equal(p.systemVolumeRequest, undefined);
+});
+test('MEDIA acknowledgement after a new brightness swipe never steals the indicator', async () => {
+  const time = clock(), f = rig(), { p } = player(f); await h.settle();
+  Object.assign(p, { state: 'paused', surfaceWidth: 800, surfaceHeight: 1280,
+    window: { brightness: .5, async setBrightness() { return true; } } });
+  p.beginPan(650, 640); p.updatePan(0, -320); p.endPan(); await time.tick(450);
+  p.beginPan(150, 640); p.updatePan(0, -320); await h.settle();
+  f.emit(12); assert.equal(p.displayIndicator, 'brightness'); assert.equal(p.displayPercent(), 87);
+  await time.tick(550); assert.equal(p.displayIndicator, 'brightness');
+  p.cancelGesture(); assert.equal(p.displayIndicator, ''); assert.equal(time.pending.size, 0);
+});
 (async () => {
   for (const [name, run] of tests) {
     h.reset(); try { await run(); await h.settle(); console.log('PASS ' + name); }
