@@ -544,12 +544,21 @@ struct Index {
     this.searchErrorReport = undefined;
     this.searchShareFailed = false;
   }
-  private searchFailureAccess(version: number): () => boolean {
+  private searchReloadAccess(version: number): () => boolean {
     const client = this.sessionClient;
     const revision = this.searchRevision;
+    const standalone = this.searchOnly;
     const allowed = client ? this.browseAction(version, client) : () => false;
-    return (): boolean => this.searchOnly && this.signedIn && this.mode === 'search' && !!this.searchQuery &&
-      !this.busy && this.searchRetryGeneration === version && this.searchRevision === revision && allowed();
+    return (): boolean => this.searchOnly === standalone && this.signedIn && this.mode === 'search' && !!this.searchQuery &&
+      !this.busy && this.searchRevision === revision && allowed();
+  }
+  private searchRefreshAction(version: number): () => void {
+    const current = this.searchReloadAccess(version);
+    return () => { if (current()) { this.load(); } };
+  }
+  private searchFailureAccess(version: number): () => boolean {
+    const current = this.searchReloadAccess(version);
+    return (): boolean => this.searchRetryGeneration === version && current();
   }
   private searchRetryAction(version: number): () => void {
     const current = this.searchFailureAccess(version);
@@ -798,7 +807,7 @@ struct Index {
         this.libraryReport = new ReadErrorReport(new ReadFailure(e as Error),
           this.mode === 'library' ? ReadArea.Library : ReadArea.Libraries);
       }
-      if (this.searchOnly && this.mode === 'search' && this.searchQuery && !this.offline && !this.usingCache &&
+      if (this.mode === 'search' && this.searchQuery && !this.offline && !this.usingCache &&
         !authorizationFailure(e as Error) && browseAllowed()) {
         const report = new SearchErrorReport(e as Error, this.searchType);
         this.searchErrorReport = report;
@@ -1908,7 +1917,17 @@ struct Index {
         }
         if (this.mode && !this.searchOnly) {
           Column() {
-            BrandHeader({ label: this.sectionTitle || (this.mode === 'favorites' ? $r('app.string.favorites') : this.mode === 'downloads' ? $r('app.string.downloads') : $r('app.string.search_results')), searchable: this.mode !== 'downloads' && this.mode !== 'search', onSearch: () => { this.toggleSearch(); }, refreshable: true, available: !this.busy, onRefresh: () => this.load(), onBack: () => this.switchTab(this.tab) })
+            if (this.mode === 'search') {
+              // Header refresh and inline retry share the submitted query and the same request lifetime.
+              ForEach([this.generation], (version: number) => {
+                BrandHeader({ label: $r('app.string.search_results'), refreshable: true, available: !this.busy,
+                  onRefresh: this.searchRefreshAction(version), onBack: () => this.switchTab(this.tab) })
+              }, (version: number) => String(version) + '-' + String(this.searchRevision))
+            } else {
+              BrandHeader({ label: this.sectionTitle || (this.mode === 'favorites' ? $r('app.string.favorites') : this.mode === 'downloads' ? $r('app.string.downloads') : $r('app.string.search_results')),
+                searchable: this.mode !== 'downloads', onSearch: () => { this.toggleSearch(); },
+                refreshable: true, available: !this.busy, onRefresh: () => this.load(), onBack: () => this.switchTab(this.tab) })
+            }
           }.width('100%').padding({ left: 16, right: 16, bottom: 8 })
         }
         if ((this.browseError || this.libraryReport) && (!this.searchExpanded || this.mode === 'search')) { this.browseFailurePanel() }
