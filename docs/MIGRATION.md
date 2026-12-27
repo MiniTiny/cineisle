@@ -1276,7 +1276,7 @@ Android 手机端在设置中确认退出后清空当前服务器并返回登录
 
 ### 收藏分页失败与勾选恢复
 
-对照固定 Android 的 FavoriteViewModel、AdaptiveJellyfinRepository 与 ConnectionFailures。在线刷新期间仍逐页预览，临时结果不裁剪已选媒体。完整列表到达后按媒体身份和当前筛选核对勾选。刷新途中主动更改筛选仍立即清空勾选，后续结果不会恢复旧选择。
+对照固定 Android 的 FavoriteViewModel、AdaptiveJellyfinRepository 与 ConnectionFailures。在线刷新期间仍逐页预览。缓存与服务器对同一媒体使用不同 UUID 写法时，勾选框和海报边框随当前可见卡片显示，后续页尚未返回的已选项仍计入总数。完整列表到达后按媒体身份和当前筛选核对勾选。刷新途中主动更改筛选仍立即清空勾选，后续结果不会恢复旧选择。
 
 与 Android 的 `collectFavoritePages` 一样，发起每页请求前检查刷新任务是否仍有效。退出收藏页、开启新一轮刷新或切换账户后，旧任务停止翻页。已发出的请求可能仍会返回，旧响应不会更新预览或本地收藏。
 

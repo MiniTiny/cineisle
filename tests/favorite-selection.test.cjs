@@ -55,6 +55,46 @@ function genreControl(f) {
   return { select: control.attrs.onSelect[0], choices: Array.from(control.args[0], item => item.value),
     key: f.forEachKeys.flat().find(value => String(value).startsWith('favorite-genre-')) };
 }
+for (const outcome of ['complete', 'fallback']) {
+  test('preview keeps the poster and checkbox selected across UUID spellings until ' + outcome, async () => {
+    const f = form({ selection: true, selected: [] }), p = f.view;
+    const cached = title(dashedMovie, 'Harbor'), remote = title(compactMovie, 'Harbor');
+    const later = title('later', 'Later');
+    A.snapshot = h.snapshot([cached, later]); A.local.saveSnapshot(A.snapshot);
+    A.experience.update(s => { s.offline = false; });
+    const before = accountBytes(A.local);
+    p.all = [remote, later]; p.filter(false);
+    p.selectVisible();
+    const first = h.deferred(), last = h.deferred();
+    h.queue.push(first.promise, last.promise);
+    const refreshing = p.refresh();
+    function marks() {
+      p.gridDataChanged();
+      f.roots.length = 0; f.childViews.length = 0; p.initialRender();
+      const boxes = flat(f.roots).filter(n => n.type === 'Checkbox').slice(1);
+      return {
+        ids: plain(p.visibleItems.map(item => item.Id)),
+        posters: f.childViews.filter(v => v.constructor.name === 'MediaCard' && v.highlighted).map(v => v.item.Id),
+        checked: boxes.map(box => box.attrs.select[0]), count: p.selected.length
+      };
+    }
+    const local = marks();
+    first.resolve(h.response({ Items: [remote], TotalRecordCount: 2 }));
+    await finishEdits();
+    const partial = marks();
+    last.resolve(outcome === 'complete' ? h.response({ Items: [title('new', 'New')], TotalRecordCount: 2 }) :
+      { responseCode: 503, result: '{}' });
+    await refreshing;
+    const stored = { ids: [dashedMovie, 'later'], posters: [dashedMovie, 'later'], checked: [true, true], count: 2 };
+    assert.deepEqual(local, stored, 'cached UUID alias lost its checkbox or poster outline');
+    assert.deepEqual(partial, { ids: [compactMovie], posters: [compactMovie], checked: [true], count: 2 });
+    assert.deepEqual(marks(), outcome === 'complete' ?
+      { ids: [compactMovie, 'new'], posters: [compactMovie], checked: [true, false], count: 1 } : stored);
+    assert.equal(p.usingCache, outcome === 'fallback');
+    assert.equal(accountBytes(A.local), before);
+    assert.equal(h.queue.length, 0);
+  });
+}
 test('genre selection follows the original label when a later page inserts an earlier option', async () => {
   const f = form(), p = f.view, reply = h.deferred();
   A.experience.update(s => { s.offline = false; });

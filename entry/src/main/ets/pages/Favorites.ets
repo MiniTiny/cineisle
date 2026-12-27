@@ -194,8 +194,8 @@ struct Favorites {
     if (save && changed) { this.selected = []; }
     this.appliedFilter = key;
     this.visibleItems = this.favoriteIndex.filter(filter);
-    // Later pages may still contain selected IDs. Filter changes above always clear selection.
-    if (!this.preview && this.selected.length) {
+    // Match visible UUID spellings even in previews so the poster and checkbox agree with the count.
+    if (this.selected.length) {
       const visible = new Map<string, string>();
       this.visibleItems.forEach((item: MediaItem) => visible.set(MediaIdentity.key(item.Id), item.Id));
       const retained: string[] = [];
@@ -205,6 +205,9 @@ struct Favorites {
         if (active) {
           retained.push(active);
           visible.delete(key);
+        } else if (this.preview) {
+          // Only the complete result can rule out a selection on a later page.
+          retained.push(id);
         }
       });
       this.selected = retained;
