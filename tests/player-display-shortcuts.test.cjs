@@ -1,0 +1,167 @@
+// SDK-built player controls, plus the real player lifecycle with a fixture PiPWindow.
+const assert = require('node:assert/strict');
+const { render, flat, button } = require('./brand-forms.test.cjs');
+const h = require('./player-regression.test.cjs');
+const tests = [], test = (name, run) => tests.push([name, run]);
+
+function screen(extra = {}, scale = 1) {
+  const calls = [];
+  const ui = render('Player', {
+    route: h.route(), state: 'paused', alive: true, visible: true, locked: false,
+    systemReady: true, pipSupported: true, immersive: true, controlsVisible: true,
+    duration: 90000, dimOpacity: 0.43, system: {
+      async startPiP() { calls.push('start'); }, async stopPiP() { calls.push('stop'); }, sync() {}
+    }, ...extra
+  }, scale);
+  let nodes = flat(ui.roots);
+  const find = id => nodes.find(n => n.attrs.id?.[0] === id);
+  const quick = kind => find('playerQuick-' + kind);
+  const action = kind => {
+    const b = quick(kind);
+    assert.ok(b, 'missing direct ' + kind);
+    return b.attrs.onClick[0];
+  };
+  const draw = () => {
+    const before = new Set(flat(ui.roots));
+    ui.view.initialRender();
+    nodes = flat(ui.roots).filter(n => !before.has(n));
+  };
+  return { ui, p: ui.view, calls, quick, action, draw, nodes: () => nodes };
+}
+for (const [width, height, scale, immersive] of [[320, 640, 2, false], [360, 800, 1, true],
+  [480, 320, 1, false], [760, 280, 2, true]]) {
+  test('one video and five direct actions at ' + width + 'vp, scale ' + scale, () => {
+    const f = screen({ viewportWidth: width, viewportHeight: height, immersive }, scale);
+    for (const kind of ['night', 'pip', 'speed', 'audio', 'subtitle']) {
+      const b = f.quick(kind);
+      assert.ok(b, 'missing direct ' + kind);
+      assert.equal(b.attrs.enabled[0], true);
+      assert.equal(b.attrs.width[0], 44); assert.equal(b.attrs.height[0], 44);
+    }
+    assert.equal(f.quick('night').attrs.accessibilityText[0], 'app.string.player_night_mode');
+    assert.equal(f.quick('pip').attrs.accessibilityText[0], 'app.string.pip_enter');
+    assert.equal(f.nodes().filter(n => n.type === 'XComponent').length, 1);
+    assert.equal(f.p.options, false);
+  });
+}
+
+test('the mask uses the exact existing intensity without changing brightness, audio or preferences', () => {
+  const f = screen({ windowBrightness: 0.26, volume: 0.51, state: 'playing' });
+  const before = f.quick('night').attrs.backgroundColor[0];
+  f.p.ui.gestures = false;
+  f.action('night')(); f.draw();
+  assert.equal(f.p.night, true); assert.equal(f.p.picker, undefined);
+  assert.notEqual(f.quick('night').attrs.backgroundColor[0], before);
+  assert.equal(f.quick('night').attrs.accessibilityText[0], 'app.string.player_selected_choice');
+  const mask = () => f.nodes().find(n => n.type === 'Column' && n.attrs.opacity?.[0] === 0.43);
+  assert.ok(mask()); assert.equal(mask().attrs.hitTestBehavior[0], 1);
+  f.action('night')(); f.draw();
+  assert.equal(mask(), undefined); assert.equal(f.p.night, false);
+  assert.deepEqual([f.p.dimOpacity, f.p.windowBrightness, f.p.volume], [0.43, 0.26, 0.51]);
+  assert.equal(f.ui.events.some(e => e[0] === 'save'), false);
+  assert.deepEqual(f.calls, []); f.p.clearHide();
+});
+test('the original settings switch follows the quick action and can turn the mask off', () => {
+  const f = screen();
+  f.action('night')();
+  button(f.ui, 'playback_options').attrs.onClick[0](); f.draw();
+  const toggle = f.nodes().find(n => n.type === 'Toggle' && n.attrs.accessibilityText?.[0] === 'app.string.player_night_mode');
+  assert.equal(toggle.args[0].isOn, true); assert.equal(f.quick('night'), undefined);
+  toggle.attrs.onChange[0](false); assert.equal(f.p.night, false);
+});
+test('unsupported PiP is omitted without removing dimming or the settings explanation', () => {
+  const f = screen({ pipSupported: false });
+  assert.equal(f.quick('pip'), undefined); assert.ok(f.quick('night'));
+  button(f.ui, 'playback_options').attrs.onClick[0](); f.draw();
+  assert.ok(f.nodes().some(n => n.type === 'Text' && n.args[0] === 'app.string.pip_unavailable'));
+});
+test('PiP waits for the session and a loaded video, dimming also works at the end', () => {
+  for (const extra of [{ systemReady: false }, { state: 'completed' }]) {
+    const f = screen(extra);
+    assert.equal(f.quick('pip').attrs.enabled[0], false);
+    f.action('pip')(); f.action('night')();
+    assert.deepEqual(f.calls, []); assert.equal(f.p.night, true);
+  }
+});
+test('hidden controls and locked, loading, error, settings and PiP views have no shortcuts', () => {
+  for (const extra of [{ locked: true }, { controlsLocked: true }, { controlsVisible: false },
+    { state: 'loading' }, { state: 'error' }, { options: true }, { pipActive: true, immersive: false }]) {
+    const f = screen(extra);
+    for (const kind of ['night', 'pip']) assert.equal(f.quick(kind), undefined);
+  }
+});
+test('stale clicks have no effect across owner, file, source, account, lock and menu changes', () => {
+  const f = screen(), p = f.p;
+  const dim = f.action('night'), pip = f.action('pip');
+  for (const [obj, key, next] of [
+    [p, 'alive', false], [p, 'visible', false], [p, 'busy', true], [p, 'settingsBusy', true],
+    [p, 'ownerClient', {}], [p, 'locked', true], [p, 'controlsLocked', true], [p, 'controlsVisible', false],
+    [p, 'route', h.route()], [p.route, 'filePath', '/next'], [p.route, 'mediaSourceId', 'new'],
+    [p.route.item, 'Id', 'next'], [p.route, 'playSessionId', 'replacement'], [p, 'pipActive', true],
+    [p.system, 'isClosed', true], [p, 'state', 'error']
+  ]) {
+    const original = obj[key]; obj[key] = next;
+    dim(); pip(); obj[key] = original;
+    assert.equal(p.night, false, key); assert.deepEqual(f.calls, [], key);
+  }
+  f.action('speed')();
+  dim(); pip(); assert.equal(p.night, false); assert.deepEqual(f.calls, []);
+  p.onBackPress(); dim(); pip();
+  assert.equal(p.night, false); assert.deepEqual(f.calls, []);
+});
+test('only one PiP request while pending, even when switching to full settings', async () => {
+  const gate = h.deferred();
+  let starts = 0;
+  const f = screen({ system: { startPiP() { starts++; return gate.promise; }, sync() {} } });
+  const start = f.action('pip');
+  start(); start(); f.draw();
+  assert.equal(starts, 1); assert.equal(f.quick('pip').attrs.enabled[0], false);
+  assert.equal(f.p.pipActive, false);
+  button(f.ui, 'playback_options').attrs.onClick[0](); f.draw();
+  const expanded = f.nodes().find(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === 'app.string.pip_enter');
+  assert.equal(expanded.attrs.enabled[0], false); expanded.attrs.onClick[0]();
+  assert.equal(starts, 1);
+  gate.resolve(); await h.settle(); f.draw();
+  const retry = f.nodes().find(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === 'app.string.pip_enter');
+  assert.equal(retry.attrs.enabled[0], true); retry.attrs.onClick[0](); assert.equal(starts, 2);
+});
+
+for (const failure of [false, true]) test('real controller, delayed native PiP ' + (failure ? 'failure and retry' : 'activation and return'), async () => {
+  const route = h.route(), sdk = h.systemPlatform, gate = h.deferred();
+  h.setRoute(route);
+  h.AppService.client.report = async () => {};
+  const p = new h.Player(); p.aboutToAppear();
+  const system = p.system;
+  try {
+    await system.initialize(); p.surfaceId = 'video';
+    await p.controller.open(route, p.surfaceId); await h.settle();
+    p.controlsVisible = true;
+    const hit = kind => p.quickClick(kind, p.menuRevision)();
+    hit('night'); assert.equal(p.night, true);
+    sdk.failPiP = failure; sdk.startPiPWait = gate.promise;
+    hit('pip'); hit('pip'); await h.settle();
+    assert.equal(sdk.windows.length, 1); assert.equal(p.pipActive, false);
+    assert.equal(p.quickAvailable('pip'), false);
+    gate.resolve(); await h.settle();
+    if (failure) {
+      assert.equal(p.message, 'pip_failed'); assert.equal(p.pipActive, false);
+      assert.equal(p.quickAvailable('pip'), true); assert.equal(p.night, true);
+      sdk.failPiP = false; hit('pip'); await h.settle();
+    }
+    assert.equal(p.pipActive, true); assert.equal(p.quickAvailable('night'), false);
+    assert.equal(sdk.windows.at(-1).config.componentController, p.surface);
+    await sdk.windows.at(-1).emit('stateChange', 5);
+    await system.stopPiP(); await h.settle();
+    assert.equal(p.pipActive, false); assert.equal(p.night, true);
+    assert.equal(h.nativePlayers.length, 1);
+  } finally {
+    gate.resolve(); p.aboutToDisappear(); await system.dispose(); await h.settle();
+  }
+});
+
+let done = 0;
+process.on('beforeExit', () => { if (done !== tests.length) process.exitCode = 1; });
+(async () => {
+  for (const [name, run] of tests) { h.reset(); await run(); await h.settle(); done++; console.log('PASS ' + name); }
+  console.log(done + ' player display shortcut tests passed. SDK callbacks and fixture window only.');
+})().catch(error => { console.error(error); process.exitCode = 1; });
