@@ -693,7 +693,8 @@ struct Player {
         await AppService.playback(original.item, source.Id, false, original.sources);
       if (!current() || this.route !== original || !this.hasSourceChoices()) { return; }
       this.sourceLookup = 0;
-      const position = this.playbackPosition; const paused = this.state !== 'playing';
+      const position = this.controller?.pendingSeekTarget ?? this.playbackPosition;
+      const paused = this.state !== 'playing';
       this.route = route; this.finished = false; this.setMessage(''); this.reportMessage = '';
       await this.controller?.open(this.route, this.surfaceId, position, paused);
     } catch (_) {
