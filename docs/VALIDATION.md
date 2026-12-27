@@ -676,6 +676,10 @@ node tests/ass-ui.test.cjs
 
 运行 `node tests/player-control-lock.test.cjs`、`node tests/controls-orientation-lock.test.cjs`、`node tests/locked-autoplay.test.cjs` 和 `node tests/plain-subtitle-ui.test.cjs`。在普通模式和全屏下锁定，确认只显示解锁按钮和必要提示，播放时自动收起。单击切换解锁按钮的显隐，返回键只唤出解锁入口，双击、拖动、过期按钮与旧定时器不得改变播放或新的锁定状态。检查暂停、播放失败、加载、字幕、夜间最暗状态、系统切集、应用上锁及画中画。模拟器和真机分别检查画面与字幕连续性、方向保持、解锁触控区域和原布局恢复。
 
+### 播放器返回前台
+
+运行 `node tests/playback-foreground.test.cjs`、`node tests/system-playback.test.cjs`、`node tests/audio-interruption-resume.test.cjs` 和 `node tests/auto-pip.test.cjs`。交换页面与应用的前后台事件顺序，核对默认后台暂停、返回时同一媒体只继续一次、手动暂停保持、准备中与视频画布重建保留位置。覆盖暂停未完成、延迟授权、应用锁、切换账号、音频中断和退出。分别在模拟器和真机通过 Home 离开后重新进入，核对播放进度、暂停状态和字幕。独立验证后台播放、画中画、音频焦点以及真实服务器的进度上报。
+
 ### 系统播放控制的账号与应用锁
 
 运行 `node tests/system-queue-controls.test.cjs`。通过已注册的会话和画中画回调，在应用上锁、页面锁状态延迟、切换账号、触摸控件锁和获准后台播放时验证实际引擎调用、播放位置、倍速和任务次数。阻塞后台授权及原生播放确认，交错执行权限撤销和新命令，检查暂停、停止及释放。真实锁屏控制卡片、PiP 和后台任务生命周期另行验收。

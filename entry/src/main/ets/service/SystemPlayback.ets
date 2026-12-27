@@ -70,7 +70,12 @@ export class SystemPlayback {
   private styledFrame: StyledSubtitleFrame | undefined;
   private ready: boolean = false;
   private disposed: boolean = false;
-  private hidden: boolean = false;
+  // Page and UIAbility notifications can arrive in either order.
+  private pageHidden: boolean = false;
+  private abilityHidden: boolean = false;
+  private visibilityRevision: number = 0;
+  private hiding: Promise<boolean> | undefined;
+  private get hidden(): boolean { return this.pageHidden || this.abilityHidden; }
   private backgroundEnabled: boolean = false;
   private taskActive: boolean = false;
   private taskWanted: boolean = false;
@@ -342,13 +347,22 @@ export class SystemPlayback {
     return true;
   }
 
-  async play(): Promise<void> {
+  async play(): Promise<void> { await this.requestPlay(false); }
+
+  private async requestPlay(restoring: boolean): Promise<void> {
     const request = this.commandRevision;
+    const visibility = this.visibilityRevision;
+    if (restoring) {
+      const hiding = this.hiding;
+      if (hiding && !await hiding) { return; }
+      if (request !== this.commandRevision || !this.canRestore(visibility)) { return; }
+    }
     if (!await this.permitPlay() || request !== this.commandRevision) { return; }
+    if (restoring && !this.canRestore(visibility)) { return; }
     if (!this.controlAllowed()) { await this.cancelDeniedPlay(request); return; }
     const revision = ++this.commandRevision;
     this.playIntent = true;
-    const playing = await this.controller.play();
+    const playing = await this.controller.play(restoring);
     if (this.disposed || revision !== this.commandRevision) { return; }
     if (!this.controlAllowed()) { await this.cancelDeniedPlay(revision); return; }
     if (!playing) { await this.setTask(false); }
@@ -482,26 +496,70 @@ export class SystemPlayback {
     });
     this.pipWork = work;
   }
-  async background(): Promise<void> {
+  private canRestore(visibility: number): boolean {
+    return visibility === this.visibilityRevision && !this.hidden && !this.pipActive && !this.pipStarting &&
+      SystemPlayback.current === this && this.controller.resumeOnReturn && this.controlAllowed();
+  }
+
+  async background(fromAbility: boolean = false): Promise<void> {
     if (this.disposed) { return; }
-    this.hidden = true;
+    const alreadyHidden = this.hidden;
+    if (fromAbility) { this.abilityHidden = true; } else { this.pageHidden = true; }
+    if (alreadyHidden) { return; }
+    const visibility = ++this.visibilityRevision;
     // Native auto entry is armed while the main window is visible. Starting a new PiP from
     // onBackground is too late on devices that require a foreground main window.
     if (this.wantsAutoPiP() && this.autoArmed && !this.pipActive && !this.pipStarting) {
       this.pipStarting = true;
       let timer: number = -1;
       await new Promise<void>((resolve) => { this.autoWait = resolve; timer = setTimeout(resolve, SystemPlayback.autoPiPWaitMs); });
-      if (timer >= 0) { clearTimeout(timer); } this.autoWait = undefined;
+      if (timer >= 0) { clearTimeout(timer); }
+      if (this.disposed || visibility !== this.visibilityRevision) { return; }
+      this.autoWait = undefined;
       if (!this.pipActive) {
         const timedOut = this.pipStarting && this.wantsAutoPiP();
         this.pipStarting = false;
         if (this.hidden) { this.setAutoStart(false); if (timedOut) { this.view.error(text('auto_pip_failed')); } }
       }
     }
-    if (!this.disposed && this.hidden && !await this.controller.hide(this.canContinue)) { await this.stop(); }
-    if (!this.disposed) { this.controller.setStyledSubtitleVisible(this.controlAllowed() && this.pipActive); }
+    const remember = !this.pipActive && !this.pipStarting && this.controlAllowed();
+    const hiding = this.controller.hide(this.canContinue, remember);
+    this.hiding = hiding;
+    const paused = await hiding;
+    if (this.hiding === hiding) { this.hiding = undefined; }
+    if (this.disposed) { return; }
+    if (!paused) { await this.stop(); return; }
+    if (visibility === this.visibilityRevision) {
+      this.controller.setStyledSubtitleVisible(this.controlAllowed() && this.pipActive);
+    }
   }
-  foreground(): void { if (!this.disposed) { this.hidden = false; this.autoWait?.(); this.controller.show(); this.refreshAutoPiP(); } }
+
+  foreground(fromAbility: boolean = false): void {
+    if (this.disposed) { return; }
+    const wasHidden = this.hidden;
+    if (fromAbility) { this.abilityHidden = false; } else { this.pageHidden = false; }
+    if (this.hidden || !wasHidden) { return; }
+    ++this.visibilityRevision;
+    if (this.autoWait) {
+      this.autoWait();
+      this.autoWait = undefined;
+      this.pipStarting = false;
+    }
+    this.controller.show();
+    this.controller.setStyledSubtitleVisible(this.controlAllowed());
+    this.refreshAutoPiP();
+    if (this.controller.resumeOnReturn) { this.restorePlayback(this.visibilityRevision); }
+  }
+
+  private async restorePlayback(visibility: number): Promise<void> {
+    // A denied return (including a PIN expiring in the background) must
+    // never turn a later, unrelated visit into a request to play.
+    try {
+      if (this.canRestore(visibility)) { await this.requestPlay(true); }
+    } finally {
+      if (visibility === this.visibilityRevision) { this.controller.cancelForegroundResume(); }
+    }
+  }
 
   async queueEnded(): Promise<void> { this.playIntent = false; this.setAutoStart(false); await this.setTask(false); this.sync(true); }
 

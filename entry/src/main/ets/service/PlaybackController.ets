@@ -145,9 +145,12 @@ export class PlaybackController {
   private started: boolean = false;
   private paused: boolean = false;
   private playRequested: boolean = false;
+  private suspended: boolean = false;
+  private configured: boolean = false;
+  private starting: Promise<void> | undefined;
   private intentRevision: number = 0;
   private resumePending: boolean = false;
-  private interruptionPause: Promise<void> | undefined;
+  private pendingPause: Promise<void> | undefined;
   private preparation: Promise<void> | undefined;
   private hidden: boolean = false;
   private lastReport: number = 0;
@@ -301,7 +304,9 @@ export class PlaybackController {
 
   private beginItemClose(finalize: boolean): void {
     this.requestPlayback(false);
-    this.interruptionPause = undefined;
+    this.pendingPause = undefined;
+    this.starting = undefined;
+    this.configured = false;
     const status = this.snapshot();
     if (status.checkpoint === undefined && this.finalCheckpoint !== undefined) { status.checkpoint = this.finalCheckpoint; status.duration = this.finalDuration; }
     this.closed = true;
@@ -339,7 +344,7 @@ export class PlaybackController {
   private fail(generation: number, message: string = 'play_error'): void {
     if (generation !== this.generation || this.closed || this.failed) { return; }
     this.requestPlayback(false);
-    this.interruptionPause = undefined;
+    this.pendingPause = undefined;
     this.failed = true; this.paused = true; this.subtitleEnded = true; this.position = this.retryPosition;
     this.releasePlayer();
     this.view.state('error'); this.view.error(text(message));
@@ -381,6 +386,7 @@ export class PlaybackController {
     if (!recovering || !sameSession || route !== this.route) { this.clearManualTracks(); }
     const resume = state.position >= 0 ? state.position : (route.item.UserData?.PlaybackPositionTicks ?? 0) / JellyfinTime.ticksPerMillisecond;
     // A departing file needs its own stop, while manual audio/subtitle off belongs to the whole queue.
+    const suspended = recovering && sameSession && route === this.route && this.suspended;
     this.beginItemClose(this.route.offline && !sameSession);
     const closing = this.releasePlayer(); const generation = this.generation;
     this.finalized = false;
@@ -391,6 +397,7 @@ export class PlaybackController {
     // Publish the pending request before release yields; a newer pause or Surface must own the latest intent.
     this.paused = state.paused;
     this.requestPlayback(!state.paused);
+    this.suspended = suspended;
     this.checkpoint = state.completed ? this.finalCheckpoint : undefined;
     this.progressRevision = undefined; this.savedPosition = undefined;
     this.seeking = false;
@@ -418,7 +425,8 @@ export class PlaybackController {
       if (this.surfacePixelWidth > 0 && this.surfacePixelHeight > 0) { player.setSurfaceSize(this.surfacePixelWidth, this.surfacePixelHeight); }
       player.bind({ state: (state: string) => {
         if (!this.active(player, generation)) { return; }
-        if (state === 'playing' && this.paused) { this.pausePlayback(); return; }
+        if (state === 'playing') { this.starting = undefined; }
+        if (state === 'playing' && this.paused) { this.pausePlayback(this.suspended); return; }
         if (state === 'error') { this.fail(generation); return; }
         if (state === 'paused' && this.captureProgress(player)) {
           this.view.time(this.position, player.duration);
@@ -495,14 +503,21 @@ export class PlaybackController {
     }
   }
 
+  get resumeOnReturn(): boolean { return this.suspended; }
+  cancelForegroundResume(): void { this.suspended = false; }
+
   private requestPlayback(playing: boolean): number {
-    this.playRequested = playing; this.resumePending = false;
+    this.playRequested = playing; this.resumePending = false; this.suspended = false;
     return ++this.intentRevision;
   }
 
   private playWithVolume(player: PlaybackEngine): Promise<void> {
     if (this.volumePending) { this.setDucking(player, this.ducked); }
-    return player.play();
+    const operation = player.play();
+    this.starting = player.state === 'playing' ? undefined : operation;
+    const settled = (): void => { if (this.starting === operation) { this.starting = undefined; } };
+    operation.then(settled, settled);
+    return operation;
   }
 
   private writeVolume(player: PlaybackEngine, value: number): void {
@@ -540,6 +555,7 @@ export class PlaybackController {
     if (event.eventType === audio.InterruptType.INTERRUPT_TYPE_BEGIN &&
       (event.hintType === audio.InterruptHint.INTERRUPT_HINT_PAUSE || event.hintType === audio.InterruptHint.INTERRUPT_HINT_STOP)) {
       this.setDucking(player, false);
+      this.suspended = false;
       if (event.hintType === audio.InterruptHint.INTERRUPT_HINT_STOP) { this.requestPlayback(false); }
       else {
         // Native stateChange('paused') can precede audioInterrupt. Keep the
@@ -548,15 +564,15 @@ export class PlaybackController {
         ++this.intentRevision;
       }
       this.paused = true; this.syncStyled();
-      if (!event.handled && event.forceType !== audio.InterruptForceType.INTERRUPT_FORCE && player.state === 'playing' && !this.interruptionPause) {
+      if (!event.handled && event.forceType !== audio.InterruptForceType.INTERRUPT_FORCE && player.state === 'playing' && !this.pendingPause) {
         // Shared hints ask the application to apply pause. A very short
         // interruption can end before that asynchronous operation completes.
         const operation = Promise.resolve().then((): Promise<void> => player.pause());
-        this.interruptionPause = operation;
+        this.pendingPause = operation;
         operation.then(() => {
-          if (this.interruptionPause === operation) { this.interruptionPause = undefined; }
+          if (this.pendingPause === operation) { this.pendingPause = undefined; }
         }, () => {
-          if (this.interruptionPause === operation) { this.interruptionPause = undefined; }
+          if (this.pendingPause === operation) { this.pendingPause = undefined; }
           if (this.active(player, generation)) { this.fail(generation); }
         });
       }
@@ -571,7 +587,7 @@ export class PlaybackController {
 
   private async resumeInterrupted(player: PlaybackEngine, generation: number, revision: number): Promise<void> {
     try {
-      const pausing = this.interruptionPause;
+      const pausing = this.pendingPause;
       if (pausing) { await pausing; }
       if (!this.active(player, generation) || revision !== this.intentRevision || !this.playRequested) { return; }
       const permitted = this.view.beforePlay ? await this.view.beforePlay() : true;
@@ -663,9 +679,13 @@ export class PlaybackController {
       }
       player.setSpeed(nativePlaybackSpeed(this.rate)!);
       if (this.volume !== 1 && !this.volumePending) { this.writeVolume(player, this.volume); }
+      this.configured = true;
       if (!this.paused && !this.hidden) {
+        const revision = this.intentRevision;
         const permitted = this.view.beforePlay ? await this.view.beforePlay() : true;
-        if (permitted && this.active(player, generation) && !this.paused && !this.hidden) { await this.playWithVolume(player); }
+        if (permitted && revision === this.intentRevision && this.active(player, generation) && !this.paused && !this.hidden) {
+          await this.playWithVolume(player);
+        }
       }
     } catch (e) { if (this.active(player, generation)) { this.fail(generation); } }
   }
@@ -1018,8 +1038,18 @@ export class PlaybackController {
     if (this.player?.state === 'playing') { await this.pausePlayback(); } else { await this.play(); }
   }
 
-  async play(): Promise<boolean> {
+  async play(restoring: boolean = false): Promise<boolean> {
     const player = this.player;
+    if (restoring) {
+      if (!this.suspended || this.hidden) { return false; }
+      // Preparation owns the initial seek, track selection and first play. A
+      // native play already dispatched before Home also owns its completion.
+      if (!this.configured || this.starting) {
+        this.requestPlayback(true);
+        this.paused = false;
+        return true;
+      }
+    }
     if (!player || this.hidden) { return false; }
     if (!['playing', 'prepared', 'paused', 'completed'].includes(player.state)) { return false; }
     const revision = this.requestPlayback(true);
@@ -1029,7 +1059,7 @@ export class PlaybackController {
         await preparing;
         if (this.player !== player || revision !== this.intentRevision || this.hidden || this.closed || this.failed) { return false; }
       }
-      const pausing = this.interruptionPause;
+      const pausing = this.pendingPause;
       if (pausing) { await pausing; }
       if (preparing || pausing) {
         if (this.player !== player || revision !== this.intentRevision || this.hidden || this.closed || this.failed) { return false; }
@@ -1048,18 +1078,32 @@ export class PlaybackController {
     catch (e) { if (this.player === player && revision === this.intentRevision) { this.requestPlayback(false); this.paused = true; this.view.error(text('play_error')); } return false; }
   }
 
-  async pausePlayback(): Promise<boolean> {
+  async pausePlayback(remember: boolean = false): Promise<boolean> {
+    const resume = remember && (this.suspended || (this.playRequested && !this.paused));
     this.requestPlayback(false);
+    this.suspended = resume;
     this.paused = true;
     this.syncStyled();
     const player = this.player;
-    const pausing = this.interruptionPause;
+    const pausing = this.pendingPause;
     if (pausing) {
-      try { await pausing; return true; } catch (e) { return false; }
+      try { await pausing; return true; } catch (e) { return this.player !== player; }
     }
     if (!player || player.state !== 'playing') { return true; }
-    try { await player.pause(); return true; }
-    catch (e) { this.view.error(text('play_error')); return false; }
+    let operation: Promise<void> | undefined;
+    try {
+      operation = player.pause();
+      this.pendingPause = operation;
+      await operation;
+      return true;
+    } catch (e) {
+      // A released engine no longer owns the active route or its UI.
+      if (player !== this.player) { return true; }
+      this.view.error(text('play_error'));
+      return false;
+    } finally {
+      if (this.pendingPause === operation) { this.pendingPause = undefined; }
+    }
   }
 
   snapshot(): PlaybackStatus {
@@ -1067,10 +1111,10 @@ export class PlaybackController {
         duration: this.player?.duration ?? this.duration, speed: this.rate, width: this.player?.width ?? 0, height: this.player?.height ?? 0, checkpoint: this.checkpoint, checkpointCompleted: this.checkpointCompleted, backend: this.player?.backend };
   }
 
-  async hide(continuePlayback: boolean = false): Promise<boolean> {
+  async hide(continuePlayback: boolean = false, remember: boolean = false): Promise<boolean> {
     this.hidden = !continuePlayback;
     this.setStyledSubtitleVisible(false);
-    return continuePlayback ? true : this.pausePlayback();
+    return continuePlayback ? true : this.pausePlayback(remember);
   }
 
   pause(): void {

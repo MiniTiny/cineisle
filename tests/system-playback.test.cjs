@@ -45,9 +45,9 @@ test('session publishes real metadata, position in milliseconds and launch targe
   assert.equal(sdk.want.wants[0].abilityName, 'EntryAbility'); assert.equal(sdk.want.wants[0].parameters, undefined);
   assert.ok(!JSON.stringify(session.metadata).includes('private')); assert.ok(!JSON.stringify(session.metadata).includes('api_key'));
 });
-test('foreground hide pauses by default and returning does not automatically resume', async () => {
+test('default background pauses without a lease and restores the prior play intent on return', async () => {
   const { s, n } = await rig(); s.background(); await settle(); assert.equal(n.state, 'paused'); assert.equal(s.canContinue, false);
-  s.foreground(); await settle(); assert.equal(n.state, 'paused'); assert.equal(sdk.taskActive, false);
+  s.foreground(); await settle(); assert.equal(n.state, 'playing'); assert.equal(sdk.taskActive, false);
 });
 test('native pause failure while going to background closes player and session', async () => {
   const { s, n, session, v } = await rig(); n.failPause = true; await s.background();

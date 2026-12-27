@@ -28,10 +28,10 @@ for(const at of [29999,30000,30001])test('playback timing PiP retry '+at,async(c
  h.systemPlatform.failCreatePiP=true;const r=await f.system(h.route(),true,()=>true),before=h.systemPlatform.calls.filter(c=>c[0]==='pipCreate').length;time.tick(at);r.s.refreshAutoPiP();await h.settle();const after=h.systemPlatform.calls.filter(c=>c[0]==='pipCreate').length;await r.s.dispose();check(()=>{assert.equal(before,1);assert.equal(after-before,at>=30000?1:0);});
 });
 for(const at of [2999,3000,3001])test('playback timing controls hide '+at,async(check,time)=>{
- const p=new h.Player();Object.assign(p,{alive:true,visible:true,immersive:true,locked:false,busy:false,state:'playing',options:false});p.showControls();time.tick(at);const visible=p.controlsVisible;p.clearHide();check(()=>{assert.equal(visible,at<3000);assert.equal(time.pending.size,0);});
+ const p=new h.Player();Object.assign(p,{alive:true,ownerClient:h.AppService.client,visible:true,immersive:true,locked:false,busy:false,state:'playing',options:false});p.showControls();time.tick(at);const visible=p.controlsVisible;p.clearHide();check(()=>{assert.equal(visible,at<3000);assert.equal(time.pending.size,0);});
 });
-for(const [key,value]of [['options',true],['locked',true],['state','paused']])test('playback timing controls callback guard '+key,async(check,time)=>{
- const p=new h.Player();Object.assign(p,{alive:true,visible:true,immersive:true,locked:false,busy:false,state:'playing',options:false});p.showControls();p[key]=value;time.tick(3000);const visible=p.controlsVisible;p.clearHide();check(()=>assert.equal(visible,true));
+for(const [key,value]of [['options',true],['locked',true],['state','paused'],['ownerClient',undefined]])test('playback timing controls callback guard '+key,async(check,time)=>{
+ const p=new h.Player();Object.assign(p,{alive:true,ownerClient:h.AppService.client,visible:true,immersive:true,locked:false,busy:false,state:'playing',options:false});p.showControls();assert.equal(time.pending.size,1);p[key]=value;time.tick(3000);const visible=p.controlsVisible;p.clearHide();check(()=>assert.equal(visible,true));
 });
 for(const at of [4999,5000,5001])test('playback timing actual offline save '+at,async(check,time)=>{
  const r=await f.offlinePage();r.player.emit('timeUpdate',1);await h.settle();const before=r.store.snapshot().positions.find(p=>p.id==='one')?.ticks;time.tick(at);r.player.emit('timeUpdate',2);await h.settle();const after=r.store.snapshot().positions.find(p=>p.id==='one')?.ticks;check(()=>{assert.equal(before,10000);assert.equal(after,at>=5000?20000:10000);});

@@ -8,7 +8,7 @@ for(const [id,file,old,replacement,name]of [
  ['ASS-argument',controller,'this.renderStyled(); }, PlaybackController.styledRenderIntervalMs)','this.renderStyled(); }, 51)','ASS render 50'],
  ['session-argument',system,'Date.now() - this.lastPublication < SystemPlayback.publicationIntervalMs','Date.now() - this.lastPublication < 1001','session publication 1000'],
  ['PiP-wait-argument',system,'setTimeout(resolve, SystemPlayback.autoPiPWaitMs)','setTimeout(resolve, 1201)','native PiP wait 1200'],
- ['PiP-retry-argument',system,'Date.now() + SystemPlayback.autoPiPRetryMs','Date.now() + 30001','PiP retry 30000'],
+ ['PiP-retry-argument',system,'Date.now() + SystemPlayback.autoPiPRetryMs;\n          this.setAutoStart(false)','Date.now() + 30001;\n          this.setAutoStart(false)','PiP retry 30000'],
  ['offline-save-argument',page,'Date.now() - this.lastOfflineSave >= offlineProgressSaveIntervalMs','Date.now() - this.lastOfflineSave >= 5001','actual offline save 5000'],
  ['controls-argument',page,'}, controlsHideDelayMs)','}, 3001)','controls hide 3000'],
  ['MPV-startup-remove',mpv,'this.timeout = setTimeout(() => { this.fail(); }, MpvPlaybackEngine.startupTimeoutMs);','this.timeout = -1;','MPV startup 30000'],
@@ -19,15 +19,22 @@ for(const [id,file,old,replacement,name]of [
  ['ASS-ticker-remove',controller,'this.styledTimer = setInterval(() => { this.renderStyled(); }, PlaybackController.styledRenderIntervalMs);','this.styledTimer = -1;','ASS render 50'],
  ['publication-remove',system,'Date.now() - this.lastPublication < SystemPlayback.publicationIntervalMs','false','session publication 999'],
  ['publication-comparison',system,'Date.now() - this.lastPublication < SystemPlayback.publicationIntervalMs','Date.now() - this.lastPublication <= SystemPlayback.publicationIntervalMs','session publication 1000'],
- ['force-guard',system,'(!force && !changed && Date.now() - this.lastPublication','(!changed && Date.now() - this.lastPublication','forced publication bypasses throttle'],
+ ['force-guard',system,'(!force && !changed && !positionChangedWithoutPlayback','(!changed && !positionChangedWithoutPlayback','forced publication bypasses throttle'],
  ['PiP-wait-remove',system,'timer = setTimeout(resolve, SystemPlayback.autoPiPWaitMs);','timer = -1;','native PiP wait 1200'],
  ['PiP-retry-remove',system,'Date.now() < this.autoRetryAt','false','PiP retry 29999'],
  ['PiP-retry-compare',system,'Date.now() < this.autoRetryAt','Date.now() <= this.autoRetryAt','PiP retry 30000'],
  ['offline-save-remove',page,'Date.now() - this.lastOfflineSave >= offlineProgressSaveIntervalMs','true','actual offline save 4999'],
  ['offline-save-compare',page,'Date.now() - this.lastOfflineSave >= offlineProgressSaveIntervalMs','Date.now() - this.lastOfflineSave > offlineProgressSaveIntervalMs','actual offline save 5000']
 ])add(id,file,old,replacement,'playback timing '+name);
-const callback="if (this.alive && this.visible && this.immersive && !this.locked && !this.busy && !this.message && !this.options && !this.controlsLocked && this.state === 'playing')";
-for(const [key,old]of [['options',' && !this.options'],['locked',' && !this.locked'],['state'," && this.state === 'playing'"]])add('controls-callback-'+key,page,callback,callback.replace(old,''),'playback timing controls callback guard '+key);
+// Each eligibility check must still run when the timer fires.
+const eligibility = "!this.ownsVisiblePlayer() || this.state !== 'playing' || this.options || this.picker";
+const visible = 'this.ownsPlayback() && this.visible && !this.locked && AppLock.permit() && !this.pipActive';
+for (const [key, expression, guard] of [
+  ['options', eligibility, 'this.options || '],
+  ['locked', visible, '!this.locked && '],
+  ['state', eligibility, "this.state !== 'playing' || "],
+  ['ownerClient', visible, 'this.ownsPlayback() && ']
+]) add('controls-callback-' + key, page, expression, expression.replace(guard, ''), 'playback timing controls callback guard ' + key);
 const controls=[
  {name:'playback timing MPV startup 29999',phase:'bridge-create',nativeInit:true,requiredCalls:{'font-prepare':1}},
  {name:'playback timing MPV startup 30000',phase:'timer-set',requiredCalls:{'bridge-capability':1},details:{duration:30000}},
