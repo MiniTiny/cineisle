@@ -1474,6 +1474,10 @@ MPV 初始字幕可见性采用可选布尔字段，省略时保留开启默认�
 
 运行 `node tests/vertical-display-gesture.test.cjs`、`node tests/system-media-volume.test.cjs` 和 `node tests/player-pan-policy.test.cjs`。核对两侧位置、百分比、短画面、放大字体、无障碍标签、松手后第 999 和 1000 毫秒的显隐，以及连续手势与旧计时器交错。亮度写入失败或回调迟到，音量等待回读或超时时，不得把请求值当作实际值。原生检查视频区域的纵滑、指示条位置及消失，区分界面读数、平台实际值和设备音量效果。
 
+### 进度条拖动预览
+
+运行 `node tests/player-scrub-preview.test.cjs`、`node tests/player-clock-ui.test.cjs`、`node tests/bif-trickplay-ui.test.cjs` 和 `node tests/trickplay-target-contract.test.cjs`。检查拖动目标、缓存帧、实际播放时间各自独立，拖动期间控制层保持可见，松手仅提交一次，取消或旧片源回调不能提交。模拟器和真机分别在横屏侧栏、竖屏及全屏连续拖动，检查同帧内移动、左右边缘、横竖切换、大字号、RTL、无缓存及暂停跳转。另行验证真实 Jellyscrub 服务。
+
 ### 横滑跳转预览
 
 运行 `node tests/player-clock-ui.test.cjs`、`node tests/player-pan-policy.test.cjs` 和 `node tests/player-interaction-contract.test.cjs`。在第 20.5 秒向右滑 120 个物理像素，应显示 `+00:00:10 [00:00:31]`，松手提交 31300 毫秒。验证反向、越界、连续跳转、迟到进度、拒绝跳转、取消和旧定时器。设备另验收小屏大字下的两段时间、读屏提示、连续手势的实际落点与松手反馈时长。

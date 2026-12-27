@@ -1,6 +1,33 @@
 // Viewport dimensions are vp; text scale follows the application configuration.
 export interface VideoFrame { width: number; height: number }
+export interface ScrubRect extends VideoFrame { x: number; y: number }
 export class UiLayout {
+  static readonly scrubClockHeightVp: number = 28;
+  static readonly scrubClockGapVp: number = 4;
+
+  // Physical, player-relative vp. The time bar runs left to right in both layout directions.
+  static scrubPreview(viewWidth: number, viewHeight: number, track: ScrubRect, fraction: number): ScrubRect {
+    const edge = 8;
+    const width = Number.isFinite(viewWidth) && viewWidth > 0 ? viewWidth : 360;
+    const height = Number.isFinite(viewHeight) && viewHeight > 0 ? viewHeight : 640;
+    const measured = Number.isFinite(track.x) && Number.isFinite(track.y) &&
+      Number.isFinite(track.width) && track.width > 0 && Number.isFinite(track.height) && track.height > 0;
+    const progress = Number.isFinite(fraction) ? Math.min(1, Math.max(0, fraction)) : 0;
+    const center = measured ? track.x + track.width * progress : width * progress;
+    const top = measured ? Math.max(0, Math.min(height, track.y)) : height;
+    const bottom = measured ? Math.max(0, Math.min(height, track.y + track.height)) : height;
+    const clock = UiLayout.scrubClockHeightVp + UiLayout.scrubClockGapVp;
+    const above = top - 2 * edge - clock;
+    const below = height - bottom - 2 * edge - clock;
+    // In landscape the docked controls can start at the top of the window.
+    const useTop = above >= 90 || above >= below;
+    const imageHeight = Math.max(1, Math.min(90, (width - 2 * edge) * 9 / 16, useTop ? above : below));
+    const imageWidth = imageHeight * 16 / 9;
+    const left = Math.max(edge, Math.min(width - edge - imageWidth, center - imageWidth / 2));
+    const y = useTop ? top - edge - imageHeight - clock : bottom + edge;
+    return { x: left, y: Math.max(edge, y), width: imageWidth, height: imageHeight };
+  }
+
   // Shared dialog presentation in vp. Header/filter breakpoints have separate ownership.
   static readonly compactDialogHeightVp: number = 440;
   static readonly wideDialogWidthVp: number = 600;
