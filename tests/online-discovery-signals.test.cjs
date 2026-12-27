@@ -41,6 +41,26 @@ for (const version of ['10.8.9', '10.10.0']) {
       assert.equal(JSON.stringify({ snapshot: A.snapshot, state: A.experience.snapshot() }), before);
     });
   });
+  test('duplicate responses rank the first row but render the last card ' + version, async check => {
+    f.client(version);
+    const id = '12345678-90ab-4cde-8fed-1234567890ab';
+    const alias = id.replace(/-/g, '').toUpperCase();
+    const first = movie(id, { Name: 'Earlier title', DateCreated: '2025-03-01T00:00:00Z', People: [person('a', 'First cast')] });
+    const other = movie('other', { Name: 'Other title', DateCreated: '2025-02-01T00:00:00Z', People: [person('a', 'Other cast')] });
+    const last = movie(alias, { Name: 'Updated title', DateCreated: '2025-01-01T00:00:00Z', Genres: ['Drama'] });
+    seed([movie('fav', { UserData: { IsFavorite: true }, Genres: ['Drama'] })], [follow('a')]);
+    f.provider(() => response(page([first, other, last])));
+    const view = h.page({ tab: 0, discover: true }); await view.load();
+    check(() => {
+      assert.equal(view.message, '');
+      assert.deepEqual(view.items.map(item => item.Name), ['Updated title', 'Other title']);
+      assert.equal(view.items[0].DateCreated, last.DateCreated);
+      assert.equal(view.discoveries[0].item, view.items[0]);
+      assert.deepEqual(view.discoveries[0].actors, ['First cast']);
+      assert.deepEqual(view.discoveries[0].genres, []);
+      assert.equal(view.discoveries[0].score, 4);
+    });
+  });
   for (const value of [true, false]) test('pending favorite while original HTTP is held ' + version + ' ' + value, async check => {
     f.client(version);
     const favorite = movie('favorite', { Genres: ['Crime'], UserData: { IsFavorite: !value } });
@@ -157,6 +177,23 @@ pure('online selection leaves input order objects signals follows and people unc
   const result = discovery(items, signals, follows, people);
   assert.equal(result[0].item, items[1]); assert.equal(result[0].score, 8);
   assert.equal(JSON.stringify({ items, signals, follows, people }), before);
+});
+pure('later rows cannot undo first-row exclusion or replace a film with an episode', () => {
+  const film = movie('film');
+  const rows = [movie('seen', { UserData: { Played: true } }), film, movie('seen'),
+    movie('film', { Type: 'Episode', People: [person('followed')] })];
+  const result = discovery(rows, [], [follow('followed')]);
+  assert.deepEqual(result.map(r => r.item), [film]); assert.equal(result[0].score, 0);
+});
+pure('card refresh does not change the ranking cutoff or mutate either input row', () => {
+  const rows = Array.from({ length: 31 }, (_, i) => movie(String(i).padStart(2, '0')));
+  const last = movie('30', { Name: 'Still outside', People: [person('a')] });
+  const replacement = movie('00', { Name: 'New title', DateCreated: '1990-01-01T00:00:00Z' });
+  const input = [...rows, last, replacement], before = JSON.stringify(input);
+  const ranked = discovery(input, [], [follow('a')]);
+  assert.equal(ranked.length, 30); assert.equal(ranked[0].item, replacement);
+  assert.deepEqual(ranked.map(r => r.item.Id), rows.slice(0, 30).map(r => r.Id));
+  assert.equal(JSON.stringify(input), before);
 });
 if (require.main === module) f.run(tests).catch(error => { console.error(error); process.exitCode = 1; });
 module.exports = tests;

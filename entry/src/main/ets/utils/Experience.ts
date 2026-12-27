@@ -411,19 +411,21 @@ export function sortActors(actors: ActorProfile[], order: string, query: string,
 export function discovery(items: MediaItem[], signals: MediaItem[], follows: Follow[], people: Person[] = [], personCache?: CatalogPersonState): Discovery[] {
   const authority = personCache === undefined ? undefined : new CatalogPeople(personCache);
   const followed = new Set(follows.map((f: Follow) => MediaIdentity.key(f.id)));
-  const candidates = uniqueWorks(items).filter((i: MediaItem) => i.UserData?.Played !== true && ['Movie', 'Series'].includes(i.Type));
+  const isWork = (item: MediaItem): boolean => item.Type === 'Movie' || item.Type === 'Series';
+  const firstById = uniqueWorks(items);
+  const candidates = firstById.filter((i: MediaItem) => i.UserData?.Played !== true && isWork(i));
   const candidateIds = new Set(candidates.map((i: MediaItem) => MediaIdentity.key(i.Id)));
   const cached = new Map<string, MediaItem>();
   const genres = new Set<string>();
   const rawGenreKey = (value: string): string => catalogLowercase(catalogTrim(value));
   (authority ? authority.visibleItems(signals) : signals).forEach((i: MediaItem) => {
-    if (!['Movie', 'Series'].includes(i.Type)) { return; }
+    if (!isWork(i)) { return; }
     if (candidateIds.has(MediaIdentity.key(i.Id)) && !cached.has(MediaIdentity.key(i.Id))) { cached.set(MediaIdentity.key(i.Id), i); }
     if (i.UserData?.IsFavorite) { (i.Genres ?? []).forEach((g: string) => genres.add(rawGenreKey(g))); }
   });
   const personNames = new Map<string, string>();
   (authority ? authority.persons() : people).forEach((p: Person) => { if (followed.has(MediaIdentity.key(p.Id))) { personNames.set(MediaIdentity.key(p.Id), p.Name); } });
-  return rankDiscoveries(candidates.map((i: MediaItem): Discovery => {
+  const ranked = rankDiscoveries(candidates.map((i: MediaItem): Discovery => {
     // Online credits match followed IDs across roles. Only an empty result uses the cached Actor profile.
     let names = Array.from(new Set((i.People ?? []).filter((p: Person) => followed.has(MediaIdentity.key(p.Id))).map((p: Person) => p.Name)));
     if (!names.length) {
@@ -436,6 +438,15 @@ export function discovery(items: MediaItem[], signals: MediaItem[], follows: Fol
     const matching = (i.Genres ?? []).filter((g: string) => genres.has(rawGenreKey(g)));
     return { item: i, actors: names, genres: matching, score: DiscoveryRules.score(names.length, matching.length) };
   }));
+  if (firstById.length === items.length) { return ranked; }
+  // Android ranks the first occurrence, then binds the last card for each selected ID.
+  const selected = new Map<string, Discovery>();
+  ranked.forEach((row: Discovery) => { selected.set(MediaIdentity.key(row.item.Id), row); });
+  items.forEach((item: MediaItem) => {
+    const row = selected.get(MediaIdentity.key(item.Id));
+    if (row && isWork(item)) { row.item = item; }
+  });
+  return ranked;
 }
 
 export function rankDiscoveries(values: Discovery[], compareIdentity: (left: string, right: string) => number =
