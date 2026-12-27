@@ -1458,6 +1458,10 @@ MPV 初始字幕可见性采用可选布尔字段，省略时保留开启默认�
 
 原生须向实际产品播放器注入一次连续按下／多次移动／抬起轨迹，在上限／下限后反向移动，并独立读取设备 MEDIA 档位与窗口亮度；两次独立滑动不能证明同次手势回拉。测试专用 UiTest 必须在本机 SDK 支持的 ohosTest 上下文启动，不把测试 API 引入产品。记录实际轨迹、视频区域高度、确认后的读数、失败和环境恢复。SDK fixture、API26模拟器、API12真机、扬声器与真实 Jellyfin 分别报告。产品变更合入前执行协议、完整回归和实际SDK构建。
 
+### 纵滑指示条
+
+运行 `node tests/vertical-display-gesture.test.cjs`、`node tests/system-media-volume.test.cjs` 和 `node tests/player-pan-policy.test.cjs`。核对两侧位置、百分比、短画面、放大字体、无障碍标签、松手后第 999 和 1000 毫秒的显隐，以及连续手势与旧计时器交错。亮度写入失败或回调迟到，音量等待回读或超时时，不得把请求值当作实际值。原生检查视频区域的纵滑、指示条位置及消失，区分界面读数、平台实际值和设备音量效果。
+
 ### 横滑跳转预览
 
 运行 `node tests/player-clock-ui.test.cjs`、`node tests/player-pan-policy.test.cjs` 和 `node tests/player-interaction-contract.test.cjs`。在第 20.5 秒向右滑 120 个物理像素，应显示 `+00:00:10 [00:00:31]`，松手提交 31300 毫秒。验证反向、越界、连续跳转、迟到进度、拒绝跳转、取消和旧定时器。设备另验收小屏大字下的两段时间、读屏提示、连续手势的实际落点与松手反馈时长。
