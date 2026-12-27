@@ -657,9 +657,7 @@ export class PlaybackController {
       await this.applyTrackPreferences(preferences, SubtitleWait.None, undefined, this.manualAudio?.track.key, this.manualSubtitle?.track.key);
       if (!this.active(player, generation)) { return; }
       if (Number.isFinite(resume) && resume > 0 && resume < player.duration) {
-        this.seeking = true;
-        player.seek(resume, media.SeekMode.SEEK_CLOSEST);
-        if (this.seeking) { this.position = resume; }
+        this.submitSeek(player, resume);
       }
       player.setSpeed(this.speed);
       if (this.volume !== 1 && !this.volumePending) { this.writeVolume(player, this.volume); }
@@ -702,7 +700,7 @@ export class PlaybackController {
 
   private renderSubtitle(): void {
     if (this.styled) { this.publishCaption(new SubtitleContent()); this.syncStyled(); return; }
-    if (this.subtitleEnded || !this.player) { this.publishCaption(new SubtitleContent()); return; }
+    if (this.seeking || this.subtitleEnded || !this.player) { this.publishCaption(new SubtitleContent()); return; }
     const cue = this.nativeWindow.cue;
     this.publishCaption((this.subtitleKey.startsWith('server:') || this.subtitleKey.startsWith('local:')) ? subtitleContentAt(this.cues, this.position) :
       (!this.player.nativeSubtitles && this.subtitleKey.startsWith('native:') && this.nativeWindow.key === this.subtitleKey &&
@@ -725,8 +723,7 @@ export class PlaybackController {
   private renderStyled(): void {
     const player = this.player;
     if (!player || !this.styled || !this.styledVisible || this.closed || this.failed || this.subtitleEnded || this.seeking) { return; }
-    const clock = Number.isFinite(player.currentTime) && player.currentTime >= 0 ? player.currentTime : this.position;
-    this.styled.render(clock, player.width, player.height);
+    this.styled.render(this.currentPosition(), player.width, player.height);
   }
 
   setStyledSubtitleVisible(visible: boolean): void { this.styledVisible = visible; this.syncStyled(); }
@@ -1104,18 +1101,36 @@ export class PlaybackController {
 
   seek(position: number): void {
     if (!Number.isFinite(position) || !this.player || !['prepared', 'playing', 'paused', 'completed'].includes(this.player.state)) { return; }
-    const priorSeeking = this.seeking;
     try {
-      const target = Math.max(0, Math.min(position, this.player.duration));
-      this.seeking = true;
-      this.syncStyled();
-      this.player.seek(target, media.SeekMode.SEEK_CLOSEST);
+      this.submitSeek(this.player, Math.max(0, Math.min(position, this.player.duration)));
       ++this.acceptedSeeks;
-      // A synchronous seekDone can already have provided a different keyframe.
-      if (this.seeking) { this.position = target; this.retryPosition = target; }
-      this.clearNativeCues(); this.renderSubtitle();
-    } catch (e) { this.seeking = priorSeeking; this.view.error(text('play_error')); }
+    } catch (e) { this.view.error(text('play_error')); }
   }
+
+  private submitSeek(player: PlaybackEngine, target: number): void {
+    const priorSeeking = this.seeking;
+    const priorCue = this.nativeWindow.cue;
+    const incomingCue = this.incomingWindow?.cue;
+    // Reset before dispatch. The engine may deliver a new cue or even confirm
+    // the landing position inside seek(), before control returns here.
+    this.seeking = true;
+    this.clearNativeCues();
+    this.renderSubtitle();
+    try {
+      player.seek(target, media.SeekMode.SEEK_CLOSEST);
+    } catch (e) {
+      this.seeking = priorSeeking;
+      this.nativeWindow.cue = priorCue;
+      if (this.incomingWindow) { this.incomingWindow.cue = incomingCue; }
+      this.renderSubtitle();
+      throw e as Error;
+    }
+    if (this.seeking) {
+      this.position = target;
+      this.retryPosition = target;
+    }
+  }
+
   setSpeed(speed: number): void {
     this.rate = normalizePlaybackRate(speed);
     this.speed = nativePlaybackSpeed(this.rate)!;
