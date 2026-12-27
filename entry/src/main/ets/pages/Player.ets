@@ -11,7 +11,7 @@ import { BrandState } from '../components/BrandState';
 import { BrandButton } from '../components/BrandButton';
 import { BrandHeading } from '../components/BrandHeading';
 import { PlayerChoice } from '../components/PlayerChoice';
-import { UiLayout } from '../utils/UiLayout';
+import { ScrubRect, UiLayout } from '../utils/UiLayout';
 import { AppLock } from '../service/AppLock';
 import { PinGate } from '../components/PinGate';
 import router from '@ohos.router';
@@ -128,6 +128,10 @@ struct Player {
   @State thumbnail: image.PixelMap | undefined = undefined;
   @State thumbnailTime: number = 0;
   @State sliderPreview: number = -1;
+  @State private seekBar: ScrubRect = { x: 0, y: 0, width: 0, height: 0 };
+  @State private pageLeft: number = 0;
+  @State private pageTop: number = 0;
+  private sliderCancelled: boolean = false;
   @State trickplayEnabled: boolean = true;
   private trickplayRevision: number = 0;
   private trickplayTicket: BifTicket | undefined;
@@ -342,10 +346,47 @@ struct Player {
       ['playing', 'paused', 'prepared', 'completed'].includes(this.state) && Number.isFinite(this.duration) && this.duration > 0;
   }
   private showThumbnail(position: number): void { if (this.trickplayEnabled && this.canScrub()) { this.preview.request(position, this.duration); } else { this.preview.hide(); } }
+  private scrubBounds(): ScrubRect {
+    const track: ScrubRect = { x: this.seekBar.x - this.pageLeft, y: this.seekBar.y - this.pageTop,
+      width: this.seekBar.width, height: this.seekBar.height };
+    return UiLayout.scrubPreview(this.viewportWidth, this.viewportHeight, track, this.sliderPreview / this.duration);
+  }
+
+  private measureSeekBar(area: Area): void {
+    this.seekBar = { x: Number.parseFloat(String(area.globalPosition.x)), y: Number.parseFloat(String(area.globalPosition.y)),
+      width: Number.parseFloat(String(area.width)), height: Number.parseFloat(String(area.height)) };
+  }
+
+  private sliderAction(revision: number, expanded: boolean): (value: number, mode: SliderChangeMode) => void {
+    const current = this.menuOwner(revision, expanded);
+    return (value: number, mode: SliderChangeMode): void => {
+      if (!current() || this.picker || (this.immersive && !this.controlsVisible)) { return; }
+      this.sliderSeek(value, mode);
+    };
+  }
+
+  private sliderTouch(event: TouchEvent): void {
+    if (event.type === TouchType.Down) { this.sliderCancelled = false; }
+    if (event.type === TouchType.Cancel && this.sliderPreview >= 0) {
+      this.sliderCancelled = true;
+      this.cancelGesture();
+      this.showControls();
+    }
+  }
+
   private sliderSeek(value: number, mode: SliderChangeMode): void {
     if (!this.canScrub() || !Number.isFinite(value) || value < 0 || value > this.duration) { this.cancelGesture(); return; }
-    if (mode === SliderChangeMode.Begin || mode === SliderChangeMode.Moving) { this.sliderPreview = value; this.clearHide(); this.showThumbnail(value); }
-    else if (mode === SliderChangeMode.End || mode === SliderChangeMode.Click) { this.cancelGesture(); this.controller?.seek(value); this.showControls(); }
+    if (mode === SliderChangeMode.Begin) { this.sliderCancelled = false; }
+    if (this.sliderCancelled && mode !== SliderChangeMode.Click) { return; }
+    if (mode === SliderChangeMode.Begin || mode === SliderChangeMode.Moving) {
+      this.sliderPreview = value;
+      this.clearHide();
+      this.showThumbnail(value);
+    } else if (mode === SliderChangeMode.End || mode === SliderChangeMode.Click) {
+      this.cancelGesture();
+      this.controller?.seek(value);
+      this.showControls();
+    }
   }
   private changeTrickplay(enabled: boolean): void {
     if (!this.canControlPlayback() || this.busy || this.settingsBusy || !AppService.experience) { return; }
@@ -1225,12 +1266,13 @@ struct Player {
   private clearHide(): void { if (this.hideTimer >= 0) { clearTimeout(this.hideTimer); this.hideTimer = -1; } }
   private showControls(): void {
     this.clearHide(); this.controlsVisible = true;
+    if (this.sliderPreview >= 0) { return; }
     if (this.alive && this.visible && this.immersive && !this.controlsLocked && !this.locked && !this.options && !this.picker && !this.busy && !this.message && !this.systemVolumeIssue && this.state === 'playing') {
       this.hideTimer = setTimeout(() => { this.hideTimer = -1; if (this.alive && this.visible && this.immersive && !this.locked && !this.busy && !this.message && !this.systemVolumeIssue && !this.options && !this.picker && !this.controlsLocked && this.state === 'playing') { this.controlsVisible = false; } }, controlsHideDelayMs);
     }
   }
   private singleTap(): void {
-    if (!this.alive || !this.visible || this.locked || this.pipActive || !this.immersive) { return; }
+    if (this.sliderPreview >= 0 || !this.alive || !this.visible || this.locked || this.pipActive || !this.immersive) { return; }
     if (this.controlsVisible && !this.controlsLocked && this.state === 'playing' && !this.options && !this.picker) { this.clearHide(); this.controlsVisible = false; }
     else { this.showControls(); }
   }
@@ -1452,11 +1494,9 @@ struct Player {
             if (this.displayIndicator && this.canGesture() && this.surfaceHeight >= 80 && this.surfaceWidth >= 96) {
               this.displayMeter()
             }
-            if (this.thumbnail && this.canScrub() && (this.sliderPreview >= 0 || this.seekPreview >= 0)) {
-              Column({ space: 4 }) {
-                Image(this.thumbnail).width(160).height(90).objectFit(ImageFit.Contain).borderRadius(8)
-                  .accessibilityText($r('app.string.player_trickplay_frame')).onComplete(() => this.preview.rendered()).onError(() => this.preview.hide())
-                Text(this.clock(this.thumbnailTime)).fontSize(12).fontColor('#FFFFFF').backgroundColor('#BB0D1924').padding(4)
+            if (this.thumbnail && this.canScrub() && this.sliderPreview < 0 && this.seekPreview >= 0) {
+              Column({ space: UiLayout.scrubClockGapVp }) {
+                this.previewContent(false)
               }.width('100%').height('100%').justifyContent(FlexAlign.Start).alignItems(HorizontalAlign.Center)
                 .padding({ top: this.immersive ? 64 : 16 }).hitTestBehavior(HitTestMode.None)
             }
@@ -1469,11 +1509,32 @@ struct Player {
         }.width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
           .hitTestBehavior(this.picker ? HitTestMode.None : HitTestMode.Default)
           .accessibilityLevel(this.picker ? 'no-hide-descendants' : 'auto')
+        if (this.thumbnail && this.sliderPreview >= 0 && this.canScrub() && !this.picker) {
+          Column({ space: UiLayout.scrubClockGapVp }) {
+            this.previewContent(true)
+          }.id('playerScrubFrame').width(this.scrubBounds().width)
+            .position({ x: this.scrubBounds().x, y: this.scrubBounds().y }).hitTestBehavior(HitTestMode.None)
+        }
         if (this.picker && !this.controlsLocked && !this.pipActive) { this.playbackPicker(this.picker) }
       }
     }.width('100%').height('100%').onAreaChange((_old: Area, area: Area) => {
       this.viewportWidth = Number.parseFloat(String(area.width)); this.viewportHeight = Number.parseFloat(String(area.height));
+      this.pageLeft = Number.parseFloat(String(area.globalPosition.x));
+      this.pageTop = Number.parseFloat(String(area.globalPosition.y));
     })
+  }
+
+  @Builder
+  private previewContent(followSlider: boolean) {
+    if (this.thumbnail) {
+      Image(this.thumbnail)
+        .width(followSlider ? this.scrubBounds().width : 160).height(followSlider ? this.scrubBounds().height : 90)
+        .objectFit(ImageFit.Contain).borderRadius(8).accessibilityText($r('app.string.player_trickplay_frame'))
+        .onComplete(() => this.preview.rendered()).onError(() => this.preview.hide())
+      Text(this.clock(this.thumbnailTime)).fontSize(12).maxFontScale(1.5).maxLines(1)
+        .fontColor('#FFFFFF').backgroundColor('#BB0D1924').padding({ left: 4, right: 4 })
+        .height(UiLayout.scrubClockHeightVp)
+    }
   }
 
   @Builder
@@ -1678,13 +1739,15 @@ struct Player {
           Column({ space: 12 }) {
             if (this.state !== 'error') {
             Row({ space: 8 }) {
-              Text(this.clock(this.playbackPosition)).fontColor(this.palette.muted).fontSize(12).flexShrink(0)
+              Text(this.clock(this.sliderPreview >= 0 ? this.sliderPreview : this.playbackPosition)).fontColor(this.palette.muted).fontSize(12).flexShrink(0)
               Slider({ value: this.sliderPreview >= 0 ? this.sliderPreview : this.playbackPosition, min: 0, max: Math.max(1, this.duration), step: seekSliderStepMs })
                 // Fixed Media3 DefaultTimeBar keeps media time increasing left-to-right in RTL too.
                 .direction(Direction.Ltr).layoutWeight(1).selectedColor(this.palette.accent).trackColor((this.amoled ? this.palette.amoledBackground : this.palette.surface))
                 .blockColor(this.palette.accent).enabled(!this.busy && this.duration > 0)
                 .accessibilityText($r('app.string.player_seek'))
-                .onChange((value: number, mode: SliderChangeMode) => this.sliderSeek(value, mode))
+                .onAreaChange((_old: Area, area: Area) => this.measureSeekBar(area))
+                .onTouch((event: TouchEvent) => this.sliderTouch(event))
+                .onChange(this.sliderAction(this.menuRevision, this.options))
               Text(this.clock(this.duration)).fontColor(this.palette.muted).fontSize(12).flexShrink(0)
             }.width('100%')
             }

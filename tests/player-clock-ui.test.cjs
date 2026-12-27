@@ -30,7 +30,10 @@ for (const [width, height, scale] of [[320, 640, 1], [360, 740, 2], [760, 280, 1
     const f = player({ viewportWidth: width, viewportHeight: height,
       sliderPreview: 5415500, thumbnail: {}, thumbnailTime: 3661000 }, scale);
     const texts = flat(f.roots).filter(n => n.type === 'Text').map(n => n.args[0]);
-    for (const label of ['1:30:15', '1:50:00', '1:01:01']) assert.ok(texts.includes(label), label);
+    const idle = player({ viewportWidth: width, viewportHeight: height }, scale);
+    assert.ok(flat(idle.roots).some(n => n.type === 'Text' && n.args[0] === '1:30:15'));
+    assert.ok(!texts.includes('1:30:15'));
+    for (const label of ['1:30:16', '1:50:00', '1:01:01']) assert.ok(texts.includes(label), label);
     const slider = flat(f.roots).find(n => n.type === 'Slider');
     assert.equal(slider.args[0].value, 5415500);
     assert.equal(slider.args[0].max, 6600000);

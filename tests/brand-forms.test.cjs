@@ -145,6 +145,7 @@ function render(name,overrides={},scale=1){
   if(id.includes('AppService'))return {AppService:overrides.appService||AppService};if(id.includes('AppLock'))return {AppLock};if(id.includes('SessionStore'))return {SessionStore:overrides.sessionStore||{list:async()=>[],servers:async()=>[]}};
   if(id.includes('QuickConnectLogin'))return {QuickConnectLogin:overrides.quickConnect||class{cancel(){events.push(['cancelQuick'])}}};if(id.includes('Strings'))return overrides.strings||{text:x=>x,errorText:overrides.errorText||((e)=>e.message)};if(id.includes('Experience')){ const e={exports:{},require:c.require};vm.runInNewContext(ts.transpileModule(fs.readFileSync('entry/src/main/ets/utils/Experience.ts','utf8'),{compilerOptions:options}).outputText,e);return e.exports; }return {};
  };
+ c.TouchType={Down:0,Up:1,Move:2,Cancel:3};
  if(overrides.timerPlatform){c.setTimeout=overrides.timerPlatform.setTimeout;c.clearTimeout=overrides.timerPlatform.clearTimeout;}
  if(overrides.dialogPlatform){c.setTimeout=overrides.dialogPlatform.setTimeout;c.wrapBuilder=fn=>(...args)=>fn.call(new View(),...args);}
  c.AlertDialog=overrides.dialogPlatform?.AlertDialog||{show:dialog=>events.push(['dialog',require('./dialog-fixture.cjs').dialogFixture(dialog)])};vm.createContext(c);for(const key of Object.keys(compiled))vm.runInContext('(function(){'+compiled[key]+'}).call(this)',c);
