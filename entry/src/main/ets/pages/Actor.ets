@@ -153,8 +153,11 @@ struct Actor {
   }
   private retryAction(): () => void {
     const revision = this.revision; const client = this.client; const id = this.person.Id;
+    const visit = this.readVisit;
     return () => {
-      if (client && this.canRecover(revision, client) && this.person.Id === id) { this.retry(); }
+      if (client && visit === this.readVisit && this.canRecover(revision, client) && this.person.Id === id) {
+        this.retry();
+      }
     };
   }
   private authorizationError(error: Error): void {
@@ -167,8 +170,12 @@ struct Actor {
       .catch((failure: Error) => { if (this.canRecover(revision, client)) { this.message = errorText(failure); } });
   }
   private lockChanged(): void {
-    if (this.locked) { ++this.actionRevision; ++this.tagEvidenceRevision; }
-    else if (this.resumePending) { this.resumeRefresh(); }
+    // Invalidate controls from before the lock without restarting either in-flight read.
+    if (this.locked) {
+      ++this.readVisit;
+      ++this.actionRevision;
+      ++this.tagEvidenceRevision;
+    } else if (this.resumePending) { this.resumeRefresh(); }
     else { this.acknowledgeWorks(); }
   }
   private ownedAction(action: () => void): () => void {
@@ -481,8 +488,10 @@ struct Actor {
       Text($r('app.string.actor_tag_boundary')).fontColor(this.palette.muted).fontSize(11)
       if (this.message || this.acknowledgementMessage) {
         Text(this.feedback()).fontColor(this.palette.danger).fontSize(12)
-        BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'),
-          available: !this.busy && !this.biographyLoading, onSelect: this.retryAction() }).id('actorRetry')
+        ForEach([this.revision], (_revision: number) => {
+          BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'),
+            available: !this.busy && !this.biographyLoading, onSelect: this.retryAction() }).id('actorRetry')
+        }, (revision: number) => String(revision) + '-' + String(this.readVisit))
         if (this.readReport && !this.busy && !this.biographyLoading) {
           ForEach([this.readReport], (report: ReadErrorReport) => {
             ReadErrorActions({ viewportWidth: this.viewportWidth, viewportHeight: this.viewportHeight,
@@ -503,7 +512,7 @@ struct Actor {
           ForEach([this.revision], (_revision: number) => {
             BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'),
               available: !this.busy && !this.biographyLoading, onSelect: this.retryAction() }).id('actorFailureRetry')
-          }, (revision: number) => revision.toString())
+          }, (revision: number) => String(revision) + '-' + String(this.readVisit))
         }
         if (this.readReport && !this.busy && !this.biographyLoading) {
           ForEach([this.readReport], (report: ReadErrorReport) => {
