@@ -38,11 +38,11 @@
     },
     {
       "name": "actor_remove_confirm",
-      "value": "Ta bort ”%s” från det här kontots lokala skådespelarindex? Medier, följda skådespelare och hämtningar behålls. En fullständig bibliotekssynkronisering kan återställa indexet."
+      "value": "Ta bort ”%s” från det här kontots lokala skådespelarindex? Medier, följda skådespelare och hämtningar behålls. För titlar med oförändrade uppgifter återställer synkroniseringen inte borttagna kopplingar till skådespelare."
     },
     {
       "name": "actor_clear_confirm",
-      "value": "Rensa det här kontots lokala skådespelarindex? Medier, följda skådespelare och hämtningar behålls. En fullständig bibliotekssynkronisering kan återställa indexet."
+      "value": "Rensa det här kontots lokala skådespelarindex? Medier, följda skådespelare och hämtningar behålls. För titlar med oförändrade uppgifter återställer synkroniseringen inte borttagna kopplingar till skådespelare."
     },
     {
       "name": "player_retry",
