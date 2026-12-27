@@ -72,14 +72,14 @@ for (const layer of ['page', 'sdk']) {
       native.emit('timeUpdate', 20100); back(); forward(); forward(); back();
       assert.deepEqual(calls, [35000, 50000, 45000, 60000, 60000, 55000]);
       assert.equal(c.snapshot().checkpoint, prior);
-      native.emit('seekDone', 54500);
+      native.completeSeek(55000, 54500);
       assert.equal(c.snapshot().checkpoint, 54500);
       back(); assert.equal(calls.at(-1), 49500);
     }));
   test(layer + ' reads the engine ahead of the page and clamps at each end', () => withEngine(layer,
     ({ native, calls, forward, back }) => {
       native.currentTime = 3200; back(); back(); forward();
-      native.emit('seekDone', 15000); native.currentTime = 53500; forward();
+      native.completeSeek(15000, 15000); native.currentTime = 53500; forward();
       assert.deepEqual(calls, [0, 0, 15000, 60000]);
     }));
   test(layer + ' refused seek keeps the previous accepted target', () => withEngine(layer,

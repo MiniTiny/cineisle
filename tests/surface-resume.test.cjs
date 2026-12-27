@@ -68,7 +68,7 @@ test('Surface prefers the acknowledged landing point over the requested target',
   r.native.seek = ms => r.native.calls.push(['seek', ms]);
   r.c.seek(44000);
   r.native.emit('timeUpdate', 17100);
-  r.native.emit('seekDone', 43800);
+  r.native.completeSeek(44000, 43800);
   await r.c.openSurface(r.route, 'confirmed');
   await h.settle();
   assert.deepEqual(seeks(h.nativePlayers.at(-1)), [43800]);

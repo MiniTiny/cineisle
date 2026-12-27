@@ -46,8 +46,8 @@ for (const kind of ['session', 'pip']) {
       r.player.emit('timeUpdate', 20300);
       await send(rewind);
       const pending = r.c.snapshot().checkpoint;
+      r.player.completeSeek(45000, 31900);
       r.player.currentTime = 32200;
-      r.player.emit('seekDone', 31900);
       await send('fastForward');
       const final = r.c.snapshot();
       check(() => {

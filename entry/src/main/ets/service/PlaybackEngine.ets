@@ -62,6 +62,8 @@ export class NativePlaybackEngine implements PlaybackEngine {
   get backend(): PlaybackBackendInfo | undefined { return undefined; }
   private player: media.AVPlayer;
   private released: boolean = false;
+  private seekRequestMs: number | undefined;
+  private awaitingSeekClock: boolean = false;
   private preparedFrame: (() => void) | undefined;
   private constructor(player: media.AVPlayer) { this.player = player; }
   static async create(): Promise<PlaybackEngine> { return new NativePlaybackEngine(await media.createAVPlayer()); }
@@ -80,11 +82,38 @@ export class NativePlaybackEngine implements PlaybackEngine {
   set audioRendererInfo(value: audio.AudioRendererInfo | undefined) { this.player.audioRendererInfo = value; }
   bind(events: PlaybackEvents): void {
     this.preparedFrame = events.frame;
-    this.player.on('stateChange', events.state); this.player.on('timeUpdate', events.time);
-    this.player.on('seekDone', events.seek); this.player.on('subtitleUpdate', events.subtitle);
+    this.player.on('stateChange', events.state);
+    this.player.on('timeUpdate', (position: number) => this.updateTime(position, events));
+    this.player.on('seekDone', (request: number) => this.confirmSeek(request, events));
+    this.player.on('subtitleUpdate', events.subtitle);
     this.player.on('startRenderFrame', events.frame); this.player.on('error', events.error);
     this.player.on('audioInterrupt', events.interrupt);
   }
+  private confirmSeek(request: number, events: PlaybackEvents): void {
+    // AVPlayer echoes the requested time. The current clock can land on a different frame.
+    if (this.released || this.seekRequestMs === undefined || request !== this.seekRequestMs) { return; }
+    this.seekRequestMs = undefined;
+    let position: number = -1;
+    try { position = this.player.currentTime; } catch (e) {
+      // The player can be between states. Wait for its next valid time update.
+    }
+    if (Number.isFinite(position) && position >= 0) {
+      events.seek(position);
+    } else {
+      this.awaitingSeekClock = true;
+    }
+  }
+
+  private updateTime(position: number, events: PlaybackEvents): void {
+    if (this.released || !Number.isFinite(position) || position < 0) { return; }
+    if (this.awaitingSeekClock) {
+      this.awaitingSeekClock = false;
+      events.seek(position);
+      return;
+    }
+    events.time(position);
+  }
+
   async prepare(showFirstFrame: boolean = false): Promise<void> {
     if (this.released) { return; }
     const firstFrame = showFirstFrame && deviceInfo.sdkApiVersion >= NativePlaybackEngine.pausedFirstFrameMinApi;
@@ -103,8 +132,28 @@ export class NativePlaybackEngine implements PlaybackEngine {
   }
   play(): Promise<void> { return this.player.play(); }
   pause(): Promise<void> { return this.player.pause(); }
-  release(): Promise<void> { this.released = true; this.preparedFrame = undefined; return this.player.release(); }
-  seek(position: number, mode: media.SeekMode): void { this.player.seek(position, mode); }
+  release(): Promise<void> {
+    this.released = true;
+    this.preparedFrame = undefined;
+    this.seekRequestMs = undefined;
+    this.awaitingSeekClock = false;
+    return this.player.release();
+  }
+
+  seek(position: number, mode: media.SeekMode): void {
+    const previous = this.seekRequestMs;
+    const waiting = this.awaitingSeekClock;
+    const request = Math.trunc(position);
+    this.seekRequestMs = request;
+    this.awaitingSeekClock = false;
+    try {
+      this.player.seek(request, mode);
+    } catch (e) {
+      this.seekRequestMs = previous;
+      this.awaitingSeekClock = waiting;
+      throw e as Error;
+    }
+  }
   setSpeed(speed: media.PlaybackSpeed): void { this.player.setSpeed(speed); }
   setVolume(volume: number): void { this.player.setVolume(volume); }
   setSurfaceSize(_width: number, _height: number): void { /* AVPlayer follows its platform surface. */ }

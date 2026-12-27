@@ -34,7 +34,7 @@ test('exit during native creation cannot write placeholder zero or resurrect pla
 test('initial seek awaits native acknowledgement; early playing zero never becomes durable',async()=>{
  const {route:r}=setup(),n=new NativePlayer();n.seek=function(ms){this.calls.push(['seek',ms]);this.emit('timeUpdate',0)};const {p}=await start(r,n);
  n.emit('timeUpdate',0);p.saveOffline();assert.equal(p.controller.snapshot().checkpoint,undefined);assert.deepEqual(ticks(),[170000000,170000000,170000000]);
- n.emit('seekDone',17000);assert.equal(p.controller.snapshot().checkpoint,17000);n.emit('timeUpdate',18000);await leave(p);assert.deepEqual(ticks(),[180000000,180000000,180000000]);
+ n.completeSeek(17000,17000);assert.equal(p.controller.snapshot().checkpoint,17000);n.emit('timeUpdate',18000);await leave(p);assert.deepEqual(ticks(),[180000000,180000000,180000000]);
 });
 test('failure after real progress saves the controller checkpoint rather than a reset UI clock',async()=>{
  const {route:r}=setup(),{p,n}=await start(r);n.emit('timeUpdate',25000);n.emit('error');p.playbackPosition=0;assert.equal(p.controller.snapshot().checkpoint,25000);await leave(p);assert.deepEqual(ticks(),[250000000,250000000,250000000]);

@@ -378,6 +378,29 @@ async function pausedOnline(f) {
   checkpoint(30);
   return {p, n};
 }
+test('out-of-order and invalid AVPlayer clocks cannot leak a target to disk or HTTP', async () => {
+  const f = setup(), calls = progressHttp(f, 204), {p, n} = await pausedOnline(f);
+  const prior = calls.length, requests = [];
+  n.seek = ms => requests.push(ms);
+  p.controller.seek(81000);
+  p.controller.seek(12456.75);
+  assert.deepEqual(requests, [81000, 12456]);
+  n.completeSeek(81000, 80600);
+  n.completeSeek(12456, -1);
+  n.emit('timeUpdate', NaN);
+  await p.controller.reports;
+  checkpoint(30);
+  assert.equal(calls.length, prior);
+  n.emit('timeUpdate', 12400);
+  n.completeSeek(81000, 80600);
+  n.completeSeek(12456, 12200);
+  await p.controller.reports;
+  checkpoint(12.4);
+  assert.equal(p.controller.snapshot().checkpoint, 12400);
+  assert.equal(calls.length, prior + 1);
+  assert.equal(calls.at(-1).body.PositionTicks, 124000000);
+  assert.equal(calls.at(-1).body.IsPaused, true);
+});
 for (const [target, actual] of [[97000, 96500], [7500, 8000], [0, 0]]) {
   test('paused online seek saves the confirmed native position before HTTP at ' + actual, async () => {
     const f = setup(), calls = progressHttp(f, 204), {p, n} = await pausedOnline(f);
@@ -388,9 +411,9 @@ for (const [target, actual] of [[97000, 96500], [7500, 8000], [0, 0]]) {
     for (const stale of [29000, target]) n.emit('timeUpdate', stale);
     await p.controller.reports;
     checkpoint(30); assert.equal(calls.length, prior);
-    n.emit('seekDone', actual);
+    n.completeSeek(target, actual);
     checkpoint(actual / 1000);
-    n.emit('seekDone', actual);
+    n.completeSeek(target, actual);
     await p.controller.reports;
     assert.equal(calls.length, prior + 1);
     const {path, body} = calls.at(-1);
@@ -411,13 +434,13 @@ for (const resume of [true, false]) {
     checkpoint(30);
     const progress = () => f.reports.filter(r => r.event === 'Progress').map(r => [r.seconds, r.paused]);
     assert.deepEqual(progress(), [[30, false]]);
-    n.emit('seekDone', 88000); await p.controller.reports;
+    n.completeSeek(90000, 88000); await p.controller.reports;
     checkpoint(88); assert.deepEqual(progress(), [[30, false], [88, !resume]]);
   });
 }
 test('synchronous seek completion wins over requested time through resume and the next save', async () => {
   const f = setup(), {p, n} = await pausedOnline(f);
-  n.seek = () => n.emit('seekDone', 34000);
+  n.seek = request => n.completeSeek(request, 34000);
   p.controller.seek(35000);
   await p.controller.reports;
   assert.equal(p.controller.snapshot().position, 34000);
@@ -445,7 +468,7 @@ test('account switch while a seek is queued drops the pending progress and late 
   n.seek = () => {}; p.controller.seek(77000);
   A.useClient(new JellyfinClient({...f.client.session, userId: 'other-seek-owner'}, '10.10.0'));
   const before = file(f.local, 'experience');
-  n.emit('seekDone', 77000);
+  n.completeSeek(77000, 77000);
   gate.resolve(); await p.controller.reports;
   assert.deepEqual(sent, [48]);
   assert.equal(file(f.local, 'experience'), before);
@@ -489,7 +512,7 @@ test('only confirmed native seek positions replace a checkpoint, including a del
   for (const t of [NaN, Infinity, -1, 45000]) n.emit('timeUpdate', t);
   await p.controller.reports; checkpoint(30);
   assert.deepEqual(f.reports.filter(r => r.event === 'Progress').map(r => r.seconds), [30]);
-  n.emit('seekDone', 0); n.change('paused'); await p.controller.reports; checkpoint(0);
+  n.completeSeek(0, 0); n.change('paused'); await p.controller.reports; checkpoint(0);
 });
 test('compact writes skip repeated pause and resume and leave the catalog and transfer schedule untouched', async () => {
   const f = setup(), {p, n} = await f.start(), writes = [];
