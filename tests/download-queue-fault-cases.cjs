@@ -7,13 +7,10 @@ for (const label of ['legacy', 'agent']) {
   const signature = "static async download(item: MediaItem, sourceId: string = '', network?: DownloadNetwork): Promise<DownloadOutcome> {";
   add(label + '-accidental-global-cap', app, signature, signature + "\n    if (AppService.downloads.filter((r: DownloadRecord) => r.state === 'downloading').length >= 4) { throw new Error('download_exists'); }", `queue ${label} direct fifth remains allowed`);
 }
-add('agent-terminal-pump', app, "if (record.state !== 'downloading') { AppService.pumpDownloads(); }", '', 'queue agent complete releases slot');
-for (const [state, beforeSave] of [
-  ['complete', "record.state = 'complete'; record.progress = 1; AppService.tasks.delete(downloadKey(record));"],
-  ['fail', 'record.failureKind = DownloadFailureAdapter.legacy(reason);']
-]) {
-  const saved = beforeSave + '\n      local.saveDownloads(AppService.downloads); AppService.notifyDownloads();';
-  add('legacy-' + state + '-pump', app, saved + ' AppService.pumpDownloads();', saved, `queue legacy ${state} releases slot`);
+add('agent-terminal-pump', app, "if (record.state !== 'downloading') { AppService.wakeDownloadQueue(client, local); }", '', 'queue agent complete releases slot');
+const wakeAfterSave = "AppService.wakeDownloadQueue(client, local);\n    };\n    task.on('complete',";
+for (const state of ['complete', 'fail']) {
+  add('legacy-' + state + '-pump', app, wakeAfterSave, wakeAfterSave.replace('AppService.wakeDownloadQueue(client, local);', ''), `queue legacy ${state} releases slot`);
 }
 recipes.push({
   id: 'queue-retry-preparation', file: app, suite: 'download-queue-admission.test.cjs',
@@ -25,7 +22,8 @@ recipes.push({
   old: 'record.progress === 0 && !fs.accessSync(record.path)', replacement: 'record.progress === 0',
   name: 'legacy a failed transfer or a queue record with bytes needs an individual retry'
 });
-add('legacy-owned', app, "if (!owned()) { return; }\n      DownloadObservations.invalidate(record); record.activity = undefined;\n      record.state = 'complete';", "DownloadObservations.invalidate(record); record.activity = undefined;\n      record.state = 'complete';", 'queue legacy late old account event cannot save or pump');
+const ownedCompletion = "task.on('complete', () => {\n      if (!owned()) { return; }";
+add('legacy-owned', app, ownedCompletion, "task.on('complete', () => {", 'queue legacy late old account event cannot save or pump');
 add('agent-owned', persistent, 'if (!owned() || finished || record.agentId !== task.tid)', 'if (finished || record.agentId !== task.tid)', 'queue agent late old account event cannot save or pump');
 const controls = [
   ['queue legacy count 5', 'legacy-create'], ['queue agent count 5', 'agent-create'], ['queue agent count 5', 'agent-start'],

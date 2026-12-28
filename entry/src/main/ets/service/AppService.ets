@@ -245,7 +245,7 @@ export class AppService {
     // Basic download migration does not claim process-death resume. Retain completed media only as playable.
     records.forEach((record: DownloadRecord) => {
       if (record.state === 'downloading' && !record.agentId) { record.state = 'interrupted'; }
-      if (record.state === 'complete' && !fs.accessSync(record.path)) { record.state = 'missing'; }
+      if (record.state === 'complete') { DownloadedMedia.confirmCompletion(record); }
     });
     local.saveDownloads(records);
     const state = experience.snapshot();
@@ -644,7 +644,7 @@ export class AppService {
     const record = AppService.downloads.find((record: DownloadRecord) =>
       MediaIdentity.same(record.id, item.Id) &&
       record.state === 'complete' &&
-      (!sourceId || record.mediaSourceId === sourceId) && fs.accessSync(record.path));
+      (!sourceId || record.mediaSourceId === sourceId) && DownloadedMedia.hasFile(record));
     if (record) {
       const route = AppService.filePlayback(record, item);
       if (!offlineOnly && item.Type === 'Episode') {
@@ -709,7 +709,7 @@ export class AppService {
     // Detail and queue playback already resolved the target. Direct download actions need the current catalog.
     const item = target ?? new DownloadViewing(AppService.snapshot.items, record.id).resolve(record.item);
     if (record.item.PlayAccess === 'None' || item.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
-    if (record.state !== 'complete' || !fs.accessSync(record.path)) { throw new Error('next_not_downloaded'); }
+    if (record.state !== 'complete' || !DownloadedMedia.hasFile(record)) { throw new Error('next_not_downloaded'); }
     const route = new PlaybackRoute(); route.item = item;
     route.url = fileUri.getUriFromPath(record.path); route.filePath = record.path; route.offline = true;
     route.mediaSourceId = record.mediaSourceId ?? ''; route.subtitles = record.subtitles ?? []; return route;
@@ -760,7 +760,7 @@ export class AppService {
       if (virtualIds.has(episode.Id)) { return false; }
       if (episode.PlayAccess === 'None' || episode.MediaSources?.length !== 0) { return true; }
       return AppService.downloads.some((record: DownloadRecord) => record.state === 'complete' &&
-        record.item.Type === 'Episode' && MediaIdentity.same(record.id, episode.Id) && fs.accessSync(record.path));
+        record.item.Type === 'Episode' && MediaIdentity.same(record.id, episode.Id) && DownloadedMedia.hasFile(record));
     });
   }
 
@@ -918,7 +918,7 @@ export class AppService {
     const current = AppService.downloads.find((record: DownloadRecord) => record.path === route.filePath);
     const matching = route.offline && current?.sourceName ? AppService.downloads.find((record: DownloadRecord) =>
       MediaIdentity.same(record.id, next.Id) && record.state === 'complete' &&
-      record.sourceName === current.sourceName && fs.accessSync(record.path)) : undefined;
+      record.sourceName === current.sourceName && DownloadedMedia.hasFile(record)) : undefined;
     const result = matching ? AppService.filePlayback(matching, next) : await AppService.playback(next, '', localOnly);
     if (client !== AppService.client) { throw new Error('login_required'); }
     if (!result.offline && AppService.offlinePlaybackRequired()) { throw new Error('offline_mode_enabled'); }
@@ -1080,8 +1080,9 @@ export class AppService {
           // The first durable save precedes task.start(). Publish retry UI after acceptance.
           if (retry) { return; }
         } else { local.saveDownloads(AppService.downloads); }
-        AppService.notifyDownloads();
-        if (record.state !== 'downloading') { AppService.pumpDownloads(); }
+        try { AppService.notifyDownloads(); }
+        catch (_) { console.warn('download_queue_notification_failed'); }
+        if (record.state !== 'downloading') { AppService.wakeDownloadQueue(client, local); }
       };
       try { await PersistentDownload.create(AppService.context, record, url, owned, save); }
       catch (_) {
@@ -1127,11 +1128,24 @@ export class AppService {
       record.received = Number.isSafeInteger(received) ? Math.max(0, received) : 0; record.total = Number.isSafeInteger(total) ? Math.max(0, total) : 0;
       AppService.notifyDownloads();
     });
+    const saveTerminal = (rollback: () => void): void => {
+      try { local.saveDownloads(AppService.downloads); }
+      catch (_) {
+        rollback();
+        console.warn('download_terminal_save_failed');
+        return;
+      }
+      AppService.tasks.delete(downloadKey(record));
+      try { AppService.notifyDownloads(); }
+      catch (_) { console.warn('download_queue_notification_failed'); }
+      AppService.wakeDownloadQueue(client, local);
+    };
     task.on('complete', () => {
       if (!owned()) { return; }
+      const rollback = DownloadObservations.rollback(record);
       DownloadObservations.invalidate(record); record.activity = undefined;
-      record.state = 'complete'; record.progress = 1; AppService.tasks.delete(downloadKey(record));
-      local.saveDownloads(AppService.downloads); AppService.notifyDownloads(); AppService.pumpDownloads();
+      DownloadedMedia.confirmCompletion(record);
+      saveTerminal(rollback);
     });
     task.on('pause', () => {
       if (!owned() || record.state !== 'downloading') { return; }
@@ -1142,10 +1156,11 @@ export class AppService {
     });
     task.on('fail', (reason: number) => {
       if (!owned()) { return; }
+      const rollback = DownloadObservations.rollback(record);
       DownloadObservations.invalidate(record); record.activity = undefined;
-      record.state = 'failed'; record.failure = text('download_failure_reason', Number.isFinite(reason) ? reason : 0); AppService.tasks.delete(downloadKey(record));
+      record.state = 'failed'; record.failure = text('download_failure_reason', Number.isFinite(reason) ? reason : 0);
       record.failureKind = DownloadFailureAdapter.legacy(reason);
-      local.saveDownloads(AppService.downloads); AppService.notifyDownloads(); AppService.pumpDownloads();
+      saveTerminal(rollback);
     });
     return record;
   }
@@ -1379,7 +1394,7 @@ export class AppService {
         record.activity = DownloadActivityAdapter.legacy(info.status);
         record.taskId = info.downloadId; record.received = info.downloadedBytes; record.total = info.downloadTotalBytes;
         record.progress = info.downloadTotalBytes > 0 ? Math.max(0, Math.min(1, info.downloadedBytes / info.downloadTotalBytes)) : 0;
-        if (info.status === request.SESSION_SUCCESSFUL && fs.accessSync(record.path)) { record.state = 'complete'; record.progress = 1; }
+        if (info.status === request.SESSION_SUCCESSFUL) { DownloadedMedia.confirmCompletion(record); }
         if (info.status === request.SESSION_FAILED) { record.state = 'failed'; record.failure = text('download_failure_reason', info.failedReason); record.failureKind = DownloadFailureAdapter.legacy(info.failedReason); }
         save(record, rollback);
       } catch (_) {
@@ -2052,7 +2067,8 @@ export class AppService {
   }
 
   private static removeDownloadFiles(record: DownloadRecord): void {
-    if (fs.accessSync(record.path)) { fs.unlinkSync(record.path); }
+    // A directory at the expected path is not an owned video. Never remove its contents on retry.
+    if (fs.accessSync(record.path) && fs.statSync(record.path).isFile()) { fs.unlinkSync(record.path); }
     OfflineSubtitles.remove(record);
   }
 

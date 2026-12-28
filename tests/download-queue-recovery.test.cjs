@@ -27,6 +27,132 @@ function checkNext(b, state) {
   assert.equal(b.local.downloads().find(r => r.id === 'm4').state, 'downloading');
 }
 
+function finishWithoutWriting(task, agent) {
+  if (agent) task.handlers.completed({ state: 64, processed: 100, sizes: [100] });
+  else task.handlers.complete();
+}
+
+for (const agent of [false, true]) {
+  const name = agent ? 'agent' : 'legacy';
+  for (const source of ['event', 'poll']) for (const destination of ['absent', 'directory', 'unreadable']) {
+    test(name + ' completed ' + source + ' with ' + destination + ' video releases one slot', async check => {
+      const b = await batch(agent, terminal(true), 6);
+      const first = byId('m0'), task = b.made[0];
+      const stat = f.io.statSync;
+      if (destination === 'directory') fs.mkdirSync(first.path);
+      if (destination === 'unreadable') {
+        fs.writeFileSync(first.path, 'keep');
+        f.io.statSync = path => {
+          if (path === first.path) throw Error('private storage diagnostics');
+          return stat(path);
+        };
+      }
+      try {
+        if (source === 'event') finishWithoutWriting(task, agent);
+        else await A.pollDownloads();
+        await settle();
+      } finally { f.io.statSync = stat; }
+      await b.emit(task, 'progress', 80);
+      const saved = b.local.downloads().find(row => row.id === first.id);
+      const expected = destination === 'unreadable' ? 'failed' : 'missing';
+      check(() => {
+        checkNext(b, expected);
+        assert.equal(byId('m5').state, 'queued');
+        assert.equal(saved.state, expected); assert.equal(first.progress, 0); assert.equal(saved.progress, 0);
+        assert.equal(saved.activity, undefined); assert.equal(saved.mediaSourceId, 'source');
+        assert.equal(saved.failureKind, destination === 'unreadable' ? 'storage' : undefined);
+        assert.ok(!JSON.stringify(saved).includes('private storage diagnostics'));
+        assert.throws(() => A.downloadPlayback(first), /next_not_downloaded/);
+        if (destination === 'unreadable') assert.equal(fs.readFileSync(first.path, 'utf8'), 'keep');
+        if (destination === 'directory') assert.ok(fs.statSync(first.path).isDirectory());
+      });
+    });
+  }
+  test(name + ' failed completion index write keeps the slot until the next successful poll', async check => {
+    const b = await batch(agent, terminal(true));
+    const first = byId('m0'), task = b.made[0], before = JSON.stringify(first);
+    const save = b.local.saveDownloads;
+    b.local.saveDownloads = () => { throw Error('disk_full'); };
+    try { finishWithoutWriting(task, agent); } finally { b.local.saveDownloads = save; }
+    await settle();
+    const after = [JSON.stringify(first), byId('m4').state, b.made.length];
+    await A.pollDownloads(); await settle();
+    check(() => {
+      assert.deepEqual(after, [before, 'queued', 4]);
+      checkNext(b, 'missing');
+      assert.equal(b.local.downloads().find(r => r.id === first.id).state, 'missing');
+    });
+  });
+  test(name + ' a failed error callback write can settle on a later status read', async check => {
+    const b = await batch(agent, terminal(false));
+    const task = b.made[0], save = b.local.saveDownloads;
+    b.local.saveDownloads = () => { throw Error('disk_full'); };
+    try { await b.emit(task, agent ? 'failed' : 'fail'); } finally { b.local.saveDownloads = save; }
+    const before = [byId('m0').state, byId('m4').state, b.made.length];
+    await A.pollDownloads(); await settle();
+    check(() => { assert.deepEqual(before, ['downloading', 'queued', 4]); checkNext(b, 'failed'); });
+  });
+  test(name + ' completion listener failure cannot strand the next transfer', async check => {
+    const b = await batch(agent);
+    const listener = () => {
+      if (byId('m0')?.state !== 'missing') return;
+      A.unsubscribeDownloads(listener);
+      throw Error('page already disposed');
+    };
+    A.subscribeDownloads(listener);
+    try { finishWithoutWriting(b.made[0], agent); await settle(); }
+    finally { A.unsubscribeDownloads(listener); }
+    check(() => { checkNext(b, 'missing'); });
+  });
+  test(name + ' completion listener changing account cannot wake its replacement queue', async check => {
+    const b = await batch(agent);
+    let reads = 0;
+    const listener = () => {
+      if (byId('m0')?.state !== 'missing') return;
+      A.unsubscribeDownloads(listener);
+      const next = h.activate('other');
+      next.detail = async id => { reads++; return item(id); };
+      A.downloads = [f.record({ id: 'other', item: item('other'), state: 'queued' })];
+    };
+    A.subscribeDownloads(listener);
+    try { finishWithoutWriting(b.made[0], agent); await settle(); }
+    finally { A.unsubscribeDownloads(listener); }
+    check(() => {
+      assert.equal(reads, 0); assert.equal(byId('other').state, 'queued');
+      assert.equal(b.made.length, 4); assert.equal(b.local.downloads().find(r => r.id === 'm0').state, 'missing');
+    });
+  });
+  test(name + ' cold completed path replaced by a directory is retryable without touching its contents', async check => {
+    const b = backend(agent);
+    await A.download(item());
+    const original = byId('movie');
+    await b.emit(b.made[0], agent ? 'completed' : 'complete');
+    const path = original.path;
+    fs.unlinkSync(path); fs.mkdirSync(path); fs.writeFileSync(path + '/other', 'keep');
+    const playback = await f.observe(A.playback(item(), 'source', true));
+    const client = h.activate();
+    Object.assign(client, { detail: b.client.detail, playbackInfo: b.client.playbackInfo, stream: b.client.stream });
+    const cold = byId('movie'), stored = A.local.downloads()[0];
+    const result = await f.observe(A.retryDownload(cold));
+    check(() => {
+      assert.equal(playback.error?.message, 'next_not_downloaded');
+      assert.equal(stored.state, 'missing'); assert.equal(stored.progress, 0);
+      assert.equal(result.error, undefined); assert.equal(b.made.length, 2);
+      assert.equal(A.downloads.length, 1); assert.equal(byId('movie').state, 'downloading');
+      assert.equal(byId('movie').mediaSourceId, 'source'); assert.notEqual(byId('movie').path, path);
+      assert.equal(fs.readFileSync(path + '/other', 'utf8'), 'keep');
+    });
+  });
+}
+test('cold agent success checks the destination before the queue resumes', async check => {
+  const b = await batch(true, terminal(true));
+  fs.mkdirSync(byId('m0').path);
+  const client = h.activate();
+  Object.assign(client, { detail: b.client.detail, playbackInfo: b.client.playbackInfo, stream: b.client.stream });
+  await A.restoreDownloads(); await A.pumpDownloads(); await settle();
+  check(() => { checkNext(b, 'missing'); assert.equal(byId('m0').progress, 0); });
+});
+
 for (const agent of [false, true]) {
   const name = agent ? 'agent' : 'legacy';
   for (const complete of [true, false]) test(name + ' terminal poll fills the slot without another event ' + complete, async check => {

@@ -1,6 +1,6 @@
 import common from '@ohos.app.ability.common';
 import request from '@ohos.request';
-import fs from '@ohos.file.fs';
+import { DownloadedMedia } from './DownloadedMedia';
 import { DownloadRecord } from '../model/Models';
 import { text } from '../utils/Strings';
 import { downloadNetwork } from '../utils/Downloads';
@@ -36,7 +36,7 @@ export class PersistentDownload {
     const total = progress.sizes[0] ?? 0; record.received = Math.max(0, progress.processed); record.total = Math.max(0, total);
     record.progress = total > 0 ? Math.max(0, Math.min(1, progress.processed / total)) : 0;
     if (progress.state === request.agent.State.COMPLETED) {
-      record.state = fs.accessSync(record.path) ? 'complete' : 'missing'; record.progress = record.state === 'complete' ? 1 : 0;
+      DownloadedMedia.confirmCompletion(record);
     } else if (progress.state === request.agent.State.FAILED || progress.state === request.agent.State.STOPPED || progress.state === request.agent.State.REMOVED) {
       record.state = 'failed'; record.failure = text('download_failure_reason', progress.state);
       record.failureKind = progress.state === request.agent.State.FAILED ? kind : DownloadFailureKind.Unknown;
@@ -50,11 +50,22 @@ export class PersistentDownload {
       if (!owned() || finished || record.agentId !== task.tid) { return; }
       DownloadObservations.invalidate(record);
       const activity = record.activity;
+      const terminal = progress.state === request.agent.State.COMPLETED || progress.state === request.agent.State.FAILED ||
+        progress.state === request.agent.State.STOPPED || progress.state === request.agent.State.REMOVED;
+      const rollback = terminal ? DownloadObservations.rollback(record) : undefined;
       PersistentDownload.apply(record, progress);
       finished = record.state !== 'downloading';
       if (finished || activity !== record.activity || Date.now() - lastSave >= PersistentDownload.progressSaveIntervalMs) {
         lastSave = Date.now();
-        save();
+        try { save(); }
+        catch (e) {
+          if (!rollback) { throw e as Error; }
+          // Keep the binding for the next status query. Never release a slot on a failed index write.
+          rollback();
+          finished = false;
+          console.warn('download_terminal_save_failed');
+          return;
+        }
       }
       if (progress.state === request.agent.State.FAILED) {
         PersistentDownload.refineFailure(record, task.tid, owned, save);
