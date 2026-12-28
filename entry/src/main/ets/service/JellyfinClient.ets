@@ -256,8 +256,9 @@ export class JellyfinClient {
     return { Items: mapped.Items, TotalRecordCount: mapped.TotalRecordCount, fingerprintInputs: page.fingerprintInputs };
   }
 
-  async detail(id: string): Promise<MediaItem> {
+  async detail(id: string, beforeSend?: () => void): Promise<MediaItem> {
     await this.ready();
+    beforeSend?.();
     return mediaItem(await this.api.getItem({ itemId: id, userId: this.session.userId }));
   }
 
