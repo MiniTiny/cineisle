@@ -47,7 +47,7 @@ test('bottom native unstyled parameters retain their original button fields', as
   const r = f.bottom(600, 800, actions); await r.trigger();
   check(() => { assert.equal(r.native.alerts[0].buttons, actions); assert.deepEqual(Object.keys(actions[0]).sort(), ['action', 'defaultFocus', 'value']); assert.equal(actions[0].action, action); });
 });
-const pageBound = entry => entry.page === 'Accounts' || entry.id === 'index-logout';
+const pageBound = entry => entry.page === 'Accounts' || entry.id === 'index-logout' || entry.id === 'detail-delete';
 for (const entry of f.entries) {
   test('entry ' + entry.id, async check => {
     for (const [width, height] of [[599, 439], [600, 439], [601, 439], [800, 440], [800, 441]]) {

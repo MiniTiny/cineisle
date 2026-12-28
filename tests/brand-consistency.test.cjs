@@ -66,13 +66,14 @@ function logoutPage(props = {}) {
   button(f, 'change_account').attrs.onClick[0]();
   return f;
 }
-const accountPrompts = [
+const ownedPrompts = [
+ ['server delete',()=>{const f=render('Detail',{fixtureSession:require('./feature-regression.test.cjs').session('a'),busy:false,loaded:true,usingCache:false,item:{Id:'a',Name:'A',Type:'Movie',CanDelete:true}});button(f,'server_delete').attrs.onClick[0]();return f;}],
  ['logout', logoutPage],
  ['account removal',()=>{const f=render('Accounts',{accounts:[{key:'one_a',userName:'A',serverName:'Island',address:'https://one.invalid',active:false}]});button(f,'remove_saved_account').attrs.onClick[0]();return f;}],
  ['server removal',()=>{const f=render('Accounts',{editingId:'server',servers:[{id:'server',name:'Island',preferred:'https://one.invalid',addresses:['https://one.invalid']}]});button(f,'remove_saved_server').attrs.onClick[0]();return f;}],
  ['credential reset',()=>{const f=render('Accounts');button(f,'reset_saved_accounts').attrs.onClick[0]();return f;}],
 ];
-for (const [name, create] of accountPrompts) test(name + ' keeps a scrollable prompt with safe focus and cancellation', async () => {
+for (const [name, create] of ownedPrompts) test(name + ' keeps a scrollable prompt with safe focus and cancellation', async () => {
   const f = create();
   assert.equal(f.events.some(e => e[0] === 'dialog'), false);
   const data = f.events.find(e => e[0] === 'customDialog')[1].data;
@@ -91,12 +92,11 @@ for (const [name, create] of accountPrompts) test(name + ' keeps a scrollable pr
   actions[0].attrs.onClick[0]();
   await Promise.resolve();
   assert.equal(f.events.filter(e => e[0] === 'closeCustomDialog').length, 1);
-  assert.ok(!f.events.some(e => ['edit','remove','removeServer','reset','login','logout'].includes(e[0])));
+  assert.ok(!f.events.some(e => ['edit','remove','removeServer','reset','login','logout','deleteMedia'].includes(e[0])));
 });
 const cases = [
  ['favorite removal',()=>{const f=render('Favorites',{all:[{Id:'a'}],selection:true,selected:['a']});button(f,'batch_unfavorite').attrs.onClick[0]();return f;}],
  ['download removal',()=>{const f=render('Downloads',{visible:true,category:'complete',records:[{id:'a',path:'/fixture/a.mp4',item:{Id:'a',Name:'A',Type:'Movie'},state:'complete'}]});f.view.client=f.AppService.client;button(f,'remove_download').attrs.onClick[0]();return f;}],
- ['server delete',()=>{const f=render('Detail',{busy:false,loaded:true,usingCache:false,item:{Id:'a',Name:'A',Type:'Movie',CanDelete:true}});f.view.deleteMedia();return f;}],
  ['download confirmation',()=>{const f=render('Detail',{busy:false,loaded:true,usingCache:false,item:{Id:'a',Name:'A',Type:'Movie',CanDownload:true,MediaSources:[{Id:'s'}]}});f.view.download();return f;}],
  ['batch download',()=>{const f=render('Detail',{loaded:true,busy:false,selectingEpisodes:true,item:{Id:'s',Name:'S',Type:'Season'},children:[{Id:'a',Name:'A',Type:'Episode',CanDownload:true}],selectedEpisodes:['a']});f.view.batchEpisodes();return f;}],
 ];

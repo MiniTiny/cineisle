@@ -7,7 +7,7 @@ export interface AccountVault { version: number; servers: ServerProfile[]; accou
 export function emptyVault(): AccountVault { return { version: AccountVaultFormat.version, servers: [], accounts: [], active: '' }; }
 export function sessionKey(session: Session): string { return accountKey(session.serverId, session.userId); }
 // Capture values at render time. Renewal can mutate the same session before a tap or close completes.
-export function captureLogoutSession(session: Session | undefined): (current: Session | undefined) => boolean {
+export function captureSessionIdentity(session: Session | undefined): (current: Session | undefined) => boolean {
   if (!session || !validSession(session)) { return (): boolean => false; }
   const serverId = session.serverId;
   const userId = session.userId;
