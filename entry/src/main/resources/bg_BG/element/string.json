@@ -2743,6 +2743,18 @@
     {
       "name": "add_server_address",
       "value": "Добавяне на адрес на сървъра"
+    },
+    {
+      "name": "switch_server",
+      "value": "Смяна на сървъра"
+    },
+    {
+      "name": "add_server",
+      "value": "Добавяне на сървър"
+    },
+    {
+      "name": "connect_server",
+      "value": "Свързване със сървъра"
     }
   ]
 }

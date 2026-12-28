@@ -2743,6 +2743,18 @@
     {
       "name": "add_server_address",
       "value": "Thêm địa chỉ máy chủ"
+    },
+    {
+      "name": "switch_server",
+      "value": "Chuyển máy chủ"
+    },
+    {
+      "name": "add_server",
+      "value": "Thêm máy chủ"
+    },
+    {
+      "name": "connect_server",
+      "value": "Kết nối với máy chủ"
     }
   ]
 }

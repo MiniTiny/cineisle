@@ -2743,6 +2743,18 @@
     {
       "name": "add_server_address",
       "value": "Dodaj adres serwera"
+    },
+    {
+      "name": "switch_server",
+      "value": "Zmień serwer"
+    },
+    {
+      "name": "add_server",
+      "value": "Dodaj serwer"
+    },
+    {
+      "name": "connect_server",
+      "value": "Połącz z serwerem"
     }
   ]
 }

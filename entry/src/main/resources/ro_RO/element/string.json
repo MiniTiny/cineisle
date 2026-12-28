@@ -2743,6 +2743,18 @@
     {
       "name": "add_server_address",
       "value": "Adaugă adresa serverului"
+    },
+    {
+      "name": "switch_server",
+      "value": "Schimbă serverul"
+    },
+    {
+      "name": "add_server",
+      "value": "Adaugă un server"
+    },
+    {
+      "name": "connect_server",
+      "value": "Conectează-te la server"
     }
   ]
 }
