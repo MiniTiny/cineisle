@@ -37,7 +37,10 @@ test('actor credits show a real filtered empty only after loading stops', () => 
     assert.equal(text(actor, 'no_filter_matches'), undefined);
     if (state.message) assert.ok(button(actor, 'retry'));
   }
-  const f=index({tab:3,syncedAt:1,profiles:[]});assert.ok(image(f,'nav_user_active'));assert.ok(text(f,'no_filter_matches'));
+  const f=index({tab:3,lastSyncedAt:1,actorIndexPresent:true,actorQuery:'absent',profiles:[]});
+  assert.ok(image(f,'nav_user_active'));assert.ok(text(f,'no_filter_matches'));assert.equal(text(f,'actors_sync_hint'),undefined);
+  const empty=index({tab:3,lastSyncedAt:1,actorIndexPresent:false,profiles:[]});
+  assert.ok(image(empty,'nav_user_active'));assert.ok(text(empty,'actors_sync_hint'));assert.equal(text(empty,'no_filter_matches'),undefined);
 });
 test('saved account/server, download and favorite empty states share the original card treatment', () => {
   for(const [page,props,label,icon] of [['Accounts',{},'no_saved_accounts','menu_accounts'],['Downloads',{},'no_downloads','menu_offline'],['Favorites',{all:[],visibleItems:[]},'no_favorites','detail_heart']]) {

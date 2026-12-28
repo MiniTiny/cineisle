@@ -16,6 +16,100 @@ function form(extra = {}, scale = 1) {
 }
 const lastDialog = f => f.events.filter(e => e[0] === 'dialog').at(-1)?.[1].nativeOptions;
 const ids = () => Array.from(A.snapshot.actors, r => r.person.Id).sort();
+const holds = f => f.gestures.filter(g => g.type === 'LongPressGesture');
+const openActor = f => flat(f.roots).find(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === 'Named actor');
+const routed = f => f.events.some(e => e[0] === 'route');
+for (const [width, height, scale] of [[320, 640, 1], [760, 280, 2]]) {
+  test('actor summary supports tap and a non-repeating hold at ' + [width, height, scale].join('/'), async () => {
+    const f = form({ viewportWidth: width, viewportHeight: height }, scale);
+    const summary = openActor(f);
+    assert.ok(flat(summary.children).some(n => n.type === 'Text' && n.args[0] === 'app.string.actor_counts'));
+    assert.ok(summary.attrs.accessibilityDescription[0]);
+    assert.equal(holds(f).length, 2);
+    assert.equal(holds(f)[1].args[0].repeat, false);
+    holds(f)[1].callbacks.onAction();
+    const compact = f.events.find(e => e[0] === 'customDialog')?.[1].data;
+    const d = height === 280 ? compact : lastDialog(f);
+    assert.ok(d);
+    assert.equal(f.normalize(d.message), 'app.string.actor_remove_confirm');
+    assert.equal(d.message.params[0], 'Other actor');
+    assert.equal(routed(f), false);
+    assert.deepEqual(ids(), ['a','b']);
+    await (compact ? compact.actions : d.buttons)[1].action();
+    assert.deepEqual(ids(), ['a']);
+    summary.attrs.onClick[0]();
+    assert.equal(f.events.at(-1)[1], 'pages/Actor');
+    assert.equal(f.events.at(-1)[2].personId, 'a');
+  });
+}
+for (const clear of [false, true]) test('cancel wins over a late acceptance, clear=' + clear, async () => {
+  const f = form();
+  if (clear) button(f,'actor_clear_cache').attrs.onClick[0]();
+  else holds(f)[0].callbacks.onAction();
+  const d = lastDialog(f);
+  d.buttons[0].action();
+  await d.buttons[1].action();
+  assert.deepEqual(ids(), ['a','b']);
+  assert.equal(routed(f), false);
+});
+test('dismissing the native prompt invalidates the old submit handler', async () => {
+  const f = form();
+  holds(f)[0].callbacks.onAction();
+  const d = lastDialog(f);
+  d.cancel();
+  await d.buttons[1].action();
+  assert.deepEqual(ids(), ['a','b']);
+});
+const changes = {
+  'leave and return': f => { f.view.onPageHide(); f.view.discoveryVisible = true; },
+  'pull refresh': f => f.view.load(false, true),
+  'filtered out': f => { f.view.actorQuery = 'Other'; f.view.refreshActors(); },
+  'changed name': f => { f.view.profiles = f.view.profiles.map(p => ({ ...p, person: { ...p.person, Name: 'Updated' } })); },
+  'account replacement': f => { h.activate('second'); f.view.sessionClient = A.client; },
+  'PIN gate': f => { f.AppLock.permit = () => false; },
+  'different tab': f => { f.view.tab = 1; },
+  'search results': f => { f.view.mode = 'search'; }
+};
+for (const [event, change] of Object.entries(changes)) {
+  test('discard a retained tap, hold, removal and pending confirmation after ' + event, async () => {
+    const f = form(), oldLocal = A.local;
+    const tap = openActor(f).attrs.onClick[0], hold = holds(f)[0].callbacks.onAction;
+    const remove = button(f,'remove').attrs.onClick[0];
+    hold();
+    const d = lastDialog(f);
+    assert.ok(d);
+    await change(f);
+    await d.buttons[1].action();
+    assert.deepEqual(Array.from(oldLocal.snapshot().actors, a => a.person.Id).sort(), ['a','b']);
+    tap(); hold(); remove();
+    assert.equal(lastDialog(f), d);
+    assert.equal(routed(f), false);
+  });
+}
+test('sorted actors retain their own press target even after a reordering', async () => {
+  const f = form(), press = holds(f)[1].callbacks.onAction;
+  f.view.profiles = [...f.view.profiles].reverse();
+  press();
+  await lastDialog(f).buttons[1].action();
+  assert.deepEqual(ids(), ['a']);
+});
+test('no repeated writes from a completed confirmation, including after a failed save', async () => {
+  const f = form(), local = A.local, original = local.saveCatalogSnapshot;
+  let writes = 0;
+  local.saveCatalogSnapshot = () => { writes++; throw Error('disk full'); };
+  try {
+    holds(f)[0].callbacks.onAction();
+    const action = lastDialog(f).buttons[1].action;
+    await action(); await action();
+    assert.equal(writes, 1);
+    assert.deepEqual(ids(), ['a','b']);
+  } finally { local.saveCatalogSnapshot = original; }
+});
+for (const prop of ['syncing', 'busy', 'actorRemoving']) test('hold does not bypass ' + prop, () => {
+  const f = form({ [prop]: true });
+  holds(f)[0].callbacks.onAction();
+  assert.equal(lastDialog(f), undefined);
+});
 for (const [width, height, scale] of [[320,640,1],[360,740,2],[760,280,1],[760,280,2]]) test('accessible local removal actions at ' + [width,height,scale].join('/'), () => {
   const f = form({ viewportWidth: width, viewportHeight: height }, scale);
   const actions = flat(f.roots).filter(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === 'app.string.remove');

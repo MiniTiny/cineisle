@@ -1408,12 +1408,43 @@ struct Index {
       .columnsGap(12).rowsGap(16).layoutWeight(1).width('100%')
   }
 
+  private actorAction(action: () => void, actor?: ActorProfile): () => void {
+    const client = this.sessionClient;
+    const visit = this.browseVisit;
+    return () => {
+      if (!client || visit !== this.browseVisit || !this.pageActionCurrent(this.generation, client) ||
+        this.tab !== MainTab.Actors || this.mode || this.busy || this.actorRemoving) { return; }
+      // Rows with unchanged display data can survive a local filter or sort.
+      if (actor && (!actor.person.Id?.trim() || !this.profiles.some((row: ActorProfile) =>
+        row.person.Id === actor.person.Id && row.person.Name === actor.person.Name))) { return; }
+      action();
+    };
+  }
+
+  private actorRemovalAction(actor?: ActorProfile): () => void {
+    return this.actorAction(() => {
+      if (actor) { this.confirmActorRemoval(actor.person.Id, actor.person.Name); }
+      else if (this.actorIndexPresent) { this.confirmActorRemoval(); }
+    }, actor);
+  }
+
+  private actorDescription(actor: ActorProfile): string {
+    const lines = [text('actor_counts', actor.works.length, actor.watched, actor.unplayed)];
+    if (actor.followed) { lines.push(text('actor_new_count', actor.newCount)); }
+    return lines.join('\n');
+  }
+
   private confirmActorRemoval(personId?: string, name: string = ''): void {
-    const client = AppService.client;
-    if (!client || this.actorRemoving || this.syncing || AppService.syncing || this.busy || this.locked || !this.discoveryVisible || this.tab !== MainTab.Actors || this.mode) { return; }
-    const revision = ++this.actorRemovalRevision; const version = this.generation;
-    const allowed = (): boolean => this.discoveryVisible && !this.locked && this.tab === MainTab.Actors && !this.mode &&
-      revision === this.actorRemovalRevision && this.current(version, client);
+    const client = this.sessionClient;
+    if (!client || this.syncing || AppService.syncing) { return; }
+    const revision = ++this.actorRemovalRevision;
+    const version = this.generation;
+    const visit = this.browseVisit;
+    const allowed = (): boolean => revision === this.actorRemovalRevision && visit === this.browseVisit &&
+      this.pageActionCurrent(version, client) && this.tab === MainTab.Actors && !this.mode &&
+      (personId === undefined ? this.actorIndexPresent :
+        this.profiles.some((row: ActorProfile) => row.person.Id === personId && row.person.Name === name));
+    let answered = false;
     showBrandDialog(() => this.getUIContext(), {
       width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined,
       height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined,
@@ -1421,10 +1452,13 @@ struct Index {
       backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20,
       title: personId === undefined ? $r('app.string.actor_clear_cache') : $r('app.string.remove'),
       message: personId === undefined ? $r('app.string.actor_clear_confirm') : $r('app.string.actor_remove_confirm', name),
+      cancel: () => { answered = true; },
       buttons: [
-        { value: $r('app.string.cancel'), fontColor: this.palette.muted, action: () => {} },
+        { value: $r('app.string.cancel'), fontColor: this.palette.muted, action: () => { answered = true; } },
         { value: $r('app.string.remove'), fontColor: this.palette.danger, action: async () => {
-          if (!allowed() || this.actorRemoving) { return; }
+          if (answered) { return; }
+          answered = true;
+          if (!allowed() || this.actorRemoving || this.busy || this.syncing || AppService.syncing) { return; }
           this.actorRemoving = true; this.message = '';
           try {
             await AppService.removeActorCache(personId, allowed);
@@ -1671,10 +1705,14 @@ struct Index {
       }
       if (this.actorIndexPresent) {
         BrandButton({ label: $r('app.string.actor_clear_cache'), icon: $r('app.media.detail_remove'), destructive: true, available: !this.syncing && !this.actorRemoving,
-          onSelect: () => this.confirmActorRemoval() })
+          onSelect: this.actorRemovalAction() })
       }
       if (!this.lastSyncedAt || !this.actorIndexPresent) {
-        Text($r('app.string.actors_sync_hint')).fontColor(this.palette.muted).fontSize(12).width('100%')
+        if (this.lastSyncedAt) {
+          BrandState({ label: $r('app.string.actors_sync_hint'), icon: $r('app.media.nav_user_active') })
+        } else {
+          Text($r('app.string.actors_sync_hint')).fontColor(this.palette.muted).fontSize(12).width('100%')
+        }
         BrandButton({ label: $r('app.string.sync_library'), icon: $r('app.media.menu_sync'), primary: true, available: !this.syncing && !this.actorRemoving, onSelect: () => this.sync() })
       }
     }.width('100%').padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
@@ -1690,30 +1728,40 @@ struct Index {
         ListItem() {
           Column({ space: 8 }) {
             Button({ type: ButtonType.Normal }) {
-            Row({ space: 14 }) {
-                  CachedImage({ imageId: actor.person.Id, tag: actor.person.PrimaryImageTag ?? '', pixelWidth: PosterImagePolicy.smallWidthPx, radius: 28, placeholder: $r('app.media.nav_user_active') }).width(56).height(56).flexShrink(0)
-              Column({ space: 6 }) {
-                Text(actor.person.Name).fontColor(this.palette.foreground).fontSize(16).width('100%')
-              }.alignItems(HorizontalAlign.Start).layoutWeight(1)
-              Image($r('app.media.menu_chevron')).matchTextDirection(true).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(16).height(16).flexShrink(0).accessibilityLevel('no')
-            }.width('100%').hitTestBehavior(HitTestMode.None)
-            }.width('100%').padding(0).backgroundColor(Color.Transparent).borderRadius(14).accessibilityText(actor.person.Name).onClick(() => router.pushUrl({ url: AppRoutes.actor, params: { personId: actor.person.Id, personName: actor.person.Name } }))
-            Text($r('app.string.actor_counts', actor.works.length, actor.watched, actor.unplayed)).fontColor(this.palette.muted).fontSize(12).width('100%')
-            BrandButton({ label: $r('app.string.remove'), icon: $r('app.media.detail_remove'), destructive: true, compact: true, available: !this.syncing && !this.actorRemoving,
-              onSelect: () => this.confirmActorRemoval(actor.person.Id, actor.person.Name) })
-            if (actor.followed) { Text($r('app.string.actor_new_count', actor.newCount)).fontColor(this.palette.accent).fontSize(12).width('100%') }
+              Row({ space: 14 }) {
+                CachedImage({ imageId: actor.person.Id, tag: actor.person.PrimaryImageTag ?? '', pixelWidth: PosterImagePolicy.smallWidthPx,
+                  radius: 28, placeholder: $r('app.media.nav_user_active') }).width(56).height(56).flexShrink(0)
+                Column({ space: 6 }) {
+                  Text(actor.person.Name).fontColor(this.palette.foreground).fontSize(16).width('100%')
+                  Text($r('app.string.actor_counts', actor.works.length, actor.watched, actor.unplayed))
+                    .fontColor(this.palette.muted).fontSize(12).width('100%')
+                  if (actor.followed) {
+                    Text($r('app.string.actor_new_count', actor.newCount)).fontColor(this.palette.accent).fontSize(12).width('100%')
+                  }
+                }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+                Image($r('app.media.menu_chevron')).matchTextDirection(true)
+                  .colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined))
+                  .width(16).height(16).flexShrink(0).accessibilityLevel('no')
+              }.width('100%').hitTestBehavior(HitTestMode.None)
+            }.width('100%').padding(0).backgroundColor(Color.Transparent).borderRadius(14)
+              .accessibilityText(actor.person.Name).accessibilityDescription(this.actorDescription(actor))
+              .onClick(this.actorAction(() => router.pushUrl({ url: AppRoutes.actor,
+                params: { personId: actor.person.Id, personName: actor.person.Name } }), actor))
+              .gesture(LongPressGesture({ repeat: false }).onAction(this.actorRemovalAction(actor)))
+            BrandButton({ label: $r('app.string.remove'), icon: $r('app.media.detail_remove'), destructive: true, compact: true,
+              available: !this.syncing && !this.actorRemoving, onSelect: this.actorRemovalAction(actor) })
             if (this.showTags) {
               Flex({ wrap: FlexWrap.Wrap }) {
                 ForEach(actor.tags.slice(0, actorSummaryTagLimit), (tag: ActorTag) => {
-                    Column() { BrandButton({ label: actorTagTitle(tag), icon: $r('app.media.nav_star_active'), compact: true, primary: this.actorTag === tag.key, onSelect: () => this.explainActorTag(actor, tag) }) }
+                    Column() { BrandButton({ label: actorTagTitle(tag), icon: $r('app.media.nav_star_active'), compact: true, primary: this.actorTag === tag.key, onSelect: this.actorAction(() => this.explainActorTag(actor, tag), actor) }) }
                     .width(this.fontScale > 1 || this.viewportWidth < 360 ? '100%' : '48%').margin({ right: 4, bottom: 8 })
                 }, (tag: ActorTag) => tag.key)
               }
             }
           }.padding(16).width('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20)
         }
-      }, (actor: ActorProfile) => `${JSON.stringify(actor.person)}|${actor.watched}:${actor.unplayed}:${actor.playCount}:${actor.followed}:${actor.newCount}:${JSON.stringify(actor.tags)}`)
-      if (this.profiles.length === 0 && !this.busy && this.lastSyncedAt) { ListItem() { BrandState({ label: $r('app.string.no_filter_matches'), icon: $r('app.media.nav_user_active') }) } }
+      }, (actor: ActorProfile) => `${this.browseVisit}|${JSON.stringify(actor.person)}|${actor.watched}:${actor.unplayed}:${actor.playCount}:${actor.followed}:${actor.newCount}:${JSON.stringify(actor.tags)}`)
+      if (this.actorIndexPresent && this.profiles.length === 0 && !this.busy) { ListItem() { BrandState({ label: $r('app.string.no_filter_matches'), icon: $r('app.media.nav_user_active') }) } }
     }.height('100%').width('100%')
 
   }
