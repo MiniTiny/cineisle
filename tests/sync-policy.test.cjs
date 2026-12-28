@@ -389,4 +389,295 @@ notice('a failed pause write keeps the rejected intent and reports storage failu
   assert.equal(cold(client).pending.length,1);assert.notEqual(cold(client).syncBlocked,true);
 });
 
+// Hold the actual public version request. Check the HTTP boundary as well as the private journal.
+const methods = () => h.requests.map(r => r.options.method);
+const nextTurn = () => new Promise(resolve => setImmediate(resolve));
+const probeReply = () => h.response({ Id: 'server', Version: '10.10.0' });
+const position = () => ({ id: 'movie', revision: 1, ticks: 123, item: h.film('movie') });
+function stage(s, field) {
+  if (field === 'position') s.positions = [position()];
+  else s.pending = [{ ...edit('movie'), field }];
+}
+function pauseProbe(client) {
+  const gate = h.deferred();
+  client.versionResolved = false;
+  h.queue.push(gate.promise, h.response({}), h.response({}), h.response({}));
+  return gate;
+}
+function onlyProbe() {
+  assert.deepEqual(methods(), ['GET']);
+  assert.equal(new URL(h.requests[0].url).pathname, '/jellyfin/System/Info/Public');
+}
+for (const field of ['played', 'favorite', 'position']) {
+  for (const change of ['offline', 'locked', 'switch', 'newer']) {
+    notice('manual ' + field + ' rechecks ' + change + ' after version discovery', async () => {
+      const client = await save('a', s => stage(s, field));
+      const gate = pauseProbe(client);
+      const replay = AppService.flushPending();
+      await nextTurn();
+      onlyProbe();
+      if (change === 'offline') AppService.experience.update(s => { s.offline = true; });
+      if (change === 'locked') AppLock.locked = true;
+      if (change === 'switch') h.activate('b');
+      if (change === 'newer') AppService.experience.update(s => {
+        const row = (field === 'position' ? s.positions : s.pending)[0];
+        row.revision = 2;
+        if (field === 'position') row.ticks = 987;
+        else row.value = false;
+      });
+      gate.resolve(probeReply());
+      await replay;
+      onlyProbe();
+      const state = cold(client);
+      const list = field === 'position' ? state.positions : state.pending;
+      assert.equal(list.length, 1);
+      assert.equal(list[0].revision, change === 'newer' ? 2 : 1);
+      assert.equal(state.syncBlocked, false);
+      assert.equal(state.syncAttempts, 0);
+      if (change === 'switch') assert.deepEqual(AppService.experience.snapshot().pending, []);
+      if (change === 'offline') {
+        AppService.experience.update(s => { s.offline = false; });
+        await AppService.flushPending();
+        assert.deepEqual(methods(), ['GET', 'POST']);
+        assert.equal(cold(client).pending.length + cold(client).positions.length, 0);
+      }
+    });
+  }
+}
+for (const field of ['played', 'favorite']) {
+  for (const change of ['offline', 'locked', 'newer']) {
+    notice('online ' + field + ' defers ' + change + ' without blocking future replay', async () => {
+      const client = await save('a'), item = h.film('movie');
+      const gate = pauseProbe(client);
+      const work = AppService.edit(item, field === 'favorite', true);
+      await nextTurn();
+      onlyProbe();
+      if (change === 'offline') AppService.experience.update(s => { s.offline = true; });
+      if (change === 'locked') AppLock.locked = true;
+      if (change === 'newer') await AppService.edit(item, field === 'favorite', false, true);
+      gate.resolve(probeReply());
+      assert.equal(await work, true);
+      onlyProbe();
+      const state = cold(client);
+      assert.equal(state.pending.length, 1);
+      assert.equal(state.pending[0].value, change !== 'newer');
+      assert.equal(state.syncBlocked, false);
+      assert.equal(state.syncAttempts, 0);
+      assert.equal(state.syncNextAt, 0);
+      AppLock.locked = false;
+      if (change === 'offline') AppService.experience.update(s => { s.offline = false; });
+      await AppService.flushPending();
+      assert.deepEqual(methods(), ['GET', change === 'newer' ? 'DELETE' : 'POST']);
+      assert.equal(cold(client).pending.length, 0);
+    });
+  }
+}
+
+for (const change of ['offline', 'stopped', 'removed', 'locked', 'rotated']) {
+  notice('account validation cannot send credentials after ' + change + ' during negotiation', async () => {
+    const client = await save('a', s => stage(s, 'favorite'));
+    delete client.validateAccount;
+    configureOwner();
+    const gate = pauseProbe(client);
+    h.queue[1] = h.response({ Id: 'a' });
+    const worker = PendingSync.run();
+    await nextTurn();
+    onlyProbe();
+    if (change === 'offline') AppService.experience.update(s => { s.offline = true; });
+    if (change === 'stopped') PendingSync.stop();
+    if (change === 'removed') await SessionStore.clear();
+    if (change === 'locked') AppLock.locked = true;
+    if (change === 'rotated') await SessionStore.save({ ...client.session, token: 'changed' });
+    gate.resolve(probeReply());
+    await worker;
+    onlyProbe();
+    assert.equal(cold(client).pending.length, 1);
+    assert.equal(cold(client).syncAttempts ?? 0, 0);
+    assert.notEqual(cold(client).syncBlocked, true);
+  });
+}
+for (const field of ['played', 'favorite', 'position']) {
+  for (const change of ['rotated', 'locked', 'replaced']) {
+    notice('worker checks ' + field + ' at dispatch after ' + change, async () => {
+      const client = await save('a', s => stage(s, field));
+      configureOwner();
+      const gate = pauseProbe(client);
+      const worker = PendingSync.run();
+      await nextTurn();
+      onlyProbe();
+      if (change === 'rotated') await SessionStore.save({ ...client.session, token: 'updated' });
+      if (change === 'locked') AppLock.locked = true;
+      if (change === 'replaced') AppService.experience.update(s => {
+        if (field === 'position') s.positions[0].liveDownload = true;
+        else s.pending[0].value = false;
+      });
+      gate.resolve(probeReply());
+      await worker;
+      onlyProbe();
+      const row = cold(client);
+      assert.equal(row.pending.length + row.positions.length, 1);
+      assert.notEqual(row.syncBlocked, true);
+    });
+  }
+}
+for (const change of ['stopped', 'offline', 'locked', 'exhausted']) {
+  notice('worker checks ' + change + ' again after reading saved credentials', async () => {
+    const client = await save('a', s => stage(s, 'played'));
+    configureOwner();
+    const get = SessionStore.get, gate = h.deferred(), entered = h.deferred();
+    let intercept = true;
+    const activity = PendingSync.activityChanged;
+    PendingSync.activityChanged = store => {
+      if (!PendingSync.replaying(store)) return;
+      SessionStore.get = async key => {
+        const result = await get.call(SessionStore, key);
+        if (intercept) { intercept = false; entered.resolve(); await gate.promise; }
+        return result;
+      };
+    };
+    delete client.validateAccount;
+    h.queue.push(h.response({ Id: 'a' }), h.response({}));
+    try {
+      const run = PendingSync.run();
+      await Promise.race([entered.promise, run.then(() => assert.fail('credential check not reached'))]);
+      if (change === 'stopped') PendingSync.stop();
+      if (change === 'offline') AppService.experience.update(s => { s.offline = true; });
+      if (change === 'locked') AppLock.locked = true;
+      if (change === 'exhausted') AppService.experience.update(s => { s.syncAttempts = 5; });
+      gate.resolve(); await run;
+      assert.deepEqual(methods(), []);
+      assert.equal(cold(client).pending.length, 1);
+      if (change === 'exhausted') assert.equal(cold(client).syncAttempts, 5);
+    } finally {
+      gate.resolve();
+      SessionStore.get = get;
+      PendingSync.activityChanged = activity;
+    }
+  });
+}
+notice('stopping a worker during preferences load prevents a fresh batch', async () => {
+  const client = await save('a', s => stage(s, 'played'));
+  configureOwner();
+  const { NetworkPreferences } = h.load('service/NetworkPreferences.ets');
+  const load = NetworkPreferences.load, gate = h.deferred();
+  NetworkPreferences.load = () => gate.promise;
+  try {
+    h.queue.push(h.response({}));
+    const worker = PendingSync.run();
+    PendingSync.stop();
+    gate.resolve();
+    await worker;
+    assert.deepEqual(methods(), []);
+    assert.equal(cold(client).pending.length, 1);
+  } finally { NetworkPreferences.load = load; }
+});
+for (const key of ['deviceId', 'token']) {
+  notice('a stale active client cannot write with a replaced ' + key, async () => {
+    const client = await save('a', s => stage(s, 'favorite'));
+    await SessionStore.save({ ...client.session, [key]: 'different' });
+    configureOwner();
+    h.queue.push(h.response({}));
+    await PendingSync.run();
+    assert.deepEqual(methods(), []);
+    assert.equal(cold(client).pending.length, 1);
+    assert.notEqual(cold(client).syncBlocked, true);
+  });
+}
+notice('a removed account does not prevent the next saved account from syncing', async () => {
+  const old = await save('a', s => stage(s, 'favorite'));
+  const other = await save('b', s => stage(s, 'played'));
+  configureOwner();
+  const get = SessionStore.get;
+  const first = (await SessionStore.list()).find(row => row.userId === 'a');
+  SessionStore.get = key => key === first.key ? Promise.reject(Error('account_not_found')) : get.call(SessionStore, key);
+  try {
+    h.queue.push(h.response({}));
+    await PendingSync.run(); await PendingSync.jobs;
+    assert.deepEqual(methods(), ['POST']);
+    assert.equal(new URL(h.requests[0].url).searchParams.get('userId'), 'b');
+    assert.equal(cold(old).pending.length, 1);
+    assert.equal(cold(other).pending.length, 0);
+    assert.equal(PendingSync.scheduleUnavailable, false);
+  } finally { SessionStore.get = get; }
+});
+notice('a healthy worker validates once and sends played, favorite and position in order', async () => {
+  const client = await save('a', s => {
+    stage(s, 'played');
+    s.pending.push({ ...edit('movie'), value: false, revision: 2 });
+    s.positions = [position()];
+  });
+  delete client.validateAccount;
+  configureOwner();
+  h.queue.push(h.response({ Id: 'a' }), h.response({}), h.response({}), h.response({}));
+  await PendingSync.run();
+  assert.deepEqual(methods(), ['GET', 'POST', 'DELETE', 'POST']);
+  assert.deepEqual(h.requests.map(r => new URL(r.url).pathname), [
+    '/jellyfin/Users/Me', '/jellyfin/UserPlayedItems/movie', '/jellyfin/UserFavoriteItems/movie',
+    '/jellyfin/Sessions/Playing/Stopped'
+  ]);
+  const state = cold(client);
+  assert.equal(state.pending.length + state.positions.length, 0);
+});
+
+notice('an edit already confirmed under the account transfer lock is not reported queued', async () => {
+  const client = await save('a'), store = AppService.experience;
+  const gate = h.deferred();
+  const first = AppService.local.transfer(async () => {
+    await gate.promise;
+    await PendingSync.flush(client, store, async () => true);
+  });
+  await nextTurn();
+  h.queue.push(h.response({}));
+  const result = AppService.edit(h.film('movie'), true, true);
+  await nextTurn();
+  assert.equal(cold(client).pending.length, 1);
+  gate.resolve(); await first;
+  assert.equal(await result, false);
+  assert.deepEqual(methods(), ['POST']);
+  assert.equal(cold(client).pending.length, 0);
+});
+notice('an address no longer saved for this account cannot receive a pending write', async () => {
+  const client = await save('a', s => stage(s, 'favorite'));
+  configureOwner();
+  const gate = pauseProbe(client);
+  const replay = PendingSync.run();
+  await nextTurn();
+  onlyProbe();
+  client.session.server = 'https://retired.invalid';
+  gate.resolve(probeReply());
+  await replay;
+  onlyProbe();
+  assert.equal(cold(client).pending.length, 1);
+  assert.notEqual(cold(client).syncBlocked, true);
+});
+notice('delayed validation never installs the worker guard on unrelated user requests', async () => {
+  const client = await save('a', s => stage(s, 'played'));
+  delete client.validateAccount;
+  configureOwner();
+  const gate = h.deferred();
+  h.queue.push(gate.promise, h.response(h.film('other')));
+  const work = PendingSync.run();
+  await nextTurn();
+  assert.deepEqual(methods(), ['GET']);
+  PendingSync.stop();
+  assert.equal((await client.detail('other')).Id, 'other');
+  gate.resolve(h.response({ Id: 'a' }));
+  await work;
+  assert.deepEqual(methods(), ['GET', 'GET']);
+  assert.equal(cold(client).pending.length, 1);
+});
+notice('replacing one item before dispatch still allows a different pending movie', async () => {
+  const client = await save('a', s => { s.pending = [edit('movie'), edit('other')]; });
+  const gate = pauseProbe(client);
+  const work = AppService.flushPending();
+  await nextTurn();
+  onlyProbe();
+  AppService.experience.update(s => { s.pending[0].value = false; s.pending[0].revision++; });
+  gate.resolve(probeReply());
+  await work;
+  assert.deepEqual(methods(), ['GET', 'POST']);
+  assert.equal(new URL(h.requests[1].url).pathname, '/jellyfin/UserFavoriteItems/other');
+  assert.deepEqual(cold(client).pending.map(p => [p.id, p.value]), [['movie', false]]);
+});
+
 (async()=>{for(const [name,fn]of tests){h.reset();await fn();console.log('PASS '+name)}console.log(`${tests.length} sync policy tests passed. OS scheduling and HTTP remain explicit fixtures.`)})().catch(e=>{console.error(e);process.exitCode=1});

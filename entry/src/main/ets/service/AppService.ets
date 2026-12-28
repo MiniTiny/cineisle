@@ -1706,11 +1706,26 @@ export class AppService {
       if (!offline) {
         await local!.transfer(async () => {
           if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
-          if (store?.snapshot().offline) { queued = true; return; }
-          if (!store?.snapshot().pending.some((p: PendingEdit) => p.id === targetId && p.field === field && p.revision === revision)) { return; }
+          const current = (): boolean => {
+            if (!store || client !== AppService.client || local !== AppService.local ||
+              store !== AppService.experience || !AppLock.permit() || AppService.latestEdits.get(key) !== revision) { return false; }
+            const latest = store.snapshot();
+            return !latest.offline && latest.pending.some((p: PendingEdit) => p.id === targetId &&
+              p.field === field && p.revision === revision && p.value === value && !p.localOnly);
+          };
+          if (!current()) {
+            // An earlier replay holding the transfer lock may have confirmed this exact edit.
+            queued = store?.snapshot().pending.some((p: PendingEdit) =>
+              p.id === targetId && p.field === field && p.revision === revision) ?? false;
+            return;
+          }
+          const deferred = new Error('sync_interrupted');
+          const admit = async (): Promise<void> => { if (!current()) { throw deferred; } };
           try {
-            if (favorite) { await client.favorite(targetId, value); } else { await client.played(targetId, value); }
+            if (favorite) { await client.favorite(targetId, value, admit); }
+            else { await client.played(targetId, value, admit); }
           } catch (e) {
+            if (e === deferred) { queued = true; return; }
             // Android retains the durable local intent for every request failure. Ownership/lease/storage failures still throw.
             queued = true;
             if (client === AppService.client && store === AppService.experience && store?.snapshot().pending.some((p: PendingEdit) => p.id === targetId && p.field === field && p.revision === revision)) {

@@ -71,8 +71,8 @@ export class JellyfinClient {
     if (typeof info?.Id !== 'string' || !/^[a-zA-Z0-9-]+$/.test(info.Id) || typeof info.Version !== 'string' || (info.ServerName != null && typeof info.ServerName !== 'string')) { throw new Error('login_response_invalid'); }
     return info;
   }
-  private async discoverVersion(): Promise<void> {
-    const info = await this.api.getPublicSystemInfo();
+  private async discoverVersion(api: JellyfinApi = this.api): Promise<void> {
+    const info = await api.getPublicSystemInfo();
     if (info?.Id !== this.session.serverId) { throw new Error('server_identity_mismatch'); }
     this.useServerVersion(info?.Version ?? '');
   }
@@ -177,16 +177,27 @@ export class JellyfinClient {
     this.transport.admitRead = undefined;
   }
   async validateAccount(admit?: () => Promise<void>): Promise<void> {
-    // Saved-account validation owns a private client until it is installed. Drop the page guard before reuse.
-    this.transport.admitRead = admit;
-    try {
+    if (!admit) {
       await this.ready();
-      const user = await this.api.getCurrentUser();
-      if (user?.Id !== this.session.userId || (user.Name != null && typeof user.Name !== 'string')) {
-        throw new Error('login_response_invalid');
-      }
-      this.session.userName = user.Name ?? this.session.userName;
-    } finally { this.transport.admitRead = undefined; }
+      return this.validateUser(this.api);
+    }
+    // Background account checks may share a client with the UI. Scope admission to their own requests and retries.
+    return this.transport.isolatedRead<void>(async (owned: NativeHttpTransport): Promise<void> => {
+      owned.admitRead = admit;
+      const api = new JellyfinApi(owned);
+      if (!this.versionResolved) { await this.discoverVersion(api); }
+      api.setServerVersion(this.negotiatedVersion);
+      await this.validateUser(api, admit);
+    });
+  }
+
+  private async validateUser(api: JellyfinApi, admit?: () => Promise<void>): Promise<void> {
+    const user = await api.getCurrentUser();
+    if (admit) { await admit(); }
+    if (user?.Id !== this.session.userId || (user.Name != null && typeof user.Name !== 'string')) {
+      throw new Error('login_response_invalid');
+    }
+    this.session.userName = user.Name ?? this.session.userName;
   }
 
   trickplay(id: string, allowed: () => boolean): BifTransfer { return new TrickplayTransport(this.session).fetch(id, allowed); }
@@ -311,14 +322,16 @@ export class JellyfinClient {
       seasonId: item.Type === 'Season' ? item.Id : undefined, fields: [ItemFields.Overview] }));
   }
 
-  async favorite(id: string, enabled: boolean): Promise<void> {
+  async favorite(id: string, enabled: boolean, admit?: () => Promise<void>): Promise<void> {
     await this.ready();
+    if (admit) { await admit(); }
     if (enabled) { await this.api.markFavoriteItem({ itemId: id, userId: this.session.userId }); }
     else { await this.api.unmarkFavoriteItem({ itemId: id, userId: this.session.userId }); }
   }
 
-  async played(id: string, enabled: boolean): Promise<void> {
+  async played(id: string, enabled: boolean, admit?: () => Promise<void>): Promise<void> {
     await this.ready();
+    if (admit) { await admit(); }
     if (enabled) { await this.api.markPlayedItem({ itemId: id, userId: this.session.userId }); }
     else { await this.api.markUnplayedItem({ itemId: id, userId: this.session.userId }); }
   }
@@ -373,9 +386,11 @@ export class JellyfinClient {
     return this.api.getVideoStreamUrl({ itemId: id, static: true, mediaSourceId: sourceId, deviceId: this.session.deviceId });
   }
 
-  async offlinePosition(id: string, ticks: number): Promise<void> {
+  async offlinePosition(id: string, ticks: number, admit?: () => Promise<void>): Promise<void> {
     if (!Number.isSafeInteger(ticks) || ticks < 0) { throw new Error('api_numeric_range'); }
-    await this.ready(); return this.api.reportPlaybackStopped({ body: { ItemId: id, PositionTicks: ticks } });
+    await this.ready();
+    if (admit) { await admit(); }
+    return this.api.reportPlaybackStopped({ body: { ItemId: id, PositionTicks: ticks } });
   }
 
   async report(event: string, id: string, sourceId: string, playSessionId: string, seconds: number, paused: boolean): Promise<void> {

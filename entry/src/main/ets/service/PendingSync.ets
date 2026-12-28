@@ -9,6 +9,7 @@ import { LocalStore } from './LocalStore';
 import { ExperienceStore } from './ExperienceStore';
 import { JellyfinClient } from './JellyfinClient';
 import { ExperienceState, PendingEdit, PendingPosition, PendingWork, connectionFailure } from '../utils/Experience';
+import { Session } from '../model/Models';
 import { sessionKey } from '../utils/Accounts';
 import { authorizationFailure, failureCode } from '../utils/Failures';
 import { SyncRetryPolicy, SyncSchedule } from '../utils/SyncPolicy';
@@ -128,13 +129,23 @@ export class PendingSync {
     return { workId: PendingSync.WORK_ID, bundleName: PendingSync.context!.applicationInfo.name, abilityName: PendingSync.ABILITY,
       isPersisted: true, networkType: workScheduler.NetworkType.NETWORK_TYPE_ANY, isRepeat: true, repeatCycleTime: SyncSchedule.repeatCycleMs };
   }
+  // An account may be removed after list(). Other vault errors must still stop scheduling.
+  private static async savedSession(key: string): Promise<Session | undefined> {
+    try { return await SessionStore.get(key); }
+    catch (e) {
+      if (failureCode(e as Error) === 'account_not_found') { return undefined; }
+      throw e as Error;
+    }
+  }
+
   private static reconcile(): void {
     PendingSync.jobs = PendingSync.jobs.then(async () => {
       if (!PendingSync.context || !canIUse('SystemCapability.ResourceSchedule.WorkScheduler')) { PendingSync.scheduleStatus(true); return; }
       try {
         let pending = false;
         for (const account of await SessionStore.list()) {
-          const session = await SessionStore.get(account.key);
+          const session = await PendingSync.savedSession(account.key);
+          if (!session) { continue; }
           const state = new LocalStore(PendingSync.context, session).experience();
           if (!state.offline && !state.syncBlocked && (state.syncAttempts ?? 0) < SyncRetryPolicy.maxAttempts && PendingWork.replayReady(state)) { pending = true; break; }
         }
@@ -157,12 +168,17 @@ export class PendingSync {
   }
   private static async drainAccounts(): Promise<void> {
     const context = PendingSync.context; if (!context || !AppLock.permit()) { return; }
+    const generation = PendingSync.generation;
+    const deadline = Date.now() + SyncSchedule.executionBudgetMs;
+    const running = (): boolean => generation === PendingSync.generation && AppLock.permit() && Date.now() < deadline;
     try { await NetworkPreferences.load(context); } catch (e) { /* Retain bounded defaults/last committed policy. */ }
-    const generation = PendingSync.generation; const deadline = Date.now() + SyncSchedule.executionBudgetMs;
+    if (!running()) { return; }
     let retryAt = Number.MAX_SAFE_INTEGER;
     for (const account of await SessionStore.list()) {
-      if (generation !== PendingSync.generation || !AppLock.permit() || Date.now() >= deadline) { break; }
-      const session = await SessionStore.get(account.key);
+      if (!running()) { break; }
+      const session = await PendingSync.savedSession(account.key);
+      if (!running()) { break; }
+      if (!session) { continue; }
       const active = PendingSync.owner?.();
       const local = active && sessionKey(active.client.session) === account.key ? active.local : new LocalStore(context, session);
       const store = active && local === active.local ? active.store : new ExperienceStore(local);
@@ -172,26 +188,44 @@ export class PendingSync {
       if (state.syncBlocked || (state.syncAttempts ?? 0) >= SyncRetryPolicy.maxAttempts) { continue; }
       if ((state.syncNextAt ?? 0) > Date.now()) { retryAt = Math.min(retryAt, state.syncNextAt!); continue; }
       const client = active && local === active.local ? active.client : new JellyfinClient(session);
-      const allowed = async (): Promise<boolean> => {
-        if (generation !== PendingSync.generation || !AppLock.permit() || Date.now() >= deadline || store.snapshot().offline || store.snapshot().syncBlocked === true || (store.snapshot().syncNextAt ?? 0) > Date.now()) { return false; }
-        try { const saved = await SessionStore.get(account.key); return saved.token === session.token && saved.deviceId === session.deviceId; }
-        catch (e) { return false; }
+      const token = session.token;
+      const deviceId = session.deviceId;
+      const matches = (value: Session): boolean => sessionKey(value) === account.key &&
+        value.token === token && value.deviceId === deviceId;
+      const eligible = (): boolean => {
+        if (!running() || !matches(client.session)) { return false; }
+        const latest = store.snapshot();
+        return !latest.offline && !latest.syncBlocked && (latest.syncAttempts ?? 0) < SyncRetryPolicy.maxAttempts &&
+          (latest.syncNextAt ?? 0) <= Date.now();
       };
+      const allowed = async (): Promise<boolean> => {
+        if (!eligible()) { return false; }
+        let saved: Session;
+        try { saved = await SessionStore.get(account.key); }
+        catch (e) { return false; }
+        // Asset reads can outlive a stop, lock, retry deadline or change of credentials.
+        return matches(saved) && eligible() &&
+          (client.session.server === saved.server || saved.addresses?.includes(client.session.server) === true);
+      };
+      const interrupted = new Error('sync_interrupted');
       const finishReplay = PendingSync.beginReplay(store);
       try {
         await local.transfer(async () => {
           if (!await allowed()) { return; }
-            store.settleLocalEdits();
-            stamp = PendingSync.stamp(store.snapshot());
-            if (!PendingWork.replayReady(store.snapshot())) { return; }
-          await client.validateAccount();
+          store.settleLocalEdits();
+          const pending = store.snapshot();
+          stamp = PendingSync.stamp(pending);
+          if (!PendingWork.replayReady(pending)) { return; }
+          await client.validateAccount(async (): Promise<void> => {
+            if (!await allowed()) { throw interrupted; }
+          });
           await PendingSync.flush(client, store, allowed);
         });
         if (!await allowed()) { continue; }
         store.update((next: ExperienceState) => { next.syncAttempts = 0; next.syncNextAt = 0; next.syncBlocked = false; });
         if (PendingWork.replayReady(store.snapshot())) { retryAt = Math.min(retryAt, Date.now() + SyncSchedule.continuationDelayMs); }
       } catch (e) {
-        if (!await allowed()) { continue; }
+        if (e === interrupted || !await allowed()) { continue; }
         if (PendingSync.stamp(store.snapshot()) !== stamp) { retryAt = Math.min(retryAt, Date.now() + SyncSchedule.continuationDelayMs); continue; }
         const transient = connectionFailure(e as Error) || failureCode(e as Error) === 'sync_cache_write_failed';
         let result: ExperienceState;
@@ -220,10 +254,16 @@ export class PendingSync {
       state.positions.map((p: PendingPosition) => `${p.id}/${p.revision}`).join('|');
   }
   private static async send(store: ExperienceStore, intent: PendingWork, allowed: () => Promise<boolean>,
-    request: () => Promise<void>): Promise<void> {
+    request: (admit: () => Promise<void>) => Promise<void>): Promise<boolean> {
+    const superseded = new Error('sync_superseded');
     try {
-      await request();
+      await request(async (): Promise<void> => {
+        // Version discovery can finish after the user changed this item or resumed playback.
+        if (!await allowed() || !intent.matches(store.snapshot())) { throw superseded; }
+      });
+      return true;
     } catch (e) {
+      if (e === superseded) { return false; }
       // Persist the refusal before releasing the transfer lock. Earlier acknowledgements may have
       // changed the batch, so verify the rejected item itself under the store's write lock.
       if (authorizationFailure(e as Error) && await allowed()) {
@@ -252,8 +292,9 @@ export class PendingSync {
         if (!edit) { continue; }
         if (!await allowed()) { return; }
         if (!intent.matches(store.snapshot())) { stale = true; break; }
-        await PendingSync.send(store, intent, allowed, (): Promise<void> =>
-          edit.field === 'played' ? client.played(edit.id, edit.value) : client.favorite(edit.id, edit.value));
+        const sent = await PendingSync.send(store, intent, allowed, (admit: () => Promise<void>): Promise<void> =>
+          edit.field === 'played' ? client.played(edit.id, edit.value, admit) : client.favorite(edit.id, edit.value, admit));
+        if (!sent) { stale = true; break; }
         if (!await allowed()) { return; }
         if (!intent.matches(store.snapshot())) { stale = true; break; }
       }
@@ -262,7 +303,9 @@ export class PendingSync {
       if (position) {
         if (!await allowed()) { return; }
         if (!intent.matches(store.snapshot())) { continue; }
-        await PendingSync.send(store, intent, allowed, (): Promise<void> => client.offlinePosition(position.id, position.ticks));
+        const sent = await PendingSync.send(store, intent, allowed, (admit: () => Promise<void>): Promise<void> =>
+          client.offlinePosition(position.id, position.ticks, admit));
+        if (!sent) { continue; }
         if (!await allowed()) { return; }
       }
       // Keep the whole item pending on partial failure or a concurrent edit, as Android's snapshot acknowledgement does.
