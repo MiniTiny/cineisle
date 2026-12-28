@@ -49,6 +49,7 @@ struct Favorites {
   @State query: string = '';
   @State unwatched: boolean = false;
   @State order: string = defaultFavoriteOrder;
+  @State private pulling: boolean = false;
   @State busy: boolean = false;
   @State @Watch('gridDataChanged') selection: boolean = false;
   @State selected: string[] = [];
@@ -119,7 +120,7 @@ struct Favorites {
   private retained(item: MediaItem): boolean {
     return this.removedDuringAction.size === 0 || !this.removedDuringAction.has(MediaIdentity.key(item.Id));
   }
-  onPageHide(): void { this.confirmed = undefined; ++this.readVisit; ++this.searchRevision; this.visible = false; ++this.revision; this.busy = false; }
+  onPageHide(): void { this.pulling = false; this.confirmed = undefined; ++this.readVisit; ++this.searchRevision; this.visible = false; ++this.revision; this.busy = false; }
   private current(revision: number): boolean { return revision === this.revision && this.client === AppService.client; }
   private canAct(): boolean { return this.visible && !this.authorizationFailed && !this.readReport && !this.locked && this.client !== undefined && this.client === AppService.client && AppLock.permit(); }
   private canRecover(revision: number, client: JellyfinClient): boolean {
@@ -224,7 +225,7 @@ struct Favorites {
     }
   }
   private lockChanged(): void {
-    if (this.locked) { ++this.readVisit; }
+    if (this.locked) { this.pulling = false; ++this.readVisit; }
   }
 
   private cacheRetry(version: number): () => void {
@@ -257,8 +258,18 @@ struct Favorites {
     return AppService.cachedFavorites(state, this.confirmed?.items);
   }
 
-  private async refresh(): Promise<void> {
+  private pullAction(visit: number): () => Promise<void> {
+    const client = this.client;
+    return async () => {
+      if (visit !== this.readVisit || !client || client !== this.client ||
+        this.busy || this.searchOpening || !this.canAct()) { return; }
+      await this.refresh(true);
+    };
+  }
+
+  private async refresh(pulled: boolean = false): Promise<void> {
     if (this.client !== AppService.client) { return; }
+    this.pulling = pulled;
     const revision = ++this.revision;
     let nextReport: ReadErrorReport | undefined = undefined;
     let requested = false;
@@ -338,7 +349,7 @@ struct Favorites {
         this.selection = false;
         if (error.message === 'login_expired') { this.reauthenticate(revision); }
       }
-    } finally { if (this.current(revision)) { this.readReport = nextReport; this.busy = false; } }
+    } finally { if (this.current(revision)) { this.readReport = nextReport; this.pulling = false; this.busy = false; } }
   }
   private choose(item: MediaItem): void {
     if (!this.canAct()) { return; }
@@ -539,7 +550,7 @@ struct Favorites {
           }
         }
       }, (item: MediaItem) => `${item.Id}|${JSON.stringify(item)}:${this.selection}`)
-    }.columnsTemplate(UiLayout.columns(this.viewportWidth, this.fontScale)).columnsGap(12).rowsGap(16).layoutWeight(1).width('100%')
+    }.columnsTemplate(UiLayout.columns(this.viewportWidth, this.fontScale)).columnsGap(12).rowsGap(16).height('100%').width('100%')
   }
   build() {
     Column() {
@@ -562,7 +573,11 @@ struct Favorites {
       if (UiLayout.separateFilters(this.viewportHeight, this.landscape)) {
         Scroll() { this.filtersPanel() }.width('100%').height(UiLayout.filters(this.viewportHeight, this.fontScale)).align(Alignment.TopStart)
       }
-      this.grid()
+      Refresh({ refreshing: this.pulling }) {
+        this.grid()
+      }.width('100%').layoutWeight(1)
+        .pullToRefresh(!this.busy && !this.searchOpening)
+        .onRefreshing(this.pullAction(this.readVisit))
     }.padding(16).width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
       }
     }.width('100%').height('100%').onAreaChange((_old: Area, area: Area) => { this.viewportWidth = Number.parseFloat(String(area.width)); this.viewportHeight = Number.parseFloat(String(area.height)); })

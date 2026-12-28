@@ -227,6 +227,10 @@ CINEISLE_UI_CAPTURE_DIR=.local/ui-captures python3 tests/brand-player-emulator.t
 
 运行 `node tests/recommendation-removals.test.cjs`。宿主夹具执行 SDK 转换后的首页与本地目录读写，用受控请求覆盖发现和重温两种列表。检查从详情返回时列表响应和删除确认的两种顺序、删除成功与失败、同一影片的不同 UUID 写法、缓存回退、旧卡片点击及长按、切换时清空理由。配合 `recommendation-reason-ownership` 和 `cached-recommendations-page` 检查跨账号及离线行为。真机操作和真实服务端删除需单独验收。
 
+## 下拉刷新
+
+运行 `node tests/pull-refresh.test.cjs`。核对首页、推荐、演员及收藏在顶部下拉时调用各自的刷新逻辑，重复操作不重入，完成和失败均结束刷新。覆盖缓存、离线、发现与重温、演员筛选、收藏勾选、跨账户及离页后旧事件。检查搜索、媒体库和更多菜单不接收上述手势。设备上分别在短列表和滚动列表验证触摸、顶部边界、返回与再次刷新，保留原有可访问的按钮。
+
 ## 首页、推荐与演员品牌布局
 
 运行 `node tests/rewatch-experience.test.cjs`，用实际 SDK 编译的卡片长按回调核对两种推荐说明、初始重温状态及显式模式切换；覆盖不同窗口／字号、同一作品刷新标题和 UUID 写法变化、旧卡片点击保护、同 ID 跨账号和类型隔离、发现理由保留，以及离页、PIN、账号、列表和非推荐页面的旧回调拒绝。实际页面／REST另验初始重温的可选推荐接口与已看回退路径。设备独立检查冷启动默认、两种模式的实际长按弹窗及大字号短横屏；本地夹具不代替原生或真实服务验收。
