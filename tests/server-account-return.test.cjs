@@ -17,7 +17,7 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
 const signature = () => [...h.assets].map(([key, data]) =>
   [key, createHash('sha256').update(data).digest('hex')]).sort();
 const reply = (value, responseCode = 200) => ({ responseCode, result: JSON.stringify(value) });
-const info = () => reply({ Id: 'north', ServerName: 'North', Version: '10.10.0' });
+const info = () => reply({ Id: 'north', ServerName: 'North', ProductName: 'Jellyfin Server', Version: '10.10.0' });
 const verified = () => reply({ Id: 'b', Name: 'Cedar' });
 function readVault() {
   const index = JSON.parse(Buffer.from(h.assets.get(alias)).toString());
@@ -250,7 +250,7 @@ for (const status of [401, 403]) test('user verification ' + status + ' opens th
 });
 test('another server identity is rejected before the authenticated request', async () => {
   const p = await page();
-  h.queue.push(reply({ Id: 'different', Version: '10.10.0' }));
+  h.queue.push(reply({ Id: 'different', ProductName: 'Jellyfin Server', Version: '10.10.0' }));
   await p.press();
   assert.equal(app.client, p.owner);
   assert.equal(h.requests.length, 1);
@@ -350,7 +350,7 @@ for (const event of ['lock', 'hide', 'replace']) test('obsolete settings picker 
   assert.deepEqual(routes, []);
 });
 const south = 'https://south.invalid/sea';
-const southInfo = () => reply({ Id: 'south', ServerName: 'South', Version: '10.10.0' });
+const southInfo = () => reply({ Id: 'south', ServerName: 'South', ProductName: 'Jellyfin Server', Version: '10.10.0' });
 async function chooser({ params, empty, failHome, scale = 1 } = {}) {
   const { owner, target } = await seed();
   if (empty) await store.remove('north_b');

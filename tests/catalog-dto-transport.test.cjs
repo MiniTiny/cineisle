@@ -62,7 +62,7 @@ test('budget exhaustion after HTTP stays visible and releases the native connect
 });
 test('typed reads reuse verified endpoint recovery without sending credentials to its identity probe', async () => {
   const active = session(); active.addresses.push('https://second.invalid'); const client = new JellyfinClient(active, '10.10.0');
-  h.queue.push(new AppFailure('network_failed', 'network'), response({ Id: 'server' }), response(page([item()])));
+  h.queue.push(new AppFailure('network_failed', 'network'), response({ Id: 'server', ProductName: 'Jellyfin Server', Version: '10.10.0' }), response(page([item()])));
   const result = await client.catalogPage([], dates()); assert.equal(result.Items.length, 1); assert.equal(h.requests.length, 3); assert.equal(new URL(h.requests[1].url).pathname, '/System/Info/Public'); assert.ok(!h.requests[1].options.header.Authorization.includes('fixture-token')); assert.equal(new URL(h.requests[2].url).origin, 'https://second.invalid');
 });
 if (require.main === module) (async () => {

@@ -10,7 +10,7 @@ const { JellyfinClient } = h.load('service/JellyfinClient.ets');
 const { AppFailure, authorizationFailure, connectionFailure } = h.load('utils/Failures.ts');
 
 const server = 'https://example.invalid/jellyfin';
-const info = () => h.response({ Id: 'server', ServerName: 'Island', Version: '10.10.0' });
+const info = () => h.response({ Id: 'server', ServerName: 'Island', ProductName: 'Jellyfin Server', Version: '10.10.0' });
 const refusal = (responseCode = 401) => ({ responseCode, result: '{"Message":"private details"}' });
 const accepted = () => h.response({ User: { Id: 'b', Name: 'River' }, AccessToken: 'fixture-updated' });
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -146,7 +146,7 @@ for (const page of ['Index', 'Accounts']) {
   }
   for (const [name, replies, message] of [
     ['public info 401', [refusal()], 'login_expired'],
-    ['foreign server', [h.response({ Id: 'other', Version: '10.10.0' })], 'server_identity_mismatch'],
+    ['foreign server', [h.response({ Id: 'other', ProductName: 'Jellyfin Server', Version: '10.10.0' })], 'server_identity_mismatch'],
     ['permission', [info(), refusal(403)], 'permission_denied'],
     ['response', [info(), h.response({})], 'login_response_invalid'],
     ['network', [info(), new AppFailure('network_failed', 'network', 'network_failed')], 'network_failed']

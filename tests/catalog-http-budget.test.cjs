@@ -43,11 +43,11 @@ test('late successful HTTP cannot publish a result after the total deadline',asy
  provider=()=>{time.tick(500);return response([]);};await assert.rejects(request(new Transport(session(),budget(500))),/owned_budget_exhausted/);assert.equal(calls.length,1);assert.equal(destroyed,1);
 });
 test('version discovery and metadata reads share the same owner deadline',async()=>{
- provider=url=>{if(url.pathname.endsWith('System/Info/Public')){time.tick(350);return response({Id:'same',Version:'10.10.0'});}return new Promise(()=>{});};
+ provider=url=>{if(url.pathname.endsWith('System/Info/Public')){time.tick(350);return response({Id:'same',ProductName:'Jellyfin Server',Version:'10.10.0'});}return new Promise(()=>{});};
  const result=observed(new Client(session(),'',budget(500)).libraries());await flush();assert.equal(calls.length,2);assert.equal(time.scheduled[1].ms,150);time.tick(150);assert.equal((await result).error.message,'owned_budget_exhausted');assert.equal(destroyed,2);
 });
 test('primary failure backup identity probe and final read consume one budget',async()=>{
- provider=url=>{if(url.origin==='https://primary.invalid'){time.tick(29000);throw network();}if(url.pathname.endsWith('System/Info/Public')){time.tick(29000);return response({Id:'same'});}return new Promise(()=>{});};
+ provider=url=>{if(url.origin==='https://primary.invalid'){time.tick(29000);throw network();}if(url.pathname.endsWith('System/Info/Public')){time.tick(29000);return response({Id:'same',ProductName:'Jellyfin Server',Version:'10.10.0'});}return new Promise(()=>{});};
  const s=session(),transport=new Transport(s,budget(70000)),result=observed(request(transport));await flush();assert.equal(calls.length,3);assert.deepEqual(time.scheduled.map(t=>t.ms),[30000,30000,12000]);
  assert.ok(!calls[1].options.header.Authorization.includes('fixture-token'));assert.equal(s.server,'https://backup.invalid');time.tick(12000);assert.equal((await result).error.message,'owned_budget_exhausted');assert.equal(destroyed,3);assert.equal(time.pending.size,0);
 });
@@ -62,10 +62,10 @@ test('closing one client cancels its pending request and ignores late completion
 });
 test('closing a transport also owns and cancels its anonymous backup probe',async()=>{
  const gate=h.deferred();provider=url=>{if(url.origin==='https://primary.invalid')throw network();return gate.promise;};const s=session(),transport=new Transport(s,budget()),result=observed(request(transport));await flush();assert.equal(calls.length,2);
- const reason=Error('probe_owner_cancelled');transport.close(reason);assert.equal((await result).error,reason);assert.equal(destroyed,2);assert.equal(time.pending.size,0);gate.resolve(response({Id:'same'}));await flush();assert.equal(s.server,'https://primary.invalid');assert.equal(calls.length,2);
+ const reason=Error('probe_owner_cancelled');transport.close(reason);assert.equal((await result).error,reason);assert.equal(destroyed,2);assert.equal(time.pending.size,0);gate.resolve(response({Id:'same',ProductName:'Jellyfin Server',Version:'10.10.0'}));await flush();assert.equal(s.server,'https://primary.invalid');assert.equal(calls.length,2);
 });
 test('unknown POST outcomes remain unreplayed after verified endpoint recovery',async()=>{
- provider=url=>{if(url.origin==='https://primary.invalid')throw network();return response({Id:'same'});};await assert.rejects(new Transport(session(),budget()).request('/Items','POST',[],''),/network_failed/);
+ provider=url=>{if(url.origin==='https://primary.invalid')throw network();return response({Id:'same',ProductName:'Jellyfin Server',Version:'10.10.0'});};await assert.rejects(new Transport(session(),budget()).request('/Items','POST',[],''),/network_failed/);
  assert.deepEqual(calls.map(c=>[c.url.origin,c.options.method]),[['https://primary.invalid','POST'],['https://backup.invalid','GET']]);assert.equal(destroyed,2);
 });
 test('synchronous SDK failure releases timers and request ownership',async()=>{
@@ -73,7 +73,7 @@ test('synchronous SDK failure releases timers and request ownership',async()=>{
 });
 test('owner admission is fresh before each request in a multi-request client operation',async()=>{
  let admissions=0;const owned=budget();owned.admit=async()=>{if(++admissions===2)throw Error('owner_revoked');};
- provider=()=>response({Id:'same',Version:'10.10.0'});
+ provider=()=>response({Id:'same',ProductName:'Jellyfin Server',Version:'10.10.0'});
  await assert.rejects(new Client(session(),'',owned).validateAccount(),/owner_revoked/);
  assert.equal(admissions,2);assert.deepEqual(calls.map(c=>c.url.pathname),['/System/Info/Public']);assert.equal(destroyed,1);assert.equal(time.pending.size,0);
 });

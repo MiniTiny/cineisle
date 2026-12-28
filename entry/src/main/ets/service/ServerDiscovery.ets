@@ -73,7 +73,8 @@ export class ServerDiscovery {
     } catch (e) {
       const code = (e as Error).message;
       if (revision !== this.revision || code === 'discovery_cancelled') { throw new Error('discovery_cancelled'); }
-      throw new Error(['server_identity_mismatch', 'discovery_verify_timeout'].includes(code) ? code : 'discovery_verify_failed');
+      throw new Error(['server_identity_mismatch', 'discovery_verify_timeout', 'server_product_invalid',
+        'server_version_unsupported'].includes(code) ? code : 'discovery_verify_failed');
     } finally { probe.cancel(); if (this.probe === probe) { this.probe = undefined; } }
   }
 }

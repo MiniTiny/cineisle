@@ -63,7 +63,7 @@ for (const status of [401,403,500,503]) test('actual HTTP adapter keeps legacy m
 });
 for (const method of ['GET','POST']) test('verified endpoint recovery '+(method==='GET'?'retries read':'never replays unknown write'), async () => {
   const client = h.activate(); client.session.addresses=[client.session.server,'https://backup.invalid/jellyfin'];
-  h.queue.push({responseCode:503,result:''},h.response({Id:'server'}));
+  h.queue.push({responseCode:503,result:''},h.response({Id:'server',ProductName:'Jellyfin Server',Version:'10.10.0'}));
   if(method==='GET')h.queue.push(h.response({ok:true}));
   const work=client.request('/probe',[],method);
   if(method==='GET')assert.equal((await work).ok,true);else await assert.rejects(work,/http_failed/);

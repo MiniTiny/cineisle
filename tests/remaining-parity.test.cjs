@@ -28,18 +28,18 @@ test('settings invalid seconds and failed persistence retain previous options',(
 });
 test('late settings save cannot write another account',()=>{h.activate();const p=new Settings();p.aboutToAppear();h.activate('b');p.savePlayer('pip',true);assert.equal(AppService.experience.snapshot().playerUi,undefined)});
 for(const version of ['10.8.13','10.10.0'])test(version+' public users require anonymous server identity and de-duplicate by ID',async()=>{
- h.queue.push(h.response({Id:'server',Version:version}),h.response([{Id:'u1',Name:'One',ServerId:'server'},{Id:'u1',Name:'duplicate'},{Id:'u2',Name:'Two'}]));
+ h.queue.push(h.response({Id:'server',ProductName:'Jellyfin Server',Version:version}),h.response([{Id:'u1',Name:'One',ServerId:'server'},{Id:'u1',Name:'duplicate'},{Id:'u2',Name:'Two'}]));
  const users=await loadPublicUsers('https://example.invalid/jellyfin');assert.deepEqual(users.map(u=>u.name),['One','Two']);assert.deepEqual(h.requests.map(r=>new URL(r.url).pathname),['/jellyfin/System/Info/Public','/jellyfin/Users/Public']);for(const r of h.requests)assert.ok(!r.options.header.Authorization.includes('Token='));
 });
 for(const data of [null,{},[{Id:'u'}],[{Id:'u',Name:''}],[{Id:'u',Name:'U',ServerId:'other'}],[{Id:'u/',Name:'U'}]])test('public users reject malformed identity '+JSON.stringify(data),async()=>{
- h.queue.push(h.response({Id:'server',Version:'10.10.0'}),h.response(data));await assert.rejects(loadPublicUsers('https://one.invalid'),/public_users_invalid/);
+ h.queue.push(h.response({Id:'server',ProductName:'Jellyfin Server',Version:'10.10.0'}),h.response(data));await assert.rejects(loadPublicUsers('https://one.invalid'),/public_users_invalid/);
 });
 test('saved server identity mismatch blocks public list with no credential request',async()=>{
- await SessionStore.updateServer({id:'expected',name:'One',preferred:'https://one.invalid',addresses:['https://one.invalid']});h.queue.push(h.response({Id:'wrong',Version:'10.10.0'}));await assert.rejects(loadPublicUsers('https://one.invalid'),/server_identity_mismatch/);assert.equal(h.requests.length,1);
+ await SessionStore.updateServer({id:'expected',name:'One',preferred:'https://one.invalid',addresses:['https://one.invalid']});h.queue.push(h.response({Id:'wrong',ProductName:'Jellyfin Server',Version:'10.10.0'}));await assert.rejects(loadPublicUsers('https://one.invalid'),/server_identity_mismatch/);assert.equal(h.requests.length,1);
 });
 test('disabled public listing remains an error and manual password login remains usable',async()=>{
- h.queue.push(h.response({Id:'server',Version:'10.10.0'}),{responseCode:403,result:''});await assert.rejects(loadPublicUsers('https://one.invalid'),/permission_denied/);
- h.queue.push(h.response({Id:'server',Version:'10.10.0'}),h.response({User:{Id:'u',Name:'U'},AccessToken:'fixture'}));const c=await JellyfinClient.login('https://one.invalid','U','password');assert.equal(c.session.userId,'u');
+ h.queue.push(h.response({Id:'server',ProductName:'Jellyfin Server',Version:'10.10.0'}),{responseCode:403,result:''});await assert.rejects(loadPublicUsers('https://one.invalid'),/permission_denied/);
+ h.queue.push(h.response({Id:'server',ProductName:'Jellyfin Server',Version:'10.10.0'}),h.response({User:{Id:'u',Name:'U'},AccessToken:'fixture'}));const c=await JellyfinClient.login('https://one.invalid','U','password');assert.equal(c.session.userId,'u');
 });
 test('public users cannot run through an authenticated client',async()=>{await assert.rejects(h.activate().publicUsers(),/api_session_invalid/);assert.equal(h.requests.length,0)});
 test('two reconstructed stores merge preferences and edits without stale memory overwrites',()=>{

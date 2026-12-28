@@ -61,7 +61,7 @@ function route(operation, expected, method = 'GET') {
   assert.ok(last().options.header.Authorization.includes('Token="fixture-token"'));
 }
 test('login uses generated public/auth operations and updates the same transport session', async () => {
-  queue.push(response({ Id: 'server-a', Version: '10.10.0' }), response({ User: { Id: 'account-a', Name: null }, AccessToken: 'fixture-token' }));
+  queue.push(response({ Id: 'server-a', ProductName: 'Jellyfin Server', Version: '10.10.0' }), response({ User: { Id: 'account-a', Name: null }, AccessToken: 'fixture-token' }));
   const client = await JellyfinClient.login(' https://example.invalid/jellyfin/// ', ' user ', 'fixture-password');
   covered.add('GetPublicSystemInfo'); covered.add('AuthenticateUserByName');
   assert.equal(new URL(requests[0].url).pathname, '/jellyfin/System/Info/Public');
@@ -101,7 +101,7 @@ test('library CollectionType survives DTO mapping for supported feed selection',
 test('malformed login identities or credentials are rejected without persisting a session', async () => {
   for (const result of [{ User: { Id: 'account-a' }, AccessToken: 123 }, { User: { Id: 123 }, AccessToken: 'fixture-token' },
     { User: { Id: 'account-a', Name: {} }, AccessToken: 'fixture-token' }, { User: { Id: 'account-a' }, AccessToken: 'bad\r\nheader' }]) {
-    queue.push(response({ Id: 'server-a', Version: '10.10.0' }), response(result));
+    queue.push(response({ Id: 'server-a', ProductName: 'Jellyfin Server', Version: '10.10.0' }), response(result));
     await assert.rejects(JellyfinClient.login('https://example.invalid/jellyfin', 'user', 'fixture-password'), /login_response_invalid/);
   }
 });
@@ -418,13 +418,13 @@ for (const [methodName, args, expected, fixture, method] of [
   if (methodName === 'latest') assert.deepEqual(url().searchParams.getAll('includeItemTypes'), ['Movie', 'Series']);
 });
 test('10.8 login selects compatibility before the first home request without another probe', async () => {
-  queue.push(response({ Id: 'server-a', Version: '10.8.13' }), response({ User: { Id: 'account-a' }, AccessToken: 'fixture-token' }), response([film]));
+  queue.push(response({ Id: 'server-a', ProductName: 'Jellyfin Server', Version: '10.8.13' }), response({ User: { Id: 'account-a' }, AccessToken: 'fixture-token' }), response([film]));
   const client = await JellyfinClient.login(session().server, 'user', 'fixture-password'); await client.latest();
   assert.equal(url().pathname, '/jellyfin/Users/account-a/Items/Latest'); assert.equal(requests.length, 3);
 });
 test('restored session shares version discovery across concurrent home requests and reuses it', async () => {
   const client = new JellyfinClient(session());
-  queue.push(response({ Id: 'server-a', Version: '10.8.13' }), response(page([film])), response([film]));
+  queue.push(response({ Id: 'server-a', ProductName: 'Jellyfin Server', Version: '10.8.13' }), response(page([film])), response([film]));
   await Promise.all([client.resume(), client.latest()]);
   assert.deepEqual(requests.map(r => new URL(r.url).pathname), ['/jellyfin/System/Info/Public', '/jellyfin/Users/account-a/Items/Resume', '/jellyfin/Users/account-a/Items/Latest']);
   queue.push(response(page([film]))); await client.libraries(); assert.equal(requests.length, 4);
@@ -432,7 +432,7 @@ test('restored session shares version discovery across concurrent home requests 
 test('failed discovery sends no action and can be retried without duplicate writes', async () => {
   const client = new JellyfinClient(session()); queue.push(new Error('offline'));
   await assert.rejects(client.favorite('movie', true), /offline/); assert.equal(requests.length, 1);
-  queue.push(response({ Id: 'server-a', Version: '10.8.13' }), response({}, 204)); await client.favorite('movie', true);
+  queue.push(response({ Id: 'server-a', ProductName: 'Jellyfin Server', Version: '10.8.13' }), response({}, 204)); await client.favorite('movie', true);
   assert.deepEqual(requests.map(r => r.options.method), ['GET', 'GET', 'POST']);
   assert.equal(url().pathname, '/jellyfin/Users/account-a/FavoriteItems/movie');
 });
@@ -447,13 +447,13 @@ test('a 405 does not cause alternate methods or route retries on either server v
 });
 test('malformed server versions fail before sending login credentials or media requests', async () => {
   for (const version of [undefined, null, {}, '10.8', 'not-jellyfin', '10.8.13\r\n']) {
-    const before = requests.length; queue.push(response({ Id: 'server-a', Version: version }));
+    const before = requests.length; queue.push(response({ Id: 'server-a', ProductName: 'Jellyfin Server', Version: version }));
     await assert.rejects(JellyfinClient.login(session().server, 'user', 'fixture-password'), /api_response_invalid/);
     assert.equal(requests.length, before + 1); assert.equal(last().options.method, 'GET');
   }
-  const client = new JellyfinClient(session()); queue.push(response({ Id: 'server-a', Version: 'invalid' }));
+  const client = new JellyfinClient(session()); queue.push(response({ Id: 'server-a', ProductName: 'Jellyfin Server', Version: 'invalid' }));
   await assert.rejects(client.latest(), /api_response_invalid/);
-  queue.push(response({ Id: 'server-a', Version: '10.10.0' }), response([film])); await client.latest();
+  queue.push(response({ Id: 'server-a', ProductName: 'Jellyfin Server', Version: '10.10.0' }), response([film])); await client.latest();
   assert.equal(url().pathname, '/jellyfin/Items/Latest');
 });
 test('version selection uses a complete minor prefix and remains local to each API instance', async () => {

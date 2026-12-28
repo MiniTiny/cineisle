@@ -29,13 +29,13 @@ test('GET accepts a default name but rejects malformed or another device respons
 test('write admission after version negotiation prevents a cancelled POST', async () => {
   const active = h.activate(); const client = new JellyfinClient({ ...active.session }); const gate = h.deferred(); let permitted = true;
   h.queue.push(gate.promise); const request = client.updateDeviceName('Room', () => permitted); await settle();
-  permitted = false; gate.resolve(h.response({ Id: 'server', Version: '10.10.0' }));
+  permitted = false; gate.resolve(h.response({ Id: 'server', ProductName: 'Jellyfin Server', Version: '10.10.0' }));
   await assert.rejects(request, /device_name_cancelled/); assert.equal(h.requests.length, 1); assert.equal(h.requests[0].options.method, 'GET');
 });
 test('stable device ID is captured before negotiation and cannot silently change', async () => {
   const active = h.activate(); const client = new JellyfinClient({ ...active.session }); const gate = h.deferred();
   h.queue.push(gate.promise); const request = client.updateDeviceName('Room', () => true); await settle();
-  client.session.deviceId = 'replaced'; gate.resolve(h.response({ Id: 'server', Version: '10.10.0' }));
+  client.session.deviceId = 'replaced'; gate.resolve(h.response({ Id: 'server', ProductName: 'Jellyfin Server', Version: '10.10.0' }));
   await assert.rejects(request, /device_name_cancelled/); assert.equal(h.requests.length, 1);
 });
 test('name is confirmed only after POST acknowledgement and matching GET', async () => {

@@ -525,6 +525,10 @@ node tests/openapi-regression.test.cjs
 
 原生验收使用独立QA身份、未修改的产品页面与合成`/Devices/Options`服务。`CINEISLE_VISUAL_DEVICE_OPTIONS`启用设备夹具，`CINEISLE_VISUAL_DEVICE_DENIED`返回403，`CINEISLE_VISUAL_DEVICE_FAIL_AFTER_WRITE`在实际更新合成值后返回503，用于验证未知写入不会自动重放。夹具不访问真实服务器，不记录认证头、查询或正文；真实服务器设备管理权限、并发改名与正式账户持久化仍须单独验收。
 
+## 登录与备用地址的服务器识别
+
+运行 `node tests/server-identity.test.cjs`，结合服务器发现、账户、Quick Connect、地址切换和协议回归。用缺失或非法 ID、同 ID 错误产品名、缺失产品名、异常版本及低于 10.8.1 的服务响应，检查只发匿名请求，不提交密码、配对或读取用户，不写入凭据。确认 10.8.1 和 10.8.1.0 均可通过，10.8 与新版路由按数字版本选择。备用地址不合格时继续核对下一个，写请求不自动重放。将本地夹具、设备和真实服务器的结果分别记录。
+
 ## 局域网服务器发现
 
 ```bash

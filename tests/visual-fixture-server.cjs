@@ -54,7 +54,7 @@ const server = http.createServer((req, res) => {
   const q = new Map(); for (const [key, value] of url.searchParams) { const k = key.toLowerCase(); q.set(k, q.has(k) ? q.get(k) + ',' + value : value); }
   routes.push({ method: req.method, path: p }); // No headers, query strings, login body or credentials.
   let result;
-  if (p === '/System/Info/Public') result = { Id: id(20), ServerName: 'CineIsle Visual Fixture', Version: '10.10.0' };
+  if (p === '/System/Info/Public') result = { Id: id(20), ServerName: 'CineIsle Visual Fixture', ProductName: 'Jellyfin Server', Version: '10.10.0' };
   else if (p === '/Devices/Options' && process.env.CINEISLE_VISUAL_DEVICE_OPTIONS === '1') {
     if (process.env.CINEISLE_VISUAL_DEVICE_DENIED === '1') { res.writeHead(403); res.end(); return; }
     const deviceId = q.get('id');

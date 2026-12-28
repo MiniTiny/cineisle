@@ -1285,6 +1285,14 @@
       "value": "Esta conta foi removida. Inicie sessão novamente."
     },
     {
+      "name": "server_product_invalid",
+      "value": "Não foi possível confirmar que este é um servidor Jellyfin. Verifique o endereço."
+    },
+    {
+      "name": "server_version_unsupported",
+      "value": "Atualize o servidor Jellyfin para a versão 10.8.1 ou posterior."
+    },
+    {
       "name": "server_identity_mismatch",
       "value": "Este endereço pertence a outro servidor. Nenhum token de conta foi enviado."
     },

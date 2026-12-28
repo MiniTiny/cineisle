@@ -21,7 +21,7 @@ for (const version of ['10.8.9', '10.10.0']) {
     seed([...data.signals, ...data.cached], data.follows);
     const before = JSON.stringify({ snapshot: A.snapshot, state: A.experience.snapshot() });
     f.provider(url => url.pathname.endsWith('/System/Info/Public')
-      ? response({ Version: version, Id: 'server' }) : response(page(data.response)));
+      ? response({ ProductName: 'Jellyfin Server', Version: version, Id: 'server' }) : response(page(data.response)));
     const view = h.page({ tab: 0, discover: true }); await view.load();
     check(() => {
       assert.equal(view.message, ''); assert.equal(view.busy, false);

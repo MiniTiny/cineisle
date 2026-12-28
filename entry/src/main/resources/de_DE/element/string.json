@@ -1285,6 +1285,14 @@
       "value": "Dieses Konto wurde entfernt. Melden Sie sich erneut an."
     },
     {
+      "name": "server_product_invalid",
+      "value": "Der Jellyfin-Server konnte nicht bestätigt werden. Bitte prüfe die Adresse."
+    },
+    {
+      "name": "server_version_unsupported",
+      "value": "Aktualisiere den Jellyfin-Server auf Version 10.8.1 oder höher."
+    },
+    {
       "name": "server_identity_mismatch",
       "value": "Diese Adresse gehört zu einem anderen Server. Es wurde kein Kontotoken gesendet."
     },

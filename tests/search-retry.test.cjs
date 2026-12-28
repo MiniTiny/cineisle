@@ -307,7 +307,7 @@ test('replacement while negotiating a restored account keeps one version probe a
     input().attrs.onChange[0](term); input().attrs.onSubmit[0](); await settle();
   }
   const before = queries();
-  probe.resolve(response({ Id: 'server', Version: '10.10.0' })); await first; await settle();
+  probe.resolve(response({ Id: 'server', ProductName: 'Jellyfin Server', Version: '10.10.0' })); await first; await settle();
   check(() => {
     assert.deepEqual(before, [null]); assert.deepEqual(queries(), [null, 'East']);
     assert.deepEqual(ids(p), ['fresh']); assert.equal(p.busy, false);

@@ -134,7 +134,7 @@ for (const accepted of [true, false]) test('original reauthentication login ' + 
   await A.edit(media('kept-favorite'), true, true);
   const pending = JSON.stringify(A.experience.snapshot().pending), files = contents(local);
   f.provider((phase, url) => {
-    if (phase === 'version') return response({ Id: 'server', Version: '10.10.0' });
+    if (phase === 'version') return response({ Id: 'server', ProductName: 'Jellyfin Server', Version: '10.10.0' });
     if (url.pathname.endsWith('/AuthenticateByName')) return accepted ? response({ AccessToken: 'synthetic-refreshed-session', User: { Id: 'a', Name: 'a' } }) : response({}, 401);
     assert.fail('Unexpected reauthentication request: ' + url.pathname);
   });

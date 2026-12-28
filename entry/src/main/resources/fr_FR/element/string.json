@@ -1285,6 +1285,14 @@
       "value": "Ce compte a été supprimé. Reconnectez-vous."
     },
     {
+      "name": "server_product_invalid",
+      "value": "Impossible de confirmer qu’il s’agit d’un serveur Jellyfin. Vérifiez l’adresse."
+    },
+    {
+      "name": "server_version_unsupported",
+      "value": "Mettez à jour le serveur Jellyfin vers la version 10.8.1 ou une version ultérieure."
+    },
+    {
       "name": "server_identity_mismatch",
       "value": "Cette adresse appartient à un autre serveur. Aucun jeton de compte n’a été envoyé."
     },

@@ -8,7 +8,7 @@ const fixture = { ...f,
   plan(streams) { return OfflineSubtitles.plan(record, { Id: 'source', MediaStreams: streams }, A.local.directory); },
   async retry(streams) {
     f.phaseFor(() => 'playback-info');
-    f.provider(url => url.pathname.endsWith('/System/Info/Public') ? f.response({ Id: client.session.serverId, Version: '10.10.0' }) : f.response({ MediaSources: [{ Id: 'source', MediaStreams: streams }] }));
+    f.provider(url => url.pathname.endsWith('/System/Info/Public') ? f.response({ Id: client.session.serverId, ProductName: 'Jellyfin Server', Version: '10.10.0' }) : f.response({ MediaSources: [{ Id: 'source', MediaStreams: streams }] }));
     const error = (await f.observed(A.retrySubtitles(record))).error;
     return { error, record: JSON.parse(JSON.stringify(record)), restored: A.local.downloads(), task: options, requests: f.requests().map(r => ({ method: r.options.method, path: r.url.pathname })) };
   },

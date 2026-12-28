@@ -22,7 +22,7 @@ const f = { assert, trace: () => trace,
     api.createHttp = () => trace.call('http-create', () => {
       nativeFailure('create'); return {
         async request(url, options) {
-          const reply = await trace.call('http-request', () => { nativeFailure('request'); const parsed = new URL(url); requests.push({ path: parsed.pathname, method: options.method }); routes.push(parsed.origin + parsed.pathname + ':' + options.method); if (recovery && parsed.origin === 'https://backup.invalid') return { response: { responseCode: 200, result: parsed.pathname === '/System/Info/Public' ? JSON.stringify({ Id: recovery === 'wrong' ? 'other' : 'same' }) : '[]' } }; return input === 'success' ? { response: { responseCode: 200, result: '[]' } } : { expected }; });
+          const reply = await trace.call('http-request', () => { nativeFailure('request'); const parsed = new URL(url); requests.push({ path: parsed.pathname, method: options.method }); routes.push(parsed.origin + parsed.pathname + ':' + options.method); if (recovery && parsed.origin === 'https://backup.invalid') return { response: { responseCode: 200, result: parsed.pathname === '/System/Info/Public' ? JSON.stringify({ Id: recovery === 'wrong' ? 'other' : 'same', ProductName: 'Jellyfin Server', Version: '10.10.0' }) : '[]' } }; return input === 'success' ? { response: { responseCode: 200, result: '[]' } } : { expected }; });
           // A deliberate SDK business error is outside unrelated API-failure tracking.
           if (reply.expected) throw reply.expected; return reply.response;
         },

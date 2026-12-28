@@ -11,7 +11,7 @@ function fixture(version='10.10.0'){
  A.experience.endCatalog(RUN);f.store.update(RUN,s=>{s.phase=P.Queued;return true;});let now=1000,remaining=80000,permitted=true,allowed=true;
  const options={context:h.context,session:f.client.session,requestId:RUN,allowed:async()=>allowed,permit:()=>permitted,remainingMs:()=>remaining,now:()=>now,progress:f.context.progress};
  const provide=body=>f.provider((url,request)=>{
-  if(url.pathname.endsWith('/System/Info/Public'))return f.response({Id:'server',Version:version});
+  if(url.pathname.endsWith('/System/Info/Public'))return f.response({Id:'server',ProductName:'Jellyfin Server',Version:version});
   if(url.pathname.endsWith('/Users/Me'))return f.response({Id:'a'});
   return body(url,request);
  });
@@ -24,7 +24,7 @@ for(const version of ['10.8.13','10.10.0'])test(version+' shared runner validate
 });
 test('tracking is durable before the first metadata request and pending intents survive publication',async()=>{
  const f=fixture();A.experience.update(s=>{s.pending.push({id:wire.uuid('film'),field:'favorite',value:true,revision:200,item:f.movie});});let checked=false;
- f.provider(url=>{assert.equal(A.experience.snapshot().catalogTracking.requestId,RUN);checked=true;if(url.pathname.endsWith('/System/Info/Public'))return f.response({Id:'server',Version:'10.10.0'});if(url.pathname.endsWith('/Users/Me'))return f.response({Id:'a'});return f.response(url.pathname.endsWith('Views')?f.page([f.library()]):f.page([f.movie]));});
+ f.provider(url=>{assert.equal(A.experience.snapshot().catalogTracking.requestId,RUN);checked=true;if(url.pathname.endsWith('/System/Info/Public'))return f.response({Id:'server',ProductName:'Jellyfin Server',Version:'10.10.0'});if(url.pathname.endsWith('/Users/Me'))return f.response({Id:'a'});return f.response(url.pathname.endsWith('Views')?f.page([f.library()]):f.page([f.movie]));});
  const result=await f.run();assert.ifError(result.error);assert.ok(checked);assert.equal(result.snapshot.items[0].UserData.IsFavorite,true);assert.equal(A.experience.snapshot().pending.length,1);
 });
 test('concurrent same-account same-generation callers share one run and one page request',async()=>{
@@ -62,7 +62,7 @@ for(const status of [401,403])test('HTTP '+status+' blocks authentication withou
  const before=f.requests.length;await f.run();assert.equal(f.requests.length,before);
 });
 test('different server identity is a data failure before credential-bearing requests',async()=>{
- const f=fixture();f.provider(()=>f.response({Id:'other',Version:'10.10.0'}));const result=await f.run();assert.equal(result.state.phase,'failed');assert.equal(result.state.issue,'data');assert.equal(result.state.failures,0);assert.equal(f.requests.length,1);assert.ok(!f.requests[0].options.header.Authorization.includes('mock-token'));f.kept();
+ const f=fixture();f.provider(()=>f.response({Id:'other',ProductName:'Jellyfin Server',Version:'10.10.0'}));const result=await f.run();assert.equal(result.state.phase,'failed');assert.equal(result.state.issue,'data');assert.equal(result.state.failures,0);assert.equal(f.requests.length,1);assert.ok(!f.requests[0].options.header.Authorization.includes('mock-token'));f.kept();
 });
 test('invalid later page is terminal data failure and retains the complete healthy catalog',async()=>{
  const f=fixture(),first=Array.from({length:100},(_,index)=>wire.movie('valid-'+index));

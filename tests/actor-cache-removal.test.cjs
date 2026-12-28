@@ -122,7 +122,7 @@ test('full library synchronization restores cast and original follow acknowledge
   await h.load('service/SessionStore.ets').SessionStore.save(client.session);
   const movies = before.items.filter(i => i.Type === 'Movie'), shows = before.items.filter(i => i.Type === 'Series');
   const episodes = before.items.filter(i => i.Type === 'Episode').map(i => ({...i,SeriesId:wire.uuid('series'),SeasonId:wire.uuid('season')}));
-  h.queue.push(h.response({Id:'server',Version:'10.10.0'}),h.response({Id:client.session.userId}),
+  h.queue.push(h.response({Id:'server',ProductName:'Jellyfin Server',Version:'10.10.0'}),h.response({Id:client.session.userId}),
     h.response(wire.page([wire.library('movies','films'),wire.library('tvshows','shows')])),
     h.response(wire.page(movies)),h.response(wire.page(shows)),h.response(wire.page([])),h.response(wire.page(episodes)));
   await A.sync(() => {}); assert.deepEqual(actorIds(), [wire.uuid('a'), wire.uuid('b')].sort());
@@ -172,7 +172,7 @@ test('every delivered locale supplies all652 keys and the same actor removal arg
   const keys = ['actor_clear_cache', 'actor_remove_confirm', 'actor_clear_confirm'];
   for (const pack of packs) {
     const rows = JSON.parse(fs.readFileSync(path.join(root, pack, 'element/string.json'))).string;
-    assert.equal(rows.length, 689); assert.equal(new Set(rows.map(r => r.name)).size, 689);
+    assert.equal(rows.length, 691); assert.equal(new Set(rows.map(r => r.name)).size, 691);
     for (const key of keys) { const value = rows.find(r => r.name === key)?.value; assert.ok(value?.trim(), pack + '/' + key); assert.deepEqual(value.match(/%[dsf]/g), key === 'actor_remove_confirm' ? ['%s'] : null); }
   }
 });

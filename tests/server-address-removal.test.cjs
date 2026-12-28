@@ -10,7 +10,7 @@ const asset = h.platform.get('@ohos.security.asset');
 const a = 'https://example.invalid/jellyfin', b = 'https://backup.invalid/media';
 const c = 'https://backup.invalid/media2', d = 'https://other.invalid';
 const root = 'cineisle.current.session';
-const info = (Id = 'server') => h.response({ Id, Version: '10.10.0', ServerName: 'Elsewhere' });
+const info = (Id = 'server') => h.response({ Id, ProductName: 'Jellyfin Server', Version: '10.10.0', ServerName: 'Elsewhere' });
 const outage = () => ({ responseCode: 503, result: '' });
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const plain = v => JSON.parse(JSON.stringify(v));

@@ -1285,6 +1285,14 @@
       "value": "Acest cont a fost eliminat. Autentifică-te din nou."
     },
     {
+      "name": "server_product_invalid",
+      "value": "Nu s-a putut confirma că acesta este un server Jellyfin. Verifică adresa."
+    },
+    {
+      "name": "server_version_unsupported",
+      "value": "Actualizează serverul Jellyfin la versiunea 10.8.1 sau mai nouă."
+    },
+    {
       "name": "server_identity_mismatch",
       "value": "Această adresă aparține altui server. Jetonul de acces al contului nu a fost trimis."
     },

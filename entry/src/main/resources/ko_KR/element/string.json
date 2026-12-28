@@ -1285,6 +1285,14 @@
       "value": "이 계정은 제거되었습니다. 다시 로그인하세요."
     },
     {
+      "name": "server_product_invalid",
+      "value": "Jellyfin 서버인지 확인할 수 없습니다. 주소를 확인하세요."
+    },
+    {
+      "name": "server_version_unsupported",
+      "value": "Jellyfin 서버를 10.8.1 이상으로 업데이트하세요."
+    },
+    {
       "name": "server_identity_mismatch",
       "value": "이 주소는 다른 서버의 주소입니다. 계정 토큰은 전송하지 않았습니다."
     },

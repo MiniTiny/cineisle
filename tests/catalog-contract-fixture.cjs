@@ -55,7 +55,7 @@ function make(scope){
   const c=client(version);await h.load('service/SessionStore.ets').SessionStore.save(c.session);return c;
  }
  function catalogProvider(fn,version='10.10.0') {
-  provider=(url,options)=>url.pathname.endsWith('/System/Info/Public')?response({Id:'server',Version:version}):
+  provider=(url,options)=>url.pathname.endsWith('/System/Info/Public')?response({Id:'server',ProductName:'Jellyfin Server',Version:version}):
     url.pathname.endsWith('/Users/Me')?response({Id:'a'}):fn(url,options);
  }
  return {assert,h,A,strings,client,catalogClient,catalogProvider,response,page,observed,movie:(id,extra={})=>({...h.film(String(id)),...extra}),
