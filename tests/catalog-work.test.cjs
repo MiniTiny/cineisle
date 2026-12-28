@@ -25,7 +25,7 @@ async function fixture(){
  h.capabilities.add('SystemCapability.ResourceSchedule.WorkScheduler');await S.save(f.client.session);C.configure(h.context);
  f.store.update(RUN,s=>{s.phase=P.Queued;return true;});
  const provide=body=>f.provider((url,options)=>{
-  if(url.pathname.endsWith('/System/Info/Public'))return f.response({Id:'server',Version:'10.10.0'});
+  if(url.pathname.endsWith('/System/Info/Public'))return f.response({Id:'server',ProductName:'Jellyfin Server',Version:'10.10.0'});
   if(url.pathname.endsWith('/Users/Me'))return f.response({Id:'a'});
   return body(url,options);
  });
@@ -135,7 +135,7 @@ test('OS invocation rejects a new PIN after the last page is durable and before 
 test('OS invocation checks fresh PIN before the authenticated request after server discovery',async()=>{
  const f=await fixture();coldLock();await AppLock.ensureInitialized();const seen=h.deferred(),gate=h.deferred(),ability=new CatalogSyncAbility();ability.context=h.context;
  f.provider(url=>{if(url.pathname.endsWith('/System/Info/Public')){seen.resolve();return gate.promise;}if(url.pathname.endsWith('/Users/Me'))return f.response({Id:'a'});return f.response(url.pathname.endsWith('Views')?f.page([f.library()]):f.page([wire.movie('fresh')]));});
- ability.onWorkStart({workId:1702});const running=C.running.work;await seen.promise;h.assets.set('cineisle.app.lock.v1',savedPin());gate.resolve(f.response({Id:'server',Version:'10.10.0'}));await running;
+ ability.onWorkStart({workId:1702});const running=C.running.work;await seen.promise;h.assets.set('cineisle.app.lock.v1',savedPin());gate.resolve(f.response({Id:'server',ProductName:'Jellyfin Server',Version:'10.10.0'}));await running;
  assert.equal(f.requests.some(r=>r.url.pathname.endsWith('/Users/Me')),false);assert.equal(f.store.snapshot().failures,0);assert.equal(f.store.snapshot().phase,'queued');f.kept();
 });
 for(const end of ['OS stop','slice expiry'])test('late background PIN read after '+end+' cannot interrupt the next foreground owner',async()=>{

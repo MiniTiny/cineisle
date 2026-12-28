@@ -11,7 +11,7 @@ const asset = h.platform.get('@ohos.security.asset'), net = h.platform.get('@oho
 const root = 'cineisle.current.session';
 const primary = 'https://example.invalid/jellyfin', backup = 'https://backup.invalid/media';
 const next = 'https://new.invalid/path', other = 'https://other.invalid';
-const info = (Id = 'server', Version = '10.10.0') => h.response({ Id, Version, ServerName: 'Remote' });
+const info = (Id = 'server', Version = '10.10.0') => h.response({ Id, ProductName: 'Jellyfin Server', Version, ServerName: 'Remote' });
 const bytes = () => Array.from(h.assets, ([k, v]) => [k, createHash('sha256').update(v).digest('hex')]).sort();
 const plain = v => JSON.parse(JSON.stringify(v));
 const tests = [];
@@ -141,7 +141,7 @@ for (const [label, fields, response, error] of [
   ['different discovery ID', { discoveredId: 'expected' }, info(), 'server_identity_mismatch'],
   ['assigned address now claiming another server', { server: primary }, info('other'), 'server_address_conflict'],
   ['invalid server ID', {}, info('bad id'), 'login_response_invalid'],
-  ['invalid public name', {}, h.response({ Id: 'server', ServerName: {}, Version: '10.10.0' }), 'login_response_invalid'],
+  ['invalid public name', {}, h.response({ Id: 'server', ServerName: {}, ProductName: 'Jellyfin Server', Version: '10.10.0' }), 'login_response_invalid'],
   ['unavailable endpoint', {}, { responseCode: 503, result: '' }, null]
 ]) {
   test(label + ' cannot mutate the vault or silently switch to a working host', async () => {

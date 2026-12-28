@@ -15,7 +15,7 @@ const bytes = () => Array.from(h.assets, ([name, value]) =>
   [name, createHash('sha256').update(value).digest('hex')]).sort(([a], [b]) => a.localeCompare(b));
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const reply = (body, responseCode = 200) => ({ responseCode, result: JSON.stringify(body) });
-const info = () => reply({ Id: 'server', Version: '10.10.0', ServerName: 'Island' });
+const info = () => reply({ Id: 'server', ProductName: 'Jellyfin Server', Version: '10.10.0', ServerName: 'Island' });
 const valid = () => reply({ Id: 'b', Name: 'Updated name' });
 const unavailable = () => Object.assign(Error('fixture failure'), { code: 2300006 });
 const tests = [];

@@ -18,7 +18,7 @@ async function before() {
   const fault = (process.argv.find(arg => arg.startsWith('--fault=')) || '').slice(8);
   trace = common.external('home', fault); requests = [];
   if (fault === 'setup') assert.fail('unrelated home setup assertion');
-  respond = (phase, url) => phase === 'version' ? response({ Id: 'server', Version: '10.10.0' }) : phase === 'latest' ? response([media('latest-' + url.searchParams.get('parentId'))]) : phase === 'views' ? response(page([])) : response(page([media(phase)]));
+  respond = (phase, url) => phase === 'version' ? response({ Id: 'server', ProductName: 'Jellyfin Server', Version: '10.10.0' }) : phase === 'latest' ? response([media('latest-' + url.searchParams.get('parentId'))]) : phase === 'views' ? response(page([])) : response(page([media(phase)]));
   http.createHttp = () => {
     const connection = trace.call('create', () => {
       if (process.argv.includes('--native-init-failure')) throw Object.assign(Error('injected native HTTP initializer failure'), { code: 'EIO', contractInjected: true });

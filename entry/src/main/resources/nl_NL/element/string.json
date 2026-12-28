@@ -1285,6 +1285,14 @@
       "value": "Dit account is verwijderd. Meld je opnieuw aan."
     },
     {
+      "name": "server_product_invalid",
+      "value": "Kan niet bevestigen dat dit een Jellyfin-server is. Controleer het adres."
+    },
+    {
+      "name": "server_version_unsupported",
+      "value": "Werk de Jellyfin-server bij naar versie 10.8.1 of hoger."
+    },
+    {
       "name": "server_identity_mismatch",
       "value": "Dit adres hoort bij een andere server. Er is geen accounttoken verstuurd."
     },

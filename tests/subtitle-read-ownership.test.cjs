@@ -7,7 +7,7 @@ const tests = [];
 const test = (name, run) => tests.push([name, run]);
 const caption = value => ({ responseCode: 200,
   result: new TextEncoder().encode('1\n00:00:01,000 --> 00:00:03,000\n' + value).buffer });
-const identity = { responseCode: 200, result: JSON.stringify({ Id: 'server', Version: '10.10.0' }) };
+const identity = { responseCode: 200, result: JSON.stringify({ Id: 'server', ProductName: 'Jellyfin Server', Version: '10.10.0' }) };
 const empty = { responseCode: 204 };
 
 async function exercise(run) {

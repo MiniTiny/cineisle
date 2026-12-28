@@ -1285,6 +1285,14 @@
       "value": "此帳號已被移除，請重新登入"
     },
     {
+      "name": "server_product_invalid",
+      "value": "無法確認這是 Jellyfin 伺服器，請檢查位址"
+    },
+    {
+      "name": "server_version_unsupported",
+      "value": "請將 Jellyfin 伺服器升級至 10.8.1 或更新版本"
+    },
+    {
       "name": "server_identity_mismatch",
       "value": "地址指向其他伺服器，未傳送帳號權杖"
     },

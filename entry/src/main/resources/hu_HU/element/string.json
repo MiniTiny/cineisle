@@ -1285,6 +1285,14 @@
       "value": "Ezt a fiókot eltávolították. Jelentkezzen be újra."
     },
     {
+      "name": "server_product_invalid",
+      "value": "Nem sikerült ellenőrizni, hogy ez Jellyfin-kiszolgáló. Ellenőrizd a címet."
+    },
+    {
+      "name": "server_version_unsupported",
+      "value": "Frissítsd a Jellyfin-kiszolgálót a 10.8.1-es vagy újabb verzióra."
+    },
+    {
       "name": "server_identity_mismatch",
       "value": "Ez a cím másik kiszolgálóhoz tartozik. Az alkalmazás nem küldte el a fiók hozzáférési tokenjét."
     },

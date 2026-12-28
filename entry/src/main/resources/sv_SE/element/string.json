@@ -1285,6 +1285,14 @@
       "value": "Kontot har tagits bort. Logga in igen."
     },
     {
+      "name": "server_product_invalid",
+      "value": "Det gick inte att bekräfta att det här är en Jellyfin-server. Kontrollera adressen."
+    },
+    {
+      "name": "server_version_unsupported",
+      "value": "Uppdatera Jellyfin-servern till version 10.8.1 eller senare."
+    },
+    {
       "name": "server_identity_mismatch",
       "value": "Adressen tillhör en annan server. Ingen kontotoken skickades."
     },

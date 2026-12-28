@@ -5,7 +5,7 @@ for (const version of ['10.8.13', '10.10.0']) for (const cold of [false, true]) 
   const name = `home actual ${method} ${argument || 'global'} ${version} ${cold ? 'cold' : 'warm'}`;
   test(name, async check => {
     const c = client(version, cold);
-    f.provider((phase, url) => phase === 'version' ? response({ Id: 'server', Version: version }) : phase === 'latest' ? response([media('item')]) : response(page([media('item')])));
+    f.provider((phase, url) => phase === 'version' ? response({ Id: 'server', ProductName: 'Jellyfin Server', Version: version }) : phase === 'latest' ? response([media('item')]) : response(page([media('item')])));
     const result = await observed(argument === undefined ? c[method]() : c[method](argument)), requests = f.requests(), query = requests.at(-1)?.url.searchParams;
     check(() => {
       assert.ifError(result.error); assert.equal(query.get('limit'), String(limit)); assert.equal(requests.length, cold ? 2 : 1);

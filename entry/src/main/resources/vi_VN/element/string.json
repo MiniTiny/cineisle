@@ -1285,6 +1285,14 @@
       "value": "Tài khoản này đã bị xóa. Hãy đăng nhập lại."
     },
     {
+      "name": "server_product_invalid",
+      "value": "Không thể xác nhận đây là máy chủ Jellyfin. Hãy kiểm tra địa chỉ."
+    },
+    {
+      "name": "server_version_unsupported",
+      "value": "Hãy cập nhật máy chủ Jellyfin lên phiên bản 10.8.1 trở lên."
+    },
+    {
       "name": "server_identity_mismatch",
       "value": "Địa chỉ này thuộc máy chủ khác. Ứng dụng chưa gửi mã truy cập của tài khoản."
     },

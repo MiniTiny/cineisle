@@ -15,7 +15,7 @@ const account = (userId, userName, host = server, serverId = 'island') => ({
   server: host, serverId, userId, userName, deviceId: 'fixture-device', token: 'fixture-only'
 });
 const person = (Id, Name) => ({ Id, Name, ServerId: 'island' });
-const info = (Id = 'island', Version = '10.10.0') => h.response({ Id, Version });
+const info = (Id = 'island', Version = '10.10.0') => h.response({ Id, ProductName: 'Jellyfin Server', Version });
 const names = rows => Array.from(rows, r => r.name);
 const assets = () => Array.from(h.assets, ([key, bytes]) => [key, Array.from(bytes)]);
 async function seed() {

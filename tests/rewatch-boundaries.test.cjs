@@ -36,7 +36,7 @@ test('rewatch plugin output is uncapped and bypasses fallback random', check => 
 for (const version of ['10.8.13', '10.10.0']) for (const cold of [false, true]) {
   const label = `${version} ${cold ? 'cold' : 'warm'}`;
   test('rewatch plugin actual parameters ' + label, async check => {
-    const c = client(version, cold); if (cold) queue(response({ Id: 'server', Version: version }));
+    const c = client(version, cold); if (cold) queue(response({ Id: 'server', ProductName: 'Jellyfin Server', Version: version }));
     queue(response([{ Items: [movie('a'), movie('not', false)] }, { Items: [movie('a'), movie('b')] }]));
     const result = await observed(c.recommend()), query = params();
     check(() => {
@@ -47,7 +47,7 @@ for (const version of ['10.8.13', '10.10.0']) for (const cold of [false, true]) 
     });
   });
   test('rewatch fallback actual parameters ' + label, async check => {
-    const c = client(version, cold); if (cold) queue(response({ Id: 'server', Version: version }));
+    const c = client(version, cold); if (cold) queue(response({ Id: 'server', ProductName: 'Jellyfin Server', Version: version }));
     queueFallback(response([{ Items: [movie('not', false)] }]), response(page(Array.from({ length: 16 }, (_, i) => movie(i)))));
     const result = await observed(c.recommend()), query = params();
     check(() => {

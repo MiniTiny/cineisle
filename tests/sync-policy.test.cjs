@@ -392,7 +392,7 @@ notice('a failed pause write keeps the rejected intent and reports storage failu
 // Hold the actual public version request. Check the HTTP boundary as well as the private journal.
 const methods = () => h.requests.map(r => r.options.method);
 const nextTurn = () => new Promise(resolve => setImmediate(resolve));
-const probeReply = () => h.response({ Id: 'server', Version: '10.10.0' });
+const probeReply = () => h.response({ Id: 'server', ProductName: 'Jellyfin Server', Version: '10.10.0' });
 const position = () => ({ id: 'movie', revision: 1, ticks: 123, item: h.film('movie') });
 function stage(s, field) {
   if (field === 'position') s.positions = [position()];

@@ -6,6 +6,7 @@ import { Session } from '../model/Models';
 import { queryString } from '../utils/Protocol';
 import { text } from '../utils/Strings';
 import { PublicSystemInfo } from './generated/Models';
+import { verifiedServerVersion } from './ServerIdentity';
 import { addresses } from '../utils/Accounts';
 import { ProductIdentity } from '../utils/ProductIdentity';
 import { NetworkOptions, NetworkPolicy } from '../utils/NetworkOptions';
@@ -140,7 +141,10 @@ export class NativeHttpTransport implements ApiTransport {
         this.remaining();
         const info = parseJson(response) as PublicSystemInfo;
         if (info?.Id !== this.session.serverId || !this.session.addresses?.includes(candidate)) { continue; }
-        this.session.server = candidate; this.endpointChanged?.(candidate); return candidate;
+        verifiedServerVersion(info);
+        this.session.server = candidate;
+        this.endpointChanged?.(candidate);
+        return candidate;
       } catch (e) { this.remaining(); /* No credentials reach an unverified backup address. */ }
       finally { this.probes.delete(probe); }
     }

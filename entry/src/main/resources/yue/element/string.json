@@ -1285,6 +1285,14 @@
       "value": "This account was removed. Sign in again."
     },
     {
+      "name": "server_product_invalid",
+      "value": "確認唔到呢個係 Jellyfin 伺服器，請檢查地址"
+    },
+    {
+      "name": "server_version_unsupported",
+      "value": "請將 Jellyfin 伺服器升級到 10.8.1 或更新版本"
+    },
+    {
       "name": "server_identity_mismatch",
       "value": "呢個地址屬於另一部伺服器。帳戶令牌未有傳送。"
     },

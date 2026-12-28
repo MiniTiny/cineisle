@@ -1285,6 +1285,14 @@
       "value": "Questo account è stato rimosso. Accedi di nuovo."
     },
     {
+      "name": "server_product_invalid",
+      "value": "Impossibile confermare che sia un server Jellyfin. Controlla l’indirizzo."
+    },
+    {
+      "name": "server_version_unsupported",
+      "value": "Aggiorna il server Jellyfin alla versione 10.8.1 o successiva."
+    },
+    {
       "name": "server_identity_mismatch",
       "value": "Questo indirizzo appartiene a un altro server. Nessun token dell'account è stato inviato."
     },

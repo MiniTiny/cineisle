@@ -142,7 +142,7 @@ test('F1 login clears all prior account view state before loading the new accoun
     libraries: [library('old')], actors: [{}], downloads: [{}], items: [film('old')],
     resume: [film('old')], mode: 'library', parentId: 'old', personId: 'old', search: 'old',
     sectionTitle: 'old', syncMessage: 'old', usingCache: true });
-  queue.push(response({ Id: 'server', Version: '10.10.0' }), response({ User: { Id: 'b', Name: 'b' }, AccessToken: 'mock-token-b' }),
+  queue.push(response({ Id: 'server', ProductName: 'Jellyfin Server', Version: '10.10.0' }), response({ User: { Id: 'b', Name: 'b' }, AccessToken: 'mock-token-b' }),
     response({ Items: [] }), response({ Items: [] }), response({ Items: [] }));
   await p.login();
   assert.equal(AppService.client.session.userId, 'b'); assert.equal(p.signedIn, true);
@@ -159,7 +159,7 @@ test('F1 logout clears page metadata as well as the service account', async () =
 });
 test('10.8 restored account home loads resume/latest through version-selected routes', async () => {
   await SessionStore.save(session('a')); await AppService.initialize(context);
-  queue.push(response({ Id: 'server', Version: '10.8.13' }), response({ Items: [film('resume')] }), response({ Items: [] }), response({ Items: [library('films')] }), response([film('latest')]));
+  queue.push(response({ Id: 'server', ProductName: 'Jellyfin Server', Version: '10.8.13' }), response({ Items: [film('resume')] }), response({ Items: [] }), response({ Items: [library('films')] }), response([film('latest')]));
   const p = page({ tab: 1 }); await p.load();
   assert.equal(p.message, ''); assert.deepEqual(ids(p.resume), ['resume']); assert.deepEqual(ids(p.items), ['latest']);
   assert.deepEqual(requests.map(r => new URL(r.url).pathname), ['/jellyfin/System/Info/Public', '/jellyfin/Users/a/Items/Resume', '/jellyfin/Shows/NextUp', '/jellyfin/Users/a/Views', '/jellyfin/Users/a/Items/Latest']);
@@ -170,7 +170,7 @@ test('10.8 synced 23 movies appear when the actual movie library page publishes 
   const client = new JellyfinClient(session('a'), '10.8.13'); AppService.useClient(client);
   await SessionStore.save(client.session);
   const movies = Array.from({ length: 23 }, (_, n) => catalogWire.movie('movie-' + n));
-  queue.push(response({ Id: 'server', Version: '10.8.13' }), response({ Id: 'a' }), response(catalogWire.page([catalogWire.library('movies','films')])), response(catalogWire.page(movies)));
+  queue.push(response({ Id: 'server', ProductName: 'Jellyfin Server', Version: '10.8.13' }), response({ Id: 'a' }), response(catalogWire.page([catalogWire.library('movies','films')])), response(catalogWire.page(movies)));
   await AppService.sync(() => {}); assert.equal(AppService.snapshot.items.length, 23);
   const render = require('./library-grid.test.cjs').createGrid();
   const p = page({ tab: 2, mode: 'library', parentId: catalogWire.uuid('films') });
@@ -217,7 +217,7 @@ test('F3 sync persists library membership and a cold offline session can navigat
   const season = { Id: catalogWire.uuid('season'), Name: 'Season', Type: 'Season', SeriesId: show.Id };
   const episode = { Id: catalogWire.uuid('episode'), Name: 'Episode', Type: 'Episode', SeriesId: show.Id, SeasonId: season.Id };
   await SessionStore.save(client.session);
-  queue.push(response({ Id: 'server', Version: '10.10.0' }), response({ Id: 'a' }), response(catalogWire.page([catalogWire.library('movies','films'),catalogWire.library('tvshows','shows')])),
+  queue.push(response({ Id: 'server', ProductName: 'Jellyfin Server', Version: '10.10.0' }), response({ Id: 'a' }), response(catalogWire.page([catalogWire.library('movies','films'),catalogWire.library('tvshows','shows')])),
     response(catalogWire.page([movie])), response(catalogWire.page([show])), response(catalogWire.page([season])), response(catalogWire.page([episode])));
   await AppService.sync(() => {});
   assert.equal(AppService.local.snapshot().memberships.length, 2);
@@ -285,7 +285,7 @@ for (const mode of ['library', 'favorites', 'actor']) test('F5 ' + mode + ' pagi
 async function syncFixture(pages, libraries = [catalogWire.library('movies','films')]) {
   const client = activate(); const old = snapshot([film('old')]); AppService.local.saveSnapshot(old); AppService.snapshot = old;
   await SessionStore.save(client.session);
-  queue.push(response({ Id: 'server', Version: '10.10.0' }), response({ Id: 'a' }), response(catalogWire.page(libraries)),
+  queue.push(response({ Id: 'server', ProductName: 'Jellyfin Server', Version: '10.10.0' }), response({ Id: 'a' }), response(catalogWire.page(libraries)),
     ...pages.map((value,index) => value instanceof Error ? value : response({ StartIndex: index * 100, ...value })));
   return old;
 }
@@ -375,7 +375,7 @@ test('F7 quarantine failure retains the original metadata and surfaces a recover
 });
 test('F7 a fresh login after cache corruption succeeds and keeps the quarantined metadata', async () => {
   const local = corruptLibrary('{broken');
-  queue.push(response({ Id: 'server', Version: '10.10.0' }), response({ User: { Id: 'a', Name: 'a' }, AccessToken: 'mock-token' }));
+  queue.push(response({ Id: 'server', ProductName: 'Jellyfin Server', Version: '10.10.0' }), response({ User: { Id: 'a', Name: 'a' }, AccessToken: 'mock-token' }));
   await AppService.login(session('a').server, 'a', 'mock-password');
   assert.equal(AppService.client.session.userId, 'a'); assert.equal(AppService.cacheRecovered, true);
   assert.ok(fs.readdirSync(local.directory).some(f => f.startsWith('library.json.corrupt-')));

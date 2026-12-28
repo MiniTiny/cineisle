@@ -13,7 +13,7 @@ const server = 'https://example.invalid/jellyfin';
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const bytes = () => Array.from(h.assets, ([key, value]) =>
   [key, createHash('sha256').update(value).digest('hex')]).sort(([a], [b]) => a.localeCompare(b));
-const info = () => h.response({ Id: 'server', ServerName: 'Island', Version: '10.10.0' });
+const info = () => h.response({ Id: 'server', ServerName: 'Island', ProductName: 'Jellyfin Server', Version: '10.10.0' });
 const pairing = (code = 'ABC123') => h.response({ Code: code, Secret: 'fixture-pair-' + code, Authenticated: false });
 const approved = () => h.response({ Authenticated: true });
 const accepted = () => h.response({ User: { Id: 'b', Name: 'Beryl' }, AccessToken: 'synthetic-'.repeat(220) });

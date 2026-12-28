@@ -2,7 +2,7 @@
 const http = require('node:http'), fs = require('node:fs');
 const port = Number(process.env.CINEISLE_ACCOUNTS_PORT || 61821);
 const id = n => n.toString(16).padStart(32, '0');
-const servers = { a: { Id:id(100),ServerName:'映屿测试岛 A',Version:'10.10.0' }, b:{ Id:id(200),ServerName:'映屿测试岛 B',Version:'10.8.13' } };
+const servers = { a: { Id:id(100),ServerName:'映屿测试岛 A',ProductName:'Jellyfin Server',Version:'10.10.0' }, b:{ Id:id(200),ServerName:'映屿测试岛 B',ProductName:'Jellyfin Server',Version:'10.8.13' } };
 const names = { alice:'测试账户甲',bob:'测试账户乙',carol:'测试账户丙' };
 const state = { outage:false, disabled:false, expired:false, approved:false, quickUser:'bob' };
 const routes = []; let sequence = 0; const pairs = new Map();

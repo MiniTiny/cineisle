@@ -18,7 +18,7 @@ const candidate = { id: 'island', name: 'Island', address: 'http://192.168.1.20:
 const packet = value => new TextEncoder().encode(typeof value === 'string' ? value : JSON.stringify(value)).buffer;
 const announcement = (changes = {}) => ({ Id: candidate.id, Name: candidate.name, Address: candidate.address, ...changes });
 const settle = async () => { for (let n = 0; n < 5; n++) await new Promise(setImmediate); };
-const info = id => h.response({ Id: id, ServerName: 'Verified island', Version: '10.10.0' });
+const info = id => h.response({ Id: id, ServerName: 'Verified island', ProductName: 'Jellyfin Server', Version: '10.10.0' });
 const tests = [], test = (name, fn) => tests.push([name, fn]);
 function clock() { const timers = new Map(); let sequence = 0; return { timers, setTimeout(fn, ms) { const id = ++sequence; timers.set(id, { fn, ms }); return id; }, clearTimeout(id) { timers.delete(id); }, async fire(ms) { const selected = [...timers].filter(([, t]) => t.ms === ms); assert.ok(selected.length, 'expected timer ' + ms); for (const [id, t] of selected) { timers.delete(id); t.fn(); } await settle(); } }; }
 async function timed(fn) { const native = { setTimeout: global.setTimeout, clearTimeout: global.clearTimeout }, time = clock(); Object.assign(global, { setTimeout: time.setTimeout, clearTimeout: time.clearTimeout }); try { await fn(time); } finally { Object.assign(global, native); } }
@@ -77,7 +77,7 @@ test('anonymous verification accepts only matching public identity and does not 
  assert.equal(found.name, 'Verified island'); assert.equal(AppService.client, prior); assert.equal(h.assets.size, 0); assert.equal(h.requests.length, 1);
  const r = h.requests[0]; assert.equal(r.url, candidate.address + '/System/Info/Public'); assert.deepEqual(r.options.header, { Accept: 'application/json' }); assert.equal(r.options.maxLimit, 65536); assert.equal(r.options.method, 'GET');
 });
-for (const response of [info('other'), h.response({ Id: 'island', Version: 42 }), { responseCode: 503, result: '' }, h.response('x'.repeat(65537))]) test('failed public verification never selects or saves a candidate: ' + response.responseCode + '/' + response.result.length, async () => {
+for (const response of [info('other'), h.response({ Id: 'island', ProductName: 'Jellyfin Server', Version: 42 }), { responseCode: 503, result: '' }, h.response('x'.repeat(65537))]) test('failed public verification never selects or saves a candidate: ' + response.responseCode + '/' + response.result.length, async () => {
  h.queue.push(response); await assert.rejects(new ServerDiscovery().verify(candidate), /server_identity_mismatch|discovery_verify_failed/); assert.equal(h.requests.length, 1); assert.equal(h.assets.size, 0);
 });
 test('probe cancellation destroys request once and late HTTP success cannot revive it', async () => {

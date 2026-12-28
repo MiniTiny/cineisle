@@ -1285,6 +1285,14 @@
       "value": "Tento účet bol odstránený. Prihláste sa znova."
     },
     {
+      "name": "server_product_invalid",
+      "value": "Na tejto adrese sa nepodarilo overiť server Jellyfin. Skontrolujte adresu."
+    },
+    {
+      "name": "server_version_unsupported",
+      "value": "Aktualizujte server Jellyfin na verziu 10.8.1 alebo novšiu."
+    },
+    {
       "name": "server_identity_mismatch",
       "value": "Táto adresa patrí inému serveru. Prístupový token účtu nebol odoslaný."
     },

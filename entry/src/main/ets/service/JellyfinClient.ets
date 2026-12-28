@@ -16,6 +16,7 @@ import { normalizeServer, secondsToTicks } from '../utils/Protocol';
 import { RewatchRecommendations } from './RewatchRecommendations';
 import { RewatchRules } from '../utils/RewatchRules';
 import { HomeFeedRequests, NextUpRequests, EpisodeQueueRequests } from '../utils/FeedRequests';
+import { verifiedServerVersion } from '../api/ServerIdentity';
 import { NativeHttpTransport, validateNumbers } from '../api/NativeHttpTransport';
 import { HttpRequestBudget } from '../api/HttpRequestBudget';
 import { PosterTransport } from '../api/PosterTransport';
@@ -68,13 +69,14 @@ export class JellyfinClient {
   static async inspectServer(server: string, transport?: ApiTransport): Promise<PublicSystemInfo> {
     const session = new Session(); session.server = normalizeServer(server); session.deviceId = util.generateRandomUUID();
     const info = transport ? await new JellyfinApi(transport).getPublicSystemInfo() : await new JellyfinClient(session).api.getPublicSystemInfo();
-    if (typeof info?.Id !== 'string' || !/^[a-zA-Z0-9-]+$/.test(info.Id) || typeof info.Version !== 'string' || (info.ServerName != null && typeof info.ServerName !== 'string')) { throw new Error('login_response_invalid'); }
+    if (typeof info?.Version !== 'string') { throw new Error('login_response_invalid'); }
+    info.Version = verifiedServerVersion(info);
     return info;
   }
   private async discoverVersion(api: JellyfinApi = this.api): Promise<void> {
     const info = await api.getPublicSystemInfo();
     if (info?.Id !== this.session.serverId) { throw new Error('server_identity_mismatch'); }
-    this.useServerVersion(info?.Version ?? '');
+    this.useServerVersion(verifiedServerVersion(info));
   }
 
   // Restored sessions also negotiate once per client. Concurrent home requests share the probe.
@@ -117,8 +119,7 @@ export class JellyfinClient {
     };
     try {
       const info = await client.api.getPublicSystemInfo();
-      client.useServerVersion(info?.Version ?? '');
-      if (expectedServerId && info?.Id !== expectedServerId) { throw new Error('server_identity_mismatch'); }
+      client.useServerVersion(verifiedServerVersion(info, expectedServerId));
       if (!allowed()) { throw new Error('account_cancelled'); }
       let result: AuthenticationResult;
       try {
@@ -151,9 +152,10 @@ export class JellyfinClient {
       };
     }
     const info = await client.api.getPublicSystemInfo();
-    if (typeof info?.Id !== 'string' || !/^[a-zA-Z0-9-]+$/.test(info.Id)) { throw new Error('login_response_invalid'); }
-    if (expectedServerId && info.Id !== expectedServerId) { throw new Error('server_identity_mismatch'); }
-    client.useServerVersion(info.Version ?? ''); client.session.serverId = info.Id; client.session.serverName = info.ServerName ?? ''; return client;
+    client.useServerVersion(verifiedServerVersion(info, expectedServerId));
+    client.session.serverId = info.Id!;
+    client.session.serverName = info.ServerName ?? '';
+    return client;
   }
   async quickEnabled(): Promise<boolean> { const enabled = await this.api.getQuickConnectEnabled(); if (typeof enabled !== 'boolean') { throw new Error('api_response_invalid'); } return enabled; }
   async publicUsers(): Promise<PublicUser[]> {

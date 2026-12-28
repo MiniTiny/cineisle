@@ -1285,6 +1285,14 @@
       "value": "החשבון הזה הוסר. יש להתחבר שוב."
     },
     {
+      "name": "server_product_invalid",
+      "value": "לא ניתן לאמת שזהו שרת Jellyfin. יש לבדוק את הכתובת."
+    },
+    {
+      "name": "server_version_unsupported",
+      "value": "יש לעדכן את שרת Jellyfin לגרסה 10.8.1 ומעלה."
+    },
+    {
       "name": "server_identity_mismatch",
       "value": "הכתובת הזו שייכת לשרת אחר. אסימון החשבון לא נשלח."
     },

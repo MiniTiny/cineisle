@@ -1285,6 +1285,14 @@
       "value": "Ta račun je bil odstranjen. Prijavite se znova."
     },
     {
+      "name": "server_product_invalid",
+      "value": "Ni mogoče potrditi, da je to strežnik Jellyfin. Preverite naslov."
+    },
+    {
+      "name": "server_version_unsupported",
+      "value": "Posodobite strežnik Jellyfin na različico 10.8.1 ali novejšo."
+    },
+    {
       "name": "server_identity_mismatch",
       "value": "Ta naslov pripada drugemu strežniku. Žeton računa ni bil poslan."
     },

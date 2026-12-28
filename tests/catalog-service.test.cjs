@@ -14,7 +14,7 @@ async function fixture(){
  await S.save(f.client.session);h.capabilities.add('SystemCapability.ResourceSchedule.WorkScheduler');const scheduler=h.platform.get('@ohos.resourceschedule.workScheduler');scheduler.jobs.clear();scheduler.calls.length=0;
  f.store.update(RUN,state=>{state.phase=P.Queued;return true;});
  const provide=body=>f.provider((url,options)=>{
-  if(url.pathname.endsWith('/System/Info/Public'))return f.response({Id:'server',Version:'10.10.0'});
+  if(url.pathname.endsWith('/System/Info/Public'))return f.response({Id:'server',ProductName:'Jellyfin Server',Version:'10.10.0'});
   if(url.pathname.endsWith('/Users/Me'))return f.response({Id:'a'});
   return body(url,options);
  });
@@ -88,7 +88,7 @@ test('manual sync uses the shared production engine and confirms completion only
 });
 test('fresh intent and edit tracking exist before the first metadata HTTP request',async()=>{
  const f=await fixture();f.store.cancel(RUN,1000);A.experience.endCatalog(RUN);let first;
- f.provider(url=>{const state=f.store.snapshot();first||=state.requestId;assert.notEqual(state.requestId,RUN);assert.equal(A.experience.snapshot().catalogTracking.requestId,state.requestId);if(url.pathname.endsWith('/System/Info/Public'))return f.response({Id:'server',Version:'10.10.0'});if(url.pathname.endsWith('/Users/Me'))return f.response({Id:'a'});return f.response(url.pathname.endsWith('Views')?f.page([f.library()]):f.page([wire.movie('fresh')]));});
+ f.provider(url=>{const state=f.store.snapshot();first||=state.requestId;assert.notEqual(state.requestId,RUN);assert.equal(A.experience.snapshot().catalogTracking.requestId,state.requestId);if(url.pathname.endsWith('/System/Info/Public'))return f.response({Id:'server',ProductName:'Jellyfin Server',Version:'10.10.0'});if(url.pathname.endsWith('/Users/Me'))return f.response({Id:'a'});return f.response(url.pathname.endsWith('Views')?f.page([f.library()]):f.page([wire.movie('fresh')]));});
  await A.sync(()=>{});assert.equal(f.store.snapshot().requestId,first);assert.equal(f.store.snapshot().phase,'complete');
 });
 test('network failure preserves the healthy catalog and the registered retry intent',async()=>{

@@ -7,7 +7,7 @@ const { AppLock } = h.load('service/AppLock.ets');
 const first = 'https://example.invalid/jellyfin', second = 'https://backup.invalid/proxy';
 const profile = () => ({ id: 'server', name: 'Saved server', addresses: [first, second], preferred: first });
 const reply = (value, responseCode = 200) => ({ responseCode, result: JSON.stringify(value) });
-const info = (id = 'server') => reply({ Id: id, Version: '10.10.0', ServerName: 'Verified server' });
+const info = (id = 'server') => reply({ Id: id, ProductName: 'Jellyfin Server', Version: '10.10.0', ServerName: 'Verified server' });
 const user = (id = 'a') => reply({ Id: id, Name: id });
 const root = 'cineisle.current.session';
 const tests = [], test = (name, action) => tests.push({ name, action });
@@ -176,7 +176,7 @@ test('target public identity mismatch never receives the account token', async (
   assert.equal(h.requests.length, 1); assert.ok(!h.requests[0].options.header.Authorization.includes('Token=')); assert.equal(A.client, c); assert.deepEqual(assets(), before);
 });
 test('malformed public response is rejected before any authenticated request', async () => {
-  const c = await setup(), before = assets(); h.queue.push(reply({ Id: 'server', Version: null }));
+  const c = await setup(), before = assets(); h.queue.push(reply({ Id: 'server', ProductName: 'Jellyfin Server', Version: null }));
   await assert.rejects(A.switchServerAddress('server', second), /login_response_invalid/);
   assert.equal(h.requests.length, 1); assert.ok(!h.requests[0].options.header.Authorization.includes('Token=')); assert.equal(A.client, c); assert.deepEqual(assets(), before);
 });

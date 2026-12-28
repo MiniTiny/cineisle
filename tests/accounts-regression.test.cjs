@@ -14,7 +14,7 @@ const tests = [], test = (name, fn) => tests.push([name, fn]);
 const session = (server='one', user='a', url='https://one.invalid/jellyfin') => ({ server:url, serverId:server, userId:user,userName:user, token:'fixture-'+server+'-'+user, deviceId:'fixture-device', serverName:server });
 const reply = (body, code=200) => ({responseCode:code,result: typeof body==='string'?body:JSON.stringify(body)});
 const network = () => Object.assign(Error('fixture network outage'), {code:2300006});
-const info = (id='one') => reply({Id:id,ServerName:id,Version:'10.10.0'});
+const info = (id='one') => reply({Id:id,ServerName:id,ProductName:'Jellyfin Server',Version:'10.10.0'});
 const root = 'cineisle.current.session';
 const keys = () => [...h.assets.keys()];
 const secret = key => new TextDecoder().decode(h.assets.get(key));

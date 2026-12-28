@@ -54,7 +54,7 @@ for (const mode of ['client', 'page']) {
 test('cold response cancellation during version negotiation makes no device GET', async check => {
   const gate = f.h.deferred(); f.versionGate(gate); let allowed = true;
   const running = f.observed(f.client().deviceName(() => allowed)); await f.settle(); allowed = false;
-  gate.resolve(f.response({ Id: f.client().session.serverId, Version: '10.10.0' })); const result = await running;
+  gate.resolve(f.response({ Id: f.client().session.serverId, ProductName: 'Jellyfin Server', Version: '10.10.0' })); const result = await running;
   check(() => { assert.equal(result.error?.message, 'device_name_cancelled'); assert.equal(f.requests().length, 1); });
 });
 test('client retains original response semantics after admission during a pending GET', async check => {

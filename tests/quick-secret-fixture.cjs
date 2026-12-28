@@ -22,7 +22,7 @@ const fixture = { ...f,
     secret = ''; gate = active = page = undefined; version = '10.10.0';
     f.phaseFor(url => url.pathname.endsWith('/Enabled') ? 'quick-enabled' : url.pathname.endsWith('/Initiate') ? 'quick-initiate' : url.pathname.endsWith('/Connect') ? 'quick-state' : 'quick-auth');
     f.provider(url => {
-      if (url.pathname.endsWith('/System/Info/Public')) return f.response({ Id: 'server', Version: version });
+      if (url.pathname.endsWith('/System/Info/Public')) return f.response({ Id: 'server', ProductName: 'Jellyfin Server', Version: version });
       if (url.pathname.endsWith('/Enabled')) return f.response(true);
       if (url.pathname.endsWith('/Initiate')) return gate ? gate.promise : f.response({ Code: 'ABC123', Secret: secret, Authenticated: false });
       if (url.pathname.endsWith('/Connect')) return f.response({ Code: 'ABC123', Secret: secret, Authenticated: false });
