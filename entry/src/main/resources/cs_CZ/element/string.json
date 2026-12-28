@@ -138,7 +138,7 @@
     },
     {
       "name": "download_interrupted",
-      "value": "Stahování není dokončeno. Odstraňte je a stáhněte soubor znovu."
+      "value": "Stahování nebylo dokončeno. V části „Stažené“ zvolte „Zkusit znovu“."
     },
     {
       "name": "play",

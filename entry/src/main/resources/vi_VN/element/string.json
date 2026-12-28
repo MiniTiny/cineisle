@@ -138,7 +138,7 @@
     },
     {
       "name": "download_interrupted",
-      "value": "Tải xuống chưa hoàn tất. Hãy xóa mục này rồi tải lại."
+      "value": "Tải xuống chưa hoàn tất. Chọn “Thử lại” trong mục “Đã tải”."
     },
     {
       "name": "play",

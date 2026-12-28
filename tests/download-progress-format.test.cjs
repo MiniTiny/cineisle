@@ -3,6 +3,19 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), vm = requ
 const { render, flat } = require('./brand-forms.test.cjs');
 const ts = require(require('./deveco-runtime.cjs').typescript);
 const tests = [], test = (name, run) => tests.push([name, run]);
+test('interrupted downloads direct each locale to the visible Downloads and Retry controls', () => {
+  const root = 'entry/src/main/resources';
+  let locales = 0;
+  for (const locale of fs.readdirSync(root)) {
+    const path = `${root}/${locale}/element/string.json`;
+    if (!fs.existsSync(path)) continue;
+    const strings = Object.fromEntries(JSON.parse(fs.readFileSync(path, 'utf8')).string.map(r => [r.name, r.value]));
+    assert.ok(strings.download_interrupted.includes(strings.downloads), locale);
+    assert.ok(strings.download_interrupted.includes(strings.retry), locale);
+    locales++;
+  }
+  assert.equal(locales, 26);
+});
 function page(progress, { state = 'downloading', failure = '', locked = false, pageName = 'Downloads' } = {}) {
   const calls = [], module = { exports: {} };
   vm.runInNewContext(ts.transpileModule(fs.readFileSync('entry/src/main/ets/utils/Strings.ets', 'utf8'), {

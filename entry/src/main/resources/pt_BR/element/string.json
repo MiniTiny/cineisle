@@ -138,7 +138,7 @@
     },
     {
       "name": "download_interrupted",
-      "value": "Download incompleto. Remova-o e baixe novamente."
+      "value": "Download incompleto. Em “Downloads”, selecione “Tentar novamente”."
     },
     {
       "name": "play",

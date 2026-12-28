@@ -138,7 +138,7 @@
     },
     {
       "name": "download_interrupted",
-      "value": "Descarga incompleta. Elimínala y vuelve a descargarla."
+      "value": "Descarga incompleta. Selecciona «Reintentar» en «Descargas»."
     },
     {
       "name": "play",

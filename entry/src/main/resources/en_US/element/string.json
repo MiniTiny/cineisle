@@ -138,7 +138,7 @@
     },
     {
       "name": "download_interrupted",
-      "value": "Download incomplete. Remove it and download again."
+      "value": "Download incomplete. Select Retry in Downloads."
     },
     {
       "name": "play",
