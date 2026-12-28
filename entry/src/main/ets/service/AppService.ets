@@ -2000,20 +2000,27 @@ export class AppService {
     if (item.Type !== 'Movie' || typeof id !== 'string' || !id.trim()) { throw new Error('delete_not_allowed'); }
     const client = AppService.requireClient();
     const local = AppService.local;
+    const store = AppService.experience;
     const key = AppService.mutationKey(client, id, 'delete');
     // Account switching observes active mutations. Never queue a second destructive write for the same movie.
     if (AppService.mutations.has(key)) { throw new Error('tasks_active'); }
     const check = (): void => {
-      if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
+      if (client !== AppService.client || local !== AppService.local || store !== AppService.experience) {
+        throw new Error('login_required');
+      }
       if (AppService.accountBusy) { throw new Error('account_switching'); }
       if (!AppLock.permit()) { throw new Error('lock_pin_wrong'); }
       if (item.Id !== id || item.Type !== 'Movie' || !allowed()) { throw new Error('delete_not_allowed'); }
+      if (store?.snapshot().offline) { throw new Error('offline_mode_enabled'); }
     };
     await AppService.mutation(key, async () => {
       check();
-      const latest = await client.detail(id);
+      const latest = await client.detail(id, check);
       check();
-      if (latest.Id !== id || latest.Type !== 'Movie' || latest.CanDelete !== true) { throw new Error('delete_not_allowed'); }
+      // Only wire UUIDs may vary in spelling. Send the original confirmed ID even when the grant uses an alias.
+      const uuid = MediaIdentity.canonical(id);
+      const sameMovie = latest.Id === id || (uuid !== undefined && MediaIdentity.canonical(latest.Id) === uuid);
+      if (!sameMovie || latest.Type !== 'Movie' || latest.CanDelete !== true) { throw new Error('delete_not_allowed'); }
       await client.removeItem(id, check);
       // After a confirmed DELETE, reconcile its original catalog even if the page has gone away.
       if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }

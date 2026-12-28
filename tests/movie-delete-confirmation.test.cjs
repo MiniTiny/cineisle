@@ -395,6 +395,106 @@ test('stale permission failures cannot overwrite new page feedback', async p => 
   assert.equal(p.back(), 0);
 });
 
+const compact = '0000000000004000abcd000000000034';
+const dashed = '00000000-0000-4000-abcd-000000000034';
+const target = Id => ({ ...movie(), Id });
+for (const [id, grant] of [[compact, dashed], [dashed, compact], [dashed, dashed.toUpperCase()]]) {
+  test('permission for the same UUID preserves the confirmed request id ' + id + ' / ' + grant, async (p, local) => {
+    p.view.item = target(id);
+    const keep = h.film('other');
+    A.snapshot = h.snapshot([target(grant), keep], [h.library('films')], [{ libraryId: 'films', itemIds: [grant, 'other'] }]);
+    local.saveSnapshot(A.snapshot);
+    local.saveHome([{ id: 'resume', kind: 'resume', name: '', libraryId: '', items: [target(grant), keep] }]);
+    const events = [], stop = A.observeMediaRemovals(value => events.push(value));
+    try {
+      h.queue.push(h.response(target(grant)), removed);
+      const d = p.open();
+      await d.confirm(); await d.confirm();
+      assert.deepEqual(methods(), ['GET', 'DELETE']);
+      assert.deepEqual(h.requests.map(r => new URL(r.url).pathname), Array(2).fill('/jellyfin/Items/' + id));
+      assert.deepEqual(events, [id]);
+      assert.equal(p.back(), 1);
+      assert.deepEqual(ids(A.snapshot), ['other']);
+      assert.deepEqual(ids(local.snapshot()), ['other']);
+      assert.deepEqual(local.snapshot().memberships[0].itemIds, ['other']);
+      assert.deepEqual(ids(local.home()[0]), ['other']);
+    } finally { stop(); }
+  });
+}
+for (const [label, id, response] of [
+  ['different UUID', compact, target(dashed.slice(0, -1) + '5')],
+  ['mismatched opaque ids', 'movie', target('MOVIE')],
+  ['compact uppercase is cache-only', dashed, target(compact.toUpperCase())],
+  ['malformed UUID', compact, target(dashed + ' ')],
+  ['wrong type for same UUID', compact, { ...target(dashed), Type: 'Episode' }],
+  ['revoked for same UUID', compact, { ...target(dashed), CanDelete: false }]
+]) {
+  test('permission does not transfer from ' + label, async (p, local) => {
+    p.view.item = target(id);
+    h.queue.push(h.response(response), removed);
+    await p.open().confirm();
+    assert.deepEqual(methods(), ['GET']);
+    expectDeleteHidden(p);
+    sameCatalog(local);
+  });
+}
+test('two spellings of a movie share a single in-flight deletion', async p => {
+  const gate = h.deferred();
+  p.view.item = target(compact);
+  h.queue.push(gate.promise, removed);
+  const pending = p.open().confirm();
+  await settle();
+  try { await assert.rejects(A.deleteMedia(target(dashed)), /tasks_active/); }
+  finally { gate.resolve(h.response(target(dashed))); await pending; }
+  assert.deepEqual(methods(), ['GET', 'DELETE']);
+  assert.equal(p.back(), 1);
+});
+for (const stage of ['before confirmation', 'read readiness', 'permission response', 'write readiness']) {
+  test('manual offline mode blocks new requests at ' + stage, async (p, local, client) => {
+    const gate = h.deferred(), original = client.ready.bind(client);
+    let calls = 0;
+    client.ready = async () => {
+      await original();
+      if (++calls === (stage === 'read readiness' ? 1 : stage === 'write readiness' ? 2 : 0)) await gate.promise;
+    };
+    const offline = value => A.experience.update(s => { s.offline = value; });
+    const d = p.open();
+    h.queue.push(stage === 'permission response' ? gate.promise : h.response(movie()), removed);
+    if (stage === 'before confirmation') offline(true);
+    const pending = d.confirm();
+    await settle();
+    if (stage !== 'before confirmation') offline(true);
+    gate.resolve(h.response(movie()));
+    await pending;
+    const expected = stage === 'before confirmation' || stage === 'read readiness' ? [] : ['GET'];
+    assert.deepEqual(methods(), expected);
+    assert.equal(p.view.message, 'offline_mode_enabled:');
+    assert.equal(p.back(), 0);
+    sameCatalog(local);
+    offline(false);
+    await d.confirm();
+    assert.deepEqual(methods(), expected);
+    h.queue.length = 0;
+    h.queue.push(h.response(movie()), removed);
+    await p.open().confirm();
+    assert.deepEqual(methods(), [...expected, 'GET', 'DELETE']);
+    assert.equal(p.back(), 1);
+  });
+}
+test('manual offline after DELETE still reconciles a confirmed removal', async (p, local) => {
+  const gate = h.deferred();
+  h.queue.push(h.response(movie()), gate.promise);
+  const pending = p.open().confirm();
+  await settle();
+  assert.deepEqual(methods(), ['GET', 'DELETE']);
+  A.experience.update(s => { s.offline = true; });
+  gate.resolve(removed);
+  await pending;
+  assert.deepEqual(ids(local.snapshot()), ['other']);
+  assert.equal(p.back(), 1);
+  assert.equal(A.experience.snapshot().offline, true);
+});
+
 async function main() {
   strings.initializeStrings(h.context.resourceManager);
   for (const { name, action } of tests) {
