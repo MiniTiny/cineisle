@@ -390,19 +390,34 @@ struct Accounts {
     } finally { this.finishLogin(revision); }
   }
 
-  private switchAction(account: AccountSummary, server?: ServerProfile): () => void {
-    const request = this.switchRevision;
-    const visit = this.pickerVisit;
+  private listAction(action: () => void): () => void {
     const revision = this.revision;
+    const request = this.switchRevision;
     const owner = this.addressClient;
-    const saved: AccountSummary = { key: account.key, userId: account.userId, serverId: account.serverId,
-      userName: account.userName, serverName: account.serverName, address: account.address, active: account.active,
-      remembered: !!server && !account.active };
-    return async () => {
-      if (revision === this.revision && request === this.switchRevision && owner === this.addressClient && this.pickerCurrent(visit)) {
-        await this.select(saved, server);
-      }
+    const visit = this.pickerVisit;
+    return () => {
+      if (revision !== this.revision || request !== this.switchRevision || owner !== this.addressClient ||
+        owner !== AppService.client || !this.visible || this.locked || !AppLock.permit() || this.busy ||
+        this.adding || this.editingId || this.pickerLoading || !this.scopeCurrent() || !this.pickerCurrent(visit)) { return; }
+      return action();
     };
+  }
+  private savedProfile(server: ServerProfile): ServerProfile {
+    return { id: server.id, name: server.name, preferred: server.preferred, addresses: [...server.addresses] };
+  }
+  private accountTarget(account: AccountSummary): AccountSummary {
+    return { key: account.key, userId: account.userId, serverId: account.serverId,
+      userName: account.userName, serverName: account.serverName, address: account.address, active: account.active };
+  }
+  private switchAction(account: AccountSummary, server?: ServerProfile): () => void {
+    const saved = this.accountTarget(account);
+    saved.remembered = !!server && !account.active;
+    const profile = server ? this.savedProfile(server) : undefined;
+    return this.listAction(() => this.select(saved, profile));
+  }
+  private accountRemovalAction(account: AccountSummary): () => void {
+    const saved = this.accountTarget(account);
+    return this.listAction(() => this.remove(saved));
   }
   private async select(account: AccountSummary, server?: ServerProfile): Promise<void> {
     const revision = this.revision;
@@ -487,6 +502,7 @@ struct Accounts {
       height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined,
       backgroundColor: this.amoled ? this.palette.amoledBackground : this.palette.raised,
       backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: title, message: message,
+      cancel: cancel,
       buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ?
         DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL,
       buttons: [
@@ -497,10 +513,10 @@ struct Accounts {
   }
   private remove(account: AccountSummary): void {
     if (account.active || (this.usersOnly && account.serverId !== this.scopedServerId)) { return; }
-    const saved: AccountSummary = { key: account.key, userId: account.userId, serverId: account.serverId,
-      userName: account.userName, serverName: account.serverName, address: account.address, active: account.active };
+    const saved = this.accountTarget(account);
     const matches = (): boolean => this.scopeCurrent() && !this.editingId && !this.adding && this.accounts.some((row: AccountSummary) =>
-      !row.active && row.key === saved.key && row.userName === saved.userName && row.serverName === saved.serverName &&
+      !row.active && row.key === saved.key && row.serverId === saved.serverId && row.userId === saved.userId &&
+      row.userName === saved.userName && row.serverName === saved.serverName &&
       row.address === saved.address);
     const message = text('remove_account_confirm', this.removalName(saved.userName, text('account_unnamed')),
       this.removalName(saved.serverName, saved.address));
@@ -648,15 +664,17 @@ struct Accounts {
     this.top();
   }
   private addressSelection(server: ServerProfile, address: string, visit: number): () => void {
-    const index = server.addresses.indexOf(address);
-    return () => {
-      if (this.addressPageCurrent(visit) && server.addresses[index] === address) {
-        this.switchAddress(server, index);
+    const saved = this.savedProfile(server);
+    const index = saved.addresses.indexOf(address);
+    return async () => {
+      if (this.addressPageCurrent(visit) && saved.addresses[index] === address &&
+        this.servers.some((row: ServerProfile) => sameServerProfile(row, saved))) {
+        await this.switchAddress(saved, index);
       }
     };
   }
   private addressRemovalAction(address: string, listed?: ServerProfile, visit: number = 0): () => void {
-    const server = listed ?? this.originalServer;
+    const server = listed ? this.savedProfile(listed) : this.originalServer;
     const revision = this.revision;
     return () => {
       if (!server) { return; }
@@ -693,25 +711,27 @@ struct Accounts {
     this.top();
     this.reload();
   }
+  private serverAction(server: ServerProfile): () => void {
+    const selected = serverSelection(server, this.accounts);
+    return selected.length ? this.switchAction(selected[0], server) : this.pickerAction(server, false);
+  }
   private pickerAction(server: ServerProfile, remove: boolean): () => void {
-    const visit = this.pickerVisit;
-    return () => {
-      if (!this.pickerCurrent(visit) || this.busy || this.adding || this.pickerLoading ||
-        !this.servers.some((row: ServerProfile) => sameServerProfile(row, server))) { return; }
-      if (remove) { this.removeServer(server); }
-      else if (!serverSelection(server, this.accounts).length) {
-        this.beginServerLogin({ id: server.id, name: server.name, address: server.preferred });
+    const saved = this.savedProfile(server);
+    return this.listAction(() => {
+      if (!this.servers.some((row: ServerProfile) => sameServerProfile(row, saved))) { return; }
+      if (remove) { this.removeServer(saved); }
+      else if (!serverSelection(saved, this.accounts).length) {
+        this.beginServerLogin({ id: saved.id, name: saved.name, address: saved.preferred });
       }
-    };
+    });
   }
   private removeServer(listed?: ServerProfile): void {
     const visit = this.pickerVisit;
     const server = listed ?? this.servers.find((value: ServerProfile) => value.id === this.editingId);
     if (!server) { return; }
     // The editable fields may contain an unsaved name or address.
-    const saved: ServerProfile = { id: server.id, name: server.name, preferred: server.preferred,
-      addresses: [...server.addresses] };
-    const matches = (): boolean => (listed ? this.pickerCurrent(visit) && !this.adding : this.editingId === saved.id) &&
+    const saved = this.savedProfile(server);
+    const matches = (): boolean => (listed ? this.pickerCurrent(visit) && !this.adding && !this.editingId : this.editingId === saved.id) &&
       this.servers.some((row: ServerProfile) => sameServerProfile(row, saved));
     const display = this.removalName(saved.name, saved.preferred);
     const identity = listed && display !== saved.preferred ? display + '\n' + saved.preferred : display;
@@ -839,7 +859,11 @@ struct Accounts {
             if (address === this.addressClient?.session.server) {
               this.fieldCaption($r('app.string.current_server_address'))
             }
-            Text(address).fontColor(this.palette.foreground).fontSize(14).width('100%')
+            Button({ type: ButtonType.Normal }) {
+              Text(address).fontColor(this.palette.foreground).fontSize(14).width('100%').hitTestBehavior(HitTestMode.None)
+            }.width('100%').constraintSize({ minHeight: 44 }).padding(0).backgroundColor(Color.Transparent)
+              .accessibilityText(address).enabled(!this.busy).onClick(this.addressSelection(server, address, visit))
+              .gesture(LongPressGesture({ repeat: false }).onAction(this.addressRemovalAction(address, server, visit)))
             BrandButton({ label: address === this.addressClient?.session.server ? $r('app.string.tab_home') :
               $r('app.string.switch_account'), icon: $r('app.media.menu_chevron'), available: !this.busy,
               primary: address === this.addressClient?.session.server, onSelect: this.addressSelection(server, address, visit) })
@@ -884,13 +908,19 @@ struct Accounts {
     if (!this.accounts.length) { BrandState({ label: $r('app.string.no_saved_accounts'), icon: $r('app.media.menu_accounts') }) }
     ForEach(this.accounts, (account: AccountSummary) => {
       Column({ space: 12 }) {
-        Row({ space: 12 }) {
-          UserPortrait({ userId: account.userId, portraits: this.portraits })
-          Column({ space: 4 }) {
-            Text(account.userName || $r('app.string.account_unnamed')).fontColor(this.palette.foreground).fontSize(18).fontWeight(FontWeight.Medium).width('100%')
-            Text(account.serverName || account.address).fontColor(this.palette.muted).fontSize(12).width('100%')
-          }.layoutWeight(1)
-        }.width('100%')
+        Button({ type: ButtonType.Normal }) {
+          Row({ space: 12 }) {
+            UserPortrait({ userId: account.userId, portraits: this.portraits })
+            Column({ space: 4 }) {
+              Text(account.userName || $r('app.string.account_unnamed')).fontColor(this.palette.foreground)
+                .fontSize(18).fontWeight(FontWeight.Medium).width('100%')
+              Text(account.serverName || account.address).fontColor(this.palette.muted).fontSize(12).width('100%')
+            }.layoutWeight(1)
+          }.width('100%').hitTestBehavior(HitTestMode.None)
+        }.width('100%').constraintSize({ minHeight: 44 }).padding(0).backgroundColor(Color.Transparent)
+          .accessibilityText(account.userName || text('account_unnamed')).accessibilityDescription(account.serverName || account.address)
+          .enabled(!this.busy && (this.usersOnly || !account.active)).onClick(this.switchAction(account))
+          .gesture(LongPressGesture({ repeat: false }).onAction(this.accountRemovalAction(account)))
         if (account.active) {
           Row({ space: 6 }) { Image($r('app.media.nav_check_active')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(16).height(16).accessibilityLevel('no'); Text($r('app.string.active_account')).fontColor(this.palette.accent).fontSize(12) }.width('100%')
         }
@@ -902,7 +932,7 @@ struct Accounts {
               onSelect: this.switchAction(account) })
           }
             .width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
-          Column() { BrandButton({ label: $r('app.string.remove_saved_account'), icon: $r('app.media.detail_remove'), destructive: true, available: !this.busy && !account.active, onSelect: () => this.remove(account) }) }
+          Column() { BrandButton({ label: $r('app.string.remove_saved_account'), icon: $r('app.media.detail_remove'), destructive: true, available: !this.busy && !account.active, onSelect: this.accountRemovalAction(account) }) }
             .width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
         }.width('100%')
       }.width('100%').padding(16).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20)
@@ -915,12 +945,21 @@ struct Accounts {
     if (!this.servers.length) { BrandState({ label: $r('app.string.no_saved_servers'), icon: $r('app.media.menu_server') }) }
     ForEach(this.servers, (server: ServerProfile) => {
       Column({ space: 12 }) {
-        Row({ space: 12 }) {
-          Row() { Image($r('app.media.menu_server')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(22).height(22).accessibilityLevel('no') }
-            .width(36).height(36).justifyContent(FlexAlign.Center).flexShrink(0).backgroundColor(this.palette.selected).borderRadius(12)
-          Text(server.name || server.preferred).fontColor(this.palette.foreground).fontSize(16).fontWeight(FontWeight.Medium).layoutWeight(1)
-        }.width('100%')
-        Text(server.addresses.join('\n')).fontColor(this.palette.muted).fontSize(12).width('100%')
+        Button({ type: ButtonType.Normal }) {
+          Column({ space: 12 }) {
+            Row({ space: 12 }) {
+              Row() {
+                Image($r('app.media.menu_server')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined))
+                  .width(22).height(22).accessibilityLevel('no')
+              }.width(36).height(36).justifyContent(FlexAlign.Center).flexShrink(0).backgroundColor(this.palette.selected).borderRadius(12)
+              Text(server.name || server.preferred).fontColor(this.palette.foreground).fontSize(16).fontWeight(FontWeight.Medium).layoutWeight(1)
+            }.width('100%')
+            Text(server.addresses.join('\n')).fontColor(this.palette.muted).fontSize(12).width('100%')
+          }.width('100%').hitTestBehavior(HitTestMode.None)
+        }.width('100%').constraintSize({ minHeight: 44 }).padding(0).backgroundColor(Color.Transparent)
+          .accessibilityText(server.name || server.preferred).accessibilityDescription(server.addresses.join('\n'))
+          .enabled(!this.busy).onClick(this.serverAction(server))
+          .gesture(LongPressGesture({ repeat: false }).onAction(this.pickerAction(server, true)))
         ForEach(serverSelection(server, this.accounts), (account: AccountSummary) => {
           BrandButton({ label: text('server_continue_as', account.userName || text('account_unnamed')),
             icon: $r('app.media.nav_user_active'), primary: true, available: !this.busy,
