@@ -71,6 +71,11 @@ struct Index {
   @State private loginRejected: boolean = false;
   @State discoveryVisible: boolean = false;
   @State private discoveredId: string = '';
+  // A manual address can open pairing directly before any server lookup.
+  @State private quickAvailable: boolean | undefined = undefined;
+  private offerQuickConnect(): boolean {
+    return this.quickAvailable ?? !this.discoveredId;
+  }
   private loginRevision: number = 0;
   private loginPending: boolean = false;
   @State busy: boolean = false;
@@ -294,6 +299,7 @@ struct Index {
   }
 
   private cancelLogin(): void {
+    this.quickAvailable = undefined;
     ++this.loginRevision;
     this.loginRejected = false;
     this.password = '';
@@ -332,7 +338,9 @@ struct Index {
 
   private selectDiscovered(server: DiscoveredServer): void {
     if (!this.discoveryVisible || !this.ready || this.busy || this.locked || this.signedIn) { return; }
+    const previous = this.server === server.address && this.discoveredId === server.id ? this.quickAvailable : undefined;
     this.cancelLogin(); this.server = server.address; this.discoveredId = server.id;
+    this.quickAvailable = previous;
     this.username = ''; this.password = ''; this.message = '';
   }
   private changeServer(value: string): void {
@@ -340,6 +348,8 @@ struct Index {
     this.server = value;
   }
   private openQuick(): void {
+    if (!this.offerQuickConnect() || !this.discoveryVisible || !this.ready || this.signedIn ||
+      this.busy || this.locked || !AppLock.permit() || this.sessionClient !== AppService.client) { return; }
     if (this.discoveredId) { router.pushUrl({ url: AppRoutes.accounts, params: { server: this.server, quick: true, expectedServerId: this.discoveredId } }); }
     else { router.pushUrl({ url: AppRoutes.accounts, params: { server: this.server, quick: true } }); }
   }
@@ -1073,6 +1083,7 @@ struct Index {
             current: (address: string, id: string) => this.discoveryVisible && this.ready && !this.signedIn && !this.busy &&
               !this.locked && AppLock.permit() && this.sessionClient === AppService.client &&
               this.server === address && this.discoveredId === id,
+            onQuickConnect: (enabled: boolean) => { this.quickAvailable = enabled; },
             onSelect: (name: string) => {
               this.loginRejected = false;
               this.username = name;
@@ -1102,8 +1113,10 @@ struct Index {
         }.width('100%').padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
         Column({ space: 12 }) {
           BrandHeading({ label: $r('app.string.login_connections'), icon: $r('app.media.menu_accounts') })
-          BrandButton({ label: $r('app.string.quick_connect_login'), icon: $r('app.media.menu_quick'), available: this.ready && !this.busy,
-            onSelect: () => this.openQuick() })
+          if (this.offerQuickConnect()) {
+            BrandButton({ label: $r('app.string.quick_connect_login'), icon: $r('app.media.menu_quick'), available: this.ready && !this.busy,
+              onSelect: () => this.openQuick() })
+          }
           BrandButton({ label: $r('app.string.accounts_servers'), icon: $r('app.media.menu_accounts'), available: this.ready && !this.busy,
             onSelect: () => router.pushUrl({ url: AppRoutes.accounts }) })
         }.width('100%').padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
