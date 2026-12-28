@@ -4,13 +4,14 @@ import { AppService } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
 import { JellyfinClient } from '../service/JellyfinClient';
 import { decodePoster } from '../service/PosterBitmap';
+import { MediaIdentity } from '../utils/MediaIdentity';
 import { PosterTicket, PosterTarget, PosterData, PosterImagePolicy } from '../utils/PosterOptions';
 
 @Component
 export struct CachedImage {
   @StorageLink('cineIslePalette') palette: UiPalette = new UiPalette();
   @StorageLink('cineIsleAmoled') amoled: boolean = false;
-  @Prop @Watch('reload') imageId: string = '';
+  @Prop @Watch('imageChanged') imageId: string = '';
   @Prop @Watch('reload') tag: string = '';
   @Prop @Watch('reload') backdrop: boolean = false;
   @Prop @Watch('reload') pixelWidth: number = PosterImagePolicy.mediumWidthPx;
@@ -27,17 +28,24 @@ export struct CachedImage {
   private retired: image.PixelMap[] = [];
   private alive: boolean = false;
   private visible: boolean = false;
+  private activeImageId: string = '';
   private revision: number = 0;
   aboutToAppear(): void { this.owner = AppService.client; this.source = this.placeholder; this.alive = true; }
   aboutToDisappear(): void { this.alive = false; this.visible = false; this.reset(); this.releaseRetired(); }
   private allowed(revision: number): boolean { return this.alive && this.visible && !this.locked && AppLock.permit() && revision === this.revision && this.owner !== undefined && this.owner === AppService.client; }
   private reset(): void {
+    this.activeImageId = '';
     ++this.revision; this.ticket?.cancel(); this.ticket = undefined; this.source = this.placeholder;
     if (this.bitmap) { this.retired.push(this.bitmap); this.bitmap = undefined; }
   }
   private releaseRetired(): void { const old = this.retired; this.retired = []; old.forEach((bitmap: image.PixelMap) => { bitmap.release().catch(() => {}); }); }
   private lockChanged(): void { if (this.locked) { this.reset(); } else { this.reload(); } }
   private visibleArea(visible: boolean): void { if (this.visible === visible) { return; } this.visible = visible; if (visible) { this.reload(); } else { this.reset(); this.releaseRetired(); } }
+  private imageChanged(): void {
+    // An equivalent detail ID must not cancel an in-flight list portrait or drop its bitmap.
+    if (this.activeImageId && this.allowed(this.revision) && MediaIdentity.same(this.imageId, this.activeImageId)) { return; }
+    this.reload();
+  }
   private reload(): void { this.reset(); const revision = this.revision; if (this.allowed(revision)) { this.load(revision); } }
   private async load(revision: number, thumbnail: boolean = false): Promise<void> {
     const client = this.owner; const cache = AppService.posters;
@@ -46,6 +54,7 @@ export struct CachedImage {
       width: thumbnail ? PosterImagePolicy.smallWidthPx : this.pixelWidth };
     let data: PosterData | undefined;
     try {
+      this.activeImageId = target.id;
       const ticket = cache.request(client.session.serverId + '\u0000' + client.session.userId, target,
         (allowed: () => boolean) => client.poster(target, allowed), () => !thumbnail && !(AppService.experience?.snapshot().offline ?? false), () => this.allowed(revision));
       this.ticket = ticket; data = await ticket.result;
@@ -60,7 +69,7 @@ export struct CachedImage {
         return;
       }
       if (data && (e as Error).message !== 'poster_cancelled') { cache.forget(data.key); }
-      if (this.allowed(revision)) { this.source = this.placeholder; }
+      if (this.allowed(revision)) { this.activeImageId = ''; this.source = this.placeholder; }
     }
   }
   build() {

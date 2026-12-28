@@ -3,6 +3,7 @@ import common from '@ohos.app.ability.common';
 import preferences from '@ohos.data.preferences';
 import crypto from '@ohos.security.cryptoFramework';
 import util from '@ohos.util';
+import { MediaIdentity } from '../utils/MediaIdentity';
 import { PosterData, PosterOptions, PosterTarget, PosterTicket, PosterTransfer, posterByteLimit, rasterImage, validPosterOptions, validPosterTarget } from '../utils/PosterOptions';
 
 interface Entry { key: string; size: number; touched: number; saved: number }
@@ -121,26 +122,73 @@ export class PosterCache {
   }
   request(account: string, target: PosterTarget, fetch: (allowed: () => boolean) => PosterTransfer, online: () => boolean, allowed: () => boolean): PosterTicket {
     const lease: Lease = { active: true, allowed: allowed, online: online, fetch: fetch }; let detach: () => void = () => {};
-    const result = this.resolve(account, target, lease, (fn: () => void) => { detach = fn; });
+    const image: PosterTarget = { id: target.id, tag: target.tag, backdrop: target.backdrop, width: target.width };
+    const result = this.resolve(account, image, lease, (fn: () => void) => { detach = fn; });
     return { result: result, cancel: () => { lease.active = false; detach(); } };
   }
+  // Keep the existing v1 input order. Account and artwork variants are intentionally exact.
+  private async imageKey(account: string, target: PosterTarget, id: string): Promise<string> {
+    const md = crypto.createMd('SHA256');
+    const input = JSON.stringify([account, id, target.tag ?? '', target.backdrop, target.width, 'jpeg-v1']);
+    await md.update({ data: new util.TextEncoder().encodeInto(input) });
+    return Array.from((await md.digest()).data).map((n: number) => n.toString(16).padStart(2, '0')).join('');
+  }
+
+  // Old releases hashed the wire spelling. Probe only bounded v1 variants on a UUID miss.
+  private async storedKey(account: string, target: PosterTarget, id: string, key: string,
+    lease: Lease, epoch: number): Promise<string> {
+    if (!this.entries.length || this.entries.some((entry: Entry) => entry.key === key) ||
+      MediaIdentity.canonical(id) === undefined) { return key; }
+    const compact = id.replace(/-/g, '');
+    const variants = new Set<string>([target.id, compact, id.toUpperCase(), compact.toUpperCase()]);
+    variants.delete(id);
+    for (const alias of Array.from(variants)) {
+      if (!this.live(lease) || epoch !== this.epoch) { break; }
+      const legacy = await this.imageKey(account, target, alias);
+      if (this.entries.some((entry: Entry) => entry.key === legacy)) { return legacy; }
+    }
+    return key;
+  }
+
   private async resolve(account: string, target: PosterTarget, lease: Lease, attach: (detach: () => void) => void): Promise<PosterData> {
     const epoch = this.epoch; await this.initialize();
     if (!this.live(lease) || epoch !== this.epoch || !validPosterTarget(target) || !account || account.length > PosterCache.maxAccountKeyCodeUnits) { throw new Error('poster_cancelled'); }
-    let key = ''; let cacheable = true;
-    try {
-      const md = crypto.createMd('SHA256');
-      await md.update({ data: new util.TextEncoder().encodeInto(JSON.stringify([account, target.id, target.tag ?? '', target.backdrop, target.width, 'jpeg-v1'])) });
-      key = Array.from((await md.digest()).data).map((n: number) => n.toString(16).padStart(2, '0')).join('');
-    } catch (e) { cacheable = false; key = 'volatile-' + util.generateRandomUUID(); this.issue = 'poster_cache_unavailable'; }
-    if (!this.live(lease) || epoch !== this.epoch) { throw new Error('poster_cancelled'); }
-    let cached: ArrayBuffer | undefined; let saved = 0;
-    if (cacheable && this.ready && this.options.enabled) {
-      try { cached = await this.disk(async () => { const entry = this.entries.find((v: Entry) => v.key === key); if (!entry) { return undefined; } saved = entry.saved; const bytes = await this.read(entry); entry.touched = Date.now(); try { await this.index(); } catch (e) { this.issue = 'poster_cache_unavailable'; } return bytes; }); }
-      catch (e) { await this.forget(key); }
+    const id = MediaIdentity.key(target.id);
+    let key: string;
+    let cacheable = true;
+    try { key = await this.imageKey(account, target, id); }
+    catch (e) {
+      cacheable = false;
+      key = 'volatile-' + util.generateRandomUUID();
+      this.issue = 'poster_cache_unavailable';
     }
     if (!this.live(lease) || epoch !== this.epoch) { throw new Error('poster_cancelled'); }
-    if (cached && (target.tag || Date.now() - saved < PosterCache.untaggedFreshnessMs || !this.online(lease))) { return { key: key, bytes: cached }; }
+    let cached: ArrayBuffer | undefined;
+    let saved = 0;
+    let stored = key;
+    if (cacheable && this.ready && this.options.enabled) {
+      try { stored = await this.storedKey(account, target, id, key, lease, epoch); }
+      catch (e) { this.issue = 'poster_cache_unavailable'; }
+      if (!this.live(lease) || epoch !== this.epoch) { throw new Error('poster_cancelled'); }
+      try {
+        cached = await this.disk(async () => {
+          if (!this.live(lease) || epoch !== this.epoch) { return undefined; }
+          // A canonical write may have completed while checking the older names.
+          const entry = this.entries.find((v: Entry) => v.key === key) ??
+            this.entries.find((v: Entry) => v.key === stored);
+          if (!entry) { return undefined; }
+          stored = entry.key;
+          saved = entry.saved;
+          const bytes = await this.read(entry);
+          if (!this.live(lease) || epoch !== this.epoch) { return undefined; }
+          entry.touched = Date.now();
+          try { await this.index(); } catch (e) { this.issue = 'poster_cache_unavailable'; }
+          return bytes;
+        });
+      } catch (e) { await this.forget(stored); }
+    }
+    if (!this.live(lease) || epoch !== this.epoch) { throw new Error('poster_cancelled'); }
+    if (cached && (target.tag || Date.now() - saved < PosterCache.untaggedFreshnessMs || !this.online(lease))) { return { key: stored, bytes: cached }; }
     if (!this.online(lease)) { throw new Error('poster_missing'); }
     let job = this.jobs.get(key);
     if (!job) {
@@ -151,7 +199,7 @@ export class PosterCache {
     attach(() => { joined.leases.delete(lease); if (!Array.from(joined.leases).some((v: Lease) => this.live(v))) { joined.transfer?.cancel(); joined.reject(new Error('poster_cancelled')); this.queue = this.queue.filter((v: Job) => v !== joined); if (this.jobs.get(key) === joined) { this.jobs.delete(key); } } });
     this.drain();
     try { const bytes = await joined.result; if (!this.live(lease) || epoch !== this.epoch) { throw new Error('poster_cancelled'); } return { key: key, bytes: bytes }; }
-    catch (e) { if (cached && (e as Error).message === 'poster_unavailable' && this.options.enabled && this.live(lease) && epoch === this.epoch) { return { key: key, bytes: cached }; } throw e as Error; }
+    catch (e) { if (cached && (e as Error).message === 'poster_unavailable' && this.options.enabled && this.live(lease) && epoch === this.epoch) { return { key: stored, bytes: cached }; } throw e as Error; }
     finally { joined.leases.delete(lease); }
   }
   private drain(): void {
