@@ -27,17 +27,18 @@ async function page({ compact = false, legacy = false } = {}) {
     tab: 4, discoveryVisible: true, locked: false, load: () => {}, viewportWidth: 760, viewportHeight: compact ? 280 : 800 });
   const view = ui.view;
   const action = button(ui, 'change_account').attrs.onClick[0];
-  const dialog = () => ui.events.findLast(e => e[0] === (compact ? 'customDialog' : 'dialog'))?.[1];
+  const dialog = () => ui.events.findLast(e => e[0] === 'customDialog')?.[1];
   function open() {
     const prior = dialog();
     action();
     const d = dialog();
     assert.ok(d && d !== prior);
+    assert.equal(ui.events.some(e => e[0] === 'dialog'), false);
+    assert.equal(d.data.actions[0].defaultFocus, true);
     if (compact) return d.data;
-    assert.equal(d.primaryButton.defaultFocus, true);
-    return { cancel: d.primaryButton.action, confirm: d.secondaryButton.action };
+    return { cancel: d.data.actions[0].action, confirm: d.data.actions[1].action };
   }
-  return { client, view, action, dialog, open, before: bytes() };
+  return { client, view, ui, action, dialog, open, before: bytes() };
 }
 function cycle(p) {
   p.view.locked = true;
@@ -346,16 +347,17 @@ async function settingsLogout(compact = false) {
   const view = ui.view;
   view.aboutToAppear();
   view.initialRender();
-  const dialog = () => ui.events.findLast(e => e[0] === (compact ? 'customDialog' : 'dialog'))?.[1];
+  const dialog = () => ui.events.findLast(e => e[0] === 'customDialog')?.[1];
   const action = button(ui, 'change_account').attrs.onClick[0];
   const open = () => {
     const prior = dialog();
     action();
     const d = dialog();
     assert.ok(d && d !== prior);
+    assert.equal(ui.events.some(e => e[0] === 'dialog'), false);
+    assert.equal(d.data.actions[0].defaultFocus, true);
     if (compact) return d.data;
-    assert.equal(d.primaryButton.defaultFocus, true);
-    return { cancel: d.primaryButton.action, confirm: d.secondaryButton.action };
+    return { cancel: d.data.actions[0].action, confirm: d.data.actions[1].action };
   };
   return { ui, view, client, action, dialog, open, before: bytes(), routes };
 }
@@ -417,7 +419,9 @@ const retireSettings = {
   session: p => { p.client.session = { ...p.client.session }; },
   user: p => { p.client.session.userId = 'b'; },
   server: p => { p.client.session.serverId = 'north'; },
-  renewal: p => { p.client.session.token = 'refreshed'; }
+  renewal: p => { p.client.session.token = 'refreshed'; },
+  device: p => { p.client.session.deviceId = 'replacement'; },
+  address: p => { p.client.session.server = 'https://other.invalid'; }
 };
 for (const [event, retire] of Object.entries(retireSettings)) {
   for (const phase of ['button', 'prompt', 'close']) {
@@ -462,6 +466,108 @@ for (const choice of ['confirm', 'cancel', 'lock', 'hide']) {
     }
   });
 }
+
+for (const [entry, make] of [['More', compact => page({ compact })], ['Settings', settingsLogout]]) {
+  for (const [field, value] of [['token', 'renewed'], ['deviceId', 'replaced'], ['server', 'https://backup.invalid']]) {
+    for (const phase of ['before tap', 'during prompt', 'closing dialog']) {
+      test(entry + ' refuses an updated ' + field + ' ' + phase, async () => {
+        const p = await make(false);
+        let closes = 0;
+        A.closePlayback = async () => { closes++; };
+        const d = phase === 'before tap' ? undefined : p.open();
+        // Both the live object and the vault change. A check only inside logout would see the new identity.
+        if (phase === 'closing dialog') p.dialog().data.choose(1);
+        p.client.session[field] = value;
+        await S.save(p.client.session);
+        const current = bytes();
+        if (!d) { p.action(); assert.equal(p.dialog(), undefined); }
+        else if (phase === 'during prompt') await d.confirm();
+        await settle();
+        assert.equal(closes, 0);
+        assert.deepEqual(bytes(), current);
+        assert.equal(A.client, p.client);
+        assert.deepEqual(await ids(), ['server_a', 'server_b']);
+      });
+    }
+  }
+  test(entry + ' rendered button cannot target a replacement session for the same user', async () => {
+    const p = await make(false);
+    p.client.session = { ...p.client.session };
+    p.action();
+    assert.equal(p.dialog(), undefined);
+    assert.deepEqual(bytes(), p.before);
+  });
+  for (const compact of [false, true]) {
+    for (const event of ['background', 'hide', 'lock', 'system back', 'replace']) {
+      test(entry + (compact ? ' compact ' : ' portrait ') + event + ' retires only the old prompt', async () => {
+        const p = await make(compact);
+        p.open();
+        const first = p.dialog();
+        const old = first.data;
+        if (event === 'background') { lock.background(); lock.foreground(); }
+        if (event === 'hide') { p.view.onPageHide(); p.view.onPageHide(); }
+        if (event === 'lock') {
+          if (entry === 'More') cycle(p);
+          else retireSettings.lock(p);
+        }
+        if (event === 'system back') { old.release(); old.release(); }
+        if (event === 'replace') p.open();
+        await settle();
+        assert.equal(p.ui.events.filter(e => e[0] === 'closeCustomDialog' && e[1] === first).length,
+          event === 'system back' ? 0 : 1);
+        old.choose(1);
+        await old.actions[1].action();
+        assert.deepEqual(bytes(), p.before);
+        assert.equal(A.client, p.client);
+        if (event === 'hide' || event === 'lock') return;
+        if (event !== 'replace') p.open();
+        const fresh = p.dialog();
+        old.release();
+        fresh.data.choose(1);
+        fresh.data.choose(1);
+        await settle();
+        assert.equal(A.client, undefined);
+        assert.deepEqual(await ids(), ['server_b']);
+        assert.equal(p.ui.events.filter(e => e[0] === 'closeCustomDialog' && e[1] === fresh).length, 1);
+      });
+    }
+  }
+  test(entry + ' background during an unresolved close cannot log out after resume', async () => {
+    const p = await make(false), gate = h.deferred();
+    let content, closes = 0;
+    p.view.getUIContext = () => ({ getPromptAction: () => ({
+      openCustomDialog(c) { content = c; return Promise.resolve(); },
+      closeCustomDialog(c) { assert.equal(c, content); closes++; return gate.promise; }
+    }) });
+    p.action();
+    content.data.choose(1);
+    content.data.release();
+    lock.background();
+    lock.foreground();
+    gate.resolve();
+    await settle();
+    assert.equal(closes, 1);
+    assert.equal(A.client, p.client);
+    assert.deepEqual(bytes(), p.before);
+    assert.equal(p.view.logoutDialog.dismiss, undefined);
+  });
+}
+test('switching away from More dismisses logout even if the same tab is immediately restored', async () => {
+  const p = await page(), d = p.open();
+  p.view.switchTab(0);
+  p.view.switchTab(4);
+  await settle();
+  assert.equal(p.ui.events.filter(e => e[0] === 'closeCustomDialog').length, 1);
+  await d.confirm();
+  assert.deepEqual(bytes(), p.before);
+});
+test('More cannot start sign-out after a sync begins behind a prompt', async () => {
+  const p = await page(), d = p.open();
+  p.view.syncing = true;
+  await d.confirm();
+  assert.deepEqual(bytes(), p.before);
+  assert.equal(A.client, p.client);
+});
 
 async function main() {
   for (const { name, run } of tests) {

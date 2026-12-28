@@ -10,7 +10,8 @@ import { LanguagePreferences } from '../service/LanguagePreferences';
 import { UiLanguage, UI_LANGUAGES, uiLanguageCaption } from '../utils/UiLanguage';
 import common from '@ohos.app.ability.common';
 import { BrandState } from '../components/BrandState';
-import { showBrandDialog } from '../components/CompactDialog';
+import { BrandDialogOwner, showBrandDialog } from '../components/CompactDialog';
+import { captureLogoutSession } from '../utils/Accounts';
 import { UiLayout } from '../utils/UiLayout';
 import { BrandButton } from '../components/BrandButton';
 import { BrandHeading } from '../components/BrandHeading';
@@ -117,8 +118,10 @@ struct Settings {
   @State private serverVisit: number = 0;
   @State private serverEntryMessage: string = '';
   private openingServerEntry: boolean = false;
+  private readonly logoutDialog: BrandDialogOwner = {};
   private logoutRevision: number = 0;
   private invalidateServerEntry(): void {
+    this.logoutDialog.dismiss?.();
     this.serverVisit++;
     this.logoutRevision++;
     this.openingServerEntry = false;
@@ -131,6 +134,7 @@ struct Settings {
       !!owner && owner === this.ownerClient && owner === AppService.client && owner.session.serverId === serverId;
     return async () => {
       if (!serverId || this.openingServerEntry || !allowed()) { return; }
+      this.logoutDialog.dismiss?.();
       this.logoutRevision++;
       this.openingServerEntry = true;
       this.serverEntryMessage = '';
@@ -151,14 +155,10 @@ struct Settings {
   }
   private logoutAction(visit: number): () => void {
     const owner = this.ownerClient;
-    const session = owner?.session;
-    const server = session?.serverId;
-    const user = session?.userId;
-    const token = session?.token;
+    const matches = captureLogoutSession(owner?.session);
     const visible = (): boolean => visit === this.serverVisit && this.deviceVisible && !this.locked && AppLock.permit();
     const current = (): boolean => visible() && !!owner && owner === this.ownerClient && owner === AppService.client &&
-      !!session && session === owner.session && !!server && !!user && session.serverId === server &&
-      session.userId === user && session.token === token;
+      matches(owner.session);
     return (): void => {
       if (this.openingServerEntry || this.busy || !current()) { return; }
       const prompt = ++this.logoutRevision;
@@ -190,7 +190,7 @@ struct Settings {
           { defaultFocus: true, value: $r('app.string.cancel'), fontColor: this.palette.accent, action: cancel },
           { value: $r('app.string.logout'), fontColor: this.palette.danger, action: confirm }
         ]
-      }, this.viewportWidth, this.viewportHeight);
+      }, this.viewportWidth, this.viewportHeight, this.logoutDialog);
     };
   }
   private deviceVisible: boolean = false;

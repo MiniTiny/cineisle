@@ -15,7 +15,8 @@ import { unfinishedDownloadCount } from '../utils/DownloadOverview';
 import { SearchErrorReport } from '../utils/SearchErrorReport';
 import { PlaybackPreparationReport, ReadArea, ReadErrorReport } from '../utils/ReadErrorReport';
 import { ReadErrorActions } from '../components/ReadErrorActions';
-import { showBrandDialog } from '../components/CompactDialog';
+import { BrandDialogOwner, showBrandDialog } from '../components/CompactDialog';
+import { captureLogoutSession } from '../utils/Accounts';
 import { BrandState } from '../components/BrandState';
 import { CachedImage } from '../components/CachedImage';
 import { BrandChoice } from '../components/BrandChoice';
@@ -150,6 +151,7 @@ struct Index {
   @State dataActionRevision: number = 0;
   private removalRevision: number = 0;
   private manualSyncRevision: number = 0;
+  private readonly logoutDialog: BrandDialogOwner = {};
   private logoutRevision: number = 0;
   private logoutPending: boolean = false;
   @StorageLink('cineIsleSyncIssue') syncIssue: string = '';
@@ -240,6 +242,7 @@ struct Index {
   }
 
   onPageHide(): void {
+    this.logoutDialog.dismiss?.();
     this.pulling = false;
     this.cancelSearchRead();
     this.clearQuickPlay();
@@ -394,6 +397,7 @@ struct Index {
   }
 
   private resetAccountState(): void {
+    this.logoutDialog.dismiss?.();
     this.pulling = false;
     this.cancelSearchRead();
     this.clearQuickPlay();
@@ -431,12 +435,11 @@ struct Index {
   private logoutAction(): () => void {
     const revision = this.dataActionRevision;
     const client = this.sessionClient;
+    const matches = captureLogoutSession(client?.session);
+    const current = (): boolean => !this.syncing && this.dataActionCurrent(revision, client) && matches(client?.session);
     return (): void => {
-      if (!client || this.syncing || this.logoutPending || !this.dataActionCurrent(revision, client)) { return; }
+      if (this.logoutPending || !current()) { return; }
       const generation = this.generation;
-      const session = client.session;
-      const user = session.userId;
-      const server = session.serverId;
       const prompt = ++this.logoutRevision;
       const cancel = (): void => {
         if (this.logoutRevision === prompt) { ++this.logoutRevision; }
@@ -444,22 +447,21 @@ struct Index {
       const confirm = async (): Promise<void> => {
         if (this.logoutRevision !== prompt) { return; }
         const request = ++this.logoutRevision;
-        const allowed = (): boolean => request === this.logoutRevision && generation === this.generation &&
-          this.dataActionCurrent(revision, client) && client.session === session &&
-          session.userId === user && session.serverId === server;
+        const allowed = (): boolean => request === this.logoutRevision && generation === this.generation && current();
         if (!allowed()) { return; }
         this.logoutPending = true;
         try { await this.logout(allowed); }
         finally { this.logoutPending = false; }
       };
       showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: $r('app.string.change_account'), message: $r('app.string.logout_confirm'),
+        cancel: cancel,
         buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ?
           DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL,
         buttons: [
           { defaultFocus: true, value: $r('app.string.cancel'), fontColor: this.palette.accent, action: cancel },
           { value: $r('app.string.logout'), fontColor: this.palette.danger, action: confirm }
         ]
-      }, this.viewportWidth, this.viewportHeight);
+      }, this.viewportWidth, this.viewportHeight, this.logoutDialog);
     };
   }
 
@@ -856,7 +858,10 @@ struct Index {
   }
 
   private switchTab(index: number): void {
-    if (index !== this.tab) { ++this.logoutRevision; }
+    if (index !== this.tab) {
+      this.logoutDialog.dismiss?.();
+      ++this.logoutRevision;
+    }
     if (this.searchExpanded || this.mode === 'search') { ++this.searchRevision; }
     try { AppService.experience?.update((state: ExperienceState) => { state.tab = storedTab(index); }); } catch (e) { this.message = errorText(e as Error); }
     this.tab = index; this.mode = ''; this.parentId = ''; this.personId = ''; this.search = ''; this.searchQuery = ''; this.searchType = ''; this.searchExpanded = false; this.searchFocused = false;
@@ -1000,7 +1005,11 @@ struct Index {
     }
   }
   private catalogUpdated(): void {
-    if (this.locked) { this.pulling = false; ++this.browseVisit; this.clearQuickPlay(); ++this.removalRevision; ++this.logoutRevision; this.cancelLogin(); }
+    if (this.locked) {
+      this.logoutDialog.dismiss?.();
+      this.pulling = false; ++this.browseVisit; this.clearQuickPlay();
+      ++this.removalRevision; ++this.logoutRevision; this.cancelLogin();
+    }
     if (this.locked && (this.searchOnly || this.searchExpanded || this.mode === 'search')) { ++this.searchRevision; }
     if (!this.discoveryVisible || !this.ready || this.locked || !AppLock.permit() || this.sessionClient !== AppService.client) { return; }
     this.refreshCatalog();

@@ -47,12 +47,13 @@ test('bottom native unstyled parameters retain their original button fields', as
   const r = f.bottom(600, 800, actions); await r.trigger();
   check(() => { assert.equal(r.native.alerts[0].buttons, actions); assert.deepEqual(Object.keys(actions[0]).sort(), ['action', 'defaultFocus', 'value']); assert.equal(actions[0].action, action); });
 });
+const pageBound = entry => entry.page === 'Accounts' || entry.id === 'index-logout';
 for (const entry of f.entries) {
   test('entry ' + entry.id, async check => {
     for (const [width, height] of [[599, 439], [600, 439], [601, 439], [800, 440], [800, 441]]) {
       const r = f.makePage(entry, width, height); await r.trigger(); await f.settle();
       check(() => {
-        const system = entry.page !== 'Accounts' && height >= 440;
+        const system = !pageBound(entry) && height >= 440;
         assert.equal(r.native.alerts.length, system ? 1 : 0);
         assert.equal(r.native.contents.length, system ? 0 : 1);
         assert.equal(r.native.options.length, 1); const options = r.native.options[0];
@@ -61,7 +62,7 @@ for (const entry of f.entries) {
         assert.equal(options.buttonDirection, ['posters-clear','index-reason'].includes(entry.id) ? undefined : height < 440 && width >= 600 ? 2 : 1);
       });
       if (height < 440) geometry(r, width, height, check);
-      else if (entry.page === 'Accounts') check(() => {
+      else if (pageBound(entry)) check(() => {
         const outer = f.flat(r.roots).find(n => n.attrs.id?.[0] === 'CineIsleProtectedDialog');
         assert.equal(outer.type, 'Scroll');
         assert.equal(outer.attrs.width[0], 720);
@@ -130,7 +131,7 @@ test('custom button cancellation closes without running the page action',async c
  check(()=>{assert.equal(r.events.filter(e=>e[0]==='remove').length,0);assert.equal(r.native.calls['dialog-close'],1);assert.equal(r.native.contents[0].disposed,1);});
 });
 for (const entry of f.entries.filter(e => e.action)) {
-  const owned = entry.page === 'Accounts';
+  const owned = pageBound(entry);
   test((owned ? 'page-bound action ' : 'native action ') + entry.id, async check => {
     const r = f.makePage(entry, 600, 440);
     await r.trigger();

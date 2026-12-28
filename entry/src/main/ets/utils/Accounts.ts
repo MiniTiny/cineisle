@@ -6,6 +6,19 @@ export interface AccountSummary { key: string; serverId: string; userId: string;
 export interface AccountVault { version: number; servers: ServerProfile[]; accounts: Session[]; active: string; remembered?: string[] }
 export function emptyVault(): AccountVault { return { version: AccountVaultFormat.version, servers: [], accounts: [], active: '' }; }
 export function sessionKey(session: Session): string { return accountKey(session.serverId, session.userId); }
+// Capture values at render time. Renewal can mutate the same session before a tap or close completes.
+export function captureLogoutSession(session: Session | undefined): (current: Session | undefined) => boolean {
+  if (!session || !validSession(session)) { return (): boolean => false; }
+  const serverId = session.serverId;
+  const userId = session.userId;
+  const address = session.server;
+  const token = session.token;
+  const deviceId = session.deviceId;
+  return (current: Session | undefined): boolean => !!current && current === session &&
+    current.serverId === serverId && current.userId === userId && current.server === address &&
+    current.token === token && current.deviceId === deviceId;
+}
+
 // Only inactive servers need a separate selection. Older vaults have no such record.
 export function rememberedAccounts(vault: AccountVault): string[] {
   const keys = vault.remembered;

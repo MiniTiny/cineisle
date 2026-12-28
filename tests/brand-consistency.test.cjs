@@ -61,7 +61,13 @@ test('all three favorites popup choices have persistent captions, brand colors a
   assert.equal(f.view.category,'');assert.equal(f.view.genre,'');assert.equal(f.view.order,'name');assert.equal(f.events.filter(e=>e[0]==='save').length,0);
   const empty=render('Favorites');assert.equal(flat(empty.roots).filter(n=>n.type==='Select')[1].attrs.enabled[0],false);
 });
+function logoutPage(props = {}) {
+  const f = index({ tab: 4, fixtureSession: require('./feature-regression.test.cjs').session('a'), ...props });
+  button(f, 'change_account').attrs.onClick[0]();
+  return f;
+}
 const accountPrompts = [
+ ['logout', logoutPage],
  ['account removal',()=>{const f=render('Accounts',{accounts:[{key:'one_a',userName:'A',serverName:'Island',address:'https://one.invalid',active:false}]});button(f,'remove_saved_account').attrs.onClick[0]();return f;}],
  ['server removal',()=>{const f=render('Accounts',{editingId:'server',servers:[{id:'server',name:'Island',preferred:'https://one.invalid',addresses:['https://one.invalid']}]});button(f,'remove_saved_server').attrs.onClick[0]();return f;}],
  ['credential reset',()=>{const f=render('Accounts');button(f,'reset_saved_accounts').attrs.onClick[0]();return f;}],
@@ -85,12 +91,11 @@ for (const [name, create] of accountPrompts) test(name + ' keeps a scrollable pr
   actions[0].attrs.onClick[0]();
   await Promise.resolve();
   assert.equal(f.events.filter(e => e[0] === 'closeCustomDialog').length, 1);
-  assert.ok(!f.events.some(e => ['edit','remove','removeServer','reset','login'].includes(e[0])));
+  assert.ok(!f.events.some(e => ['edit','remove','removeServer','reset','login','logout'].includes(e[0])));
 });
 const cases = [
  ['favorite removal',()=>{const f=render('Favorites',{all:[{Id:'a'}],selection:true,selected:['a']});button(f,'batch_unfavorite').attrs.onClick[0]();return f;}],
  ['download removal',()=>{const f=render('Downloads',{visible:true,category:'complete',records:[{id:'a',path:'/fixture/a.mp4',item:{Id:'a',Name:'A',Type:'Movie'},state:'complete'}]});f.view.client=f.AppService.client;button(f,'remove_download').attrs.onClick[0]();return f;}],
- ['logout',()=>{const f=index({tab:4});button(f,'change_account').attrs.onClick[0]();return f;}],
  ['server delete',()=>{const f=render('Detail',{busy:false,loaded:true,usingCache:false,item:{Id:'a',Name:'A',Type:'Movie',CanDelete:true}});f.view.deleteMedia();return f;}],
  ['download confirmation',()=>{const f=render('Detail',{busy:false,loaded:true,usingCache:false,item:{Id:'a',Name:'A',Type:'Movie',CanDownload:true,MediaSources:[{Id:'s'}]}});f.view.download();return f;}],
  ['batch download',()=>{const f=render('Detail',{loaded:true,busy:false,selectingEpisodes:true,item:{Id:'s',Name:'S',Type:'Season'},children:[{Id:'a',Name:'A',Type:'Episode',CanDownload:true}],selectedEpisodes:['a']});f.view.batchEpisodes();return f;}],
@@ -135,10 +140,12 @@ test('empty season/series children display only after successful loading, never 
   }
 });
 test('short-window prompts use the actual API12 ComponentContent and safe close-before-action flow',async()=>{
-  const f=index({tab:4,viewportHeight:280,viewportWidth:760});button(f,'change_account').attrs.onClick[0]();
+  const f=logoutPage({viewportHeight:280,viewportWidth:760});
   const e=f.events.find(e=>e[0]==='customDialog');assert.ok(e);assert.equal(e[1].data.width,760);assert.equal(e[1].data.height,280);assert.equal(e[2].autoCancel,true);
   let calls=0;e[1].data.actions[1].action=()=>calls++;e[1].data.choose(1);e[1].data.choose(1);await Promise.resolve();assert.equal(calls,1);assert.equal(f.events.filter(e=>e[0]==='closeCustomDialog').length,1);
-  const normal=index({tab:4,viewportHeight:640});button(normal,'change_account').attrs.onClick[0]();assert.ok(normal.events.find(e=>e[0]==='dialog'));assert.equal(normal.events.find(e=>e[0]==='customDialog'),undefined);
+  const normal = logoutPage({ viewportHeight: 640 });
+  assert.equal(normal.events.find(e => e[0] === 'dialog'), undefined);
+  assert.equal(normal.events.find(e => e[0] === 'customDialog')[1].data.height, 640);
 });
 test('short popup keeps heading and actions fixed with a separate readable native body scroll',()=>{
   const f=render('CompactDialog',{data:{title:'Full title',message:'Long body',width:760,height:280,actions:[{value:'Cancel'},{value:'Confirm'}],choose:()=>{},release:()=>{}}},2),ns=flat(f.roots),scroll=ns.find(n=>n.type==='Scroll');
@@ -151,7 +158,7 @@ test('narrow short popup scrolls all text and controls instead of trapping them 
 });
 
 test('dismissed compact popup cannot perform a late action',()=>{
-  const f=index({tab:4,viewportHeight:280,viewportWidth:760});button(f,'change_account').attrs.onClick[0]();const data=f.events.find(e=>e[0]==='customDialog')[1].data;data.release();data.choose(1);assert.equal(f.events.filter(e=>e[0]==='closeCustomDialog').length,0);
+  const f=logoutPage({viewportHeight:280,viewportWidth:760});const data=f.events.find(e=>e[0]==='customDialog')[1].data;data.release();data.choose(1);assert.equal(f.events.filter(e=>e[0]==='closeCustomDialog').length,0);
 });
 
 (async()=>{for(const [name,fn]of tests){await fn();console.log('PASS '+name)}console.log(`${tests.length} brand consistency regressions passed. SDK callbacks do not prove native pixels or service mutations.`)})().catch(e=>{console.error(e);process.exitCode=1});
