@@ -1,4 +1,4 @@
-// SDK-built Index menu with real AppService and SessionStore. All accounts and platform I/O are isolated fixtures.
+// SDK-built Index menu and Settings page with real AppService and SessionStore. All accounts and platform I/O are isolated fixtures.
 const assert = require('node:assert/strict');
 const h = require('./feature-regression.test.cjs');
 const { render, button } = require('./brand-forms.test.cjs');
@@ -333,6 +333,136 @@ for (const choice of ['confirm', 'cancel', 'leave before close resolves', 'lock 
     }
   });
 }
+async function settingsLogout(compact = false) {
+  const client = h.activate();
+  await S.save({ ...client.session, userId: 'b', userName: 'Beryl', token: 'fixture'.repeat(320) });
+  await S.save(client.session);
+  h.assets.set(pin, Buffer.from('pin-stand-in'));
+  const routes = [];
+  const ui = render('Settings', { deviceVisible: true, locked: false, appService: A, appLock: lock,
+    strings: { text: key => key, errorText: e => e.message },
+    router: { back: () => routes.push(A.client ? 'still signed in' : 'back'), pushUrl: r => routes.push(r.url) },
+    viewportWidth: compact ? 760 : 320, viewportHeight: compact ? 280 : 800 });
+  const view = ui.view;
+  view.aboutToAppear();
+  view.initialRender();
+  const dialog = () => ui.events.findLast(e => e[0] === (compact ? 'customDialog' : 'dialog'))?.[1];
+  const action = button(ui, 'change_account').attrs.onClick[0];
+  const open = () => {
+    const prior = dialog();
+    action();
+    const d = dialog();
+    assert.ok(d && d !== prior);
+    if (compact) return d.data;
+    assert.equal(d.primaryButton.defaultFocus, true);
+    return { cancel: d.primaryButton.action, confirm: d.secondaryButton.action };
+  };
+  return { ui, view, client, action, dialog, open, before: bytes(), routes };
+}
+
+test('settings confirms once and returns to Index only after clearing the active account', async () => {
+  const p = await settingsLogout(), d = p.open(), gate = h.deferred();
+  let calls = 0;
+  A.closePlayback = async () => { calls++; await gate.promise; };
+  const pending = d.confirm();
+  try {
+    await settle();
+    await d.confirm();
+    p.action();
+    await button(p.ui, 'switch_server').attrs.onClick[0]();
+    assert.equal(calls, 1);
+    assert.deepEqual(p.routes, []);
+    assert.deepEqual(bytes(), p.before);
+  } finally { gate.resolve(); await pending; }
+  assert.deepEqual(p.routes, ['back']);
+  assert.equal(A.client, undefined);
+  assert.deepEqual(await ids(), ['server_b']);
+  assert.equal((await S.get('server_b')).token, 'fixture'.repeat(320));
+  assert.equal((await S.servers()).length, 1);
+  assert.equal(await S.load(), undefined);
+  assert.equal(h.assets.get(pin).toString(), 'pin-stand-in');
+});
+test('settings cancellation and superseded dialogs cannot log out a later user', async () => {
+  const p = await settingsLogout(), first = p.open(), second = p.open();
+  await first.confirm();
+  second.cancel();
+  await second.confirm();
+  assert.deepEqual(bytes(), p.before);
+  assert.equal(A.client, p.client);
+  assert.deepEqual(p.routes, []);
+});
+test('settings server navigation makes an unconfirmed logout obsolete', async () => {
+  const p = await settingsLogout(), d = p.open();
+  await button(p.ui, 'switch_server_user').attrs.onClick[0]();
+  await d.confirm();
+  assert.deepEqual(p.routes, ['pages/Accounts']);
+  assert.equal(A.client, p.client);
+  assert.deepEqual(bytes(), p.before);
+});
+test('settings shows a failed logout and permits an explicit retry', async () => {
+  const p = await settingsLogout();
+  A.closePlayback = async () => { throw Error('close failed'); };
+  await p.open().confirm();
+  assert.deepEqual(p.routes, []);
+  assert.equal(p.view.serverEntryMessage, 'close failed');
+  assert.deepEqual(bytes(), p.before);
+  A.closePlayback = async () => {};
+  await p.open().confirm();
+  assert.deepEqual(p.routes, ['back']);
+});
+const retireSettings = {
+  lock: p => { p.view.locked = true; p.view.deviceLockChanged(); p.view.locked = false; },
+  hide: p => { p.view.onPageHide(); p.view.deviceVisible = true; },
+  replace: () => h.activate('b'),
+  session: p => { p.client.session = { ...p.client.session }; },
+  user: p => { p.client.session.userId = 'b'; },
+  server: p => { p.client.session.serverId = 'north'; },
+  renewal: p => { p.client.session.token = 'refreshed'; }
+};
+for (const [event, retire] of Object.entries(retireSettings)) {
+  for (const phase of ['button', 'prompt', 'close']) {
+    test('settings logout invalidated at ' + phase + ' by ' + event, async () => {
+      const p = await settingsLogout(), gate = h.deferred();
+      let closes = 0;
+      A.closePlayback = async () => { closes++; await gate.promise; };
+      const d = phase === 'button' ? undefined : p.open();
+      const pending = phase === 'close' ? d.confirm() : undefined;
+      let owner;
+      try {
+        await settle();
+        retire(p);
+        owner = A.client;
+        p.view.serverEntryMessage = 'newer';
+        if (phase === 'button') { p.action(); assert.equal(p.dialog(), undefined); }
+        if (phase === 'prompt') await d.confirm();
+      } finally { gate.resolve(); await pending; }
+      assert.equal(closes, phase === 'close' ? 1 : 0);
+      assert.deepEqual(bytes(), p.before);
+      assert.equal(A.client, owner);
+      assert.ok(A.client);
+      assert.equal(p.view.serverEntryMessage, 'newer');
+      assert.deepEqual(p.routes, []);
+    });
+  }
+}
+for (const choice of ['confirm', 'cancel', 'lock', 'hide']) {
+  test('settings short dialog ' + choice, async () => {
+    const p = await settingsLogout(true), d = p.open();
+    d.choose(choice === 'cancel' ? 0 : 1);
+    d.choose(1);
+    if (choice === 'lock' || choice === 'hide') retireSettings[choice](p);
+    await settle();
+    if (choice === 'confirm') {
+      assert.deepEqual(p.routes, ['back']);
+      assert.deepEqual(await ids(), ['server_b']);
+    } else {
+      assert.equal(A.client, p.client);
+      assert.deepEqual(bytes(), p.before);
+      assert.deepEqual(p.routes, []);
+    }
+  });
+}
+
 async function main() {
   for (const { name, run } of tests) {
     h.reset();
