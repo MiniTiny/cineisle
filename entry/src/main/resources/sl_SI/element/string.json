@@ -86,7 +86,7 @@
     },
     {
       "name": "server_placeholder",
-      "value": "Naslov strežnika, npr. https://media.example.com/jellyfin"
+      "value": "Naslov strežnika, npr. nas:8096 / https://media.example.com/jellyfin"
     },
     {
       "name": "username",

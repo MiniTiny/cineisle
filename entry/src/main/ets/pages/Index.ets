@@ -25,6 +25,8 @@ import { BrandButton } from '../components/BrandButton';
 import { UiLayout } from '../utils/UiLayout';
 import { PinGate } from '../components/PinGate';
 import { PublicUserPicker } from '../components/PublicUserPicker';
+import { needsServerLookup } from '../utils/ManualServerAddress';
+import { ManualServerConnect } from '../components/ManualServerConnect';
 import { ServerDiscoveryPicker } from '../components/ServerDiscoveryPicker';
 import { DiscoveredServer } from '../utils/ServerDiscovery';
 import { NetworkPolicy } from '../utils/NetworkOptions';
@@ -1075,45 +1077,53 @@ struct Index {
           Text($r('app.string.server_address_label')).fontSize(12).fontColor(this.palette.muted).width('100%')
           TextInput({ text: this.server, placeholder: $r('app.string.server_placeholder') }).height(UiLayout.buttonHeight(this.fontScale)).fontSize(14).onChange((value: string) => this.changeServer(value))
             .fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).enabled(!this.busy)
-          ServerDiscoveryPicker({ address: this.server, active: this.discoveryVisible && !this.signedIn,
-            available: this.ready && !this.busy && !this.locked, onSelect: (server: DiscoveredServer) => this.selectDiscovered(server) })
-          Text($r('app.string.username')).fontSize(12).fontColor(this.palette.muted).width('100%')
-          PublicUserPicker({ server: this.server, expectedServerId: this.discoveredId, active: this.discoveryVisible && !this.signedIn,
-            available: this.ready && !this.busy && !this.locked,
-            current: (address: string, id: string) => this.discoveryVisible && this.ready && !this.signedIn && !this.busy &&
-              !this.locked && AppLock.permit() && this.sessionClient === AppService.client &&
-              this.server === address && this.discoveredId === id,
-            onQuickConnect: (enabled: boolean) => { this.quickAvailable = enabled; },
-            onSelect: (name: string) => {
-              this.loginRejected = false;
-              this.username = name;
-              this.password = '';
-              focusControl.requestFocus('index-login-password');
-            } })
-          TextInput({ text: this.username, placeholder: $r('app.string.username') }).height(UiLayout.buttonHeight(this.fontScale)).fontSize(14)
-            .onChange((value: string) => {
-              if (value !== this.username) { this.loginRejected = false; this.username = value; }
-            })
-            .fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).enabled(!this.busy)
-          if (this.loginRejected) {
-            Text($r('app.string.login_rejected')).fontColor(this.palette.danger).fontSize(13).width('100%')
+          if (needsServerLookup(this.server)) {
+            ManualServerConnect({ address: this.server,
+              active: this.discoveryVisible && this.ready && !this.signedIn && !this.busy && !this.locked,
+              current: (input: string) => this.discoveryVisible && this.ready && !this.signedIn && !this.busy &&
+                this.sessionClient === AppService.client && this.server === input && !this.discoveredId,
+              onSelect: (server: DiscoveredServer) => this.selectDiscovered(server) })
+          } else {
+            ServerDiscoveryPicker({ address: this.server, active: this.discoveryVisible && !this.signedIn,
+              available: this.ready && !this.busy && !this.locked, onSelect: (server: DiscoveredServer) => this.selectDiscovered(server) })
+            Text($r('app.string.username')).fontSize(12).fontColor(this.palette.muted).width('100%')
+            PublicUserPicker({ server: this.server, expectedServerId: this.discoveredId, active: this.discoveryVisible && !this.signedIn,
+              available: this.ready && !this.busy && !this.locked,
+              current: (address: string, id: string) => this.discoveryVisible && this.ready && !this.signedIn && !this.busy &&
+                !this.locked && AppLock.permit() && this.sessionClient === AppService.client &&
+                this.server === address && this.discoveredId === id,
+              onQuickConnect: (enabled: boolean) => { this.quickAvailable = enabled; },
+              onSelect: (name: string) => {
+                this.loginRejected = false;
+                this.username = name;
+                this.password = '';
+                focusControl.requestFocus('index-login-password');
+              } })
+            TextInput({ text: this.username, placeholder: $r('app.string.username') }).height(UiLayout.buttonHeight(this.fontScale)).fontSize(14)
+              .onChange((value: string) => {
+                if (value !== this.username) { this.loginRejected = false; this.username = value; }
+              })
+              .fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).enabled(!this.busy)
+            if (this.loginRejected) {
+              Text($r('app.string.login_rejected')).fontColor(this.palette.danger).fontSize(13).width('100%')
+            }
+            Text($r('app.string.password')).fontSize(12).fontColor(this.palette.muted).width('100%')
+            TextInput({ text: this.password, placeholder: $r('app.string.password') }).id('index-login-password').height(UiLayout.buttonHeight(this.fontScale)).fontSize(14).type(InputType.Password)
+              .onChange((value: string) => {
+                // Clearing the field can echo the same empty value through onChange.
+                if (value !== this.password) { this.loginRejected = false; this.password = value; }
+              }).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).enabled(!this.busy)
+              .enterKeyType(EnterKeyType.Go).onSubmit((key: EnterKeyType) => { if (key === EnterKeyType.Go && !this.signedIn) { this.login(); } })
+            Text($r('app.string.https_hint')).fontSize(12).fontColor(this.palette.muted).width('100%')
+            if (this.message) { Text(this.message).fontColor(this.palette.danger).fontSize(13).width('100%') }
+            if (this.busy || !this.ready) { BrandState({ label: $r('app.string.loading'), loading: true }) }
+            BrandButton({ label: this.busy ? $r('app.string.connecting') : $r('app.string.login'), icon: $r('app.media.menu_login'), primary: true,
+              available: this.ready && !this.busy && !!this.server.trim() && !!this.username.trim(), onSelect: () => this.login() })
           }
-          Text($r('app.string.password')).fontSize(12).fontColor(this.palette.muted).width('100%')
-          TextInput({ text: this.password, placeholder: $r('app.string.password') }).id('index-login-password').height(UiLayout.buttonHeight(this.fontScale)).fontSize(14).type(InputType.Password)
-            .onChange((value: string) => {
-              // Clearing the field can echo the same empty value through onChange.
-              if (value !== this.password) { this.loginRejected = false; this.password = value; }
-            }).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).enabled(!this.busy)
-            .enterKeyType(EnterKeyType.Go).onSubmit((key: EnterKeyType) => { if (key === EnterKeyType.Go && !this.signedIn) { this.login(); } })
-          Text($r('app.string.https_hint')).fontSize(12).fontColor(this.palette.muted).width('100%')
-          if (this.message) { Text(this.message).fontColor(this.palette.danger).fontSize(13).width('100%') }
-          if (this.busy || !this.ready) { BrandState({ label: $r('app.string.loading'), loading: true }) }
-          BrandButton({ label: this.busy ? $r('app.string.connecting') : $r('app.string.login'), icon: $r('app.media.menu_login'), primary: true,
-            available: this.ready && !this.busy && !!this.server.trim() && !!this.username.trim(), onSelect: () => this.login() })
         }.width('100%').padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
         Column({ space: 12 }) {
           BrandHeading({ label: $r('app.string.login_connections'), icon: $r('app.media.menu_accounts') })
-          if (this.offerQuickConnect()) {
+          if (!needsServerLookup(this.server) && this.offerQuickConnect()) {
             BrandButton({ label: $r('app.string.quick_connect_login'), icon: $r('app.media.menu_quick'), available: this.ready && !this.busy,
               onSelect: () => this.openQuick() })
           }

@@ -86,7 +86,7 @@
     },
     {
       "name": "server_placeholder",
-      "value": "Serveradress, t.ex. https://media.example.com/jellyfin"
+      "value": "Serveradress, t.ex. nas:8096 / https://media.example.com/jellyfin"
     },
     {
       "name": "username",

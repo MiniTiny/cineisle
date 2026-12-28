@@ -86,7 +86,7 @@
     },
     {
       "name": "server_placeholder",
-      "value": "서버 주소, 예: https://media.example.com/jellyfin"
+      "value": "서버 주소, 예: nas:8096 / https://media.example.com/jellyfin"
     },
     {
       "name": "username",

@@ -15,9 +15,12 @@ export class DiscoveryProbe extends NativeHttpTransport {
   private aborted: boolean = false;
   private used: boolean = false;
   private abort: (() => void) | undefined;
-  constructor(address: string) {
+  private timeoutMs: number;
+  constructor(address: string, timeoutMs: number = DiscoveryProbe.requestTimeoutMs) {
     const anonymous = new Session(); anonymous.server = discoveryAddress(address);
-    super(anonymous); this.address = anonymous.server;
+    super(anonymous);
+    this.address = anonymous.server;
+    this.timeoutMs = timeoutMs;
   }
   cancel(): void { this.aborted = true; this.abort?.(); }
   request<T>(path: string, method: string, query: ApiQuery[], body: string): Promise<T> {
@@ -33,7 +36,7 @@ export class DiscoveryProbe extends NativeHttpTransport {
         if (error) { reject(error); } else { resolve(value as T); }
       };
       this.abort = () => finish(new Error('discovery_cancelled'));
-      timer = setTimeout(() => finish(new Error('discovery_verify_timeout')), DiscoveryProbe.requestTimeoutMs);
+      timer = setTimeout(() => finish(new Error('discovery_verify_timeout')), this.timeoutMs);
       try {
         connection.request(this.address + path, { method: http.RequestMethod.GET,
           header: { 'Accept': 'application/json' }, expectDataType: http.HttpDataType.STRING,

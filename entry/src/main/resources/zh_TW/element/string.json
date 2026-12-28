@@ -86,7 +86,7 @@
     },
     {
       "name": "server_placeholder",
-      "value": "服務地址，例如 https://media.example.com/jellyfin"
+      "value": "服務地址，例如 nas:8096 / https://media.example.com/jellyfin"
     },
     {
       "name": "username",

@@ -12,6 +12,8 @@ import { PinGate } from '../components/PinGate';
 import { UserPortrait } from '../components/UserPortrait';
 import { UserPortraits } from '../service/UserPortraits';
 import { PublicUserPicker } from '../components/PublicUserPicker';
+import { needsServerLookup } from '../utils/ManualServerAddress';
+import { ManualServerConnect } from '../components/ManualServerConnect';
 import { ServerDiscoveryPicker } from '../components/ServerDiscoveryPicker';
 import { DiscoveredServer } from '../utils/ServerDiscovery';
 import { AppService } from '../service/AppService';
@@ -728,8 +730,15 @@ struct Accounts {
   @Builder
   private serverEndpoint(visit: number) {
     TextInput({ text: this.server, placeholder: $r('app.string.server_placeholder') }).height(UiLayout.buttonHeight(this.fontScale)).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).enabled(!this.busy && !this.quickCode).onChange((v: string) => { if (this.pickerCurrent(visit)) { this.changeServer(v); } })
-    ServerDiscoveryPicker({ address: this.server, active: this.visible && this.adding && !this.quickCode,
-      available: !this.busy && !this.locked, onSelect: (server: DiscoveredServer) => { if (this.pickerCurrent(visit)) { this.selectDiscovered(server); } } })
+    if (needsServerLookup(this.server)) {
+      ManualServerConnect({ address: this.server, active: this.visible && this.adding && !this.busy && !this.locked,
+        current: (input: string) => this.pickerCurrent(visit) && this.visible && this.adding && !this.quickCode &&
+          !this.busy && this.addressClient === AppService.client && this.server === input && !this.discoveredId,
+        onSelect: (server: DiscoveredServer) => this.selectDiscovered(server) })
+    } else {
+      ServerDiscoveryPicker({ address: this.server, active: this.visible && this.adding && !this.quickCode,
+        available: !this.busy && !this.locked, onSelect: (server: DiscoveredServer) => { if (this.pickerCurrent(visit)) { this.selectDiscovered(server); } } })
+    }
   }
 
   @Builder
@@ -742,7 +751,9 @@ struct Accounts {
       } else {
         Text(this.server).fontColor(this.palette.muted).fontSize(14).width('100%')
       }
-      if (this.quickCode) {
+      if (needsServerLookup(this.server)) {
+        Text($r('app.string.https_hint')).fontSize(12).fontColor(this.palette.muted).width('100%')
+      } else if (this.quickCode) {
         Text(this.quickCode).fontSize(38).minFontSize(16).maxFontSize(38).maxLines(1).width('100%').textAlign(TextAlign.Center).fontWeight(FontWeight.Bold).fontColor(this.palette.accent).letterSpacing(6 / this.fontScale)
         Text($r('app.string.quick_connect_instructions')).fontSize(14).fontColor(this.palette.muted).width('100%')
         BrandButton({ label: $r('app.string.quick_connect_check'), icon: $r('app.media.menu_sync'), primary: true, available: !this.busy, onSelect: () => this.checkQuick(visit) })
@@ -806,10 +817,20 @@ struct Accounts {
           .enabled(!this.busy).onChange((value: string) => {
             if (this.addressPageCurrent(visit) && this.adding && !this.busy) { this.server = value; }
           })
-        BrandButton({ label: $r('app.string.save'), icon: $r('app.media.menu_save'), primary: true,
-          available: !this.busy && !!this.server.trim(), onSelect: () => {
-            if (this.addressPageCurrent(visit) && this.adding) { this.saveServer(); }
-          } })
+        if (needsServerLookup(this.server)) {
+          ManualServerConnect({ address: this.server, expectedId: server.id, active: this.visible && !this.busy && !this.locked,
+            current: (input: string, id: string) => this.addressPageCurrent(visit) && this.adding && !this.busy &&
+              this.scopedServerId === id && this.discoveredId === id && this.server === input,
+            onSelect: (endpoint: DiscoveredServer) => {
+              this.server = endpoint.address;
+              this.message = '';
+            } })
+        } else {
+          BrandButton({ label: $r('app.string.save'), icon: $r('app.media.menu_save'), primary: true,
+            available: !this.busy && !!this.server.trim(), onSelect: () => {
+              if (this.addressPageCurrent(visit) && this.adding) { this.saveServer(); }
+            } })
+        }
         BrandButton({ label: $r('app.string.cancel'), icon: $r('app.media.menu_cancel'),
           available: !this.busy, onSelect: () => this.addressForm(visit, false) })
       } else {
@@ -938,10 +959,12 @@ struct Accounts {
         BrandHeading({ label: $r('app.string.add_server'), icon: $r('app.media.menu_server') })
         this.fieldCaption($r('app.string.server_address_label'))
         this.serverEndpoint(visit)
-        BrandButton({ label: $r('app.string.connect_server'), icon: $r('app.media.menu_server'),
-          primary: true, available: !this.busy && !!this.server.trim(), onSelect: () => {
-            if (this.pickerCurrent(visit) && this.registeringServer) { this.saveServer(); }
-          } })
+        if (!needsServerLookup(this.server)) {
+          BrandButton({ label: $r('app.string.connect_server'), icon: $r('app.media.menu_server'),
+            primary: true, available: !this.busy && !!this.server.trim(), onSelect: () => {
+              if (this.pickerCurrent(visit) && this.registeringServer) { this.saveServer(); }
+            } })
+        }
       } else { this.loginForm(visit) }
       BrandButton({ label: $r('app.string.saved_servers'), icon: $r('app.media.menu_server'),
         available: !this.busy, onSelect: () => this.returnToServers(visit) })

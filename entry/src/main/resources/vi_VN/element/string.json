@@ -86,7 +86,7 @@
     },
     {
       "name": "server_placeholder",
-      "value": "Địa chỉ máy chủ, ví dụ https://media.example.com/jellyfin"
+      "value": "Địa chỉ máy chủ, ví dụ nas:8096 / https://media.example.com/jellyfin"
     },
     {
       "name": "username",

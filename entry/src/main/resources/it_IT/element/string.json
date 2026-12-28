@@ -86,7 +86,7 @@
     },
     {
       "name": "server_placeholder",
-      "value": "Indirizzo del server, ad es. https://media.example.com/jellyfin"
+      "value": "Indirizzo del server, ad es. nas:8096 / https://media.example.com/jellyfin"
     },
     {
       "name": "username",
