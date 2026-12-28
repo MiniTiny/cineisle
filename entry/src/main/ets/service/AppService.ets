@@ -53,6 +53,7 @@ import { PlaybackPreferenceStore } from './PlaybackPreferenceStore';
 import { EnginePreferences } from './EnginePreferences';
 import { offlineStopState } from '../utils/OfflinePlayback';
 import { CachedPlaybackHistory } from '../utils/CachedPlaybackHistory';
+import { DiscoveredServer } from '../utils/ServerDiscovery';
 import { AccountSummary, ServerProfile, sessionKey, addresses, addVerifiedAddress, canRemoveAddress, sameServerProfile } from '../utils/Accounts';
 import { ExperienceStore } from './ExperienceStore';
 import { PendingSync, SyncOwner } from './PendingSync';
@@ -424,7 +425,8 @@ export class AppService {
     };
   }
 
-  static async addServerAddress(input: string, expectedId: string, allowed: () => boolean): Promise<void> {
+  static async addServerAddress(input: string, expectedId: string, allowed: () => boolean): Promise<DiscoveredServer> {
+    let endpoint: DiscoveredServer | undefined = undefined;
     await AppService.accountOperation(async () => {
       const client = AppService.client;
       const check = AppService.serverChangeCheck(client, allowed);
@@ -439,11 +441,14 @@ export class AppService {
       if (known && info.Id !== known.id) { throw new Error('server_address_conflict'); }
       const updated = addVerifiedAddress(change.servers, info.Id!, info.ServerName ?? '', address);
       const saved = await change.commit(updated);
+      endpoint = { id: saved.id, address: address, name: saved.name };
       // The root is committed. Refresh fallbacks without selecting the new endpoint or restarting playback.
       if (client && client === AppService.client && client.session.serverId === saved.id) {
         client.session.addresses = [...saved.addresses];
       }
     });
+    if (!endpoint) { throw new Error('session_save_failed'); }
+    return endpoint;
   }
 
   private static async commitAddressList(change: ServerChange, profile: ServerProfile,

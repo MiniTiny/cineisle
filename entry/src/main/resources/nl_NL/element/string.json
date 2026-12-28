@@ -2743,6 +2743,18 @@
     {
       "name": "add_server_address",
       "value": "Serveradres toevoegen"
+    },
+    {
+      "name": "switch_server",
+      "value": "Van server wisselen"
+    },
+    {
+      "name": "add_server",
+      "value": "Server toevoegen"
+    },
+    {
+      "name": "connect_server",
+      "value": "Verbinding maken met server"
     }
   ]
 }

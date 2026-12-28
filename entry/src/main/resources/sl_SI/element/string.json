@@ -2743,6 +2743,18 @@
     {
       "name": "add_server_address",
       "value": "Dodaj naslov strežnika"
+    },
+    {
+      "name": "switch_server",
+      "value": "Zamenjaj strežnik"
+    },
+    {
+      "name": "add_server",
+      "value": "Dodaj strežnik"
+    },
+    {
+      "name": "connect_server",
+      "value": "Poveži se s strežnikom"
     }
   ]
 }

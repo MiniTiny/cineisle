@@ -2743,6 +2743,18 @@
     {
       "name": "add_server_address",
       "value": "Lägg till serveradress"
+    },
+    {
+      "name": "switch_server",
+      "value": "Byt server"
+    },
+    {
+      "name": "add_server",
+      "value": "Lägg till server"
+    },
+    {
+      "name": "connect_server",
+      "value": "Anslut till server"
     }
   ]
 }

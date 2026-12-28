@@ -2743,6 +2743,18 @@
     {
       "name": "add_server_address",
       "value": "Pridať adresu servera"
+    },
+    {
+      "name": "switch_server",
+      "value": "Prepnúť server"
+    },
+    {
+      "name": "add_server",
+      "value": "Pridať server"
+    },
+    {
+      "name": "connect_server",
+      "value": "Pripojiť sa k serveru"
     }
   ]
 }

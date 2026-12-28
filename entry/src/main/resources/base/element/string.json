@@ -2743,6 +2743,18 @@
     {
       "name": "add_server_address",
       "value": "添加服务器地址"
+    },
+    {
+      "name": "switch_server",
+      "value": "切换服务器"
+    },
+    {
+      "name": "add_server",
+      "value": "添加服务器"
+    },
+    {
+      "name": "connect_server",
+      "value": "连接服务器"
     }
   ]
 }

@@ -2743,6 +2743,18 @@
     {
       "name": "add_server_address",
       "value": "서버 주소 추가"
+    },
+    {
+      "name": "switch_server",
+      "value": "서버 전환"
+    },
+    {
+      "name": "add_server",
+      "value": "서버 추가"
+    },
+    {
+      "name": "connect_server",
+      "value": "서버에 연결"
     }
   ]
 }

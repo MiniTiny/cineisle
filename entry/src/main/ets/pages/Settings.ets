@@ -33,6 +33,8 @@ import { EnginePreferences } from '../service/EnginePreferences';
 import { PlaybackEngines } from '../service/PlaybackEngines';
 import { MpvPreferences } from '../service/MpvPreferences';
 import { MpvHardware, MpvVideo, MpvAudio, MPV_HARDWARE_MODES, MPV_VIDEO_OUTPUTS, MPV_AUDIO_OUTPUTS, defaultMpvOptions, mpvHardwareCaption, mpvAudioCaption } from '../utils/MpvOptions';
+enum ServerEntry { Servers, Users, Addresses }
+
 @Entry
 @Component
 struct Settings {
@@ -120,7 +122,7 @@ struct Settings {
     this.openingServerEntry = false;
     this.serverEntryMessage = '';
   }
-  private serverAction(visit: number, addresses: boolean): () => void {
+  private serverAction(visit: number, entry: ServerEntry): () => void {
     const owner = this.ownerClient;
     const serverId = owner?.session.serverId;
     const allowed = (): boolean => visit === this.serverVisit && this.deviceVisible && !this.locked && AppLock.permit() &&
@@ -130,7 +132,9 @@ struct Settings {
       this.openingServerEntry = true;
       this.serverEntryMessage = '';
       try {
-        if (addresses) {
+        if (entry === ServerEntry.Servers) {
+          await router.pushUrl({ url: AppRoutes.accounts, params: { switchServerFromId: serverId } });
+        } else if (entry === ServerEntry.Addresses) {
           await router.pushUrl({ url: AppRoutes.accounts, params: { switchAddressServerId: serverId } });
         } else {
           await router.pushUrl({ url: AppRoutes.accounts, params: { switchUserServerId: serverId } });
@@ -684,10 +688,12 @@ struct Settings {
               BrandButton({ label: $r('app.string.about_title'), icon: $r('app.media.app_icon'), onSelect: () => { if (this.deviceVisible && !this.locked && AppLock.permit()) { router.pushUrl({ url: AppRoutes.about }); } } })
               if (this.ownerClient?.session.serverId) {
                 ForEach([this.serverVisit], (visit: number) => {
+                  BrandButton({ label: $r('app.string.switch_server'), icon: $r('app.media.menu_server'),
+                    onSelect: this.serverAction(visit, ServerEntry.Servers) })
                   BrandButton({ label: $r('app.string.switch_server_user'), icon: $r('app.media.menu_accounts'),
-                    onSelect: this.serverAction(visit, false) })
+                    onSelect: this.serverAction(visit, ServerEntry.Users) })
                   BrandButton({ label: $r('app.string.current_server_address'), icon: $r('app.media.menu_server'),
-                    onSelect: this.serverAction(visit, true) })
+                    onSelect: this.serverAction(visit, ServerEntry.Addresses) })
                 }, (visit: number) => visit.toString())
                 if (this.serverEntryMessage) { Text(this.serverEntryMessage).fontColor(this.palette.danger).fontSize(13).width('100%') }
               }

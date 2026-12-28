@@ -2743,6 +2743,18 @@
     {
       "name": "add_server_address",
       "value": "הוספת כתובת שרת"
+    },
+    {
+      "name": "switch_server",
+      "value": "החלפת שרת"
+    },
+    {
+      "name": "add_server",
+      "value": "הוספת שרת"
+    },
+    {
+      "name": "connect_server",
+      "value": "התחברות לשרת"
     }
   ]
 }

@@ -310,6 +310,269 @@ test('expired page during root publication rolls back the remembered user as wel
   assert.deepEqual(p.routes, []);
   assert.equal(app.client, p.owner);
 });
+
+const asData = x => JSON.parse(JSON.stringify(x));
+const controls = (ui, name) => flat(ui.roots).filter(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === name);
+const action = (ui, name, i = 0) => controls(ui, 'app.string.' + name)[i];
+const field = (ui, i = 0) => flat(ui.roots).filter(n => n.type === 'TextInput')[i];
+const repaint = ui => { ui.roots.length = 0; ui.view.initialRender(); };
+const waitPage = async () => { for (let i = 0; i < 8; i++) await tick(); };
+const click = async button => {
+  assert.ok(button, 'missing server picker action');
+  await button.attrs.onClick[0]();
+  await waitPage();
+};
+function settingsPicker(pushUrl) {
+  const ui = render('Settings', { deviceVisible: true, locked: false, appService: app, appLock: lock, router: { pushUrl } });
+  ui.view.aboutToAppear();
+  ui.view.initialRender();
+  return ui;
+}
+test('Settings opens the server picker once with only the originating server ID', async () => {
+  await seed();
+  const routes = [], gate = h.deferred();
+  const ui = settingsPicker(r => { routes.push(r); return gate.promise; });
+  const open = action(ui, 'switch_server');
+  assert.ok(open, 'missing server picker in Settings');
+  const first = click(open);
+  try {
+    for (const key of ['switch_server', 'switch_server_user', 'current_server_address']) await click(action(ui, key));
+    assert.deepEqual(asData(routes), [{ url: 'pages/Accounts', params: { switchServerFromId: 'server' } }]);
+  } finally { gate.resolve(); await first; }
+});
+for (const event of ['lock', 'hide', 'replace']) test('obsolete settings picker after ' + event, async () => {
+  await seed();
+  const routes = [], ui = settingsPicker(async r => routes.push(r));
+  if (event === 'lock') { ui.view.locked = true; ui.view.deviceLockChanged(); ui.view.locked = false; }
+  if (event === 'hide') { ui.view.onPageHide(); ui.view.deviceVisible = true; }
+  if (event === 'replace') h.activate('c');
+  await click(action(ui, 'switch_server'));
+  assert.deepEqual(routes, []);
+});
+const south = 'https://south.invalid/sea';
+const southInfo = () => reply({ Id: 'south', ServerName: 'South', Version: '10.10.0' });
+async function chooser({ params, empty, failHome, scale = 1 } = {}) {
+  const { owner, target } = await seed();
+  if (empty) await store.remove('north_b');
+  const routes = [], router = {
+    getParams: () => params || { switchServerFromId: 'server' },
+    replaceUrl: async r => { routes.push(asData(r)); if (failHome && routes.length === 1) throw Error('navigation-failed'); },
+    clear: () => routes.push('clear')
+  };
+  const ui = render('Accounts', { router, appService: app, sessionStore: store, appLock: lock,
+    strings: { text: (name, ...args) => [name, ...args].join(' '), errorText: e => e.message },
+    viewportWidth: scale === 1 ? 400 : 320, viewportHeight: scale === 1 ? 800 : 270, locked: false }, scale);
+  const view = ui.view;
+  view.aboutToAppear(); view.onPageShow();
+  await waitPage();
+  repaint(ui);
+  for (const k of ['reset_saved_accounts', 'add_account_server', 'manage_addresses', 'remove_saved_account']) {
+    assert.equal(action(ui, k), undefined, k);
+  }
+  return { ui, view, owner, target, routes, before: signature() };
+}
+const resumeButton = (ui, name) => controls(ui, 'server_continue_as ' + name)[0];
+const home = { url: 'pages/Index', params: { openHome: true } };
+for (const scale of [1, 2]) test('one remembered user per server with no global management controls at ' + scale + 'x', async () => {
+  const { ui, view } = await chooser({ scale });
+  assert.equal(view.servers.length, 2);
+  for (const label of ['Cedar', 'Juniper']) assert.equal(controls(ui, 'server_continue_as ' + label).length, 1);
+  assert.equal(controls(ui, 'app.string.remove_saved_server').length, 2);
+  assert.equal(controls(ui, 'app.string.login').length, 0);
+  assert.ok(action(ui, 'add_server'));
+  assert.equal(h.requests.length, 0);
+});
+for (const params of [{ switchServerFromId: null }, { switchServerFromId: 'north' }, { switchServerFromId: '' },
+  { switchServerFromId: 'server', switchUserServerId: 'server' }, { switchServerFromId: 'server', switchAddressServerId: 'server' }]) {
+  test('rejects stale or conflicting server choice ' + JSON.stringify(params), async () => {
+    const { ui, view } = await chooser({ params });
+    assert.equal(view.servers.length + view.accounts.length, 0);
+    for (const label of ['add_server', 'remove_saved_server', 'login', 'add_server_user', 'add_server_address']) {
+      assert.equal(action(ui, label), undefined);
+    }
+  });
+}
+test('resuming the active server opens Home without making a request or rewriting credentials', async () => {
+  const { owner, ui, before, routes } = await chooser();
+  await click(resumeButton(ui, 'Juniper'));
+  assert.deepEqual(routes, [home, 'clear']);
+  assert.equal(app.client, owner);
+  assert.equal(h.requests.length, 0);
+  assert.deepEqual(signature(), before);
+});
+test('the remembered user wins over a same-named sibling and the prior server can be selected again', async () => {
+  const { ui, routes } = await chooser();
+  h.queue.push(info(), verified());
+  await click(resumeButton(ui, 'Cedar'));
+  assert.equal(app.client.session.serverId, 'north');
+  assert.equal(app.client.session.userId, 'b');
+  assert.deepEqual(routes, [home, 'clear']);
+  assert.deepEqual(await keys(), ['north_b', 'server_a']);
+  assert.equal(h.requests.length, 2);
+  assert.ok(h.requests[1].options.header.Authorization.includes('fixture-north-b'));
+});
+test('failed Home navigation rebinds the chooser to the committed server and allows retry', async () => {
+  const { ui, routes, view } = await chooser({ failHome: true });
+  h.queue.push(info(), verified());
+  await click(resumeButton(ui, 'Cedar'));
+  assert.equal(view.message, 'navigation-failed');
+  repaint(ui);
+  await click(resumeButton(ui, 'Cedar'));
+  assert.deepEqual(routes, [home, home, 'clear']);
+  assert.equal(h.requests.length, 2);
+});
+for (const reason of ['no choice', 'expired']) test('fixed-address login and cancel after ' + reason, async () => {
+  const { ui, owner, view, before, target } = await chooser({ empty: reason === 'no choice' });
+  if (reason === 'expired') {
+    h.queue.push(info(), reply({}, 401));
+    await click(resumeButton(ui, 'Cedar'));
+  } else {
+    assert.equal(controls(ui, 'server_continue_as Juniper').length, 1);
+    await click(action(ui, 'login'));
+  }
+  repaint(ui);
+  assert.equal(view.server, target.server);
+  assert.equal(view.discoveredId, 'north');
+  assert.equal(view.username, reason === 'expired' ? 'Cedar' : '');
+  assert.equal(flat(ui.roots).filter(t => t.type === 'TextInput').length, 2);
+  assert.equal(action(ui, 'save_server_only'), undefined);
+  assert.ok(action(ui, 'quick_connect_login'));
+  await click(action(ui, 'saved_servers'));
+  assert.equal(view.adding, false);
+  assert.equal(view.username + view.server + view.password, '');
+  assert.deepEqual(signature(), before);
+  assert.equal(app.client, owner);
+  assert.equal(h.requests.length, reason === 'expired' ? 2 : 0);
+});
+async function connectForm(ui) {
+  await click(action(ui, 'add_server'));
+  repaint(ui);
+  assert.equal(flat(ui.roots).filter(t => t.type === 'TextInput').length, 1);
+  assert.equal(action(ui, 'login'), undefined);
+  field(ui).attrs.onChange[0](south + '/');
+  repaint(ui);
+  return action(ui, 'connect_server');
+}
+test('a verified new server is saved before login, without selecting it or leaking the active token', async () => {
+  const { ui, view, owner, routes } = await chooser();
+  const connect = await connectForm(ui);
+  h.queue.push(southInfo());
+  await click(connect);
+  repaint(ui);
+  assert.equal(view.server, south);
+  assert.equal(view.discoveredId, 'south');
+  assert.equal(view.username + view.password, '');
+  assert.equal(h.requests.length, 1);
+  assert.ok(!h.requests[0].options.header.Authorization.includes('Token='));
+  assert.equal((await store.servers()).find(p => p.id === 'south').preferred, south);
+  assert.equal(app.client, owner);
+  assert.deepEqual(routes, []);
+  assert.equal(flat(ui.roots).filter(t => t.type === 'TextInput').length, 2);
+  await click(action(ui, 'saved_servers'));
+  repaint(ui);
+  assert.equal(view.servers.length, 3);
+  assert.ok(action(ui, 'login'));
+  assert.equal((await store.load()).userId, 'a');
+});
+test('a new server can complete password login and open Home with the original server remembered', async () => {
+  const { ui, view, routes } = await chooser();
+  h.queue.push(southInfo(), southInfo(), reply({ User: { Id: 'b', Name: 'Bee' }, AccessToken: 'fixture-south', ServerId: 'south' }));
+  await click(await connectForm(ui));
+  repaint(ui);
+  field(ui).attrs.onChange[0]('Bee');
+  field(ui, 1).attrs.onChange[0]('fixture');
+  repaint(ui);
+  await click(action(ui, 'login'));
+  assert.equal(view.password, '');
+  assert.equal(app.client.session.serverId, 'south');
+  assert.deepEqual(routes, [home, 'clear']);
+  assert.deepEqual(await keys(), ['north_b', 'server_a', 'south_b']);
+  assert.deepEqual(h.requests.map(r => r.options.method), ['GET', 'GET', 'POST']);
+  assert.ok(h.requests.every(r => r.url.startsWith(south + '/')));
+});
+test('a server changing identity between registration and login gets no password', async () => {
+  const { ui, view, owner } = await chooser();
+  h.queue.push(southInfo(), info());
+  await click(await connectForm(ui));
+  repaint(ui);
+  field(ui).attrs.onChange[0]('Bee');
+  field(ui, 1).attrs.onChange[0]('fixture');
+  repaint(ui);
+  await click(action(ui, 'login'));
+  assert.equal(view.message, 'server_identity_mismatch');
+  assert.equal(view.password, '');
+  assert.equal(app.client, owner);
+  assert.deepEqual(h.requests.map(r => r.options.method), ['GET', 'GET']);
+});
+const dialog = ui => ui.events.findLast(e => e[0] === 'dialog')?.[1];
+async function removeFromPicker(ui, id) {
+  const i = ui.view.servers.findIndex(r => r.id === id);
+  await click(action(ui, 'remove_saved_server', i));
+  const confirm = dialog(ui);
+  assert.ok(confirm);
+  assert.ok(confirm.message.includes(ui.view.servers[i].name));
+  return confirm;
+}
+for (const id of ['north', 'server']) test('confirming local removal of ' + id + ' refreshes only the server chooser', async () => {
+  const { ui, owner, view, before } = await chooser();
+  const prompt = await removeFromPicker(ui, id);
+  prompt.primaryButton.action();
+  await prompt.secondaryButton.action();
+  assert.deepEqual(signature(), before);
+  const second = await removeFromPicker(ui, id);
+  await second.secondaryButton.action();
+  await waitPage();
+  repaint(ui);
+  assert.equal(view.servers.length, 1);
+  assert.equal(view.servers.some(row => row.id === id), false);
+  assert.ok(action(ui, 'add_server'));
+  assert.equal(app.client, id === 'north' ? owner : undefined);
+  assert.equal((await store.list()).some(row => row.serverId === id), false);
+  assert.equal(h.requests.length, 0);
+  if (id === 'server') {
+    h.queue.push(info(), verified());
+    await click(resumeButton(ui, 'Cedar'));
+    assert.equal(app.client.session.serverId, 'north');
+  }
+});
+async function interruptPicker(view, event) {
+  if (event === 'lock') {
+    view.locked = true; view.removalLockChanged(); view.locked = false; view.removalLockChanged();
+  } else if (event === 'hide') { view.onPageHide(); view.onPageShow(); }
+  else h.activate('c');
+  await waitPage();
+}
+for (const event of ['lock', 'hide', 'replace']) {
+  test('old picker buttons and confirmation expire on ' + event, async () => {
+    const { ui, before, view, routes } = await chooser();
+    const remove = await removeFromPicker(ui, 'north');
+    const add = action(ui, 'add_server'), resume = resumeButton(ui, 'Cedar');
+    await interruptPicker(view, event);
+    await remove.secondaryButton.action();
+    await click(add); await click(resume);
+    assert.equal(view.adding, false);
+    assert.equal(h.requests.length, 0);
+    assert.deepEqual(signature(), before);
+    assert.deepEqual(routes, []);
+  });
+  test('pending anonymous connection stops on ' + event, async () => {
+    const { ui, before, view, routes } = await chooser();
+    const submit = await connectForm(ui), gate = h.deferred();
+    h.queue.push(gate.promise);
+    const pending = click(submit);
+    try {
+      await waitPage();
+      assert.equal(h.requests.length, 1);
+      await click(submit);
+      await interruptPicker(view, event);
+    } finally { gate.resolve(southInfo()); await pending; await waitPage(); }
+    assert.deepEqual(signature(), before);
+    assert.deepEqual(routes, []);
+    assert.equal(h.requests.length, 1);
+    assert.equal(view.busy, false);
+  });
+}
+
 async function main() {
   for (const { name, check } of tests) {
     h.reset();
