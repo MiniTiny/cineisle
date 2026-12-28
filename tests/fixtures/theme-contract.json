@@ -13158,7 +13158,19 @@
           "colors": {}
         },
         {
+          "type": "Grid",
+          "colors": {}
+        },
+        {
           "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "GridItem",
           "colors": {}
         },
         {
@@ -13182,14 +13194,6 @@
           "colors": {
             "fontColor": "app.color.brand_muted"
           }
-        },
-        {
-          "type": "Grid",
-          "colors": {}
-        },
-        {
-          "type": "If",
-          "colors": {}
         },
         {
           "type": "ForEach",
@@ -13510,7 +13514,19 @@
           "colors": {}
         },
         {
+          "type": "Grid",
+          "colors": {}
+        },
+        {
           "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "GridItem",
           "colors": {}
         },
         {
@@ -13536,14 +13552,6 @@
           }
         },
         {
-          "type": "Grid",
-          "colors": {}
-        },
-        {
-          "type": "If",
-          "colors": {}
-        },
-        {
           "type": "ForEach",
           "colors": {}
         }
@@ -14087,7 +14095,19 @@
           "colors": {}
         },
         {
+          "type": "Grid",
+          "colors": {}
+        },
+        {
           "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "GridItem",
           "colors": {}
         },
         {
@@ -14136,14 +14156,6 @@
           "colors": {
             "fontColor": "#CDB3BD"
           }
-        },
-        {
-          "type": "Grid",
-          "colors": {}
-        },
-        {
-          "type": "If",
-          "colors": {}
         },
         {
           "type": "ForEach",
@@ -14689,7 +14701,19 @@
           "colors": {}
         },
         {
+          "type": "Grid",
+          "colors": {}
+        },
+        {
           "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "GridItem",
           "colors": {}
         },
         {
@@ -14740,14 +14764,6 @@
           }
         },
         {
-          "type": "Grid",
-          "colors": {}
-        },
-        {
-          "type": "If",
-          "colors": {}
-        },
-        {
           "type": "ForEach",
           "colors": {}
         }
@@ -15066,7 +15082,19 @@
           "colors": {}
         },
         {
+          "type": "Grid",
+          "colors": {}
+        },
+        {
           "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "GridItem",
           "colors": {}
         },
         {
@@ -15090,14 +15118,6 @@
           "colors": {
             "fontColor": "app.color.brand_muted"
           }
-        },
-        {
-          "type": "Grid",
-          "colors": {}
-        },
-        {
-          "type": "If",
-          "colors": {}
         },
         {
           "type": "ForEach",
@@ -15418,7 +15438,19 @@
           "colors": {}
         },
         {
+          "type": "Grid",
+          "colors": {}
+        },
+        {
           "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "GridItem",
           "colors": {}
         },
         {
@@ -15442,14 +15474,6 @@
           "colors": {
             "fontColor": "app.color.brand_muted"
           }
-        },
-        {
-          "type": "Grid",
-          "colors": {}
-        },
-        {
-          "type": "If",
-          "colors": {}
         },
         {
           "type": "ForEach",
@@ -15995,7 +16019,19 @@
           "colors": {}
         },
         {
+          "type": "Grid",
+          "colors": {}
+        },
+        {
           "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "GridItem",
           "colors": {}
         },
         {
@@ -16044,14 +16080,6 @@
           "colors": {
             "fontColor": "#CDB3BD"
           }
-        },
-        {
-          "type": "Grid",
-          "colors": {}
-        },
-        {
-          "type": "If",
-          "colors": {}
         },
         {
           "type": "ForEach",
@@ -16597,7 +16625,19 @@
           "colors": {}
         },
         {
+          "type": "Grid",
+          "colors": {}
+        },
+        {
           "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "GridItem",
           "colors": {}
         },
         {
@@ -16646,14 +16686,6 @@
           "colors": {
             "fontColor": "#CDB3BD"
           }
-        },
-        {
-          "type": "Grid",
-          "colors": {}
-        },
-        {
-          "type": "If",
-          "colors": {}
         },
         {
           "type": "ForEach",
@@ -46115,6 +46147,10 @@
     {
       "scope": "Catalog completion summary menu entry",
       "contract": "Add one ordinary menu row in eight Index/More variants, copied from the independently retained favorites row with matching semantic roles. Preserve every pre-existing visual node and color, all other144 variants, and the semantic-color mutation assertions. Completion data and ownership have separate SDK and real-file regression."
+    },
+    {
+      "scope": "Favorites empty state inside the results grid",
+      "contract": "Move the retained empty state into one GridItem in all eight Favorites variants. Preserve every existing control, every color and every other page."
     }
   ]
 }

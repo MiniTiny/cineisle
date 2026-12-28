@@ -2739,6 +2739,10 @@
     {
       "name": "add_server_user",
       "value": "Benutzer hinzufügen"
+    },
+    {
+      "name": "add_server_address",
+      "value": "Serveradresse hinzufügen"
     }
   ]
 }

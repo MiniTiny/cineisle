@@ -1,6 +1,6 @@
 import { UIContext } from '@ohos.arkui.UIContext';
 import { PosterImagePolicy } from '../utils/PosterOptions';
-import { AppRoutes, MainTab, SearchRoute, storedTab, tabSelected } from '../utils/Navigation';
+import { AccountHomeRoute, AppRoutes, MainTab, SearchRoute, storedTab, tabSelected } from '../utils/Navigation';
 import { BrowseChoice, librarySortChoices, searchTypeChoices } from '../utils/Browse';
 import { actorOrders, ActorOrderChoice, defaultActorOrder } from '../utils/ActorOrder';
 import { actorTagTitle, actorTagEvidence } from '../utils/ActorTagEvidence';
@@ -223,6 +223,9 @@ struct Index {
       if (this.signedIn) {
         const route = params as PersonRoute;
         if (route?.personId) { router.replaceUrl({ url: AppRoutes.actor, params: route }); return; }
+        if (!this.searchOnly && (params as AccountHomeRoute | undefined)?.openHome === true) {
+          this.tab = MainTab.Home;
+        }
         await this.load();
       }
     } catch (e) { this.message = errorText(e as Error); this.ready = true; }

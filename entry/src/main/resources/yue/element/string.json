@@ -2739,6 +2739,10 @@
     {
       "name": "add_server_user",
       "value": "新增用戶"
+    },
+    {
+      "name": "add_server_address",
+      "value": "新增伺服器地址"
     }
   ]
 }

@@ -271,6 +271,297 @@ test('failed explicit validation restores normal recovery persistence after the 
   const c = await setup(); h.queue.push(info('different')); await assert.rejects(A.switchServerAddress('server', second));
   c.transport.endpointChanged(second); await settle(); assert.equal((await S.load()).server, second);
 });
+
+// Drive the Settings entry and its restricted list using the SDK-generated controls.
+const forms = require('./brand-forms.test.cjs');
+const plain = v => JSON.parse(JSON.stringify(v));
+const nodes = page => forms.flat(page.roots);
+const buttons = (page, key) => nodes(page).filter(n => n.type === 'Button' &&
+  n.attrs.accessibilityText?.[0] === 'app.string.' + key);
+const redraw = page => { page.roots.length = 0; page.view.initialRender(); };
+async function press(control) {
+  assert.ok(control, 'missing control');
+  await control.attrs.onClick[0]();
+  await settle();
+}
+function settingsPage(pushUrl) {
+  const ui = forms.render('Settings', { appService: A, appLock: AppLock, deviceVisible: true, locked: false,
+    router: { pushUrl } });
+  ui.view.aboutToAppear();
+  ui.view.initialRender();
+  return ui;
+}
+test('Settings opens one current address list and passes no endpoint or account data', async () => {
+  await setup();
+  const requests = [], gate = h.deferred();
+  const ui = settingsPage(r => { requests.push(r); return gate.promise; });
+  const action = forms.button(ui, 'current_server_address');
+  assert.ok(action, 'missing address entry in Settings');
+  const firstTap = press(action);
+  try {
+    await press(action);
+    await press(forms.button(ui, 'switch_server_user'));
+    assert.deepEqual(plain(requests), [{ url: 'pages/Accounts', params: { switchAddressServerId: 'server' } }]);
+  } finally { gate.resolve(); await firstTap; }
+});
+for (const event of ['lock', 'hide', 'replacement']) test('stale Settings address entry after ' + event, async () => {
+  await setup();
+  const requests = [], ui = settingsPage(async r => requests.push(r));
+  const action = forms.button(ui, 'current_server_address');
+  if (event === 'lock') { ui.view.locked = true; ui.view.deviceLockChanged(); ui.view.locked = false; }
+  if (event === 'hide') { ui.view.onPageHide(); ui.view.deviceVisible = true; }
+  if (event === 'replacement') h.activate('b');
+  await press(action);
+  assert.deepEqual(requests, []);
+});
+const foreign = 'https://other.invalid/media', third = 'https://third.invalid/private';
+async function addressPage({ id = 'server', scale = 1, reject = false, mixed = false } = {}) {
+  const client = await setup();
+  await S.save({ ...client.session, serverId: 'other', server: foreign, addresses: [foreign], serverName: 'Other' });
+  await S.save(client.session);
+  const calls = [], params = [];
+  const router = {
+    getParams: () => ({ switchAddressServerId: id, quick: true, server: foreign,
+      ...(mixed ? { switchUserServerId: 'server' } : {}) }),
+    replaceUrl: async r => { calls.push(r.url); params.push(r.params); if (reject && calls.length === 1) throw Error('route-failure'); },
+    clear: () => calls.push('clear')
+  };
+  const ui = forms.render('Accounts', { appService: A, appLock: AppLock, sessionStore: S, router,
+    strings: { text: k => k, errorText: e => e.message }, locked: false, viewportWidth: 320, viewportHeight: scale === 2 ? 280 : 800 }, scale);
+  const page = ui.view;
+  page.aboutToAppear();
+  page.onPageShow();
+  await settle();
+  redraw(ui);
+  for (const name of ['manage_addresses', 'remove_saved_server', 'reset_saved_accounts', 'login',
+    'add_account_server', 'switch_server_user', 'add_server_user']) assert.equal(forms.button(ui, name), undefined, name);
+  assert.equal(page.quickEntry, false);
+  assert.deepEqual(plain(page.accounts), []);
+  return { ui, page, calls, params, client, before: assets() };
+}
+for (const scale of [1, 2]) test('current server list displays complete paths and protects the active address at ' + scale + 'x', async () => {
+  const { ui, page } = await addressPage({ scale });
+  const texts = nodes(ui).filter(n => n.type === 'Text').map(n => n.args[0]);
+  assert.deepEqual(plain(page.servers.map(p => p.id)), ['server']);
+  assert.ok(texts.includes(first) && texts.includes(second) && !texts.includes(foreign));
+  assert.equal(buttons(ui, 'switch_account').length, 1);
+  assert.equal(buttons(ui, 'tab_home').length, 1);
+  assert.equal(buttons(ui, 'remove').length, 1);
+  assert.equal(buttons(ui, 'add_server_address').length, 1);
+  assert.equal(h.requests.length, 0);
+});
+for (const id of ['other', '', null, 1, ['server'], 'ambiguous']) test('rejects invalid address scope ' + JSON.stringify(id), async () => {
+  const { ui, page } = await addressPage(id === 'ambiguous' ? { mixed: true } : { id });
+  assert.deepEqual(plain(page.servers), []);
+  for (const key of ['add_server_address', 'switch_account', 'tab_home', 'remove']) assert.equal(forms.button(ui, key), undefined);
+  assert.equal(h.requests.length, 0);
+});
+test('connected address opens home without touching credentials or making a request', async () => {
+  const { ui, calls, client, before } = await addressPage();
+  await press(forms.button(ui, 'tab_home'));
+  assert.deepEqual(calls, ['pages/Index', 'clear']);
+  assert.deepEqual(assets(), before);
+  assert.equal(A.client, client);
+  assert.equal(h.requests.length, 0);
+});
+test('selecting a backup probes before sending credentials, updates the vault, and recovers from navigation failure', async () => {
+  const { ui, calls, page } = await addressPage({ reject: true });
+  h.queue.push(info(), user());
+  await press(forms.button(ui, 'switch_account'));
+  assert.deepEqual(calls, ['pages/Index']);
+  assert.equal(page.message, 'route-failure');
+  assert.equal(A.client.session.server, second);
+  assert.equal((await S.load()).server, second);
+  assert.deepEqual(parsed().map(r => [r.url.pathname, r.options.header.Authorization.includes('Token=')]),
+    [['/proxy/System/Info/Public', false], ['/proxy/Users/Me', true]]);
+  redraw(ui);
+  await press(forms.button(ui, 'tab_home'));
+  assert.deepEqual(calls, ['pages/Index', 'pages/Index', 'clear']);
+  assert.equal(h.requests.length, 2);
+});
+test('a mismatched server is never sent credentials on selection', async () => {
+  const { ui, calls, client, before, page } = await addressPage();
+  h.queue.push(info('other'));
+  await press(forms.button(ui, 'switch_account'));
+  assert.deepEqual(assets(), before);
+  assert.equal(A.client, client);
+  assert.equal(page.message, 'server_identity_mismatch');
+  assert.deepEqual(calls, []);
+  assert.equal(h.requests.length, 1);
+  assert.ok(!parsed()[0].options.header.Authorization.includes('Token='));
+});
+async function enterAddress(ui, address = third) {
+  await press(forms.button(ui, 'add_server_address'));
+  redraw(ui);
+  const inputs = nodes(ui).filter(n => n.type === 'TextInput');
+  assert.equal(inputs.length, 1);
+  inputs[0].attrs.onChange[0](address);
+  redraw(ui);
+  return forms.button(ui, 'save');
+}
+test('adds a verified backup without changing the active address, account or other server', async () => {
+  const { ui, client, calls, page } = await addressPage();
+  const save = await enterAddress(ui, third + '/');
+  h.queue.push(info());
+  await press(save);
+  assert.equal(h.requests.length, 1);
+  assert.ok(!parsed()[0].options.header.Authorization.includes('Token='));
+  assert.deepEqual(plain(page.servers[0].addresses), [first, second, third]);
+  assert.deepEqual(plain((await S.load()).addresses), [first, second, third]);
+  assert.deepEqual(plain((await S.servers()).find(p => p.id === 'other').addresses), [foreign]);
+  assert.equal(A.client, client);
+  assert.equal(client.session.server, first);
+  assert.equal(page.adding, false);
+  assert.deepEqual(calls, []);
+});
+test('adding the wrong server keeps the draft for correction and cancel discards it', async () => {
+  const { ui, page, before } = await addressPage();
+  const save = await enterAddress(ui);
+  h.queue.push(info('other'));
+  await press(save);
+  assert.equal(page.message, 'server_identity_mismatch');
+  assert.equal(page.server, third);
+  assert.deepEqual(assets(), before);
+  redraw(ui);
+  await press(forms.button(ui, 'cancel'));
+  assert.equal(page.server, '');
+  assert.equal(page.adding, false);
+  assert.equal(h.requests.length, 1);
+});
+test('backup removal covers cancellation and exactly the chosen row, without HTTP', async () => {
+  const { ui, before, page } = await addressPage();
+  const remove = forms.button(ui, 'remove');
+  await press(remove);
+  const dialog = () => ui.events.findLast(e => e[0] === 'dialog')[1];
+  assert.equal(dialog().message, second);
+  dialog().primaryButton.action();
+  await dialog().secondaryButton.action();
+  assert.deepEqual(assets(), before);
+  await press(remove);
+  await dialog().secondaryButton.action();
+  await settle();
+  assert.deepEqual(plain((await S.load()).addresses), [first]);
+  assert.deepEqual(plain(page.servers[0].addresses), [first]);
+  redraw(ui);
+  assert.equal(buttons(ui, 'remove').length, 0);
+  assert.equal(buttons(ui, 'switch_account').length, 0);
+  assert.equal(buttons(ui, 'add_server_address').length, 1);
+  assert.equal(h.requests.length, 0);
+});
+async function invalidate(page, event) {
+  if (event === 'lock') {
+    page.locked = true; page.removalLockChanged();
+    page.locked = false; page.removalLockChanged();
+  } else if (event === 'hide') {
+    page.onPageHide();
+    page.onPageShow();
+  } else h.activate('b');
+  await settle();
+}
+for (const event of ['lock', 'hide', 'same-server replacement']) {
+  test('old address rows cannot act after ' + event, async () => {
+    const { ui, before, calls, page } = await addressPage();
+    const change = forms.button(ui, 'switch_account'), add = forms.button(ui, 'add_server_address');
+    const remove = forms.button(ui, 'remove'), home = forms.button(ui, 'tab_home');
+    await press(remove);
+    const prompt = ui.events.findLast(e => e[0] === 'dialog')[1];
+    await invalidate(page, event);
+    await prompt.secondaryButton.action();
+    for (const control of [remove, change, add, home]) await press(control);
+    assert.equal(page.adding, false);
+    assert.equal(ui.events.filter(e => e[0] === 'dialog').length, 1);
+    assert.deepEqual(assets(), before);
+    assert.deepEqual(calls, []);
+    assert.equal(h.requests.length, 0);
+  });
+  for (const kind of ['add', 'switch']) test('delayed ' + kind + ' is cancelled on ' + event, async () => {
+    const { ui, before, calls, page } = await addressPage();
+    const action = kind === 'add' ? await enterAddress(ui) : forms.button(ui, 'switch_account');
+    const gate = h.deferred();
+    h.queue.push(gate.promise);
+    const pending = press(action);
+    await settle();
+    try {
+      assert.equal(h.requests.length, 1);
+      await invalidate(page, event);
+    } finally { gate.resolve(info()); await pending; await settle(); }
+    assert.equal(h.requests.length, 1);
+    assert.deepEqual(calls, []);
+    assert.deepEqual(assets(), before);
+    assert.equal(page.busy, false);
+  });
+}
+
+test('compact removal shows the complete path with cancel first and confirms the chosen backup', async () => {
+  const { ui, before } = await addressPage({ scale: 2 });
+  await press(forms.button(ui, 'remove'));
+  const dialog = ui.events.findLast(e => e[0] === 'customDialog')[1];
+  assert.equal(dialog.data.message, second);
+  assert.equal(dialog.data.actions[0].value, 'cancel');
+  assert.equal(dialog.data.actions[1].value, 'remove');
+  assert.deepEqual(assets(), before);
+  dialog.data.choose(1);
+  await settle();
+  assert.ok(ui.events.some(e => e[0] === 'closeCustomDialog' && e[1] === dialog));
+  assert.deepEqual(plain((await S.load()).addresses), [first]);
+});
+test('load failure can retry without listing accounts or making a request', async () => {
+  const { ui, page, before } = await addressPage();
+  const servers = S.servers, list = S.list;
+  let reads = 0;
+  try {
+    S.list = async () => { reads++; return []; };
+    S.servers = async () => { throw Error('unreadable'); };
+    await page.reload();
+    redraw(ui);
+    assert.equal(page.message, 'unreadable');
+    assert.equal(buttons(ui, 'add_server_address').length, 0);
+    S.servers = servers;
+    await press(forms.button(ui, 'retry'));
+    assert.equal(page.message, '');
+    assert.equal(reads, 0);
+    assert.deepEqual(plain(page.servers.map(p => p.id)), ['server']);
+    assert.deepEqual(assets(), before);
+    assert.equal(h.requests.length, 0);
+  } finally { S.servers = servers; S.list = list; }
+});
+test('cancelled address controls cannot submit a newly opened draft', async () => {
+  const { ui, page, before } = await addressPage();
+  const staleSave = await enterAddress(ui);
+  const input = nodes(ui).find(n => n.type === 'TextInput');
+  await press(forms.button(ui, 'cancel'));
+  redraw(ui);
+  await enterAddress(ui, third + '/new');
+  input.attrs.onChange[0](foreign);
+  await press(staleSave);
+  assert.equal(page.server, third + '/new');
+  assert.deepEqual(assets(), before);
+  assert.equal(h.requests.length, 0);
+});
+
+test('address entry opens the Home tab once without overwriting the saved More preference', async () => {
+  const { ui, calls, params } = await addressPage();
+  await press(forms.button(ui, 'tab_home'));
+  assert.deepEqual(calls, ['pages/Index', 'clear']);
+  const initialize = A.initialize;
+  A.initialize = async () => {};
+  try {
+    A.experience.update(state => { state.tab = 4; });
+    const seen = [];
+    const visit = async params => {
+      h.setRoute(params);
+      const index = h.page();
+      index.load = async () => { seen.push(index.tab); };
+      await index.aboutToAppear();
+    };
+    await visit(params[0]);
+    await visit({});
+    await visit({ openHome: 'true' });
+    assert.deepEqual(seen, [1, 4, 4]);
+    assert.equal(A.experience.snapshot().tab, 4);
+  } finally { A.initialize = initialize; h.setRoute({}); }
+});
+
 (async () => {
   const selected = process.argv[2], cases = selected ? tests.filter(t => t.name === selected) : tests; assert.ok(cases.length);
   for (const t of cases) { h.reset(); A.mutations.clear(); await t.action(); console.log('PASS ' + t.name); }
