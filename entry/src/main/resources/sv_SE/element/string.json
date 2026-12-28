@@ -138,7 +138,7 @@
     },
     {
       "name": "download_interrupted",
-      "value": "Hämtningen är ofullständig. Ta bort den och hämta igen."
+      "value": "Hämtningen är inte klar. Välj ”Försök igen” under ”Hämtningar”."
     },
     {
       "name": "play",

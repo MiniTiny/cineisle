@@ -138,7 +138,7 @@
     },
     {
       "name": "download_interrupted",
-      "value": "Descărcarea nu s-a încheiat. Elimin-o și descarcă din nou."
+      "value": "Descărcare incompletă. În „Descărcări”, alege „Încearcă din nou”."
     },
     {
       "name": "play",

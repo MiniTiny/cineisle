@@ -138,7 +138,7 @@
     },
     {
       "name": "download_interrupted",
-      "value": "下载未完成，请移除后重新下载"
+      "value": "下载未完成。请在「离线下载」中选择「重试」。"
     },
     {
       "name": "play",

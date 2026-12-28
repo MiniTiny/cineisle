@@ -138,7 +138,7 @@
     },
     {
       "name": "download_interrupted",
-      "value": "Pobieranie jest niekompletne. Usuń je i pobierz ponownie."
+      "value": "Pobieranie nie zostało ukończone. W sekcji „Pobrane” wybierz „Ponów”."
     },
     {
       "name": "play",

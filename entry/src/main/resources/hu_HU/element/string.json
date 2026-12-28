@@ -138,7 +138,7 @@
     },
     {
       "name": "download_interrupted",
-      "value": "A letöltés nem fejeződött be. Távolítsa el, majd töltse le újra."
+      "value": "A letöltés nem fejeződött be. A „Letöltések” részen válassza az „Újrapróbálás” lehetőséget."
     },
     {
       "name": "play",

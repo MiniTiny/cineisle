@@ -138,7 +138,7 @@
     },
     {
       "name": "download_interrupted",
-      "value": "Sťahovanie sa nedokončilo. Odstráňte položku a stiahnite ju znova."
+      "value": "Sťahovanie sa nedokončilo. V časti „Stiahnuté“ vyberte „Skúsiť znova“."
     },
     {
       "name": "play",
