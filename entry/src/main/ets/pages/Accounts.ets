@@ -1,6 +1,6 @@
 import { AccountHomeRoute, AppRoutes } from '../utils/Navigation';
 import { UiPalette } from '../utils/UiPalette';
-import { showBrandDialog } from '../components/CompactDialog';
+import { BrandDialogOwner, showBrandDialog } from '../components/CompactDialog';
 import { BrandState } from '../components/BrandState';
 import { UiLayout } from '../utils/UiLayout';
 import router from '@ohos.router';
@@ -105,12 +105,14 @@ struct Accounts {
   private quick: QuickConnectLogin = new QuickConnectLogin(() => this.canLogin());
   private timer: number = -1;
   private revision: number = 0;
+  private readonly removalDialog: BrandDialogOwner = {};
   private removalRevision: number = 0;
   private removing: boolean = false;
   private switching: boolean = false;
   private switchRevision: number = 0;
   private removalLockChanged(): void {
     if (this.locked) {
+      this.removalDialog.dismiss?.();
       this.quickAvailable = undefined;
       this.removalRevision++;
       this.switchRevision++;
@@ -179,6 +181,7 @@ struct Accounts {
     this.reload();
   }
   onPageHide(): void {
+    this.removalDialog.dismiss?.();
     this.portraits = undefined;
     this.quickAvailable = undefined;
     this.cancelServerSave();
@@ -509,7 +512,7 @@ struct Accounts {
         { defaultFocus: true, value: text('cancel'), fontColor: this.palette.accent, action: cancel },
         { value: confirmLabel, fontColor: this.palette.danger, action: confirm }
       ]
-    }, this.viewportWidth, this.viewportHeight);
+    }, this.viewportWidth, this.viewportHeight, this.removalDialog);
   }
   private remove(account: AccountSummary): void {
     if (account.active || (this.usersOnly && account.serverId !== this.scopedServerId)) { return; }

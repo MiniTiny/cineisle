@@ -559,13 +559,13 @@ test('cancel preserves both namesakes and confirmation removes only the local in
   assert.equal(remove.length, 2);
   const open = async () => {
     await click(remove.find(n => n.attrs.enabled[0]));
-    return p.ui.events.findLast(e => e[0] === 'dialog')[1];
+    return p.ui.events.findLast(e => e[0] === 'customDialog')[1].data;
   };
   const first = await open();
-  first.primaryButton.action();
-  await first.secondaryButton.action();
+  first.actions[0].action();
+  await first.actions[1].action();
   assert.deepEqual(bytes(), p.before);
-  await (await open()).secondaryButton.action();
+  await (await open()).actions[1].action();
   assert.deepEqual(Array.from(await S.list(), row => [row.serverId, row.userId]).sort(), [['other', 'b'], ['server', 'a']]);
   assert.equal(A.client, p.owner);
   assert.equal(p.view.accounts.length, 1);

@@ -11,6 +11,10 @@ export interface BrandDialogOptions extends AlertDialogParam {
   confirm?: AlertDialogButtonBaseOptions;
   buttonDirection?: DialogButtonDirection;
 }
+// Each page keeps its own handle so a late dismissal cannot affect a newer prompt.
+export interface BrandDialogOwner {
+  dismiss?: () => void;
+}
 export interface CompactDialogData {
   title: ResourceStr;
   message: ResourceStr;
@@ -49,7 +53,7 @@ export struct CompactDialog {
   }
   build() {
     if (!this.locked) {
-      if (AppLock.enabled && this.data.height >= UiLayout.compactDialogHeightVp) {
+      if (this.data.height >= UiLayout.compactDialogHeightVp) {
         Scroll() { this.body() }
           .width(UiLayout.dialogWidth(this.data.width)).constraintSize({ maxHeight: UiLayout.dialogHeight(this.data.height) })
           .padding(16).backgroundColor(this.amoled ? this.palette.amoledBackground : this.palette.raised)
@@ -73,10 +77,12 @@ export struct CompactDialog {
 @Builder
 function compactDialogBuilder(data: CompactDialogData) { CompactDialog({ data: data }) }
 
-export function showBrandDialog(context: () => UIContext, options: BrandDialogOptions, width: number, height: number): void {
-  // AlertDialog has no close handle. Protected prompts need an owned surface in every layout.
+export function showBrandDialog(context: () => UIContext, options: BrandDialogOptions, width: number, height: number,
+  owner?: BrandDialogOwner): void {
+  // AlertDialog has no close handle. Private and page-bound prompts need one in every layout.
+  owner?.dismiss?.();
   if (AppLock.enabled && !AppLock.canPresentPrivateContent()) { options.cancel?.(); return; }
-  if (!AppLock.enabled && height >= UiLayout.compactDialogHeightVp) {
+  if (!owner && !AppLock.enabled && height >= UiLayout.compactDialogHeightVp) {
     // Each caller supplies transient options for this presentation. Keep its safe focus and callbacks.
     if (options.backgroundColor !== undefined) {
       if (options.buttons) {
@@ -98,8 +104,22 @@ export function showBrandDialog(context: () => UIContext, options: BrandDialogOp
   const release = (): void => {
     if (released) { return; }
     released = true;
-    if (!closing) { detach?.(); }
+    if (!closing) {
+      detach?.();
+      if (owner && !hidden) { options.cancel?.(); }
+    }
     setTimeout(() => content.dispose(), 0);
+  };
+  const closeHidden = async (): Promise<void> => {
+    if (closing || released) { return; }
+    closing = true;
+    try {
+      await prompt.closeCustomDialog(content);
+      release();
+    } catch (_) {
+      // The platform can already be dismissing the view. Its disappearance owns disposal.
+      closing = false;
+    }
   };
   const data: CompactDialogData = { title: options.title ?? '', message: options.message, width: width, height: height, actions: actions, release: release,
     choose: (index: number) => {
@@ -111,25 +131,36 @@ export function showBrandDialog(context: () => UIContext, options: BrandDialogOp
         if (!hidden) { actions[index].action(); }
       }).catch((e: Error) => {
         if (released) { detach?.(); }
-        if (AppLock.enabled) { closing = false; }
+        if (owner || AppLock.enabled) { closing = false; }
+        if (hidden) { closeHidden(); }
         if (!hidden) { prompt.showToast({ message: errorText(e) }); }
       });
     } };
   const content = new ComponentContent(ui, wrapBuilder(compactDialogBuilder), data);
   const opened = prompt.openCustomDialog(content, { alignment: DialogAlignment.Center, autoCancel: true });
-  if (AppLock.enabled) {
-    detach = AppLock.onConceal(() => {
+  if (owner || AppLock.enabled) {
+    const dismiss = (): void => {
+      if (hidden) { return; }
       hidden = true;
+      detach?.();
       options.cancel?.();
-      // Do not race the platform's open request or a close started by the user.
-      opened.then(async () => {
-        if (!closing && !released) { await prompt.closeCustomDialog(content); release(); }
-      }).catch(() => { /* The locked render also suppresses private content. */ });
-    });
+      // Opening and user-initiated closing can both outlive the page.
+      opened.then(closeHidden).catch(() => { /* The open failure handler owns disposal. */ });
+    };
+    const unsubscribe = AppLock.onConceal(dismiss);
+    if (owner) { owner.dismiss = dismiss; }
+    detach = (): void => {
+      unsubscribe();
+      if (owner && owner.dismiss === dismiss) { owner.dismiss = undefined; }
+    };
   }
   opened.catch((e: Error) => {
     detach?.();
-    if (!released) { released = true; content.dispose(); }
+    if (!released) {
+      released = true;
+      if (owner && !hidden) { options.cancel?.(); }
+      content.dispose();
+    }
     if (!hidden) { prompt.showToast({ message: errorText(e) }); }
   });
 }

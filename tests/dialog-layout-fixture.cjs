@@ -111,7 +111,7 @@ function bottom(width, height, actions, options = {}) {
     options.dialogOptions || { title: 'Title', message: 'Message', buttons: actions }, width, height)); } };
 }
 function clickDialog(r, index) {
-  const outer = ui.flat(r.roots).findLast(n=>n.attrs.id?.[0]==='CineIsleCompactDialog');
+  const outer = ui.flat(r.roots).findLast(n => ['CineIsleCompactDialog', 'CineIsleProtectedDialog'].includes(n.attrs.id?.[0]));
   const buttons = ui.flat(outer.children).filter(n=>n.type==='Button');
   assert.ok(buttons[index], 'Production CompactDialog button missing');
   return buttons[index].attrs.onClick[0]();

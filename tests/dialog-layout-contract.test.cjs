@@ -52,14 +52,22 @@ for (const entry of f.entries) {
     for (const [width, height] of [[599, 439], [600, 439], [601, 439], [800, 440], [800, 441]]) {
       const r = f.makePage(entry, width, height); await r.trigger(); await f.settle();
       check(() => {
-        assert.equal(r.native.alerts.length, height >= 440 ? 1 : 0);
-        assert.equal(r.native.contents.length, height < 440 ? 1 : 0);
+        const system = entry.page !== 'Accounts' && height >= 440;
+        assert.equal(r.native.alerts.length, system ? 1 : 0);
+        assert.equal(r.native.contents.length, system ? 0 : 1);
         assert.equal(r.native.options.length, 1); const options = r.native.options[0];
         assert.equal(options.width, height < 440 ? Math.min(720, width - 32) : undefined);
         assert.equal(options.height, height < 440 ? '90%' : undefined);
         assert.equal(options.buttonDirection, ['posters-clear','index-reason'].includes(entry.id) ? undefined : height < 440 && width >= 600 ? 2 : 1);
       });
       if (height < 440) geometry(r, width, height, check);
+      else if (entry.page === 'Accounts') check(() => {
+        const outer = f.flat(r.roots).find(n => n.attrs.id?.[0] === 'CineIsleProtectedDialog');
+        assert.equal(outer.type, 'Scroll');
+        assert.equal(outer.attrs.width[0], 720);
+        assert.equal(outer.attrs.constraintSize[0].maxHeight, height * 0.9);
+        assert.equal(f.flat(outer.children).filter(n => n.type === 'Button').length, 2);
+      });
       else check(() => {
         const options = r.native.alerts[0]; assert.equal(options.width, undefined); assert.equal(options.height, undefined);
         assert.equal(options.buttonDirection, ['posters-clear', 'index-reason'].includes(entry.id) ? undefined : 1);
@@ -121,11 +129,23 @@ test('custom button cancellation closes without running the page action',async c
  const r=f.makePage(f.entries[0],600,439);await r.trigger();f.clickDialog(r,0);await f.settle();r.native.flush();
  check(()=>{assert.equal(r.events.filter(e=>e[0]==='remove').length,0);assert.equal(r.native.calls['dialog-close'],1);assert.equal(r.native.contents[0].disposed,1);});
 });
-for (const entry of f.entries.filter(e=>e.action)) test('native action '+entry.id,async check=>{
- const r=f.makePage(entry,600,440);await r.trigger();await f.settle();
- const before=r.events.filter(e=>e[0]===entry.action).length;await r.native.alerts[0].buttons[1].action();await f.settle();
- check(()=>{assert.equal(r.events.filter(e=>e[0]===entry.action).length,before+1);assert.equal(r.native.contents.length,0);assert.equal(r.native.calls['dialog-close'],undefined);});
-});
+for (const entry of f.entries.filter(e => e.action)) {
+  const owned = entry.page === 'Accounts';
+  test((owned ? 'page-bound action ' : 'native action ') + entry.id, async check => {
+    const r = f.makePage(entry, 600, 440);
+    await r.trigger();
+    await f.settle();
+    const before = r.events.filter(e => e[0] === entry.action).length;
+    if (owned) f.clickDialog(r, 1);
+    else await r.native.alerts[0].buttons[1].action();
+    await f.settle();
+    check(() => {
+      assert.equal(r.events.filter(e => e[0] === entry.action).length, before + 1);
+      assert.equal(r.native.contents.length, owned ? 1 : 0);
+      assert.equal(r.native.calls['dialog-close'], owned ? 1 : undefined);
+    });
+  });
+}
 for (const [width, height, count] of [[599,439,2],[600,439,2],[601,439,2],[751,439,2],[752,439,2],[753,439,2],[600,439,1],[600,439,0],[32,439,2],[31,439,2],[NaN,439,2],[600,NaN,2],[600,-1,2],[Infinity,439,2],[600,440,2],[600,441,2]]) {
   test(`bottom ${width} ${height} ${count}`, async check => {
     const r = f.bottom(width, height, Array.from({ length: count }, () => ({ value: 'Action', action() {} }))); r.trigger(); await f.settle();
@@ -135,7 +155,7 @@ for (const [width, height, count] of [[599,439,2],[600,439,2],[601,439,2],[751,4
 }
 test('entry malformed height dispatch', async check => {
  for (const height of [NaN,439]) {
-  const r=f.makePage(f.entries[0],600,height);await r.trigger();await f.settle();
+  const r=f.makePage(f.entries.find(e => e.id === 'detail-download'),600,height);await r.trigger();await f.settle();
   check(()=>{assert.equal(r.native.alerts.length,0);assert.equal(r.native.contents.length,1);assert.equal(r.native.options[0].width,Number.isNaN(height)?undefined:568);});
   geometry(r,600,height,check);
  }

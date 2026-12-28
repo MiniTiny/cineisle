@@ -21,7 +21,7 @@ const strings = {
 };
 const labels = { account: 'remove_saved_account', server: 'remove_saved_server', reset: 'reset_saved_accounts' };
 const settle = () => new Promise(resolve => setImmediate(resolve));
-const lastDialog = ui => ui.events.findLast(e => e[0] === 'dialog')?.[1];
+const lastDialog = ui => ui.events.findLast(e => e[0] === 'customDialog')?.[1].data;
 async function page(kind, options = {}) {
   const client = h.activate();
   const other = { ...client.session, serverId: 'isle', serverName: 'Orchid', userId: 'b', userName: 'Beryl',
@@ -40,7 +40,7 @@ async function page(kind, options = {}) {
     action.attrs.onClick[0]();
     const d = lastDialog(ui);
     assert.ok(d && d !== old, 'expected new confirmation');
-    return { message: d.message, confirm: d.secondaryButton.action, cancel: d.primaryButton.action };
+    return { message: d.message, confirm: d.actions[1].action, cancel: d.actions[0].action };
   }
   return { client, target, view, ui, open, action, before: saved() };
 }
@@ -311,7 +311,7 @@ test('PIN-protected account removal disappears on hide without changing the save
   const p = await page('account');
   lock.enabled = true;
   p.action.attrs.onClick[0]();
-  assert.equal(lastDialog(p.ui), undefined, 'a system alert would outlive the protected page');
+  assert.equal(p.ui.events.find(e => e[0] === 'dialog'), undefined, 'a system alert would outlive the protected page');
   const content = p.ui.events.findLast(e => e[0] === 'customDialog')[1];
   assert.match(content.data.message, /Beryl/);
   lock.background();
@@ -322,6 +322,117 @@ test('PIN-protected account removal disappears on hide without changing the save
   await settle();
   assert.deepEqual(saved(), p.before);
   assert.equal(p.view.busy, false);
+});
+
+for (const kind of ['account', 'server', 'reset']) {
+  for (const height of [800, 280]) {
+    test(kind + ' without PIN retires on background and accepts a fresh prompt at ' + height, async () => {
+      const p = await page(kind);
+      assert.equal(lock.enabled, false);
+      p.view.viewportHeight = height;
+      const old = p.open(), data = lastDialog(p.ui);
+      assert.equal(p.ui.events.some(e => e[0] === 'dialog'), false);
+      lock.background();
+      lock.foreground();
+      await settle();
+      assert.equal(p.ui.events.filter(e => e[0] === 'closeCustomDialog' && e[1].data === data).length, 1);
+      data.choose(1);
+      await old.confirm();
+      assert.deepEqual(saved(), p.before);
+      p.open();
+      lastDialog(p.ui).choose(1);
+      await settle();
+      assert.deepEqual(await userIds(), kind === 'reset' ? [] : ['server_a']);
+      assert.equal(p.view.removalDialog.dismiss, undefined);
+    });
+  }
+  test(kind + ' late disappearance cannot retire the newer confirmation', async () => {
+    const p = await page(kind);
+    p.open();
+    const old = lastDialog(p.ui);
+    p.open();
+    const fresh = lastDialog(p.ui);
+    old.release();
+    await settle();
+    p.view.onPageHide();
+    p.view.aboutToDisappear();
+    await settle();
+    const closed = p.ui.events.filter(e => e[0] === 'closeCustomDialog').map(e => e[1].data);
+    assert.equal(closed.filter(d => d === fresh).length, 1);
+    fresh.choose(1);
+    await fresh.actions[1].action();
+    assert.deepEqual(saved(), p.before);
+  });
+}
+
+function pendingRemoval(p, pending) {
+  let closes = 0;
+  p.view.getUIContext = () => ({ getPromptAction: () => ({
+    openCustomDialog(content) {
+      p.ui.events.push(['customDialog', content]);
+      return pending.open?.promise ?? Promise.resolve();
+    },
+    closeCustomDialog() {
+      closes++;
+      return closes === 1 && pending.close ? pending.close.promise : Promise.resolve();
+    },
+    showToast() { p.ui.events.push(['error']); }
+  }) });
+  p.open();
+  return { data: lastDialog(p.ui), closes: () => closes };
+}
+test('background before opening completes closes once even after page hide', async () => {
+  const p = await page('account'), open = h.deferred();
+  const dialog = pendingRemoval(p, { open });
+  lock.background();
+  p.view.onPageHide();
+  lock.foreground();
+  dialog.data.choose(1);
+  await settle();
+  assert.equal(dialog.closes(), 0);
+  open.resolve();
+  await settle();
+  assert.equal(dialog.closes(), 1);
+  assert.deepEqual(saved(), p.before);
+});
+for (const failed of [false, true]) {
+  test('background while confirming discards a late ' + (failed ? 'failure' : 'success'), async () => {
+    const p = await page('account'), close = h.deferred();
+    const dialog = pendingRemoval(p, { close });
+    dialog.data.choose(1);
+    assert.equal(dialog.closes(), 1);
+    if (!failed) dialog.data.release();
+    lock.background();
+    lock.foreground();
+    await settle();
+    assert.equal(dialog.closes(), 1);
+    if (failed) close.reject(Error('EIO'));
+    else close.resolve();
+    await settle();
+    assert.equal(dialog.closes(), failed ? 2 : 1);
+    assert.equal(p.ui.events.some(e => e[0] === 'error'), false);
+    assert.deepEqual(saved(), p.before);
+    assert.equal(p.view.removalDialog.dismiss, undefined);
+  });
+}
+test('an unowned system dismissal cancels the original operation', async () => {
+  const p = await page('account');
+  const old = p.open(), data = lastDialog(p.ui);
+  data.release();
+  data.release();
+  await old.confirm();
+  assert.deepEqual(saved(), p.before);
+  assert.equal(p.view.removalDialog.dismiss, undefined);
+});
+test('a failed open retires the operation and detaches the page handle', async () => {
+  const p = await page('account'), open = h.deferred();
+  const dialog = pendingRemoval(p, { open });
+  open.reject(Error('EIO'));
+  await settle();
+  assert.equal(p.ui.events.filter(e => e[0] === 'error').length, 1);
+  assert.equal(p.view.removalDialog.dismiss, undefined);
+  await dialog.data.actions[1].action();
+  assert.deepEqual(saved(), p.before);
 });
 
 function protectedPrompt(version, height, pending = {}) {

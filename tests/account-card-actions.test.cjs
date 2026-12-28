@@ -39,7 +39,7 @@ async function page(mode, scale = 1, remembered = true) {
   const heads = () => flat(f.roots).filter(n => n.type === 'Button' && n.attrs.accessibilityText && n.attrs.onClick);
   const header = label => heads().find(n => n.attrs.accessibilityText[0] === label);
   const holds = f.gestures.filter(g => g.type === 'LongPressGesture');
-  const dialog = () => f.events.findLast(ev => ev[0] === 'dialog')?.[1].nativeOptions;
+  const dialog = () => f.events.findLast(ev => ev[0] === 'customDialog')?.[1].data;
   return { ...f, owner, first, routes, header, holds, dialog, before: snapshot() };
 }
 
@@ -106,13 +106,13 @@ for (const mode of modes) {
     const first = f.dialog();
     assert.ok(first.message.includes(confirmKey[mode]) && first.message.includes(title[mode]));
     if (mode === 'server' || mode === 'manager') assert.ok(first.message.includes(remote));
-    first.cancel();
-    await first.buttons[1].action();
+    first.release();
+    await first.actions[1].action();
     untouched(f);
     press();
     const d = f.dialog();
     assert.notEqual(first, d);
-    const submit = d.buttons[1].action;
+    const submit = d.actions[1].action;
     await Promise.all([submit(), submit()]);
     assert.equal(f.view.message, '');
     assert.equal(h.requests.length, 0);
@@ -139,7 +139,7 @@ for (const mode of modes) {
         else f.view.servers.find(v => v.name === (mode === 'address' ? 'Lake' : 'North')).name = 'Changed';
       }
       if (event === 'busy') f.view.busy = true;
-      await d.buttons[1].action();
+      await d.actions[1].action();
       press(); await choose(); await settle();
       assert.equal(f.dialog(), d);
       assert.equal(f.view.adding, false);
@@ -167,8 +167,8 @@ test('holding the active server asks about the whole server, cancel keeps all us
   hold(f, 'Lake')();
   const d = f.dialog();
   assert.ok(d.message.includes('Lake') && d.message.includes(f.first));
-  d.buttons[0].action();
-  await d.buttons[1].action();
+  d.actions[0].action();
+  await d.actions[1].action();
   untouched(f);
 });
 test('retained explicit user removal cannot open after a page visit', async () => {
