@@ -225,6 +225,24 @@ for (const [operation, event, expected] of [
   if (event === 'Stopped') { assert.equal(body.PlayMethod, undefined); assert.equal(body.IsPaused, undefined); }
   else { assert.equal(body.PlayMethod, 'DirectPlay'); assert.equal(body.IsPaused, true); assert.equal(body.CanSeek, true); }
 });
+test('user portraits use explicit identity, legacy primary path and no duplicate id', () => {
+  const api = new JellyfinApi({ url(path, query) {
+    return new URL('https://example.invalid/base' + path + '?' + new URLSearchParams(query.map(v => [v.key, v.value])));
+  } });
+  covered.add('GetUserImage');
+  api.setServerVersion('10.8.9');
+  const old = api.getUserImageUrl({ userId: 'a/b', maxWidth: 160, maxHeight: 160 });
+  assert.equal(old.pathname, '/base/Users/a%2Fb/Images/Primary');
+  assert.equal(old.searchParams.has('userId'), false);
+  assert.equal(old.searchParams.get('maxWidth'), '160');
+  assert.throws(() => api.getUserImageUrl({}), /api_parameter_invalid/);
+  api.setServerVersion('10.10.0');
+  const current = api.getUserImageUrl({ userId: 'a/b', maxWidth: 160, maxHeight: 160 });
+  assert.equal(current.pathname, '/base/UserImage');
+  assert.deepEqual(current.searchParams.getAll('userId'), ['a/b']);
+  assert.equal(current.searchParams.get('maxHeight'), '160');
+  assert.equal(requests.length, 0);
+});
 test('image URL operations delegate URL credentials and preserve escaping', () => {
   const client = new JellyfinClient(session(), '10.10.0'); covered.add('GetItemImage'); covered.add('GetItemImageByIndex');
   const primary = new URL(client.image('movie/1', 'tag&1'));
@@ -356,6 +374,13 @@ test('regeneration check passes and detects output drift, schema drift and unsup
     assert.equal(run('--check').status, 0);
     fs.appendFileSync(path.join(tmp, config.output, 'Models.ets'), '// drift\n'); assert.notEqual(run('--check').status, 0);
     assert.equal(run().status, 0); assert.equal(run('--check').status, 0);
+    const wrongImage = JSON.parse(JSON.stringify(config));
+    wrongImage.compatibilitySchemas[0].fixedPathParameters.GetUserImage.imageType = 'NotAnImage';
+    fs.writeFileSync(path.join(tmp, 'openapi/client-config.json'), JSON.stringify(wrongImage));
+    const rejectedImage = run();
+    assert.notEqual(rejectedImage.status, 0);
+    assert.match(rejectedImage.stderr, /Invalid compatible path literal/);
+    fs.writeFileSync(path.join(tmp, 'openapi/client-config.json'), JSON.stringify(config));
     const legacyFile = path.join(tmp, 'openapi', config.compatibilitySchemas[0].schema);
     const originalLegacy = fs.readFileSync(legacyFile);
     fs.appendFileSync(legacyFile, '\n');
@@ -467,7 +492,7 @@ test('compatibility manifest matches historical OpenAPI and its fingerprint', ()
       const route = operation.compatibility.find(r => r.serverVersionPrefix === profile.serverVersionPrefix);
       assert.equal(old.paths[route.path][route.method.toLowerCase()].operationId, profile.operationIdAliases?.[operation.operationId] || operation.operationId);
     }
-    assert.equal(manifest.operations.filter(o => o.compatibility[0].path !== o.path).length, 8);
+    assert.equal(manifest.operations.filter(o => o.compatibility[0].path !== o.path).length, 9);
   }
 });
 test('bodyless POST and DELETE omit native extraData instead of sending empty string', async () => {

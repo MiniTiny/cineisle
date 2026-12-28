@@ -1,4 +1,5 @@
 import { JellyfinClient, PublicUser } from './JellyfinClient';
+import { UserPortraits } from './UserPortraits';
 import { SessionStore } from './SessionStore';
 import { ServerProfile } from '../utils/Accounts';
 import { normalizeServer } from '../utils/Protocol';
@@ -47,7 +48,8 @@ async function checkQuickConnect(client: JellyfinClient, allowed: () => boolean,
 }
 
 export async function loadPublicUsers(server: string, expectedId: string = '',
-  allowed: () => boolean = () => true, onQuickConnect?: (enabled: boolean) => void): Promise<LoginUser[]> {
+  allowed: () => boolean = () => true, onQuickConnect?: (enabled: boolean) => void,
+  onPortraits?: (source: UserPortraits) => void): Promise<LoginUser[]> {
   const check = (): void => { if (!allowed()) { throw new Error('login_cancelled'); } };
   check();
   const address = normalizeServer(server);
@@ -64,5 +66,9 @@ export async function loadPublicUsers(server: string, expectedId: string = '',
   // Only a saved address may reveal local names. Recheck both the input and any failover address.
   const saved = profile ? await SessionStore.loginNames(profile.id, address, client.session.server) : new Map<string, string>();
   check();
+  if (onPortraits) {
+    const endpoint = client.session.server;
+    onPortraits(new UserPortraits(endpoint, client.session.serverId, () => allowed() && client.session.server === endpoint, client));
+  }
   return combine(saved, remote);
 }

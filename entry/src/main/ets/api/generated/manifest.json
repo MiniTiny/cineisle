@@ -251,6 +251,19 @@
       ]
     },
     {
+      "operationId": "GetUserImage",
+      "method": "GET",
+      "path": "/UserImage",
+      "response": "external-binary-url",
+      "compatibility": [
+        {
+          "serverVersionPrefix": "10.8.",
+          "path": "/Users/{userId}/Images/{imageType}",
+          "method": "GET"
+        }
+      ]
+    },
+    {
       "operationId": "GetItemImage",
       "method": "GET",
       "path": "/Items/{itemId}/Images/{imageType}",
@@ -420,7 +433,7 @@
       ]
     }
   ],
-  "modelAndRequestDefinitions": 118,
+  "modelAndRequestDefinitions": 119,
   "modelDefinitions": 91,
   "limitations": [
     "Selected application operations only; not a full Jellyfin SDK",
@@ -441,6 +454,11 @@
         "GetQuickConnectEnabled": "GetEnabled",
         "InitiateQuickConnect": "Initiate",
         "GetQuickConnectState": "Connect"
+      },
+      "fixedPathParameters": {
+        "GetUserImage": {
+          "imageType": "Primary"
+        }
       },
       "methodOverrides": {
         "InitiateQuickConnect": "GET"

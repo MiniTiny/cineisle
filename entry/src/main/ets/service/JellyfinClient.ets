@@ -349,6 +349,10 @@ export class JellyfinClient {
     return this.api.getItemImageUrl({ itemId: id, imageType: ImageType.Primary, maxWidth: JellyfinClient.defaultPrimaryImageWidthPx, quality: JellyfinClient.defaultImageQuality, tag: tag || undefined });
   }
 
+  userPortrait(userId: string, allowed: () => boolean): PosterTransfer {
+    return new PosterTransport(this.session).userImage(userId, this.negotiatedVersion,
+      () => this.versionResolved && !this.session.token && allowed());
+  }
   poster(target: PosterTarget, allowed: () => boolean): PosterTransfer { return new PosterTransport(this.session).fetch(target, allowed); }
 
   async playbackInfo(id: string): Promise<PlaybackInfo> {

@@ -24,6 +24,7 @@
     "GetPlaybackInfo",
     "GetSubtitle",
     "GetVideoStream",
+    "GetUserImage",
     "GetItemImage",
     "GetItemImageByIndex",
     "ReportPlaybackStart",
@@ -40,6 +41,7 @@
   ],
   "urlOnly": [
     "GetVideoStream",
+    "GetUserImage",
     "GetItemImage",
     "GetItemImageByIndex"
   ],
@@ -57,6 +59,9 @@
         "GetQuickConnectEnabled": "GetEnabled",
         "InitiateQuickConnect": "Initiate",
         "GetQuickConnectState": "Connect"
+      },
+      "fixedPathParameters": {
+        "GetUserImage": { "imageType": "Primary" }
       },
       "methodOverrides": {
         "InitiateQuickConnect": "GET"

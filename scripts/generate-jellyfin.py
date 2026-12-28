@@ -43,6 +43,7 @@ for profile in config.get('compatibilitySchemas', []):
     old_ops = {reverse[op['operationId']]: (path, method.upper(), op) for path, entry in old['paths'].items()
                for method, op in entry.items() if isinstance(op, dict) and op.get('operationId') in reverse}
     assert set(old_ops) == set(wanted), 'Missing compatible operation'
+    assert set(profile.get('fixedPathParameters', {})) <= set(wanted), 'Unknown compatible operation'
     compatibility.append((profile, old_ops))
 definitions, processing, enum_parsers = {}, set(), {}
 
@@ -152,6 +153,17 @@ for name in wanted:
         assert old_method == profile.get('methodOverrides', {}).get(name, method), ('Compatible method changed', name)
         old_params = {p['name']: p for p in old_op.get('parameters', [])}
         new_params = {p['name']: p for p in params}
+        # Legacy user portraits need an image type that the current API makes implicit.
+        fixed = profile.get('fixedPathParameters', {}).get(name, {})
+        for field, value in fixed.items():
+            p = old_params[field]
+            assert field not in new_params and p['in'] == 'path' and p.get('required') and '{' + field + '}' in old_path
+            ref = p['schema']['$ref']
+            assert ref.startswith('#/components/schemas/')
+            enum = compatibility_documents[profile['schema']]['components']['schemas'][ref.split('/')[-1]]['enum']
+            assert value in enum and re.fullmatch('[A-Za-z0-9_-]+', value), ('Invalid compatible path literal', name, field)
+            old_path = old_path.replace('{' + field + '}', value)
+        old_params = {field: p for field, p in old_params.items() if field not in fixed}
         assert not any(p.get('required') for field, p in old_params.items() if field not in new_params), ('Required legacy parameter unsupported', name)
         for field, p in old_params.items():
             if field not in new_params:
