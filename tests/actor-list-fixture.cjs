@@ -28,13 +28,21 @@ function compile(control = false, eager = false, hintControl = false) {
     assert.ok(builder.includes(fixed)); builder = builder.replace(fixed, old);
   }
   const input = ts.createSourceFile(path.join(root, 'ActorRowsProbe.ets'), `@Component struct ActorRowsProbe {
-    ${page.members.filter(n => ['profiles', 'actorSource', 'actorProfilesChanged', 'lastSyncedAt', 'actorQuery', 'actorOrder', 'followedOnly', 'actorIndexPresent'].includes(n.name?.getText(source))).map(n => n.getText(source)).join('\n')}
+    ${page.members.filter(n => ['profiles', 'actorSource', 'actorProfilesChanged', 'lastSyncedAt', 'actorQuery', 'actorOrder', 'followedOnly', 'actorIndexPresent', 'browseVisit', 'actorRemovalAction', 'actorDescription'].includes(n.name?.getText(source))).map(n => n.getText(source)).join('\n')}
     @State busy: boolean = false;
     @State message: string = ''; @State cacheMessage: string = '';
     @State syncing: boolean = false; @State actorRemoving: boolean = false;
     @State showTags: boolean = true; @State actorTag: string = '';
     @State fontScale: number = 1; @State viewportWidth: number = 360;
     palette: UiPalette = new UiPalette(); amoled: boolean = false;
+    private sessionClient = AppService.client;
+    private generation: number = 1;
+    private tab: number = MainTab.Actors;
+    private mode: string = '';
+    private pageActionCurrent(version: number, client: Object): boolean { return version === this.generation && client === AppService.client; }
+    // The historical negative control predates both the metadata key and the retained-action guard.
+    ${control ? 'private actorAction(action: () => void): () => void { return action; }' :
+      page.members.find(n => n.name?.getText(source) === 'actorAction').getText(source)}
     ${filters} @Builder private statusPanel() {}
     private actorSettings(): void { record('settings'); }
     private sync(): void { record('sync'); }
@@ -62,7 +70,7 @@ const current = compile(), control = compile(true), eager = compile(false, true)
 const data = { exports: {} };
 vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(root, 'entry/src/main/ets/components/MediaGridDataSource.ts'), 'utf8'), { compilerOptions: options }).outputText, data);
 function fixture(initial, code = current, window = { first: 0, count: 12 }, catalogSyncedAt = 1) {
-  const service = { snapshot: { syncedAt: catalogSyncedAt } };
+  const service = { client: {}, snapshot: { syncedAt: catalogSyncedAt } };
   const lazy = new Map();
   let active, scope;
   const texts = new Map(), buttons = new Map(), children = new Map(), events = [];
@@ -141,7 +149,7 @@ function fixture(initial, code = current, window = { first: 0, count: 12 }, cata
     BrandButton: class { constructor(_owner, params) { this.kind = 'action'; this.params = { ...params, label: normalize(params.label) }; } },
     BrandState: class { constructor(_owner, params) { this.kind = 'state'; this.params = params; } },
     UiPalette: class { constructor() { this.filter = () => ''; } }, PosterImagePolicy: { smallWidthPx: 160 },
-    AppService: service, AppRoutes: { actor: 'pages/Actor' },
+    AppService: service, MainTab: { Actors: 3 }, Gesture: inert, GesturePriority: { Low: 1 }, LongPressGesture: inert, AppRoutes: { actor: 'pages/Actor' },
     router: { pushUrl: value => events.push(['route', value]) }, record: (...args) => events.push(args),
     actorTagTitle: tag => tag.title, actorSummaryTagLimit: 3, $r: resource,
     ButtonType: { Normal: 1 }, Color: { Transparent: 0 }, HorizontalAlign: { Start: 1 },
