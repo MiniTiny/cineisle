@@ -16,4 +16,57 @@ for(const reason of['hidden','locked','account','disappear'])test(reason+' block
 test('manual offline is passed to cache lookup and cannot silently authorize image HTTP',async()=>{const f=image();f.settings.offline=true;f.view.visibleArea(true);assert.equal(f.calls[0].online(),false);f.gate.resolve({key:'cached',bytes:new ArrayBuffer(4)});await settle();assert.equal(f.view.bitmap.fixtureBitmap,true)});
 test('a decoded bitmap arriving after a reused row is released and stays off screen',async()=>{const decode=deferred();let released=0;const f=image({posterDecode:()=>decode.promise});f.view.visibleArea(true);f.gate.resolve({key:'one',bytes:new ArrayBuffer(4)});await settle();f.view.visibleArea(false);decode.resolve({release:async()=>released++});await settle();assert.equal(released,1);assert.equal(f.view.bitmap,undefined)});
 test('currently displayed pixelmaps survive until replacement completes and release on disappearance',async()=>{const f=image();f.view.visibleArea(true);f.gate.resolve({key:'one',bytes:new ArrayBuffer(4)});await settle();f.view.reload();assert.equal(f.events.filter(e=>e[0]==='releaseBitmap').length,0);flat(f.roots).find(n=>n.type==='Image').attrs.onComplete[0]();await settle();assert.equal(f.events.filter(e=>e[0]==='releaseBitmap').length,1);await settle();f.view.aboutToDisappear();await settle();assert.ok(f.events.filter(e=>e[0]==='releaseBitmap').length>=2)});
+const listId = 'b7dce31747b94c9d84091aa286a2bf4b';
+const profileId = 'B7DCE317-47B9-4C9D-8409-1AA286A2BF4B';
+test('profile ID spelling changes preserve the request, its original route and visible bitmap', async () => {
+  const f = image({ imageId: listId });
+  f.view.visibleArea(true);
+  f.view.imageId = profileId;
+  f.view.imageChanged();
+  assert.equal(f.calls.length, 1);
+  assert.equal(f.calls[0].target.id, listId);
+  assert.equal(f.calls[0].allowed(), true);
+  f.gate.resolve({ key: 'current', bytes: new ArrayBuffer(4) });
+  await settle();
+  const bitmap = f.view.bitmap;
+  assert.ok(bitmap?.fixtureBitmap);
+  f.view.imageId = listId;
+  f.view.imageChanged();
+  assert.equal(f.view.bitmap, bitmap);
+  assert.equal(f.calls.length, 1);
+  f.view.aboutToDisappear();
+});
+for (const change of ['different', 'opaque', 'retagged', 'owner', 'lock']) {
+  test('an alias cannot bypass ' + change + ' invalidation', async () => {
+    const f = image({ imageId: change === 'opaque' ? 'Artist' : listId });
+    f.view.visibleArea(true);
+    if (change === 'owner') f.AppService.client = { session: { userId: 'second' } };
+    if (change === 'lock') f.view.locked = true;
+    f.view.imageId = change === 'different' ? listId.replace('b', 'c') : change === 'opaque' ? 'artist' : profileId;
+    f.view.imageChanged();
+    if (change === 'retagged') { f.view.tag = 'second-tag'; f.view.reload(); }
+    assert.equal(f.calls[0].allowed(), false);
+    assert.equal(f.calls[1], 'cancel');
+    if (change === 'owner' || change === 'lock') assert.equal(f.calls.length, 2);
+    else {
+      assert.equal(f.calls[2].target.id, f.view.imageId);
+      assert.equal(f.calls[2].target.tag, f.view.tag);
+    }
+    f.view.aboutToDisappear();
+    f.gate.resolve({ key: 'old', bytes: new ArrayBuffer(4) });
+    await settle();
+    assert.equal(f.view.bitmap, undefined);
+  });
+}
+test('a failed request may be retried under its equivalent UUID', async () => {
+  const f = image({ imageId: listId });
+  f.view.visibleArea(true);
+  f.gate.reject(Error('poster_missing'));
+  await settle();
+  f.view.imageId = profileId;
+  f.view.imageChanged();
+  assert.equal(f.calls.at(-1).target.id, profileId);
+  await settle();
+  f.view.aboutToDisappear();
+});
 (async()=>{for(const[name,fn]of tests){await fn();console.log('PASS '+name)}console.log(`${tests.length} poster UI regressions passed. SDK callbacks and bitmap fixtures do not prove native raster pixels.`)})().catch(e=>{console.error(e);process.exitCode=1});

@@ -24,6 +24,130 @@ test('opaque filenames/index never contain credentials, addresses or account/ite
 test('same IDs across accounts, image variants and tags remain distinct',async()=>{
  const c=await cache();const a=await get(c);for(const [t,account]of [[target(),'server\0another'],[target('one','new-tag'),keyAccount],[{...target(),backdrop:true},keyAccount],[{...target(),width:160},keyAccount]])assert.notEqual((await get(c,t,true,account)).key,a.key);assert.equal(fetched,5);assert.equal((await c.usage()).files,5);
 });
+const compactId = 'b7dce31747b94c9d84091aa286a2bf4b';
+const dashedId = 'b7dce317-47b9-4c9d-8409-1aa286a2bf4b';
+const uuidForms = [compactId, dashedId, compactId.toUpperCase(), dashedId.toUpperCase(), 'B7dce317-47b9-4C9d-8409-1aa286a2bf4B'];
+function seedV1(id, tag = 'tag', shade = 2) {
+  // Independent old wire spelling and layout, before any new-code request.
+  const input = JSON.stringify([keyAccount, id, tag, false, 480, 'jpeg-v1']);
+  const key = require('node:crypto').createHash('sha256').update(input).digest('hex');
+  fs.mkdirSync(f.root, { recursive: true });
+  fs.writeFileSync(path.join(f.root, key + '.img'), Buffer.from(jpeg(1000, shade)));
+  return key;
+}
+for (const [width, backdrop] of [[160, false], [480, false], [1280, true]]) {
+  test('cold UUID spelling changes reuse one file at width ' + width, async () => {
+    const entry = id => ({ ...target(id), width, backdrop });
+    const first = await get(await cache(), entry(compactId));
+    for (const id of uuidForms) {
+      const c = await cache();
+      const hit = await get(c, entry(id), false);
+      assert.equal(hit.key, first.key);
+      assert.equal((await get(c, entry(id))).key, first.key);
+      assert.equal((await c.usage()).files, 1);
+    }
+    assert.equal(fetched, 1);
+  });
+}
+for (const id of uuidForms) {
+  test('v1 raw disk spelling stays readable and removable ' + id, async () => {
+    const key = seedV1(id);
+    const c = await cache();
+    const item = target(id === uuidForms[4] ? id : id === dashedId ? compactId : dashedId);
+    const hit = await get(c, item, false);
+    assert.equal(hit.key, key);
+    assert.equal(new Uint8Array(hit.bytes)[50], 2);
+    assert.equal((await get(c, item)).key, key);
+    assert.equal(fetched, 0);
+    await c.forget(hit.key);
+    await assert.rejects(get(c, item, false), /poster_missing/);
+  });
+}
+test('canonical image takes priority and old disk keys cannot cross accounts or variants', async () => {
+  seedV1(compactId);
+  const key = seedV1(dashedId, 'tag', 3);
+  const c = await cache();
+  const got = await get(c, target(compactId), false);
+  assert.equal(got.key, key);
+  assert.equal(new Uint8Array(got.bytes)[50], 3);
+  const same = target(dashedId.toUpperCase());
+  for (const account of ['Server\0user', 'server\0USER', 'another\0user']) {
+    await assert.rejects(get(c, same, false, account), /poster_missing/);
+  }
+  for (const t of [{ ...same, width: 160 }, { ...same, backdrop: true }, { ...same, tag: 'TAG' }]) {
+    await assert.rejects(get(c, t, false), /poster_missing/);
+  }
+  assert.equal(fetched, 0);
+});
+test('opaque and malformed identifiers remain case and punctuation sensitive', async () => {
+  const c = await cache();
+  for (const id of ['first-id', 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz', '1234-abcd-not-a-uuid']) {
+    await get(c, target(id));
+    await assert.rejects(get(c, target(id.toUpperCase()), false), /poster_missing/);
+  }
+  await assert.rejects(get(c, target('firstid'), false), /poster_missing/);
+});
+test('UUID variants share a transfer while a cancelled observer loses ownership', async () => {
+  const c = await cache(), gate = h.deferred();
+  let stops = 0;
+  const read = id => c.request(keyAccount, target(id), () => {
+    fetched++;
+    return { result: gate.promise, cancel() { stops++; } };
+  }, () => true, () => true);
+  const first = read(compactId), second = read(dashedId);
+  const cancelled = assert.rejects(first.result, /poster_cancelled/);
+  await settle();
+  assert.equal(fetched, 1);
+  first.cancel();
+  gate.resolve(jpeg());
+  await cancelled;
+  const image = await second.result;
+  assert.equal(stops, 0);
+  assert.equal((await get(c, target(uuidForms[4]), false)).key, image.key);
+  assert.equal((await c.usage()).files, 1);
+});
+test('stale legacy fallback reports its disk key and never masks a permission error', async () => {
+  const key = seedV1(compactId, '');
+  const c = await cache(), item = target(dashedId, '');
+  const fail = message => c.request(keyAccount, item, () => ({
+    result: Promise.reject(Error(message)), cancel() {}
+  }), () => true, () => true).result;
+  assert.equal((await fail('poster_unavailable')).key, key);
+  await assert.rejects(fail('poster_denied'), /poster_denied/);
+  const refreshed = await get(c, item, true, keyAccount, jpeg(1000, 4));
+  assert.notEqual(refreshed.key, key);
+  assert.equal(new Uint8Array((await get(await cache(), target(compactId, ''), false)).bytes)[50], 4);
+});
+for (const action of ['clear', 'cancel', 'switch']) {
+  test('pending v1 lookup cannot revive a retired lease after ' + action, async () => {
+    seedV1(compactId);
+    const c = await cache(), started = h.deferred(), resume = h.deferred();
+    const digest = h.platform.get('@ohos.security.cryptoFramework'), create = digest.createMd;
+    let calls = 0, owner = true;
+    digest.createMd = (...args) => {
+      const md = create(...args);
+      if (++calls === 2) {
+        const run = md.digest.bind(md);
+        md.digest = async () => { started.resolve(); await resume.promise; return run(); };
+      }
+      return md;
+    };
+    try {
+      const t = c.request(keyAccount, target(dashedId), fetch(), () => true, () => owner);
+      const rejection = assert.rejects(t.result, /poster_cancelled/);
+      await settle();
+      assert.equal(calls, 2);
+      await started.promise;
+      if (action === 'clear') await c.clear(() => true);
+      if (action === 'cancel') t.cancel();
+      if (action === 'switch') owner = false;
+      resume.resolve();
+      await rejection;
+      assert.equal(fetched, 0);
+      assert.equal((await c.usage()).files, action === 'clear' ? 0 : 1);
+    } finally { resume.resolve(); digest.createMd = create; }
+  });
+}
 test('simultaneous consumers of one image share a transfer and cancellation is per consumer',async()=>{
  const c=await cache(),gate=h.deferred();let cancelled=0;const factory=()=>{fetched++;return{result:gate.promise,cancel(){cancelled++}}};
  const first=c.request(keyAccount,target(),factory,()=>true,()=>true),rejected=assert.rejects(first.result,/poster_cancelled/),second=c.request(keyAccount,target(),factory,()=>true,()=>true);await settle();assert.equal(fetched,1);first.cancel();gate.resolve(jpeg());await rejected;await second.result;assert.equal(cancelled,0);assert.equal((await c.usage()).files,1);
