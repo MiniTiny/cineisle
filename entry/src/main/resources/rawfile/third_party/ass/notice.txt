@@ -1,0 +1,50 @@
+CineIsle native ASS subtitle renderer
+
+This software is based in part on the work of the FreeType Team.
+FreeType is used under the FreeType License (FTL), including the separately
+licensed BDF, PCF, hash and gzip components described by its upstream notices.
+
+Runtime source and license notices:
+- libass: libass.txt (ISC)
+- HarfBuzz: harfbuzz.txt (Old MIT)
+- FreeType: freetype.txt, freetype_licenses.txt, freetype_bdf.txt,
+  freetype_pcf.txt, freetype_zlib.txt (FTL and upstream component licenses)
+- FriBidi: fribidi.txt (LGPL-2.1-or-later)
+- Fontconfig: fontconfig.txt (upstream copyright and component notices)
+- Expat: expat.txt (MIT)
+- libpng: libpng.txt (Libpng-2.0)
+- zlib: zlib.txt (Zlib)
+
+Pinned source URLs, revisions and SHA256 fingerprints are recorded in
+docs/native-ass-sources.json. scripts/prepare-native-ass.py builds static
+PIC dependencies with the local OHOS SDK and retains the original source
+archives and build receipts in the ignored .local/native-ass directory.
+Local libass changes are pinned in native/ass/color-glyphs.patch and the source
+manifest. They add typed premultiplied color glyphs and admit supported fixed
+color bitmap faces consistently in font providers.
+The additional native/ass/color-frame-budget.patch bounds cumulative color
+bitmap and filter scratch allocation requests per frame and detaches transient
+quota failures from caches while preserving externally referenced frames.
+native/ass/color-decode-budget.patch adds per-renderer record, PNG allocation
+and sample-work quotas, metrics-only shaping, transient metric/outline cache
+recovery, and prompt release of copied glyph-slot rasters.
+native/ass/color-live-memory.patch adds independent live color allocation
+ownership across caches and held frames, reservation before backing allocation,
+atomic lifetime counters, and color-related clipping/background accounting.
+Its optional limits API rejects reconfiguration while buffers remain referenced.
+native/ass/color-work-budget.patch adds per-frame contour allocation traffic,
+raster/filter/sample work and color-related output-image quotas. It retains
+the original vector/MASK numerical path and ordinary outline entry points.
+Local FreeType changes are pinned in native/ass/freetype-png-budget.patch.
+They bound encoded bitmap records, PNG dimensions/pixels and libpng workspace
+before decoding. Corresponding source distributions must include these
+modifications and their matching build recipe.
+native/ass/freetype-color-callback.patch adds optional per-library accounting
+before color record reads, PNG sample work and allocation, plus an ownership-
+aware glyph-slot bitmap release API. It is a local FreeType extension.
+CineIsle is GPL-3.0-only. Preserve the upstream notices and provide complete
+corresponding source, including the dependency archives and build scripts,
+with binary redistributions under their applicable license terms.
+
+System font files are read from platform-declared directories at runtime;
+no system font files are bundled with CineIsle.

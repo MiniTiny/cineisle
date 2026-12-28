@@ -1,0 +1,1068 @@
+{
+  "baseline": "225fba7cb5ad68865986a96e4b62d883c1d987a0",
+  "api": 34,
+  "basis": "ActualAndroidconfigurationContextresourcechoice from independent Spain/LatinAmerica/Mexicomarkers;fixedAndroidlocaleXML;noHarmonygeneratedexpectations",
+  "sourceBindingSha256": "603e8ee5422684807e0e50c3244ff9f5436a2fee8a4a59707a350b346251add1",
+  "cases": [
+    {
+      "tag": "es-AD",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-AE",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-AF",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-AG",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-AI",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-AL",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-AM",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-AO",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-AQ",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-AR",
+      "target": "es-419"
+    },
+    {
+      "tag": "es-AS",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-AT",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-AU",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-AW",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-AX",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-AZ",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-BA",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-BB",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-BD",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-BE",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-BF",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-BG",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-BH",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-BI",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-BJ",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-BL",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-BM",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-BN",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-BO",
+      "target": "es-419"
+    },
+    {
+      "tag": "es-BQ",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-BR",
+      "target": "es-419"
+    },
+    {
+      "tag": "es-BS",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-BT",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-BV",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-BW",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-BY",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-BZ",
+      "target": "es-419"
+    },
+    {
+      "tag": "es-CA",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-CC",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-CD",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-CF",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-CG",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-CH",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-CI",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-CK",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-CL",
+      "target": "es-419"
+    },
+    {
+      "tag": "es-CM",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-CN",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-CO",
+      "target": "es-419"
+    },
+    {
+      "tag": "es-CR",
+      "target": "es-419"
+    },
+    {
+      "tag": "es-CU",
+      "target": "es-419"
+    },
+    {
+      "tag": "es-CV",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-CW",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-CX",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-CY",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-CZ",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-DE",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-DG",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-DJ",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-DK",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-DM",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-DO",
+      "target": "es-419"
+    },
+    {
+      "tag": "es-DZ",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-EA",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-EC",
+      "target": "es-419"
+    },
+    {
+      "tag": "es-EE",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-EG",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-EH",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-ER",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-ES",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-ET",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-FI",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-FJ",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-FK",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-FM",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-FO",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-FR",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-GA",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-GB",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-GD",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-GE",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-GF",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-GG",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-GH",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-GI",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-GL",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-GM",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-GN",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-GP",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-GQ",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-GR",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-GS",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-GT",
+      "target": "es-419"
+    },
+    {
+      "tag": "es-GU",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-GW",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-GY",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-HK",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-HM",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-HN",
+      "target": "es-419"
+    },
+    {
+      "tag": "es-HR",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-HT",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-HU",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-IC",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-ID",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-IE",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-IL",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-IM",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-IN",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-IO",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-IQ",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-IR",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-IS",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-IT",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-JE",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-JM",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-JO",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-JP",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-KE",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-KG",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-KH",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-KI",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-KM",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-KN",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-KP",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-KR",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-KW",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-KY",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-KZ",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-LA",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-LB",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-LC",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-LI",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-LK",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-LR",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-LS",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-LT",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-LU",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-LV",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-LY",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-MA",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-MC",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-MD",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-ME",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-MF",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-MG",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-MH",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-MK",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-ML",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-MM",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-MN",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-MO",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-MP",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-MQ",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-MR",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-MS",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-MT",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-MU",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-MV",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-MW",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-MX",
+      "target": "es-MX"
+    },
+    {
+      "tag": "es-MY",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-MZ",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-NA",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-NC",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-NE",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-NF",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-NG",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-NI",
+      "target": "es-419"
+    },
+    {
+      "tag": "es-NL",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-NO",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-NP",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-NR",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-NU",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-NZ",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-OM",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-PA",
+      "target": "es-419"
+    },
+    {
+      "tag": "es-PE",
+      "target": "es-419"
+    },
+    {
+      "tag": "es-PF",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-PG",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-PH",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-PK",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-PL",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-PM",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-PN",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-PR",
+      "target": "es-419"
+    },
+    {
+      "tag": "es-PS",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-PT",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-PW",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-PY",
+      "target": "es-419"
+    },
+    {
+      "tag": "es-QA",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-RE",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-RO",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-RS",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-RU",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-RW",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-SA",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-SB",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-SC",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-SD",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-SE",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-SG",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-SH",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-SI",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-SJ",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-SK",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-SL",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-SM",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-SN",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-SO",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-SR",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-SS",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-ST",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-SV",
+      "target": "es-419"
+    },
+    {
+      "tag": "es-SX",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-SY",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-SZ",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-TC",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-TD",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-TF",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-TG",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-TH",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-TJ",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-TK",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-TL",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-TM",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-TN",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-TO",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-TR",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-TT",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-TV",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-TW",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-TZ",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-UA",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-UG",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-UM",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-US",
+      "target": "es-419"
+    },
+    {
+      "tag": "es-UY",
+      "target": "es-419"
+    },
+    {
+      "tag": "es-UZ",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-VA",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-VC",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-VE",
+      "target": "es-419"
+    },
+    {
+      "tag": "es-VG",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-VI",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-VN",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-VU",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-WF",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-WS",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-XK",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-YE",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-YT",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-ZA",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-ZM",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-ZW",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-001",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-002",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-003",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-005",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-009",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-013",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-019",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-021",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-029",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-150",
+      "target": "es-ES"
+    },
+    {
+      "tag": "es-419",
+      "target": "es-419"
+    },
+    {
+      "tag": "es-999",
+      "target": "es-ES"
+    }
+  ]
+}

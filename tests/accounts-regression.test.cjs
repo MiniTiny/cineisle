@@ -59,7 +59,8 @@ test('sign-out removes only the current credential and retains saved servers', a
  await SessionStore.save(session());await SessionStore.save(session('one','b'));await SessionStore.clear();assert.equal(await saved(),undefined);assert.deepEqual((await SessionStore.list()).map(x=>x.userId),['a']);assert.equal((await SessionStore.servers()).length,1);
 });
 test('removing a nonactive account preserves the selected account', async () => {
- await SessionStore.save(session());await SessionStore.save(session('one','b'));await SessionStore.remove('one_a');assert.equal((await saved()).userId,'b');await SessionStore.remove('one_b');assert.equal(await saved(),undefined);
+ await SessionStore.save(session());await SessionStore.save(session('one','b'));await SessionStore.remove('one_a');assert.equal((await saved()).userId,'b');await assert.rejects(SessionStore.remove('one_b'),/active_account/);
+ assert.equal((await saved()).userId,'b');await SessionStore.clear();assert.equal(await saved(),undefined);
 });
 test('removing a server removes all its credentials and preserves other servers', async () => {
  await SessionStore.save(session());await SessionStore.save(session('one','b'));await SessionStore.save(session('two','a','https://two.invalid'));await SessionStore.removeServer('one');assert.equal((await SessionStore.list()).length,1);assert.equal((await saved()).serverId,'two');
@@ -147,7 +148,13 @@ test('all failed GET addresses terminate after a bounded attempt per address', a
  const s={...session(),addresses:['https://one.invalid/jellyfin','https://backup.invalid','https://third.invalid']};h.queue.push(network(),info(),network(),info(),network());await assert.rejects(new NativeHttpTransport(s).request('/Items','GET',[],''),/network_failed/);assert.equal(h.requests.length,5);
 });
 test('a cancelled password-login page cannot commit a late credential response', async () => {
- const d=h.deferred();const login=JellyfinClient.login;JellyfinClient.login=()=>d.promise;try {const action=AppService.login('https://one.invalid','a','fixture',()=>false);await settle();d.resolve(new JellyfinClient(session(),'10.10.0'));await assert.rejects(action,/login_cancelled/);assert.equal(await saved(),undefined);assert.equal(AppService.client,undefined)}finally{JellyfinClient.login=login}
+ const d=h.deferred();const login=JellyfinClient.login;let allowed=true,started=false;
+ JellyfinClient.login=()=>{started=true;return d.promise};
+ try {
+  const action=AppService.login('https://one.invalid','a','fixture',()=>allowed);
+  await settle();assert.equal(started,true);allowed=false;d.resolve(new JellyfinClient(session(),'10.10.0'));
+  await assert.rejects(action,/login_cancelled/);assert.equal(await saved(),undefined);assert.equal(AppService.client,undefined);
+ }finally{JellyfinClient.login=login}
 });
 test('PIN relock while authenticating prevents late account commit', async () => {
  const d=h.deferred();const login=JellyfinClient.login;JellyfinClient.login=()=>d.promise;try {const action=AppService.login('https://one.invalid','a','fixture');await settle();AppLock.locked=true;d.resolve(new JellyfinClient(session(),'10.10.0'));await assert.rejects(action,/login_cancelled/);assert.equal(await saved(),undefined)}finally{JellyfinClient.login=login}
@@ -195,7 +202,16 @@ test('a saved account switch refreshes the server-provided display name', async 
  await SessionStore.save(session('one','b'));AppService.useClient(new JellyfinClient(session(),'10.10.0'));h.queue.push(info(),reply({Id:'b',Name:'renamed'}));await AppService.switchAccount('one_b');assert.equal((await SessionStore.get('one_b')).userName,'renamed');
 });
 test('accepted account navigation clears old routes only after replacing the current page', async () => {
- const p=new Accounts();p.visible=true;p.locked=false;const calls=[],switchAccount=AppService.switchAccount,r=h.platform.get('@ohos.router'),replace=r.replaceUrl,clear=r.clear;AppService.switchAccount=async()=>{};r.replaceUrl=async()=>{calls.push('replace')};r.clear=()=>calls.push('clear');try{await p.select({key:'one_a'});assert.deepEqual(calls,['replace','clear'])}finally{AppService.switchAccount=switchAccount;r.replaceUrl=replace;r.clear=clear}
+ const p=new Accounts();p.visible=true;p.locked=false;
+ await SessionStore.save(session());await SessionStore.save(session('one','b'));
+ p.accounts=await SessionStore.list();
+ const target=p.accounts.find(a=>a.key==='one_a');
+ const calls=[],r=h.platform.get('@ohos.router'),replace=r.replaceUrl,clear=r.clear;
+ r.replaceUrl=async()=>{assert.equal(AppService.client.session.userId,'a');calls.push('replace')};
+ r.clear=()=>calls.push('clear');
+ h.queue.push(info(),reply({Id:'a',Name:'active'}));
+ try{await p.select(target);assert.deepEqual(calls,['replace','clear'])}
+ finally{r.replaceUrl=replace;r.clear=clear}
 });
 test('a visible home observes a credential commit arriving after navigation back', async () => {
  h.activate();const p=h.page({tab:4,items:[h.film('private-a')]});p.onPageShow();await settle();const client=new JellyfinClient(session('one','b'),'10.10.0'),data=AppService.prepareClient(client);data.experience.update(s=>{s.offline=true});AppService.useClient(client,data);await settle();assert.equal(p.sessionClient,client);assert.ok(!p.items.some(i=>i.Id==='private-a'));assert.equal(p.busy,false);p.onPageHide();

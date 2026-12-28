@@ -1,0 +1,205 @@
+--- a/libass/ass_bitmap.c
++++ b/libass/ass_bitmap.c
+@@ -84,6 +84,8 @@
+     // Apply box blur (multiple passes, if requested)
+     unsigned align = 1 << engine->align_order;
+     size_t size = sizeof(uint16_t) * bm->stride * 2;
++    if (!ass_color_budget_charge(engine->color_budget, size))
++        return false;
+     uint16_t *tmp = ass_aligned_alloc(align, size, false);
+     if (!tmp)
+         return false;
+@@ -122,7 +124,10 @@
+     // Too often we use ints as offset for bitmaps => use INT_MAX.
+     if (s > (INT_MAX - align) / FFMAX(h, 1))
+         return false;
+-    uint8_t *buf = ass_aligned_alloc(align, s * h + align, zero);
++    size_t bytes = s * h + align;
++    if (!ass_color_budget_charge(engine->color_budget, bytes))
++        return false;
++    uint8_t *buf = ass_aligned_alloc(align, bytes, zero);
+     if (!buf)
+         return false;
+     bm->w = w;
+--- a/libass/ass_bitmap_engine.h
++++ b/libass/ass_bitmap_engine.h
+@@ -21,6 +21,7 @@
+ 
+ #include <stddef.h>
+ #include <stdint.h>
++#include "ass_color_budget.h"
+ 
+ /*
+  * All of these routines require some basic preconditions about their args:
+@@ -85,6 +86,7 @@
+     FilterFunc *shrink_horz, *shrink_vert;
+     FilterFunc *expand_horz, *expand_vert;
+     ParamFilterFunc *blur_horz[5], *blur_vert[5];
++    ASS_ColorBudget *color_budget;
+ } BitmapEngine;
+ 
+ enum {
+--- a/libass/ass_blur.c
++++ b/libass/ass_blur.c
+@@ -193,6 +193,8 @@
+     if (size > INT_MAX / 4)
+         return false;
+ 
++    if (!ass_color_budget_charge(engine->color_budget, 4 * size))
++        return false;
+     int16_t *tmp = ass_aligned_alloc(2 * stripe_width, 4 * size, false);
+     if (!tmp)
+         return false;
+--- /dev/null
++++ b/libass/ass_color_budget.h
+@@ -0,0 +1,58 @@
++/* Renderer-local work limits for the optional intrinsic-color path.
++ * This is allocation traffic during one frame, not retained cache size.
++ * The plain MASK8 renderer and its cache policy are unchanged. */
++#ifndef LIBASS_COLOR_BUDGET_H
++#define LIBASS_COLOR_BUDGET_H
++
++#include <stdbool.h>
++#include <stddef.h>
++
++/* Eight times the existing 16 MiB bitmap cache allowance accommodates
++ * intermediate color planes, outlines and filters without making the
++ * cache quota a false bound on externally referenced frames. */
++#define ASS_COLOR_FRAME_ALLOCATION_BYTES ((size_t)128 * 1024 * 1024)
++
++typedef struct ass_color_budget {
++    size_t allocation_limit, allocation_bytes;
++    bool active, failed;
++} ASS_ColorBudget;
++
++static inline void ass_color_budget_init(ASS_ColorBudget *budget)
++{
++    *budget = (ASS_ColorBudget){.allocation_limit = ASS_COLOR_FRAME_ALLOCATION_BYTES};
++}
++
++static inline void ass_color_budget_begin(ASS_ColorBudget *budget)
++{
++    budget->allocation_bytes = 0;
++    budget->active = budget->failed = false;
++}
++
++static inline bool ass_color_budget_enter(ASS_ColorBudget *budget)
++{
++    bool previous = budget->active;
++    budget->active = true;
++    return previous;
++}
++
++static inline void ass_color_budget_leave(ASS_ColorBudget *budget, bool previous)
++{
++    budget->active = previous;
++}
++
++static inline bool ass_color_budget_charge(ASS_ColorBudget *budget, size_t bytes)
++{
++    if (!budget || !budget->active)
++        return true;
++    if (budget->failed)
++        return false;
++    if (budget->allocation_bytes > budget->allocation_limit ||
++        bytes > budget->allocation_limit - budget->allocation_bytes) {
++        budget->failed = true;
++        return false;
++    }
++    budget->allocation_bytes += bytes;
++    return true;
++}
++
++#endif
+--- a/libass/ass_render.c
++++ b/libass/ass_render.c
+@@ -135,6 +135,8 @@
+     flags |= ASS_FLAG_LARGE_TILES;
+ #endif
+     priv->engine = ass_bitmap_engine_init(flags);
++    ass_color_budget_init(&priv->color_budget);
++    priv->engine.color_budget = &priv->color_budget;
+ 
+     priv->cache.font_cache = ass_font_cache_create();
+     priv->cache.bitmap_cache = ass_bitmap_cache_create();
+@@ -1678,16 +1680,19 @@
+     double m[3][3];
+     restore_transform(m, k);
+     if (k->outline->color_border) {
++        bool active = ass_color_budget_enter(&state->renderer->color_budget);
+         memset(bm,0,sizeof(*bm));
+         state->renderer->color_bitmap_misses++;
+         if (!ass_color_border_bitmap(state,bm,k,m,STROKER_PRECISION)) {
+             ass_free_bitmap(bm);memset(bm,0,sizeof(*bm));
+             bm->color_error=state->renderer->color_status=2;
+         }
++        ass_color_budget_leave(&state->renderer->color_budget, active);
+         return sizeof(BitmapHashKey)+sizeof(Bitmap)+bitmap_size(bm)+sizeof(OutlineHashValue);
+     }
+     if (k->outline->color_bitmap) {
+         ASS_Renderer *renderer = state->renderer;
++        bool active = ass_color_budget_enter(&renderer->color_budget);
+         // Cache values are malloc-backed and are not zero-initialized by ass_cache_get.
+         memset(bm, 0, sizeof(*bm));
+         renderer->color_bitmap_misses++;
+@@ -1738,6 +1743,7 @@
+             }
+         }
+         if (!ok) { ass_msg(renderer->library,1,"RGBA bitmap/style construction failed");renderer->color_status=2;ass_free_bitmap(bm);memset(bm,0,sizeof(*bm)); }
++        ass_color_budget_leave(&renderer->color_budget, active);
+         return sizeof(BitmapHashKey)+sizeof(Bitmap)+bitmap_size(bm)+sizeof(OutlineHashValue);
+     }
+ 
+@@ -2847,12 +2853,14 @@
+         if (k->bitmaps[i].bm && k->bitmaps[i].bm->pixel_format == ASS_PIXEL_RGBA8) has_color = true;
+     }
+     if (has_color) {
++        bool active = ass_color_budget_enter(&render_priv->color_budget);
+         render_priv->color_composite_misses++;
+         extern bool ass_color_composite(ASS_Renderer *, const CompositeHashKey *, CompositeHashValue *, int, double, double);
+         if (!ass_color_composite(render_priv,k,v,ass_be_padding(k->filter.be),
+             restore_blur(k->filter.blur_x),restore_blur(k->filter.blur_y))) {
+             v->color_error = render_priv->color_status = 2;
+         }
++        ass_color_budget_leave(&render_priv->color_budget, active);
+         return sizeof(CompositeHashKey)+sizeof(CompositeHashValue)+k->bitmap_count*sizeof(BitmapRef)+
+             bitmap_size(&v->bm)+bitmap_size(&v->bm_o)+bitmap_size(&v->bm_s);
+     }
+@@ -3584,6 +3592,7 @@
+ {
+     // init frame
+     priv->color_status = 0;
++    ass_color_budget_begin(&priv->color_budget);
+     if (!ass_start_frame(priv, track, now)) {
+         if (detect_change)
+             *detect_change = 2;
+@@ -3649,6 +3658,19 @@
+     ass_frame_unref(priv->prev_images_root);
+     priv->prev_images_root = NULL;
+ 
++    if (priv->color_budget.failed) {
++        /* Quota failure is transient: never retain its failed constructors.
++         * Emptying detaches entries with external frame references; their
++         * buffers remain valid until the last ass_frame_unref. */
++        ass_frame_unref(priv->images_root);
++        priv->images_root = NULL;
++        ass_cache_empty(priv->cache.composite_cache);
++        ass_cache_empty(priv->cache.bitmap_cache);
++        priv->color_status = 2;
++        if (detect_change)
++            *detect_change = 2;
++    }
++
+     if (track->parser_priv->prune_delay >= 0)
+         ass_prune_events(track, now - track->parser_priv->prune_delay);
+ 
+--- a/libass/ass_render.h
++++ b/libass/ass_render.h
+@@ -310,6 +310,7 @@
+ 
+ struct ass_renderer {
+     int color_status;
++    ASS_ColorBudget color_budget;
+     size_t color_bitmap_misses, color_composite_misses;
+     ASS_Library *library;
+     FT_Library ftlibrary;

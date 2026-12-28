@@ -1,0 +1,1800 @@
+--- a/libass/ass.h
++++ b/libass/ass.h
+@@ -59,6 +59,8 @@
+  * The last bitmap row is not guaranteed to be padded up to stride size,
+  * e.g. in the worst case a bitmap has the size stride * (h - 1) + w.
+  */
++enum { ASS_PIXEL_MASK8 = 0, ASS_PIXEL_RGBA8 = 1 };
++
+ typedef struct ass_image {
+     int w, h;                   // Bitmap width/height
+     int stride;                 // Bitmap stride
+@@ -82,8 +84,19 @@
+         IMAGE_TYPE_SHADOW
+     } type;
+ 
++    int pixel_format; // MASK8 or premultiplied RGBA8; the last-row minimum is w * bytes_per_pixel.
++
+     // New fields can be added here in new ABI-compatible library releases.
+ } ASS_Image;
++
++/* Experimental mixed-image contract. RGBA bytes are premultiplied and stride is in bytes.
++ * Consumers must understand pixel_format and reject a nonzero color status. */
++typedef struct ass_color_cache_stats {
++    size_t bitmap_bytes, composite_bytes;
++    size_t color_bitmap_misses, color_composite_misses;
++} ASS_ColorCacheStats;
++int ass_get_color_status(ASS_Renderer *renderer);
++void ass_get_color_cache_stats(ASS_Renderer *renderer, ASS_ColorCacheStats *stats);
+ 
+ /*
+  * Hinting type. (see ass_set_hinting below)
+--- /dev/null
++++ b/libass/ass_alpha_outline.c
+@@ -0,0 +1,196 @@
++/* Grayscale alpha-level geometry for bitmap-only glyphs. Original libass stroke/raster rules
++ * act on each continuous pixel-cell superlevel set;coverage weights are accumulated once. */
++#include "config.h"
++#include "ass_compat.h"
++#include "ass_render.h"
++#include "ass_alpha_outline.h"
++#include <limits.h>
++#include <math.h>
++#include <stdlib.h>
++#include <string.h>
++
++static bool valid_source(const ASS_AlphaSource *s)
++{
++    if(!s||!s->buffer||s->width<=0||s->height<=0||s->width>4096||s->height>4096||
++       (uint64_t)s->width*s->height>1920ULL*1080||!s->pixel_step||s->pixel_step>4||
++       s->alpha_offset>=s->pixel_step||s->pitch==PTRDIFF_MIN)return false;
++    uint64_t stride=s->pitch<0?-s->pitch:s->pitch;
++    uint64_t row=(uint64_t)(s->width-1)*s->pixel_step+s->alpha_offset+1;
++    if(stride<row||stride>SIZE_MAX/(unsigned)s->height)return false;
++    return (uint64_t)(s->height-1)*stride+row<=s->bytes;
++}
++static uint8_t alpha_at(const ASS_AlphaSource *s,int x,int y)
++{
++    size_t stride=s->pitch<0?-s->pitch:s->pitch;
++    size_t row=s->pitch<0?(s->height-1-y)*stride:y*stride;
++    return s->buffer[row+(size_t)x*s->pixel_step+s->alpha_offset];
++}
++static bool inside(const ASS_AlphaSource *s,int x,int y,unsigned threshold)
++{return x>=0&&y>=0&&x<s->width&&y<s->height&&alpha_at(s,x,y)>=threshold;}
++static bool valid_decoration(const ASS_Outline *outline,size_t limit)
++{
++    if(!outline)return true;
++    if(outline->n_points>limit||outline->n_segments>limit||
++       (outline->n_points&&!outline->points)||(outline->n_segments&&!outline->segments))return false;
++    size_t points=0;
++    for(size_t i=0;i<outline->n_segments;i++){
++        unsigned flags=(unsigned char)outline->segments[i],n=flags&OUTLINE_COUNT_MASK;
++        if(!n||(flags&~(OUTLINE_COUNT_MASK|OUTLINE_CONTOUR_END)))return false;
++        points+=n;if(points>outline->n_points)return false;
++    }
++    if(points!=outline->n_points||(points&&!(outline->segments[outline->n_segments-1]&OUTLINE_CONTOUR_END)))return false;
++    for(size_t i=0;i<points;i++)if(llabs((int64_t)outline->points[i].x)>OUTLINE_MAX||llabs((int64_t)outline->points[i].y)>OUTLINE_MAX)return false;
++    return true;
++}
++static int next_direction(unsigned available,int incoming)
++{
++    int order[]={1,0,3,2}; // rightmost turn keeps diagonally touching foreground cells separate
++    for(int i=0;i<4;i++){int d=(incoming+order[i])&3;if(available&(1u<<d))return d;}
++    return -1;
++}
++ASS_AlphaResult ass_alpha_contour(const ASS_AlphaSource *s,unsigned threshold,const ASS_AlphaBudget *budget,ASS_Outline *out,ASS_AlphaStats *stats)
++{
++    ASS_AlphaStats local={0};if(!stats)stats=&local;memset(stats,0,sizeof(*stats));
++    if(!valid_source(s)||!budget||!out||out->points||out->segments||!threshold||threshold>255)return ASS_ALPHA_INPUT;
++    size_t pixels=(size_t)s->width*s->height;
++    if(pixels>budget->sample_visits||budget->vertices<4)return ASS_ALPHA_BUDGET;
++    stats->sample_visits=pixels;stats->levels=1;
++    size_t cols=s->width+1,count=cols*(s->height+1);uint8_t *edges=calloc(count,1);
++    if(!edges)return ASS_ALPHA_ALLOC;
++    size_t n_edges=0;
++    for(int y=0;y<s->height;y++)for(int x=0;x<s->width;x++)if(inside(s,x,y,threshold)){
++        if(!inside(s,x,y-1,threshold)){edges[(size_t)y*cols+x]|=1u<<0;n_edges++;}
++        if(!inside(s,x+1,y,threshold)){edges[(size_t)y*cols+x+1]|=1u<<1;n_edges++;}
++        if(!inside(s,x,y+1,threshold)){edges[(size_t)(y+1)*cols+x+1]|=1u<<2;n_edges++;}
++        if(!inside(s,x-1,y,threshold)){edges[(size_t)(y+1)*cols+x]|=1u<<3;n_edges++;}
++    }
++    stats->edges=n_edges;
++    if(!n_edges){free(edges);return ASS_ALPHA_OK;}
++    size_t capacity=FFMIN(n_edges,budget->vertices);ASS_Outline result={0};ASS_AlphaResult error=ASS_ALPHA_OK;
++    if(!ass_outline_alloc(&result,capacity,capacity)){free(edges);return ASS_ALPHA_ALLOC;}
++    static const int dx[]={1,0,-1,0},dy[]={0,1,0,-1};size_t visited=0;
++    for(size_t start=0;start<count;start++)for(int initial=0;initial<4;initial++){
++        unsigned bit=1u<<initial;if(!(edges[start]&bit)||(edges[start]&(bit<<4)))continue;
++        size_t vertex=start;int direction=initial;size_t first=result.n_points;
++        if(result.n_points>=capacity){error=ASS_ALPHA_BUDGET;goto done;}
++        result.points[result.n_points++]=(ASS_Vector){(int32_t)(start%cols)*64,(int32_t)(start/cols)*64};
++        for(;;){
++            unsigned current_bit=1u<<direction;
++            if(edges[vertex]&(current_bit<<4)){error=ASS_ALPHA_GEOMETRY;goto done;}
++            edges[vertex]|=current_bit<<4;visited++;
++            int x=(int)(vertex%cols)+dx[direction],y=(int)(vertex/cols)+dy[direction];
++            if(x<0||y<0||x>s->width||y>s->height){error=ASS_ALPHA_GEOMETRY;goto done;}
++            size_t next=(size_t)y*cols+x;int heading=next_direction(edges[next]&15,direction);
++            if(heading<0){error=ASS_ALPHA_GEOMETRY;goto done;}
++            if(next==start&&heading==initial)break;
++            if(heading!=direction){
++                if(result.n_points>=capacity){error=ASS_ALPHA_BUDGET;goto done;}
++                result.points[result.n_points++]=(ASS_Vector){x*64,y*64};
++            }
++            vertex=next;direction=heading;
++            if(visited>n_edges){error=ASS_ALPHA_GEOMETRY;goto done;}
++        }
++        if(result.n_points-first<4){error=ASS_ALPHA_GEOMETRY;goto done;}
++        for(size_t i=first;i<result.n_points;i++)result.segments[result.n_segments++]=OUTLINE_LINE_SEGMENT;
++        result.segments[result.n_segments-1]|=OUTLINE_CONTOUR_END;
++    }
++    if(visited!=n_edges){error=ASS_ALPHA_GEOMETRY;goto done;}
++    stats->vertices=result.n_points;*out=result;memset(&result,0,sizeof(result));
++done:
++    ass_outline_free(&result);free(edges);return error;
++}
++
++static ASS_AlphaResult raster_layer(RenderContext *state,Bitmap *out,const ASS_Outline *source,int bx,int by,int eps,const double m[3][3],const ASS_AlphaBudget *budget)
++{
++    ASS_Outline stroke[2]={{0}},transformed[2]={{0}};ASS_AlphaResult result=ASS_ALPHA_GEOMETRY;
++    const ASS_Outline *paths[2]={source,NULL};
++    if(bx||by){
++        if(!ass_outline_stroke_bounded(&stroke[0],&stroke[1],source,bx,by,eps,budget->vertices))goto done;
++        paths[0]=&stroke[0];paths[1]=&stroke[1];
++    }
++    ASS_Rect bounds;rectangle_reset(&bounds);
++    for(int i=0;i<2;i++)if(paths[i]&&paths[i]->n_points){
++        bool ok=(m[2][0]||m[2][1]||m[2][2]!=1)?ass_outline_transform_3d(&transformed[i],paths[i],m):ass_outline_transform_2d(&transformed[i],paths[i],m);
++        if(!ok)goto done;ass_outline_update_cbox(&transformed[i],&bounds);
++    }
++    if(bounds.x_min>bounds.x_max||bounds.y_min>bounds.y_max){result=ASS_ALPHA_OK;goto done;}
++    int64_t mask=(1<<state->renderer->engine.tile_order)-1;
++    int64_t w=(((int64_t)bounds.x_max+127)>>6)-(((int64_t)bounds.x_min-1)>>6);
++    int64_t h=(((int64_t)bounds.y_max+127)>>6)-(((int64_t)bounds.y_min-1)>>6);
++    w=(w+mask)&~mask;h=(h+mask)&~mask;
++    if(w<=0||h<=0||w>4096||h>4096||(uint64_t)w*h>budget->raster_pixels){result=ASS_ALPHA_BUDGET;goto done;}
++    if(!ass_outline_to_bitmap(state,out,&transformed[0],paths[1]?&transformed[1]:NULL)){
++        // The original rasterizer releases a failed raster allocation itself.
++        memset(out,0,sizeof(*out));result=ASS_ALPHA_ALLOC;goto done;
++    }
++    result=ASS_ALPHA_OK;
++done:
++    for(int i=0;i<2;i++){ass_outline_free(&stroke[i]);ass_outline_free(&transformed[i]);}
++    return result;
++}
++
++ASS_AlphaResult ass_alpha_stroke(RenderContext *state,Bitmap *out,const ASS_AlphaSource *s,const double map[2][3],const ASS_Outline *decoration,
++    int ord_x,int ord_y,int bx,int by,int eps,const double m[3][3],const ASS_AlphaBudget *budget,ASS_AlphaStats *stats)
++{
++    ASS_AlphaStats local={0};if(!stats)stats=&local;memset(stats,0,sizeof(*stats));
++    if(!state||!state->renderer||!out||out->buffer||!valid_source(s)||!map||!m||!budget||bx<0||by<0||eps<=0||
++       FFMAX(bx,by)>OUTLINE_MAX||((bx||by)&&FFMAX(bx,by)<eps)||ord_x < -32||ord_x>31||ord_y < -32||ord_y>31)return ASS_ALPHA_INPUT;
++    for(int y=0;y<2;y++)for(int x=0;x<3;x++)if(!isfinite(map[y][x]))return ASS_ALPHA_INPUT;
++    for(int y=0;y<3;y++)for(int x=0;x<3;x++)if(!isfinite(m[y][x]))return ASS_ALPHA_INPUT;
++    if(budget->vertices<4||!budget->raster_pixels||budget->raster_pixels>1920ULL*1080)return ASS_ALPHA_INPUT;
++    if(!valid_decoration(decoration,budget->vertices))return ASS_ALPHA_INPUT;
++    bool levels[256]={0};size_t pixels=(size_t)s->width*s->height,count=0;
++    if(pixels>budget->sample_visits)return ASS_ALPHA_BUDGET;
++    for(int y=0;y<s->height;y++)for(int x=0;x<s->width;x++)levels[alpha_at(s,x,y)]=true;
++    if(decoration&&decoration->n_points)levels[255]=true;
++    for(int i=1;i<256;i++)count+=levels[i];
++    if(count>budget->sample_visits/pixels-1)return ASS_ALPHA_BUDGET;
++    stats->sample_visits=pixels;stats->levels=count;
++    uint16_t *sum=NULL;int left=0,top=0,width=0,height=0;unsigned previous=0;ASS_AlphaResult error=ASS_ALPHA_OK;
++    for(unsigned level=1;level<256;level++)if(levels[level]){
++        ASS_Outline grid={0},virtual={0},scaled={0};Bitmap layer={0};ASS_AlphaStats one={0};
++        error=ass_alpha_contour(s,level,budget,&grid,&one);
++        if(error)goto layer_done;
++        stats->sample_visits+=one.sample_visits;stats->edges+=one.edges;stats->vertices+=one.vertices;
++        size_t dn=decoration?decoration->n_points:0,ds=decoration?decoration->n_segments:0;
++        if(grid.n_points+dn>budget->vertices){error=ASS_ALPHA_BUDGET;goto layer_done;}
++        if(!grid.n_points&&!dn)goto layer_done;
++        if(!ass_outline_alloc(&virtual,grid.n_points+dn,grid.n_segments+ds)){error=ASS_ALPHA_ALLOC;goto layer_done;}
++        for(size_t i=0;i<grid.n_points;i++){
++            double x=map[0][0]*grid.points[i].x+map[0][1]*grid.points[i].y+map[0][2];
++            double y=map[1][0]*grid.points[i].x+map[1][1]*grid.points[i].y+map[1][2];
++            if(!isfinite(x)||!isfinite(y)||fabs(x)>OUTLINE_MAX||fabs(y)>OUTLINE_MAX){error=ASS_ALPHA_GEOMETRY;goto layer_done;}
++            virtual.points[i]=(ASS_Vector){ass_lrint(x),ass_lrint(y)};
++        }
++        if(grid.n_segments)memcpy(virtual.segments,grid.segments,grid.n_segments);
++        if(dn)memcpy(virtual.points+grid.n_points,decoration->points,dn*sizeof(ASS_Vector));
++        if(ds)memcpy(virtual.segments+grid.n_segments,decoration->segments,ds);
++        virtual.n_points=grid.n_points+dn;virtual.n_segments=grid.n_segments+ds;
++        if(!ass_outline_scale_pow2(&scaled,&virtual,ord_x,ord_y)){error=ASS_ALPHA_GEOMETRY;goto layer_done;}
++        error=raster_layer(state,&layer,&scaled,bx,by,eps,m,budget);
++        if(error||!layer.buffer)goto layer_done;
++        stats->raster_pixels+=(size_t)layer.w*layer.h;
++        int nl=sum?FFMIN(left,layer.left):layer.left,nt=sum?FFMIN(top,layer.top):layer.top;
++        int64_t right=sum?FFMAX((int64_t)left+width,(int64_t)layer.left+layer.w):(int64_t)layer.left+layer.w;
++        int64_t bottom=sum?FFMAX((int64_t)top+height,(int64_t)layer.top+layer.h):(int64_t)layer.top+layer.h;
++        int64_t nw=right-nl,nh=bottom-nt;
++        if(nw<=0||nh<=0||nw>4096||nh>4096||(uint64_t)nw*nh>budget->raster_pixels){error=ASS_ALPHA_BUDGET;goto layer_done;}
++        if(!sum||nl!=left||nt!=top||nw!=width||nh!=height){
++            uint16_t *next=calloc((size_t)nw*nh,sizeof(uint16_t));if(!next){error=ASS_ALPHA_ALLOC;goto layer_done;}
++            for(int y=0;y<height;y++)memcpy(next+(y+top-nt)*nw+left-nl,sum+(size_t)y*width,width*sizeof(uint16_t));
++            free(sum);sum=next;left=nl;top=nt;width=nw;height=nh;
++        }
++        unsigned weight=level-previous;
++        for(int y=0;y<layer.h;y++)for(int x=0;x<layer.w;x++)sum[(size_t)(y+layer.top-top)*width+x+layer.left-left]+=weight*layer.buffer[y*layer.stride+x];
++layer_done:
++        previous=level;ass_free_bitmap(&layer);ass_outline_free(&grid);ass_outline_free(&virtual);ass_outline_free(&scaled);
++        if(error)goto done;
++    }
++    if(sum){
++        if(!ass_alloc_bitmap(&state->renderer->engine,out,width,height,true)){error=ASS_ALPHA_ALLOC;goto done;}
++        out->left=left;out->top=top;
++        for(int y=0;y<height;y++)for(int x=0;x<width;x++)out->buffer[y*out->stride+x]=(sum[(size_t)y*width+x]+127)/255;
++    }
++done:
++    free(sum);return error;
++}
+--- /dev/null
++++ b/libass/ass_alpha_outline.h
+@@ -0,0 +1,17 @@
++#ifndef CINEISLE_ALPHA_OUTLINE_H
++#define CINEISLE_ALPHA_OUTLINE_H
++#include "ass_bitmap.h"
++typedef struct {
++    const uint8_t *buffer;size_t bytes;
++    int width,height;ptrdiff_t pitch;
++    unsigned pixel_step,alpha_offset;
++} ASS_AlphaSource;
++/* Explicit experiment budgets. These are not replacements for product parser/cache settings. */
++typedef struct {size_t sample_visits,vertices,raster_pixels;} ASS_AlphaBudget;
++typedef struct {size_t levels,sample_visits,edges,vertices,raster_pixels;} ASS_AlphaStats;
++typedef enum {ASS_ALPHA_OK=0,ASS_ALPHA_INPUT=1,ASS_ALPHA_BUDGET=2,ASS_ALPHA_ALLOC=3,ASS_ALPHA_GEOMETRY=4} ASS_AlphaResult;
++ASS_AlphaResult ass_alpha_contour(const ASS_AlphaSource *source,unsigned threshold,const ASS_AlphaBudget *budget,ASS_Outline *out,ASS_AlphaStats *stats);
++ASS_AlphaResult ass_alpha_stroke(struct render_context *state,Bitmap *out,const ASS_AlphaSource *source,
++    const double source_to_outline[2][3],const ASS_Outline *decoration,int scale_ord_x,int scale_ord_y,
++    int border_x,int border_y,int eps,const double outline_to_pixel[3][3],const ASS_AlphaBudget *budget,ASS_AlphaStats *stats);
++#endif
+--- a/libass/ass_bitmap.c
++++ b/libass/ass_bitmap.c
+@@ -65,25 +65,28 @@
+     }
+ }
+ 
+-void ass_synth_blur(const BitmapEngine *engine, Bitmap *bm,
+-                    int be, double blur_r2x, double blur_r2y)
++static bool synth_blur_impl(const BitmapEngine *engine, Bitmap *bm,
++                    int be, double blur_r2x, double blur_r2y, bool bounded)
+ {
+     if (!bm->buffer)
+-        return;
++        return true;
+ 
+     // Apply gaussian blur
+-    if (blur_r2x > 0.001 || blur_r2y > 0.001)
+-        ass_gaussian_blur(engine, bm, blur_r2x, blur_r2y);
++    if (blur_r2x > 0.001 || blur_r2y > 0.001) {
++        bool success = bounded ? ass_gaussian_blur_bounded(engine,bm,blur_r2x,blur_r2y) :
++            ass_gaussian_blur(engine,bm,blur_r2x,blur_r2y);
++        if (bounded && !success) return false;
++    }
+ 
+     if (!be)
+-        return;
++        return true;
+ 
+     // Apply box blur (multiple passes, if requested)
+     unsigned align = 1 << engine->align_order;
+     size_t size = sizeof(uint16_t) * bm->stride * 2;
+     uint16_t *tmp = ass_aligned_alloc(align, size, false);
+     if (!tmp)
+-        return;
++        return false;
+ 
+     int32_t w = bm->w;
+     int32_t h = bm->h;
+@@ -98,6 +101,17 @@
+     }
+     engine->be_blur(buf, stride, w, h, tmp);
+     ass_aligned_free(tmp);
++    return true;
++}
++
++void ass_synth_blur(const BitmapEngine *engine, Bitmap *bm, int be, double x, double y)
++{ (void)synth_blur_impl(engine,bm,be,x,y,false); }
++bool ass_synth_blur_checked(const BitmapEngine *engine, Bitmap *bm, int be, double x, double y)
++{
++    if (!engine || !bm || !bm->buffer || bm->pixel_format!=ASS_PIXEL_MASK8 || be<0 || be>127 ||
++        !isfinite(x) || !isfinite(y) || x<0 || y<0 || bm->w<=0 || bm->h<=0 ||
++        bm->w>4096 || bm->h>4096 || (uint64_t)bm->w*bm->h>1920ULL*1080 || bm->stride<bm->w) return false;
++    return synth_blur_impl(engine,bm,be,x,y,true);
+ }
+ 
+ bool ass_alloc_bitmap(const BitmapEngine *engine, Bitmap *bm,
+@@ -115,20 +129,25 @@
+     bm->h = h;
+     bm->stride = s;
+     bm->buffer = buf;
++    bm->color_error = 0;
++    bm->pixel_format = ASS_PIXEL_MASK8;
++    bm->decoration = NULL;
+     return true;
+ }
+ 
+ bool ass_realloc_bitmap(const BitmapEngine *engine, Bitmap *bm, int32_t w, int32_t h)
+ {
+     uint8_t *old = bm->buffer;
+-    if (!ass_alloc_bitmap(engine, bm, w, h, false))
+-        return false;
++    Bitmap *decoration = bm->decoration;
++    if (!ass_alloc_bitmap(engine, bm, w, h, false)) return false;
++    bm->decoration = decoration;
+     ass_aligned_free(old);
+     return true;
+ }
+ 
+ void ass_free_bitmap(Bitmap *bm)
+ {
++    if (bm->decoration) { ass_free_bitmap(bm->decoration); free(bm->decoration); }
+     ass_aligned_free(bm->buffer);
+ }
+ 
+@@ -138,11 +157,20 @@
+         memset(dst, 0, sizeof(*dst));
+         return true;
+     }
+-    if (!ass_alloc_bitmap(engine, dst, src->w, src->h, false))
+-        return false;
++    int bytes_per_pixel = src->pixel_format == ASS_PIXEL_RGBA8 ? 4 : 1;
++    if (!ass_alloc_bitmap(engine, dst, src->w * bytes_per_pixel, src->h, false))
++        return false;
++    dst->w = src->w;
++    dst->pixel_format = src->pixel_format;
+     dst->left = src->left;
+     dst->top  = src->top;
+     memcpy(dst->buffer, src->buffer, src->stride * src->h);
++    if (src->decoration) {
++        dst->decoration = calloc(1,sizeof(Bitmap));
++        if (!dst->decoration || !ass_copy_bitmap(engine,dst->decoration,src->decoration)) {
++            ass_free_bitmap(dst); memset(dst,0,sizeof(*dst)); return false;
++        }
++    }
+     return true;
+ }
+ 
+--- a/libass/ass_bitmap.h
++++ b/libass/ass_bitmap.h
+@@ -27,17 +27,23 @@
+ #include "ass_outline.h"
+ #include "ass_bitmap_engine.h"
+ 
+-typedef struct {
++typedef struct ass_bitmap {
+     int32_t left, top;
+     int32_t w, h;         // width, height
+     ptrdiff_t stride;
+     uint8_t *buffer;      // h * stride buffer
++    int color_error;      // Remember failed color construction across bitmap cache hits.
++    int pixel_format;     // explicit bytes-per-pixel dispatch; existing masks remain zero
++    struct ass_bitmap *decoration; // owned optional mask, never a borrowed cache pointer
+ } Bitmap;
+ 
+ bool ass_alloc_bitmap(const BitmapEngine *engine, Bitmap *bm, int32_t w, int32_t h, bool zero);
+ bool ass_realloc_bitmap(const BitmapEngine *engine, Bitmap *bm, int32_t w, int32_t h);
+ bool ass_copy_bitmap(const BitmapEngine *engine, Bitmap *dst, const Bitmap *src);
+ void ass_free_bitmap(Bitmap *bm);
++bool ass_rasterize_rgba(const BitmapEngine *engine, Bitmap *destination,
++                       const uint8_t *source, int width, int height, ptrdiff_t pitch,
++                       const double source_to_pixel[3][3]);
+ 
+ struct render_context;
+ 
+@@ -48,6 +54,11 @@
+                     int be, double blur_r2x, double blur_r2y);
+ 
+ bool ass_gaussian_blur(const BitmapEngine *engine, Bitmap *bm, double r2x, double r2y);
++bool ass_gaussian_blur_bounded(const BitmapEngine *engine, Bitmap *bm, double x, double y);
++bool ass_synth_blur_checked(const BitmapEngine *engine, Bitmap *bm, int be, double x, double y);
++bool ass_color_copy_pad(const BitmapEngine *engine, Bitmap *dst, const Bitmap *src, int padding);
++bool ass_color_alpha(const BitmapEngine *engine, Bitmap *dst, const Bitmap *src, bool shift_padding);
++bool ass_color_blur(const BitmapEngine *engine, Bitmap *bm, int be, double x, double y);
+ void ass_shift_bitmap(Bitmap *bm, int shift_x, int shift_y);
+ void ass_fix_outline(Bitmap *bm_g, Bitmap *bm_o);
+ 
+--- a/libass/ass_blur.c
++++ b/libass/ass_blur.c
+@@ -170,8 +170,10 @@
+  * \param r2x in: desired standard deviation along X axis squared
+  * \param r2y in: desired standard deviation along Y axis squared
+  */
+-bool ass_gaussian_blur(const BitmapEngine *engine, Bitmap *bm, double r2x, double r2y)
+-{
++static bool gaussian_blur_impl(const BitmapEngine *engine, Bitmap *bm, double r2x, double r2y, bool bounded)
++{
++    if (bounded && (!isfinite(r2x) || !isfinite(r2y) || r2x<0 || r2y<0 ||
++        r2x>4096.0*4096 || r2y>4096.0*4096)) return false;
+     BlurMethod blur_x, blur_y;
+     find_best_method(&blur_x, r2x);
+     if (r2y == r2x)
+@@ -184,6 +186,8 @@
+     uint32_t end_w = ((w + offset_x) & ~((1 << blur_x.level) - 1)) - 4;
+     uint32_t end_h = ((h + offset_y) & ~((1 << blur_y.level) - 1)) - 4;
+ 
++    if (bounded && (!end_w || !end_h || end_w>4096 || end_h>4096 ||
++        (uint64_t)end_w*end_h>1920ULL*1080)) return false;
+     const int stripe_width = 1 << (engine->align_order - 1);
+     uint64_t size = (((uint64_t) end_w + stripe_width - 1) & ~(stripe_width - 1)) * end_h;
+     if (size > INT_MAX / 4)
+@@ -239,3 +243,12 @@
+     return true;
+ }
+ 
++
++bool ass_gaussian_blur(const BitmapEngine *engine, Bitmap *bm, double r2x, double r2y)
++{ return gaussian_blur_impl(engine,bm,r2x,r2y,false); }
++bool ass_gaussian_blur_bounded(const BitmapEngine *engine, Bitmap *bm, double r2x, double r2y)
++{
++    if (!engine || !bm || !bm->buffer || bm->pixel_format!=ASS_PIXEL_MASK8 || bm->w<=0 || bm->h<=0 ||
++        bm->w>4096 || bm->h>4096 || (uint64_t)bm->w*bm->h>1920ULL*1080 || bm->stride<bm->w) return false;
++    return gaussian_blur_impl(engine,bm,r2x,r2y,true);
++}
+--- a/libass/ass_cache.c
++++ b/libass/ass_cache.c
+@@ -574,3 +574,5 @@
+ {
+     return ass_cache_create(&composite_cache_desc);
+ }
++
++size_t ass_cache_size(Cache *cache) { return cache ? cache->cache_size : 0; }
+--- a/libass/ass_cache.h
++++ b/libass/ass_cache.h
+@@ -32,10 +32,17 @@
+ 
+ typedef struct {
+     Bitmap bm, bm_o, bm_s;
++    int color_error; // Repeated failures must remain explicit on cache hits.
+ } CompositeHashValue;
+ 
+ typedef struct {
+     bool valid;
++    double synthetic_slant;
++    bool color_rotate;
++    ASS_DVector color_rotation_offset; // Original native-font vertical offset in virtual glyph units.
++    ASS_Vector color_quad[4]; // actual image rectangle in scaled glyph coordinates,before decoration union
++    bool color_border; // Deferred real silhouette raster;parent is retained by the border key.
++    bool color_bitmap;  // Virtual bounds; pixel decode happens only on a transformed-bitmap cache miss.
+     ASS_Outline outline[2];
+     ASS_Rect cbox;  // bounding box of all control points
+     int advance;    // 26.6, advance distance to the next outline in line
+@@ -106,6 +113,7 @@
+ void ass_cache_cut(Cache *cache, size_t max_size);
+ void ass_cache_empty(Cache *cache);
+ void ass_cache_done(Cache *cache);
++size_t ass_cache_size(Cache *cache);
+ Cache *ass_font_cache_create(void);
+ Cache *ass_outline_cache_create(void);
+ Cache *ass_face_size_metrics_cache_create(void);
+--- /dev/null
++++ b/libass/ass_color.c
+@@ -0,0 +1,180 @@
++/* Isolated color effects extension: retained libass filters, alpha-only author shadows/boxes. */
++#include "config.h"
++#include "ass_compat.h"
++#include "ass_render.h"
++#include "ass_cache.h"
++#include "ass_bitmap.h"
++#include <string.h>
++#include <stdint.h>
++#include <math.h>
++#include <stdlib.h>
++
++enum { COLOR_MAX_DIMENSION = 4096, COLOR_MAX_BE = 127 }; /* MAX_BE matches ass_parse.c. */
++enum { COLOR_SHADOW_SUBPIXEL_MASK = 63 }; /* Existing ass_render.c shadow offsets are signed 26.6. */
++#define COLOR_MAX_PIXELS (1920ULL * 1080ULL)
++
++static bool color_dimensions(int64_t w, int64_t h)
++{
++    return w > 0 && h > 0 && w <= COLOR_MAX_DIMENSION && h <= COLOR_MAX_DIMENSION &&
++        (uint64_t)w * h <= COLOR_MAX_PIXELS;
++}
++
++void ass_color_karaoke_min(const ASS_Vector quad[4],const ASS_Outline *decoration,
++                           const double matrix[3][3],int32_t *minimum)
++{
++    /* The fixed color font contains a bitmap rectangle,not a vector silhouette.
++     * Project its real (possibly italicized) image corners with libass's original
++     * min-coordinate/clamp/rounding rule;decorations participate in the same run. */
++    ASS_Outline image={0};image.points=(ASS_Vector *)quad;image.n_points=4;
++    ass_outline_update_min_transformed_x(&image,matrix,minimum);
++    ass_outline_update_min_transformed_x(decoration,matrix,minimum);
++}
++
++/* A typed cache split must retain the authored run's first timing and combined minimum. */
++void ass_color_karaoke_group(CombinedBitmapInfo *items,unsigned first,unsigned end)
++{
++    if (first>=end) return;
++    bool color=false;int32_t minimum=OUTLINE_MAX;
++    for (unsigned i=first;i<end;i++) {
++        if (items[i].effect_type!=EF_KARAOKE_KF) continue;
++        minimum=FFMIN(minimum,items[i].leftmost_x);
++        for (size_t j=0;j<items[i].bitmap_count;j++)
++            if (items[i].bitmaps[j].bm && items[i].bitmaps[j].bm->pixel_format==ASS_PIXEL_RGBA8) color=true;
++    }
++    if (!color) return;
++    int32_t timing=items[first].effect_timing;
++    for (unsigned i=first;i<end;i++) if (items[i].effect_type==EF_KARAOKE_KF) {
++        items[i].leftmost_x=minimum;items[i].effect_timing=timing;
++    }
++}
++
++bool ass_color_copy_pad(const BitmapEngine *engine, Bitmap *dst, const Bitmap *src, int padding)
++{
++    if (!engine || !dst || dst->buffer || !src || !src->buffer || padding < 0 ||
++        (src->pixel_format != ASS_PIXEL_MASK8 && src->pixel_format != ASS_PIXEL_RGBA8) ||
++        !color_dimensions((int64_t)src->w+2LL*padding,(int64_t)src->h+2LL*padding)) return false;
++    int bpp = src->pixel_format == ASS_PIXEL_RGBA8 ? 4 : 1;
++    if (src->stride < (int64_t)src->w*bpp) return false;
++    int w = src->w+2*padding, h = src->h+2*padding;
++    if (!ass_alloc_bitmap(engine,dst,w*bpp,h,true)) return false;
++    dst->w = w; dst->pixel_format = src->pixel_format;
++    dst->left = src->left-padding; dst->top = src->top-padding;
++    for (int y=0; y<src->h; y++)
++        memcpy(dst->buffer+(y+padding)*dst->stride+padding*bpp,src->buffer+y*src->stride,src->w*bpp);
++    if (src->decoration) {
++        if (src->decoration->decoration) { ass_free_bitmap(dst);memset(dst,0,sizeof(*dst));return false; }
++        dst->decoration=calloc(1,sizeof(Bitmap));
++        if (!dst->decoration || !ass_color_copy_pad(engine,dst->decoration,src->decoration,padding)) {
++            ass_free_bitmap(dst);memset(dst,0,sizeof(*dst));return false;
++        }
++    }
++    return true;
++}
++
++bool ass_color_alpha(const BitmapEngine *engine, Bitmap *dst, const Bitmap *src, bool shift_padding)
++{
++    int extra = shift_padding ? 1 : 0;
++    if (!engine || !dst || dst->buffer || !src || !src->buffer ||
++        (src->pixel_format != ASS_PIXEL_MASK8 && src->pixel_format != ASS_PIXEL_RGBA8) ||
++        !color_dimensions((int64_t)src->w+extra,(int64_t)src->h+extra)) return false;
++    int bpp = src->pixel_format == ASS_PIXEL_RGBA8 ? 4 : 1;
++    if (src->stride < (int64_t)src->w*bpp) return false;
++    int left=src->left,top=src->top;int64_t right=(int64_t)left+src->w,bottom=(int64_t)top+src->h;
++    if (src->decoration) {
++        const Bitmap *d=src->decoration;
++        if (!d->buffer || !color_dimensions(d->w,d->h) || d->pixel_format!=ASS_PIXEL_MASK8 || d->decoration || d->stride<d->w) return false;
++        if (d->left<left)left=d->left;if(d->top<top)top=d->top;
++        if ((int64_t)d->left+d->w>right)right=(int64_t)d->left+d->w;
++        if ((int64_t)d->top+d->h>bottom)bottom=(int64_t)d->top+d->h;
++    }
++    int64_t w=right-left+extra,h=bottom-top+extra;
++    if (!color_dimensions(w,h) || !ass_alloc_bitmap(engine,dst,w,h,true)) return false;
++    dst->left=left;dst->top=top;
++    for (int y=0; y<src->h; y++) for (int x=0; x<src->w; x++)
++        dst->buffer[(y+src->top-top)*dst->stride+x+src->left-left]=src->buffer[y*src->stride+x*bpp+(bpp-1)];
++    if (src->decoration) {
++        const Bitmap *d=src->decoration;
++        engine->add_bitmaps(dst->buffer+(d->top-top)*dst->stride+d->left-left,dst->stride,d->buffer,d->stride,d->w,d->h);
++    }
++    return true;
++}
++
++bool ass_color_blur(const BitmapEngine *engine, Bitmap *bm, int be, double r2x, double r2y)
++{
++    if (!engine || !bm || !bm->buffer || bm->pixel_format != ASS_PIXEL_RGBA8 ||
++        be < 0 || be > COLOR_MAX_BE || !color_dimensions(bm->w,bm->h) ||
++        !isfinite(r2x) || !isfinite(r2y) || r2x<0 || r2y<0) return false;
++    if (!be && r2x<=0.001 && r2y<=0.001) return true;
++    Bitmap planes[4]={{0}},out={0};bool ok=false;
++    for (int c=0;c<4;c++) {
++        if (!ass_alloc_bitmap(engine,&planes[c],bm->w,bm->h,true)) goto done;
++        planes[c].left=bm->left;planes[c].top=bm->top;
++        for (int y=0;y<bm->h;y++) for (int x=0;x<bm->w;x++)
++            planes[c].buffer[y*planes[c].stride+x]=bm->buffer[y*bm->stride+4*x+c];
++        if (!ass_synth_blur_checked(engine,&planes[c],be,r2x,r2y)) goto done;
++        if (c && (planes[c].w!=planes[0].w || planes[c].h!=planes[0].h ||
++            planes[c].left!=planes[0].left || planes[c].top!=planes[0].top)) goto done;
++    }
++    if (!ass_alloc_bitmap(engine,&out,planes[0].w*4,planes[0].h,true)) goto done;
++    out.w=planes[0].w;out.left=planes[0].left;out.top=planes[0].top;out.pixel_format=ASS_PIXEL_RGBA8;
++    for (int y=0;y<out.h;y++) for (int x=0;x<out.w;x++) {
++        uint8_t *p=out.buffer+y*out.stride+4*x;
++        for (int c=0;c<4;c++) p[c]=planes[c].buffer[y*planes[c].stride+x];
++        if (p[0]>p[3] || p[1]>p[3] || p[2]>p[3]) goto done;
++    }
++    out.decoration=bm->decoration;bm->decoration=NULL;
++    ass_free_bitmap(bm);*bm=out;memset(&out,0,sizeof(out));ok=true;
++done:
++    for (int c=0;c<4;c++) ass_free_bitmap(&planes[c]);
++    ass_free_bitmap(&out);
++    return ok;
++}
++
++bool ass_color_composite(ASS_Renderer *renderer, const CompositeHashKey *key, CompositeHashValue *v,
++                         int padding, double r2x, double r2y)
++{
++    if (key->bitmap_count!=1) return false;
++    const BitmapEngine *engine=&renderer->engine;const BitmapRef *ref=&key->bitmaps[0];int flags=key->filter.flags;
++    Bitmap alpha={0},outline_alpha={0};bool ok=false;
++    if (!ref->bm || ref->bm->pixel_format!=ASS_PIXEL_RGBA8) return false;
++    if (!ass_color_copy_pad(engine,&v->bm,ref->bm,padding)) goto done;
++    v->bm.left+=ref->pos.x;v->bm.top+=ref->pos.y;
++    if (v->bm.decoration) { v->bm.decoration->left+=ref->pos.x;v->bm.decoration->top+=ref->pos.y; }
++    if (ref->bm_o) {
++        const Bitmap *outline=ref->bm_o;
++        if (outline->pixel_format==ASS_PIXEL_RGBA8) {
++            // Original subpixel border quantization can alias fill and outline.
++            // Its intrinsic RGB must not become an author-colored border mask.
++            if (!ass_color_alpha(engine,&outline_alpha,outline,flags & FILTER_NONZERO_SHADOW)) goto done;
++            outline=&outline_alpha;
++        }
++        if (!ass_color_copy_pad(engine,&v->bm_o,outline,padding)) goto done;
++        v->bm_o.left+=ref->pos_o.x;v->bm_o.top+=ref->pos_o.y;
++    }
++    if (!(flags & FILTER_NONZERO_BORDER) || (flags & FILTER_BORDER_STYLE_3)) {
++        if (!ass_color_blur(engine,&v->bm,key->filter.be,r2x,r2y)) goto done;
++        if (v->bm.decoration && !ass_synth_blur_checked(engine,v->bm.decoration,key->filter.be,r2x,r2y)) goto done;
++    }
++    if (v->bm_o.buffer && !ass_synth_blur_checked(engine,&v->bm_o,key->filter.be,r2x,r2y)) goto done;
++    if (!ass_color_alpha(engine,&alpha,&v->bm,false)) goto done;
++    if (!(flags & FILTER_FILL_IN_BORDER) && !(flags & FILTER_FILL_IN_SHADOW)) ass_fix_outline(&alpha,&v->bm_o);
++    if (flags & FILTER_NONZERO_SHADOW) {
++        if (flags & FILTER_NONZERO_BORDER) {
++            if (!ass_copy_bitmap(engine,&v->bm_s,&v->bm_o)) goto done;
++            if ((flags & FILTER_FILL_IN_BORDER) && !(flags & FILTER_FILL_IN_SHADOW)) ass_fix_outline(&alpha,&v->bm_s);
++        } else if (flags & FILTER_BORDER_STYLE_3) {
++            v->bm_s=v->bm_o;memset(&v->bm_o,0,sizeof(v->bm_o));
++        } else if (!ass_color_alpha(engine,&v->bm_s,&v->bm,true)) goto done;
++        v->bm_s.left+=key->filter.shadow.x>>6;v->bm_s.top+=key->filter.shadow.y>>6;
++        ass_shift_bitmap(&v->bm_s,key->filter.shadow.x&COLOR_SHADOW_SUBPIXEL_MASK,key->filter.shadow.y&COLOR_SHADOW_SUBPIXEL_MASK);
++    }
++    if ((flags & FILTER_FILL_IN_SHADOW) && !(flags & FILTER_FILL_IN_BORDER)) ass_fix_outline(&alpha,&v->bm_o);
++    ok=true;
++done:
++    ass_free_bitmap(&alpha);ass_free_bitmap(&outline_alpha);
++    if (!ok) {
++        ass_free_bitmap(&v->bm);ass_free_bitmap(&v->bm_o);ass_free_bitmap(&v->bm_s);
++        memset(v,0,sizeof(*v));
++    }
++    return ok;
++}
+--- /dev/null
++++ b/libass/ass_color_border.c
+@@ -0,0 +1,68 @@
++#include "config.h"
++#include "ass_compat.h"
++#include "ass_color_border.h"
++#include "ass_alpha_outline.h"
++#include <math.h>
++#include <limits.h>
++
++/* Isolated experiment limits retained from the verified contour primitive.
++ * Product complexity policy is still pending;these are not app defaults. */
++static const ASS_AlphaBudget color_border_budget={8294400,65536,1920u*1080u};
++static bool valid_border(const BorderHashKey *key,int precision)
++{
++    return precision>0&&key&&key->outline&&key->outline->valid&&key->outline->color_bitmap&&
++        key->scale_ord_x>=-32&&key->scale_ord_x<=31&&key->scale_ord_y>=-32&&key->scale_ord_y<=31&&
++        key->border.x>=0&&key->border.y>=0&&key->border.x<=OUTLINE_MAX/precision&&key->border.y<=OUTLINE_MAX/precision&&
++        (key->border.x||key->border.y);
++}
++bool ass_color_border_bounds(OutlineHashValue *value,const BorderHashKey *key,int precision)
++{
++    if(!value||!valid_border(key,precision))return false;
++    const ASS_Rect *source=&key->outline->cbox;
++    double x0=ldexp(source->x_min,key->scale_ord_x)-key->border.x*precision;
++    double x1=ldexp(source->x_max,key->scale_ord_x)+key->border.x*precision;
++    double y0=ldexp(source->y_min,key->scale_ord_y)-key->border.y*precision;
++    double y1=ldexp(source->y_max,key->scale_ord_y)+key->border.y*precision;
++    if(!isfinite(x0)||!isfinite(x1)||!isfinite(y0)||!isfinite(y1)||
++       x0 < -OUTLINE_MAX||x1>OUTLINE_MAX||y0 < -OUTLINE_MAX||y1>OUTLINE_MAX||x1<x0||y1<y0)return false;
++    /* This bounds-only cache entry owns the original glyph through BorderHashKey.
++     * Pixels are generated in the transformed bitmap cache,never faked here. */
++    value->cbox=(ASS_Rect){floor(x0),floor(y0),ceil(x1),ceil(y1)};
++    value->color_border=value->valid=true;
++    return true;
++}
++static bool valid_dimensions(const FT_Bitmap *bitmap)
++{
++    return bitmap->width&&bitmap->rows&&bitmap->width<=4096&&bitmap->rows<=4096&&
++        (uint64_t)bitmap->width*bitmap->rows<=1920ULL*1080;
++}
++bool ass_color_border_bitmap(RenderContext *state,Bitmap *out,const BitmapHashKey *key,const double matrix[3][3],int precision)
++{
++    if(!state||!state->renderer||!out||out->buffer||!key||!key->outline)return false;
++    OutlineHashKey *outline_key=ass_cache_key(key->outline);
++    if(outline_key->type!=OUTLINE_BORDER||!valid_border(&outline_key->u.border,precision))return false;
++    BorderHashKey *border=&outline_key->u.border;OutlineHashValue *parent=border->outline;
++    OutlineHashKey *glyph_key=ass_cache_key(parent);
++    if(glyph_key->type!=OUTLINE_GLYPH)return false;
++    GlyphHashKey *glyph=&glyph_key->u.glyph;FT_Face face=glyph->font->faces[glyph->face_index];
++    double scale=ass_face_set_size(face,glyph->size);
++    if(!(scale>0)||!isfinite(scale))return false;
++    int flags=FT_LOAD_COLOR|FT_LOAD_IGNORE_TRANSFORM|FT_LOAD_IGNORE_GLOBAL_ADVANCE_WIDTH;
++    /* Check the strike dimensions before the PNG pixel decode on this path. */
++    if(FT_Load_Glyph(face,glyph->glyph_index,flags|FT_LOAD_BITMAP_METRICS_ONLY)||!valid_dimensions(&face->glyph->bitmap)||
++       FT_Load_Glyph(face,glyph->glyph_index,flags))return false;
++    FT_GlyphSlot slot=face->glyph;FT_Bitmap *bitmap=&slot->bitmap;
++    if(!valid_dimensions(bitmap)||bitmap->pixel_mode!=FT_PIXEL_MODE_BGRA||!bitmap->buffer||bitmap->pitch==INT_MIN)return false;
++    size_t stride=bitmap->pitch<0?-(int64_t)bitmap->pitch:bitmap->pitch;
++    if(stride<(size_t)bitmap->width*4||stride>SIZE_MAX/bitmap->rows)return false;
++    ASS_AlphaSource source={bitmap->buffer,stride*bitmap->rows,bitmap->width,bitmap->rows,bitmap->pitch,4,3};
++    double slant=parent->synthetic_slant,top=-(double)slot->bitmap_top*64*scale;
++    double map[2][3]={{scale,-slant*scale,slot->bitmap_left*64*scale-slant*top},{0,scale,top}};
++    if (parent->color_rotate) {
++        double old_x[3]={map[0][0],map[0][1],map[0][2]};
++        map[0][0]=map[1][0];map[0][1]=map[1][1];map[0][2]=map[1][2]+parent->color_rotation_offset.x;
++        map[1][0]=-old_x[0];map[1][1]=-old_x[1];map[1][2]=parent->color_rotation_offset.y-old_x[2];
++    }
++    return ass_alpha_stroke(state,out,&source,map,&parent->outline[0],border->scale_ord_x,border->scale_ord_y,
++        border->border.x*precision,border->border.y*precision,precision,matrix,&color_border_budget,NULL)==ASS_ALPHA_OK;
++}
+--- /dev/null
++++ b/libass/ass_color_border.h
+@@ -0,0 +1,7 @@
++#ifndef CINEISLE_COLOR_BORDER_H
++#define CINEISLE_COLOR_BORDER_H
++#include "ass_render.h"
++/* Precision comes from the original renderer's stroker quantization rule. */
++bool ass_color_border_bounds(OutlineHashValue *value,const BorderHashKey *key,int precision);
++bool ass_color_border_bitmap(RenderContext *state,Bitmap *out,const BitmapHashKey *key,const double matrix[3][3],int precision);
++#endif
+--- a/libass/ass_font.c
++++ b/libass/ass_font.c
+@@ -516,15 +516,71 @@
+     return 1;
+ }
+ 
+-void ass_face_set_size(FT_Face face, double size)
+-{
++bool ass_face_is_color_bitmap(FT_Face face)
++{
++    return !FT_IS_SCALABLE(face) && FT_HAS_COLOR(face) && face->num_fixed_sizes > 0;
++}
++
++unsigned ass_face_units_per_em(FT_Face face)
++{
++    if (face->units_per_EM) return face->units_per_EM;
++    TT_Header *head = FT_Get_Sfnt_Table(face, ft_sfnt_head);
++    return head ? head->Units_Per_EM : 0;
++}
++
++bool ass_scale_bitmap_metric(FT_Pos input, double scale, FT_Pos *output)
++{
++    double result = input * scale;
++    if (!isfinite(result) || fabs(result) > INT32_MAX) return false;
++    *output = ass_lrint(result);
++    return true;
++}
++
++bool ass_scale_bitmap_size_metrics(FT_Face face, double scale, FT_Size_Metrics *v)
++{
++    if (!(scale > 0)) return false;
++    const FT_Size_Metrics *m = &face->size->metrics;
++    *v = *m;
++    if (m->x_ppem * scale > UINT16_MAX || m->y_ppem * scale > UINT16_MAX) return false;
++    v->x_ppem = ass_lrint(m->x_ppem * scale);
++    v->y_ppem = ass_lrint(m->y_ppem * scale);
++    return ass_scale_bitmap_metric(m->x_scale, scale, &v->x_scale) &&
++        ass_scale_bitmap_metric(m->y_scale, scale, &v->y_scale) &&
++        ass_scale_bitmap_metric(m->ascender, scale, &v->ascender) &&
++        ass_scale_bitmap_metric(m->descender, scale, &v->descender) &&
++        ass_scale_bitmap_metric(m->height, scale, &v->height) &&
++        ass_scale_bitmap_metric(m->max_advance, scale, &v->max_advance);
++}
++
++double ass_face_set_size(FT_Face face, double size)
++{
++    if (ass_face_is_color_bitmap(face)) {
++        // Prefer the nearest strike no smaller than the requested real height.
++        // The experiment explicitly bounds metadata traversal and the signed26.6 target domain.
++        if (!(size > 0) || !isfinite(size) || size > INT32_MAX / 64.0 || face->num_fixed_sizes > 256)
++            return 0;
++        int best = -1;
++        double height = -1;
++        bool larger = false;
++        for (int i = 0; i < face->num_fixed_sizes; i++) {
++            if (FT_Select_Size(face, i)) continue;
++            double h = face->size->metrics.ascender - face->size->metrics.descender;
++            if (!(h > 0)) h = face->size->metrics.height;
++            if (!(h > 0)) continue;
++            bool fits = h >= size * 64;
++            if (best < 0 || (fits && (!larger || h < height)) || (!fits && !larger && h > height)) {
++                best = i; height = h; larger = fits;
++            }
++        }
++        if (best < 0 || FT_Select_Size(face, best)) return 0;
++        return size * 64 / height;
++    }
+     FT_Size_RequestRec rq;
+     memset(&rq, 0, sizeof(rq));
+     rq.type = FT_SIZE_REQUEST_TYPE_REAL_DIM;
+-    rq.width = 0;
+     rq.height = double_to_d6(size);
+-    rq.horiResolution = rq.vertResolution = 0;
+     FT_Request_Size(face, &rq);
++    return 1;
+ }
+ 
+ bool ass_face_is_postscript(FT_Face face)
+@@ -620,14 +676,17 @@
+ /**
+  * Slightly italicize a glyph
+  */
++FT_Fixed ass_face_italic_slant(FT_Face face)
++{
++    return ass_face_is_postscript(face) ? 0x02d24L /* tan(10 deg) */ :
++        0x05700L /* original GDI-compatible slant */;
++}
+ static void ass_glyph_italicize(FT_Face face)
+ {
+     FT_Matrix xfrm = {
+         .xx = 0x10000L,
+         .yx = 0x00000L,
+-        .xy = ass_face_is_postscript(face)
+-            ? 0x02d24L /* tan(10 deg) */
+-            : 0x05700L /* matches GDI; effectively tan(18.77 deg) */,
++        .xy = ass_face_italic_slant(face),
+         .yy = 0x10000L,
+     };
+ 
+@@ -713,7 +772,8 @@
+ bool ass_font_get_glyph(ASS_Font *font, int face_index, int index,
+                         ASS_Hinting hinting)
+ {
+-    FT_Int32 flags = FT_LOAD_NO_BITMAP | FT_LOAD_IGNORE_GLOBAL_ADVANCE_WIDTH
++    bool color_bitmap = ass_face_is_color_bitmap(font->faces[face_index]);
++    FT_Int32 flags = (color_bitmap ? FT_LOAD_COLOR : FT_LOAD_NO_BITMAP) | FT_LOAD_IGNORE_GLOBAL_ADVANCE_WIDTH
+             | FT_LOAD_IGNORE_TRANSFORM;
+     switch (hinting) {
+     case ASS_HINTING_NONE:
+@@ -730,6 +790,8 @@
+     }
+ 
+     FT_Face face = font->faces[face_index];
++    // Read bitmap dimensions/metrics before pixel decoding to enforce the existing pixel domain.
++    if (color_bitmap) flags |= FT_LOAD_BITMAP_METRICS_ONLY;
+     FT_Error error = FT_Load_Glyph(face, index, flags);
+     if (error) {
+         ass_msg(font->library, MSGL_WARN, "Error loading glyph, index %d",
+@@ -737,6 +799,11 @@
+         return false;
+     }
+ 
++    if (color_bitmap) {
++        const FT_Bitmap *bitmap = &face->glyph->bitmap;
++        return face->glyph->format == FT_GLYPH_FORMAT_BITMAP && bitmap->width && bitmap->rows &&
++            bitmap->width <= 4096 && bitmap->rows <= 4096 && (uint64_t)bitmap->width * bitmap->rows <= 1920ULL * 1080;
++    }
+     FT_Long style_flags = ass_face_get_style_flags(face);
+     if (!(style_flags & FT_STYLE_FLAG_ITALIC) && (font->desc.italic > 55))
+         ass_glyph_italicize(face);
+@@ -764,17 +831,10 @@
+ /**
+  * \brief Convert glyph into ASS_Outline according to decoration flags
+  **/
+-bool ass_get_glyph_outline(ASS_Outline *outline, int32_t *advance,
+-                           FT_Face face, unsigned flags)
+-{
+-    int32_t y_scale = face->size->metrics.y_scale;
+-    int32_t adv = face->glyph->advance.x;
+-    if (flags & DECO_ROTATE)
+-        adv = d16_to_d6(face->glyph->linearVertAdvance);
+-    *advance = adv;
+-
++static int glyph_decoration_lines(FT_Face face, unsigned flags, int32_t adv,
++                                  int32_t y_scale, int32_t line_y[2][2])
++{
+     int n_lines = 0;
+-    int32_t line_y[2][2];
+     if (adv > 0 && (flags & DECO_UNDERLINE)) {
+         TT_Postscript *ps = FT_Get_Sfnt_Table(face, ft_sfnt_post);
+         if (ps && ps->underlinePosition <= 0 && ps->underlineThickness > 0) {
+@@ -802,6 +862,51 @@
+         }
+     }
+ 
++    return n_lines;
++}
++
++/* Shared original vertical-layout rule. Native strike metrics remain untouched. */
++static bool glyph_rotation_offset(FT_Face face,ASS_Vector *offset)
++{
++    int32_t y_scale=face->size->metrics.y_scale;
++    TT_OS2 *os2=FT_Get_Sfnt_Table(face,FT_SFNT_OS2);
++    int64_t desc=0;
++    if (os2) {
++        desc=((int64_t)os2->sTypoDescender*y_scale+0x8000)>>16;
++        if (llabs(desc)>2*OUTLINE_MAX) return false;
++    }
++    FT_Pos vertical=face->glyph->metrics.vertAdvance;
++    if (vertical>2LL*OUTLINE_MAX-desc||vertical< -2LL*OUTLINE_MAX-desc) return false;
++    int64_t dv=vertical+desc;
++    *offset=(ASS_Vector){dv,-desc};
++    return true;
++}
++
++bool ass_get_bitmap_rotation(FT_Face face,double scale,ASS_DVector *offset,FT_Pos *advance)
++{
++    ASS_Vector native;
++    if (!face||!face->glyph||!face->size||!offset||!advance||!(scale>0)||!isfinite(scale)||
++        face->glyph->linearVertAdvance<INT32_MIN||face->glyph->linearVertAdvance>INT32_MAX||
++        !glyph_rotation_offset(face,&native)) return false;
++    double x=native.x*scale,y=native.y*scale;
++    if (!isfinite(x)||!isfinite(y)||fabs(x)>2*OUTLINE_MAX||fabs(y)>2*OUTLINE_MAX||
++        !ass_scale_bitmap_metric(d16_to_d6(face->glyph->linearVertAdvance),scale,advance)) return false;
++    *offset=(ASS_DVector){x,y};
++    return true;
++}
++
++bool ass_get_glyph_outline(ASS_Outline *outline, int32_t *advance,
++                           FT_Face face, unsigned flags)
++{
++    int32_t y_scale = face->size->metrics.y_scale;
++    int32_t adv = face->glyph->advance.x;
++    if (flags & DECO_ROTATE)
++        adv = d16_to_d6(face->glyph->linearVertAdvance);
++    *advance = adv;
++
++    int32_t line_y[2][2];
++    int n_lines = glyph_decoration_lines(face,flags,adv,y_scale,line_y);
++
+     assert(face->glyph->format == FT_GLYPH_FORMAT_OUTLINE);
+     FT_Outline *source = &face->glyph->outline;
+     if (!source->n_points && !n_lines) {
+@@ -818,18 +923,8 @@
+         goto fail;
+ 
+     if (flags & DECO_ROTATE) {
+-        TT_OS2 *os2 = FT_Get_Sfnt_Table(face, FT_SFNT_OS2);
+-        int64_t desc = 0;
+-        if (os2) {
+-            desc = ((int64_t) os2->sTypoDescender * y_scale + 0x8000) >> 16;
+-            if (llabs(desc) > 2 * OUTLINE_MAX)
+-                goto fail;
+-        }
+-        int64_t dv = face->glyph->metrics.vertAdvance + desc;
+-        if (llabs(dv) > 2 * OUTLINE_MAX)
+-            goto fail;
+-        ASS_Vector offs = { dv, -desc };
+-        if (!ass_outline_rotate_90(outline, offs))
++        ASS_Vector offs;
++        if (!glyph_rotation_offset(face,&offs) || !ass_outline_rotate_90(outline,offs))
+             goto fail;
+     }
+ 
+@@ -845,3 +940,23 @@
+     ass_outline_free(outline);
+     return false;
+ }
++
++bool ass_get_bitmap_decorations(ASS_Outline *outline, FT_Face face, unsigned flags, double scale)
++{
++    if ((flags & DECO_ROTATE) && (face->glyph->linearVertAdvance<INT32_MIN||face->glyph->linearVertAdvance>INT32_MAX)) return false;
++    int32_t native_advance=(flags & DECO_ROTATE)?d16_to_d6(face->glyph->linearVertAdvance):face->glyph->advance.x;
++    int32_t lines[2][2];
++    int count = glyph_decoration_lines(face,flags,native_advance,face->size->metrics.y_scale,lines);
++    if (!count) { ass_outline_clear(outline); return true; }
++    FT_Pos advance;
++    if (!ass_scale_bitmap_metric(native_advance,scale,&advance) ||
++        advance<0 || advance>OUTLINE_MAX || !ass_outline_alloc(outline,4*count,4*count)) return false;
++    for (int i=0;i<count;i++) {
++        FT_Pos top,bottom;
++        if (!ass_scale_bitmap_metric(lines[i][0],scale,&top) ||
++            !ass_scale_bitmap_metric(lines[i][1],scale,&bottom) ||
++            top < -OUTLINE_MAX || bottom > OUTLINE_MAX) { ass_outline_free(outline); return false; }
++        ass_outline_add_rect(outline,0,top,advance,bottom);
++    }
++    return true;
++}
+--- a/libass/ass_font.h
++++ b/libass/ass_font.h
+@@ -51,8 +51,16 @@
+ 
+ void ass_charmap_magic(ASS_Library *library, FT_Face face);
+ ASS_Font *ass_font_new(ASS_Renderer *render_priv, ASS_FontDesc *desc);
+-void ass_face_set_size(FT_Face face, double size);
++// Isolated color-layout extension: never modify FreeType's native strike metrics.
++bool ass_face_is_color_bitmap(FT_Face face);
++unsigned ass_face_units_per_em(FT_Face face);
++double ass_face_set_size(FT_Face face, double size);
++bool ass_scale_bitmap_metric(FT_Pos input, double scale, FT_Pos *output);
++bool ass_scale_bitmap_size_metrics(FT_Face face, double scale, FT_Size_Metrics *value);
+ int ass_face_get_weight(FT_Face face);
++FT_Fixed ass_face_italic_slant(FT_Face face);
++bool ass_get_bitmap_rotation(FT_Face face,double scale,ASS_DVector *offset,FT_Pos *advance);
++bool ass_get_bitmap_decorations(ASS_Outline *outline, FT_Face face, unsigned flags, double scale);
+ FT_Long ass_face_get_style_flags(FT_Face face);
+ bool ass_face_is_postscript(FT_Face face);
+ void ass_font_get_asc_desc(ASS_Font *font, int face_index,
+--- a/libass/ass_fontconfig.c
++++ b/libass/ass_fontconfig.c
+@@ -126,9 +126,11 @@
+         char *fullnames[MAX_NAME];
+         char *families[MAX_NAME];
+ 
+-        // skip non-outline fonts
++        // Experimental bitmap color faces join the same provider; ordinary non-outline fonts remain excluded.
++        FcBool color = FcFalse;
+         FcResult result = FcPatternGetBool(pat, FC_OUTLINE, 0, &outline);
+-        if (result != FcResultMatch || outline != FcTrue)
++        FcPatternGetBool(pat, FC_COLOR, 0, &color);
++        if (result != FcResultMatch || (outline != FcTrue && color != FcTrue))
+             continue;
+ 
+         // simple types
+@@ -232,7 +234,7 @@
+     if (!pat)
+         return;
+     FcPatternAddString(pat, FC_FAMILY, (FcChar8 *)"sans-serif");
+-    FcPatternAddBool(pat, FC_OUTLINE, FcTrue);
++    // Experimental fallback includes registered bitmap color faces.
+     FcConfigSubstitute(fc->config, pat, FcMatchPattern);
+ #if FC_VERSION >= 21700
+     FcConfigSetDefaultSubstitute(fc->config, pat);
+@@ -322,7 +324,7 @@
+ 
+     FcPatternAddString(pat, FC_FAMILY, (FcChar8 *)name);
+     FcPatternAddString(pat, FC_FAMILY, (FcChar8 *)"__libass_delimiter");
+-    FcPatternAddBool(pat, FC_OUTLINE, FcTrue);
++    // Experimental fallback includes registered bitmap color faces.
+     if (!FcConfigSubstitute(fc->config, pat, FcMatchPattern))
+         goto cleanup;
+ 
+--- a/libass/ass_outline.c
++++ b/libass/ass_outline.c
+@@ -552,6 +552,7 @@
+ 
+ typedef struct {
+     ASS_Outline *result[2];   // result outlines
++    size_t point_limit;        // zero preserves the original unlimited API
+     size_t contour_first[2];  // start position of last contours
+     double xbord, ybord;      // border sizes
+     double xscale, yscale;    // inverse border sizes
+@@ -621,11 +622,13 @@
+     int32_t dy = (int32_t) (str->ybord * offs.y);
+ 
+     if (dir & 1) {
++        if (str->point_limit && str->result[0]->n_points>=str->point_limit) return false;
+         ASS_Vector res = { pt.x + dx, pt.y + dy };
+         if (!ass_outline_add_point(str->result[0], res, segment))
+             return false;
+     }
+     if (dir & 2) {
++        if (str->point_limit && str->result[1]->n_points>=str->point_limit) return false;
+         ASS_Vector res = { pt.x - dx, pt.y - dy };
+         if (!ass_outline_add_point(str->result[1], res, segment))
+             return false;
+@@ -1485,11 +1488,12 @@
+  * \param eps approximate allowable error
+  * \return false on allocation failure
+  */
+-bool ass_outline_stroke(ASS_Outline *result, ASS_Outline *result1,
+-                        const ASS_Outline *path, int xbord, int ybord, int eps)
+-{
+-    ass_outline_alloc(result,  2 * path->n_points, 2 * path->n_segments);
+-    ass_outline_alloc(result1, 2 * path->n_points, 2 * path->n_segments);
++static bool outline_stroke_impl(ASS_Outline *result, ASS_Outline *result1,
++                        const ASS_Outline *path, int xbord, int ybord, int eps,size_t limit)
++{
++    size_t points=limit?limit:2*path->n_points,segments=limit?limit:2*path->n_segments;
++    ass_outline_alloc(result,points,segments);
++    ass_outline_alloc(result1,points,segments);
+     if (!result->max_points || !result1->max_points)
+         return false;
+ 
+@@ -1498,6 +1502,7 @@
+     assert(rad >= eps && rad <= OUTLINE_MAX);
+ 
+     StrokerState str;
++    str.point_limit = limit;
+     str.result[0] = result;
+     str.result[1] = result1;
+     str.contour_first[0] = 0;
+@@ -1563,3 +1568,12 @@
+     assert(start == cur && cur == path->points + path->n_points);
+     return true;
+ }
++
++bool ass_outline_stroke(ASS_Outline *result,ASS_Outline *result1,const ASS_Outline *path,int x,int y,int eps)
++{ return outline_stroke_impl(result,result1,path,x,y,eps,0); }
++bool ass_outline_stroke_bounded(ASS_Outline *result,ASS_Outline *result1,const ASS_Outline *path,int x,int y,int eps,size_t limit)
++{
++    if (!path || !path->n_points || !limit || path->n_points>limit || path->n_segments>limit ||
++        x<0 || y<0 || eps<=0 || FFMAX(x,y)<eps || FFMAX(x,y)>OUTLINE_MAX || limit>SIZE_MAX/sizeof(ASS_Vector)) return false;
++    return outline_stroke_impl(result,result1,path,x,y,eps,limit);
++}
+--- a/libass/ass_outline.h
++++ b/libass/ass_outline.h
+@@ -123,4 +123,5 @@
+                         const ASS_Outline *path, int xbord, int ybord, int eps);
+ 
+ 
++bool ass_outline_stroke_bounded(ASS_Outline *result,ASS_Outline *result1,const ASS_Outline *path,int x,int y,int eps,size_t limit);
+ #endif /* LIBASS_OUTLINE_H */
+--- a/libass/ass_render.c
++++ b/libass/ass_render.c
+@@ -31,6 +31,7 @@
+ #include "ass.h"
+ #include "ass_outline.h"
+ #include "ass_render.h"
++#include "ass_color_border.h"
+ #include "ass_parse.h"
+ #include "ass_priv.h"
+ #include "ass_shaper.h"
+@@ -224,6 +225,10 @@
+     img->result.stride = stride;
+     img->result.bitmap = bitmap;
+     img->result.color = color;
++    img->result.pixel_format = ASS_PIXEL_MASK8;
++    // Event-owned filled rectangles use the generic fill type. Glyph callers
++    // overwrite this with their explicit fill/outline/shadow paint phase.
++    img->result.type = IMAGE_TYPE_CHARACTER;
+     img->result.dst_x = dst_x;
+     img->result.dst_y = dst_y;
+ 
+@@ -316,6 +321,16 @@
+  * In an additional pass, the rectangles need to be split up left/right for
+  * karaoke effects.  This can result in a lot of bitmaps (6 to be exact).
+  */
++static ASS_Image *draw_bitmap_region(Bitmap *bm, int x, int y, int width, int height,
++                                   int dst_x, int dst_y, uint32_t color, CompositeHashValue *source)
++{
++    int bytes_per_pixel = bm->pixel_format == ASS_PIXEL_RGBA8 ? 4 : 1;
++    ASS_Image *image = my_draw_bitmap(bm->buffer + y * bm->stride + x * bytes_per_pixel,
++        width, height, bm->stride, dst_x, dst_y, color, source);
++    if (image) image->pixel_format = bm->pixel_format;
++    return image;
++}
++
+ static ASS_Image **render_glyph_i(RenderContext *state,
+                                   Bitmap *bm, int dst_x, int dst_y,
+                                   uint32_t color, uint32_t color2, int brk,
+@@ -386,8 +401,8 @@
+         // split up into left and right for karaoke, if needed
+         if (lbrk > r[j].x0) {
+             if (lbrk > r[j].x1) lbrk = r[j].x1;
+-            img = my_draw_bitmap(bm->buffer + r[j].y0 * bm->stride + r[j].x0,
+-                                 lbrk - r[j].x0, r[j].y1 - r[j].y0, bm->stride,
++            img = draw_bitmap_region(bm, r[j].x0, r[j].y0,
++                                 lbrk - r[j].x0, r[j].y1 - r[j].y0,
+                                  dst_x + r[j].x0, dst_y + r[j].y0, color, source);
+             if (!img) break;
+             img->type = type;
+@@ -396,8 +411,8 @@
+         }
+         if (lbrk < r[j].x1) {
+             if (lbrk < r[j].x0) lbrk = r[j].x0;
+-            img = my_draw_bitmap(bm->buffer + r[j].y0 * bm->stride + lbrk,
+-                                 r[j].x1 - lbrk, r[j].y1 - r[j].y0, bm->stride,
++            img = draw_bitmap_region(bm, lbrk, r[j].y0,
++                                 r[j].x1 - lbrk, r[j].y1 - r[j].y0,
+                                  dst_x + lbrk, dst_y + r[j].y0, color2, source);
+             if (!img) break;
+             img->type = type;
+@@ -422,7 +437,7 @@
+  * Performs clipping. Uses my_draw_bitmap for actual bitmap conversion.
+  */
+ static ASS_Image **
+-render_glyph(RenderContext *state, Bitmap *bm, int dst_x, int dst_y,
++render_glyph_bitmap(RenderContext *state, Bitmap *bm, int dst_x, int dst_y,
+              uint32_t color, uint32_t color2, int brk, ASS_Image **tail,
+              unsigned type, CompositeHashValue *source)
+ {
+@@ -473,8 +488,8 @@
+     if (brk > b_x0) {           // draw left part
+         if (brk > b_x1)
+             brk = b_x1;
+-        img = my_draw_bitmap(bm->buffer + bm->stride * b_y0 + b_x0,
+-                             brk - b_x0, b_y1 - b_y0, bm->stride,
++        img = draw_bitmap_region(bm, b_x0, b_y0,
++                             brk - b_x0, b_y1 - b_y0,
+                              dst_x + b_x0, dst_y + b_y0, color, source);
+         if (!img) return tail;
+         img->type = type;
+@@ -484,14 +499,22 @@
+     if (brk < b_x1) {           // draw right part
+         if (brk < b_x0)
+             brk = b_x0;
+-        img = my_draw_bitmap(bm->buffer + bm->stride * b_y0 + brk,
+-                             b_x1 - brk, b_y1 - b_y0, bm->stride,
++        img = draw_bitmap_region(bm, brk, b_y0,
++                             b_x1 - brk, b_y1 - b_y0,
+                              dst_x + brk, dst_y + b_y0, color2, source);
+         if (!img) return tail;
+         img->type = type;
+         *tail = img;
+         tail = &img->next;
+     }
++    return tail;
++}
++
++static ASS_Image **render_glyph(RenderContext *state, Bitmap *bm, int x, int y,
++    uint32_t color, uint32_t color2, int brk, ASS_Image **tail, unsigned type, CompositeHashValue *source)
++{
++    tail=render_glyph_bitmap(state,bm,x,y,color,color2,brk,tail,type,source);
++    if (bm->decoration) tail=render_glyph_bitmap(state,bm->decoration,x,y,color,color2,brk,tail,type,source);
+     return tail;
+ }
+ 
+@@ -689,7 +712,7 @@
+ // Calculate bitmap memory footprint
+ static inline size_t bitmap_size(const Bitmap *bm)
+ {
+-    return bm->stride * bm->h;
++    return bm->stride * bm->h + (bm->decoration ? sizeof(Bitmap) + bitmap_size(bm->decoration) : 0);
+ }
+ 
+ /**
+@@ -763,6 +786,35 @@
+         btop = top - by;
+ 
+         unsigned align = 1 << render_priv->engine.align_order;
++        if (cur->pixel_format == ASS_PIXEL_RGBA8) {
++            if (w <= 0 || h <= 0) {
++                if (!state->clip_drawing_mode) cur->w = cur->h = cur->stride = 0;
++                continue;
++            }
++            int out_w = state->clip_drawing_mode ? aw : w;
++            int out_h = state->clip_drawing_mode ? ah : h;
++            ptrdiff_t ns = ass_align(align, out_w * 4);
++            if ((uint64_t)out_w * out_h > 1920ULL * 1080) { render_priv->color_status = 2; break; }
++            nbuffer = ass_aligned_alloc(align, ns * out_h + align, true);
++            if (!nbuffer) { render_priv->color_status = 2; break; }
++            if (state->clip_drawing_mode) {
++                for (int y = 0; y < ah; y++) memcpy(nbuffer + y * ns, abuffer + y * as, aw * 4);
++            }
++            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
++                unsigned coverage = bbuffer[(btop+y)*bs+bleft+x];
++                if (state->clip_drawing_mode) coverage = 255-coverage;
++                unsigned char *dst = nbuffer + (state->clip_drawing_mode ? atop+y : y) * ns +
++                    (state->clip_drawing_mode ? aleft+x : x) * 4;
++                const unsigned char *src = abuffer + (atop+y)*as+(aleft+x)*4;
++                for (int c = 0; c < 4; c++) dst[c] = (src[c]*coverage+255)>>8;
++            }
++            if (!state->clip_drawing_mode) { cur->dst_x += aleft; cur->dst_y += atop; }
++            cur->w = out_w; cur->h = out_h; cur->stride = ns;
++            ASS_ImagePriv *priv = (ASS_ImagePriv *)cur;
++            priv->buffer = cur->bitmap = nbuffer;
++            ass_cache_dec_ref(priv->source); priv->source = NULL;
++            continue;
++        }
+         if (state->clip_drawing_mode) {
+             // Inverse clip
+             if (ax + aw < bx || ay + ah < by || ax > bx + bw ||
+@@ -1205,8 +1257,10 @@
+         k->flags = info->flags;
+ 
+         val = ass_cache_get(priv->cache.outline_cache, &key, priv);
+-        if (!val || !val->valid)
++        if (!val || !val->valid) {
++            if (ass_face_is_color_bitmap(info->font->faces[info->face_index])) priv->color_status = 2;
+             return;
++        }
+ 
+         scale.x = info->scale_x;
+         scale.y = info->scale_y;
+@@ -1242,10 +1296,60 @@
+     case OUTLINE_GLYPH:
+         {
+             GlyphHashKey *k = &outline_key->u.glyph;
+-            ass_face_set_size(k->font->faces[k->face_index], k->size);
++            FT_Face face = k->font->faces[k->face_index];
++            v->color_bitmap = ass_face_is_color_bitmap(face);
++            double bitmap_scale = ass_face_set_size(face, k->size);
++            if (!(bitmap_scale > 0)) return 1;
+             if (!ass_font_get_glyph(k->font, k->face_index, k->glyph_index,
+                                     render_priv->settings.hinting))
+                 return 1;
++            if (ass_face_is_color_bitmap(face)) {
++                FT_GlyphSlot slot = face->glyph;
++                const FT_Bitmap *bitmap = &slot->bitmap;
++                if (bitmap->pixel_mode != FT_PIXEL_MODE_BGRA || !bitmap->width || !bitmap->rows ||
++                    bitmap->width > 4096 || bitmap->rows > 4096 || (uint64_t)bitmap->width * bitmap->rows > 1920ULL * 1080)
++                    return 1;
++                FT_Pos values[7];
++                if (!ass_scale_bitmap_metric(slot->advance.x, bitmap_scale, &values[0]) ||
++                    !ass_scale_bitmap_metric(face->size->metrics.ascender, bitmap_scale, &values[1]) ||
++                    !ass_scale_bitmap_metric(-face->size->metrics.descender, bitmap_scale, &values[2]) ||
++                    !ass_scale_bitmap_metric((int64_t)slot->bitmap_left * 64, bitmap_scale, &values[3]) ||
++                    !ass_scale_bitmap_metric(((int64_t)slot->bitmap_left + bitmap->width) * 64, bitmap_scale, &values[4]) ||
++                    !ass_scale_bitmap_metric(-(int64_t)slot->bitmap_top * 64, bitmap_scale, &values[5]) ||
++                    !ass_scale_bitmap_metric(((int64_t)bitmap->rows - slot->bitmap_top) * 64, bitmap_scale, &values[6])) return 1;
++                v->advance = values[0]; v->asc = values[1]; v->desc = values[2];
++                v->cbox = (ASS_Rect){values[3], values[5], values[4], values[6]};
++                if (!(ass_face_get_style_flags(face) & FT_STYLE_FLAG_ITALIC) && k->font->desc.italic>55) {
++                    v->synthetic_slant = ass_face_italic_slant(face) / 65536.0;
++                    double left=values[3]-v->synthetic_slant*values[6];
++                    double right=values[4]-v->synthetic_slant*values[5];
++                    if (left < -OUTLINE_MAX || right > OUTLINE_MAX) return 1;
++                    v->cbox.x_min=floor(left);v->cbox.x_max=ceil(right);
++                }
++                for (int i=0;i<4;i++) {
++                    int32_t x=values[(i&1)?4:3],y=values[(i&2)?6:5];
++                    v->color_quad[i]=(ASS_Vector){ass_lrint(x-v->synthetic_slant*y),y};
++                }
++                if (k->flags & DECO_ROTATE) {
++                    FT_Pos advance;
++                    if (!ass_get_bitmap_rotation(face,bitmap_scale,&v->color_rotation_offset,&advance)) return 1;
++                    v->color_rotate=true;v->advance=advance;
++                    rectangle_reset(&v->cbox);
++                    for (int i=0;i<4;i++) {
++                        double x=((double)slot->bitmap_left+((i&1)?bitmap->width:0))*64*bitmap_scale;
++                        double y=(((i&2)?(double)bitmap->rows:0)-slot->bitmap_top)*64*bitmap_scale;
++                        x-=v->synthetic_slant*y;
++                        double rx=v->color_rotation_offset.x+y,ry=v->color_rotation_offset.y-x;
++                        if (!isfinite(rx)||!isfinite(ry)||fabs(rx)>OUTLINE_MAX||fabs(ry)>OUTLINE_MAX) return 1;
++                        v->color_quad[i]=(ASS_Vector){ass_lrint(rx),ass_lrint(ry)};
++                        rectangle_update(&v->cbox,floor(rx),floor(ry),ceil(rx),ceil(ry));
++                    }
++                }
++                if (!ass_get_bitmap_decorations(&v->outline[0],face,k->flags,bitmap_scale)) return 1;
++                ass_outline_update_cbox(&v->outline[0],&v->cbox);
++                v->color_bitmap = v->valid = true;
++                return 1;
++            }
+             if (!ass_get_glyph_outline(&v->outline[0], &v->advance,
+                                        k->font->faces[k->face_index],
+                                        k->flags))
+@@ -1271,6 +1375,10 @@
+             BorderHashKey *k = &outline_key->u.border;
+             if (!k->border.x && !k->border.y)
+                 break;
++            if (k->outline->color_bitmap) {
++                (void)ass_color_border_bounds(v,k,STROKER_PRECISION);
++                return 1;
++            }
+             if (!k->outline->outline[0].n_points)
+                 break;
+ 
+@@ -1400,9 +1508,19 @@
+         m2[i][2] = m1[i][0] * tr->offset.x + m1[i][1] * tr->offset.y + m1[i][2];
+     }
+     memcpy(m, m2, sizeof(m));
+-
+-    if (info->effect_type == EF_KARAOKE_KF)
+-        ass_outline_update_min_transformed_x(&info->outline->outline[0], m, leftmost_x);
++    if (info->outline->color_bitmap) {
++        // Original bitmap bold is a no-op;all original border styles retain their existing paths.
++        if (info->effect_type != EF_NONE && info->effect_type != EF_KARAOKE && info->effect_type != EF_KARAOKE_KF && info->effect_type != EF_KARAOKE_KO) {
++            render_priv->color_status = 1; info->bm = info->bm_o = NULL; return;
++        }
++    }
++
++    if (info->effect_type == EF_KARAOKE_KF) {
++        if (info->outline->color_bitmap) {
++            extern void ass_color_karaoke_min(const ASS_Vector [4],const ASS_Outline *,const double [3][3],int32_t *);
++            ass_color_karaoke_min(info->outline->color_quad,&info->outline->outline[0],m,leftmost_x);
++        } else ass_outline_update_min_transformed_x(&info->outline->outline[0],m,leftmost_x);
++    }
+ 
+     BitmapHashKey key;
+     key.outline = info->outline;
+@@ -1410,8 +1528,10 @@
+         return;
+ 
+     info->bm = ass_cache_get(render_priv->cache.bitmap_cache, &key, state);
+-    if (!info->bm || !info->bm->buffer)
++    if (!info->bm || !info->bm->buffer) {
+         info->bm = NULL;
++        if (info->outline->color_bitmap) render_priv->color_status = 2;
++    }
+ 
+     *pos_o = *pos;
+ 
+@@ -1530,10 +1650,13 @@
+ 
+     key.outline = ass_cache_get(render_priv->cache.outline_cache, &ol_key, render_priv);
+     if (!key.outline || !key.outline->valid ||
+-            !quantize_transform(m, pos_o, offset, false, &key))
++            !quantize_transform(m, pos_o, offset, false, &key)) {
++        if (info->outline->color_bitmap) render_priv->color_status=2;
+         return;
++    }
+ 
+     info->bm_o = ass_cache_get(render_priv->cache.bitmap_cache, &key, state);
++    if (info->outline->color_bitmap && (!info->bm_o || info->bm_o->color_error)) render_priv->color_status=2;
+     if (!info->bm_o || !info->bm_o->buffer) {
+         info->bm_o = NULL;
+         *pos_o = *pos;
+@@ -1554,6 +1677,69 @@
+ 
+     double m[3][3];
+     restore_transform(m, k);
++    if (k->outline->color_border) {
++        memset(bm,0,sizeof(*bm));
++        state->renderer->color_bitmap_misses++;
++        if (!ass_color_border_bitmap(state,bm,k,m,STROKER_PRECISION)) {
++            ass_free_bitmap(bm);memset(bm,0,sizeof(*bm));
++            bm->color_error=state->renderer->color_status=2;
++        }
++        return sizeof(BitmapHashKey)+sizeof(Bitmap)+bitmap_size(bm)+sizeof(OutlineHashValue);
++    }
++    if (k->outline->color_bitmap) {
++        ASS_Renderer *renderer = state->renderer;
++        // Cache values are malloc-backed and are not zero-initialized by ass_cache_get.
++        memset(bm, 0, sizeof(*bm));
++        renderer->color_bitmap_misses++;
++        OutlineHashKey *outline_key = ass_cache_key(k->outline);
++        bool ok = false;
++        if (outline_key->type == OUTLINE_GLYPH) {
++            GlyphHashKey *g = &outline_key->u.glyph;
++            FT_Face face = g->font->faces[g->face_index];
++            double scale = ass_face_set_size(face,g->size);
++            if (scale > 0 && ass_font_get_glyph(g->font,g->face_index,g->glyph_index,renderer->settings.hinting) &&
++                !FT_Load_Glyph(face,g->glyph_index,FT_LOAD_COLOR|FT_LOAD_IGNORE_TRANSFORM|FT_LOAD_IGNORE_GLOBAL_ADVANCE_WIDTH)) {
++                FT_GlyphSlot slot = face->glyph;
++                double matrix[3][3], left = slot->bitmap_left*64*scale, top = -slot->bitmap_top*64*scale;
++                double slant = k->outline->synthetic_slant;
++                left -= slant*top;
++                for (int i = 0; i < 3; i++) {
++                    double unit = i == 2 ? 1 : 1.0/64;
++                    matrix[i][0] = m[i][0]*64*scale*unit;
++                    matrix[i][1] = (m[i][1]-slant*m[i][0])*64*scale*unit;
++                    matrix[i][2] = (m[i][0]*left+m[i][1]*top+m[i][2])*unit;
++                    if (k->outline->color_rotate) {
++                        const ASS_DVector *offset=&k->outline->color_rotation_offset;
++                        matrix[i][0]=-m[i][1]*64*scale*unit;
++                        matrix[i][1]=(m[i][0]+slant*m[i][1])*64*scale*unit;
++                        matrix[i][2]=(m[i][0]*(top+offset->x)+m[i][1]*(offset->y-left)+m[i][2])*unit;
++                    }
++                }
++                ok = slot->bitmap.pixel_mode == FT_PIXEL_MODE_BGRA && ass_rasterize_rgba(&renderer->engine,bm,
++                    slot->bitmap.buffer,slot->bitmap.width,slot->bitmap.rows,slot->bitmap.pitch,matrix);
++                if (ok && k->outline->outline[0].n_points) {
++                    ASS_Outline decoration = {0};
++                    if (k->matrix_z.x || k->matrix_z.y) ass_outline_transform_3d(&decoration,&k->outline->outline[0],m);
++                    else ass_outline_transform_2d(&decoration,&k->outline->outline[0],m);
++                    ASS_Rect bounds;rectangle_reset(&bounds);ass_outline_update_cbox(&decoration,&bounds);
++                    int64_t tile_mask=(1<<renderer->engine.tile_order)-1;
++                    int64_t width=(((int64_t)bounds.x_max+127)>>6)-(((int64_t)bounds.x_min-1)>>6);
++                    int64_t height=(((int64_t)bounds.y_max+127)>>6)-(((int64_t)bounds.y_min-1)>>6);
++                    width=(width+tile_mask)&~tile_mask;height=(height+tile_mask)&~tile_mask;
++                    ok=decoration.n_points && width>0 && height>0 && width<=4096 && height<=4096 && width*height<=1920LL*1080;
++                    if (ok) {
++                        bm->decoration=calloc(1,sizeof(Bitmap));
++                        ok=bm->decoration && ass_outline_to_bitmap(state,bm->decoration,&decoration,NULL);
++                        // ass_outline_to_bitmap frees a failed raster allocation itself.
++                        if (!ok && bm->decoration) memset(bm->decoration,0,sizeof(Bitmap));
++                    }
++                    ass_outline_free(&decoration);
++                }
++            }
++        }
++        if (!ok) { ass_msg(renderer->library,1,"RGBA bitmap/style construction failed");renderer->color_status=2;ass_free_bitmap(bm);memset(bm,0,sizeof(*bm)); }
++        return sizeof(BitmapHashKey)+sizeof(Bitmap)+bitmap_size(bm)+sizeof(OutlineHashValue);
++    }
+ 
+     ASS_Outline outline[2];
+     if (k->matrix_z.x || k->matrix_z.y) {
+@@ -2444,6 +2630,8 @@
+ }
+ 
+ // Convert glyphs to bitmaps, combine them, apply blur, generate shadows.
++extern void ass_color_karaoke_group(CombinedBitmapInfo *,unsigned,unsigned);
++
+ static void render_and_combine_glyphs(RenderContext *state,
+                                       double device_x, double device_y)
+ {
+@@ -2451,18 +2639,23 @@
+     TextInfo *text_info = &state->text_info;
+     int left = render_priv->settings.left_margin;
+     device_x = (device_x - left) * render_priv->par_scale_x + left;
+-    unsigned nb_bitmaps = 0;
++    unsigned nb_bitmaps = 0, authored_group_first = 0;
+     bool new_run = true;
+     CombinedBitmapInfo *combined_info = text_info->combined_bitmaps;
+     CombinedBitmapInfo *current_info = NULL;
+     ASS_DVector offset;
+     for (int i = 0; i < text_info->length; i++) {
+         GlyphInfo *info = text_info->glyphs + i;
+-        if (info->starts_new_run) new_run = true;
++        if (info->starts_new_run) {
++            ass_color_karaoke_group(combined_info,authored_group_first,nb_bitmaps);
++            authored_group_first=nb_bitmaps;new_run=true;
++        }
+         if (info->skip)
+             continue;
+ 
+         for (; info; info = info->next) {
++            bool color_run = info->outline && info->outline->color_bitmap;
++            if (color_run) new_run = true;
+             int flags = 0;
+             if (info->border_style == 3)
+                 flags |= FILTER_BORDER_STYLE_3;
+@@ -2544,6 +2737,7 @@
+             info->pos.y = double_to_d6(device_y) + info->pos.y;
+             get_bitmap_glyph(state, info, &current_info->leftmost_x, &pos, &pos_o,
+                              &offset, !current_info->bitmap_count, flags);
++            if (color_run) new_run = true;
+ 
+             if (!info->bm && !info->bm_o)
+                 continue;
+@@ -2566,6 +2760,7 @@
+         }
+     }
+ 
++    ass_color_karaoke_group(combined_info,authored_group_first,nb_bitmaps);
+     for (int i = 0; i < nb_bitmaps; i++) {
+         CombinedBitmapInfo *info = &combined_info[i];
+         if (!info->bitmap_count) {
+@@ -2592,6 +2787,7 @@
+         if (!val)
+             continue;
+ 
++        if (val->color_error) render_priv->color_status = val->color_error;
+         if (val->bm.buffer)
+             info->bm = &val->bm;
+         if (val->bm_o.buffer)
+@@ -2646,6 +2842,20 @@
+     CompositeHashKey *k = key;
+     CompositeHashValue *v = value;
+     memset(v, 0, sizeof(*v));
++    bool has_color = false;
++    for (size_t i = 0; i < k->bitmap_count; i++) {
++        if (k->bitmaps[i].bm && k->bitmaps[i].bm->pixel_format == ASS_PIXEL_RGBA8) has_color = true;
++    }
++    if (has_color) {
++        render_priv->color_composite_misses++;
++        extern bool ass_color_composite(ASS_Renderer *, const CompositeHashKey *, CompositeHashValue *, int, double, double);
++        if (!ass_color_composite(render_priv,k,v,ass_be_padding(k->filter.be),
++            restore_blur(k->filter.blur_x),restore_blur(k->filter.blur_y))) {
++            v->color_error = render_priv->color_status = 2;
++        }
++        return sizeof(CompositeHashKey)+sizeof(CompositeHashValue)+k->bitmap_count*sizeof(BitmapRef)+
++            bitmap_size(&v->bm)+bitmap_size(&v->bm_o)+bitmap_size(&v->bm_s);
++    }
+ 
+     ASS_Rect rect, rect_o;
+     rectangle_reset(&rect);
+@@ -3285,6 +3495,8 @@
+  */
+ static int ass_image_compare(ASS_Image *i1, ASS_Image *i2)
+ {
++    if (i1->pixel_format != i2->pixel_format)
++        return 2;
+     if (i1->w != i2->w)
+         return 2;
+     if (i1->h != i2->h)
+@@ -3371,6 +3583,7 @@
+                             long long now, int *detect_change)
+ {
+     // init frame
++    priv->color_status = 0;
+     if (!ass_start_frame(priv, track, now)) {
+         if (detect_change)
+             *detect_change = 2;
+@@ -3465,3 +3678,15 @@
+         img = ass_free_image(img);
+     } while (img);
+ }
++
++int ass_get_color_status(ASS_Renderer *renderer) { return renderer ? renderer->color_status : 2; }
++void ass_get_color_cache_stats(ASS_Renderer *renderer, ASS_ColorCacheStats *stats)
++{
++    if (!stats) return;
++    memset(stats,0,sizeof(*stats));
++    if (!renderer) return;
++    stats->bitmap_bytes = ass_cache_size(renderer->cache.bitmap_cache);
++    stats->composite_bytes = ass_cache_size(renderer->cache.composite_cache);
++    stats->color_bitmap_misses = renderer->color_bitmap_misses;
++    stats->color_composite_misses = renderer->color_composite_misses;
++}
+--- a/libass/ass_render.h
++++ b/libass/ass_render.h
+@@ -309,6 +309,8 @@
+ } CacheStore;
+ 
+ struct ass_renderer {
++    int color_status;
++    size_t color_bitmap_misses, color_composite_misses;
+     ASS_Library *library;
+     FT_Library ftlibrary;
+     ASS_FontSelector *fontselect;
+--- /dev/null
++++ b/libass/ass_rgba.c
+@@ -0,0 +1,123 @@
++/* Isolated CineIsle/libass color-image experiment. Not part of the product dependency recipe yet. */
++#include "config.h"
++#include "ass_compat.h"
++#include "ass_bitmap.h"
++#include <math.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++#include <limits.h>
++#include <float.h>
++
++enum { RGBA_MAX_DIMENSION = 4096 };
++#define RGBA_MAX_PIXELS (1920ULL * 1080ULL)
++#define RGBA_COORDINATE_LIMIT 33554432.0
++#define RGBA_SOURCE_SUBPIXEL_SCALE 65536.0
++
++static bool normalized(const double input[3][3], double m[9])
++{
++    double norm = 0;
++    for (int i = 0; i < 9; i++) {
++        double v = input[i / 3][i % 3];
++        if (!isfinite(v)) return false;
++        norm = fmax(norm, fabs(v));
++    }
++    if (!norm) return false;
++    for (int i = 0; i < 9; i++) m[i] = input[i / 3][i % 3] / norm;
++    return true;
++}
++
++static bool inverse(const double m[9], double v[9])
++{
++    double adj[9] = {m[4]*m[8]-m[5]*m[7], m[2]*m[7]-m[1]*m[8], m[1]*m[5]-m[2]*m[4],
++        m[5]*m[6]-m[3]*m[8], m[0]*m[8]-m[2]*m[6], m[2]*m[3]-m[0]*m[5],
++        m[3]*m[7]-m[4]*m[6], m[1]*m[6]-m[0]*m[7], m[0]*m[4]-m[1]*m[3]};
++    double determinant = m[0]*adj[0] + m[1]*adj[3] + m[2]*adj[6];
++    double scale = fabs(m[0]*m[4]*m[8]) + fabs(m[1]*m[5]*m[6]) + fabs(m[2]*m[3]*m[7]) +
++        fabs(m[0]*m[5]*m[7]) + fabs(m[1]*m[3]*m[8]) + fabs(m[2]*m[4]*m[6]);
++    if (!isfinite(determinant) || !determinant || fabs(determinant) <= 64 * DBL_EPSILON * scale)
++        return false;
++    memcpy(v, adj, sizeof(adj));
++    return true;
++}
++
++static bool project(const double m[9], double x, double y, double p[2])
++{
++    double z = m[6]*x + m[7]*y + m[8];
++    double scale = fabs(m[6]*x) + fabs(m[7]*y) + fabs(m[8]);
++    if (!isfinite(z) || fabs(z) <= 1e-9 * scale) return false;
++    p[0] = (m[0]*x + m[1]*y + m[2]) / z;
++    p[1] = (m[3]*x + m[4]*y + m[5]) / z;
++    return isfinite(p[0]) && isfinite(p[1]);
++}
++
++static double stable_bound(double value)
++{
++    double integer = round(value);
++    // Remove arithmetic roundoff at exact integer edges, far below libass's own placement precision.
++    return fabs(value-integer) <= 64 * DBL_EPSILON * fmax(1,fabs(value)) ? integer : value;
++}
++
++/* Input is FreeType premultiplied BGRA, output is cache-owned premultiplied RGBA.
++ * The destination must be empty. Geometry is relative to the ordinary quantized glyph origin,
++ * so clipping, event collision adjustment and final frame placement remain in libass. */
++bool ass_rasterize_rgba(const BitmapEngine *engine, Bitmap *destination,
++                       const uint8_t *source, int width, int height, ptrdiff_t pitch,
++                       const double source_to_pixel[3][3])
++{
++    if (!engine || !destination || destination->buffer || !source || width <= 0 || height <= 0 ||
++        width > RGBA_MAX_DIMENSION || height > RGBA_MAX_DIMENSION ||
++        (uint64_t)width * height > RGBA_MAX_PIXELS || pitch == PTRDIFF_MIN ||
++        (pitch < 0 ? -pitch : pitch) < (ptrdiff_t)width * 4 ||
++        (uint64_t)(pitch < 0 ? -pitch : pitch) > RGBA_MAX_PIXELS * 4 / (unsigned)height) return false;
++    for (int y = 0; y < height; y++) {
++        const uint8_t *row = source + y * pitch;
++        for (int x = 0; x < width; x++) {
++            const uint8_t *p = row + 4*x;
++            if (p[0] > p[3] || p[1] > p[3] || p[2] > p[3]) return false;
++        }
++    }
++    double m[9], inv[9];
++    if (!normalized(source_to_pixel, m) || !inverse(m, inv)) return false;
++    double left = INFINITY, top = INFINITY, right = -INFINITY, bottom = -INFINITY, sign = 0;
++    const double corners[4][2] = {{0,0},{width,0},{0,height},{width,height}};
++    for (int i = 0; i < 4; i++) {
++        double x = corners[i][0], y = corners[i][1], z = m[6]*x + m[7]*y + m[8];
++        double scale = fabs(m[6]*x) + fabs(m[7]*y) + fabs(m[8]);
++        if (!sign) sign = copysign(1, z);
++        double p[2];
++        if (z * sign <= 1e-9 * scale || !project(m,x,y,p) ||
++            fabs(p[0]) > RGBA_COORDINATE_LIMIT || fabs(p[1]) > RGBA_COORDINATE_LIMIT) return false;
++        left = fmin(left,p[0]); right = fmax(right,p[0]); top = fmin(top,p[1]); bottom = fmax(bottom,p[1]);
++    }
++    int x0 = (int)floor(stable_bound(left)), y0 = (int)floor(stable_bound(top));
++    int x1 = (int)ceil(stable_bound(right)), y1 = (int)ceil(stable_bound(bottom));
++    int64_t w = (int64_t)x1-x0, h = (int64_t)y1-y0;
++    if (w <= 0 || h <= 0 || w > RGBA_MAX_DIMENSION || h > RGBA_MAX_DIMENSION ||
++        (uint64_t)w * h > RGBA_MAX_PIXELS) return false;
++    if (!ass_alloc_bitmap(engine,destination,(int)w*4,(int)h,true)) return false;
++    destination->w = w; destination->left = x0; destination->top = y0;
++    destination->pixel_format = ASS_PIXEL_RGBA8;
++    const int channels[4] = {2,1,0,3};
++    for (int y = 0; y < h; y++) {
++        for (int x = 0; x < w; x++) {
++            double p[2];
++            if (!project(inv,x0+x+.5,y0+y+.5,p) || p[0] < -.5 || p[1] < -.5 ||
++                p[0] > width+.5 || p[1] > height+.5) continue;
++            double sx = round((p[0]-.5)*RGBA_SOURCE_SUBPIXEL_SCALE)/RGBA_SOURCE_SUBPIXEL_SCALE;
++            double sy = round((p[1]-.5)*RGBA_SOURCE_SUBPIXEL_SCALE)/RGBA_SOURCE_SUBPIXEL_SCALE;
++            int ix = (int)floor(sx), iy = (int)floor(sy);
++            double fx = sx-ix, fy = sy-iy, values[4] = {0};
++            for (int dy = 0; dy <= 1; dy++) for (int dx = 0; dx <= 1; dx++) {
++                int px = ix+dx, py = iy+dy;
++                if (px < 0 || py < 0 || px >= width || py >= height) continue;
++                const uint8_t *pixel = source + py*pitch + 4*px;
++                double weight = (dx ? fx : 1-fx)*(dy ? fy : 1-fy);
++                for (int c = 0; c < 4; c++) values[c] += pixel[channels[c]]*weight;
++            }
++            uint8_t *output = destination->buffer + y*destination->stride + 4*x;
++            for (int c = 0; c < 4; c++) output[c] = (uint8_t)fmin(255,fmax(0,lround(values[c])));
++        }
++    }
++    return true;
++}
+--- a/libass/ass_shaper.c
++++ b/libass/ass_shaper.c
+@@ -195,8 +195,8 @@
+ static void update_hb_size(hb_font_t *hb_font, FT_Face face, FT_Size_Metrics *m)
+ {
+     hb_font_set_scale (hb_font,
+-            ((uint64_t) m->x_scale * (uint64_t) face->units_per_EM) >> 16,
+-            ((uint64_t) m->y_scale * (uint64_t) face->units_per_EM) >> 16);
++            ((uint64_t) m->x_scale * (uint64_t) ass_face_units_per_em(face)) >> 16,
++            ((uint64_t) m->y_scale * (uint64_t) ass_face_units_per_em(face)) >> 16);
+     hb_font_set_ppem (hb_font, m->x_ppem, m->y_ppem);
+ }
+ 
+@@ -241,9 +241,10 @@
+ 
+     FT_Face face = k->font->faces[k->face_index];
+ 
+-    ass_face_set_size(face, k->size);
+-
+-    memcpy(v, &face->size->metrics, sizeof(FT_Size_Metrics));
++    double scale = ass_face_set_size(face, k->size);
++    if (ass_face_is_color_bitmap(face)) {
++        if (!ass_scale_bitmap_size_metrics(face, scale, v)) memset(v, 0, sizeof(*v));
++    } else memcpy(v, &face->size->metrics, sizeof(FT_Size_Metrics));
+ 
+     return 1;
+ }
+@@ -258,14 +259,21 @@
+ 
+     FT_Face face = k->font->faces[k->face_index];
+ 
+-    ass_face_set_size(face, k->size);
+-
+-    if (FT_Load_Glyph(face, k->glyph_index, load_flags)) {
++    double scale = ass_face_set_size(face, k->size);
++    if (ass_face_is_color_bitmap(face)) load_flags |= FT_LOAD_COLOR;
++    if (!(scale > 0) || FT_Load_Glyph(face, k->glyph_index, load_flags)) {
+         v->width = -1;
+         return 1;
+     }
+ 
+     memcpy(v, &face->glyph->metrics, sizeof(FT_Glyph_Metrics));
++    if (ass_face_is_color_bitmap(face)) {
++#define SCALE_BITMAP_FIELD(field) if (!ass_scale_bitmap_metric(v->field, scale, &v->field)) { v->width = -1; return 1; }
++        SCALE_BITMAP_FIELD(width); SCALE_BITMAP_FIELD(height);
++        SCALE_BITMAP_FIELD(horiBearingX); SCALE_BITMAP_FIELD(horiBearingY); SCALE_BITMAP_FIELD(horiAdvance);
++        SCALE_BITMAP_FIELD(vertBearingX); SCALE_BITMAP_FIELD(vertBearingY); SCALE_BITMAP_FIELD(vertAdvance);
++#undef SCALE_BITMAP_FIELD
++    }
+ 
+     if (priv)  // rotate
+         v->horiAdvance = v->vertAdvance;
+@@ -445,7 +453,7 @@
+         return false;
+ 
+     hb_face_set_index(hb_face, face->face_index);
+-    hb_face_set_upem(hb_face, face->units_per_EM);
++    hb_face_set_upem(hb_face, ass_face_units_per_em(face));
+ 
+     hb_font_t *hb_font = hb_font_create(hb_face);
+     hb_face_destroy(hb_face);
+--- a/libass/meson.build
++++ b/libass/meson.build
+@@ -49,6 +49,10 @@
+     'ass.c',
+     'ass_arabic_charmap.c',
+     'ass_bitmap.c',
++    'ass_rgba.c',
++    'ass_color.c',
++    'ass_alpha_outline.c',
++    'ass_color_border.c',
+     'ass_bitmap_engine.c',
+     'ass_blur.c',
+     'ass_cache.c',
+--- a/libass/ass_fontselect.c
++++ b/libass/ass_fontselect.c
+@@ -261,8 +261,10 @@
+     char *fullnames[MAX_FULLNAME];
+     char *families[MAX_FULLNAME];
+ 
+-    // we're only interested in outlines
+-    if (!(face->face_flags & FT_FACE_FLAG_SCALABLE))
++    // Keep the existing scalable-font path and admit the same fixed color
++    // bitmap faces already supported by the Fontconfig provider.
++    if (!(face->face_flags & FT_FACE_FLAG_SCALABLE) &&
++        !ass_face_is_color_bitmap(face))
+         return false;
+ 
+     for (i = 0; i < num_names; i++) {

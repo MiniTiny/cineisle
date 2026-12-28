@@ -1,0 +1,232 @@
+Bound embedded PNG glyph records,pixels,and libpng workspace before decode;use exact CBDT17/18/19 headers and preserve normal sample transforms.
+
+--- a/src/sfnt/pngshim.h
++++ b/src/sfnt/pngshim.h
+@@ -28,6 +28,15 @@
+ 
+ #ifdef FT_CONFIG_OPTION_USE_PNG
+ 
++  /* CineIsle color glyph policy.  The raster bounds match the existing
++   * libass color bitmap input bounds; encoded data and libpng workspace
++   * are distinct predecode budgets, not output-canvas/cache limits.
++   */
++#define FT_PNG_MAX_DIMENSION   4096U
++#define FT_PNG_MAX_PIXELS      ( 1920UL * 1080UL )
++#define FT_PNG_MAX_DATA_BYTES  ( 32UL * 1024UL * 1024UL )
++#define FT_PNG_MAX_WORK_BYTES  ( 1024UL * 1024UL )
++
+   FT_LOCAL( FT_Error )
+   Load_SBit_Png( FT_GlyphSlot     slot,
+                  FT_Int           x_offset,
+--- a/src/sfnt/pngshim.c
++++ b/src/sfnt/pngshim.c
+@@ -34,6 +34,66 @@
+ #include "sferrors.h"
+ 
+ 
++
++#if !defined( PNG_USER_MEM_SUPPORTED )        || \
++    !defined( PNG_SET_USER_LIMITS_SUPPORTED ) || \
++    !defined( PNG_HANDLE_AS_UNKNOWN_SUPPORTED )
++#error CineIsle PNG glyph policy requires libpng memory, limits, and chunk controls
++#endif
++
++  typedef struct FT_PngMemoryRec_
++  {
++    FT_Memory  memory;
++    FT_ULong   used;
++    FT_Bool    budget_exceeded;
++    FT_Bool    out_of_memory;
++  } FT_PngMemoryRec, *FT_PngMemory;
++
++  /* Preserve malloc alignment for libpng's row/NEON buffers. */
++  typedef union FT_PngAllocationRec_
++  {
++    struct { FT_ULong bytes, reserved; } value;
++    long double alignment;
++  } FT_PngAllocationRec, *FT_PngAllocation;
++
++  static png_voidp
++  png_glyph_alloc( png_structp png, png_alloc_size_t size )
++  {
++    FT_PngMemory      state = (FT_PngMemory)png_get_mem_ptr( png );
++    FT_PngAllocation  block;
++    FT_ULong          total;
++
++    if ( !size || size > FT_PNG_MAX_WORK_BYTES - sizeof ( *block ) ||
++         state->used > FT_PNG_MAX_WORK_BYTES - sizeof ( *block ) - size )
++    {
++      state->budget_exceeded = TRUE;
++      return NULL;
++    }
++    total = (FT_ULong)size + sizeof ( *block );
++    block = (FT_PngAllocation)state->memory->alloc( state->memory, total );
++    if ( !block )
++    {
++      state->out_of_memory = TRUE;
++      return NULL;
++    }
++    block->value.bytes = total;
++    state->used += total;
++    return block + 1;
++  }
++
++  static void
++  png_glyph_free( png_structp png, png_voidp pointer )
++  {
++    FT_PngMemory      state = (FT_PngMemory)png_get_mem_ptr( png );
++    FT_PngAllocation  block;
++
++    if ( !pointer )
++      return;
++    block = (FT_PngAllocation)pointer - 1;
++    state->used -= block->value.bytes;
++    state->memory->free( state->memory, block );
++  }
++
+   /* This code is freely based on cairo-png.c.  There's so many ways */
+   /* to call libpng, and the way cairo does it is defacto standard.  */
+ 
+@@ -264,7 +324,8 @@
+     FT_Error      error = FT_Err_Ok;
+     FT_StreamRec  stream;
+ 
+-    png_structp  png;
++    FT_PngMemory  png_memory = NULL;
++    png_structp   png;
+     png_infop    info;
+     png_uint_32  imgWidth, imgHeight;
+ 
+@@ -293,15 +354,30 @@
+       goto Exit;
+     }
+ 
++    if ( png_len > FT_PNG_MAX_DATA_BYTES )
++    {
++      error = FT_THROW( Array_Too_Large );
++      goto Exit;
++    }
++
+     FT_Stream_OpenMemory( &stream, data, png_len );
+-
+-    png = png_create_read_struct( PNG_LIBPNG_VER_STRING,
+-                                  &error,
+-                                  error_callback,
+-                                  warning_callback );
++    /* Heap state survives libpng longjmp; no changed automatic counters are
++     * read after setjmp.  Destroy libpng before freeing this allocator state.
++     */
++    if ( FT_NEW( png_memory ) )
++      goto Exit;
++    png_memory->memory = memory;
++    png = png_create_read_struct_2( PNG_LIBPNG_VER_STRING,
++                                    &error,
++                                    error_callback,
++                                    warning_callback,
++                                    png_memory,
++                                    png_glyph_alloc,
++                                    png_glyph_free );
+     if ( !png )
+     {
+       error = FT_THROW( Out_Of_Memory );
++      FT_FREE( png_memory );
+       goto Exit;
+     }
+ 
+@@ -310,15 +386,26 @@
+     {
+       error = FT_THROW( Out_Of_Memory );
+       png_destroy_read_struct( &png, NULL, NULL );
++      FT_FREE( png_memory );
+       goto Exit;
+     }
+ 
+     if ( ft_setjmp( png_jmpbuf( png ) ) )
+     {
+-      error = FT_THROW( Invalid_File_Format );
++      error = png_memory->budget_exceeded ? FT_THROW( Array_Too_Large ) :
++              png_memory->out_of_memory ? FT_THROW( Out_Of_Memory ) :
++                                         FT_THROW( Invalid_File_Format );
+       goto DestroyExit;
+     }
+ 
++    png_set_user_limits( png, FT_PNG_MAX_DIMENSION, FT_PNG_MAX_DIMENSION );
++    png_set_chunk_malloc_max( png, FT_PNG_MAX_WORK_BYTES );
++    png_set_chunk_cache_max( png, 1 ); /* libpng: do not retain chunks. */
++    /* FreeType consumes raw samples, not PNG text, ICC, or gamma metadata.
++     * libpng still processes IHDR/PLTE/tRNS/IDAT/IEND and rejects unhandled
++     * critical chunks.  Avoid allocating irrelevant ancillary metadata.
++     */
++    png_set_keep_unknown_chunks( png, PNG_HANDLE_CHUNK_NEVER, NULL, -1 );
+     png_set_read_fn( png, &stream, read_data_from_FT_Stream );
+ 
+     png_read_info( png, info );
+@@ -332,6 +419,18 @@
+            ( (FT_Int)imgWidth  != metrics->width  ||
+              (FT_Int)imgHeight != metrics->height ) ) )
+       goto DestroyExit;
++
++    /* Check before png_read_update_info and the output bitmap allocation,
++     * including metrics-only and caller-provided-map paths.  Division avoids
++     * multiplication overflow even for a malformed IHDR.
++     */
++    if ( !imgWidth || !imgHeight || imgWidth > FT_PNG_MAX_DIMENSION ||
++         imgHeight > FT_PNG_MAX_DIMENSION ||
++         imgWidth > FT_PNG_MAX_PIXELS / imgHeight )
++    {
++      error = FT_THROW( Array_Too_Large );
++      goto DestroyExit;
++    }
+ 
+     if ( populate_map_and_metrics )
+     {
+@@ -442,6 +541,7 @@
+     /* even if reading fails with longjmp, rows must be freed */
+     FT_FREE( rows );
+     png_destroy_read_struct( &png, &info, NULL );
++    FT_FREE( png_memory );
+     FT_Stream_Close( &stream );
+ 
+   Exit:
+--- a/src/sfnt/ttsbit.c
++++ b/src/sfnt/ttsbit.c
+@@ -1105,6 +1105,24 @@
+       goto Exit;
+     }
+ 
++#ifdef FT_CONFIG_OPTION_USE_PNG
++    /* Reject before allocating/reading the record.  Format 17 has five
++     * metrics bytes, format 18 has eight, and format 19 stores its metrics
++     * in CBLC.  Each record adds a four-byte PNG length field.
++     */
++    if ( glyph_format >= 17 && glyph_format <= 19 )
++    {
++      FT_ULong  header_size = glyph_format == 17 ? 9 :
++                              glyph_format == 18 ? 12 : 4;
++
++      if ( glyph_size > FT_PNG_MAX_DATA_BYTES + header_size )
++      {
++        error = FT_THROW( Array_Too_Large );
++        goto Exit;
++      }
++    }
++#endif
++
+     if ( FT_STREAM_SEEK( decoder->ebdt_start + glyph_start ) ||
+          FT_FRAME_EXTRACT( glyph_size, data )                )
+       goto Exit;
+@@ -1500,6 +1518,14 @@
+          face->ebdt_size - strike_offset < glyph_end )
+       return FT_THROW( Invalid_File_Format );
+ 
++#ifdef FT_CONFIG_OPTION_USE_PNG
++    /* sbix records have an 8-byte origin/type header.  Supported duplicate
++     * records are tiny; cap before reading the record, not after PNG decode.
++     */
++    if ( glyph_end - glyph_start > FT_PNG_MAX_DATA_BYTES + 8 )
++      return FT_THROW( Array_Too_Large );
++#endif
++
+     if ( FT_STREAM_SEEK( face->ebdt_start + strike_offset + glyph_start ) ||
+          FT_FRAME_ENTER( glyph_end - glyph_start )                        )
+       return error;

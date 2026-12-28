@@ -1,0 +1,1072 @@
+{
+  "baseline": "225fba7cb5ad68865986a96e4b62d883c1d987a0",
+  "androidApi": 34,
+  "actualResultSha256": "8aca7cb5c0ed6b88ed97fb8a966457d11ff2d99effd29e41a79f4a574426cca8",
+  "scope": "Fixed Vietnamese and default resources. Chinese omitted from the portable fixture because the reference package isolates Vietnamese.",
+  "cases": [
+    {
+      "system": "en-US",
+      "expected": "en-US"
+    },
+    {
+      "system": "vi",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-VN",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-US",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-Latn",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-Latn-VN",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-Latn-US",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-001",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-AX",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-Hani-VN",
+      "expected": "en-US"
+    },
+    {
+      "system": "vi-Cyrl-VN",
+      "expected": "en-US"
+    },
+    {
+      "system": "vi-Arab-VN",
+      "expected": "en-US"
+    },
+    {
+      "system": "th-TH",
+      "expected": "en-US"
+    },
+    {
+      "system": "vi-AD",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-AE",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-AF",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-AG",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-AI",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-AL",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-AM",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-AO",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-AQ",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-AR",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-AS",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-AT",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-AU",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-AW",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-AX",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-AZ",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-BA",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-BB",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-BD",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-BE",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-BF",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-BG",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-BH",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-BI",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-BJ",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-BL",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-BM",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-BN",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-BO",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-BQ",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-BR",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-BS",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-BT",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-BV",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-BW",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-BY",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-BZ",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-CA",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-CC",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-CD",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-CF",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-CG",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-CH",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-CI",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-CK",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-CL",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-CM",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-CN",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-CO",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-CR",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-CU",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-CV",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-CW",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-CX",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-CY",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-CZ",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-DE",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-DG",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-DJ",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-DK",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-DM",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-DO",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-DZ",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-EA",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-EC",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-EE",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-EG",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-EH",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-ER",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-ES",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-ET",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-FI",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-FJ",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-FK",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-FM",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-FO",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-FR",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-GA",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-GB",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-GD",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-GE",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-GF",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-GG",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-GH",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-GI",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-GL",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-GM",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-GN",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-GP",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-GQ",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-GR",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-GS",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-GT",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-GU",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-GW",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-GY",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-HK",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-HM",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-HN",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-HR",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-HT",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-HU",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-IC",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-ID",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-IE",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-IL",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-IM",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-IN",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-IO",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-IQ",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-IR",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-IS",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-IT",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-JE",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-JM",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-JO",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-JP",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-KE",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-KG",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-KH",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-KI",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-KM",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-KN",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-KP",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-KR",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-KW",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-KY",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-KZ",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-LA",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-LB",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-LC",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-LI",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-LK",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-LR",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-LS",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-LT",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-LU",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-LV",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-LY",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-MA",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-MC",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-MD",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-ME",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-MF",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-MG",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-MH",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-MK",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-ML",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-MM",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-MN",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-MO",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-MP",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-MQ",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-MR",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-MS",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-MT",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-MU",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-MV",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-MW",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-MX",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-MY",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-MZ",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-NA",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-NC",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-NE",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-NF",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-NG",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-NI",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-NL",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-NO",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-NP",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-NR",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-NU",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-NZ",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-OM",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-PA",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-PE",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-PF",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-PG",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-PH",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-PK",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-PL",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-PM",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-PN",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-PR",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-PS",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-PT",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-PW",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-PY",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-QA",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-RE",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-RO",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-RS",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-RU",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-RW",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-SA",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-SB",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-SC",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-SD",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-SE",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-SG",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-SH",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-SI",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-SJ",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-SK",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-SL",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-SM",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-SN",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-SO",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-SR",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-SS",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-ST",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-SV",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-SX",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-SY",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-SZ",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-TC",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-TD",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-TF",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-TG",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-TH",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-TJ",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-TK",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-TL",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-TM",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-TN",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-TO",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-TR",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-TT",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-TV",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-TW",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-TZ",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-UA",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-UG",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-UM",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-US",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-UY",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-UZ",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-VA",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-VC",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-VE",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-VG",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-VI",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-VN",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-VU",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-WF",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-WS",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-XK",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-YE",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-YT",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-ZA",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-ZM",
+      "expected": "vi-VN"
+    },
+    {
+      "system": "vi-ZW",
+      "expected": "vi-VN"
+    }
+  ]
+}

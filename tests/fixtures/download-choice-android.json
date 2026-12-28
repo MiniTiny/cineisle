@@ -1,0 +1,83 @@
+{
+  "baseline": "225fba7cb5ad68865986a96e4b62d883c1d987a0",
+  "references": {
+    "remembered": "app/phone/src/main/java/dev/jdtech/jellyfin/utils/DownloadChoices.kt",
+    "movie": "app/phone/src/main/java/dev/jdtech/jellyfin/fragments/MovieFragment.kt:204-258",
+    "episode": "app/phone/src/main/java/dev/jdtech/jellyfin/fragments/EpisodeBottomSheetFragment.kt:169-225",
+    "save": "core/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt:115-116,147-148"
+  },
+  "scope": "Phone version flow with the existing single private store;Android multi-mounted-private-volume requirements remain separate. Legacy container-name compatibility and shared manual source override are Harmony contracts.",
+  "cases": [
+    {
+      "name": "known second version",
+      "enabled": true,
+      "preference": "Compatible 1080p",
+      "count": 2,
+      "choose": false
+    },
+    {
+      "name": "known first version",
+      "enabled": true,
+      "preference": "Original 4K",
+      "count": 2,
+      "choose": false
+    },
+    {
+      "name": "absent previous choice",
+      "enabled": true,
+      "preference": "",
+      "count": 2,
+      "choose": true
+    },
+    {
+      "name": "unmatched previous choice",
+      "enabled": true,
+      "preference": "Removed version",
+      "count": 2,
+      "choose": true
+    },
+    {
+      "name": "disabled previous matching choice",
+      "enabled": false,
+      "preference": "Compatible 1080p",
+      "count": 2,
+      "choose": true
+    },
+    {
+      "name": "disabled empty previous choice",
+      "enabled": false,
+      "preference": "",
+      "count": 2,
+      "choose": true
+    },
+    {
+      "name": "case-sensitive matching",
+      "enabled": true,
+      "preference": "compatible 1080p",
+      "count": 2,
+      "choose": true
+    },
+    {
+      "name": "whitespace remains significant",
+      "enabled": true,
+      "preference": " Compatible 1080p ",
+      "count": 2,
+      "choose": true
+    },
+    {
+      "name": "single source without previous choice",
+      "enabled": true,
+      "preference": "",
+      "count": 1,
+      "choose": false
+    },
+    {
+      "name": "single source with defaults disabled",
+      "enabled": false,
+      "preference": "Compatible 1080p",
+      "count": 1,
+      "choose": false
+    }
+  ],
+  "saveContract": "Successful admission saves the selected version even when automatic reuse is disabled. Cancelling,permission/network/space rejection,or native creation failure does not save a new choice."
+}

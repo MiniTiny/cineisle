@@ -1,0 +1,41 @@
+Add explicit full-color overlay alpha modulation after color management;preserve NORMAL and MONOCHROME behavior.
+
+--- a/src/include/libplacebo/renderer.h
++++ b/src/include/libplacebo/renderer.h
+@@ -474,6 +474,7 @@
+ enum pl_overlay_mode {
+     PL_OVERLAY_NORMAL = 0, // treat the texture as a normal, full-color texture
+     PL_OVERLAY_MONOCHROME, // treat the texture as a single-component alpha map
++    PL_OVERLAY_NORMAL_ALPHA, // full-color texture; multiply final alpha by part.color[3]
+     PL_OVERLAY_MODE_COUNT,
+ };
+ 
+@@ -497,7 +498,8 @@
+ 
+     // If `mode` is PL_OVERLAY_MONOCHROME, then this specifies the color of
+     // this overlay part. The color is multiplied into the sampled texture's
+-    // first channel.
++    // first channel. For PL_OVERLAY_NORMAL_ALPHA, only color[3] supplies an
++    // independent opacity after color management; NORMAL still ignores it.
+     float color[4];
+ };
+ 
+--- a/src/renderer.c
++++ b/src/renderer.c
+@@ -947,6 +947,7 @@
+ 
+         switch (ol.mode) {
+         case PL_OVERLAY_NORMAL:
++        case PL_OVERLAY_NORMAL_ALPHA:
+             GLSL("vec4 color = textureLod("$", coord, 0.0); \n", tex);
+             break;
+         case PL_OVERLAY_MONOCHROME:
+@@ -988,6 +989,8 @@
+         if (ol.mode == PL_OVERLAY_MONOCHROME) {
+             GLSL("color.%s *= textureLod("$", coord, 0.0).r; \n",
+                  premul ? "rgba" : "a", tex);
++        } else if (ol.mode == PL_OVERLAY_NORMAL_ALPHA) {
++            GLSL("color.%s *= osd_color.a; \n", premul ? "rgba" : "a");
+         }
+ 
+         swizzle_color(sh, comps, comp_map, true);

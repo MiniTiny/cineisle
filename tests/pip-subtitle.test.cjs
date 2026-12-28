@@ -43,6 +43,98 @@ test('paused PiP seek clears cue gaps and rewinding restores the correct SRT', a
   p.controller.seek(3500); assert.equal(textOf(window), ''); p.controller.seek(4500); assert.equal(textOf(window), 'Second');
   p.controller.seek(1500); assert.equal(textOf(window), '你好 & hello\n第二行'); assert.equal(nativePlayers[0].state, 'paused');
 });
+for (const offline of [false, true]) for (const paused of [false, true]) {
+  test('page and PiP wait for the landing cue, offline=' + offline + ', paused=' + paused, async () => {
+    const item = route();
+    if (offline) {
+      const video = path.join(directory, 'seek.mp4'), sub = path.join(directory, 'seek.srt');
+      fs.writeFileSync(video, 'fixture'); fs.writeFileSync(sub, srt);
+      Object.assign(item, { offline: true, filePath: video, url: 'file://' + video,
+        subtitles: [{ index: 8, title: 'SRT', language: 'zho', path: sub, state: 'ready', format: 'srt' }] });
+    }
+    const p = await page(item), n = nativePlayers[0];
+    await p.controller.selectSubtitle(offline ? 'local:8' : 'server:20');
+    n.emit('timeUpdate', 1500);
+    const window = await pip(p);
+    if (paused) await p.system.pause();
+    const both = expected => assert.deepEqual([p.subtitle, textOf(window)], [expected, expected]);
+    both('你好 & hello\n第二行');
+    n.seek = () => {};
+    p.controller.seek(4500);
+    both('');
+    n.emit('timeUpdate', 1600);
+    both('');
+    p.controller.seek(5500);
+    n.completeSeek(4500, 4500);
+    n.emit('timeUpdate', 4600);
+    both('');
+    n.completeSeek(5500, 6100);
+    both('');
+    p.controller.seek(3500);
+    n.completeSeek(3500, 4100);
+    both('Second');
+    assert.equal(n.state, paused ? 'paused' : 'playing');
+  });
+}
+test('initial resume hides the requested subtitle until the first real landing', async () => {
+  const n = new h.NativePlayer(), requests = [];
+  n.seek = ms => requests.push(ms);
+  h.nativeQueue.push(n);
+  const p = await page(route(episode('e1', 1, 1, { UserData: { PlaybackPositionTicks: 45000000 } })));
+  await p.controller.selectSubtitle('server:20');
+  const window = await pip(p);
+  assert.deepEqual(requests, [4500]);
+  assert.equal(p.controller.seekRevision, 0);
+  assert.equal(p.subtitle, '');
+  n.emit('timeUpdate', 4200);
+  assert.equal(textOf(window), '');
+  n.completeSeek(4500, 2500);
+  assert.equal(p.subtitle, '你好 & hello\n第二行');
+  assert.equal(textOf(window), p.subtitle);
+});
+test('a subtitle loaded during a pending seek waits for a usable native clock', async () => {
+  const gate = deferred(), p = await page(route(), () => gate.promise), window = await pip(p);
+  const n = nativePlayers[0], pending = p.controller.selectSubtitle('server:20');
+  n.seek = () => {};
+  p.controller.seek(4500);
+  gate.resolve(srt);
+  await pending;
+  assert.equal(p.subtitleKey, 'server:20');
+  assert.equal(textOf(window), '');
+  n.completeSeek(4500, -1);
+  assert.equal(p.subtitle, '');
+  n.emit('timeUpdate', 4200);
+  assert.equal(p.subtitle, 'Second');
+  assert.equal(textOf(window), 'Second');
+});
+test('a native cue delivered inside seek survives only at its confirmed landing position', async () => {
+  const p = await page(), n = nativePlayers[0];
+  await p.controller.selectSubtitle('native:12');
+  n.emit('timeUpdate', 1500);
+  n.emit('subtitleUpdate', cue);
+  const window = await pip(p);
+  n.seek = () => n.emit('subtitleUpdate', { text: 'New', startTime: 4000, duration: 2000 });
+  p.controller.seek(4500);
+  assert.equal(textOf(window), '');
+  n.emit('timeUpdate', 4500);
+  assert.equal(p.subtitle, '');
+  n.completeSeek(4500, 4200);
+  assert.equal(p.subtitle, 'New');
+  assert.equal(textOf(window), 'New');
+  n.seek = () => { throw Error('refused'); };
+  p.controller.seek(1000);
+  assert.equal(textOf(window), 'New');
+  assert.equal(p.message, 'play_error');
+});
+test('a synchronously acknowledged native cue is not cleared after seek returns', async () => {
+  const p = await page(), n = nativePlayers[0];
+  await p.controller.selectSubtitle('native:12');
+  const window = await pip(p);
+  n.seek = ms => { n.completeSeek(ms, 1700); n.emit('subtitleUpdate', cue); };
+  p.controller.seek(1600);
+  assert.equal(textOf(window), '设备字幕');
+  assert.equal(p.subtitle, '设备字幕');
+});
 test('subtitles off clears page and PiP immediately without muting or pausing audio', async () => {
   const p = await page(); await serverCue(p); const window = await pip(p); await p.controller.selectSubtitle('');
   assert.equal(textOf(window), ''); assert.equal(p.subtitle, ''); nativePlayers[0].emit('timeUpdate', 4500);
@@ -79,6 +171,14 @@ test('off during a pending subtitle fetch prevents its late cue from appearing',
 test('identical time updates do not rebuild or repeatedly update a subtitle node', async () => {
   const p = await page(); await serverCue(p); const window = await pip(p), node = window.captionNode.builderNode;
   const updates = node.updates.length; for (let i = 0; i < 30; i++) nativePlayers[0].emit('timeUpdate', 1600 + i);
+  assert.equal(node.updates.length, updates); assert.equal(sdk.nodes.length, 1);
+});
+test('same active paragraph spans do not refresh the PiP node on every clock tick', async () => {
+  const raw = '1\n00:00:01,000 --> 00:00:03,000\n<p style="text-align:end">same</p>\n';
+  const p = await page(route(), async () => raw); await serverCue(p);
+  const window = await pip(p), node = window.captionNode.builderNode, updates = node.updates.length;
+  assert.deepEqual(JSON.parse(JSON.stringify(node.params.paragraphs)), [{ start: 0, end: 5, kind: 'end' }]);
+  for (let i = 0; i < 30; i++) nativePlayers[0].emit('timeUpdate', 1600 + i);
   assert.equal(node.updates.length, updates); assert.equal(sdk.nodes.length, 1);
 });
 test('new PiP container builds its node in its own UIContext and disposes the old node', () => {
@@ -172,6 +272,34 @@ test('pause/restore retains current caption and close rejects late native events
   const p = await page(); await serverCue(p); const window = await pip(p), owner = p.system, old = nativePlayers[0];
   await owner.pause(); assert.equal(textOf(window), p.subtitle); p.aboutToDisappear(); await owner.dispose();
   old.emit('subtitleUpdate', cue); old.emit('timeUpdate', 1500); assert.equal(window.captionNode.builderNode.params.text, ''); assert.equal(window.captionNode.builderNode.disposed, 1);
+});
+test('positioned SRT keeps page/PiP cue identity, same-text moves, mixed flow and off cleanup', async () => {
+  const raw = '1\n00:00 --> 00:02\n{\\an7}<b>same</b>\n\n2\n00:02 --> 00:04\n{\\an3}<b>same</b>\n\n3\n00:00 --> 00:04\nFLOW\n';
+  const p = await page(route(), async () => raw); await serverCue(p, 1000); const window = await pip(p);
+  assert.equal(p.subtitle, 'FLOW'); assert.equal(p.positionedSubtitles[0].alignment, 7);
+  assert.equal(window.captionNode.builderNode.params.text, 'FLOW');
+  assert.strictEqual(window.captionNode.builderNode.params.positioned[0], p.positionedSubtitles[0]);
+  nativePlayers[0].emit('timeUpdate', 2500);
+  assert.equal(p.positionedSubtitles[0].text, 'same'); assert.equal(window.captionNode.builderNode.params.positioned[0].alignment, 3);
+  await p.system.stopPiP(); await p.system.startPiP(); assert.equal(window.captionNode.builderNode.params.positioned[0].alignment, 3);
+  await p.controller.selectSubtitle(''); assert.equal(p.positionedSubtitles.length, 0);
+  assert.equal(window.captionNode.builderNode.params.positioned.length, 0); assert.equal(p.subtitle, '');
+});
+test('relative subtitle size survives the full page/system/PiP publication and same-text boundary', async () => {
+  const raw='1\n00:00 --> 00:02\n<big>same</big>\n\n2\n00:02 --> 00:04\n<small>same</small>\n';
+  const p=await page(route(),async()=>raw);await serverCue(p,1000);const window=await pip(p);
+  assert.equal(p.subtitleRuns[0].sizeScale,1.25);assert.equal(window.captionNode.builderNode.params.runs[0].sizeScale,1.25);
+  nativePlayers[0].emit('timeUpdate',2500);assert.equal(p.subtitle,'same');assert.equal(window.captionNode.builderNode.params.runs[0].sizeScale,.8);
+  await p.system.stopPiP();await p.system.startPiP();assert.equal(window.captionNode.builderNode.params.runs[0].sizeScale,.8);
+  await p.controller.selectSubtitle('');assert.equal(window.captionNode.builderNode.params.runs.length,0);
+});
+test('script and dual decorations survive page/system/PiP same-text updates and explicit cleanup', async () => {
+  const raw='1\n00:00 --> 00:02\n<s><u><sup>same</sup></u></s>\n\n2\n00:02 --> 00:04\n<sub>same</sub>\n';
+  const p=await page(route(),async()=>raw);await serverCue(p,1000);const window=await pip(p);
+  assert.ok(p.subtitleRuns[0].strike&&p.subtitleRuns[0].underline);assert.equal(window.captionNode.builderNode.params.runs[0].baselines[0].direction,1);
+  nativePlayers[0].emit('timeUpdate',2500);assert.equal(p.subtitle,'same');assert.equal(window.captionNode.builderNode.params.runs[0].baselines[0].direction,-1);assert.equal(window.captionNode.builderNode.params.runs[0].strike,false);
+  await p.system.stopPiP();await p.system.startPiP();assert.equal(window.captionNode.builderNode.params.runs[0].baselines[0].direction,-1);
+  await p.controller.selectSubtitle('');assert.equal(window.captionNode.builderNode.params.runs.length,0);
 });
 (async () => {
   for (const [name, fn] of tests) {

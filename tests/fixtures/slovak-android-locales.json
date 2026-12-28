@@ -1,0 +1,1068 @@
+{
+  "baseline": "225fba7cb5ad68865986a96e4b62d883c1d987a0",
+  "androidApi": 34,
+  "actualResultSha256": "099e7635b57f94f96a2daffbcb0bb7aede8f1e6ff9ad1678bdccdd1e2812c847",
+  "scope": "Fixed Slovak and default resources. Czech and Hungarian excluded from portable fixture because this package isolates Slovak.",
+  "cases": [
+    {
+      "system": "en-US",
+      "expected": "en-US"
+    },
+    {
+      "system": "sk",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-SK",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-CZ",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-Latn",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-Latn-SK",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-Latn-CZ",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-001",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-AX",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-Cyrl-SK",
+      "expected": "en-US"
+    },
+    {
+      "system": "sk-Arab-SK",
+      "expected": "en-US"
+    },
+    {
+      "system": "sl-SI",
+      "expected": "en-US"
+    },
+    {
+      "system": "sk-AD",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-AE",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-AF",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-AG",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-AI",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-AL",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-AM",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-AO",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-AQ",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-AR",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-AS",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-AT",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-AU",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-AW",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-AX",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-AZ",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-BA",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-BB",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-BD",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-BE",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-BF",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-BG",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-BH",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-BI",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-BJ",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-BL",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-BM",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-BN",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-BO",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-BQ",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-BR",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-BS",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-BT",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-BV",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-BW",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-BY",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-BZ",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-CA",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-CC",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-CD",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-CF",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-CG",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-CH",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-CI",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-CK",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-CL",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-CM",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-CN",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-CO",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-CR",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-CU",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-CV",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-CW",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-CX",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-CY",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-CZ",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-DE",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-DG",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-DJ",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-DK",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-DM",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-DO",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-DZ",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-EA",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-EC",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-EE",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-EG",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-EH",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-ER",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-ES",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-ET",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-FI",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-FJ",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-FK",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-FM",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-FO",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-FR",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-GA",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-GB",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-GD",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-GE",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-GF",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-GG",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-GH",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-GI",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-GL",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-GM",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-GN",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-GP",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-GQ",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-GR",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-GS",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-GT",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-GU",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-GW",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-GY",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-HK",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-HM",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-HN",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-HR",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-HT",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-HU",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-IC",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-ID",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-IE",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-IL",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-IM",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-IN",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-IO",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-IQ",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-IR",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-IS",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-IT",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-JE",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-JM",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-JO",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-JP",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-KE",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-KG",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-KH",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-KI",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-KM",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-KN",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-KP",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-KR",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-KW",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-KY",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-KZ",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-LA",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-LB",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-LC",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-LI",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-LK",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-LR",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-LS",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-LT",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-LU",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-LV",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-LY",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-MA",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-MC",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-MD",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-ME",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-MF",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-MG",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-MH",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-MK",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-ML",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-MM",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-MN",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-MO",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-MP",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-MQ",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-MR",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-MS",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-MT",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-MU",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-MV",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-MW",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-MX",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-MY",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-MZ",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-NA",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-NC",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-NE",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-NF",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-NG",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-NI",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-NL",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-NO",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-NP",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-NR",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-NU",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-NZ",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-OM",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-PA",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-PE",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-PF",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-PG",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-PH",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-PK",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-PL",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-PM",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-PN",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-PR",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-PS",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-PT",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-PW",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-PY",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-QA",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-RE",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-RO",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-RS",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-RU",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-RW",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-SA",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-SB",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-SC",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-SD",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-SE",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-SG",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-SH",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-SI",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-SJ",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-SK",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-SL",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-SM",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-SN",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-SO",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-SR",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-SS",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-ST",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-SV",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-SX",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-SY",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-SZ",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-TC",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-TD",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-TF",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-TG",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-TH",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-TJ",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-TK",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-TL",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-TM",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-TN",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-TO",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-TR",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-TT",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-TV",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-TW",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-TZ",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-UA",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-UG",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-UM",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-US",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-UY",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-UZ",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-VA",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-VC",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-VE",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-VG",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-VI",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-VN",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-VU",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-WF",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-WS",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-XK",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-YE",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-YT",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-ZA",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-ZM",
+      "expected": "sk-SK"
+    },
+    {
+      "system": "sk-ZW",
+      "expected": "sk-SK"
+    }
+  ]
+}

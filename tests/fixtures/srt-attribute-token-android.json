@@ -1,0 +1,4666 @@
+{
+  "androidBaseline": "225fba7cb5ad68865986a96e4b62d883c1d987a0",
+  "androidApi": 34,
+  "media3": "1.2.1",
+  "captureSha256": "4c8dcabb8a91fe2e2dd490d8020a85459a18484d7aa5e9e41be9f7dc94d2dd9e",
+  "matrixSha256": "d6e59016518fe249b1ee140a1d0878cea23ad7cc1f46c72871690f210864860f",
+  "officialProvenanceSha256": "0d5948af8a439681f41d4a10129fac8e2d6b7ae2fbfbe427b893d0774bb9ea5d",
+  "basis": "Actual fixed-version cached Media3 SubripParser binary + SubtitlePainter.draw binary reflection;100px text,1000x1800 canvas,white transparent style,edge none;not complete PlayerView/video integration",
+  "declaredHarmonyFamilyPolicy": "Keep existing trim and unsafe-family filtering per docs/VALIDATION.md and srt-font-face-order fixture; two deliberate family-whitespace cases remain explicit.",
+  "harmonyFamilyOverrides": {
+    "extra-face-tab-quoted": "monospace",
+    "extra-face-nbsp-quoted": "monospace"
+  },
+  "cases": [
+    {
+      "id": "plain",
+      "source": "XY",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-control",
+      "source": "<font color=red face=monospace>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "monospace",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "span-control",
+      "source": "<span style=\"color:red\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "link-control",
+      "source": "<a href=\"https://example.invalid/\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 0,
+          "background": 0,
+          "underline": true,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-before-eq-space",
+      "source": "<font color =red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-after-eq-space",
+      "source": "<font color= red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-between-attrs-space",
+      "source": "<font color=\"red\" face=\"monospace\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "monospace",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "style-before-eq-space",
+      "source": "<span style =\"color:red\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "link-before-eq-space",
+      "source": "<a href =\"https://example.invalid/\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 0,
+          "background": 0,
+          "underline": true,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-before-eq-tab",
+      "source": "<font color\t=red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-after-eq-tab",
+      "source": "<font color=\tred>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-between-attrs-tab",
+      "source": "<font color=\"red\"\tface=\"monospace\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "monospace",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "style-before-eq-tab",
+      "source": "<span style\t=\"color:red\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "link-before-eq-tab",
+      "source": "<a href\t=\"https://example.invalid/\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 0,
+          "background": 0,
+          "underline": true,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-before-eq-formfeed",
+      "source": "<font color\f=red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-after-eq-formfeed",
+      "source": "<font color=\fred>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-between-attrs-formfeed",
+      "source": "<font color=\"red\"\fface=\"monospace\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "monospace",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "style-before-eq-formfeed",
+      "source": "<span style\f=\"color:red\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "link-before-eq-formfeed",
+      "source": "<a href\f=\"https://example.invalid/\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 0,
+          "background": 0,
+          "underline": true,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-before-eq-vertical-tab",
+      "source": "<font color\u000b=red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-after-eq-vertical-tab",
+      "source": "<font color=\u000bred>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-between-attrs-vertical-tab",
+      "source": "<font color=\"red\"\u000bface=\"monospace\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "monospace",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "style-before-eq-vertical-tab",
+      "source": "<span style\u000b=\"color:red\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "link-before-eq-vertical-tab",
+      "source": "<a href\u000b=\"https://example.invalid/\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 0,
+          "background": 0,
+          "underline": true,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-before-eq-nel",
+      "source": "<font color=red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-after-eq-nel",
+      "source": "<font color=red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-between-attrs-nel",
+      "source": "<font color=\"red\"face=\"monospace\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "monospace",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "style-before-eq-nel",
+      "source": "<span style=\"color:red\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "link-before-eq-nel",
+      "source": "<a href=\"https://example.invalid/\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 0,
+          "background": 0,
+          "underline": true,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-before-eq-nbsp",
+      "source": "<font color =red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-after-eq-nbsp",
+      "source": "<font color= red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-between-attrs-nbsp",
+      "source": "<font color=\"red\" face=\"monospace\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "monospace",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "style-before-eq-nbsp",
+      "source": "<span style =\"color:red\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "link-before-eq-nbsp",
+      "source": "<a href =\"https://example.invalid/\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 0,
+          "background": 0,
+          "underline": true,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-before-eq-ogham",
+      "source": "<font color =red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-after-eq-ogham",
+      "source": "<font color= red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-between-attrs-ogham",
+      "source": "<font color=\"red\" face=\"monospace\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "monospace",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "style-before-eq-ogham",
+      "source": "<span style =\"color:red\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "link-before-eq-ogham",
+      "source": "<a href =\"https://example.invalid/\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 0,
+          "background": 0,
+          "underline": true,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-before-eq-en-quad",
+      "source": "<font color =red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-after-eq-en-quad",
+      "source": "<font color= red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-between-attrs-en-quad",
+      "source": "<font color=\"red\" face=\"monospace\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "monospace",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "style-before-eq-en-quad",
+      "source": "<span style =\"color:red\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "link-before-eq-en-quad",
+      "source": "<a href =\"https://example.invalid/\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 0,
+          "background": 0,
+          "underline": true,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-before-eq-em-space",
+      "source": "<font color =red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-after-eq-em-space",
+      "source": "<font color= red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-between-attrs-em-space",
+      "source": "<font color=\"red\" face=\"monospace\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "monospace",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "style-before-eq-em-space",
+      "source": "<span style =\"color:red\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "link-before-eq-em-space",
+      "source": "<a href =\"https://example.invalid/\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 0,
+          "background": 0,
+          "underline": true,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-before-eq-line-separator",
+      "source": "<font color =red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-after-eq-line-separator",
+      "source": "<font color= red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-between-attrs-line-separator",
+      "source": "<font color=\"red\" face=\"monospace\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "monospace",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "style-before-eq-line-separator",
+      "source": "<span style =\"color:red\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "link-before-eq-line-separator",
+      "source": "<a href =\"https://example.invalid/\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 0,
+          "background": 0,
+          "underline": true,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-before-eq-paragraph-separator",
+      "source": "<font color =red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-after-eq-paragraph-separator",
+      "source": "<font color= red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-between-attrs-paragraph-separator",
+      "source": "<font color=\"red\" face=\"monospace\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "monospace",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "style-before-eq-paragraph-separator",
+      "source": "<span style =\"color:red\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "link-before-eq-paragraph-separator",
+      "source": "<a href =\"https://example.invalid/\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 0,
+          "background": 0,
+          "underline": true,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-before-eq-narrow-nbsp",
+      "source": "<font color =red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-after-eq-narrow-nbsp",
+      "source": "<font color= red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-between-attrs-narrow-nbsp",
+      "source": "<font color=\"red\" face=\"monospace\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "monospace",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "style-before-eq-narrow-nbsp",
+      "source": "<span style =\"color:red\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "link-before-eq-narrow-nbsp",
+      "source": "<a href =\"https://example.invalid/\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 0,
+          "background": 0,
+          "underline": true,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-before-eq-medium-space",
+      "source": "<font color =red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-after-eq-medium-space",
+      "source": "<font color= red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-between-attrs-medium-space",
+      "source": "<font color=\"red\" face=\"monospace\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "monospace",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "style-before-eq-medium-space",
+      "source": "<span style =\"color:red\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "link-before-eq-medium-space",
+      "source": "<a href =\"https://example.invalid/\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 0,
+          "background": 0,
+          "underline": true,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-before-eq-ideographic",
+      "source": "<font color　=red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-after-eq-ideographic",
+      "source": "<font color=　red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "font-between-attrs-ideographic",
+      "source": "<font color=\"red\"　face=\"monospace\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "monospace",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "style-before-eq-ideographic",
+      "source": "<span style　=\"color:red\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "link-before-eq-ideographic",
+      "source": "<a href　=\"https://example.invalid/\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 0,
+          "background": 0,
+          "underline": true,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "name-1color",
+      "source": "<font 1color=red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "name-_color",
+      "source": "<font _color=red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "name--color",
+      "source": "<font -color=red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "name-dotcolor",
+      "source": "<font .color=red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "name-colorbang",
+      "source": "<font color!=red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "name-COLOR",
+      "source": "<font COLOR=red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "name-colorcolon",
+      "source": "<font color:=red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "name-xcoloncolor",
+      "source": "<font x:color=red>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-color-bang-prefix",
+      "source": "<font !color=\"red\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-color-bang-middle",
+      "source": "<font co!lor=\"red\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-color-letter-prefix",
+      "source": "<font écolor=\"red\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-color-mark-middle",
+      "source": "<font cólor=\"red\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-color-nbsp-middle",
+      "source": "<font co lor=\"red\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-color-em-space-middle",
+      "source": "<font co lor=\"red\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-color-double-colon",
+      "source": "<font co::lor=\"red\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-color-trailing-colon",
+      "source": "<font color:=\"red\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-color-leading-equals",
+      "source": "<font =color=\"red\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-color-numeric-prefix",
+      "source": "<font 1color=\"red\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-color-unicode-digit-prefix",
+      "source": "<font ١color=\"red\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-color-dot-prefix",
+      "source": "<font .color=\"red\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-color-boolean",
+      "source": "<font color>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-color-tab-quoted",
+      "source": "<font color=\"red\t\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-color-tab-unquoted",
+      "source": "<font color=red\tunknown=q>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-color-nbsp-quoted",
+      "source": "<font color=\" red\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-face-bang-prefix",
+      "source": "<font !face=\"monospace\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "monospace",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-face-bang-middle",
+      "source": "<font fa!ce=\"monospace\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "monospace",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-face-letter-prefix",
+      "source": "<font éface=\"monospace\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-face-mark-middle",
+      "source": "<font fáce=\"monospace\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "monospace",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-face-nbsp-middle",
+      "source": "<font fa ce=\"monospace\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "monospace",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-face-em-space-middle",
+      "source": "<font fa ce=\"monospace\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "monospace",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-face-double-colon",
+      "source": "<font fa::ce=\"monospace\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-face-trailing-colon",
+      "source": "<font face:=\"monospace\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-face-leading-equals",
+      "source": "<font =face=\"monospace\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "monospace",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-face-numeric-prefix",
+      "source": "<font 1face=\"monospace\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-face-unicode-digit-prefix",
+      "source": "<font ١face=\"monospace\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-face-dot-prefix",
+      "source": "<font .face=\"monospace\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-face-boolean",
+      "source": "<font face>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "face",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-face-tab-quoted",
+      "source": "<font face=\"monospace\t\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "monospace ",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-face-tab-unquoted",
+      "source": "<font face=monospace\tunknown=q>X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "monospace",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-face-nbsp-quoted",
+      "source": "<font face=\" monospace\">X</font>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": " monospace",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-style-bang-prefix",
+      "source": "<span !style=\"color:red\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-style-bang-middle",
+      "source": "<span st!yle=\"color:red\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-style-letter-prefix",
+      "source": "<span éstyle=\"color:red\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-style-mark-middle",
+      "source": "<span st́yle=\"color:red\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-style-nbsp-middle",
+      "source": "<span st yle=\"color:red\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-style-em-space-middle",
+      "source": "<span st yle=\"color:red\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-style-double-colon",
+      "source": "<span st::yle=\"color:red\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-style-trailing-colon",
+      "source": "<span style:=\"color:red\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-style-leading-equals",
+      "source": "<span =style=\"color:red\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-style-numeric-prefix",
+      "source": "<span 1style=\"color:red\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-style-unicode-digit-prefix",
+      "source": "<span ١style=\"color:red\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-style-dot-prefix",
+      "source": "<span .style=\"color:red\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-style-boolean",
+      "source": "<span style>X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-style-tab-quoted",
+      "source": "<span style=\"color:red\t\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-style-tab-unquoted",
+      "source": "<span style=color:red\tunknown=q>X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-style-nbsp-quoted",
+      "source": "<span style=\" color:red\">X</span>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294901760,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-href-bang-prefix",
+      "source": "<a !href=\"unused\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 0,
+          "background": 0,
+          "underline": true,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-href-bang-middle",
+      "source": "<a hr!ef=\"unused\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 0,
+          "background": 0,
+          "underline": true,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-href-letter-prefix",
+      "source": "<a éhref=\"unused\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-href-mark-middle",
+      "source": "<a hŕef=\"unused\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 0,
+          "background": 0,
+          "underline": true,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-href-nbsp-middle",
+      "source": "<a hr ef=\"unused\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 0,
+          "background": 0,
+          "underline": true,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-href-em-space-middle",
+      "source": "<a hr ef=\"unused\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 0,
+          "background": 0,
+          "underline": true,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-href-double-colon",
+      "source": "<a hr::ef=\"unused\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-href-trailing-colon",
+      "source": "<a href:=\"unused\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-href-leading-equals",
+      "source": "<a =href=\"unused\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 0,
+          "background": 0,
+          "underline": true,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-href-numeric-prefix",
+      "source": "<a 1href=\"unused\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-href-unicode-digit-prefix",
+      "source": "<a ١href=\"unused\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-href-dot-prefix",
+      "source": "<a .href=\"unused\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-href-boolean",
+      "source": "<a href>X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 0,
+          "background": 0,
+          "underline": true,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-href-tab-quoted",
+      "source": "<a href=\"unused\t\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 0,
+          "background": 0,
+          "underline": true,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-href-tab-unquoted",
+      "source": "<a href=unused\tunknown=q>X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 0,
+          "background": 0,
+          "underline": true,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-href-nbsp-quoted",
+      "source": "<a href=\" unused\">X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 0,
+          "background": 0,
+          "underline": true,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-link-no-value-self-close",
+      "source": "<a href/>X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-link-slash-space",
+      "source": "<a href / >X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 0,
+          "background": 0,
+          "underline": true,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-link-slash-nbsp",
+      "source": "<a href / >X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 0,
+          "background": 0,
+          "underline": true,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    },
+    {
+      "id": "extra-link-unquoted-slash",
+      "source": "<a href=x/>X</a>Y",
+      "text": "XY",
+      "units": [
+        {
+          "codeUnit": 88,
+          "color": 0,
+          "background": 0,
+          "underline": true,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        },
+        {
+          "codeUnit": 89,
+          "color": 4294967295,
+          "background": 0,
+          "underline": false,
+          "bold": false,
+          "italic": false,
+          "strike": false,
+          "family": "",
+          "sizeScale": 1.0,
+          "baselines": []
+        }
+      ]
+    }
+  ]
+}

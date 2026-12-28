@@ -6,8 +6,72 @@ const movie={Id:'movie',Name:'光影之岛 · 一段非常长的电影名称',Ty
 const episode={...movie,Id:'episode',Type:'Episode',CanDelete:false};
 const series={...movie,Id:'series',Type:'Series',MediaSources:[],CanDelete:false};
 const season={...series,Id:'season',Type:'Season'};
-const page=(props={},scale=1)=>render('Detail',{item:clone(movie),loaded:true,busy:false,...props},scale);
+const page=(props={},scale=1)=>render('Detail',{extraInfo:true,item:clone(movie),loaded:true,busy:false,...props},scale);
 const images=b=>flat(b.children).filter(n=>n.type==='Image');
+const artwork = f => f.childViews.filter(v => typeof v.visibleArea === 'function');
+const positions = f => flat(f.roots).filter(n => n.type === 'Progress').map(n => n.args[0].value);
+const seasonHeader = { ...season, Name: 'Season 2', SeriesId: 'show', SeriesName: 'Lighthouse', People: [],
+  ImageTags: { Primary: 'poster' }, BackdropImageTags: ['season-tag'] };
+for (const [w, h, scale, usingCache] of [[320, 640, 1, false], [760, 280, 2, true]]) {
+  test('season header separates series and season images at ' + w, () => {
+    const f = page({ item: seasonHeader, viewportWidth: w, viewportHeight: h, usingCache }, scale);
+    assert.deepEqual(artwork(f).map(v => [v.imageId, v.tag, v.backdrop, v.pixelWidth, v.label]),
+      [['show', '', true, 1280, 'Lighthouse'], ['season', 'poster', false, 480, 'Season 2']]);
+    const scroll = flat(f.roots).find(n => n.type === 'Scroll');
+    const titles = flat(scroll.children).filter(n => n.type === 'Text' && ['Lighthouse', 'Season 2'].includes(n.args[0]));
+    assert.deepEqual(titles.map(n => n.args[0]), ['Lighthouse', 'Season 2']);
+    assert.ok(titles.every(n => !n.attrs.height && !n.attrs.maxLines));
+    assert.equal(flat(f.roots).some(n => n.attrs.id?.[0] === 'episodeSeries'), false);
+    assert.deepEqual(positions(f), []);
+  });
+}
+const sameId = 'AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA';
+for (const SeriesId of [undefined, 'wrong/path', 'a'.repeat(32), sameId]) {
+  test('season header rejects invalid parent ' + SeriesId, () => {
+    const item = { ...seasonHeader, Id: sameId, SeriesId, ImageTags: undefined };
+    const f = page({ item });
+    assert.deepEqual(artwork(f).map(v => [v.imageId, v.tag, v.backdrop]), [[sameId, 'season-tag', true], [sameId, '', false]]);
+    assert.ok(!flat(f.roots).some(n => n.type === 'Text' && n.args[0] === item.SeriesName));
+  });
+}
+test('season header allows an unnamed parent and respects the PIN screen', () => {
+  const item = { ...seasonHeader, SeriesName: '   ' };
+  assert.deepEqual(artwork(page({ item })).map(v => [v.imageId, v.label]), [['show', ''], ['season', 'Season 2']]);
+  assert.deepEqual(artwork(page({ item, locked: true })), []);
+  const alias = page({ item: { ...episode, Id: sameId, SeriesId: 'a'.repeat(32) } });
+  assert.equal(flat(alias.roots).some(n => n.attrs.id?.[0] === 'episodeSeries'), false);
+});
+const still = { ...episode, Name: 'Harbor', SeriesId: 'show', People: [], ImageTags: { Primary: 'still-tag' },
+  BackdropImageTags: ['wrong-backdrop'], RunTimeTicks: 400000000, UserData: { PlaybackPositionTicks: 100000000 } };
+test('episode detail uses its own primary still and retains the chosen playback source', async () => {
+  const f = page({ item: still, sourceId: 'second' });
+  assert.deepEqual(artwork(f).map(v => [v.imageId, v.tag, v.backdrop, v.pixelWidth, v.label]),
+    [['episode', 'still-tag', false, 1280, 'Harbor']]);
+  assert.deepEqual(positions(f), [25]);
+  await button(f, 'continue_play').attrs.onClick[0]();
+  assert.deepEqual(f.events.find(e => e[0] === 'detailPlayback'), ['detailPlayback', 'episode', 'second', false, false]);
+});
+for (const [duration, position, expected] of [[undefined, 3, []], [0, 3, []], [20, 0, []], [20, -3, []],
+  [20, 3, [15]], [20, 21, [100]]]) {
+  test('episode detail progress duration ' + duration + ' position ' + position, () => {
+    const item = { ...still, ImageTags: undefined, RunTimeTicks: duration, UserData: { PlaybackPositionTicks: position } };
+    const f = page({ item, usingCache: true, viewportWidth: 760, viewportHeight: 280 }, 2);
+    assert.deepEqual(positions(f), expected);
+    assert.equal(artwork(f)[0].tag, ''); assert.equal(artwork(f)[0].backdrop, false);
+    if (position > 0) assert.ok(button(f, 'continue_play'));
+    const scroll = flat(f.roots).find(n => n.type === 'Scroll');
+    assert.equal(flat(scroll.children).filter(n => n.type === 'Progress').length, expected.length);
+  });
+}
+test('unrelated detail headers retain their backdrop and locked episodes hide stills and progress', () => {
+  for (const item of [movie, series]) {
+    const f = page({ item: { ...item, People: [], BackdropImageTags: ['banner'] } });
+    assert.deepEqual(artwork(f).map(v => [v.imageId, v.tag, v.backdrop]), [[item.Id, 'banner', true]]);
+    assert.deepEqual(positions(f), []);
+  }
+  const locked = page({ item: still, locked: true });
+  assert.deepEqual(positions(locked), []); assert.deepEqual(artwork(locked), []);
+});
 for(const [w,h,scale] of [[320,640,1],[360,740,2],[760,280,1],[760,280,2]]){
  test(`detail targets wrap and remain inside the scroll at ${w}/${scale}x`,()=>{const f=page({viewportWidth:w,viewportHeight:h},scale),ns=flat(f.roots),scroll=ns.find(n=>n.type==='Scroll');for(const key of ['continue_play','start_over','trailer','mark_unplayed','unfavorite','download','server_delete']){const b=button(f,key);assert.ok(b,key);assert.ok(flat(scroll.children).includes(b));assert.equal(images(b).length,1);assert.equal(b.attrs.constraintSize[0].minHeight,scale===2?80:52)}assert.equal(f.view.actionWidth(),w<400||scale>1.2?'100%':'48%');for(const key of ['back','refresh'])assert.equal(button(f,key).attrs.width[0],44);});
  test(`metadata groups grow and contain native actor targets at ${w}/${scale}x`,()=>{const f=page({viewportWidth:w,viewportHeight:h},scale),ns=flat(f.roots);for(const key of ['detail_story','detail_technical','cast'])assert.ok(ns.find(n=>n.type==='Text'&&n.args[0]==='app.string.'+key));const b=ns.find(n=>n.type==='Button'&&n.attrs.accessibilityText?.[0]==='潮汐演员');assert.equal(b.attrs.height,undefined);assert.equal(b.attrs.constraintSize[0].minHeight,Math.max(64,56*scale)+16);assert.equal(b.attrs.width[0],'100%');assert.equal(images(b).at(-1).args[0],'app.media.menu_chevron');assert.equal(b.children[0].attrs.hitTestBehavior[0],1);const rows=ns.filter(n=>n.type==='Flex'&&n.args[0]?.direction);assert.ok(rows.every(n=>n.args[0].direction===(w<400||scale>1.2?2:1)));const title=ns.find(n=>n.type==='Text'&&n.args[0]===movie.Name);assert.equal(title.attrs.maxLines,undefined);});
@@ -17,10 +81,28 @@ test('media source switch changes current selection and real displayed metadata'
 test('continue and restart pass selected source and intent to the business entry',async()=>{for(const restart of [false,true]){const f=page({sourceId:'second'});await button(f,restart?'start_over':'continue_play').attrs.onClick[0]();assert.deepEqual(f.events.find(e=>e[0]==='detailPlayback'),['detailPlayback','movie','second',false,restart]);assert.equal(f.events.find(e=>e[0]==='route')[1],'pages/Player')}});
 test('favorite and watched callbacks update distinct flags',async()=>{for(const [key,field,favorite] of [['unfavorite','IsFavorite',true],['mark_unplayed','Played',false]]){const f=page();await button(f,key).attrs.onClick[0]();assert.equal(f.view.item.UserData[field],false);assert.equal(f.events.find(e=>e[0]==='edit')[3],favorite)}});
 test('busy and deleted pages disable actions and duplicate writes',async()=>{for(const props of [{busy:true},{deleted:true}]){const f=page(props);for(const key of ['continue_play','start_over','trailer','unfavorite','mark_unplayed','server_delete'])assert.equal(button(f,key).attrs.enabled[0],false);await f.view.setFlag(true);assert.equal(f.events.length,0)}});
-test('download and server delete retain confirmation before business side effects',async()=>{for(const [key,operation]of [['download','download'],['server_delete','deleteMedia']]){const f=page();button(f,key).attrs.onClick[0]();const d=f.events.at(-1)[1];assert.equal(f.events.at(-1)[0],'dialog');d.primaryButton.action();assert.ok(!f.events.some(e=>e[0]===operation));await d.secondaryButton.action();assert.ok(f.events.some(e=>e[0]===operation))}});
-test('native download/delete confirmations use brand colors and keep their actions',()=>{for(const [key,color]of [['download','app.color.brand_accent'],['server_delete','app.color.brand_danger']]){const f=page();button(f,key).attrs.onClick[0]();const dialog=f.events.at(-1)[1];assert.equal(f.normalize(dialog.primaryButton.fontColor),'app.color.brand_accent');assert.equal(f.normalize(dialog.secondaryButton.fontColor),color);assert.equal(typeof dialog.secondaryButton.action,'function')}});
-test('remove-download state is destructive and keeps its existing record identity',async()=>{const record={id:'movie',state:'complete',mediaSourceId:'first'},f=page({records:[record]});const b=button(f,'remove_download');assert.equal(images(b)[0].args[0],'app.media.detail_remove');assert.equal(flat(b.children).find(n=>n.type==='Text').attrs.fontColor[0],'app.color.brand_danger');b.attrs.onClick[0]();await f.events.at(-1)[1].secondaryButton.action();assert.deepEqual(f.events.find(e=>e[0]==='removeDownload'),['removeDownload','movie'])});
-test('offline cached media hides online source/deletion and preserves local play route',async()=>{const f=page({usingCache:true,sourceId:'second',records:[{id:'movie',state:'complete',mediaSourceId:'first'}]});assert.equal(button(f,'server_delete'),undefined);assert.ok(!flat(f.roots).some(n=>n.type==='Button'&&n.attrs.accessibilityText?.[0]==='兼容版本'));await button(f,'continue_play').attrs.onClick[0]();assert.deepEqual(f.events.find(e=>e[0]==='detailPlayback'),['detailPlayback','movie','',true,false])});
+test('explicit-source download and server delete require a fresh confirmation after cancel',async()=>{
+  for(const [key,operation] of [['download','download'],['server_delete','deleteMedia']]){
+    const f=page(key==='download'?{sourceId:'first'}:{});
+    const open=()=>{
+      button(f,key).attrs.onClick[0]();
+      assert.equal(f.events.at(-1)[0],'dialog');
+      return f.events.at(-1)[1];
+    };
+    const canceled=open();
+    canceled.primaryButton.action();
+    assert.ok(!f.events.some(e=>e[0]===operation));
+    await canceled.secondaryButton.action();
+    assert.ok(!f.events.some(e=>e[0]===operation));
+    const current=open();
+    assert.notEqual(current,canceled);
+    await current.secondaryButton.action();
+    assert.equal(f.events.filter(e=>e[0]===operation).length,1);
+  }
+});
+test('explicit-source download/delete confirmations use brand colors and keep their actions',()=>{for(const [key,color]of [['download','app.color.brand_accent'],['server_delete','app.color.brand_danger']]){const f=page(key==='download'?{sourceId:'first'}:{});button(f,key).attrs.onClick[0]();const dialog=f.events.at(-1)[1];assert.equal(f.normalize(dialog.primaryButton.fontColor),'app.color.brand_accent');assert.equal(f.normalize(dialog.secondaryButton.fontColor),color);assert.equal(typeof dialog.secondaryButton.action,'function')}});
+test('remove-download state is destructive and keeps its existing record identity',async()=>{const record={id:'movie',item:movie,path:'/fixture/first.mp4',state:'complete',mediaSourceId:'first'},f=page({records:[record]});const b=button(f,'remove_download');assert.equal(images(b)[0].args[0],'app.media.detail_remove');assert.equal(flat(b.children).find(n=>n.type==='Text').attrs.fontColor[0],'app.color.brand_danger');b.attrs.onClick[0]();await f.events.at(-1)[1].secondaryButton.action();assert.deepEqual(f.events.find(e=>e[0]==='removeDownload'),['removeDownload','movie'])});
+test('offline cached media hides online source/deletion and preserves local play route',async()=>{const f=page({usingCache:true,sourceId:'second',records:[{id:'movie',item:movie,path:'/fixture/first.mp4',state:'complete',mediaSourceId:'first'}]});assert.equal(button(f,'server_delete'),undefined);assert.ok(!flat(f.roots).some(n=>n.type==='Button'&&n.attrs.accessibilityText?.[0]==='兼容版本'));await button(f,'continue_play').attrs.onClick[0]();assert.deepEqual(f.events.find(e=>e[0]==='detailPlayback'),['detailPlayback','movie','',true,false])});
 test('cast button routes selected person through the actual page callback',()=>{const f=page();flat(f.roots).find(n=>n.type==='Button'&&n.attrs.accessibilityText?.[0]==='潮汐演员').attrs.onClick[0]();assert.deepEqual(clone(f.events.at(-1)),['route','pages/Actor',{personId:'person',personName:'潮汐演员'}])});
 test('back invokes router and refresh remains disabled during loading',()=>{const f=page({busy:true});assert.equal(button(f,'refresh').attrs.enabled[0],false);button(f,'back').attrs.onClick[0]();assert.equal(f.events.at(-1)[0],'back')});
 test('series includes season shelf and branded next episode group without movie deletion',()=>{const f=page({item:series,children:[season],nextUp:episode}),ns=flat(f.roots);assert.ok(button(f,'play_next_episode'));assert.equal(button(f,'server_delete'),undefined);for(const key of ['seasons','next_up'])assert.ok(ns.find(n=>n.type==='Text'&&n.args[0]==='app.string.'+key));assert.ok(f.events.some(e=>e[0]==='card'&&e[1]==='season'))});

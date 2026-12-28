@@ -1,0 +1,630 @@
+{
+  "schema": "cineisle.webvtt-tag-boundaries.v1",
+  "androidBaseline": "225fba7cb5ad68865986a96e4b62d883c1d987a0",
+  "media3Version": "1.2.1",
+  "androidApi": 34,
+  "matrixSha256": "8553943bbf771b17f2b362380ae383eb79db2523fb9e8b45f6fe255e44347b60",
+  "nativeResultSha256": "bdfa32ef8dd96332d8cb1ed960fb3032d5a1cfc8e5ac0d894b3a373ac6664900",
+  "referenceApkSha256": "aaa35b479f7285e63518c0587a14cf4ce54d3d8242135776cce8029a62333536",
+  "scope": "Actual WebvttParser;67 distinct boundary/prefix cases retained from133 newline variants. Error classes describe the independent reference only;product rejects with subtitle_failed.",
+  "cases": [
+    {
+      "id": "plain",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nPlain\n",
+      "documentSha256": "3cf9980b71fee556c28c9ac9f9e241946528d968d80bbce0d9764c77f0265bd8",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "Plain"
+      ]
+    },
+    {
+      "id": "boundary-0",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA<\n",
+      "documentSha256": "8d649c7058be4ab6bb4c14212f6a42d1cf7010bd94cac66b3fe21d71636ee784",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-2",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA</\n",
+      "documentSha256": "a623b98ebcf8dc3d87886742597d5cf3421f0517d3605c966a3a36a482645742",
+      "outcome": "rejected",
+      "errorClass": "java.lang.StringIndexOutOfBoundsException",
+      "text": []
+    },
+    {
+      "id": "boundary-4",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA</b\n",
+      "documentSha256": "ab9e58661152ddbdaad9261b41cbe03f24ac009f19db6d431b1f6de79aa0cf7b",
+      "outcome": "rejected",
+      "errorClass": "java.lang.StringIndexOutOfBoundsException",
+      "text": []
+    },
+    {
+      "id": "boundary-6",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA</i\n",
+      "documentSha256": "9088a543dc1162079e865afe7ef3ffaf804899eb3fe1550bb82ca0835bab1e19",
+      "outcome": "rejected",
+      "errorClass": "java.lang.StringIndexOutOfBoundsException",
+      "text": []
+    },
+    {
+      "id": "boundary-8",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA</u\n",
+      "documentSha256": "1160154df87e683ad001d84adadd3c5ba4b09b8f4f1529e21b6e8a57f58c9879",
+      "outcome": "rejected",
+      "errorClass": "java.lang.StringIndexOutOfBoundsException",
+      "text": []
+    },
+    {
+      "id": "boundary-10",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA</c\n",
+      "documentSha256": "a52f4368b8c6c9b8522ea5d568f6e19e6ed89e0d9af2e96c1b939821510b837a",
+      "outcome": "rejected",
+      "errorClass": "java.lang.StringIndexOutOfBoundsException",
+      "text": []
+    },
+    {
+      "id": "boundary-12",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA</v\n",
+      "documentSha256": "b16b16d1af746ad88b1b21778f9b44d4812728aefa45fd58f6190471323c7815",
+      "outcome": "rejected",
+      "errorClass": "java.lang.StringIndexOutOfBoundsException",
+      "text": []
+    },
+    {
+      "id": "boundary-14",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA</a\n",
+      "documentSha256": "8a8f7d746cb26f918484c67657e21aa4badafc10d8ec40882f09c7fbc48597ca",
+      "outcome": "rejected",
+      "errorClass": "java.lang.StringIndexOutOfBoundsException",
+      "text": []
+    },
+    {
+      "id": "boundary-16",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA</x\n",
+      "documentSha256": "eec8f2fba54cda93bcf9c63a13643092b6be358ee0c7857419ce31e90cb0025b",
+      "outcome": "rejected",
+      "errorClass": "java.lang.StringIndexOutOfBoundsException",
+      "text": []
+    },
+    {
+      "id": "boundary-18",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA</😀\n",
+      "documentSha256": "0d49972861a014222b86e8c4d6e5e4c0a54c4b60adca98b26be465ce13f0631b",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-20",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA</bX\n",
+      "documentSha256": "027402417c6a327e9579ce41919c6c78ebf1487e0ed7be328da7afe0ad870448",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-22",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA</rt\n",
+      "documentSha256": "013b452d7933fdbc7597bdc700cd135efa2a93a1d6c1d2bbd2260adf65cc17a6",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-24",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA</b/\n",
+      "documentSha256": "08e8635484f65886ffd803a003dfc1e0e69386edc25edcb48fe15e1b6a034c87",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-26",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA</b/>\n",
+      "documentSha256": "d58999ea306581cb82abaa08d4284f1e958c791f879804cccb6ec02a08fb172a",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-28",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA</>\n",
+      "documentSha256": "d124019b7c47b0c7ce8e36d25ae4bc9f4cd4dd69796339539bb75ba00e51e4f7",
+      "outcome": "rejected",
+      "errorClass": "java.lang.StringIndexOutOfBoundsException",
+      "text": []
+    },
+    {
+      "id": "boundary-30",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA<>\n",
+      "documentSha256": "cd3db032305bf6170783ce75fa23f1a3f874a5ec7d707cdfa3f970e03d21bebb",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-32",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA<b\n",
+      "documentSha256": "a77010c35460b8b5758f32ef229416d82948a023b49343f0e5d30b245d4abeb0",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-34",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA<b/\n",
+      "documentSha256": "60c35aa115ae86d5975d3fa182a7da11ce9fbde93b0ed6695302d2fcc029e858",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-36",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA<b/>\n",
+      "documentSha256": "be4d34e119912c47865305c7f655d20873de304d8d1f9e27b0ac201d39ecc77f",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-38",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA<b>\n",
+      "documentSha256": "8c25bfd74aa6ca871c468d6d67174d1dba282a8e5f2e693a6f8f0aa7068c1c59",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-40",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA</b>\n",
+      "documentSha256": "59e6b39d7f0c122e06bda882da8c17ed7ae5c7314fa0291e891c3dd9954e47eb",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-42",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA< b\n",
+      "documentSha256": "8e456e29ec36a8547ff79c9795cda02d93e6ffbc6a8226c829e0adaf90ecec23",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-44",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA< /b\n",
+      "documentSha256": "89965aa3376981f9b8d1f04079c522272abd39527971beb2e6d5aa33412279cf",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-46",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA< /\n",
+      "documentSha256": "008d2614545b350c5a63e8c9a9ad9d49a336ed7034d06bc82c8df8c70c4c917f",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-48",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA</ b\n",
+      "documentSha256": "442b0cb50ea7286b36c72455eabcc9f7d4649c4ec89a2358acfc25693d2e442b",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-50",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA</ b>\n",
+      "documentSha256": "03aaac43152b2feaa1e1876b0d0b2118a8ad15b79031213a1c95a33acea32949",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-52",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA</\t\n",
+      "documentSha256": "919287b51145d511d8ed6a2a096dd7652d15791719cf8a43479c09710ee09e1e",
+      "outcome": "rejected",
+      "errorClass": "java.lang.StringIndexOutOfBoundsException",
+      "text": []
+    },
+    {
+      "id": "boundary-54",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA</\t>\n",
+      "documentSha256": "ea01f56ad5ead6aa715e926548bf6c9cd3c2a1f6f6079f987327513d2c43793a",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-56",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA</ \n",
+      "documentSha256": "006a1295f1b34a98a507d2a7b7c22dee75d527b2886fecca6f56b276da595629",
+      "outcome": "rejected",
+      "errorClass": "java.lang.StringIndexOutOfBoundsException",
+      "text": []
+    },
+    {
+      "id": "boundary-58",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA</ >\n",
+      "documentSha256": "72bbf1f05d28611870aefcc80937408cba0f7d0040a2bd6cdbb1838a26618344",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-60",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA<//\n",
+      "documentSha256": "738a30306a317e7ca229c59c0cfc1709ae2f967301078c17fc390376cff1b038",
+      "outcome": "rejected",
+      "errorClass": "java.lang.StringIndexOutOfBoundsException",
+      "text": []
+    },
+    {
+      "id": "boundary-62",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA</\\\n",
+      "documentSha256": "05bcf828a30a678303e48b2e4ac793567807ad2eab5237c33e4d04ef7468fa6a",
+      "outcome": "rejected",
+      "errorClass": "java.lang.StringIndexOutOfBoundsException",
+      "text": []
+    },
+    {
+      "id": "boundary-64",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\nA<//>\n",
+      "documentSha256": "f3061307a213b9acf2c21b92652e7a93fc5bdb2170e7f8704969ea5d72c643b5",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-66",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A<\n",
+      "documentSha256": "04c69648331e146cb948629612faee42847720e2d8ec478cb885eca50d010d4c",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-68",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A</\n",
+      "documentSha256": "d94193f1d6b78b6f5fe2fc589ce6d6e11a4cae332eed890f44e09ae6c4b7f768",
+      "outcome": "rejected",
+      "errorClass": "java.lang.StringIndexOutOfBoundsException",
+      "text": []
+    },
+    {
+      "id": "boundary-70",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A</b\n",
+      "documentSha256": "82fc1cd4df0ca4fc526c0f536bf3ed2b93dcbf71628c64344f961ea5f5bcf801",
+      "outcome": "rejected",
+      "errorClass": "java.lang.StringIndexOutOfBoundsException",
+      "text": []
+    },
+    {
+      "id": "boundary-72",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A</i\n",
+      "documentSha256": "afbf185bf260c4b0422e5326a1d8f41f06d8054fa737fda0dbb52cedb1451cc1",
+      "outcome": "rejected",
+      "errorClass": "java.lang.StringIndexOutOfBoundsException",
+      "text": []
+    },
+    {
+      "id": "boundary-74",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A</u\n",
+      "documentSha256": "4645cf2d7994f9565f8c4258b0116d547ed3bc474b8ff5088573e4953fc92dc0",
+      "outcome": "rejected",
+      "errorClass": "java.lang.StringIndexOutOfBoundsException",
+      "text": []
+    },
+    {
+      "id": "boundary-76",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A</c\n",
+      "documentSha256": "bc38329d09769ddad3a2e30c372d4d11fa8978cb9f7a0876edddd39c9ed8c92b",
+      "outcome": "rejected",
+      "errorClass": "java.lang.StringIndexOutOfBoundsException",
+      "text": []
+    },
+    {
+      "id": "boundary-78",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A</v\n",
+      "documentSha256": "d3f0584760513550ce5269b576b8a2c7d9fc3cbbbd223ba82e407abcd0743305",
+      "outcome": "rejected",
+      "errorClass": "java.lang.StringIndexOutOfBoundsException",
+      "text": []
+    },
+    {
+      "id": "boundary-80",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A</a\n",
+      "documentSha256": "d51375e28cd25b5ab1b98c641a1f7ed37d1fd0fbe78da174f8c6f92ae8583098",
+      "outcome": "rejected",
+      "errorClass": "java.lang.StringIndexOutOfBoundsException",
+      "text": []
+    },
+    {
+      "id": "boundary-82",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A</x\n",
+      "documentSha256": "e15f3fa2ecb79ad8e7137a1752dd8d77ddef0ab9a52ecdc0658aaf77f6656768",
+      "outcome": "rejected",
+      "errorClass": "java.lang.StringIndexOutOfBoundsException",
+      "text": []
+    },
+    {
+      "id": "boundary-84",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A</😀\n",
+      "documentSha256": "6d92a8b4898777a6f907f3f024bdae9d42b2f0c12f371a4c5982aa3bab05b276",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-86",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A</bX\n",
+      "documentSha256": "33d9e754d3e6ce12159823f933260f94da18981d6735ea2f8a290c22d24842cc",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-88",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A</rt\n",
+      "documentSha256": "4cb6553e9a148ffac467424f835c3aac617c2d4adc746f217a3ecb97e540e7a0",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-90",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A</b/\n",
+      "documentSha256": "e0097cd894a105602b55d0de59fd3f776bb146a50a7b7f38ffba27e3684720de",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-92",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A</b/>\n",
+      "documentSha256": "5a1182bb0e9ee4a479fd83e25a43a3932c56b3229112b11ae6cf855a88c50c0d",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-94",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A</>\n",
+      "documentSha256": "9f0951f4bf61aac3d41745d79cee405b765bb50bfba02a4633335431c442ac8c",
+      "outcome": "rejected",
+      "errorClass": "java.lang.StringIndexOutOfBoundsException",
+      "text": []
+    },
+    {
+      "id": "boundary-96",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A<>\n",
+      "documentSha256": "25c5d2cba6b9aae76f8e786257327dc13712a1b6cd87d149905ffbafee1303ba",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-98",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A<b\n",
+      "documentSha256": "727357788c5cfc271331bff63c378651d891b2daf98d8c99c9f2b19ea892bdd4",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-100",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A<b/\n",
+      "documentSha256": "1d5b3cff57cf4e325a6fe341256e48ab25e5365701dbfa7774c1791e52fb7f71",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-102",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A<b/>\n",
+      "documentSha256": "3525783c6c7912b5140924270ba98682ba27b5a27c263b1dc029efe31bb74552",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-104",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A<b>\n",
+      "documentSha256": "051b7bc0a47e26aa942079ee2f662a41fe1be609daef7fa078e95f4e8c7c017b",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-106",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A</b>\n",
+      "documentSha256": "18ed4afe509fc217d3b18dcbaee2d641da485b28ab25f8c113a68ba45886448a",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-108",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A< b\n",
+      "documentSha256": "0552f308e7360cb3eb4f2371e46dbed32e11b0b3ef379e648c673ccd0cddd6da",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-110",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A< /b\n",
+      "documentSha256": "db1c8662ffa9144a9d242a11b07388443774eacf553ac617ee3bbd31f3d9c7b0",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-112",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A< /\n",
+      "documentSha256": "7b86a2266e76f04a871765f08335726f6e5ebf170e4c2c3011fdc15ffb96eef1",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-114",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A</ b\n",
+      "documentSha256": "f08f05d7e3bf1b26985353e34a0a8032374a843067bbc365165589ac505df8c3",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-116",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A</ b>\n",
+      "documentSha256": "c4935b004e5c4bb8c16ecf77ff9c87b17a0e7f5f612385c8aac1f8362175addf",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-118",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A</\t\n",
+      "documentSha256": "c45b4775a96ff800940d3aec0cf6fccfad27d0a982852e256412967796574754",
+      "outcome": "rejected",
+      "errorClass": "java.lang.StringIndexOutOfBoundsException",
+      "text": []
+    },
+    {
+      "id": "boundary-120",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A</\t>\n",
+      "documentSha256": "9b9443ad098df9e8c41018f13ab598c03469440f65f6f4cd84a8a6837e287bc5",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-122",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A</ \n",
+      "documentSha256": "b61fa2b70257550e73b6fb026ba919e15f31646496cd11ef31214ffe4716b79e",
+      "outcome": "rejected",
+      "errorClass": "java.lang.StringIndexOutOfBoundsException",
+      "text": []
+    },
+    {
+      "id": "boundary-124",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A</ >\n",
+      "documentSha256": "d824a3a840ebba4c0a7ebe17842fb29ebcb58f89d2fc8725fd5f393203e0c631",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    },
+    {
+      "id": "boundary-126",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A<//\n",
+      "documentSha256": "983efa6e8eaee66298e6854e3ea22a3ae497e1f5036dfe0578cac9146d955be2",
+      "outcome": "rejected",
+      "errorClass": "java.lang.StringIndexOutOfBoundsException",
+      "text": []
+    },
+    {
+      "id": "boundary-128",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A</\\\n",
+      "documentSha256": "b9efc1fb7547439fdee857a92f30bb3f9615c1413814edba0cf6bd2285c71e23",
+      "outcome": "rejected",
+      "errorClass": "java.lang.StringIndexOutOfBoundsException",
+      "text": []
+    },
+    {
+      "id": "boundary-130",
+      "document": "WEBVTT\n\n00:00.000 --> 00:10.000\n<b>A<//>\n",
+      "documentSha256": "47e62196fe8f0314ba656692c1771f01640925687d69462d80c944561dc515b1",
+      "outcome": "parsed",
+      "errorClass": null,
+      "text": [
+        "A"
+      ]
+    }
+  ]
+}

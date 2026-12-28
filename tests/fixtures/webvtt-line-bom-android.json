@@ -1,0 +1,5206 @@
+{
+  "schema": "cineisle.webvtt-line-bom-reference.v1",
+  "androidBaseline": "225fba7cb5ad68865986a96e4b62d883c1d987a0",
+  "media3Version": "1.2.1",
+  "androidApi": 34,
+  "rawReferenceCases": 96,
+  "references": {
+    "actualResultSha256": "b1fcd6bd3698881b37e2cbe2a3e5798af3d0ce1dbee4dbd1ea5343f4ed1e079f",
+    "matrixSha256": "35689407044571937f455798cfbcd145559d8558417ff9f46cf8ad0617792f27",
+    "apkSha256": "431d31658af68e54cb55557f93e27f38c0f00aba962d4bdfc989843ebd97dab8",
+    "javaSourceSha256": "4b821642153a1b635ee1996084bd7ba2474a8897db889b0066c4dc6190f46707",
+    "media3CommonJarSha256": "d059044f7a5128140b83b9390a90081d496f4a85e33e7f682699733c102ae1d8",
+    "media3ExtractorJarSha256": "8e53752d6bc8e3f282bb233ff3aedccf0c877772d5f99e3cb711b73980300785"
+  },
+  "scope": "Actual parser outcome, timed cues, UTF16 text, geometry metadata and effective per-code-unit TextPaint styles; no Canvas or full player reference",
+  "knownCrRuntimeBoundary": {
+    "samples": 32,
+    "referenceRejected": 26,
+    "retainedAcceptanceDifferences": 24,
+    "decision": "Retain existing Harmony CR newline acceptance; do not reproduce fixed-library CR/BOM read exceptions or claim complete CR equality."
+  },
+  "cases": [
+    {
+      "id": "plain-lf",
+      "document": "WEBVTT\n\n00:00:00.000 --> 00:00:10.000\n<b>Alpha</b>\n\n",
+      "documentSha256": "d0090bbdd02d61d020a551ccb486af36bf667cfcaeff6d4caa39c288bedb3513",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "document-one-lf",
+      "document": "﻿WEBVTT\n\n00:00:00.000 --> 00:00:10.000\nAlpha\n\n",
+      "documentSha256": "4b9016386d8265962a8ce74622a45102bc905e821ef3583308a4f223645a549b",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "document-two-lf",
+      "document": "﻿﻿WEBVTT\n\n00:00:00.000 --> 00:00:10.000\nAlpha\n\n",
+      "documentSha256": "4d74293099a05a136b858a690c95fbc2b04da691f9abedd88c2905bacb403446",
+      "outcome": "rejected",
+      "errorType": "java.lang.IllegalArgumentException"
+    },
+    {
+      "id": "header-after-space-lf",
+      "document": " ﻿WEBVTT\n\n00:00:00.000 --> 00:00:10.000\nAlpha\n\n",
+      "documentSha256": "1fdc4b73bd080ffd4021658bdd3765b9da491827c1a42acc72d5f8ebb34b455f",
+      "outcome": "rejected",
+      "errorType": "java.lang.IllegalArgumentException"
+    },
+    {
+      "id": "metadata-one-lf",
+      "document": "WEBVTT\n﻿metadata\n\n00:00:00.000 --> 00:00:10.000\nAlpha\n\n",
+      "documentSha256": "e8c302b39f5526555784d74dd7a65807df251c6f31f115b789c198f51a36b599",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "metadata-separator-one-lf",
+      "document": "WEBVTT\n﻿\n00:00:00.000 --> 00:00:10.000\nAlpha\n\n",
+      "documentSha256": "ef19dacc33ddc2f8abf8801c01f1802e79678eb362493ac64b9c43042cbf7f64",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "metadata-separator-two-lf",
+      "document": "WEBVTT\n﻿﻿\n00:00:00.000 --> 00:00:10.000\nAlpha\n\n",
+      "documentSha256": "ae75486308f20b32b4ca341a6a7b999e63198d9789a15666fe74759569be9934",
+      "outcome": "parsed",
+      "groups": []
+    },
+    {
+      "id": "cue-header-one-lf",
+      "document": "WEBVTT\n\n﻿00:00:00.000 --> 00:00:10.000\nAlpha\n\n",
+      "documentSha256": "056746b529d8696cd25b12901459e096f7e6150f93d6c27f60b890b80d2afc97",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cue-header-two-lf",
+      "document": "WEBVTT\n\n﻿﻿00:00:00.000 --> 00:00:10.000\nAlpha\n\n",
+      "documentSha256": "dc9d935196aef4bcdd131b68571f31e6dd7d3fcdf5001a0acd3a4ffa77d6a9eb",
+      "outcome": "parsed",
+      "groups": []
+    },
+    {
+      "id": "cue-identifier-one-lf",
+      "document": "WEBVTT\n\n﻿sample\n00:00:00.000 --> 00:00:10.000\nAlpha\n\n",
+      "documentSha256": "c963e22239864646e06745f4781d53e9111d6b96feebdbb4caa2c76da4c5249f",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cue-identifier-empty-lf",
+      "document": "WEBVTT\n\n﻿\n00:00:00.000 --> 00:00:10.000\nAlpha\n\n",
+      "documentSha256": "763dea7b5b9918745f22a26628dec7c92090d2934bb5694c339ac0c7fb1a5d21",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "body-one-lf",
+      "document": "WEBVTT\n\n00:00:00.000 --> 00:00:10.000\n﻿<b>Alpha</b>\n\n",
+      "documentSha256": "875d3b676fbda178509f693d264435b0a3d6e19f67bafd8f3bdd893a2b590fd1",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "body-two-lf",
+      "document": "WEBVTT\n\n00:00:00.000 --> 00:00:10.000\n﻿﻿<i>Alpha</i>\n\n",
+      "documentSha256": "81eea585a0945b57aa24c0c8819e0554774a122bb063eaf16e51c86ab6c24f4d",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "﻿Alpha",
+              "textUnits": [
+                65279,
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 2
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 2
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 2
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 2
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "body-after-space-lf",
+      "document": "WEBVTT\n\n00:00:00.000 --> 00:00:10.000\n ﻿Alpha\n\n",
+      "documentSha256": "6bb88f3a257e562436d3453d1bb65983dcee16cb2dd303b7f6c005c3d66c3e48",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "﻿Alpha",
+              "textUnits": [
+                65279,
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "body-middle-lf",
+      "document": "WEBVTT\n\n00:00:00.000 --> 00:00:10.000\nAl﻿pha\n\n",
+      "documentSha256": "e985c6611790aa30934fe661573cac634388daf2355b079b2c33a3e834a95657",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Al﻿pha",
+              "textUnits": [
+                65,
+                108,
+                65279,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "body-end-lf",
+      "document": "WEBVTT\n\n00:00:00.000 --> 00:00:10.000\nAlpha﻿\n\n",
+      "documentSha256": "a9df903f460ff115bbb0ab916000347d9fe4d0e4e2597aa5954fc033ac886dfb",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha﻿",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97,
+                65279
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "body-each-line-lf",
+      "document": "WEBVTT\n\n00:00:00.000 --> 00:00:10.000\n﻿<b>Alpha</b>\n﻿<i>Beta</i>\n\n",
+      "documentSha256": "c6871ec9616327e6d7cd1c647aad5a6cfa20073fdba6f6d265c6a27ca746aed2",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha\nBeta",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97,
+                10,
+                66,
+                101,
+                116,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 2
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 2
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 2
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "body-empty-bom-lf",
+      "document": "WEBVTT\n\n00:00:00.000 --> 00:00:10.000\n﻿\n\n00:00:12.000 --> 00:00:14.000\nSecond\n\n",
+      "documentSha256": "b67cebc9daac1821a80badaa750521481f5c2e7b8192709c99d10238fec8fb77",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "",
+              "textUnits": [],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": []
+            }
+          ]
+        },
+        {
+          "startTimeUs": 12000000,
+          "durationUs": 2000000,
+          "cues": [
+            {
+              "text": "Second",
+              "textUnits": [
+                83,
+                101,
+                99,
+                111,
+                110,
+                100
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "body-bom-separator-lf",
+      "document": "WEBVTT\n\n00:00:00.000 --> 00:00:10.000\nAlpha\n﻿\nignored\n\n00:00:12.000 --> 00:00:14.000\nSecond\n\n",
+      "documentSha256": "82d50318041232c0f2f91a157c86460d80daeb7d33f86abd205b937d6000af46",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "startTimeUs": 12000000,
+          "durationUs": 2000000,
+          "cues": [
+            {
+              "text": "Second",
+              "textUnits": [
+                83,
+                101,
+                99,
+                111,
+                110,
+                100
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "between-cues-lf",
+      "document": "WEBVTT\n\n00:00:00.000 --> 00:00:10.000\nAlpha\n﻿\n00:00:12.000 --> 00:00:14.000\nSecond\n\n",
+      "documentSha256": "d3d04546e392ee11099217a6a9938b9379826a90b4ad1a738284d7524d69d802",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "startTimeUs": 12000000,
+          "durationUs": 2000000,
+          "cues": [
+            {
+              "text": "Second",
+              "textUnits": [
+                83,
+                101,
+                99,
+                111,
+                110,
+                100
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "note-prefix-lf",
+      "document": "WEBVTT\n\n﻿NOTE comment\nignored\n\n00:00:00.000 --> 00:00:10.000\nAlpha\n\n",
+      "documentSha256": "a29fe95f09919b7e892994d75c109b98aff094ef06c009054ae9620ec5a83176",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "note-separator-lf",
+      "document": "WEBVTT\n\nNOTE comment\nignored\n﻿\n00:00:00.000 --> 00:00:10.000\nAlpha\n\n",
+      "documentSha256": "75f3597d0da20edd275e6fefffe62acd9f5d516a3111d254bcd294d2e5d7cc26",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "note-body-prefix-lf",
+      "document": "WEBVTT\n\nNOTE comment\n﻿ignored\n\n00:00:00.000 --> 00:00:10.000\nAlpha\n\n",
+      "documentSha256": "0b24f8a29aef290184b14cd5811689388df11a9f80c4642026d6f4f5c756a49e",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "style-prefix-lf",
+      "document": "WEBVTT\n\n﻿STYLE\n::cue { color:red; }\n\n00:00:00.000 --> 00:00:10.000\nAlpha\n\n",
+      "documentSha256": "06328be8b0c9ab4c65b56f2d7c925658c77ecf9efb5b8dbfeef1fce8f2b83ecc",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "style-rule-prefix-raw-lf",
+      "document": "WEBVTT\n\nSTYLE\n﻿::cue { color:red; }\n\n00:00:00.000 --> 00:00:10.000\nAlpha\n\n",
+      "documentSha256": "8007abca3cd948a0dff08d44e109a9d383f5b6c3de3d74d1830936123f5754c5",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "style-second-rule-prefix-raw-lf",
+      "document": "WEBVTT\n\nSTYLE\n::cue { color:red; }\n﻿::cue { color:blue; }\n\n00:00:00.000 --> 00:00:10.000\nAlpha\n\n",
+      "documentSha256": "1eb2c578ca23ca9e7df29cb71c0e6400f7d99793d9e35e0591211202483e1e15",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "style-separator-lf",
+      "document": "WEBVTT\n\nSTYLE\n::cue { color:red; }\n﻿\n00:00:00.000 --> 00:00:10.000\nAlpha\n\n",
+      "documentSha256": "9c0bfe6c36e98db8aed871ac823aa8c0f315cb4bd205d3f6f3fb150f90f48a1c",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "style-cue-header-prefix-lf",
+      "document": "WEBVTT\n\nSTYLE\n::cue { color:red; }\n\n﻿00:00:00.000 --> 00:00:10.000\nAlpha\n\n",
+      "documentSha256": "07f7ddbf5fe533bcd7b4f3d80c3f7e22d315f405f9a00c25c537ee540474f8be",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "style-id-prefix-lf",
+      "document": "WEBVTT\n\nSTYLE\n::cue(#sample) { color:blue; }\n\n﻿sample\n00:00:00.000 --> 00:00:10.000\nAlpha\n\n",
+      "documentSha256": "546cc37c9dbae2159e1588a76703cfaeb54cbede85502a1ba56052873c033569",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -16776961,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -16776961,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -16776961,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -16776961,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -16776961,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "header-settings-middle-lf",
+      "document": "WEBVTT\n\n00:00:00.000 --> 00:00:10.000 ﻿align:start\nAlpha\n\n",
+      "documentSha256": "3e8eb006033b7583db1dd614ac15d819269277867284cb43f233fd6f56c7e34d",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "body-note-literal-lf",
+      "document": "WEBVTT\n\n00:00:00.000 --> 00:00:10.000\n﻿NOTE literal\n\n",
+      "documentSha256": "51777a3506a637f99b4c8e78bd25dc045628933f9cf056ff53e2b92a87348488",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "NOTE literal",
+              "textUnits": [
+                78,
+                79,
+                84,
+                69,
+                32,
+                108,
+                105,
+                116,
+                101,
+                114,
+                97,
+                108
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "body-style-literal-lf",
+      "document": "WEBVTT\n\n00:00:00.000 --> 00:00:10.000\n﻿STYLE\n\n",
+      "documentSha256": "b69e0ea47c552111c7e08f27916cede01d503d25e73c1c4f722030eec77157b6",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "STYLE",
+              "textUnits": [
+                83,
+                84,
+                89,
+                76,
+                69
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plain-crlf",
+      "document": "WEBVTT\r\n\r\n00:00:00.000 --> 00:00:10.000\r\n<b>Alpha</b>\r\n\r\n",
+      "documentSha256": "f9116957f8e10f8239691a9c6594f0c463805ad496c064b8c542ee07ec12de3c",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "document-one-crlf",
+      "document": "﻿WEBVTT\r\n\r\n00:00:00.000 --> 00:00:10.000\r\nAlpha\r\n\r\n",
+      "documentSha256": "ce09340c167afa5ec4021c78d69ca782ebea57bbe29fe0b0b874623a902a4416",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "document-two-crlf",
+      "document": "﻿﻿WEBVTT\r\n\r\n00:00:00.000 --> 00:00:10.000\r\nAlpha\r\n\r\n",
+      "documentSha256": "cbea7b6e6fa16218bc3fd1e96e447cefb0d8f270d0e2997ce2da9efbc3285252",
+      "outcome": "rejected",
+      "errorType": "java.lang.IllegalArgumentException"
+    },
+    {
+      "id": "header-after-space-crlf",
+      "document": " ﻿WEBVTT\r\n\r\n00:00:00.000 --> 00:00:10.000\r\nAlpha\r\n\r\n",
+      "documentSha256": "cf2accb1a57e1055ad9f606a3b2449229521d28e460128593979e2e6cbb87cb8",
+      "outcome": "rejected",
+      "errorType": "java.lang.IllegalArgumentException"
+    },
+    {
+      "id": "metadata-one-crlf",
+      "document": "WEBVTT\r\n﻿metadata\r\n\r\n00:00:00.000 --> 00:00:10.000\r\nAlpha\r\n\r\n",
+      "documentSha256": "cd624bf70de2157b6e9de543b9f2de2076f65e27e2d2172bd51f63e7a0a6e6f6",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "metadata-separator-one-crlf",
+      "document": "WEBVTT\r\n﻿\r\n00:00:00.000 --> 00:00:10.000\r\nAlpha\r\n\r\n",
+      "documentSha256": "33932f7b45a53ff66295e68db015f7e9719ed6dd3e239d9639c4f0a0dddbb100",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "metadata-separator-two-crlf",
+      "document": "WEBVTT\r\n﻿﻿\r\n00:00:00.000 --> 00:00:10.000\r\nAlpha\r\n\r\n",
+      "documentSha256": "a6869051c77e1611e55e2eb5bd5706d0ea8664d8436f763c695af465a6721a60",
+      "outcome": "parsed",
+      "groups": []
+    },
+    {
+      "id": "cue-header-one-crlf",
+      "document": "WEBVTT\r\n\r\n﻿00:00:00.000 --> 00:00:10.000\r\nAlpha\r\n\r\n",
+      "documentSha256": "566cc71b7357635ade3d51ff38aecf2098c3a613568ff87c24fd4b45da6470dc",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cue-header-two-crlf",
+      "document": "WEBVTT\r\n\r\n﻿﻿00:00:00.000 --> 00:00:10.000\r\nAlpha\r\n\r\n",
+      "documentSha256": "5909ac10da1d7b2b0feb9ad46903d8d442505fabac7ba738948a46fca6b953bc",
+      "outcome": "parsed",
+      "groups": []
+    },
+    {
+      "id": "cue-identifier-one-crlf",
+      "document": "WEBVTT\r\n\r\n﻿sample\r\n00:00:00.000 --> 00:00:10.000\r\nAlpha\r\n\r\n",
+      "documentSha256": "b80f4c3c18151e0817c732919fc81b94f969c151b861dc12c002327a0639b6c7",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cue-identifier-empty-crlf",
+      "document": "WEBVTT\r\n\r\n﻿\r\n00:00:00.000 --> 00:00:10.000\r\nAlpha\r\n\r\n",
+      "documentSha256": "2ff23d4c7cbadbd0d732da2d7ad6c453995e9140abc24a0ea6d241ac2a30c356",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "body-one-crlf",
+      "document": "WEBVTT\r\n\r\n00:00:00.000 --> 00:00:10.000\r\n﻿<b>Alpha</b>\r\n\r\n",
+      "documentSha256": "56124435eaf3a69e8fc5da4dc43885377fa13aaca43c1f002e3b866d892a7adc",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "body-two-crlf",
+      "document": "WEBVTT\r\n\r\n00:00:00.000 --> 00:00:10.000\r\n﻿﻿<i>Alpha</i>\r\n\r\n",
+      "documentSha256": "4036ad5a384b0db8aa6b295a83d44564fa0c462a086311bdf620dc2c2cd27596",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "﻿Alpha",
+              "textUnits": [
+                65279,
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 2
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 2
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 2
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 2
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "body-after-space-crlf",
+      "document": "WEBVTT\r\n\r\n00:00:00.000 --> 00:00:10.000\r\n ﻿Alpha\r\n\r\n",
+      "documentSha256": "28458f10337aa7340b283521aafd6d2b7a8f9606471ff8cdcbaf5b2ec0ba4313",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "﻿Alpha",
+              "textUnits": [
+                65279,
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "body-middle-crlf",
+      "document": "WEBVTT\r\n\r\n00:00:00.000 --> 00:00:10.000\r\nAl﻿pha\r\n\r\n",
+      "documentSha256": "92238cc51e12c94b81ec80ebc779d291d74de53ce7ff3ef5bde237c894e269a9",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Al﻿pha",
+              "textUnits": [
+                65,
+                108,
+                65279,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "body-end-crlf",
+      "document": "WEBVTT\r\n\r\n00:00:00.000 --> 00:00:10.000\r\nAlpha﻿\r\n\r\n",
+      "documentSha256": "64d5b5ec932323eb226f54311b07a512f8e2baa8276c66f06073cfd03c87ebe5",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha﻿",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97,
+                65279
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "body-each-line-crlf",
+      "document": "WEBVTT\r\n\r\n00:00:00.000 --> 00:00:10.000\r\n﻿<b>Alpha</b>\r\n﻿<i>Beta</i>\r\n\r\n",
+      "documentSha256": "b0d90b0656e0ed2a90676d7893cc86b7d3d0f17bf4f5cc912457ef270ba21a6c",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha\nBeta",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97,
+                10,
+                66,
+                101,
+                116,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 1
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 2
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 2
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 2
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "body-empty-bom-crlf",
+      "document": "WEBVTT\r\n\r\n00:00:00.000 --> 00:00:10.000\r\n﻿\r\n\r\n00:00:12.000 --> 00:00:14.000\r\nSecond\r\n\r\n",
+      "documentSha256": "37a2794d9ef427d4f5b808e3807f1328ee45b3b1aca10f362748869bbff86e80",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "",
+              "textUnits": [],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": []
+            }
+          ]
+        },
+        {
+          "startTimeUs": 12000000,
+          "durationUs": 2000000,
+          "cues": [
+            {
+              "text": "Second",
+              "textUnits": [
+                83,
+                101,
+                99,
+                111,
+                110,
+                100
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "body-bom-separator-crlf",
+      "document": "WEBVTT\r\n\r\n00:00:00.000 --> 00:00:10.000\r\nAlpha\r\n﻿\r\nignored\r\n\r\n00:00:12.000 --> 00:00:14.000\r\nSecond\r\n\r\n",
+      "documentSha256": "6730c3755ccaaf28aaeda8d8e007734f075ccb0949e616f01ded19a820702dba",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "startTimeUs": 12000000,
+          "durationUs": 2000000,
+          "cues": [
+            {
+              "text": "Second",
+              "textUnits": [
+                83,
+                101,
+                99,
+                111,
+                110,
+                100
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "between-cues-crlf",
+      "document": "WEBVTT\r\n\r\n00:00:00.000 --> 00:00:10.000\r\nAlpha\r\n﻿\r\n00:00:12.000 --> 00:00:14.000\r\nSecond\r\n\r\n",
+      "documentSha256": "bc5e23ad651b42c9ebfd4efd3578fdc5e9e468a3a3138b2d3ad270e91a43a3bb",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "startTimeUs": 12000000,
+          "durationUs": 2000000,
+          "cues": [
+            {
+              "text": "Second",
+              "textUnits": [
+                83,
+                101,
+                99,
+                111,
+                110,
+                100
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "note-prefix-crlf",
+      "document": "WEBVTT\r\n\r\n﻿NOTE comment\r\nignored\r\n\r\n00:00:00.000 --> 00:00:10.000\r\nAlpha\r\n\r\n",
+      "documentSha256": "35ac22a030252e70b079458d1b8a082813df7ecf20f0bfa563eac941305dacf6",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "note-separator-crlf",
+      "document": "WEBVTT\r\n\r\nNOTE comment\r\nignored\r\n﻿\r\n00:00:00.000 --> 00:00:10.000\r\nAlpha\r\n\r\n",
+      "documentSha256": "65fb300d96abcf27e09274a922d506c2d9f766d2564630f9048708e572fe2c4b",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "note-body-prefix-crlf",
+      "document": "WEBVTT\r\n\r\nNOTE comment\r\n﻿ignored\r\n\r\n00:00:00.000 --> 00:00:10.000\r\nAlpha\r\n\r\n",
+      "documentSha256": "61ceb69afe8362457364bead8fd6883711f8d879e80c1357ba30e13e64f292a6",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "style-prefix-crlf",
+      "document": "WEBVTT\r\n\r\n﻿STYLE\r\n::cue { color:red; }\r\n\r\n00:00:00.000 --> 00:00:10.000\r\nAlpha\r\n\r\n",
+      "documentSha256": "abf5563eb3727bc091031d76c15f0f7c20d860b445b3777615cd548494bbdbcb",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "style-rule-prefix-raw-crlf",
+      "document": "WEBVTT\r\n\r\nSTYLE\r\n﻿::cue { color:red; }\r\n\r\n00:00:00.000 --> 00:00:10.000\r\nAlpha\r\n\r\n",
+      "documentSha256": "bdbc4b968541432bdc23aafe6f45de1f540e6f186e43a893a6937a3292ce5e78",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "style-second-rule-prefix-raw-crlf",
+      "document": "WEBVTT\r\n\r\nSTYLE\r\n::cue { color:red; }\r\n﻿::cue { color:blue; }\r\n\r\n00:00:00.000 --> 00:00:10.000\r\nAlpha\r\n\r\n",
+      "documentSha256": "f89eeae1a9caa33b1b8867ccf2e506a5029848bca1e890fb66e9b0fa695bda8d",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "style-separator-crlf",
+      "document": "WEBVTT\r\n\r\nSTYLE\r\n::cue { color:red; }\r\n﻿\r\n00:00:00.000 --> 00:00:10.000\r\nAlpha\r\n\r\n",
+      "documentSha256": "01c7afb5e4ad57ffe94d813207dce9f29e47b2d71ab27affd54f315384e2de23",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "style-cue-header-prefix-crlf",
+      "document": "WEBVTT\r\n\r\nSTYLE\r\n::cue { color:red; }\r\n\r\n﻿00:00:00.000 --> 00:00:10.000\r\nAlpha\r\n\r\n",
+      "documentSha256": "c0167faba1ea895f6c725b6080a334a7773773aad7bfde1331b9d5049721b51c",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -65536,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "style-id-prefix-crlf",
+      "document": "WEBVTT\r\n\r\nSTYLE\r\n::cue(#sample) { color:blue; }\r\n\r\n﻿sample\r\n00:00:00.000 --> 00:00:10.000\r\nAlpha\r\n\r\n",
+      "documentSha256": "bdf83a47b31b7123e2dfc021afd5b1914099fbfecd65298bca37af5cf3e737ce",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -16776961,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -16776961,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -16776961,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -16776961,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -16776961,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "header-settings-middle-crlf",
+      "document": "WEBVTT\r\n\r\n00:00:00.000 --> 00:00:10.000 ﻿align:start\r\nAlpha\r\n\r\n",
+      "documentSha256": "34b674ff356258a8af7f3c76d2f3df289383f23ae802a50524ae6e060f925533",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "Alpha",
+              "textUnits": [
+                65,
+                108,
+                112,
+                104,
+                97
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "body-note-literal-crlf",
+      "document": "WEBVTT\r\n\r\n00:00:00.000 --> 00:00:10.000\r\n﻿NOTE literal\r\n\r\n",
+      "documentSha256": "348fb5ede099516b824ffddb461136131cbbba2579ee362c7d6b38d5e8b725d5",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "NOTE literal",
+              "textUnits": [
+                78,
+                79,
+                84,
+                69,
+                32,
+                108,
+                105,
+                116,
+                101,
+                114,
+                97,
+                108
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "body-style-literal-crlf",
+      "document": "WEBVTT\r\n\r\n00:00:00.000 --> 00:00:10.000\r\n﻿STYLE\r\n\r\n",
+      "documentSha256": "8ac53303d77907828d6b5f8c92b4c9836e60837baa7ebc81a78e9eda0a4305aa",
+      "outcome": "parsed",
+      "groups": [
+        {
+          "startTimeUs": 0,
+          "durationUs": 10000000,
+          "cues": [
+            {
+              "text": "STYLE",
+              "textUnits": [
+                83,
+                84,
+                89,
+                76,
+                69
+              ],
+              "textAlignment": "ALIGN_CENTER",
+              "line": -1,
+              "lineType": 1,
+              "lineAnchor": 0,
+              "position": 0.5,
+              "positionAnchor": 1,
+              "size": 1,
+              "verticalType": -2147483648,
+              "units": [
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                },
+                {
+                  "color": -1,
+                  "background": 0,
+                  "family": "",
+                  "sizePx": 40,
+                  "underline": false,
+                  "strike": false,
+                  "typefaceStyle": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -153,9 +153,14 @@ test('automatic track errors preserve prior selection and do not prevent playbac
   const {c,values}=await playing(pref('zh','zh'),n,r,{async subtitle(){throw Error('unavailable');}});
   assert.equal(values.audioKey,'native:5');assert.equal(values.subtitleKey,'native:12');assert.ok(values.errors.includes('track_switch_failed'));assert.ok(values.errors.includes('subtitle_failed'));assert.equal(n.state,'playing');await c.close();
 });
-test('manual choices remain for current media and preferences reapply to fresh native indices on next load', async () => {
+test('manual audio uses fresh preferred indices while manual subtitle off survives next load', async () => {
   const value=pref('zh','en');const {c,values}=await playing(value);await c.selectAudio('native:5');await c.selectSubtitle('');
   nativePlayers[0].emit('timeUpdate',1500);assert.equal(values.audioKey,'native:5');assert.equal(values.subtitleKey,'');
+  const n=new NativePlayer([{track_index:43,track_type:0,language:'chi'},{track_index:81,track_type:2,language:'eng'}]);n.selected=[];nativeQueue.push(n);
+  await c.open(route(episode('e2',1,2)),'surface');await settle();assert.equal(values.audioKey,'native:43');assert.equal(values.subtitleKey,'');assert.ok(!n.calls.some(call=>call[0]==='select'&&call[1]===81));assert.deepEqual(value,pref('zh','en'));await c.close();
+});
+test('automatic subtitle preference selects fresh native indices when no manual off was requested', async () => {
+  const value=pref('zh','en');const {c,values}=await playing(value);assert.equal(values.subtitleKey,'native:12');
   const n=new NativePlayer([{track_index:43,track_type:0,language:'chi'},{track_index:81,track_type:2,language:'eng'}]);n.selected=[];nativeQueue.push(n);
   await c.open(route(episode('e2',1,2)),'surface');await settle();assert.equal(values.audioKey,'native:43');assert.equal(values.subtitleKey,'native:81');assert.deepEqual(value,pref('zh','en'));await c.close();
 });
@@ -193,6 +198,256 @@ test('slow preferred subtitle fetch does not block playback and close rejects it
   const n=nativePlayers[0];assert.equal(n.state,'playing');assert.equal(values.audioKey,'native:8');await c.close();wait.resolve('1\n00:00:00,000 --> 00:00:03,000\nOLD');await settle();
   assert.equal(n.state,'released');assert.equal(values.subtitle,'');assert.equal(n.calls.filter(x=>x[0]==='play').length,1);
 });
+const caption = '1\n00:00:00,000 --> 00:00:09,000\nselected';
+async function editLanguages(value, run, subtitle = async () => caption) {
+  AppService.playbackPreferences = await store(value);
+  const r = route();
+  r.sources = structuredClone(r.sources);
+  r.sources[0].MediaStreams[1].Language = 'zh';
+  const client = AppService.client, oldSubtitle = client.subtitle, oldReport = client.report;
+  client.report = async () => {};
+  client.subtitle = subtitle;
+  const p = page(r), system = p.system;
+  try {
+    await system.initialize();
+    p.surfaceId = '123';
+    await p.controller.open(r, '123');
+    await settle();
+    await run(p, nativePlayers.at(-1));
+  } finally {
+    p.aboutToDisappear();
+    await system.dispose();
+    await settle();
+    client.subtitle = oldSubtitle;
+    client.report = oldReport;
+  }
+}
+const trackKeys = p => [p.audioKey, p.subtitleKey];
+test('canonical subtitle-only edits keep manual audio through a failed flush and surface rebuild', async () => {
+  await editLanguages(pref('en'), async (p, n) => {
+    await p.track('native:8', true);
+    p.audioLanguage = ' ENG ';
+    p.subtitleLanguage = 'en';
+    fixture.state.failFlush = 1;
+    await p.savePreferences();
+    assert.equal(p.settingsMessage, 'playback_preferences_save_failed');
+    assert.deepEqual(trackKeys(p), ['native:8', '']);
+    await p.savePreferences();
+    assert.equal(p.audioLanguage, 'en');
+    assert.deepEqual(trackKeys(p), ['native:8', 'native:12']);
+    p.subtitlesOff = true;
+    await p.savePreferences();
+    assert.deepEqual(trackKeys(p), ['native:8', '']);
+    assert.ok(!n.calls.some(x => x[0] === 'select' && x[1] === 5));
+    await p.controller.openSurface(p.route, '456');
+    await settle();
+    assert.deepEqual(trackKeys(p), ['native:8', '']);
+    await p.controller.open(route(episode('e2', 1, 2)), '456');
+    await settle();
+    assert.deepEqual(trackKeys(p), ['native:5', '']);
+  });
+});
+for (const off of [false, true]) {
+  test('audio-only edits keep manually enabled online subtitles, default off=' + off, async () => {
+    let reads = 0;
+    await editLanguages(pref('', 'en', off), async p => {
+      await p.track('server:20', false);
+      p.audioLanguage = 'zho';
+      await p.savePreferences();
+      assert.deepEqual(trackKeys(p), ['native:8', 'server:20']);
+      assert.equal(reads, 1);
+      await p.savePreferences();
+      assert.deepEqual(trackKeys(p), ['native:8', off ? '' : 'native:12']);
+    }, async () => { ++reads; return caption; });
+  });
+}
+for (const automatic of [false, true]) {
+  test('audio-only save leaves a pending subtitle read intact, automatic=' + automatic, async () => {
+    const gate = deferred();
+    let reads = 0;
+    try {
+      await editLanguages(pref('', automatic ? 'zh' : ''), async p => {
+        const pending = automatic ? undefined : p.track('server:20', false);
+        await settle();
+        p.audioLanguage = 'zh';
+        const save = p.savePreferences();
+        await settle();
+        assert.equal(p.settingsBusy, false);
+        assert.equal(reads, 1);
+        gate.resolve();
+        await Promise.all([pending, save]);
+        await settle();
+        assert.deepEqual(trackKeys(p), ['native:8', 'server:20']);
+        assert.equal(reads, 1);
+      }, async () => { ++reads; await gate.promise; return caption; });
+    } finally { gate.resolve(); }
+  });
+}
+test('a real subtitle change replaces the pending read while applying both edited languages', async () => {
+  const gate = deferred();
+  try {
+    await editLanguages(pref(), async p => {
+      const pending = p.track('server:20', false);
+      await settle();
+      p.audioLanguage = 'zh';
+      p.subtitleLanguage = 'en';
+      await p.savePreferences();
+      gate.resolve();
+      await pending;
+      assert.deepEqual(trackKeys(p), ['native:8', 'native:12']);
+      assert.equal(p.loadingSubtitle, '');
+    }, async () => { await gate.promise; return caption; });
+  } finally { gate.resolve(); }
+});
+
+for (const to of ['', 'native:12']) {
+  test('saved online subtitle stays interruptible and retires on ' + (to || 'off'), async () => {
+    const gate = deferred();
+    let reads = 0, canceled = 0;
+    try {
+      await editLanguages(pref(), async p => {
+        p.subtitleLanguage = 'zh';
+        const save = p.savePreferences();
+        await settle();
+        assert.equal(p.settingsBusy, false);
+        assert.equal(p.settingsMessage, 'playback_preferences_saved');
+        assert.equal(p.canScrub(), true);
+        assert.equal(p.loadingSubtitle, 'server:20');
+        assert.equal(p.subtitleKey, '');
+        const duplicate = p.track('server:20', false);
+        await settle();
+        assert.equal(reads, 1);
+        await p.track(to, false);
+        assert.equal(canceled, 1);
+        assert.equal(p.loadingSubtitle, '');
+        gate.resolve();
+        await Promise.all([save, duplicate]);
+        await settle();
+        assert.equal(p.subtitleKey, to);
+        assert.equal(p.message, '');
+      }, async (id, source, index, start, format, read) => {
+        ++reads;
+        read.cancel = () => { ++canceled; };
+        await gate.promise;
+        return caption;
+      });
+    } finally { gate.resolve(); }
+  });
+}
+test('saved native subtitles keep the settings operation until the engine confirms', async () => {
+  const gate = deferred();
+  try {
+    await editLanguages(pref(), async (p, n) => {
+      const original = n.selectTrack.bind(n);
+      n.selectTrack = async index => { await gate.promise; await original(index); };
+      p.subtitleLanguage = 'en';
+      const save = p.savePreferences();
+      await settle();
+      assert.equal(p.settingsBusy, true);
+      assert.equal(p.subtitleKey, '');
+      gate.resolve();
+      await save;
+      assert.equal(p.settingsBusy, false);
+      assert.equal(p.subtitleKey, 'native:12');
+    });
+  } finally { gate.resolve(); }
+});
+test('durable settings and a failed subtitle report separately until the retry actually succeeds', async () => {
+  const gate = deferred();
+  let reads = 0;
+  try {
+    await editLanguages(pref('', 'en'), async p => {
+      p.subtitleLanguage = 'zh';
+      await p.savePreferences();
+      await settle();
+      assert.equal(p.message, 'subtitle_failed');
+      assert.equal(p.settingsMessage, 'playback_preferences_saved');
+      assert.equal(p.subtitleKey, 'native:12');
+      p.audioLanguage = 'zh';
+      await p.savePreferences();
+      assert.equal(p.audioKey, 'native:8');
+      assert.equal(p.message, 'subtitle_failed');
+      assert.equal(reads, 1);
+      const retry = p.savePreferences();
+      await settle();
+      assert.equal(p.message, 'subtitle_failed');
+      assert.equal(p.loadingSubtitle, 'server:20');
+      assert.equal(p.subtitleKey, 'native:12');
+      gate.resolve();
+      await retry;
+      await settle();
+      assert.equal(p.message, '');
+      assert.equal(p.subtitleKey, 'server:20');
+      assert.equal(p.loadingSubtitle, '');
+      assert.equal(reads, 2);
+    }, async () => {
+      if (++reads === 1) throw Error('unavailable');
+      await gate.promise;
+      return caption;
+    });
+  } finally { gate.resolve(); }
+});
+test('only an audio confirmation retires a recoverable audio preference error', async () => {
+  await editLanguages(pref(), async (p, n) => {
+    n.failSelect = true;
+    p.audioLanguage = 'zh';
+    await p.savePreferences();
+    assert.equal(p.message, 'track_switch_failed');
+    assert.equal(p.audioKey, 'native:5');
+    n.failSelect = false;
+    p.subtitleLanguage = 'en';
+    await p.savePreferences();
+    assert.equal(p.subtitleKey, 'native:12');
+    assert.equal(p.message, 'track_switch_failed');
+    await p.savePreferences();
+    assert.equal(p.audioKey, 'native:8');
+    assert.equal(p.message, '');
+  });
+});
+test('a later playback error survives a successful subtitle retry even with identical message text', async () => {
+  const gate = deferred();
+  let reads = 0;
+  try {
+    await editLanguages(pref(), async p => {
+      p.subtitleLanguage = 'zh';
+      await p.savePreferences();
+      await settle();
+      assert.equal(p.message, 'subtitle_failed');
+      const retry = p.savePreferences();
+      await settle();
+      p.controller.view.error('subtitle_failed');
+      gate.resolve();
+      await retry;
+      await settle();
+      assert.equal(p.subtitleKey, 'server:20');
+      assert.equal(p.message, 'subtitle_failed');
+    }, async () => {
+      if (++reads === 1) throw Error('unavailable');
+      await gate.promise;
+      return caption;
+    });
+  } finally { gate.resolve(); }
+});
+for (const action of ['switch', 'exit']) {
+  test('automatic online subtitle returns too late after ' + action, async () => {
+    const gate = deferred();
+    try {
+      await editLanguages(pref('', 'zh'), async p => {
+        assert.equal(p.loadingSubtitle, 'server:20');
+        assert.equal(p.canScrub(), true);
+        if (action === 'exit') p.aboutToDisappear();
+        else await p.controller.open(route(episode('e2', 1, 2), 'source-b'), '123');
+        await settle();
+        gate.resolve();
+        await settle();
+        assert.equal(p.loadingSubtitle, '');
+        assert.notEqual(p.subtitleKey, 'server:20');
+        assert.equal(p.message, '');
+      }, async () => { await gate.promise; return caption; });
+    } finally { gate.resolve(); }
+  });
+}
+
 test('page saves draft once, applies after persistence and next page restores values', async () => {
   AppService.playbackPreferences=await store();const p=page();await p.controller.open(p.route,'surface');await settle();p.audioLanguage='zho';p.subtitleLanguage='ENG';
   await p.savePreferences();assert.equal(p.settingsMessage,'playback_preferences_saved');assert.equal(p.audioLanguage,'zh');assert.equal(p.audioKey,'native:8');assert.equal(p.subtitleKey,'native:12');

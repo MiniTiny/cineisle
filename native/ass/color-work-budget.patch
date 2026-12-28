@@ -1,0 +1,758 @@
+--- a/libass/ass_alpha_outline.c
++++ b/libass/ass_alpha_outline.c
+@@ -48,14 +48,17 @@
+     for(int i=0;i<4;i++){int d=(incoming+order[i])&3;if(available&(1u<<d))return d;}
+     return -1;
+ }
+-ASS_AlphaResult ass_alpha_contour(const ASS_AlphaSource *s,unsigned threshold,const ASS_AlphaBudget *budget,ASS_Outline *out,ASS_AlphaStats *stats)
++static ASS_AlphaResult alpha_contour(const ASS_AlphaSource *s,unsigned threshold,const ASS_AlphaBudget *budget,ASS_Outline *out,ASS_AlphaStats *stats,ASS_ColorBudget *frame)
+ {
+     ASS_AlphaStats local={0};if(!stats)stats=&local;memset(stats,0,sizeof(*stats));
+     if(!valid_source(s)||!budget||!out||out->points||out->segments||!threshold||threshold>255)return ASS_ALPHA_INPUT;
+     size_t pixels=(size_t)s->width*s->height;
+     if(pixels>budget->sample_visits||budget->vertices<4)return ASS_ALPHA_BUDGET;
+     stats->sample_visits=pixels;stats->levels=1;
+-    size_t cols=s->width+1,count=cols*(s->height+1);uint8_t *edges=calloc(count,1);
++    size_t cols=s->width+1,count=cols*(s->height+1);
++    if (!ass_color_budget_geometry(frame,count) ||
++        !ass_color_budget_work(frame,pixels,6) || !ass_color_budget_work(frame,count,4)) return ASS_ALPHA_BUDGET;
++    uint8_t *edges=calloc(count,1);
+     if(!edges)return ASS_ALPHA_ALLOC;
+     size_t n_edges=0;
+     for(int y=0;y<s->height;y++)for(int x=0;x<s->width;x++)if(inside(s,x,y,threshold)){
+@@ -67,7 +70,10 @@
+     stats->edges=n_edges;
+     if(!n_edges){free(edges);return ASS_ALPHA_OK;}
+     size_t capacity=FFMIN(n_edges,budget->vertices);ASS_Outline result={0};ASS_AlphaResult error=ASS_ALPHA_OK;
+-    if(!ass_outline_alloc(&result,capacity,capacity)){free(edges);return ASS_ALPHA_ALLOC;}
++    if(!ass_outline_alloc_budgeted(&result,capacity,capacity,frame)){free(edges);return ASS_ALPHA_ALLOC;}
++    if (!ass_color_budget_work(frame,n_edges,2)) {
++        ass_outline_free(&result);free(edges);return ASS_ALPHA_BUDGET;
++    }
+     static const int dx[]={1,0,-1,0},dy[]={0,1,0,-1};size_t visited=0;
+     for(size_t start=0;start<count;start++)for(int initial=0;initial<4;initial++){
+         unsigned bit=1u<<initial;if(!(edges[start]&bit)||(edges[start]&(bit<<4)))continue;
+@@ -100,17 +106,23 @@
+     ass_outline_free(&result);free(edges);return error;
+ }
+ 
++ASS_AlphaResult ass_alpha_contour(const ASS_AlphaSource *source,unsigned threshold,const ASS_AlphaBudget *budget,ASS_Outline *out,ASS_AlphaStats *stats)
++{
++    return alpha_contour(source,threshold,budget,out,stats,NULL);
++}
++
+ static ASS_AlphaResult raster_layer(RenderContext *state,Bitmap *out,const ASS_Outline *source,int bx,int by,int eps,const double m[3][3],const ASS_AlphaBudget *budget)
+ {
+     ASS_Outline stroke[2]={{0}},transformed[2]={{0}};ASS_AlphaResult result=ASS_ALPHA_GEOMETRY;
++    ASS_ColorBudget *frame=&state->renderer->color_budget;
+     const ASS_Outline *paths[2]={source,NULL};
+     if(bx||by){
+-        if(!ass_outline_stroke_bounded(&stroke[0],&stroke[1],source,bx,by,eps,budget->vertices))goto done;
++        if(!ass_outline_stroke_budgeted(&stroke[0],&stroke[1],source,bx,by,eps,budget->vertices,frame))goto done;
+         paths[0]=&stroke[0];paths[1]=&stroke[1];
+     }
+     ASS_Rect bounds;rectangle_reset(&bounds);
+     for(int i=0;i<2;i++)if(paths[i]&&paths[i]->n_points){
+-        bool ok=(m[2][0]||m[2][1]||m[2][2]!=1)?ass_outline_transform_3d(&transformed[i],paths[i],m):ass_outline_transform_2d(&transformed[i],paths[i],m);
++        bool ok=(m[2][0]||m[2][1]||m[2][2]!=1)?ass_outline_transform_3d_budgeted(&transformed[i],paths[i],m,frame):ass_outline_transform_2d_budgeted(&transformed[i],paths[i],m,frame);
+         if(!ok)goto done;ass_outline_update_cbox(&transformed[i],&bounds);
+     }
+     if(bounds.x_min>bounds.x_max||bounds.y_min>bounds.y_max){result=ASS_ALPHA_OK;goto done;}
+@@ -141,6 +153,8 @@
+     if(!valid_decoration(decoration,budget->vertices))return ASS_ALPHA_INPUT;
+     bool levels[256]={0};size_t pixels=(size_t)s->width*s->height,count=0;
+     if(pixels>budget->sample_visits)return ASS_ALPHA_BUDGET;
++    ASS_ColorBudget *frame=&state->renderer->color_budget;
++    if (!ass_color_budget_work(frame,pixels,1)) return ASS_ALPHA_BUDGET;
+     for(int y=0;y<s->height;y++)for(int x=0;x<s->width;x++)levels[alpha_at(s,x,y)]=true;
+     if(decoration&&decoration->n_points)levels[255]=true;
+     for(int i=1;i<256;i++)count+=levels[i];
+@@ -149,13 +163,13 @@
+     uint16_t *sum=NULL;int left=0,top=0,width=0,height=0;unsigned previous=0;ASS_AlphaResult error=ASS_ALPHA_OK;
+     for(unsigned level=1;level<256;level++)if(levels[level]){
+         ASS_Outline grid={0},virtual={0},scaled={0};Bitmap layer={0};ASS_AlphaStats one={0};
+-        error=ass_alpha_contour(s,level,budget,&grid,&one);
++        error=alpha_contour(s,level,budget,&grid,&one,frame);
+         if(error)goto layer_done;
+         stats->sample_visits+=one.sample_visits;stats->edges+=one.edges;stats->vertices+=one.vertices;
+         size_t dn=decoration?decoration->n_points:0,ds=decoration?decoration->n_segments:0;
+         if(grid.n_points+dn>budget->vertices){error=ASS_ALPHA_BUDGET;goto layer_done;}
+         if(!grid.n_points&&!dn)goto layer_done;
+-        if(!ass_outline_alloc(&virtual,grid.n_points+dn,grid.n_segments+ds)){error=ASS_ALPHA_ALLOC;goto layer_done;}
++        if(!ass_outline_alloc_budgeted(&virtual,grid.n_points+dn,grid.n_segments+ds,frame)){error=ASS_ALPHA_ALLOC;goto layer_done;}
+         for(size_t i=0;i<grid.n_points;i++){
+             double x=map[0][0]*grid.points[i].x+map[0][1]*grid.points[i].y+map[0][2];
+             double y=map[1][0]*grid.points[i].x+map[1][1]*grid.points[i].y+map[1][2];
+@@ -166,7 +180,7 @@
+         if(dn)memcpy(virtual.points+grid.n_points,decoration->points,dn*sizeof(ASS_Vector));
+         if(ds)memcpy(virtual.segments+grid.n_segments,decoration->segments,ds);
+         virtual.n_points=grid.n_points+dn;virtual.n_segments=grid.n_segments+ds;
+-        if(!ass_outline_scale_pow2(&scaled,&virtual,ord_x,ord_y)){error=ASS_ALPHA_GEOMETRY;goto layer_done;}
++        if(!ass_outline_scale_pow2_budgeted(&scaled,&virtual,ord_x,ord_y,frame)){error=ASS_ALPHA_GEOMETRY;goto layer_done;}
+         error=raster_layer(state,&layer,&scaled,bx,by,eps,m,budget);
+         if(error||!layer.buffer)goto layer_done;
+         stats->raster_pixels+=(size_t)layer.w*layer.h;
+@@ -176,10 +190,13 @@
+         int64_t nw=right-nl,nh=bottom-nt;
+         if(nw<=0||nh<=0||nw>4096||nh>4096||(uint64_t)nw*nh>budget->raster_pixels){error=ASS_ALPHA_BUDGET;goto layer_done;}
+         if(!sum||nl!=left||nt!=top||nw!=width||nh!=height){
++            if (!ass_color_budget_geometry(frame,(size_t)nw*nh*sizeof(uint16_t)) ||
++                !ass_color_budget_work(frame,(size_t)nw*nh,1)) {error=ASS_ALPHA_BUDGET;goto layer_done;}
+             uint16_t *next=calloc((size_t)nw*nh,sizeof(uint16_t));if(!next){error=ASS_ALPHA_ALLOC;goto layer_done;}
+             for(int y=0;y<height;y++)memcpy(next+(y+top-nt)*nw+left-nl,sum+(size_t)y*width,width*sizeof(uint16_t));
+             free(sum);sum=next;left=nl;top=nt;width=nw;height=nh;
+         }
++        if (!ass_color_budget_work(frame,(size_t)layer.w*layer.h,1)) {error=ASS_ALPHA_BUDGET;goto layer_done;}
+         unsigned weight=level-previous;
+         for(int y=0;y<layer.h;y++)for(int x=0;x<layer.w;x++)sum[(size_t)(y+layer.top-top)*width+x+layer.left-left]+=weight*layer.buffer[y*layer.stride+x];
+ layer_done:
+@@ -187,6 +204,7 @@
+         if(error)goto done;
+     }
+     if(sum){
++        if(!ass_color_budget_work(frame,(size_t)width*height,1)){error=ASS_ALPHA_BUDGET;goto done;}
+         if(!ass_alloc_bitmap(&state->renderer->engine,out,width,height,true)){error=ASS_ALPHA_ALLOC;goto done;}
+         out->left=left;out->top=top;
+         for(int y=0;y<height;y++)for(int x=0;x<width;x++)out->buffer[y*out->stride+x]=(sum[(size_t)y*width+x]+127)/255;
+--- a/libass/ass_bitmap.c
++++ b/libass/ass_bitmap.c
+@@ -81,6 +81,8 @@
+     if (!be)
+         return true;
+ 
++    if (!ass_color_budget_work(engine->color_budget,(size_t)bm->stride*bm->h,
++                               (size_t)be+(be>1?2:0))) return false;
+     // Apply box blur (multiple passes, if requested)
+     unsigned align = 1 << engine->align_order;
+     size_t size = sizeof(uint16_t) * bm->stride * 2;
+@@ -119,7 +121,8 @@
+ {
+     ASS_ColorBudget *budget = engine->color_budget;
+     if (budget && budget->active) {
+-        if (!ass_color_budget_charge(budget, bytes)) return NULL;
++        if (!ass_color_budget_charge(budget, bytes) ||
++            (zero && !ass_color_budget_work(budget,bytes,1))) return NULL;
+         if (!budget->memory)
+             budget->memory = ass_color_memory_create(budget->live_limit, budget->live_allocation_limit);
+         owner = budget->memory;
+--- a/libass/ass_blur.c
++++ b/libass/ass_blur.c
+@@ -193,6 +193,10 @@
+     if (size > INT_MAX / 4)
+         return false;
+ 
++    /* Each shrink/expand pass touches no more than the final aligned
++     * workspace; convolution radius is at most eight taps per direction. */
++    size_t passes=2*(blur_x.level+blur_y.level)+blur_x.radius+blur_y.radius+2;
++    if (!ass_color_budget_work(engine->color_budget,(size_t)size,passes)) return false;
+     int16_t *tmp = ass_alloc_bitmap_buffer(engine, NULL, 2 * stripe_width, 4 * size, false);
+     if (!tmp)
+         return false;
+--- a/libass/ass_color.c
++++ b/libass/ass_color.c
+@@ -56,7 +56,8 @@
+     int bpp = src->pixel_format == ASS_PIXEL_RGBA8 ? 4 : 1;
+     if (src->stride < (int64_t)src->w*bpp) return false;
+     int w = src->w+2*padding, h = src->h+2*padding;
+-    if (!ass_alloc_bitmap(engine,dst,w*bpp,h,true)) return false;
++    if (!ass_color_budget_work(engine->color_budget,(size_t)src->w*src->h,bpp) ||
++        !ass_alloc_bitmap(engine,dst,w*bpp,h,true)) return false;
+     dst->w = w; dst->pixel_format = src->pixel_format;
+     dst->left = src->left-padding; dst->top = src->top-padding;
+     for (int y=0; y<src->h; y++)
+@@ -88,7 +89,9 @@
+         if ((int64_t)d->top+d->h>bottom)bottom=(int64_t)d->top+d->h;
+     }
+     int64_t w=right-left+extra,h=bottom-top+extra;
+-    if (!color_dimensions(w,h) || !ass_alloc_bitmap(engine,dst,w,h,true)) return false;
++    if (!color_dimensions(w,h) ||
++        !ass_color_budget_work(engine->color_budget,(size_t)w*h,2) ||
++        !ass_alloc_bitmap(engine,dst,w,h,true)) return false;
+     dst->left=left;dst->top=top;
+     for (int y=0; y<src->h; y++) for (int x=0; x<src->w; x++)
+         dst->buffer[(y+src->top-top)*dst->stride+x+src->left-left]=src->buffer[y*src->stride+x*bpp+(bpp-1)];
+@@ -107,7 +110,8 @@
+     if (!be && r2x<=0.001 && r2y<=0.001) return true;
+     Bitmap planes[4]={{0}},out={0};bool ok=false;
+     for (int c=0;c<4;c++) {
+-        if (!ass_alloc_bitmap(engine,&planes[c],bm->w,bm->h,true)) goto done;
++        if (!ass_color_budget_work(engine->color_budget,(size_t)bm->w*bm->h,1) ||
++            !ass_alloc_bitmap(engine,&planes[c],bm->w,bm->h,true)) goto done;
+         planes[c].left=bm->left;planes[c].top=bm->top;
+         for (int y=0;y<bm->h;y++) for (int x=0;x<bm->w;x++)
+             planes[c].buffer[y*planes[c].stride+x]=bm->buffer[y*bm->stride+4*x+c];
+@@ -115,7 +119,8 @@
+         if (c && (planes[c].w!=planes[0].w || planes[c].h!=planes[0].h ||
+             planes[c].left!=planes[0].left || planes[c].top!=planes[0].top)) goto done;
+     }
+-    if (!ass_alloc_bitmap(engine,&out,planes[0].w*4,planes[0].h,true)) goto done;
++    if (!ass_color_budget_work(engine->color_budget,(size_t)planes[0].w*planes[0].h,4) ||
++        !ass_alloc_bitmap(engine,&out,planes[0].w*4,planes[0].h,true)) goto done;
+     out.w=planes[0].w;out.left=planes[0].left;out.top=planes[0].top;out.pixel_format=ASS_PIXEL_RGBA8;
+     for (int y=0;y<out.h;y++) for (int x=0;x<out.w;x++) {
+         uint8_t *p=out.buffer+y*out.stride+4*x;
+@@ -137,6 +142,8 @@
+     const BitmapEngine *engine=&renderer->engine;const BitmapRef *ref=&key->bitmaps[0];int flags=key->filter.flags;
+     Bitmap alpha={0},outline_alpha={0};bool ok=false;
+     if (!ref->bm || ref->bm->pixel_format!=ASS_PIXEL_RGBA8) return false;
++    /* Alpha outline subtraction and two-axis shadow shifts operate on the
++     * resulting masks, whose size may grow beyond the original fill. */
+     if (!ass_color_copy_pad(engine,&v->bm,ref->bm,padding)) goto done;
+     v->bm.left+=ref->pos.x;v->bm.top+=ref->pos.y;
+     if (v->bm.decoration) { v->bm.decoration->left+=ref->pos.x;v->bm.decoration->top+=ref->pos.y; }
+@@ -156,7 +163,9 @@
+         if (v->bm.decoration && !ass_synth_blur_checked(engine,v->bm.decoration,key->filter.be,r2x,r2y)) goto done;
+     }
+     if (v->bm_o.buffer && !ass_synth_blur_checked(engine,&v->bm_o,key->filter.be,r2x,r2y)) goto done;
+-    if (!ass_color_alpha(engine,&alpha,&v->bm,false)) goto done;
++    if (!ass_color_budget_work(engine->color_budget,(size_t)v->bm.w*v->bm.h,2) ||
++        !ass_color_budget_work(engine->color_budget,(size_t)v->bm_o.w*v->bm_o.h,4) ||
++        !ass_color_alpha(engine,&alpha,&v->bm,false)) goto done;
+     if (!(flags & FILTER_FILL_IN_BORDER) && !(flags & FILTER_FILL_IN_SHADOW)) ass_fix_outline(&alpha,&v->bm_o);
+     if (flags & FILTER_NONZERO_SHADOW) {
+         if (flags & FILTER_NONZERO_BORDER) {
+@@ -165,6 +174,7 @@
+         } else if (flags & FILTER_BORDER_STYLE_3) {
+             v->bm_s=v->bm_o;memset(&v->bm_o,0,sizeof(v->bm_o));
+         } else if (!ass_color_alpha(engine,&v->bm_s,&v->bm,true)) goto done;
++        if (!ass_color_budget_work(engine->color_budget,(size_t)v->bm_s.w*v->bm_s.h,2)) goto done;
+         v->bm_s.left+=key->filter.shadow.x>>6;v->bm_s.top+=key->filter.shadow.y>>6;
+         ass_shift_bitmap(&v->bm_s,key->filter.shadow.x&COLOR_SHADOW_SUBPIXEL_MASK,key->filter.shadow.y&COLOR_SHADOW_SUBPIXEL_MASK);
+     }
+--- a/libass/ass_color_budget.h
++++ b/libass/ass_color_budget.h
+@@ -6,6 +6,7 @@
+ 
+ #include <stdbool.h>
+ #include <stddef.h>
++#include <stdint.h>
+ #include "ass_color_memory.h"
+ 
+ /* Eight times the existing 16 MiB bitmap cache allowance accommodates
+@@ -18,6 +19,12 @@
+ #define ASS_COLOR_FRAME_ENCODED_BYTES ((size_t)128 * 1024 * 1024)
+ #define ASS_COLOR_FRAME_DECODE_ALLOCATION_BYTES ((size_t)128 * 1024 * 1024)
+ #define ASS_COLOR_FRAME_DECODED_PIXELS ((size_t)16 * 1920 * 1080)
++/* Geometry allocation traffic includes temporary contours, transformed outlines
++ * and rasterizer segment arrays. Work units count pixel-channel passes and
++ * visited contour/raster nodes, not elapsed time or CPU instructions. */
++#define ASS_COLOR_FRAME_GEOMETRY_BYTES ((size_t)64 * 1024 * 1024)
++#define ASS_COLOR_FRAME_WORK_UNITS ((size_t)128 * 1920 * 1080)
++#define ASS_COLOR_FRAME_IMAGES ((size_t)100000)
+ 
+ typedef struct ass_color_budget {
+     size_t allocation_limit, allocation_bytes;
+@@ -27,6 +34,9 @@
+     bool active, failed, in_frame;
+     size_t live_limit, live_allocation_limit;
+     ASS_ColorMemory *memory;
++    size_t geometry_limit, geometry_bytes;
++    size_t work_limit, work_units;
++    size_t image_limit, images;
+ } ASS_ColorBudget;
+ 
+ static inline void ass_color_budget_init(ASS_ColorBudget *budget)
+@@ -37,13 +47,17 @@
+         .decode_allocation_limit = ASS_COLOR_FRAME_DECODE_ALLOCATION_BYTES,
+         .decoded_pixel_limit = ASS_COLOR_FRAME_DECODED_PIXELS,
+         .live_limit = ASS_COLOR_LIVE_BYTES,
+-        .live_allocation_limit = ASS_COLOR_LIVE_ALLOCATIONS};
++        .live_allocation_limit = ASS_COLOR_LIVE_ALLOCATIONS,
++        .geometry_limit = ASS_COLOR_FRAME_GEOMETRY_BYTES,
++        .work_limit = ASS_COLOR_FRAME_WORK_UNITS,
++        .image_limit = ASS_COLOR_FRAME_IMAGES};
+ }
+ 
+ static inline void ass_color_budget_begin(ASS_ColorBudget *budget)
+ {
+     budget->allocation_bytes = 0;
+     budget->encoded_bytes = budget->decode_allocation_bytes = budget->decoded_pixels = 0;
++    budget->geometry_bytes = budget->work_units = budget->images = 0;
+     budget->active = budget->failed = false;
+     budget->in_frame = true;
+ }
+@@ -86,4 +100,29 @@
+                                     budget->allocation_limit, bytes);
+ }
+ 
++static inline bool ass_color_budget_geometry(ASS_ColorBudget *budget, size_t bytes)
++{
++    return !budget || !budget->active || ass_color_budget_reserve(budget,
++        &budget->geometry_bytes, budget->geometry_limit, bytes);
++}
++
++/* Check multiplication only on the optional path; no overflowed value reaches
++ * the reservation and a rejected frame remains sticky until frame_begin. */
++static inline bool ass_color_budget_work(ASS_ColorBudget *budget, size_t count, size_t passes)
++{
++    if (!budget || !budget->active) return true;
++    if (passes && count > SIZE_MAX / passes) {
++        budget->failed = true;
++        return false;
++    }
++    return ass_color_budget_reserve(budget, &budget->work_units,
++                                     budget->work_limit, count * passes);
++}
++
++static inline bool ass_color_budget_image(ASS_ColorBudget *budget)
++{
++    return !budget || !budget->active || ass_color_budget_reserve(budget,
++        &budget->images, budget->image_limit, 1);
++}
++
+ #endif
+--- a/libass/ass_outline.c
++++ b/libass/ass_outline.c
+@@ -40,14 +40,22 @@
+ /*
+  * \brief Initialize ASS_Outline and allocate memory
+  */
+-bool ass_outline_alloc(ASS_Outline *outline, size_t max_points, size_t max_segments)
++bool ass_outline_alloc_budgeted(ASS_Outline *outline, size_t max_points, size_t max_segments, ASS_ColorBudget *budget)
+ {
+     assert(max_points && max_segments);
+     if (max_points > SIZE_MAX / sizeof(ASS_Vector)) {
+         ass_outline_clear(outline);
+         return false;
+     }
+-    outline->points = malloc(sizeof(ASS_Vector) * max_points);
++    size_t bytes = sizeof(ASS_Vector) * max_points;
++    if (max_segments > SIZE_MAX - bytes ||
++        !ass_color_budget_geometry(budget, bytes + max_segments) ||
++        !ass_color_budget_work(budget, max_points, 1) ||
++        !ass_color_budget_work(budget, max_segments, 1)) {
++        ass_outline_clear(outline);
++        return false;
++    }
++    outline->points = malloc(bytes);
+     outline->segments = malloc(max_segments);
+     if (!outline->points || !outline->segments) {
+         ass_outline_free(outline);
+@@ -58,6 +66,11 @@
+     outline->max_segments = max_segments;
+     outline->n_points = outline->n_segments = 0;
+     return true;
++}
++
++bool ass_outline_alloc(ASS_Outline *outline, size_t points, size_t segments)
++{
++    return ass_outline_alloc_budgeted(outline, points, segments, NULL);
+ }
+ 
+ /*
+@@ -345,8 +358,8 @@
+  * Result outline should be uninitialized or empty.
+  * Source outline can be NULL.
+  */
+-bool ass_outline_scale_pow2(ASS_Outline *outline, const ASS_Outline *source,
+-                            int scale_ord_x, int scale_ord_y)
++bool ass_outline_scale_pow2_budgeted(ASS_Outline *outline, const ASS_Outline *source,
++    int scale_ord_x, int scale_ord_y, ASS_ColorBudget *budget)
+ {
+     if (!source || !source->n_points) {
+         ass_outline_clear(outline);
+@@ -370,7 +383,7 @@
+         return false;
+     }
+ 
+-    if (!ass_outline_alloc(outline, source->n_points, source->n_segments))
++    if (!ass_outline_alloc_budgeted(outline, source->n_points, source->n_segments, budget))
+         return false;
+ 
+     int sx = scale_ord_x + 32;
+@@ -392,20 +405,25 @@
+     return true;
+ }
+ 
++bool ass_outline_scale_pow2(ASS_Outline *outline, const ASS_Outline *source, int scale_ord_x, int scale_ord_y)
++{
++    return ass_outline_scale_pow2_budgeted(outline, source, scale_ord_x, scale_ord_y, NULL);
++}
++
+ /*
+  * \brief Transform outline by 2x3 matrix
+  * Result outline should be uninitialized or empty.
+  * Source outline can be NULL.
+  */
+-bool ass_outline_transform_2d(ASS_Outline *outline, const ASS_Outline *source,
+-                              const double m[2][3])
++bool ass_outline_transform_2d_budgeted(ASS_Outline *outline, const ASS_Outline *source,
++    const double m[2][3], ASS_ColorBudget *budget)
+ {
+     if (!source || !source->n_points) {
+         ass_outline_clear(outline);
+         return true;
+     }
+ 
+-    if (!ass_outline_alloc(outline, source->n_points, source->n_segments))
++    if (!ass_outline_alloc_budgeted(outline, source->n_points, source->n_segments, budget))
+         return false;
+ 
+     const ASS_Vector *pt = source->points;
+@@ -427,20 +445,25 @@
+     return true;
+ }
+ 
++bool ass_outline_transform_2d(ASS_Outline *outline, const ASS_Outline *source, const double m[2][3])
++{
++    return ass_outline_transform_2d_budgeted(outline, source, m, NULL);
++}
++
+ /*
+  * \brief Apply perspective transform by 3x3 matrix to the outline
+  * Result outline should be uninitialized or empty.
+  * Source outline can be NULL.
+  */
+-bool ass_outline_transform_3d(ASS_Outline *outline, const ASS_Outline *source,
+-                              const double m[3][3])
++bool ass_outline_transform_3d_budgeted(ASS_Outline *outline, const ASS_Outline *source,
++    const double m[3][3], ASS_ColorBudget *budget)
+ {
+     if (!source || !source->n_points) {
+         ass_outline_clear(outline);
+         return true;
+     }
+ 
+-    if (!ass_outline_alloc(outline, source->n_points, source->n_segments))
++    if (!ass_outline_alloc_budgeted(outline, source->n_points, source->n_segments, budget))
+         return false;
+ 
+     const ASS_Vector *pt = source->points;
+@@ -464,6 +487,11 @@
+     outline->n_points = source->n_points;
+     outline->n_segments = source->n_segments;
+     return true;
++}
++
++bool ass_outline_transform_3d(ASS_Outline *outline, const ASS_Outline *source, const double m[3][3])
++{
++    return ass_outline_transform_3d_budgeted(outline, source, m, NULL);
+ }
+ 
+ /*
+@@ -553,6 +581,7 @@
+ typedef struct {
+     ASS_Outline *result[2];   // result outlines
+     size_t point_limit;        // zero preserves the original unlimited API
++    ASS_ColorBudget *budget;
+     size_t contour_first[2];  // start position of last contours
+     double xbord, ybord;      // border sizes
+     double xscale, yscale;    // inverse border sizes
+@@ -618,6 +647,7 @@
+ static bool emit_point(StrokerState *str, ASS_Vector pt,
+                        ASS_DVector offs, char segment, int dir)
+ {
++    if (!ass_color_budget_work(str->budget, 1, 1)) return false;
+     int32_t dx = (int32_t) (str->xbord * offs.x);
+     int32_t dy = (int32_t) (str->ybord * offs.y);
+ 
+@@ -676,6 +706,7 @@
+                         ASS_DVector normal0, ASS_DVector normal1,
+                         const double *mul, int level, int dir)
+ {
++    if (!ass_color_budget_work(str->budget, 1, 1)) return false;
+     ASS_DVector center;
+     center.x = (normal0.x + normal1.x) * mul[level];
+     center.y = (normal0.y + normal1.y) * mul[level];
+@@ -836,6 +867,7 @@
+  */
+ static bool add_line(StrokerState *str, ASS_Vector pt1, int dir)
+ {
++    if (!ass_color_budget_work(str->budget, 1, 1)) return false;
+     int32_t dx = pt1.x - str->last_point.x;
+     int32_t dy = pt1.y - str->last_point.y;
+     if (dx > -str->eps && dx < str->eps && dy > -str->eps && dy < str->eps)
+@@ -999,6 +1031,7 @@
+  */
+ static bool add_quadratic(StrokerState *str, ASS_Vector pt1, ASS_Vector pt2, int dir)
+ {
++    if (!ass_color_budget_work(str->budget, 1, 1)) return false;
+     int32_t dx0 = pt1.x - str->last_point.x;
+     int32_t dy0 = pt1.y - str->last_point.y;
+     if (dx0 > -str->eps && dx0 < str->eps && dy0 > -str->eps && dy0 < str->eps)
+@@ -1392,6 +1425,7 @@
+  */
+ static bool add_cubic(StrokerState *str, ASS_Vector pt1, ASS_Vector pt2, ASS_Vector pt3, int dir)
+ {
++    if (!ass_color_budget_work(str->budget, 1, 1)) return false;
+     int flags = 9;
+ 
+     int32_t dx0 = pt1.x - str->last_point.x;
+@@ -1489,11 +1523,11 @@
+  * \return false on allocation failure
+  */
+ static bool outline_stroke_impl(ASS_Outline *result, ASS_Outline *result1,
+-                        const ASS_Outline *path, int xbord, int ybord, int eps,size_t limit)
++                        const ASS_Outline *path, int xbord, int ybord, int eps,size_t limit, ASS_ColorBudget *budget)
+ {
+     size_t points=limit?limit:2*path->n_points,segments=limit?limit:2*path->n_segments;
+-    ass_outline_alloc(result,points,segments);
+-    ass_outline_alloc(result1,points,segments);
++    ass_outline_alloc_budgeted(result,points,segments,budget);
++    ass_outline_alloc_budgeted(result1,points,segments,budget);
+     if (!result->max_points || !result1->max_points)
+         return false;
+ 
+@@ -1503,6 +1537,7 @@
+ 
+     StrokerState str;
+     str.point_limit = limit;
++    str.budget = budget;
+     str.result[0] = result;
+     str.result[1] = result1;
+     str.contour_first[0] = 0;
+@@ -1570,10 +1605,15 @@
+ }
+ 
+ bool ass_outline_stroke(ASS_Outline *result,ASS_Outline *result1,const ASS_Outline *path,int x,int y,int eps)
+-{ return outline_stroke_impl(result,result1,path,x,y,eps,0); }
+-bool ass_outline_stroke_bounded(ASS_Outline *result,ASS_Outline *result1,const ASS_Outline *path,int x,int y,int eps,size_t limit)
++{ return outline_stroke_impl(result,result1,path,x,y,eps,0,NULL); }
++bool ass_outline_stroke_budgeted(ASS_Outline *result,ASS_Outline *result1,const ASS_Outline *path,int x,int y,int eps,size_t limit,ASS_ColorBudget *budget)
+ {
+     if (!path || !path->n_points || !limit || path->n_points>limit || path->n_segments>limit ||
+         x<0 || y<0 || eps<=0 || FFMAX(x,y)<eps || FFMAX(x,y)>OUTLINE_MAX || limit>SIZE_MAX/sizeof(ASS_Vector)) return false;
+-    return outline_stroke_impl(result,result1,path,x,y,eps,limit);
+-}
++    return outline_stroke_impl(result,result1,path,x,y,eps,limit,budget);
++}
++
++bool ass_outline_stroke_bounded(ASS_Outline *result,ASS_Outline *result1,const ASS_Outline *path,int x,int y,int eps,size_t limit)
++{
++    return ass_outline_stroke_budgeted(result,result1,path,x,y,eps,limit,NULL);
++}
+--- a/libass/ass_outline.h
++++ b/libass/ass_outline.h
+@@ -25,6 +25,7 @@
+ #include <stdint.h>
+ 
+ #include "ass_utils.h"
++#include "ass_color_budget.h"
+ 
+ 
+ typedef struct {
+@@ -124,4 +125,11 @@
+ 
+ 
+ bool ass_outline_stroke_bounded(ASS_Outline *result,ASS_Outline *result1,const ASS_Outline *path,int x,int y,int eps,size_t limit);
++/* Explicit renderer-local accounting; the original entry points above remain
++ * unmetered for the ordinary vector/MASK path. Outline ownership is unchanged. */
++bool ass_outline_alloc_budgeted(ASS_Outline *, size_t, size_t, ASS_ColorBudget *);
++bool ass_outline_scale_pow2_budgeted(ASS_Outline *, const ASS_Outline *, int, int, ASS_ColorBudget *);
++bool ass_outline_transform_2d_budgeted(ASS_Outline *, const ASS_Outline *, const double [2][3], ASS_ColorBudget *);
++bool ass_outline_transform_3d_budgeted(ASS_Outline *, const ASS_Outline *, const double [3][3], ASS_ColorBudget *);
++bool ass_outline_stroke_budgeted(ASS_Outline *, ASS_Outline *, const ASS_Outline *, int, int, int, size_t, ASS_ColorBudget *);
+ #endif /* LIBASS_OUTLINE_H */
+--- a/libass/ass_rasterizer.c
++++ b/libass/ass_rasterizer.c
+@@ -54,6 +54,7 @@
+ bool ass_rasterizer_init(const BitmapEngine *engine, RasterizerData *rst, int outline_error)
+ {
+     rst->outline_error = outline_error;
++    rst->color_budget = engine->color_budget;
+     rst->linebuf[0] = rst->linebuf[1] = NULL;
+     rst->size[0] = rst->capacity[0] = 0;
+     rst->size[1] = rst->capacity[1] = 0;
+@@ -73,13 +74,19 @@
+  */
+ static inline bool check_capacity(RasterizerData *rst, int index, size_t delta)
+ {
++    if (delta > SIZE_MAX - rst->size[index]) return false;
+     delta += rst->size[index];
+     if (rst->capacity[index] >= delta)
+         return true;
+ 
++    if (rst->capacity[index] > SIZE_MAX / 2) return false;
+     size_t capacity = FFMAX(2 * rst->capacity[index], 64);
+-    while (capacity < delta)
++    while (capacity < delta) {
++        if (capacity > SIZE_MAX / 2) return false;
+         capacity *= 2;
++    }
++    if (capacity > SIZE_MAX / sizeof(struct segment) ||
++        !ass_color_budget_geometry(rst->color_budget,sizeof(struct segment)*capacity)) return false;
+     void *ptr = realloc(rst->linebuf[index], sizeof(struct segment) * capacity);
+     if (!ptr)
+         return false;
+@@ -156,6 +163,7 @@
+  */
+ static bool add_line(RasterizerData *rst, ASS_Vector pt0, ASS_Vector pt1)
+ {
++    if (!ass_color_budget_work(rst->color_budget,1,1)) return false;
+     int32_t x = pt1.x - pt0.x;
+     int32_t y = pt1.y - pt0.y;
+     if (!x && !y)
+@@ -203,6 +211,7 @@
+  */
+ static bool add_quadratic(RasterizerData *rst, const ASS_Vector *pt)
+ {
++    if (!ass_color_budget_work(rst->color_budget,1,1)) return false;
+     OutlineSegment seg;
+     segment_init(&seg, pt[0], pt[2], rst->outline_error);
+     if (!segment_subdivide(&seg, pt[0], pt[1]))
+@@ -230,6 +239,7 @@
+  */
+ static bool add_cubic(RasterizerData *rst, const ASS_Vector *pt)
+ {
++    if (!ass_color_budget_work(rst->color_budget,1,1)) return false;
+     OutlineSegment seg;
+     segment_init(&seg, pt[0], pt[3], rst->outline_error);
+     if (!segment_subdivide(&seg, pt[0], pt[1]) && !segment_subdivide(&seg, pt[0], pt[2]))
+@@ -636,6 +646,13 @@
+     assert(!(width  & ((1 << engine->tile_order) - 1)));
+     assert(!(height & ((1 << engine->tile_order) - 1)));
+ 
++    /* Charge before splitting, pixel fills or generic line scans. At a
++     * leaf, each line can visit every pixel in the tile. */
++    size_t lines=n_lines[0]+n_lines[1];
++    size_t pixels=(size_t)width*height;
++    size_t passes=(width==(1<<engine->tile_order) && height==(1<<engine->tile_order)) ? lines+1 : 1;
++    if (!ass_color_budget_work(rst->color_budget,lines,1) ||
++        !ass_color_budget_work(rst->color_budget,pixels,passes)) return false;
+     size_t offs = rst->size[index] - n_lines[0] - n_lines[1];
+     struct segment *line = rst->linebuf[index] + offs, *line1 = line + n_lines[0];
+     int flags0 = get_fill_flags(line,  n_lines[0], winding[0]);
+@@ -726,6 +743,7 @@
+     assert(width > 0 && height > 0);
+     assert(!(width  & ((1 << engine->tile_order) - 1)));
+     assert(!(height & ((1 << engine->tile_order) - 1)));
++    if (!ass_color_budget_work(rst->color_budget,rst->size[0],5)) return false;
+     x0 *= 1 << 6;  y0 *= 1 << 6;
+ 
+     struct segment *line = rst->linebuf[0];
+--- a/libass/ass_rasterizer.h
++++ b/libass/ass_rasterizer.h
+@@ -54,6 +54,7 @@
+     size_t n_first;
+ 
+     uint8_t *tile;
++    ASS_ColorBudget *color_budget;
+ } RasterizerData;
+ 
+ bool ass_rasterizer_init(const BitmapEngine *engine, RasterizerData *rst, int outline_error);
+--- a/libass/ass_render.c
++++ b/libass/ass_render.c
+@@ -357,10 +357,17 @@
+  * In an additional pass, the rectangles need to be split up left/right for
+  * karaoke effects.  This can result in a lot of bitmaps (6 to be exact).
+  */
+-static ASS_Image *draw_bitmap_region(Bitmap *bm, int x, int y, int width, int height,
++static ASS_Image *draw_bitmap_region(ASS_ColorBudget *budget, Bitmap *bm, int x, int y, int width, int height,
+                                    int dst_x, int dst_y, uint32_t color, CompositeHashValue *source)
+ {
+     int bytes_per_pixel = bm->pixel_format == ASS_PIXEL_RGBA8 ? 4 : 1;
++    if (bm->pixel_format == ASS_PIXEL_RGBA8 || ass_color_allocation_owner(bm->buffer)) {
++        bool previous=ass_color_budget_enter(budget);
++        bool ok=ass_color_budget_image(budget) &&
++            ass_color_budget_work(budget,(size_t)width*height,bytes_per_pixel);
++        ass_color_budget_leave(budget,previous);
++        if (!ok) return NULL;
++    }
+     ASS_Image *image = my_draw_bitmap(bm->buffer + y * bm->stride + x * bytes_per_pixel,
+         width, height, bm->stride, dst_x, dst_y, color, source);
+     if (image) image->pixel_format = bm->pixel_format;
+@@ -437,7 +444,7 @@
+         // split up into left and right for karaoke, if needed
+         if (lbrk > r[j].x0) {
+             if (lbrk > r[j].x1) lbrk = r[j].x1;
+-            img = draw_bitmap_region(bm, r[j].x0, r[j].y0,
++            img = draw_bitmap_region(&render_priv->color_budget,bm, r[j].x0, r[j].y0,
+                                  lbrk - r[j].x0, r[j].y1 - r[j].y0,
+                                  dst_x + r[j].x0, dst_y + r[j].y0, color, source);
+             if (!img) break;
+@@ -447,7 +454,7 @@
+         }
+         if (lbrk < r[j].x1) {
+             if (lbrk < r[j].x0) lbrk = r[j].x0;
+-            img = draw_bitmap_region(bm, lbrk, r[j].y0,
++            img = draw_bitmap_region(&render_priv->color_budget,bm, lbrk, r[j].y0,
+                                  r[j].x1 - lbrk, r[j].y1 - r[j].y0,
+                                  dst_x + lbrk, dst_y + r[j].y0, color2, source);
+             if (!img) break;
+@@ -524,7 +531,7 @@
+     if (brk > b_x0) {           // draw left part
+         if (brk > b_x1)
+             brk = b_x1;
+-        img = draw_bitmap_region(bm, b_x0, b_y0,
++        img = draw_bitmap_region(&render_priv->color_budget,bm, b_x0, b_y0,
+                              brk - b_x0, b_y1 - b_y0,
+                              dst_x + b_x0, dst_y + b_y0, color, source);
+         if (!img) return tail;
+@@ -535,7 +542,7 @@
+     if (brk < b_x1) {           // draw right part
+         if (brk < b_x0)
+             brk = b_x0;
+-        img = draw_bitmap_region(bm, brk, b_y0,
++        img = draw_bitmap_region(&render_priv->color_budget,bm, brk, b_y0,
+                              b_x1 - brk, b_y1 - b_y0,
+                              dst_x + brk, dst_y + b_y0, color2, source);
+         if (!img) return tail;
+@@ -801,6 +808,8 @@
+         int aleft, atop, bleft, btop;
+         unsigned char *abuffer, *bbuffer, *nbuffer;
+ 
++        if (!ass_color_budget_work(&render_priv->color_budget,(size_t)cur->w*cur->h,
++                                   cur->pixel_format==ASS_PIXEL_RGBA8?8:2)) break;
+         abuffer = cur->bitmap;
+         bbuffer = clip_bm->buffer;
+         ax = cur->dst_x;
+@@ -1766,8 +1775,8 @@
+                     slot->bitmap.buffer,slot->bitmap.width,slot->bitmap.rows,slot->bitmap.pitch,matrix);
+                 if (ok && k->outline->outline[0].n_points) {
+                     ASS_Outline decoration = {0};
+-                    if (k->matrix_z.x || k->matrix_z.y) ass_outline_transform_3d(&decoration,&k->outline->outline[0],m);
+-                    else ass_outline_transform_2d(&decoration,&k->outline->outline[0],m);
++                    if (k->matrix_z.x || k->matrix_z.y) ass_outline_transform_3d_budgeted(&decoration,&k->outline->outline[0],m,&renderer->color_budget);
++                    else ass_outline_transform_2d_budgeted(&decoration,&k->outline->outline[0],m,&renderer->color_budget);
+                     ASS_Rect bounds;rectangle_reset(&bounds);ass_outline_update_cbox(&decoration,&bounds);
+                     int64_t tile_mask=(1<<renderer->engine.tile_order)-1;
+                     int64_t width=(((int64_t)bounds.x_max+127)>>6)-(((int64_t)bounds.x_min-1)>>6);
+@@ -1792,11 +1801,11 @@
+ 
+     ASS_Outline outline[2];
+     if (k->matrix_z.x || k->matrix_z.y) {
+-        ass_outline_transform_3d(&outline[0], &k->outline->outline[0], m);
+-        ass_outline_transform_3d(&outline[1], &k->outline->outline[1], m);
++        ass_outline_transform_3d_budgeted(&outline[0], &k->outline->outline[0], m, &state->renderer->color_budget);
++        ass_outline_transform_3d_budgeted(&outline[1], &k->outline->outline[1], m, &state->renderer->color_budget);
+     } else {
+-        ass_outline_transform_2d(&outline[0], &k->outline->outline[0], m);
+-        ass_outline_transform_2d(&outline[1], &k->outline->outline[1], m);
++        ass_outline_transform_2d_budgeted(&outline[0], &k->outline->outline[0], m, &state->renderer->color_budget);
++        ass_outline_transform_2d_budgeted(&outline[1], &k->outline->outline[1], m, &state->renderer->color_budget);
+     }
+ 
+     if (!ass_outline_to_bitmap(state, bm, &outline[0], &outline[1]))
+@@ -3041,7 +3050,10 @@
+     for (ASS_Image *img = event_images->imgs; img; img = img->next)
+         if (img->pixel_format == ASS_PIXEL_RGBA8) color = true;
+     if (color) previous = ass_color_budget_enter(&render_priv->color_budget);
+-    void *nbuffer = ass_alloc_bitmap_buffer(&render_priv->engine, NULL, 1, w * h, false);
++    void *nbuffer = NULL;
++    if (ass_color_budget_image(&render_priv->color_budget) &&
++        ass_color_budget_work(&render_priv->color_budget,(size_t)w*h,1))
++        nbuffer = ass_alloc_bitmap_buffer(&render_priv->engine, NULL, 1, w * h, false);
+     if (color) ass_color_budget_leave(&render_priv->color_budget, previous);
+     if (!nbuffer)
+         return;
+--- a/libass/ass_rgba.c
++++ b/libass/ass_rgba.c
+@@ -70,6 +70,7 @@
+         (uint64_t)width * height > RGBA_MAX_PIXELS || pitch == PTRDIFF_MIN ||
+         (pitch < 0 ? -pitch : pitch) < (ptrdiff_t)width * 4 ||
+         (uint64_t)(pitch < 0 ? -pitch : pitch) > RGBA_MAX_PIXELS * 4 / (unsigned)height) return false;
++    if (!ass_color_budget_work(engine->color_budget,(size_t)width*height,4)) return false;
+     for (int y = 0; y < height; y++) {
+         const uint8_t *row = source + y * pitch;
+         for (int x = 0; x < width; x++) {
+@@ -95,7 +96,9 @@
+     int64_t w = (int64_t)x1-x0, h = (int64_t)y1-y0;
+     if (w <= 0 || h <= 0 || w > RGBA_MAX_DIMENSION || h > RGBA_MAX_DIMENSION ||
+         (uint64_t)w * h > RGBA_MAX_PIXELS) return false;
+-    if (!ass_alloc_bitmap(engine,destination,(int)w*4,(int)h,true)) return false;
++    /* Four bilinear neighbours times four channels, plus output stores. */
++    if (!ass_color_budget_work(engine->color_budget,(size_t)w*h,20) ||
++        !ass_alloc_bitmap(engine,destination,(int)w*4,(int)h,true)) return false;
+     destination->w = w; destination->left = x0; destination->top = y0;
+     destination->pixel_format = ASS_PIXEL_RGBA8;
+     const int channels[4] = {2,1,0,3};

@@ -1,3 +1,9 @@
+import { ReadErrorActions } from '../components/ReadErrorActions';
+import { ReadArea, ReadErrorReport } from '../utils/ReadErrorReport';
+import { MediaIdentity } from '../utils/MediaIdentity';
+import { AppRoutes, SearchRoute } from '../utils/Navigation';
+import { favoriteCategories, favoriteOrders, FavoriteChoice, defaultFavoriteCategory, defaultFavoriteOrder } from '../utils/FavoriteOptions';
+import { UiPalette } from '../utils/UiPalette';
 import { showBrandDialog } from '../components/CompactDialog';
 import { BrandChoice } from '../components/BrandChoice';
 import { BrandState } from '../components/BrandState';
@@ -7,172 +13,530 @@ import { BrandButton } from '../components/BrandButton';
 import { UiLayout } from '../utils/UiLayout';
 import { PinGate } from '../components/PinGate';
 import router from '@ohos.router';
-import { MediaItem } from '../model/Models';
+import { LibrarySnapshot, MediaItem } from '../model/Models';
 import { AppService } from '../service/AppService';
+import { AppLock } from '../service/AppLock';
+import { NetworkPolicy } from '../utils/NetworkOptions';
 import { JellyfinClient } from '../service/JellyfinClient';
-import { ExperienceState, FavoriteFilter, filterFavorites, favoriteGenres, applyPending, connectionFailure } from '../utils/Experience';
+import { ExperienceState, uniqueWorks } from '../utils/Experience';
+import { FavoriteFilter, FavoriteIndex } from '../utils/FavoriteIndex';
+import { ReadFailure, authorizationFailure, mediaReadConnectionFailure } from '../utils/Failures';
 import { errorText, text } from '../utils/Strings';
 import { MediaCard } from '../components/MediaCard';
+import { MediaGridDataSource } from '../components/MediaGridDataSource';
+
+interface ConfirmedFavorites {
+  catalog: LibrarySnapshot;
+  items: MediaItem[];
+}
 
 @Entry
 @Component
 struct Favorites {
+  @StorageLink('cineIslePalette') palette: UiPalette = new UiPalette();
+  @StorageLink('cineIsleAmoled') amoled: boolean = false;
   @StorageLink('cineIsleLandscape') landscape: boolean = false;
   @StorageLink('cineIsleFontScale') fontScale: number = 1;
   @State viewportWidth: number = 360;
   @State viewportHeight: number = 800;
-  @StorageLink('cineIsleLocked') locked: boolean = true;
+  @StorageLink('cineIsleLocked') @Watch('lockChanged') locked: boolean = true;
   @State all: MediaItem[] = [];
-  @State visibleItems: MediaItem[] = [];
+  @State @Watch('gridDataChanged') visibleItems: MediaItem[] = [];
   @State genres: string[] = [];
-  @State category: string = '';
+  @State private genreRevision: number = 0;
+  @State category: string = defaultFavoriteCategory;
   @State genre: string = '';
   @State query: string = '';
   @State unwatched: boolean = false;
-  @State order: string = 'name';
+  @State order: string = defaultFavoriteOrder;
   @State busy: boolean = false;
-  @State selection: boolean = false;
+  @State @Watch('gridDataChanged') selection: boolean = false;
   @State selected: string[] = [];
   @State undoItems: MediaItem[] = [];
+  @State private editRevision: number = 0;
   @State message: string = '';
+  @State private readReport: ReadErrorReport | undefined = undefined;
+  @State private readVisit: number = 0;
   @State preview: boolean = true;
+  @State authorizationFailed: boolean = false;
   private client: JellyfinClient | undefined = undefined;
   private revision: number = 0;
+  private visible: boolean = false;
+  private searchOpening: boolean = false;
+  @State searchRevision: number = 0;
+  private appliedFilter: string = '';
+  private favoriteIndex: FavoriteIndex | undefined = undefined;
+  @State private categoryCounts: Map<string, number> = new Map<string, number>();
+  @State private usingCache: boolean = false;
+  @State private cacheRetryRevision: number = 0;
+  private hasFavoriteIndex: boolean = false;
+  private confirmed: ConfirmedFavorites | undefined = undefined;
   private scroller: Scroller = new Scroller();
+  private mediaSource: MediaGridDataSource = new MediaGridDataSource();
+  private gridDataChanged(): void { this.mediaSource.replace(this.visibleItems); }
   aboutToAppear(): void {
     this.client = AppService.client;
     const prefs = AppService.experience?.snapshot() ?? new ExperienceState();
     this.category = prefs.favoriteCategory; this.genre = prefs.favoriteGenre; this.query = prefs.favoriteQuery;
     this.unwatched = prefs.favoriteUnwatched; this.order = prefs.favoriteOrder; this.refresh();
   }
-  onPageShow(): void { if (this.client && this.client !== AppService.client) { this.all = []; this.visibleItems = []; router.back(); return; } if (!this.busy) { this.refresh(); } }
-  onPageHide(): void { ++this.revision; this.busy = false; }
-  private current(revision: number): boolean { return revision === this.revision && this.client === AppService.client; }
-  private filter(save: boolean = true): void {
-    this.genres = favoriteGenres(this.all, this.category);
-    if (this.genre && !this.preview && !this.genres.includes(this.genre)) { this.genre = ''; }
-    const filter: FavoriteFilter = { category: this.category, genre: this.genre, query: this.query, unwatched: this.unwatched, order: this.order };
-    this.visibleItems = filterFavorites(this.all, filter);
-    this.selected = this.selected.filter((id: string) => this.visibleItems.some((i: MediaItem) => i.Id === id));
-    this.scroller.scrollTo({ xOffset: 0, yOffset: 0 });
-    if (save) {
-      try { AppService.experience?.update((next: ExperienceState) => {
-        next.favoriteCategory = this.category; next.favoriteGenre = this.genre; next.favoriteQuery = this.query;
-        next.favoriteUnwatched = this.unwatched; next.favoriteOrder = this.order;
-      }); } catch (e) { this.message = errorText(e as Error); }
+  private stopRemovals: (() => void) | undefined = undefined;
+  private removedDuringAction: Set<string> = new Set<string>();
+  onPageShow(): void {
+    this.searchOpening = false; this.visible = true;
+    if (this.client && this.client !== AppService.client) {
+      this.favoriteIndex = undefined;
+      this.categoryCounts.clear();
+      this.confirmed = undefined;
+      this.all = []; this.visibleItems = [];
+      router.back();
+      return;
+    }
+    // Keep observing behind details so a deletion there also invalidates undo.
+    if (!this.stopRemovals) {
+      this.stopRemovals = AppService.observeMediaRemovals((id: string) => this.removeMovie(id));
+    }
+    if (!this.busy) { this.refresh(); }
+  }
+  aboutToDisappear(): void {
+    this.stopRemovals?.();
+    this.stopRemovals = undefined;
+  }
+  private removeMovie(id: string): void {
+    if (!this.client || this.client !== AppService.client) { return; }
+    if (this.busy) { this.removedDuringAction.add(MediaIdentity.key(id)); }
+    this.selected = this.selected.filter((value: string) => !MediaIdentity.same(value, id));
+    this.undoItems = this.undoItems.filter((item: MediaItem) => !MediaIdentity.same(item.Id, id));
+    if (this.confirmed) {
+      this.confirmed.items = this.confirmed.items.filter((item: MediaItem) => !MediaIdentity.same(item.Id, id));
+    }
+    const remaining = this.all.filter((item: MediaItem) => !MediaIdentity.same(item.Id, id));
+    if (remaining.length !== this.all.length) {
+      this.all = remaining;
+      this.filter(false);
     }
   }
+  private retained(item: MediaItem): boolean {
+    return this.removedDuringAction.size === 0 || !this.removedDuringAction.has(MediaIdentity.key(item.Id));
+  }
+  onPageHide(): void { this.confirmed = undefined; ++this.readVisit; ++this.searchRevision; this.visible = false; ++this.revision; this.busy = false; }
+  private current(revision: number): boolean { return revision === this.revision && this.client === AppService.client; }
+  private canAct(): boolean { return this.visible && !this.authorizationFailed && !this.readReport && !this.locked && this.client !== undefined && this.client === AppService.client && AppLock.permit(); }
+  private canRecover(revision: number, client: JellyfinClient): boolean {
+    return this.visible && !this.locked && AppLock.permit() && this.current(revision) && this.client === client;
+  }
+  private searchAction(): () => Promise<void> {
+    const revision = this.searchRevision; const client = this.client;
+    const allowed = (): boolean => client !== undefined && revision === this.searchRevision && client === this.client && this.canRecover(this.revision, client);
+    return async () => {
+      if (this.searchOpening || !allowed()) { return; }
+      this.searchOpening = true;
+      const params: SearchRoute = { searchOnly: true };
+      try { await router.pushUrl({ url: AppRoutes.index, params: params }); }
+      catch (e) { if (allowed()) { this.message = errorText(e as Error); } }
+      finally { if (revision === this.searchRevision && client === this.client) { this.searchOpening = false; } }
+    };
+  }
+  private authorizationRetry(): () => void {
+    const revision = this.revision; const client = this.client;
+    return () => {
+      if (client && this.canRecover(revision, client) && this.authorizationFailed && !this.busy) { this.refresh(); }
+    };
+  }
+  private reauthenticate(revision: number): void {
+    const client = this.client;
+    if (!client || !this.canRecover(revision, client)) { return; }
+    router.pushUrl({ url: AppRoutes.accounts, params: { expectedServerId: client.session.serverId, reauthenticateUserId: client.session.userId } })
+      .catch((error: Error) => { if (this.canRecover(revision, client)) { this.message = errorText(error); } });
+  }
+  private categoryLabel(choice: FavoriteChoice | undefined): string {
+    if (!choice) { return ''; }
+    const label = text(choice.caption);
+    const count = this.categoryCounts.get(choice.value);
+    return count === undefined ? label : text('download_tab_count', label, count);
+  }
+
+  private genreAction(): (index: number) => void {
+    const visit = this.readVisit;
+    const category = this.category;
+    const labels = this.genres.slice();
+    return (index: number) => {
+      if (!this.canAct() || visit !== this.readVisit || category !== this.category || !this.genres.length) { return; }
+      // A later page can insert an option before the one the user tapped.
+      const genre = index === 0 ? '' : labels[index - 1];
+      if (genre === undefined || genre === this.genre || (genre && !this.genres.includes(genre))) { return; }
+      this.genre = genre;
+      this.filter();
+    };
+  }
+
+  private filter(save: boolean = true, categoryChanged: boolean = false): void {
+    if (save && !this.canAct()) { return; }
+    // Every data update replaces all. Text and option changes reuse that exact snapshot.
+    if (!this.favoriteIndex || this.favoriteIndex.source !== this.all) {
+      const index = new FavoriteIndex(this.all);
+      const counts = new Map<string, number>();
+      favoriteCategories.forEach((choice: FavoriteChoice) => { counts.set(choice.value, index.count(choice.value)); });
+      this.favoriteIndex = index;
+      this.categoryCounts = counts;
+    }
+    const previousGenres = this.genres;
+    // Only a deliberate category change checks the genre against the new category's own labels.
+    this.genres = this.favoriteIndex.genres(this.category, categoryChanged ? '' : this.genre);
+    if (categoryChanged && this.genre && !this.genres.includes(this.genre)) { this.genre = ''; }
+    // BrandChoice binds its callback on construction. Keep it while the same labels are displayed.
+    if (categoryChanged || previousGenres.length !== this.genres.length ||
+      previousGenres.some((value: string, index: number) => value !== this.genres[index])) {
+      ++this.genreRevision;
+    }
+    const filter: FavoriteFilter = { category: this.category, genre: this.genre, query: this.query, unwatched: this.unwatched, order: this.order };
+    const key = JSON.stringify(filter); const changed = key !== this.appliedFilter;
+    if (save && changed) { this.selected = []; }
+    this.appliedFilter = key;
+    this.visibleItems = this.favoriteIndex.filter(filter);
+    // Match visible UUID spellings even in previews so the poster and checkbox agree with the count.
+    if (this.selected.length) {
+      const visible = new Map<string, string>();
+      this.visibleItems.forEach((item: MediaItem) => visible.set(MediaIdentity.key(item.Id), item.Id));
+      const retained: string[] = [];
+      this.selected.forEach((id: string) => {
+        const key = MediaIdentity.key(id);
+        const active = visible.get(key);
+        if (active) {
+          retained.push(active);
+          visible.delete(key);
+        } else if (this.preview) {
+          // Only the complete result can rule out a selection on a later page.
+          retained.push(id);
+        }
+      });
+      this.selected = retained;
+    }
+    // Data refresh and returning from details keep the current viewport; only changed filters reset it.
+    if (changed) { this.scroller.scrollTo({ xOffset: 0, yOffset: 0 }); }
+    if (save) {
+      const store = AppService.experience; const revision = this.revision;
+      try { store?.update((next: ExperienceState) => {
+        next.favoriteCategory = filter.category; next.favoriteGenre = filter.genre; next.favoriteQuery = filter.query;
+        next.favoriteUnwatched = filter.unwatched; next.favoriteOrder = filter.order;
+      }, (): boolean => this.current(revision) && this.canAct() && store === AppService.experience && this.appliedFilter === key); }
+      catch (e) { if (this.current(revision) && this.canAct()) { this.message = errorText(e as Error); } }
+    }
+  }
+  private lockChanged(): void {
+    if (this.locked) { ++this.readVisit; }
+  }
+
+  private cacheRetry(version: number): () => void {
+    const client = this.client;
+    const visit = this.readVisit;
+    return () => {
+      if (!client || !this.canAct() || !this.canRecover(version, client) || this.busy ||
+        visit !== this.readVisit || !this.usingCache || version !== this.cacheRetryRevision) { return; }
+      this.refresh();
+    };
+  }
+
+  private failureRefresh(): () => void {
+    if (this.authorizationFailed) { return this.authorizationRetry(); }
+    const allowed = this.readFailureAccess();
+    return () => { if (allowed()) { this.refresh(); } };
+  }
+
+  private readFailureAccess(): () => boolean {
+    const client = this.client;
+    const revision = this.revision;
+    const visit = this.readVisit;
+    const report = this.readReport;
+    return () => !!client && !!report && report === this.readReport && visit === this.readVisit &&
+      this.canRecover(revision, client) && !this.busy && !this.authorizationFailed;
+  }
+
+  private localFavorites(state: ExperienceState | undefined): MediaItem[] {
+    if (state?.offline || this.confirmed?.catalog !== AppService.snapshot) { this.confirmed = undefined; }
+    return AppService.cachedFavorites(state, this.confirmed?.items);
+  }
+
   private async refresh(): Promise<void> {
-    const revision = ++this.revision; this.busy = true; this.message = ''; this.preview = true;
-    this.all = AppService.snapshot.items.filter((i: MediaItem) => i.UserData?.IsFavorite === true); this.filter(false);
-    if (AppService.experience?.snapshot().offline) { this.preview = false; this.busy = false; return; }
+    if (this.client !== AppService.client) { return; }
+    const revision = ++this.revision;
+    let nextReport: ReadErrorReport | undefined = undefined;
+    let requested = false;
+    this.removedDuringAction.clear();
+    this.cacheRetryRevision = 0;
+    this.busy = true;
+    if (!this.authorizationFailed) { this.message = ''; }
     try {
-      const online = await AppService.allItems([{ key: 'IncludeItemTypes', value: 'Movie,Series,Episode' }, { key: 'Filters', value: 'IsFavorite' },
-        { key: 'SortBy', value: 'SortName' }, { key: 'SortOrder', value: 'Ascending' }], (items: MediaItem[]) => {
-          if (this.current(revision)) { this.all = applyPending(items, AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []).filter((i: MediaItem) => i.UserData?.IsFavorite); this.filter(false); }
-        });
+      const state = AppService.experience?.snapshot();
+      const offline = state?.offline ?? false;
+      this.preview = !offline;
+      this.all = (!this.authorizationFailed || offline) && NetworkPolicy.cacheAllowed(offline) ?
+        this.localFavorites(state) : [];
+      this.usingCache = offline || this.all.length > 0;
+      this.filter(false);
+      if (offline) {
+        this.authorizationFailed = false;
+        this.message = '';
+        return;
+      }
+      requested = true;
+      const favorites = await AppService.refreshFavorites((): boolean => this.current(revision), (items: MediaItem[]) => {
+        if (!this.authorizationFailed) {
+          this.usingCache = false;
+          this.all = items;
+          this.filter(false);
+        }
+      });
       if (!this.current(revision)) { return; }
-      this.all = applyPending(online, AppService.experience?.snapshot().pending ?? [], AppService.experience?.snapshot().positions ?? []).filter((i: MediaItem) => i.UserData?.IsFavorite === true);
-      const pending = AppService.snapshot.items.filter((i: MediaItem) => i.UserData?.IsFavorite &&
-        AppService.experience?.snapshot().pending.some((p) => p.id === i.Id && p.field === 'favorite' && p.value));
-      this.all = [...this.all, ...pending.filter((i: MediaItem) => !this.all.some((v: MediaItem) => v.Id === i.Id))];
-      // Complete refresh reconciles favorites, while retaining cached catalog and offline edits.
-      const ids = new Set(this.all.map((i: MediaItem) => i.Id));
-      AppService.snapshot.items.forEach((i: MediaItem) => { if (i.UserData) { i.UserData.IsFavorite = ids.has(i.Id); } });
-      this.all.forEach((i: MediaItem) => { if (!AppService.snapshot.items.some((v: MediaItem) => v.Id === i.Id)) { AppService.snapshot.items.push(i); } });
-      AppService.local?.saveSnapshot(AppService.snapshot); this.preview = false; this.filter(false);
+      this.all = favorites.filter((item: MediaItem) => this.retained(item));
+      // Only a completed read may supply missing titles. A partial preview is never a recovery source.
+      const extras = AppService.favoriteExtras(this.all);
+      this.confirmed = extras.length ? { catalog: AppService.snapshot, items: extras } : undefined;
+      this.preview = false;
+      this.usingCache = false;
+      this.filter(false);
+      this.hasFavoriteIndex = true;
+      this.authorizationFailed = false;
+      this.message = '';
     } catch (e) {
       if (!this.current(revision)) { return; }
-      if (!connectionFailure(e as Error)) { this.all = []; this.visibleItems = []; }
-      this.message = errorText(e as Error);
-    } finally { if (this.current(revision)) { this.busy = false; } }
+      const error = e as Error;
+      this.message = errorText(error);
+      // Discard the remote preview. A retry after an authorization failure must stay hidden.
+      if (!this.authorizationFailed && NetworkPolicy.cacheAllowed() && mediaReadConnectionFailure(error)) {
+        try {
+          // Never treat an empty local subset as a successful first server response.
+          const cached = this.localFavorites(AppService.experience?.snapshot())
+            .filter((item: MediaItem) => this.retained(item));
+          if (cached.length > 0 || this.hasFavoriteIndex) {
+            this.all = cached;
+            this.preview = false;
+            this.usingCache = true;
+            this.filter(false);
+            this.hasFavoriteIndex = true;
+            this.cacheRetryRevision = revision;
+            return;
+          }
+        } catch (cacheError) {
+          this.message = errorText(cacheError as Error);
+        }
+      }
+      this.hasFavoriteIndex = false;
+      this.confirmed = undefined;
+      this.favoriteIndex = undefined;
+      this.categoryCounts.clear();
+      this.usingCache = false;
+      this.all = [];
+      this.visibleItems = [];
+      this.genres = [];
+      this.selected = [];
+      if (requested && this.client && !this.authorizationFailed && !authorizationFailure(error)) {
+        nextReport = new ReadErrorReport(new ReadFailure(error), ReadArea.Favorites);
+      }
+      if (authorizationFailure(error)) {
+        this.authorizationFailed = true;
+        this.selection = false;
+        if (error.message === 'login_expired') { this.reauthenticate(revision); }
+      }
+    } finally { if (this.current(revision)) { this.readReport = nextReport; this.busy = false; } }
   }
   private choose(item: MediaItem): void {
-    if (!this.selection) { router.pushUrl({ url: 'pages/Detail', params: { item: item } }); return; }
-    this.selected = this.selected.includes(item.Id) ? this.selected.filter((id: string) => id !== item.Id) : [...this.selected, item.Id];
+    if (!this.canAct()) { return; }
+    const current = this.visibleItems.find((value: MediaItem) => value.Id === item.Id);
+    if (!current) { return; }
+    if (!this.selection) { this.open(current); return; }
+    if (this.busy) { return; }
+    this.selected = this.selected.includes(current.Id) ? this.selected.filter((id: string) => id !== current.Id) : [...this.selected, current.Id];
+  }
+  private async open(item: MediaItem): Promise<void> {
+    const revision = this.revision;
+    try { await router.pushUrl({ url: AppRoutes.detail, params: { item: item } }); }
+    catch (e) { if (this.current(revision) && this.canAct()) { this.message = errorText(e as Error); } }
+  }
+  private hold(item: MediaItem): void {
+    if (!this.canAct() || this.busy || !this.visibleItems.some((value: MediaItem) => value.Id === item.Id)) { return; }
+    this.selection = true; this.choose(item);
+  }
+  private selectVisible(): void {
+    if (!this.canAct() || this.busy || !this.selection) { return; }
+    const ids = this.visibleItems.map((item: MediaItem) => item.Id); const selected = new Set(this.selected);
+    this.selected = selected.size === ids.length && ids.every((id: string) => selected.has(id)) ? [] : ids;
   }
   private select(id: string, value: boolean): void {
-    if (this.busy) { return; }
+    if (!this.canAct() || this.busy || (value && !this.visibleItems.some((item: MediaItem) => item.Id === id))) { return; }
     if (value && !this.selected.includes(id)) { this.selected = [...this.selected, id]; }
     else if (!value && this.selected.includes(id)) { this.selected = this.selected.filter((selected: string) => selected !== id); }
   }
+  private editAccess(): () => boolean {
+    const edit = this.editRevision;
+    const visit = this.readVisit;
+    const client = this.client;
+    return (): boolean => edit === this.editRevision && visit === this.readVisit && client === this.client &&
+      this.canAct() && !this.busy;
+  }
+
+  private undoAction(): () => void {
+    const allowed = this.editAccess();
+    return () => {
+      // A detail deletion can shrink this same batch while the button is visible.
+      if (allowed()) { this.batch(this.undoItems, true); }
+    };
+  }
+
   private remove(): void {
-    const chosen = this.all.filter((i: MediaItem) => this.selected.includes(i.Id)); const client = this.client;
-    showBrandDialog(() => this.getUIContext(), { width: this.viewportHeight < 440 ? Math.min(720, this.viewportWidth - 32) : undefined, height: this.viewportHeight < 440 ? '90%' : undefined, backgroundColor: $r('app.color.brand_surface_raised'), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: $r('app.string.batch_unfavorite'), message: text('batch_unfavorite_confirm', chosen.length),
-      buttonDirection: this.viewportHeight < 440 && this.viewportWidth >= 600 ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: text('cancel'), fontColor: $r('app.color.brand_accent'), action: () => {} }, { value: text('confirm'), fontColor: $r('app.color.brand_danger'), action: () => {
-        if (client === AppService.client && !this.busy) { this.batch(chosen, false); }
+    if (!this.canAct() || this.busy) { return; }
+    const selectedIds = new Set(this.selected.map((id: string) => MediaIdentity.key(id)));
+    const chosen = uniqueWorks(this.all.filter((item: MediaItem) => selectedIds.has(MediaIdentity.key(item.Id))));
+    const revision = this.revision;
+    if (!chosen.length) { return; }
+    const allowed = this.editAccess();
+    showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: $r('app.string.batch_unfavorite'), message: text('batch_unfavorite_confirm', chosen.length),
+      buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: text('cancel'), fontColor: this.palette.accent, action: () => {} }, { value: text('confirm'), fontColor: this.palette.danger, action: () => {
+        if (this.current(revision) && allowed()) {
+          const currentSelectedIds = new Set(this.selected.map((id: string) => MediaIdentity.key(id)));
+          const chosenIds = new Set(chosen.map((item: MediaItem) => MediaIdentity.key(item.Id)));
+          this.batch(this.all.filter((item: MediaItem) => {
+            const key = MediaIdentity.key(item.Id);
+            return currentSelectedIds.has(key) && chosenIds.has(key);
+          }), false);
+        }
       } }] }, this.viewportWidth, this.viewportHeight);
   }
   private async batch(items: MediaItem[], restore: boolean): Promise<void> {
-    const revision = this.revision; this.busy = true; this.message = ''; const success: MediaItem[] = []; let failed = 0; let failure = '';
-    for (const item of items) {
+    if (!this.canAct() || this.busy || !items.length) { return; }
+    this.removedDuringAction.clear();
+    const revision = this.revision; this.busy = true; this.message = ''; const success: MediaItem[] = []; let failed = 0; let queued = 0; let failure = '';
+    const targets = uniqueWorks(items);
+    for (const item of targets) {
       if (!this.current(revision)) { return; }
-      try { await AppService.edit(item, true, restore); if (!this.current(revision)) { return; } success.push(item); }
+      if (!this.retained(item)) { continue; }
+      try { const deferred = await AppService.edit(item, true, restore); if (!this.current(revision)) { return; } if (deferred) { ++queued; } success.push(item); }
       catch (e) { ++failed; if (!failure) { failure = errorText(e as Error); } }
     }
     if (!this.current(revision)) { return; }
+    // Renew the action even after a partial undo. Only failed targets may be retried.
+    ++this.editRevision;
+    const successIds = new Set(success.map((item: MediaItem) => MediaIdentity.key(item.Id)));
+    const accepted = success.filter((item: MediaItem) => this.retained(item));
     if (restore) {
-      this.all = [...this.all, ...success.filter((i: MediaItem) => !this.all.some((v: MediaItem) => v.Id === i.Id))];
-      this.undoItems = items.filter((i: MediaItem) => !success.some((v: MediaItem) => v.Id === i.Id));
+      // A refresh may already have restored a movie under a different UUID spelling.
+      this.all = uniqueWorks([...this.all, ...accepted]);
+      this.undoItems = targets.filter((item: MediaItem) => this.retained(item) && !successIds.has(MediaIdentity.key(item.Id)));
     } else {
-      this.all = this.all.filter((i: MediaItem) => !success.some((v: MediaItem) => v.Id === i.Id)); this.undoItems = success;
+      this.all = this.all.filter((item: MediaItem) => !successIds.has(MediaIdentity.key(item.Id)));
+      if (this.confirmed) {
+        this.confirmed.items = this.confirmed.items.filter((item: MediaItem) => !successIds.has(MediaIdentity.key(item.Id)));
+      }
+      this.undoItems = accepted;
     }
-    this.selected = []; this.selection = false; this.message = text('batch_result', success.length, failed) + (failure ? ` · ${failure}` : ''); this.busy = false; this.filter(false);
+    this.selected = []; this.selection = false; this.message = text('batch_result', success.length, failed) + (queued ? ` · ${text('batch_queued', queued)}` : '') + (queued && AppService.experience?.snapshot().syncBlocked ? ` · ${text('change_queued_blocked')}` : '') + (failure ? ` · ${failure}` : ''); this.busy = false; this.filter(false);
   }
   @Builder
   private filtersPanel() {
       Column({ space: 12 }) {
+      if (this.usingCache) {
+        Text($r('app.string.favorites_cached_count', this.visibleItems.length, this.all.length))
+          .fontSize(14).fontColor(this.palette.warm).width('100%')
+        if (this.cacheRetryRevision > 0) {
+          ForEach([this.cacheRetryRevision], (version: number) => {
+            BrandButton({ label: $r('app.string.favorites_refresh_retry'), icon: $r('app.media.menu_sync'),
+              available: !this.busy, onSelect: this.cacheRetry(version) })
+          }, (version: number) => String(version) + '-' + String(this.readVisit))
+        }
+      }
       BrandHeading({ label: $r('app.string.favorite_filters'), icon: $r('app.media.menu_settings') })
       BrandChoice({ label: $r('app.string.favorite_type'), icon: $r('app.media.detail_film'),
-        choices: [{ value: text('all') }, { value: text('media_movie') }, { value: text('media_series') }, { value: text('media_episode') }],
-        selected: ['', 'Movie', 'Series', 'Episode'].indexOf(this.category),
-        onSelect: (i: number) => { this.category = ['', 'Movie', 'Series', 'Episode'][i]; this.genre = ''; this.filter(); } })
-      BrandChoice({ label: $r('app.string.favorite_genre'), icon: $r('app.media.nav_star_active'),
-        choices: [{ value: text('all_genres') }, ...this.genres.map((g: string): SelectOption => ({ value: g }))],
-        selected: this.genres.indexOf(this.genre) + 1, available: this.genres.length > 0,
-        onSelect: (i: number) => { this.genre = i ? this.genres[i - 1] : ''; this.filter(); } })
-      Text($r('app.string.favorite_search')).fontSize(12).fontColor($r('app.color.brand_muted'))
-      TextInput({ text: this.query, placeholder: text('favorite_search') }).height(UiLayout.buttonHeight(this.fontScale)).fontColor('#F2F3FA').placeholderColor($r('app.color.brand_muted')).backgroundColor($r('app.color.brand_surface')).borderRadius(12).onChange((v: string) => { this.query = v; this.filter(); })
+        selectionDescription: this.categoryLabel(favoriteCategories.find((choice: FavoriteChoice) => choice.value === this.category)),
+        choices: favoriteCategories.map((choice: FavoriteChoice): SelectOption => ({ value: this.categoryLabel(choice) })),
+        selected: favoriteCategories.findIndex((choice: FavoriteChoice) => choice.value === this.category),
+        onSelect: (i: number) => {
+          const category = favoriteCategories[i]?.value;
+          if (!this.canAct() || category === undefined || category === this.category) { return; }
+          this.category = category; this.filter(true, true);
+        } })
+      ForEach([this.genreRevision], (_version: number) => {
+        BrandChoice({ label: $r('app.string.favorite_genre'), icon: $r('app.media.nav_star_active'),
+          choices: [{ value: text('all_genres') }, ...this.genres.map((g: string): SelectOption => ({ value: g }))],
+          selected: this.genres.indexOf(this.genre) + 1, available: this.genres.length > 0,
+          onSelect: this.genreAction() })
+      }, (version: number) => 'favorite-genre-' + String(version) + '-' + this.category + '-' + String(this.readVisit))
+      Text($r('app.string.favorite_search')).fontSize(12).fontColor(this.palette.muted)
+      TextInput({ text: this.query, placeholder: text('favorite_search') }).height(UiLayout.buttonHeight(this.fontScale)).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).onChange((v: string) => { if (!this.canAct()) { return; } this.query = v; this.filter(); })
       Flex({ wrap: FlexWrap.Wrap }) {
         Row({ space: 12 }) {
-          Text($r('app.string.unwatched_only')).fontSize(14).fontColor('#F2F3FA').layoutWeight(1)
-          Checkbox().select(this.unwatched).selectedColor($r('app.color.brand_action')).onChange((v: boolean) => { this.unwatched = v; this.filter(); })
+          Text($r('app.string.unwatched_only')).fontSize(14).fontColor(this.palette.foreground).layoutWeight(1)
+          Checkbox().select(this.unwatched).selectedColor(this.palette.action).onChange((v: boolean) => { if (!this.canAct()) { return; } this.unwatched = v; this.filter(); })
         }.width('100%').margin({ bottom: 8 })
         BrandChoice({ label: $r('app.string.favorite_order'), icon: $r('app.media.menu_settings'),
-          choices: [{ value: text('name_ascending') }, { value: text('name_descending') }, { value: text('continue_first') }],
-          selected: ['name', 'nameDesc', 'continue'].indexOf(this.order),
-          onSelect: (i: number) => { this.order = ['name', 'nameDesc', 'continue'][i]; this.filter(); } })
+          choices: favoriteOrders.map((choice: FavoriteChoice): SelectOption => ({ value: text(choice.caption) })),
+          selected: favoriteOrders.findIndex((choice: FavoriteChoice) => choice.value === this.order),
+          onSelect: (i: number) => { const order = favoriteOrders[i]?.value; if (!this.canAct() || order === undefined) { return; } this.order = order; this.filter(); } })
       }
       Flex({ wrap: FlexWrap.Wrap }) {
-        Text(this.preview ? $r('app.string.favorites_loaded', this.visibleItems.length, this.all.length) : $r('app.string.favorites_count', this.visibleItems.length, this.all.length)).fontColor($r('app.color.brand_muted')).width('100%')
-        Column() { BrandButton({ label: $r('app.string.clear_filters'), icon: $r('app.media.menu_reset'), onSelect: () => { this.category = ''; this.genre = ''; this.query = ''; this.unwatched = false; this.order = 'name'; this.filter(); } }) }.width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8, right: '2%' })
+        if (!this.usingCache) {
+          Text(this.preview ? $r('app.string.favorites_loaded', this.visibleItems.length, this.all.length) :
+            $r('app.string.favorites_count', this.visibleItems.length, this.all.length)).fontColor(this.palette.muted).width('100%')
+        }
+        Column() { BrandButton({ label: $r('app.string.clear_filters'), icon: $r('app.media.menu_reset'), onSelect: () => { if (!this.canAct()) { return; } this.category = defaultFavoriteCategory; this.genre = ''; this.query = ''; this.unwatched = false; this.order = defaultFavoriteOrder; this.selected = []; this.filter(); } }) }.width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8, right: '2%' })
         Column() {
-          if (this.selection) { BrandButton({ label: $r('app.string.cancel'), icon: $r('app.media.menu_cancel'), available: !this.busy, onSelect: () => { this.selection = false; this.selected = []; } }) }
-          else { BrandButton({ label: $r('app.string.select_items'), icon: $r('app.media.nav_check_active'), available: !this.busy, onSelect: () => { this.selection = true; this.selected = []; } }) }
+          if (this.selection) { BrandButton({ label: $r('app.string.cancel'), icon: $r('app.media.menu_cancel'), available: !this.busy, onSelect: () => { if (!this.canAct() || this.busy) { return; } this.selection = false; this.selected = []; } }) }
+          else { BrandButton({ label: $r('app.string.select_items'), icon: $r('app.media.nav_check_active'), available: !this.busy, onSelect: () => { if (!this.canAct() || this.busy) { return; } this.selection = true; this.selected = []; } }) }
         }.width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
       }.width('100%')
       if (this.selection) {
-        BrandButton({ label: $r('app.string.select_all'), icon: $r('app.media.nav_check_active'), available: !this.busy, onSelect: () => { this.selected = this.visibleItems.map((i: MediaItem) => i.Id); } })
-        Text($r('app.string.selected_count', this.selected.length)).fontSize(12).fontColor($r('app.color.brand_muted'))
+        BrandButton({ label: $r('app.string.select_all'), icon: $r('app.media.nav_check_active'), available: !this.busy, onSelect: () => this.selectVisible() })
+        Text($r('app.string.selected_count', this.selected.length)).fontSize(12).fontColor(this.palette.muted)
         BrandButton({ label: $r('app.string.batch_unfavorite'), icon: $r('app.media.detail_remove'), available: this.selected.length > 0 && !this.busy, destructive: true, onSelect: () => this.remove() })
       }
-      if (this.undoItems.length) { BrandButton({ label: $r('app.string.undo'), icon: $r('app.media.menu_back'), available: !this.busy, onSelect: () => this.batch(this.undoItems, true) }) }
+      if (this.undoItems.length) {
+        ForEach([this.editRevision], (_edit: number) => {
+          BrandButton({ label: $r('app.string.undo'), icon: $r('app.media.menu_back'),
+            available: !this.busy, onSelect: this.undoAction() })
+        }, (edit: number) => 'favorite-undo-' + String(edit) + '-' + String(this.readVisit))
+      }
       if (this.busy) { BrandState({ label: $r('app.string.loading'), loading: true }) }
-      if (this.message) { Text(this.message).fontColor($r('app.color.brand_danger')).fontSize(12) }
-      if (!this.visibleItems.length && !this.busy) { BrandState({ label: this.all.length ? $r('app.string.no_matches') : $r('app.string.no_favorites'), icon: $r('app.media.detail_heart') }) }
-      }.padding(16).borderRadius(20).backgroundColor($r('app.color.brand_surface_raised')).width('100%').alignItems(HorizontalAlign.Start)
+      if (this.message) { Text(this.message).fontColor(this.palette.danger).fontSize(12) }
+      }.padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).width('100%').alignItems(HorizontalAlign.Start)
+  }
+  @Builder
+  private readFailurePanel() {
+    Scroll() {
+      Column({ space: 16 }) {
+        if (this.busy) { BrandState({ label: $r('app.string.loading'), loading: true }) }
+        Text(this.message).fontColor(this.palette.danger).fontSize(14).width('100%')
+        if (this.readReport && !this.busy) {
+          ForEach([this.readReport], (report: ReadErrorReport) => {
+            ReadErrorActions({ viewportWidth: this.viewportWidth, viewportHeight: this.viewportHeight,
+              report: report, current: this.readFailureAccess(), retry: () => { this.refresh(); } })
+          }, () => String(this.revision) + '-' + String(this.readVisit))
+        } else if (this.authorizationFailed) {
+          BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), available: !this.busy, onSelect: this.authorizationRetry() })
+        }
+      }.width('100%').padding(20)
+    }.width('100%').layoutWeight(1)
+  }
+  @Builder
+  private emptyResults() {
+    if (!this.visibleItems.length && !this.busy && (this.all.length > 0 || this.cacheRetryRevision === 0)) {
+      GridItem() {
+        BrandState({ label: this.all.length ? $r('app.string.no_matches') : $r('app.string.no_favorites'),
+          icon: $r('app.media.detail_heart') })
+      }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
+    }
   }
   @Builder
   grid() {
     Grid(this.scroller) {
       if (!UiLayout.separateFilters(this.viewportHeight, this.landscape)) { GridItem() { this.filtersPanel() }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1) }
 
-      ForEach(this.visibleItems, (item: MediaItem) => {
+      this.emptyResults()
+      LazyForEach(this.mediaSource, (item: MediaItem) => {
         GridItem() {
           Column() {
-            if (this.selection) { Checkbox().select(this.selected.includes(item.Id)).selectedColor($r('app.color.brand_action')).enabled(!this.busy).onChange((value: boolean) => this.select(item.Id, value)) }
-            MediaCard({ item: item, onSelect: (selected: MediaItem) => this.choose(selected) })
-          }.gesture(LongPressGesture().onAction(() => { if (!this.busy) { this.selection = true; this.selected = [item.Id]; } }))
+            if (this.selection) { Checkbox().select(this.selected.includes(item.Id)).selectedColor(this.palette.action).enabled(!this.busy).onChange((value: boolean) => this.select(item.Id, value)) }
+            MediaCard({ item: item, highlighted: this.selection && this.selected.includes(item.Id),
+              onSelect: (selected: MediaItem) => this.choose(selected), onLongPress: (selected: MediaItem) => this.hold(selected) })
+          }
         }
       }, (item: MediaItem) => `${item.Id}|${JSON.stringify(item)}:${this.selection}`)
     }.columnsTemplate(UiLayout.columns(this.viewportWidth, this.fontScale)).columnsGap(12).rowsGap(16).layoutWeight(1).width('100%')
@@ -180,14 +544,26 @@ struct Favorites {
   build() {
     Column() {
       if (this.locked) { PinGate() }
+      else if (this.authorizationFailed || this.readReport) {
+        Column({ space: 10 }) {
+          // Renew constructor-bound callbacks after this page is hidden or its account changes.
+          ForEach([this.searchRevision], (_revision: number) => {
+            BrandHeader({ label: $r('app.string.favorites'), searchable: true, onSearch: this.searchAction(), refreshable: true, available: !this.busy, onBack: () => router.back(), onRefresh: this.failureRefresh() })
+          }, (revision: number) => String(revision) + '-' + String(this.revision))
+          this.readFailurePanel()
+        }.padding(16).width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
+      }
       else {
     Column({ space: 10 }) {
-      BrandHeader({ label: $r('app.string.favorites'), refreshable: true, available: !this.busy, onBack: () => router.back(), onRefresh: () => this.refresh() })
+      // Renew constructor-bound callbacks after this page is hidden or its account changes.
+      ForEach([this.searchRevision], (_revision: number) => {
+        BrandHeader({ label: $r('app.string.favorites'), searchable: true, onSearch: this.searchAction(), refreshable: true, available: !this.busy, onBack: () => router.back(), onRefresh: () => { if (!this.busy && this.canAct()) { this.refresh(); } } })
+      }, (revision: number) => String(revision))
       if (UiLayout.separateFilters(this.viewportHeight, this.landscape)) {
         Scroll() { this.filtersPanel() }.width('100%').height(UiLayout.filters(this.viewportHeight, this.fontScale)).align(Alignment.TopStart)
       }
       this.grid()
-    }.padding(16).width('100%').height('100%').backgroundColor($r('app.color.brand_background'))
+    }.padding(16).width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
       }
     }.width('100%').height('100%').onAreaChange((_old: Area, area: Area) => { this.viewportWidth = Number.parseFloat(String(area.width)); this.viewportHeight = Number.parseFloat(String(area.height)); })
   }

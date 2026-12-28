@@ -1,0 +1,1340 @@
+{
+  "baseline": "225fba7cb5ad68865986a96e4b62d883c1d987a0",
+  "androidApi": 34,
+  "scope": "Independently observed fixed Czech resource values;13 full172string rows and253 regional login reads. Not wholeapp/settingsUI.",
+  "sourceQualifier": "values-cs-rCZ",
+  "declaredIdentity": "cs",
+  "actualResultSha256": "88832c38c58ba21460f06249ffb47a9116e3400d7518050abf4549a4c453c83c",
+  "cases": [
+    {
+      "system": "en-US",
+      "expected": "en-US",
+      "actualLogin": "Login"
+    },
+    {
+      "system": "cs",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-CZ",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-SK",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-Latn",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-Latn-CZ",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-Latn-SK",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-001",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-AX",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-Cyrl-CZ",
+      "expected": "en-US",
+      "actualLogin": "Login"
+    },
+    {
+      "system": "cs-Arab-CZ",
+      "expected": "en-US",
+      "actualLogin": "Login"
+    },
+    {
+      "system": "sk-SK",
+      "expected": "en-US",
+      "actualLogin": "Login"
+    },
+    {
+      "system": "cz-CZ",
+      "expected": "en-US",
+      "actualLogin": "Login"
+    },
+    {
+      "system": "cs-AD",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-AE",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-AF",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-AG",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-AI",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-AL",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-AM",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-AO",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-AQ",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-AR",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-AS",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-AT",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-AU",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-AW",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-AX",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-AZ",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-BA",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-BB",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-BD",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-BE",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-BF",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-BG",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-BH",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-BI",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-BJ",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-BL",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-BM",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-BN",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-BO",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-BQ",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-BR",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-BS",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-BT",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-BV",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-BW",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-BY",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-BZ",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-CA",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-CC",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-CD",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-CF",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-CG",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-CH",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-CI",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-CK",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-CL",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-CM",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-CN",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-CO",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-CR",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-CU",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-CV",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-CW",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-CX",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-CY",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-CZ",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-DE",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-DG",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-DJ",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-DK",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-DM",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-DO",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-DZ",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-EA",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-EC",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-EE",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-EG",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-EH",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-ER",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-ES",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-ET",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-FI",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-FJ",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-FK",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-FM",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-FO",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-FR",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-GA",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-GB",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-GD",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-GE",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-GF",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-GG",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-GH",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-GI",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-GL",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-GM",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-GN",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-GP",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-GQ",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-GR",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-GS",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-GT",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-GU",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-GW",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-GY",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-HK",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-HM",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-HN",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-HR",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-HT",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-HU",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-IC",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-ID",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-IE",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-IL",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-IM",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-IN",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-IO",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-IQ",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-IR",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-IS",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-IT",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-JE",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-JM",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-JO",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-JP",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-KE",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-KG",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-KH",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-KI",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-KM",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-KN",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-KP",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-KR",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-KW",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-KY",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-KZ",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-LA",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-LB",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-LC",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-LI",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-LK",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-LR",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-LS",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-LT",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-LU",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-LV",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-LY",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-MA",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-MC",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-MD",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-ME",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-MF",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-MG",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-MH",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-MK",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-ML",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-MM",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-MN",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-MO",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-MP",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-MQ",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-MR",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-MS",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-MT",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-MU",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-MV",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-MW",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-MX",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-MY",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-MZ",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-NA",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-NC",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-NE",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-NF",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-NG",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-NI",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-NL",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-NO",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-NP",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-NR",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-NU",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-NZ",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-OM",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-PA",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-PE",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-PF",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-PG",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-PH",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-PK",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-PL",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-PM",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-PN",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-PR",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-PS",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-PT",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-PW",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-PY",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-QA",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-RE",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-RO",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-RS",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-RU",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-RW",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-SA",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-SB",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-SC",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-SD",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-SE",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-SG",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-SH",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-SI",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-SJ",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-SK",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-SL",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-SM",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-SN",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-SO",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-SR",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-SS",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-ST",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-SV",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-SX",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-SY",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-SZ",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-TC",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-TD",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-TF",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-TG",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-TH",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-TJ",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-TK",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-TL",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-TM",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-TN",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-TO",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-TR",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-TT",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-TV",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-TW",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-TZ",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-UA",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-UG",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-UM",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-US",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-UY",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-UZ",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-VA",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-VC",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-VE",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-VG",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-VI",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-VN",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-VU",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-WF",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-WS",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-XK",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-YE",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-YT",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-ZA",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-ZM",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    },
+    {
+      "system": "cs-ZW",
+      "expected": "cs-CZ",
+      "actualLogin": "Přihlásit"
+    }
+  ]
+}

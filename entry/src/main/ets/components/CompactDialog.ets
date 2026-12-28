@@ -1,3 +1,6 @@
+import { AppLock } from '../service/AppLock';
+import { UiLayout } from '../utils/UiLayout';
+import { UiPalette } from '../utils/UiPalette';
 import { ComponentContent } from '@ohos.arkui.node';
 import { UIContext } from '@ohos.arkui.UIContext';
 import { BrandButton } from './BrandButton';
@@ -19,6 +22,9 @@ export interface CompactDialogData {
 }
 @Component
 export struct CompactDialog {
+  @StorageLink('cineIslePalette') palette: UiPalette = new UiPalette();
+  @StorageLink('cineIsleAmoled') amoled: boolean = false;
+  @StorageLink('cineIsleLocked') locked: boolean = false;
   @Prop data: CompactDialogData;
   aboutToDisappear(): void { this.data.release(); }
   @Builder
@@ -27,52 +33,103 @@ export struct CompactDialog {
       ForEach(this.data.actions, (action: AlertDialogButtonBaseOptions, index: number) => {
         Column() {
           BrandButton({ label: action.value, icon: index === 0 && this.data.actions.length > 1 ? $r('app.media.menu_cancel') : $r('app.media.nav_check_active'),
-            focus: index === 0, destructive: (action.fontColor as Resource)?.id === $r('app.color.brand_danger').id,
+            focus: index === 0, destructive: (typeof action.fontColor === 'string' && action.fontColor === this.palette.danger) || (action.fontColor as Resource)?.id === $r('app.color.brand_danger').id,
             onSelect: () => this.data.choose(index) })
-        }.width(this.data.width >= 600 && this.data.actions.length > 1 ? '48%' : '100%')
+        }.width(UiLayout.wideDialog(this.data.width) && this.data.actions.length > 1 ? '48%' : '100%')
       })
     }.width('100%')
   }
-  build() {
+  @Builder
+  private body() {
     Column({ space: 12 }) {
-      if (this.data.width >= 600) {
-        Text(this.data.title).fontSize(16).fontWeight(FontWeight.Bold).fontColor('#F2F3FA').width('100%')
-        Scroll() { Text(this.data.message).fontSize(14).lineHeight(22).fontColor($r('app.color.brand_muted')).width('100%') }
-          .width('100%').layoutWeight(1).align(Alignment.TopStart)
-        this.actions()
+      Text(this.data.title).fontSize(16).fontWeight(FontWeight.Bold).fontColor(this.palette.foreground).width('100%')
+      Text(this.data.message).fontSize(14).lineHeight(22).fontColor(this.palette.muted).width('100%')
+      this.actions()
+    }.width('100%')
+  }
+  build() {
+    if (!this.locked) {
+      if (AppLock.enabled && this.data.height >= UiLayout.compactDialogHeightVp) {
+        Scroll() { this.body() }
+          .width(UiLayout.dialogWidth(this.data.width)).constraintSize({ maxHeight: UiLayout.dialogHeight(this.data.height) })
+          .padding(16).backgroundColor(this.amoled ? this.palette.amoledBackground : this.palette.raised)
+          .borderRadius(20).id('CineIsleProtectedDialog')
       } else {
-        Scroll() {
-          Column({ space: 12 }) {
-            Text(this.data.title).fontSize(16).fontWeight(FontWeight.Bold).fontColor('#F2F3FA').width('100%')
-            Text(this.data.message).fontSize(14).lineHeight(22).fontColor($r('app.color.brand_muted')).width('100%')
+        Column({ space: 12 }) {
+          if (UiLayout.wideDialog(this.data.width)) {
+            Text(this.data.title).fontSize(16).fontWeight(FontWeight.Bold).fontColor(this.palette.foreground).width('100%')
+            Scroll() { Text(this.data.message).fontSize(14).lineHeight(22).fontColor(this.palette.muted).width('100%') }
+              .width('100%').layoutWeight(1).align(Alignment.TopStart)
             this.actions()
-          }.width('100%')
-        }.width('100%').layoutWeight(1).align(Alignment.TopStart)
+          } else {
+            Scroll() { this.body() }.width('100%').layoutWeight(1).align(Alignment.TopStart)
+          }
+        }.width(UiLayout.dialogWidth(this.data.width)).height(UiLayout.dialogHeight(this.data.height)).padding(16)
+          .backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20).id('CineIsleCompactDialog')
       }
-    }.width(Math.min(720, this.data.width - 32)).height(this.data.height * 0.9).padding(16)
-      .backgroundColor($r('app.color.brand_surface_raised')).borderRadius(20).id('CineIsleCompactDialog')
+    }
   }
 }
 @Builder
 function compactDialogBuilder(data: CompactDialogData) { CompactDialog({ data: data }) }
 
 export function showBrandDialog(context: () => UIContext, options: BrandDialogOptions, width: number, height: number): void {
-  if (height >= 440) {
+  // AlertDialog has no close handle. Protected prompts need an owned surface in every layout.
+  if (AppLock.enabled && !AppLock.canPresentPrivateContent()) { options.cancel?.(); return; }
+  if (!AppLock.enabled && height >= UiLayout.compactDialogHeightVp) {
+    // Each caller supplies transient options for this presentation. Keep its safe focus and callbacks.
+    if (options.backgroundColor !== undefined) {
+      if (options.buttons) {
+        for (const button of options.buttons) {
+          if (button.backgroundColor === undefined) { button.backgroundColor = options.backgroundColor; }
+        }
+      } else if (options.confirm && options.confirm.backgroundColor === undefined) {
+        options.confirm.backgroundColor = options.backgroundColor;
+      }
+    }
     if (options.buttons) { AlertDialog.show(options as AlertDialogParamWithOptions); }
     else { AlertDialog.show(options as AlertDialogParamWithConfirm); }
     return;
   }
   const ui = context(); const prompt = ui.getPromptAction();
   const actions: AlertDialogButtonBaseOptions[] = options.buttons ?? (options.confirm ? [options.confirm] : []);
-  let closing = false; let released = false;
-  const release = (): void => { if (!released) { released = true; setTimeout(() => content.dispose(), 0); } };
+  let closing = false; let released = false; let hidden = false;
+  let detach: (() => void) | undefined = undefined;
+  const release = (): void => {
+    if (released) { return; }
+    released = true;
+    if (!closing) { detach?.(); }
+    setTimeout(() => content.dispose(), 0);
+  };
   const data: CompactDialogData = { title: options.title ?? '', message: options.message, width: width, height: height, actions: actions, release: release,
     choose: (index: number) => {
-      if (closing || released || !Number.isInteger(index) || index < 0 || index >= actions.length) { return; }
+      if (hidden || closing || released || !Number.isInteger(index) || index < 0 || index >= actions.length) { return; }
       closing = true;
-      prompt.closeCustomDialog(content).then(() => { release(); actions[index].action(); }).catch((e: Error) => { prompt.showToast({ message: errorText(e) }); });
+      prompt.closeCustomDialog(content).then(() => {
+        detach?.();
+        release();
+        if (!hidden) { actions[index].action(); }
+      }).catch((e: Error) => {
+        if (released) { detach?.(); }
+        if (AppLock.enabled) { closing = false; }
+        if (!hidden) { prompt.showToast({ message: errorText(e) }); }
+      });
     } };
   const content = new ComponentContent(ui, wrapBuilder(compactDialogBuilder), data);
-  prompt.openCustomDialog(content, { alignment: DialogAlignment.Center, autoCancel: true })
-    .catch((e: Error) => { content.dispose(); prompt.showToast({ message: errorText(e) }); });
+  const opened = prompt.openCustomDialog(content, { alignment: DialogAlignment.Center, autoCancel: true });
+  if (AppLock.enabled) {
+    detach = AppLock.onConceal(() => {
+      hidden = true;
+      options.cancel?.();
+      // Do not race the platform's open request or a close started by the user.
+      opened.then(async () => {
+        if (!closing && !released) { await prompt.closeCustomDialog(content); release(); }
+      }).catch(() => { /* The locked render also suppresses private content. */ });
+    });
+  }
+  opened.catch((e: Error) => {
+    detach?.();
+    if (!released) { released = true; content.dispose(); }
+    if (!hidden) { prompt.showToast({ message: errorText(e) }); }
+  });
 }

@@ -15,7 +15,7 @@ async function rig(item = route()) {
   const controller = new PlaybackController({ report: async () => {} }, {
     state: value => { values.state = value; system?.sync(true); },
     time: () => system?.sync(), tracks() {}, subtitle() {}, error: e => values.errors.push(e), reportError() {}, complete() {},
-    beforePlay: () => system.permitPlay(), interrupted: () => system.pause()
+    beforePlay: () => system.permitPlay(), interrupted: () => system.interrupted()
   });
   system = new SystemPlayback(sdk.context, controller, surface, item, {
     changed: value => { values.states.push(value); values.flags = value; }, error: e => values.errors.push(e),
@@ -45,9 +45,9 @@ test('session publishes real metadata, position in milliseconds and launch targe
   assert.equal(sdk.want.wants[0].abilityName, 'EntryAbility'); assert.equal(sdk.want.wants[0].parameters, undefined);
   assert.ok(!JSON.stringify(session.metadata).includes('private')); assert.ok(!JSON.stringify(session.metadata).includes('api_key'));
 });
-test('foreground hide pauses by default and returning does not automatically resume', async () => {
+test('default background pauses without a lease and restores the prior play intent on return', async () => {
   const { s, n } = await rig(); s.background(); await settle(); assert.equal(n.state, 'paused'); assert.equal(s.canContinue, false);
-  s.foreground(); await settle(); assert.equal(n.state, 'paused'); assert.equal(sdk.taskActive, false);
+  s.foreground(); await settle(); assert.equal(n.state, 'playing'); assert.equal(sdk.taskActive, false);
 });
 test('native pause failure while going to background closes player and session', async () => {
   const { s, n, session, v } = await rig(); n.failPause = true; await s.background();
@@ -98,6 +98,97 @@ test('lock-screen speed sets real native rate and rejects unsupported values', a
   assert.deepEqual(n.calls.at(-1), ['speed', 2]); assert.equal(session.states.at(-1).speed, 1.25);
   await command(session, 'setSpeed', 3); assert.equal(c.snapshot().speed, 1.25); assert.ok(v.errors.includes('speed_failed'));
 });
+async function speedPage() {
+  const p = await page();
+  p.surfaceWidth = 400; p.surfaceHeight = 300;
+  const n = nativePlayers.at(-1), session = sdk.sessions.at(-1);
+  const speeds = () => n.calls.filter(c => c[0] === 'speed').map(c => c[1]);
+  const published = () => [p.speed, p.controller.snapshot().speed, session.states.at(-1).speed];
+  return { p, n, session, speeds, published };
+}
+for (const paused of [false, true]) {
+  test('session speed reaches the page before any time callback, paused=' + paused, async () => {
+    const { p, session, speeds, published } = await speedPage();
+    if (paused) await command(session, 'pause');
+    await command(session, 'setSpeed', 1.5);
+    assert.deepEqual(published(), [1.5, 1.5, 1.5]);
+    if (paused) await command(session, 'play');
+    p.holdSpeed(200, 150);
+    assert.equal(p.heldSpeed, 1.5);
+    p.cancelGesture();
+    await settle();
+    assert.deepEqual(speeds().slice(-3), [3, 4, 3]);
+    assert.deepEqual(published(), [1.5, 1.5, 1.5]);
+  });
+}
+for (const selected of [0.75, 2]) {
+  test('explicit session speed supersedes an active hold even at the same rate ' + selected, async () => {
+    const { p, n, session, speeds, published } = await speedPage();
+    p.changeSpeed(1.25);
+    p.holdSpeed(200, 150);
+    assert.equal(p.speed, 2);
+    assert.ok(p.gestureHint);
+    await command(session, 'setSpeed', selected);
+    const count = speeds().length;
+    assert.equal(p.heldSpeed, 0);
+    assert.equal(p.gestureHint, '');
+    n.emit('timeUpdate', 31000);
+    p.cancelGesture();
+    await settle();
+    assert.equal(speeds().length, count);
+    assert.deepEqual(published(), [selected, selected, selected]);
+  });
+}
+test('rejected page, system and hold commands retain the selected rate through source replacement', async () => {
+  const { p, n, session, published } = await speedPage();
+  p.changeSpeed(1.25);
+  await settle();
+  n.setSpeed = () => { throw Error('refused'); };
+  p.changeSpeed(0.75);
+  assert.equal(p.message, 'speed_failed');
+  assert.deepEqual(published(), [1.25, 1.25, 1.25]);
+  await command(session, 'setSpeed', 1.75);
+  n.emit('timeUpdate', 17000);
+  assert.deepEqual(published(), [1.25, 1.25, 1.25]);
+  p.holdSpeed(200, 150);
+  assert.equal(p.heldSpeed, 0);
+  assert.equal(p.gestureHint, '');
+  p.cancelGesture();
+  await p.controller.open(route(undefined, 'source-b'), p.surfaceId);
+  await settle();
+  assert.deepEqual(nativePlayers.at(-1).calls.find(c => c[0] === 'speed'), ['speed', 2]);
+  assert.deepEqual(published(), [1.25, 1.25, 1.25]);
+});
+test('invalid and refused session commands cannot cancel a temporary hold', async () => {
+  const { p, n, session, published } = await speedPage();
+  p.changeSpeed(1.25);
+  p.holdSpeed(200, 150);
+  const original = n.setSpeed;
+  n.setSpeed = () => { throw Error('refused'); };
+  await command(session, 'setSpeed', 3);
+  await command(session, 'setSpeed', 1.5);
+  assert.equal(p.heldSpeed, 1.25);
+  assert.ok(p.gestureHint);
+  assert.deepEqual(published(), [2, 2, 2]);
+  n.setSpeed = original;
+  p.cancelGesture();
+  await settle();
+  assert.deepEqual(published(), [1.25, 1.25, 1.25]);
+});
+test('refusing release does not carry temporary double speed into the next item', async () => {
+  const { p, n, published } = await speedPage();
+  p.changeSpeed(1.5);
+  p.holdSpeed(200, 150);
+  n.setSpeed = () => { throw Error('refused'); };
+  p.cancelGesture();
+  await settle();
+  assert.equal(p.message, 'speed_failed');
+  assert.deepEqual(published(), [2, 2, 2]);
+  await p.controller.open(route(episode('e2', 1, 2)), p.surfaceId);
+  await settle();
+  assert.deepEqual(nativePlayers.at(-1).calls.find(c => c[0] === 'speed'), ['speed', 3]);
+  assert.deepEqual(published(), [1.5, 1.5, 1.5]);
+});
 test('lock-screen next only exists for episodes; no fake previous command', async () => {
   const { session, v } = await rig(); await command(session, 'playNext'); assert.equal(v.next, 1); assert.equal(session.handlers.playPrevious, undefined);
   const movie = await rig(route({ Id: 'film', Name: 'film', Type: 'Movie' })); assert.equal(movie.session.handlers.playNext, undefined);
@@ -127,7 +218,7 @@ test('PiP pause and resume buttons share background and native playback control'
 test('PiP next and forward/backward call real shared commands', async () => {
   const { s, c, v } = await rig(); await s.startPiP(); const window = sdk.windows[0];
   await window.emit('controlPanelActionEvent', 'fastForward'); assert.equal(c.snapshot().position, 15000);
-  await window.emit('controlPanelActionEvent', 'fastBackward'); assert.equal(c.snapshot().position, 0);
+  await window.emit('controlPanelActionEvent', 'fastBackward'); assert.equal(c.snapshot().position, 10000);
   await window.emit('controlPanelActionEvent', 'nextVideo'); await settle(); assert.equal(v.next, 1);
 });
 test('PiP close in background pauses even when background preference is enabled', async () => {
@@ -147,13 +238,69 @@ test('turning background off while PiP active retains required task', async () =
   assert.equal(n.state, 'playing'); assert.equal(s.canContinue, true); assert.equal(sdk.taskActive, true);
 });
 test('audio interruption pauses and cancels task; RESUME hint cannot undo user pause', async () => {
-  const { s, n } = await rig(); await s.setBackground(true); s.background(); n.emit('audioInterrupt', { hintType: 2 }); await settle();
-  assert.equal(n.state, 'paused'); assert.equal(sdk.taskActive, false); n.emit('audioInterrupt', { hintType: 1 }); await settle(); assert.equal(n.state, 'paused');
+  const { s, n } = await rig(); await s.setBackground(true); s.background(); n.change('paused');
+  n.emit('audioInterrupt', { eventType: 1, forceType: 0, hintType: 2 }); await settle();
+  assert.equal(n.state, 'paused'); assert.equal(sdk.taskActive, false); await s.pause();
+  n.emit('audioInterrupt', { eventType: 2, forceType: 1, hintType: 1 }); await settle(); assert.equal(n.state, 'paused');
   assert.equal(n.audioRendererInfo.usage, 10);
 });
 test('STOP interruption also cancels background audio without automatic resume', async () => {
-  const { s, n } = await rig(); await s.setBackground(true); s.background(); n.emit('audioInterrupt', { hintType: 3 }); await settle();
+  const { s, n } = await rig(); await s.setBackground(true); s.background(); n.change('paused');
+  n.emit('audioInterrupt', { eventType: 1, forceType: 0, hintType: 3 }); await settle();
+  n.emit('audioInterrupt', { eventType: 2, forceType: 1, hintType: 1 }); await settle();
   assert.equal(n.state, 'paused'); assert.equal(sdk.taskActive, false); assert.equal(s.canAutoAdvance, false);
+});
+test('matching transient resume reacquires permitted background work before playing', async () => {
+  const { s, n } = await rig(); await s.setBackground(true); s.background(); await settle();
+  n.change('paused'); n.emit('audioInterrupt', { eventType: 1, forceType: 0, hintType: 2 }); await settle();
+  assert.equal(sdk.taskActive, false);
+  n.emit('audioInterrupt', { eventType: 2, forceType: 1, hintType: 1 }); await settle();
+  assert.equal(n.state, 'playing'); assert.equal(sdk.taskActive, true);
+});
+test('disabling background during automatic resume permission prevents late playback', async () => {
+  const { s, n } = await rig(); await s.setBackground(true); s.background(); await settle();
+  n.change('paused'); n.emit('audioInterrupt', { eventType: 1, forceType: 0, hintType: 2 }); await settle();
+  const wait = deferred(); sdk.taskWait = wait.promise;
+  n.emit('audioInterrupt', { eventType: 2, forceType: 1, hintType: 1 }); await settle();
+  const disabling = s.setBackground(false); wait.resolve(); await disabling; await settle();
+  assert.equal(n.state, 'paused'); assert.equal(sdk.taskActive, false);
+});
+test('explicit play after pending shared-pause manual cancellation retains the newer background task', async () => {
+  const { s, n } = await rig(); await s.setBackground(true); s.background(); await settle();
+  const gate=deferred();n.pause=async()=>{n.calls.push(['pause']);await gate.promise;n.change('paused');};
+  n.emit('audioInterrupt',{eventType:1,forceType:1,hintType:2});await settle();
+  const pausing=s.pause();await settle();const playing=s.play();await settle();
+  gate.resolve();await Promise.all([pausing,playing]);await settle();
+  assert.equal(n.state,'playing');assert.equal(sdk.taskActive,true);assert.equal(s.canContinue,true);assert.equal(s.isClosed,false);
+});
+test('shared PAUSE and early RESUME reacquire background permission only after native pause acknowledgement', async () => {
+  const { s, n }=await rig();await s.setBackground(true);s.background();await settle();
+  const gate=deferred();n.pause=async()=>{n.calls.push(['pause']);await gate.promise;n.change('paused');};
+  n.emit('audioInterrupt',{eventType:1,forceType:1,hintType:2});n.emit('audioInterrupt',{eventType:2,forceType:1,hintType:1});
+  await settle();assert.equal(n.calls.filter(c=>c[0]==='play').length,1);gate.resolve();await settle();
+  assert.equal(n.state,'playing');assert.equal(sdk.taskActive,true);assert.equal(s.canContinue,true);
+});
+test('manual pause wins over early shared RESUME while native pause is awaiting', async () => {
+  const { s, n }=await rig();await s.setBackground(true);s.background();await settle();
+  const gate=deferred();n.pause=async()=>{n.calls.push(['pause']);await gate.promise;n.change('paused');};
+  n.emit('audioInterrupt',{eventType:1,forceType:1,hintType:2});n.emit('audioInterrupt',{eventType:2,forceType:1,hintType:1});
+  const manual=s.pause();await settle();gate.resolve();await manual;await settle();
+  assert.equal(n.state,'paused');assert.equal(sdk.taskActive,false);assert.equal(n.calls.filter(c=>c[0]==='play').length,1);
+});
+test('new explicit play cannot reuse the pre-pause background grant after reactivation fails', async () => {
+  const { s, n }=await rig();await s.setBackground(true);s.background();await settle();
+  const gate=deferred();n.pause=async()=>{n.calls.push(['pause']);await gate.promise;n.change('paused');};
+  n.emit('audioInterrupt',{eventType:1,forceType:1,hintType:2});await settle();
+  const pausing=s.pause();await settle();const playing=s.play();await settle();
+  sdk.failTask=true;gate.resolve();await Promise.all([pausing,playing]);await settle();
+  assert.equal(n.state,'paused');assert.equal(sdk.taskActive,false);assert.equal(n.calls.filter(c=>c[0]==='play').length,1);
+});
+for (const hintType of [2,3]) test('new interruption cancels an older explicit play awaiting permission: '+hintType, async()=>{
+  const {s,n}=await rig();await s.setBackground(true);s.background();await settle();await s.pause();
+  const gate=deferred();sdk.taskWait=gate.promise;const play=s.play();await settle();
+  n.emit('audioInterrupt',{eventType:1,forceType:0,hintType});gate.resolve();await play;await settle();
+  assert.equal(n.state,'paused');assert.equal(sdk.taskActive,false);assert.equal(s.canContinue,false);
+  delete sdk.taskWait;await s.play();await settle();assert.equal(n.state,'playing');assert.equal(sdk.taskActive,true);
 });
 test('pause during delayed background resume prevents late playback', async () => {
   const { s, n } = await rig(); await s.setBackground(true); s.background(); await s.pause(); const wait = deferred(); sdk.taskWait = wait.promise;
@@ -183,6 +330,164 @@ test('exit during pending background grant stops task and native player', async 
 test('exit during session creation destroys late session without activation', async () => {
   const wait = deferred(); sdk.sessionWait = wait.promise; const pending = rig(); await settle(); const closing = all[0].dispose(); wait.resolve();
   const { session } = await pending; await closing; assert.equal(session.destroyed, 1); assert.equal(session.activations, 0); assert.equal(SystemPlayback.current, undefined);
+});
+for (const stage of ['queued', 'grant', 'create', 'start']) {
+  test('closing manual PiP cancels the old request during ' + stage, async () => {
+    const { s, n, v } = await rig();
+    const wait = deferred();
+    if (stage === 'grant') sdk.taskWait = wait.promise;
+    if (stage === 'create') sdk.createPiPWait = wait.promise;
+    if (stage === 'start') sdk.startPiPWait = wait.promise;
+    const starting = s.startPiP();
+    if (stage !== 'queued') await settle();
+    const closing = s.stopPiP();
+    if (stage === 'start') await sdk.windows[0].emit('controlPanelActionEvent', 'playbackStateChanged', 0);
+    wait.resolve();
+    await Promise.all([starting, closing]);
+    await settle();
+    assert.equal(sdk.windows.length, ['create', 'start'].includes(stage) ? 1 : 0);
+    assert.equal(sdk.windows[0]?.started ?? 0, stage === 'start' ? 1 : 0);
+    assert.equal(sdk.windows[0]?.stopped ?? 0, stage === 'start' ? 1 : 0);
+    assert.equal(v.states.some(state => state.pipActive), false);
+    assert.equal(n.state, 'playing');
+    assert.equal(sdk.taskActive, false);
+    assert.deepEqual(v.errors, []);
+    await s.startPiP();
+    assert.equal(v.flags.pipActive, true);
+    assert.equal(sdk.windows.length, 1);
+    assert.equal(sdk.taskActive, true);
+  });
+}
+test('a lock during window creation releases an unused PiP audio task', async () => {
+  const { AppLock } = load('service/AppLock.ets');
+  const { s, v } = await rig();
+  const gate = deferred();
+  sdk.createPiPWait = gate.promise;
+  const starting = s.startPiP();
+  await settle();
+  AppLock.locked = true;
+  try {
+    gate.resolve();
+    await starting;
+    assert.equal(sdk.windows[0].started, 0);
+    assert.equal(sdk.taskActive, false);
+    assert.deepEqual(v.errors, []);
+  } finally { AppLock.locked = false; }
+});
+test('unlocking before creation completes cannot revive the request stopped by the lock', async () => {
+  const { AppLock } = load('service/AppLock.ets');
+  const { s, v } = await rig();
+  const gate = deferred();
+  sdk.createPiPWait = gate.promise;
+  const starting = s.startPiP();
+  await settle();
+  AppLock.locked = true;
+  const pause = s.pause(), close = s.stopPiP();
+  await settle();
+  AppLock.locked = false;
+  gate.resolve();
+  await Promise.all([starting, pause, close]);
+  assert.equal(sdk.windows[0].started, 0);
+  assert.equal(v.states.some(state => state.pipActive), false);
+  assert.deepEqual(v.errors, []);
+  await s.startPiP();
+  assert.equal(sdk.windows[0].started, 1);
+  assert.equal(v.flags.pipActive, true);
+  assert.equal(sdk.taskActive, false, 'paused manual entry needs no playback task');
+});
+for (const stage of ['grant', 'start']) {
+  test('manual PiP rejection after cancellation during ' + stage + ' cannot report a stale failure', async () => {
+    const { s, v } = await rig();
+    const gate = deferred();
+    if (stage === 'grant') sdk.taskWait = gate.promise;
+    else sdk.startPiPWait = gate.promise;
+    const starting = s.startPiP();
+    await settle();
+    const closing = s.stopPiP();
+    sdk.failTask = stage === 'grant';
+    sdk.failPiP = stage === 'start';
+    gate.resolve();
+    await Promise.all([starting, closing]);
+    assert.deepEqual(v.errors, []);
+    assert.equal(sdk.taskActive, false);
+    assert.equal(v.flags.pipActive, false);
+  });
+}
+test('an already submitted PiP start cannot take down independent hidden audio when cancelled', async () => {
+  const { s, n, v } = await rig();
+  await s.setBackground(true);
+  const gate = deferred();
+  sdk.startPiPWait = gate.promise;
+  const starting = s.startPiP();
+  await settle();
+  await s.background();
+  const closing = s.stopPiP();
+  gate.resolve();
+  await Promise.all([starting, closing]);
+  await settle();
+  assert.equal(sdk.windows[0].stopped, 1);
+  assert.equal(v.states.some(state => state.pipActive), false);
+  assert.equal(n.state, 'playing');
+  assert.equal(s.canContinue, true);
+  assert.equal(sdk.taskActive, true);
+  assert.deepEqual(v.errors, []);
+});
+test('a cancelled controller ignores late actions and rejects an unexpected foreground STARTED', async () => {
+  const { s, n, v } = await rig();
+  const gate = deferred();
+  sdk.createPiPWait = gate.promise;
+  const starting = s.startPiP();
+  await settle();
+  const closing = s.stopPiP();
+  gate.resolve();
+  await Promise.all([starting, closing]);
+  const window = sdk.windows[0];
+  await window.emit('controlPanelActionEvent', 'playbackStateChanged', 0);
+  await window.emit('controlPanelActionEvent', 'nextVideo');
+  await window.emit('stateChange', 2);
+  await settle();
+  assert.equal(n.state, 'playing');
+  assert.equal(v.next, 0);
+  assert.equal(v.flags.pipActive, false);
+  assert.equal(window.stopped, 1);
+  assert.equal(sdk.taskActive, false);
+  assert.deepEqual(v.errors, []);
+});
+test('permission lost during native submission closes the late window without a second stop command', async () => {
+  const { AppLock } = load('service/AppLock.ets');
+  const { s, v } = await rig();
+  const gate = deferred();
+  sdk.startPiPWait = gate.promise;
+  const starting = s.startPiP();
+  await settle();
+  AppLock.locked = true;
+  try {
+    gate.resolve();
+    await starting;
+    await settle();
+    assert.equal(sdk.windows[0].stopped, 1);
+    assert.equal(v.states.some(state => state.pipActive), false);
+    assert.equal(sdk.taskActive, false);
+    assert.deepEqual(v.errors, []);
+  } finally { AppLock.locked = false; }
+});
+test('a terminal window event before start resolves cannot reactivate a stopped window', async () => {
+  const { s, v } = await rig();
+  const platform = h.platform.get('@ohos.PiPWindow'), create = platform.create;
+  platform.create = async config => {
+    const window = await create(config);
+    window.startPiP = async () => {
+      await window.emit('stateChange', 2);
+      await window.emit('stateChange', 4);
+    };
+    return window;
+  };
+  try {
+    await s.startPiP();
+    await settle();
+    assert.equal(v.flags.pipActive, false);
+    assert.equal(sdk.taskActive, false);
+  } finally { platform.create = create; }
 });
 test('exit during PiP creation leaves late window inactive and auto-start disabled', async () => {
   const { s } = await rig(); const wait = deferred(); sdk.createPiPWait = wait.promise;

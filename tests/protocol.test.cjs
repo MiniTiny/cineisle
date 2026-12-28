@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { createRequire } = require('node:module');
-const sdk = process.env.DEVECO_CONTENTS || '/Applications/DevEco-Studio.app/Contents';
+const sdk = require('./deveco-runtime.cjs').contents;
 const ts = require(path.join(sdk, 'tools/hvigor/hvigor/node_modules/typescript'));
 const root = path.resolve(__dirname, '../entry/src/main/ets');
 const cache = new Map();
@@ -66,10 +66,10 @@ test('actor order sums film and show play counts without duplicate roles', () =>
 const requests = [], queue = [];
 let disposed = 0;
 const method = { GET: 'GET', POST: 'POST', DELETE: 'DELETE' };
-platform.set('@ohos.net.http', { RequestMethod: method, HttpDataType: { STRING: 'STRING' }, createHttp() {
-  return { async request(url, options) { requests.push({ url, options }); const value = queue.shift(); if (value instanceof Error) throw value; return value; }, destroy() { disposed++; } };
+platform.set('@ohos.net.http', { RequestMethod: method, HttpDataType: { STRING: 'STRING', ARRAY_BUFFER: 'ARRAY_BUFFER' }, createHttp() {
+  return { async request(url, options) { requests.push({ url, options }); const value = queue.shift(); if (value instanceof Error) throw value; return options.expectDataType === 'ARRAY_BUFFER' && typeof value.result === 'string' ? { ...value, result: new TextEncoder().encode(value.result).buffer } : value; }, destroy() { disposed++; } };
 }});
-platform.set('@ohos.util', { generateRandomUUID: () => 'device-id' });
+platform.set('@ohos.util', { generateRandomUUID: () => 'device-id', TextDecoder: { create: (encoding, options) => ({ decodeToString: data => new TextDecoder(encoding, options).decode(data) }) } });
 const { JellyfinClient } = load('service/JellyfinClient.ets');
 const session = { server: 'https://server/jellyfin', userId: 'user-id', serverId: 'server-id', token: 'secret', deviceId: 'device-id' };
 const client = new JellyfinClient(session, '10.10.0');
@@ -94,6 +94,53 @@ test('progress report uses Jellyfin session endpoint and tick conversion', async
 });
 test('direct-play stream encodes media source and auth query', () => {
   const url = client.stream('movie', 'a&source'); assert.ok(url.includes('static=true')); assert.ok(url.includes('mediaSourceId=a%26source')); assert.ok(url.includes('api_key=secret'));
+});
+// ASS delivery preserves the server's layout/style document for the native renderer.
+const styledAss = `[Script Info]
+ScriptType: v4.00+
+[Events]
+Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,{\\pos(40,60)\\c&HFF&}中文\\Nsecond
+`;
+for (const version of ['10.8.13', '10.10.0']) {
+  test(version + ' retains raw ASS styles and delivery identity without converting to plain text', async () => {
+    const subtitles = new JellyfinClient(session, version);
+    queue.push(response(styledAss));
+    assert.equal(await subtitles.subtitle('movie / &', 'source / &', 7, undefined, 'ass'), styledAss);
+    const call = requests.at(-1), url = new URL(call.url);
+    assert.equal(decodeURIComponent(url.pathname), '/jellyfin/Videos/movie / &/source / &/Subtitles/7/Stream.ass');
+    assert.equal(url.searchParams.get('startPositionTicks'), '0');
+    assert.ok(!call.url.includes('secret')); assert.ok(call.options.header.Authorization.includes('Token="secret"'));
+  });
+  test(version + ' keeps SRT default compatible with an injected download transport', async () => {
+    const subtitles = new JellyfinClient(session, version), calls = [];
+    const transfer = { async text(path, method, query, body) { calls.push({ path, method, query, body }); return '1\n00:00:01,000 --> 00:00:02,000\ntext\n'; } };
+    const value = await subtitles.subtitle('movie', 'source', 7, transfer);
+    assert.ok(value.includes('text')); assert.equal(calls.length, 1); assert.ok(calls[0].path.endsWith('/Stream.srt')); assert.equal(calls[0].method, 'GET'); assert.equal(calls[0].body, '');
+  });
+  test(version + ' preserves original VTT document and authenticated delivery identity', async () => {
+    const subtitles = new JellyfinClient(session, version);
+    const raw = 'WEBVTT\n\nSTYLE\n::cue {color:red;}\n\n00:00:01.000 --> 00:00:03.000 line:20%\n<c.red>原文</c>\n\n';
+    queue.push(response(raw));
+    assert.equal(await subtitles.subtitle('movie / &', 'source / &', 7, undefined, 'vtt'), raw);
+    const call = requests.at(-1), url = new URL(call.url);
+    assert.equal(decodeURIComponent(url.pathname), '/jellyfin/Videos/movie / &/source / &/Subtitles/7/Stream.vtt');
+    assert.equal(url.searchParams.get('startPositionTicks'), '0');
+    assert.ok(!call.url.includes('secret')); assert.ok(call.options.header.Authorization.includes('Token="secret"'));
+    const transfers = [], transfer = { async text(...args) { transfers.push(args); return raw; } };
+    assert.equal(await subtitles.subtitle('movie', 'source', 7, transfer, 'vtt'), raw);
+    assert.ok(transfers[0][0].endsWith('/Stream.vtt'));
+  });
+}
+test('invalid subtitle formats and indices fail before any request or transport', async () => {
+  const count = requests.length; let sent = 0;
+  const transfer = { async text() { sent++; throw new Error('must not send'); } };
+  for (const format of ['', 'ssa', 'ASS', 'ass?api_key=x', '../ass', 'webvtt', 'VTT', '../vtt', 'vtt?api_key=x']) {
+    await assert.rejects(client.subtitle('movie', 'source', 7, transfer, format), /subtitle_failed/);
+  }
+  for (const index of [-1, 0.5, NaN, Infinity]) {
+    await assert.rejects(client.subtitle('movie', 'source', index, transfer, 'ass'), /subtitle_failed/);
+  }
+  assert.equal(requests.length, count); assert.equal(sent, 0);
 });
 (async () => {
   for (const [name, fn] of tests) { await fn(); console.log('PASS ' + name); }

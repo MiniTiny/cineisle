@@ -1,0 +1,125 @@
+// Actual ArkUI compiler/component callbacks; native drawing and PixelMap decoding are explicit fixtures.
+const assert = require('node:assert/strict');
+const { render, flat } = require('./brand-forms.test.cjs');
+const h = require('./feature-regression.test.cjs');
+const { parseWebVtt } = h.load('utils/WebVtt.ts');
+const { subtitleContentAt } = h.load('utils/Playback.ts');
+const { CaptionRenderStyle } = h.load('utils/CaptionStyle.ts');
+const { frame } = require('./caption-raster-fixture.cjs');
+const tests = [], test = (n, f) => tests.push([n, f]);
+const cue = (settings = '', body = 'Same text', css = '') => subtitleContentAt(parseWebVtt('WEBVTT\n\n' + (css ? 'STYLE\n' + css + '\n\n' : '') +
+  '00:00.000 --> 00:10.000 ' + settings + '\n' + body + '\n\n'), 1000).positioned[0];
+const settle = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); await new Promise(r => setImmediate(r)); };
+const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
+const measured = (width, height = 54, first = 30, longest = 100) => ({ ...frame(width, height), firstLineHeight: first, longestLineWidth: longest });
+function view(props = {}, renderer) {
+  const requests = [], style = new CaptionRenderStyle(); style.background = '#33000000';
+  const f = render('WebVttCaption', { cue: cue(), canvasWidth: 1280, canvasHeight: 720, fontSize: 40, fontScale: 1,
+    captionStyle: style, captionRaster: { render: request => { requests.push(request); return renderer ? renderer(request) : Promise.resolve(measured(request.width)); } }, ...props });
+  f.view.aboutToAppear(); return { ...f, requests };
+}
+test('shared positioned wrapper dispatches VTT independently of ASS anchors', () => {
+  const f = render('PositionedCaption', { cue: cue('line:20% align:start'), canvasWidth: 760, canvasHeight: 280 });
+  const child = f.childViews.find(v => v.constructor.name === 'WebVttCaption');
+  assert.ok(child); assert.equal(child.canvasWidth, 760); assert.equal(child.canvasHeight, 280);
+  assert.equal(f.childViews.some(v => v.constructor.name === 'RichCaption'), false);
+});
+test('initial measured width and final paint width remain separate and unpainted maps are released', async () => {
+  const f = view({ cue: cue('position:100%,end align:end') });
+  try {
+    await settle(); assert.deepEqual(f.requests.map(v => v.width), [1270, 1280]);
+    assert.ok(f.requests.every(v => v.intrinsic === false && v.maxLines === 1000 && v.alignment === 'end'));
+    assert.equal(f.view.box.left, 0); assert.equal(f.view.box.top, 666); assert.equal(f.view.picture.layoutWidth, 1280);
+    assert.equal(f.events.filter(e => e[0] === 'captionDiscard').length, 1);
+    assert.equal(f.requests[0].runs[0].background, 0x33000000);
+  } finally { f.view.aboutToDisappear(); }
+});
+test('same-text metadata changes replace native alignment and position, without redundant unchanged requests', async () => {
+  const f = view();
+  try {
+    await settle(); const old = f.requests.length; f.view.schedule(); await settle(); assert.equal(f.requests.length, old);
+    f.view.cue = cue('line:20%,center position:25%,start size:40% align:start'); f.view.schedule(); await settle();
+    assert.equal(f.requests.at(-1).alignment, 'start'); assert.equal(f.view.box.left, 320); assert.equal(f.view.box.top, 117);
+    assert.equal(f.view.box.width, 518);
+  } finally { f.view.aboutToDisappear(); }
+});
+test('invalid horizontal geometry and empty cues immediately clear an earlier picture', async () => {
+  const f = view();
+  try {
+    await settle(); assert.ok(f.view.picture); const old = f.requests.length;
+    f.view.cue = cue('size:0%'); f.view.schedule(); await settle();
+    assert.equal(f.view.picture, undefined); assert.equal(f.view.box, undefined); assert.equal(f.view.issue, false); assert.equal(f.requests.length, old);
+    f.view.cue = cue(); f.view.schedule(); await settle(); assert.ok(f.view.picture);
+    f.view.canvasWidth = 0; f.view.schedule(); assert.equal(f.view.picture, undefined);
+  } finally { f.view.aboutToDisappear(); }
+});
+test('line-only reflow and height-only resize cannot reuse the preceding placement', async () => {
+  const edge = 'position:99.5%,start size:1% ';
+  const f = view({ cue: cue(edge + 'line:10%') });
+  try {
+    await settle(); assert.equal(f.view.box.top, 72); assert.equal(f.view.box.width, 6); const old = f.requests.length;
+    f.view.cue = cue(edge + 'line:20%'); f.view.schedule(); await settle(); assert.equal(f.view.box.top, 144);
+    assert.equal(f.requests.length, old + 1);
+    f.view.canvasHeight = 360; f.view.schedule(); await settle(); assert.equal(f.view.box.top, 72);
+    f.view.cue = cue(edge + 'line:-2'); f.view.schedule(); await settle(); assert.equal(f.view.box.top, 276);
+    f.view.cue = cue(edge); f.view.schedule(); await settle(); assert.equal(f.view.box.top, 306);
+  } finally { f.view.aboutToDisappear(); }
+});
+test('absolute CSS pixels ignore window/font scale while relative sizes use each owning context once', async () => {
+  const context = { vp2px: v => v * 2, px2vp: v => v / 2, fp2px: v => v * 7 };
+  const f = view({ canvasWidth: 320, canvasHeight: 180, fontSize: 20, fontScale: 2, dialogPlatform: { context },
+    cue: cue('', '<c.a>A</c>B', '::cue(.a) {font-size:24px;}') });
+  try {
+    await settle(); assert.deepEqual(f.requests.map(v => v.width), [620, 640]);
+    assert.deepEqual(Array.from(f.requests[0].runs, v => v.size), [24, 80]); assert.equal(f.view.box.top, 306);
+    f.view.captionStyle.system = true; f.view.schedule(); await settle();
+    assert.deepEqual(Array.from(f.requests.at(-1).runs, v => v.size), [24, 40]);
+  } finally { f.view.aboutToDisappear(); }
+});
+test('explicit transparent CSS background survives the user default and zero sizes never reach Drawing as zero', async () => {
+  const f = view({ cue: cue('', '<c.a>A</c>B', '::cue(.a) {background-color:transparent;font-size:0px;}') });
+  try {
+    await settle(); assert.deepEqual(Array.from(f.requests[0].runs, v => [v.size, v.background]), [[0.01, 0], [40, 0x33000000]]);
+    assert.equal(f.view.cue.runs[0].sizePx, 0);
+  } finally { f.view.aboutToDisappear(); }
+});
+test('old measurement cannot replace a newer cue, and close prevents late painting', async () => {
+  const wait = deferred(); let calls = 0;
+  const f = view({}, request => ++calls === 1 ? wait.promise : Promise.resolve(measured(request.width)));
+  f.view.cue = cue('line:10% align:start', 'New'); f.view.schedule();
+  wait.resolve(measured(1270)); await settle();
+  assert.equal(f.view.box.top, 72); assert.equal(f.requests.at(-1).runs[0].text, 'New');
+  assert.equal(f.events.filter(e => e[0] === 'captionDecode').length, 2);
+  f.view.aboutToDisappear(); assert.equal(f.view.picture, undefined);
+  const late = deferred(), closed = view({}, () => late.promise); closed.view.aboutToDisappear(); late.resolve(measured(1270)); await settle();
+  assert.equal(closed.view.picture, undefined); assert.equal(closed.events.filter(e => e[0] === 'captionDecode').length, 0);
+});
+test('main and PiP use separate viewport metrics and cancellation owners', async () => {
+  const wait = deferred(), main = view({}, () => wait.promise), pip = view({ canvasWidth: 320, canvasHeight: 180, fontSize: 20 });
+  try {
+    await settle(); main.view.aboutToDisappear(); wait.resolve(measured(1270)); await settle();
+    assert.equal(main.view.picture, undefined); assert.equal(pip.view.picture.layoutWidth, 320); assert.equal(pip.view.box.top, 126);
+    assert.deepEqual(pip.requests.map(v => v.width), [314, 320]);
+  } finally { pip.view.aboutToDisappear(); }
+});
+test('missing native metrics fail explicitly and a new selection revision permits recovery', async () => {
+  let fail = true; const f = view({}, request => Promise.resolve(fail ? frame(request.width) : measured(request.width)));
+  try {
+    await settle(); assert.equal(f.view.picture, undefined); assert.equal(f.view.issue, true);
+    fail = false; f.view.cue.revision = 'retry'; f.view.schedule(); await settle();
+    assert.equal(f.view.issue, false); assert.ok(f.view.picture);
+  } finally { f.view.aboutToDisappear(); }
+});
+test('positioned output uses pixels for native pictures and window color only inside the cue', () => {
+  const style = new CaptionRenderStyle(); style.window = '#55000000';
+  const f = render('WebVttCaption', { cue: cue(), captionStyle: style, canvasWidth: 320, canvasHeight: 180,
+    picture: { ...measured(100), bitmap: {} }, box: { left: 50, top: 60, width: 100 } });
+  const nodes = flat(f.roots), image = nodes.find(n => n.type === 'Image');
+  assert.equal(image.attrs.width[0], '104px');
+  assert.deepEqual(JSON.parse(JSON.stringify(nodes.find(n => n.type === 'Stack' && n.attrs.position).attrs.position[0])), { x: 50, y: 60 });
+  assert.equal(nodes.filter(n => n.attrs.backgroundColor?.[0] === '#55000000').length, 1);
+  assert.equal(nodes.find(n => n.attrs.id?.[0] === '').attrs.backgroundColor, undefined);
+});
+(async () => { for (const [name, run] of tests) { await run(); console.log('PASS ' + name); }
+  console.log(`${tests.length} WebVTT ArkUI callback regressions passed. Actual native drawing, Player/PiP and decoder acceptance remain separate.`);
+})().catch(e => { console.error(e); process.exitCode = 1; });

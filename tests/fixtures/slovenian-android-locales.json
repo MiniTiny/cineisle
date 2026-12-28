@@ -1,0 +1,1072 @@
+{
+  "baseline": "225fba7cb5ad68865986a96e4b62d883c1d987a0",
+  "androidApi": 34,
+  "actualResultSha256": "58f7f696b1bb0f1c9b8a218d61352ede80c600e9509de6945c4ce3dfebc41d4d",
+  "scope": "Fixed Slovenian and default resources. Slovak omitted from portable expectations because the reference package isolates Slovenian.",
+  "cases": [
+    {
+      "system": "en-US",
+      "expected": "en-US"
+    },
+    {
+      "system": "sl",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-SI",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-IT",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-Latn",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-Latn-SI",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-Latn-IT",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-001",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-AX",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-Cyrl-SI",
+      "expected": "en-US"
+    },
+    {
+      "system": "sl-Arab-SI",
+      "expected": "en-US"
+    },
+    {
+      "system": "hr-HR",
+      "expected": "en-US"
+    },
+    {
+      "system": "sr-Latn-RS",
+      "expected": "en-US"
+    },
+    {
+      "system": "sl-AD",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-AE",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-AF",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-AG",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-AI",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-AL",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-AM",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-AO",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-AQ",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-AR",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-AS",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-AT",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-AU",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-AW",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-AX",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-AZ",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-BA",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-BB",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-BD",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-BE",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-BF",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-BG",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-BH",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-BI",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-BJ",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-BL",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-BM",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-BN",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-BO",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-BQ",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-BR",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-BS",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-BT",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-BV",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-BW",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-BY",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-BZ",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-CA",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-CC",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-CD",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-CF",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-CG",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-CH",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-CI",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-CK",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-CL",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-CM",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-CN",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-CO",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-CR",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-CU",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-CV",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-CW",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-CX",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-CY",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-CZ",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-DE",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-DG",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-DJ",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-DK",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-DM",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-DO",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-DZ",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-EA",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-EC",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-EE",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-EG",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-EH",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-ER",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-ES",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-ET",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-FI",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-FJ",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-FK",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-FM",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-FO",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-FR",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-GA",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-GB",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-GD",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-GE",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-GF",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-GG",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-GH",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-GI",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-GL",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-GM",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-GN",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-GP",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-GQ",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-GR",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-GS",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-GT",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-GU",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-GW",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-GY",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-HK",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-HM",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-HN",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-HR",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-HT",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-HU",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-IC",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-ID",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-IE",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-IL",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-IM",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-IN",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-IO",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-IQ",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-IR",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-IS",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-IT",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-JE",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-JM",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-JO",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-JP",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-KE",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-KG",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-KH",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-KI",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-KM",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-KN",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-KP",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-KR",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-KW",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-KY",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-KZ",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-LA",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-LB",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-LC",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-LI",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-LK",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-LR",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-LS",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-LT",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-LU",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-LV",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-LY",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-MA",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-MC",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-MD",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-ME",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-MF",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-MG",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-MH",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-MK",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-ML",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-MM",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-MN",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-MO",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-MP",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-MQ",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-MR",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-MS",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-MT",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-MU",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-MV",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-MW",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-MX",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-MY",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-MZ",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-NA",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-NC",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-NE",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-NF",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-NG",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-NI",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-NL",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-NO",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-NP",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-NR",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-NU",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-NZ",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-OM",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-PA",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-PE",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-PF",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-PG",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-PH",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-PK",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-PL",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-PM",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-PN",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-PR",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-PS",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-PT",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-PW",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-PY",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-QA",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-RE",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-RO",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-RS",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-RU",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-RW",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-SA",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-SB",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-SC",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-SD",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-SE",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-SG",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-SH",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-SI",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-SJ",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-SK",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-SL",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-SM",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-SN",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-SO",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-SR",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-SS",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-ST",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-SV",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-SX",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-SY",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-SZ",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-TC",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-TD",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-TF",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-TG",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-TH",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-TJ",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-TK",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-TL",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-TM",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-TN",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-TO",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-TR",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-TT",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-TV",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-TW",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-TZ",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-UA",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-UG",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-UM",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-US",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-UY",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-UZ",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-VA",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-VC",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-VE",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-VG",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-VI",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-VN",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-VU",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-WF",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-WS",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-XK",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-YE",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-YT",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-ZA",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-ZM",
+      "expected": "sl-SI"
+    },
+    {
+      "system": "sl-ZW",
+      "expected": "sl-SI"
+    }
+  ]
+}

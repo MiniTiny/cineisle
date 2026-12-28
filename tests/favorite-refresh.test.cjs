@@ -1,0 +1,499 @@
+// Real refresh, REST mapping and account files. HTTP and system file locks use host adapters.
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
+const h = require('./feature-regression.test.cjs');
+const { AppService: A } = h.load('service/AppService.ets');
+const { Favorites } = h.load('pages/Favorites.ets');
+const { AppLock } = h.load('service/AppLock.ets');
+const { LocalStore } = h.load('service/LocalStore.ets');
+const { NetworkPolicy, NetworkOptions } = h.load('utils/NetworkOptions.ts');
+const tests = [], test = (name, run) => tests.push([name, run]);
+const plain = value => JSON.parse(JSON.stringify(value));
+const first = '1a0759abbc3d4aa88113ceee812b5571';
+const alias = '1A0759AB-BC3D-4AA8-8113-CEEE812B5571';
+const second = 'a71bbceb693f40c4959e6ab160e79e4c';
+const secondAlias = 'a71bbceb-693f-40c4-959e-6ab160e79e4c';
+const history = { Played: false, PlayCount: 3, PlaybackPositionTicks: 4550000, LastPlayedDate: '2026-05-05T03:45:08.123Z' };
+const movie = (id, favorite = true) => ({ ...h.film(id), Name: 'Remote ' + id, UserData: { IsFavorite: favorite } });
+const page = (items, total = items.length) => h.response({ Items: items, TotalRecordCount: total });
+const ids = items => Array.from(items, item => item.Id);
+const bytes = (local, file = 'library') => fs.readFileSync(path.join(local.directory, file + '.json'), 'utf8');
+const disk = () => new LocalStore(h.context, A.client.session).snapshot();
+function setup(typed, missing = false) {
+  h.reset(); NetworkPolicy.publish(new NetworkOptions()); NetworkPolicy.networkAvailable = undefined;
+  const client = h.activate('owner');
+  const one = { ...movie(first), Name: 'Cached', UserData: { IsFavorite: false, ...history } };
+  if (missing) delete one.UserData;
+  const items = [one, movie(second)], library = h.library('catalog');
+  A.snapshot = h.snapshot(items, [library], [{ libraryId: library.Id, itemIds: ids(items) }]);
+  if (typed) A.snapshot.personCache = { version: 1, catalogComplete: true, people: [], credits: [],
+    fingerprints: items.map((item, i) => ({ itemId: item.Id, signature: String(i + 1).repeat(64) })) };
+  A.local.saveSnapshot(A.snapshot);
+  const view = Object.assign(new Favorites(), { client, visible: true, locked: false });
+  return { view, client, local: A.local, initial: plain(A.snapshot), original: bytes(A.local) };
+}
+async function startWaiting(typed) {
+  const data = setup(typed), started = h.deferred(), reply = h.deferred();
+  data.client.items = async () => { started.resolve(); return reply.promise; };
+  const done = data.view.refresh(); await started.promise;
+  return { ...data, finish: async items => { reply.resolve({ Items: items, TotalRecordCount: items.length }); await done; } };
+}
+
+async function removeMovie(client, reject = false) {
+  const target = { ...movie(first), CanDelete: true };
+  client.detail = async () => target;
+  client.removeItem = async () => { if (reject) throw Error('permission denied'); };
+  await A.deleteMedia(target);
+}
+
+test('unsynced favorites remove the disk alias without publishing in-memory seeds or losing disk-only rows', async () => {
+  const { client, local } = setup(false);
+  A.snapshot.syncedAt = 0;
+  const stored = plain(A.snapshot);
+  stored.items = [movie(alias), movie(second), movie('only-disk')];
+  stored.memberships[0].itemIds = [alias, second];
+  local.saveSnapshot(stored);
+  A.snapshot.items.push(movie('only-memory'));
+  await removeMovie(client);
+  assert.deepEqual(ids(disk().items), [second, 'only-disk']);
+  assert.deepEqual(disk().memberships[0].itemIds, [second]);
+  assert.deepEqual(ids(A.snapshot.items), [second, 'only-memory']);
+  h.activate('owner');
+  assert.deepEqual(ids(A.cachedFavorites(A.experience.snapshot())), [second, 'only-disk']);
+});
+
+test('confirmed deletions still count towards server offsets and cross-page duplicate checks', async () => {
+  const { client } = setup(false), response = h.deferred();
+  h.queue.push(response.promise, page([movie(first)], 2));
+  const previews = [];
+  const reading = A.refreshFavorites(() => true, rows => previews.push(ids(rows)));
+  await removeMovie(client);
+  const after = bytes(A.local);
+  response.resolve(page([movie(alias)], 2));
+  await assert.rejects(reading, /sync_incomplete/);
+  assert.deepEqual(offsets(), ['0', '1']);
+  assert.deepEqual(previews, [[]]);
+  assert.equal(bytes(A.local), after);
+});
+
+test('a failed DELETE leaves in-flight favorites intact', async () => {
+  const { client, view, finish } = await startWaiting(false);
+  await assert.rejects(removeMovie(client, true), /permission denied/);
+  await finish([movie(alias), movie(second)]);
+  assert.deepEqual(ids(view.all), [alias, second]);
+  assert.equal(disk().items[0].UserData.IsFavorite, true);
+});
+
+for (const restore of [false, true]) test('delete during a batch cannot re-create an undo or send a later edit, restore=' + restore, async () => {
+  const { client, view } = setup(false);
+  const start = h.deferred(), finish = h.deferred(), calls = [], edit = A.edit;
+  h.queue.push(page([movie(alias), movie(second)]));
+  view.onPageShow(); await new Promise(setImmediate);
+  const rows = [movie(second), movie(alias)];
+  if (restore) { view.all = []; view.undoItems = rows; }
+  A.edit = async item => { calls.push(item.Id); start.resolve(); return finish.promise; };
+  try {
+    const running = view.batch(rows, restore);
+    await start.promise; await removeMovie(client);
+    finish.resolve(false); await running;
+    assert.deepEqual(calls, [second]);
+    assert.deepEqual(ids(view.undoItems), restore ? [] : [second]);
+    assert.deepEqual(ids(view.visibleItems), restore ? [second] : []);
+    assert.equal(view.busy, false);
+  } finally { A.edit = edit; view.onPageHide(); view.aboutToDisappear(); }
+});
+
+for (const reason of ['return', 'switch', 'dispose']) test('deletion behind details respects page and account ownership on ' + reason, async () => {
+  const { view, client } = setup(true);
+  h.queue.push(page([movie(alias), movie(second)]));
+  view.onPageShow(); await new Promise(setImmediate);
+  view.onPageHide();
+  view.undoItems = [movie(alias), movie('other')];
+  if (reason === 'dispose') view.aboutToDisappear();
+  await removeMovie(reason === 'switch' ? h.activate('other') : client);
+  assert.deepEqual(ids(view.undoItems), reason === 'return' ? ['other'] : [alias, 'other']);
+  if (reason === 'return') {
+    h.queue.push(page([movie(first), movie(second)]));
+    view.onPageShow(); await new Promise(setImmediate);
+    assert.deepEqual(ids(view.all), [first, second]);
+  }
+  view.aboutToDisappear();
+});
+
+for (const typed of [false, true]) {
+  const label = typed ? 'indexed' : 'flat';
+  test(label + ' a late page cannot put a deleted UUID back into preview, cache or pending seeds', async () => {
+    const { client, local } = setup(typed);
+    A.experience.update(s => {
+      s.pending = [{ id: alias, item: movie(alias), field: 'favorite', value: true, revision: 8 }];
+    });
+    const response = h.deferred(), previews = [];
+    h.queue.push(response.promise, page([movie(second)], 2));
+    const reading = A.refreshFavorites(() => true, rows => previews.push(ids(rows)));
+    await removeMovie(client);
+    response.resolve(page([movie(alias)], 2));
+    const result = await reading;
+    assert.deepEqual(previews, [[], [second]]);
+    assert.deepEqual(offsets(), ['0', '1']);
+    assert.deepEqual(ids(result), [second]);
+    assert.deepEqual(ids(disk().items), [second]);
+    assert.deepEqual(ids(A.snapshot.items), [second]);
+    assert.equal(local.experience().pending.length, 1);
+    h.queue.push(page([movie(first), movie(second)]));
+    assert.deepEqual(ids(await A.refreshFavorites(() => true, () => {})), [first, second]);
+  });
+
+  test(label + ' returning before DELETE completes drops the card, selection and undo while keeping home subscribed', async () => {
+    const { client, view } = setup(typed);
+    const removed = [], listener = () => {};
+    A.subscribeAccount(listener, id => removed.push(id));
+    const sent = h.deferred(), release = h.deferred();
+    const target = { ...movie(first), CanDelete: true };
+    client.detail = async () => target;
+    client.removeItem = async () => { sent.resolve(); await release.promise; };
+    view.onPageHide();
+    const deletion = A.deleteMedia(target);
+    await sent.promise;
+    h.queue.push(page([movie(alias), movie(second)]));
+    view.onPageShow();
+    await new Promise(setImmediate);
+    assert.equal(view.busy, false);
+    assert.deepEqual(ids(view.visibleItems).sort(), [alias, second].sort());
+    view.selected = [alias, second]; view.undoItems = [movie(first), movie('other')];
+    release.resolve(); await deletion;
+    assert.deepEqual(removed, [first]);
+    assert.deepEqual(ids(view.all), [second]);
+    assert.deepEqual(ids(view.visibleItems), [second]);
+    assert.deepEqual(Array.from(view.selected), [second]);
+    assert.deepEqual(ids(view.undoItems), ['other']);
+    assert.deepEqual(ids(disk().items), [second]);
+    assert.deepEqual(offsets(), ['0']);
+    view.onPageHide(); view.aboutToDisappear(); A.unsubscribeAccount(listener);
+  });
+
+
+  test(label + ' deleted favorite stays out of cold and refreshed results without losing other intent seeds', async () => {
+    const { client, local } = setup(typed);
+    const target = { ...movie(first), CanDelete: true };
+    const other = movie('pending-new');
+    A.experience.update(s => {
+      s.pending = [movie(alias), other].map((item, n) => ({ id: item.Id, item, field: 'favorite', value: true, revision: 11 + n }));
+    });
+    const journal = plain(local.experience().pending);
+    client.detail = async () => target;
+    client.removeItem = async () => {};
+    await A.deleteMedia(target);
+    h.activate('owner');
+    assert.deepEqual(ids(A.cachedFavorites(A.experience.snapshot())), [second, other.Id]);
+    h.queue.push(page([movie(second)]));
+    const refreshed = await A.refreshFavorites(() => true, () => {});
+    assert.deepEqual(ids(refreshed), [second, other.Id]);
+    assert.deepEqual(ids(A.snapshot.items), [second, other.Id]);
+    assert.deepEqual(ids(disk().items), typed ? [second] : [second, other.Id]);
+    assert.deepEqual(plain(local.experience().pending), journal);
+  });
+  for (const id of [first, alias]) test(label + ' keeps identity, metadata and play history ' + id, async () => {
+    const { view, initial } = setup(typed);
+    h.queue.push(page([movie(id), movie('new')]));
+    await view.refresh();
+    assert.equal(view.message, ''); assert.equal(view.preview, false);
+    assert.equal(view.all.length, 2); assert.equal(view.all[0].Name, 'Remote ' + id);
+    const stored = disk();
+    assert.deepEqual(plain(stored), plain(A.snapshot));
+    assert.deepEqual(ids(stored.items), typed ? [first, second] : [first, second, 'new']);
+    assert.deepEqual(stored.items[0], { ...initial.items[0], UserData: { IsFavorite: true, ...history } });
+    assert.equal(stored.items[1].UserData.IsFavorite, false);
+    assert.deepEqual(stored.memberships, initial.memberships); assert.deepEqual(stored.personCache, initial.personCache);
+    h.activate('owner'); A.experience.update(s => { s.offline = true; });
+    const cold = Object.assign(new Favorites(), { client: A.client }); await cold.refresh();
+    assert.deepEqual(ids(cold.all), typed ? [first] : [first, 'new']); assert.equal(h.requests.length, 1);
+  });
+
+  test(label + ' creates only the missing favorite field', async () => {
+    const { view } = setup(typed, true); h.queue.push(page([movie(first)])); await view.refresh();
+    assert.deepEqual(disk().items[0].UserData, { IsFavorite: true }); assert.deepEqual(ids(view.all), [first]);
+  });
+
+  for (const error of ['oversized', 'same page alias', 'later alias', 'later exact', 'total changed', 'gap']) {
+    test(label + ' rejects ' + error + ' before replacing existing favorites', async () => {
+      const { client, view, initial, original, local } = setup(typed);
+      const full = [movie(first), ...Array.from({ length: 199 }, (_, i) => movie('m-' + i))];
+      if (error === 'oversized') h.queue.push(page([...full, movie('overflow')]));
+      else if (error === 'same page alias') h.queue.push(page([movie(first), movie(alias)]));
+      else {
+        h.queue.push(page(full, 201), page(error === 'gap' ? [] : [movie(error === 'later alias' ? alias : first)], error === 'total changed' ? 202 : 201));
+      }
+      const requests = h.queue.length; const previews = [];
+      const load = client.items.bind(client);
+      client.items = async params => { previews.push(view.visibleItems.length); return load(params); };
+      await view.refresh();
+      assert.equal(h.requests.length, requests); assert.equal(h.queue.length, 0);
+      if (requests === 2) assert.equal(previews[1], 200);
+      assert.ok(view.message); assert.equal(view.all.length, 0); assert.equal(view.visibleItems.length, 0);
+      assert.deepEqual(plain(A.snapshot), initial); assert.equal(bytes(local), original);
+      assert.deepEqual(plain(disk()), initial);
+    });
+  }
+
+  test(label + ' includes pending additions once and excludes newer removals across ID spellings', async () => {
+    const { view, local, finish } = await startWaiting(typed);
+    A.experience.update(state => {
+      state.pending = [
+        { id: alias, field: 'favorite', value: true, revision: 6 },
+        { id: first, field: 'favorite', value: false, revision: 2 },
+        { id: secondAlias, field: 'favorite', value: false, revision: 7 }
+      ];
+    });
+    const pending = bytes(local, 'experience');
+    await finish([movie(second)]);
+    assert.deepEqual(ids(view.all), [first]); assert.equal(view.all[0].UserData.IsFavorite, true);
+    assert.deepEqual(disk().items.map(x => x.UserData.IsFavorite), [true, false]);
+    assert.equal(bytes(local, 'experience'), pending);
+    A.client.items = async () => ({ Items: [movie(alias)], TotalRecordCount: 1 });
+    await view.refresh(); assert.equal(view.all.length, 1); assert.equal(bytes(local, 'experience'), pending);
+  });
+
+  test(label + ' reads the latest locked catalog rather than the snapshot used for the first preview', async () => {
+    const { view, local, finish } = await startWaiting(typed);
+    const latest = local.snapshot(); latest.items[0].UserData.PlaybackPositionTicks = 99999123;
+    latest.items[0].Name = 'External edit'; latest.syncedAt = 87; local.saveCatalogSnapshot(latest);
+    await finish([movie(alias)]);
+    const persisted = disk();
+    assert.equal(view.message, ''); assert.equal(persisted.syncedAt, 87);
+    assert.equal(persisted.items[0].Name, 'External edit'); assert.equal(persisted.items[0].UserData.PlaybackPositionTicks, 99999123);
+    assert.equal(persisted.items[0].UserData.IsFavorite, true); assert.deepEqual(plain(A.snapshot), plain(persisted));
+  });
+
+  test(label + ' a failed atomic replace leaves the public snapshot and original file untouched', async () => {
+    const { view, initial, original, local } = setup(typed), platform = h.platform.get('@ohos.file.fs');
+    const rename = platform.renameSync; let intercepted = 0;
+    platform.renameSync = (src, dest) => {
+      if (dest === path.join(local.directory, 'library.json')) { intercepted++; throw Error('write failed'); }
+      return rename(src, dest);
+    };
+    try { h.queue.push(page([movie(alias)])); await view.refresh(); }
+    finally { platform.renameSync = rename; }
+    assert.equal(intercepted, 1); assert.ok(view.message); assert.equal(view.preview, true);
+    assert.equal(bytes(local), original); assert.deepEqual(plain(A.snapshot), initial);
+    h.queue.push(page([movie(alias)])); await view.refresh();
+    assert.equal(view.message, ''); assert.equal(disk().items[0].UserData.IsFavorite, true);
+  });
+}
+
+test('real SDK page follows actual offsets through 201 entries including a short first page', async () => {
+  const { client } = setup(true);
+  const { render } = require('./brand-forms.test.cjs');
+  const ui = render('Favorites', { appService: A, appLock: AppLock, experienceStore: A.experience, client, realMediaCard: true });
+  const rows = [movie(alias), ...Array.from({ length: 200 }, (_, i) => movie('m-' + i))];
+  h.queue.push(page(rows.slice(0, 37), 201), page(rows.slice(37), 201));
+  await ui.view.refresh();
+  assert.equal(ui.view.all.length, 201); assert.equal(ui.view.visibleItems.length, 201); assert.equal(ui.view.message, '');
+  assert.deepEqual(h.requests.map(({ url }) => {
+    const q = new URL(url).searchParams; return [q.get('startIndex'), q.get('limit'), q.get('filters')];
+  }), [['0', '200', 'IsFavorite'], ['37', '200', 'IsFavorite']]);
+  assert.equal(disk().items[0].UserData.PlaybackPositionTicks, history.PlaybackPositionTicks);
+});
+
+const offsets = () => h.requests.map(({ url }) => new URL(url).searchParams.get('startIndex'));
+for (const cause of ['hide', 'newer refresh']) test('stop paging a delayed response after ' + cause, async () => {
+  const { view, local, original } = setup(true), reply = h.deferred();
+  const rows = Array.from({ length: cause === 'hide' ? 200 : 37 }, (_, i) => movie('old-' + i));
+  h.queue.push(reply.promise);
+  const stale = view.refresh();
+  await new Promise(setImmediate);
+  assert.deepEqual(offsets(), ['0']);
+  if (cause === 'hide') view.onPageHide();
+  else {
+    h.queue.push(page([movie(first)]));
+    await view.refresh();
+    assert.deepEqual(ids(view.all), [first]);
+  }
+  const saved = bytes(local);
+  h.queue.push(page([movie('obsolete')], rows.length + 1));
+  reply.resolve(page(rows, rows.length + 1));
+  await stale;
+  assert.deepEqual(offsets(), cause === 'hide' ? ['0'] : ['0', '0']);
+  assert.equal(bytes(local), saved);
+  assert.equal(view.message, '');
+  if (cause === 'hide') assert.equal(saved, original);
+  else assert.deepEqual(ids(view.all), [first]);
+});
+
+test('a canceled favorite refresh cannot start a request or continue after a preview', async () => {
+  const { local, original } = setup(true);
+  let current = false;
+  const refresh = () => A.refreshFavorites(() => current, () => { current = false; });
+  await assert.rejects(refresh(), /request_cancelled/);
+  assert.deepEqual(offsets(), []);
+  current = true;
+  h.queue.push(page([movie(first)], 2), page([movie(second)], 2));
+  await assert.rejects(refresh(), /request_cancelled/);
+  assert.equal(current, false);
+  assert.deepEqual(offsets(), ['0']);
+  assert.equal(bytes(local), original);
+});
+
+for (const cause of ['hide', 'switch', 'newer response']) test('discard late results after ' + cause, async () => {
+  const { view, local, finish, original } = await startWaiting(true);
+  if (cause === 'hide') view.onPageHide();
+  if (cause === 'switch') h.activate('other');
+  if (cause === 'newer response') {
+    A.client.items = async () => ({ Items: [], TotalRecordCount: 0 });
+    await view.refresh(); assert.equal(view.message, ''); assert.equal(view.visibleItems.length, 0);
+  }
+  const beforeReply = bytes(local); await finish([movie(first)]);
+  assert.equal(bytes(local), beforeReply);
+  if (cause === 'newer response') {
+    assert.notEqual(beforeReply, original); assert.equal(view.visibleItems.length, 0);
+    assert.deepEqual(disk().items.map(x => x.UserData.IsFavorite), [false, false]);
+  } else assert.equal(beforeReply, original);
+  if (cause === 'switch') assert.equal(disk().items.length, 0);
+});
+
+const later = 'badc0ffe333344445555666677778888';
+const laterAlias = 'BADC0FFE-3333-4444-5555-666677778888';
+const outage = () => ({ responseCode: 503, result: '{}' });
+test('a failed later refresh keeps confirmed favorites outside the synced catalog until success', async () => {
+  const { view, local } = setup(true);
+  h.queue.push(page([movie(alias), movie(later)]));
+  await view.refresh();
+  const saved = bytes(local);
+  assert.deepEqual(ids(view.all), [alias, later]);
+  assert.deepEqual(ids(disk().items), [first, second]);
+  view.selection = true; view.selected = [later, alias];
+  h.queue.push(page([movie('partial')], 2), outage());
+  await view.refresh();
+  assert.equal(view.usingCache, true); assert.ok(view.cacheRetryRevision);
+  assert.deepEqual(ids(view.all), [first, later]);
+  assert.equal(view.all[0].Name, 'Cached');
+  assert.deepEqual(plain(view.selected), [later, first]);
+  assert.equal(bytes(local), saved);
+  h.queue.push(outage()); await view.refresh();
+  assert.deepEqual(ids(view.all), [first, later]);
+  h.queue.push(page([movie(second)]), outage());
+  await view.refresh(); await view.refresh();
+  assert.deepEqual(ids(view.all), [second]);
+  assert.deepEqual(plain(view.selected), []);
+});
+test('recovery overlays the latest changes and never reintroduces a removed favorite', async () => {
+  const { view, local } = setup(true);
+  h.queue.push(page([movie(later), movie('to-delete'), movie('pending-remove')]));
+  await view.refresh();
+  const stored = bytes(local);
+  A.experience.update(s => {
+    s.pending = [{ id: 'pending-remove', field: 'favorite', value: false, revision: 10 },
+      { id: 'pending-add', item: movie('pending-add'), field: 'favorite', value: true, revision: 11 }];
+    s.positions = [{ id: laterAlias, item: movie(laterAlias), revision: 12, ticks: 12300000 }];
+  });
+  const pending = bytes(local, 'experience');
+  view.removeMovie('to-delete'); h.queue.push(outage());
+  await view.refresh();
+  assert.deepEqual(ids(view.all).sort(), [later, 'pending-add'].sort());
+  assert.equal(view.all.find(i => i.Id === later).UserData.PlaybackPositionTicks, 12300000);
+  assert.equal(bytes(local), stored); assert.equal(bytes(local, 'experience'), pending);
+});
+for (const change of ['offline', 'new page', 'replaced catalog', '403', 'broken page', 'automatic disabled', 'new account']) {
+  test('confirmed extras are not reused after ' + change, async () => {
+    const { view } = setup(true);
+    h.queue.push(page([movie(first), movie(later)])); await view.refresh();
+    assert.deepEqual(ids(view.all), [first, later]);
+    if (change === 'new account') {
+      h.activate('other'); view.onPageShow();
+      assert.deepEqual(ids(view.all), []); assert.deepEqual(ids(view.visibleItems), []); return;
+    }
+    if (change === 'new page') { view.onPageHide(); view.visible = true; }
+    if (change === 'replaced catalog') A.snapshot = disk();
+    if (change === 'offline') { A.experience.update(s => { s.offline = true; }); await view.refresh(); }
+    if (change === 'automatic disabled') {
+      const next = new NetworkOptions(); next.autoCache = false; NetworkPolicy.publish(next);
+      h.queue.push(outage()); await view.refresh();
+      assert.deepEqual(ids(view.all), []); NetworkPolicy.publish(new NetworkOptions());
+    }
+    if (change === '403' || change === 'broken page') {
+      h.queue.push(change === '403' ? { responseCode: 403, result: '{}' } : page([movie(first), movie(alias)]));
+      await view.refresh(); assert.deepEqual(ids(view.all), []);
+    }
+    if (change !== 'offline') { h.queue.push(outage()); await view.refresh(); }
+    assert.deepEqual(ids(view.all), change === '403' ? [] : [first]);
+    assert.deepEqual(ids(disk().items), [first, second]);
+  });
+}
+test('a superseding refresh cannot promote the previous partial preview into a confirmed list', async () => {
+  const { view, client } = setup(true);
+  h.queue.push(page([movie(later)])); await view.refresh();
+  const entered = h.deferred(), finish = h.deferred();
+  const items = client.items.bind(client);
+  client.items = async params => {
+    if (params.some(p => p.key === 'StartIndex' && p.value === '1')) entered.resolve();
+    return items(params);
+  };
+  h.queue.push(page([movie('partial')], 2), finish.promise, outage());
+  const old = view.refresh(); await entered.promise;
+  assert.deepEqual(ids(view.all), ['partial']);
+  await view.refresh();
+  finish.resolve(page([movie('late')], 2)); await old;
+  assert.deepEqual(ids(view.all), [later]);
+  assert.equal(view.usingCache, true);
+});
+test('raw non-UUID IDs stay distinct, with alias validation scoped to favorites', async () => {
+  const { view } = setup(false); h.queue.push(page([movie('key'), movie('KEY')]));
+  await view.refresh(); assert.deepEqual(ids(view.all), ['key', 'KEY']);
+  h.queue.push(page([movie(first), movie(alias)]));
+  assert.deepEqual(ids(await A.allItems([{ key: 'ParentId', value: 'box' }])), [first, alias]);
+});
+
+test('A pending position and an unsynced seed survive publication without entering the complete catalog', async () => {
+  const { local } = setup(true);
+  const extra = movie('unsynced');
+  A.experience.update(s => {
+    s.positions = [{ id: alias, item: movie(alias), revision: 11, ticks: 9800000 }];
+    s.pending = [{ id: extra.Id, item: extra, revision: 12, field: 'favorite', value: true }];
+  });
+  const next = h.activate('owner'), view = Object.assign(new Favorites(), { client: next });
+  const intent = bytes(local, 'experience');
+  assert.equal(A.snapshot.items[0].UserData.PlaybackPositionTicks, 9800000);
+  assert.ok(A.snapshot.items.some(x => x.Id === extra.Id));
+  h.queue.push(page([movie(first)])); await view.refresh();
+  assert.deepEqual(ids(view.all), [first, extra.Id]);
+  assert.equal(view.all[0].UserData.PlaybackPositionTicks, 9800000);
+  assert.equal(A.snapshot.items[0].UserData.PlaybackPositionTicks, 9800000);
+  assert.ok(A.snapshot.items.some(x => x.Id === extra.Id));
+  assert.deepEqual(ids(disk().items), [first, second]);
+  assert.equal(disk().items[0].UserData.PlaybackPositionTicks, history.PlaybackPositionTicks);
+  assert.equal(bytes(local, 'experience'), intent);
+});
+
+test('storage errors with a numeric HTTP string do not trigger authorization recovery', async () => {
+  const { view, original, local } = setup(true);
+  const platform = h.platform.get('@ohos.file.fs'), rename = platform.renameSync;
+  platform.renameSync = (src, dest) => {
+    if (dest === path.join(local.directory, 'library.json')) throw Error('network storage 403');
+    return rename(src, dest);
+  };
+  try { h.queue.push(page([movie(alias)])); await view.refresh(); }
+  finally { platform.renameSync = rename; }
+  assert.equal(view.authorizationFailed, false); assert.ok(view.message);
+  assert.equal(bytes(local), original); assert.equal(view.visibleItems.length, 0);
+});
+
+test('equivalent spelling in the response retains the selection of the current row', async () => {
+  const { view } = setup(true);
+  view.selected = [second]; view.selection = true;
+  h.queue.push(page([movie(secondAlias)])); await view.refresh();
+  assert.equal(view.visibleItems.length, 1);
+  assert.deepEqual(Array.from(view.selected), [view.visibleItems[0].Id]);
+});
+
+test('an invalid orphan edit cannot add an unreadable record to a flat catalog', async () => {
+  const { view, local } = setup(false);
+  const invalid = { ...movie('orphan'), ProductionYear: 'not-a-number', People: [null] };
+  A.experience.update(s => { s.pending = [{ id: invalid.Id, item: invalid, revision: 3, field: 'favorite', value: true }]; });
+  const intent = bytes(local, 'experience');
+  h.queue.push(page([movie(first)])); await view.refresh();
+  assert.deepEqual(ids(view.all), [first]); assert.deepEqual(ids(disk().items), [first, second]);
+  assert.equal(bytes(local, 'experience'), intent);
+});
+
+(async () => {
+  for (const [name, run] of tests) { await run(); console.log('PASS ' + name); }
+  console.log(tests.length + ' favorite refresh tests passed. Host SDK and temporary files only.');
+})().catch(e => { console.error(e); process.exitCode = 1; });

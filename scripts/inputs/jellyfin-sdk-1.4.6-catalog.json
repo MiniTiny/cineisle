@@ -1,0 +1,3430 @@
+{
+  "sdkVersion": "1.4.6",
+  "kotlinVersion": "1.9.22",
+  "serializationVersion": "1.6.2",
+  "root": {
+    "name": "org.jellyfin.sdk.model.api.BaseItemDto",
+    "kind": "CLASS",
+    "nullable": false
+  },
+  "queryRoot": {
+    "name": "org.jellyfin.sdk.model.api.BaseItemDtoQueryResult",
+    "kind": "CLASS",
+    "nullable": false
+  },
+  "definitions": {
+    "org.jellyfin.sdk.model.api.BaseItemDto": {
+      "fields": [
+        {
+          "field": "Name",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "OriginalTitle",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ServerId",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Id",
+          "optional": false,
+          "type": {
+            "name": "UUID",
+            "kind": "STRING",
+            "nullable": false
+          }
+        },
+        {
+          "field": "Etag",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "SourceType",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "PlaylistItemId",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "DateCreated",
+          "optional": true,
+          "type": {
+            "name": "LocalDateTime",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "DateLastMediaAdded",
+          "optional": true,
+          "type": {
+            "name": "LocalDateTime",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ExtraType",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "AirsBeforeSeasonNumber",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "AirsAfterSeasonNumber",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "AirsBeforeEpisodeNumber",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "CanDelete",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "CanDownload",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "HasSubtitles",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "PreferredMetadataLanguage",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "PreferredMetadataCountryCode",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "SupportsSync",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Container",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "SortName",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ForcedSortName",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Video3DFormat",
+          "optional": true,
+          "type": {
+            "name": "org.jellyfin.sdk.model.api.Video3dFormat",
+            "kind": "ENUM",
+            "nullable": true,
+            "values": [
+              "HalfSideBySide",
+              "FullSideBySide",
+              "FullTopAndBottom",
+              "HalfTopAndBottom",
+              "MVC"
+            ]
+          },
+          "default": null
+        },
+        {
+          "field": "PremiereDate",
+          "optional": true,
+          "type": {
+            "name": "LocalDateTime",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ExternalUrls",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.ArrayList",
+            "kind": "LIST",
+            "nullable": true,
+            "item": {
+              "name": "org.jellyfin.sdk.model.api.ExternalUrl",
+              "kind": "CLASS",
+              "nullable": false
+            }
+          },
+          "default": null
+        },
+        {
+          "field": "MediaSources",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.ArrayList",
+            "kind": "LIST",
+            "nullable": true,
+            "item": {
+              "name": "org.jellyfin.sdk.model.api.MediaSourceInfo",
+              "kind": "CLASS",
+              "nullable": false
+            }
+          },
+          "default": null
+        },
+        {
+          "field": "CriticRating",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Float",
+            "kind": "FLOAT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ProductionLocations",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.ArrayList",
+            "kind": "LIST",
+            "nullable": true,
+            "item": {
+              "name": "kotlin.String",
+              "kind": "STRING",
+              "nullable": false
+            }
+          },
+          "default": null
+        },
+        {
+          "field": "Path",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "EnableMediaSourceDisplay",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "OfficialRating",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "CustomRating",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ChannelId",
+          "optional": true,
+          "type": {
+            "name": "UUID",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ChannelName",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Overview",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Taglines",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.ArrayList",
+            "kind": "LIST",
+            "nullable": true,
+            "item": {
+              "name": "kotlin.String",
+              "kind": "STRING",
+              "nullable": false
+            }
+          },
+          "default": null
+        },
+        {
+          "field": "Genres",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.ArrayList",
+            "kind": "LIST",
+            "nullable": true,
+            "item": {
+              "name": "kotlin.String",
+              "kind": "STRING",
+              "nullable": false
+            }
+          },
+          "default": null
+        },
+        {
+          "field": "CommunityRating",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Float",
+            "kind": "FLOAT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "CumulativeRunTimeTicks",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Long",
+            "kind": "LONG",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "RunTimeTicks",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Long",
+            "kind": "LONG",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "PlayAccess",
+          "optional": true,
+          "type": {
+            "name": "org.jellyfin.sdk.model.api.PlayAccess",
+            "kind": "ENUM",
+            "nullable": true,
+            "values": [
+              "Full",
+              "None"
+            ]
+          },
+          "default": null
+        },
+        {
+          "field": "AspectRatio",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ProductionYear",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "IsPlaceHolder",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Number",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ChannelNumber",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "IndexNumber",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "IndexNumberEnd",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ParentIndexNumber",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "RemoteTrailers",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.ArrayList",
+            "kind": "LIST",
+            "nullable": true,
+            "item": {
+              "name": "org.jellyfin.sdk.model.api.MediaUrl",
+              "kind": "CLASS",
+              "nullable": false
+            }
+          },
+          "default": null
+        },
+        {
+          "field": "ProviderIds",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.LinkedHashMap",
+            "kind": "MAP",
+            "nullable": true,
+            "key": {
+              "name": "kotlin.String",
+              "kind": "STRING",
+              "nullable": false
+            },
+            "value": {
+              "name": "kotlin.String",
+              "kind": "STRING",
+              "nullable": true
+            }
+          },
+          "default": null
+        },
+        {
+          "field": "IsHD",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "IsFolder",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ParentId",
+          "optional": true,
+          "type": {
+            "name": "UUID",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Type",
+          "optional": false,
+          "type": {
+            "name": "org.jellyfin.sdk.model.api.BaseItemKind",
+            "kind": "ENUM",
+            "nullable": false,
+            "values": [
+              "AggregateFolder",
+              "Audio",
+              "AudioBook",
+              "BasePluginFolder",
+              "Book",
+              "BoxSet",
+              "Channel",
+              "ChannelFolderItem",
+              "CollectionFolder",
+              "Episode",
+              "Folder",
+              "Genre",
+              "ManualPlaylistsFolder",
+              "Movie",
+              "LiveTvChannel",
+              "LiveTvProgram",
+              "MusicAlbum",
+              "MusicArtist",
+              "MusicGenre",
+              "MusicVideo",
+              "Person",
+              "Photo",
+              "PhotoAlbum",
+              "Playlist",
+              "PlaylistsFolder",
+              "Program",
+              "Recording",
+              "Season",
+              "Series",
+              "Studio",
+              "Trailer",
+              "TvChannel",
+              "TvProgram",
+              "UserRootFolder",
+              "UserView",
+              "Video",
+              "Year"
+            ]
+          }
+        },
+        {
+          "field": "People",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.ArrayList",
+            "kind": "LIST",
+            "nullable": true,
+            "item": {
+              "name": "org.jellyfin.sdk.model.api.BaseItemPerson",
+              "kind": "CLASS",
+              "nullable": false
+            }
+          },
+          "default": null
+        },
+        {
+          "field": "Studios",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.ArrayList",
+            "kind": "LIST",
+            "nullable": true,
+            "item": {
+              "name": "org.jellyfin.sdk.model.api.NameGuidPair",
+              "kind": "CLASS",
+              "nullable": false
+            }
+          },
+          "default": null
+        },
+        {
+          "field": "GenreItems",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.ArrayList",
+            "kind": "LIST",
+            "nullable": true,
+            "item": {
+              "name": "org.jellyfin.sdk.model.api.NameGuidPair",
+              "kind": "CLASS",
+              "nullable": false
+            }
+          },
+          "default": null
+        },
+        {
+          "field": "ParentLogoItemId",
+          "optional": true,
+          "type": {
+            "name": "UUID",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ParentBackdropItemId",
+          "optional": true,
+          "type": {
+            "name": "UUID",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ParentBackdropImageTags",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.ArrayList",
+            "kind": "LIST",
+            "nullable": true,
+            "item": {
+              "name": "kotlin.String",
+              "kind": "STRING",
+              "nullable": false
+            }
+          },
+          "default": null
+        },
+        {
+          "field": "LocalTrailerCount",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "UserData",
+          "optional": true,
+          "type": {
+            "name": "org.jellyfin.sdk.model.api.UserItemDataDto",
+            "kind": "CLASS",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "RecursiveItemCount",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ChildCount",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "SeriesName",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "SeriesId",
+          "optional": true,
+          "type": {
+            "name": "UUID",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "SeasonId",
+          "optional": true,
+          "type": {
+            "name": "UUID",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "SpecialFeatureCount",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "DisplayPreferencesId",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Status",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "AirTime",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "AirDays",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.ArrayList",
+            "kind": "LIST",
+            "nullable": true,
+            "item": {
+              "name": "org.jellyfin.sdk.model.api.DayOfWeek",
+              "kind": "ENUM",
+              "nullable": false,
+              "values": [
+                "Sunday",
+                "Monday",
+                "Tuesday",
+                "Wednesday",
+                "Thursday",
+                "Friday",
+                "Saturday"
+              ]
+            }
+          },
+          "default": null
+        },
+        {
+          "field": "Tags",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.ArrayList",
+            "kind": "LIST",
+            "nullable": true,
+            "item": {
+              "name": "kotlin.String",
+              "kind": "STRING",
+              "nullable": false
+            }
+          },
+          "default": null
+        },
+        {
+          "field": "PrimaryImageAspectRatio",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Double",
+            "kind": "DOUBLE",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Artists",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.ArrayList",
+            "kind": "LIST",
+            "nullable": true,
+            "item": {
+              "name": "kotlin.String",
+              "kind": "STRING",
+              "nullable": false
+            }
+          },
+          "default": null
+        },
+        {
+          "field": "ArtistItems",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.ArrayList",
+            "kind": "LIST",
+            "nullable": true,
+            "item": {
+              "name": "org.jellyfin.sdk.model.api.NameGuidPair",
+              "kind": "CLASS",
+              "nullable": false
+            }
+          },
+          "default": null
+        },
+        {
+          "field": "Album",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "CollectionType",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "DisplayOrder",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "AlbumId",
+          "optional": true,
+          "type": {
+            "name": "UUID",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "AlbumPrimaryImageTag",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "SeriesPrimaryImageTag",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "AlbumArtist",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "AlbumArtists",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.ArrayList",
+            "kind": "LIST",
+            "nullable": true,
+            "item": {
+              "name": "org.jellyfin.sdk.model.api.NameGuidPair",
+              "kind": "CLASS",
+              "nullable": false
+            }
+          },
+          "default": null
+        },
+        {
+          "field": "SeasonName",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "MediaStreams",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.ArrayList",
+            "kind": "LIST",
+            "nullable": true,
+            "item": {
+              "name": "org.jellyfin.sdk.model.api.MediaStream",
+              "kind": "CLASS",
+              "nullable": false
+            }
+          },
+          "default": null
+        },
+        {
+          "field": "VideoType",
+          "optional": true,
+          "type": {
+            "name": "org.jellyfin.sdk.model.api.VideoType",
+            "kind": "ENUM",
+            "nullable": true,
+            "values": [
+              "VideoFile",
+              "Iso",
+              "Dvd",
+              "BluRay"
+            ]
+          },
+          "default": null
+        },
+        {
+          "field": "PartCount",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "MediaSourceCount",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ImageTags",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.LinkedHashMap",
+            "kind": "MAP",
+            "nullable": true,
+            "key": {
+              "name": "org.jellyfin.sdk.model.api.ImageType",
+              "kind": "ENUM",
+              "nullable": false,
+              "values": [
+                "Primary",
+                "Art",
+                "Backdrop",
+                "Banner",
+                "Logo",
+                "Thumb",
+                "Disc",
+                "Box",
+                "Screenshot",
+                "Menu",
+                "Chapter",
+                "BoxRear",
+                "Profile"
+              ]
+            },
+            "value": {
+              "name": "kotlin.String",
+              "kind": "STRING",
+              "nullable": false
+            }
+          },
+          "default": null
+        },
+        {
+          "field": "BackdropImageTags",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.ArrayList",
+            "kind": "LIST",
+            "nullable": true,
+            "item": {
+              "name": "kotlin.String",
+              "kind": "STRING",
+              "nullable": false
+            }
+          },
+          "default": null
+        },
+        {
+          "field": "ScreenshotImageTags",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.ArrayList",
+            "kind": "LIST",
+            "nullable": true,
+            "item": {
+              "name": "kotlin.String",
+              "kind": "STRING",
+              "nullable": false
+            }
+          },
+          "default": null
+        },
+        {
+          "field": "ParentLogoImageTag",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ParentArtItemId",
+          "optional": true,
+          "type": {
+            "name": "UUID",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ParentArtImageTag",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "SeriesThumbImageTag",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ImageBlurHashes",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.LinkedHashMap",
+            "kind": "MAP",
+            "nullable": true,
+            "key": {
+              "name": "org.jellyfin.sdk.model.api.ImageType",
+              "kind": "ENUM",
+              "nullable": false,
+              "values": [
+                "Primary",
+                "Art",
+                "Backdrop",
+                "Banner",
+                "Logo",
+                "Thumb",
+                "Disc",
+                "Box",
+                "Screenshot",
+                "Menu",
+                "Chapter",
+                "BoxRear",
+                "Profile"
+              ]
+            },
+            "value": {
+              "name": "kotlin.collections.LinkedHashMap",
+              "kind": "MAP",
+              "nullable": false,
+              "key": {
+                "name": "kotlin.String",
+                "kind": "STRING",
+                "nullable": false
+              },
+              "value": {
+                "name": "kotlin.String",
+                "kind": "STRING",
+                "nullable": false
+              }
+            }
+          },
+          "default": null
+        },
+        {
+          "field": "SeriesStudio",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ParentThumbItemId",
+          "optional": true,
+          "type": {
+            "name": "UUID",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ParentThumbImageTag",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ParentPrimaryImageItemId",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ParentPrimaryImageTag",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Chapters",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.ArrayList",
+            "kind": "LIST",
+            "nullable": true,
+            "item": {
+              "name": "org.jellyfin.sdk.model.api.ChapterInfo",
+              "kind": "CLASS",
+              "nullable": false
+            }
+          },
+          "default": null
+        },
+        {
+          "field": "LocationType",
+          "optional": true,
+          "type": {
+            "name": "org.jellyfin.sdk.model.api.LocationType",
+            "kind": "ENUM",
+            "nullable": true,
+            "values": [
+              "FileSystem",
+              "Remote",
+              "Virtual",
+              "Offline"
+            ]
+          },
+          "default": null
+        },
+        {
+          "field": "IsoType",
+          "optional": true,
+          "type": {
+            "name": "org.jellyfin.sdk.model.api.IsoType",
+            "kind": "ENUM",
+            "nullable": true,
+            "values": [
+              "Dvd",
+              "BluRay"
+            ]
+          },
+          "default": null
+        },
+        {
+          "field": "MediaType",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "EndDate",
+          "optional": true,
+          "type": {
+            "name": "LocalDateTime",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "LockedFields",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.ArrayList",
+            "kind": "LIST",
+            "nullable": true,
+            "item": {
+              "name": "org.jellyfin.sdk.model.api.MetadataField",
+              "kind": "ENUM",
+              "nullable": false,
+              "values": [
+                "Cast",
+                "Genres",
+                "ProductionLocations",
+                "Studios",
+                "Tags",
+                "Name",
+                "Overview",
+                "Runtime",
+                "OfficialRating"
+              ]
+            }
+          },
+          "default": null
+        },
+        {
+          "field": "TrailerCount",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "MovieCount",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "SeriesCount",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ProgramCount",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "EpisodeCount",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "SongCount",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "AlbumCount",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ArtistCount",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "MusicVideoCount",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "LockData",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Width",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Height",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "CameraMake",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "CameraModel",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Software",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ExposureTime",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Double",
+            "kind": "DOUBLE",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "FocalLength",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Double",
+            "kind": "DOUBLE",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ImageOrientation",
+          "optional": true,
+          "type": {
+            "name": "org.jellyfin.sdk.model.api.ImageOrientation",
+            "kind": "ENUM",
+            "nullable": true,
+            "values": [
+              "TopLeft",
+              "TopRight",
+              "BottomRight",
+              "BottomLeft",
+              "LeftTop",
+              "RightTop",
+              "RightBottom",
+              "LeftBottom"
+            ]
+          },
+          "default": null
+        },
+        {
+          "field": "Aperture",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Double",
+            "kind": "DOUBLE",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ShutterSpeed",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Double",
+            "kind": "DOUBLE",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Latitude",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Double",
+            "kind": "DOUBLE",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Longitude",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Double",
+            "kind": "DOUBLE",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Altitude",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Double",
+            "kind": "DOUBLE",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "IsoSpeedRating",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "SeriesTimerId",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ProgramId",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ChannelPrimaryImageTag",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "StartDate",
+          "optional": true,
+          "type": {
+            "name": "LocalDateTime",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "CompletionPercentage",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Double",
+            "kind": "DOUBLE",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "IsRepeat",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "EpisodeTitle",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ChannelType",
+          "optional": true,
+          "type": {
+            "name": "org.jellyfin.sdk.model.api.ChannelType",
+            "kind": "ENUM",
+            "nullable": true,
+            "values": [
+              "TV",
+              "Radio"
+            ]
+          },
+          "default": null
+        },
+        {
+          "field": "Audio",
+          "optional": true,
+          "type": {
+            "name": "org.jellyfin.sdk.model.api.ProgramAudio",
+            "kind": "ENUM",
+            "nullable": true,
+            "values": [
+              "Mono",
+              "Stereo",
+              "Dolby",
+              "DolbyDigital",
+              "Thx",
+              "Atmos"
+            ]
+          },
+          "default": null
+        },
+        {
+          "field": "IsMovie",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "IsSports",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "IsSeries",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "IsLive",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "IsNews",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "IsKids",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "IsPremiere",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "TimerId",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "CurrentProgram",
+          "optional": true,
+          "type": {
+            "name": "org.jellyfin.sdk.model.api.BaseItemDto",
+            "kind": "CLASS",
+            "nullable": true
+          },
+          "default": null
+        }
+      ],
+      "minimalInput": {
+        "Id": "00000000-0000-0000-0000-000000000000",
+        "Type": "AggregateFolder"
+      },
+      "minimalEncoded": {
+        "Id": "00000000-0000-0000-0000-000000000000",
+        "Type": "AggregateFolder"
+      }
+    },
+    "org.jellyfin.sdk.model.api.BaseItemDtoQueryResult": {
+      "fields": [
+        {
+          "field": "Items",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.ArrayList",
+            "kind": "LIST",
+            "nullable": true,
+            "item": {
+              "name": "org.jellyfin.sdk.model.api.BaseItemDto",
+              "kind": "CLASS",
+              "nullable": false
+            }
+          },
+          "default": null
+        },
+        {
+          "field": "TotalRecordCount",
+          "optional": false,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": false
+          }
+        },
+        {
+          "field": "StartIndex",
+          "optional": false,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": false
+          }
+        }
+      ],
+      "minimalInput": {
+        "TotalRecordCount": 0,
+        "StartIndex": 0
+      },
+      "minimalEncoded": {
+        "TotalRecordCount": 0,
+        "StartIndex": 0
+      }
+    },
+    "org.jellyfin.sdk.model.api.ExternalUrl": {
+      "fields": [
+        {
+          "field": "Name",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Url",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        }
+      ],
+      "minimalInput": {},
+      "minimalEncoded": {}
+    },
+    "org.jellyfin.sdk.model.api.MediaSourceInfo": {
+      "fields": [
+        {
+          "field": "Protocol",
+          "optional": false,
+          "type": {
+            "name": "org.jellyfin.sdk.model.api.MediaProtocol",
+            "kind": "ENUM",
+            "nullable": false,
+            "values": [
+              "File",
+              "Http",
+              "Rtmp",
+              "Rtsp",
+              "Udp",
+              "Rtp",
+              "Ftp"
+            ]
+          }
+        },
+        {
+          "field": "Id",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Path",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "EncoderPath",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "EncoderProtocol",
+          "optional": true,
+          "type": {
+            "name": "org.jellyfin.sdk.model.api.MediaProtocol",
+            "kind": "ENUM",
+            "nullable": true,
+            "values": [
+              "File",
+              "Http",
+              "Rtmp",
+              "Rtsp",
+              "Udp",
+              "Rtp",
+              "Ftp"
+            ]
+          },
+          "default": null
+        },
+        {
+          "field": "Type",
+          "optional": false,
+          "type": {
+            "name": "org.jellyfin.sdk.model.api.MediaSourceType",
+            "kind": "ENUM",
+            "nullable": false,
+            "values": [
+              "Default",
+              "Grouping",
+              "Placeholder"
+            ]
+          }
+        },
+        {
+          "field": "Container",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Size",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Long",
+            "kind": "LONG",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Name",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "IsRemote",
+          "optional": false,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": false
+          }
+        },
+        {
+          "field": "ETag",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "RunTimeTicks",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Long",
+            "kind": "LONG",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ReadAtNativeFramerate",
+          "optional": false,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": false
+          }
+        },
+        {
+          "field": "IgnoreDts",
+          "optional": false,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": false
+          }
+        },
+        {
+          "field": "IgnoreIndex",
+          "optional": false,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": false
+          }
+        },
+        {
+          "field": "GenPtsInput",
+          "optional": false,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": false
+          }
+        },
+        {
+          "field": "SupportsTranscoding",
+          "optional": false,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": false
+          }
+        },
+        {
+          "field": "SupportsDirectStream",
+          "optional": false,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": false
+          }
+        },
+        {
+          "field": "SupportsDirectPlay",
+          "optional": false,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": false
+          }
+        },
+        {
+          "field": "IsInfiniteStream",
+          "optional": false,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": false
+          }
+        },
+        {
+          "field": "RequiresOpening",
+          "optional": false,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": false
+          }
+        },
+        {
+          "field": "OpenToken",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "RequiresClosing",
+          "optional": false,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": false
+          }
+        },
+        {
+          "field": "LiveStreamId",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "BufferMs",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "RequiresLooping",
+          "optional": false,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": false
+          }
+        },
+        {
+          "field": "SupportsProbing",
+          "optional": false,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": false
+          }
+        },
+        {
+          "field": "VideoType",
+          "optional": true,
+          "type": {
+            "name": "org.jellyfin.sdk.model.api.VideoType",
+            "kind": "ENUM",
+            "nullable": true,
+            "values": [
+              "VideoFile",
+              "Iso",
+              "Dvd",
+              "BluRay"
+            ]
+          },
+          "default": null
+        },
+        {
+          "field": "IsoType",
+          "optional": true,
+          "type": {
+            "name": "org.jellyfin.sdk.model.api.IsoType",
+            "kind": "ENUM",
+            "nullable": true,
+            "values": [
+              "Dvd",
+              "BluRay"
+            ]
+          },
+          "default": null
+        },
+        {
+          "field": "Video3DFormat",
+          "optional": true,
+          "type": {
+            "name": "org.jellyfin.sdk.model.api.Video3dFormat",
+            "kind": "ENUM",
+            "nullable": true,
+            "values": [
+              "HalfSideBySide",
+              "FullSideBySide",
+              "FullTopAndBottom",
+              "HalfTopAndBottom",
+              "MVC"
+            ]
+          },
+          "default": null
+        },
+        {
+          "field": "MediaStreams",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.ArrayList",
+            "kind": "LIST",
+            "nullable": true,
+            "item": {
+              "name": "org.jellyfin.sdk.model.api.MediaStream",
+              "kind": "CLASS",
+              "nullable": false
+            }
+          },
+          "default": null
+        },
+        {
+          "field": "MediaAttachments",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.ArrayList",
+            "kind": "LIST",
+            "nullable": true,
+            "item": {
+              "name": "org.jellyfin.sdk.model.api.MediaAttachment",
+              "kind": "CLASS",
+              "nullable": false
+            }
+          },
+          "default": null
+        },
+        {
+          "field": "Formats",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.ArrayList",
+            "kind": "LIST",
+            "nullable": true,
+            "item": {
+              "name": "kotlin.String",
+              "kind": "STRING",
+              "nullable": false
+            }
+          },
+          "default": null
+        },
+        {
+          "field": "Bitrate",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Timestamp",
+          "optional": true,
+          "type": {
+            "name": "org.jellyfin.sdk.model.api.TransportStreamTimestamp",
+            "kind": "ENUM",
+            "nullable": true,
+            "values": [
+              "None",
+              "Zero",
+              "Valid"
+            ]
+          },
+          "default": null
+        },
+        {
+          "field": "RequiredHttpHeaders",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.LinkedHashMap",
+            "kind": "MAP",
+            "nullable": true,
+            "key": {
+              "name": "kotlin.String",
+              "kind": "STRING",
+              "nullable": false
+            },
+            "value": {
+              "name": "kotlin.String",
+              "kind": "STRING",
+              "nullable": true
+            }
+          },
+          "default": null
+        },
+        {
+          "field": "TranscodingUrl",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "TranscodingSubProtocol",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "TranscodingContainer",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "AnalyzeDurationMs",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "DefaultAudioStreamIndex",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "DefaultSubtitleStreamIndex",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        }
+      ],
+      "minimalInput": {
+        "Protocol": "File",
+        "Type": "Default",
+        "IsRemote": false,
+        "ReadAtNativeFramerate": false,
+        "IgnoreDts": false,
+        "IgnoreIndex": false,
+        "GenPtsInput": false,
+        "SupportsTranscoding": false,
+        "SupportsDirectStream": false,
+        "SupportsDirectPlay": false,
+        "IsInfiniteStream": false,
+        "RequiresOpening": false,
+        "RequiresClosing": false,
+        "RequiresLooping": false,
+        "SupportsProbing": false
+      },
+      "minimalEncoded": {
+        "Protocol": "File",
+        "Type": "Default",
+        "IsRemote": false,
+        "ReadAtNativeFramerate": false,
+        "IgnoreDts": false,
+        "IgnoreIndex": false,
+        "GenPtsInput": false,
+        "SupportsTranscoding": false,
+        "SupportsDirectStream": false,
+        "SupportsDirectPlay": false,
+        "IsInfiniteStream": false,
+        "RequiresOpening": false,
+        "RequiresClosing": false,
+        "RequiresLooping": false,
+        "SupportsProbing": false
+      }
+    },
+    "org.jellyfin.sdk.model.api.MediaUrl": {
+      "fields": [
+        {
+          "field": "Url",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Name",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        }
+      ],
+      "minimalInput": {},
+      "minimalEncoded": {}
+    },
+    "org.jellyfin.sdk.model.api.BaseItemPerson": {
+      "fields": [
+        {
+          "field": "Name",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Id",
+          "optional": false,
+          "type": {
+            "name": "UUID",
+            "kind": "STRING",
+            "nullable": false
+          }
+        },
+        {
+          "field": "Role",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Type",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "PrimaryImageTag",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ImageBlurHashes",
+          "optional": true,
+          "type": {
+            "name": "kotlin.collections.LinkedHashMap",
+            "kind": "MAP",
+            "nullable": true,
+            "key": {
+              "name": "org.jellyfin.sdk.model.api.ImageType",
+              "kind": "ENUM",
+              "nullable": false,
+              "values": [
+                "Primary",
+                "Art",
+                "Backdrop",
+                "Banner",
+                "Logo",
+                "Thumb",
+                "Disc",
+                "Box",
+                "Screenshot",
+                "Menu",
+                "Chapter",
+                "BoxRear",
+                "Profile"
+              ]
+            },
+            "value": {
+              "name": "kotlin.collections.LinkedHashMap",
+              "kind": "MAP",
+              "nullable": false,
+              "key": {
+                "name": "kotlin.String",
+                "kind": "STRING",
+                "nullable": false
+              },
+              "value": {
+                "name": "kotlin.String",
+                "kind": "STRING",
+                "nullable": false
+              }
+            }
+          },
+          "default": null
+        }
+      ],
+      "minimalInput": {
+        "Id": "00000000-0000-0000-0000-000000000000"
+      },
+      "minimalEncoded": {
+        "Id": "00000000-0000-0000-0000-000000000000"
+      }
+    },
+    "org.jellyfin.sdk.model.api.NameGuidPair": {
+      "fields": [
+        {
+          "field": "Name",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Id",
+          "optional": false,
+          "type": {
+            "name": "UUID",
+            "kind": "STRING",
+            "nullable": false
+          }
+        }
+      ],
+      "minimalInput": {
+        "Id": "00000000-0000-0000-0000-000000000000"
+      },
+      "minimalEncoded": {
+        "Id": "00000000-0000-0000-0000-000000000000"
+      }
+    },
+    "org.jellyfin.sdk.model.api.UserItemDataDto": {
+      "fields": [
+        {
+          "field": "Rating",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Double",
+            "kind": "DOUBLE",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "PlayedPercentage",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Double",
+            "kind": "DOUBLE",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "UnplayedItemCount",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "PlaybackPositionTicks",
+          "optional": false,
+          "type": {
+            "name": "kotlin.Long",
+            "kind": "LONG",
+            "nullable": false
+          }
+        },
+        {
+          "field": "PlayCount",
+          "optional": false,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": false
+          }
+        },
+        {
+          "field": "IsFavorite",
+          "optional": false,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": false
+          }
+        },
+        {
+          "field": "Likes",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "LastPlayedDate",
+          "optional": true,
+          "type": {
+            "name": "LocalDateTime",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Played",
+          "optional": false,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": false
+          }
+        },
+        {
+          "field": "Key",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ItemId",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        }
+      ],
+      "minimalInput": {
+        "PlaybackPositionTicks": 0,
+        "PlayCount": 0,
+        "IsFavorite": false,
+        "Played": false
+      },
+      "minimalEncoded": {
+        "PlaybackPositionTicks": 0,
+        "PlayCount": 0,
+        "IsFavorite": false,
+        "Played": false
+      }
+    },
+    "org.jellyfin.sdk.model.api.MediaStream": {
+      "fields": [
+        {
+          "field": "Codec",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "CodecTag",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Language",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ColorRange",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ColorSpace",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ColorTransfer",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ColorPrimaries",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "DvVersionMajor",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "DvVersionMinor",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "DvProfile",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "DvLevel",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "RpuPresentFlag",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ElPresentFlag",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "BlPresentFlag",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "DvBlSignalCompatibilityId",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Comment",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "TimeBase",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "CodecTimeBase",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Title",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "VideoRange",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "VideoRangeType",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "VideoDoViTitle",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "LocalizedUndefined",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "LocalizedDefault",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "LocalizedForced",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "LocalizedExternal",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "DisplayTitle",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "NalLengthSize",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "IsInterlaced",
+          "optional": false,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": false
+          }
+        },
+        {
+          "field": "IsAVC",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ChannelLayout",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "BitRate",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "BitDepth",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "RefFrames",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "PacketLength",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Channels",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "SampleRate",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "IsDefault",
+          "optional": false,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": false
+          }
+        },
+        {
+          "field": "IsForced",
+          "optional": false,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": false
+          }
+        },
+        {
+          "field": "Height",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Width",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "AverageFrameRate",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Float",
+            "kind": "FLOAT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "RealFrameRate",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Float",
+            "kind": "FLOAT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Profile",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Type",
+          "optional": false,
+          "type": {
+            "name": "org.jellyfin.sdk.model.api.MediaStreamType",
+            "kind": "ENUM",
+            "nullable": false,
+            "values": [
+              "Audio",
+              "Video",
+              "Subtitle",
+              "EmbeddedImage",
+              "Data"
+            ]
+          }
+        },
+        {
+          "field": "AspectRatio",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Index",
+          "optional": false,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": false
+          }
+        },
+        {
+          "field": "Score",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "IsExternal",
+          "optional": false,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": false
+          }
+        },
+        {
+          "field": "DeliveryMethod",
+          "optional": true,
+          "type": {
+            "name": "org.jellyfin.sdk.model.api.SubtitleDeliveryMethod",
+            "kind": "ENUM",
+            "nullable": true,
+            "values": [
+              "Encode",
+              "Embed",
+              "External",
+              "Hls",
+              "Drop"
+            ]
+          },
+          "default": null
+        },
+        {
+          "field": "DeliveryUrl",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "IsExternalUrl",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "IsTextSubtitleStream",
+          "optional": false,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": false
+          }
+        },
+        {
+          "field": "SupportsExternalStream",
+          "optional": false,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": false
+          }
+        },
+        {
+          "field": "Path",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "PixelFormat",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Level",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Double",
+            "kind": "DOUBLE",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "IsAnamorphic",
+          "optional": true,
+          "type": {
+            "name": "kotlin.Boolean",
+            "kind": "BOOLEAN",
+            "nullable": true
+          },
+          "default": null
+        }
+      ],
+      "minimalInput": {
+        "IsInterlaced": false,
+        "IsDefault": false,
+        "IsForced": false,
+        "Type": "Audio",
+        "Index": 0,
+        "IsExternal": false,
+        "IsTextSubtitleStream": false,
+        "SupportsExternalStream": false
+      },
+      "minimalEncoded": {
+        "IsInterlaced": false,
+        "IsDefault": false,
+        "IsForced": false,
+        "Type": "Audio",
+        "Index": 0,
+        "IsExternal": false,
+        "IsTextSubtitleStream": false,
+        "SupportsExternalStream": false
+      }
+    },
+    "org.jellyfin.sdk.model.api.ChapterInfo": {
+      "fields": [
+        {
+          "field": "StartPositionTicks",
+          "optional": false,
+          "type": {
+            "name": "kotlin.Long",
+            "kind": "LONG",
+            "nullable": false
+          }
+        },
+        {
+          "field": "Name",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ImagePath",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "ImageDateModified",
+          "optional": false,
+          "type": {
+            "name": "LocalDateTime",
+            "kind": "STRING",
+            "nullable": false
+          }
+        },
+        {
+          "field": "ImageTag",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        }
+      ],
+      "minimalInput": {
+        "StartPositionTicks": 0,
+        "ImageDateModified": ""
+      },
+      "minimalEncoded": {
+        "StartPositionTicks": 0,
+        "ImageDateModified": "-999999999-01-01T00:00:00+08:05:43"
+      }
+    },
+    "org.jellyfin.sdk.model.api.MediaAttachment": {
+      "fields": [
+        {
+          "field": "Codec",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "CodecTag",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Comment",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "Index",
+          "optional": false,
+          "type": {
+            "name": "kotlin.Int",
+            "kind": "INT",
+            "nullable": false
+          }
+        },
+        {
+          "field": "FileName",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "MimeType",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        },
+        {
+          "field": "DeliveryUrl",
+          "optional": true,
+          "type": {
+            "name": "kotlin.String",
+            "kind": "STRING",
+            "nullable": true
+          },
+          "default": null
+        }
+      ],
+      "minimalInput": {
+        "Index": 0
+      },
+      "minimalEncoded": {
+        "Index": 0
+      }
+    }
+  },
+  "complete": true
+}
