@@ -1,6 +1,7 @@
 import { DownloadRecord, MediaItem } from '../model/Models';
 import { validDownloadParents } from './Cache';
 import { offlineEpisodes } from './OfflineEpisodes';
+import { DownloadRow } from './DownloadOverview';
 import { MediaIdentity } from './MediaIdentity';
 
 // A legacy catalog can contain both UUID spellings. Prefer an explicit playback denial within the same type.
@@ -19,6 +20,8 @@ export function offlineCatalogItem(items: MediaItem[], id: string, type?: string
   }
   return match;
 }
+
+export interface DownloadArtwork { id: string; tag: string; episode: boolean }
 
 // Files and subtitles belong to a version. Viewing history belongs to the account and work.
 export class DownloadViewing {
@@ -39,6 +42,37 @@ export class DownloadViewing {
 
   private find(type: string, id: string): MediaItem | undefined {
     return this.byId.get(type + ':' + MediaIdentity.key(id));
+  }
+
+  // A completed work has one primary image, independent of its local source versions.
+  artwork(row: DownloadRow): DownloadArtwork | undefined {
+    const first = row.records[0];
+    if (!first || first.state !== 'complete' || first.id !== first.item.Id) { return undefined; }
+    const type = row.seasonId ? 'Season' : row.seriesId ? 'Series' : first.item.Type;
+    if (!row.seriesId && type !== 'Movie' && type !== 'Episode') { return undefined; }
+    const id = row.seasonId ?? row.seriesId ?? first.id;
+    if (!id) { return undefined; }
+    const cached = this.find(type, id);
+    const matchesParent = (type !== 'Season' || !cached?.SeriesId || MediaIdentity.same(cached.SeriesId, row.seriesId)) &&
+      (type !== 'Episode' || ((!cached?.SeasonId || MediaIdentity.same(cached.SeasonId, first.item.SeasonId)) &&
+        (!cached?.SeriesId || MediaIdentity.same(cached.SeriesId, first.item.SeriesId))));
+    let tag = matchesParent ? cached?.ImageTags?.Primary : undefined;
+    if (tag === undefined) {
+      for (const record of row.records) {
+        if (record.state !== 'complete' || record.id !== record.item.Id) { continue; }
+        let item = record.item;
+        if (row.seriesId) {
+          if (!record.parents || !validDownloadParents(item, record.parents) ||
+            !MediaIdentity.same(row.seriesId, item.SeriesId)) { continue; }
+          item = row.seasonId ? record.parents.season : record.parents.series;
+        }
+        if (item.Type === type && MediaIdentity.same(item.Id, id) && item.ImageTags?.Primary) {
+          tag = item.ImageTags.Primary;
+          break;
+        }
+      }
+    }
+    return { id: id, tag: tag ?? '', episode: type === 'Episode' };
   }
 
   parentPlayed(seriesId: string, seasonId: string | undefined, parent?: MediaItem): boolean {

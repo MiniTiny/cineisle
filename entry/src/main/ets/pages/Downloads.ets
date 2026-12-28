@@ -19,7 +19,8 @@ import router from '@ohos.router';
 import { DownloadRecord, MediaItem } from '../model/Models';
 import { AppService } from '../service/AppService';
 import { downloadDetailRoute, localDetailRoute } from '../service/DetailData';
-import { DownloadViewing, offlineDetailItems } from '../utils/OfflineDetails';
+import { CachedImage } from '../components/CachedImage';
+import { DownloadArtwork, DownloadViewing, offlineDetailItems } from '../utils/OfflineDetails';
 import { AppLock } from '../service/AppLock';
 import { JellyfinClient } from '../service/JellyfinClient';
 import { errorText, text } from '../utils/Strings';
@@ -197,14 +198,25 @@ struct Downloads {
     return `${item.UserData?.Played}:${item.UserData?.PlaybackPositionTicks}:${item.RunTimeTicks}`;
   }
   private rowKey(row: DownloadRow): string {
-    // Only retry rows need new buttons when the task or tab changes. Progress keeps its controls.
-    const revision = this.category === 'failed' ? this.retryRevision : 0;
-    return JSON.stringify([row.key, String(revision), String(this.parentPlayed(row)), ...row.records.map((record: DownloadRecord) => JSON.stringify([
+    // Renew cover and retry actions on re-entry. Progress alone keeps the same controls.
+    const revision = this.category === 'active' ? 0 : this.retryRevision;
+    const artwork = this.viewing.artwork(row);
+    return JSON.stringify([row.key, String(revision), artwork, artwork ? this.rowTitle(row) : '', String(this.parentPlayed(row)), ...row.records.map((record: DownloadRecord) => JSON.stringify([
       String(this.recordVersions.get(record.path) ?? 0), record.path, record.state,
       this.category === 'failed' ? this.retryIdentity(record) : '',
       record.failure ?? '', record.failureKind ?? '', record.activity ?? '', record.subtitleState ?? '',
       record.item.Name, downloadVersion(record), String(record.expectedSize), row.seriesId ? '' : this.viewingKey(record)
     ]))]);
+  }
+  private artworkAction(row: DownloadRow): () => Promise<void> {
+    const visit = this.retryRevision;
+    const client = this.client;
+    return async () => {
+      if (!client || this.client !== client || visit !== this.retryRevision || this.searchOpening ||
+        this.category !== 'complete' || !this.currentPage()) { return; }
+      if (row.seriesId) { await this.openGroup(row); return; }
+      if (this.currentRow(row)) { await this.details(row.records[0]); }
+    };
   }
   private searchAction(): () => Promise<void> {
     const revision = this.searchRevision; const client = this.client;
@@ -295,6 +307,21 @@ struct Downloads {
           catch (e) { if (generation === this.generation && this.currentPage()) { this.message = errorText(e as Error); } }
           finally { this.finishRecord(key); }
       } }] }, this.viewportWidth, this.viewportHeight);
+  }
+  @Builder
+  private rowHeading(row: DownloadRow, artwork: DownloadArtwork | undefined) {
+    if (artwork) {
+      Row({ space: 12 }) {
+        CachedImage({ imageId: artwork.id, tag: artwork.tag })
+          .width(artwork.episode ? 112 : 72).aspectRatio(artwork.episode ? 16 / 9 : 2 / 3)
+        Text(this.rowTitle(row)).fontColor(this.palette.foreground).fontSize(18).layoutWeight(1)
+      }.width('100%').alignItems(VerticalAlign.Center)
+        .accessibilityGroup(true).accessibilityText(this.rowTitle(row))
+        .enabled(!this.busy && !this.searchOpening && (!!row.seriesId || !this.recordBusy(row.records[0])))
+        .onClick(this.artworkAction(row))
+    } else {
+      Text(this.rowTitle(row)).fontColor(this.palette.foreground).fontSize(18).width('100%')
+    }
   }
   @Builder
   private watched() {
@@ -395,7 +422,7 @@ struct Downloads {
         ForEach(this.visibleRows(), (row: DownloadRow) => {
           ListItem() {
             Column({ space: 10 }) {
-              Text(this.rowTitle(row)).fontColor(this.palette.foreground).fontSize(18).width('100%')
+              this.rowHeading(row, this.viewing.artwork(row))
               if (row.seriesId) {
                   if (this.parentPlayed(row)) { this.watched() }
                   if (this.parentItem(row)) {
