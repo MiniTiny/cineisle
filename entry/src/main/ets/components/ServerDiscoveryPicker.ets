@@ -32,11 +32,14 @@ export struct ServerDiscoveryPicker {
     return this.alive && this.active && this.available && !this.locked && AppLock.permit() && this.owner === AppService.client && !(AppService.experience?.snapshot().offline ?? false);
   }
   private reset(): void { ++this.revision; this.finder.cancel(); this.scanning = false; this.verifying = false; this.loaded = false; this.servers = []; this.message = ''; }
-  private maybeStart(): void { if (!this.started && this.permitted()) { this.start(); } }
+  private maybeStart(): void {
+    // Restoring the login fields after a manual lookup must not start a second LAN scan.
+    if (!this.started && !this.address.trim() && this.permitted()) { this.start(); }
+  }
   private availabilityChanged(): void { if (!this.available) { this.reset(); } else { this.maybeStart(); } }
   private visibilityChanged(): void { if (!this.active) { this.reset(); this.started = false; } else { this.maybeStart(); } }
   private lockChanged(): void { if (this.locked) { this.reset(); this.started = false; } else { this.maybeStart(); } }
-  private addressChanged(): void { this.reset(); }
+  private addressChanged(): void { this.reset(); this.maybeStart(); }
   private stop(): void { this.reset(); this.started = true; this.message = text('discovery_stopped'); }
   private async start(): Promise<void> {
     if (!this.permitted() || this.scanning || this.verifying) { return; }
@@ -62,7 +65,9 @@ export struct ServerDiscoveryPicker {
   }
   build() {
     Column({ space: 8 }) {
-      Text($r('app.string.server_discovery_hint')).fontSize(12).fontColor(this.palette.muted).width('100%')
+      if (!this.address.trim() || this.scanning) {
+        Text($r('app.string.server_discovery_hint')).fontSize(12).fontColor(this.palette.muted).width('100%')
+      }
       if (this.scanning || this.verifying) {
         BrandState({ label: this.verifying ? $r('app.string.discovery_verifying') : $r('app.string.discovery_scanning'), loading: true })
         BrandButton({ label: $r('app.string.discovery_stop'), icon: $r('app.media.menu_cancel'), onSelect: () => this.stop() })

@@ -86,7 +86,7 @@
     },
     {
       "name": "server_placeholder",
-      "value": "כתובת שרת, למשל https://media.example.com/jellyfin"
+      "value": "כתובת שרת, למשל nas:8096 / https://media.example.com/jellyfin"
     },
     {
       "name": "username",
