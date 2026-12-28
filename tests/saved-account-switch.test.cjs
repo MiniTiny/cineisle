@@ -494,6 +494,9 @@ test('add user pins password and Quick Connect to the current server and clears 
   assert.equal(p.view.server, p.owner.session.server);
   assert.equal(p.view.discoveredId, 'server');
   assert.equal(p.view.canLogin(), true);
+  assert.equal(button(p.ui, 'quick_connect_login'), undefined);
+  p.ui.childViews.findLast(v => v.constructor.name === 'PublicUserPicker').onQuickConnect(true);
+  redraw(p.ui);
   assert.ok(button(p.ui, 'quick_connect_login'));
   assert.equal(button(p.ui, 'save_server_only'), undefined);
   assert.equal(flat(p.ui.roots).filter(n => n.type === 'TextInput').length, 2);

@@ -69,6 +69,7 @@ struct Accounts {
     if (this.usersOnly && (this.busy || !this.visible || this.locked || !AppLock.permit() || !this.scopeCurrent())) { return; }
     this.removalRevision++;
     this.cancelQuick();
+    this.quickAvailable = undefined;
     const adding = !this.adding;
     if (this.usersOnly) {
       this.resetLoginForm();
@@ -105,6 +106,7 @@ struct Accounts {
   private switchRevision: number = 0;
   private removalLockChanged(): void {
     if (this.locked) {
+      this.quickAvailable = undefined;
       this.removalRevision++;
       this.switchRevision++;
       this.cancelServerSave();
@@ -127,6 +129,11 @@ struct Accounts {
   @State visible: boolean = false;
   private addressClient: JellyfinClient | undefined = undefined;
   @State private discoveredId: string = '';
+  // A manual address can open pairing directly before any server lookup.
+  @State private quickAvailable: boolean | undefined = undefined;
+  private offerQuickConnect(): boolean {
+    return this.quickAvailable ?? !this.discoveredId;
+  }
   aboutToAppear(): void {
     this.addressClient = AppService.client;
     const route = router.getParams() as AccountsRoute;
@@ -167,6 +174,7 @@ struct Accounts {
     this.reload();
   }
   onPageHide(): void {
+    this.quickAvailable = undefined;
     this.cancelServerSave();
     if (this.addressesOnly || this.serversOnly) {
       this.clearServerPage();
@@ -229,6 +237,7 @@ struct Accounts {
     }
   }
   private resetLoginForm(): void {
+    this.quickAvailable = undefined;
     this.registeringServer = false;
     this.adding = false;
     this.quickEntry = false;
@@ -310,6 +319,7 @@ struct Accounts {
   }
 
   private async startQuick(visit: number = this.pickerVisit): Promise<void> {
+    if (!this.quickEntry && !this.offerQuickConnect()) { return; }
     if (!this.pickerCurrent(visit) || this.busy || this.quickCode || !this.server.trim() || !this.canLogin()) { return; }
     this.cancelQuick();
     const revision = this.beginLogin();
@@ -411,6 +421,7 @@ struct Accounts {
       if (!selected && ['login_expired', 'permission_denied'].includes(failureCode(e as Error))) {
         if (this.serversOnly) { this.pickerVisit++; }
         if (this.usersOnly || this.serversOnly) { this.reauthenticating = true; }
+        this.quickAvailable = undefined;
         this.adding = true; this.discoveredId = account.serverId; this.password = ''; this.serverName = '';
         this.server = account.address; this.username = account.userName; this.top();
       }
@@ -589,11 +600,12 @@ struct Accounts {
   }
   private selectDiscovered(server: DiscoveredServer): void {
     if (!this.visible || this.busy || this.locked || this.quickCode || !this.adding) { return; }
+    if (this.server !== server.address || this.discoveredId !== server.id) { this.quickAvailable = undefined; }
     ++this.revision; this.cancelQuick(); this.server = server.address; this.discoveredId = server.id;
     this.username = ''; this.password = ''; this.serverName = server.name; this.message = '';
   }
   private changeServer(value: string): void {
-    if (value !== this.server) { ++this.revision; this.cancelQuick(); this.discoveredId = ''; this.username = ''; this.password = ''; this.serverName = ''; }
+    if (value !== this.server) { this.quickAvailable = undefined; ++this.revision; this.cancelQuick(); this.discoveredId = ''; this.username = ''; this.password = ''; this.serverName = ''; }
     this.server = value;
   }
   private removableAddresses(): string[] {
@@ -731,6 +743,9 @@ struct Accounts {
           available: !this.busy && !this.locked,
           current: (address: string, id: string) => this.canLogin() && this.adding && !this.quickCode && !this.quickEntry &&
             !this.busy && this.server === address && this.discoveredId === id,
+          onQuickConnect: (enabled: boolean) => {
+            if (this.pickerCurrent(visit)) { this.quickAvailable = enabled; }
+          },
           onSelect: (name: string) => {
             if (!this.pickerCurrent(visit)) { return; }
             this.loginRejected = false;
@@ -754,7 +769,10 @@ struct Accounts {
           })
           .enterKeyType(EnterKeyType.Go).onSubmit((key: EnterKeyType) => { if (key === EnterKeyType.Go) { this.login(visit); } })
         BrandButton({ label: $r('app.string.login'), icon: $r('app.media.menu_login'), primary: true, available: !this.busy && !!this.server.trim() && !!this.username.trim(), onSelect: () => this.login(visit) })
-        BrandButton({ label: $r('app.string.quick_connect_login'), icon: $r('app.media.menu_quick'), available: !this.busy && !!this.server.trim(), onSelect: () => this.startQuick(visit) })
+        if (this.offerQuickConnect()) {
+          BrandButton({ label: $r('app.string.quick_connect_login'), icon: $r('app.media.menu_quick'), available: !this.busy && !!this.server.trim(),
+            onSelect: () => this.startQuick(visit) })
+        }
         if (!this.usersOnly && !this.serversOnly) {
           BrandButton({ label: $r('app.string.save_server_only'), icon: $r('app.media.menu_server'), available: !this.busy && !!this.server.trim(), onSelect: this.saveAction('') })
         }

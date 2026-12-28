@@ -34,8 +34,20 @@ function combine(saved: Map<string, string>, remote: PublicUser[]): LoginUser[] 
   return users;
 }
 
+async function checkQuickConnect(client: JellyfinClient, allowed: () => boolean,
+  publish: (enabled: boolean) => void): Promise<void> {
+  let enabled: boolean = false;
+  try {
+    enabled = await client.quickEnabled();
+  } catch {
+    // As on Android, only an explicit positive response offers pairing.
+    // A failed optional check must not replace public users or their error.
+  }
+  if (allowed()) { publish(enabled); }
+}
+
 export async function loadPublicUsers(server: string, expectedId: string = '',
-  allowed: () => boolean = () => true): Promise<LoginUser[]> {
+  allowed: () => boolean = () => true, onQuickConnect?: (enabled: boolean) => void): Promise<LoginUser[]> {
   const check = (): void => { if (!allowed()) { throw new Error('login_cancelled'); } };
   check();
   const address = normalizeServer(server);
@@ -44,7 +56,10 @@ export async function loadPublicUsers(server: string, expectedId: string = '',
   if (expectedId && profile && expectedId !== profile.id) { throw new Error('server_identity_mismatch'); }
   const client = await JellyfinClient.quickClient(address, expectedId || profile?.id || '', profile?.addresses ?? [], allowed);
   check();
-  const remote = await client.publicUsers();
+  // Both reads use the same verified anonymous client and can finish independently.
+  const directory = client.publicUsers();
+  if (onQuickConnect) { checkQuickConnect(client, allowed, onQuickConnect); }
+  const remote = await directory;
   check();
   // Only a saved address may reveal local names. Recheck both the input and any failover address.
   const saved = profile ? await SessionStore.loginNames(profile.id, address, client.session.server) : new Map<string, string>();

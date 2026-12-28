@@ -18,6 +18,7 @@ export struct PublicUserPicker {
   @State message: string = '';
   current: (address: string, id: string) => boolean = () => true;
   onSelect: (name: string) => void = () => {};
+  onQuickConnect: (enabled: boolean) => void = () => {};
   private revision: number = 0;
   private alive: boolean = false;
   private attempted: boolean = false;
@@ -44,7 +45,7 @@ export struct PublicUserPicker {
   }
 
   private availabilityChanged(): void {
-    if (!this.available) { this.reset(); }
+    if (!this.available) { this.attempted = false; this.reset(); }
     else { this.autoLoad(); }
   }
 
@@ -68,7 +69,10 @@ export struct PublicUserPicker {
       id === this.expectedServerId && this.permitted();
     this.busy = true;
     try {
-      const users = await loadPublicUsers(address, id, allowed);
+      this.onQuickConnect(false);
+      const users = await loadPublicUsers(address, id, allowed, (enabled: boolean) => {
+        if (allowed()) { this.onQuickConnect(enabled); }
+      });
       if (allowed()) {
         this.users = users;
         this.loaded = true;

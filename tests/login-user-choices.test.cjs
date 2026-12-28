@@ -158,17 +158,17 @@ function form(name, options = {}, scale = 1) {
 for (const page of ['Accounts', 'Index']) {
   test(page + ' selected server loads once and choosing a name never authenticates', async () => {
     await seed();
-    h.queue.push(info(), h.response([person('x', 'Public')]));
+    h.queue.push(info(), h.response([person('x', 'Public')]), h.response(true));
     const f = form(page, { publicRequest: loadPublicUsers });
     f.picker.aboutToAppear();
     await tick();
     assert.deepEqual(names(f.picker.users), ['Saved One', 'Private Two', 'Public']);
-    assert.equal(h.requests.length, 2);
+    assert.equal(h.requests.length, 3);
     f.picker.onSelect('Private Two');
     assert.equal(f.view.username, 'Private Two');
     assert.equal(f.view.password, '');
     assert.ok(f.events.some(e => e[0] === 'focus' && e[1].endsWith('login-password')));
-    assert.equal(h.requests.length, 2);
+    assert.equal(h.requests.length, 3);
     f.picker.aboutToDisappear();
   });
   test(page + ' manual typing stays local until a button is pressed', async () => {
@@ -318,6 +318,196 @@ test('replacing a selected server while loading ignores the previous error and k
   assert.equal(f.view.message, '');
   f.view.aboutToDisappear();
 });
+function quickButton(f) {
+  f.roots.length = 0;
+  f.view.initialRender();
+  return button(f, 'quick_connect_login');
+}
+for (const page of ['Accounts', 'Index']) {
+  for (const [label, response, expected] of [
+    ['enabled', h.response(true), true], ['disabled', h.response(false), false],
+    ['not boolean', h.response('true'), false], ['denied', { responseCode: 403, result: '{}' }, false],
+    ['server error', { responseCode: 503, result: '{}' }, false]
+  ]) {
+    test(page + ' checks Quick Connect anonymously when ' + label, async () => {
+      await seed();
+      const before = assets();
+      h.queue.push(info(), h.response([person('x', 'Remote')]), response);
+      const f = form(page, { publicRequest: loadPublicUsers });
+      assert.ok(!button(f, 'quick_connect_login'), 'pending must not offer pairing');
+      f.picker.aboutToAppear();
+      await tick();
+      assert.deepEqual(names(f.picker.users), ['Saved One', 'Private Two', 'Remote']);
+      assert.equal(f.picker.message, '');
+      assert.equal(!!quickButton(f), expected);
+      assert.deepEqual(h.requests.map(r => new URL(r.url).pathname), [
+        '/path/System/Info/Public', '/path/Users/Public', '/path/QuickConnect/Enabled'
+      ]);
+      for (const r of h.requests) {
+        assert.equal(r.options.method, 'GET');
+        assert.doesNotMatch(JSON.stringify(r), /Token=|fixture-only|synthetic-only|Saved One|Private Two|QuickConnect\/Initiate/i);
+      }
+      assert.equal(f.view.password, 'synthetic-only');
+      assert.deepEqual(assets(), before);
+      f.picker.aboutToDisappear();
+    });
+  }
+  test(page + ' public list failure is independent of Quick Connect capability', async () => {
+    h.queue.push(info(), { responseCode: 403, result: '{}' }, h.response(true));
+    const f = form(page, { publicRequest: loadPublicUsers });
+    f.picker.aboutToAppear();
+    await tick();
+    assert.ok(f.picker.message);
+    assert.ok(quickButton(f));
+    assert.equal(h.requests.length, 3);
+    f.picker.aboutToDisappear();
+  });
+  test(page + ' unverified server cannot offer Quick Connect or receive a capability query', async () => {
+    h.queue.push(info('mismatch'));
+    const f = form(page, { publicRequest: loadPublicUsers });
+    f.picker.aboutToAppear();
+    await tick();
+    assert.ok(f.picker.message);
+    assert.equal(h.requests.length, 1);
+    assert.equal(!!quickButton(f), false);
+    f.picker.aboutToDisappear();
+  });
+  test(page + ' manual address still allows direct pairing until explicitly checked', async () => {
+    const f = form(page, { discoveredId: '', publicRequest: loadPublicUsers });
+    f.picker.aboutToAppear();
+    await tick();
+    assert.ok(button(f, 'quick_connect_login'));
+    assert.equal(h.requests.length, 0);
+    h.queue.push(info(), h.response([]), h.response(false));
+    await button(f, 'public_users_load').attrs.onClick[0]();
+    await tick();
+    assert.equal(h.requests.length, 3);
+    assert.equal(!!quickButton(f), false);
+    f.view.changeServer(other);
+    assert.ok(quickButton(f));
+    assert.equal(h.requests.length, 3);
+    f.picker.aboutToDisappear();
+  });
+  test(page + ' slow capability does not delay user choices and an explicit retry supersedes it', async () => {
+    const gate = h.deferred(), original = JellyfinClient.prototype.quickEnabled;
+    let checks = 0;
+    JellyfinClient.prototype.quickEnabled = async () => ++checks === 1 ? gate.promise : false;
+    try {
+      h.queue.push(info(), h.response([person('one', 'First')]), info(), h.response([person('two', 'Second')]));
+      const f = form(page, { publicRequest: loadPublicUsers });
+      f.picker.aboutToAppear();
+      await tick();
+      assert.equal(checks, 1);
+      assert.deepEqual(names(f.picker.users), ['First']);
+      assert.equal(f.picker.busy, false);
+      await f.picker.load();
+      assert.equal(checks, 2);
+      gate.resolve(true);
+      await tick();
+      assert.deepEqual(names(f.picker.users), ['Second']);
+      assert.equal(!!quickButton(f), false);
+      f.picker.aboutToDisappear();
+    } finally { gate.resolve(false); JellyfinClient.prototype.quickEnabled = original; }
+  });
+  for (const event of ['hide', 'lock', 'account', 'retire', 'busy', 'new address']) {
+    test(page + ' ignores late capability after ' + event, async () => {
+      let publish;
+      const f = form(page, { publicRequest: async (address, id, allowed, notify) => { publish = notify; return []; } });
+      f.picker.aboutToAppear();
+      await tick();
+      assert.equal(typeof publish, 'function');
+      if (event === 'hide') f.view[page === 'Accounts' ? 'visible' : 'discoveryVisible'] = false;
+      if (event === 'lock') f.view.locked = true;
+      if (event === 'account') f.AppService.client = { session: { userId: 'switched' } };
+      if (event === 'retire') f.picker.aboutToDisappear();
+      if (event === 'busy') f.view.busy = true;
+      if (event === 'new address') f.view.selectDiscovered({ id: 'other', address: other, name: 'Other' });
+      publish(true);
+      assert.equal(!!quickButton(f), false);
+      f.picker.aboutToDisappear();
+    });
+  }
+  test(page + ' disabled can be refreshed and stale button cannot start pairing after revocation', async () => {
+    let enabled = false;
+    const f = form(page, { publicRequest: async (address, id, allowed, notify) => { notify(enabled); return []; } });
+    f.picker.aboutToAppear();
+    await tick();
+    assert.equal(!!quickButton(f), false);
+    enabled = true;
+    await f.picker.load();
+    const previous = quickButton(f);
+    assert.ok(previous);
+    enabled = false;
+    await f.picker.load();
+    let started = false;
+    if (page === 'Accounts') f.view.quick = { cancel() {}, async begin() { started = true; throw Error('unexpected'); } };
+    await previous.attrs.onClick[0]();
+    assert.equal(started, false);
+    assert.equal(!!quickButton(f), false);
+    assert.equal(f.events.filter(e => e[0] === 'route').length, 0);
+    f.picker.aboutToDisappear();
+  });
+}
+for (const page of ['Accounts', 'Index']) {
+  test(page + ' a slow directory does not block a verified 10.8 capability', async () => {
+    const original = JellyfinClient.prototype.publicUsers, wait = h.deferred();
+    JellyfinClient.prototype.publicUsers = () => wait.promise;
+    try {
+      h.queue.push(info('island', '10.8.13'), h.response(true));
+      const f = form(page, { publicRequest: loadPublicUsers });
+      f.picker.aboutToAppear();
+      await tick();
+      assert.equal(f.picker.busy, true);
+      assert.ok(quickButton(f));
+      assert.deepEqual(h.requests.map(r => new URL(r.url).pathname),
+        ['/path/System/Info/Public', '/path/QuickConnect/Enabled']);
+      wait.resolve([{ id: 'z', name: 'Late' }]);
+      await tick();
+      assert.deepEqual(names(f.picker.users), ['Late']);
+      f.picker.aboutToDisappear();
+    } finally { wait.resolve([]); JellyfinClient.prototype.publicUsers = original; }
+  });
+  test(page + ' retry after a busy form reloads both directory and availability once', async () => {
+    const replies = [];
+    const f = form(page, { publicRequest: async (address, id, allowed, notify) => {
+      replies.push(notify);
+      return [{ id: 'u', name: 'Attempt ' + replies.length }];
+    } });
+    f.picker.aboutToAppear();
+    await tick();
+    f.picker.available = false;
+    f.picker.availabilityChanged();
+    f.picker.available = true;
+    f.picker.availabilityChanged();
+    await tick();
+    assert.equal(replies.length, 2);
+    assert.deepEqual(names(f.picker.users), ['Attempt 2']);
+    replies[0](true);
+    assert.equal(!!quickButton(f), false);
+    replies[1](true);
+    assert.ok(quickButton(f));
+    f.picker.aboutToDisappear();
+  });
+  test(page + ' manual server change forgets the old disabled response without auto-loading', async () => {
+    let lookups = 0;
+    const f = form(page, { publicRequest: async (address, id, allowed, notify) => {
+      lookups++;
+      notify(false);
+      return [];
+    } });
+    f.picker.aboutToAppear();
+    await tick();
+    assert.equal(!!quickButton(f), false);
+    f.view.changeServer(other);
+    f.picker.server = other;
+    f.picker.expectedServerId = '';
+    f.picker.serverChanged();
+    await tick();
+    assert.equal(lookups, 1);
+    assert.ok(quickButton(f));
+    f.picker.aboutToDisappear();
+  });
+}
 (async () => {
   let failed = 0;
   for (const [name, run] of tests) {

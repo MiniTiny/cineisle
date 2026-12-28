@@ -46,7 +46,14 @@ for (const name of ['Index', 'Accounts']) test(name + ' verified selection fills
  input.attrs.onChange[0]('https://manual.invalid'); assert.equal(f.view.discoveredId, '');
 });
 test('Quick Connect navigation preserves verified identity while manual path retains original route', () => {
- const f = render('Index', { ready: true, discoveryVisible: true }); picker(f).onSelect(candidate); button(f, 'quick_connect_login').attrs.onClick[0](); assert.equal(f.events.at(-1)[2].expectedServerId, candidate.id);
+ const f = render('Index', { ready: true, discoveryVisible: true });
+ picker(f).onSelect(candidate);
+ f.roots.length = 0; f.view.initialRender();
+ assert.equal(button(f, 'quick_connect_login'), undefined);
+ f.childViews.findLast(v => v.constructor.name === 'PublicUserPicker').onQuickConnect(true);
+ f.roots.length = 0; f.view.initialRender();
+ button(f, 'quick_connect_login').attrs.onClick[0]();
+ assert.equal(f.events.at(-1)[2].expectedServerId, candidate.id);
  f.view.changeServer('https://manual.invalid'); f.view.openQuick(); assert.equal(f.events.at(-1)[2].expectedServerId, undefined);
 });
 test('parent page hide disables discovery even when the page is cached', () => {

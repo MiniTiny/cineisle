@@ -436,6 +436,9 @@ for (const reason of ['no choice', 'expired']) test('fixed-address login and can
   assert.equal(view.username, reason === 'expired' ? 'Cedar' : '');
   assert.equal(flat(ui.roots).filter(t => t.type === 'TextInput').length, 2);
   assert.equal(action(ui, 'save_server_only'), undefined);
+  assert.equal(action(ui, 'quick_connect_login'), undefined);
+  ui.childViews.findLast(v => v.constructor.name === 'PublicUserPicker').onQuickConnect(true);
+  repaint(ui);
   assert.ok(action(ui, 'quick_connect_login'));
   await click(action(ui, 'saved_servers'));
   assert.equal(view.adding, false);
