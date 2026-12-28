@@ -407,7 +407,20 @@ test('failed native cancellation retains record and exposes an error', async () 
 test('download progress/completion events update the visible detail status', async () => {
   const { p, client } = await detail(); p.onPageShow(); await new Promise(resolve => setImmediate(resolve)); client.playbackInfo = async () => ({ MediaSources: [source('one')] });
   p.download(); await dialog.secondaryButton.action(); downloadTasks[0].handlers.get('progress')(25, 100); assert.equal(p.downloadState, '下载中 25%%');
+  fs.writeFileSync(downloadTasks[0].options.filePath, Buffer.alloc(100));
   downloadTasks[0].handlers.get('complete')(); assert.match(p.downloadState, /已下载/); p.onPageHide(); assert.equal(AppService.downloadListener, undefined);
+});
+test('completion without a video offers a retry on the visible detail page', async () => {
+  const { p, client } = await detail();
+  p.onPageShow(); await new Promise(resolve => setImmediate(resolve));
+  client.playbackInfo = async () => ({ MediaSources: [source('one')] });
+  p.download(); await dialog.secondaryButton.action();
+  const task = downloadTasks[0];
+  assert.equal(fs.existsSync(task.options.filePath), false);
+  task.handlers.get('complete')();
+  assert.equal(p.downloadState, labels.get('download_interrupted'));
+  assert.equal(AppService.local.downloads()[0].state, 'missing');
+  p.onPageHide();
 });
 test('download confirmation becomes invalid after changing account', async () => {
   const { p } = await detail(); p.download(); const confirm = dialog.secondaryButton.action; activate('b'); await confirm(); assert.equal(downloadTasks.length, 0);
@@ -483,6 +496,7 @@ test('cancel and redownload ignores old progress, completion and failure without
 });
 test('late failure or progress after completion cannot downgrade a completed download', async () => {
   const { p, client } = await detail(); client.playbackInfo = async () => ({ MediaSources: [source('one')] }); await AppService.download(p.item); const task = downloadTasks[0];
+  fs.writeFileSync(task.options.filePath, Buffer.alloc(100));
   task.handlers.get('complete')(); task.handlers.get('fail')(); task.handlers.get('progress')(1, 100);
   assert.equal(AppService.downloads[0].state, 'complete'); assert.equal(AppService.downloads[0].progress, 1);
 });
