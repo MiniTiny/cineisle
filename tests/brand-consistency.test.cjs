@@ -61,10 +61,33 @@ test('all three favorites popup choices have persistent captions, brand colors a
   assert.equal(f.view.category,'');assert.equal(f.view.genre,'');assert.equal(f.view.order,'name');assert.equal(f.events.filter(e=>e[0]==='save').length,0);
   const empty=render('Favorites');assert.equal(flat(empty.roots).filter(n=>n.type==='Select')[1].attrs.enabled[0],false);
 });
-const cases = [
+const accountPrompts = [
  ['account removal',()=>{const f=render('Accounts',{accounts:[{key:'one_a',userName:'A',serverName:'Island',address:'https://one.invalid',active:false}]});button(f,'remove_saved_account').attrs.onClick[0]();return f;}],
  ['server removal',()=>{const f=render('Accounts',{editingId:'server',servers:[{id:'server',name:'Island',preferred:'https://one.invalid',addresses:['https://one.invalid']}]});button(f,'remove_saved_server').attrs.onClick[0]();return f;}],
  ['credential reset',()=>{const f=render('Accounts');button(f,'reset_saved_accounts').attrs.onClick[0]();return f;}],
+];
+for (const [name, create] of accountPrompts) test(name + ' keeps a scrollable prompt with safe focus and cancellation', async () => {
+  const f = create();
+  assert.equal(f.events.some(e => e[0] === 'dialog'), false);
+  const data = f.events.find(e => e[0] === 'customDialog')[1].data;
+  assert.equal(data.actions.length, 2);
+  assert.equal(data.actions[0].defaultFocus, true);
+  assert.equal(f.normalize(data.actions[0].fontColor), 'app.color.brand_accent');
+  assert.equal(f.normalize(data.actions[1].fontColor), 'app.color.brand_danger');
+  const dialog = render('CompactDialog', { data, locked: false });
+  const surface = flat(dialog.roots).find(n => n.attrs.id?.[0] === 'CineIsleProtectedDialog');
+  assert.equal(surface.type, 'Scroll');
+  assert.equal(dialog.normalize(surface.attrs.backgroundColor[0]), 'app.color.brand_surface_raised');
+  assert.equal(surface.attrs.borderRadius[0], 20);
+  const actions = flat(surface.children).filter(n => n.type === 'Button');
+  assert.equal(actions.length, 2);
+  assert.equal(actions[0].attrs.defaultFocus[0], true);
+  actions[0].attrs.onClick[0]();
+  await Promise.resolve();
+  assert.equal(f.events.filter(e => e[0] === 'closeCustomDialog').length, 1);
+  assert.ok(!f.events.some(e => ['edit','remove','removeServer','reset','login'].includes(e[0])));
+});
+const cases = [
  ['favorite removal',()=>{const f=render('Favorites',{all:[{Id:'a'}],selection:true,selected:['a']});button(f,'batch_unfavorite').attrs.onClick[0]();return f;}],
  ['download removal',()=>{const f=render('Downloads',{visible:true,category:'complete',records:[{id:'a',path:'/fixture/a.mp4',item:{Id:'a',Name:'A',Type:'Movie'},state:'complete'}]});f.view.client=f.AppService.client;button(f,'remove_download').attrs.onClick[0]();return f;}],
  ['logout',()=>{const f=index({tab:4});button(f,'change_account').attrs.onClick[0]();return f;}],

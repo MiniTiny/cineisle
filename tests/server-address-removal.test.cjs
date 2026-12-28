@@ -35,7 +35,7 @@ async function editor(server, fields = {}, scale = 1) {
     serverName: server.name, addressText: server.addresses.join('\n'), servers: await store.servers(),
     viewportWidth: scale === 1 ? 400 : 320, viewportHeight: scale === 1 ? 800 : 260, ...fields }, scale);
   const buttons = flat(ui.roots).filter(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === 'app.string.remove');
-  const dialog = () => ui.events.findLast(e => e[0] === (scale === 1 ? 'dialog' : 'customDialog'))?.[1];
+  const dialog = () => ui.events.findLast(e => e[0] === 'customDialog')?.[1];
   function open(i = 0) {
     const old = dialog();
     buttons[i].attrs.onClick[0]();
@@ -52,11 +52,27 @@ async function editor(server, fields = {}, scale = 1) {
       return { confirm: () => choose(1), cancel: () => choose(0), title: data.title, message: data.message,
         destructive: data.actions[1].value };
     }
-    return { confirm: next.secondaryButton.action, cancel: next.primaryButton.action, message: next.message,
-      title: next.title, destructive: next.secondaryButton.value };
+    const data = next.data;
+    return { confirm: data.actions[1].action, cancel: data.actions[0].action, message: data.message,
+      title: data.title, destructive: data.actions[1].value };
   }
-  return { view: ui.view, buttons, open, dialog };
+  return { view: ui.view, events: ui.events, buttons, open, dialog };
 }
+
+test('returning from the background dismisses the address prompt without changing the server', async () => {
+  await seed();
+  const page = await editor(await current()), before = bytes();
+  const intent = page.open();
+  const content = page.dialog();
+  lock.background();
+  lock.foreground();
+  await settle();
+  assert.equal(page.view.removalDialog.dismiss, undefined);
+  assert.equal(page.events.filter(e => e[0] === 'closeCustomDialog' && e[1] === content).length, 1);
+  content.data.choose(1);
+  await intent.confirm();
+  assert.deepEqual(bytes(), before);
+});
 
 for (const scale of [1, 2]) {
   test('address-specific confirmation removes only the chosen backup at ' + scale + 'x', async () => {

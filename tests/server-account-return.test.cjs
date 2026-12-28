@@ -507,7 +507,7 @@ test('a server changing identity between registration and login gets no password
   assert.equal(app.client, owner);
   assert.deepEqual(h.requests.map(r => r.options.method), ['GET', 'GET']);
 });
-const dialog = ui => ui.events.findLast(e => e[0] === 'dialog')?.[1];
+const dialog = ui => ui.events.findLast(e => e[0] === 'customDialog')?.[1].data;
 async function removeFromPicker(ui, id) {
   const i = ui.view.servers.findIndex(r => r.id === id);
   await click(action(ui, 'remove_saved_server', i));
@@ -519,11 +519,11 @@ async function removeFromPicker(ui, id) {
 for (const id of ['north', 'server']) test('confirming local removal of ' + id + ' refreshes only the server chooser', async () => {
   const { ui, owner, view, before } = await chooser();
   const prompt = await removeFromPicker(ui, id);
-  prompt.primaryButton.action();
-  await prompt.secondaryButton.action();
+  prompt.actions[0].action();
+  await prompt.actions[1].action();
   assert.deepEqual(signature(), before);
   const second = await removeFromPicker(ui, id);
-  await second.secondaryButton.action();
+  await second.actions[1].action();
   await waitPage();
   repaint(ui);
   assert.equal(view.servers.length, 1);
@@ -551,7 +551,7 @@ for (const event of ['lock', 'hide', 'replace']) {
     const remove = await removeFromPicker(ui, 'north');
     const add = action(ui, 'add_server'), resume = resumeButton(ui, 'Cedar');
     await interruptPicker(view, event);
-    await remove.secondaryButton.action();
+    await remove.actions[1].action();
     await click(add); await click(resume);
     assert.equal(view.adding, false);
     assert.equal(h.requests.length, 0);

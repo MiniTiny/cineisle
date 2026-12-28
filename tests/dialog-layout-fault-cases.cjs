@@ -10,23 +10,23 @@ const recipes = [
   ['insets-drift',layout,'dialogHorizontalInsetsVp: number = 32','dialogHorizontalInsetsVp: number = 31','bottom 31 439 2'],
   ['height-ratio-drift',layout,'dialogHeightRatio: number = 0.9','dialogHeightRatio: number = 0.89','entry account-remove'],
   ['width-cap-removed',layout,'Math.min(UiLayout.maximumDialogWidthVp, width - UiLayout.dialogHorizontalInsetsVp)','width - UiLayout.dialogHorizontalInsetsVp','bottom 753 439 2'],
-  ['dispatch-compare',dialog,'height >= UiLayout.compactDialogHeightVp','height > UiLayout.compactDialogHeightVp','entry account-remove'],
-  ['dispatch-native-only',dialog,'height >= UiLayout.compactDialogHeightVp','true','entry account-remove','native-alert'],
-  ['dispatch-custom-only',dialog,'height >= UiLayout.compactDialogHeightVp','false','entry account-remove'],
-  ['dispatch-nan-complement',dialog,'height >= UiLayout.compactDialogHeightVp','!UiLayout.compactDialog(height)','entry malformed height dispatch'],
-  ['render-width-drift',dialog,'UiLayout.dialogWidth(this.data.width)','UiLayout.dialogWidth(this.data.width) - 1','bottom 600 439 2'],
-  ['render-height-drift',dialog,'UiLayout.dialogHeight(this.data.height)','UiLayout.dialogHeight(this.data.height) - 1','bottom 600 439 2'],
+  ['dispatch-compare',dialog,'!AppLock.enabled && height >= UiLayout.compactDialogHeightVp','!AppLock.enabled && height > UiLayout.compactDialogHeightVp','entry detail-download'],
+  ['dispatch-native-only',dialog,'!AppLock.enabled && height >= UiLayout.compactDialogHeightVp','!AppLock.enabled && true','entry detail-download','native-alert'],
+  ['dispatch-custom-only',dialog,'!AppLock.enabled && height >= UiLayout.compactDialogHeightVp','!AppLock.enabled && false','entry detail-download'],
+  ['dispatch-nan-complement',dialog,'!AppLock.enabled && height >= UiLayout.compactDialogHeightVp','!AppLock.enabled && !UiLayout.compactDialog(height)','entry malformed height dispatch'],
+  ['render-width-drift',dialog,'UiLayout.dialogWidth(this.data.width)).height','UiLayout.dialogWidth(this.data.width) - 1).height','bottom 600 439 2'],
+  ['render-height-drift',dialog,'.height(UiLayout.dialogHeight(this.data.height))','.height(UiLayout.dialogHeight(this.data.height) - 1)','bottom 600 439 2'],
   ['single-action-guard-removed',dialog,'UiLayout.wideDialog(this.data.width) && this.data.actions.length > 1','UiLayout.wideDialog(this.data.width)','bottom 600 439 1'],
   ['wide-message-branch-removed',dialog,'if (UiLayout.wideDialog(this.data.width))','if (false)','bottom 600 439 2'],
   ['repeated-action-guard-removed',dialog,'closing || released ||','released ||','bottom ordered close release action disposal'],
   ['retired-action-guard-removed',dialog,'closing || released ||','closing ||','bottom disappearance retires action and disposes once'],
   ['index-integer-guard-removed',dialog,'!Number.isInteger(index) ||','', 'bottom ordered close release action disposal'],
   ['index-range-guard-removed',dialog,'index < 0 || index >= actions.length','false','bottom ordered close release action disposal'],
-  ['dispose-once-guard-removed',dialog,'if (!released) {','if (true) {','bottom disappearance retires action and disposes once'],
-  ['action-before-close',dialog,'closing = true;','closing = true; actions[index].action();','bottom ordered close release action disposal'],
-  ['release-before-close',dialog,'closing = true;','closing = true; release();','bottom ordered close release action disposal'],
-  ['open-error-presentation-drift',dialog,'prompt.showToast({ message: errorText(e) }); });\n}',"prompt.showToast({ message: 'wrong error' }); });\n}",'bottom error dialog-open'],
-  ['close-error-presentation-drift',dialog,'release(); actions[index].action(); }).catch((e: Error) => { prompt.showToast({ message: errorText(e) });','release(); actions[index].action(); }).catch((e: Error) => { prompt.showToast({ message: \'wrong error\' });','bottom error dialog-close']
+  ['dispose-once-guard-removed',dialog,'if (released) { return; }','if (false) { return; }','bottom disappearance retires action and disposes once'],
+  ['action-before-close',dialog,'closing = true;\n      prompt.closeCustomDialog(content)','closing = true; actions[index].action();\n      prompt.closeCustomDialog(content)','bottom ordered close release action disposal'],
+  ['release-before-close',dialog,'closing = true;\n      prompt.closeCustomDialog(content)','closing = true; release();\n      prompt.closeCustomDialog(content)','bottom ordered close release action disposal'],
+  ['open-error-presentation-drift',dialog,'    if (!hidden) { prompt.showToast({ message: errorText(e) }); }\n  });',"    if (!hidden) { prompt.showToast({ message: 'wrong error' }); }\n  });",'bottom error dialog-open'],
+  ['close-error-presentation-drift',dialog,'        if (!hidden) { prompt.showToast({ message: errorText(e) }); }',"        if (!hidden) { prompt.showToast({ message: 'wrong error' }); }",'bottom error dialog-close']
 ].map(([id,file,old,replacement,name,phase]) => ({id,file,old,replacement,name,phase:phase||'content-create'}));
 // Select a unique production call line, then mutate one consumer within that line.
 const consumers = [
@@ -55,13 +55,13 @@ for(const [id,page,line] of consumers)for(const [property,old,replacement] of [
 // when the lifecycle release races the pending close continuation.
 for (const [id] of consumers.filter(([id]) => id !== 'index-reason')) recipes.push({
  id: id+'-pending-close-action-lost', file: dialog,
- old: 'then(() => { release(); actions[index].action(); })',
- replacement: 'then(() => { if (released) { return; } release(); actions[index].action(); })',
+ old: 'if (!hidden) { actions[index].action(); }',
+ replacement: 'if (!hidden && !released) { actions[index].action(); }',
  name: 'pending close disappearance '+id, phase: 'dialog-close'
 });
 for (const [id,old,replacement] of [
- ['bottom-pending-close-action-lost','then(() => { release(); actions[index].action(); })','then(() => { if (released) { return; } release(); actions[index].action(); })'],
- ['bottom-pending-close-action-duplicated','then(() => { release(); actions[index].action(); })','then(() => { release(); actions[index].action(); if (released) { actions[index].action(); } })'],
- ['bottom-pending-close-dispose-guard-removed','if (!released) {','if (true) {']
+ ['bottom-pending-close-action-lost','if (!hidden) { actions[index].action(); }','if (!hidden && !released) { actions[index].action(); }'],
+ ['bottom-pending-close-action-duplicated','if (!hidden) { actions[index].action(); }','if (!hidden) { actions[index].action(); if (released) { actions[index].action(); } }'],
+ ['bottom-pending-close-dispose-guard-removed','if (released) { return; }','if (false) { return; }']
 ]) recipes.push({id,file:dialog,old,replacement,name:'bottom pending close disappearance preserves confirmed action',phase:'dialog-close'});
 module.exports={recipes};
