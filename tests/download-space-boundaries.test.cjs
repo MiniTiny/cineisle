@@ -116,10 +116,74 @@ test('space display keeps ceil floor and captured language through the real Down
     assert.deepEqual(rounded.error.params, [9, 0]); assert.equal(captured, 'zh:download_space_insufficient:9,0'); assert.equal(strings.errorText(rounded.error), captured);
   });
 });
+for (const agent of [false, true]) {
+  const label = agent ? 'agent' : 'legacy';
+  test(`space ${label} cold retry rechecks permission and exact version without reserving failed work`, async check => {
+    const source = { Id: 'chosen', Name: 'HD', Container: 'mp4', Size: 100,
+      MediaStreams: [{ Type: 'Subtitle', Index: 1, IsExternal: true, Codec: 'srt' }] };
+    const b = backend(agent, { playbackInfo: () => ({ MediaSources: [source] }) });
+    const before = A.experience.snapshot().sourcePreference;
+    strings.initializeStrings({ getStringByNameSync: (key, ...args) => 'zh:' + key + ':' + args.join(',') });
+    f.env().free = 8 * M;
+    const first = await observe(A.download(item(), 'chosen')), duplicate = await observe(A.download(item(), 'chosen'));
+    const rows = b.local.downloads(), row = rows[0];
+    assert.equal(rows.length, 1); assert.equal(b.made.length, 0); assert.equal(A.tasks.size, 0);
+    assert.equal(A.experience.snapshot().sourcePreference, before);
+    assert.equal((await observe(D.checkOptional(b.local.directory, 0, A.downloads))).error, undefined);
+    const client = h.activate(), restored = A.downloads[0];
+    assert.equal(restored.state, 'failed');
+    let allowed = false, sourcePresent = false, reads = 0;
+    client.detail = async () => item('movie', { CanDownload: allowed });
+    client.playbackInfo = async () => {
+      reads++;
+      return { MediaSources: [{ Id: 'other', Container: 'mp4' }, ...(sourcePresent ? [{ ...source, MediaStreams: [] }] : [])] };
+    };
+    client.stream = b.client.stream;
+    const denied = await observe(A.retryDownload(restored)); assert.equal(reads, 0);
+    allowed = true;
+    const missing = await observe(A.retryDownload(restored)); sourcePresent = true;
+    const low = await observe(A.retryDownload(restored)), repeated = A.local.downloads();
+    assert.equal(b.made.length, 0); assert.strictEqual(A.downloads[0], restored);
+    f.env().free += 100;
+    const result = await observe(A.retryDownload(restored)), admitted = A.local.downloads();
+    check(() => {
+      assert.equal(first.error.message, 'zh:download_space_insufficient:13,8');
+      assert.equal(duplicate.error.message, 'download_exists');
+      assert.equal(row.state, 'failed'); assert.equal(row.failure, 'download_space_insufficient');
+      assert.equal(row.mediaSourceId, 'chosen'); assert.equal(row.sourceName, 'HD');
+      assert.equal(row.expectedSize, 100); assert.equal(row.taskId, undefined); assert.equal(row.agentId, undefined);
+      assert.equal(row.subtitles, undefined); assert.equal(row.subtitleState, undefined); assert.equal(fs.existsSync(row.path), false);
+      assert.equal(denied.error.message, 'download_not_allowed'); assert.equal(missing.error.message, 'no_download_source');
+      assert.equal(low.error.message, 'zh:download_space_insufficient:9,8');
+      assert.equal(repeated.length, 1); assert.equal(repeated[0].path, row.path);
+      assert.equal(repeated[0].failure, 'download_space_insufficient');
+      assert.equal(result.error, undefined); assert.equal(b.made.length, 1); assert.equal(admitted.length, 1);
+      assert.equal(admitted[0].mediaSourceId, 'chosen'); assert.equal(admitted[0].state, 'downloading');
+      assert.notEqual(admitted[0].path, row.path); assert.equal(admitted[0].failure, undefined);
+    });
+  });
+}
+for (const change of ['account', 'offline', 'write']) test('space no stale failed row after ' + change, async check => {
+  const b = backend(false);
+  const gate = h.deferred(), entered = h.deferred();
+  h.platform.get('@ohos.file.statvfs').getFreeSize = () => { entered.resolve(); return gate.promise; };
+  const pending = observe(A.download(item())); await entered.promise;
+  if (change === 'account') h.activate('other');
+  if (change === 'offline') A.experience.update(s => { s.offline = true; });
+  if (change === 'write') b.local.saveDownloads = () => { throw Error('cache_write_failed'); };
+  gate.resolve(0);
+  const { error } = await pending;
+  check(() => {
+    assert.equal(error.message, { account: 'login_required', offline: 'offline_mode', write: 'cache_write_failed' }[change]);
+    assert.equal(b.made.length, 0); assert.equal(A.downloads.length, 0);
+    assert.equal(b.local.downloads().length, 0); assert.equal(A.local.downloads().length, 0);
+  });
+});
 for (const agent of [false, true]) for (const delta of [-1, 0, 1]) test(`space video production ${agent ? 'agent' : 'legacy'} ${delta}`, async check => {
   const b = backend(agent); f.env().free = 8388708 + delta;
   const r = await observe(A.download(item()));
-  check(() => { assert.equal(!!r.error, delta < 0); assert.equal(b.made.length, delta < 0 ? 0 : 1); assert.equal(A.downloads.length, delta < 0 ? 0 : 1); });
+  check(() => { assert.equal(!!r.error, delta < 0); assert.equal(b.made.length, delta < 0 ? 0 : 1); assert.equal(A.downloads.length, 1);
+    assert.equal(A.downloads[0].state, delta < 0 ? 'failed' : 'downloading'); });
 });
 for (const delta of [-1, 0, 1]) test(`space BIF production ${delta}`, async check => {
   backend(false); let work = 0, admitted;

@@ -43,7 +43,7 @@ import { ServerChange, SessionStore } from './SessionStore';
 import { LocalStore } from './LocalStore';
 import { SyncRetryPolicy } from '../utils/SyncPolicy';
 import { initializeStrings, text } from '../utils/Strings';
-import { validMediaItem } from '../utils/Cache';
+import { validDownloads, validMediaItem } from '../utils/Cache';
 import { followingEpisode, precedingEpisode } from '../utils/Playback';
 import { firstEpisode } from '../utils/DetailPresentation';
 import { offlineEpisodes } from '../utils/OfflineEpisodes';
@@ -986,6 +986,11 @@ export class AppService {
     return outcome;
   }
 
+  private static preparationFailure(error: Error): string {
+    // Keep the required/available sizes in the immediate alert only. The list localizes the code on each render.
+    return error instanceof AppFailure && error.failureCode === 'download_space_insufficient' ? error.failureCode : error.message;
+  }
+
   private static async startDownload(item: MediaItem, sourceId: string, network?: DownloadNetwork,
     queued?: DownloadRecord, retry?: DownloadRetry): Promise<DownloadRecord> {
     const client = AppService.requireClient(); const local = AppService.local!;
@@ -1017,7 +1022,26 @@ export class AppService {
     record.path = `${local.directory}/${downloadStem(record)}.${extension}`;
     if (AppService.downloads.some((value: DownloadRecord) => downloadStem(value) === downloadStem(record)) || fs.accessSync(record.path)) { throw new Error('download_create_failed'); }
     record.subtitles = OfflineSubtitles.plan(record, source, local.directory); record.subtitleState = record.subtitles.length ? 'pending' : 'ready';
-    await DownloadSpace.check(local.directory, record, AppService.downloads);
+    try { await DownloadSpace.check(local.directory, record, AppService.downloads); }
+    catch (e) {
+      if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
+      AppService.checkPreparation(queued);
+      const failure = AppService.preparationFailure(e as Error);
+      // Queued downloads and retries already have a durable row and own their failure handling.
+      if (!original && (failure === 'download_space_insufficient' || failure === 'download_space_check_failed')) {
+        record.state = 'failed'; record.failure = failure;
+        record.subtitles = undefined; record.subtitleState = undefined;
+        if (!validDownloads([record], local.directory) || fs.accessSync(record.path) ||
+          AppService.downloads.some((value: DownloadRecord) => sameDownload(value, record.id, source.Id) ||
+            downloadStem(value) === downloadStem(record))) { throw e as Error; }
+        const records = [...AppService.downloads, record];
+        try { local.saveDownloads(records); }
+        catch (_) { throw new Error('cache_write_failed'); }
+        AppService.downloads = records;
+        AppService.notifyDownloads();
+      }
+      throw e as Error;
+    }
     if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
     AppService.checkPreparation(queued);
     const parents = await SeasonRetry.read(queued, loadDownloadParents(client, record.item,
@@ -1221,7 +1245,7 @@ export class AppService {
       await AppService.downloadItem(target, source, undefined, undefined, { record: record, current: current });
     } catch (e) {
       if (current() && !(e instanceof DownloadPreparationOffline)) {
-        record.state = 'failed'; record.failure = (e as Error).message;
+        record.state = 'failed'; record.failure = AppService.preparationFailure(e as Error);
         record.failureKind = undefined; record.activity = undefined;
         local.saveDownloads(AppService.downloads); AppService.notifyDownloads();
       }
@@ -1513,7 +1537,7 @@ export class AppService {
           record.seasonPreparation = SeasonRetry.next(record, e as Error, Date.now());
           if (!record.seasonPreparation) {
             record.state = 'failed';
-            record.failure = duplicate ? 'download_create_failed' : (e as Error).message;
+            record.failure = duplicate ? 'download_create_failed' : AppService.preparationFailure(e as Error);
             record.failureKind = undefined; record.activity = undefined;
           }
           try { local?.saveDownloads(AppService.downloads); }
