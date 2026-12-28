@@ -21,11 +21,17 @@ const page = source.statements.find(node => ts.isStructDeclaration(node) && node
 const builder = page.members.find(node => node.name?.getText(source) === 'mediaGrid');
 const calls = [];
 function collect(node) {
-  if (ts.isCallExpression(node) && node.expression.getText(source) === 'this.mediaGrid') calls.push(node.getText(source));
+  if (ts.isCallExpression(node) && node.expression.getText(source) === 'this.mediaGrid') calls.push(node);
   ts.forEachChild(node, collect);
 }
 collect(page.members.find(node => node.name?.getText(source) === 'build'));
-assert.equal(calls.length, 1);
+// Recommendations wrap the shared grid in Refresh. All other feeds use the plain grid.
+assert.deepEqual(calls.map(node => node.getText(source)), ['this.mediaGrid()', 'this.mediaGrid()']);
+const feedChoice = ts.findAncestor(calls[0], node =>
+  ts.isIfStatement(node) && node.expression.getText(source) === 'this.recommendationFeed()');
+assert.ok(feedChoice?.elseStatement);
+assert.ok(ts.findAncestor(calls[0], node => node === feedChoice.thenStatement));
+assert.ok(ts.findAncestor(calls[1], node => node === feedChoice.elseStatement));
 function compile(method, call, home = false, detail = false) {
   process.env.compiler = pre.BUILD_ON;
   main.projectConfig.projectPath = root;
@@ -44,7 +50,7 @@ function compile(method, call, home = false, detail = false) {
     'selectionVisit', 'selectionAccess', 'selectionAction', 'canSelectEpisodes', 'canAct'].map(name =>
     detailPage.members.find(n => n.name?.getText(detailSource) === name).getText(detailSource)).join('\n') : '';
   const historyMethods = call === 'this.searchPanel()' ?
-    ['searchFormCurrent', 'searchMoreAction', 'searchHistoryAction', 'searchHistoryAccess', 'searchAllowed', 'clearSearchHistory', 'refreshSearchHistory', 'performSearch']
+    ['searchFormCurrent', 'searchMoreAction', 'searchHistoryAction', 'searchHistoryAccess', 'searchAllowed', 'searchRead', 'canSubmitSearch', 'clearSearchHistory', 'refreshSearchHistory', 'performSearch']
       .map(name => page.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n') : '';
   const state = detail ? "@State children: MediaItem[] = [];\n@State childrenRevision: number = 0;\n@State item: MediaItem = { Id: 'show', Type: 'Series' };" : home ?
     page.members.filter(n => ['homeSections', 'homeFailures', 'usingCache', 'busy', 'generation',
@@ -63,7 +69,7 @@ function compile(method, call, home = false, detail = false) {
 const detailSource = ts.createSourceFile(path.join(root, 'entry/src/main/ets/pages/Detail.ets'), fs.readFileSync(path.join(root, 'entry/src/main/ets/pages/Detail.ets'), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.ETS, options);
 const detailPage = detailSource.statements.find(node => ts.isStructDeclaration(node) && node.name.text === 'Detail');
 const detail = compile(detailPage.members.find(node => node.name?.getText(detailSource) === 'childrenPanel').getText(detailSource), 'this.childrenPanel()', false, true);
-const current = compile(builder.getText(source), calls[0]);
+const current = compile(builder.getText(source), calls[0].getText(source));
 // The grid-only probe retains the real history callback factory needed during construction.
 // Search actions and persistence execute in the full-page global-search-entry suite.
 const search = compile(page.members.find(node => node.name?.getText(source) === 'searchPanel').getText(source), 'this.searchPanel()');

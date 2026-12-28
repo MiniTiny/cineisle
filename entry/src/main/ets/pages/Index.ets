@@ -80,6 +80,7 @@ struct Index {
   }
   private loginRevision: number = 0;
   private loginPending: boolean = false;
+  @State private pulling: boolean = false;
   @State busy: boolean = false;
   @State message: string = '';
   @State tab: number = MainTab.Home;
@@ -239,6 +240,7 @@ struct Index {
   }
 
   onPageHide(): void {
+    this.pulling = false;
     this.cancelSearchRead();
     this.clearQuickPlay();
     ++this.browseVisit;
@@ -392,6 +394,7 @@ struct Index {
   }
 
   private resetAccountState(): void {
+    this.pulling = false;
     this.cancelSearchRead();
     this.clearQuickPlay();
     this.browsePagination = new BrowsePagination();
@@ -721,7 +724,20 @@ struct Index {
     this.total = paging.visibleTotal(result.TotalRecordCount);
   }
 
-  private async load(more: boolean = false): Promise<void> {
+  private pullAction(tab: number, visit: number): () => Promise<void> {
+    const client = this.sessionClient;
+    const search = this.searchRevision;
+    return async () => {
+      if (!client || client !== this.sessionClient || client !== AppService.client ||
+        visit !== this.browseVisit || search !== this.searchRevision || this.tab !== tab ||
+        !this.ready || !this.signedIn || !this.discoveryVisible || this.locked || !AppLock.permit() ||
+        this.searchExpanded || this.searchOnly || this.mode || this.parentId || this.personId ||
+        this.busy || this.preparingPlayback || this.actorRemoving) { return; }
+      await this.load(false, true);
+    };
+  }
+
+  private async load(more: boolean = false, pulled: boolean = false): Promise<void> {
     this.cancelSearchRead();
     this.clearQuickPlay();
     if (this.sessionClient !== AppService.client) { this.resetAccountState(); }
@@ -740,6 +756,7 @@ struct Index {
     this.libraryReport = undefined;
     const client = AppService.client;
     const browseAllowed = client ? this.browseAction(version, client) : () => false;
+    this.pulling = pulled;
     this.busy = true; this.message = '';
     this.lastSyncedAt = AppService.snapshot.syncedAt;
     if (!more) { this.items = []; this.resume = []; this.homeSections = []; this.homeError = ''; this.browseError = ''; this.total = 0; this.usingCache = false; }
@@ -832,6 +849,7 @@ struct Index {
     } finally {
       if (version === this.generation && AppService.client === client) {
         this.searchRead = undefined;
+        this.pulling = false;
         this.busy = false;
       }
     }
@@ -982,7 +1000,7 @@ struct Index {
     }
   }
   private catalogUpdated(): void {
-    if (this.locked) { ++this.browseVisit; this.clearQuickPlay(); ++this.removalRevision; ++this.logoutRevision; this.cancelLogin(); }
+    if (this.locked) { this.pulling = false; ++this.browseVisit; this.clearQuickPlay(); ++this.removalRevision; ++this.logoutRevision; this.cancelLogin(); }
     if (this.locked && (this.searchOnly || this.searchExpanded || this.mode === 'search')) { ++this.searchRevision; }
     if (!this.discoveryVisible || !this.ready || this.locked || !AppLock.permit() || this.sessionClient !== AppService.client) { return; }
     this.refreshCatalog();
@@ -1539,6 +1557,7 @@ struct Index {
   private toggleSearch(): void {
     if (!this.searchAllowed()) { return; }
     this.clearQuickPlay();
+    this.pulling = false;
     this.searchExpanded = !this.searchExpanded;
     if (this.searchExpanded) { this.refreshSearchHistory(); }
     else { ++this.searchRevision; }
@@ -1695,7 +1714,7 @@ struct Index {
         }
       }, (actor: ActorProfile) => `${JSON.stringify(actor.person)}|${actor.watched}:${actor.unplayed}:${actor.playCount}:${actor.followed}:${actor.newCount}:${JSON.stringify(actor.tags)}`)
       if (this.profiles.length === 0 && !this.busy && this.lastSyncedAt) { ListItem() { BrandState({ label: $r('app.string.no_filter_matches'), icon: $r('app.media.nav_user_active') }) } }
-    }.layoutWeight(1).width('100%')
+    }.height('100%').width('100%')
 
   }
 
@@ -1890,7 +1909,7 @@ struct Index {
         if (!this.busy && !this.homeError && !this.homeFailures.length && this.homeSections.length === 0) { ListItem() {
         BrandState({ label: $r('app.string.no_items'), icon: $r('app.media.nav_home_active') })
       } }
-    }.width('100%').layoutWeight(1).padding({ top: 8, bottom: 16 }).scrollBar(BarState.Off)
+    }.width('100%').height('100%').padding({ top: 8, bottom: 16 }).scrollBar(BarState.Off)
   }
 
   @Builder
@@ -1963,18 +1982,32 @@ struct Index {
           if (this.preparingPlayback) {
             BrandState({ label: $r('app.string.playback_loading'), loading: true }).padding({ left: 20, right: 20 })
           }
-          this.homePanel()
+          Refresh({ refreshing: this.pulling }) {
+            this.homePanel()
+          }.width('100%').layoutWeight(1)
+            .pullToRefresh(!this.busy && !this.preparingPlayback)
+            .onRefreshing(this.pullAction(MainTab.Home, this.browseVisit))
         }
         else {
           Column({ space: 12 }) {
             if (this.mode === 'downloads') { this.downloadsPanel() }
             else if (this.tab === MainTab.More && !this.mode) { this.morePanel() }
-            else if (this.tab === MainTab.Actors && !this.mode) { this.actorPanel() }
-            else if (this.tab === MainTab.Library && !this.mode) { this.libraryPanel() }
-            else {
-              this.mediaGrid()
-
+            else if (this.tab === MainTab.Actors && !this.mode) {
+              Refresh({ refreshing: this.pulling }) {
+                this.actorPanel()
+              }.width('100%').layoutWeight(1)
+                .pullToRefresh(!this.busy && !this.actorRemoving)
+                .onRefreshing(this.pullAction(MainTab.Actors, this.browseVisit))
             }
+            else if (this.tab === MainTab.Library && !this.mode) { this.libraryPanel() }
+            else if (this.recommendationFeed()) {
+              Refresh({ refreshing: this.pulling }) {
+                this.mediaGrid()
+              }.width('100%').layoutWeight(1)
+                .pullToRefresh(!this.busy)
+                .onRefreshing(this.pullAction(MainTab.Discover, this.browseVisit))
+            }
+            else { this.mediaGrid() }
           }.width('100%').layoutWeight(1).padding({ left: 16, right: 16, top: 8, bottom: 8 })
         }
         }
