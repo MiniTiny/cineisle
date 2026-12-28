@@ -117,8 +117,10 @@ struct Settings {
   @State private serverVisit: number = 0;
   @State private serverEntryMessage: string = '';
   private openingServerEntry: boolean = false;
+  private logoutRevision: number = 0;
   private invalidateServerEntry(): void {
     this.serverVisit++;
+    this.logoutRevision++;
     this.openingServerEntry = false;
     this.serverEntryMessage = '';
   }
@@ -129,6 +131,7 @@ struct Settings {
       !!owner && owner === this.ownerClient && owner === AppService.client && owner.session.serverId === serverId;
     return async () => {
       if (!serverId || this.openingServerEntry || !allowed()) { return; }
+      this.logoutRevision++;
       this.openingServerEntry = true;
       this.serverEntryMessage = '';
       try {
@@ -144,6 +147,50 @@ struct Settings {
       } finally {
         if (visit === this.serverVisit) { this.openingServerEntry = false; }
       }
+    };
+  }
+  private logoutAction(visit: number): () => void {
+    const owner = this.ownerClient;
+    const session = owner?.session;
+    const server = session?.serverId;
+    const user = session?.userId;
+    const token = session?.token;
+    const visible = (): boolean => visit === this.serverVisit && this.deviceVisible && !this.locked && AppLock.permit();
+    const current = (): boolean => visible() && !!owner && owner === this.ownerClient && owner === AppService.client &&
+      !!session && session === owner.session && !!server && !!user && session.serverId === server &&
+      session.userId === user && session.token === token;
+    return (): void => {
+      if (this.openingServerEntry || this.busy || !current()) { return; }
+      const prompt = ++this.logoutRevision;
+      const cancel = (): void => {
+        if (prompt === this.logoutRevision) { ++this.logoutRevision; }
+      };
+      const confirm = async (): Promise<void> => {
+        if (prompt !== this.logoutRevision) { return; }
+        const request = ++this.logoutRevision;
+        const allowed = (): boolean => request === this.logoutRevision && !this.busy && current();
+        if (this.openingServerEntry || !allowed()) { return; }
+        this.openingServerEntry = true;
+        this.serverEntryMessage = '';
+        try {
+          await AppService.logout(allowed);
+          // Index will refresh its account when Settings leaves the stack.
+          if (request === this.logoutRevision && visible() && !AppService.client) { router.back(); }
+        } catch (e) {
+          if (allowed()) { this.serverEntryMessage = errorText(e as Error); }
+        } finally {
+          if (visit === this.serverVisit) { this.openingServerEntry = false; }
+        }
+      };
+      showBrandDialog(() => this.getUIContext(), {
+        title: $r('app.string.change_account'), message: $r('app.string.logout_confirm'), cancel,
+        backgroundColor: this.amoled ? this.palette.amoledBackground : this.palette.raised,
+        backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20,
+        buttons: [
+          { defaultFocus: true, value: $r('app.string.cancel'), fontColor: this.palette.accent, action: cancel },
+          { value: $r('app.string.logout'), fontColor: this.palette.danger, action: confirm }
+        ]
+      }, this.viewportWidth, this.viewportHeight);
     };
   }
   private deviceVisible: boolean = false;
@@ -694,6 +741,8 @@ struct Settings {
                     onSelect: this.serverAction(visit, ServerEntry.Users) })
                   BrandButton({ label: $r('app.string.current_server_address'), icon: $r('app.media.menu_server'),
                     onSelect: this.serverAction(visit, ServerEntry.Addresses) })
+                  BrandButton({ label: $r('app.string.change_account'), icon: $r('app.media.menu_logout'),
+                    destructive: true, onSelect: this.logoutAction(visit) })
                 }, (visit: number) => visit.toString())
                 if (this.serverEntryMessage) { Text(this.serverEntryMessage).fontColor(this.palette.danger).fontSize(13).width('100%') }
               }
