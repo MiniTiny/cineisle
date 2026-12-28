@@ -11,7 +11,7 @@ import { UiLanguage, UI_LANGUAGES, uiLanguageCaption } from '../utils/UiLanguage
 import common from '@ohos.app.ability.common';
 import { BrandState } from '../components/BrandState';
 import { BrandDialogOwner, showBrandDialog } from '../components/CompactDialog';
-import { captureLogoutSession } from '../utils/Accounts';
+import { captureSessionIdentity } from '../utils/Accounts';
 import { UiLayout } from '../utils/UiLayout';
 import { BrandButton } from '../components/BrandButton';
 import { BrandHeading } from '../components/BrandHeading';
@@ -155,7 +155,7 @@ struct Settings {
   }
   private logoutAction(visit: number): () => void {
     const owner = this.ownerClient;
-    const matches = captureLogoutSession(owner?.session);
+    const matches = captureSessionIdentity(owner?.session);
     const visible = (): boolean => visit === this.serverVisit && this.deviceVisible && !this.locked && AppLock.permit();
     const current = (): boolean => visible() && !!owner && owner === this.ownerClient && owner === AppService.client &&
       matches(owner.session);

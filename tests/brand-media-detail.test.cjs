@@ -6,7 +6,7 @@ const movie={Id:'movie',Name:'光影之岛 · 一段非常长的电影名称',Ty
 const episode={...movie,Id:'episode',Type:'Episode',CanDelete:false};
 const series={...movie,Id:'series',Type:'Series',MediaSources:[],CanDelete:false};
 const season={...series,Id:'season',Type:'Season'};
-const page=(props={},scale=1)=>render('Detail',{extraInfo:true,item:clone(movie),loaded:true,busy:false,...props},scale);
+const page=(props={},scale=1)=>render('Detail',{fixtureSession:require('./feature-regression.test.cjs').session('a'),extraInfo:true,item:clone(movie),loaded:true,busy:false,...props},scale);
 const images=b=>flat(b.children).filter(n=>n.type==='Image');
 const artwork = f => f.childViews.filter(v => typeof v.visibleArea === 'function');
 const positions = f => flat(f.roots).filter(n => n.type === 'Progress').map(n => n.args[0].value);
@@ -81,26 +81,36 @@ test('media source switch changes current selection and real displayed metadata'
 test('continue and restart pass selected source and intent to the business entry',async()=>{for(const restart of [false,true]){const f=page({sourceId:'second'});await button(f,restart?'start_over':'continue_play').attrs.onClick[0]();assert.deepEqual(f.events.find(e=>e[0]==='detailPlayback'),['detailPlayback','movie','second',false,restart]);assert.equal(f.events.find(e=>e[0]==='route')[1],'pages/Player')}});
 test('favorite and watched callbacks update distinct flags',async()=>{for(const [key,field,favorite] of [['unfavorite','IsFavorite',true],['mark_unplayed','Played',false]]){const f=page();await button(f,key).attrs.onClick[0]();assert.equal(f.view.item.UserData[field],false);assert.equal(f.events.find(e=>e[0]==='edit')[3],favorite)}});
 test('busy and deleted pages disable actions and duplicate writes',async()=>{for(const props of [{busy:true},{deleted:true}]){const f=page(props);for(const key of ['continue_play','start_over','trailer','unfavorite','mark_unplayed','server_delete'])assert.equal(button(f,key).attrs.enabled[0],false);await f.view.setFlag(true);assert.equal(f.events.length,0)}});
+function confirmation(f, key) {
+  button(f,key).attrs.onClick[0]();
+  const [kind, dialog] = f.events.at(-1);
+  assert.equal(kind, key === 'server_delete' ? 'customDialog' : 'dialog');
+  return kind === 'customDialog' ? dialog.data.actions : dialog.nativeOptions.buttons;
+}
 test('explicit-source download and server delete require a fresh confirmation after cancel',async()=>{
   for(const [key,operation] of [['download','download'],['server_delete','deleteMedia']]){
     const f=page(key==='download'?{sourceId:'first'}:{});
-    const open=()=>{
-      button(f,key).attrs.onClick[0]();
-      assert.equal(f.events.at(-1)[0],'dialog');
-      return f.events.at(-1)[1];
-    };
+    const open=()=>confirmation(f,key);
     const canceled=open();
-    canceled.primaryButton.action();
+    canceled[0].action();
     assert.ok(!f.events.some(e=>e[0]===operation));
-    await canceled.secondaryButton.action();
+    await canceled[1].action();
     assert.ok(!f.events.some(e=>e[0]===operation));
     const current=open();
     assert.notEqual(current,canceled);
-    await current.secondaryButton.action();
+    await current[1].action();
     assert.equal(f.events.filter(e=>e[0]===operation).length,1);
   }
 });
-test('explicit-source download/delete confirmations use brand colors and keep their actions',()=>{for(const [key,color]of [['download','app.color.brand_accent'],['server_delete','app.color.brand_danger']]){const f=page(key==='download'?{sourceId:'first'}:{});button(f,key).attrs.onClick[0]();const dialog=f.events.at(-1)[1];assert.equal(f.normalize(dialog.primaryButton.fontColor),'app.color.brand_accent');assert.equal(f.normalize(dialog.secondaryButton.fontColor),color);assert.equal(typeof dialog.secondaryButton.action,'function')}});
+test('explicit-source download/delete confirmations use brand colors and keep their actions',()=>{
+  for(const [key,color]of [['download','app.color.brand_accent'],['server_delete','app.color.brand_danger']]){
+    const f=page(key==='download'?{sourceId:'first'}:{});
+    const [cancel, confirm] = confirmation(f,key);
+    assert.equal(f.normalize(cancel.fontColor),'app.color.brand_accent');
+    assert.equal(f.normalize(confirm.fontColor),color);
+    assert.equal(typeof confirm.action,'function');
+  }
+});
 test('remove-download state is destructive and keeps its existing record identity',async()=>{const record={id:'movie',item:movie,path:'/fixture/first.mp4',state:'complete',mediaSourceId:'first'},f=page({records:[record]});const b=button(f,'remove_download');assert.equal(images(b)[0].args[0],'app.media.detail_remove');assert.equal(flat(b.children).find(n=>n.type==='Text').attrs.fontColor[0],'app.color.brand_danger');b.attrs.onClick[0]();await f.events.at(-1)[1].secondaryButton.action();assert.deepEqual(f.events.find(e=>e[0]==='removeDownload'),['removeDownload','movie'])});
 test('offline cached media hides online source/deletion and preserves local play route',async()=>{const f=page({usingCache:true,sourceId:'second',records:[{id:'movie',item:movie,path:'/fixture/first.mp4',state:'complete',mediaSourceId:'first'}]});assert.equal(button(f,'server_delete'),undefined);assert.ok(!flat(f.roots).some(n=>n.type==='Button'&&n.attrs.accessibilityText?.[0]==='兼容版本'));await button(f,'continue_play').attrs.onClick[0]();assert.deepEqual(f.events.find(e=>e[0]==='detailPlayback'),['detailPlayback','movie','',true,false])});
 test('cast button routes selected person through the actual page callback',()=>{const f=page();flat(f.roots).find(n=>n.type==='Button'&&n.attrs.accessibilityText?.[0]==='潮汐演员').attrs.onClick[0]();assert.deepEqual(clone(f.events.at(-1)),['route','pages/Actor',{personId:'person',personName:'潮汐演员'}])});

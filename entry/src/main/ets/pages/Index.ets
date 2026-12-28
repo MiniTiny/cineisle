@@ -16,7 +16,7 @@ import { SearchErrorReport } from '../utils/SearchErrorReport';
 import { PlaybackPreparationReport, ReadArea, ReadErrorReport } from '../utils/ReadErrorReport';
 import { ReadErrorActions } from '../components/ReadErrorActions';
 import { BrandDialogOwner, showBrandDialog } from '../components/CompactDialog';
-import { captureLogoutSession } from '../utils/Accounts';
+import { captureSessionIdentity } from '../utils/Accounts';
 import { BrandState } from '../components/BrandState';
 import { CachedImage } from '../components/CachedImage';
 import { BrandChoice } from '../components/BrandChoice';
@@ -435,7 +435,7 @@ struct Index {
   private logoutAction(): () => void {
     const revision = this.dataActionRevision;
     const client = this.sessionClient;
-    const matches = captureLogoutSession(client?.session);
+    const matches = captureSessionIdentity(client?.session);
     const current = (): boolean => !this.syncing && this.dataActionCurrent(revision, client) && matches(client?.session);
     return (): void => {
       if (this.logoutPending || !current()) { return; }

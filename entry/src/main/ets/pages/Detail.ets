@@ -12,7 +12,8 @@ import { downloadActivityText } from '../utils/DownloadActivityText';
 import { downloadRefreshIntervalMs } from '../utils/DownloadRefresh';
 import { SeasonBatchStatus, SeasonDownloadBatch } from '../utils/SeasonDownloadBatch';
 import { chooseDownloadSource, needsDownloadVersionChoice } from '../utils/DownloadSource';
-import { showBrandDialog } from '../components/CompactDialog';
+import { captureSessionIdentity } from '../utils/Accounts';
+import { BrandDialogOwner, showBrandDialog } from '../components/CompactDialog';
 import { DownloadVersionChoice, showDownloadVersionDialog } from '../components/DownloadVersionDialog';
 import { BrandState } from '../components/BrandState';
 import { CachedImage } from '../components/CachedImage';
@@ -80,6 +81,7 @@ struct Detail {
   @State useDownloadDefaults: boolean = true;
   @State downloadChoiceId: string = '';
   @State downloadSources: MediaSource[] | undefined = undefined;
+  private readonly deleteDialog: BrandDialogOwner = {};
   private actionPresentation: number = 0;
   private batchPresentation: number = 0;
   private visible: boolean = true;
@@ -109,7 +111,7 @@ struct Detail {
     this.updateDownload(); AppService.subscribeDownloads(this.downloadChanged);
     if (this.loaded && !this.busy && !this.deleted) { this.refresh(); }
   }
-  onPageHide(): void { this.expirePlayback(); ++this.readVisit; ++this.selectionVisit; this.visible = false; this.batchStatus = undefined; this.downloadRefreshVisible = false; this.stopDownloadRefresh(); this.generation++; this.busy = false; AppService.unsubscribeDownloads(this.downloadChanged); }
+  onPageHide(): void { this.retireActionPrompts(); ++this.readVisit; ++this.selectionVisit; this.visible = false; this.batchStatus = undefined; this.downloadRefreshVisible = false; this.stopDownloadRefresh(); this.generation++; this.busy = false; AppService.unsubscribeDownloads(this.downloadChanged); }
   aboutToDisappear(): void { this.onPageHide(); }
 
   async aboutToAppear(): Promise<void> {
@@ -138,7 +140,7 @@ struct Detail {
   private clearPage(): void {
     this.fromDownloads = false;
     this.completedEpisodes = [];
-    this.expirePlayback();
+    this.retireActionPrompts();
     this.selectionVisit++;
     this.batchStatus = undefined;
     this.batchError = '';
@@ -187,7 +189,7 @@ struct Detail {
 
   private async refresh(): Promise<void> {
     if (!this.visible || this.deleted || !this.item.Id) { return; }
-    this.expirePlayback();
+    this.retireActionPrompts();
     const token = ++this.generation; this.busy = true;
     let nextReport: ReadErrorReport | undefined = undefined;
     // Keep the private content hidden until a new read succeeds.
@@ -277,7 +279,7 @@ struct Detail {
   private selectOfflineVersion(record: DownloadRecord): void {
     if (this.busy || this.deleted || !this.usingCache || !this.visible || this.locked || !AppLock.permit() || this.pageClient !== AppService.client ||
       !AppService.downloads.includes(record) || !MediaIdentity.same(record.id, this.item.Id) || record.state !== 'complete') { return; }
-    this.expirePlayback();
+    this.retireActionPrompts();
     this.offlinePath = record.path;
     if (this.downloadPath) {
       this.downloadPath = record.path;
@@ -398,7 +400,8 @@ struct Detail {
     return (this.item.Type === 'Movie' || this.item.Type === 'Episode') &&
       (!!this.downloadRecord() || (this.loaded && !this.usingCache && this.item.CanDownload === true && !!(this.downloadSources ?? this.item.MediaSources)?.length));
   }
-  private expirePlayback(): void {
+  private retireActionPrompts(): void {
+    this.deleteDialog.dismiss?.();
     ++this.playVisit;
     this.moviePrompt = undefined;
     this.retryVersion = undefined;
@@ -409,7 +412,7 @@ struct Detail {
   }
 
   private beginAction(): void {
-    this.expirePlayback();
+    this.retireActionPrompts();
     this.busy = true;
     this.message = '';
   }
@@ -430,7 +433,7 @@ struct Detail {
     if (this.usingCache || this.item.Type !== 'Movie' || this.downloadPath || this.sourceId || sources.length < 2) {
       return this.play(restart);
     }
-    this.expirePlayback();
+    this.retireActionPrompts();
     const current = this.playbackAccess();
     const prompt = ++this.actionPresentation;
     this.moviePrompt = prompt;
@@ -538,7 +541,7 @@ struct Detail {
   }
   private actionLockChanged(): void {
     if (this.locked) {
-      this.expirePlayback();
+      this.retireActionPrompts();
       this.actionPresentation++;
       this.batchPresentation++;
       this.selectionVisit++;
@@ -569,7 +572,7 @@ struct Detail {
     const itemType = this.item.Type;
     const record = this.downloadRecord();
     const sourceId = this.downloadSource()?.Id ?? '';
-    this.expirePlayback();
+    this.retireActionPrompts();
     const stopping = canStopDownload(record);
     const unchanged = record ? downloadRemovalGuard(record) : undefined;
     const network = this.currentDownloadNetwork();
@@ -632,16 +635,32 @@ struct Detail {
     return this.loaded && !this.usingCache && !this.deletePermissionStale && this.item.Type === 'Movie' && this.item.CanDelete === true &&
       typeof this.item.Id === 'string' && this.item.Id.trim().length > 0;
   }
+  private deleteAction(): () => void {
+    const client = this.pageClient;
+    const matches = captureSessionIdentity(client?.session);
+    const local = AppService.local;
+    const id = this.item.Id;
+    const visit = this.selectionVisit;
+    const revision = this.childrenRevision;
+    return (): void => {
+      if (visit === this.selectionVisit && revision === this.childrenRevision && id === this.item.Id &&
+        client === this.pageClient && local === AppService.local && matches(client?.session)) {
+        this.deleteMedia();
+      }
+    };
+  }
   private deleteMedia(): void {
     const client = this.pageClient;
     if (!client || !this.canAct() || this.busy || this.deleted || !this.canDeleteMovie()) { return; }
     const token = this.generation;
+    const matches = captureSessionIdentity(client.session);
+    if (!matches(client.session)) { return; }
     const local = AppService.local;
     const item = this.item;
     const id = item.Id;
     const presentation = ++this.actionPresentation;
     const ownsMovie = (): boolean => this.current(token, client) && local === AppService.local &&
-      this.item.Id === id && this.item.Type === 'Movie';
+      matches(client.session) && this.item.Id === id && this.item.Type === 'Movie';
     const cancel = (): void => {
       if (this.actionPresentation === presentation) { this.actionPresentation++; }
     };
@@ -653,6 +672,10 @@ struct Detail {
         !this.deleted && this.canDeleteMovie() && this.canAct();
       if (this.busy || !allowed()) { return; }
       this.beginAction();
+      // The dialog has closed, but permission and client readiness may still be pending.
+      const detach = AppLock.onConceal(() => {
+        if (this.actionPresentation === request) { this.actionPresentation++; }
+      });
       try {
         await AppService.deleteMedia(item, allowed);
         if (ownsMovie()) {
@@ -671,6 +694,7 @@ struct Detail {
         }
         if (ownsMovie() && code === 'media_deleted_cache_failed') { this.deleted = true; }
       } finally {
+        detach();
         if (this.current(token, client)) { this.busy = false; }
       }
     };
@@ -679,14 +703,14 @@ struct Detail {
       height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined,
       backgroundColor: this.amoled ? this.palette.amoledBackground : this.palette.raised,
       backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20,
-      title: $r('app.string.server_delete'), message: $r('app.string.server_delete_confirm'),
+      title: $r('app.string.server_delete'), message: $r('app.string.server_delete_confirm'), cancel: cancel,
       buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ?
         DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL,
       buttons: [
         { defaultFocus: true, value: $r('app.string.cancel'), fontColor: this.palette.accent, action: cancel },
         { value: $r('app.string.server_delete'), fontColor: this.palette.danger, action: confirm }
       ]
-    }, this.viewportWidth, this.viewportHeight);
+    }, this.viewportWidth, this.viewportHeight, this.deleteDialog);
   }
   private childNavigation(child: MediaItem): (item: MediaItem) => void {
     const revision = this.childrenRevision; const id = child.Id; const type = child.Type;
@@ -849,7 +873,7 @@ struct Detail {
         const chosen = this.chosenEpisodes(this.downloadableEpisodes());
         if (this.selectedEpisodes.length !== ids.length || chosen.length !== ids.length ||
           chosen.some((child: MediaItem, index: number) => child.Id !== ids[index])) { return; }
-        this.expirePlayback();
+        this.retireActionPrompts();
         this.busy = true;
         this.batchError = '';
         try {
@@ -1050,8 +1074,10 @@ struct Detail {
                   icon: this.downloadRecord() ? $r('app.media.detail_remove') : $r('app.media.detail_download'), destructive: !!this.downloadRecord(), available: !this.busy && !this.deleted, onSelect: () => this.download() }).width(this.actionWidth()).margin({ bottom: 8 })
               }
               if (this.canDeleteMovie()) {
-                DetailAction({ label: $r('app.string.server_delete'), icon: $r('app.media.detail_trash'), destructive: true,
-                  available: !this.busy && !this.deleted, onSelect: () => this.deleteMedia() }).width(this.actionWidth()).margin({ bottom: 8 })
+                ForEach([`${this.selectionVisit}:${this.childrenRevision}:${this.item.Id}`], (_key: string) => {
+                  DetailAction({ label: $r('app.string.server_delete'), icon: $r('app.media.detail_trash'), destructive: true,
+                    available: !this.busy && !this.deleted, onSelect: this.deleteAction() }).width(this.actionWidth()).margin({ bottom: 8 })
+                }, (key: string) => key)
               }
             }.width('100%')
           }.width('100%').alignItems(HorizontalAlign.Start).padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
@@ -1079,7 +1105,7 @@ struct Detail {
                   BrandButton({ label: source.Name || $r('app.string.source_number', index + 1), icon: $r('app.media.nav_library_active'),
                     primary: (this.sourceId || (this.item.Type === 'Movie' ? '' : this.item.MediaSources?.[0]?.Id)) === source.Id,
                     available: !this.busy && !this.deleted,
-                    onSelect: () => { this.expirePlayback(); this.sourceId = source.Id; this.downloadChoiceId = ''; this.updateDownload(); } }).width(this.actionWidth()).margin({ bottom: 8 })
+                    onSelect: () => { this.retireActionPrompts(); this.sourceId = source.Id; this.downloadChoiceId = ''; this.updateDownload(); } }).width(this.actionWidth()).margin({ bottom: 8 })
                 }, (source: MediaSource) => `${source.Id}:${source.Name}`)
               }.width('100%')
             }.width('100%').alignItems(HorizontalAlign.Start).padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))

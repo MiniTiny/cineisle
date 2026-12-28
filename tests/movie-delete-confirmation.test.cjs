@@ -19,13 +19,17 @@ function page() {
   const ui = render('Detail', { appService: A, appLock: AppLock, strings, detailData, item: movie(), loaded: true,
     busy: false, locked: false, pageClient: A.client, viewportWidth: 400, viewportHeight: 800 });
   const view = ui.view;
-  const dialogs = () => ui.events.filter(e => e[0] === 'dialog');
+  const dialogs = () => ui.events.filter(e => e[0] === 'dialog' || e[0] === 'customDialog');
   const open = () => {
+    ui.roots.length = 0;
+    view.initialRender();
     const count = dialogs().length;
     button(ui, 'server_delete').attrs.onClick[0]();
     assert.equal(dialogs().length, count + 1);
-    const d = dialogs().at(-1)[1];
-    return { confirm: d.secondaryButton.action, cancel: d.primaryButton.action };
+    const [kind, dialog] = dialogs().at(-1);
+    assert.equal(kind, 'customDialog');
+    const data = dialog.data;
+    return { data, confirm: data.actions[1].action, cancel: data.actions[0].action };
   };
   return { ui, view, open, dialogs, back: () => ui.events.filter(e => e[0] === 'back').length };
 }
@@ -37,7 +41,46 @@ function lockCycle(p) {
   p.view.actionLockChanged();
   p.view.locked = false;
 }
+const sessionChanges = [
+  ['credential renewal', () => { A.client.session.token = 'renewed'; }],
+  ['replacement session', () => { A.client.session = { ...A.client.session }; }],
+  ['new server address', () => { A.client.session.server = 'https://other.invalid'; }],
+  ['new device', () => { A.client.session.deviceId = 'other-device'; }]
+];
+const background = () => { AppLock.background(); AppLock.foreground(); };
+for (const [name, change] of [
+  ...sessionChanges,
+  ['another deletable movie', p => { p.view.item = { ...movie(), Id: 'other' }; }],
+  ['refreshed detail', p => { p.view.childrenRevision++; }],
+  ['page resumed', p => { p.view.onPageHide(); p.view.visible = true; }],
+  ['unlock', lockCycle]
+]) {
+  test('retired delete button cannot open a new prompt, ' + name, async p => {
+    const tap = button(p.ui, 'server_delete').attrs.onClick[0];
+    change(p);
+    tap();
+    assert.equal(p.dialogs().length, 0);
+    p.open().cancel();
+    assert.deepEqual(methods(), []);
+  });
+}
+test('system dismissal retires the pending confirmation', async p => {
+  const d = p.open();
+  d.data.release();
+  await d.confirm();
+  assert.deepEqual(methods(), []);
+});
+test('concealment during dialog close consumes the choice before dispatch', async p => {
+  const d = p.open();
+  d.data.choose(1);
+  background();
+  await settle();
+  assert.deepEqual(methods(), []);
+  assert.equal(p.back(), 0);
+});
+const interrupted = [...sessionChanges, ['background then resume', background]];
 const invalidate = [
+  ...interrupted,
   ['hide', p => p.view.onPageHide()],
   ['hide then show again', p => { p.view.onPageHide(); p.view.visible = true; }],
   ['app lock', p => { p.view.locked = true; }],
@@ -249,7 +292,7 @@ for (const stage of ['read', 'write']) {
     assert.equal(p.back(), 1);
   });
 }
-for (const [name, change] of [['lock cycle', lockCycle], ['hide', p => p.view.onPageHide()], ['account switch', () => h.activate('other')]]) {
+for (const [name, change] of [...interrupted, ['lock cycle', lockCycle], ['hide', p => p.view.onPageHide()], ['account switch', () => h.activate('other')]]) {
   test('last check after client readiness, ' + name, async (p, local, client) => {
     const gate = h.deferred();
     const ready = client.ready.bind(client);
@@ -288,7 +331,7 @@ test('overlapping pages cannot enqueue a second deletion or switch account mid-w
   assert.equal(other.view.busy, false);
   assert.equal(A.mutations.size, 0);
 });
-for (const [name, change] of [['lock', lockCycle], ['leave', p => p.view.onPageHide()], ['replace movie', p => { p.view.item = h.film('other'); }]]) {
+for (const [name, change] of [...interrupted, ['lock', lockCycle], ['leave', p => p.view.onPageHide()], ['replace movie', p => { p.view.item = h.film('other'); }]]) {
   test('write already sent before ' + name + ' cleans the original catalog without navigation', async (p, local) => {
     const gate = h.deferred();
     h.queue.push(h.response(movie()), gate.promise);
@@ -300,7 +343,7 @@ for (const [name, change] of [['lock', lockCycle], ['leave', p => p.view.onPageH
     await pending;
     assert.deepEqual(ids(local.snapshot()), ['other']);
     assert.equal(p.back(), 0);
-    assert.equal(p.view.deleted, name === 'lock');
+    assert.equal(p.view.deleted, name === 'lock' || change === background);
     assert.equal(p.view.busy, false);
   });
 }
