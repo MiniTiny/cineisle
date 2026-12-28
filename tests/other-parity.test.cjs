@@ -57,17 +57,22 @@ for(const action of ['leave','switch'])test('late collection response after '+ac
  const client=h.activate(),gate=h.deferred();client.items=()=>gate.promise;const page=collection(client),waiting=page.load();
  if(action==='leave')page.aboutToDisappear();else h.activate('other');gate.resolve({Items:[film()],TotalRecordCount:1});await waiting;assert.equal(page.items.length,0);assert.equal(page.loaded,false);
 });
-for(const free of [0,20*M,NaN,-1])test('space '+free+' rejects before creating a task or download record',async()=>{
- const {made}=transfer();h.platform.get('@ohos.file.statvfs').getFreeSize=async()=>free;await assert.rejects(AppService.download(film()),/download_space/);assert.equal(made.length,0);assert.equal(AppService.downloads.length,0);
+for(const free of [0,20*M,NaN,-1])test('space '+free+' leaves only a failed record and no task',async()=>{
+ const {made}=transfer();h.platform.get('@ohos.file.statvfs').getFreeSize=async()=>free;await assert.rejects(AppService.download(film()),/download_space/);assert.equal(made.length,0);
+ const rows=AppService.local.downloads();assert.equal(rows.length,1);assert.equal(rows[0].state,'failed');
+ assert.equal(rows[0].failure,Number.isFinite(free)&&free>=0?'download_space_insufficient':'download_space_check_failed');
 });
 test('capacity lookup failure remains explicit and retry can succeed',async()=>{
  const {made}=transfer();h.platform.get('@ohos.file.statvfs').getFreeSize=async()=>{throw Error('denied');};await assert.rejects(AppService.download(film()),/download_space_check_failed/);assert.equal(made.length,0);
- h.platform.get('@ohos.file.statvfs').getFreeSize=async()=>100*M;await AppService.download(film());assert.equal(made.length,1);assert.equal(AppService.downloads[0].expectedSize,20*M);
+ h.platform.get('@ohos.file.statvfs').getFreeSize=async()=>100*M;AppService.client.detail=async id=>film(id);
+ assert.equal(AppService.downloads[0].failure,'download_space_check_failed');
+ await AppService.retryDownload(AppService.downloads[0]);assert.equal(made.length,1);assert.equal(AppService.downloads[0].expectedSize,20*M);
 });
 test('concurrent admission counts remaining bytes and prevents duplicate tasks',async()=>{
  const {made}=transfer(40*M);h.platform.get('@ohos.file.statvfs').getFreeSize=async()=>64*M;
  const results=await Promise.allSettled([AppService.download(film('a')),AppService.download(film('b')),AppService.download(film('a'))]);
- assert.deepEqual(results.map(r=>r.status),['fulfilled','rejected','rejected']);assert.equal(made.length,1);assert.equal(AppService.downloads.length,1);
+ assert.deepEqual(results.map(r=>r.status),['fulfilled','rejected','rejected']);assert.equal(made.length,1);
+ assert.deepEqual(AppService.downloads.map(r=>[r.id,r.state]),[['a','downloading'],['b','failed']]);
 });
 test('space accounts for bytes already on disk and releases completed reservations',async()=>{
  const {made}=transfer(40*M);h.platform.get('@ohos.file.statvfs').getFreeSize=async()=>100*M;await AppService.download(film('a'));
@@ -78,7 +83,8 @@ test('space accounts for bytes already on disk and releases completed reservatio
 test('subtitle allowance is included in preflight and unknown source size stays explicitly unknown',async()=>{
  const {made}=transfer(20*M,[{Type:'Subtitle',Index:1,IsExternal:true,Codec:'srt'}]);h.platform.get('@ohos.file.statvfs').getFreeSize=async()=>30*M;
  await assert.rejects(AppService.download(film()),/download_space/);assert.equal(made.length,0);
- AppService.client.playbackInfo=async()=>({MediaSources:[{Id:'source'}]});await AppService.download(film());assert.equal(AppService.downloads[0].expectedSize,undefined);
+ AppService.client.playbackInfo=async()=>({MediaSources:[{Id:'source'}]});AppService.client.detail=async id=>film(id);
+ await AppService.retryDownload(AppService.downloads[0]);assert.equal(made.length,1);assert.equal(AppService.downloads[0].expectedSize,undefined);
 });
 for(const mobile of [false,true])for(const roaming of [false,true])test('video/record policy mobile='+mobile+' roaming='+roaming,async()=>{
  const {made}=transfer();AppService.experience.update(s=>{s.downloadMobile=mobile;s.downloadRoaming=roaming;});await AppService.download(film());

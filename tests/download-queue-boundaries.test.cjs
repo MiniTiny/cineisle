@@ -47,8 +47,7 @@ for (const agent of [false, true]) {
       assert.equal(A.downloads.find(r => r.id === 'good').state, 'downloading');
       const bad = A.downloads.find(r => r.id === 'bad');
       assert.equal(bad.state, 'failed'); assert.equal(A.pumping, false);
-      if (reason === 'space') assert.ok(bad.failure.includes(expected));
-      else assert.equal(bad.failure, expected);
+      assert.equal(bad.failure, expected);
       assert.equal(b.local.downloads().find(r => r.id === 'bad').failure, bad.failure);
       if (reason === 'platform') assert.ok(!JSON.stringify(b.saves).includes(error.message));
     });
