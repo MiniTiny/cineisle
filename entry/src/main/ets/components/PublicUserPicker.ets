@@ -1,5 +1,7 @@
 import { UiPalette } from '../utils/UiPalette';
 import { BrandButton } from './BrandButton';
+import { UserPortrait } from './UserPortrait';
+import { UserPortraits } from '../service/UserPortraits';
 import { BrandState } from './BrandState';
 import { AppService } from '../service/AppService';
 import { LoginUser, loadPublicUsers } from '../service/PublicUsers';
@@ -8,6 +10,9 @@ import { errorText } from '../utils/Strings';
 @Component
 export struct PublicUserPicker {
   @StorageLink('cineIslePalette') palette: UiPalette = new UiPalette();
+  @StorageLink('cineIsleAmoled') amoled: boolean = false;
+  @StorageLink('cineIsleFontScale') fontScale: number = 1;
+  private portraits?: UserPortraits;
   @Prop @Watch('serverChanged') server: string = '';
   @Prop @Watch('serverChanged') expectedServerId: string = '';
   @Prop @Watch('serverChanged') active: boolean = true;
@@ -32,6 +37,7 @@ export struct PublicUserPicker {
 
   private reset(): void {
     ++this.revision;
+    this.portraits = undefined;
     this.users = [];
     this.busy = false;
     this.loaded = false;
@@ -72,6 +78,8 @@ export struct PublicUserPicker {
       this.onQuickConnect(false);
       const users = await loadPublicUsers(address, id, allowed, (enabled: boolean) => {
         if (allowed()) { this.onQuickConnect(enabled); }
+      }, (source: UserPortraits) => {
+        if (allowed()) { this.portraits = source; }
       });
       if (allowed()) {
         this.users = users;
@@ -99,8 +107,16 @@ export struct PublicUserPicker {
   @Builder
   private userButtons(saved: boolean) {
     ForEach(this.users.filter((user: LoginUser) => !!user.saved === saved), (user: LoginUser) => {
-      BrandButton({ label: user.name, icon: $r('app.media.nav_user_active'), available: this.active && this.available && !this.busy,
-        onSelect: this.selection(user) })
+      Button({ type: ButtonType.Normal }) {
+        Row({ space: 10 }) {
+          UserPortrait({ userId: user.id, portraits: this.portraits })
+          Text(user.name).fontSize(14).fontWeight(FontWeight.Medium).fontColor(this.palette.foreground)
+            .layoutWeight(1).maxLines(2).textAlign(TextAlign.Start).textOverflow({ overflow: TextOverflow.Ellipsis })
+        }.width('100%').constraintSize({ minHeight: Math.max(36, 32 * this.fontScale) + 16 })
+          .padding({ left: 12, right: 14, top: 8, bottom: 8 }).hitTestBehavior(HitTestMode.None)
+      }.width('100%').padding(0).borderRadius(16).constraintSize({ minHeight: Math.max(36, 32 * this.fontScale) + 16 })
+        .backgroundColor(this.amoled ? this.palette.amoledBackground : this.palette.surface)
+        .enabled(this.active && this.available && !this.busy).accessibilityText(user.name).onClick(this.selection(user))
     }, (user: LoginUser) => this.revision + '|' + user.id)
   }
 

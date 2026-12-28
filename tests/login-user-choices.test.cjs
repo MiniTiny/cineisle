@@ -508,6 +508,271 @@ for (const page of ['Accounts', 'Index']) {
     f.picker.aboutToDisappear();
   });
 }
+// Portrait HTTP is anonymous on both schema profiles. The list and visible rows own the work.
+const { UserPortraits } = h.load('service/UserPortraits.ets');
+const photo = () => ({ responseCode: 200, result: new Uint8Array([255, 216, 255, 234]).buffer });
+async function directory(version = '10.10.0', rows = [person('one', 'Same'), person('two', 'Same')], allowed = () => true) {
+  let portraits;
+  h.queue.push(info('island', version), h.response(rows));
+  const users = await loadPublicUsers(server, 'island', allowed, undefined, value => { portraits = value; });
+  assert.ok(portraits);
+  assert.equal(h.requests.length, 2);
+  return { portraits, users };
+}
+function checkPortraitRequest(request, version, id) {
+  const url = new URL(request.url);
+  assert.equal(url.origin, 'https://one.invalid');
+  assert.equal(url.pathname, version.startsWith('10.8.') ? '/path/Users/' + id + '/Images/Primary' : '/path/UserImage');
+  assert.deepEqual(url.searchParams.getAll('userId'), version.startsWith('10.8.') ? [] : [id]);
+  assert.equal(url.searchParams.get('maxWidth'), '160');
+  assert.equal(url.searchParams.get('maxHeight'), '160');
+  assert.equal(url.searchParams.get('format'), 'Jpg');
+  assert.equal(request.options.method, 'GET');
+  assert.equal(request.options.usingCache, false);
+  assert.equal(request.options.maxLimit, 2097152);
+  assert.deepEqual(Object.keys(request.options.header), ['Accept']);
+  assert.doesNotMatch(request.url, /api_key|fixture-only|token/i);
+}
+for (const version of ['10.8.13', '10.10.0']) {
+  test('portrait endpoint and no implicit authentication on ' + version, async () => {
+    await seed();
+    const before = assets();
+    const { portraits, users } = await directory(version);
+    assert.deepEqual(names(users), ['Saved One', 'Private Two']);
+    h.queue.push(photo(), photo());
+    for (const user of users) await portraits.request(user.id, () => true).result;
+    assert.equal(h.requests.length, 4);
+    checkPortraitRequest(h.requests[2], version, 'one');
+    checkPortraitRequest(h.requests[3], version, 'two');
+    assert.deepEqual(assets(), before);
+  });
+}
+test('portrait source cannot reuse an authenticated client or substitute an unknown server', async () => {
+  const session = account('one', 'Name');
+  const client = new JellyfinClient(session, '10.10.0');
+  await assert.rejects(client.userPortrait('one', () => true).result, /cancelled/);
+  session.token = '';
+  for (const [host, id] of [[other, 'island'], [server, 'other']]) {
+    const images = new UserPortraits(host, id, () => true, client);
+    await assert.rejects(images.request('one', () => true).result, /cancelled/);
+  }
+  for (const user of ['', 'bad/name', 'a?b', 'ü', 'a'.repeat(129), null]) {
+    await assert.rejects(client.userPortrait(user, () => true).result, /cancelled/);
+  }
+  assert.equal(h.requests.length, 0);
+  h.queue.push(photo());
+  await client.userPortrait('a'.repeat(128), () => true).result;
+  assert.equal(h.requests.length, 1);
+});
+test('identity mismatch blocks all shared portrait rows', async () => {
+  h.queue.push(info('wrong'));
+  const portraits = new UserPortraits(server, 'island', () => true);
+  await Promise.all(['one', 'two'].map(id =>
+    assert.rejects(portraits.request(id, () => true).result, /server_identity_mismatch/)));
+  assert.equal(h.requests.length, 1);
+  assert.equal(new URL(h.requests[0].url).pathname, '/path/System/Info/Public');
+});
+test('one probe serves overlapping saved rows, cancelling one before its response keeps the other', async () => {
+  const pending = h.deferred();
+  h.queue.push(pending.promise, photo());
+  const portraits = new UserPortraits(server, 'island', () => true);
+  const one = portraits.request('one', () => true), two = portraits.request('two', () => true);
+  await tick();
+  assert.equal(h.requests.length, 1);
+  const cancelled = assert.rejects(one.result, /cancelled/);
+  one.cancel();
+  pending.resolve(info());
+  await Promise.all([cancelled, two.result]);
+  assert.equal(h.requests.length, 2);
+  checkPortraitRequest(h.requests[1], '10.10.0', 'two');
+});
+test('three active transfers, bounded waiters, immediate queued cancellation and capacity recovery', async () => {
+  const { portraits } = await directory();
+  const holds = Array.from({ length: 3 }, () => h.deferred());
+  h.queue.push(...holds.map(g => g.promise), photo());
+  const jobs = Array.from({ length: 51 }, (_, i) => portraits.request('u' + i, () => true));
+  const pending = Promise.allSettled(jobs.map(job => job.result));
+  await tick();
+  assert.equal(h.requests.length, 5);
+  await assert.rejects(portraits.request('overflow', () => true).result, /cancelled/);
+  for (const job of jobs.slice(3)) job.cancel();
+  const last = portraits.request('current', () => true);
+  jobs[0].cancel();
+  await tick();
+  assert.equal(h.requests.length, 6);
+  checkPortraitRequest(h.requests.at(-1), '10.10.0', 'current');
+  for (const gate of holds) gate.resolve(photo());
+  await last.result;
+  const result = await pending;
+  assert.equal(result.filter(j => j.status === 'fulfilled').length, 2);
+  assert.equal(h.requests.length, 6);
+});
+for (const [name, response, code] of [
+  ['missing', { responseCode: 404 }, 'missing'], ['denied', { responseCode: 403 }, 'denied'],
+  ['html', h.response('html'), 'invalid'], ['empty', { responseCode: 200, result: new ArrayBuffer(0) }, 'invalid'],
+  ['oversized', { responseCode: 200, result: undefined }, 'invalid'],
+  ['unavailable', new Error('network'), 'unavailable']
+]) test('optional portrait error does not retry or change users: ' + name, async () => {
+  if (name === 'oversized') {
+    const bytes = new Uint8Array(2097153);
+    bytes.set([255, 216, 255]);
+    response.result = bytes.buffer;
+  }
+  const { portraits, users } = await directory();
+  h.queue.push(response);
+  await assert.rejects(portraits.request('one', () => true).result, new RegExp('poster_' + code));
+  assert.deepEqual(names(users), ['Same', 'Same']);
+  assert.equal(h.requests.length, 3);
+});
+function portraitsOf(ui) {
+  return ui.childViews.filter(v => v.constructor.name === 'UserPortrait');
+}
+function redrawPortraits(ui) {
+  ui.childViews.length = 0;
+  ui.roots.length = 0;
+  ui.view.initialRender();
+  return portraitsOf(ui);
+}
+test('visible rows request different portraits for identical names and keep their login actions', async () => {
+  const selected = [];
+  const ui = render('PublicUserPicker', { server, active: true, publicRequest: loadPublicUsers,
+    onSelect: name => selected.push(name) }, 2);
+  h.queue.push(info(), h.response([person('one', 'Twin'), person('two', 'Twin')]), h.response(true));
+  ui.view.aboutToAppear();
+  await ui.view.load();
+  const views = redrawPortraits(ui);
+  assert.equal(views.length, 2);
+  assert.deepEqual(views.map(v => v.userId), ['one', 'two']);
+  const nodes = flat(ui.roots);
+  const rows = nodes.filter(n => n.type === 'Row' && n.attrs.onVisibleAreaChange);
+  assert.equal(rows.length, 2);
+  assert.equal(h.requests.length, 3);
+  views.forEach(v => v.aboutToAppear());
+  h.queue.push(photo(), { responseCode: 404 });
+  rows[1].attrs.onVisibleAreaChange[1](true);
+  rows[1].attrs.onVisibleAreaChange[1](true);
+  rows[0].attrs.onVisibleAreaChange[1](true);
+  await tick();
+  assert.equal(h.requests.length, 5);
+  checkPortraitRequest(h.requests[3], '10.10.0', 'two');
+  checkPortraitRequest(h.requests[4], '10.10.0', 'one');
+  assert.ok(views[1].bitmap?.fixtureBitmap);
+  assert.equal(views[0].bitmap, undefined);
+  const buttons = nodes.filter(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === 'Twin');
+  assert.equal(buttons.length, 2);
+  buttons.forEach(n => n.attrs.onClick[0]());
+  assert.deepEqual(selected, ['Twin', 'Twin']);
+  rows[1].attrs.onVisibleAreaChange[1](false);
+  assert.equal(views[1].bitmap, undefined);
+  views.forEach(v => v.aboutToDisappear());
+  assert.equal(ui.events.filter(e => e[0] === 'releaseBitmap').length, 1);
+  ui.view.serverChanged();
+  buttons[0].attrs.onClick[0]();
+  assert.equal(selected.length, 2);
+});
+for (const change of ['scroll', 'lock', 'account', 'address', 'offline', 'disappear']) {
+  test('portrait releases decode completed after ' + change, async () => {
+    let current = true, offline = false, released = 0, decodes = 0;
+    const { portraits } = await directory('10.10.0', undefined, () => current);
+    const decode = h.deferred();
+    const owner = { client: {}, experience: { snapshot: () => ({ offline }) } };
+    const ui = render('UserPortrait', { portraits, userId: 'one', appService: owner, posterDecode: (bytes, width) => {
+      assert.equal(width, 160);
+      decodes++;
+      return decode.promise;
+    } });
+    const v = ui.view;
+    v.aboutToAppear();
+    h.queue.push(photo());
+    v.visibleArea(true);
+    await tick();
+    assert.equal(decodes, 1);
+    if (change === 'scroll') v.visibleArea(false);
+    if (change === 'lock') { v.locked = true; await v.refresh(); }
+    if (change === 'account') owner.client = {};
+    if (change === 'address') current = false;
+    if (change === 'offline') offline = true;
+    if (change === 'disappear') v.aboutToDisappear();
+    decode.resolve({ release: async () => { released++; } });
+    await tick();
+    assert.equal(released, 1);
+    assert.equal(v.bitmap, undefined);
+    assert.equal(h.requests.length, 3);
+    v.aboutToDisappear();
+  });
+}
+test('reverse completion binds each same-name portrait to the right visible user', async () => {
+  const options = await directory();
+  const first = h.deferred();
+  const ui = render('PublicUserPicker', { ...options, alive: true, loaded: true, server,
+    posterDecode: async bytes => ({ color: new Uint8Array(bytes)[3], release: async () => {} }) });
+  const [a, b] = portraitsOf(ui);
+  h.queue.push(first.promise, photo());
+  for (const row of [a, b]) { row.aboutToAppear(); row.visibleArea(true); }
+  await tick();
+  assert.equal(a.bitmap, undefined);
+  assert.equal(b.bitmap.color, 234);
+  first.resolve({ responseCode: 200, result: new Uint8Array([255, 216, 255, 72]).buffer });
+  await tick();
+  assert.equal(a.bitmap.color, 72);
+  assert.equal(b.bitmap.color, 234);
+  for (const row of [a, b]) row.aboutToDisappear();
+});
+test('leaving the visible area cancels pending HTTP and a later visit owns its bitmap', async () => {
+  const pending = h.deferred();
+  const { portraits } = await directory();
+  const ui = render('UserPortrait', { portraits, userId: 'one' });
+  h.queue.push(pending.promise, photo());
+  const v = ui.view;
+  v.aboutToAppear();
+  v.visibleArea(true);
+  await tick();
+  assert.equal(h.requests.length, 3);
+  v.visibleArea(false);
+  v.visibleArea(true);
+  await tick();
+  const map = v.bitmap;
+  assert.ok(map);
+  pending.resolve(photo());
+  await tick();
+  assert.equal(v.bitmap, map);
+  assert.equal(h.requests.length, 4);
+  v.aboutToDisappear();
+});
+for (const mode of ['current', 'global', 'offline', 'foreign', 'removed', 'lock', 'hide']) {
+  test('saved account portrait admission ' + mode, async () => {
+    const owner = { session: account('one', 'First') };
+    const appService = { client: owner, experience: { snapshot: () => ({ offline: mode === 'offline' }) } };
+    await seed();
+    await store.save(owner.session);
+    const addresses = mode === 'removed' ? [backup] : [server];
+    const sessionStore = { list: () => store.list(), servers: async () => [{ id: 'island', addresses }] };
+    const router = { getParams: () => mode === 'global' ? {} : { switchUserServerId: mode === 'foreign' ? 'other' : 'island' } };
+    const ui = render('Accounts', { appService, router, sessionStore, locked: false,
+      strings: { text: key => key, errorText: e => e.message } });
+    ui.view.aboutToAppear();
+    ui.view.onPageShow();
+    await ui.view.reload();
+    const views = redrawPortraits(ui);
+    assert.equal(views.length, mode === 'global' ? 4 : mode === 'foreign' ? 0 : 2);
+    assert.equal(h.requests.length, 0);
+    if (mode === 'hide') ui.view.onPageHide();
+    if (mode === 'lock') ui.view.locked = true;
+    if (mode === 'current') h.queue.push(info(), photo(), photo());
+    views.forEach(v => { v.aboutToAppear(); v.visibleArea(true); });
+    await tick();
+    assert.equal(h.requests.length, mode === 'current' ? 3 : 0);
+    if (mode === 'current') {
+      assert.equal(new URL(h.requests[0].url).pathname, '/path/System/Info/Public');
+      views.forEach((v, i) => {
+        assert.ok(v.bitmap);
+        checkPortraitRequest(h.requests[i + 1], '10.10.0', v.userId);
+      });
+    }
+    views.forEach(v => v.aboutToDisappear());
+  });
+}
+
 (async () => {
   let failed = 0;
   for (const [name, run] of tests) {

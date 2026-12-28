@@ -724,6 +724,25 @@ export interface GetSubtitleRequest {
   startPositionTicks?: number;
 }
 
+export interface GetUserImageRequest {
+  userId?: string;
+  tag?: string;
+  format?: ImageFormat;
+  maxWidth?: number;
+  maxHeight?: number;
+  percentPlayed?: number;
+  unplayedCount?: number;
+  width?: number;
+  height?: number;
+  quality?: number;
+  fillWidth?: number;
+  fillHeight?: number;
+  blur?: number;
+  backgroundColor?: string;
+  foregroundLayer?: string;
+  imageIndex?: number;
+}
+
 export interface GetUserViewsRequest {
   userId?: string;
   includeExternalContent?: boolean;

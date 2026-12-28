@@ -9,6 +9,8 @@ import { BrandChoice } from '../components/BrandChoice';
 import { BrandHeading } from '../components/BrandHeading';
 import { BrandHeader } from '../components/BrandHeader';
 import { PinGate } from '../components/PinGate';
+import { UserPortrait } from '../components/UserPortrait';
+import { UserPortraits } from '../service/UserPortraits';
 import { PublicUserPicker } from '../components/PublicUserPicker';
 import { ServerDiscoveryPicker } from '../components/ServerDiscoveryPicker';
 import { DiscoveredServer } from '../utils/ServerDiscovery';
@@ -38,6 +40,7 @@ struct Accounts {
   @State private usersOnly: boolean = false;
   @State private addressesOnly: boolean = false;
   @State private addressVisit: number = 0;
+  private portraits?: UserPortraits;
   private scopedServerId: string = '';
   @State accounts: AccountSummary[] = [];
   @State servers: ServerProfile[] = [];
@@ -174,6 +177,7 @@ struct Accounts {
     this.reload();
   }
   onPageHide(): void {
+    this.portraits = undefined;
     this.quickAvailable = undefined;
     this.cancelServerSave();
     if (this.addressesOnly || this.serversOnly) {
@@ -229,6 +233,15 @@ struct Accounts {
       if (!current()) { return; }
       const servers = await SessionStore.servers();
       if (!current()) { return; }
+      if (this.usersOnly && client && !this.portraits) {
+        const address = client.session.server;
+        const id = this.scopedServerId;
+        if (servers.some((server: ServerProfile) => server.id === id && server.addresses.includes(address))) {
+          this.portraits = new UserPortraits(address, id, () => this.visible && !this.locked && AppLock.permit() &&
+            !this.adding && revision === this.revision && this.scopeCurrent() && client.session.server === address &&
+            !AppService.experience?.snapshot().offline);
+        }
+      }
       this.accounts = this.usersOnly ? accounts.filter((row: AccountSummary) => row.serverId === this.scopedServerId) : accounts;
       this.servers = this.usersOnly ? servers.filter((row: ServerProfile) => row.id === this.scopedServerId) : servers;
     } catch (e) { if (current()) { this.message = errorText(e as Error); } }
@@ -851,8 +864,7 @@ struct Accounts {
     ForEach(this.accounts, (account: AccountSummary) => {
       Column({ space: 12 }) {
         Row({ space: 12 }) {
-          Row() { Image($r('app.media.nav_user_active')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(22).height(22).accessibilityLevel('no') }
-            .width(36).height(36).justifyContent(FlexAlign.Center).flexShrink(0).backgroundColor(this.palette.selected).borderRadius(12)
+          UserPortrait({ userId: account.userId, portraits: this.portraits })
           Column({ space: 4 }) {
             Text(account.userName || $r('app.string.account_unnamed')).fontColor(this.palette.foreground).fontSize(18).fontWeight(FontWeight.Medium).width('100%')
             Text(account.serverName || account.address).fontColor(this.palette.muted).fontSize(12).width('100%')

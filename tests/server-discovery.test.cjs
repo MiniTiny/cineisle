@@ -102,8 +102,16 @@ test('saved profile conflict prevents negotiation against a newly discovered dif
 });
 global.Scroller = class { scrollTo() {} };
 const { Accounts } = h.load('pages/Accounts.ets');
+test('a discovered server cannot initiate Quick Connect before a positive capability result', async () => {
+ const page = Object.assign(new Accounts(), { visible: true, locked: false, adding: true, server: candidate.address, discoveredId: 'island' });
+ await page.startQuick();
+ page.quickAvailable = false;
+ await page.startQuick();
+ assert.equal(h.requests.length, 0); assert.equal(page.quickCode, ''); assert.equal(h.assets.size, 0);
+});
 test('Quick Connect uses selected ID and never initializes against a changed server', async () => {
- const page = Object.assign(new Accounts(), { visible: true, locked: false, server: candidate.address, discoveredId: 'island' });
+ const page = Object.assign(new Accounts(), { visible: true, locked: false, adding: true, quickAvailable: true,
+   server: candidate.address, discoveredId: 'island' });
  h.queue.push(info('other')); await page.startQuick(); assert.equal(page.quickCode, ''); assert.equal(page.message, 'server_identity_mismatch'); assert.equal(h.requests.length, 1); assert.equal(h.assets.size, 0);
 });
 test('saving a discovered server rechecks ID and refuses a changed target', async () => {

@@ -16,7 +16,7 @@ node tests/accounts-regression.test.cjs
 
 ## 分层与覆盖
 
-- `api/generated`：30操作、90模型/枚举/内联定义及25请求类型，共115定义。保留required、optional、nullable；参数名和路由来自规范，数组按form/explode生成重复查询键。
+- `api/generated`：33操作、91模型/枚举/内联定义及28请求类型，共119定义。保留required、optional、nullable；参数名和路由来自规范，数组按form/explode生成重复查询键。
 - `api/NativeHttpTransport.ets`：原生HTTP、MediaBrowser头、超时、状态/JSON/HTML校验、资源释放及已配置地址的故障切换。无体POST/DELETE省略extraData。
 - `api/DomainMapping.ets`：协议DTO转为页面/缓存模型，校验使用到的媒体身份、分页和元数据，归一化null；官方IsTextSubtitleStream映射到领域IsTextSubtitle。
 - `service/JellyfinClient.ets`：稳定的登录、当前用户、媒体、字幕、上报等业务入口；版本查询共用并发请求。公开系统信息与公开用户不发送令牌；恢复账户先匹配服务器ID，切换校验当前用户ID。
@@ -27,7 +27,7 @@ node tests/accounts-regression.test.cjs
 
 ## 版本兼容
 
-主规范使用Items、UserViews、UserItems/Resume、Items/Latest、UserFavoriteItems、UserPlayedItems等路由。10.8.x按固定旧规范生成8项 `/Users/{userId}/…` 变体，将userId移入路径并去掉重复查询；其余已选媒体/播放路由维持规范方法。GetNextUp的seriesId用于限定详情查询。DeleteItem权限在业务层重新获取并验证，不由生成器推断。
+主规范使用Items、UserViews、UserItems/Resume、Items/Latest、UserFavoriteItems、UserPlayedItems等路由。10.8.x按固定旧规范生成9项 `/Users/{userId}/…` 变体，将userId移入路径并去掉重复查询；其中 GetUserImage 在旧版路径使用固定枚举 Primary，新版通过 UserImage 查询用户 ID。头像使用匿名图片传输，不在请求头或 URL 中传递用户凭据。其余已选媒体/播放路由维持规范方法。GetNextUp的seriesId用于限定详情查询。DeleteItem权限在业务层重新获取并验证，不由生成器推断。
 
 Quick Connect新增GetQuickConnectEnabled、InitiateQuickConnect、GetQuickConnectState、AuthenticateWithQuickConnect和GetCurrentUser。10.8.9将前三项命名为GetEnabled/Initiate/Connect，且初始化为GET；10.10.0为POST。兼容配置显式声明别名和允许的方法变化，生成时逐项检查，不因405在运行时猜测或重复写入。其他版本采用主规范分支，仍需独立联调。
 
