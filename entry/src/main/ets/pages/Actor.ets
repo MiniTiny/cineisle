@@ -220,10 +220,11 @@ struct Actor {
     if (this.removedWorks.size) {
       this.works = this.works.filter((item: MediaItem) => !this.removedWorks.has(MediaIdentity.key(item.Id)));
     }
-    const canonical = this.peopleIndex?.person(this.person.Id);
-    if (canonical && (state?.offline || this.biographyLoading)) { this.person = canonical; }
     this.followed = state?.follows.some((follow) => MediaIdentity.same(follow.id, this.person.Id)) ?? false;
     this.profile = actorDetailProfile(this.person.Id, this.works, state?.follows ?? [], this.peopleIndex);
+    if (this.peopleIndex && this.profile && (state?.offline || this.biographyLoading)) {
+      this.person = this.profile.person;
+    }
   }
   private readFailureAccess(): () => boolean {
     const client = this.client;

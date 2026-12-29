@@ -28,7 +28,7 @@ function compile(control = false, eager = false, hintControl = false) {
     assert.ok(builder.includes(fixed)); builder = builder.replace(fixed, old);
   }
   const input = ts.createSourceFile(path.join(root, 'ActorRowsProbe.ets'), `@Component struct ActorRowsProbe {
-    ${page.members.filter(n => ['profiles', 'actorSource', 'actorProfilesChanged', 'lastSyncedAt', 'actorQuery', 'actorOrder', 'followedOnly', 'actorIndexPresent', 'browseVisit', 'actorRemovalAction', 'actorDescription'].includes(n.name?.getText(source))).map(n => n.getText(source)).join('\n')}
+    ${page.members.filter(n => ['profiles', 'actorSource', 'actorProfilesChanged', 'lastSyncedAt', 'actorQuery', 'actorOrder', 'followedOnly', 'actorIndexPresent', 'hasActorProfiles', 'browseVisit', 'actorRemovalAction', 'actorDescription'].includes(n.name?.getText(source))).map(n => n.getText(source)).join('\n')}
     @State busy: boolean = false;
     @State message: string = ''; @State cacheMessage: string = '';
     @State syncing: boolean = false; @State actorRemoving: boolean = false;
@@ -155,7 +155,7 @@ function fixture(initial, code = current, window = { first: 0, count: 12 }, cata
     ButtonType: { Normal: 1 }, Color: { Transparent: 0 }, HorizontalAlign: { Start: 1 },
     HitTestMode: { None: 1 }, FlexWrap: { Wrap: 1 } };
   vm.createContext(context); vm.runInContext(code + '\nthis.Probe = ActorRowsProbe;', context);
-  const view = new context.Probe(undefined, {}); view.profiles = initial; view.actorIndexPresent = initial.length > 0; view.lastSyncedAt = catalogSyncedAt; view.initialRender();
+  const view = new context.Probe(undefined, {}); view.profiles = initial; view.actorIndexPresent = initial.length > 0; view.hasActorProfiles = initial.length > 0; view.lastSyncedAt = catalogSyncedAt; view.initialRender();
   return { view, service, events, texts: () => [...texts.values()].map(t => t.value),
     buttons: () => [...buttons.values()], images: () => [...children.values()].filter(c => c.kind === 'image').map(c => c.params),
     actions: () => [...children.values()].filter(c => c.kind === 'action').map(c => c.params),

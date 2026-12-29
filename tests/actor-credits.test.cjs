@@ -65,6 +65,35 @@ test('replacing the credit index preserves zero-work people and never revives a 
   });
 });
 
+test('a complete catalog withdraws the last cached credit without reviving an uncredited profile', async check => {
+  const { CatalogPeople } = h.load('utils/CatalogPeople.ts');
+  const film = work('one', 'Movie'), index = new CatalogPeople();
+  const ui = form([film], { visible: true, locked: false }, 1);
+  const p = ui.view;
+  p.client = A.client;
+  index.applyPage([{ item: film, signature: '1'.repeat(64) }]);
+  A.snapshot.personCache = index.snapshot(['one']);
+  A.experience.update(s => { s.follows = [{ id: person.Id, acknowledged: ['one'] }]; });
+  await p.refresh();
+  const loaded = p.profile, wasVisible = p.hasPortrait();
+  index.applyPage([{ item: { ...film, People: [] }, signature: '2'.repeat(64) }]);
+  A.snapshot.personCache = index.snapshot(['one']);
+  p.describe();
+  const hidden = p.profile, portrait = p.hasPortrait(), empty = p.works;
+  p.acknowledgeWorks();
+  index.applyPage([{ item: film, signature: '3'.repeat(64) }]);
+  A.snapshot.personCache = index.snapshot(['one']);
+  p.describe();
+  check(() => {
+    assert.equal(loaded.works.length, 1); assert.equal(wasVisible, true);
+    assert.equal(hidden, undefined); assert.equal(portrait, false); assert.deepEqual(ids(empty), []);
+    assert.equal(p.profile.followed, true); assert.equal(p.profile.newCount, 0);
+    assert.deepEqual(ids(p.profile.works), ['one']);
+    assert.deepEqual(Array.from(A.experience.snapshot().follows[0].acknowledged), ['one']);
+    assert.equal(f.requests().length, 0);
+  });
+});
+
 test('detail matches the actor list for aliases, same names, duplicate credits and follows', async check => {
   const compact = '0123456789abcdef0123456789abcdef', dashed = '01234567-89ab-cdef-0123-456789abcdef';
   const items = credits(), p = setup([], false), lead = {...person, Id: dashed.toUpperCase(), Role: 'Lead'};

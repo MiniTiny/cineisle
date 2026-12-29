@@ -341,6 +341,7 @@ export function actorDetailProfile(personId: string, items: MediaItem[], follows
     if (!actor) { actor = emptyActorProfile(credit); }
     actor.works.push(work);
   }
+  if (actor && people && !people.includesActorProfile(actor.works.length)) { return undefined; }
   if (actor) { summarizeActor(actor, follows); }
   return actor;
 }
@@ -358,8 +359,10 @@ export function actorProfiles(items: MediaItem[], follows: Follow[] = [], person
       actor.works.push(work);
     });
   });
-  actors.forEach((actor: ActorProfile) => summarizeActor(actor, follows));
-  return Array.from(actors.values());
+  const profiles = Array.from(actors.values()).filter((actor: ActorProfile) =>
+    !people || people.includesActorProfile(actor.works.length));
+  profiles.forEach((actor: ActorProfile) => summarizeActor(actor, follows));
+  return profiles;
 }
 
 function summarizeActor(actor: ActorProfile, follows: Follow[]): void {

@@ -5,7 +5,7 @@ const { AppService: A } = h.load('service/AppService.ets');
 const { CatalogPeople } = h.load('utils/CatalogPeople.ts');
 const { CachedCatalog } = h.load('utils/CachedCatalog.ts');
 const { rankActors } = h.load('utils/Protocol.ts');
-const { actorProfiles, discovery } = h.load('utils/Experience.ts');
+const { actorProfiles, actorDetailProfile, discovery } = h.load('utils/Experience.ts');
 const { CachedRecommendations } = h.load('utils/CachedRecommendations.ts');
 const { cachedItems } = h.load('utils/Browse.ts');
 const { loadDetail } = h.load('service/DetailData.ets');
@@ -103,11 +103,59 @@ test('independent associations exclude unchanged B after only A recreates a remo
   assert.equal(profiles[0].person.Name, 'Updated A'); assert.deepEqual(ids(profiles[0].works), ['A']); assert.equal(rankActors(snapshot.items, snapshot.personCache)[0].itemCount, 1);
   assert.deepEqual(ids(cachedItems(snapshot, '', '', '', 'p')), ['A']); assert.equal(snapshot.items[1].People[0].Id, 'p');
 });
-test('orphan canonical metadata remains visible with zero works and never adds a recommendation candidate', () => {
+test('a complete catalog hides an episode-only actor without losing metadata, counters or recommendations', () => {
   const snapshot = data(), people = new CatalogPeople(snapshot.personCache);
   people.applyPage([{ item: movie('episode', [person('Orphan', undefined, 'orphan')], { Type: 'Episode' }), signature: NEXT }]); snapshot.personCache = people.snapshot(['A', 'B']);
-  const orphan = actorProfiles(snapshot.items, [], snapshot.personCache).find(x => x.person.Id === 'orphan'); assert.equal(orphan.person.Name, 'Orphan'); assert.deepEqual(orphan.works, []);
+  const index = new CatalogPeople(snapshot.personCache), before = JSON.stringify(snapshot);
+  assert.equal(index.person('orphan').Name, 'Orphan');
+  assert.deepEqual(Array.from(rankActors(snapshot.items, snapshot.personCache), a => [a.person.Id, a.itemCount]), [['p', 2], ['orphan', 0]]);
+  assert.deepEqual(Array.from(actorProfiles(snapshot.items, [], snapshot.personCache), p => p.person.Id), ['p']);
+  assert.equal(actorDetailProfile('orphan', snapshot.items, [], index), undefined);
+  assert.equal(JSON.stringify(snapshot), before);
   assert.deepEqual(ids(CachedRecommendations.select(snapshot, undefined, true).items).sort(), ['A', 'B']);
+});
+test('unscoped indexes still expose people without works in both the list and detail', () => {
+  for (const complete of [false, undefined]) {
+    const people = new CatalogPeople();
+    people.applyPage([{ item: movie('episode', [person('Orphan', undefined, 'orphan')], { Type: 'Episode' }), signature: NEXT }]);
+    const state = people.snapshot();
+    if (complete !== undefined) state.catalogComplete = complete;
+    const [orphan] = actorProfiles([], [], state);
+    assert.equal(orphan.person.Name, 'Orphan');
+    assert.deepEqual(orphan.works, []);
+    assert.deepEqual(actorDetailProfile('orphan', [], [], new CatalogPeople(state)), orphan);
+  }
+});
+test('complete profiles need a current matching work even if prior credits, raw cast and follows remain', () => {
+  const movieId = '0123456789abcdef0123456789abcdef', alias = '01234567-89AB-CDEF-0123-456789ABCDEF';
+  const lead = person('Lead', 'Guest'), film = movie(movieId, [lead]), series = movie('series', [lead], { Type: 'Series' });
+  const people = new CatalogPeople();
+  people.applyPage([{ item: film, signature: FIRST }, { item: series, signature: SECOND }]);
+  const follows = [{ id: 'p', acknowledged: [alias] }];
+  const check = (state, items, expected) => {
+    const before = JSON.stringify([state, items, follows]);
+    const list = actorProfiles(items, follows, state);
+    const detail = actorDetailProfile('p', items, follows, new CatalogPeople(state));
+    assert.equal(list.length, expected.length ? 1 : 0);
+    assert.deepEqual(detail, list[0]);
+    if (expected.length) {
+      assert.deepEqual(ids(detail.works), expected);
+      assert.equal(detail.followed, true);
+      assert.equal(detail.newCount, expected.includes('series') ? 1 : 0);
+    }
+    assert.equal(JSON.stringify([state, items, follows]), before);
+  };
+  const empty = people.snapshot([]);
+  assert.equal(empty.credits.length, 2);
+  check(empty, [film, series], []);
+  check(people.snapshot([movieId]), [], []);
+  check(people.snapshot([movieId]), [{ ...film, Type: 'Series' }], []);
+  check(people.snapshot([movieId]), [{ ...film, Id: alias }, film, series], [alias]);
+  check(people.snapshot(['series']), [film, series], ['series']);
+  people.applyPage([{ item: { ...film, People: [] }, signature: NEXT }]);
+  check(people.snapshot([movieId]), [film, series], []);
+  people.applyPage([{ item: film, signature: FIRST }]);
+  check(people.snapshot([movieId, 'series']), [film, series], [movieId, 'series']);
 });
 test('explicit empty metadata suppresses stale nested actor credits in every cached ranking', () => {
   const snapshot = data(), people = new CatalogPeople(snapshot.personCache); people.remove(); snapshot.personCache = people.snapshot();

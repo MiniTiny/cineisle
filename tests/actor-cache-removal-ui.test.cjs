@@ -168,6 +168,35 @@ for (const [width, height, scale] of [[320,640,1],[360,740,2],[760,280,1],[760,2
   assert.equal(actions.length, 2); assert.ok(button(f, 'actor_clear_cache'));
   for (const n of actions) { assert.equal(n.attrs.enabled[0], true); assert.equal(n.attrs.width[0], '100%'); assert.ok(n.attrs.constraintSize[0].minHeight >= 44); }
 });
+test('a metadata-only index can be cleared and resynced without showing a false filter miss', async () => {
+  const f = form({ lastSyncedAt: 123 });
+  const { CatalogPeople } = h.load('utils/CatalogPeople.ts');
+  const index = new CatalogPeople(), [film] = A.snapshot.items;
+  index.applyPage([{ item: film, signature: 'a'.repeat(64) }]);
+  index.applyPage([{ item: { ...film, People: [] }, signature: 'b'.repeat(64) }]);
+  A.snapshot.personCache = index.snapshot([film.Id]);
+  A.snapshot.actors = rankActors(A.snapshot.items, A.snapshot.personCache);
+  A.local.saveCatalogSnapshot(A.snapshot);
+  f.view.refreshActors();
+  assert.equal(f.view.profiles.length, 0);
+  assert.equal(f.view.actorIndexPresent, true);
+  assert.equal(f.view.hasActorProfiles, false);
+  const r = render('Index', { appService: A, sessionClient: A.client, ready: true, signedIn: true, tab: 3,
+    lastSyncedAt: 123, actorIndexPresent: f.view.actorIndexPresent, hasActorProfiles: f.view.hasActorProfiles,
+    profiles: f.view.profiles });
+  assert.ok(button(r, 'sync_library'));
+  assert.equal(button(r, 'remove'), undefined);
+  assert.equal(flat(r.roots).some(n => n.args?.[0] === 'app.string.no_filter_matches'), false);
+  button(r, 'actor_clear_cache').attrs.onClick[0]();
+  await lastDialog(r).actions[0].action();
+  assert.deepEqual(ids(), ['a', 'b']);
+  button(r, 'actor_clear_cache').attrs.onClick[0]();
+  await lastDialog(r).actions[1].action();
+  assert.deepEqual(ids(), []);
+  assert.equal(r.view.actorIndexPresent, false);
+  assert.equal(A.snapshot.items.length, 1);
+  assert.equal(A.snapshot.personCache.fingerprints.length, 1);
+});
 test('clear remains available for a filtered-empty list with a stale summary index', async () => {
   const f = form({ profiles: [], actorQuery: 'no-name-matches' }); A.snapshot.actors = [];
   f.view.refreshActors(); assert.equal(f.view.profiles.length, 0); assert.equal(f.view.actorIndexPresent, true);
