@@ -192,16 +192,20 @@ test('old disabled-reuse file reads unchanged and exposes saved choice', () => {
   const { ExperienceStore } = h.load('service/ExperienceStore.ets'), cold = new ExperienceStore(A.local);
   assert.equal(cold.snapshot().rememberDownloadSource, false); assert.equal(cold.snapshot().sourcePreference, 'Original 4K'); assert.equal(fs.readFileSync(file, 'utf8'), before);
 });
+function offlineControl(r) {
+  return ui.flat(r.roots).find(n => n.type === 'Checkbox' && n.attrs.accessibilityText?.[0] === 'app.string.offline_mode').attrs.onChange[0];
+}
 test('settings toggle, offline save, and clear change only their own fields from the latest store', () => {
-  const r = ui.render('Settings', { deviceVisible: true, preference: 'stale A', offline: true });
+  const r = ui.render('Settings', { deviceVisible: true, preference: 'stale A', fixtureSession: h.session('a') });
   Object.assign(r.settings, { sourcePreference: 'new B', offline: false, rememberDownloadSource: true, downloadMobile: true });
   r.view.setDownloadDefaults(false); assert.equal(r.settings.sourcePreference, 'new B'); assert.equal(r.view.preference, 'new B'); assert.equal(r.settings.offline, false);
-  r.view.preference = 'stale A'; r.view.save(); assert.equal(r.settings.offline, true); assert.equal(r.settings.sourcePreference, 'new B'); assert.equal(r.settings.rememberDownloadSource, false);
+  r.view.preference = 'stale A'; offlineControl(r)(true); assert.equal(r.settings.offline, true); assert.equal(r.settings.sourcePreference, 'new B'); assert.equal(r.settings.rememberDownloadSource, false);
   r.view.clearDownloadChoice(); assert.equal(r.settings.sourcePreference, ''); assert.equal(r.settings.rememberDownloadSource, false); assert.equal(r.settings.downloadMobile, true);
 });
 for (const [name, change] of [['hidden', r => { r.view.deviceVisible = false; }], ['PIN', r => { r.view.locked = true; }], ['permit', r => { r.AppLock.permit = () => false; }], ['account', r => { r.AppService.client = {}; }]]) test('stale settings cannot write download preferences: ' + name, () => {
-  const r = ui.render('Settings', { deviceVisible: true }); const before = JSON.stringify(r.settings); change(r);
-  r.view.setDownloadDefaults(false); r.view.clearDownloadChoice(); r.view.save(); assert.equal(JSON.stringify(r.settings), before);
+  const r = ui.render('Settings', { deviceVisible: true, fixtureSession: h.session('a') });
+  const toggle = offlineControl(r), before = JSON.stringify(r.settings); change(r);
+  r.view.setDownloadDefaults(false); r.view.clearDownloadChoice(); toggle(true); assert.equal(JSON.stringify(r.settings), before);
 });
 test('failed settings write restores the toggle and preserves clear choice state', () => {
   const r = ui.render('Settings', { deviceVisible: true, remember: true, preference: 'B' });
