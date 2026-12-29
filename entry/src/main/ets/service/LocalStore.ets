@@ -202,7 +202,13 @@ export class LocalStore {
   intros(): IntroEntry[] { return this.read<IntroEntry[]>('intros', [], validIntroEntries); }
   saveIntros(entries: IntroEntry[]): void { this.write<IntroEntry[]>('intros', entries); }
   experience(): ExperienceState { return this.read<ExperienceState>('experience', new ExperienceState(), validExperience); }
-  saveExperience(value: ExperienceState): void { this.write<ExperienceState>('experience', value); }
+  // Instance-local invalidation only. Include direct playback writes that bypass ExperienceStore.changed.
+  private experienceWrites: number = 0;
+  get experienceRevision(): number { return this.experienceWrites; }
+  saveExperience(value: ExperienceState): void {
+    this.write<ExperienceState>('experience', value);
+    ++this.experienceWrites;
+  }
   changeExperience(change: (next: ExperienceState) => void): ExperienceState {
     return this.lockExperience((next: ExperienceState) => { change(next); this.saveExperience(next); }, false)!;
   }

@@ -49,7 +49,14 @@ import { ClientRead, JellyfinClient } from '../service/JellyfinClient';
 import { BrowseRequestLimits, browseParams, cachedItems, librarySortFields, searchTypes, BrowsePagination } from '../utils/Browse';
 
 import { ProgressiveHome, HomeFailure, HomeUpdate } from '../service/ProgressiveHome';
-import { ActorProfile, ActorTag, Discovery, ExperienceState, PendingWork, actorProfiles, sortActors, discovery, projectAccountItems } from '../utils/Experience';
+import { ActorProfile, ActorTag, Discovery, ExperienceState, PendingWork, actorProfiles, actorProfileInputs, sortActors, discovery, projectAccountItems } from '../utils/Experience';
+
+interface ActorFilterSource {
+  profiles: ActorProfile[];
+  inputs: string;
+  revision: number;
+  current: () => boolean;
+}
 
 interface PersonRoute { personId?: string; personName?: string }
 
@@ -120,6 +127,7 @@ struct Index {
   @State offline: boolean = false;
   @State @Watch('actorProfilesChanged') profiles: ActorProfile[] = [];
   private actorSource: ListDataSource<ActorProfile> = new ListDataSource<ActorProfile>();
+  private actorFilterSource: ActorFilterSource | undefined = undefined;
   @State actorQuery: string = '';
   @State actorTag: string = '';
   @State actorOrder: string = defaultActorOrder;
@@ -250,6 +258,7 @@ struct Index {
   }
 
   onPageHide(): void {
+    this.actorFilterSource = undefined;
     this.invalidateRemoval();
     this.catalogDialog.dismiss?.();
     this.logoutDialog.dismiss?.();
@@ -407,6 +416,7 @@ struct Index {
   }
 
   private resetAccountState(): void {
+    this.actorFilterSource = undefined;
     this.invalidateRemoval();
     this.catalogDialog.dismiss?.();
     this.logoutDialog.dismiss?.();
@@ -758,6 +768,7 @@ struct Index {
     this.clearQuickPlay();
     if (this.sessionClient !== AppService.client) { this.resetAccountState(); }
     if (!more) {
+      this.actorFilterSource = undefined;
       ++this.browseVisit;
       this.browsePagination = new BrowsePagination(this.mode === 'library' ? this.collectionType : undefined);
       this.discoveries = [];
@@ -782,7 +793,7 @@ struct Index {
       const state = AppService.experience?.snapshot();
       this.pendingCount = this.pendingTotal(state);
       this.replaying = AppService.replaying;
-      if (this.tab === MainTab.Actors && !this.mode) { this.refreshActors(); return; }
+      if (this.tab === MainTab.Actors && !this.mode) { this.refreshActors(false, state); return; }
       this.offline = state?.offline ?? false;
       if (this.offline && (this.tab === MainTab.Home || this.tab === MainTab.Library || this.mode)) { this.useCache(state); return; }
       if (this.mode === 'downloads') { this.downloads = [...AppService.downloads]; return; }
@@ -1020,6 +1031,7 @@ struct Index {
   }
   private catalogUpdated(): void {
     if (this.locked) {
+      this.actorFilterSource = undefined;
       this.logoutDialog.dismiss?.();
       this.catalogDialog.dismiss?.();
       this.pulling = false; ++this.browseVisit; this.clearQuickPlay();
@@ -1552,7 +1564,7 @@ struct Index {
           if (!this.discoveryVisible || this.locked || this.tab !== MainTab.Actors || this.mode || revision !== this.actorTagRevision ||
             !this.current(version, client) || snapshot !== AppService.snapshot || items !== snapshot.items ||
             !this.profiles.some((p: ActorProfile) => p.person.Id === actor.person.Id && p.tags.some((t: ActorTag) => t.key === tag.key))) { return; }
-          this.actorTag = tag.key; this.refreshActors();
+          this.actorTag = tag.key; this.refreshActors(true);
         } }
       ]
     }, this.viewportWidth, this.viewportHeight);
@@ -1562,19 +1574,66 @@ struct Index {
     this.actorSource.replace(this.profiles);
   }
 
-  private refreshActors(): void {
-    if (this.tab === MainTab.Actors) { this.catalogDialog.dismiss?.(); }
-    const state = AppService.experience?.snapshot();
-    const profiles = actorProfiles(projectAccountItems(AppService.snapshot.items, state), state?.follows ?? [], AppService.snapshot.personCache);
+  private loadActorProfiles(loaded?: ExperienceState): ActorProfile[] {
+    this.actorFilterSource = undefined;
+    const local = AppService.local;
+    const store = AppService.experience;
+    const state = loaded ?? store?.snapshot();
+    const snapshot = AppService.snapshot;
+    const items = snapshot.items;
+    const people = snapshot.personCache;
+    const syncedAt = snapshot.syncedAt;
+    const profiles = actorProfiles(projectAccountItems(items, state), state?.follows ?? [], people);
     this.hasActorProfiles = profiles.length > 0;
     // The user can still clear retained metadata after the last visible credit disappears.
-    this.actorIndexPresent = this.hasActorProfiles || (AppService.snapshot.personCache?.people.length ?? 0) > 0;
+    this.actorIndexPresent = this.hasActorProfiles || (people?.people.length ?? 0) > 0;
+    const visit = this.browseVisit;
+    const client = this.sessionClient;
+    if (local && client && client === AppService.client && this.discoveryVisible && this.tab === MainTab.Actors && !this.mode) {
+      // A cache removal can replace the catalog without changing the sync time.
+      this.actorFilterSource = {
+        profiles: profiles, inputs: actorProfileInputs(state), revision: local.experienceRevision,
+        current: (): boolean => visit === this.browseVisit && client === this.sessionClient &&
+          client === AppService.client && local === AppService.local && store === AppService.experience &&
+          snapshot === AppService.snapshot &&
+          syncedAt === snapshot.syncedAt && items === snapshot.items && people === snapshot.personCache
+      };
+    }
+    return profiles;
+  }
+
+  private refreshActors(filterOnly: boolean = false, loaded?: ExperienceState): void {
+    if (this.tab === MainTab.Actors) { this.catalogDialog.dismiss?.(); }
+    const source = filterOnly ? this.actorFilterSource : undefined;
+    const local = AppService.local;
+    let profiles: ActorProfile[];
+    if (!source || !local || !source.current()) {
+      profiles = this.loadActorProfiles(loaded);
+    } else if (source.revision === local.experienceRevision) {
+      profiles = source.profiles;
+    } else {
+      // A preference save alone does not change the projected works or their follow status.
+      const state = loaded ?? AppService.experience?.snapshot();
+      if (source.inputs === actorProfileInputs(state)) {
+        source.revision = local.experienceRevision;
+        profiles = source.profiles;
+      } else {
+        profiles = this.loadActorProfiles(state);
+      }
+    }
     this.profiles = sortActors(profiles, this.actorOrder, this.actorQuery, this.actorTag, this.followedOnly);
   }
+
   private actorSettings(): void {
-    try { AppService.experience?.update((state: ExperienceState) => { state.actorOrder = this.actorOrder; state.followedOnly = this.followedOnly; state.showTags = this.showTags; }); }
-    catch (e) { this.message = errorText(e as Error); }
-    this.refreshActors();
+    let saved: ExperienceState | undefined = undefined;
+    try {
+      saved = AppService.experience?.update((state: ExperienceState) => {
+        state.actorOrder = this.actorOrder;
+        state.followedOnly = this.followedOnly;
+        state.showTags = this.showTags;
+      });
+    } catch (e) { this.message = errorText(e as Error); }
+    this.refreshActors(true, saved);
   }
   private currentShelf(id: string): () => HomeSection | undefined {
     const version = this.generation;
@@ -1753,7 +1812,7 @@ struct Index {
       BrandHeading({ label: $r('app.string.actor_filters'), icon: $r('app.media.menu_settings') })
       Text($r('app.string.actor_search')).fontSize(14).fontColor(this.palette.muted).width('100%')
       TextInput({ text: this.actorQuery, placeholder: $r('app.string.actor_search') }).height(UiLayout.buttonHeight(this.fontScale)).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(14).width('100%')
-        .onChange((value: string) => { this.actorQuery = value; this.refreshActors(); })
+        .onChange((value: string) => { this.actorQuery = value; this.refreshActors(true); })
       BrandChoice({ label: $r('app.string.actor_sort'), icon: $r('app.media.menu_settings'),
         choices: actorOrders.map((choice: ActorOrderChoice): SelectOption => ({ value: text(choice.caption) })),
         selected: Math.max(0, actorOrders.findIndex((choice: ActorOrderChoice) => choice.value === this.actorOrder)),
@@ -1774,7 +1833,7 @@ struct Index {
               if (this.actorTag !== tag) { return; }
               ++this.actorTagRevision;
               this.actorTag = '';
-              this.refreshActors();
+              this.refreshActors(true);
             }) })
         }, (tag: string) => JSON.stringify([this.browseVisit, tag]))
       }

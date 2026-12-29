@@ -313,6 +313,18 @@ export function applyPending(items: MediaItem[], pending: PendingEdit[], positio
   });
 }
 
+// Compare only account data used by projectAccountItems and actorProfiles. Never serialize full media seeds.
+// The page compares inputs only after a successful local write.
+export function actorProfileInputs(state?: ExperienceState): string {
+  if (!state) { return ''; }
+  const edits = (state.pending ?? []).map((edit: PendingEdit) =>
+    [edit.id, edit.field, edit.value, edit.revision, edit.item?.Type, edit.item?.SeriesId, edit.item?.SeasonId]);
+  const positions = (state.positions ?? []).map((position: PendingPosition) =>
+    [position.id, position.revision, position.ticks, position.viewedAt, position.item.Type,
+      position.item.SeriesId, position.item.UserData?.LastPlayedDate]);
+  return JSON.stringify([state.follows, edits, positions, onlinePositions(state)]);
+}
+
 // Read the account's current view without consuming the journal or changing shared metadata.
 export function projectAccountItems(items: MediaItem[], state?: ExperienceState): MediaItem[] {
   if (!state) { return items; }
