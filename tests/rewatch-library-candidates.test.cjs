@@ -88,7 +88,33 @@ test('account replacement during a library page cannot publish into the new acco
   client(); const gate = h.deferred(); queue(response([]), response(page([library('a', 'movies'), library('b', 'tvshows')])), gate.promise, response(page([movie('old-b')])));
   const current = h.page({ tab: 0, discover: false }), pending = current.load(); for (let i = 0; i < 5; i++) await new Promise(setImmediate);
   h.activate('b'); gate.resolve(response(page([movie('old-a')]))); await pending;
-  check(() => { assert.deepEqual(current.items, []); assert.equal(A.client.session.userId, 'b'); assert.ok(h.requests.every(row => new URL(row.url).searchParams.get('userId') === 'a')); });
+  check(() => { assert.deepEqual(current.items, []); assert.equal(h.requests.length, 3); assert.equal(A.client.session.userId, 'b'); assert.ok(h.requests.every(row => new URL(row.url).searchParams.get('userId') === 'a')); });
+});
+test('cross-library UUID aliases occupy one slot before shuffling', async check => {
+  const c = client(), dashed = 'acbdf012-1234-4abc-8abc-123456789abc';
+  queue(response([]), response(page([library('a', 'movies'), library('b', 'movies')])),
+    response(page([movie(dashed, true, { Name: 'First' })])),
+    response(page([movie(dashed.replaceAll('-', '').toUpperCase()), ...Array.from({ length: 15 }, (_, i) => movie(i + 1))])));
+  const result = await observed(c.recommend());
+  check(() => {
+    assert.ifError(result.error); assert.deepEqual(ids(result.value), dailyIds(16).map(id => id === '0' ? dashed : id));
+  });
+});
+for (const change of ['mode', 'hidden', 'lock', 'session']) test('retired library list stops before the first movie page after ' + change, async check => {
+  const c = client(), gate = h.deferred();
+  queue(response([]), gate.promise, response(page([movie('unexpected')])));
+  const p = h.page({ tab: 0, discover: false }), pending = p.load();
+  for (let i = 0; i < 5; i++) await new Promise(setImmediate);
+  const before = state().trace;
+  if (change === 'mode') p.discover = true;
+  if (change === 'hidden') p.onPageHide();
+  if (change === 'lock') { p.locked = true; p.catalogUpdated(); }
+  if (change === 'session') c.session.token = 'changed';
+  gate.resolve(response(page([library('a', 'movies')]))); await pending;
+  check(() => {
+    assert.deepEqual(before, ['plugin', 'libraries']); assert.deepEqual(state().trace, before);
+    assert.deepEqual(p.items, []); assert.equal(p.message, '');
+  });
 });
 if (require.main === module) f.run(tests).catch(error => { console.error(error); process.exitCode = 1; });
 module.exports = tests;

@@ -118,6 +118,7 @@ struct Index {
   @State searchHistoryError: string = '';
   @State searchRevision: number = 0;
   private searchRead: ClientRead | undefined = undefined;
+  private recommendationRead: ClientRead | undefined = undefined;
   @State private historyRevision: number = 0;
   @State searchRetryGeneration: number = 0;
   @State private searchShareFailed: boolean = false;
@@ -266,7 +267,7 @@ struct Index {
     this.catalogDialog.dismiss?.();
     this.logoutDialog.dismiss?.();
     this.pulling = false;
-    this.cancelSearchRead();
+    this.cancelBrowseRead();
     this.clearQuickPlay();
     ++this.browseVisit;
     ++this.dataActionRevision; ++this.searchRevision; this.discoveryVisible = false;
@@ -424,7 +425,7 @@ struct Index {
     this.catalogDialog.dismiss?.();
     this.logoutDialog.dismiss?.();
     this.pulling = false;
-    this.cancelSearchRead();
+    this.cancelBrowseRead();
     this.clearQuickPlay();
     this.browsePagination = new BrowsePagination();
     ++this.browseVisit;
@@ -561,7 +562,19 @@ struct Index {
   private browseContext(): string {
     return JSON.stringify([this.tab, this.mode, this.parentId, this.collectionType, this.personId, this.searchQuery || this.search, this.searchType, this.librarySort, this.libraryDescending]);
   }
+  private recommendationOwner(version: number, client: JellyfinClient): () => boolean {
+    const visit = this.browseVisit;
+    const discover = this.discover;
+    const store = AppService.experience;
+    const matches = captureSessionIdentity(client.session);
+    return () => this.current(version, client) && visit === this.browseVisit && this.recommendationFeed() &&
+      discover === this.discover && store === AppService.experience && matches(client.session);
+  }
   private browseAction(version: number, client: JellyfinClient): () => boolean {
+    if (this.recommendationFeed()) {
+      const current = this.recommendationOwner(version, client);
+      return () => current() && this.pageActionCurrent(version, client) && !this.searchExpanded;
+    }
     const context = this.browseContext();
     const supported = this.mode === 'search' || (this.tab === MainTab.Library && (this.mode === 'library' ||
       ((!this.mode || this.mode === 'offline-library') && !this.parentId && !this.personId)));
@@ -758,7 +771,14 @@ struct Index {
     this.usingCache = true;
   }
 
-  private cancelSearchRead(): void {
+  private cancelRecommendationRead(): void {
+    const read = this.recommendationRead;
+    this.recommendationRead = undefined;
+    read?.cancel?.();
+  }
+
+  private cancelBrowseRead(): void {
+    this.cancelRecommendationRead();
     const read = this.searchRead;
     this.searchRead = undefined;
     read?.cancel?.();
@@ -812,7 +832,7 @@ struct Index {
   private async load(more: boolean = false, pulled: boolean = false): Promise<void> {
     this.invalidateRemoval();
     this.catalogDialog.dismiss?.();
-    this.cancelSearchRead();
+    this.cancelBrowseRead();
     this.clearQuickPlay();
     if (this.sessionClient !== AppService.client) { this.resetAccountState(); }
     if (!more) {
@@ -831,6 +851,7 @@ struct Index {
     this.libraryReport = undefined;
     const client = AppService.client;
     const browseAllowed = client ? this.browseAction(version, client) : () => false;
+    let recommendation: ClientRead | undefined = undefined;
     this.pulling = pulled;
     this.busy = true; this.message = '';
     this.lastSyncedAt = AppService.snapshot.syncedAt;
@@ -843,7 +864,7 @@ struct Index {
       this.replaying = AppService.replaying;
       if (this.tab === MainTab.Actors && !this.mode) { this.refreshActors(false, state); return; }
       this.offline = state?.offline ?? false;
-      if (this.offline && (this.tab === MainTab.Home || this.tab === MainTab.Library || this.mode)) { this.useCache(state); return; }
+      if (this.offline && (this.tab === MainTab.Home || this.tab === MainTab.Library || this.mode || this.recommendationFeed())) { this.useCache(state); return; }
       if (this.mode === 'downloads') { this.downloads = [...AppService.downloads]; return; }
       if (this.tab === MainTab.More && !this.mode) { return; }
       if (this.tab === MainTab.Library && (!this.mode || this.mode === 'offline-library') && !this.parentId) {
@@ -858,8 +879,11 @@ struct Index {
         }
         await this.loadBrowsePage(client, version, more, this.searchRead);
       } else if (this.tab === MainTab.Discover) {
-        const candidates = this.discover ? await client.discoveryCandidates(DiscoveryRules.candidateLimit) : await client.recommend();
-        if (!this.current(version, client)) { return; }
+        recommendation = { current: this.recommendationOwner(version, client) };
+        this.recommendationRead = recommendation;
+        const candidates = this.discover ? await client.discoveryCandidates(DiscoveryRules.candidateLimit, recommendation) :
+          await client.recommend(recommendation);
+        if (!recommendation.current()) { return; }
         const visible = this.browsePagination.visible(candidates);
         const state = AppService.experience?.snapshot();
         const currentItems = projectAccountItems(visible, state);
@@ -894,7 +918,7 @@ struct Index {
         await this.homeLoader.start(preview);
       }
     } catch (e) {
-      if (version !== this.generation || AppService.client !== client) { return; }
+      if (version !== this.generation || AppService.client !== client || (recommendation && !recommendation.current())) { return; }
       this.message = errorText(e as Error);
       // A failed append must retain its list and offset so the same page can be retried.
       if (more) { return; }
@@ -922,6 +946,7 @@ struct Index {
         this.searchRetryGeneration = version;
       }
     } finally {
+      if (recommendation && this.recommendationRead === recommendation) { this.recommendationRead = undefined; }
       if (version === this.generation && AppService.client === client) {
         this.searchRead = undefined;
         this.pulling = false;
@@ -1084,6 +1109,7 @@ struct Index {
       this.actorFilterSource = undefined;
       this.logoutDialog.dismiss?.();
       this.catalogDialog.dismiss?.();
+      this.cancelRecommendationRead();
       this.pulling = false; ++this.browseVisit; this.clearQuickPlay();
       this.invalidateRemoval(); ++this.logoutRevision; this.cancelLogin();
     }
@@ -1427,6 +1453,7 @@ struct Index {
   private browseFailurePanel() {
     Scroll() {
       Column({ space: 16 }) {
+        if (this.recommendationFeed()) { this.recommendFilters() }
         this.statusPanel()
         if (this.libraryReport && !this.busy) {
           ForEach([this.generation], (version: number) => {
@@ -1434,7 +1461,9 @@ struct Index {
               report: this.libraryReport, current: this.libraryFailureAccess(version), retry: () => { this.load(); } })
           }, (version: number) => String(version) + '-' + String(this.dataActionRevision))
         } else if (this.browseError) {
-          BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), available: !this.busy, onSelect: this.browseRetry() })
+          ForEach([this.generation], (version: number) => {
+            BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), available: !this.busy, onSelect: this.browseRetry() })
+          }, (version: number) => String(version) + '-' + String(this.browseVisit))
         }
       }.width('100%').padding(20)
     }.width('100%').layoutWeight(1)

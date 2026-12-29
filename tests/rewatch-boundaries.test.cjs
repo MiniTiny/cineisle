@@ -63,7 +63,22 @@ for (const [label, plugin] of [['empty', []], ['missing items', [{}]], ['null gr
   const result = await observed(c.recommend());
   check(() => { assert.ifError(result.error); assert.deepEqual(ids(result.value), ['fallback']); assert.deepEqual(state().trace, ['plugin', 'libraries', 'fallback', 'calendar']); });
 });
-for (const status of [401, 403, 404, 500]) test('rewatch optional plugin status ' + status, async check => {
+for (const [status, key] of [[401, 'login_expired'], [403, 'permission_denied']]) test('rewatch plugin refuses fallback after ' + status, async check => {
+  const c = client(); queueFallback(response({}, status), response(page([movie('unexpected')])));
+  const result = await observed(c.recommend());
+  check(() => { assert.equal(result.error?.message, key); assert.deepEqual(state().trace, ['plugin']); });
+});
+test('rewatch plugin keeps the first played UUID spelling and distinct opaque IDs', async check => {
+  const c = client(), dashed = 'acbdf012-1234-4abc-8abc-123456789abc', compact = dashed.replaceAll('-', '');
+  queue(response([{ Items: [movie(dashed, false), movie(compact, true, { Name: 'First' }), movie('Private')] },
+    { Items: [movie(dashed.toUpperCase()), movie('private')] }]));
+  const result = await observed(c.recommend());
+  check(() => {
+    assert.ifError(result.error); assert.deepEqual(ids(result.value), [compact, 'Private', 'private']);
+    assert.equal(result.value[0].Name, 'First'); assert.deepEqual(state().trace, ['plugin']);
+  });
+});
+for (const status of [404, 500]) test('rewatch optional plugin status ' + status, async check => {
   const c = client(); queueFallback(response({}, status), response(page([movie('fallback')])));
   const result = await observed(c.recommend());
   check(() => { assert.ifError(result.error); assert.deepEqual(ids(result.value), ['fallback']); assert.deepEqual(state().trace, ['plugin', 'libraries', 'fallback', 'calendar']); });
@@ -108,15 +123,22 @@ test('rewatch old account response cannot publish or start a new request', async
     const connection = oldRequest(); return { ...connection, async request(url, options) { await gate.promise; return connection.request(url, options); } };
   };
   queue(response([{ Items: [movie('old')] }])); const p = h.page({ tab: 0, discover: false }), pending = p.load();
+  for (let i = 0; i < 5; i++) await new Promise(setImmediate);
   h.activate('b'); gate.resolve(); await pending;
   check(() => { assert.deepEqual(p.items, []); assert.notStrictEqual(A.client, c); assert.deepEqual(state().trace, ['plugin']); });
 });
-test('rewatch late plugin miss retains old request scope but cannot publish', async check => {
+test('rewatch account change before ready prevents the plugin request', async check => {
+  client(); queue(response([{ Items: [movie('old')] }]));
+  const p = h.page({ tab: 0, discover: false }), pending = p.load();
+  h.activate('b'); await pending;
+  check(() => { assert.deepEqual(state().trace, []); assert.deepEqual(p.items, []); });
+});
+test('rewatch late plugin miss cannot request another account page', async check => {
   client(); const gate = h.deferred(); queueFallback(gate.promise, response(page([movie('old-fallback')])));
   const p = h.page({ tab: 0, discover: false }), pending = p.load();
   for (let i = 0; i < 5; i++) await new Promise(setImmediate);
   h.activate('b'); gate.resolve(response([])); await pending;
-  check(() => { assert.deepEqual(p.items, []); assert.equal(params().get('userId'), 'a'); assert.equal(A.client.session.userId, 'b'); assert.deepEqual(state().trace, ['plugin', 'libraries', 'fallback', 'calendar']); });
+  check(() => { assert.deepEqual(p.items, []); assert.equal(params().get('userId'), 'a'); assert.equal(A.client.session.userId, 'b'); assert.deepEqual(state().trace, ['plugin']); });
 });
 if (require.main === module) f.run(tests).catch(error => { console.error(error); process.exitCode = 1; });
 module.exports = tests;

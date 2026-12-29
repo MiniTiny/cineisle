@@ -214,9 +214,9 @@ export class JellyfinClient {
     return enabled !== false;
   }
 
-  async discoveryCandidates(limit: number = DiscoveryRules.candidateLimit): Promise<MediaItem[]> {
+  async discoveryCandidates(limit: number = DiscoveryRules.candidateLimit, read?: ClientRead): Promise<MediaItem[]> {
     return (await this.items([{ key: 'IncludeItemTypes', value: 'Movie,Series' }, { key: 'Filters', value: 'IsUnplayed' },
-      { key: 'Limit', value: String(limit) }, { key: 'SortBy', value: 'DateCreated' }, { key: 'SortOrder', value: 'Descending' }])).Items;
+      { key: 'Limit', value: String(limit) }, { key: 'SortBy', value: 'DateCreated' }, { key: 'SortOrder', value: 'Descending' }], read)).Items;
   }
 
   async libraries(): Promise<MediaItem[]> {
@@ -225,7 +225,7 @@ export class JellyfinClient {
     return listItems(result);
   }
 
-  // Keep version negotiation shared. A replaced query or subtitle owns only its data request.
+  // Keep version negotiation shared. Each cancellable read owns only its data request.
   private async isolatedRead<T>(read: ClientRead, cancellation: string, run: (api: JellyfinApi) => Promise<T>): Promise<T> {
     if (!read.current()) { throw new Error(cancellation); }
     return this.transport.isolatedRead<T>(async (owned: NativeHttpTransport): Promise<T> => {
@@ -291,23 +291,36 @@ export class JellyfinClient {
     return listItems(await this.api.getNextUp({ userId: this.session.userId, seriesId: seriesId || undefined, limit: limit, enableUserData: true }));
   }
 
-  async recommend(): Promise<MediaItem[]> {
+  async recommend(read?: ClientRead): Promise<MediaItem[]> {
     await this.ready();
+    const assertCurrent = (): void => {
+      if (read && !read.current()) { throw new Error('items_cancelled'); }
+    };
+    assertCurrent();
     return RewatchRecommendations.load({
       recommendations: async (categoryLimit: number, itemLimit: number): Promise<MediaItem[]> => {
-        const groups = await this.api.getMovieRecommendations({ userId: this.session.userId, categoryLimit: categoryLimit, itemLimit: itemLimit, fields: [ItemFields.People] });
+        const request = (api: JellyfinApi): Promise<RecommendationDto[]> => api.getMovieRecommendations({
+          userId: this.session.userId, categoryLimit: categoryLimit, itemLimit: itemLimit, fields: [ItemFields.People]
+        });
+        const groups = read ? await this.isolatedRead<RecommendationDto[]>(read, 'items_cancelled', request) : await request(this.api);
+        assertCurrent();
         if (!Array.isArray(groups)) { throw new Error('api_response_invalid'); }
         const candidates: MediaItem[] = [];
         groups.forEach((group: RecommendationDto) => candidates.push(...mediaItems(group?.Items ?? [])));
         return candidates;
       },
       watchedMovies: async (limit: number, startIndex: number): Promise<MediaItem[]> => {
-        const libraries = listItems(await this.api.getItems({ userId: this.session.userId }));
+        assertCurrent();
+        const request = async (api: JellyfinApi): Promise<MediaItem[]> =>
+          listItems(await api.getItems({ userId: this.session.userId }));
+        const libraries = read ? await this.isolatedRead<MediaItem[]>(read, 'items_cancelled', request) : await request(this.api);
+        assertCurrent();
         const fallback: MediaItem[] = [];
         for (const library of RewatchRules.supportedLibraries(libraries)) {
           const page = await this.items([{ key: 'ParentId', value: library.Id }, { key: 'IncludeItemTypes', value: 'Movie' },
             { key: 'SortBy', value: 'DatePlayed' }, { key: 'SortOrder', value: 'Descending' },
-            { key: 'StartIndex', value: String(startIndex) }, { key: 'Limit', value: String(limit) }]);
+            { key: 'StartIndex', value: String(startIndex) }, { key: 'Limit', value: String(limit) }], read);
+          assertCurrent();
           fallback.push(...(page.Items ?? []));
         }
         return fallback;
