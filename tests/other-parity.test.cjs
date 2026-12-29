@@ -4,7 +4,7 @@ const h = require('./feature-regression.test.cjs');
 const { AppService } = h.load('service/AppService.ets');
 const { SubtitleTransfer } = h.load('service/SubtitleTransfer.ets');
 const { Collection } = h.load('pages/Collection.ets');
-const { Settings } = h.load('pages/Settings.ets');
+const ui = require('./brand-forms.test.cjs');
 const { ExperienceState, validExperience } = h.load('utils/Experience.ts');
 const { validDownloads } = h.load('utils/Cache.ts');
 const tests=[], test=(name,fn)=>tests.push([name,fn]), ids=items=>items.map(i=>i.Id);
@@ -95,10 +95,32 @@ test('legacy Wi-Fi-only policy refuses cellular before video transfer',async()=>
  AppService.experience.update(s=>{s.downloadMobile=true;});await AppService.download(film());assert.equal(made.length,1);
 });
 test('settings persist network options per account and save failure retains the prior selection',()=>{
- h.activate();const settings=new Settings();settings.aboutToAppear();settings.saveNetwork(true,true);assert.equal(settings.downloadRoaming,true);
- h.activate('b');const other=new Settings();other.aboutToAppear();assert.equal(other.downloadMobile,false);settings.saveNetwork(false,false);assert.equal(AppService.experience.snapshot().downloadMobile,false);
- h.activate('a');const restored=new Settings();restored.aboutToAppear();assert.equal(restored.downloadMobile,true);assert.equal(restored.downloadRoaming,true);
- AppService.local.saveExperience=()=>{throw Error('full');};restored.saveNetwork(false,false);assert.equal(restored.downloadMobile,true);assert.equal(restored.message,'full');
+ function page() {
+   const f = ui.render('Settings', { appService: AppService, deviceVisible: true, locked: false });
+   f.view.aboutToAppear();
+   const change = key => {
+     f.roots.length = 0; f.view.initialRender();
+     return ui.flat(f.roots).find(n => n.type === 'Checkbox' && n.attrs.accessibilityText[0] === 'app.string.' + key).attrs.onChange[0];
+   };
+   return { view: f.view, change };
+ }
+ h.activate();
+ const first = page();
+ first.change('download_mobile')(true); first.change('download_roaming')(true);
+ assert.equal(first.view.downloadRoaming, true);
+ const stale = first.change('download_mobile');
+ h.activate('b');
+ assert.equal(page().view.downloadMobile, false);
+ stale(false);
+ assert.equal(AppService.experience.snapshot().downloadMobile, false);
+ h.activate('a');
+ const restored = page();
+ assert.equal(restored.view.downloadMobile, true);
+ assert.equal(restored.view.downloadRoaming, true);
+ AppService.local.saveExperience = () => { throw Error('full'); };
+ restored.change('download_mobile')(false);
+ assert.equal(restored.view.downloadMobile, true);
+ assert.equal(restored.view.downloadMessage, 'full');
 });
 test('old metadata migrates with safe defaults and corrupt policy/size fields are rejected',()=>{
  const value=new ExperienceState();delete value.downloadMobile;delete value.downloadRoaming;assert.equal(validExperience(value),true);assert.equal(validExperience({...value,downloadMobile:'yes'}),false);

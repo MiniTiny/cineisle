@@ -192,26 +192,30 @@ test('old disabled-reuse file reads unchanged and exposes saved choice', () => {
   const { ExperienceStore } = h.load('service/ExperienceStore.ets'), cold = new ExperienceStore(A.local);
   assert.equal(cold.snapshot().rememberDownloadSource, false); assert.equal(cold.snapshot().sourcePreference, 'Original 4K'); assert.equal(fs.readFileSync(file, 'utf8'), before);
 });
-function offlineControl(r) {
-  return ui.flat(r.roots).find(n => n.type === 'Checkbox' && n.attrs.accessibilityText?.[0] === 'app.string.offline_mode').attrs.onChange[0];
+function setting(r, key) {
+  return ui.flat(r.roots).find(n => n.type === 'Checkbox' && n.attrs.accessibilityText?.[0] === 'app.string.' + key).attrs.onChange[0];
 }
+function redrawSettings(r) { r.roots.length = 0; r.view.initialRender(); }
+function clearSource(r) { ui.button(r, 'clear_source_preference').attrs.onClick[0](); }
 test('settings toggle, offline save, and clear change only their own fields from the latest store', () => {
   const r = ui.render('Settings', { deviceVisible: true, preference: 'stale A', fixtureSession: h.session('a') });
   Object.assign(r.settings, { sourcePreference: 'new B', offline: false, rememberDownloadSource: true, downloadMobile: true });
-  r.view.setDownloadDefaults(false); assert.equal(r.settings.sourcePreference, 'new B'); assert.equal(r.view.preference, 'new B'); assert.equal(r.settings.offline, false);
-  r.view.preference = 'stale A'; offlineControl(r)(true); assert.equal(r.settings.offline, true); assert.equal(r.settings.sourcePreference, 'new B'); assert.equal(r.settings.rememberDownloadSource, false);
-  r.view.clearDownloadChoice(); assert.equal(r.settings.sourcePreference, ''); assert.equal(r.settings.rememberDownloadSource, false); assert.equal(r.settings.downloadMobile, true);
+  setting(r, 'remember_source')(false); redrawSettings(r); assert.equal(r.settings.sourcePreference, 'new B'); assert.equal(r.view.preference, 'new B'); assert.equal(r.settings.offline, false);
+  setting(r, 'offline_mode')(true); assert.equal(r.settings.offline, true); assert.equal(r.settings.sourcePreference, 'new B'); assert.equal(r.settings.rememberDownloadSource, false);
+  clearSource(r); assert.equal(r.settings.sourcePreference, ''); assert.equal(r.settings.rememberDownloadSource, false); assert.equal(r.settings.downloadMobile, true);
 });
 for (const [name, change] of [['hidden', r => { r.view.deviceVisible = false; }], ['PIN', r => { r.view.locked = true; }], ['permit', r => { r.AppLock.permit = () => false; }], ['account', r => { r.AppService.client = {}; }]]) test('stale settings cannot write download preferences: ' + name, () => {
   const r = ui.render('Settings', { deviceVisible: true, fixtureSession: h.session('a') });
-  const toggle = offlineControl(r), before = JSON.stringify(r.settings); change(r);
-  r.view.setDownloadDefaults(false); r.view.clearDownloadChoice(); toggle(true); assert.equal(JSON.stringify(r.settings), before);
+  const toggle = setting(r, 'offline_mode'), before = JSON.stringify(r.settings); change(r);
+  setting(r, 'remember_source')(false); clearSource(r); toggle(true); assert.equal(JSON.stringify(r.settings), before);
 });
 test('failed settings write restores the toggle and preserves clear choice state', () => {
-  const r = ui.render('Settings', { deviceVisible: true, remember: true, preference: 'B' });
+  const r = ui.render('Settings', { deviceVisible: true, remember: true, preference: 'B', fixtureSession: h.session('a') });
+  r.settings.sourcePreference = 'B';
   r.AppService.experience.update = () => { throw Error('disk failed'); };
-  r.view.setDownloadDefaults(false); assert.equal(r.view.remember, true); assert.equal(r.view.message, 'disk failed');
-  r.view.clearDownloadChoice(); assert.equal(r.view.preference, 'B'); assert.equal(r.view.message, 'disk failed');
+  setting(r, 'remember_source')(false); assert.equal(r.view.remember, true); assert.equal(r.view.downloadMessage, 'disk failed');
+  redrawSettings(r);
+  clearSource(r); assert.equal(r.view.preference, 'B'); assert.equal(r.view.downloadMessage, 'disk failed');
 });
 if (require.main === module) (async () => { for (const [name, fn] of tests) { await fn(); console.log('PASS ' + name); } console.log(`${tests.length} download choice flow regressions passed. SDK/file fixtures; native UI and real Jellyfin remain separate.`); })().catch(e => { console.error(e); process.exitCode = 1; });
 module.exports = tests;

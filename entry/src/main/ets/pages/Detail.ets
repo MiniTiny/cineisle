@@ -945,7 +945,7 @@ struct Detail {
         this.busy = true;
         this.batchError = '';
         try {
-          const failures = await AppService.batchDownload(chosen, '', season);
+          const failures = await AppService.batchDownload(chosen, '', season, network);
           if (this.canRecover(token, client) && owner === AppService.experience && revision === this.childrenRevision) {
             this.updateSeasonBatch();
             // A stopped preparation can leave no status. Do not report removed episodes as processed.

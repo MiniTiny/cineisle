@@ -21,6 +21,7 @@ import router from '@ohos.router';
 import { AppService } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
 import { ExperienceState } from '../utils/Experience';
+import { downloadNetwork } from '../utils/Downloads';
 import { JellyfinClient } from '../service/JellyfinClient';
 import { errorText, text } from '../utils/Strings';
 import { deviceNameValue, DeviceNameRules } from '../utils/DeviceOptions';
@@ -35,6 +36,7 @@ import { PlaybackEngines } from '../service/PlaybackEngines';
 import { MpvPreferences } from '../service/MpvPreferences';
 import { MpvHardware, MpvVideo, MpvAudio, MPV_HARDWARE_MODES, MPV_VIDEO_OUTPUTS, MPV_AUDIO_OUTPUTS, defaultMpvOptions, mpvHardwareCaption, mpvAudioCaption } from '../utils/MpvOptions';
 enum ServerEntry { Servers, Users, Addresses, Sync }
+enum DownloadSetting { Mobile, Roaming, Defaults, ClearSource }
 
 @Entry
 @Component
@@ -69,6 +71,8 @@ struct Settings {
   @State preference: string = '';
   @State downloadMobile: boolean = false;
   @State downloadRoaming: boolean = false;
+  @State private downloadRevision: number = 0;
+  @State private downloadMessage: string = '';
   @State playerUi: PlayerOptions = new PlayerOptions();
   @State dimDraft: number = PlayerOptionRules.defaultDimOpacity;
   @State dimMessage: string = '';
@@ -203,7 +207,14 @@ struct Settings {
   private deviceVisible: boolean = false;
   private owner: string = '';
   private ownerClient: JellyfinClient | undefined;
-  aboutToAppear(): void { this.ownerClient = AppService.client; const state = AppService.experience?.snapshot(); this.downloadMobile = state?.downloadMobile ?? false; this.downloadRoaming = this.downloadMobile && (state?.downloadRoaming ?? false); this.offline = state?.offline ?? false; this.remember = state?.rememberDownloadSource ?? true; this.preference = state?.sourcePreference ?? ''; this.protected = AppLock.enabled; this.owner = AppService.client?.session.userId ?? ''; }
+  aboutToAppear(): void {
+    this.ownerClient = AppService.client;
+    const state = AppService.experience?.snapshot();
+    this.refreshDownloadSettings(state);
+    this.offline = state?.offline ?? false;
+    this.protected = AppLock.enabled;
+    this.owner = AppService.client?.session.userId ?? '';
+  }
   onPageShow(): void {
     if (this.ownerClient !== AppService.client) { this.onPageHide(); router.back(); return; }
     this.deviceVisible = true;
@@ -215,12 +226,13 @@ struct Settings {
     this.loadEngine();
     const state = AppService.experience?.snapshot();
     this.refreshOffline(state?.offline ?? false);
+    this.refreshDownloadSettings(state);
     this.playerUi = playerOptions(state?.playerUi);
     this.resetDimDraft();
     this.seekBack = (this.playerUi.back / 1000).toString(); this.seekForward = (this.playerUi.forward / 1000).toString();
     this.loadDeviceName();
   }
-  onPageHide(): void { this.invalidateServerEntry(); this.invalidateOffline(); this.resetDimDraft(); this.deviceVisible = false; ++this.engineRevision; this.engineBusy = false; ++this.mpvOptionsRevision; this.mpvOptionsBusy = false; ++this.appearanceRevision; this.appearanceBusy = false; ++this.languageRevision; this.languageBusy = false; this.invalidateMediaLanguages(); ++this.networkRevision; this.invalidatePosters(); this.invalidateDevice(); }
+  onPageHide(): void { this.invalidateServerEntry(); this.invalidateOffline(); this.invalidateDownloadSettings(); this.resetDimDraft(); this.deviceVisible = false; ++this.engineRevision; this.engineBusy = false; ++this.mpvOptionsRevision; this.mpvOptionsBusy = false; ++this.appearanceRevision; this.appearanceBusy = false; ++this.languageRevision; this.languageBusy = false; this.invalidateMediaLanguages(); ++this.networkRevision; this.invalidatePosters(); this.invalidateDevice(); }
   aboutToDisappear(): void { this.onPageHide(); }
   private resetDimDraft(): void {
     this.dimDraft = this.playerUi.dimOpacity ?? PlayerOptionRules.defaultDimOpacity;
@@ -313,7 +325,7 @@ struct Settings {
   }
 
   private invalidateDevice(): void { ++this.deviceRevision; this.deviceLoaded = false; this.deviceBusy = false; }
-  private deviceLockChanged(): void { if (this.locked) { this.invalidateServerEntry(); this.invalidateOffline(); this.resetDimDraft(); ++this.engineRevision; this.engineBusy = false; ++this.mpvOptionsRevision; this.mpvOptionsBusy = false; ++this.appearanceRevision; this.appearanceBusy = false; ++this.languageRevision; this.languageBusy = false; this.invalidateMediaLanguages(); ++this.networkRevision; this.invalidatePosters(); this.invalidateDevice(); } }
+  private deviceLockChanged(): void { if (this.locked) { this.invalidateServerEntry(); this.invalidateOffline(); this.invalidateDownloadSettings(); this.resetDimDraft(); ++this.engineRevision; this.engineBusy = false; ++this.mpvOptionsRevision; this.mpvOptionsBusy = false; ++this.appearanceRevision; this.appearanceBusy = false; ++this.languageRevision; this.languageBusy = false; this.invalidateMediaLanguages(); ++this.networkRevision; this.invalidatePosters(); this.invalidateDevice(); } }
   private enginePermit(revision: number): boolean {
     return revision === this.engineRevision && this.deviceVisible && !this.locked && AppLock.permit() && this.ownerClient === AppService.client;
   }
@@ -510,32 +522,63 @@ struct Settings {
       }
     };
   }
-  private downloadSettingsOwned(): boolean {
-    return this.deviceVisible && !this.locked && AppLock.permit() && this.ownerClient === AppService.client && !!AppService.experience;
+  private invalidateDownloadSettings(): void {
+    ++this.downloadRevision;
+    this.downloadMessage = '';
   }
-  private setDownloadDefaults(value: boolean): void {
-    if (!this.downloadSettingsOwned()) { return; }
-    const previous = this.remember; this.remember = value; this.message = '';
-    try {
-      AppService.experience!.update((state: ExperienceState) => { state.rememberDownloadSource = value; });
-      this.preference = AppService.experience!.snapshot().sourcePreference;
-    } catch (e) { this.remember = previous; this.message = errorText(e as Error); }
+  private refreshDownloadSettings(state?: ExperienceState): void {
+    const network = downloadNetwork(state?.downloadMobile, state?.downloadRoaming);
+    this.downloadMobile = network.mobile;
+    this.downloadRoaming = network.roaming;
+    this.remember = state?.rememberDownloadSource ?? true;
+    this.preference = state?.sourcePreference ?? '';
+    this.invalidateDownloadSettings();
   }
-  private clearDownloadChoice(): void {
-    if (!this.downloadSettingsOwned()) { return; }
-    this.message = '';
-    try {
-      AppService.experience!.update((state: ExperienceState) => { state.sourcePreference = ''; });
-      const confirmed = AppService.experience!.snapshot();
-      this.preference = confirmed.sourcePreference; this.remember = confirmed.rememberDownloadSource;
-    } catch (e) { this.message = errorText(e as Error); }
-  }
-  private saveNetwork(mobile: boolean, roaming: boolean): void {
-    if (this.ownerClient !== AppService.client || !AppService.experience) { return; }
-    try {
-      AppService.experience.update((state: ExperienceState) => { state.downloadMobile = mobile; state.downloadRoaming = mobile && roaming; });
-      this.downloadMobile = mobile; this.downloadRoaming = mobile && roaming; this.message = '';
-    } catch (e) { this.message = errorText(e as Error); }
+  private downloadAction(revision: number, field: DownloadSetting): (value?: boolean) => void {
+    const owner = this.ownerClient;
+    const matches = captureSessionIdentity(owner?.session);
+    const store = AppService.experience;
+    const network = downloadNetwork(this.downloadMobile, this.downloadRoaming);
+    const remember = this.remember;
+    const preference = this.preference;
+    const current = (): boolean => revision === this.downloadRevision && this.deviceVisible && !this.locked &&
+      AppLock.permit() && !!owner && owner === this.ownerClient && owner === AppService.client &&
+      matches(owner.session) && store === AppService.experience;
+    const allowed = (latest: ExperienceState): boolean => {
+      if (!current()) { return false; }
+      if (field === DownloadSetting.ClearSource) { return (latest.sourcePreference ?? '') === preference; }
+      if (field === DownloadSetting.Defaults) { return (latest.rememberDownloadSource ?? true) === remember; }
+      // Metered and roaming permissions form one decision. Compare both under the account lock.
+      const active = downloadNetwork(latest.downloadMobile, latest.downloadRoaming);
+      return active.mobile === network.mobile && active.roaming === network.roaming;
+    };
+    return (value?: boolean): void => {
+      if (!store || !current() || (field !== DownloadSetting.ClearSource && value === undefined)) { return; }
+      const enabled = value === true;
+      if ((field === DownloadSetting.Mobile && enabled === network.mobile) ||
+        (field === DownloadSetting.Roaming && (!network.mobile || enabled === network.roaming)) ||
+        (field === DownloadSetting.Defaults && enabled === remember) ||
+        (field === DownloadSetting.ClearSource && !preference)) { return; }
+      try {
+        const saved = store.update((next: ExperienceState) => {
+          if (field === DownloadSetting.Mobile) {
+            next.downloadMobile = enabled;
+            next.downloadRoaming = false;
+          } else if (field === DownloadSetting.Roaming) { next.downloadRoaming = enabled; }
+          else if (field === DownloadSetting.Defaults) { next.rememberDownloadSource = enabled; }
+          else { next.sourcePreference = ''; }
+        }, allowed);
+        if (current()) { this.refreshDownloadSettings(saved); }
+      } catch (e) {
+        if (!current()) { return; }
+        let confirmed: ExperienceState | undefined = undefined;
+        try { confirmed = store.snapshot(); } catch (_) { /* Keep the last confirmed controls. */ }
+        if (!current()) { return; }
+        if (confirmed) { this.refreshDownloadSettings(confirmed); }
+        else { this.invalidateDownloadSettings(); }
+        this.downloadMessage = errorText(e as Error);
+      }
+    };
   }
   private async changeLock(disable: boolean = false): Promise<void> {
     if (this.busy) { return; }
@@ -808,25 +851,22 @@ struct Settings {
               }.width('100%').padding(16).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20)
               Column({ space: 12 }) {
                 BrandHeading({ label: $r('app.string.download_preferences'), icon: $r('app.media.detail_download') })
-                Row({ space: 12 }) {
-                  Text($r('app.string.download_mobile')).fontColor(this.palette.foreground).fontSize(14).layoutWeight(1)
-                  Checkbox().select(this.downloadMobile).selectedColor(this.palette.action).flexShrink(0)
-                    .accessibilityText($r('app.string.download_mobile')).onChange((value: boolean) => this.saveNetwork(value, this.downloadRoaming))
-                }.width('100%')
-                Row({ space: 12 }) {
-                  Text($r('app.string.download_roaming')).fontColor(this.palette.foreground).fontSize(14).layoutWeight(1)
-                  Checkbox().select(this.downloadRoaming).enabled(this.downloadMobile).selectedColor(this.palette.action).flexShrink(0)
-                    .accessibilityText($r('app.string.download_roaming')).onChange((value: boolean) => this.saveNetwork(this.downloadMobile, value))
-                }.width('100%')
-                Text($r('app.string.download_network_hint')).fontColor(this.palette.muted).fontSize(12).width('100%')
-                Row({ space: 12 }) {
-                  Text($r('app.string.remember_source')).fontColor(this.palette.foreground).fontSize(14).layoutWeight(1)
-                  Checkbox().select(this.remember).selectedColor(this.palette.action).flexShrink(0)
-                      .accessibilityText($r('app.string.remember_source')).onChange((value: boolean) => this.setDownloadDefaults(value))
-                }.width('100%')
+                ForEach([this.downloadRevision], (revision: number) => {
+                  SettingsToggle({ label: $r('app.string.download_mobile'), selected: this.downloadMobile, available: !this.locked,
+                    onChange: this.downloadAction(revision, DownloadSetting.Mobile) })
+                  SettingsToggle({ label: $r('app.string.download_roaming'), selected: this.downloadRoaming,
+                    available: this.downloadMobile && !this.locked, onChange: this.downloadAction(revision, DownloadSetting.Roaming) })
+                  Text($r('app.string.download_network_hint')).fontColor(this.palette.muted).fontSize(12).width('100%')
+                  SettingsToggle({ label: $r('app.string.remember_source'), selected: this.remember, available: !this.locked,
+                    onChange: this.downloadAction(revision, DownloadSetting.Defaults) })
                   Text($r('app.string.download_defaults_hint')).fontColor(this.palette.muted).fontSize(12).width('100%')
-                Text(this.preference || $r('app.string.source_default')).fontColor(this.palette.muted).fontSize(12).width('100%')
-                  BrandButton({ label: $r('app.string.clear_source_preference'), icon: $r('app.media.menu_reset'), onSelect: () => this.clearDownloadChoice() })
+                  Text(this.preference || $r('app.string.source_default')).fontColor(this.palette.muted).fontSize(12).width('100%')
+                  BrandButton({ label: $r('app.string.clear_source_preference'), icon: $r('app.media.menu_reset'),
+                    onSelect: this.downloadAction(revision, DownloadSetting.ClearSource) })
+                }, (revision: number) => revision.toString())
+                if (this.downloadMessage) {
+                  Text(this.downloadMessage).fontColor(this.palette.danger).fontSize(13).width('100%')
+                }
                 Text($r('app.string.download_location_hint')).fontColor(this.palette.muted).fontSize(12).width('100%')
               }.width('100%').padding(16).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20)
               Column({ space: 12 }) {

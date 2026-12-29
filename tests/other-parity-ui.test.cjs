@@ -12,9 +12,125 @@ test('collection loading/error never renders a false empty success; empty respon
  for(const state of [{busy:true},{message:'network_failed'}]){const f=render('Collection',{...state,loaded:false});assert.ok(!flat(f.roots).some(n=>n.type==='Text'&&n.args[0]==='app.string.collection_empty'));}
  assert.ok(flat(render('Collection',{loaded:true}).roots).some(n=>n.type==='Text'&&n.args[0]==='app.string.collection_empty'));
 });
-test('network settings native controls enforce roaming dependency and persist both values',()=>{
- const f=render('Settings');f.view.ownerClient=f.AppService.client;const checks=flat(f.roots).filter(n=>n.type==='Checkbox'),find=key=>checks.find(c=>c.attrs.accessibilityText[0]==='app.string.'+key);
- assert.equal(find('download_roaming').attrs.enabled[0],false);find('download_mobile').attrs.onChange[0](true);find('download_roaming').attrs.onChange[0](true);assert.equal(f.settings.downloadMobile,true);assert.equal(f.settings.downloadRoaming,true);find('download_mobile').attrs.onChange[0](false);assert.equal(f.settings.downloadRoaming,false);
+const h = require('./feature-regression.test.cjs');
+const { LocalStore } = h.load('service/LocalStore.ets');
+const { ExperienceStore } = h.load('service/ExperienceStore.ets');
+let serial = 0;
+function downloads(initial = {}) {
+  const session = h.session('download-' + ++serial);
+  const local = new LocalStore(h.context, session), store = new ExperienceStore(local);
+  store.update(next => Object.assign(next, { sourcePreference: 'Original' }, initial));
+  const f = render('Settings', { deviceVisible: true, locked: false, fixtureSession: session, experienceStore: store });
+  for (const other of ['loadAppearance', 'loadLanguage', 'loadMediaLanguages', 'loadNetworkDraft', 'loadPosters', 'loadEngine', 'loadDeviceName']) {
+    f.view[other] = () => {};
+  }
+  const draw = () => { f.roots.length = 0; f.view.initialRender(); };
+  f.view.aboutToAppear();
+  draw();
+  const box = key => flat(f.roots).find(n => n.type === 'Checkbox' && n.attrs.accessibilityText[0] === 'app.string.' + key);
+  const change = key => box(key).attrs.onChange[0];
+  const cold = () => new ExperienceStore(new LocalStore(h.context, session)).snapshot();
+  return { ...f, store, local, draw, box, change, cold };
+}
+test('network settings discard roaming actions from an earlier mobile permission', () => {
+  const f = downloads(), disabled = f.change('download_roaming');
+  assert.equal(f.box('download_roaming').attrs.enabled[0], false);
+  f.change('download_mobile')(true); f.draw();
+  disabled(true);
+  assert.equal(f.cold().downloadRoaming, false);
+  const allow = f.change('download_roaming');
+  allow(true); f.draw();
+  assert.equal(f.cold().downloadRoaming, true);
+  f.change('download_mobile')(false); f.draw();
+  assert.equal(f.cold().downloadRoaming, false);
+  assert.equal(f.box('download_roaming').attrs.enabled[0], false);
+  f.change('download_mobile')(true); f.draw();
+  allow(true);
+  assert.equal(f.cold().downloadMobile, true);
+  assert.equal(f.cold().downloadRoaming, false);
+});
+test('stale network and source actions reload newer account choices without writing', () => {
+  const f = downloads({ downloadMobile: true });
+  const clear = button(f, 'clear_source_preference').attrs.onClick[0];
+  f.store.update(next => { next.sourcePreference = 'New'; next.downloadMobile = false; });
+  const saved = [];
+  f.store.changed = next => saved.push(next);
+  clear(); f.draw();
+  assert.equal(f.view.preference, 'New');
+  assert.equal(f.cold().sourcePreference, 'New');
+  assert.deepEqual(saved, []);
+  f.store.update(next => { next.downloadMobile = true; next.downloadRoaming = true; });
+  saved.length = 0;
+  f.change('download_mobile')(true); f.draw();
+  assert.deepEqual(saved, []);
+  assert.equal(f.box('download_roaming').attrs.select[0], true);
+  assert.equal(f.cold().downloadRoaming, true);
+});
+for (const [reason, invalidate] of [
+  ['hidden and shown', f => { f.view.onPageHide(); f.view.onPageShow(); }],
+  ['PIN cycle', f => { f.view.locked = true; f.view.deviceLockChanged(); f.view.locked = false; }],
+  ['lock service', f => { f.AppLock.permit = () => false; }],
+  ['session', f => { f.AppService.client.session.token = 'replaced'; }],
+  ['client', f => { f.AppService.client = { ...f.AppService.client }; }],
+  ['store', f => { f.AppService.experience = new ExperienceStore(f.local); }]
+]) test('obsolete download controls cannot change the account file after ' + reason, () => {
+  const f = downloads({ downloadMobile: true }), before = f.cold();
+  const mobile = f.change('download_mobile'), roaming = f.change('download_roaming');
+  const reuse = f.change('remember_source'), clear = button(f, 'clear_source_preference').attrs.onClick[0];
+  invalidate(f);
+  roaming(true); mobile(false); reuse(false); clear();
+  assert.deepEqual(f.cold(), before);
+});
+test('a failed network write rebinds the checkbox and permits a fresh retry', () => {
+  const f = downloads(), before = f.cold(), change = f.change('download_mobile');
+  const io = h.platform.get('@ohos.file.fs'), rename = io.renameSync;
+  io.renameSync = (src, dst) => {
+    if (dst === f.local.directory + '/experience.json') throw Error('network rename failed');
+    return rename(src, dst);
+  };
+  try { change(true); } finally { io.renameSync = rename; }
+  f.draw();
+  assert.deepEqual(f.cold(), before);
+  assert.equal(f.box('download_mobile').attrs.select[0], false);
+  assert.ok(f.view.downloadMessage);
+  change(true);
+  assert.deepEqual(f.cold(), before);
+  f.change('download_mobile')(true); f.draw();
+  assert.equal(f.cold().downloadMobile, true);
+  assert.equal(f.cold().sourcePreference, 'Original');
+  assert.equal(f.view.downloadMessage, '');
+});
+test('returning to Settings shows the current network and version preferences', () => {
+  const f = downloads();
+  f.view.onPageHide();
+  f.store.update(next => {
+    next.downloadMobile = true; next.downloadRoaming = true;
+    next.rememberDownloadSource = false; next.sourcePreference = 'Updated';
+  });
+  f.view.onPageShow(); f.draw();
+  assert.equal(f.box('download_mobile').attrs.select[0], true);
+  assert.equal(f.box('download_roaming').attrs.select[0], true);
+  assert.equal(f.box('remember_source').attrs.select[0], false);
+  assert.equal(f.view.preference, 'Updated');
+});
+test('a late file error after rename shows the committed roaming permission', () => {
+  const f = downloads({ downloadMobile: true });
+  const io = h.platform.get('@ohos.file.fs'), rename = io.renameSync, close = io.closeSync;
+  let renamed = false;
+  io.renameSync = (src, dst) => {
+    rename(src, dst);
+    if (dst === f.local.directory + '/experience.json') renamed = true;
+  };
+  io.closeSync = file => {
+    close(file);
+    if (renamed) throw Error('late close error');
+  };
+  try { f.change('download_roaming')(true); }
+  finally { io.renameSync = rename; io.closeSync = close; }
+  f.draw();
+  assert.equal(f.cold().downloadRoaming, true);
+  assert.equal(f.box('download_roaming').attrs.select[0], true);
+  assert.ok(flat(f.roots).some(n => n.type === 'Text' && n.args[0] === 'late close error'));
 });
 function player(){const calls=[];const f=render('Player',{alive:true,visible:true,route:{item:{Id:'a',Name:'Film',Type:'Movie'},sources:[]},state:'playing',duration:60000,playbackPosition:20000,controller:{seek:v=>calls.push(['seek',v]),setSpeed:v=>calls.push(['speed',v])},system:{sync:()=>{},refreshAutoPiP:()=>{}}});return {...f,calls};}
 test('SDK registers exclusive one-finger pan and commits only on release',()=>{

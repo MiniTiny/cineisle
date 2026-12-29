@@ -465,6 +465,12 @@ node tests/search-sections-ui.test.cjs
 - 用独立账户文件和 HTTP 夹具验证手动离线、确认断网、关闭自动缓存、新旧首页冲突、有效空目录、失败重试和 401／403。通过 SDK 编译的首页控件核对查看全部、缓存与在线混合播放、过期卡片、切换账户和离页后的晚到响应。
 - 在隔离设备包中从原始页面登录并同步，准备有进度的影片、连续单集和超过 20 部影片的库。检查离线冷启动、下载与未下载卡片、恢复网络及切换账户，分别记录模拟器、真机、实际解码及真实 Jellyfin 结果。主机夹具仅覆盖选择规则、请求、路由和文件行为。
 
+## 下载偏好与整季下载
+
+- `node tests/other-parity-ui.test.cjs` 和 `node tests/other-parity.test.cjs` 覆盖计费网络与漫游联动、账户隔离、旧控件失效、存储失败和重试。检查冷读状态及返回设置后显示的选项。
+- `node tests/download-choice-flow.test.cjs` 检查版本复用和清除操作保留其他下载偏好。`node tests/season-batch-selection.test.cjs` 在确认与入队之间改变偏好，核对每集持久化记录及两种下载接口的参数。
+- 设备上先允许计费网络和漫游，关闭版本复用。冷启动检查三项，关闭再开启计费网络，确认漫游保持关闭。真实运营商网络、漫游计费和服务器传输须另行验证。
+
 ## 离线开关与账户文件
 
 运行 `node tests/device-name-ui.test.cjs`、`node tests/brand-forms.test.cjs` 和 `node tests/download-choice-flow.test.cjs`。使用含多字节文件内容和待回传修改的账户，双向切换离线，注入短写和重命名故障。核对原文件、错误位置、冷读值和重试结果。延迟设备名请求，覆盖切换离线后又恢复在线、锁定、返回、账户或会话替换以及过期回调。
