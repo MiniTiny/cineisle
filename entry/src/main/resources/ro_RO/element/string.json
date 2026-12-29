@@ -125,6 +125,10 @@
       "value": "Sincronizează biblioteca pentru a răsfoi actorii după numărul total de redări"
     },
     {
+      "name": "sync_background_summary",
+      "value": "Sincronizarea poate continua după ce părăsești pagina. Anularea păstrează memoria cache și descărcările."
+    },
+    {
       "name": "sync_library",
       "value": "Sincronizează biblioteca"
     },

@@ -125,6 +125,10 @@
       "value": "Synchronizujte knižnicu a prezerajte hercov podľa celkového počtu prehraní"
     },
     {
+      "name": "sync_background_summary",
+      "value": "Synchronizácia môže pokračovať aj po opustení stránky. Po zrušení zostanú vyrovnávacia pamäť aj stiahnuté súbory zachované."
+    },
+    {
       "name": "sync_library",
       "value": "Synchronizovať knižnicu"
     },

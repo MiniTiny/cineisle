@@ -125,6 +125,10 @@
       "value": "Synchronisez la médiathèque pour parcourir les acteurs selon le nombre total de lectures"
     },
     {
+      "name": "sync_background_summary",
+      "value": "La synchronisation peut continuer après avoir quitté cette page. L’annulation conserve le cache et les téléchargements."
+    },
+    {
       "name": "sync_library",
       "value": "Synchroniser la médiathèque"
     },

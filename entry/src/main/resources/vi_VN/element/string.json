@@ -125,6 +125,10 @@
       "value": "Đồng bộ thư viện để duyệt diễn viên theo tổng số lượt phát"
     },
     {
+      "name": "sync_background_summary",
+      "value": "Quá trình đồng bộ có thể tiếp tục sau khi bạn rời trang này. Nếu hủy, bộ nhớ đệm và các tệp đã tải xuống vẫn được giữ lại."
+    },
+    {
       "name": "sync_library",
       "value": "Đồng bộ thư viện"
     },

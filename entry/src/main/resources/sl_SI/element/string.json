@@ -125,6 +125,10 @@
       "value": "Sinhronizirajte knjižnico za brskanje po igralcih glede na skupno število predvajanj"
     },
     {
+      "name": "sync_background_summary",
+      "value": "Sinhronizacija se lahko nadaljuje tudi po odhodu s strani. Ob preklicu se predpomnilnik in prenosi ohranijo."
+    },
+    {
       "name": "sync_library",
       "value": "Sinhroniziraj knjižnico"
     },

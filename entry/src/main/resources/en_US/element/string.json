@@ -125,6 +125,10 @@
       "value": "Synchronize the library to browse actors by total play count"
     },
     {
+      "name": "sync_background_summary",
+      "value": "Sync can continue after you leave this page. Cancelling keeps your existing cache and downloads."
+    },
+    {
       "name": "sync_library",
       "value": "Synchronize library"
     },

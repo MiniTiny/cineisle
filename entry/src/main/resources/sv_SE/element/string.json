@@ -125,6 +125,10 @@
       "value": "Synkronisera biblioteket för att bläddra bland skådespelare efter antal uppspelningar"
     },
     {
+      "name": "sync_background_summary",
+      "value": "Synkroniseringen kan fortsätta när du lämnar sidan. Om du avbryter behålls cacheminnet och hämtade filer."
+    },
+    {
       "name": "sync_library",
       "value": "Synkronisera bibliotek"
     },

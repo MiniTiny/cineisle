@@ -1,7 +1,7 @@
 import { PlaybackLanguageFields } from '../components/PlaybackLanguageFields';
 import { PlaybackPreferences } from '../utils/PlaybackPreferences';
 import { AppLockPolicy } from '../utils/LockPolicy';
-import { AppRoutes } from '../utils/Navigation';
+import { AppRoutes, SyncRoute } from '../utils/Navigation';
 import { SettingsToggle } from '../components/SettingsToggle';
 import { UiPalette } from '../utils/UiPalette';
 import { AppearancePreferences } from '../service/AppearancePreferences';
@@ -34,7 +34,7 @@ import { EnginePreferences } from '../service/EnginePreferences';
 import { PlaybackEngines } from '../service/PlaybackEngines';
 import { MpvPreferences } from '../service/MpvPreferences';
 import { MpvHardware, MpvVideo, MpvAudio, MPV_HARDWARE_MODES, MPV_VIDEO_OUTPUTS, MPV_AUDIO_OUTPUTS, defaultMpvOptions, mpvHardwareCaption, mpvAudioCaption } from '../utils/MpvOptions';
-enum ServerEntry { Servers, Users, Addresses }
+enum ServerEntry { Servers, Users, Addresses, Sync }
 
 @Entry
 @Component
@@ -130,8 +130,10 @@ struct Settings {
   private serverAction(visit: number, entry: ServerEntry): () => void {
     const owner = this.ownerClient;
     const serverId = owner?.session.serverId;
+    const matches = captureSessionIdentity(owner?.session);
     const allowed = (): boolean => visit === this.serverVisit && this.deviceVisible && !this.locked && AppLock.permit() &&
-      !!owner && owner === this.ownerClient && owner === AppService.client && owner.session.serverId === serverId;
+      !!owner && owner === this.ownerClient && owner === AppService.client && owner.session.serverId === serverId &&
+      (entry !== ServerEntry.Sync || matches(owner.session));
     return async () => {
       if (!serverId || this.openingServerEntry || !allowed()) { return; }
       this.logoutDialog.dismiss?.();
@@ -139,7 +141,10 @@ struct Settings {
       this.openingServerEntry = true;
       this.serverEntryMessage = '';
       try {
-        if (entry === ServerEntry.Servers) {
+        if (entry === ServerEntry.Sync) {
+          const params: SyncRoute = { syncOnly: true };
+          await router.pushUrl({ url: AppRoutes.index, params: params });
+        } else if (entry === ServerEntry.Servers) {
           await router.pushUrl({ url: AppRoutes.accounts, params: { switchServerFromId: serverId } });
         } else if (entry === ServerEntry.Addresses) {
           await router.pushUrl({ url: AppRoutes.accounts, params: { switchAddressServerId: serverId } });
@@ -741,6 +746,8 @@ struct Settings {
                     onSelect: this.serverAction(visit, ServerEntry.Users) })
                   BrandButton({ label: $r('app.string.current_server_address'), icon: $r('app.media.menu_server'),
                     onSelect: this.serverAction(visit, ServerEntry.Addresses) })
+                  BrandButton({ label: $r('app.string.menu_data'), icon: $r('app.media.menu_sync'),
+                    onSelect: this.serverAction(visit, ServerEntry.Sync) })
                   BrandButton({ label: $r('app.string.change_account'), icon: $r('app.media.menu_logout'),
                     destructive: true, onSelect: this.logoutAction(visit) })
                 }, (visit: number) => visit.toString())

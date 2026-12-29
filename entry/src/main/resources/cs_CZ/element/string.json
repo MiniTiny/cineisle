@@ -125,6 +125,10 @@
       "value": "Procházení herců podle celkového počtu přehrání vyžaduje synchronizaci knihovny"
     },
     {
+      "name": "sync_background_summary",
+      "value": "Synchronizace může pokračovat i po opuštění stránky. Při zrušení zůstane mezipaměť i stažené soubory zachovány."
+    },
+    {
       "name": "sync_library",
       "value": "Synchronizovat knihovnu"
     },

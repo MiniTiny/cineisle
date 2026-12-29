@@ -125,6 +125,10 @@
       "value": "Synchronize the library to browse actors by total play count"
     },
     {
+      "name": "sync_background_summary",
+      "value": "離開呢頁之後，仍然可以繼續同步。取消同步會保留現有快取同已下載嘅檔案。"
+    },
+    {
       "name": "sync_library",
       "value": "Synchronize library"
     },

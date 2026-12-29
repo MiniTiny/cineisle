@@ -125,6 +125,10 @@
       "value": "Sincronizza la libreria per sfogliare gli attori in base al numero totale di riproduzioni"
     },
     {
+      "name": "sync_background_summary",
+      "value": "La sincronizzazione può continuare dopo aver lasciato questa pagina. Se la annulli, la cache e i download vengono conservati."
+    },
+    {
       "name": "sync_library",
       "value": "Sincronizza libreria"
     },

@@ -125,6 +125,10 @@
       "value": "Sincroniza la biblioteca para explorar actores por número total de reproducciones"
     },
     {
+      "name": "sync_background_summary",
+      "value": "La sincronización puede continuar al salir de esta página. Si la cancelas, se conservan la caché y las descargas."
+    },
+    {
       "name": "sync_library",
       "value": "Sincronizar biblioteca"
     },

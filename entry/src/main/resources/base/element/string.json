@@ -125,6 +125,10 @@
       "value": "同步媒体库后，按演员作品的总播放量浏览演员"
     },
     {
+      "name": "sync_background_summary",
+      "value": "离开此页后，同步仍可继续。取消同步会保留已有缓存和下载。"
+    },
+    {
       "name": "sync_library",
       "value": "同步媒体库"
     },

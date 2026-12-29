@@ -1,6 +1,6 @@
 import { UIContext } from '@ohos.arkui.UIContext';
 import { PosterImagePolicy } from '../utils/PosterOptions';
-import { AccountHomeRoute, AppRoutes, MainTab, SearchRoute, storedTab, tabSelected } from '../utils/Navigation';
+import { AccountHomeRoute, AppRoutes, MainTab, SearchRoute, SyncRoute, storedTab, tabSelected } from '../utils/Navigation';
 import { BrowseChoice, librarySortChoices, searchTypeChoices } from '../utils/Browse';
 import { actorOrders, ActorOrderChoice, defaultActorOrder } from '../utils/ActorOrder';
 import { actorTagTitle, actorTagEvidence } from '../utils/ActorTagEvidence';
@@ -113,6 +113,7 @@ struct Index {
   private quickCurrent: () => boolean = () => false;
   private quickRetry: (() => void) | undefined = undefined;
   @State searchExpanded: boolean = false;
+  @State syncOnly: boolean = false;
   @State searchOnly: boolean = false;
   @State searchHistoryError: string = '';
   @State searchRevision: number = 0;
@@ -243,14 +244,15 @@ struct Index {
   async aboutToAppear(): Promise<void> {
     const params = router.getParams();
     this.searchOnly = (params as SearchRoute | undefined)?.searchOnly === true;
+    this.syncOnly = !this.searchOnly && (params as SyncRoute | undefined)?.syncOnly === true;
     try {
       await AppService.initialize(getContext(this) as common.UIAbilityContext);
       this.resetAccountState();
       this.ready = true;
       if (this.signedIn) {
         const route = params as PersonRoute;
-        if (route?.personId) { router.replaceUrl({ url: AppRoutes.actor, params: route }); return; }
-        if (!this.searchOnly && (params as AccountHomeRoute | undefined)?.openHome === true) {
+        if (!this.syncOnly && route?.personId) { router.replaceUrl({ url: AppRoutes.actor, params: route }); return; }
+        if (!this.searchOnly && !this.syncOnly && (params as AccountHomeRoute | undefined)?.openHome === true) {
           this.tab = MainTab.Home;
         }
         await this.load();
@@ -439,7 +441,8 @@ struct Index {
     this.generation++; this.sessionClient = AppService.client; this.signedIn = this.sessionClient !== undefined;
     const state = AppService.experience?.snapshot();
     this.librarySort = state?.librarySort ?? 'SortName'; this.libraryDescending = state?.libraryDescending ?? false;
-    this.tab = state?.tab ?? MainTab.Home; this.offline = state?.offline ?? false; if (this.offline && this.tab === MainTab.Discover) { this.tab = MainTab.Home; } this.actorOrder = state?.actorOrder ?? defaultActorOrder; this.followedOnly = state?.followedOnly ?? false; this.showTags = state?.showTags ?? true; this.recentSearches = state?.searches ?? [];
+    this.tab = this.syncOnly ? MainTab.More : (state?.tab ?? MainTab.Home);
+    this.offline = state?.offline ?? false; if (this.offline && this.tab === MainTab.Discover) { this.tab = MainTab.Home; } this.actorOrder = state?.actorOrder ?? defaultActorOrder; this.followedOnly = state?.followedOnly ?? false; this.showTags = state?.showTags ?? true; this.recentSearches = state?.searches ?? [];
     this.mode = ''; this.search = ''; this.searchQuery = ''; this.searchType = ''; this.searchHistoryError = ''; this.searchExpanded = this.searchOnly; this.searchFocused = false; this.parentId = ''; this.personId = ''; this.sectionTitle = '';
     this.collectionType = '';
     this.items = []; this.resume = []; this.homeSections = []; this.libraries = []; this.actors = []; this.downloads = []; this.homeDownloadCount = 0; this.total = 0;
@@ -1019,7 +1022,7 @@ struct Index {
           title: $r('app.string.sync_summary'), message: message,
           buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL,
           buttons: [{ defaultFocus: true, value: $r('app.string.ok'), fontColor: this.palette.accent, action: () => {} }]
-        }, this.viewportWidth, this.viewportHeight);
+        }, this.viewportWidth, this.viewportHeight, this.syncOnly ? this.catalogDialog : undefined);
       } catch (e) { if (allowed()) { this.syncMessage = errorText(e as Error); } }
     };
   }
@@ -1029,13 +1032,15 @@ struct Index {
     if (!client || !this.pageActionCurrent(version, client) || this.offline || this.syncing || !this.catalogView().canStart) { return; }
     const store = AppService.experience;
     const manualRevision = this.manualSyncRevision;
+    const fromSettings = this.syncOnly;
     const current = (): boolean => this.pageActionCurrent(version, client) && store === AppService.experience;
     this.syncing = true;
     this.syncMessage = '';
     try {
       await AppService.sync((message: string) => {
-        if (!current()) { throw new Error('sync_cancelled'); }
-        this.syncProgress = message;
+        // Settings may close while its confirmed task runs. The coordinator owns cancellation.
+        if (current()) { this.syncProgress = message; }
+        else if (!fromSettings) { throw new Error('sync_cancelled'); }
       });
       if (current()) { this.refreshActors(); }
     } catch (e) {
@@ -1100,8 +1105,45 @@ struct Index {
   }
 
   private catalogStartAction(): () => void {
-    const version = this.generation; const client = this.sessionClient;
-    return (): void => { if (client && this.pageActionCurrent(version, client)) { this.sync(); } };
+    const version = this.generation;
+    const client = this.sessionClient;
+    if (!this.syncOnly || !client) {
+      return (): void => { if (client && this.pageActionCurrent(version, client)) { this.sync(); } };
+    }
+    const access = this.catalogActionAccess(client);
+    const revision = this.dataActionRevision;
+    const request = this.catalogTask?.requestId;
+    return (): void => {
+      const available = (): boolean => {
+        if (!this.syncOnly || !access() || !this.dataActionCurrent(revision, client) ||
+          this.offline || this.syncing || this.catalogRepairing) { return false; }
+        this.refreshCatalog();
+        return this.catalogView().canStart && request === this.catalogTask?.requestId;
+      };
+      if (!available()) { return; }
+      let pending = true;
+      const cancel = (): void => { pending = false; };
+      showBrandDialog(() => this.getUIContext(), {
+        title: $r('app.string.sync_library'), message: $r('app.string.sync_background_summary'),
+        backgroundColor: this.amoled ? this.palette.amoledBackground : this.palette.raised,
+        backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20,
+        buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ?
+          DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL,
+        cancel: cancel,
+        buttons: [{ defaultFocus: true, value: $r('app.string.cancel'), fontColor: this.palette.accent, action: cancel },
+          { value: $r('app.string.sync_library'), fontColor: this.palette.accent, action: async () => {
+            if (!pending) { return; }
+            pending = false;
+            if (!available()) { return; }
+            try {
+              if (AppService.experience?.snapshot().offline !== false || !access()) { return; }
+              await this.sync();
+            } catch (e) {
+              if (access()) { this.syncMessage = errorText(e as Error); }
+            }
+          } }]
+      }, this.viewportWidth, this.viewportHeight, this.catalogDialog);
+    };
   }
   private catalogRepairAction(): () => void {
     const version = this.generation; const client = this.sessionClient;
@@ -2051,6 +2093,66 @@ struct Index {
   }
 
   @Builder
+  private syncPanel() {
+    Column({ space: 8 }) {
+      if (!this.syncOnly) { this.menuHeading($r('app.string.menu_data')) }
+      if (this.syncOnly && this.offline) {
+        Text($r('app.string.offline_mode_enabled')).fontSize(13).fontColor(this.palette.muted).width('100%')
+      }
+      if (this.syncing || this.catalogView().active) {
+        this.menuAction($r('app.string.syncing'), $r('app.media.menu_sync'), () => {}, false)
+      } else {
+        this.menuAction($r('app.string.sync_library'), $r('app.media.menu_sync'), () => {}, true, false, false, false, CatalogMenuAction.Start)
+      }
+      if (this.syncing || this.catalogView().active) { this.menuAction($r('app.string.cancel_sync'), $r('app.media.menu_cancel'), () => {}, true, false, false, false, CatalogMenuAction.Cancel) }
+      if (this.catalogView().canRepair) { this.menuAction($r('app.string.catalog_sync_reset'), $r('app.media.menu_sync'), () => {}, true, false, false, false, CatalogMenuAction.Repair) }
+      if (this.syncProgress) {
+        Text(this.syncProgress).fontSize(13).fontColor(this.palette.muted).width('100%')
+      } else if (this.catalogText()) {
+        Text(this.catalogText()).fontSize(13).fontColor(this.palette.muted).width('100%')
+      }
+      if (this.catalogIssue && this.catalogTask?.requestId) { Text(text(this.catalogIssue)).fontSize(12).fontColor(this.palette.warm).width('100%') }
+      // Renew builder-captured actions after page/account ownership changes.
+      ForEach([this.dataActionRevision], (_revision: number) => {
+        this.menuAction($r('app.string.sync_summary'), $r('app.media.menu_sync'), this.catalogSummaryAction())
+        this.menuAction($r('app.string.flush_changes'), $r('app.media.menu_upload'), this.manualSyncAction())
+      }, (revision: number) => String(revision))
+      if (this.syncIssue) { Text(text(this.syncIssue)).fontSize(12).fontColor(this.palette.warm).width('100%') }
+      if (this.manualSyncError) { Text(this.manualSyncError).fontSize(12).fontColor(this.palette.warm).width('100%') }
+      if (this.replaying) {
+        Text($r('app.string.sync_changes_active')).fontSize(12).fontColor(this.palette.muted).width('100%').padding({ left: 4 })
+      }
+      if (this.pendingCount > 0) {
+        Text($r('app.string.pending_changes', this.pendingCount)).fontSize(12).fontColor(this.palette.muted).width('100%').padding({ left: 4 })
+      } else if (this.pendingCount === 0 && !this.replaying && !this.syncIssue && !this.manualSyncError) {
+        Text($r('app.string.sync_changes_done')).fontSize(12).fontColor(this.palette.muted).width('100%').padding({ left: 4 })
+      }
+      Text(this.lastSyncedAt ? $r('app.string.last_sync', new Date(this.lastSyncedAt).toLocaleString()) : $r('app.string.not_synced'))
+        .fontSize(12).fontColor(this.palette.muted).width('100%').padding({ left: 4 })
+      if (this.syncMessage && (this.syncProgress.length > 0 || this.syncMessage !== this.catalogText())) {
+        Text(this.syncMessage).fontSize(13).fontColor(this.palette.muted).width('100%')
+      }
+    }.width('100%')
+  }
+
+  @Builder
+  private syncSettings() {
+    Column({ space: 14 }) {
+      ForEach([this.dataActionRevision], (revision: number) => {
+        BrandHeader({ label: $r('app.string.menu_data'), onBack: () => {
+          if (this.syncOnly && this.dataActionCurrent(revision, this.sessionClient)) { router.back(); }
+        } })
+      }, (revision: number) => String(revision))
+      Scroll() {
+        Column({ space: 12 }) {
+          if (this.busy || this.message || this.cacheMessage) { this.statusPanel() }
+          this.syncPanel()
+        }.width('100%').padding({ bottom: 12 })
+      }.layoutWeight(1).width('100%').align(Alignment.TopStart)
+    }.padding(20).width('100%').height('100%')
+  }
+
+  @Builder
   morePanel() {
     Scroll() {
       Column({ space: 18 }) {
@@ -2075,40 +2177,7 @@ struct Index {
           this.menuAction($r('app.string.accounts_servers'), $r('app.media.menu_accounts'), () => router.pushUrl({ url: AppRoutes.accounts }))
           this.menuAction($r('app.string.settings'), $r('app.media.menu_settings'), () => router.pushUrl({ url: AppRoutes.settings }))
         }.width('100%')
-        Column({ space: 8 }) {
-          this.menuHeading($r('app.string.menu_data'))
-          if (this.syncing || this.catalogView().active) {
-            this.menuAction($r('app.string.syncing'), $r('app.media.menu_sync'), () => {}, false)
-          } else {
-            this.menuAction($r('app.string.sync_library'), $r('app.media.menu_sync'), () => {}, true, false, false, false, CatalogMenuAction.Start)
-          }
-          if (this.syncing || this.catalogView().active) { this.menuAction($r('app.string.cancel_sync'), $r('app.media.menu_cancel'), () => {}, true, false, false, false, CatalogMenuAction.Cancel) }
-          if (this.catalogView().canRepair) { this.menuAction($r('app.string.catalog_sync_reset'), $r('app.media.menu_sync'), () => {}, true, false, false, false, CatalogMenuAction.Repair) }
-          if (this.syncProgress) {
-            Text(this.syncProgress).fontSize(13).fontColor(this.palette.muted).width('100%')
-          } else if (this.catalogText()) {
-            Text(this.catalogText()).fontSize(13).fontColor(this.palette.muted).width('100%')
-          }
-          if (this.catalogIssue && this.catalogTask?.requestId) { Text(text(this.catalogIssue)).fontSize(12).fontColor(this.palette.warm).width('100%') }
-          // Renew builder-captured actions after page/account ownership changes.
-          ForEach([this.dataActionRevision], (_revision: number) => {
-            this.menuAction($r('app.string.sync_summary'), $r('app.media.menu_sync'), this.catalogSummaryAction())
-            this.menuAction($r('app.string.flush_changes'), $r('app.media.menu_upload'), this.manualSyncAction())
-          }, (revision: number) => String(revision))
-          if (this.syncIssue) { Text(text(this.syncIssue)).fontSize(12).fontColor(this.palette.warm).width('100%') }
-          if (this.manualSyncError) { Text(this.manualSyncError).fontSize(12).fontColor(this.palette.warm).width('100%') }
-          if (this.replaying) {
-            Text($r('app.string.sync_changes_active')).fontSize(12).fontColor(this.palette.muted).width('100%').padding({ left: 4 })
-          }
-          if (this.pendingCount > 0) {
-            Text($r('app.string.pending_changes', this.pendingCount)).fontSize(12).fontColor(this.palette.muted).width('100%').padding({ left: 4 })
-          } else if (this.pendingCount === 0 && !this.replaying && !this.syncIssue && !this.manualSyncError) {
-            Text($r('app.string.sync_changes_done')).fontSize(12).fontColor(this.palette.muted).width('100%').padding({ left: 4 })
-          }
-          Text(this.lastSyncedAt ? $r('app.string.last_sync', new Date(this.lastSyncedAt).toLocaleString()) : $r('app.string.not_synced'))
-            .fontSize(12).fontColor(this.palette.muted).width('100%').padding({ left: 4 })
-          if (this.syncMessage) { Text(this.syncMessage).fontSize(13).fontColor(this.palette.muted).width('100%') }
-        }.width('100%')
+        this.syncPanel()
         ForEach([this.dataActionRevision], (_revision: number) => {
           this.menuAction($r('app.string.change_account'), $r('app.media.menu_logout'), this.logoutAction(), true, true)
         }, (revision: number) => String(revision))
@@ -2194,6 +2263,7 @@ struct Index {
       else {
     Column() {
       if (!this.signedIn) { this.loginPanel() }
+      else if (this.syncOnly) { this.syncSettings() }
       else {
         if (this.searchOnly) {
           Column() {

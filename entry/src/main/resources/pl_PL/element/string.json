@@ -125,6 +125,10 @@
       "value": "Zsynchronizuj bibliotekę, aby przeglądać aktorów według łącznej liczby odtworzeń"
     },
     {
+      "name": "sync_background_summary",
+      "value": "Synchronizacja może być kontynuowana po opuszczeniu strony. Anulowanie zachowa pamięć podręczną i pobrane pliki."
+    },
+    {
       "name": "sync_library",
       "value": "Synchronizuj bibliotekę"
     },
