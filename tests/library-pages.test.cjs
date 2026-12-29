@@ -428,6 +428,98 @@ for (const loss of ['lock', 'visit', 'session', 'refresh']) test('an automatic p
   assert.deepEqual(ids(p), loss === 'refresh' ? ['fresh'] : slice(0, 60).map(v => v.Id));
 });
 
+// Exercise the compiled grid, the card navigation callback, page lifecycle and real query adapter.
+async function leaveLibrary(version = '10.10.0', type = 'Movie', selected = 78) {
+  const c = h.activate(), jumps = [], routes = [];
+  c.api.setServerVersion(version);
+  const collectionType = type === 'Movie' ? 'movies' : type === 'Series' ? 'tvshows' : 'boxsets';
+  const grid = onlineGrid(c, { collectionType, libraryScroller: { scrollToIndex: (...args) => jumps.push(args) },
+    router: { pushUrl: async route => { routes.push(route); } } });
+  const { p, scroll, redraw } = grid;
+  h.queue.push(h.response(records(slice(0, 60, type), 140)), h.response(records(slice(60, 60, type), 140)));
+  await p.load(); await p.load(true); redraw();
+  const previous = scroll(); previous(73, 81);
+  const old = p.browseCard(p.items[selected]);
+  old(); await settlePage(); assert.equal(routes.length, 1);
+  assert.equal(routes[0].params.item.Id, 'work-' + selected);
+  p.onPageHide();
+  return { ...grid, c, jumps, routes, previous, old };
+}
+const offsets = () => h.requests.map(x => Number(new URL(x.url).searchParams.get('startIndex')));
+for (const [version, type] of [['10.8.13', 'Movie'], ['10.10.0', 'Series'], ['10.10.0', 'BoxSet']]) {
+  test('detail return rechecks the selected library page and resumes the grid once for ' + type, async () => {
+    const { p, scroll, redraw, previous, old, routes, jumps } = await leaveLibrary(version, type);
+    const changed = slice(60, 60, type); changed[18].Name = 'Rechecked';
+    const gate = h.deferred(); h.queue.push(gate.promise, h.response(records(slice(120, 20, type), 140)));
+    p.onPageShow(); await settlePage();
+    assert.deepEqual(offsets(), [0, 60, 60], 'return must recheck the selected page instead of reopening page zero');
+    assert.equal(p.busy, true); assert.deepEqual(ids(p), []);
+    old(); previous(110, 120); assert.equal(routes.length, 1);
+    gate.resolve(h.response(records(changed, 140))); await settlePage(); redraw();
+    assert.equal(p.message, ''); assert.equal(p.items.length, 120); assert.equal(p.total, 140);
+    assert.equal(p.items[78].Name, 'Rechecked');
+    previous(0, 6); assert.deepEqual(jumps, []);
+    scroll()(0, 6); scroll()(73, 81); assert.deepEqual(jumps, [[73, false, 'start']]);
+    scroll()(114, 120); await settlePage();
+    assert.deepEqual(offsets(), [0, 60, 60, 120]); assert.deepEqual(ids(p), slice(0, 140, type).map(m => m.Id));
+    const queries = h.requests.map(r => Object.fromEntries(new URL(r.url).searchParams));
+    assert.deepEqual(queries[2], queries[1]); p.onPageHide();
+  });
+}
+
+for (const change of ['order', 'total', 'short']) test('library return discards a changed window and restarts once after ' + change, async () => {
+  const { p, scroll, redraw, jumps } = await leaveLibrary();
+  const page = slice(60, 60);
+  if (change === 'order') page.reverse();
+  if (change === 'short') page.pop();
+  h.queue.push(h.response(records(page, change === 'total' ? 141 : 140)), h.response(records([row('fresh')])));
+  p.onPageShow(); await settlePage(); redraw(); scroll()(0, 1);
+  assert.deepEqual(offsets(), [0, 60, 60, 0]); assert.deepEqual(ids(p), ['fresh']); assert.deepEqual(jumps, []);
+  p.onPageHide();
+});
+
+for (const change of ['sort', 'token', 'locked', 'library']) test('library return discards the previous visit on changed ' + change, async () => {
+  const { p, c, scroll, redraw, jumps } = await leaveLibrary();
+  if (change === 'sort') p.libraryDescending = false;
+  if (change === 'token') c.session.token = 'changed';
+  if (change === 'locked') { p.locked = true; p.catalogUpdated(); p.locked = false; }
+  if (change === 'library') p.parentId = 'elsewhere';
+  h.queue.push(h.response(records([row('current')])));
+  p.onPageShow(); await settlePage(); redraw(); scroll()(0, 1);
+  assert.deepEqual(offsets(), [0, 60, 0]); assert.deepEqual(ids(p), ['current']); assert.deepEqual(jumps, []);
+  p.onPageHide();
+});
+
+for (const status of [401, 403]) test('library return never displays the saved prefix after ' + status, async () => {
+  const { p, routes, jumps } = await leaveLibrary();
+  h.queue.push({ responseCode: status, result: '{}' });
+  p.onPageShow(); await settlePage();
+  assert.deepEqual(offsets(), [0, 60, 60]); assert.deepEqual(ids(p), []); assert.equal(p.total, 0);
+  assert.equal(p.usingCache, false); assert.equal(p.browseError, status === 401 ? 'login_expired' : 'permission_denied');
+  assert.equal(routes.length, status === 401 ? 2 : 1); assert.deepEqual(jumps, []); p.onPageHide();
+});
+
+test('library return does not restart or scroll after a newer refresh wins', async () => {
+  const { p, scroll, redraw, jumps } = await leaveLibrary();
+  const gate = h.deferred();
+  h.queue.push(gate.promise, h.response(records([row('current')])));
+  p.onPageShow(); await settlePage(); await p.load();
+  gate.resolve(h.response(records([row('stale')]))); await settlePage(); redraw(); scroll()(0, 1);
+  assert.deepEqual(offsets(), [0, 60, 60, 0]); assert.deepEqual(ids(p), ['current']); assert.deepEqual(jumps, []);
+  p.onPageHide();
+});
+
+test('a confirmed delete while away is excluded even if the library still returns it', async () => {
+  const { p, c, jumps } = await leaveLibrary();
+  const removed = { ...row('work-78'), CanDelete: true };
+  c.detail = async () => removed; c.removeItem = async () => {};
+  await A.deleteMedia(removed);
+  h.queue.push(h.response(records([removed, row('other')])));
+  p.onPageShow(); await settlePage();
+  assert.deepEqual(offsets(), [0, 60, 0]); assert.deepEqual(ids(p), ['other']); assert.equal(p.total, 1);
+  assert.deepEqual(jumps, []); p.onPageHide();
+});
+
 if (require.main === module) (async () => {
   for (const [name, fn] of tests) { h.reset(); await fn(); console.log('PASS ' + name); }
   console.log(`${tests.length} library page tests passed. Host files and controlled HTTP only.`);

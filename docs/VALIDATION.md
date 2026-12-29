@@ -116,6 +116,8 @@ CINEISLE_UI_CAPTURE_DIR=.local/ui-captures python3 tests/brand-library-emulator.
 
 运行 `node tests/brand-library.test.cjs` 和 `node tests/browse-options-contract.test.cjs`，核对排序字段和方向写入当前账号。验证追加分页后仍可排序，刷新、PIN 锁定再解锁、离页、切库、切换账号后旧回调均不写入且不刷新。覆盖在线目录和旧离线平铺列表。
 
+运行 `node tests/library-pages.test.cjs` 检查从已翻页的电影、剧集和合集返回。核对账号、权限、排序、锁屏、删除、响应顺序和列表变动。相同范围复核当前页后只滚动一次，继续加载沿用已读位置。独立在模拟器或设备滚动到第二页，打开详情并返回，核对可见影片、复核偏移、续页和手动刷新。
+
 运行 `node tests/library-pages.test.cjs`、`node tests/library-grid.test.cjs` 和 `node tests/brand-library.test.cjs`。用 SDK 网格回调检查电影、剧集和合集的自动续页、重复触发、手动点击、筛选与排序参数、尾页停止、授权及服务器错误后的手动重试。覆盖换号、刷新、锁屏、离页与旧响应。原生设备另验从“查看全部”或媒体库目录进入长列表，滚动跨过两页，检查加载时的位置、已读卡片、下一页偏移与失败重试。记录模拟器、真机和真实服务各自的范围。
 
 运行 `node tests/library-pages.test.cjs`，核对 10.8.13 和 10.10.0 的模拟响应、手动离线和 503 回退。混合目录保留支持的库及未声明类型的旧库，并保持顺序。全部类型都不支持时显示空目录，避免展示其他缓存媒体。验证无目录旧缓存、无快照和两种目录间的切换。
