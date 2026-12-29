@@ -1,4 +1,5 @@
 import { MediaItem } from '../model/Models';
+import { authorizationFailure } from '../utils/Failures';
 import { RewatchRules } from '../utils/RewatchRules';
 import { DailyRewatchRandom } from '../utils/DailyRewatchRandom';
 import { RewatchClock } from './RewatchClock';
@@ -20,7 +21,8 @@ export class RewatchRecommendations {
     try {
       candidates = await source.recommendations(RewatchRecommendations.categoryLimit, RewatchRecommendations.itemsPerCategory);
     } catch (e) {
-      // Optional plugin errors are discarded; the watched-media fallback must still succeed.
+      // Only an unavailable optional source may fall back to the watched libraries.
+      if (authorizationFailure(e as Error) || (e as Error).message === 'items_cancelled') { throw e as Error; }
       candidates = [];
     }
     if (candidates.some((item: MediaItem) => item.UserData?.Played === true)) { return RewatchRules.select(candidates, []); }

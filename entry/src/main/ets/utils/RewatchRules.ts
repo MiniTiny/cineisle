@@ -1,4 +1,5 @@
 import { MediaItem } from '../model/Models';
+import { MediaIdentity } from './MediaIdentity';
 
 // Rewatch selection is a product rule, independent of protocol encoding and discovery scoring.
 export class RewatchRules {
@@ -7,8 +8,9 @@ export class RewatchRules {
   private static watched(items: MediaItem[]): MediaItem[] {
     const ids = new Set<string>();
     return items.filter((item: MediaItem) => item.UserData?.Played === true).filter((item: MediaItem) => {
-      if (ids.has(item.Id)) { return false; }
-      ids.add(item.Id);
+      const id = MediaIdentity.key(item.Id);
+      if (ids.has(id)) { return false; }
+      ids.add(id);
       return true;
     });
   }

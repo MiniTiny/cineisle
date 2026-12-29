@@ -18,7 +18,53 @@ function current(p) {
     [{ id: 'shared', name: 'Current movie', actors: ['Current actor'], genres: ['Crime'], score: 6 }]);
   assert.equal(p.total, 1); assert.equal(p.message, ''); assert.equal(p.busy, false);
 }
+const { render, button } = require('./brand-forms.test.cjs');
+function deniedPage(version, discover, status) {
+  const c = client(version), routes = [];
+  signals();
+  const replies = [response({}, status), response({}, 403),
+    response(discover ? page([candidate('Current')]) : [{ Items: [candidate('Current', true)] }])];
+  f.provider(() => { assert.ok(replies.length, 'Unexpected extra request'); return replies.shift(); });
+  const ui = render('Index', { ready: true, signedIn: true, locked: false, discoveryVisible: true, appService: A,
+    appLock: h.load('service/AppLock.ets').AppLock, tab: 0, discover, router: { pushUrl: async route => { routes.push(route); } } });
+  const redraw = () => { ui.roots.length = 0; ui.view.initialRender(); };
+  return { c, routes, ui, p: ui.view, redraw };
+}
 for (const version of ['10.8.9', '10.10.0']) {
+  for (const discover of [true, false]) for (const status of [401, 403]) {
+    test('recommendation ' + (discover ? 'discover' : 'rewatch') + ' current retry after ' + status + ' ' + version, async check => {
+      const { c, routes, ui, p, redraw } = deniedPage(version, discover, status);
+      await p.load(); redraw();
+      const initial = [p.browseError, p.usingCache, p.items.length, p.discoveries.length, f.requests().length];
+      const controls = ['discover', 'rewatch'].every(key => !!button(ui, key));
+      const old = button(ui, 'retry').attrs.onClick[0];
+      old(); old(); await f.settle(); redraw();
+      const denied = p.browseError, retry = button(ui, 'retry').attrs.onClick[0];
+      old(); await f.settle(); const before = f.requests().length;
+      retry(); await f.settle();
+      check(() => {
+        assert.deepEqual(initial, [status === 401 ? 'login_expired' : 'permission_denied', false, 0, 0, 1]);
+        assert.equal(controls, true); assert.equal(routes.length, status === 401 ? 1 : 0);
+        if (status === 401) {
+          assert.equal(routes[0].params.expectedServerId, c.session.serverId);
+          assert.equal(routes[0].params.reauthenticateUserId, c.session.userId);
+        }
+        assert.equal(denied, 'permission_denied'); assert.equal(before, 2); assert.equal(f.requests().length, 3);
+        assert.equal(p.browseError, ''); assert.equal(p.usingCache, false); assert.equal(p.busy, false);
+        assert.deepEqual(Array.from(p.items, item => item.Name), ['Current movie']);
+        assert.equal(p.discoveries.length, discover ? 1 : 0);
+      });
+    });
+  }
+  test('recommendation retry is bound to mode, session and visit ' + version, async check => {
+    const { c, ui, p, redraw } = deniedPage(version, false, 403);
+    await p.load(); redraw();
+    const retry = button(ui, 'retry').attrs.onClick[0];
+    p.discover = true; retry(); p.discover = false;
+    const token = c.session.token; c.session.token = 'changed'; retry(); c.session.token = token;
+    p.onPageHide(); p.discoveryVisible = true; retry(); await f.settle();
+    check(() => { assert.equal(f.requests().length, 1); assert.equal(p.busy, false); });
+  });
   test('recommendation old success before current response ' + version, async check => {
     const old = h.deferred(), fresh = h.deferred(), p = prepare(version, [old.promise, fresh.promise]);
     const first = p.load(); await f.settle(); const second = p.load(); await f.settle();

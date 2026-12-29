@@ -11,7 +11,7 @@ for (const value of [14, 16]) add('output-limit-' + value, rules, 'maxFallbackIt
 add('remove-output-limit', rules, 'return pool.slice(0, RewatchRules.maxFallbackItems);', 'return pool;', 'rewatch fallback size 16');
 add('remove-watched-filter', rules, 'item.UserData?.Played === true', 'true', 'rewatch strict watched filtering precedes stable deduplication');
 add('loosen-watched-comparison', rules, 'item.UserData?.Played === true', 'item.UserData?.Played !== false', 'rewatch strict watched filtering precedes stable deduplication');
-add('remove-deduplication', rules, 'if (ids.has(item.Id)) { return false; }', 'if (false) { return false; }', 'rewatch strict watched filtering precedes stable deduplication');
+add('remove-deduplication', rules, 'if (ids.has(id)) { return false; }', 'if (false) { return false; }', 'rewatch strict watched filtering precedes stable deduplication');
 add('remove-plugin-priority', rules, 'if (played.length > 0)', 'if (false)', 'rewatch plugin output is uncapped and bypasses fallback random');
 add('wrong-plugin-comparison', rules, 'if (played.length > 0)', 'if (played.length >= 0)', 'rewatch fallback size 16');
 add('cap-plugin-output', rules, 'return played;', 'return played.slice(0, 15);', 'rewatch plugin output is uncapped and bypasses fallback random');
@@ -23,7 +23,7 @@ add('shuffle-only-output-window', rules, 'let i = pool.length - 1;', 'let i = Ma
 add('remove-optional-plugin-fallback', usecase, 'candidates = [];', 'throw e;', 'rewatch optional plugin status 404');
 add('always-fallback', usecase, 'if (candidates.some((item: MediaItem) => item.UserData?.Played === true))', 'if (false)', 'rewatch real facade preserves uncapped plugin groups');
 add('skip-required-fallback', usecase, 'const fallback = await source.watchedMovies(RewatchRecommendations.fallbackCandidates, RewatchRecommendations.fallbackStartIndex);', 'const fallback: MediaItem[] = [];', fallback);
-add('swallow-initialization-error', adapter, 'async recommend(): Promise<MediaItem[]> {\n    await this.ready();', 'async recommend(): Promise<MediaItem[]> {\n    await this.ready().catch(() => {});', 'rewatch version failure remains outside optional plugin catch');
+add('swallow-initialization-error', adapter, 'async recommend(read?: ClientRead): Promise<MediaItem[]> {\n    await this.ready();', 'async recommend(read?: ClientRead): Promise<MediaItem[]> {\n    await this.ready().catch(() => {});', 'rewatch version failure remains outside optional plugin catch');
 add('fallback-offset-drift', adapter, "{ key: 'StartIndex', value: String(startIndex) }", "{ key: 'StartIndex', value: String(startIndex + 1) }", fallback);
 add('fallback-order-drift', adapter, "{ key: 'SortBy', value: 'DatePlayed' }", "{ key: 'SortBy', value: 'DateCreated' }", fallback);
 const controls = [
