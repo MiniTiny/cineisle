@@ -15,7 +15,7 @@ function page(f,scale=1,height=800){
 function redraw(ui){ui.roots.length=0;ui.view.initialRender();return ui;}
 const press=button=>{assert.ok(button,'original catalog button');return button.attrs.onClick[0]();};
 const messages=ui=>forms.flat(ui.roots).filter(n=>n.type==='Text').map(n=>n.args[0]);
-function dialog(ui){const value=ui.events.findLast(e=>e[0]==='dialog');assert.ok(value,'original reset confirmation');return value[1];}
+function dialog(ui){const value=ui.events.findLast(e=>e[0]==='customDialog');assert.ok(value,'page-bound reset confirmation');return value[1].data;}
 for(const phase of ['queued','running','waiting'])test('cold '+phase+' shows saved progress and a real cancel control',async()=>{
  const f=await fixture();f.store.update(RUN,s=>{s.phase=phase;if(phase==='waiting'){s.issue='network';s.failures=2;s.nextRetryAt=2000000000000;}return true;});const ui=page(f);
  assert.ok(messages(ui).some(s=>String(s).startsWith('catalog_sync_'+phase+':')));assert.equal(ui.view.catalogTask.requestId,RUN);assert.equal(forms.button(ui,'sync_library'),undefined);assert.ok(forms.button(ui,'cancel_sync'));assert.equal(f.requests.length,0);ui.view.onPageHide();
@@ -58,13 +58,57 @@ test('corrupt cold state is visible and cannot be mistaken for an idle successfu
  const f=await fixture();fs.writeFileSync(path.join(f.local.directory,'catalog-sync.json'),'{broken');const ui=page(f);assert.ok(messages(ui).includes('catalog_sync_state_invalid'));assert.equal(forms.button(ui,'sync_library').attrs.enabled[0],false);assert.ok(forms.button(ui,'catalog_sync_reset'));assert.equal(f.requests.length,0);ui.view.onPageHide();
 });
 test('reset stays behind its original confirmation and preserves snapshots videos and pending edits',async()=>{
- const f=await fixture(),file=path.join(f.local.directory,'catalog-sync.json');A.experience.update(s=>{s.pending.push({id:'film',field:'favorite',value:true,revision:500,item:f.movie});});fs.writeFileSync(file,'{broken åäö');const video=path.join(f.local.directory,'keep-video.bin');fs.writeFileSync(video,'video');const ui=page(f);press(forms.button(ui,'catalog_sync_reset'));assert.equal(fs.readFileSync(file,'utf8'),'{broken åäö');const confirm=dialog(ui);assert.equal(ui.normalize(confirm.message),'app.string.catalog_sync_reset_confirm');await confirm.buttons.at(-1).action();assert.equal(f.store.snapshot().phase,'idle');assert.equal(A.experience.snapshot().pending.length,1);assert.equal(A.experience.snapshot().catalogTracking,undefined);assert.equal(fs.readFileSync(video,'utf8'),'video');f.kept();assert.equal(ui.view.syncMessage,'catalog_sync_reset_done');assert.ok(fs.readdirSync(f.local.directory).some(n=>n.startsWith('catalog-sync.json.corrupt-')));assert.equal(f.requests.length,0);ui.view.onPageHide();
+ const f=await fixture(),file=path.join(f.local.directory,'catalog-sync.json');A.experience.update(s=>{s.pending.push({id:'film',field:'favorite',value:true,revision:500,item:f.movie});});fs.writeFileSync(file,'{broken åäö');const video=path.join(f.local.directory,'keep-video.bin');fs.writeFileSync(video,'video');const ui=page(f);press(forms.button(ui,'catalog_sync_reset'));assert.equal(fs.readFileSync(file,'utf8'),'{broken åäö');const confirm=dialog(ui);assert.equal(ui.normalize(confirm.message),'app.string.catalog_sync_reset_confirm');await confirm.actions.at(-1).action();assert.equal(f.store.snapshot().phase,'idle');assert.equal(A.experience.snapshot().pending.length,1);assert.equal(A.experience.snapshot().catalogTracking,undefined);assert.equal(fs.readFileSync(video,'utf8'),'video');f.kept();assert.equal(ui.view.syncMessage,'catalog_sync_reset_done');assert.ok(fs.readdirSync(f.local.directory).some(n=>n.startsWith('catalog-sync.json.corrupt-')));assert.equal(f.requests.length,0);ui.view.onPageHide();
+});
+for (const cause of ['cancel','outside','reopen','background','closing','renewal','hide-return','PIN cycle','leave tab']) {
+ test('reset keeps the original damaged bytes and never dispatches after '+cause,async()=>{
+  const f=await fixture(),file=path.join(f.local.directory,'catalog-sync.json');
+  fs.writeFileSync(file,'{broken');
+  const ui=page(f),open=()=>{press(forms.button(ui,'catalog_sync_reset'));return dialog(ui);};
+  const original=A.repairCatalog;let calls=0;
+  A.repairCatalog=async(...args)=>{++calls;return original.apply(A,args);};
+  try {
+   const old=open();
+   assert.equal(old.actions[0].defaultFocus,true);
+   if(cause==='cancel')old.actions[0].action();
+   if(cause==='outside')old.release();
+   const fresh=cause==='reopen'?open():undefined;
+   if(cause==='closing')old.choose(1);
+   if(cause==='background'||cause==='closing'){AppLock.background();AppLock.foreground();}
+   if(cause==='renewal'){A.client.session.token='renewed';await S.save(f.client.session);}
+   if(cause==='hide-return'){ui.view.onPageHide();ui.view.discoveryVisible=true;}
+   if(cause==='PIN cycle'){ui.view.locked=true;ui.view.catalogUpdated();ui.view.locked=false;}
+   if(cause==='leave tab')ui.view.tab=MainTab.Actors;
+   await new Promise(setImmediate);await old.actions[1].action();
+   assert.equal(calls,0);assert.equal(fs.readFileSync(file,'utf8'),'{broken');
+   assert.equal(ui.view.catalogRepairing,false);
+   if(fresh){await fresh.actions[1].action();await fresh.actions[1].action();assert.equal(calls,1);assert.equal(f.store.snapshot().phase,'idle');}
+   f.kept();
+  } finally {A.repairCatalog=original;ui.view.onPageHide();}
+ });
+}
+test('repair waiting for the scanner cannot write or report success after backgrounding',async()=>{
+ const {CatalogRunner}=h.load('service/CatalogRunner.ets');
+ const f=await fixture(),file=path.join(f.local.directory,'catalog-sync.json'),entered=h.deferred(),gate=h.deferred();
+ fs.writeFileSync(file,'{broken');
+ const ui=page(f),original=CatalogRunner.quiesce;
+ press(forms.button(ui,'catalog_sync_reset'));
+ CatalogRunner.quiesce=async()=>{entered.resolve();await gate.promise;};
+ try {
+  const action=dialog(ui).actions[1].action;
+  const pending=action();await Promise.race([pending,entered.promise]);
+  assert.equal(ui.view.catalogRepairing,true);
+  AppLock.background();AppLock.foreground();
+  gate.resolve();await pending;
+  assert.equal(fs.readFileSync(file,'utf8'),'{broken');assert.equal(ui.view.catalogRepairing,false);
+  assert.equal(ui.view.syncMessage,'');f.kept();
+ } finally {gate.resolve();CatalogRunner.quiesce=original;ui.view.onPageHide();}
 });
 test('an old repair confirmation cannot modify the next account',async()=>{
- const f=await fixture(),file=path.join(f.local.directory,'catalog-sync.json');fs.writeFileSync(file,'{broken');const ui=page(f);press(forms.button(ui,'catalog_sync_reset'));const confirm=dialog(ui);h.activate('b');ui.view.sessionClient=A.client;ui.view.generation++;await confirm.buttons.at(-1).action();assert.equal(fs.readFileSync(file,'utf8'),'{broken');assert.equal(new Store(h.context,A.client.session).snapshot().phase,'idle');ui.view.onPageHide();
+ const f=await fixture(),file=path.join(f.local.directory,'catalog-sync.json');fs.writeFileSync(file,'{broken');const ui=page(f);press(forms.button(ui,'catalog_sync_reset'));const confirm=dialog(ui);h.activate('b');ui.view.sessionClient=A.client;ui.view.generation++;await confirm.actions.at(-1).action();assert.equal(fs.readFileSync(file,'utf8'),'{broken');assert.equal(new Store(h.context,A.client.session).snapshot().phase,'idle');ui.view.onPageHide();
 });
 test('stale same-account repair confirmation cannot reset a newer queued generation',async()=>{
- const f=await fixture(),file=path.join(f.local.directory,'catalog-sync.json'),original=fs.readFileSync(file);fs.writeFileSync(file,'{broken');const ui=page(f);press(forms.button(ui,'catalog_sync_reset'));const confirm=dialog(ui);fs.writeFileSync(file,original);f.store.cancel(RUN,300);f.store.request(NEXT,400);const fresh=fs.readFileSync(file);await confirm.buttons.at(-1).action();assert.deepEqual(fs.readFileSync(file),fresh);assert.equal(ui.view.syncMessage,'sync_cancelled');ui.view.onPageHide();
+ const f=await fixture(),file=path.join(f.local.directory,'catalog-sync.json'),original=fs.readFileSync(file);fs.writeFileSync(file,'{broken');const ui=page(f);press(forms.button(ui,'catalog_sync_reset'));const confirm=dialog(ui);fs.writeFileSync(file,original);f.store.cancel(RUN,300);f.store.request(NEXT,400);const fresh=fs.readFileSync(file);await confirm.actions.at(-1).action();assert.deepEqual(fs.readFileSync(file),fresh);assert.equal(ui.view.syncMessage,'sync_cancelled');ui.view.onPageHide();
 });
 test('page watch callback consumes background publication but ignores updates while hidden',async()=>{
  const f=await fixture(),ui=page(f);f.provider(url=>f.response(url.pathname.endsWith('Views')?f.page([f.library()]):f.page([f.movie])));const snapshot=await f.publish(await f.scan());A.snapshot=snapshot;ui.view.catalogUpdated();assert.equal(ui.view.lastSyncedAt,snapshot.syncedAt);assert.equal(ui.view.catalogTask.phase,'complete');ui.view.onPageHide();const value=ui.view.catalogTask;ui.view.catalogTask=undefined;ui.view.catalogUpdated();assert.equal(ui.view.catalogTask,undefined);assert.equal(value.phase,'complete');

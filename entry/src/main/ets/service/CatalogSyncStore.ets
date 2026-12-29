@@ -172,6 +172,11 @@ export class CatalogSyncStore {
     if (valid ? state!.requestId !== expectedRequestId : expectedRequestId !== '') { throw new AppFailure('sync_cancelled', 'response'); }
     return raw;
   }
+  requireRepairTarget(expected: string): string {
+    const raw = this.readRaw(`${this.directory}/catalog-sync.json`);
+    if (raw === undefined || raw !== expected || !this.repairable(raw)) { throw new AppFailure('sync_cancelled', 'response'); }
+    return raw;
+  }
   // Explicit repair archives the exact observed bytes; a stale confirmation cannot reset a newer task.
   repair(archiveId: string, expected: string): CatalogSyncState {
     if (!validCatalogRequestId(archiveId)) { throw new AppFailure('catalog_sync_state_invalid', 'storage'); }
@@ -179,8 +184,7 @@ export class CatalogSyncStore {
     try {
       return this.locked((): CatalogSyncState => {
         const path = `${this.directory}/catalog-sync.json`;
-        const raw = this.readRaw(path);
-        if (raw === undefined || raw !== expected || !this.repairable(raw)) { throw new AppFailure('sync_cancelled', 'response'); }
+        const raw = this.requireRepairTarget(expected);
         const target = `${path}.corrupt-${archiveId}`;
         if (this.stat(target)) { throw new AppFailure('catalog_sync_storage_failed', 'storage'); }
         let previous: CatalogSyncState | undefined;

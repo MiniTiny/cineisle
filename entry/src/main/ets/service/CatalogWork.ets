@@ -135,7 +135,11 @@ export class CatalogWork {
     const context = CatalogWork.context;
     const permit = (): boolean => !!context && CatalogWork.context === context && AppLock.permit() && allowed();
     if (!context || !permit()) { throw new AppFailure('sync_cancelled', 'response'); }
+    // Do not interrupt a replacement scan. The store checks again under the lease before archiving.
+    const store = new CatalogSyncStore(context, session);
+    store.requireRepairTarget(token);
     await CatalogRunner.quiesce(context, session);
+    if (!permit()) { throw new AppFailure('sync_cancelled', 'response'); }
     const saved = await SessionStore.get(sessionKey(session));
     if (!permit() || saved.token !== session.token || saved.deviceId !== session.deviceId || saved.server !== session.server) {
       throw new AppFailure('sync_cancelled', 'response');
@@ -143,7 +147,7 @@ export class CatalogWork {
     const local = new LocalStore(context, session); let state: CatalogSyncState | undefined;
     const completed = await local.tryTransfer(async (): Promise<void> => {
       if (!permit()) { throw new AppFailure('sync_cancelled', 'response'); }
-      state = new CatalogSyncStore(context, session).repair(util.generateRandomUUID(), token);
+      state = store.repair(util.generateRandomUUID(), token);
       new ExperienceStore(local).update((next: ExperienceState) => { next.catalogTracking = undefined; });
     });
     if (!completed) { throw new AppFailure('sync_active', 'response'); }

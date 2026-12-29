@@ -149,6 +149,27 @@ for (const reason of ['cancel', 'account', 'store', 'locked', 'syncing']) test('
   else await operation;
   assert.strictEqual(A.snapshot, memory); assert.equal(bytes(local), old);
 });
+for (const person of ['a', undefined]) test('a sync published while waiting cannot inherit an earlier removal for ' + (person || 'all'), async () => {
+  const { local, memory } = seed(), entered = h.deferred(), gate = h.deferred();
+  let latest;
+  const blocker = local.transfer(async () => {
+    entered.resolve(); await gate.promise;
+    const next = local.snapshot();
+    ++next.syncedAt;
+    next.items.push(h.film('new-movie', [cast('a'), cast('new')]));
+    next.actors = rankActors(next.items);
+    local.saveSnapshot(next);
+    latest = bytes(local);
+  });
+  await entered.promise;
+  const pending = A.removeActorCache(person, () => true, memory.syncedAt);
+  await waitTurn(); gate.resolve();
+  await blocker;
+  await assert.rejects(pending, /sync_cancelled/);
+  assert.equal(bytes(local), latest);
+  assert.strictEqual(A.snapshot, memory);
+  assert.ok(local.snapshot().items.some(i => i.Id === 'new-movie'));
+});
 test('reads the latest disk snapshot under the lock, preserving background acknowledgements', async () => {
   const { local, before } = seed(), entered = h.deferred(), release = h.deferred();
   const blocker = local.transfer(async () => { entered.resolve(); await release.promise; const latest = local.snapshot(); latest.items[0].UserData.PlayCount = 99; latest.items[0].UserData.PlaybackPositionTicks = 999; latest.items.push(h.film('background', [cast('b')])); latest.memberships[0].itemIds.push('background'); local.saveSnapshot(latest); });
