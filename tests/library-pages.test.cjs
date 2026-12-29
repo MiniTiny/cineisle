@@ -341,6 +341,93 @@ for (const invalid of ['duplicate', 'wrong type', 'gap', 'bad count']) test('ret
   await p.load(true); assert.deepEqual(ids(p), [movieId, 'tail']); assert.deepEqual(offsets, ['0', '1', '1']);
 });
 
+// Drive the installed SDK's Grid and footer callbacks through the real page and Jellyfin adapter.
+const { render, flat, button } = require('./brand-forms.test.cjs');
+function onlineGrid(client, extra = {}, scale = 1) {
+  const ui = render('Index', { appService: A, appLock: h.load('service/AppLock.ets').AppLock,
+    signedIn: true, ready: true, locked: false, tab: 2, mode: 'library', parentId: 'lib', collectionType: 'movies',
+    librarySort: 'DateCreated', libraryDescending: true, discoveryVisible: true, sessionClient: client, ...extra }, scale);
+  const p = ui.view;
+  const redraw = () => { ui.roots.length = 0; p.mediaItemsChanged(); p.initialRender(); };
+  const scroll = () => {
+    const grid = flat(ui.roots).find(n => n.type === 'Grid');
+    assert.equal(typeof grid?.attrs.onScrollIndex?.[0], 'function', 'Library grid must request its next page as the last row comes into view');
+    return grid.attrs.onScrollIndex[0];
+  };
+  const manual = () => button(ui, 'load_more')?.attrs.onClick[0];
+  return { ui, p, redraw, scroll, manual };
+}
+const slice = (start, count, type = 'Movie') => Array.from({ length: count }, (_, i) => row('work-' + (start + i), type));
+const settlePage = async () => { for (let i = 0; i < 8; ++i) await tick(); };
+for (const [version, collectionType, type, width, scale] of [
+  ['10.8.13', 'movies', 'Movie', 360, 1], ['10.10.0', 'tvshows', 'Series', 760, 2],
+  ['10.10.0', 'boxsets', 'BoxSet', 320, 1]
+]) test('visible grid requests the next library page exactly once for ' + type, async () => {
+  const c = h.activate(), next = h.deferred(); c.api.setServerVersion(version);
+  const { p, redraw, scroll, manual } = onlineGrid(c, { collectionType, viewportWidth: width, viewportHeight: width === 760 ? 280 : 740 }, scale);
+  h.queue.push(h.response(records(slice(0, 60, type), 121)), next.promise, h.response(records(slice(120, 1, type), 121)));
+  await p.load(); redraw();
+  const first = scroll(), oldMore = manual();
+  for (const [a, b] of [[0, 8], [30, 44], [-1, 60], [60, 59], [42, NaN], [42, 59.5], [50, 80]]) first(a, b);
+  await settlePage(); assert.equal(h.requests.length, 1);
+  first(53, 59); first(55, 60); oldMore(); await settlePage();
+  assert.equal(p.busy, true); assert.equal(h.requests.length, 2); assert.equal(p.items.length, 60);
+  next.resolve(h.response(records(slice(60, 60, type), 121))); await settlePage(); redraw();
+  first(55, 60); oldMore(); await settlePage();
+  assert.equal(h.requests.length, 2); assert.equal(p.items.length, 120);
+  scroll()(115, 120); await settlePage(); redraw();
+  assert.equal(p.busy, false); assert.equal(manual(), undefined);
+  scroll()(116, 121); await settlePage(); assert.equal(h.requests.length, 3);
+  assert.deepEqual(ids(p), slice(0, 121, type).map(v => v.Id));
+  for (const [i, request] of h.requests.entries()) {
+    const q = new URL(request.url).searchParams;
+    assert.deepEqual(['parentId', 'includeItemTypes', 'sortBy', 'sortOrder', 'startIndex', 'limit'].map(k => q.get(k)),
+      ['lib', type, 'DateCreated', 'Descending', String(i * 60), '60']);
+  }
+});
+
+for (const status of [401, 403, 503]) test('failed automatic append waits for manual retry at the same offset ' + status, async () => {
+  const c = h.activate(), { ui, p, redraw, scroll, manual } = onlineGrid(c);
+  h.queue.push(h.response(records(slice(0, 60), 61)), { responseCode: status, result: '{}' }, h.response(records(slice(60, 1), 61)));
+  await p.load(); redraw();
+  const obsolete = manual(); scroll()(56, 60); await settlePage(); redraw();
+  assert.ok(p.message); assert.equal(p.busy, false); assert.equal(p.items.length, 60); assert.equal(p.usingCache, false);
+  assert.ok(flat(ui.roots).some(n => n.type === 'Text' && n.args[0] === p.message));
+  obsolete(); scroll()(55, 60); scroll()(56, 61); await settlePage();
+  assert.equal(h.requests.length, 2);
+  const again = manual(); again(); again(); await settlePage(); redraw();
+  assert.equal(p.items.length, 61); assert.equal(p.message, ''); assert.equal(manual(), undefined);
+  assert.deepEqual(h.requests.map(r => new URL(r.url).searchParams.get('startIndex')), ['0', '60', '60']);
+});
+
+test('grid and footer cannot append outside their visible online library', async () => {
+  const c = h.activate(), { p, scroll, manual } = onlineGrid(c, { items: slice(0, 60), total: 62 });
+  const event = scroll(), more = manual();
+  const check = async () => { event(55, 60); more(); await settlePage(); assert.equal(h.requests.length, 0); };
+  for (const [k, v] of Object.entries({ locked: true, discoveryVisible: false, signedIn: false, ready: false,
+    offline: true, usingCache: true, busy: true, searchExpanded: true, tab: 0, mode: 'search', parentId: 'other',
+    librarySort: 'PremiereDate', libraryDescending: false, collectionType: 'tvshows', total: 60 })) {
+    const saved = p[k]; p[k] = v; await check(); p[k] = saved;
+  }
+  const token = c.session.token; c.session.token = 'other'; await check(); c.session.token = token;
+  p.onPageHide(); p.discoveryVisible = true; await check();
+  h.activate('other'); await check();
+});
+
+for (const loss of ['lock', 'visit', 'session', 'refresh']) test('an automatic page cannot publish after ' + loss, async () => {
+  const c = h.activate(), gate = h.deferred(), { p, redraw, scroll } = onlineGrid(c);
+  h.queue.push(h.response(records(slice(0, 60), 61)), gate.promise, h.response(records([row('fresh')])));
+  await p.load(); redraw(); const event = scroll(); event(54, 60); await settlePage(); assert.equal(h.requests.length, 2);
+  if (loss === 'lock') { p.locked = true; p.catalogUpdated(); p.locked = false; }
+  if (loss === 'visit') p.onPageHide();
+  if (loss === 'session') c.session.token = 'other';
+  if (loss === 'refresh') await p.load();
+  gate.resolve(h.response(records([row('retired')], 61))); await settlePage(); event(54, 60); await settlePage();
+  assert.equal(h.requests.length, loss === 'refresh' ? 3 : 2);
+  assert.equal(p.message, ''); assert.equal(p.busy, false);
+  assert.deepEqual(ids(p), loss === 'refresh' ? ['fresh'] : slice(0, 60).map(v => v.Id));
+});
+
 if (require.main === module) (async () => {
   for (const [name, fn] of tests) { h.reset(); await fn(); console.log('PASS ' + name); }
   console.log(`${tests.length} library page tests passed. Host files and controlled HTTP only.`);
