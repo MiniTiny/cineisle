@@ -12,11 +12,66 @@ function open(f,label='Crime'){const b=action(f,label);assert.ok(b,label);b.attr
 test('summary opens full genre provenance before any filtering and cancel preserves state',()=>{const f=form(),d=open(f);assert.equal(f.view.actorTag,'');assert.match(d.message,/类型信息/);assert.match(d.message,/3\/4/);for(const name of['Title 0','Title 1','Title 2'])assert.ok(d.message.includes(name));assert.ok(!d.message.includes('Title 3'));d.buttons[0].action();assert.equal(f.view.actorTag,'');assert.equal(f.view.profiles.length,2)});
 test('summary positive button applies the real profile filter without changing preferences or media',()=>{const f=form(),before=JSON.stringify(A.experience.snapshot()),media=JSON.stringify(A.snapshot);open(f).buttons[1].action();assert.equal(f.view.actorTag,'genre:crime');assert.deepEqual(Array.from(f.view.profiles,p=>p.person.Id),['person']);assert.equal(JSON.stringify(A.experience.snapshot()),before);assert.equal(JSON.stringify(A.snapshot),media)});
 test('detail shows overview provenance and full titles without immediately changing the tag',()=>{const f=form('Actor'),d=open(f,strings.text('theme_investigation'));assert.equal(f.view.tag,'');assert.match(d.message,/简介.*关键词/);assert.match(d.message,/3\/4/);assert.ok(d.message.includes('Title 2'));d.buttons[0].action();assert.equal(f.view.tag,'')});
-test('detail combines confirmed tag filtering with the existing unwatched setting and explicit clear',()=>{const f=form('Actor',{unwatched:true});open(f).buttons[1].action();assert.equal(f.view.tag,'genre:crime');assert.deepEqual(Array.from(f.view.shown(),w=>w.Id),['work1','work2']);button(f,'all_tags').attrs.onClick[0]();assert.equal(f.view.tag,'');assert.equal(f.view.unwatched,true);assert.equal(f.view.shown().length,3)});
+test('detail combines confirmed tag filtering with the existing unwatched setting and explicit clear',()=>{const f=form('Actor',{unwatched:true});open(f).buttons[1].action();assert.equal(f.view.tag,'genre:crime');assert.deepEqual(Array.from(f.view.shown(),w=>w.Id),['work1','work2']);redraw(f);button(f,'all_tags').attrs.onClick[0]();assert.equal(f.view.tag,'');assert.equal(f.view.unwatched,true);assert.equal(f.view.shown().length,3)});
 for(const page of['Index','Actor'])for(const reason of['hide-return','lock','account','reload','newer-dialog'])test(page+' rejects late positive action after '+reason,()=>{const f=form(page),first=open(f);if(reason==='hide-return'){f.view.onPageHide();if(page==='Index')f.view.discoveryVisible=true;else f.view.visible=true}if(reason==='lock')f.view.locked=true;if(reason==='account')h.activate('other');if(reason==='reload'){if(page==='Index')++f.view.generation;else ++f.view.revision}if(reason==='newer-dialog')open(f,strings.text('theme_investigation'));first.buttons[1].action();assert.equal(page==='Index'?f.view.actorTag:f.view.tag,'')});
 for(const reason of['snapshot','items','profile-removed'])test('summary rejects evidence after '+reason+' replacement',()=>{const f=form(),d=open(f);if(reason==='snapshot')A.snapshot=h.snapshot([]);if(reason==='items')A.snapshot.items=[...A.snapshot.items];if(reason==='profile-removed')f.view.profiles=[];d.buttons[1].action();assert.equal(f.view.actorTag,'')});
 for(const reason of['profile','works'])test('detail rejects evidence after '+reason+' replacement',()=>{const f=form('Actor'),d=open(f);if(reason==='profile')f.view.profile={...f.view.profile};else f.view.works=[...f.view.works];d.buttons[1].action();assert.equal(f.view.tag,'')});
 test('a newer detail confirmation is the only one that can select its tag',()=>{const f=form('Actor'),first=open(f),last=open(f,strings.text('theme_investigation'));first.buttons[1].action();assert.equal(f.view.tag,'');last.buttons[1].action();assert.equal(f.view.tag,'theme:investigation')});
 test('an old summary tag callback resolves currently displayed supporting data',()=>{const f=form(),b=action(f,'Crime'),p=f.view.profiles.find(p=>p.person.Id==='person');f.view.profiles=[{...p,works:[...p.works,h.film('extra')]}];b.attrs.onClick[0]();assert.match(dialog(f).message,/3\/5/)});
-for(const scale of[1,2])test('detail exposes all five tags and the current caption at scale'+scale,()=>{const f=form('Actor',{},scale);const tags=Array.from({length:5},(_,n)=>({key:'genre:tag'+n,title:'Tag '+n,theme:false,works:f.view.works.slice(0,3)}));const r=render('Actor',{appService:A,strings,person:f.view.person,profile:{...f.view.profile,tags},works:f.view.works},scale);for(const tag of tags){const b=action(r,tag.title);assert.ok(b);assert.ok(b.attrs.constraintSize[0].minHeight>=44)}assert.ok(button(r,'all_tags'));assert.ok(flat(r.roots).some(n=>n.type==='Text'&&n.args[0]===strings.text('all_tags')))});
+for(const scale of[1,2])test('detail exposes all five tags and the current caption at scale'+scale,()=>{const f=form('Actor',{},scale);const tags=Array.from({length:5},(_,n)=>({key:'genre:tag'+n,title:'Tag '+n,theme:false,works:f.view.works.slice(0,3)}));const r=render('Actor',{appService:A,strings,person:f.view.person,profile:{...f.view.profile,tags},works:f.view.works},scale);for(const tag of tags){const b=action(r,tag.title);assert.ok(b);assert.ok(b.attrs.constraintSize[0].minHeight>=44)}assert.equal(button(r,'all_tags'),undefined);assert.ok(captions(r).includes('app.string.actor_tag_summary'))});
+function redraw(f) {
+  f.roots.length = 0;
+  f.events.length = 0;
+  f.view.initialRender();
+}
+function captions(f) {
+  return flat(f.roots).filter(n => n.type === 'Text').map(n => n.args[0]);
+}
+for (const scale of [1, 2]) {
+  test('only a confirmed selection shows reset and separates support from visible titles at ' + scale, () => {
+    const f = form('Actor', { worksReady: true }, scale);
+    assert.ok(captions(f).includes('app.string.actor_tag_summary'));
+    assert.ok(!captions(f).includes('app.string.actor_insufficient'));
+    assert.equal(button(f, 'all_tags'), undefined);
+    open(f).buttons[0].action();
+    redraw(f);
+    assert.equal(button(f, 'all_tags'), undefined);
+    open(f).buttons[1].action();
+    redraw(f);
+    assert.ok(captions(f).includes('共 3 部作品支持此标签，当前显示 3 部'));
+    flat(f.roots).find(n => n.type === 'Checkbox').attrs.onChange[0](true);
+    redraw(f);
+    assert.ok(captions(f).includes('共 3 部作品支持此标签，当前显示 2 部'));
+    assert.deepEqual(f.events.filter(e => e[0] === 'card').map(e => e[1]), ['work1', 'work2']);
+    assert.match(open(f).message, /3\/4/);
+    dialog(f).buttons[0].action();
+    button(f, 'all_tags').attrs.onClick[0]();
+    redraw(f);
+    assert.equal(button(f, 'all_tags'), undefined);
+    assert.ok(!captions(f).some(label => String(label).includes('部作品支持此标签')));
+    assert.equal(f.view.unwatched, true);
+    assert.deepEqual(f.events.filter(e => e[0] === 'card').map(e => e[1]), ['work1', 'work2', 'work3']);
+  });
+  test('a vanished tag remains clearable and cannot revive after explicit reset at ' + scale, () => {
+    const f = form('Actor', { worksReady: true, unwatched: true }, scale);
+    open(f).buttons[1].action();
+    const original = f.view.works;
+    f.view.works = original.slice(0, 2);
+    f.view.profile = actorProfiles(f.view.works)[0];
+    redraw(f);
+    assert.ok(captions(f).includes('app.string.actor_insufficient'));
+    assert.ok(!captions(f).includes('app.string.actor_tag_summary'));
+    assert.equal(action(f, 'Crime'), undefined);
+    assert.equal(f.view.tag, 'genre:crime');
+    button(f, 'all_tags').attrs.onClick[0]();
+    f.view.works = original;
+    f.view.profile = actorProfiles(original)[0];
+    redraw(f);
+    assert.ok(captions(f).includes('app.string.actor_tag_summary'));
+    assert.equal(f.view.tag, '');
+    assert.equal(f.view.unwatched, true);
+    assert.equal(button(f, 'all_tags'), undefined);
+    assert.equal(f.view.shown().length, 3);
+  });
+}
 (async()=>{for(const[n,f]of tests){await f();console.log('PASS '+n)}console.log(tests.length+' actor tag evidence UI cases passed. SDK trees do not prove native clipping or OS behavior.');})().catch(e=>{console.error(e);process.exitCode=1});

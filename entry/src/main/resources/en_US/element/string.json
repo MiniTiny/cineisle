@@ -1053,8 +1053,16 @@
       "value": "All styles"
     },
     {
+      "name": "actor_tag_summary",
+      "value": "Tap a tag to see which titles support it."
+    },
+    {
+      "name": "actor_insufficient",
+      "value": "Too few titles share a genre or theme to generate tags."
+    },
+    {
       "name": "tag_evidence",
-      "value": "These %d titles support this tag"
+      "value": "Based on %d titles · Showing %d"
     },
     {
       "name": "actor_tag_boundary",

@@ -1053,8 +1053,16 @@
       "value": "Todos os estilos"
     },
     {
+      "name": "actor_tag_summary",
+      "value": "Toque em uma tag para ver em quais títulos ela se baseia."
+    },
+    {
+      "name": "actor_insufficient",
+      "value": "Poucos títulos têm um gênero ou tema em comum para gerar tags."
+    },
+    {
       "name": "tag_evidence",
-      "value": "Estes %d títulos fundamentam esta tag"
+      "value": "Títulos com esta tag (%d) · Visíveis (%d)"
     },
     {
       "name": "actor_tag_boundary",

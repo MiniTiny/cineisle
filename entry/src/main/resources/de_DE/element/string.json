@@ -1053,8 +1053,16 @@
       "value": "Alle Stile"
     },
     {
+      "name": "actor_tag_summary",
+      "value": "Tippe auf ein Tag, um die zugehörigen Titel zu sehen."
+    },
+    {
+      "name": "actor_insufficient",
+      "value": "Für Tags wiederholen sich Genres oder Themen zu selten."
+    },
+    {
       "name": "tag_evidence",
-      "value": "Diese %d Titel belegen dieses Tag"
+      "value": "Titel mit diesem Tag (%d) · Angezeigt (%d)"
     },
     {
       "name": "actor_tag_boundary",

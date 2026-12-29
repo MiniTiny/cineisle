@@ -208,7 +208,8 @@ function form(items, options, scale) {
   const { render } = require('./brand-forms.test.cjs');
   setup(items);
   return f.trace().call('ui-render', () => render('Actor', { appService: A, person, works: items,
-    profile: actorProfiles(items)[0], networkOptionsModule: network, ...options }, scale));
+    profile: actorProfiles(items)[0], networkOptionsModule: network,
+    strings: { text: (key, ...counts) => [key, ...counts].join(':') }, ...options }, scale));
 }
 const nodes = ui => require('./brand-forms.test.cjs').flat(ui.roots);
 const labels = ui => nodes(ui).filter(n => n.type === 'Text').map(n => n.args[0]);
@@ -232,7 +233,7 @@ for (const scale of [1, 2]) {
     const caption = labels(ui), shown = cards(ui);
     button(ui, 'all_tags').attrs.onClick[0]();
     check(() => {
-      assert.ok(!caption.includes('app.string.tag_evidence')); assert.ok(!caption.includes('app.string.no_items'));
+      assert.ok(!caption.some(s => String(s).startsWith('tag_evidence:'))); assert.ok(!caption.includes('app.string.no_items'));
       assert.equal(ui.view.tag, ''); assert.equal(shown.length, 8);
     });
   });
@@ -250,7 +251,7 @@ test('SDK a valid tag with only watched credits shows the genuine empty state', 
   const ui = form(items, { tag: key, unwatched: true }, 1);
   check(() => {
     assert.deepEqual(cards(ui), []); assert.deepEqual(groupTitles(ui), []);
-    assert.ok(labels(ui).includes('app.string.no_items')); assert.ok(labels(ui).includes('app.string.tag_evidence'));
+    assert.ok(labels(ui).includes('app.string.no_items')); assert.ok(labels(ui).includes('tag_evidence:4:0'));
   });
 });
 if (require.main === module) f.run(tests).catch(error => { console.error(error); process.exitCode = 1; });

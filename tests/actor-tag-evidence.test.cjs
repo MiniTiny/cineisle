@@ -29,10 +29,15 @@ test('evidence presentation preserves existing support thresholds, series dedupl
  const p=actorProfiles([one,one,two,three,{...h.film('episode',[actor]),Type:'Episode'}])[0];assert.equal(p.works.length,3);assert.equal(p.tags.length,5);
  for(const t of p.tags)assert.equal(t.works.length,3);assert.equal(actorProfiles([one,two])[0].tags.length,0);
 });
-test('all26 packs have638 unique keys and two ordered integer arguments for provenance',()=>{
+test('all 26 packs have 693 unique keys, tag guidance and ordered evidence counts',()=>{
  const root=path.resolve('entry/src/main/resources'),packs=fs.readdirSync(root).filter(n=>fs.existsSync(path.join(root,n,'element/string.json')));assert.equal(packs.length,26);
- for(const pack of packs){const rows=JSON.parse(fs.readFileSync(path.join(root,pack,'element/string.json'))).string;assert.equal(rows.length,691);assert.equal(new Set(rows.map(r=>r.name)).size,691);const m=new Map(rows.map(r=>[r.name,r.value]));
-  for(const key of['actor_genre_evidence','actor_theme_evidence']){const value=m.get(key);assert.ok(value?.trim());assert.deepEqual(value.match(/%[dsf]/g),['%d','%d'],pack+'/'+key)}assert.ok(m.get('actor_filter_tag')?.trim());
+ for(const pack of packs){const rows=JSON.parse(fs.readFileSync(path.join(root,pack,'element/string.json'))).string;assert.equal(rows.length,693);assert.equal(new Set(rows.map(r=>r.name)).size,693);const m=new Map(rows.map(r=>[r.name,r.value]));
+  for(const key of['actor_genre_evidence','actor_theme_evidence','tag_evidence']){const value=m.get(key);assert.ok(value?.trim());assert.deepEqual(value.match(/%[dsf]/g),['%d','%d'],pack+'/'+key)}
+  for (const key of ['actor_filter_tag', 'actor_tag_summary', 'actor_insufficient']) {
+    assert.ok(m.get(key)?.trim(), pack + '/' + key);
+    assert.doesNotMatch(m.get(key), /%[dsf]/);
+  }
+  assert.notEqual(m.get('actor_tag_summary'), m.get('actor_insufficient'), pack);
  }
 });
 (async()=>{for(const[n,f]of tests){await f();console.log('PASS '+n)}console.log(tests.length+' actor tag evidence cases passed. SDK fixtures do not prove native dialogs or translation quality.');})().catch(e=>{console.error(e);process.exitCode=1});

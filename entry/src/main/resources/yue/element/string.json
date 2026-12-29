@@ -1053,8 +1053,16 @@
       "value": "All styles"
     },
     {
+      "name": "actor_tag_summary",
+      "value": "撳標籤睇吓係根據邊啲作品。"
+    },
+    {
+      "name": "actor_insufficient",
+      "value": "同一類型或者題材嘅作品唔夠多，暫時建立唔到標籤。"
+    },
+    {
       "name": "tag_evidence",
-      "value": "These %d titles support this tag"
+      "value": "標籤根據 %d 部作品建立，而家顯示 %d 部"
     },
     {
       "name": "actor_tag_boundary",

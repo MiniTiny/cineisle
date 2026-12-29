@@ -1053,8 +1053,16 @@
       "value": "Minden stílus"
     },
     {
+      "name": "actor_tag_summary",
+      "value": "Koppints egy címkére a hozzá tartozó művek megtekintéséhez."
+    },
+    {
+      "name": "actor_insufficient",
+      "value": "Túl kevés műnek azonos a műfaja vagy a témája a címkék létrehozásához."
+    },
+    {
       "name": "tag_evidence",
-      "value": "Ezt a címkét %d mű támasztja alá"
+      "value": "A címkéhez tartozó művek száma (%d) · Látható (%d)"
     },
     {
       "name": "actor_tag_boundary",

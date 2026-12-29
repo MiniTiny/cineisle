@@ -1053,8 +1053,16 @@
       "value": "Todos os estilos"
     },
     {
+      "name": "actor_tag_summary",
+      "value": "Toque numa etiqueta para ver os títulos em que se baseia."
+    },
+    {
+      "name": "actor_insufficient",
+      "value": "Não há títulos suficientes com um género ou tema em comum para criar etiquetas."
+    },
+    {
       "name": "tag_evidence",
-      "value": "Estes %d títulos fundamentam esta etiqueta"
+      "value": "Títulos com esta etiqueta (%d) · Visíveis (%d)"
     },
     {
       "name": "actor_tag_boundary",

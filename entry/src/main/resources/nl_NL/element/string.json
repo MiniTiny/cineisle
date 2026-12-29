@@ -1053,8 +1053,16 @@
       "value": "Alle stijlen"
     },
     {
+      "name": "actor_tag_summary",
+      "value": "Tik op een tag om te zien op welke titels deze is gebaseerd."
+    },
+    {
+      "name": "actor_insufficient",
+      "value": "Te weinig titels delen een genre of thema om tags te maken."
+    },
+    {
       "name": "tag_evidence",
-      "value": "Deze %d titels onderbouwen deze tag"
+      "value": "Titels met deze tag (%d) · Getoond (%d)"
     },
     {
       "name": "actor_tag_boundary",

@@ -22,7 +22,7 @@ function draw(ui) {
   ui.roots.length = 0; ui.events.length = 0; ui.view.initialRender();
   const labels = flat(ui.roots).filter(n => n.type === 'Text').map(n => n.args[0]);
   return {
-    follow: !!button(ui, 'follow'), filters: !!button(ui, 'all_tags'),
+    follow: !!button(ui, 'follow'), filters: flat(ui.roots).some(n => n.type === 'Checkbox'),
     empty: labels.includes('app.string.no_items'), retry: button(ui, 'retry')?.attrs.enabled[0],
     cards: ui.events.filter(e => e[0] === 'card').map(e => e[1])
   };
@@ -76,6 +76,31 @@ for (const source of ['biography', 'credits', 'cache']) {
       assert.deepEqual(done, partial(source === 'biography' ? [] : ['film']));
       assert.equal(ui.view.overview, source === 'biography' ? 'Biography' : '');
       assert.equal(f.requests().length, source === 'cache' ? 1 : 2);
+    });
+  });
+}
+for (const outcome of ['failure', 'empty', 'sparse', 'tagged']) {
+  test('tag guidance waits for credits when the biography arrives first, ' + outcome, async check => {
+    const ui = form(), late = h.deferred();
+    const state = () => {
+      draw(ui);
+      const labels = flat(ui.roots).filter(n => n.type === 'Text').map(n => n.args[0]);
+      return [labels.includes('app.string.actor_insufficient'), labels.includes('app.string.actor_tag_summary'),
+        !!button(ui, 'all_tags'), !!button(ui, 'retry')];
+    };
+    f.provider(url => bio(url) ? profile() : late.promise);
+    const pending = ui.view.refresh();
+    await f.settle();
+    const first = state(), name = ui.view.overview;
+    const items = ['maple', 'pine', 'lime'].map(Id => ({ ...work, Id, Genres: ['Crime'] }));
+    late.resolve(outcome === 'failure' ? unavailable() :
+      response(page(outcome === 'empty' ? [] : outcome === 'sparse' ? items.slice(0, 2) : items)));
+    await pending;
+    const last = state();
+    check(() => {
+      assert.equal(name, 'Biography');
+      assert.deepEqual(first, [false, false, false, false]);
+      assert.deepEqual(last, [outcome === 'empty' || outcome === 'sparse', outcome === 'tagged', false, outcome === 'failure']);
     });
   });
 }
