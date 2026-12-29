@@ -29,28 +29,27 @@ class FavoriteCategory {
   genres(): string[] { return this.ordered.slice(); }
 }
 
-// One page owns one immutable input snapshot. Replacing the list invalidates all derived data together.
-export class FavoriteIndex {
-  private categories: Map<string, FavoriteCategory> = new Map<string, FavoriteCategory>();
-  private names: FavoriteEntry[] = [];
-  private continuing: FavoriteEntry[] = [];
-  readonly source: MediaItem[];
+// A draft belongs to a single, unpublished snapshot. Keep first-seen labels and IDs across slices.
+class FavoriteRows {
+  readonly categories: Map<string, FavoriteCategory> = new Map<string, FavoriteCategory>();
+  readonly names: FavoriteEntry[] = [];
+  private seen: Set<string> = new Set<string>();
+  private all: FavoriteCategory = new FavoriteCategory();
 
-  constructor(items: MediaItem[]) {
-    this.source = items;
-    const seen = new Set<string>();
-    const all = new FavoriteCategory();
-    this.categories.set('', all);
-    items.forEach((item: MediaItem) => {
+  constructor() { this.categories.set('', this.all); }
+
+  append(items: MediaItem[], begin: number, end: number): void {
+    for (let i = begin; i < end; i++) {
+      const item = items[i];
       const id = MediaIdentity.key(item.Id);
-      if (seen.has(id)) { return; }
-      seen.add(id);
+      if (this.seen.has(id)) { continue; }
+      this.seen.add(id);
       let category = this.categories.get(item.Type);
       if (!category) {
         category = new FavoriteCategory();
         this.categories.set(item.Type, category);
       }
-      ++all.count;
+      ++this.all.count;
       ++category.count;
       const genres: string[] = [];
       if (item.Type !== 'Episode') {
@@ -58,7 +57,7 @@ export class FavoriteIndex {
           const label = catalogTrim(raw);
           if (!label) { continue; }
           const key = catalogLowercase(label);
-          all.addGenre(key, label);
+          this.all.addGenre(key, label);
           category.addGenre(key, label);
           // Kotlin distinctBy(lowercase) and equals(ignoreCase) have different Unicode semantics.
           genres.push(catalogCaseKey(label));
@@ -69,7 +68,35 @@ export class FavoriteIndex {
       const played = item.UserData?.Played === true;
       this.names.push({ item, id, name: catalogLowercase(title), search: catalogLowercase(search), genres, played,
         continuing: !played && (item.UserData?.PlaybackPositionTicks ?? 0) > 0 });
-    });
+    }
+  }
+}
+
+// One page owns one immutable input snapshot. Replacing the list invalidates all derived data together.
+export class FavoriteIndex {
+  private categories: Map<string, FavoriteCategory>;
+  private names: FavoriteEntry[];
+  private continuing: FavoriteEntry[];
+  readonly source: MediaItem[];
+
+  // Bound metadata normalization per turn. Small previews still commit synchronously.
+  static readonly sliceItems: number = 200;
+
+  static async prepare(items: MediaItem[], resume: () => Promise<boolean>): Promise<FavoriteIndex | undefined> {
+    const rows = new FavoriteRows();
+    for (let start = 0; start < items.length; start += FavoriteIndex.sliceItems) {
+      rows.append(items, start, Math.min(items.length, start + FavoriteIndex.sliceItems));
+      if (!await resume()) { return undefined; }
+    }
+    return new FavoriteIndex(items, rows);
+  }
+
+  constructor(items: MediaItem[], prepared?: FavoriteRows) {
+    this.source = items;
+    const rows = prepared ?? new FavoriteRows();
+    if (!prepared) { rows.append(items, 0, items.length); }
+    this.categories = rows.categories;
+    this.names = rows.names;
     this.categories.forEach((category: FavoriteCategory) => category.prepare());
     this.names.sort((a: FavoriteEntry, b: FavoriteEntry) => catalogTextOrder(a.name, b.name) || catalogTextOrder(a.id, b.id));
     // Stable partitions retain the name and identity order within each playback group.

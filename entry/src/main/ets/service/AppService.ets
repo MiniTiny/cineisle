@@ -1616,7 +1616,8 @@ export class AppService {
       (item.Type === 'Movie' || item.Type === 'Series' || item.Type === 'Episode'));
   }
 
-  static async refreshFavorites(current: () => boolean, preview: (items: MediaItem[]) => void): Promise<MediaItem[]> {
+  static async refreshFavorites(current: () => boolean, preview: (items: MediaItem[]) => void,
+    firstPreviewOnly: boolean = false): Promise<MediaItem[]> {
     const client = AppService.requireClient();
     const local = AppService.local;
     if (!local) { throw new Error('login_required'); }
@@ -1637,7 +1638,7 @@ export class AppService {
         const state = AppService.experience?.snapshot();
         preview(projectAccountItems(retained(items), state)
           .filter((item: MediaItem) => item.UserData?.IsFavorite === true));
-      }, active);
+      }, active, firstPreviewOnly);
       if (!active()) { throw new Error('login_required'); }
       const result = local.saveFavorites(retained(online), active);
       if (!active()) { throw new Error('login_required'); }
@@ -1660,14 +1661,15 @@ export class AppService {
   }
 
   static async allItems(params: QueryParam[], onPage?: (items: MediaItem[]) => void,
-    current?: () => boolean): Promise<MediaItem[]> {
+    current?: () => boolean, firstPreviewOnly: boolean = false): Promise<MediaItem[]> {
     const favorites = params.some((param: QueryParam) => param.key === 'Filters' && param.value === 'IsFavorite');
-    return AppService.readItemPages(params, favorites, onPage, current);
+    return AppService.readItemPages(params, favorites, onPage, current, firstPreviewOnly);
   }
 
   // Collections and favorites reconcile confirmed deletions using canonical media identities.
   private static async readItemPages(params: QueryParam[], strictPages: boolean,
-    onPage?: (items: MediaItem[]) => void, current?: () => boolean): Promise<MediaItem[]> {
+    onPage?: (items: MediaItem[]) => void, current?: () => boolean,
+    firstPreviewOnly: boolean = false): Promise<MediaItem[]> {
     const client = AppService.requireClient(); const items: MediaItem[] = []; const seen = new Set<string>(); let total = -1;
     while (true) {
       if (current && !current()) { throw new Error('request_cancelled'); }
@@ -1684,7 +1686,11 @@ export class AppService {
         seen.add(key);
         items.push(item);
       }
-      onPage?.([...items]); if (items.length === total) { return items; }
+      // The page only needs an early preview. Do not repeatedly copy growing prefixes or preview the final result.
+      if (!firstPreviewOnly || (items.length === page.Items.length && items.length < total)) {
+        onPage?.([...items]);
+      }
+      if (items.length === total) { return items; }
     }
   }
 

@@ -271,7 +271,17 @@ test('persistent terminal completion ignores a late native failure', async () =>
   api.agent = { State: { COMPLETED: 64, FAILED: 65 }, show: async () => ({ progress: { state: 32, processed: 0, sizes: [100] } }), getTask: async () => ({ tid: '42', on: (name, fn) => { handlers[name] = fn; } }) };
   await PersistentDownload.restore(h.context, record, () => true, () => {}); fs.writeFileSync(record.path, 'fixture'); handlers.completed({ state: 64, processed: 100, sizes: [100] }); handlers.failed({ state: 65, processed: 0, sizes: [100] }); assert.equal(record.state, 'complete'); assert.equal(record.progress, 1);
 });
-test('checkbox state callbacks are idempotent after select-all publication', () => { const p = new Favorites(); p.client = h.activate(); p.visible = true; p.locked = false; p.all = ['a', 'b'].map(id => film(id)); p.filter(false); p.selected = ['a', 'b']; p.select('a', true); p.select('b', true); assert.deepEqual(p.selected, ['a', 'b']); p.select('a', false); p.select('a', false); assert.deepEqual(p.selected, ['b']); });
+test('checkbox state callbacks are idempotent after select-all publication', () => {
+  const p = new Favorites();
+  p.client = h.activate(); p.visible = true; p.locked = false;
+  p.all = ['a', 'b'].map(id => film(id)); p.filter(false);
+  p.setSelection(true); p.selectVisible();
+  assert.deepEqual(p.selected, ['a', 'b']);
+  p.select('a', true); p.select('b', true);
+  assert.deepEqual(p.selected, ['a', 'b']);
+  p.select('a', false); p.select('a', false);
+  assert.deepEqual(p.selected, ['b']);
+});
 test('restored genre survives an empty cache and partial preview until complete refresh', () => { const p = new Favorites(); p.genre = 'Crime'; p.preview = true; p.all = []; p.filter(false); assert.equal(p.genre, 'Crime'); p.all = [film('a', { Genres: ['Crime'] })]; p.preview = false; p.filter(false); assert.equal(p.genre, 'Crime'); });
 test('download metadata write failure cancels the native task before publishing it', async () => {
   const client = h.activate(); let deleted = 0; h.platform.get('@ohos.request').downloadFile = async () => ({ on() {}, delete: async () => { deleted++; return true; } });
