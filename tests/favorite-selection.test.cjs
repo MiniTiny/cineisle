@@ -601,6 +601,165 @@ function drawSelection(f) {
 function itemChanges(f) {
   return flat(f.roots).filter(n => n.type === 'Checkbox').slice(1).map(n => n.attrs.onChange[0]);
 }
+function redrawFavorites(f) {
+  f.view.gridDataChanged();
+  f.childViews.length = 0;
+  drawSelection(f);
+}
+async function pauseFavorites(f, items) {
+  A.experience.update(s => { s.offline = false; });
+  const last = h.deferred();
+  h.queue.push(h.response({ Items: items, TotalRecordCount: items.length + 1 }), last.promise);
+  const reading = f.view.refresh(true);
+  await finishEdits();
+  assert.equal(f.view.busy && f.view.pulling && f.view.preview, true);
+  assert.equal(h.queue.length, 0);
+  redrawFavorites(f);
+  return async (item, code = 200) => {
+    last.resolve(code === 200 ? h.response({ Items: [item], TotalRecordCount: items.length + 1 }) :
+      { responseCode: code, result: '{}' });
+    await reading;
+  };
+}
+for (const scale of [1, 2]) test('management and card actions stay live on a delayed page at scale ' + scale, async () => {
+  const f = form({ selection: false, selected: [] }, scale), p = f.view;
+  const [a, b, c] = p.all, finish = await pauseFavorites(f, [a, b]);
+  assert.equal(button(f, 'select_items').attrs.enabled[0], true);
+  button(f, 'select_items').attrs.onClick[0]();
+  redrawFavorites(f);
+  assert.equal(p.selection, true);
+  assert.equal(button(f, 'select_all').attrs.enabled[0], true);
+  assert.ok(flat(f.roots).filter(n => n.type === 'Checkbox').slice(1).every(n => n.attrs.enabled[0]));
+  button(f, 'select_all').attrs.onClick[0]();
+  assert.deepEqual(selected(f), ['a', 'b']);
+  itemChanges(f)[1](false); click(f)();
+  assert.deepEqual(selected(f), []);
+  button(f, 'cancel').attrs.onClick[0]();
+  assert.equal(p.selection, false);
+  redrawFavorites(f);
+  press(f, 'b')();
+  assert.deepEqual(selected(f), ['b']);
+  await finish(c);
+  assert.deepEqual(selected(f), ['b']);
+  assert.equal(p.busy || p.preview || p.pulling, false);
+  assert.equal(p.visibleItems.length, 3);
+});
+test('partial preview keeps hidden selections and cannot confirm a subset', async () => {
+  const f = form({ selected: ['a', 'b'] }), p = f.view;
+  const [a, b] = p.all, finish = await pauseFavorites(f, [a]);
+  assert.deepEqual(selected(f), ['a', 'b']);
+  button(f, 'select_all').attrs.onClick[0]();
+  assert.deepEqual(selected(f), ['b']);
+  button(f, 'select_all').attrs.onClick[0]();
+  assert.deepEqual(selected(f).sort(), ['a', 'b']);
+  assert.equal(button(f, 'batch_unfavorite').attrs.enabled[0], false);
+  p.remove();
+  assert.equal(f.events.some(e => e[0] === 'customDialog'), false);
+  await finish(b);
+  redrawFavorites(f);
+  assert.equal(button(f, 'batch_unfavorite').attrs.enabled[0], true);
+  assert.deepEqual(selected(f).sort(), ['a', 'b']);
+});
+test('confirmation interrupts refresh and a late page cannot republish or commit the old snapshot', async () => {
+  const f = form(), p = f.view, [a, b, c] = p.all;
+  const finish = await pauseFavorites(f, [a, b]);
+  const before = fs.readFileSync(path.join(A.local.directory, 'library.json'));
+  const accept = h.deferred(), edit = A.edit, calls = [];
+  try {
+    A.edit = async (item, favorite, restore) => {
+      calls.push([item.Id, favorite, restore]);
+      await accept.promise;
+      return edit.call(A, item, favorite, restore, true);
+    };
+    assert.equal(button(f, 'batch_unfavorite').attrs.enabled[0], true);
+    button(f, 'batch_unfavorite').attrs.onClick[0]();
+    const confirm = f.events.find(e => e[0] === 'customDialog')[1].data.actions[1].action;
+    confirm(); confirm();
+    assert.equal(p.pulling, false);
+    assert.deepEqual(calls, [['a', true, false]]);
+    await finish({ ...c, Name: 'Obsolete' });
+    assert.equal(p.busy, true);
+    assert.deepEqual(fs.readFileSync(path.join(A.local.directory, 'library.json')), before);
+    redrawFavorites(f);
+    assert.equal(button(f, 'cancel').attrs.enabled[0], false);
+    assert.equal(button(f, 'select_all').attrs.enabled[0], false);
+    assert.equal(button(f, 'batch_unfavorite').attrs.enabled[0], false);
+    button(f, 'cancel').attrs.onClick[0](); itemChanges(f)[1](true); press(f, 'b')();
+    await p.batch([b], false);
+    const revision = p.revision;
+    await p.refresh();
+    assert.equal(p.revision, revision);
+    assert.deepEqual(selected(f), ['a']);
+    accept.resolve(); await finishEdits();
+    assert.equal(p.busy, false);
+    assert.deepEqual(plain(p.all.map(i => i.Id)), ['b']);
+    assert.deepEqual(plain(p.undoItems.map(i => i.Id)), ['a']);
+    assert.deepEqual(calls, [['a', true, false]]);
+    h.activate();
+    assert.deepEqual(plain(A.experience.snapshot().pending.map(i => [i.id, i.value])), [['a', false]]);
+  } finally { A.edit = edit; }
+});
+test('undo during refresh invalidates the old result even after the edit settles', async () => {
+  const f = form(), p = f.view, [a, b, c] = p.all;
+  await p.batch([a], false);
+  const finish = await pauseFavorites(f, [b]);
+  A.experience.update(s => { s.offline = true; });
+  assert.equal(button(f, 'undo').attrs.enabled[0], true);
+  const undo = undoControl(f).click;
+  undo(); undo(); await finishEdits();
+  assert.deepEqual(plain(p.all.map(i => i.Id)), ['b', 'a']);
+  assert.equal(p.undoItems.length, 0);
+  const result = p.message;
+  await finish(c);
+  assert.deepEqual(plain(p.all.map(i => i.Id)), ['b', 'a']);
+  assert.equal(p.message, result);
+  assert.equal(p.busy || p.pulling, false);
+  assert.deepEqual(plain(A.experience.snapshot().pending.map(i => [i.id, i.value])), [['a', true]]);
+});
+for (const change of ['same UUID', 'different movie', 'forbidden', 'locked', 'account', 'hidden']) {
+  test('confirmation opened on preview checks the latest target after ' + change, async () => {
+    const f = form({ selected: [] }), p = f.view;
+    const current = title(compactMovie, 'First');
+    const reply = h.deferred(), edit = A.edit, calls = [];
+    A.snapshot = h.snapshot([current]); A.local.saveSnapshot(A.snapshot);
+    A.experience.update(s => { s.offline = false; });
+    h.queue.push(reply.promise);
+    const reading = p.refresh();
+    p.selectVisible(); p.remove();
+    const confirm = f.events.find(e => e[0] === 'customDialog')[1].data.actions[1].action;
+    if (change === 'locked') { p.locked = true; p.lockChanged(); p.locked = false; }
+    if (change === 'account') h.activate('other');
+    if (change === 'hidden') p.onPageHide();
+    const id = change === 'different movie' ? 'other' : dashedMovie;
+    reply.resolve(change === 'forbidden' ? { responseCode: 403, result: '{}' } :
+      h.response({ Items: [title(id, 'Fresh')], TotalRecordCount: 1 }));
+    await reading;
+    try {
+      A.edit = async item => { calls.push([item.Id, item.Name]); return false; };
+      confirm(); await finishEdits();
+      assert.deepEqual(calls, change === 'same UUID' ? [[dashedMovie, 'Fresh']] : []);
+      if (change === 'forbidden') assert.equal(p.authorizationFailed, true);
+    } finally { A.edit = edit; }
+  });
+}
+for (const loss of ['lock', 'hide', 'account']) test('interrupted preview edit stops before the next write on ' + loss, async () => {
+  const f = form({ selected: ['a', 'b'] }), p = f.view, [a, b, c] = p.all;
+  const finish = await pauseFavorites(f, [a, b]);
+  const pending = h.deferred(), edit = A.edit, calls = [];
+  try {
+    A.edit = async item => { calls.push(item.Id); return pending.promise; };
+    p.remove();
+    f.events.find(e => e[0] === 'customDialog')[1].data.actions[1].action();
+    assert.deepEqual(calls, ['a']);
+    if (loss === 'lock') { p.locked = true; p.lockChanged(); p.locked = false; }
+    if (loss === 'hide') p.onPageHide();
+    if (loss === 'account') h.activate('other');
+    pending.resolve(false); await finish(c); await finishEdits();
+    assert.deepEqual(calls, ['a']);
+    assert.deepEqual(plain(p.undoItems), []);
+    assert.equal(p.message, '');
+  } finally { A.edit = edit; }
+});
 test('default favorites omit reset and preserve existing selection', () => {
   const f = form(), before = accountBytes(A.local);
   assert.equal(button(f, 'clear_filters'), undefined);
@@ -691,10 +850,10 @@ test('returning from details retains same-filter scroll and live selection callb
   const f = form(); f.view.onPageHide(); f.view.onPageShow(); for (let i = 0; i < 4; ++i) await new Promise(setImmediate);
   assert.equal(scrolls(f).length, 0); press(f, 'b')(); assert.deepEqual(selected(f), ['a', 'b']);
 });
-for (const kind of ['select-all', 'long press', 'selected card']) for (const reason of ['busy', 'hidden', 'PIN', 'permit', 'account', 'owner']) {
+for (const kind of ['select-all', 'long press', 'selected card']) for (const reason of ['editing', 'hidden', 'PIN', 'permit', 'account', 'owner']) {
   test(kind + ' ignores ' + reason + ' without editing account files', () => {
     const f = form(), local = A.local, before = accountBytes(local);
-    if (reason === 'busy') f.view.busy = true;
+    if (reason === 'editing') f.view.editing = true;
     if (reason === 'hidden') f.view.onPageHide();
     if (reason === 'PIN') f.view.locked = true;
     if (reason === 'permit') AppLock.locked = true;

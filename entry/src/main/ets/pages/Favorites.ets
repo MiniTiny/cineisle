@@ -67,6 +67,7 @@ struct Favorites {
   @State order: string = defaultFavoriteOrder;
   @State private pulling: boolean = false;
   @State busy: boolean = false;
+  @State private editing: boolean = false;
   @State @Watch('gridDataChanged') selection: boolean = false;
   @State private selectionRevision: number = 0;
   @State selected: string[] = [];
@@ -166,6 +167,7 @@ struct Favorites {
     this.visible = false;
     ++this.revision;
     this.busy = false;
+    this.editing = false;
   }
   private filterCells(): number {
     return UiLayout.separateFilters(this.viewportHeight, this.landscape) ? 0 : 1;
@@ -368,6 +370,7 @@ struct Favorites {
       const visible = new Map<string, string>();
       this.visibleItems.forEach((item: MediaItem) => visible.set(MediaIdentity.key(item.Id), item.Id));
       const retained: string[] = [];
+      let missing = false;
       this.selected.forEach((id: string) => {
         const key = MediaIdentity.key(id);
         const active = visible.get(key);
@@ -376,9 +379,13 @@ struct Favorites {
           visible.delete(key);
         } else if (this.preview) {
           // Only the complete result can rule out a selection on a later page.
+          missing = true;
           retained.push(id);
         }
       });
+      if (retained.length !== this.selected.length || missing) {
+        this.removalDialog.dismiss?.();
+      }
       this.selected = retained;
     }
     if (changed) {
@@ -487,8 +494,8 @@ struct Favorites {
   }
 
   private async refresh(pulled: boolean = false, saved?: FavoritePosition): Promise<void> {
+    if (this.editing || this.client !== AppService.client) { return; }
     this.forgetGrid();
-    if (this.client !== AppService.client) { return; }
     if (!pulled && !this.busy) { this.gridPosition = saved ?? this.rememberGrid(); }
     this.removalDialog.dismiss?.();
     this.pulling = pulled;
@@ -597,6 +604,7 @@ struct Favorites {
           this.message = errorText(cacheError as Error);
         }
       }
+      this.removalDialog.dismiss?.();
       this.cancelQuery();
       this.hasFavoriteIndex = false;
       this.confirmed = undefined;
@@ -630,7 +638,7 @@ struct Favorites {
     const current = this.visibleItems.find((value: MediaItem) => value.Id === item.Id);
     if (!current) { return; }
     if (!this.selection) { this.open(current); return; }
-    if (this.busy) { return; }
+    if (this.editing) { return; }
     this.removalDialog.dismiss?.();
     this.selected = this.selected.includes(current.Id) ? this.selected.filter((id: string) => id !== current.Id) : [...this.selected, current.Id];
   }
@@ -640,7 +648,7 @@ struct Favorites {
     catch (e) { if (this.current(revision) && this.canAct()) { this.message = errorText(e as Error); } }
   }
   private hold(item: MediaItem): void {
-    if (this.pendingQuery || !this.canAct() || this.busy || !this.visibleItems.some((value: MediaItem) => value.Id === item.Id)) { return; }
+    if (this.pendingQuery || !this.canAct() || this.editing || !this.visibleItems.some((value: MediaItem) => value.Id === item.Id)) { return; }
     this.setSelection(true);
     this.choose(item);
   }
@@ -676,13 +684,21 @@ struct Favorites {
     };
   }
   private selectVisible(): void {
-    if (this.pendingQuery || !this.canAct() || this.busy || !this.selection) { return; }
+    if (this.pendingQuery || !this.canAct() || this.editing || !this.selection) { return; }
     this.removalDialog.dismiss?.();
-    const ids = this.visibleItems.map((item: MediaItem) => item.Id); const selected = new Set(this.selected);
-    this.selected = selected.size === ids.length && ids.every((id: string) => selected.has(id)) ? [] : ids;
+    const ids = this.visibleItems.map((item: MediaItem) => item.Id);
+    const selected = new Set(this.selected);
+    const allSelected = ids.every((id: string) => selected.has(id));
+    // Only toggle the displayed rows. Later pages may still contain earlier selections.
+    if (this.preview) {
+      ids.forEach((id: string) => selected.delete(id));
+      this.selected = allSelected ? Array.from(selected) : [...Array.from(selected), ...ids];
+    } else {
+      this.selected = allSelected ? [] : ids;
+    }
   }
   private select(id: string, value: boolean): void {
-    if (this.pendingQuery || !this.selection || !this.canAct() || this.busy || !this.visibleItems.some((item: MediaItem) => item.Id === id)) { return; }
+    if (this.pendingQuery || !this.selection || !this.canAct() || this.editing || !this.visibleItems.some((item: MediaItem) => item.Id === id)) { return; }
     if (value !== this.selected.includes(id)) { this.removalDialog.dismiss?.(); }
     if (value && !this.selected.includes(id)) { this.selected = [...this.selected, id]; }
     else if (!value && this.selected.includes(id)) { this.selected = this.selected.filter((selected: string) => selected !== id); }
@@ -692,7 +708,7 @@ struct Favorites {
     const visit = this.readVisit;
     const client = this.client;
     return (): boolean => edit === this.editRevision && visit === this.readVisit && client === this.client &&
-      this.canAct() && !this.busy;
+      this.canAct() && !this.editing;
   }
 
   private undoAction(): () => void {
@@ -703,8 +719,16 @@ struct Favorites {
     };
   }
 
+  private canRemove(): boolean {
+    if (this.editing || !this.selected.length) { return false; }
+    if (!this.preview) { return true; }
+    // The preview retains IDs that may return on later pages. Never confirm just the loaded subset.
+    const visible = new Set<string>(this.visibleItems.map((item: MediaItem) => item.Id));
+    return this.selected.every((id: string) => visible.has(id));
+  }
+
   private remove(): void {
-    if (!this.canAct() || this.busy) { return; }
+    if (!this.canAct() || !this.canRemove()) { return; }
     const selectedIds = new Set(this.selected.map((id: string) => MediaIdentity.key(id)));
     const chosen = uniqueWorks(this.all.filter((item: MediaItem) => selectedIds.has(MediaIdentity.key(item.Id))));
     const revision = this.revision;
@@ -719,7 +743,7 @@ struct Favorites {
       buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: text('cancel'), fontColor: this.palette.accent, action: dismiss }, { value: text('confirm'), fontColor: this.palette.danger, action: () => {
         if (!pending) { return; }
         dismiss();
-        if (this.current(revision) && allowed() && owner === AppService.experience && matches(this.client?.session)) {
+        if (this.current(revision) && allowed() && this.canRemove() && owner === AppService.experience && matches(this.client?.session)) {
           const currentSelectedIds = new Set(this.selected.map((id: string) => MediaIdentity.key(id)));
           const chosenIds = new Set(chosen.map((item: MediaItem) => MediaIdentity.key(item.Id)));
           this.batch(this.all.filter((item: MediaItem) => {
@@ -730,18 +754,49 @@ struct Favorites {
       } }], cancel: dismiss }, this.viewportWidth, this.viewportHeight, this.removalDialog);
   }
   private async batch(items: MediaItem[], restore: boolean): Promise<void> {
-    if (!this.canAct() || this.busy || !items.length) { return; }
+    if (!this.canAct() || this.editing || !items.length) { return; }
     this.removalDialog.dismiss?.();
+    // Invalidate both page callbacks and the service's commit guard before the first write.
+    if (this.busy) { ++this.revision; }
+    const revision = this.revision;
+    const visit = this.readVisit;
+    const owner = AppService.experience;
+    const matches = captureSessionIdentity(this.client?.session);
+    const active = (): boolean => this.current(revision) && this.canAct() && visit === this.readVisit &&
+      owner === AppService.experience && matches(this.client?.session);
+    this.forgetGrid();
+    this.pulling = false;
+    this.busy = true;
+    this.editing = true;
     this.removedDuringAction.clear();
-    const revision = this.revision; this.busy = true; this.message = ''; const success: MediaItem[] = []; let failed = 0; let queued = 0; let failure = '';
+    this.message = '';
+    const success: MediaItem[] = [];
+    let failed = 0;
+    let queued = 0;
+    let failure = '';
     const targets = uniqueWorks(items);
-    for (const item of targets) {
-      if (!this.current(revision)) { return; }
-      if (!this.retained(item)) { continue; }
-      try { const deferred = await AppService.edit(item, true, restore); if (!this.current(revision)) { return; } if (deferred) { ++queued; } success.push(item); }
-      catch (e) { ++failed; if (!failure) { failure = errorText(e as Error); } }
+    try {
+      for (const item of targets) {
+        if (!active()) { return; }
+        if (!this.retained(item)) { continue; }
+        try {
+          const deferred = await AppService.edit(item, true, restore);
+          if (!active()) { return; }
+          if (deferred) { ++queued; }
+          success.push(item);
+        } catch (e) {
+          if (!active()) { return; }
+          ++failed;
+          if (!failure) { failure = errorText(e as Error); }
+        }
+      }
+    } finally {
+      if (this.current(revision)) {
+        this.editing = false;
+        this.busy = false;
+      }
     }
-    if (!this.current(revision)) { return; }
+    if (!active()) { return; }
     // Renew the action even after a partial undo. Only failed targets may be retried.
     ++this.editRevision;
     const successIds = new Set(success.map((item: MediaItem) => MediaIdentity.key(item.Id)));
@@ -758,7 +813,8 @@ struct Favorites {
       this.undoItems = accepted;
     }
     this.setSelection(false);
-    this.message = text('batch_result', success.length, failed) + (queued ? ` · ${text('batch_queued', queued)}` : '') + (queued && AppService.experience?.snapshot().syncBlocked ? ` · ${text('change_queued_blocked')}` : '') + (failure ? ` · ${failure}` : ''); this.busy = false; this.filter(false);
+    this.message = text('batch_result', success.length, failed) + (queued ? ` · ${text('batch_queued', queued)}` : '') + (queued && AppService.experience?.snapshot().syncBlocked ? ` · ${text('change_queued_blocked')}` : '') + (failure ? ` · ${failure}` : '');
+    this.filter(false);
   }
   @Builder
   private filtersPanel() {
@@ -817,28 +873,28 @@ struct Favorites {
           }
           Column() {
             if (this.selection) {
-              BrandButton({ label: $r('app.string.cancel'), icon: $r('app.media.menu_cancel'), available: !this.busy,
-                onSelect: this.selectionAction(revision, () => { if (!this.busy) { this.setSelection(false); } }) })
+              BrandButton({ label: $r('app.string.cancel'), icon: $r('app.media.menu_cancel'), available: !this.editing,
+                onSelect: this.selectionAction(revision, () => { if (!this.editing) { this.setSelection(false); } }) })
             } else {
-              BrandButton({ label: $r('app.string.select_items'), icon: $r('app.media.nav_check_active'), available: !this.busy,
-                onSelect: this.selectionAction(revision, () => { if (!this.busy) { this.setSelection(true); } }) })
+              BrandButton({ label: $r('app.string.select_items'), icon: $r('app.media.nav_check_active'), available: !this.editing,
+                onSelect: this.selectionAction(revision, () => { if (!this.editing) { this.setSelection(true); } }) })
             }
           }.width(!this.hasFilters() || this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
         }.width('100%')
         if (this.selection) {
           BrandButton({ label: $r('app.string.select_all'), icon: $r('app.media.nav_check_active'),
-            available: !this.busy && this.query === this.appliedQuery,
+            available: !this.editing && this.query === this.appliedQuery,
             onSelect: this.selectionAction(revision, () => this.selectVisible()) })
           Text($r('app.string.selected_count', this.selected.length)).fontSize(12).fontColor(this.palette.muted)
           BrandButton({ label: $r('app.string.batch_unfavorite'), icon: $r('app.media.detail_remove'),
-            available: this.selected.length > 0 && !this.busy, destructive: true,
+            available: this.canRemove(), destructive: true,
             onSelect: this.selectionAction(revision, () => this.remove()) })
         }
       }, (revision: number) => 'favorite-selection-' + String(revision) + '-' + String(this.readVisit))
       if (this.undoItems.length) {
         ForEach([this.editRevision], (_edit: number) => {
           BrandButton({ label: $r('app.string.undo'), icon: $r('app.media.menu_back'),
-            available: !this.busy, onSelect: this.undoAction() })
+            available: !this.editing, onSelect: this.undoAction() })
         }, (edit: number) => 'favorite-undo-' + String(edit) + '-' + String(this.readVisit))
       }
       if (this.busy) { BrandState({ label: $r('app.string.loading'), loading: true }) }
@@ -880,7 +936,7 @@ struct Favorites {
       LazyForEach(this.mediaSource, (item: MediaItem) => {
         GridItem() {
           Column() {
-            if (this.selection) { Checkbox().select(this.selected.includes(item.Id)).selectedColor(this.palette.action).enabled(!this.busy && this.query === this.appliedQuery).onChange(this.checkboxAction(item.Id)) }
+            if (this.selection) { Checkbox().select(this.selected.includes(item.Id)).selectedColor(this.palette.action).enabled(!this.editing && this.query === this.appliedQuery).onChange(this.checkboxAction(item.Id)) }
             MediaCard({ item: item, highlighted: this.selection && this.selected.includes(item.Id),
               onSelect: (selected: MediaItem) => this.choose(selected), onLongPress: (selected: MediaItem) => this.hold(selected) })
           }

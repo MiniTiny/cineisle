@@ -12,7 +12,7 @@ const options = { ...JSON.parse(fs.readFileSync(path.join(loader, 'tsconfig.json
 const file = path.join(root, 'entry/src/main/ets/pages/Favorites.ets');
 const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.ETS, options);
 const page = source.statements.find(n => ts.isStructDeclaration(n) && n.name.text === 'Favorites');
-const names = new Set(['visibleItems', 'selection', 'selected', 'busy', 'authorizationFailed', 'mediaSource',
+const names = new Set(['visibleItems', 'selection', 'selected', 'editing', 'busy', 'authorizationFailed', 'mediaSource',
   'query', 'appliedQuery', 'pendingQuery', 'invalidateSelection',
   'gridDataChanged', 'selectionRevision', 'readVisit', 'setSelection', 'checkboxAction', 'removalDialog', 'scroller', 'visible', 'revision', 'client', 'current', 'canAct', 'choose', 'hold', 'selectVisible', 'select', 'grid']);
 function compile(control = false) {
@@ -245,9 +245,15 @@ test('old rows disable their checkboxes while a text query is pending and re-ena
   f.checkboxes()[0].onChange(true); f.flush();
   assert.deepEqual([...f.view.selected], ['movie-29']);
 });
-test('busy changes disable actual generated checkboxes and ignore captured edits', () => {
+test('actual generated checkboxes accept changes during refresh and block them during edits', () => {
   const f = fixture(); f.update(movies(2)); f.view.selection = true; f.flush();
-  const old = f.checkboxes()[0].onChange; f.view.busy = true; f.flush();
+  f.view.busy = true; f.flush();
+  assert.ok(f.checkboxes().every(c => c.enabled === true));
+  const old = f.checkboxes()[0].onChange;
+  old(true); f.flush();
+  assert.deepEqual([...f.view.selected], ['movie-0']);
+  old(false); f.flush();
+  f.view.editing = true; f.flush();
   assert.ok(f.checkboxes().every(c => c.enabled === false)); old(true); f.flush();
   assert.equal(f.view.selected.length, 0);
 });
