@@ -495,6 +495,8 @@ node tests/search-sections-ui.test.cjs
 
 ## 演员作品返回专项
 
+运行 `node tests/actor-baseline.test.cjs`，核对七种排序在同分同名时按 Android 的标准 UUID 字符串比较。混用带连字符、紧凑和大小写不同的历史 ID，确认顺序稳定、原 ID 不变、关注别名仍能匹配。非 UUID 的旧标识按原文比较。
+
 在 `tests/actor-credits.test.cjs` 中用多人参演的作品对照详情与列表的统计、标签和关注更新。复用同一索引刷新详情，确认不会枚举所有人物。替换索引后分别检查零作品、已移除人物和影片旧署名，另用同名演员、重复署名与不同形式的 UUID 核对在线统计。
 
 运行 `node tests/actor-credits.test.cjs`，核对演员列表、详情、仅未看筛选的当前状态。模拟作品请求期间回到零点，以及人物简介返回 503 后从作品详情返回。用大目录检查账号状态读取不会随卡片数增长，匹配时只扫描一次目录，并覆盖 UUID 别名与同 ID 不同媒体类型。
