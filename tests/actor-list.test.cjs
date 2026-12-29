@@ -30,6 +30,18 @@ for (const initial of [[], profiles('Aster')]) test('first completed sync clears
   assert.ok(!f.texts().some(v => v?.name === 'app.string.actors_sync_hint'));
   assert.ok(f.actions().some(a => a.label?.name === 'app.string.actor_clear_cache'));
 });
+test('returning to the same nonempty actor list renews only the current clear action', () => {
+  const rows = profiles('Aster'), f = fixture(rows);
+  const clear = () => f.actions().find(a => a.label?.name === 'app.string.actor_clear_cache').onSelect;
+  const old = clear();
+  ++f.view.browseVisit;
+  f.update(rows);
+  const fresh = clear();
+  old();
+  assert.equal(f.events.length, 0);
+  fresh();
+  assert.deepEqual(f.events, [['remove', undefined, undefined]]);
+});
 test('unobserved snapshot negative control preserves the native stale-hint counterexample', () => {
   const f = fixture([], hintControl, { first: 0, count: 12 }, 0);
   f.service.snapshot.syncedAt = 123; f.view.actorIndexPresent = true; f.view.lastSyncedAt = 123; f.update(profiles('Aster'));

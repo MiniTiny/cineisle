@@ -1949,7 +1949,8 @@ export class AppService {
     local.saveDownloads(AppService.downloads);
     return saved;
   }
-  static async removeActorCache(personId?: string, allowed: () => boolean = (): boolean => true): Promise<void> {
+  static async removeActorCache(personId?: string, allowed: () => boolean = (): boolean => true,
+    expectedSync?: number): Promise<void> {
     // Only an omitted ID means all actors. Invalid single selections must never clear the index.
     if (personId !== undefined && (typeof personId !== 'string' || !personId.trim())) { return; }
     const client = AppService.requireClient(); const local = AppService.local;
@@ -1966,6 +1967,8 @@ export class AppService {
         try {
           // A background extension may have acknowledged changes since the page last loaded.
           const previous = local.snapshot();
+          // A background sync can publish to disk before the page receives its new actor list.
+          if (expectedSync !== undefined && previous.syncedAt !== expectedSync) { throw new Error('sync_cancelled'); }
           const state = AppService.experience?.snapshot();
           const pending = state?.pending ?? []; const positions = state?.positions ?? [];
           // Cold recovery also exposes durable intent seeds that have not reached the catalog mirror yet.

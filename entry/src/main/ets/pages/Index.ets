@@ -126,6 +126,7 @@ struct Index {
   @State followedOnly: boolean = false;
   @State actorRemoving: boolean = false;
   @State actorIndexPresent: boolean = false;
+  private readonly catalogDialog: BrandDialogOwner = {};
   private actorRemovalRevision: number = 0;
   private actorTagRevision: number = 0;
   @State showTags: boolean = true;
@@ -249,6 +250,7 @@ struct Index {
 
   onPageHide(): void {
     this.invalidateRemoval();
+    this.catalogDialog.dismiss?.();
     this.logoutDialog.dismiss?.();
     this.pulling = false;
     this.cancelSearchRead();
@@ -405,6 +407,7 @@ struct Index {
 
   private resetAccountState(): void {
     this.invalidateRemoval();
+    this.catalogDialog.dismiss?.();
     this.logoutDialog.dismiss?.();
     this.pulling = false;
     this.cancelSearchRead();
@@ -749,6 +752,7 @@ struct Index {
 
   private async load(more: boolean = false, pulled: boolean = false): Promise<void> {
     this.invalidateRemoval();
+    this.catalogDialog.dismiss?.();
     this.cancelSearchRead();
     this.clearQuickPlay();
     if (this.sessionClient !== AppService.client) { this.resetAccountState(); }
@@ -1016,6 +1020,7 @@ struct Index {
   private catalogUpdated(): void {
     if (this.locked) {
       this.logoutDialog.dismiss?.();
+      this.catalogDialog.dismiss?.();
       this.pulling = false; ++this.browseVisit; this.clearQuickPlay();
       this.invalidateRemoval(); ++this.logoutRevision; this.cancelLogin();
     }
@@ -1024,6 +1029,18 @@ struct Index {
     this.refreshCatalog();
     if (this.lastSyncedAt !== AppService.snapshot.syncedAt) { this.lastSyncedAt = AppService.snapshot.syncedAt; this.refreshActors(); }
   }
+  private catalogActionAccess(client: JellyfinClient): () => boolean {
+    const version = this.generation;
+    const visit = this.browseVisit;
+    const tab = this.tab;
+    const matches = captureSessionIdentity(client.session);
+    const local = AppService.local;
+    const store = AppService.experience;
+    return (): boolean => this.pageActionCurrent(version, client) && visit === this.browseVisit &&
+      this.tab === tab && !this.mode && !this.searchExpanded && matches(client.session) &&
+      local === AppService.local && store === AppService.experience;
+  }
+
   private catalogStartAction(): () => void {
     const version = this.generation; const client = this.sessionClient;
     return (): void => { if (client && this.pageActionCurrent(version, client)) { this.sync(); } };
@@ -1042,29 +1059,44 @@ struct Index {
     };
   }
   private openCatalogRepair(): void {
-    const version = this.generation; const client = this.sessionClient;
-    if (!client || !this.pageActionCurrent(version, client) || this.catalogRepairing) { return; }
+    const client = this.sessionClient;
+    if (!client || this.tab !== MainTab.More || this.catalogRepairing) { return; }
+    const current = this.catalogActionAccess(client);
+    if (!current()) { return; }
     this.refreshCatalog(); if (!this.catalogView().canRepair) { return; }
     let token: string;
     try { token = AppService.catalogRepairToken(this.catalogReadError ? '' : this.catalogTask?.requestId ?? ''); }
     catch (e) { this.syncMessage = errorText(e as Error); this.refreshCatalog(); return; }
+    let pending = true;
+    const cancel = (): void => { pending = false; };
     showBrandDialog(() => this.getUIContext(), {
       width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined,
       height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined,
       backgroundColor: this.amoled ? this.palette.amoledBackground : this.palette.raised, backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20,
       title: $r('app.string.catalog_sync_reset'), message: $r('app.string.catalog_sync_reset_confirm'),
       buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL,
-      buttons: [{ defaultFocus: true, value: $r('app.string.cancel'), fontColor: this.palette.accent, action: () => {} },
+      cancel: cancel,
+      buttons: [{ defaultFocus: true, value: $r('app.string.cancel'), fontColor: this.palette.accent, action: cancel },
         { value: $r('app.string.catalog_sync_reset'), fontColor: this.palette.warm, action: async () => {
-          if (!this.pageActionCurrent(version, client)) { return; }
+          if (!pending) { return; }
+          pending = false;
+          if (!current() || this.catalogRepairing) { return; }
           this.catalogRepairing = true;
+          // The dialog has already closed. Keep watching until the coordinator finishes its guarded write.
+          let concealed = false;
+          const release = AppLock.onConceal(() => { concealed = true; });
+          const allowed = (): boolean => !concealed && current();
           try {
-            await AppService.repairCatalog(token, (): boolean => this.pageActionCurrent(version, client));
-            if (this.pageActionCurrent(version, client)) { this.syncMessage = text('catalog_sync_reset_done'); this.refreshCatalog(); }
-          } catch (e) { if (this.pageActionCurrent(version, client)) { this.syncMessage = errorText(e as Error); this.refreshCatalog(); } }
-          finally { if (this.sessionClient === client) { this.catalogRepairing = false; } }
+            await AppService.repairCatalog(token, allowed);
+            if (allowed()) { this.syncMessage = text('catalog_sync_reset_done'); this.refreshCatalog(); }
+          } catch (e) {
+            if (allowed()) { this.syncMessage = errorText(e as Error); this.refreshCatalog(); }
+          } finally {
+            release();
+            if (this.sessionClient === client) { this.catalogRepairing = false; }
+          }
         } }]
-    }, this.viewportWidth, this.viewportHeight);
+    }, this.viewportWidth, this.viewportHeight, this.catalogDialog);
   }
 
   private openLibrary(section: HomeSection): void {
@@ -1454,12 +1486,19 @@ struct Index {
 
   private confirmActorRemoval(personId?: string, name: string = ''): void {
     const client = this.sessionClient;
-    if (!client || this.syncing || AppService.syncing) { return; }
+    if (!client || this.tab !== MainTab.Actors || this.syncing || AppService.syncing || this.actorRemoving) { return; }
+    const access = this.catalogActionAccess(client);
+    if (!access()) { return; }
     const revision = ++this.actorRemovalRevision;
-    const version = this.generation;
-    const visit = this.browseVisit;
-    const allowed = (): boolean => revision === this.actorRemovalRevision && visit === this.browseVisit &&
-      this.pageActionCurrent(version, client) && this.tab === MainTab.Actors && !this.mode &&
+    const snapshot = AppService.snapshot;
+    const syncedAt = snapshot.syncedAt;
+    const items = snapshot.items;
+    const people = snapshot.personCache;
+    let concealed = false;
+    const current = (): boolean => !concealed && revision === this.actorRemovalRevision && access();
+    // Publishing a successful removal replaces the snapshot. Only gate the write on the original index.
+    const allowed = (): boolean => current() && snapshot === AppService.snapshot && syncedAt === snapshot.syncedAt &&
+      items === snapshot.items && people === snapshot.personCache &&
       (personId === undefined ? this.actorIndexPresent :
         this.profiles.some((row: ActorProfile) => row.person.Id === personId && row.person.Name === name));
     let answered = false;
@@ -1472,20 +1511,25 @@ struct Index {
       message: personId === undefined ? $r('app.string.actor_clear_confirm') : $r('app.string.actor_remove_confirm', name),
       cancel: () => { answered = true; },
       buttons: [
-        { value: $r('app.string.cancel'), fontColor: this.palette.muted, action: () => { answered = true; } },
+        { defaultFocus: true, value: $r('app.string.cancel'), fontColor: this.palette.accent, action: () => { answered = true; } },
         { value: $r('app.string.remove'), fontColor: this.palette.danger, action: async () => {
           if (answered) { return; }
           answered = true;
           if (!allowed() || this.actorRemoving || this.busy || this.syncing || AppService.syncing) { return; }
           this.actorRemoving = true; this.message = '';
+          const release = AppLock.onConceal(() => { concealed = true; });
           try {
-            await AppService.removeActorCache(personId, allowed);
-            if (allowed()) { this.refreshActors(); }
-          } catch (e) { if (allowed()) { this.message = errorText(e as Error); } }
-          finally { if (revision === this.actorRemovalRevision) { this.actorRemoving = false; } }
+            await AppService.removeActorCache(personId, allowed, syncedAt);
+            if (current()) { this.refreshActors(); }
+          } catch (e) {
+            if (current()) { this.message = errorText(e as Error); }
+          } finally {
+            release();
+            if (revision === this.actorRemovalRevision) { this.actorRemoving = false; }
+          }
         } }
       ]
-    }, this.viewportWidth, this.viewportHeight);
+    }, this.viewportWidth, this.viewportHeight, this.catalogDialog);
   }
 
   private explainActorTag(owner: ActorProfile, selected: ActorTag): void {
@@ -1518,6 +1562,7 @@ struct Index {
   }
 
   private refreshActors(): void {
+    if (this.tab === MainTab.Actors) { this.catalogDialog.dismiss?.(); }
     const state = AppService.experience?.snapshot();
     const profiles = actorProfiles(projectAccountItems(AppService.snapshot.items, state), state?.follows ?? [], AppService.snapshot.personCache);
     this.actorIndexPresent = profiles.length > 0;
@@ -1722,8 +1767,11 @@ struct Index {
         BrandButton({ label: $r('app.string.clear_filters'), icon: $r('app.media.menu_cancel'), onSelect: () => { this.actorTag = ''; this.actorQuery = ''; this.followedOnly = false; this.actorSettings(); } })
       }
       if (this.actorIndexPresent) {
-        BrandButton({ label: $r('app.string.actor_clear_cache'), icon: $r('app.media.detail_remove'), destructive: true, available: !this.syncing && !this.actorRemoving,
-          onSelect: this.actorRemovalAction() })
+        // BrandButton keeps its constructor callback. Renew it with the visit even if the index stays nonempty.
+        ForEach([this.browseVisit], (visit: number) => {
+          BrandButton({ label: $r('app.string.actor_clear_cache'), icon: $r('app.media.detail_remove'), destructive: true,
+            available: !this.syncing && !this.actorRemoving, onSelect: this.actorRemovalAction() })
+        }, (visit: number) => String(visit))
       }
       if (!this.lastSyncedAt || !this.actorIndexPresent) {
         if (this.lastSyncedAt) {

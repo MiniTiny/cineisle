@@ -63,6 +63,17 @@ test('repair rename failure preserves the original header and remains explicitly
 test('repair never treats an unreadable header as an empty successful task',()=>{
  const f=scanned(),token=corrupt(f),read=io.readTextSync;io.readTextSync=(...args)=>{if(args[0]===header(f))throw Object.assign(Error('SDK denied header fixture'),{code:13900012});return read(...args);};try{assert.throws(()=>f.store.repair(ARCHIVE,token),/catalog_sync_storage_failed/);}finally{io.readTextSync=read;}assert.equal(fs.readFileSync(header(f),'utf8'),token);preserved(f);
 });
+test('repair checks the confirmed bytes before interrupting another scan',async()=>{
+ const {CatalogRunner}=h.load('service/CatalogRunner.ets');
+ const f=scanned();await S.save(f.client.session);C.configure(h.context);
+ const old=fs.readFileSync(header(f)),token=corrupt(f);
+ fs.writeFileSync(header(f),old);f.store.cancel(RUN,300);f.store.request(NEXT,400);
+ const latest=fs.readFileSync(header(f)),original=CatalogRunner.quiesce;let stopped=0;
+ CatalogRunner.quiesce=async()=>{++stopped;};
+ try {await assert.rejects(C.repair(f.client.session,token,()=>true),/sync_cancelled/);}
+ finally {CatalogRunner.quiesce=original;}
+ assert.equal(stopped,0);assert.deepEqual(fs.readFileSync(header(f)),latest);preserved(f);
+});
 test('coordinator repair clears only auxiliary tracking and allows a new durable request',async()=>{
  const f=scanned();await S.save(f.client.session);C.configure(h.context);A.experience.update(s=>{s.pending.push({id:'film',field:'favorite',value:true,revision:500,item:f.movie});});const token=corrupt(f);await C.repair(f.client.session,token,()=>true);assert.equal(A.experience.snapshot().catalogTracking,undefined);assert.equal(A.experience.snapshot().pending.length,1);assert.equal(f.store.snapshot().phase,'idle');const state=C.request(f.client.session);assert.equal(state.phase,'queued');assert.notEqual(state.requestId,RUN);preserved(f);
 });
