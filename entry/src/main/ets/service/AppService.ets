@@ -1431,9 +1431,12 @@ export class AppService {
       record.sourceName === undefined && record.subtitles === undefined && record.progress === 0 && !fs.accessSync(record.path);
   }
 
-  static async batchDownload(items: MediaItem[], sourceId: string = '', seasonId: string = ''): Promise<string[]> {
+  static async batchDownload(items: MediaItem[], sourceId: string = '', seasonId: string = '',
+    confirmedNetwork?: DownloadNetwork): Promise<string[]> {
     const client = AppService.requireClient();
     const local = AppService.local!;
+    const preference = confirmedNetwork ? undefined : AppService.experience?.snapshot();
+    const network = confirmedNetwork ?? downloadNetwork(preference?.downloadMobile, preference?.downloadRoaming);
     const failed: string[] = [];
     const queued: DownloadRecord[] = [];
     const replaced = new Set<DownloadRecord>();
@@ -1448,7 +1451,7 @@ export class AppService {
       if (item.CanDownload !== true || !validMediaItem(item)) { failed.push(item.Id); continue; }
       if (existing.length) { replaced.add(existing[0]); }
       const record = new DownloadRecord(); record.id = item.Id; record.item = item; record.state = 'queued'; record.mediaSourceId = sourceId;
-      const preference = AppService.experience?.snapshot(); record.network = downloadNetwork(preference?.downloadMobile, preference?.downloadRoaming);
+      record.network = downloadNetwork(network.mobile, network.roaming);
       record.fileId = util.generateRandomUUID().replace(/-/g, '').toLowerCase();
       if (!/^[a-f0-9]{32}$/.test(record.fileId)) { throw new Error('download_create_failed'); }
       record.path = `${local.directory}/${downloadStem(record)}.media`;

@@ -522,6 +522,29 @@ for (const agent of [true, false]) {
       assert.equal(p.view.busy, false);
     });
   });
+  test(type + ' keeps the confirmed network for every new episode when preferences change at enqueue', async check => {
+    const p = page(agent);
+    policy(false, false);
+    p.all();
+    const dialog = p.confirm();
+    const enqueue = A.batchDownload;
+    A.batchDownload = (...args) => {
+      policy(true, true);
+      return enqueue.apply(A, args);
+    };
+    try { await dialog.secondaryButton.action(); await settle(); }
+    finally { A.batchDownload = enqueue; }
+    check(() => {
+      assert.equal(dialog.message, 'batch_download_confirm:2');
+      assert.equal(A.experience.snapshot().downloadRoaming, true);
+      assert.deepEqual(p.saved(), ['e0', 'e2'].map(id => ({ id, network: { mobile: false, roaming: false } })));
+      assert.equal(p.transfers.made.length, 2);
+      for (const { options } of p.transfers.made) {
+        assert.equal(agent ? options.metered : options.enableMetered, false);
+        assert.equal(agent ? options.roaming : options.enableRoaming, false);
+      }
+    });
+  });
   for (const [mobile, roaming, key] of [
     [false, false, 'batch_download_confirm'], [false, true, 'batch_download_confirm'],
     [true, false, 'batch_download_mobile_confirm'], [true, true, 'batch_download_roaming_confirm']
