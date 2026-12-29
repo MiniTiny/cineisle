@@ -467,8 +467,18 @@ export function sortActors(actors: ActorProfile[], order: string, query: string,
   // Prepare each key once; data-driven Unicode mapping must not repeat at every comparison.
   const names = new Map<ActorProfile, string>();
   filtered.forEach((actor: ActorProfile) => { names.set(actor, catalogLowercase(actor.person.Name)); });
+  // Android compares UUID.toString() on ties. Normalize legacy spellings only for tied names.
+  const ids = new Map<ActorProfile, string>();
+  const idKey = (actor: ActorProfile): string => {
+    const known = ids.get(actor);
+    if (known !== undefined) { return known; }
+    const id = MediaIdentity.key(actor.person.Id);
+    ids.set(actor, id);
+    return id;
+  };
   return filtered.sort((a: ActorProfile, b: ActorProfile) => (order === 'name' ? 0 : score(b) - score(a)) ||
-    (order === 'recommended' ? b.unplayed - a.unplayed : 0) || catalogTextOrder(names.get(a)!, names.get(b)!) || catalogTextOrder(a.person.Id, b.person.Id));
+    (order === 'recommended' ? b.unplayed - a.unplayed : 0) || catalogTextOrder(names.get(a)!, names.get(b)!) ||
+    catalogTextOrder(idKey(a), idKey(b)));
 }
 export function discovery(items: MediaItem[], signals: MediaItem[], follows: Follow[], people: Person[] = [], personCache?: CatalogPersonState): Discovery[] {
   const authority = personCache === undefined ? undefined : new CatalogPeople(personCache);

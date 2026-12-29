@@ -50,6 +50,36 @@ for (const order of ['playCount', 'watched', 'unplayed', 'works', 'recent', 'nam
   const profiles = actorProfiles([film('a', { People: [{ ...actor, Id: 'z' }] }), film('b', { People: [{ ...actor, Id: 'a' }] })]);
   assert.deepEqual(sortActors(profiles, order, '', '', false).map(p => p.person.Id), ['a', 'z']);
 });
+for (const order of ['playCount', 'watched', 'unplayed', 'works', 'recent', 'name', 'recommended']) {
+  test('equal actor names compare UUID values without changing stored spellings: ' + order, () => {
+    const ids = ['00000000000000000000000000000001', '00000000-0000-0000-0000-000000000002',
+      '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000B',
+      '0000000000000000000000000000000C', '00000000-0000-0000-0000-00000000000d'];
+    const profiles = actorProfiles(ids.slice().reverse().map((Id, n) =>
+      film('item-' + n, { People: [{ ...actor, Id, Name: n % 2 ? 'Actor' : 'ACTOR' }] })));
+    const rows = sortActors(profiles, order, 'act', '', false);
+    assert.deepEqual(rows.map(row => row.person.Id), ids);
+    assert.deepEqual(profiles.map(row => row.person.Id), ids.slice().reverse());
+  });
+}
+test('opaque actor IDs remain case-sensitive and aliases do not duplicate a followed actor', () => {
+  const compact = '0000000000000000000000000000000A';
+  const dashed = '00000000-0000-0000-0000-00000000000a';
+  const profiles = actorProfiles(['legacy-z', compact, 'legacy-A', dashed].map((Id, n) =>
+    film('item-' + n, { People: [{ ...actor, Id }] })), [{ id: dashed, acknowledged: ['item-1'] }]);
+  assert.deepEqual(sortActors(profiles, 'name', '', '', false).map(p => p.person.Id), [compact, 'legacy-A', 'legacy-z']);
+  const followed = sortActors(profiles, 'name', '', '', true);
+  assert.equal(followed.length, 1);
+  assert.equal(followed[0].person.Id, compact);
+  assert.equal(followed[0].newCount, 1);
+});
+test('a smaller UUID never takes precedence over the actor name or primary score', () => {
+  const people = ['Zed', 'Aurora'].map((Name, i) => ({ ...actor, Name, Id: '0000000000000000000000000000000' + (i + 1) }));
+  const profiles = actorProfiles(people.map((person, i) =>
+    film('item-' + i, { People: [person], UserData: { PlayCount: i ? 0 : 1 } })));
+  assert.deepEqual(sortActors(profiles, 'name', '', '', false).map(p => p.person.Name), ['Aurora', 'Zed']);
+  assert.deepEqual(sortActors(profiles, 'playCount', '', '', false).map(p => p.person.Name), ['Zed', 'Aurora']);
+});
 test('actor filtering combines name, evidence tag and follow state', () => {
   const p = actorProfiles(['a', 'b', 'c'].map(id => film(id, { Genres: ['crime'] })), [{ id: 'person', acknowledged: [] }]);
   assert.equal(sortActors(p, 'name', 'ACT', 'genre:crime', true).length, 1); assert.equal(sortActors(p, 'name', 'missing', '', true).length, 0);
