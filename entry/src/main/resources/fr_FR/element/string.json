@@ -857,8 +857,12 @@
       "value": "%d titres · %d vus · %d non vus"
     },
     {
+      "name": "actor_followed",
+      "value": "Suivi"
+    },
+    {
       "name": "actor_new_count",
-      "value": "Suivi · %d nouveaux titres"
+      "value": "Suivi · Nouveautés depuis la dernière visite — %d"
     },
     {
       "name": "no_filter_matches",

@@ -857,8 +857,12 @@
       "value": "작품 %d개 · 시청함 %d개 · 시청하지 않음 %d개"
     },
     {
+      "name": "actor_followed",
+      "value": "팔로우 중"
+    },
+    {
       "name": "actor_new_count",
-      "value": "팔로우 중 · 새 작품 %d개"
+      "value": "팔로우 중 · 지난 방문 이후 새 작품 %d개"
     },
     {
       "name": "no_filter_matches",

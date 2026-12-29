@@ -857,8 +857,12 @@
       "value": "Tytuły: %d · Obejrzane: %d · Nieobejrzane: %d"
     },
     {
+      "name": "actor_followed",
+      "value": "Obserwujesz"
+    },
+    {
       "name": "actor_new_count",
-      "value": "Obserwowany · Nowe tytuły: %d"
+      "value": "Obserwujesz · Nowe tytuły od ostatniej wizyty — %d"
     },
     {
       "name": "no_filter_matches",

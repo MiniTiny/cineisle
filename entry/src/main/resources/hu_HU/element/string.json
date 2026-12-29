@@ -857,8 +857,12 @@
       "value": "%d mű · %d megnézve · %d nincs megnézve"
     },
     {
+      "name": "actor_followed",
+      "value": "Követve"
+    },
+    {
       "name": "actor_new_count",
-      "value": "Követve · %d új mű"
+      "value": "Követve · %d új mű a legutóbbi látogatás óta"
     },
     {
       "name": "no_filter_matches",

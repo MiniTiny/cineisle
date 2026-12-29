@@ -1493,7 +1493,9 @@ struct Index {
 
   private actorDescription(actor: ActorProfile): string {
     const lines = [text('actor_counts', actor.works.length, actor.watched, actor.unplayed)];
-    if (actor.followed) { lines.push(text('actor_new_count', actor.newCount)); }
+    if (actor.followed) {
+      lines.push(actor.newCount > 0 ? text('actor_new_count', actor.newCount) : text('actor_followed'));
+    }
     return lines.join('\n');
   }
 
@@ -1882,7 +1884,8 @@ struct Index {
                   Text($r('app.string.actor_counts', actor.works.length, actor.watched, actor.unplayed))
                     .fontColor(this.palette.muted).fontSize(12).width('100%')
                   if (actor.followed) {
-                    Text($r('app.string.actor_new_count', actor.newCount)).fontColor(this.palette.accent).fontSize(12).width('100%')
+                    Text(actor.newCount > 0 ? $r('app.string.actor_new_count', actor.newCount) : $r('app.string.actor_followed'))
+                        .fontColor(this.palette.accent).fontSize(12).width('100%')
                   }
                 }.alignItems(HorizontalAlign.Start).layoutWeight(1)
                 Image($r('app.media.menu_chevron')).matchTextDirection(true)

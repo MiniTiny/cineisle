@@ -857,8 +857,12 @@
       "value": "%d titles · %d watched · %d unwatched"
     },
     {
+      "name": "actor_followed",
+      "value": "已關注"
+    },
+    {
       "name": "actor_new_count",
-      "value": "Following · %d new titles"
+      "value": "已關注 · 上次睇完之後多咗 %d 部作品"
     },
     {
       "name": "no_filter_matches",
