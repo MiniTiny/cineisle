@@ -48,8 +48,9 @@ export class LocalStore {
     try {
       const data = JSON.stringify(value);
       const written = fs.writeSync(file.fd, data);
-      // A short UTF-8 write must not replace the last good media index.
-      if ((name === 'downloads' || name === 'intros') && written !== new util.TextEncoder().encodeInto(data).byteLength) {
+      // Partial UTF-8 writes must not replace media indexes or the account's preferences and pending edits.
+      if ((name === 'downloads' || name === 'intros' || name === 'experience') &&
+        written !== new util.TextEncoder().encodeInto(data).byteLength) {
         throw new AppFailure('sync_cache_write_failed', 'storage');
       }
       fs.fsyncSync(file.fd);

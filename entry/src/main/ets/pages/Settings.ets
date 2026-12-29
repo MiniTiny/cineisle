@@ -63,6 +63,8 @@ struct Settings {
   @State mediaMessage: string = '';
   private mediaRevision: number = 0;
   @State offline: boolean = false;
+  @State private offlineRevision: number = 0;
+  @State private offlineMessage: string = '';
   @State remember: boolean = true;
   @State preference: string = '';
   @State downloadMobile: boolean = false;
@@ -211,12 +213,14 @@ struct Settings {
     this.loadNetworkDraft();
     this.loadPosters();
     this.loadEngine();
-    this.playerUi = playerOptions(AppService.experience?.snapshot().playerUi);
+    const state = AppService.experience?.snapshot();
+    this.refreshOffline(state?.offline ?? false);
+    this.playerUi = playerOptions(state?.playerUi);
     this.resetDimDraft();
     this.seekBack = (this.playerUi.back / 1000).toString(); this.seekForward = (this.playerUi.forward / 1000).toString();
     this.loadDeviceName();
   }
-  onPageHide(): void { this.invalidateServerEntry(); this.resetDimDraft(); this.deviceVisible = false; ++this.engineRevision; this.engineBusy = false; ++this.mpvOptionsRevision; this.mpvOptionsBusy = false; ++this.appearanceRevision; this.appearanceBusy = false; ++this.languageRevision; this.languageBusy = false; this.invalidateMediaLanguages(); ++this.networkRevision; this.invalidatePosters(); this.invalidateDevice(); }
+  onPageHide(): void { this.invalidateServerEntry(); this.invalidateOffline(); this.resetDimDraft(); this.deviceVisible = false; ++this.engineRevision; this.engineBusy = false; ++this.mpvOptionsRevision; this.mpvOptionsBusy = false; ++this.appearanceRevision; this.appearanceBusy = false; ++this.languageRevision; this.languageBusy = false; this.invalidateMediaLanguages(); ++this.networkRevision; this.invalidatePosters(); this.invalidateDevice(); }
   aboutToDisappear(): void { this.onPageHide(); }
   private resetDimDraft(): void {
     this.dimDraft = this.playerUi.dimOpacity ?? PlayerOptionRules.defaultDimOpacity;
@@ -309,7 +313,7 @@ struct Settings {
   }
 
   private invalidateDevice(): void { ++this.deviceRevision; this.deviceLoaded = false; this.deviceBusy = false; }
-  private deviceLockChanged(): void { if (this.locked) { this.invalidateServerEntry(); this.resetDimDraft(); ++this.engineRevision; this.engineBusy = false; ++this.mpvOptionsRevision; this.mpvOptionsBusy = false; ++this.appearanceRevision; this.appearanceBusy = false; ++this.languageRevision; this.languageBusy = false; this.invalidateMediaLanguages(); ++this.networkRevision; this.invalidatePosters(); this.invalidateDevice(); } }
+  private deviceLockChanged(): void { if (this.locked) { this.invalidateServerEntry(); this.invalidateOffline(); this.resetDimDraft(); ++this.engineRevision; this.engineBusy = false; ++this.mpvOptionsRevision; this.mpvOptionsBusy = false; ++this.appearanceRevision; this.appearanceBusy = false; ++this.languageRevision; this.languageBusy = false; this.invalidateMediaLanguages(); ++this.networkRevision; this.invalidatePosters(); this.invalidateDevice(); } }
   private enginePermit(revision: number): boolean {
     return revision === this.engineRevision && this.deviceVisible && !this.locked && AppLock.permit() && this.ownerClient === AppService.client;
   }
@@ -471,10 +475,40 @@ struct Settings {
       AppService.experience.update((state: ExperienceState) => { state.playerUi = next; }); this.playerUi = next; this.message = '';
     } catch (e) { this.message = errorText(e as Error); }
   }
-  private save(): void {
-    if (!this.downloadSettingsOwned()) { return; }
-    try { AppService.experience?.update((state: ExperienceState) => { state.offline = this.offline; }); }
-    catch (e) { this.message = errorText(e as Error); }
+  private invalidateOffline(): void {
+    ++this.offlineRevision;
+    this.offlineMessage = '';
+  }
+  private refreshOffline(value: boolean): void {
+    if (value && !this.offline) { this.invalidateDevice(); }
+    this.offline = value;
+    this.invalidateOffline();
+  }
+  private offlineAction(revision: number): (value: boolean) => void {
+    const owner = this.ownerClient;
+    const matches = captureSessionIdentity(owner?.session);
+    const store = AppService.experience;
+    const previous = this.offline;
+    const current = (): boolean => revision === this.offlineRevision && this.deviceVisible && !this.locked &&
+      AppLock.permit() && !!owner && owner === this.ownerClient && owner === AppService.client &&
+      matches(owner.session) && store === AppService.experience;
+    return (value: boolean): void => {
+      if (!store || !current() || value === previous) { return; }
+      try {
+        const saved = store.update((next: ExperienceState) => {
+          next.offline = value;
+        }, (latest: ExperienceState) => current() && latest.offline === previous);
+        if (current()) { this.refreshOffline(saved.offline); }
+      } catch (e) {
+        if (!current()) { return; }
+        // A late file-close error can follow a successful atomic rename.
+        let confirmed = previous;
+        try { confirmed = store.snapshot().offline; } catch (_) { /* Keep the last confirmed value. */ }
+        if (!current()) { return; }
+        this.refreshOffline(confirmed);
+        this.offlineMessage = errorText(e as Error);
+      }
+    };
   }
   private downloadSettingsOwned(): boolean {
     return this.deviceVisible && !this.locked && AppLock.permit() && this.ownerClient === AppService.client && !!AppService.experience;
@@ -763,11 +797,14 @@ struct Settings {
               this.playerSettings()
               Column({ space: 12 }) {
                 BrandHeading({ label: $r('app.string.offline_group'), icon: $r('app.media.menu_offline') })
-                Row({ space: 12 }) {
-                  Text($r('app.string.offline_mode')).fontColor(this.palette.foreground).fontSize(14).layoutWeight(1)
-                  Checkbox().select(this.offline).selectedColor(this.palette.action).flexShrink(0)
-                      .accessibilityText($r('app.string.offline_mode')).onChange((value: boolean) => { this.offline = value; this.save(); if (value) { this.invalidateDevice(); } })
-                }.width('100%')
+                // Rebind the native checkbox even when a rejected write leaves the stored value unchanged.
+                ForEach([this.offlineRevision], (revision: number) => {
+                  SettingsToggle({ label: $r('app.string.offline_mode'), selected: this.offline, available: !this.locked,
+                    onChange: this.offlineAction(revision) })
+                }, (revision: number) => revision.toString())
+                if (this.offlineMessage) {
+                  Text(this.offlineMessage).fontColor(this.palette.danger).fontSize(13).width('100%')
+                }
               }.width('100%').padding(16).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20)
               Column({ space: 12 }) {
                 BrandHeading({ label: $r('app.string.download_preferences'), icon: $r('app.media.detail_download') })
