@@ -115,7 +115,8 @@ const aliases: Map<string, string> = new Map([
   ['science fiction', 'scifi'], ['sci-fi', 'scifi'], ['科幻', 'scifi'], ['fantasy', 'fantasy'], ['奇幻', 'fantasy'],
   ['family', 'family'], ['家庭', 'family'], ['horror', 'horror'], ['恐怖', 'horror']
 ]);
-export function genreKey(value: string): string { const key = value.trim().toLowerCase(); return aliases.get(key) ?? key; }
+function genreAlias(key: string): string { return aliases.get(key) ?? key; }
+export function genreKey(value: string): string { return genreAlias(value.trim().toLowerCase()); }
 interface ThemeRule { key: string; expression: RegExp }
 const themes: ThemeRule[] = [
   { key: 'investigation', expression: /侦探|探案|刑侦|破案|\bdetective\b|\binvestigation\b/i },
@@ -369,20 +370,29 @@ function summarizeActor(actor: ActorProfile, follows: Follow[]): void {
   actor.lastViewed = actor.works.reduce((last: number, work: MediaItem) => Math.max(last, catalogMillis(work.UserData?.LastPlayedDate) ?? 0), 0);
   const supporting = new Map<string, ActorTag>();
   actor.works.forEach((work: MediaItem) => {
-    const keys = new Set<string>();
     const add = (key: string, title: string, theme: boolean): void => {
-      if (keys.has(key)) { return; } keys.add(key);
-      const tag = supporting.get(key) ?? { key: key, title: title, theme: theme, works: [] };
-      tag.works.push(work); supporting.set(key, tag);
+      const tag = supporting.get(key);
+      if (tag) {
+        tag.title = title;
+        tag.works.push(work);
+      } else {
+        supporting.set(key, { key: key, title: title, theme: theme, works: [work] });
+      }
     };
+    // Android's associateBy keeps the last spelling but counts each work once per genre.
+    const genres = new Map<string, string>();
     (work.Genres ?? []).forEach((genre: string) => {
-      const key = genreKey(genre); if (key && key !== 'drama' && key !== '剧情') { add('genre:' + key, genre.trim(), false); }
+      const title = catalogTrim(genre);
+      if (!title) { return; }
+      const key = genreAlias(catalogLowercase(title));
+      if (key !== 'drama' && key !== '剧情') { genres.set(key, title); }
     });
+    genres.forEach((title: string, key: string) => add('genre:' + key, title, false));
     themes.forEach((rule: ThemeRule) => { if (rule.expression.test(work.Overview ?? '')) { add('theme:' + rule.key, rule.key, true); } });
   });
   const minimum = ActorProfileRules.minimumSupport(actor.works.length);
   actor.tags = Array.from(supporting.values()).filter((tag: ActorTag) => tag.works.length >= minimum)
-    .sort((a: ActorTag, b: ActorTag) => b.works.length - a.works.length || a.key.localeCompare(b.key)).slice(0, ActorProfileRules.maximumTags);
+    .sort((a: ActorTag, b: ActorTag) => b.works.length - a.works.length || catalogTextOrder(a.key, b.key)).slice(0, ActorProfileRules.maximumTags);
   const matchingFollows = follows.filter((follow: Follow) => MediaIdentity.same(follow.id, actor.person.Id));
   const acknowledged = new Set<string>(matchingFollows.flatMap((follow: Follow) => follow.acknowledged.map((id: string) => MediaIdentity.key(id))));
   actor.followed = matchingFollows.length > 0;
