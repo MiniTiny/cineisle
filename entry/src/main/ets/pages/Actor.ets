@@ -22,6 +22,7 @@ import { errorText, text } from '../utils/Strings';
 import { ReadFailure, mediaReadConnectionFailure } from '../utils/Failures';
 import { NetworkPolicy } from '../utils/NetworkOptions';
 import { CachedImage } from '../components/CachedImage';
+import { MediaGridDataSource } from '../components/MediaGridDataSource';
 import { MediaCard } from '../components/MediaCard';
 
 interface ActorRoute { personId: string; personName: string }
@@ -64,6 +65,13 @@ struct Actor {
   private tagEvidenceRevision: number = 0;
   private client: JellyfinClient | undefined = undefined;
   private stopRemovals: (() => void) | undefined = undefined;
+  private creditSource: MediaGridDataSource = new MediaGridDataSource();
+  @State private creditCount: number = 0;
+  private movieCount: number = 0;
+  private creditScroller: Scroller = new Scroller();
+  private firstCredit: number = 0;
+  private returnCredit: string = '';
+  private stopRestore: (() => void) | undefined = undefined;
   private removedWorks: Set<string> = new Set<string>();
   aboutToAppear(): void {
     const route = router.getParams() as ActorRoute; if (!route?.personId) { router.back(); return; }
@@ -86,6 +94,12 @@ struct Actor {
     }
   }
   onPageHide(): void {
+    this.stopRestore?.();
+    this.returnCredit = '';
+    if (this.firstCredit > 0 && this.firstCredit <= this.creditCount && this.canAct()) {
+      this.returnCredit = this.creditSource.getData(this.firstCredit - 1).Id;
+    }
+    this.firstCredit = 0;
     ++this.readVisit;
     this.visible = false;
     ++this.tagEvidenceRevision;
@@ -129,10 +143,15 @@ struct Actor {
   }
   private clearContent(): void {
     ++this.actionRevision; ++this.tagEvidenceRevision;
+    this.stopRestore?.();
+    this.returnCredit = '';
+    this.firstCredit = 0;
     this.detailLoaded = false;
     this.worksReady = false; this.usingCachedWorks = false;
     this.peopleSource = undefined; this.peopleIndex = undefined;
-    this.works = []; this.profile = undefined; this.overview = ''; this.overviewExpanded = false; this.acknowledgementMessage = '';
+    this.works = []; this.profile = undefined;
+    this.publishCredits();
+    this.overview = ''; this.overviewExpanded = false; this.acknowledgementMessage = '';
   }
   private clear(): void {
     this.resumePending = false;
@@ -172,6 +191,7 @@ struct Actor {
   private lockChanged(): void {
     // Invalidate controls from before the lock without restarting either in-flight read.
     if (this.locked) {
+      this.stopRestore?.();
       ++this.readVisit;
       ++this.actionRevision;
       ++this.tagEvidenceRevision;
@@ -225,6 +245,7 @@ struct Actor {
     if (this.peopleIndex && this.profile && (state?.offline || this.biographyLoading)) {
       this.person = this.profile.person;
     }
+    this.publishCredits();
   }
   private readFailureAccess(): () => boolean {
     const client = this.client;
@@ -295,7 +316,9 @@ struct Actor {
         }
         if (canLoadWorks()) {
           if (!this.usingCachedWorks) { this.removedWorks.clear(); }
-          this.worksReady = true; this.acknowledgeWorks();
+          this.worksReady = true;
+          if (!this.creditCount) { this.returnCredit = ''; }
+          this.acknowledgeWorks();
         }
       } catch (e) { fail(e as Error); }
       finally { if (this.current(revision)) { this.busy = false; } }
@@ -344,13 +367,44 @@ struct Actor {
       (item.Type === 'Movie' || item.Type === 'Series') && (!this.unwatched || !item.UserData?.Played) &&
       (!ids || ids.has(MediaIdentity.key(item.Id))));
   }
-  private shown(type?: string): MediaItem[] {
-    const items = this.matchingWorks();
-    const group = type ? items.filter((item: MediaItem) => item.Type === type) : items;
+  private shown(): MediaItem[] {
     // A tie keeps the repository order, including across page boundaries.
-    return group.sort((a: MediaItem, b: MediaItem) =>
+    return this.matchingWorks().sort((a: MediaItem, b: MediaItem) =>
       Number(!!a.UserData?.Played) - Number(!!b.UserData?.Played) ||
       (b.UserData?.PlaybackPositionTicks ?? 0) - (a.UserData?.PlaybackPositionTicks ?? 0));
+  }
+  private publishCredits(): void {
+    const items = this.shown();
+    const movies = items.filter((item: MediaItem) => item.Type === 'Movie');
+    const rows = movies.concat(items.filter((item: MediaItem) => item.Type === 'Series'));
+    this.movieCount = movies.length;
+    this.creditCount = rows.length;
+    this.creditSource.replace(rows);
+    if (this.returnCredit && this.visible && (rows.length || !this.busy)) {
+      const index = rows.findIndex((item: MediaItem) => MediaIdentity.same(item.Id, this.returnCredit));
+      this.returnCredit = '';
+      if (index >= 0) { this.restoreCredit(index + 1, rows[index].Id); }
+    }
+  }
+  private restoreCredit(index: number, id: string): void {
+    // A fresh online read can remount the list with just the profile before the credits arrive.
+    const observer = this.getUIContext().getUIObserver();
+    const revision = this.revision;
+    const restore = (): void => {
+      if (this.stopRestore !== stop) { return; }
+      stop();
+      if (this.current(revision) && this.canAct() && index <= this.creditCount &&
+        MediaIdentity.same(this.creditSource.getData(index - 1).Id, id)) {
+        this.creditScroller.scrollToIndex(index, false, ScrollAlign.START);
+      }
+    };
+    const stop = (): void => {
+      this.stopRestore = undefined;
+      observer.off('didLayout', restore);
+    };
+    this.stopRestore?.();
+    this.stopRestore = stop;
+    observer.on('didLayout', restore);
   }
   private currentTagLabel(): string {
     const tag = this.selectedTag();
@@ -360,6 +414,7 @@ struct Actor {
   private clearTag(): void {
     if (!this.visible || this.unavailable() || this.locked || !this.client || !this.current(this.revision)) { return; }
     ++this.tagEvidenceRevision; this.tag = '';
+    this.publishCredits();
   }
   private explainTag(selected: ActorTag): void {
     const profile = this.profile;
@@ -379,6 +434,7 @@ struct Actor {
           if (!this.visible || this.locked || !this.current(revision) || evidenceRevision !== this.tagEvidenceRevision ||
             profile !== this.profile || works !== this.works) { return; }
           this.tag = tag.key;
+          this.publishCredits();
         } }
       ]
     }, this.viewportWidth, this.viewportHeight);
@@ -474,7 +530,7 @@ struct Actor {
     }
     if (this.selectedTag()) {
       Text(this.currentTagLabel()).fontColor(this.palette.accent).fontSize(14).width('100%')
-      Text(text('tag_evidence', this.selectedTag()?.works.length ?? 0, this.matchingWorks().length))
+      Text(text('tag_evidence', this.selectedTag()?.works.length ?? 0, this.creditCount))
         .fontColor(this.palette.muted).fontSize(14).width('100%')
     }
     // A saved filter can outlive its evidence while the catalog is refreshed.
@@ -496,7 +552,10 @@ struct Actor {
       }
       BrandHeading({ label: $r('app.string.actor_credits'), icon: $r('app.media.nav_library_active') })
       Row({ space: 8 }) {
-        Checkbox().select(this.unwatched).selectedColor(this.palette.action).onChange((v: boolean) => { this.unwatched = v; })
+        Checkbox().select(this.unwatched).selectedColor(this.palette.action).onChange((value: boolean) => {
+          this.unwatched = value;
+          this.publishCredits();
+        })
         Text($r('app.string.unwatched_only')).fontColor(this.palette.foreground).layoutWeight(1)
       }.width('100%')
       this.tagFilters()
@@ -537,28 +596,31 @@ struct Actor {
       }.width('100%').padding(20)
     }.width('100%').layoutWeight(1)
   }
-  @Builder
-  private creditSection(type: string, title: Resource) {
-    ForEach(this.shown(type), (item: MediaItem, index: number) => {
-      ListItem() {
-        Column({ space: 8 }) {
-          if (index === 0) { BrandHeading({ label: title, icon: $r('app.media.nav_library_active') }) }
-          MediaCard({ item: item, wide: true, onSelect: this.ownedAction(() => this.openWork(item)) })
-          if (this.role(item)) { Text($r('app.string.credit_role', this.role(item))).fontColor(this.palette.muted).fontSize(13) }
-        }
-      }
-    }, (item: MediaItem, index: number) => `${this.revision}|${index === 0}|${item.Id}|${JSON.stringify(item)}`)
+  private creditKey(item: MediaItem, index: number): string {
+    const heading = index === 0 || index === this.movieCount;
+    return `${this.revision}|${this.actionRevision}|${heading}|${item.Id}|${JSON.stringify(item)}`;
   }
   @Builder
   credits() {
-    List({ space: 14 }) {
+    List({ space: 14, scroller: this.creditScroller }) {
       ListItem() { this.filtersPanel() }
-      if (!this.busy && (this.worksReady || this.works.length > 0) && !this.matchingWorks().length) {
+      if (!this.busy && (this.worksReady || this.works.length > 0) && !this.creditCount) {
         ListItem() { BrandState({ label: $r('app.string.no_items'), icon: $r('app.media.nav_library_active') }) }
       }
-      this.creditSection('Movie', $r('app.string.media_movie'))
-      this.creditSection('Series', $r('app.string.media_series'))
+      LazyForEach(this.creditSource, (item: MediaItem, index: number) => {
+        ListItem() {
+          Column({ space: 8 }) {
+            if (index === 0 || index === this.movieCount) {
+              BrandHeading({ label: item.Type === 'Movie' ? $r('app.string.media_movie') : $r('app.string.media_series'),
+                icon: $r('app.media.nav_library_active') })
+            }
+            MediaCard({ item: item, wide: true, onSelect: this.ownedAction(() => this.openWork(item)) })
+            if (this.role(item)) { Text($r('app.string.credit_role', this.role(item))).fontColor(this.palette.muted).fontSize(13) }
+          }
+        }
+      }, (item: MediaItem, index: number) => this.creditKey(item, index))
     }.layoutWeight(1).width('100%')
+      .onScrollIndex((first: number) => { if (this.visible) { this.firstCredit = first; } })
   }
   build() {
     Column() {

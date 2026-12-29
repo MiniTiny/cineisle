@@ -118,7 +118,9 @@ for (const recovered of ['biography', 'credits']) {
     f.provider(url => bio(url) ? profile() : response(page([work])));
     button(ui, 'retry').attrs.onClick[0](); await f.settle();
     const all = draw(ui);
-    p.unwatched = true; const filtered = draw(ui);
+    const unwatched = flat(ui.roots).find(node => node.type === 'Checkbox');
+    unwatched.attrs.onChange[0](true);
+    const filtered = draw(ui);
     button(ui, 'follow').attrs.onClick[0]();
     check(() => {
       assert.deepEqual(again, missing(true)); assert.equal(afterStale, 4);
