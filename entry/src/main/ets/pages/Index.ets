@@ -58,6 +58,16 @@ interface ActorFilterSource {
   current: () => boolean;
 }
 
+interface LibraryReturn {
+  current: () => boolean;
+  items: MediaItem[];
+  total: number;
+  index: number;
+  first: number;
+  removed: Set<string>;
+  stop?: () => void;
+}
+
 interface PersonRoute { personId?: string; personName?: string }
 
 const actorSummaryTagLimit: number = 3;
@@ -120,6 +130,10 @@ struct Index {
   private searchRead: ClientRead | undefined = undefined;
   private recommendationRead: ClientRead | undefined = undefined;
   private libraryRead: ClientRead | undefined = undefined;
+  private libraryScroller: Scroller = new Scroller();
+  private libraryFirst: number = 0;
+  private libraryRestoreAt: number = 0;
+  private libraryReturn: LibraryReturn | undefined = undefined;
   @State private libraryAppendFailed: boolean = false;
   @State private historyRevision: number = 0;
   @State searchRetryGeneration: number = 0;
@@ -283,6 +297,11 @@ struct Index {
     this.homeLoader?.cancel();
     AppService.unsubscribeDownloads(this.downloadChanged);
     AppService.unsubscribeAccount(this.accountChanged);
+    this.libraryRestoreAt = 0;
+    const saved = this.libraryReturn;
+    if (saved && !saved.stop && saved.current()) {
+      saved.stop = AppService.observeMediaRemovals((id: string) => { saved.removed.add(MediaIdentity.key(id)); });
+    }
   }
 
   private recommendationFeed(): boolean {
@@ -300,7 +319,19 @@ struct Index {
     return this.mode === 'search' || this.mode === 'library' || this.mode === 'offline-library';
   }
 
+  private takeLibraryReturn(): LibraryReturn | undefined {
+    const saved = this.libraryReturn;
+    this.libraryReturn = undefined;
+    saved?.stop?.();
+    return saved;
+  }
+
+  aboutToDisappear(): void {
+    this.takeLibraryReturn();
+  }
+
   onPageShow(): void {
+    const saved = this.takeLibraryReturn();
     this.discoveryVisible = true;
     AppService.subscribeAccount(this.accountChanged, (id: string) => {
       if (!this.discoveryVisible || this.sessionClient !== AppService.client) { return; }
@@ -327,7 +358,9 @@ struct Index {
       if (this.searchExpanded || this.mode === 'search') { this.refreshSearchHistory(); }
     }
     this.refreshCatalog();
-    if (this.ready && this.signedIn && !this.busy) { this.load(); }
+    if (this.ready && this.signedIn && !this.busy) {
+      this.load(false, false, saved?.stop && saved.current() ? saved : undefined);
+    }
   }
 
   private cancelLogin(): void {
@@ -419,10 +452,24 @@ struct Index {
 
   private libraryScroll(version: number): (first: number, last: number) => void {
     const next = this.mode === 'library' ? this.libraryNextAction(version) : undefined;
+    const client = this.sessionClient;
+    const visit = this.browseVisit;
     return (first: number, last: number): void => {
       const count = this.items.length;
-      if (!next || !count || this.busy || this.libraryAppendFailed || count >= this.total ||
-        !Number.isInteger(first) || !Number.isInteger(last) || first < 0 || last < first || last > count + 1) { return; }
+      if (!next || !client || !count || this.busy || visit !== this.browseVisit || !this.pageActionCurrent(version, client) ||
+        this.mode !== 'library' || this.searchExpanded || !Number.isInteger(first) || !Number.isInteger(last) ||
+        first < 0 || last < first || last > count + 1) { return; }
+      this.libraryFirst = first;
+      // Wait for the grid to own the new rows before scrolling. Consume the jump before its callback can re-enter.
+      if (this.libraryRestoreAt > 0) {
+        const target = this.libraryRestoreAt;
+        this.libraryRestoreAt = 0;
+        if (target <= count && first !== target) {
+          this.libraryScroller.scrollToIndex(target, false, ScrollAlign.START);
+          return;
+        }
+      }
+      if (this.libraryAppendFailed || count >= this.total) { return; }
       // Sort controls occupy index zero. The last card is at count and the manual footer at count + 1.
       const columns = UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length;
       if (last >= count - columns) { next(); }
@@ -455,6 +502,8 @@ struct Index {
   }
 
   private resetAccountState(): void {
+    this.takeLibraryReturn();
+    this.libraryRestoreAt = 0;
     this.actorFilterSource = undefined;
     this.invalidateRemoval();
     this.catalogDialog.dismiss?.();
@@ -826,7 +875,8 @@ struct Index {
     read?.cancel?.();
   }
 
-  private async loadBrowsePage(client: JellyfinClient, version: number, more: boolean, owner?: ClientRead): Promise<void> {
+  private async loadBrowsePage(client: JellyfinClient, version: number, more: boolean, owner?: ClientRead,
+    saved?: LibraryReturn): Promise<void> {
     const paged = this.pagedBrowse();
     const paging = this.browsePagination;
     const params = this.params();
@@ -834,8 +884,24 @@ struct Index {
       { key: 'StartIndex', value: String(start) }, { key: 'Limit', value: String(BrowseRequestLimits.pageItems) }], owner);
     const loaded = more ? this.items.length : 0;
     const start = paged ? paging.offset(loaded) : loaded;
-    let result = await read(start);
+    const returning = saved && !saved.removed.size ? saved : undefined;
+    const offset = returning ? Math.floor(returning.index / BrowseRequestLimits.pageItems) * BrowseRequestLimits.pageItems : start;
+    let result = await read(offset);
     if (!this.current(version, client) || (owner && !owner.current())) { return; }
+    if (returning) {
+      const resumed = paging.resumeLibrary(returning.items, returning.total, offset, result.Items, result.TotalRecordCount);
+      if (resumed) {
+        this.libraryRestoreAt = returning.first;
+        this.items = projectAccountItems(resumed, AppService.experience?.snapshot());
+        this.total = result.TotalRecordCount;
+        return;
+      }
+      if (offset !== 0) {
+        if (!this.pageActionCurrent(version, client)) { return; }
+        result = await read(0);
+        if (!this.pageActionCurrent(version, client) || (owner && !owner.current())) { return; }
+      }
+    }
     if (!paged) {
       const rows = more ? [...this.items, ...(result.Items ?? [])] : result.Items ?? [];
       this.items = projectAccountItems(rows, AppService.experience?.snapshot());
@@ -871,7 +937,9 @@ struct Index {
     };
   }
 
-  private async load(more: boolean = false, pulled: boolean = false): Promise<void> {
+  private async load(more: boolean = false, pulled: boolean = false, saved?: LibraryReturn): Promise<void> {
+    this.takeLibraryReturn();
+    this.libraryRestoreAt = 0;
     this.invalidateRemoval();
     this.catalogDialog.dismiss?.();
     this.cancelBrowseRead();
@@ -881,6 +949,8 @@ struct Index {
       this.actorFilterSource = undefined;
       ++this.browseVisit;
       this.browsePagination = new BrowsePagination(this.mode === 'library' ? this.collectionType : undefined);
+      this.libraryFirst = 0;
+      saved?.removed.forEach((id: string) => { this.browsePagination.remove([], id); });
       this.discoveries = [];
     }
     // A fresh standalone entry shows the existing form/history without a blank server query or home load.
@@ -894,7 +964,7 @@ struct Index {
     const client = AppService.client;
     const browseAllowed = client ? this.browseAction(version, client) : () => false;
     let recommendation: ClientRead | undefined = undefined;
-    let append: ClientRead | undefined = undefined;
+    let libraryPage: ClientRead | undefined = undefined;
     this.libraryAppendFailed = false;
     this.pulling = pulled;
     this.busy = true; this.message = '';
@@ -920,11 +990,11 @@ struct Index {
       if (this.mode || this.parentId || this.personId) {
         if (this.mode === 'search') {
           this.searchRead = { current: (): boolean => this.current(version, client) };
-        } else if (more && this.mode === 'library') {
-          append = { current: this.libraryPageOwner(version, client) };
-          this.libraryRead = append;
+        } else if ((more || saved) && this.mode === 'library') {
+          libraryPage = { current: this.libraryPageOwner(version, client) };
+          this.libraryRead = libraryPage;
         }
-        await this.loadBrowsePage(client, version, more, append ?? this.searchRead);
+        await this.loadBrowsePage(client, version, more, libraryPage ?? this.searchRead, saved);
       } else if (this.tab === MainTab.Discover) {
         recommendation = { current: this.recommendationOwner(version, client) };
         this.recommendationRead = recommendation;
@@ -966,7 +1036,7 @@ struct Index {
       }
     } catch (e) {
       if (version !== this.generation || AppService.client !== client || (recommendation && !recommendation.current())) { return; }
-      if (append && !append.current()) { return; }
+      if (libraryPage && !libraryPage.current()) { return; }
       this.message = errorText(e as Error);
       // Keep the prefix and offset. A failed library page now requires an explicit retry.
       if (more) {
@@ -997,7 +1067,7 @@ struct Index {
         this.searchRetryGeneration = version;
       }
     } finally {
-      if (append && this.libraryRead === append) { this.libraryRead = undefined; }
+      if (libraryPage && this.libraryRead === libraryPage) { this.libraryRead = undefined; }
       if (recommendation && this.recommendationRead === recommendation) { this.recommendationRead = undefined; }
       if (version === this.generation && AppService.client === client) {
         this.searchRead = undefined;
@@ -1039,7 +1109,37 @@ struct Index {
     return false;
   }
 
-  private open(item: MediaItem): void { router.pushUrl({ url: item.Type === 'BoxSet' ? AppRoutes.collection : AppRoutes.detail, params: { item: item } }); }
+  private rememberLibrary(item: MediaItem, client: JellyfinClient): LibraryReturn | undefined {
+    if (this.tab !== MainTab.Library || this.mode !== 'library' || !this.parentId || this.usingCache || this.offline ||
+      this.browsePagination.offset(this.items.length) !== this.items.length) { return undefined; }
+    const index = this.items.findIndex((row: MediaItem) => row.Id === item.Id && row.Type === item.Type);
+    if (index < 0) { return undefined; }
+    const context = this.browseContext();
+    const matches = captureSessionIdentity(client.session);
+    const store = AppService.experience;
+    const current = (): boolean => this.sessionClient === client && AppService.client === client &&
+      store === AppService.experience && matches(client.session) && context === this.browseContext() &&
+      !this.locked && AppLock.permit() && !this.searchExpanded;
+    return { current: current, items: this.items, total: this.total, index: index,
+      first: Math.min(this.libraryFirst, index + 1), removed: new Set<string>() };
+  }
+
+  private async open(item: MediaItem): Promise<void> {
+    const client = this.sessionClient;
+    const visit = this.browseVisit;
+    this.takeLibraryReturn();
+    const saved = client ? this.rememberLibrary(item, client) : undefined;
+    this.libraryReturn = saved;
+    try {
+      await router.pushUrl({ url: item.Type === 'BoxSet' ? AppRoutes.collection : AppRoutes.detail, params: { item: item } });
+    } catch (e) {
+      if (this.libraryReturn !== saved) { return; }
+      this.takeLibraryReturn();
+      if (client && visit === this.browseVisit && this.pageActionCurrent(this.generation, client)) {
+        this.message = errorText(e as Error);
+      }
+    }
+  }
 
   private dataActionCurrent(revision: number, client: JellyfinClient | undefined): boolean {
     return this.ready && this.signedIn && client !== undefined && revision === this.dataActionRevision &&
@@ -1161,6 +1261,8 @@ struct Index {
       this.actorFilterSource = undefined;
       this.logoutDialog.dismiss?.();
       this.catalogDialog.dismiss?.();
+      this.takeLibraryReturn();
+      this.libraryRestoreAt = 0;
       this.cancelRecommendationRead();
       this.cancelLibraryRead();
       this.pulling = false; ++this.browseVisit; this.clearQuickPlay();
@@ -1553,7 +1655,7 @@ struct Index {
 
   @Builder
     mediaGrid() {
-    Grid() {
+    Grid(this.libraryScroller) {
       if (this.mode === 'library' || this.mode === 'offline-library') {
         GridItem() { this.libraryFilters() }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
       }

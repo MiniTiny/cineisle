@@ -93,6 +93,21 @@ export class BrowsePagination {
     });
   }
 
+  // Reuse only a stable library listing. A changed page must not be grafted onto an older prefix.
+  resumeLibrary(previous: MediaItem[], previousTotal: number, start: number, page: MediaItem[], total: number): MediaItem[] | undefined {
+    if (!this.libraryTypes || this.removed.size || previousTotal !== total ||
+      page.length !== Math.min(BrowseRequestLimits.pageItems, total - start) || start + page.length > previous.length) {
+      return undefined;
+    }
+    for (let index = 0; index < page.length; index++) {
+      const before = previous[start + index];
+      if (before.Type !== page[index].Type || !MediaIdentity.same(before.Id, page[index].Id)) { return undefined; }
+    }
+    const rows = previous.slice();
+    rows.splice(start, page.length, ...page);
+    return this.append([], rows, total, '', false);
+  }
+
   // A live catalog may already have closed the holes in the loaded prefix.
   shifted(current: MediaItem[], visibleTotal: number, page: MediaItem[], total: number, type: string): boolean {
     if (!this.hidden.size || total !== visibleTotal) { return false; }
