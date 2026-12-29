@@ -34,12 +34,13 @@ function finishWithoutWriting(task, agent) {
 
 for (const agent of [false, true]) {
   const name = agent ? 'agent' : 'legacy';
-  for (const source of ['event', 'poll']) for (const destination of ['absent', 'directory', 'unreadable']) {
+  for (const source of ['event', 'poll']) for (const destination of ['absent', 'directory', 'empty', 'unreadable']) {
     test(name + ' completed ' + source + ' with ' + destination + ' video releases one slot', async check => {
       const b = await batch(agent, terminal(true), 6);
       const first = byId('m0'), task = b.made[0];
       const stat = f.io.statSync;
       if (destination === 'directory') fs.mkdirSync(first.path);
+      if (destination === 'empty') fs.writeFileSync(first.path, '');
       if (destination === 'unreadable') {
         fs.writeFileSync(first.path, 'keep');
         f.io.statSync = path => {
@@ -65,6 +66,7 @@ for (const agent of [false, true]) {
         assert.throws(() => A.downloadPlayback(first), /next_not_downloaded/);
         if (destination === 'unreadable') assert.equal(fs.readFileSync(first.path, 'utf8'), 'keep');
         if (destination === 'directory') assert.ok(fs.statSync(first.path).isDirectory());
+        if (destination === 'empty') assert.equal(fs.statSync(first.path).size, 0);
       });
     });
   }

@@ -18,6 +18,20 @@ test('only complete records count, independently of progress and partial file pr
 test('missing paths and directories never count as downloaded videos',()=>{
  const r=record();refresh([r]);assert.deepEqual(latest(),[]);fs.mkdirSync(r.path);A.refreshDownloadedMedia();assert.deepEqual(latest(),[]);
 });
+test('an emptied file loses its badge and cannot play or survive a cold restore as complete',()=>{
+ const r=present(record());A.local.saveDownloads([r]);refresh([r]);assert.deepEqual(latest(),['movie']);
+ fs.truncateSync(r.path,0);
+ assert.throws(()=>A.downloadPlayback(r),/next_not_downloaded/);
+ A.refreshDownloadedMedia();assert.deepEqual(latest(),[]);
+ h.activate('a');const saved=A.local.downloads()[0];
+ assert.equal(saved.state,'missing');assert.equal(saved.progress,0);assert.equal(fs.statSync(r.path).size,0);
+});
+test('one nonempty version keeps the badge and plays independently of an empty sibling',()=>{
+ const empty=record('movie','a'.repeat(32)),other=record('movie','b'.repeat(32),'other');
+ fs.writeFileSync(empty.path,'');fs.writeFileSync(other.path,'x');refresh([empty,other]);
+ assert.deepEqual(latest(),['movie']);assert.throws(()=>A.downloadPlayback(empty),/next_not_downloaded/);
+ assert.equal(A.downloadPlayback(other).filePath,other.path);
+});
 test('path traversal,foreign account,wrong identity and invalid subtitle paths cannot set a badge',()=>{
  const good=present(record()),b={...A.client.session,userId:'b'},foreign=new (h.load('service/LocalStore.ets').LocalStore)(h.context,b);const other=path.join(foreign.directory,'movie.mp4');fs.writeFileSync(other,'foreign');
  for(const r of [{...good,path:other},{...good,path:A.local.directory+'/../movie.mp4'},{...good,id:'other'},{...good,subtitles:[{index:1,title:'t',language:'sv',state:'ready',path:other}]}]){refresh([r]);assert.deepEqual(latest(),[]);}
