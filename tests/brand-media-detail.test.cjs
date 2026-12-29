@@ -17,8 +17,10 @@ for (const [w, h, scale, usingCache] of [[320, 640, 1, false], [760, 280, 2, tru
     const f = page({ item: seasonHeader, viewportWidth: w, viewportHeight: h, usingCache }, scale);
     assert.deepEqual(artwork(f).map(v => [v.imageId, v.tag, v.backdrop, v.pixelWidth, v.label]),
       [['show', '', true, 1280, 'Lighthouse'], ['season', 'poster', false, 480, 'Season 2']]);
-    const scroll = flat(f.roots).find(n => n.type === 'Scroll');
-    const titles = flat(scroll.children).filter(n => n.type === 'Text' && ['Lighthouse', 'Season 2'].includes(n.args[0]));
+    const list = flat(f.roots).find(n => n.type === 'List');
+    const header = list.children[0];
+    assert.equal(header.type, 'ListItem');
+    const titles = flat(header.children).filter(n => n.type === 'Text' && ['Lighthouse', 'Season 2'].includes(n.args[0]));
     assert.deepEqual(titles.map(n => n.args[0]), ['Lighthouse', 'Season 2']);
     assert.ok(titles.every(n => !n.attrs.height && !n.attrs.maxLines));
     assert.equal(flat(f.roots).some(n => n.attrs.id?.[0] === 'episodeSeries'), false);

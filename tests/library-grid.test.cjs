@@ -46,7 +46,7 @@ function compile(method, call, home = false, detail = false) {
   validation.componentCollection.customComponents.add('HomeShelf');
   validation.componentCollection.customComponents.add('ReadErrorActions');
   for(const n of ['BrandState','BrandButton','BrandHeading','BrandChoice','DetailAction']) validation.componentCollection.customComponents.add(n);
-  const detailMethods = detail ? ['childNavigation', 'downloadableEpisode', 'downloadableEpisodes',
+  const detailMethods = detail ? ['episodeSource', 'replaceChildren', 'childKey', 'childNavigation', 'downloadableEpisode', 'downloadableEpisodes',
     'selectionVisit', 'selectionAccess', 'selectionAction', 'canSelectEpisodes', 'canAct'].map(name =>
     detailPage.members.find(n => n.name?.getText(detailSource) === name).getText(detailSource)).join('\n') : '';
   const gridMetrics = call === 'this.searchPanel()' ? source.statements.find(node =>
@@ -62,6 +62,11 @@ function compile(method, call, home = false, detail = false) {
   const text = `${gridMetrics}\ninterface HomeSection { id: string; items: MediaItem[] }\ninterface MediaItem { Id: string; Type?: string; Name?: string; UserData?: Object }\n@Component\nstruct GridProbe {\n@State palette: UiPalette = new UiPalette();\n@State fontScale: number = 1; @State homeDownloadCount: number = 0; @State homeDownloadRevision: number = 0; private sessionClient: Object | undefined = undefined; @State discoveryVisible: boolean = false; @State locked: boolean = true; @State viewportWidth: number = 360; @State viewportHeight: number = 800;\n@State message: string = ''; @State cacheMessage: string = ''; @State total: number = 0; @State tab: number = 1; @State mode: string = ''; @State landscape: boolean = false; @State discover: boolean = true;\n${state}\n${page.members.filter(n=>['menuAction','menuHeading','statusPanel','libraryFilters','homeDownloadLabel','homeDownloadAction'].includes(n.name?.getText(source))).map(n=>n.getText(source)).join('\n')}\n${historyMethods}\n${method}\n${page.members.find(n=>n.name?.getText(source)==='recommendFilters').getText(source)}\nprivate open(item: MediaItem): void {}\nprivate actionWidth(): string { return '100%'; }\n${detailMethods}\nprivate openChild(item: MediaItem, revision?: number): void {}\nprivate openLibrary(section: HomeSection): void {}\nbuild() { ${call} }\n}`;
   const input = ts.createSourceFile(path.join(root, 'GridProbe.ets'), text, ts.ScriptTarget.Latest, true, ts.ScriptKind.ETS, options);
   assert.equal(input.parseDiagnostics.length, 0);
+  if (detail) {
+    for (const member of input.statements.find(ts.isStructDeclaration).members) {
+      if (ts.isMethodDeclaration(member)) validation.methodDecoratorCollect(member);
+    }
+  }
   const probe = input.statements.find(node => ts.isStructDeclaration(node));
   validation.classMethodCollection.set(input.fileName, new Map([['GridProbe', new Set(probe.members.filter(ts.isMethodDeclaration).map(node => node.name.getText(input)))]]));
   const transformed = ts.transform(input, [ui.processUISyntax(null, true)], options);
@@ -71,7 +76,13 @@ function compile(method, call, home = false, detail = false) {
 }
 const detailSource = ts.createSourceFile(path.join(root, 'entry/src/main/ets/pages/Detail.ets'), fs.readFileSync(path.join(root, 'entry/src/main/ets/pages/Detail.ets'), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.ETS, options);
 const detailPage = detailSource.statements.find(node => ts.isStructDeclaration(node) && node.name.text === 'Detail');
-const detail = compile(detailPage.members.find(node => node.name?.getText(detailSource) === 'childrenPanel').getText(detailSource), 'this.childrenPanel()', false, true);
+// Exercise the real lazy episode list and its reload notifications. Only the unrelated
+// artwork, metadata and action panels are omitted from the header in this observer probe.
+const childBuilders = ['childrenPanel', 'seasonList'].map(name =>
+  detailPage.members.find(node => node.name?.getText(detailSource) === name).getText(detailSource));
+childBuilders.push('@Builder private detailContent() { this.childrenPanel() }');
+const detail = compile(childBuilders.join('\n'),
+  "if (this.item.Type === 'Season') { this.seasonList() } else { this.childrenPanel() }", false, true);
 const current = compile(builder.getText(source), calls[0].getText(source));
 // The grid-only probe retains the real history callback factory needed during construction.
 // Search actions and persistence execute in the full-page global-search-entry suite.
@@ -179,7 +190,7 @@ function fixture(code, window = { first: 0, count: Infinity }) {
     HomeShelf: class { constructor(parent, params) { this.section = params.section; } } };
   vm.createContext(context); vm.runInContext(code + '\nthis.Probe = GridProbe;', context);
   const view = new context.Probe(undefined, {}); view.sessionClient = service.client; view.discoveryVisible = true; view.locked = false; view.initialRender();
-  return { view, created, spans, service, routes, captions: () => [...captions.values()], buttons: () => [...buttonValues.values()], visible: () => [...view.lists.entries()].filter(([id]) => cardLists.has(id)).flatMap(([, keys]) => keys).map(key => key.split('|')[0]), scrollTo(first) { window.first = first; lazy.forEach(value => value.render()); }, update(items) { if ('children' in view) view.children = items; else if ('homeSections' in view) view.homeSections = items; else view.items = items; view.rerender(); } };
+  return { view, created, spans, service, routes, captions: () => [...captions.values()], buttons: () => [...buttonValues.values()], visible: () => [...view.lists.entries()].filter(([id]) => cardLists.has(id)).flatMap(([, keys]) => keys).map(key => key.split('|')[0]), scrollTo(first) { window.first = first; lazy.forEach(value => value.render()); }, update(items) { if ('children' in view) view.replaceChildren(items); else if ('homeSections' in view) view.homeSections = items; else view.items = items; view.rerender(); } };
 }
 const movies = (count, prefix = 'movie') => Array.from({ length: count }, (_, n) => ({ Id: `${prefix}-${n}`, Name: `Movie ${n}`, Type: 'Movie' }));
 const tests = [
@@ -294,6 +305,21 @@ tests.push(
     assert.equal(f.visible().length, 2); assert.match(f.visible()[0], /episode/); f.update([]); assert.deepEqual(f.visible(), []);
   }]
 );
+tests.push(['season SDK observer reloads only the requested episode window and drops cleared rows', () => {
+  const f = fixture(detail, { first: 0, count: 4 });
+  f.view.item = { Id: 'selected', Type: 'Season' };
+  const episodes = movies(240, 'episode').map(item => ({ ...item, Type: 'Episode', SeasonId: 'selected' }));
+  f.update(episodes);
+  assert.equal(f.created.length, 4);
+  f.scrollTo(237);
+  assert.deepEqual(f.visible().map(key => key.split(':')[0]), ['episode-237', 'episode-238', 'episode-239']);
+  const before = f.visible();
+  f.update(episodes.map(item => ({ ...item, Overview: 'Refreshed' })));
+  assert.notDeepEqual(f.visible(), before);
+  assert.equal(f.created.length, 10);
+  f.update([]);
+  assert.deepEqual(f.visible(), []);
+}]);
 tests.push(['detail refresh with the same identity updates played status and poster tag', () => {
   const f = fixture(detail); const before = seasons(1); f.update(before); const first = f.visible()[0];
   f.update(before.map(item => ({ ...item, UserData: { Played: true }, ImageTags: { Primary: 'new-tag' } })));
