@@ -661,6 +661,120 @@ test('a replaced session while away discards the old grid position', async () =>
   assert.equal(f.p.visibleItems.length, 30); assert.deepEqual(f.jumps, []); f.close();
 });
 
+function warmFavorites(size = 601) {
+  const { view, client } = setup(false);
+  const rows = Array.from({ length: size }, (_, i) => {
+    const id = String(size - i).padStart(4, '0');
+    return { ...movie('cache-' + id), Name: 'Title ' + id, Genres: ['Drama'] };
+  });
+  A.snapshot = h.snapshot(rows);
+  A.local.saveSnapshot(A.snapshot);
+  const resume = h.deferred();
+  let turns = 0;
+  view.nextIndexTurn = async () => { if (++turns === 1) await resume.promise; };
+  return { view, client, rows, resume: () => resume.resolve(), turns: () => turns };
+}
+test('cold entry shows the first 200 names and starts the server read before expanding the cache', async () => {
+  const { view, resume, turns, client } = warmFavorites();
+  const tail = h.deferred(), starts = [];
+  client.items = async params => {
+    const offset = Number(params.find(p => p.key === 'StartIndex').value);
+    starts.push([offset, turns(), view.all.length]);
+    return offset === 0 ? { Items: [movie('server-first')], TotalRecordCount: 2 } : tail.promise;
+  };
+  view.selection = true; view.selected = ['cache-0601'];
+  const reading = view.refresh(); await settleGrid();
+  assert.deepEqual(starts.map(s => s[0]), [0, 1]);
+  assert.deepEqual(starts[0], [0, 0, 200]);
+  assert.equal(view.preview && view.busy && view.usingCache, true);
+  assert.deepEqual(ids(view.visibleItems), Array.from({ length: 200 }, (_, n) => 'cache-' + String(n + 1).padStart(4, '0')));
+  assert.deepEqual(plain(view.selected), ['cache-0601']);
+  view.query = 'Title 0601'; view.filter();
+  assert.deepEqual(ids(view.visibleItems), []);
+  resume(); await settleGrid();
+  assert.equal(turns(), 4);
+  assert.equal(view.preview && view.usingCache, true);
+  assert.equal(view.categoryCounts.get('Movie'), 601);
+  assert.deepEqual(ids(view.visibleItems), ['cache-0601']);
+  tail.resolve({ Items: [{ ...movie('server-last'), Name: 'Title 0601' }], TotalRecordCount: 2 });
+  await reading;
+  assert.deepEqual(ids(view.visibleItems), ['server-last']);
+  assert.equal(view.preview || view.usingCache || view.busy, false);
+});
+test('pending removals and newly added seeds affect the ordered preview before the full cache', async () => {
+  const { view, resume } = warmFavorites();
+  const seed = { ...movie('added'), Name: 'A local addition' };
+  A.experience.update(state => { state.pending = [
+    { id: 'added', item: seed, field: 'favorite', value: true, revision: 1 },
+    { id: 'cache-0001', field: 'favorite', value: false, revision: 2 }
+  ]; });
+  const reply = h.deferred(); h.queue.push(reply.promise);
+  const running = view.refresh();
+  assert.equal(view.visibleItems.length, 200);
+  assert.deepEqual(ids(view.visibleItems.slice(0, 2)), ['added', 'cache-0002']);
+  view.removeMovie('cache-0003');
+  resume(); await settleGrid();
+  assert.equal(view.all.length, 600);
+  assert.ok(!ids(view.all).includes('cache-0003'));
+  assert.equal(view.visibleItems[0].Id, 'added');
+  reply.resolve(page([])); await running;
+  assert.deepEqual(ids(view.visibleItems), ['added']);
+});
+for (const outcome of ['success', '403', '503', 'hide', 'renew', 'account', 'lock', 'refresh']) {
+  test('a late full cache cannot overwrite ' + outcome, async () => {
+    const { view, client, resume, turns } = warmFavorites();
+    const reply = h.deferred();
+    h.queue.push(reply.promise);
+    const running = view.refresh(); await settleGrid();
+    assert.deepEqual(offsets(), ['0']);
+    assert.equal(turns(), 1); assert.equal(view.visibleItems.length, 200);
+    if (outcome === 'hide') view.onPageHide();
+    if (outcome === 'renew') client.session.token += '-new';
+    if (outcome === 'account') h.activate('other');
+    if (outcome === 'lock') { view.locked = true; view.lockChanged(); view.locked = false; }
+    if (outcome === 'refresh') {
+      h.queue.push(page([movie('new')]));
+      await view.refresh();
+      assert.deepEqual(ids(view.visibleItems), ['new']);
+    }
+    reply.resolve(outcome === '403' ? { responseCode: 403, result: '{}' } :
+      outcome === '503' ? outage() : page([movie('live')]));
+    await running;
+    if (outcome === 'success') assert.deepEqual(ids(view.visibleItems), ['live']);
+    if (outcome === '403') { assert.equal(view.authorizationFailed, true); assert.equal(view.all.length, 0); }
+    if (outcome === '503') { assert.ok(view.cacheRetryRevision); assert.equal(view.visibleItems.length, 601); }
+    if (['hide','renew','lock','account'].includes(outcome)) assert.equal(view.visibleItems.length, 200);
+    const rows = view.visibleItems, before = turns();
+    resume(); await settleGrid();
+    assert.equal(view.visibleItems, rows); assert.equal(turns(), before);
+  });
+}
+test('same-page refresh retains a complete grid through a short first network page', async () => {
+  const { view, rows, resume } = warmFavorites(401);
+  const pages = () => [page(rows.slice(0, 200), 401), page(rows.slice(200, 400), 401), page(rows.slice(400), 401)];
+  resume(); h.queue.push(...pages()); await view.refresh();
+  const shown = view.visibleItems;
+  assert.equal(shown.length, 401);
+  view.selection = true; view.selected = ['cache-0401'];
+  const gate = h.deferred();
+  h.queue.push(page([movie('other')], 2), gate.promise);
+  const refresh = view.refresh();
+  assert.equal(view.visibleItems, shown);
+  await settleGrid();
+  assert.equal(view.all.length, 401);
+  assert.deepEqual(plain(view.selected), ['cache-0401']);
+  gate.resolve(page([rows[0]], 2)); await refresh;
+  assert.deepEqual(ids(view.all), ['other', 'cache-0401']);
+  assert.deepEqual(plain(view.selected), ['cache-0401']);
+});
+test('preview agrees with the full index for tied names, alias IDs and unordered pages', () => {
+  const { FavoriteIndex } = h.load('utils/FavoriteIndex.ts');
+  const rows = Array.from({ length: 1506 }, (_, n) => ({ ...movie('row-' + n), Name: ['Ö','İ','a','Å','A'][n % 5] }));
+  rows[0].Id = first; rows[900].Id = alias; rows[900].Name = 'AA';
+  const expected = new FavoriteIndex(rows).filter({ category: '', genre: '', query: '', order: 'name', unwatched: false });
+  assert.deepEqual(ids(FavoriteIndex.cachePreview(rows)), ids(expected.slice(0, 200)));
+});
+
 function largeRefresh(size = 1506) {
   const { view, client } = setup(false);
   const rows = Array.from({ length: size }, (_, n) => movie('item-' + n));
@@ -711,8 +825,13 @@ for (const action of ['hide', 'renewal', 'account', 'lock', 'replace', 'dispose'
     if (action === 'account') h.activate('another');
     if (action === 'lock') { view.locked = true; view.lockChanged(); view.locked = false; }
     if (action === 'replace') {
-      client.items = async () => ({ Items: [movie('replacement')], TotalRecordCount: 1 });
-      await view.refresh();
+      const replacement = h.deferred();
+      client.items = async () => replacement.promise;
+      const newer = view.refresh();
+      await settleGrid();
+      assert.equal(turns, 5, 'the newer refresh finished its own four cache slices');
+      replacement.resolve({ Items: [movie('replacement')], TotalRecordCount: 1 });
+      await newer;
     }
     if (action === 'delete') {
       view.removeMovie('item-600');

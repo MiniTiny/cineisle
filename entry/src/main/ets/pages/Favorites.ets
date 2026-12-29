@@ -466,6 +466,26 @@ struct Favorites {
     return undefined;
   }
 
+  private canKeepGrid(local: MediaItem[]): boolean {
+    if (!this.hasFavoriteIndex || this.preview || this.all.length <= FavoriteIndex.previewItems) { return false; }
+    // Pending edits or a replaced catalog can already have excluded some previously visible titles.
+    const available = new Set<string>(local.map((item: MediaItem) => MediaIdentity.key(item.Id)));
+    return this.all.every((item: MediaItem) => available.has(MediaIdentity.key(item.Id)));
+  }
+
+  private async expandCache(items: MediaItem[], active: () => boolean): Promise<void> {
+    try {
+      const index = await this.prepareIndex(items, active);
+      if (!index || !active()) { return; }
+      if (this.removedDuringAction.size && index.source.some((item: MediaItem) => !this.retained(item))) { return; }
+      this.all = index.source;
+      this.filter(false, false, index);
+    } catch (e) {
+      // Cache preparation is optional. The independent server read still owns the final outcome.
+      if (active()) { this.message = errorText(e as Error); }
+    }
+  }
+
   private async refresh(pulled: boolean = false, saved?: FavoritePosition): Promise<void> {
     this.forgetGrid();
     if (this.client !== AppService.client) { return; }
@@ -480,6 +500,8 @@ struct Favorites {
       owner === AppService.experience && matches(this.client?.session);
     let nextReport: ReadErrorReport | undefined = undefined;
     let requested = false;
+    let expanding = false;
+    let largeCache = false;
     this.removedDuringAction.clear();
     this.cacheRetryRevision = 0;
     this.busy = true;
@@ -489,29 +511,47 @@ struct Favorites {
       const offline = state?.offline ?? false;
       const local = (!this.authorizationFailed || offline) && NetworkPolicy.cacheAllowed(offline) ?
         this.localFavorites(state) : [];
-      let cachedIndex: FavoriteIndex | undefined;
-      if (local.length > FavoriteIndex.sliceItems) {
-        cachedIndex = await this.prepareIndex(local, active);
-        if (!cachedIndex || !active()) { return; }
-      }
-      this.preview = !offline;
-      this.all = cachedIndex?.source ?? local;
-      this.usingCache = offline || this.all.length > 0;
-      this.filter(false, false, cachedIndex);
       if (offline) {
+        let cachedIndex: FavoriteIndex | undefined;
+        if (local.length > FavoriteIndex.sliceItems) {
+          cachedIndex = await this.prepareIndex(local, active);
+          if (!cachedIndex || !active()) { return; }
+        }
+        this.preview = false;
+        this.all = cachedIndex?.source ?? local;
+        this.usingCache = true;
+        this.filter(false, false, cachedIndex);
         this.authorizationFailed = false;
         this.message = '';
         return;
       }
+      largeCache = local.length > FavoriteIndex.previewItems;
+      const keepGrid = largeCache && this.canKeepGrid(local);
+      this.preview = true;
+      this.usingCache = local.length > 0;
+      if (!keepGrid) {
+        this.all = largeCache ? FavoriteIndex.cachePreview(local) : local;
+        this.filter(false);
+      }
+
+      const catalog = AppService.snapshot;
       requested = true;
-      const favorites = await AppService.refreshFavorites((): boolean => this.current(revision), (items: MediaItem[]) => {
-        if (!this.authorizationFailed) {
+      const request = AppService.refreshFavorites((): boolean => largeCache ? active() : this.current(revision), (items: MediaItem[]) => {
+        // A partial remote page must not replace a larger cache or discard its later selections.
+        if (!this.authorizationFailed && !largeCache) {
           this.usingCache = false;
           this.all = items;
           this.filter(false);
         }
       }, true);
-      if (!this.current(revision)) { return; }
+      if (largeCache) {
+        expanding = true;
+        this.expandCache(local, (): boolean => expanding && active() && catalog === AppService.snapshot &&
+          !this.authorizationFailed && NetworkPolicy.cacheAllowed());
+      }
+      const favorites = await request;
+      expanding = false;
+      if (!this.current(revision) || (largeCache && !active())) { return; }
       const result = favorites.filter((item: MediaItem) => this.retained(item));
       let prepared: FavoriteIndex | undefined;
       if (result.length > FavoriteIndex.sliceItems) {
@@ -529,7 +569,8 @@ struct Favorites {
       this.authorizationFailed = false;
       this.message = '';
     } catch (e) {
-      if (!this.current(revision)) { return; }
+      expanding = false;
+      if (!this.current(revision) || (largeCache && !active())) { return; }
       const error = e as Error;
       this.message = errorText(error);
       // Discard the remote preview. A retry after an authorization failure must stay hidden.
