@@ -10,7 +10,7 @@ const sources = () => [{ Id: 'A', Name: 'Original 4K', Container: 'mp4', Size: 1
 const item = () => ({ ...h.film('choice-film'), CanDownload: true, MediaSources: sources() });
 const settle = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
 function page(props = {}) {
-  const r = ui.render('Detail', { item: item(), loaded: true, busy: false, downloadSources: sources(), ...props });
+  const r = ui.render('Detail', { fixtureSession: h.session('a'), item: item(), loaded: true, busy: false, downloadSources: sources(), ...props });
   r.settings.sourcePreference = props.preferredDownloadName ?? '';
   r.settings.rememberDownloadSource = props.useDownloadDefaults ?? true;
   r.view.updateDownload(); return r;
@@ -23,13 +23,14 @@ for (const c of reference.cases) test('Android independent choice contract: ' + 
   assert.equal(needsChoice(list, '', c.enabled, c.preference), c.choose);
   const r = page({ downloadSources: list, useDownloadDefaults: c.enabled, preferredDownloadName: c.preference });
   r.view.download(); assert.equal(!!chooser(r), c.choose); assert.equal(writes(r).length, 0);
-  assert.equal(r.events.some(e => e[0] === 'dialog'), !c.choose);
+  assert.equal(!!content(r), true);
+  assert.equal(!!content(r).data.actions, !c.choose);
 });
 test('shared manual selection and legacy container matching retain compatibility', () => {
   assert.equal(needsChoice(sources(), 'B', false, ''), false);
   assert.equal(needsChoice([{ Id: 'A', Container: 'mkv' }, { Id: 'B', Container: 'mp4' }], '', true, 'mp4'), false);
   const r = page({ sourceId: 'B', useDownloadDefaults: false }); r.view.download();
-  assert.equal(chooser(r), undefined); assert.ok(r.events.some(e => e[0] === 'dialog'));
+  assert.equal(chooser(r), undefined); assert.equal(content(r).data.actions.length, 2);
 });
 test('choice closes first, downloads exact B once, and leaves playback selection unchanged', async () => {
   const r = page(); r.view.download(); const d = content(r); assert.ok(d);
@@ -98,7 +99,7 @@ test('a partial success reports preference failure without suggesting task creat
 });
 function nativeDialog(extra = {}) {
   const timers = [], events = [], contents = [], toasts = []; let closeFailure = extra.closeFailure;
-  const prompt = { async openCustomDialog(c) { events.push('open'); if (extra.openFailure) throw Error('open failed'); },
+  const prompt = { async openCustomDialog(c) { events.push('open'); if (extra.openGate) await extra.openGate.promise; if (extra.openFailure) throw Error('open failed'); },
     async closeCustomDialog(c) { events.push('close'); if (extra.closeGate) await extra.closeGate.promise; if (closeFailure) { closeFailure = false; throw Error('close failed'); } events.push('closed'); },
     showToast(v) { toasts.push(v.message); } };
   const platform = { context: { fp2px: v => v, vp2px: v => v, px2vp: v => v, getPromptAction: () => prompt },
@@ -106,7 +107,7 @@ function nativeDialog(extra = {}) {
     setTimeout(fn) { timers.push(fn); return timers.length; } };
   const r = ui.render('Detail', { item: item(), loaded: true, downloadSources: sources(), dialogPlatform: platform });
   const choices = sources().map(s => ({ id: s.Id, label: s.Name, ordinal: s.Id })); let canceled = 0;
-  const options = { choices, onSelect: async id => events.push('select:' + id), onCancel: () => { canceled++; } };
+  const options = { owner: extra.owner, choices, onSelect: async id => events.push('select:' + id), onCancel: () => { canceled++; } };
   r.showDownloadVersionDialog(() => platform.context, options, 360, 740);
   return { ...r, choices, options, events, contents, toasts, canceled: () => canceled, flush() { while (timers.length) timers.shift()(); } };
 }
@@ -116,6 +117,23 @@ test('SDK dialog snapshots values and callback; selection waits for native close
   d.data.choose(1); d.data.choose(-1); d.data.release(); assert.equal(r.events.some(e => e.startsWith('select:')), false);
   gate.resolve(); await settle(); d.data.release(); d.data.choose(0); r.flush();
   assert.deepEqual(r.events, ['open', 'close', 'closed', 'select:B']); assert.equal(d.disposed, 1); assert.equal(r.canceled(), 0);
+});
+test('owned chooser closes only after a late open and discards a retired selection', async () => {
+  const owner = {}, openGate = h.deferred(), r = nativeDialog({ owner, openGate });
+  const d = r.contents[0];
+  owner.dismiss(); d.data.choose(1);
+  assert.equal(owner.dismiss, undefined); assert.deepEqual(r.events, ['open']);
+  openGate.resolve(); await settle(); r.flush();
+  assert.deepEqual(r.events, ['open', 'close', 'closed']);
+  assert.equal(d.disposed, 1); assert.equal(r.canceled(), 1);
+});
+test('retiring a chooser while native close fails retries cleanup without executing the action', async () => {
+  const owner = {}, closeGate = h.deferred(), r = nativeDialog({ owner, closeGate, closeFailure: true });
+  const d = r.contents[0];
+  d.data.choose(1); owner.dismiss(); closeGate.resolve(); await settle(); r.flush();
+  assert.deepEqual(r.events, ['open', 'close', 'close', 'closed']);
+  assert.deepEqual(r.toasts, []); assert.equal(d.disposed, 1); assert.equal(r.canceled(), 1);
+  assert.equal(owner.dismiss, undefined);
 });
 test('SDK outside dismissal cancels once and retained choice cannot execute', async () => {
   const r = nativeDialog(), d = r.contents[0]; d.data.release(); d.data.release(); d.data.choose(1); r.flush(); await settle();

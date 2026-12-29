@@ -13,13 +13,20 @@ function page(name, record) {
     busy: false, pageClient: A.client, client: A.client, item: media(record.id), downloadSources: media(record.id).MediaSources,
     sourceId: 'source' });
   if (name === 'Downloads') ui.view.client = A.client;
-  return ui;
+  return { ...ui, pageName: name };
 }
 function open(ui, label = 'stop_download') {
   const control = button(ui, label);
   assert.ok(control, label);
   control.attrs.onClick[0]();
-  return ui.events.findLast(e => e[0] === 'dialog')[1];
+  const [kind, dialog] = ui.events.findLast(e => e[0] === 'dialog' || e[0] === 'customDialog');
+  if (ui.pageName === 'Detail') {
+    assert.equal(kind, 'customDialog');
+    const { title, actions } = dialog.data;
+    return { title, primaryButton: actions[0], secondaryButton: actions[1] };
+  }
+  assert.equal(kind, 'dialog');
+  return dialog;
 }
 async function create(agent) {
   const b = backend(agent);
@@ -67,6 +74,49 @@ for (const agent of [false, true]) {
       await prompt.secondaryButton.action();
       await prompt.secondaryButton.action();
       check(() => { assert.equal(b.removed.length, 1); assert.equal(A.downloads.length, 0); assert.equal(cold(b).length, 0); });
+    });
+  }
+  test(label + ' old stop control cannot open a removal prompt after completion', async check => {
+    const { b, rec, finish } = await create(agent);
+    const ui = page('Detail', rec);
+    const stale = button(ui, 'stop_download').attrs.onClick[0];
+    await finish();
+    ui.view.updateDownload();
+    stale();
+    check(() => {
+      assert.equal(ui.events.some(e => e[0] === 'customDialog' || e[0] === 'dialog'), false);
+      preserved(b, rec);
+    });
+  });
+  test(label + ' replacement with identical fields needs a new stop control', async check => {
+    const { b, rec } = await create(agent);
+    const ui = page('Detail', rec);
+    const stale = button(ui, 'stop_download').attrs.onClick[0];
+    A.downloads = [{ ...rec }];
+    ui.view.updateDownload();
+    stale();
+    const stalePrompt = ui.events.some(e => e[0] === 'customDialog' || e[0] === 'dialog');
+    ui.roots.length = 0; ui.view.initialRender();
+    open(ui).primaryButton.action();
+    check(() => {
+      assert.equal(stalePrompt, false);
+      assert.equal(b.removed.length, 0);
+      assert.equal(cold(b).length, 1);
+    });
+  });
+  for (const action of ['stop_download', 'remove_download']) {
+    for (const reason of ['renewal', 'background']) test(label + action + ' rejects ' + reason, async check => {
+      const { b, rec, finish } = await create(agent);
+      if (action === 'remove_download') await finish();
+      const prompt = open(page('Detail', rec), action);
+      if (reason === 'renewal') A.client.session.token = 'renewed';
+      else { AppLock.background(); AppLock.foreground(); }
+      await prompt.secondaryButton.action();
+      check(() => {
+        assert.equal(b.removed.length, 0);
+        assert.equal(cold(b).length, 1);
+        if (action === 'remove_download') preserved(b, rec);
+      });
     });
   }
   test(label + ' completion while waiting for cancellation preserves video and companion file', async check => {

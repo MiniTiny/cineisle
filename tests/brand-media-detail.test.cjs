@@ -84,8 +84,8 @@ test('busy and deleted pages disable actions and duplicate writes',async()=>{for
 function confirmation(f, key) {
   button(f,key).attrs.onClick[0]();
   const [kind, dialog] = f.events.at(-1);
-  assert.equal(kind, key === 'server_delete' ? 'customDialog' : 'dialog');
-  return kind === 'customDialog' ? dialog.data.actions : dialog.nativeOptions.buttons;
+  assert.equal(kind, 'customDialog');
+  return dialog.data.actions;
 }
 test('explicit-source download and server delete require a fresh confirmation after cancel',async()=>{
   for(const [key,operation] of [['download','download'],['server_delete','deleteMedia']]){
@@ -111,7 +111,7 @@ test('explicit-source download/delete confirmations use brand colors and keep th
     assert.equal(typeof confirm.action,'function');
   }
 });
-test('remove-download state is destructive and keeps its existing record identity',async()=>{const record={id:'movie',item:movie,path:'/fixture/first.mp4',state:'complete',mediaSourceId:'first'},f=page({records:[record]});const b=button(f,'remove_download');assert.equal(images(b)[0].args[0],'app.media.detail_remove');assert.equal(flat(b.children).find(n=>n.type==='Text').attrs.fontColor[0],'app.color.brand_danger');b.attrs.onClick[0]();await f.events.at(-1)[1].secondaryButton.action();assert.deepEqual(f.events.find(e=>e[0]==='removeDownload'),['removeDownload','movie'])});
+test('remove-download state is destructive and keeps its existing record identity',async()=>{const record={id:'movie',item:movie,path:'/fixture/first.mp4',state:'complete',mediaSourceId:'first'},f=page({records:[record]});const b=button(f,'remove_download');assert.equal(images(b)[0].args[0],'app.media.detail_remove');assert.equal(flat(b.children).find(n=>n.type==='Text').attrs.fontColor[0],'app.color.brand_danger');b.attrs.onClick[0]();await f.events.at(-1)[1].data.actions[1].action();assert.deepEqual(f.events.find(e=>e[0]==='removeDownload'),['removeDownload','movie'])});
 test('offline cached media hides online source/deletion and preserves local play route',async()=>{const f=page({usingCache:true,sourceId:'second',records:[{id:'movie',item:movie,path:'/fixture/first.mp4',state:'complete',mediaSourceId:'first'}]});assert.equal(button(f,'server_delete'),undefined);assert.ok(!flat(f.roots).some(n=>n.type==='Button'&&n.attrs.accessibilityText?.[0]==='兼容版本'));await button(f,'continue_play').attrs.onClick[0]();assert.deepEqual(f.events.find(e=>e[0]==='detailPlayback'),['detailPlayback','movie','',true,false])});
 test('cast button routes selected person through the actual page callback',()=>{const f=page();flat(f.roots).find(n=>n.type==='Button'&&n.attrs.accessibilityText?.[0]==='潮汐演员').attrs.onClick[0]();assert.deepEqual(clone(f.events.at(-1)),['route','pages/Actor',{personId:'person',personName:'潮汐演员'}])});
 test('back invokes router and refresh remains disabled during loading',()=>{const f=page({busy:true});assert.equal(button(f,'refresh').attrs.enabled[0],false);button(f,'back').attrs.onClick[0]();assert.equal(f.events.at(-1)[0],'back')});

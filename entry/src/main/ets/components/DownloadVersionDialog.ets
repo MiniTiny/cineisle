@@ -4,10 +4,12 @@ import { UIContext } from '@ohos.arkui.UIContext';
 import { UiLayout } from '../utils/UiLayout';
 import { UiPalette } from '../utils/UiPalette';
 import { errorText } from '../utils/Strings';
+import { BrandDialogOwner } from './CompactDialog';
 import { BrandButton } from './BrandButton';
 
 export interface DownloadVersionChoice { id: string; label: string; ordinal: string }
 export interface DownloadVersionDialogOptions {
+  owner?: BrandDialogOwner;
   playbackTitle?: Resource;
   choices: DownloadVersionChoice[];
   notice: Resource;
@@ -68,6 +70,8 @@ function downloadVersionDialogBuilder(data: DownloadVersionDialogData) { Downloa
 
 export function showDownloadVersionDialog(context: () => UIContext, options: DownloadVersionDialogOptions,
   width: number, height: number): void {
+  const owner = options.owner;
+  owner?.dismiss?.();
   const onSelect = options.onSelect; const onCancel = options.onCancel;
   if (!options.choices.length || (AppLock.enabled && !AppLock.canPresentPrivateContent())) { onCancel(); return; }
   const choices: DownloadVersionChoice[] = options.choices.map((choice: DownloadVersionChoice) => {
@@ -84,6 +88,17 @@ export function showDownloadVersionDialog(context: () => UIContext, options: Dow
     if (!closing) { detach?.(); cancel(); }
     setTimeout(() => content.dispose(), 0);
   };
+  const closeHidden = async (): Promise<void> => {
+    if (closing || released) { return; }
+    closing = true;
+    try {
+      await prompt.closeCustomDialog(content);
+      release();
+    } catch (_) {
+      // The platform may already be removing the view. Its disappearance owns disposal.
+      closing = false;
+    }
+  };
   const data: DownloadVersionDialogData = { choices: choices, notice: options.notice, playbackTitle: options.playbackTitle,
     width: width, height: height, release: release,
     choose: (index: number) => {
@@ -96,7 +111,8 @@ export function showDownloadVersionDialog(context: () => UIContext, options: Dow
         else if (!finished) { finished = true; await onSelect(choices[index].id); }
       }).catch((e: Error) => {
         if (released) { detach?.(); } else { closing = false; }
-        prompt.showToast({ message: errorText(e) });
+        if (finished) { closeHidden(); }
+        else { prompt.showToast({ message: errorText(e) }); }
       });
     } };
   const content = new ComponentContent(ui, wrapBuilder(downloadVersionDialogBuilder), data);
@@ -105,16 +121,23 @@ export function showDownloadVersionDialog(context: () => UIContext, options: Dow
     await prompt.openCustomDialog(content, { alignment: DialogAlignment.Center, autoCancel: true });
   };
   const opened = open();
-  if (AppLock.enabled) {
-    detach = AppLock.onConceal(() => {
+  if (owner || AppLock.enabled) {
+    const dismiss = (): void => {
+      if (finished) { return; }
+      detach?.();
       cancel();
-      opened.then(async () => {
-        if (!closing && !released) { await prompt.closeCustomDialog(content); release(); }
-      }).catch(() => { /* The locked render also suppresses private content. */ });
-    });
+      opened.then(closeHidden).catch(() => { /* The open failure handler owns disposal. */ });
+    };
+    const unsubscribe = AppLock.onConceal(dismiss);
+    if (owner) { owner.dismiss = dismiss; }
+    detach = (): void => {
+      unsubscribe();
+      if (owner && owner.dismiss === dismiss) { owner.dismiss = undefined; }
+    };
   }
   opened.catch((e: Error) => {
+    const visible = !finished && (!AppLock.enabled || AppLock.canPresentPrivateContent());
     release();
-    if (!AppLock.enabled || AppLock.canPresentPrivateContent()) { prompt.showToast({ message: errorText(e) }); }
+    if (visible) { prompt.showToast({ message: errorText(e) }); }
   });
 }
