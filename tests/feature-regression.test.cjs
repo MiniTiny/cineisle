@@ -62,6 +62,7 @@ platform.set('@ohos.net.http', { RequestMethod: { GET: 'GET', POST: 'POST', DELE
             }
             return value;
   }, destroy() {} }) });
+platform.set('@ohos.arkui.node', { LengthMetrics: { vp: value => ({ value, unit: 'vp' }) } });
 platform.set('@ohos.router', { getParams: () => routeParams, back() {}, pushUrl() {}, clear() {}, replaceUrl(value) { replacedRoute = value; } });
 
 function load(relative) {

@@ -133,7 +133,7 @@ const resultPage = (start, count, total, type = '') => searchHost.response({
   }))
 });
 const offsets = () => searchHost.requests.map(r => Number(new URL(r.url).searchParams.get('startIndex')));
-async function resultGrid(standalone = false, type = '', options = {}) {
+async function resultGrid(standalone = false, type = '', options = {}, initialType = type) {
   searchHost.reset();
   const c = searchHost.activate();
   c.api.setServerVersion(standalone ? '10.8.13' : '10.10.0');
@@ -152,7 +152,7 @@ async function resultGrid(standalone = false, type = '', options = {}) {
     assert.deepEqual(Array.from(observation[0]), [0]);
     return { visible: observation[1], tap: button(ui, 'load_more').attrs.onClick[0] };
   };
-  searchHost.queue.push(resultPage(0, 60, 121, type));
+  searchHost.queue.push(resultPage(0, 60, 121, initialType));
   await p.load(); redraw();
   assert.equal(p.items.length, 60);
   return { p, ui, c, redraw, footer };
@@ -245,6 +245,121 @@ for (const action of ['hide', 'session', 'replace']) {
   });
 }
 
+function observeSearchGrid(p, ui) {
+  const listeners = new Set(), context = p.getUIContext();
+  p.getUIContext = () => ({ ...context, getUIObserver: () => ({
+    on(name, callback) { assert.equal(name, 'didLayout'); listeners.add(callback); },
+    off(name, callback) { assert.equal(name, 'didLayout'); assert.ok(listeners.delete(callback)); }
+  }) });
+  const layout = () => { for (const fn of [...listeners]) fn(); };
+  const scroll = () => flat(ui.roots).find(n => n.type === 'Grid').attrs.onScrollIndex[0];
+  return { listeners, layout, scroll };
+}
+
+async function appendGrid({ standalone = false, history = true, initialType = '', y = -31 } = {}) {
+  const jumps = [], measured = [];
+  const grid = await resultGrid(standalone, '', {
+    recentSearches: history ? ['Previous'] : [],
+    searchScroller: {
+      getItemRect(index) {
+        measured.push(index);
+        if (y === null) throw new Error('controller detached');
+        return { x: 0, y, height: 200, width: 120 };
+      },
+      scrollToIndex(index, smooth, align, options) {
+        jumps.push([index, smooth, align, options?.extraOffset?.value, options?.extraOffset?.unit]);
+      }
+    }
+  }, initialType);
+  return { ...grid, ...observeSearchGrid(grid.p, grid.ui), jumps, measured };
+}
+
+// With history, cells 0..2 are the form, history and summary. The first page has
+// headers at 3, 24 and 45, with 20 items each. New cards precede later groups.
+for (const { name, first, target, history, initialType, standalone, y = -31, offset = 39 } of [
+  { name: 'a partial episode', first: 63, target: 103 },
+  { name: 'an episode aligned with the top inset', first: 64, target: 104, y: 8, offset: 0 },
+  { name: 'the series heading', first: 24, target: 44, standalone: true },
+  { name: 'a series without history', first: 26, target: 46, history: false },
+  { name: 'the episode heading without history', first: 44, target: 84, history: false, standalone: true },
+  { name: 'two newly inserted groups', first: 61, target: 103, initialType: 'Episode' },
+  { name: 'a newly inserted movie group', first: 62, target: 83, initialType: 'Series' },
+]) test('search append retains ' + name, async () => {
+  const { p, footer, redraw, scroll, layout, listeners, jumps, measured } =
+    await appendGrid({ standalone, history, initialType, y });
+  scroll()(first, first + 2);
+  searchHost.queue.push(resultPage(60, 60, 121));
+  footer().visible(true, 0.25); await settleSearch(); redraw();
+  assert.deepEqual(offsets(), [0, 60]); assert.equal(p.items.length, 120);
+  assert.deepEqual(jumps, []); assert.equal(listeners.size, 1, 'mixed append must restore the visible section after layout');
+  assert.deepEqual(measured, [first]);
+  layout(); layout();
+  assert.deepEqual(jumps, [[target, false, 'start', offset, 'vp']]);
+  assert.equal(listeners.size, 0); assert.deepEqual(offsets(), [0, 60]);
+  p.onPageHide();
+});
+
+test('search append follows a move back to series while the page is pending', async () => {
+  const { p, footer, redraw, scroll, layout, jumps, measured } = await appendGrid({ y: -6 });
+  const gate = searchHost.deferred(), old = scroll();
+  old(62, 66);
+  searchHost.queue.push(gate.promise);
+  footer().visible(true, 1); await settleSearch(); redraw();
+  assert.equal(p.busy, true);
+  scroll()(32, 36); old(62, 66);
+  gate.resolve(resultPage(60, 60, 121)); await settleSearch(); redraw(); layout();
+  assert.deepEqual(offsets(), [0, 60]); assert.deepEqual(measured, [32]);
+  assert.deepEqual(jumps, [[52, false, 'start', 14, 'vp']]); p.onPageHide();
+});
+
+for (const [first, incoming] of [[0, 'Movie'], [2, 'Series'], [12, 'Movie'], [39, 'Episode'], [60, 'Episode']]) {
+  test('no forced scroll for unchanged search cell ' + first, async () => {
+    const { p, footer, scroll, layout, jumps, listeners, measured } = await appendGrid();
+    scroll()(first, first + 4);
+    searchHost.queue.push(resultPage(60, 60, 121, incoming));
+    footer().tap(); await settleSearch(); layout();
+    assert.equal(p.items.length, 120);
+    assert.equal(listeners.size, 0); assert.deepEqual(jumps, []); assert.deepEqual(measured, []); p.onPageHide();
+  });
+}
+
+test('failed append leaves position intact and manual retry uses the new position', async () => {
+  const { p, footer, redraw, scroll, layout, jumps, listeners } = await appendGrid();
+  scroll()(58, 62);
+  searchHost.queue.push({ responseCode: 503, result: '{}' }, resultPage(60, 60, 121, 'Movie'));
+  footer().visible(true, 1); await settleSearch(); redraw();
+  assert.equal(p.browseAppendFailed, true); assert.equal(listeners.size, 0);
+  scroll()(33, 37);
+  footer().tap(); await settleSearch(); redraw(); layout();
+  assert.deepEqual(offsets(), [0, 60, 60]);
+  assert.deepEqual(jumps, [[93, false, 'start', 39, 'vp']]); p.onPageHide();
+});
+
+for (const y of [null, NaN]) test('search append restores the row when measurement fails with ' + y, async () => {
+  const { p, footer, scroll, layout, jumps } = await appendGrid({ y });
+  scroll()(59, 63);
+  searchHost.queue.push(resultPage(60, 60, 121));
+  footer().tap(); await settleSearch(); layout();
+  assert.equal(p.items.length, 120); assert.equal(p.message, '');
+  assert.deepEqual(jumps, [[99, false, 'start', undefined, undefined]]); p.onPageHide();
+});
+
+for (const action of ['hide', 'lock', 'token', 'reload', 'dispose']) {
+  test('pending append cannot reposition search after ' + action, async () => {
+    const { p, c, footer, scroll, layout, jumps, listeners } = await appendGrid();
+    scroll()(58, 62); searchHost.queue.push(resultPage(60, 60, 121));
+    footer().tap(); await settleSearch();
+    assert.equal(listeners.size, 1);
+    const [late] = listeners;
+    if (action === 'hide') p.onPageHide();
+    if (action === 'lock') { p.locked = true; p.catalogUpdated(); }
+    if (action === 'token') c.session.token += '-changed';
+    if (action === 'reload') { searchHost.queue.push(resultPage(0, 1, 1)); await p.load(); }
+    if (action === 'dispose') p.aboutToDisappear();
+    layout(); late();
+    assert.equal(listeners.size, 0); assert.deepEqual(jumps, []); p.onPageHide();
+  });
+}
 
 // The selected REST index and the first visible grid cell can be in different orders.
 async function leaveResults({ standalone = false, type = '', selected = 80, first = 108, history = true } = {}) {
@@ -254,17 +369,11 @@ async function leaveResults({ standalone = false, type = '', selected = 80, firs
     router: { pushUrl: async route => { routes.push(route); } }
   });
   const { p, ui, redraw } = grid;
-  const listeners = new Set(), context = p.getUIContext();
-  p.getUIContext = () => ({ ...context, getUIObserver: () => ({
-    on(name, callback) { assert.equal(name, 'didLayout'); listeners.add(callback); },
-    off(name, callback) { assert.equal(name, 'didLayout'); assert.ok(listeners.delete(callback)); }
-  }) });
-  const layout = () => { for (const fn of [...listeners]) fn(); };
+  const { listeners, layout, scroll } = observeSearchGrid(p, ui);
   searchService.experience.update(s => { s.searches = history ? ['Previous'] : []; });
   p.refreshSearchHistory();
   searchHost.queue.push(resultPage(60, 60, 121, type));
   await p.load(true); redraw();
-  const scroll = () => flat(ui.roots).find(n => n.type === 'Grid').attrs.onScrollIndex?.[0];
   const old = scroll(), oldFooter = grid.footer();
   old?.(first, first + 6);
   const open = p.browseCard(p.items[selected]);

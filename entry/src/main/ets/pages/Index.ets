@@ -1,3 +1,4 @@
+import { LengthMetrics } from '@ohos.arkui.node';
 import { UIContext } from '@ohos.arkui.UIContext';
 import { PosterImagePolicy } from '../utils/PosterOptions';
 import { AccountHomeRoute, AppRoutes, MainTab, SearchRoute, SyncRoute, storedTab, tabSelected } from '../utils/Navigation';
@@ -46,7 +47,7 @@ import { MediaGridDataSource, ListDataSource } from '../components/MediaGridData
 import { HomeShelf } from '../components/HomeShelf';
 import { cachedHome, supportsHomeLibrary } from '../service/HomeFeed';
 import { ClientRead, JellyfinClient } from '../service/JellyfinClient';
-import { BrowseRequestLimits, browseParams, cachedItems, librarySortFields, searchTypes, BrowsePagination } from '../utils/Browse';
+import { BrowseRequestLimits, browseParams, cachedItems, librarySortFields, searchTypes, searchAppendPosition, BrowsePagination } from '../utils/Browse';
 
 import { ProgressiveHome, HomeFailure, HomeUpdate } from '../service/ProgressiveHome';
 import { ActorProfile, ActorTag, Discovery, ExperienceState, PendingWork, actorProfiles, actorProfileInputs, sortActors, discovery, projectAccountItems } from '../utils/Experience';
@@ -71,6 +72,7 @@ interface BrowseReturn {
 interface PersonRoute { personId?: string; personName?: string }
 
 const actorSummaryTagLimit: number = 3;
+const searchGridTopPadding: number = 8;
 
 @Entry
 @Component
@@ -460,16 +462,16 @@ struct Index {
     const visit = this.browseVisit;
     return (first: number, last: number): void => {
       const count = this.items.length;
-      if (!client || !count || this.busy || visit !== this.browseVisit || !this.pageActionCurrent(version, client) ||
+      if (!client || !count || visit !== this.browseVisit || !this.pageActionCurrent(version, client) ||
         !Number.isInteger(first) || !Number.isInteger(last) || first < 0 || last < first) { return; }
       if (search) {
-        // Keep the visual position independent of the optional history row.
+        // The user can scroll back while an append is pending. Track the latest row, excluding history.
         if (this.mode === 'search') {
           this.browseFirst = Math.max(0, first - (this.recentSearches.length ? 1 : 0));
         }
         return;
       }
-      if (!next || this.mode !== 'library' || this.searchExpanded || last > count + 1) { return; }
+      if (this.busy || !next || this.mode !== 'library' || this.searchExpanded || last > count + 1) { return; }
       this.browseFirst = first;
       // Wait for the grid to own the new rows before scrolling. Consume the jump before its callback can re-enter.
       if (this.libraryRestoreAt > 0) {
@@ -899,7 +901,18 @@ struct Index {
     read?.cancel?.();
   }
 
-  private restoreSearchAfterLayout(first: number, owner: ClientRead): void {
+  private searchAppendOffset(): number | undefined {
+    try {
+      const rect = this.searchScroller.getItemRect(this.browseFirst + (this.recentSearches.length ? 1 : 0));
+      // getItemRect includes top padding, but START aligns the row inside that padding.
+      if (rect.height > 0 && Number.isFinite(rect.y)) { return searchGridTopPadding - rect.y; }
+    } catch (_) {
+      // A detached controller has no geometry. The row is still known.
+    }
+    return undefined;
+  }
+
+  private restoreSearchAfterLayout(first: number, owner: ClientRead, offset?: number): void {
     if (first <= 0) { return; }
     // When the form fills the viewport, adding results below it need not fire onScrollIndex.
     const observer = this.getUIContext().getUIObserver();
@@ -908,7 +921,12 @@ struct Index {
       stop();
       if (!owner.current() || !this.searchAllowed() || this.mode !== 'search' || !this.items.length) { return; }
       this.browseFirst = first;
-      this.searchScroller.scrollToIndex(first + (this.recentSearches.length ? 1 : 0), false, ScrollAlign.START);
+      const index = first + (this.recentSearches.length ? 1 : 0);
+      if (offset !== undefined) {
+        this.searchScroller.scrollToIndex(index, false, ScrollAlign.START, { extraOffset: LengthMetrics.vp(offset) });
+      } else {
+        this.searchScroller.scrollToIndex(index, false, ScrollAlign.START);
+      }
     };
     const stop = (): void => {
       this.stopSearchRestore = undefined;
@@ -965,8 +983,13 @@ struct Index {
     // A seek or local edit can change the loaded prefix while the next page is in flight.
     const state = AppService.experience?.snapshot();
     const rows = paging.append(this.items, result.Items ?? [], result.TotalRecordCount, this.searchType, shifted);
+    const target = more && this.mode === 'search' ?
+      searchAppendPosition(this.browseFirst, this.items, rows.slice(this.items.length)) : this.browseFirst;
+    const moved = target !== this.browseFirst;
+    const extraOffset = moved ? this.searchAppendOffset() : undefined;
     this.items = projectAccountItems(rows, state);
     this.total = paging.visibleTotal(result.TotalRecordCount);
+    if (moved && owner) { this.restoreSearchAfterLayout(target, owner, extraOffset); }
   }
 
   private pullAction(tab: number, visit: number): () => Promise<void> {
@@ -1658,7 +1681,7 @@ struct Index {
         }
       }
     }.columnsTemplate(UiLayout.columns(this.viewportWidth, this.fontScale)).columnsGap(12).rowsGap(16).width('100%').layoutWeight(1)
-      .padding({ left: 16, right: 16, top: 8, bottom: 16 })
+      .padding({ left: 16, right: 16, top: searchGridTopPadding, bottom: 16 })
       .onScrollIndex(this.browseScroll(this.generation))
   }
 
