@@ -1,6 +1,10 @@
 {
   "string": [
     {
+      "name": "actor_clear_filter",
+      "value": "Очистити фільтр за міткою"
+    },
+    {
       "name": "actor_filter_tag",
       "value": "Фільтрувати за цією міткою"
     },

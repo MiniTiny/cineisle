@@ -1766,8 +1766,26 @@ struct Index {
         Checkbox().select(this.showTags).selectedColor(this.palette.action).onChange((value: boolean) => { this.showTags = value; this.actorSettings(); })
         Text($r('app.string.show_actor_tags')).fontColor(this.palette.foreground).fontSize(14).layoutWeight(1)
       }.width('100%')
-      if (this.actorTag || this.actorQuery || this.followedOnly) {
-        BrandButton({ label: $r('app.string.clear_filters'), icon: $r('app.media.menu_cancel'), onSelect: () => { this.actorTag = ''; this.actorQuery = ''; this.followedOnly = false; this.actorSettings(); } })
+      if (this.actorTag) {
+        // BrandButton retains its initial action. Bind it to this tag and the current visit.
+        ForEach([this.actorTag], (tag: string) => {
+          BrandButton({ label: $r('app.string.actor_clear_filter'), icon: $r('app.media.menu_cancel'),
+            available: !this.busy && !this.actorRemoving, onSelect: this.actorAction(() => {
+              if (this.actorTag !== tag) { return; }
+              ++this.actorTagRevision;
+              this.actorTag = '';
+              this.refreshActors();
+            }) })
+        }, (tag: string) => JSON.stringify([this.browseVisit, tag]))
+      }
+      if (this.actorQuery || this.followedOnly) {
+        BrandButton({ label: $r('app.string.clear_filters'), icon: $r('app.media.menu_cancel'), onSelect: () => {
+          ++this.actorTagRevision;
+          this.actorTag = '';
+          this.actorQuery = '';
+          this.followedOnly = false;
+          this.actorSettings();
+        } })
       }
       if (this.actorIndexPresent) {
         // BrandButton keeps its constructor callback. Renew it with the visit even if the index stays nonempty.

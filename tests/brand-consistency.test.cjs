@@ -37,8 +37,11 @@ test('actor credits show a real filtered empty only after loading stops', () => 
     assert.equal(text(actor, 'no_filter_matches'), undefined);
     if (state.message) assert.ok(button(actor, 'retry'));
   }
-  const f=index({tab:3,lastSyncedAt:1,actorIndexPresent:true,actorQuery:'absent',profiles:[]});
+  const f=index({tab:3,lastSyncedAt:1,actorIndexPresent:true,hasActorProfiles:true,actorQuery:'absent',profiles:[]});
   assert.ok(image(f,'nav_user_active'));assert.ok(text(f,'no_filter_matches'));assert.equal(text(f,'actors_sync_hint'),undefined);
+  const retained=index({tab:3,lastSyncedAt:1,actorIndexPresent:true,hasActorProfiles:false,profiles:[]});
+  assert.ok(text(retained,'actors_sync_hint'));assert.ok(button(retained,'actor_clear_cache'));
+  assert.equal(text(retained,'no_filter_matches'),undefined);
   const empty=index({tab:3,lastSyncedAt:1,actorIndexPresent:false,profiles:[]});
   assert.ok(image(empty,'nav_user_active'));assert.ok(text(empty,'actors_sync_hint'));assert.equal(text(empty,'no_filter_matches'),undefined);
 });

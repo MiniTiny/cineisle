@@ -1,6 +1,10 @@
 {
   "string": [
     {
+      "name": "actor_clear_filter",
+      "value": "清除標籤篩選"
+    },
+    {
       "name": "actor_filter_tag",
       "value": "依此標籤篩選"
     },
