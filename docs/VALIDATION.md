@@ -100,6 +100,8 @@ CINEISLE_UI_CAPTURE_DIR=.local/ui-captures python3 tests/brand-forms-emulator.te
 
 `node tests/favorite-selection.test.cjs` 核对中文、英文、瑞典语的收藏分类名称及数量、当前选择的无障碍说明、短横屏和倍字号。覆盖缓存切换、分页预览、空结果、移除及撤销。分类缺失时清空说明，其他筛选不附加分类数量。使用实际 SDK 编译共享选择器，确认无障碍说明满足字符串重载。读屏发音与下拉菜单的实际宽度另在设备核对。
 
+用 `node tests/favorite-refresh.test.cjs` 检查大收藏缓存。以乱序标题、重复标识和待回传操作验证前 200 条名称预览，暂停首批缓存索引后确认服务器读取已开始。交换完整缓存和远端响应顺序，覆盖筛选、多选、删除、锁屏、换号、重入、失败回退及授权拒绝。模拟器上先载入超过 200 条的完整收藏，再刷新并延迟第二页，检查预览期间列表不会缩成远端第一页。
+
 运行 `node tests/favorite-refresh.test.cjs` 和 `node tests/actor-baseline.test.cjs`。核对 1,506 条收藏的 8 次请求、第一页预览与完整列表。构建中切换筛选、删除、锁屏、离页、换号和再次刷新，检查旧索引不会覆盖新结果。对照同步索引验证跨批 UUID 去重、题材、各排序和搜索。模拟器另验首批内容、最终计数与错误恢复。
 
 用 `node tests/favorite-selection.test.cjs` 的可控时钟验证收藏连续输入。分别在最后一次有效改变后 119 和 120 毫秒核对筛选次数、账号偏好写入和滚动，重放取消的回调，检查旧选择、打开详情、清空、提交、切换筛选项、离页、PIN 与会话更新。配合 `favorite-page-recovery` 和 `favorite-cache-retry` 验证分页与缓存切换期间提交搜索词。设备上另检查快速输入、删除、无匹配提示和输入法收起后的结果。

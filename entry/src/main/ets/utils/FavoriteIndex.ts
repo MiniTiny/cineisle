@@ -4,10 +4,17 @@ import { MediaIdentity } from './MediaIdentity';
 
 export interface FavoriteFilter { category: string; genre: string; query: string; unwatched: boolean; order: string }
 
-interface FavoriteEntry {
+interface FavoriteTitle {
   item: MediaItem;
   id: string;
   name: string;
+}
+
+function byTitle(a: FavoriteTitle, b: FavoriteTitle): number {
+  return catalogTextOrder(a.name, b.name) || catalogTextOrder(a.id, b.id);
+}
+
+interface FavoriteEntry extends FavoriteTitle {
   search: string;
   genres: string[];
   played: boolean;
@@ -79,6 +86,27 @@ export class FavoriteIndex {
   private continuing: FavoriteEntry[];
   readonly source: MediaItem[];
 
+  // Android's initial cache query reads up to 200 favorites by name, before applying UI filters.
+  static readonly previewItems: number = 200;
+
+  static cachePreview(items: MediaItem[]): MediaItem[] {
+    const limit = FavoriteIndex.previewItems;
+    const titles: FavoriteTitle[] = [];
+    const seen = new Set<string>();
+    // The local catalog is not ordered. Merge one window at a time without indexing every genre and alias.
+    for (const item of items) {
+      const id = MediaIdentity.key(item.Id);
+      if (seen.has(id)) { continue; }
+      seen.add(id);
+      titles.push({ item: item, id: id, name: catalogLowercase(item.Name) });
+      if (titles.length === limit * 2) {
+        titles.sort(byTitle);
+        titles.splice(limit);
+      }
+    }
+    return titles.sort(byTitle).slice(0, limit).map((title: FavoriteTitle) => title.item);
+  }
+
   // Bound metadata normalization per turn. Small previews still commit synchronously.
   static readonly sliceItems: number = 200;
 
@@ -98,7 +126,7 @@ export class FavoriteIndex {
     this.categories = rows.categories;
     this.names = rows.names;
     this.categories.forEach((category: FavoriteCategory) => category.prepare());
-    this.names.sort((a: FavoriteEntry, b: FavoriteEntry) => catalogTextOrder(a.name, b.name) || catalogTextOrder(a.id, b.id));
+    this.names.sort(byTitle);
     // Stable partitions retain the name and identity order within each playback group.
     const started = this.names.filter((row: FavoriteEntry) => row.continuing);
     const unwatched = this.names.filter((row: FavoriteEntry) => !row.played && !row.continuing);
