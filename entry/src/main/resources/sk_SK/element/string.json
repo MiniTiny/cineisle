@@ -857,8 +857,12 @@
       "value": "Titulov: %d · Pozretých: %d · Nepozretých: %d"
     },
     {
+      "name": "actor_followed",
+      "value": "Sledujete"
+    },
+    {
       "name": "actor_new_count",
-      "value": "Sledované · Nové tituly: %d"
+      "value": "Sledujete · Nové tituly od poslednej návštevy — %d"
     },
     {
       "name": "no_filter_matches",

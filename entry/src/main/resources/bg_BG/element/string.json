@@ -857,8 +857,12 @@
       "value": "%d заглавия · %d гледани · %d негледани"
     },
     {
+      "name": "actor_followed",
+      "value": "Следвате"
+    },
+    {
       "name": "actor_new_count",
-      "value": "Следвани · %d нови заглавия"
+      "value": "Следвате · Нови заглавия след последното посещение — %d"
     },
     {
       "name": "no_filter_matches",

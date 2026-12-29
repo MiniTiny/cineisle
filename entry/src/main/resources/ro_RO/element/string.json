@@ -857,8 +857,12 @@
       "value": "Titluri: %d · Vizionate: %d · Nevizionate: %d"
     },
     {
+      "name": "actor_followed",
+      "value": "Urmărit"
+    },
+    {
       "name": "actor_new_count",
-      "value": "Urmărit · Titluri noi: %d"
+      "value": "Urmărit · Titluri noi de la ultima vizită — %d"
     },
     {
       "name": "no_filter_matches",

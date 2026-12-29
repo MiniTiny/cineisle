@@ -857,8 +857,12 @@
       "value": "%d כותרים · %d נצפו · %d לא נצפו"
     },
     {
+      "name": "actor_followed",
+      "value": "במעקב"
+    },
+    {
       "name": "actor_new_count",
-      "value": "במעקב · %d כותרים חדשים"
+      "value": "במעקב · כותרים חדשים מאז הביקור האחרון — %d"
     },
     {
       "name": "no_filter_matches",

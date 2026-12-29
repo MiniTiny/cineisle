@@ -857,8 +857,12 @@
       "value": "%d titlar · %d sedda · %d osedda"
     },
     {
+      "name": "actor_followed",
+      "value": "Följer"
+    },
+    {
       "name": "actor_new_count",
-      "value": "Följer · %d nya titlar"
+      "value": "Följer · Nya titlar sedan ditt senaste besök — %d"
     },
     {
       "name": "no_filter_matches",

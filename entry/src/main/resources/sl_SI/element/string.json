@@ -857,8 +857,12 @@
       "value": "Naslovi: %d · Ogledani: %d · Neogledani: %d"
     },
     {
+      "name": "actor_followed",
+      "value": "Sledite"
+    },
+    {
       "name": "actor_new_count",
-      "value": "Sledite · Novi naslovi: %d"
+      "value": "Sledite · Novi naslovi od zadnjega obiska — %d"
     },
     {
       "name": "no_filter_matches",

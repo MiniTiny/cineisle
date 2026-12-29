@@ -857,8 +857,12 @@
       "value": "%d tựa · %d đã xem · %d chưa xem"
     },
     {
+      "name": "actor_followed",
+      "value": "Đang theo dõi"
+    },
+    {
       "name": "actor_new_count",
-      "value": "Đang theo dõi · %d tựa mới"
+      "value": "Đang theo dõi · %d tác phẩm mới kể từ lần xem trước"
     },
     {
       "name": "no_filter_matches",
