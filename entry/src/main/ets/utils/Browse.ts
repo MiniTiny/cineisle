@@ -37,6 +37,25 @@ function searchItemTypes(type: string): string[] {
   return all.includes(type) ? [type] : all;
 }
 
+// The first two grid cells are the form and result summary. History is accounted for by the page.
+// An append extends each group at its end, so only earlier groups can move the current cell.
+export function searchAppendPosition(first: number, current: MediaItem[], appended: MediaItem[]): number {
+  if (first < 2 || !appended.length) { return first; }
+  let start = 2;
+  let inserted = 0;
+  for (const type of searchTypes.slice(1)) {
+    const count = current.filter((item: MediaItem) => item.Type === type).length;
+    if (count > 0) {
+      start += 1 + count;
+      if (first < start) { return first + inserted; }
+    }
+    const extra = appended.filter((item: MediaItem) => item.Type === type).length;
+    if (extra > 0) { inserted += extra + (count > 0 ? 0 : 1); }
+  }
+  // Never chase the footer to the end of the newly loaded page.
+  return first;
+}
+
 export function searchPage(current: MediaItem[], page: MediaItem[], total: number, type: string = '',
   hidden: Set<string> = new Set<string>()): MediaItem[] {
   return checkedPage(current, page, total, searchItemTypes(type), hidden);

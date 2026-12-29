@@ -370,7 +370,7 @@ node tests/immersive-player-ui.test.cjs
 
 运行 `node tests/search-sections-ui.test.cjs` 和 `node tests/library-pages.test.cjs`。从混排后分组显示的电影、剧集和单集进入详情再返回，分别检查所选条目的服务器分页和屏幕首行、历史区增减、草稿、后续翻页、账号切换、权限失败、删除和迟到响应。用模拟器或设备打开第二页中的一部电影，在详情页停留时更新服务端片名，确认返回后原行可见新片名，继续滚动可达末项。
 
-运行 `node tests/search-sections-ui.test.cjs`、`node tests/search-retry.test.cjs` 和 `node tests/global-search-entry.test.cjs`。核对首页内搜索和独立搜索的分组、历史与草稿，确认页尾可见和同时点击只请求一次，失败后重新滚动不会重试，手动续页沿用原偏移。检查切换查询、账号和离页后的旧回调及迟到结果。在模拟器或设备使用超过两页的数据，核对滚动到底部、503 后手动恢复、自动续页到末项和末页停止。
+运行 `node tests/search-sections-ui.test.cjs`、`node tests/search-retry.test.cjs` 和 `node tests/global-search-entry.test.cjs`。核对首页内搜索和独立搜索的分组、历史与草稿，确认页尾可见和同时点击只请求一次，失败后重新滚动不会重试，手动续页沿用原偏移。检查切换查询、账号和离页后的旧回调及迟到结果。在模拟器或设备使用超过两页的数据，核对滚动到底部、503 后手动恢复、自动续页到末项和末页停止。让各页都含电影、剧集和单集，暂缓下一页应答，记录可见单集及纵坐标。收到应答后核对原单集仍在原处，再验证等待期间回滚至剧集、前方新增整个分组、历史行有无及单一类型追加。离页或换号后不得执行已排队的定位。
 
 ### 搜索过程中删除影片
 
