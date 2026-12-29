@@ -8,6 +8,12 @@ const episode = (id, extra = {}) => item(id, { Type: 'Episode', SeriesId: 'serie
   ParentIndexNumber: 1, IndexNumber: Number(id.slice(1)) + 1, CanDownload: id !== 'e1', ...extra });
 const tests = [];
 function test(name, action) { tests.push({ name, action }); }
+function prompt(ui) {
+  const data = ui.events.findLast(e => e[0] === 'customDialog')?.[1].data;
+  assert.ok(data);
+  assert.equal(data.actions.length, 2);
+  return { data, primaryButton: data.actions[0], secondaryButton: data.actions[1], message: data.message };
+}
 function page(agent, children = ['e0', 'e1', 'e2'].map(id => episode(id)), hooks = {}) {
   const transfers = backend(agent, { detail: id => id === 'series' ? { Id: id, Name: 'Series', Type: 'Series' } :
     id === 'season' ? season : episode(id), ...hooks });
@@ -26,9 +32,7 @@ function page(agent, children = ['e0', 'e1', 'e2'].map(id => episode(id)), hooks
   }
   function confirm() {
     button(ui, 'download').attrs.onClick[0]();
-    const dialog = ui.events.filter(e => e[0] === 'dialog').at(-1)?.[1];
-    assert.ok(dialog);
-    return dialog;
+    return prompt(ui);
   }
   function all() { click('batch_download'); click('select_all'); }
   const boxes = () => flat(ui.roots).filter(n => n.type === 'Checkbox');
@@ -121,13 +125,52 @@ function stopDialog(p) {
   const stop = button(p.ui, 'stop_download');
   assert.ok(stop, 'waiting season action');
   stop.attrs.onClick[0]();
-  const dialog = p.ui.events.filter(e => e[0] === 'dialog').at(-1)?.[1];
-  assert.ok(dialog, 'stop dialog');
-  return dialog;
+  return prompt(p.ui);
 }
 const seven = () => [0, 2, 3, 4, 5, 6, 7].map(n => episode('e' + n));
 for (const agent of [true, false]) {
   const type = agent ? 'agent' : 'legacy';
+  for (const action of ['download', 'stop']) {
+    test(type + ' ' + action + ' cannot outlive a pending close when the app is hidden', async check => {
+      const p = page(agent, seven());
+      p.view.onPageShow(); await settle(); p.draw(); p.all();
+      if (action === 'stop') { p.confirm().data.choose(1); await settle(); }
+      const before = p.saved(), selected = p.ids(), saves = p.transfers.saves.length;
+      const d = action === 'stop' ? stopDialog(p) : p.confirm();
+      d.data.choose(1);
+      AppLock.background(); AppLock.foreground();
+      await settle();
+      await d.secondaryButton.action();
+      check(() => {
+        assert.equal(p.ui.events.filter(e => e[0] === 'closeCustomDialog').length, 1);
+        assert.equal(p.transfers.saves.length, saves);
+        assert.deepEqual(p.saved(), before);
+        assert.deepEqual(p.ids(), selected);
+        assert.equal(p.transfers.made.length, action === 'stop' ? 4 : 0);
+      });
+      p.view.onPageHide();
+    });
+  }
+  test(type + ' stop dialog closes when the last waiting episode starts', async check => {
+    const p = page(agent, seven().slice(0, 5));
+    p.view.onPageShow(); await settle(); p.draw(); p.all();
+    await p.confirm().secondaryButton.action(); await settle();
+    const d = stopDialog(p);
+    await p.transfers.emit(p.transfers.made[0], agent ? 'completed' : 'complete', 100);
+    await settle();
+    const saves = p.transfers.saves.length;
+    d.secondaryButton.action(); await settle();
+    const closes = p.ui.events.filter(e => e[0] === 'closeCustomDialog').length;
+    const after = status(p);
+    check(() => {
+      assert.equal(closes, 1);
+      assert.equal(p.transfers.saves.length, saves);
+      assert.equal(p.transfers.made.length, 5);
+      assert.deepEqual(p.transfers.removed, []);
+      assert.deepEqual(after, counts(0, 4, 1, 0));
+    });
+    p.view.onPageHide();
+  });
   test(type + ' stop waiting preserves completed and newly admitted transfers', async check => {
     const p = page(agent, seven());
     p.view.onPageShow(); await settle(); p.draw(); p.all();
@@ -375,7 +418,7 @@ for (const agent of [true, false]) {
     p.boxes()[2].attrs.onChange[0](true);
     p.draw();
     oldDownload();
-    const opened = p.ui.events.some(e => e[0] === 'dialog');
+    const opened = p.ui.events.some(e => ['dialog', 'customDialog'].includes(e[0]));
     oldAll();
     const afterAll = p.ids();
     oldCancel();
@@ -455,7 +498,7 @@ for (const agent of [true, false]) {
       download(); remove(false);
       check(() => {
         assert.deepEqual(p.ids(), ['e0']);
-        assert.equal(p.ui.events.some(e => e[0] === 'dialog'), false);
+        assert.equal(p.ui.events.some(e => ['dialog', 'customDialog'].includes(e[0])), false);
         assert.deepEqual(p.saved(), []); assert.equal(p.transfers.made.length, 0);
       });
     });
@@ -470,7 +513,7 @@ for (const agent of [true, false]) {
     const busy = p.view.busy;
     p.boxes()[2].attrs.onChange[0](true);
     for (const label of ['select_all', 'cancel', 'download']) { button(p.ui, label).attrs.onClick[0](); }
-    const during = p.ids(), dialogs = p.ui.events.filter(e => e[0] === 'dialog').length;
+    const during = p.ids(), dialogs = p.ui.events.filter(e => ['dialog', 'customDialog'].includes(e[0])).length;
     gate.resolve({ MediaSources: [{ Id: 'source', Name: 'HD', Container: 'mp4', Size: 100 }] });
     await pending; await settle();
     check(() => {
@@ -500,6 +543,8 @@ for (const agent of [true, false]) {
   }
   for (const [name, invalidate] of [
     ['cancel', (p, dialog) => dialog.primaryButton.action()],
+    ['system dismissal', (p, dialog) => dialog.data.release()],
+    ['background without PIN', () => { AppLock.background(); AppLock.foreground(); }],
     ['replaced dialog', p => p.confirm()],
     ['page hide', p => p.view.onPageHide()],
     ['account switch', () => h.activate('other')],
