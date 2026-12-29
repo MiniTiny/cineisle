@@ -1053,8 +1053,16 @@
       "value": "Všetky štýly"
     },
     {
+      "name": "actor_tag_summary",
+      "value": "Ťuknutím na štítok zobrazíte tituly, z ktorých vychádza."
+    },
+    {
+      "name": "actor_insufficient",
+      "value": "Na vytvorenie štítkov je príliš málo titulov so spoločným žánrom alebo témou."
+    },
+    {
       "name": "tag_evidence",
-      "value": "Tento štítok vychádza z týchto titulov (počet: %d)"
+      "value": "Titulov s týmto štítkom (%d) · Zobrazených (%d)"
     },
     {
       "name": "actor_tag_boundary",

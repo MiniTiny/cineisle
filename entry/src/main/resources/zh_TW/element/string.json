@@ -1053,8 +1053,16 @@
       "value": "全部風格"
     },
     {
+      "name": "actor_tag_summary",
+      "value": "輕觸標籤，查看標籤依據的作品。"
+    },
+    {
+      "name": "actor_insufficient",
+      "value": "相同類型或題材的作品太少，暫時無法產生標籤。"
+    },
+    {
       "name": "tag_evidence",
-      "value": "以下 %d 部作品支援此標籤"
+      "value": "此標籤依據 %d 部作品產生，目前顯示 %d 部"
     },
     {
       "name": "actor_tag_boundary",

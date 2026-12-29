@@ -1053,8 +1053,16 @@
       "value": "Wszystkie style"
     },
     {
+      "name": "actor_tag_summary",
+      "value": "Dotknij tagu, aby zobaczyć, na których tytułach się opiera."
+    },
+    {
+      "name": "actor_insufficient",
+      "value": "Zbyt mało tytułów ma wspólny gatunek lub motyw, aby utworzyć tagi."
+    },
+    {
       "name": "tag_evidence",
-      "value": "Ten tag jest oparty na tytułach: %d"
+      "value": "Tytuły z tym tagiem (%d) · Widoczne (%d)"
     },
     {
       "name": "actor_tag_boundary",

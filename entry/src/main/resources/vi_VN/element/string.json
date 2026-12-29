@@ -1053,8 +1053,16 @@
       "value": "Tất cả phong cách"
     },
     {
+      "name": "actor_tag_summary",
+      "value": "Chạm vào thẻ để xem các tựa làm cơ sở cho thẻ đó."
+    },
+    {
+      "name": "actor_insufficient",
+      "value": "Không đủ tựa có cùng thể loại hoặc chủ đề để tạo thẻ."
+    },
+    {
       "name": "tag_evidence",
-      "value": "Thẻ này dựa trên %d tựa"
+      "value": "Số tựa có thẻ này (%d) · Đang hiển thị (%d)"
     },
     {
       "name": "actor_tag_boundary",

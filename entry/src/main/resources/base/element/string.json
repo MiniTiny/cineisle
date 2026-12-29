@@ -1053,8 +1053,16 @@
       "value": "全部风格"
     },
     {
+      "name": "actor_tag_summary",
+      "value": "点按标签可查看对应作品和标签依据。"
+    },
+    {
+      "name": "actor_insufficient",
+      "value": "作品中重复出现的类型或题材太少，暂时无法生成标签。"
+    },
+    {
       "name": "tag_evidence",
-      "value": "以下 %d 部作品支持此标签"
+      "value": "共 %d 部作品支持此标签，当前显示 %d 部"
     },
     {
       "name": "actor_tag_boundary",

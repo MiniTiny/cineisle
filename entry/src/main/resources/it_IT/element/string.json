@@ -1053,8 +1053,16 @@
       "value": "Tutti gli stili"
     },
     {
+      "name": "actor_tag_summary",
+      "value": "Tocca un’etichetta per vedere su quali titoli si basa."
+    },
+    {
+      "name": "actor_insufficient",
+      "value": "Troppo pochi titoli condividono un genere o un tema per creare etichette."
+    },
+    {
       "name": "tag_evidence",
-      "value": "Questi %d titoli sono alla base dell'etichetta"
+      "value": "Titoli con questa etichetta (%d) · Visibili (%d)"
     },
     {
       "name": "actor_tag_boundary",

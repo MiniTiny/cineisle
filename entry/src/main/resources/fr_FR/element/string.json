@@ -1053,8 +1053,16 @@
       "value": "Tous les styles"
     },
     {
+      "name": "actor_tag_summary",
+      "value": "Touchez une étiquette pour voir les titres qui la justifient."
+    },
+    {
+      "name": "actor_insufficient",
+      "value": "Trop peu de titres ont un genre ou un thème en commun pour créer des étiquettes."
+    },
+    {
       "name": "tag_evidence",
-      "value": "Ces %d titres justifient cette étiquette"
+      "value": "Titres avec cette étiquette (%d) · Affichés (%d)"
     },
     {
       "name": "actor_tag_boundary",

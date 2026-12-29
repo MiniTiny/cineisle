@@ -1053,8 +1053,16 @@
       "value": "Vsi slogi"
     },
     {
+      "name": "actor_tag_summary",
+      "value": "Tapnite oznako za ogled naslovov, na katerih temelji."
+    },
+    {
+      "name": "actor_insufficient",
+      "value": "Premalo naslovov ima skupno zvrst ali temo za ustvarjanje oznak."
+    },
+    {
       "name": "tag_evidence",
-      "value": "Ta oznaka temelji na naslovih (število: %d)"
+      "value": "Naslovov s to oznako (%d) · Prikazanih (%d)"
     },
     {
       "name": "actor_tag_boundary",

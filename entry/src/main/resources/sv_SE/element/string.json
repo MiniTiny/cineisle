@@ -1053,8 +1053,16 @@
       "value": "Alla stilar"
     },
     {
+      "name": "actor_tag_summary",
+      "value": "Tryck på en tagg för att se vilka titlar den bygger på."
+    },
+    {
+      "name": "actor_insufficient",
+      "value": "För få titlar har samma genre eller tema för att skapa taggar."
+    },
+    {
       "name": "tag_evidence",
-      "value": "De här %d titlarna stöder taggen"
+      "value": "Titlar med taggen (%d) · Visas (%d)"
     },
     {
       "name": "actor_tag_boundary",

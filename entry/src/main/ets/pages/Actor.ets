@@ -459,6 +459,29 @@ struct Actor {
     }, (revision: number) => revision.toString())
   }
   @Builder
+  private tagFilters() {
+    BrandHeading({ label: $r('app.string.actor_tags'), icon: $r('app.media.nav_star_active') })
+    if (this.profile?.tags.length) {
+      Text($r('app.string.actor_tag_summary')).fontColor(this.palette.muted).fontSize(14).width('100%')
+      ForEach(this.profile.tags, (evidence: ActorTag) => {
+        BrandButton({ label: this.tagName(evidence), icon: $r('app.media.nav_star_active'), compact: true,
+          primary: this.tag === evidence.key, onSelect: () => this.explainTag(evidence) })
+      }, (evidence: ActorTag) => JSON.stringify([evidence.key, evidence.title]))
+      Text($r('app.string.actor_tag_boundary')).fontColor(this.palette.muted).fontSize(12).width('100%')
+    } else if (this.worksReady) {
+      Text($r('app.string.actor_insufficient')).fontColor(this.palette.muted).fontSize(14).width('100%')
+    }
+    if (this.selectedTag()) {
+      Text(this.currentTagLabel()).fontColor(this.palette.accent).fontSize(14).width('100%')
+      Text(text('tag_evidence', this.selectedTag()?.works.length ?? 0, this.matchingWorks().length))
+        .fontColor(this.palette.muted).fontSize(14).width('100%')
+    }
+    // A saved filter can outlive its evidence while the catalog is refreshed.
+    if (this.tag) {
+      BrandButton({ label: $r('app.string.all_tags'), icon: $r('app.media.menu_cancel'), onSelect: () => this.clearTag() })
+    }
+  }
+  @Builder
   private filtersPanel() {
       Column({ space: 12 }) {
       if (this.hasPortrait() && this.viewportWidth >= 600) {
@@ -475,17 +498,7 @@ struct Actor {
         Checkbox().select(this.unwatched).selectedColor(this.palette.action).onChange((v: boolean) => { this.unwatched = v; })
         Text($r('app.string.unwatched_only')).fontColor(this.palette.foreground).layoutWeight(1)
       }.width('100%')
-        BrandHeading({ label: $r('app.string.actor_tags'), icon: $r('app.media.nav_star_active') })
-        Text(this.currentTagLabel()).fontColor(this.palette.accent).fontSize(14).width('100%')
-        BrandButton({ label: $r('app.string.all_tags'), icon: $r('app.media.menu_cancel'), primary: !this.selectedTag(), onSelect: () => this.clearTag() })
-        ForEach(this.profile?.tags ?? [], (evidence: ActorTag) => {
-          BrandButton({ label: this.tagName(evidence), icon: $r('app.media.nav_star_active'), compact: true,
-            primary: this.tag === evidence.key, onSelect: () => this.explainTag(evidence) })
-        }, (evidence: ActorTag) => JSON.stringify([evidence.key, evidence.title]))
-      if (this.selectedTag()) {
-        Text($r('app.string.tag_evidence', this.selectedTag()?.works.length ?? 0)).fontColor(this.palette.muted).fontSize(12)
-      }
-      Text($r('app.string.actor_tag_boundary')).fontColor(this.palette.muted).fontSize(11)
+      this.tagFilters()
       if (this.message || this.acknowledgementMessage) {
         Text(this.feedback()).fontColor(this.palette.danger).fontSize(12)
         ForEach([this.revision], (_revision: number) => {

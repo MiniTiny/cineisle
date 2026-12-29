@@ -1053,8 +1053,16 @@
       "value": "Toate stilurile"
     },
     {
+      "name": "actor_tag_summary",
+      "value": "Atinge o etichetă pentru a vedea titlurile pe care se bazează."
+    },
+    {
+      "name": "actor_insufficient",
+      "value": "Prea puține titluri au un gen sau o temă în comun pentru a genera etichete."
+    },
+    {
       "name": "tag_evidence",
-      "value": "Această etichetă se bazează pe %d titluri"
+      "value": "Titluri cu această etichetă (%d) · Afișate (%d)"
     },
     {
       "name": "actor_tag_boundary",

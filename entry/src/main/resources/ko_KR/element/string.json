@@ -1053,8 +1053,16 @@
       "value": "모든 스타일"
     },
     {
+      "name": "actor_tag_summary",
+      "value": "태그를 탭하면 근거가 된 작품을 볼 수 있습니다."
+    },
+    {
+      "name": "actor_insufficient",
+      "value": "같은 장르나 주제의 작품이 적어 태그를 만들 수 없습니다."
+    },
+    {
       "name": "tag_evidence",
-      "value": "이 작품 %d개가 이 태그의 근거입니다"
+      "value": "태그의 근거가 된 작품 %d개 · 현재 표시된 작품 %d개"
     },
     {
       "name": "actor_tag_boundary",
