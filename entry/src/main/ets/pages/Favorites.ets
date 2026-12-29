@@ -27,6 +27,14 @@ import { errorText, text } from '../utils/Strings';
 import { MediaCard } from '../components/MediaCard';
 import { MediaGridDataSource } from '../components/MediaGridDataSource';
 
+// FavoriteViewModel.render waits for non-empty text before filtering.
+const favoriteQueryDelayMs: number = 120;
+
+interface FavoriteQuery {
+  timer: number;
+  current: () => boolean;
+}
+
 interface FavoritePosition {
   ids: string[];
   offset?: number;
@@ -75,6 +83,8 @@ struct Favorites {
   private searchOpening: boolean = false;
   @State searchRevision: number = 0;
   private appliedFilter: string = '';
+  @State private appliedQuery: string = '';
+  private pendingQuery?: FavoriteQuery;
   private favoriteIndex: FavoriteIndex | undefined = undefined;
   @State private categoryCounts: Map<string, number> = new Map<string, number>();
   @State private usingCache: boolean = false;
@@ -115,6 +125,7 @@ struct Favorites {
     if (!this.busy) { this.refresh(false, saved); }
   }
   aboutToDisappear(): void {
+    this.cancelQuery();
     this.forgetGrid();
     this.removalDialog.dismiss?.();
     this.stopRemovals?.();
@@ -139,6 +150,8 @@ struct Favorites {
     return this.removedDuringAction.size === 0 || !this.removedDuringAction.has(MediaIdentity.key(item.Id));
   }
   onPageHide(): void {
+    // Preserve a final edit before leaving while this page still owns the preference.
+    if (this.pendingQuery) { this.filter(); }
     this.forgetGrid();
     this.gridPosition = this.rememberGrid();
     this.firstCell = 0;
@@ -158,7 +171,7 @@ struct Favorites {
   private rememberGrid(): FavoritePosition | undefined {
     const client = this.client;
     const index = this.firstCell - this.filterCells();
-    if (!client || !this.canAct() || index < 0 || index >= this.visibleItems.length) { return undefined; }
+    if (!client || this.pendingQuery || !this.canAct() || index < 0 || index >= this.visibleItems.length) { return undefined; }
     let offset: number | undefined = undefined;
     try {
       const rect = this.scroller.getItemRect(this.firstCell);
@@ -265,7 +278,60 @@ struct Favorites {
     };
   }
 
+  private invalidateSelection(): void {
+    this.removalDialog.dismiss?.();
+    ++this.selectionRevision;
+    this.selected = [];
+  }
+
+  private cancelQuery(revert: boolean = true): void {
+    if (!this.pendingQuery) { return; }
+    clearTimeout(this.pendingQuery.timer);
+    this.pendingQuery = undefined;
+    if (revert) { this.query = this.appliedQuery; }
+  }
+
+  private submitQuery(visit: number): () => void {
+    return () => {
+      if (visit === this.readVisit && this.pendingQuery) { this.filter(); }
+    };
+  }
+
+  private changeQuery(visit: number): (value: string) => void {
+    return (value: string) => {
+      if (visit !== this.readVisit || !this.canAct() || value === this.query) { return; }
+      this.cancelQuery(false);
+      this.query = value;
+      if (value === this.appliedQuery) {
+        this.invalidateSelection();
+        return;
+      }
+      if (!value) {
+        this.filter();
+        return;
+      }
+      // Keep typing responsive, but stop actions on the previous grid immediately.
+      this.forgetGrid();
+      this.invalidateSelection();
+      const owner = AppService.experience;
+      const matches = captureSessionIdentity(this.client?.session);
+      const current = (): boolean => visit === this.readVisit && this.canAct() &&
+        owner === AppService.experience && matches(this.client?.session);
+      const timer = setTimeout(() => {
+        // A cancelled callback can still arrive after another edit, even with the same text.
+        if (this.pendingQuery?.current === current) { this.filter(); }
+      }, favoriteQueryDelayMs);
+      this.pendingQuery = { timer: timer, current: current };
+    };
+  }
+
   private filter(save: boolean = true, categoryChanged: boolean = false): void {
+    const pending = save ? this.pendingQuery : undefined;
+    if (pending) {
+      const allowed = pending.current();
+      this.cancelQuery(!allowed);
+      if (!allowed) { return; }
+    }
     if (save && !this.canAct()) { return; }
     // Every data update replaces all. Text and option changes reuse that exact snapshot.
     if (!this.favoriteIndex || this.favoriteIndex.source !== this.all) {
@@ -284,13 +350,12 @@ struct Favorites {
       previousGenres.some((value: string, index: number) => value !== this.genres[index])) {
       ++this.genreRevision;
     }
-    const filter: FavoriteFilter = { category: this.category, genre: this.genre, query: this.query, unwatched: this.unwatched, order: this.order };
+    // A preview, removal or completed refresh can replace the index between keystrokes.
+    if (!this.pendingQuery) { this.appliedQuery = this.query; }
+    const filter: FavoriteFilter = { category: this.category, genre: this.genre, query: this.appliedQuery,
+      unwatched: this.unwatched, order: this.order };
     const key = JSON.stringify(filter); const changed = key !== this.appliedFilter;
-    if (save && changed) {
-      this.removalDialog.dismiss?.();
-      ++this.selectionRevision;
-      this.selected = [];
-    }
+    if (save && changed) { this.invalidateSelection(); }
     this.appliedFilter = key;
     this.visibleItems = this.favoriteIndex.filter(filter);
     // Match visible UUID spellings even in previews so the poster and checkbox agree with the count.
@@ -321,12 +386,14 @@ struct Favorites {
       try { store?.update((next: ExperienceState) => {
         next.favoriteCategory = filter.category; next.favoriteGenre = filter.genre; next.favoriteQuery = filter.query;
         next.favoriteUnwatched = filter.unwatched; next.favoriteOrder = filter.order;
-      }, (): boolean => this.current(revision) && this.canAct() && store === AppService.experience && this.appliedFilter === key); }
+      }, (): boolean => this.current(revision) && this.canAct() && store === AppService.experience &&
+        this.appliedFilter === key && (!pending || pending.current())); }
       catch (e) { if (this.current(revision) && this.canAct()) { this.message = errorText(e as Error); } }
     }
   }
   private lockChanged(): void {
     if (this.locked) {
+      this.cancelQuery();
       this.forgetGrid();
       this.firstCell = 0;
       this.removalDialog.dismiss?.();
@@ -442,6 +509,7 @@ struct Favorites {
           this.message = errorText(cacheError as Error);
         }
       }
+      this.cancelQuery();
       this.hasFavoriteIndex = false;
       this.confirmed = undefined;
       this.favoriteIndex = undefined;
@@ -469,7 +537,7 @@ struct Favorites {
     }
   }
   private choose(item: MediaItem): void {
-    if (!this.canAct()) { return; }
+    if (this.pendingQuery || !this.canAct()) { return; }
     const current = this.visibleItems.find((value: MediaItem) => value.Id === item.Id);
     if (!current) { return; }
     if (!this.selection) { this.open(current); return; }
@@ -483,15 +551,13 @@ struct Favorites {
     catch (e) { if (this.current(revision) && this.canAct()) { this.message = errorText(e as Error); } }
   }
   private hold(item: MediaItem): void {
-    if (!this.canAct() || this.busy || !this.visibleItems.some((value: MediaItem) => value.Id === item.Id)) { return; }
+    if (this.pendingQuery || !this.canAct() || this.busy || !this.visibleItems.some((value: MediaItem) => value.Id === item.Id)) { return; }
     this.setSelection(true);
     this.choose(item);
   }
   private setSelection(enabled: boolean): void {
     if (this.selection === enabled) { return; }
-    this.removalDialog.dismiss?.();
-    ++this.selectionRevision;
-    this.selected = [];
+    this.invalidateSelection();
     this.selection = enabled;
   }
   private hasFilters(): boolean {
@@ -521,13 +587,13 @@ struct Favorites {
     };
   }
   private selectVisible(): void {
-    if (!this.canAct() || this.busy || !this.selection) { return; }
+    if (this.pendingQuery || !this.canAct() || this.busy || !this.selection) { return; }
     this.removalDialog.dismiss?.();
     const ids = this.visibleItems.map((item: MediaItem) => item.Id); const selected = new Set(this.selected);
     this.selected = selected.size === ids.length && ids.every((id: string) => selected.has(id)) ? [] : ids;
   }
   private select(id: string, value: boolean): void {
-    if (!this.selection || !this.canAct() || this.busy || !this.visibleItems.some((item: MediaItem) => item.Id === id)) { return; }
+    if (this.pendingQuery || !this.selection || !this.canAct() || this.busy || !this.visibleItems.some((item: MediaItem) => item.Id === id)) { return; }
     if (value !== this.selected.includes(id)) { this.removalDialog.dismiss?.(); }
     if (value && !this.selected.includes(id)) { this.selected = [...this.selected, id]; }
     else if (!value && this.selected.includes(id)) { this.selected = this.selected.filter((selected: string) => selected !== id); }
@@ -635,7 +701,8 @@ struct Favorites {
           onSelect: this.genreAction() })
       }, (version: number) => 'favorite-genre-' + String(version) + '-' + this.category + '-' + String(this.readVisit))
       Text($r('app.string.favorite_search')).fontSize(12).fontColor(this.palette.muted)
-      TextInput({ text: this.query, placeholder: text('favorite_search') }).height(UiLayout.buttonHeight(this.fontScale)).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).onChange((v: string) => { if (!this.canAct()) { return; } this.query = v; this.filter(); })
+      TextInput({ text: this.query, placeholder: text('favorite_search') }).height(UiLayout.buttonHeight(this.fontScale)).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12)
+        .onChange(this.changeQuery(this.readVisit)).onSubmit(this.submitQuery(this.readVisit))
       Flex({ wrap: FlexWrap.Wrap }) {
         Row({ space: 12 }) {
           Text($r('app.string.unwatched_only')).fontSize(14).fontColor(this.palette.foreground).layoutWeight(1)
@@ -670,7 +737,8 @@ struct Favorites {
           }.width(!this.hasFilters() || this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
         }.width('100%')
         if (this.selection) {
-          BrandButton({ label: $r('app.string.select_all'), icon: $r('app.media.nav_check_active'), available: !this.busy,
+          BrandButton({ label: $r('app.string.select_all'), icon: $r('app.media.nav_check_active'),
+            available: !this.busy && this.query === this.appliedQuery,
             onSelect: this.selectionAction(revision, () => this.selectVisible()) })
           Text($r('app.string.selected_count', this.selected.length)).fontSize(12).fontColor(this.palette.muted)
           BrandButton({ label: $r('app.string.batch_unfavorite'), icon: $r('app.media.detail_remove'),
@@ -723,7 +791,7 @@ struct Favorites {
       LazyForEach(this.mediaSource, (item: MediaItem) => {
         GridItem() {
           Column() {
-            if (this.selection) { Checkbox().select(this.selected.includes(item.Id)).selectedColor(this.palette.action).enabled(!this.busy).onChange(this.checkboxAction(item.Id)) }
+            if (this.selection) { Checkbox().select(this.selected.includes(item.Id)).selectedColor(this.palette.action).enabled(!this.busy && this.query === this.appliedQuery).onChange(this.checkboxAction(item.Id)) }
             MediaCard({ item: item, highlighted: this.selection && this.selected.includes(item.Id),
               onSelect: (selected: MediaItem) => this.choose(selected), onLongPress: (selected: MediaItem) => this.hold(selected) })
           }

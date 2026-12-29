@@ -13,6 +13,7 @@ const file = path.join(root, 'entry/src/main/ets/pages/Favorites.ets');
 const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.ETS, options);
 const page = source.statements.find(n => ts.isStructDeclaration(n) && n.name.text === 'Favorites');
 const names = new Set(['visibleItems', 'selection', 'selected', 'busy', 'authorizationFailed', 'mediaSource',
+  'query', 'appliedQuery', 'pendingQuery', 'invalidateSelection',
   'gridDataChanged', 'selectionRevision', 'readVisit', 'setSelection', 'checkboxAction', 'removalDialog', 'scroller', 'visible', 'revision', 'client', 'current', 'canAct', 'choose', 'hold', 'selectVisible', 'select', 'grid']);
 function compile(control = false) {
   let members = page.members.filter(n => names.has(n.name?.getText(source))).map(n => n.getText(source)).join('\n');
@@ -228,6 +229,21 @@ test('poster selection follows checkbox updates and scrolling without rebuilding
   f.scrollTo(0); assert.equal(marked().length, 12);
   f.view.selectVisible(); f.flush(); assert.deepEqual(marked(), []);
   f.view.selection = false; f.flush(); assert.deepEqual(marked(), []);
+});
+test('old rows disable their checkboxes while a text query is pending and re-enable on publication', () => {
+  const f = fixture(); f.update(movies(30)); f.view.selection = true; f.flush();
+  const old = f.checkboxes()[0].onChange;
+  f.view.query = 'new'; f.view.pendingQuery = { timer: 1, current: () => true }; f.flush();
+  assert.equal(f.checkboxes().length, 12);
+  assert.ok(f.checkboxes().every(c => c.enabled === false));
+  old(true); f.view.selectVisible(); f.flush();
+  assert.equal(f.view.selected.length, 0);
+  f.view.pendingQuery = undefined; f.view.appliedQuery = f.view.query;
+  f.update([movies(30)[29]]); f.flush();
+  assert.equal(f.checkboxes().length, 1);
+  assert.equal(f.checkboxes()[0].enabled, true);
+  f.checkboxes()[0].onChange(true); f.flush();
+  assert.deepEqual([...f.view.selected], ['movie-29']);
 });
 test('busy changes disable actual generated checkboxes and ignore captured edits', () => {
   const f = fixture(); f.update(movies(2)); f.view.selection = true; f.flush();

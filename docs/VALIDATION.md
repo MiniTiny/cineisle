@@ -100,6 +100,8 @@ CINEISLE_UI_CAPTURE_DIR=.local/ui-captures python3 tests/brand-forms-emulator.te
 
 `node tests/favorite-selection.test.cjs` 核对中文、英文、瑞典语的收藏分类名称及数量、当前选择的无障碍说明、短横屏和倍字号。覆盖缓存切换、分页预览、空结果、移除及撤销。分类缺失时清空说明，其他筛选不附加分类数量。使用实际 SDK 编译共享选择器，确认无障碍说明满足字符串重载。读屏发音与下拉菜单的实际宽度另在设备核对。
 
+用 `node tests/favorite-selection.test.cjs` 的可控时钟验证收藏连续输入。分别在最后一次有效改变后 119 和 120 毫秒核对筛选次数、账号偏好写入和滚动，重放取消的回调，检查旧选择、打开详情、清空、提交、切换筛选项、离页、PIN 与会话更新。配合 `favorite-page-recovery` 和 `favorite-cache-retry` 验证分页与缓存切换期间提交搜索词。设备上另检查快速输入、删除、无匹配提示和输入法收起后的结果。
+
 运行 `node tests/catalog-text-rules.test.cjs`、`node tests/favorite-selection.test.cjs` 和 `node tests/favorite-grid.test.cjs`。核对 Android 文本样例、同名不同 UUID 的正反序与续播顺序，确认筛选不重复读取元数据，相同 ID 的标题或风格更新后立即生效。大列表输入延迟、内存和快速滚动另在设备验收。
 
 `node tests/favorite-selection.test.cjs` 对照固定 Android 手机收藏页与 ViewModel，验证重复全选清空、部分选择全选、实际媒体卡片长按追加／取消、普通多选及同 ID 当前数据导航。改变类型／风格／排序／搜索／仅未看时清空已选项；相同类型保留风格，切换类型保留目标类型仍有的风格，验证搜索无结果、仅未看、缓存预览、旧筛选恢复和账号隔离。相同筛选保留选择和滚动。默认条件隐藏清除按钮，五个条件任一改变（含纯空格搜索）均可清除。清除时重置持久化条件，保留多选模式并清空选择。检查更换筛选、取消再进入多选后，原复选框和按钮失效，新控件可用。数据刷新只裁剪已移除的 ID；离线刷新及详情返回不强制回顶。既有类型契约先切换到其他类型再返回，以真实变更验证原断言；相同选项另有独立回归。

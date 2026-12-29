@@ -198,6 +198,8 @@ for (const outcome of ['success', 'fallback']) test('an SDK filter change during
   assert.deepEqual(selected(ui.view), []);
   await finish(outcome === 'success' ? page([film(alias, 'Stored')], 2) : failed(503));
   assert.equal(ui.view.query, 'Stored');
+  assert.equal(A.experience.snapshot().favoriteQuery, '');
+  search.attrs.onSubmit[0]();
   assert.deepEqual(selected(ui.view), []);
   assert.deepEqual(ids(ui.view.visibleItems), outcome === 'success' ? [alias] : [id]);
   assert.equal(A.experience.snapshot().favoriteQuery, 'Stored');
