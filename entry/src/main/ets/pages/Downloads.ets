@@ -10,6 +10,7 @@ import { downloadRefreshIntervalMs } from '../utils/DownloadRefresh';
 import { DownloadCategory, DownloadRow, downloadCategoryCounts, downloadRows, downloadedSeasons, downloadedEpisodes, downloadRowName, seasonIndex } from '../utils/DownloadOverview';
 import { captureSessionIdentity } from '../utils/Accounts';
 import { BrandDialogOwner, showBrandDialog } from '../components/CompactDialog';
+import { ListDataSource } from '../components/MediaGridDataSource';
 import { BrandState } from '../components/BrandState';
 import { BrandHeader } from '../components/BrandHeader';
 import { BrandHeading } from '../components/BrandHeading';
@@ -41,6 +42,10 @@ struct Downloads {
   @State viewportHeight: number = 800;
   @StorageLink('cineIsleLocked') @Watch('lockChanged') locked: boolean = true;
   @State records: DownloadRecord[] = [];
+  private readonly scroller: Scroller = new Scroller();
+  private readonly rowSource: ListDataSource<DownloadRow> = new ListDataSource<DownloadRow>();
+  @State private emptyRows: boolean = true;
+  @State private overview: string = '';
   @State private categoryCounts: Map<string, number> = new Map<string, number>();
   @State category: DownloadCategory = 'active';
   @State message: string = '';
@@ -93,7 +98,14 @@ struct Downloads {
   }
   onPageShow(): void {
     this.searchOpening = false;
-    if (this.client && this.client !== AppService.client) { this.visible = false; this.records = []; this.categoryCounts.clear(); router.back(); return; }
+    if (this.client && this.client !== AppService.client) {
+      this.visible = false;
+      this.records = [];
+      this.categoryCounts.clear();
+      this.publishRows([]);
+      router.back();
+      return;
+    }
     this.visible = true;
     AppService.subscribeDownloads(this.changed); this.changed();
     if (this.timer >= 0) { clearInterval(this.timer); }
@@ -201,13 +213,23 @@ struct Downloads {
       this.category = this.categoryCount('active') > 0 ? 'active' : this.categoryCount('failed') > 0 ? 'failed' : 'complete';
       this.categoryChosen = true;
     }
+    this.publishRows(!this.seriesId && !this.categoryCount(this.category) ? [] : this.visibleRows());
+  }
+  private publishRows(rows: DownloadRow[]): void {
+    this.emptyRows = rows.length === 0;
+    const first = rows[0]?.records[0];
+    this.overview = (this.seasonId ? first?.parents?.season.Overview : first?.parents?.series.Overview) ?? '';
+    this.rowSource.replace(rows);
   }
   private selectCategory(category: DownloadCategory): void {
     if (!this.visible || this.locked || !AppLock.permit() || this.client !== AppService.client) { return; }
-    if (category !== this.category) { this.invalidateTaskActions(); }
-    else { this.invalidateRemoval(); }
-    this.category = category;
     this.categoryChosen = true;
+    if (category === this.category) { this.invalidateRemoval(); return; }
+    this.invalidateTaskActions();
+    this.category = category;
+    this.publishRows(this.visibleRows());
+    // Only a new category resets the viewport. Transfer progress keeps the current position.
+    this.scroller.scrollTo({ xOffset: 0, yOffset: 0 });
   }
   private refreshRetry(): () => Promise<void> {
     const generation = this.generation; const client = this.client;
@@ -242,8 +264,7 @@ struct Downloads {
     return rows.length ? this.rowTitle(rows[0]) : text(this.seasonId ? 'media_season' : 'media_series');
   }
   private browserOverview(): string {
-    const first = this.visibleRows()[0]?.records[0];
-    return (this.seasonId ? first?.parents?.season.Overview : first?.parents?.series.Overview) ?? '';
+    return this.overview;
   }
   private async openGroup(row: DownloadRow): Promise<void> {
     if (!this.currentRow(row) || this.seasonId || !row.seriesId) { return; }
@@ -508,7 +529,7 @@ struct Downloads {
       if (!this.seriesId && !this.invalidBrowser && UiLayout.separateFilters(this.viewportHeight, this.landscape)) {
         Scroll() { this.filtersPanel() }.width('100%').height(UiLayout.filters(this.viewportHeight, this.fontScale)).align(Alignment.TopStart)
       }
-      List({ space: 12 }) {
+      List({ space: 12, scroller: this.scroller }) {
       if (!this.seriesId && !this.invalidBrowser && !UiLayout.separateFilters(this.viewportHeight, this.landscape)) { ListItem() { this.filtersPanel() } }
       if (this.seriesId) { ListItem() {
         Column({ space: 10 }) {
@@ -521,7 +542,7 @@ struct Downloads {
         }.width('100%')
       } }
 
-        ForEach(this.visibleRows(), (row: DownloadRow) => {
+        LazyForEach(this.rowSource, (row: DownloadRow) => {
           ListItem() {
             Column({ space: 10 }) {
               this.rowHeading(row, this.viewing.artwork(row))
@@ -539,7 +560,7 @@ struct Downloads {
             }.padding(16).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20).width('100%')
           }
         }, (row: DownloadRow) => this.rowKey(row))
-          if (!this.visibleRows().length) { ListItem() {
+          if (this.emptyRows) { ListItem() {
             BrandState({ label: this.seriesId || this.invalidBrowser ? $r('app.string.offline_detail_missing') : $r('app.string.no_downloads'), icon: $r('app.media.menu_offline') })
         } }
       }.layoutWeight(1).width('100%')
