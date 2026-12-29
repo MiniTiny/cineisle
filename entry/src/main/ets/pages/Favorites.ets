@@ -86,6 +86,7 @@ struct Favorites {
   @State private appliedQuery: string = '';
   private pendingQuery?: FavoriteQuery;
   private favoriteIndex: FavoriteIndex | undefined = undefined;
+  private indexedItems?: MediaItem[];
   @State private categoryCounts: Map<string, number> = new Map<string, number>();
   @State private usingCache: boolean = false;
   @State private cacheRetryRevision: number = 0;
@@ -112,6 +113,7 @@ struct Favorites {
     this.searchOpening = false; this.visible = true;
     if (this.client && this.client !== AppService.client) {
       this.favoriteIndex = undefined;
+      this.indexedItems = undefined;
       this.categoryCounts.clear();
       this.confirmed = undefined;
       this.all = []; this.visibleItems = [];
@@ -125,6 +127,7 @@ struct Favorites {
     if (!this.busy) { this.refresh(false, saved); }
   }
   aboutToDisappear(): void {
+    ++this.readVisit;
     this.cancelQuery();
     this.forgetGrid();
     this.removalDialog.dismiss?.();
@@ -325,7 +328,7 @@ struct Favorites {
     };
   }
 
-  private filter(save: boolean = true, categoryChanged: boolean = false): void {
+  private filter(save: boolean = true, categoryChanged: boolean = false, prepared?: FavoriteIndex): void {
     const pending = save ? this.pendingQuery : undefined;
     if (pending) {
       const allowed = pending.current();
@@ -334,8 +337,10 @@ struct Favorites {
     }
     if (save && !this.canAct()) { return; }
     // Every data update replaces all. Text and option changes reuse that exact snapshot.
-    if (!this.favoriteIndex || this.favoriteIndex.source !== this.all) {
-      const index = new FavoriteIndex(this.all);
+    if (!this.favoriteIndex || this.indexedItems !== this.all) {
+      // ArkUI wraps the assigned array. Keep its observed identity separately from the raw prepared snapshot.
+      const index = prepared ?? new FavoriteIndex(this.all);
+      this.indexedItems = this.all;
       const counts = new Map<string, number>();
       favoriteCategories.forEach((choice: FavoriteChoice) => { counts.set(choice.value, index.count(choice.value)); });
       this.favoriteIndex = index;
@@ -441,6 +446,26 @@ struct Favorites {
     };
   }
 
+  private nextIndexTurn(): Promise<void> {
+    return new Promise<void>((resolve) => { setTimeout(() => resolve(), 0); });
+  }
+
+  private async prepareIndex(items: MediaItem[], active: () => boolean): Promise<FavoriteIndex | undefined> {
+    // A deletion can arrive between slices. Discard any draft built before the notification.
+    let rows = items;
+    while (active()) {
+      const removed = this.removedDuringAction.size;
+      const prepared = await FavoriteIndex.prepare(rows, async (): Promise<boolean> => {
+        await this.nextIndexTurn();
+        return active() && removed === this.removedDuringAction.size;
+      });
+      if (!active()) { return undefined; }
+      if (prepared && removed === this.removedDuringAction.size) { return prepared; }
+      rows = rows.filter((item: MediaItem) => this.retained(item));
+    }
+    return undefined;
+  }
+
   private async refresh(pulled: boolean = false, saved?: FavoritePosition): Promise<void> {
     this.forgetGrid();
     if (this.client !== AppService.client) { return; }
@@ -448,6 +473,11 @@ struct Favorites {
     this.removalDialog.dismiss?.();
     this.pulling = pulled;
     const revision = ++this.revision;
+    const visit = this.readVisit;
+    const owner = AppService.experience;
+    const matches = captureSessionIdentity(this.client?.session);
+    const active = (): boolean => this.current(revision) && visit === this.readVisit &&
+      owner === AppService.experience && matches(this.client?.session);
     let nextReport: ReadErrorReport | undefined = undefined;
     let requested = false;
     this.removedDuringAction.clear();
@@ -457,11 +487,17 @@ struct Favorites {
     try {
       const state = AppService.experience?.snapshot();
       const offline = state?.offline ?? false;
-      this.preview = !offline;
-      this.all = (!this.authorizationFailed || offline) && NetworkPolicy.cacheAllowed(offline) ?
+      const local = (!this.authorizationFailed || offline) && NetworkPolicy.cacheAllowed(offline) ?
         this.localFavorites(state) : [];
+      let cachedIndex: FavoriteIndex | undefined;
+      if (local.length > FavoriteIndex.sliceItems) {
+        cachedIndex = await this.prepareIndex(local, active);
+        if (!cachedIndex || !active()) { return; }
+      }
+      this.preview = !offline;
+      this.all = cachedIndex?.source ?? local;
       this.usingCache = offline || this.all.length > 0;
-      this.filter(false);
+      this.filter(false, false, cachedIndex);
       if (offline) {
         this.authorizationFailed = false;
         this.message = '';
@@ -474,15 +510,21 @@ struct Favorites {
           this.all = items;
           this.filter(false);
         }
-      });
+      }, true);
       if (!this.current(revision)) { return; }
-      this.all = favorites.filter((item: MediaItem) => this.retained(item));
+      const result = favorites.filter((item: MediaItem) => this.retained(item));
+      let prepared: FavoriteIndex | undefined;
+      if (result.length > FavoriteIndex.sliceItems) {
+        prepared = await this.prepareIndex(result, active);
+        if (!prepared || !active()) { return; }
+      }
+      this.all = prepared?.source ?? result;
       // Only a completed read may supply missing titles. A partial preview is never a recovery source.
       const extras = AppService.favoriteExtras(this.all);
       this.confirmed = extras.length ? { catalog: AppService.snapshot, items: extras } : undefined;
       this.preview = false;
       this.usingCache = false;
-      this.filter(false);
+      this.filter(false, false, prepared);
       this.hasFavoriteIndex = true;
       this.authorizationFailed = false;
       this.message = '';
@@ -497,10 +539,15 @@ struct Favorites {
           const cached = this.localFavorites(AppService.experience?.snapshot())
             .filter((item: MediaItem) => this.retained(item));
           if (cached.length > 0 || this.hasFavoriteIndex) {
-            this.all = cached;
+            let restored: FavoriteIndex | undefined;
+            if (cached.length > FavoriteIndex.sliceItems) {
+              restored = await this.prepareIndex(cached, active);
+              if (!restored || !active()) { return; }
+            }
+            this.all = restored?.source ?? cached;
             this.preview = false;
             this.usingCache = true;
-            this.filter(false);
+            this.filter(false, false, restored);
             this.hasFavoriteIndex = true;
             this.cacheRetryRevision = revision;
             return;
@@ -513,6 +560,7 @@ struct Favorites {
       this.hasFavoriteIndex = false;
       this.confirmed = undefined;
       this.favoriteIndex = undefined;
+      this.indexedItems = undefined;
       this.categoryCounts.clear();
       this.usingCache = false;
       this.all = [];

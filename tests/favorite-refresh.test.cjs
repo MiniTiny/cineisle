@@ -282,7 +282,8 @@ for (const typed of [false, true]) {
 test('real SDK page follows actual offsets through 201 entries including a short first page', async () => {
   const { client } = setup(true);
   const { render } = require('./brand-forms.test.cjs');
-  const ui = render('Favorites', { appService: A, appLock: AppLock, experienceStore: A.experience, client, realMediaCard: true });
+  const ui = render('Favorites', { appService: A, appLock: AppLock, experienceStore: A.experience, client,
+    realMediaCard: true, timerPlatform: { setTimeout, clearTimeout } });
   const rows = [movie(alias), ...Array.from({ length: 200 }, (_, i) => movie('m-' + i))];
   h.queue.push(page(rows.slice(0, 37), 201), page(rows.slice(37), 201));
   await ui.view.refresh();
@@ -658,6 +659,117 @@ test('a replaced session while away discards the old grid position', async () =>
   f.leave(); f.client.session.token += '-new';
   h.queue.push(page(f.rows)); f.p.onPageShow(); await settleGrid(); f.layout();
   assert.equal(f.p.visibleItems.length, 30); assert.deepEqual(f.jumps, []); f.close();
+});
+
+function largeRefresh(size = 1506) {
+  const { view, client } = setup(false);
+  const rows = Array.from({ length: size }, (_, n) => movie('item-' + n));
+  const starts = [];
+  client.items = async params => {
+    const offset = Number(params.find(p => p.key === 'StartIndex').value);
+    starts.push(offset);
+    return { Items: rows.slice(offset, offset + 200), TotalRecordCount: rows.length };
+  };
+  return { view, client, rows, starts };
+}
+test('eight pages publish one early preview and the reconciled favorites only', async () => {
+  const { view, starts } = largeRefresh();
+  const published = [], apply = view.filter.bind(view);
+  view.filter = (...args) => { apply(...args); published.push([view.preview, view.visibleItems.length]); };
+  let turns = 0;
+  view.nextIndexTurn = async () => { ++turns; assert.equal(view.visibleItems.length, 200); };
+  await view.refresh();
+  assert.deepEqual(starts, [0, 200, 400, 600, 800, 1000, 1200, 1400]);
+  assert.deepEqual(published, [[true, 1], [true, 200], [false, 1506]]);
+  assert.ok(turns >= 7);
+  assert.equal(view.categoryCounts.get('Movie'), 1506);
+  const index = view.favoriteIndex;
+  view.query = 'item-1505'; view.filter();
+  assert.equal(view.favoriteIndex, index);
+  assert.deepEqual(ids(view.visibleItems), ['item-1505']);
+});
+test('a single complete page has no redundant online preview', async () => {
+  const { view } = largeRefresh(200), stages = [], apply = view.filter.bind(view);
+  view.filter = (...args) => { apply(...args); stages.push(view.visibleItems.length); };
+  await view.refresh();
+  assert.deepEqual(stages, [1, 200]);
+});
+for (const action of ['hide', 'renewal', 'account', 'lock', 'replace', 'dispose', 'delete']) {
+  test('index preparation overlaps ' + action + ' without publishing obsolete rows', async () => {
+    const { view, client } = largeRefresh(601);
+    const pause = h.deferred(), started = h.deferred();
+    let turns = 0;
+    view.nextIndexTurn = async () => {
+      if (++turns === 1) { started.resolve(); await pause.promise; }
+    };
+    const running = view.refresh();
+    await Promise.race([started.promise, running.then(() => { throw Error('did not yield'); })]);
+    assert.equal(view.visibleItems.length, 200);
+    if (action === 'hide') view.onPageHide();
+    if (action === 'dispose') view.aboutToDisappear();
+    if (action === 'renewal') client.session.token += '-changed';
+    if (action === 'account') h.activate('another');
+    if (action === 'lock') { view.locked = true; view.lockChanged(); view.locked = false; }
+    if (action === 'replace') {
+      client.items = async () => ({ Items: [movie('replacement')], TotalRecordCount: 1 });
+      await view.refresh();
+    }
+    if (action === 'delete') {
+      view.removeMovie('item-600');
+      view.query = 'item-60'; view.filter();
+    }
+    const before = view.visibleItems;
+    // A newer refresh builds its own cached index while the old draft is still paused.
+    const atRelease = turns;
+    if (action === 'replace') assert.equal(atRelease, 5);
+    else assert.equal(atRelease, 1);
+    pause.resolve(); await running;
+    if (action === 'delete') {
+      assert.equal(view.all.length, 600);
+      assert.deepEqual(ids(view.visibleItems), ['item-60']);
+      assert.equal(view.categoryCounts.get('Movie'), 600);
+    } else {
+      assert.equal(view.visibleItems, before);
+      assert.equal(turns, atRelease);
+      if (action === 'replace') assert.deepEqual(ids(view.all), ['replacement']);
+    }
+  });
+}
+test('large offline lists yield before publication and never start an online read', async () => {
+  const { view, rows, starts } = largeRefresh(602);
+  A.experience.update(state => { state.offline = true; });
+  const read = A.cachedFavorites;
+  let passes = 0;
+  view.nextIndexTurn = async () => {
+    ++passes;
+    assert.equal(view.all.length, 0);
+    if (passes === 1) view.query = 'item-601';
+  };
+  A.cachedFavorites = () => rows;
+  try { await view.refresh(); } finally { A.cachedFavorites = read; }
+  assert.ok(passes >= 3);
+  assert.deepEqual(starts, []);
+  assert.equal(view.all.length, 602);
+  assert.deepEqual(ids(view.visibleItems), ['item-601']);
+  assert.equal(view.usingCache, true);
+});
+test('sliced index matches synchronous Unicode, UUID, genre and playback ordering across boundaries', async () => {
+  const { FavoriteIndex } = h.load('utils/FavoriteIndex.ts');
+  const rows = Array.from({ length: 1506 }, (_, n) => ({
+    ...movie(String(n)), Name: 'İstanbul ' + (n % 17), Genres: [n % 2 ? 'ΔΡΆΜΑ' : 'Drama'],
+    UserData: { Played: n % 3 === 0, PlaybackPositionTicks: n % 7 === 0 ? 100 : 0 }
+  }));
+  rows[199].Id = first; rows[200].Id = alias;
+  const index = new FavoriteIndex(rows);
+  const prepared = await FavoriteIndex.prepare(rows, async () => true);
+  assert.equal(prepared.count(''), 1505);
+  assert.deepEqual(prepared.genres('Movie'), index.genres('Movie'));
+  for (const order of ['continue', 'name', 'nameDesc']) {
+    for (const genre of ['', 'Drama']) {
+      const filter = { order, query: 'stanbul', category: 'Movie', genre, unwatched: !!genre };
+      assert.deepEqual(ids(prepared.filter(filter)), ids(index.filter(filter)));
+    }
+  }
 });
 
 (async () => {
