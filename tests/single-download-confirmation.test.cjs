@@ -34,16 +34,20 @@ function page(agent, mode, lookup) {
   const view = ui.view;
   view.updateDownload();
   function open() {
+    ui.roots.length = 0;
+    view.initialRender();
+    const count = ui.events.filter(e => e[0] === 'customDialog').length;
     button(ui, 'download').attrs.onClick[0]();
-    const dialog = ui.events.findLast(e => e[0] === (multi ? 'downloadVersionDialog' : 'dialog'))?.[1];
-    assert.ok(dialog);
+    const dialogs = ui.events.filter(e => e[0] === 'customDialog');
+    assert.equal(dialogs.length, count + 1);
+    const data = dialogs.at(-1)[1].data;
     if (multi) {
-      const data = ui.events.findLast(e => e[0] === 'customDialog')[1].data;
+      const dialog = ui.events.findLast(e => e[0] === 'downloadVersionDialog')[1];
       return { message: key(data.notice), confirm: () => dialog.onSelect('B'), cancel: dialog.onCancel, data };
     }
-    return { message: key(dialog.message), title: key(dialog.title), confirm: dialog.secondaryButton.action, cancel: dialog.primaryButton.action };
+    return { message: key(data.message), title: key(data.title), confirm: data.actions[1].action, cancel: data.actions[0].action, data };
   }
-  return { view, transfers, agent, mode, open };
+  return { ui, view, transfers, agent, mode, open };
 }
 function admitted(p, network) {
   const records = p.transfers.local.downloads();
@@ -90,6 +94,12 @@ for (const agent of [true, false]) {
       ['revoked permission', p => { p.view.item.CanDownload = false; }],
       ['authorization failure', p => { p.view.authorizationFailed = true; }],
       ['session switch', () => h.activate('other')],
+      ['credential renewal', () => { A.client.session.token = 'renewed'; }],
+      ['replacement session', () => { A.client.session = { ...A.client.session }; }],
+      ['device change', () => { A.client.session.deviceId = 'replacement'; }],
+      ['changed address', () => { A.client.session.server = 'https://other.invalid'; }],
+      ['system dismissal', (p, d) => d.data.release()],
+      ['background without PIN', () => { AppLock.background(); AppLock.foreground(); }],
       ['leaving the page', p => p.view.onPageHide()],
       ['PIN lock', p => { p.view.locked = true; }],
       ['lock then unlock', p => { p.view.locked = true; p.view.actionLockChanged(); p.view.locked = false; }],
@@ -109,6 +119,19 @@ for (const agent of [true, false]) {
         assert.deepEqual(p.transfers.local.downloads(), []);
         assert.equal(p.transfers.saves.length, 0);
         assert.equal(p.view.downloadChoiceId, '');
+      });
+    });
+    test(prefix + 'background while native close is pending drops the selection', async check => {
+      const p = page(agent, mode);
+      const d = p.open();
+      d.data.choose(1);
+      AppLock.background(); AppLock.foreground();
+      await settle();
+      check(() => {
+        assert.deepEqual(p.transfers.made, []);
+        assert.deepEqual(p.transfers.local.downloads(), []);
+        assert.equal(p.view.downloadChoiceId, '');
+        assert.equal(p.ui.events.filter(e => e[0] === 'closeCustomDialog').length, 1);
       });
     });
     for (const [before, after] of [[wifi, roaming], [roaming, wifi]]) {
@@ -166,6 +189,8 @@ for (const agent of [true, false]) {
       const ui = render('Detail', { appService: A, appLock: AppLock, strings, loaded: true, visible: true,
         locked: false, busy: false, pageClient: A.client, item: media, downloadSources: sources });
       ui.view.updateDownload();
+      ui.roots.length = 0;
+      ui.view.initialRender();
       const entry = button(ui, 'download');
       const before = ui.view.downloadRecord();
       check(() => {
@@ -178,8 +203,8 @@ for (const agent of [true, false]) {
         const picker = ui.events.find(e => e[0] === 'downloadVersionDialog')[1];
         await picker.onSelect('B');
       } else {
-        const dialog = ui.events.find(e => e[0] === 'dialog')[1];
-        await dialog.secondaryButton.action();
+        const dialog = ui.events.find(e => e[0] === 'customDialog')[1].data;
+        await dialog.actions[1].action();
       }
       await settle();
       const saved = p.transfers.local.downloads();
@@ -192,6 +217,36 @@ for (const agent of [true, false]) {
         assert.ok(p.transfers.made[1].options.url.endsWith('/B'));
         assert.equal(ui.view.downloadRecord().mediaSourceId, 'B');
         assert.equal(ui.view.sourceId, '');
+      });
+    });
+  }
+  for (const [mode, source] of [['single', 'A'], ['chooser', 'B']]) {
+    test(type + ' re-download from an expired ' + mode + ' file route can stop the new task', async check => {
+      const p = page(agent, mode);
+      const previous = '/fixture/removed.mp4';
+      p.view.downloadPath = previous;
+      p.view.offlinePath = previous;
+      p.view.sourceId = source;
+      p.view.updateDownload();
+      p.ui.roots.length = 0; p.view.initialRender();
+      button(p.ui, 'download').attrs.onClick[0]();
+      const prompt = p.ui.events.findLast(e => e[0] === 'customDialog')[1].data;
+      await prompt.actions[1].action();
+      await settle();
+      const admitted = A.downloads[0];
+      const routed = [p.view.downloadPath, p.view.offlinePath, p.view.downloadRecord()];
+      p.ui.roots.length = 0; p.view.initialRender();
+      button(p.ui, 'stop_download').attrs.onClick[0]();
+      const stop = p.ui.events.findLast(e => e[0] === 'customDialog')[1].data;
+      await stop.actions[1].action();
+      await settle();
+      check(() => {
+        assert.notEqual(admitted.path, previous);
+        assert.deepEqual(routed, [admitted.path, admitted.path, admitted]);
+        assert.equal(admitted.mediaSourceId, source);
+        assert.equal(p.transfers.made.length, 1);
+        assert.equal(p.transfers.removed.length, 1);
+        assert.deepEqual(p.transfers.local.downloads(), []);
       });
     });
   }
@@ -215,17 +270,40 @@ for (const agent of [true, false]) {
     });
   });
 }
+for (const [reason, change] of [
+  ['another movie', p => { p.view.item = { ...p.view.item, Id: 'other' }; }],
+  ['return to detail', p => { p.view.onPageHide(); p.view.visible = true; }],
+  ['new session', () => { A.client.session = { ...A.client.session }; }],
+  ['renewed credential', () => { A.client.session.token = 'renewed'; }],
+  ['changed source', p => { p.view.sourceId = 'A'; }]
+]) {
+  test('preserved download button cannot open a prompt after ' + reason, async check => {
+    const p = page(true, 'manual');
+    p.ui.roots.length = 0;
+    p.view.initialRender();
+    const stale = button(p.ui, 'download').attrs.onClick[0];
+    change(p);
+    p.view.updateDownload();
+    stale();
+    const previous = p.ui.events.filter(e => ['dialog', 'customDialog'].includes(e[0]));
+    p.open().cancel();
+    check(() => {
+      assert.deepEqual(previous, []);
+      assert.deepEqual(p.transfers.made, []);
+    });
+  });
+}
 for (const cancel of [false, true]) test('removal is independent of network preferences, cancelled=' + cancel, async check => {
   const media = item('movie', { MediaSources: [{ Id: 'source', Name: 'HD' }] });
   const record = { id: media.Id, item: media, state: 'complete', mediaSourceId: 'source', path: '/fixture/complete' };
-  const ui = render('Detail', { item: media, records: [record], loaded: true, busy: false });
+  const ui = render('Detail', { fixtureSession: h.session('a'), item: media, records: [record], loaded: true, busy: false });
   const removed = [];
   ui.AppService.removeDownload = async r => removed.push(r);
   ui.view.download();
-  const dialog = ui.events.find(e => e[0] === 'dialog')[1];
+  const dialog = ui.events.find(e => e[0] === 'customDialog')[1].data;
   ui.settings.downloadMobile = true;
-  if (cancel) dialog.primaryButton.action();
-  await dialog.secondaryButton.action();
+  if (cancel) dialog.actions[0].action();
+  await dialog.actions[1].action();
   check(() => {
     assert.equal(key(dialog.message), 'remove_download_confirm');
     assert.deepEqual(removed, cancel ? [] : [record]);

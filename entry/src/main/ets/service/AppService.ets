@@ -66,7 +66,7 @@ import { ExperienceState, PlaybackPoint, OnlineCheckpoint, ProgressRecovery, app
 interface PreparedAccount { local: LocalStore; snapshot: LibrarySnapshot; records: DownloadRecord[]; experience: ExperienceStore }
 interface DownloadRetry { record: DownloadRecord; current: () => boolean }
 interface DownloadBindingOwner { client: JellyfinClient; local: LocalStore; agentId: string }
-export interface DownloadOutcome { preferenceSaved: boolean }
+export interface DownloadOutcome { preferenceSaved: boolean; admittedPath?: string }
 export interface MoviePlaybackVersion { sourceId: string; download?: DownloadRecord; downloadPath?: string }
 class PreparationSuspended extends Error {}
 class DownloadPreparationOffline extends Error {}
@@ -968,6 +968,7 @@ export class AppService {
       if (client !== AppService.client || local !== AppService.local || experience !== AppService.experience || !AppService.downloads.includes(record)) {
         throw new Error('login_required');
       }
+      outcome.admittedPath = record.path;
       if (retry) { AppService.removeDownloadFiles(retry.record); }
       const source = record.item.MediaSources?.find((value: MediaSource) => value.Id === record!.mediaSourceId);
       if (experience && source) {

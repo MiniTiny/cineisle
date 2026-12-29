@@ -5,9 +5,9 @@ const tests=[],test=(name,action)=>tests.push([name,action]);
 const sources=()=>[{Id:'A',Name:'Original 4K',Container:'mp4',Size:1024,MediaStreams:[]},{Id:'B',Name:'Compatible 1080p',Container:'mp4',Size:1024,MediaStreams:[]}];
 const item=(extra={})=>({...h.film('target-film'),CanDownload:true,MediaSources:sources(),...extra});
 const record=(source,state='complete')=>({id:'target-film',item:item(),mediaSourceId:source,sourceName:source==='B'?'Compatible 1080p':'Original 4K',state,path:'/fixture/'+source+'.mp4',progress:state==='complete'?1:.25});
-function page(props={},scale=1){const f=forms.render('Detail',{item:item(),loaded:true,busy:false,preferredDownloadName:'Compatible 1080p',downloadSources:sources(),...props},scale);f.settings.sourcePreference='Compatible 1080p';return f;}
-const dialogs=f=>f.events.filter(e=>e[0]==='dialog').map(e=>e[1]);
-function confirm(f){f.view.download();const dialog=dialogs(f).at(-1);assert.ok(dialog);return dialog.secondaryButton.action;}
+function page(props={},scale=1){const f=forms.render('Detail',{fixtureSession:h.session('a'),item:item(),loaded:true,busy:false,preferredDownloadName:'Compatible 1080p',downloadSources:sources(),...props},scale);f.settings.sourcePreference='Compatible 1080p';return f;}
+const dialogs=f=>f.events.filter(e=>e[0]==='customDialog').map(e=>e[1].data);
+function confirm(f){f.view.download();const dialog=dialogs(f).at(-1);assert.ok(dialog);return dialog.actions[1].action;}
 async function transfer(remember=true,name='Compatible 1080p',explicit=''){
  h.reset();const client=h.activate();A.experience.update(s=>{s.rememberDownloadSource=remember;s.sourcePreference=name});const candidates=sources(),made=[];client.playbackInfo=async()=>({MediaSources:candidates});client.stream=(_id,source)=>'https://example.invalid/synthetic/'+source;h.platform.get('@ohos.request').downloadFile=async(_context,options)=>{made.push(options);return{on(){},delete:async()=>true}};await A.download(item(),explicit);return{client,made,candidates,record:A.downloads[0]};
 }
@@ -166,6 +166,26 @@ test('confirmation freezes visible B even if the store changes without a UI noti
 test('a notified download-target change invalidates its old confirmation',async()=>{
  const f=page(),action=confirm(f);f.settings.sourcePreference='Original 4K';f.view.updateDownload();await action();assert.equal(f.events.some(e=>e[0]==='download'),false);
 });
+for (const reason of ['another path', 'another version', 'another film', 'session renewed', 'page hidden', 'old file restored']) {
+ test('a late re-download cannot redirect a file route after ' + reason, async () => {
+  const path = '/fixture/removed.mp4';
+  const r = page({ sourceId: 'B', downloadPath: path, offlinePath: path });
+  const gate = h.deferred(), admitted = record('B');
+  r.AppService.download = () => gate.promise;
+  const pending = confirm(r)();
+  r.AppService.downloads = [admitted];
+  if (reason === 'another path') r.AppService.downloads = [{ ...admitted, path: '/fixture/replacement.mp4' }];
+  if (reason === 'another version') admitted.mediaSourceId = 'A';
+  if (reason === 'another film') admitted.id = 'unrelated';
+  if (reason === 'session renewed') r.AppService.client.session.token = 'renewed';
+  if (reason === 'page hidden') r.view.onPageHide();
+  if (reason === 'old file restored') r.AppService.downloads.push({ ...admitted, path });
+  gate.resolve({ preferenceSaved: true, admittedPath: admitted.path });
+  await pending;
+  assert.equal(r.view.downloadPath, path);
+  assert.equal(r.view.offlinePath, path);
+ });
+}
 test('manual source change invalidates an old confirmation with no records on either side',async()=>{
  const f=page(),action=confirm(f);f.view.sourceId='A';f.view.updateDownload();await action();assert.equal(f.events.some(e=>e[0]==='download'),false);
 });
