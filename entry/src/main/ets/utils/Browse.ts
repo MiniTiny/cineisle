@@ -93,9 +93,10 @@ export class BrowsePagination {
     });
   }
 
-  // Reuse only a stable library listing. A changed page must not be grafted onto an older prefix.
-  resumeLibrary(previous: MediaItem[], previousTotal: number, start: number, page: MediaItem[], total: number): MediaItem[] | undefined {
-    if (!this.libraryTypes || this.removed.size || previousTotal !== total ||
+  // Reuse only a stable listing. A changed page must not be grafted onto an older prefix.
+  resumePage(previous: MediaItem[], previousTotal: number, start: number, page: MediaItem[], total: number,
+    type: string): MediaItem[] | undefined {
+    if (this.removed.size || previousTotal !== total ||
       page.length !== Math.min(BrowseRequestLimits.pageItems, total - start) || start + page.length > previous.length) {
       return undefined;
     }
@@ -105,7 +106,7 @@ export class BrowsePagination {
     }
     const rows = previous.slice();
     rows.splice(start, page.length, ...page);
-    return this.append([], rows, total, '', false);
+    return this.append([], rows, total, type, false);
   }
 
   // A live catalog may already have closed the holes in the loaded prefix.
