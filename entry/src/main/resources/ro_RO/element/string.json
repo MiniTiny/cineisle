@@ -1073,6 +1073,46 @@
       "value": "În rolul: %s"
     },
     {
+      "name": "actor_tag_crime",
+      "value": "Polițist"
+    },
+    {
+      "name": "actor_tag_mystery",
+      "value": "Mister"
+    },
+    {
+      "name": "actor_tag_thriller",
+      "value": "Thriller"
+    },
+    {
+      "name": "actor_tag_comedy",
+      "value": "Comedie"
+    },
+    {
+      "name": "actor_tag_action",
+      "value": "Acțiune"
+    },
+    {
+      "name": "actor_tag_romance",
+      "value": "Romantic"
+    },
+    {
+      "name": "actor_tag_scifi",
+      "value": "Științifico-fantastic"
+    },
+    {
+      "name": "actor_tag_fantasy",
+      "value": "Fantezie"
+    },
+    {
+      "name": "actor_tag_family",
+      "value": "Familie"
+    },
+    {
+      "name": "actor_tag_horror",
+      "value": "Groază"
+    },
+    {
       "name": "theme_investigation",
       "value": "Investigație"
     },

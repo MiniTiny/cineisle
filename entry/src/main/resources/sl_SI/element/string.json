@@ -1073,6 +1073,46 @@
       "value": "V vlogi: %s"
     },
     {
+      "name": "actor_tag_crime",
+      "value": "Kriminalka"
+    },
+    {
+      "name": "actor_tag_mystery",
+      "value": "Skrivnost"
+    },
+    {
+      "name": "actor_tag_thriller",
+      "value": "Triler"
+    },
+    {
+      "name": "actor_tag_comedy",
+      "value": "Komedija"
+    },
+    {
+      "name": "actor_tag_action",
+      "value": "Akcija"
+    },
+    {
+      "name": "actor_tag_romance",
+      "value": "Romantika"
+    },
+    {
+      "name": "actor_tag_scifi",
+      "value": "Znanstvena fantastika"
+    },
+    {
+      "name": "actor_tag_fantasy",
+      "value": "Fantazija"
+    },
+    {
+      "name": "actor_tag_family",
+      "value": "Družinski"
+    },
+    {
+      "name": "actor_tag_horror",
+      "value": "Grozljivka"
+    },
+    {
       "name": "theme_investigation",
       "value": "Preiskava"
     },

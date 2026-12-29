@@ -1073,20 +1073,60 @@
       "value": "飾演：%s"
     },
     {
+      "name": "actor_tag_crime",
+      "value": "犯罪題材"
+    },
+    {
+      "name": "actor_tag_mystery",
+      "value": "懸疑風格"
+    },
+    {
+      "name": "actor_tag_thriller",
+      "value": "驚悚風格"
+    },
+    {
+      "name": "actor_tag_comedy",
+      "value": "喜劇風格"
+    },
+    {
+      "name": "actor_tag_action",
+      "value": "動作題材"
+    },
+    {
+      "name": "actor_tag_romance",
+      "value": "愛情題材"
+    },
+    {
+      "name": "actor_tag_scifi",
+      "value": "科幻題材"
+    },
+    {
+      "name": "actor_tag_fantasy",
+      "value": "奇幻題材"
+    },
+    {
+      "name": "actor_tag_family",
+      "value": "家庭題材"
+    },
+    {
+      "name": "actor_tag_horror",
+      "value": "恐怖題材"
+    },
+    {
       "name": "theme_investigation",
-      "value": "探案"
+      "value": "犯罪調查主題"
     },
     {
       "name": "theme_revenge",
-      "value": "復仇"
+      "value": "復仇主題"
     },
     {
       "name": "theme_time_travel",
-      "value": "時空穿越"
+      "value": "時間旅行主題"
     },
     {
       "name": "theme_growth",
-      "value": "成長"
+      "value": "青春成長主題"
     },
     {
       "name": "change_queued",

@@ -1073,20 +1073,60 @@
       "value": "As: %s"
     },
     {
+      "name": "actor_tag_crime",
+      "value": "Crime"
+    },
+    {
+      "name": "actor_tag_mystery",
+      "value": "Mystery"
+    },
+    {
+      "name": "actor_tag_thriller",
+      "value": "Thriller"
+    },
+    {
+      "name": "actor_tag_comedy",
+      "value": "Comedy"
+    },
+    {
+      "name": "actor_tag_action",
+      "value": "Action"
+    },
+    {
+      "name": "actor_tag_romance",
+      "value": "Romance"
+    },
+    {
+      "name": "actor_tag_scifi",
+      "value": "Science fiction"
+    },
+    {
+      "name": "actor_tag_fantasy",
+      "value": "Fantasy"
+    },
+    {
+      "name": "actor_tag_family",
+      "value": "Family"
+    },
+    {
+      "name": "actor_tag_horror",
+      "value": "Horror"
+    },
+    {
       "name": "theme_investigation",
-      "value": "Investigation"
+      "value": "Investigation stories"
     },
     {
       "name": "theme_revenge",
-      "value": "Revenge"
+      "value": "Revenge stories"
     },
     {
       "name": "theme_time_travel",
-      "value": "Time travel"
+      "value": "Time travel stories"
     },
     {
       "name": "theme_growth",
-      "value": "Coming of age"
+      "value": "Coming-of-age stories"
     },
     {
       "name": "change_queued",

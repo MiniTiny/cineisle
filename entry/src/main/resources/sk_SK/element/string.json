@@ -1073,6 +1073,46 @@
       "value": "V úlohe: %s"
     },
     {
+      "name": "actor_tag_crime",
+      "value": "Krimi"
+    },
+    {
+      "name": "actor_tag_mystery",
+      "value": "Mysteriózne"
+    },
+    {
+      "name": "actor_tag_thriller",
+      "value": "Triler"
+    },
+    {
+      "name": "actor_tag_comedy",
+      "value": "Komédia"
+    },
+    {
+      "name": "actor_tag_action",
+      "value": "Akčné"
+    },
+    {
+      "name": "actor_tag_romance",
+      "value": "Romantické"
+    },
+    {
+      "name": "actor_tag_scifi",
+      "value": "Sci-fi"
+    },
+    {
+      "name": "actor_tag_fantasy",
+      "value": "Fantasy"
+    },
+    {
+      "name": "actor_tag_family",
+      "value": "Rodinné"
+    },
+    {
+      "name": "actor_tag_horror",
+      "value": "Horor"
+    },
+    {
       "name": "theme_investigation",
       "value": "Vyšetrovanie"
     },

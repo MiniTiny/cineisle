@@ -1073,6 +1073,46 @@
       "value": "Als: %s"
     },
     {
+      "name": "actor_tag_crime",
+      "value": "Misdaad"
+    },
+    {
+      "name": "actor_tag_mystery",
+      "value": "Mysterie"
+    },
+    {
+      "name": "actor_tag_thriller",
+      "value": "Thriller"
+    },
+    {
+      "name": "actor_tag_comedy",
+      "value": "Komedie"
+    },
+    {
+      "name": "actor_tag_action",
+      "value": "Actie"
+    },
+    {
+      "name": "actor_tag_romance",
+      "value": "Romantiek"
+    },
+    {
+      "name": "actor_tag_scifi",
+      "value": "Sciencefiction"
+    },
+    {
+      "name": "actor_tag_fantasy",
+      "value": "Fantasy"
+    },
+    {
+      "name": "actor_tag_family",
+      "value": "Familie"
+    },
+    {
+      "name": "actor_tag_horror",
+      "value": "Horror"
+    },
+    {
       "name": "theme_investigation",
       "value": "Onderzoek"
     },

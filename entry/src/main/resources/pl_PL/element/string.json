@@ -1073,6 +1073,46 @@
       "value": "Rola: %s"
     },
     {
+      "name": "actor_tag_crime",
+      "value": "Kryminał"
+    },
+    {
+      "name": "actor_tag_mystery",
+      "value": "Tajemnica"
+    },
+    {
+      "name": "actor_tag_thriller",
+      "value": "Thriller"
+    },
+    {
+      "name": "actor_tag_comedy",
+      "value": "Komedia"
+    },
+    {
+      "name": "actor_tag_action",
+      "value": "Akcja"
+    },
+    {
+      "name": "actor_tag_romance",
+      "value": "Romans"
+    },
+    {
+      "name": "actor_tag_scifi",
+      "value": "Fantastyka naukowa"
+    },
+    {
+      "name": "actor_tag_fantasy",
+      "value": "Fantasy"
+    },
+    {
+      "name": "actor_tag_family",
+      "value": "Familijny"
+    },
+    {
+      "name": "actor_tag_horror",
+      "value": "Horror"
+    },
+    {
       "name": "theme_investigation",
       "value": "Śledztwo"
     },

@@ -1073,6 +1073,46 @@
       "value": "Vai: %s"
     },
     {
+      "name": "actor_tag_crime",
+      "value": "Tội phạm"
+    },
+    {
+      "name": "actor_tag_mystery",
+      "value": "Bí ẩn"
+    },
+    {
+      "name": "actor_tag_thriller",
+      "value": "Giật gân"
+    },
+    {
+      "name": "actor_tag_comedy",
+      "value": "Hài hước"
+    },
+    {
+      "name": "actor_tag_action",
+      "value": "Hành động"
+    },
+    {
+      "name": "actor_tag_romance",
+      "value": "Lãng mạn"
+    },
+    {
+      "name": "actor_tag_scifi",
+      "value": "Khoa học viễn tưởng"
+    },
+    {
+      "name": "actor_tag_fantasy",
+      "value": "Kỳ ảo"
+    },
+    {
+      "name": "actor_tag_family",
+      "value": "Gia đình"
+    },
+    {
+      "name": "actor_tag_horror",
+      "value": "Kinh dị"
+    },
+    {
       "name": "theme_investigation",
       "value": "Điều tra"
     },

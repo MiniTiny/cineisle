@@ -1073,20 +1073,60 @@
       "value": "饰演：%s"
     },
     {
+      "name": "actor_tag_crime",
+      "value": "犯罪题材"
+    },
+    {
+      "name": "actor_tag_mystery",
+      "value": "悬疑风格"
+    },
+    {
+      "name": "actor_tag_thriller",
+      "value": "惊悚风格"
+    },
+    {
+      "name": "actor_tag_comedy",
+      "value": "喜剧风格"
+    },
+    {
+      "name": "actor_tag_action",
+      "value": "动作题材"
+    },
+    {
+      "name": "actor_tag_romance",
+      "value": "爱情题材"
+    },
+    {
+      "name": "actor_tag_scifi",
+      "value": "科幻题材"
+    },
+    {
+      "name": "actor_tag_fantasy",
+      "value": "奇幻题材"
+    },
+    {
+      "name": "actor_tag_family",
+      "value": "家庭题材"
+    },
+    {
+      "name": "actor_tag_horror",
+      "value": "恐怖题材"
+    },
+    {
       "name": "theme_investigation",
-      "value": "探案"
+      "value": "犯罪调查主题"
     },
     {
       "name": "theme_revenge",
-      "value": "复仇"
+      "value": "复仇主题"
     },
     {
       "name": "theme_time_travel",
-      "value": "时空穿越"
+      "value": "时间旅行主题"
     },
     {
       "name": "theme_growth",
-      "value": "成长"
+      "value": "青春成长主题"
     },
     {
       "name": "change_queued",

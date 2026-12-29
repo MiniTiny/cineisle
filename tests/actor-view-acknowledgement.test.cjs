@@ -50,7 +50,8 @@ test('unwatched and tag filters do not hide works from the view acknowledgement'
   const watched = ['old', 'second', 'third'].map(id => ({ ...work(id), Genres: ['Crime'], UserData: { Played: true } }));
   const f = seed(true, [...watched, work('new')]);
   f.page.unwatched = true; f.page.tag = 'genre:crime'; await open(f.page);
-  assert.equal(f.page.currentTagLabel(), 'Crime'); assert.equal(f.page.shown().length, 0);
+  const strings = h.load('utils/Strings.ets');
+  assert.equal(f.page.currentTagLabel(), strings.text('actor_tag_crime')); assert.equal(f.page.shown().length, 0);
   assert.deepEqual(ack(), ['old', 'second', 'third', 'new']);
   f.page.clearTag(); assert.deepEqual(Array.from(f.page.shown(), item => item.Id), ['new']);
 });
