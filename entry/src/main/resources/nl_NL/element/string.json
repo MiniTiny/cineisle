@@ -1221,6 +1221,10 @@
       "value": "Offlinemodus (alleen cache en downloads van dit account)"
     },
     {
+      "name": "home_go_online",
+      "value": "Online gaan"
+    },
+    {
       "name": "offline_mode_enabled",
       "value": "Schakel de offlinemodus uit voordat je synchroniseert"
     },

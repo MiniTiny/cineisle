@@ -1221,6 +1221,10 @@
       "value": "Modalità offline (solo cache e download di questo account)"
     },
     {
+      "name": "home_go_online",
+      "value": "Passa alla modalità online"
+    },
+    {
       "name": "offline_mode_enabled",
       "value": "Disattiva la modalità offline prima di sincronizzare"
     },

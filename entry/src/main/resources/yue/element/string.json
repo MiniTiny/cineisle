@@ -1221,6 +1221,10 @@
       "value": "Offline mode (this account's cache and downloads only)"
     },
     {
+      "name": "home_go_online",
+      "value": "轉返做在線模式"
+    },
+    {
       "name": "offline_mode_enabled",
       "value": "Turn off offline mode before synchronizing"
     },

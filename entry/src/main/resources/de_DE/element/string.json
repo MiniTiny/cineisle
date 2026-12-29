@@ -1221,6 +1221,10 @@
       "value": "Offline-Modus (nur Cache und Downloads dieses Kontos)"
     },
     {
+      "name": "home_go_online",
+      "value": "Online gehen"
+    },
+    {
       "name": "offline_mode_enabled",
       "value": "Deaktivieren Sie vor der Synchronisierung den Offline-Modus"
     },

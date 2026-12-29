@@ -1221,6 +1221,10 @@
       "value": "Režim offline (len vyrovnávacia pamäť a stiahnuté súbory tohto účtu)"
     },
     {
+      "name": "home_go_online",
+      "value": "Prejsť do online režimu"
+    },
+    {
       "name": "offline_mode_enabled",
       "value": "Pred synchronizáciou vypnite režim offline"
     },

@@ -161,6 +161,75 @@ function plays(tree) {
 }
 function auto(enabled) { const policy = new NetworkOptions(); policy.autoCache = enabled; NetworkPolicy.publish(policy); }
 
+function onlineControl(tree) {
+  redraw(tree);
+  const control = button(tree, 'home_go_online');
+  assert.ok(control, 'manual offline home must offer a return to online mode');
+  return control.attrs.onClick[0];
+}
+test('SDK empty offline home saves the account preference before refreshing once', async check => {
+  const c = client(), disk = new LocalStore(h.context, c.session);
+  A.experience.update(s => { s.offline = true; });
+  const offlineAtRequest = [];
+  f.provider(phase => {
+    offlineAtRequest.push(disk.experience().offline);
+    return response(page(phase === 'resume' ? [item('fresh', 8, 15)] : []));
+  });
+  const { tree, p } = ui(2); await p.load();
+  const go = onlineControl(tree);
+  go(); go(); await settle(); redraw(tree);
+  check(() => {
+    assert.deepEqual(offlineAtRequest, [false, false, false]);
+    assert.deepEqual(f.requests().map(r => r.phase), ['resume', 'nextup', 'views']);
+    assert.deepEqual(rows(p), [['resume', 'fresh']]); assert.equal(p.offline, false);
+    assert.equal(p.tab, 1); assert.equal(p.busy, false); assert.equal(button(tree, 'home_go_online'), undefined);
+  });
+});
+test('SDK disconnected return to online keeps automatic cache and pending edits after a cold read', async check => {
+  const c = pop(), pos = { id: keep.Id, ticks: 61, revision: 18, item: keep };
+  NetworkPolicy.networkAvailable = () => false;
+  A.experience.update(s => { s.offline = true; s.positions.push(pos); });
+  const { tree, p } = ui(); await p.load(); onlineControl(tree)(); await settle();
+  const disk = new LocalStore(h.context, c.session).experience();
+  await p.load(); redraw(tree);
+  check(() => {
+    assert.equal(disk.offline, false); assert.deepEqual(disk.positions, [pos]);
+    assert.equal(p.offline, false); assert.equal(p.usingCache, true); assert.deepEqual(rows(p), expected);
+    assert.equal(button(tree, 'home_go_online'), undefined); assert.equal(f.requests().length, 0);
+  });
+});
+test('SDK write failure keeps the offline home usable and retryable', async check => {
+  pop(); A.experience.update(s => { s.offline = true; });
+  const { tree, p } = ui(); await p.load();
+  const go = onlineControl(tree), change = A.local.changeExperience;
+  A.local.changeExperience = () => { throw Error('cache_write_failed'); };
+  try { go(); await settle(); } finally { A.local.changeExperience = change; }
+  const failed = [p.offline, A.local.experience().offline, rows(p), !!p.message, f.requests().length];
+  onlineControl(tree)(); await settle();
+  check(() => {
+    assert.deepEqual(failed, [true, true, expected, true, 0]);
+    assert.equal(A.local.experience().offline, false); assert.equal(p.message, ''); assert.equal(f.requests().length, 3);
+  });
+});
+test('SDK only a current, visible and unlocked home can leave manual offline mode', async check => {
+  const c = pop(); A.experience.update(s => { s.offline = true; });
+  const { tree, p } = ui(); await p.load(); const stale = onlineControl(tree);
+  await p.load(); stale();
+  const live = onlineControl(tree);
+  for (const [key, invalid] of Object.entries({ tab: 2, locked: true, searchExpanded: true, busy: true,
+    preparingPlayback: true, discoveryVisible: false, signedIn: false })) {
+    const previous = p[key]; p[key] = invalid; live(); p[key] = previous;
+  }
+  const previous = c.session.userId; c.session.userId = 'different'; live(); c.session.userId = previous;
+  ++p.dataActionRevision; live();
+  const old = onlineControl(tree); h.activate('other'); A.experience.update(s => { s.offline = true; });
+  old(); await settle();
+  check(() => {
+    assert.equal(new LocalStore(h.context, c.session).experience().offline, true);
+    assert.equal(A.local.experience().offline, true); assert.equal(f.requests().length, 0);
+  });
+});
+
 for (const version of ['10.8.13', '10.10.0']) for (const mode of ['manual', 'disconnected', '503']) {
   test('catalog wins over a stale saved homepage ' + version + ' ' + mode, async check => {
     const c = pop(version); f.provider(fail);

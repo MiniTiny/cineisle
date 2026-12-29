@@ -507,6 +507,29 @@ struct Index {
   private pageActionCurrent(version: number, client: JellyfinClient): boolean {
     return this.current(version, client) && this.discoveryVisible && !this.locked && AppLock.permit();
   }
+  private homeOnlineAction(): () => void {
+    const client = this.sessionClient;
+    const matches = captureSessionIdentity(client?.session);
+    const store = AppService.experience;
+    const version = this.generation;
+    const page = this.dataActionRevision;
+    const current = (): boolean => !!client && this.ready && this.signedIn && this.offline &&
+      !this.busy && !this.preparingPlayback && !this.searchOnly && page === this.dataActionRevision &&
+      store === AppService.experience && matches(client.session) && this.homeActionCurrent(version, client);
+    return async (): Promise<void> => {
+      if (!store || !current()) { return; }
+      try {
+        let changed = false;
+        store.update((state: ExperienceState) => {
+          state.offline = false;
+          changed = true;
+        }, (state: ExperienceState) => state.offline && current());
+        if (changed && current()) { await this.load(); }
+      } catch (e) {
+        if (current()) { this.message = errorText(e as Error); }
+      }
+    };
+  }
   private homeActionCurrent(version: number, client: JellyfinClient): boolean {
     return this.pageActionCurrent(version, client) && this.tab === MainTab.Home && !this.mode && !this.searchExpanded;
   }
@@ -2077,6 +2100,17 @@ struct Index {
     List({ space: 24, scroller: this.homeScroller }) {
       if (this.busy || this.message || this.cacheMessage || this.usingCache) {
         ListItem() { this.statusPanel() }.padding({ left: 20, right: 20 })
+      }
+      if (this.offline) {
+        ForEach([this.generation], (_version: number) => {
+          ListItem() {
+            Column({ space: 8 }) {
+              Text($r('app.string.offline_mode')).fontSize(14).fontColor(this.palette.foreground).width('100%')
+              BrandButton({ label: $r('app.string.home_go_online'), icon: $r('app.media.menu_sync'), primary: true,
+                available: !this.busy && !this.preparingPlayback, onSelect: this.homeOnlineAction() })
+            }.width('100%')
+          }.padding({ left: 20, right: 20 })
+        }, (version: number) => String(version) + '-' + String(this.dataActionRevision))
       }
       if (this.quickReport) {
         ForEach([this.quickVisit], (_visit: number) => {

@@ -1221,6 +1221,10 @@
       "value": "Offlineläge (endast kontots cache och hämtningar)"
     },
     {
+      "name": "home_go_online",
+      "value": "Gå online"
+    },
+    {
       "name": "offline_mode_enabled",
       "value": "Stäng av offlineläget före synkronisering"
     },

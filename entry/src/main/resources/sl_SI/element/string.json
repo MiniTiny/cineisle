@@ -1221,6 +1221,10 @@
       "value": "Brez povezave (samo predpomnilnik in prenosi tega računa)"
     },
     {
+      "name": "home_go_online",
+      "value": "Preklopi v spletni način"
+    },
+    {
       "name": "offline_mode_enabled",
       "value": "Pred sinhronizacijo izklopite način brez povezave"
     },
