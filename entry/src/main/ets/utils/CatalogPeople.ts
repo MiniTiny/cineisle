@@ -131,6 +131,8 @@ export class CatalogPeople {
     const person = this.people.get(MediaIdentity.key(id)); return person ? CatalogPeople.copyPerson(person) : undefined;
   }
   persons(): Person[] { return Array.from(this.people.values()).map((person: Person) => CatalogPeople.copyPerson(person)); }
+  // A complete catalog scopes browsing, while raw person records still count toward sync totals.
+  includesActorProfile(workCount: number): boolean { return !this.catalogComplete || workCount > 0; }
   hasCatalogItem(id: string): boolean { return !this.catalogComplete || this.fingerprints.has(MediaIdentity.key(id)); }
   private static filterMembers(items: MediaItem[], complete: boolean, has: (key: string) => boolean): MediaItem[] {
     return complete ? items.filter((item: MediaItem) => has(MediaIdentity.key(item.Id))) : items;

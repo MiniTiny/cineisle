@@ -126,6 +126,7 @@ struct Index {
   @State followedOnly: boolean = false;
   @State actorRemoving: boolean = false;
   @State actorIndexPresent: boolean = false;
+  @State private hasActorProfiles: boolean = false;
   private readonly catalogDialog: BrandDialogOwner = {};
   private actorRemovalRevision: number = 0;
   private actorTagRevision: number = 0;
@@ -420,7 +421,7 @@ struct Index {
     this.libraryReport = undefined;
     ++this.homeDownloadRevision;
     ++this.actorTagRevision;
-    ++this.actorRemovalRevision; this.actorRemoving = false; this.actorIndexPresent = false;
+    ++this.actorRemovalRevision; this.actorRemoving = false; this.actorIndexPresent = false; this.hasActorProfiles = false;
     this.discoveredId = ''; this.cancelLogin();
     this.homeLoader?.cancel(); this.homeLoader = undefined;
     this.profiles = []; this.discoveries = []; this.homeFailures = []; this.homeError = ''; this.browseError = ''; this.actorQuery = ''; this.actorTag = ''; this.password = '';
@@ -1565,7 +1566,9 @@ struct Index {
     if (this.tab === MainTab.Actors) { this.catalogDialog.dismiss?.(); }
     const state = AppService.experience?.snapshot();
     const profiles = actorProfiles(projectAccountItems(AppService.snapshot.items, state), state?.follows ?? [], AppService.snapshot.personCache);
-    this.actorIndexPresent = profiles.length > 0;
+    this.hasActorProfiles = profiles.length > 0;
+    // The user can still clear retained metadata after the last visible credit disappears.
+    this.actorIndexPresent = this.hasActorProfiles || (AppService.snapshot.personCache?.people.length ?? 0) > 0;
     this.profiles = sortActors(profiles, this.actorOrder, this.actorQuery, this.actorTag, this.followedOnly);
   }
   private actorSettings(): void {
@@ -1773,7 +1776,7 @@ struct Index {
             available: !this.syncing && !this.actorRemoving, onSelect: this.actorRemovalAction() })
         }, (visit: number) => String(visit))
       }
-      if (!this.lastSyncedAt || !this.actorIndexPresent) {
+      if (!this.lastSyncedAt || !this.hasActorProfiles) {
         if (this.lastSyncedAt) {
           BrandState({ label: $r('app.string.actors_sync_hint'), icon: $r('app.media.nav_user_active') })
         } else {
@@ -1827,7 +1830,7 @@ struct Index {
           }.padding(16).width('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20)
         }
       }, (actor: ActorProfile) => `${this.browseVisit}|${JSON.stringify(actor.person)}|${actor.watched}:${actor.unplayed}:${actor.playCount}:${actor.followed}:${actor.newCount}:${JSON.stringify(actor.tags)}`)
-      if (this.actorIndexPresent && this.profiles.length === 0 && !this.busy) { ListItem() { BrandState({ label: $r('app.string.no_filter_matches'), icon: $r('app.media.nav_user_active') }) } }
+      if (this.hasActorProfiles && this.profiles.length === 0 && !this.busy) { ListItem() { BrandState({ label: $r('app.string.no_filter_matches'), icon: $r('app.media.nav_user_active') }) } }
     }.height('100%').width('100%')
 
   }

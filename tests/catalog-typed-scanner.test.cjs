@@ -170,6 +170,13 @@ test('completed catalog counters include retained canonical actors without visib
   saved.personCache = people.snapshot(); f.local.saveCatalogSnapshot(saved);
   const result = await f.run(); assert.ifError(result.error); assert.equal(result.snapshot.personCache.people.length, 2); assert.equal(result.snapshot.actors.length, 2); assert.equal(result.snapshot.actors.filter(a => a.itemCount > 0).length, 1); assert.equal(result.snapshot.actors.find(a => a.person.Id === id(8001)).itemCount, 0);
   assert.equal(result.state.publishedActors, 2); assert.equal(result.state.completion.actors, 2);
+  const { actorProfiles, actorDetailProfile } = h.load('utils/Experience.ts');
+  const restored = f.local.snapshot();
+  for (const { items, personCache } of [result.snapshot, restored]) {
+    assert.deepEqual(Array.from(actorProfiles(items, [], personCache), row => row.person.Id), [id(8000)]);
+    assert.equal(actorDetailProfile(id(8001), items, [], new CatalogPeople(personCache)), undefined);
+    assert.equal(personCache.people.length, 2);
+  }
 });
 test('a cold host process resumes staged canonical people after a bounded materialization checkpoint', async () => {
   const f = fixture('movies', Array.from({ length: 101 }, (_, n) => movie(n + 1, { People: [person(n ? 'Later page' : 'Initial page', 'Role ' + n)] })));
