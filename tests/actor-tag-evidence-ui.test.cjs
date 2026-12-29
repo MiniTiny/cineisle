@@ -9,6 +9,22 @@ function form(page='Index',extra={},scale=1){h.reset();h.activate();const person
 const action=(f,label)=>flat(f.roots).find(n=>n.type==='Button'&&n.attrs.accessibilityText?.[0]===label);
 const dialog=f=>f.events.filter(e=>e[0]==='dialog').at(-1)?.[1].nativeOptions;
 function open(f,label='犯罪题材'){const b=action(f,label);assert.ok(b,label);b.attrs.onClick[0]();const d=dialog(f);assert.ok(d);assert.equal(d.title,label);return d}
+for(const page of ['Index','Actor'])test(page+' limits theme evidence to works with a standalone English keyword or a Chinese match',()=>{
+ const person={Id:'person',Name:'Actor',Type:'Actor'};
+ const works=['一名detective调查案件','（DETECTIVE）','inve\uFB06igation','侦探'].map((text,i)=>({
+  ...h.film('work'+i,[person]),Name:'Title '+i,Genres:[],Overview:text+' 都市revenge世界'
+ }));
+ const profile=actorProfiles(works)[0],f=form(page,{works,profile,profiles:[profile]});
+ A.snapshot=h.snapshot(works);
+ assert.equal(action(f,'复仇主题'),undefined);
+ const d=open(f,'犯罪调查主题');
+ assert.match(d.message,/3\/4/);
+ assert.ok(!d.message.includes('Title 0'));
+ for(const title of ['Title 1','Title 2','Title 3'])assert.ok(d.message.includes(title));
+ d.buttons[1].action();
+ assert.equal(page==='Index'?f.view.actorTag:f.view.tag,'theme:investigation');
+ if(page==='Actor')assert.deepEqual(Array.from(f.view.shown(),w=>w.Name),['Title 1','Title 2','Title 3']);
+});
 test('summary opens full genre provenance before any filtering and cancel preserves state',()=>{const f=form(),d=open(f);assert.equal(f.view.actorTag,'');assert.match(d.message,/类型信息/);assert.match(d.message,/3\/4/);for(const name of['Title 0','Title 1','Title 2'])assert.ok(d.message.includes(name));assert.ok(!d.message.includes('Title 3'));d.buttons[0].action();assert.equal(f.view.actorTag,'');assert.equal(f.view.profiles.length,2)});
 test('summary positive button applies the real profile filter without changing preferences or media',()=>{const f=form(),before=JSON.stringify(A.experience.snapshot()),media=JSON.stringify(A.snapshot);open(f).buttons[1].action();assert.equal(f.view.actorTag,'genre:crime');assert.deepEqual(Array.from(f.view.profiles,p=>p.person.Id),['person']);assert.equal(JSON.stringify(A.experience.snapshot()),before);assert.equal(JSON.stringify(A.snapshot),media)});
 test('detail shows overview provenance and full titles without immediately changing the tag',()=>{const f=form('Actor'),d=open(f,strings.text('theme_investigation'));assert.equal(f.view.tag,'');assert.match(d.message,/简介.*关键词/);assert.match(d.message,/3\/4/);assert.ok(d.message.includes('Title 2'));d.buttons[0].action();assert.equal(f.view.tag,'')});

@@ -3104,40 +3104,6 @@
           }
         },
         {
-          "type": "Text",
-          "colors": {
-            "fontColor": "app.color.brand_accent"
-          }
-        },
-        {
-          "type": "Column",
-          "colors": {}
-        },
-        {
-          "type": "Button",
-          "colors": {
-            "backgroundColor": "app.color.brand_action"
-          }
-        },
-        {
-          "type": "Row",
-          "colors": {}
-        },
-        {
-          "type": "Image",
-          "colors": {}
-        },
-        {
-          "type": "Text",
-          "colors": {
-            "fontColor": "#F2F3FA"
-          }
-        },
-        {
-          "type": "ForEach",
-          "colors": {}
-        },
-        {
           "type": "If",
           "colors": {}
         },
@@ -3146,6 +3112,14 @@
           "colors": {
             "fontColor": "app.color.brand_muted"
           }
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "If",
+          "colors": {}
         },
         {
           "type": "If",
@@ -3370,40 +3344,6 @@
           }
         },
         {
-          "type": "Text",
-          "colors": {
-            "fontColor": "app.color.brand_accent"
-          }
-        },
-        {
-          "type": "Column",
-          "colors": {}
-        },
-        {
-          "type": "Button",
-          "colors": {
-            "backgroundColor": "app.color.brand_action"
-          }
-        },
-        {
-          "type": "Row",
-          "colors": {}
-        },
-        {
-          "type": "Image",
-          "colors": {}
-        },
-        {
-          "type": "Text",
-          "colors": {
-            "fontColor": "#F2F3FA"
-          }
-        },
-        {
-          "type": "ForEach",
-          "colors": {}
-        },
-        {
           "type": "If",
           "colors": {}
         },
@@ -3412,6 +3352,14 @@
           "colors": {
             "fontColor": "app.color.brand_muted"
           }
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "If",
+          "colors": {}
         },
         {
           "type": "If",
@@ -3761,65 +3709,6 @@
           }
         },
         {
-          "type": "Text",
-          "colors": {
-            "fontColor": "#F5C8D4"
-          }
-        },
-        {
-          "type": "Column",
-          "colors": {}
-        },
-        {
-          "type": "Button",
-          "colors": {
-            "backgroundColor": "#4A1E2C"
-          }
-        },
-        {
-          "type": "Row",
-          "colors": {}
-        },
-        {
-          "type": "Image",
-          "colors": {
-            "colorFilter": {
-              "matrix": [
-                0,
-                0,
-                0,
-                0,
-                0.9490196078431372,
-                0,
-                0,
-                0,
-                0,
-                0.9529411764705882,
-                0,
-                0,
-                0,
-                0,
-                0.9803921568627451,
-                0,
-                0,
-                0,
-                1,
-                0
-              ]
-            }
-          }
-        },
-        {
-          "type": "Text",
-          "colors": {
-            "fontColor": "#F2F3FA"
-          }
-        },
-        {
-          "type": "ForEach",
-          "colors": {}
-        },
-        {
           "type": "If",
           "colors": {}
         },
@@ -3828,6 +3717,14 @@
           "colors": {
             "fontColor": "#CDB3BD"
           }
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "If",
+          "colors": {}
         },
         {
           "type": "If",
@@ -4202,65 +4099,6 @@
           }
         },
         {
-          "type": "Text",
-          "colors": {
-            "fontColor": "#F5C8D4"
-          }
-        },
-        {
-          "type": "Column",
-          "colors": {}
-        },
-        {
-          "type": "Button",
-          "colors": {
-            "backgroundColor": "#4A1E2C"
-          }
-        },
-        {
-          "type": "Row",
-          "colors": {}
-        },
-        {
-          "type": "Image",
-          "colors": {
-            "colorFilter": {
-              "matrix": [
-                0,
-                0,
-                0,
-                0,
-                0.9490196078431372,
-                0,
-                0,
-                0,
-                0,
-                0.9529411764705882,
-                0,
-                0,
-                0,
-                0,
-                0.9803921568627451,
-                0,
-                0,
-                0,
-                1,
-                0
-              ]
-            }
-          }
-        },
-        {
-          "type": "Text",
-          "colors": {
-            "fontColor": "#F2F3FA"
-          }
-        },
-        {
-          "type": "ForEach",
-          "colors": {}
-        },
-        {
           "type": "If",
           "colors": {}
         },
@@ -4269,6 +4107,14 @@
           "colors": {
             "fontColor": "#CDB3BD"
           }
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "If",
+          "colors": {}
         },
         {
           "type": "If",
@@ -4518,40 +4364,6 @@
           }
         },
         {
-          "type": "Text",
-          "colors": {
-            "fontColor": "app.color.brand_accent"
-          }
-        },
-        {
-          "type": "Column",
-          "colors": {}
-        },
-        {
-          "type": "Button",
-          "colors": {
-            "backgroundColor": "app.color.brand_action"
-          }
-        },
-        {
-          "type": "Row",
-          "colors": {}
-        },
-        {
-          "type": "Image",
-          "colors": {}
-        },
-        {
-          "type": "Text",
-          "colors": {
-            "fontColor": "#F2F3FA"
-          }
-        },
-        {
-          "type": "ForEach",
-          "colors": {}
-        },
-        {
           "type": "If",
           "colors": {}
         },
@@ -4560,6 +4372,14 @@
           "colors": {
             "fontColor": "app.color.brand_muted"
           }
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "If",
+          "colors": {}
         },
         {
           "type": "If",
@@ -4784,40 +4604,6 @@
           }
         },
         {
-          "type": "Text",
-          "colors": {
-            "fontColor": "app.color.brand_accent"
-          }
-        },
-        {
-          "type": "Column",
-          "colors": {}
-        },
-        {
-          "type": "Button",
-          "colors": {
-            "backgroundColor": "app.color.brand_action"
-          }
-        },
-        {
-          "type": "Row",
-          "colors": {}
-        },
-        {
-          "type": "Image",
-          "colors": {}
-        },
-        {
-          "type": "Text",
-          "colors": {
-            "fontColor": "#F2F3FA"
-          }
-        },
-        {
-          "type": "ForEach",
-          "colors": {}
-        },
-        {
           "type": "If",
           "colors": {}
         },
@@ -4826,6 +4612,14 @@
           "colors": {
             "fontColor": "app.color.brand_muted"
           }
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "If",
+          "colors": {}
         },
         {
           "type": "If",
@@ -5175,65 +4969,6 @@
           }
         },
         {
-          "type": "Text",
-          "colors": {
-            "fontColor": "#F5C8D4"
-          }
-        },
-        {
-          "type": "Column",
-          "colors": {}
-        },
-        {
-          "type": "Button",
-          "colors": {
-            "backgroundColor": "#4A1E2C"
-          }
-        },
-        {
-          "type": "Row",
-          "colors": {}
-        },
-        {
-          "type": "Image",
-          "colors": {
-            "colorFilter": {
-              "matrix": [
-                0,
-                0,
-                0,
-                0,
-                0.9490196078431372,
-                0,
-                0,
-                0,
-                0,
-                0.9529411764705882,
-                0,
-                0,
-                0,
-                0,
-                0.9803921568627451,
-                0,
-                0,
-                0,
-                1,
-                0
-              ]
-            }
-          }
-        },
-        {
-          "type": "Text",
-          "colors": {
-            "fontColor": "#F2F3FA"
-          }
-        },
-        {
-          "type": "ForEach",
-          "colors": {}
-        },
-        {
           "type": "If",
           "colors": {}
         },
@@ -5242,6 +4977,14 @@
           "colors": {
             "fontColor": "#CDB3BD"
           }
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "If",
+          "colors": {}
         },
         {
           "type": "If",
@@ -5616,65 +5359,6 @@
           }
         },
         {
-          "type": "Text",
-          "colors": {
-            "fontColor": "#F5C8D4"
-          }
-        },
-        {
-          "type": "Column",
-          "colors": {}
-        },
-        {
-          "type": "Button",
-          "colors": {
-            "backgroundColor": "#4A1E2C"
-          }
-        },
-        {
-          "type": "Row",
-          "colors": {}
-        },
-        {
-          "type": "Image",
-          "colors": {
-            "colorFilter": {
-              "matrix": [
-                0,
-                0,
-                0,
-                0,
-                0.9490196078431372,
-                0,
-                0,
-                0,
-                0,
-                0.9529411764705882,
-                0,
-                0,
-                0,
-                0,
-                0.9803921568627451,
-                0,
-                0,
-                0,
-                1,
-                0
-              ]
-            }
-          }
-        },
-        {
-          "type": "Text",
-          "colors": {
-            "fontColor": "#F2F3FA"
-          }
-        },
-        {
-          "type": "ForEach",
-          "colors": {}
-        },
-        {
           "type": "If",
           "colors": {}
         },
@@ -5683,6 +5367,14 @@
           "colors": {
             "fontColor": "#CDB3BD"
           }
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "If",
+          "colors": {}
         },
         {
           "type": "If",
@@ -13158,6 +12850,10 @@
           "colors": {}
         },
         {
+          "type": "Refresh",
+          "colors": {}
+        },
+        {
           "type": "Grid",
           "colors": {}
         },
@@ -13514,6 +13210,10 @@
           "colors": {}
         },
         {
+          "type": "Refresh",
+          "colors": {}
+        },
+        {
           "type": "Grid",
           "colors": {}
         },
@@ -14095,6 +13795,10 @@
           "colors": {}
         },
         {
+          "type": "Refresh",
+          "colors": {}
+        },
+        {
           "type": "Grid",
           "colors": {}
         },
@@ -14701,6 +14405,10 @@
           "colors": {}
         },
         {
+          "type": "Refresh",
+          "colors": {}
+        },
+        {
           "type": "Grid",
           "colors": {}
         },
@@ -15082,6 +14790,10 @@
           "colors": {}
         },
         {
+          "type": "Refresh",
+          "colors": {}
+        },
+        {
           "type": "Grid",
           "colors": {}
         },
@@ -15435,6 +15147,10 @@
         },
         {
           "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "Refresh",
           "colors": {}
         },
         {
@@ -16019,6 +15735,10 @@
           "colors": {}
         },
         {
+          "type": "Refresh",
+          "colors": {}
+        },
+        {
           "type": "Grid",
           "colors": {}
         },
@@ -16622,6 +16342,10 @@
         },
         {
           "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "Refresh",
           "colors": {}
         },
         {
@@ -43624,20 +43348,20 @@
       "scale": 1,
       "tree": [
         {
-          "type": "Column",
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "Scroll",
           "colors": {
             "backgroundColor": "app.color.brand_surface_raised"
           }
         },
         {
-          "type": "If",
-          "colors": {}
-        },
-        {
-          "type": "Scroll",
-          "colors": {}
-        },
-        {
           "type": "Column",
           "colors": {}
         },
@@ -43670,20 +43394,20 @@
       "scale": 2,
       "tree": [
         {
-          "type": "Column",
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "Scroll",
           "colors": {
             "backgroundColor": "app.color.brand_surface_raised"
           }
         },
         {
-          "type": "If",
-          "colors": {}
-        },
-        {
-          "type": "Scroll",
-          "colors": {}
-        },
-        {
           "type": "Column",
           "colors": {}
         },
@@ -43716,10 +43440,8 @@
       "scale": 1,
       "tree": [
         {
-          "type": "Column",
-          "colors": {
-            "backgroundColor": "#1B171F"
-          }
+          "type": "If",
+          "colors": {}
         },
         {
           "type": "If",
@@ -43727,7 +43449,9 @@
         },
         {
           "type": "Scroll",
-          "colors": {}
+          "colors": {
+            "backgroundColor": "#1B171F"
+          }
         },
         {
           "type": "Column",
@@ -43762,20 +43486,20 @@
       "scale": 2,
       "tree": [
         {
-          "type": "Column",
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "If",
+          "colors": {}
+        },
+        {
+          "type": "Scroll",
           "colors": {
             "backgroundColor": "#1B171F"
           }
         },
         {
-          "type": "If",
-          "colors": {}
-        },
-        {
-          "type": "Scroll",
-          "colors": {}
-        },
-        {
           "type": "Column",
           "colors": {}
         },
@@ -43808,10 +43532,8 @@
       "scale": 1,
       "tree": [
         {
-          "type": "Column",
-          "colors": {
-            "backgroundColor": "#000000"
-          }
+          "type": "If",
+          "colors": {}
         },
         {
           "type": "If",
@@ -43819,7 +43541,9 @@
         },
         {
           "type": "Scroll",
-          "colors": {}
+          "colors": {
+            "backgroundColor": "#000000"
+          }
         },
         {
           "type": "Column",
@@ -43854,10 +43578,8 @@
       "scale": 2,
       "tree": [
         {
-          "type": "Column",
-          "colors": {
-            "backgroundColor": "#000000"
-          }
+          "type": "If",
+          "colors": {}
         },
         {
           "type": "If",
@@ -43865,7 +43587,9 @@
         },
         {
           "type": "Scroll",
-          "colors": {}
+          "colors": {
+            "backgroundColor": "#000000"
+          }
         },
         {
           "type": "Column",
@@ -43900,10 +43624,8 @@
       "scale": 1,
       "tree": [
         {
-          "type": "Column",
-          "colors": {
-            "backgroundColor": "#000000"
-          }
+          "type": "If",
+          "colors": {}
         },
         {
           "type": "If",
@@ -43911,7 +43633,9 @@
         },
         {
           "type": "Scroll",
-          "colors": {}
+          "colors": {
+            "backgroundColor": "#000000"
+          }
         },
         {
           "type": "Column",
@@ -43946,10 +43670,8 @@
       "scale": 2,
       "tree": [
         {
-          "type": "Column",
-          "colors": {
-            "backgroundColor": "#000000"
-          }
+          "type": "If",
+          "colors": {}
         },
         {
           "type": "If",
@@ -43957,7 +43679,9 @@
         },
         {
           "type": "Scroll",
-          "colors": {}
+          "colors": {
+            "backgroundColor": "#000000"
+          }
         },
         {
           "type": "Column",
@@ -46151,6 +45875,18 @@
     {
       "scope": "Favorites empty state inside the results grid",
       "contract": "Move the retained empty state into one GridItem in all eight Favorites variants. Preserve every existing control, every color and every other page."
+    },
+    {
+      "scope": "Actor without tag evidence",
+      "contract": "For loaded credits without an active tag, expect the muted insufficient-evidence caption and no selected caption or clear button. The actor tag UI suite covers selection and clearing."
+    },
+    {
+      "scope": "Favorites pull to refresh",
+      "contract": "Wrap the existing results grid in Refresh without changing its contents or colors."
+    },
+    {
+      "scope": "Protected dialog at 800 vp",
+      "contract": "The regular-height dialog uses its scroll container as the raised or AMOLED surface. Preserve the body and all foreground colors."
     }
   ]
 }
