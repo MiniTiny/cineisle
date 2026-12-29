@@ -145,6 +145,26 @@ for (const reason of ['hide', 'lock', 'permit', 'generation', 'account', 'busy',
     check(() => assert.deepEqual(offsets(), ['0']));
   });
 }
+test('retry stays available after an edit on the recovered cache', async check => {
+  const { ui, p, load, redraw } = setup([favorite('a'), favorite('b')]);
+  await load();
+  const action = retry(ui), write = h.deferred(), edit = A.edit;
+  try {
+    A.edit = () => write.promise;
+    const editing = p.batch([p.all[0]], false);
+    click(action); await settle();
+    assert.deepEqual(offsets(), ['0']);
+    write.resolve(false); await editing;
+    assert.deepEqual(ids(p), ['b']);
+    f.provider(() => response(page([favorite('fresh')])));
+    click(action); await settle(); redraw();
+    check(() => {
+      assert.deepEqual(offsets(), ['0', '0']);
+      assert.deepEqual(ids(p), ['fresh']);
+      assert.ok(!retry(ui));
+    });
+  } finally { A.edit = edit; }
+});
 test('a fresh retry after a repeated failure replaces the old callback', async check => {
   const { ui, p, load, redraw } = setup([favorite('a')]);
   await load();

@@ -108,6 +108,8 @@ CINEISLE_UI_CAPTURE_DIR=.local/ui-captures python3 tests/brand-forms-emulator.te
 
 运行 `node tests/catalog-text-rules.test.cjs`、`node tests/favorite-selection.test.cjs` 和 `node tests/favorite-grid.test.cjs`。核对 Android 文本样例、同名不同 UUID 的正反序与续播顺序，确认筛选不重复读取元数据，相同 ID 的标题或风格更新后立即生效。大列表输入延迟、内存和快速滚动另在设备验收。
 
+运行 `node tests/favorite-selection.test.cjs`、`node tests/favorite-grid.test.cjs` 和 `node tests/favorite-cache-retry.test.cjs`。延迟第二页，检查多选、复选框、长按、全选、退出和撤销。确认前替换 UUID 写法、移除目标或切换账号，核对写入对象。交叠触发确认、分页返回和重复编辑，检查忙碌提示、缓存与待回传操作，覆盖锁屏、离页和授权失败。模拟器用多页收藏，拦住第二页后实际进入多选并全选，恢复分页后核对选择数量。
+
 `node tests/favorite-selection.test.cjs` 对照固定 Android 手机收藏页与 ViewModel，验证重复全选清空、部分选择全选、实际媒体卡片长按追加／取消、普通多选及同 ID 当前数据导航。改变类型／风格／排序／搜索／仅未看时清空已选项；相同类型保留风格，切换类型保留目标类型仍有的风格，验证搜索无结果、仅未看、缓存预览、旧筛选恢复和账号隔离。相同筛选保留选择和滚动。默认条件隐藏清除按钮，五个条件任一改变（含纯空格搜索）均可清除。清除时重置持久化条件，保留多选模式并清空选择。检查更换筛选、取消再进入多选后，原复选框和按钮失效，新控件可用。数据刷新只裁剪已移除的 ID；离线刷新及详情返回不强制回顶。既有类型契约先切换到其他类型再返回，以真实变更验证原断言；相同选项另有独立回归。
 
 SDK 夹具按真实子组件记录手势归属，调用原始 MediaCard 接收的长按事件；平台手势仲裁与几何不由该夹具证明。共享卡片保留推荐理由入口，明确的长按处理器独立接收当前媒体。使用隔离真实文件验证 PIN／页面／账户门禁、偏好写入锁内复核、存储失败、并发批量入口、确认过期、取消／撤销及冷重建；保持原有字段、默认值、分页、排序、离线意图和错误分类。
