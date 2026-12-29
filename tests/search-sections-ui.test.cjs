@@ -123,6 +123,128 @@ test('submission freezes the query while preserving the selected type and histor
   assert.equal(submitted, 'Ocean'); assert.equal(saved, ' Ocean '); assert.equal(f.view.searchType, 'Episode');
   f.view.search = 'Unsubmitted'; assert.equal(f.view.searchQuery, 'Ocean');
 });
+// Keep the actual SDK grid and REST query path in the same test. Only the transport is simulated.
+const searchHost = require('./feature-regression.test.cjs');
+const searchService = searchHost.load('service/AppService.ets').AppService;
+const settleSearch = async () => { for (let i = 0; i < 8; i++) await new Promise(setImmediate); };
+const resultPage = (start, count, total, type = '') => searchHost.response({
+  StartIndex: start, TotalRecordCount: total, Items: Array.from({ length: count }, (_, i) => ({
+    ...searchHost.film('hit-' + (i + start)), Type: type || ['Movie', 'Series', 'Episode'][i % 3]
+  }))
+});
+const offsets = () => searchHost.requests.map(r => Number(new URL(r.url).searchParams.get('startIndex')));
+async function resultGrid(standalone = false, type = '') {
+  searchHost.reset();
+  const c = searchHost.activate();
+  c.api.setServerVersion(standalone ? '10.8.13' : '10.10.0');
+  const ui = page({ appService: searchService, appLock: searchHost.load('service/AppLock.ets').AppLock,
+    sessionClient: c, tab: 1, searchOnly: standalone, searchType: type, search: 'Draft',
+    discoveryVisible: true, items: [], total: 0, locked: false, viewportWidth: standalone ? 760 : 320,
+    viewportHeight: standalone ? 320 : 700, recentSearches: ['Previous'] }, standalone ? 2 : 1);
+  const p = ui.view;
+  const redraw = () => { ui.roots.length = 0; p.mediaItemsChanged(); p.initialRender(); };
+  const footer = () => {
+    const cells = flat(ui.roots).filter(v => v.type === 'GridItem');
+    const last = cells.at(-1);
+    assert.ok(last && button(ui, 'load_more'));
+    const observation = last.attrs.onVisibleAreaChange;
+    assert.equal(typeof observation?.[1], 'function', 'Visible search footer must request the next server page');
+    assert.deepEqual(Array.from(observation[0]), [0]);
+    return { visible: observation[1], tap: button(ui, 'load_more').attrs.onClick[0] };
+  };
+  searchHost.queue.push(resultPage(0, 60, 121, type));
+  await p.load(); redraw();
+  assert.equal(p.items.length, 60);
+  return { p, ui, c, redraw, footer };
+}
+
+for (const [standalone, type] of [[false, ''], [true, 'Episode'], [false, 'Series'], [true, 'Movie']]) {
+  test('visible search footer continues the submitted query once for ' + (type || 'all groups'), async () => {
+    const { p, ui, footer, redraw } = await resultGrid(standalone, type);
+    const old = footer(), pending = searchHost.deferred();
+    const history = Array.from(searchService.experience.snapshot().searches);
+    searchHost.queue.push(pending.promise, resultPage(120, 1, 121, type));
+    for (const ratio of [0, -1, NaN, Infinity, 1.1]) old.visible(true, ratio);
+    old.visible(false, 0.3); await settleSearch(); assert.deepEqual(offsets(), [0]);
+    old.visible(true, 0.1); old.visible(true, 1); old.tap(); await settleSearch();
+    assert.ok(p.busy); assert.deepEqual(offsets(), [0, 60]);
+    assert.equal(p.items.length, 60);
+    pending.resolve(resultPage(60, 60, 121, type)); await settleSearch(); redraw();
+    assert.equal(p.items.length, 120); old.visible(true, 1); old.tap(); await settleSearch();
+    assert.deepEqual(offsets(), [0, 60]);
+    const next = footer(); next.visible(true, 1); await settleSearch(); redraw();
+    assert.equal(button(ui, 'load_more'), undefined);
+    next.visible(true, 1); next.tap(); await settleSearch();
+    assert.deepEqual(offsets(), [0, 60, 120]);
+    assert.deepEqual(Array.from(p.items, v => v.Id), Array.from({ length: 121 }, (_, i) => 'hit-' + i));
+    assert.equal(p.search, 'Draft');
+    assert.deepEqual(Array.from(searchService.experience.snapshot().searches), history);
+    for (const request of searchHost.requests) {
+      const q = new URL(request.url).searchParams;
+      assert.deepEqual([q.get('searchTerm'), q.get('limit')], ['Island', '60']);
+      assert.deepEqual(q.getAll('includeItemTypes'), type ? [type] : ['Movie', 'Series', 'Episode']);
+    }
+    p.onPageHide();
+  });
+}
+
+for (const status of [401, 403, 503, 'duplicate']) {
+  test('search append waits for an explicit same-offset retry after ' + status, async () => {
+    const { p, ui, footer, redraw } = await resultGrid();
+    searchHost.queue.push(status === 'duplicate' ? resultPage(0, 60, 121) : searchHost.response({}, status), resultPage(60, 60, 121));
+    footer().visible(true, 0.5); await settleSearch(); redraw();
+    assert.equal(p.items.length, 60); assert.ok(p.message); assert.equal(p.usingCache, false);
+    const retry = footer();
+    retry.visible(false, 0); retry.visible(true, 1); await settleSearch(); assert.deepEqual(offsets(), [0, 60]);
+    assert.equal(button(ui, 'retry'), undefined);
+    retry.tap(); retry.tap(); await settleSearch(); redraw();
+    assert.deepEqual(offsets(), [0, 60, 60]); assert.equal(p.items.length, 120); assert.equal(p.message, '');
+    p.onPageHide();
+  });
+}
+
+test('stale search footers cannot request under another query, session or offline view', async () => {
+  const { p, c, footer } = await resultGrid();
+  const { visible, tap } = footer();
+  for (const [field, value] of [['locked', true], ['searchQuery', 'Other'], ['searchType', 'Series'], ['usingCache', true],
+    ['offline', true], ['signedIn', false], ['discoveryVisible', false], ['searchOnly', true], ['mode', 'library'],
+    ['searchRevision', p.searchRevision + 1], ['browseVisit', p.browseVisit + 1]]) {
+    const saved = p[field]; p[field] = value; visible(true, 1); tap(); await settleSearch(); p[field] = saved;
+    assert.deepEqual(offsets(), [0], field);
+  }
+  c.session.token += '-changed'; visible(true, 1); tap(); await settleSearch();
+  assert.deepEqual(offsets(), [0]); p.onPageHide();
+});
+
+test('offline change stops automatic search paging and an explicit tap reads only this account cache', async () => {
+  const { p, footer } = await resultGrid();
+  const { visible, tap } = footer();
+  searchService.snapshot = searchHost.snapshot([{ ...searchHost.film('saved'), Name: 'Island' }]);
+  searchService.experience.update(s => { s.offline = true; });
+  visible(true, 1); await settleSearch();
+  assert.equal(p.items.length, 60); assert.deepEqual(offsets(), [0]);
+  tap(); await settleSearch();
+  assert.equal(p.usingCache, true); assert.deepEqual(Array.from(p.items, v => v.Id), ['saved']);
+  assert.deepEqual(offsets(), [0]); p.onPageHide();
+});
+
+for (const action of ['hide', 'session', 'replace']) {
+  test('search footer cannot publish a late response after ' + action, async () => {
+    const { p, c, footer } = await resultGrid(true);
+    const pending = searchHost.deferred();
+    searchHost.queue.push(pending.promise);
+    footer().visible(true, 1); await settleSearch(); assert.deepEqual(offsets(), [0, 60]);
+    if (action === 'hide') p.onPageHide();
+    if (action === 'session') c.session.token += '-changed';
+    if (action === 'replace') {
+      searchHost.queue.push(resultPage(0, 1, 1)); p.searchQuery = 'New'; await p.load();
+    }
+    pending.resolve(resultPage(60, 60, 121)); await settleSearch();
+    assert.equal(p.items.length, action === 'replace' ? 1 : 60); assert.equal(p.busy, false);
+    assert.equal(p.message, ''); p.onPageHide();
+  });
+}
+
 (async () => { for (const [name, fn] of tests) { await fn(); console.log('PASS ' + name); }
   console.log(`${tests.length} search section UI regressions passed. SDK builder fixtures do not prove native geometry or real-server behavior.`);
 })().catch(e => { console.error(e); process.exitCode = 1; });

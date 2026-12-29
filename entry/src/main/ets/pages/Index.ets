@@ -134,7 +134,7 @@ struct Index {
   private libraryFirst: number = 0;
   private libraryRestoreAt: number = 0;
   private libraryReturn: LibraryReturn | undefined = undefined;
-  @State private libraryAppendFailed: boolean = false;
+  @State private browseAppendFailed: boolean = false;
   @State private historyRevision: number = 0;
   @State searchRetryGeneration: number = 0;
   @State private searchShareFailed: boolean = false;
@@ -429,18 +429,18 @@ struct Index {
     if (this.mode === 'search') { await this.load(); }
   }
 
-  private libraryPageOwner(version: number, client: JellyfinClient): () => boolean {
+  private browsePageOwner(version: number, client: JellyfinClient): () => boolean {
     const visit = this.browseVisit;
     const context = this.browseContext();
     const store = AppService.experience;
     const matches = captureSessionIdentity(client.session);
-    return () => this.current(version, client) && visit === this.browseVisit && this.mode === 'library' &&
+    return () => this.current(version, client) && visit === this.browseVisit && (this.mode === 'library' || this.mode === 'search') &&
       context === this.browseContext() && store === AppService.experience && matches(client.session);
   }
 
   private libraryNextAction(version: number): () => void {
     const client = this.sessionClient;
-    const owned = client ? this.libraryPageOwner(version, client) : () => false;
+    const owned = client ? this.browsePageOwner(version, client) : () => false;
     return () => {
       if (!client || !this.ready || !this.signedIn || this.busy || this.searchExpanded || this.searchOnly ||
         this.offline || this.usingCache || this.browseError || this.libraryReport || this.tab !== MainTab.Library ||
@@ -469,7 +469,7 @@ struct Index {
           return;
         }
       }
-      if (this.libraryAppendFailed || count >= this.total) { return; }
+      if (this.browseAppendFailed || count >= this.total) { return; }
       // Sort controls occupy index zero. The last card is at count and the manual footer at count + 1.
       const columns = UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length;
       if (last >= count - columns) { next(); }
@@ -693,12 +693,24 @@ struct Index {
     return visit === this.searchRevision && this.searchAllowed() && (this.searchExpanded || this.mode === 'search') &&
       !(this.mode === 'search' && (this.browseError || this.libraryReport));
   }
-  private searchMoreAction(visit: number): () => void {
-    const list = this.browseVisit;
+  private searchMoreAction(version: number, automatic: boolean = false): () => void {
+    const client = this.sessionClient;
+    const owned = client ? this.browsePageOwner(version, client) : () => false;
+    const visit = this.searchRevision;
+    const standalone = this.searchOnly;
     return () => {
-      if (!this.searchFormCurrent(visit) || list !== this.browseVisit || this.mode !== 'search' || this.busy ||
-        this.searchRetryGeneration || this.items.length >= this.total) { return; }
+      if (!owned() || !this.ready || !this.searchFormCurrent(visit) || this.searchOnly !== standalone ||
+        this.mode !== 'search' || !this.searchQuery || this.busy || this.searchRetryGeneration ||
+        this.offline || this.usingCache || this.items.length >= this.total) { return; }
+      // A tap can still switch an older online view to the current account's offline results.
+      if (automatic && (this.browseAppendFailed || AppService.experience?.snapshot().offline)) { return; }
       this.load(true);
+    };
+  }
+  private searchFooterVisibility(version: number): (visible: boolean, ratio: number) => void {
+    const next = this.searchMoreAction(version, true);
+    return (visible: boolean, ratio: number): void => {
+      if (visible && ratio > 0 && ratio <= 1) { next(); }
     };
   }
   private searchHistoryAccess(): () => boolean {
@@ -964,8 +976,8 @@ struct Index {
     const client = AppService.client;
     const browseAllowed = client ? this.browseAction(version, client) : () => false;
     let recommendation: ClientRead | undefined = undefined;
-    let libraryPage: ClientRead | undefined = undefined;
-    this.libraryAppendFailed = false;
+    let pageRead: ClientRead | undefined = undefined;
+    this.browseAppendFailed = false;
     this.pulling = pulled;
     this.busy = true; this.message = '';
     this.lastSyncedAt = AppService.snapshot.syncedAt;
@@ -989,12 +1001,13 @@ struct Index {
       }
       if (this.mode || this.parentId || this.personId) {
         if (this.mode === 'search') {
-          this.searchRead = { current: (): boolean => this.current(version, client) };
+          if (more) { pageRead = { current: this.browsePageOwner(version, client) }; }
+          this.searchRead = pageRead ?? { current: (): boolean => this.current(version, client) };
         } else if ((more || saved) && this.mode === 'library') {
-          libraryPage = { current: this.libraryPageOwner(version, client) };
-          this.libraryRead = libraryPage;
+          pageRead = { current: this.browsePageOwner(version, client) };
+          this.libraryRead = pageRead;
         }
-        await this.loadBrowsePage(client, version, more, libraryPage ?? this.searchRead, saved);
+        await this.loadBrowsePage(client, version, more, pageRead ?? this.searchRead, saved);
       } else if (this.tab === MainTab.Discover) {
         recommendation = { current: this.recommendationOwner(version, client) };
         this.recommendationRead = recommendation;
@@ -1036,11 +1049,11 @@ struct Index {
       }
     } catch (e) {
       if (version !== this.generation || AppService.client !== client || (recommendation && !recommendation.current())) { return; }
-      if (libraryPage && !libraryPage.current()) { return; }
+      if (pageRead && !pageRead.current()) { return; }
       this.message = errorText(e as Error);
-      // Keep the prefix and offset. A failed library page now requires an explicit retry.
+      // Keep the loaded rows and offset. Returning to the footer must not retry a failed page.
       if (more) {
-        this.libraryAppendFailed = this.mode === 'library';
+        this.browseAppendFailed = this.mode === 'library' || this.mode === 'search';
         return;
       }
       if (client && authorizationFailure(e as Error) && browseAllowed()) {
@@ -1067,7 +1080,7 @@ struct Index {
         this.searchRetryGeneration = version;
       }
     } finally {
-      if (libraryPage && this.libraryRead === libraryPage) { this.libraryRead = undefined; }
+      if (pageRead && this.libraryRead === pageRead) { this.libraryRead = undefined; }
       if (recommendation && this.recommendationRead === recommendation) { this.recommendationRead = undefined; }
       if (version === this.generation && AppService.client === client) {
         this.searchRead = undefined;
@@ -1592,12 +1605,16 @@ struct Index {
           }
         }, (type: string) => type)
         if (this.items.length < this.total) {
-          ForEach([this.searchRevision], (visit: number) => {
+          ForEach([this.generation], (version: number) => {
             GridItem() {
-              BrandButton({ label: $r('app.string.load_more'), icon: $r('app.media.menu_add'),
-                available: !this.busy, onSelect: this.searchMoreAction(visit) })
+              Column({ space: 8 }) {
+                if (this.busy || this.browseAppendFailed) { this.statusPanel() }
+                BrandButton({ label: $r('app.string.load_more'), icon: $r('app.media.menu_add'),
+                  available: !this.busy, onSelect: this.searchMoreAction(version) })
+              }.width('100%')
             }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
-          }, (visit: number) => String(visit) + '-' + String(this.browseVisit))
+              .onVisibleAreaChange([0.0], this.searchFooterVisibility(version))
+          }, (version: number) => `${version}-${this.browseVisit}-${this.searchRevision}`)
         }
       }
     }.columnsTemplate(UiLayout.columns(this.viewportWidth, this.fontScale)).columnsGap(12).rowsGap(16).width('100%').layoutWeight(1)

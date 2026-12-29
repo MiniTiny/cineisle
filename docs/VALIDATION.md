@@ -368,6 +368,8 @@ node tests/immersive-player-ui.test.cjs
 
 ## 搜索类型分组与分页
 
+运行 `node tests/search-sections-ui.test.cjs`、`node tests/search-retry.test.cjs` 和 `node tests/global-search-entry.test.cjs`。核对首页内搜索和独立搜索的分组、历史与草稿，确认页尾可见和同时点击只请求一次，失败后重新滚动不会重试，手动续页沿用原偏移。检查切换查询、账号和离页后的旧回调及迟到结果。在模拟器或设备使用超过两页的数据，核对滚动到底部、503 后手动恢复、自动续页到末项和末页停止。
+
 ### 搜索过程中删除影片
 
 运行 `node tests/search-sections.test.cjs` 与 `node tests/search-sections-ui.test.cjs`。在首页搜索和独立搜索分别验证删除确认早于、晚于返回查询。准备一页两部且有下一页的结果，确认删除一部后立即返回。核对卡片、分类计数和总数，分别用保留原页与立即缩短列表的服务验证后继作品仍可加载。覆盖首次删除失败、补读失败重试、跨页 UUID 别名、当前页全部移除、切换类型、离页和换账户。重新提交查询后允许服务器重新返回该片。
