@@ -921,12 +921,12 @@
       "value": "Tipy podle sledovaných herců a oblíbených žánrů; podržením zobrazíte důvod"
     },
     {
-      "name": "discovery_reason",
-      "value": "Důvod doporučení"
+      "name": "discovery_unwatched",
+      "value": "Objevte nezhlédnuté tituly"
     },
     {
-      "name": "discovery_recent",
-      "value": "Nedávno přidané nezhlédnuté tituly"
+      "name": "discovery_followed_actors",
+      "value": "Sledovaní herci: %s"
     },
     {
       "name": "ok",

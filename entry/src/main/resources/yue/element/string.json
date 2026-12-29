@@ -921,12 +921,12 @@
       "value": "Suggestions based on followed actors and favorite genres; press and hold to see why"
     },
     {
-      "name": "discovery_reason",
-      "value": "Why this was recommended"
+      "name": "discovery_unwatched",
+      "value": "發掘未睇過嘅作品"
     },
     {
-      "name": "discovery_recent",
-      "value": "Recently added unwatched titles"
+      "name": "discovery_followed_actors",
+      "value": "你關注嘅演員：%s"
     },
     {
       "name": "ok",

@@ -921,12 +921,12 @@
       "value": "Vorschläge anhand gefolgter Darsteller und bevorzugter Genres; gedrückt halten, um den Grund zu sehen"
     },
     {
-      "name": "discovery_reason",
-      "value": "Grund für diese Empfehlung"
+      "name": "discovery_unwatched",
+      "value": "Ungesehene Titel entdecken"
     },
     {
-      "name": "discovery_recent",
-      "value": "Zuletzt hinzugefügte ungesehene Titel"
+      "name": "discovery_followed_actors",
+      "value": "Schauspieler, denen du folgst: %s"
     },
     {
       "name": "ok",

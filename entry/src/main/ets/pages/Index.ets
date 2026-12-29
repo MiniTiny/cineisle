@@ -1797,13 +1797,15 @@ struct Index {
 
   private reason(selected: MediaItem): void {
     if (!this.currentRecommendation(selected)) { return; }
-    let title: ResourceStr = selected.Name;
+    const title = selected.Name;
     let message: ResourceStr = $r('app.string.rewatch');
     if (this.discover) {
       const value = this.discoveries.find((d: Discovery) => d.item.Id === selected.Id);
       if (!value) { return; }
-      title = $r('app.string.discovery_reason');
-      message = value.actors.concat(value.genres).join(' · ') || $r('app.string.discovery_recent');
+      const lines = [text('discovery_unwatched')];
+      if (value.actors.length) { lines.push(text('discovery_followed_actors', value.actors.join(', '))); }
+      if (value.genres.length) { lines.push(value.genres.join(', ')); }
+      message = lines.join('\n');
     }
     showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: title, message: message, confirm: { value: $r('app.string.ok'), fontColor: this.palette.accent, action: () => {} } }, this.viewportWidth, this.viewportHeight);
   }

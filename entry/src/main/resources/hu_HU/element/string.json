@@ -921,12 +921,12 @@
       "value": "Ajánlások a követett színészek és a kedvenc műfajok alapján. Az indoklásért tartsa lenyomva az elemet."
     },
     {
-      "name": "discovery_reason",
-      "value": "Miért ajánljuk?"
+      "name": "discovery_unwatched",
+      "value": "Még nem látott művek felfedezése"
     },
     {
-      "name": "discovery_recent",
-      "value": "Nemrég hozzáadott, még nem látott művek"
+      "name": "discovery_followed_actors",
+      "value": "Követett színészek: %s"
     },
     {
       "name": "ok",

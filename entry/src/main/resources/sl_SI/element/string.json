@@ -921,12 +921,12 @@
       "value": "Predlogi na podlagi igralcev, ki jim sledite, in priljubljenih žanrov. Pritisnite in pridržite za prikaz razloga."
     },
     {
-      "name": "discovery_reason",
-      "value": "Zakaj je bil naslov priporočen"
+      "name": "discovery_unwatched",
+      "value": "Odkrij neogledane naslove"
     },
     {
-      "name": "discovery_recent",
-      "value": "Nedavno dodani neogledani naslovi"
+      "name": "discovery_followed_actors",
+      "value": "Igralci, ki jim sledite: %s"
     },
     {
       "name": "ok",

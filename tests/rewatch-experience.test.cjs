@@ -73,14 +73,31 @@ for (const [name, replace] of [
   const ui = index({discover: false}); replace(ui); longPress(ui);
   assert.deepEqual(dialogs(ui), []);
 });
-test('discovery explanation preserves actor and genre evidence', () => {
-  const ui = index({ discover: true, discoveries: [{ item: film, actors: ['Followed actor'], genres: ['Crime'] }] });
-  const dialog = longPress(ui); assert.equal(ui.normalize(dialog.title), 'app.string.discovery_reason');
-  assert.equal(dialog.message, 'Followed actor · Crime');
+const baseStrings = Object.fromEntries(require('../entry/src/main/resources/base/element/string.json').string.map(row => [row.name, row.value]));
+const strings = { text: (key, value) => baseStrings[key]?.replace('%s', () => value) ?? key };
+for (const [name, actors, genres, expected] of [
+  ['no matches or date', [], [], '发现未看作品'],
+  ['actors only', ['A', 'B'], [], '发现未看作品\n关注演员: A, B'],
+  ['repeated genres', [], ['Crime', 'Crime', 'Drama'], '发现未看作品\nCrime, Crime, Drama'],
+  ['both groups', ['Li, Sun', '100%'], ['Crime', 'Drama'], '发现未看作品\n关注演员: Li, Sun, 100%\nCrime, Drama']
+]) for (const compact of [false, true]) test('discovery long press names the title and separates ' + name + (compact ? ' in compact dialog' : ''), () => {
+  const item = { Id: 'series', Name: 'Selected show', Type: 'Series' };
+  const ui = index({ discover: true, items: [item], strings, discoveries: [
+    { item: film, actors: ['Other actor'], genres: ['Other genre'] }, { item, actors, genres }
+  ], viewportWidth: compact ? 760 : 360, viewportHeight: compact ? 280 : 740, landscape: compact }, compact ? 2 : 1);
+  const dialog = longPress(ui);
+  assert.equal(dialog.kind, compact ? 'compact' : 'native');
+  assert.equal(dialog.title, 'Selected show');
+  assert.equal(dialog.message, expected);
+  assert.equal(ui.normalize(dialog.confirm.value), 'app.string.ok');
+  assert.ok(!ui.events.some(event => ['route', 'playback', 'edit', 'save'].includes(event[0])));
 });
-test('discovery explanation preserves its existing empty-evidence caption', () => {
-  const ui = index({ discover: true, discoveries: [{ item: film, actors: [], genres: [] }] });
-  assert.equal(ui.normalize(longPress(ui).message), 'app.string.discovery_recent');
+test('discovery long press cannot attach replacement evidence to an old card with the same ID', () => {
+  const ui = index({ discover: true, items: [film], strings, discoveries: [{ item: film, actors: ['Old'], genres: [] }] });
+  const replacement = { ...film, Name: 'Replacement' };
+  ui.view.items = [replacement];
+  ui.view.discoveries = [{ item: replacement, actors: ['New'], genres: ['Drama'] }];
+  longPress(ui); assert.deepEqual(dialogs(ui), []);
 });
 test('discovery card without matching current explanation does not invent a reason', () => {
   const ui = index({ discover: true, discoveries: [] }); longPress(ui); assert.deepEqual(dialogs(ui), []);
@@ -132,11 +149,11 @@ test('SDK actual cached discovery publishes its new card and matching long-press
   A.snapshot = h.snapshot([favorite, candidate]);
   A.snapshot.actors = [{ person: { Id: 'actor', Name: 'Current actor', Type: 'Actor' }, itemCount: 1, playCount: 0 }];
   A.experience.update(next => { next.follows = [{ id: 'actor', name: 'Actor', acknowledged: [] }]; });
-  const ui = cachedIndex(true, { discoveries: [{ item: candidate, actors: ['Stale reason'], genres: [], score: 4 }] });
+  const ui = cachedIndex(true, { strings, discoveries: [{ item: candidate, actors: ['Stale reason'], genres: [], score: 4 }] });
   ui.view.useCache(); ui.view.mediaItemsChanged(); ui.view.initialRender();
   assert.deepEqual(Array.from(ui.view.items, value => value.Id), ['candidate']);
-  const dialog = longPress(ui); assert.ok(dialog); assert.equal(dialog.message, 'Current actor · Crime');
-  assert.equal(ui.normalize(dialog.title), 'app.string.discovery_reason');
+  const dialog = longPress(ui); assert.ok(dialog); assert.equal(dialog.message, '发现未看作品\n关注演员: Current actor\nCrime');
+  assert.equal(dialog.title, 'Cached candidate');
   assert.equal(ui.view.discoveries[0].score, 6);
 });
 test('SDK actual cached rewatch clears old discovery reasons and explains the current title', () => {

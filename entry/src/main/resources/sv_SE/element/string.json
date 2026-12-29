@@ -921,12 +921,12 @@
       "value": "Förslag baserade på följda skådespelare och favoritgenrer; håll in för att se varför"
     },
     {
-      "name": "discovery_reason",
-      "value": "Varför rekommenderades detta?"
+      "name": "discovery_unwatched",
+      "value": "Upptäck titlar du inte sett"
     },
     {
-      "name": "discovery_recent",
-      "value": "Nyligen tillagda osedda titlar"
+      "name": "discovery_followed_actors",
+      "value": "Skådespelare du följer: %s"
     },
     {
       "name": "ok",

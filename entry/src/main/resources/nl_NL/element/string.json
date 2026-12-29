@@ -921,12 +921,12 @@
       "value": "Suggesties op basis van gevolgde acteurs en favoriete genres; houd ingedrukt om te zien waarom"
     },
     {
-      "name": "discovery_reason",
-      "value": "Waarom dit wordt aanbevolen"
+      "name": "discovery_unwatched",
+      "value": "Onbekeken titels ontdekken"
     },
     {
-      "name": "discovery_recent",
-      "value": "Onlangs toegevoegde, niet bekeken titels"
+      "name": "discovery_followed_actors",
+      "value": "Acteurs die je volgt: %s"
     },
     {
       "name": "ok",
