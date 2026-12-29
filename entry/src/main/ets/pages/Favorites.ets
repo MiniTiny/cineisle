@@ -53,6 +53,7 @@ struct Favorites {
   @State private pulling: boolean = false;
   @State busy: boolean = false;
   @State @Watch('gridDataChanged') selection: boolean = false;
+  @State private selectionRevision: number = 0;
   @State selected: string[] = [];
   @State undoItems: MediaItem[] = [];
   @State private editRevision: number = 0;
@@ -196,7 +197,11 @@ struct Favorites {
     }
     const filter: FavoriteFilter = { category: this.category, genre: this.genre, query: this.query, unwatched: this.unwatched, order: this.order };
     const key = JSON.stringify(filter); const changed = key !== this.appliedFilter;
-    if (save && changed) { this.removalDialog.dismiss?.(); this.selected = []; }
+    if (save && changed) {
+      this.removalDialog.dismiss?.();
+      ++this.selectionRevision;
+      this.selected = [];
+    }
     this.appliedFilter = key;
     this.visibleItems = this.favoriteIndex.filter(filter);
     // Match visible UUID spellings even in previews so the poster and checkbox agree with the count.
@@ -351,7 +356,7 @@ struct Favorites {
       }
       if (authorizationFailure(error)) {
         this.authorizationFailed = true;
-        this.selection = false;
+        this.setSelection(false);
         if (error.message === 'login_expired') { this.reauthenticate(revision); }
       }
     } finally { if (this.current(revision)) { this.readReport = nextReport; this.pulling = false; this.busy = false; } }
@@ -372,7 +377,41 @@ struct Favorites {
   }
   private hold(item: MediaItem): void {
     if (!this.canAct() || this.busy || !this.visibleItems.some((value: MediaItem) => value.Id === item.Id)) { return; }
-    this.selection = true; this.choose(item);
+    this.setSelection(true);
+    this.choose(item);
+  }
+  private setSelection(enabled: boolean): void {
+    if (this.selection === enabled) { return; }
+    this.removalDialog.dismiss?.();
+    ++this.selectionRevision;
+    this.selected = [];
+    this.selection = enabled;
+  }
+  private hasFilters(): boolean {
+    return this.category !== defaultFavoriteCategory || this.genre.length > 0 || this.query.length > 0 ||
+      this.unwatched || this.order !== defaultFavoriteOrder;
+  }
+  private clearFilters(): void {
+    if (!this.hasFilters()) { return; }
+    this.category = defaultFavoriteCategory;
+    this.genre = '';
+    this.query = '';
+    this.unwatched = false;
+    this.order = defaultFavoriteOrder;
+    this.filter();
+  }
+  private selectionAction(revision: number, action: () => void): () => void {
+    const visit = this.readVisit;
+    return () => {
+      if (visit === this.readVisit && revision === this.selectionRevision && this.canAct()) { action(); }
+    };
+  }
+  private checkboxAction(id: string): (value: boolean) => void {
+    const revision = this.selectionRevision;
+    const visit = this.readVisit;
+    return (value: boolean): void => {
+      if (visit === this.readVisit && revision === this.selectionRevision) { this.select(id, value); }
+    };
   }
   private selectVisible(): void {
     if (!this.canAct() || this.busy || !this.selection) { return; }
@@ -381,7 +420,7 @@ struct Favorites {
     this.selected = selected.size === ids.length && ids.every((id: string) => selected.has(id)) ? [] : ids;
   }
   private select(id: string, value: boolean): void {
-    if (!this.canAct() || this.busy || (value && !this.visibleItems.some((item: MediaItem) => item.Id === id))) { return; }
+    if (!this.selection || !this.canAct() || this.busy || !this.visibleItems.some((item: MediaItem) => item.Id === id)) { return; }
     if (value !== this.selected.includes(id)) { this.removalDialog.dismiss?.(); }
     if (value && !this.selected.includes(id)) { this.selected = [...this.selected, id]; }
     else if (!value && this.selected.includes(id)) { this.selected = this.selected.filter((selected: string) => selected !== id); }
@@ -456,7 +495,8 @@ struct Favorites {
       }
       this.undoItems = accepted;
     }
-    this.selected = []; this.selection = false; this.message = text('batch_result', success.length, failed) + (queued ? ` · ${text('batch_queued', queued)}` : '') + (queued && AppService.experience?.snapshot().syncBlocked ? ` · ${text('change_queued_blocked')}` : '') + (failure ? ` · ${failure}` : ''); this.busy = false; this.filter(false);
+    this.setSelection(false);
+    this.message = text('batch_result', success.length, failed) + (queued ? ` · ${text('batch_queued', queued)}` : '') + (queued && AppService.experience?.snapshot().syncBlocked ? ` · ${text('change_queued_blocked')}` : '') + (failure ? ` · ${failure}` : ''); this.busy = false; this.filter(false);
   }
   @Builder
   private filtersPanel() {
@@ -499,22 +539,38 @@ struct Favorites {
           selected: favoriteOrders.findIndex((choice: FavoriteChoice) => choice.value === this.order),
           onSelect: (i: number) => { const order = favoriteOrders[i]?.value; if (!this.canAct() || order === undefined) { return; } this.order = order; this.filter(); } })
       }
-      Flex({ wrap: FlexWrap.Wrap }) {
-        if (!this.usingCache) {
-          Text(this.preview ? $r('app.string.favorites_loaded', this.visibleItems.length, this.all.length) :
-            $r('app.string.favorites_count', this.visibleItems.length, this.all.length)).fontColor(this.palette.muted).width('100%')
+      // Bind the buttons to this selection even if the next filter shows the same titles.
+      ForEach([this.selectionRevision], (revision: number) => {
+        Flex({ wrap: FlexWrap.Wrap }) {
+          if (!this.usingCache) {
+            Text(this.preview ? $r('app.string.favorites_loaded', this.visibleItems.length, this.all.length) :
+              $r('app.string.favorites_count', this.visibleItems.length, this.all.length)).fontColor(this.palette.muted).width('100%')
+          }
+          if (this.hasFilters()) {
+            Column() {
+              BrandButton({ label: $r('app.string.clear_filters'), icon: $r('app.media.menu_reset'),
+                onSelect: this.selectionAction(revision, () => this.clearFilters()) })
+            }.width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8, right: '2%' })
+          }
+          Column() {
+            if (this.selection) {
+              BrandButton({ label: $r('app.string.cancel'), icon: $r('app.media.menu_cancel'), available: !this.busy,
+                onSelect: this.selectionAction(revision, () => { if (!this.busy) { this.setSelection(false); } }) })
+            } else {
+              BrandButton({ label: $r('app.string.select_items'), icon: $r('app.media.nav_check_active'), available: !this.busy,
+                onSelect: this.selectionAction(revision, () => { if (!this.busy) { this.setSelection(true); } }) })
+            }
+          }.width(!this.hasFilters() || this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
+        }.width('100%')
+        if (this.selection) {
+          BrandButton({ label: $r('app.string.select_all'), icon: $r('app.media.nav_check_active'), available: !this.busy,
+            onSelect: this.selectionAction(revision, () => this.selectVisible()) })
+          Text($r('app.string.selected_count', this.selected.length)).fontSize(12).fontColor(this.palette.muted)
+          BrandButton({ label: $r('app.string.batch_unfavorite'), icon: $r('app.media.detail_remove'),
+            available: this.selected.length > 0 && !this.busy, destructive: true,
+            onSelect: this.selectionAction(revision, () => this.remove()) })
         }
-        Column() { BrandButton({ label: $r('app.string.clear_filters'), icon: $r('app.media.menu_reset'), onSelect: () => { if (!this.canAct()) { return; } this.category = defaultFavoriteCategory; this.genre = ''; this.query = ''; this.unwatched = false; this.order = defaultFavoriteOrder; this.selected = []; this.filter(); } }) }.width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8, right: '2%' })
-        Column() {
-          if (this.selection) { BrandButton({ label: $r('app.string.cancel'), icon: $r('app.media.menu_cancel'), available: !this.busy, onSelect: () => { if (!this.canAct() || this.busy) { return; } this.removalDialog.dismiss?.(); this.selection = false; this.selected = []; } }) }
-          else { BrandButton({ label: $r('app.string.select_items'), icon: $r('app.media.nav_check_active'), available: !this.busy, onSelect: () => { if (!this.canAct() || this.busy) { return; } this.selection = true; this.selected = []; } }) }
-        }.width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
-      }.width('100%')
-      if (this.selection) {
-        BrandButton({ label: $r('app.string.select_all'), icon: $r('app.media.nav_check_active'), available: !this.busy, onSelect: () => this.selectVisible() })
-        Text($r('app.string.selected_count', this.selected.length)).fontSize(12).fontColor(this.palette.muted)
-        BrandButton({ label: $r('app.string.batch_unfavorite'), icon: $r('app.media.detail_remove'), available: this.selected.length > 0 && !this.busy, destructive: true, onSelect: () => this.remove() })
-      }
+      }, (revision: number) => 'favorite-selection-' + String(revision) + '-' + String(this.readVisit))
       if (this.undoItems.length) {
         ForEach([this.editRevision], (_edit: number) => {
           BrandButton({ label: $r('app.string.undo'), icon: $r('app.media.menu_back'),
@@ -560,12 +616,12 @@ struct Favorites {
       LazyForEach(this.mediaSource, (item: MediaItem) => {
         GridItem() {
           Column() {
-            if (this.selection) { Checkbox().select(this.selected.includes(item.Id)).selectedColor(this.palette.action).enabled(!this.busy).onChange((value: boolean) => this.select(item.Id, value)) }
+            if (this.selection) { Checkbox().select(this.selected.includes(item.Id)).selectedColor(this.palette.action).enabled(!this.busy).onChange(this.checkboxAction(item.Id)) }
             MediaCard({ item: item, highlighted: this.selection && this.selected.includes(item.Id),
               onSelect: (selected: MediaItem) => this.choose(selected), onLongPress: (selected: MediaItem) => this.hold(selected) })
           }
         }
-      }, (item: MediaItem) => `${item.Id}|${JSON.stringify(item)}:${this.selection}`)
+      }, (item: MediaItem) => `${item.Id}|${JSON.stringify(item)}:${this.selection ? String(this.selectionRevision) + '-' + String(this.readVisit) : 'view'}`)
     }.columnsTemplate(UiLayout.columns(this.viewportWidth, this.fontScale)).columnsGap(12).rowsGap(16).height('100%').width('100%')
   }
   build() {

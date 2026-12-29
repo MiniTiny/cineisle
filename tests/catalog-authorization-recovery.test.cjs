@@ -185,7 +185,9 @@ for (const status of [401, 403]) test('actor old follow and work controls cannot
   check(() => { assert.equal(f.requests().length, before); assert.equal(r.routes.length, routes); assert.deepEqual(files(A.local.directory), saved); assert.deepEqual(A.experience.snapshot().follows, []); }); r.p.onPageHide();
 });
 for (const status of [401, 403]) test('favorites old filters, selection, removal and undo cannot act after authorization' + status, async check => {
-  const r = setup('favorites'); f.provider((_phase, url) => success(r, url)); await r.load(); r.p.selection = true; r.p.selected = ['work-1']; r.p.undoItems = [work('removed')]; redraw(r);
+  const r = setup('favorites'); f.provider((_phase, url) => success(r, url)); await r.load();
+  r.p.query = 'Private'; r.p.filter();
+  r.p.selection = true; r.p.selected = ['work-1']; r.p.undoItems = [work('removed')]; redraw(r);
   const controls = ['select_all', 'batch_unfavorite', 'undo', 'clear_filters'].map(label => button(r.ui, label));
   const search = flat(r.ui.roots).find(n => n.type === 'TextInput'), toggles = flat(r.ui.roots).filter(n => n.type === 'Checkbox');
   const saved = files(A.local.directory), filters = plain([r.p.category, r.p.genre, r.p.query, r.p.unwatched, r.p.order]); await deny(r, status); const before = f.requests().length;
