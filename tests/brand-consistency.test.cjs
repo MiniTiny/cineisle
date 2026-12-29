@@ -70,7 +70,15 @@ function logoutPage(props = {}) {
   return f;
 }
 const ownedPrompts = [
- ['favorite removal',()=>{const f=render('Favorites',{fixtureSession:require('./feature-regression.test.cjs').session('a'),all:[{Id:'a'}],selection:true,selected:['a']});button(f,'batch_unfavorite').attrs.onClick[0]();return f;}],
+ ['favorite removal', () => {
+   const items = [{ Id: 'a', Name: 'Island', Type: 'Movie' }];
+   const f = render('Favorites', { fixtureSession: require('./feature-regression.test.cjs').session('a'),
+     all: items, visibleItems: items, selection: true, selected: ['a'] });
+   const remove = button(f, 'batch_unfavorite');
+   assert.equal(remove.attrs.enabled[0], true);
+   remove.attrs.onClick[0]();
+   return f;
+ }],
  ['download removal',()=>{const f=render('Downloads',{fixtureSession:require('./feature-regression.test.cjs').session('a'),visible:true,category:'complete',records:[{id:'a',path:'/fixture/a.mp4',item:{Id:'a',Name:'A',Type:'Movie'},state:'complete'}]});f.view.client=f.AppService.client;button(f,'remove_download').attrs.onClick[0]();return f;}],
  ['batch download',()=>{const f=render('Detail',{loaded:true,busy:false,selectingEpisodes:true,item:{Id:'s',Name:'S',Type:'Season'},children:[{Id:'a',Name:'A',Type:'Episode',CanDownload:true}],selectedEpisodes:['a']});f.view.batchEpisodes();return f;}],
  ['download confirmation',()=>{const f=render('Detail',{fixtureSession:require('./feature-regression.test.cjs').session('a'),busy:false,loaded:true,usingCache:false,item:{Id:'a',Name:'A',Type:'Movie',CanDownload:true,MediaSources:[{Id:'s'}]}});button(f,'download').attrs.onClick[0]();return f;}],
@@ -124,7 +132,14 @@ test('PIN failure/busy keeps feedback in the scroll and blocks duplicate unlocks
   const wrong=render('PinGate',{pin:'123456'});wrong.AppLock.unlock=async()=>false;await wrong.view.unlock();assert.equal(wrong.view.message,'lock_pin_wrong');assert.equal(wrong.view.pin,'');
 });
 test('library pagination is contained in a full-span grid row and retains append semantics',()=>{
-  let append;const f=index({tab:2,mode:'library',total:60,load:v=>append=v},2),g=flat(f.roots).find(n=>n.type==='Grid');assert.ok(flat(g.children).includes(button(f,'load_more')));button(f,'load_more').attrs.onClick[0]();assert.equal(append,true);
+  let append;
+  const f = index({ fixtureSession: require('./feature-regression.test.cjs').session('a'),
+    tab: 2, mode: 'library', total: 60, load: value => { append = value; } }, 2);
+  const grid = flat(f.roots).find(n => n.type === 'Grid'), next = button(f, 'load_more');
+  assert.ok(flat(grid.children).includes(next));
+  assert.equal(next.attrs.enabled[0], true);
+  next.attrs.onClick[0]();
+  assert.equal(append, true);
 });
 test('local file removal and server deletion have distinct original semantic shapes',()=>{
   const record={id:'a',state:'complete',item:{Id:'a'},mediaSourceId:'s'};
