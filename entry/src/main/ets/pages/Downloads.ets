@@ -23,7 +23,9 @@ import { downloadDetailRoute, localDetailRoute } from '../service/DetailData';
 import { CachedImage } from '../components/CachedImage';
 import { DownloadArtwork, DownloadViewing, offlineDetailItems } from '../utils/OfflineDetails';
 import { AppLock } from '../service/AppLock';
-import { JellyfinClient } from '../service/JellyfinClient';
+import { ExperienceState } from '../utils/Experience';
+import { connectionFailure } from '../utils/Failures';
+import { ClientRead, JellyfinClient } from '../service/JellyfinClient';
 import { errorText, text } from '../utils/Strings';
 
 interface DownloadBrowserRoute { seriesId?: string; seasonId?: string; serverId?: string; userId?: string }
@@ -37,7 +39,7 @@ struct Downloads {
   @StorageLink('cineIsleFontScale') fontScale: number = 1;
   @State viewportWidth: number = 360;
   @State viewportHeight: number = 800;
-  @StorageLink('cineIsleLocked') @Watch('invalidateTaskActions') locked: boolean = true;
+  @StorageLink('cineIsleLocked') @Watch('lockChanged') locked: boolean = true;
   @State records: DownloadRecord[] = [];
   @State private categoryCounts: Map<string, number> = new Map<string, number>();
   @State category: DownloadCategory = 'active';
@@ -45,6 +47,11 @@ struct Downloads {
   @State busy: boolean = false;
   @State refreshFailed: boolean = false;
   @State refreshBusy: boolean = false;
+  @State private offerOffline: boolean = false;
+  @State private switchedOffline: boolean = false;
+  @State private connectionMessage: string = '';
+  private listVisible: boolean = false;
+  private connection?: ClientRead;
   @State changing: string[] = [];
   private client: JellyfinClient | undefined = undefined;
   private visible: boolean = false;
@@ -91,9 +98,84 @@ struct Downloads {
     AppService.subscribeDownloads(this.changed); this.changed();
     if (this.timer >= 0) { clearInterval(this.timer); }
     this.timer = setInterval(() => { AppService.pollDownloads(); }, downloadRefreshIntervalMs);
+    this.checkConnection();
   }
-  onPageHide(): void { this.invalidateTaskActions(); this.viewing = new DownloadViewing(); ++this.searchRevision; this.visible = false; this.generation++; AppService.unsubscribeDownloads(this.changed); if (this.timer >= 0) { clearInterval(this.timer); this.timer = -1; } }
+  onPageHide(): void {
+    this.visible = false;
+    this.endConnectionCheck();
+    this.invalidateTaskActions();
+    this.viewing = new DownloadViewing();
+    ++this.searchRevision;
+    this.generation++;
+    AppService.unsubscribeDownloads(this.changed);
+    if (this.timer >= 0) { clearInterval(this.timer); this.timer = -1; }
+  }
   aboutToDisappear(): void { this.onPageHide(); }
+  private lockChanged(): void {
+    this.invalidateTaskActions();
+    if (this.locked) {
+      this.listVisible = false;
+      this.endConnectionCheck();
+    }
+  }
+
+  private endConnectionCheck(): void {
+    const read = this.connection;
+    this.connection = undefined;
+    read?.cancel?.();
+    this.offerOffline = false;
+    this.switchedOffline = false;
+    this.connectionMessage = '';
+  }
+
+  // The list and the page can become visible in either order. Task polling never starts a probe.
+  private async checkConnection(): Promise<void> {
+    const client = this.client;
+    const store = AppService.experience;
+    if (!client || !store || !this.listVisible || this.seriesId || this.connection || !this.currentPage()) { return; }
+    const matches = captureSessionIdentity(client.session);
+    const read: ClientRead = {
+      current: (): boolean => this.connection === read && this.currentPage() && client === this.client &&
+        matches(client.session) && store === AppService.experience
+    };
+    this.connection = read;
+    try {
+      if (!read.current() || store.snapshot().offline) { return; }
+      try {
+        await client.checkServerConnection(read);
+      } catch (e) {
+        if (read.current() && connectionFailure(e as Error) && !store.snapshot().offline) {
+          this.offerOffline = true;
+        }
+      }
+    } catch (e) {
+      if (read.current()) { this.connectionMessage = errorText(e as Error); }
+    }
+  }
+
+  private offlineAction(): () => void {
+    const read = this.connection;
+    const store = AppService.experience;
+    return () => {
+      if (!store || !read?.current() || !this.offerOffline) { return; }
+      try {
+        const saved = store.update((next: ExperienceState) => {
+          next.offline = true;
+        }, (latest: ExperienceState) => read.current() && !latest.offline);
+        if (!read.current()) { return; }
+        this.switchedOffline = saved.offline;
+        this.offerOffline = !saved.offline;
+        this.connectionMessage = '';
+      } catch (e) {
+        if (!read.current()) { return; }
+        // A close error can follow an atomic rename. Show only the mode confirmed on disk.
+        try { this.switchedOffline = store.snapshot().offline; } catch (_) { /* Keep the last confirmed mode. */ }
+        this.offerOffline = !this.switchedOffline;
+        this.connectionMessage = errorText(e as Error);
+      }
+    };
+  }
+
   private categoryCount(category: DownloadCategory): number { return this.categoryCounts.get(category) ?? 0; }
   private updateRecords(): void {
     if (this.removalCurrent && !this.removalCurrent()) { this.invalidateRemoval(); }
@@ -392,6 +474,15 @@ struct Downloads {
   @Builder
   private filtersPanel() {
       Column({ space: 12 }) {
+        if (this.offerOffline) {
+          Text($r('app.string.network_failed')).fontSize(14).fontColor(this.palette.warm).width('100%')
+          BrandButton({ label: $r('app.string.offline_mode'), icon: $r('app.media.menu_offline'), onSelect: this.offlineAction() })
+        } else if (this.switchedOffline) {
+          BrandHeading({ label: $r('app.string.offline_mode'), icon: $r('app.media.menu_offline') })
+        }
+        if (this.connectionMessage) {
+          Text(this.connectionMessage).fontColor(this.palette.danger).fontSize(13).width('100%')
+        }
         BrandHeading({ label: $r('app.string.download_status'), icon: $r('app.media.detail_download') })
         Flex({ wrap: FlexWrap.Wrap }) {
           Column() { BrandButton({ label: this.categoryLabel('active'), icon: $r('app.media.detail_download'), compact: true, primary: this.category === 'active', onSelect: () => this.selectCategory('active') }) }.width(this.fontScale > 1 || this.viewportWidth < 360 ? '100%' : '31%').margin({ right: '2%', bottom: 8 })
@@ -452,6 +543,10 @@ struct Downloads {
             BrandState({ label: this.seriesId || this.invalidBrowser ? $r('app.string.offline_detail_missing') : $r('app.string.no_downloads'), icon: $r('app.media.menu_offline') })
         } }
       }.layoutWeight(1).width('100%')
+        .onVisibleAreaChange([0], (visible: boolean) => {
+          this.listVisible = visible;
+          if (visible) { this.checkConnection(); }
+        })
 
     }.padding(16).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background)).width('100%').height('100%')
       }
