@@ -1,3 +1,4 @@
+import { MediaGridDataSource } from '../components/MediaGridDataSource';
 import { ReadErrorActions } from '../components/ReadErrorActions';
 import { PlaybackPreparationReport, ReadErrorReport } from '../utils/ReadErrorReport';
 import { MediaIdentity } from '../utils/MediaIdentity';
@@ -50,6 +51,7 @@ struct Detail {
   @StorageLink('cineIsleLocked') @Watch('actionLockChanged') locked: boolean = true;
   @State item: MediaItem = { Id: '', Name: '', Type: '' };
   @State children: MediaItem[] = [];
+  private readonly episodeSource: MediaGridDataSource = new MediaGridDataSource();
   @State childrenRevision: number = 0;
   @State nextUp: MediaItem | undefined = undefined;
   @State message: string = '';
@@ -102,8 +104,7 @@ struct Detail {
     if (records.length === this.completedEpisodes.length &&
       records.every((record: DownloadRecord, index: number) => record === this.completedEpisodes[index])) { return; }
     this.completedEpisodes = records;
-    this.childrenRevision++;
-    this.children = downloadedDetailChildren(this.item);
+    this.replaceChildren(downloadedDetailChildren(this.item));
   };
   private downloadRefreshVisible: boolean = false;
   private downloadTimer: number = -1;
@@ -139,6 +140,12 @@ struct Detail {
     }
     await this.refresh();
   }
+  private replaceChildren(items: MediaItem[]): void {
+    this.childrenRevision++;
+    this.children = items;
+    // Selection and routing always use the full list, even for rows outside the viewport.
+    this.episodeSource.replace(this.item.Type === 'Season' ? items : []);
+  }
   private completedRecords(): DownloadRecord[] {
     return AppService.downloads.filter((record: DownloadRecord) => record.state === 'complete' && record.item.Type === 'Episode');
   }
@@ -154,7 +161,7 @@ struct Detail {
     this.selectingEpisodes = false; this.selectedEpisodes = [];
     this.readReport = undefined;
     this.generation++; this.loaded = false; this.authorizationFailed = false; this.busy = false;
-    this.item = { Id: '', Name: '', Type: '' }; this.children = []; this.nextUp = undefined; this.clearDownloadStatus(); this.preferredDownloadName = ''; this.useDownloadDefaults = true; this.downloadChoiceId = ''; this.downloadSources = undefined; this.sourceId = ''; this.offlinePath = ''; this.downloadPath = '';
+    this.item = { Id: '', Name: '', Type: '' }; this.replaceChildren([]); this.nextUp = undefined; this.clearDownloadStatus(); this.preferredDownloadName = ''; this.useDownloadDefaults = true; this.downloadChoiceId = ''; this.downloadSources = undefined; this.sourceId = ''; this.offlinePath = ''; this.downloadPath = '';
   }
   private current(token: number, client: JellyfinClient): boolean {
     return this.visible && token === this.generation && client === this.pageClient && client === AppService.client;
@@ -219,7 +226,7 @@ struct Detail {
         if (!this.current(token, client)) { return; }
       }
       if (this.fromDownloads) { this.completedEpisodes = this.completedRecords(); }
-      this.item = result.item; this.childrenRevision++; this.children = result.children; this.nextUp = result.nextUp;
+      this.item = result.item; this.replaceChildren(result.children); this.nextUp = result.nextUp;
       if (this.selectingEpisodes) {
         const eligible = result.offline ? [] : this.downloadableEpisodes();
         this.selectingEpisodes = eligible.length > 0;
@@ -248,8 +255,7 @@ struct Detail {
           this.authorizationFailed = true;
           this.loaded = false;
           this.usingCache = false;
-          this.childrenRevision++;
-          this.children = [];
+          this.replaceChildren([]);
           this.nextUp = undefined;
           this.selectedEpisodes = [];
           this.selectingEpisodes = false;
@@ -1012,6 +1018,9 @@ struct Detail {
     }
   }
 
+  private childKey(child: MediaItem): string {
+    return `${child.Id}:${child.Name}:${child.UserData?.Played}:${child.ImageTags?.Primary}:${child.ProductionYear}:${child.CommunityRating}:${child.SeriesName}:${child.ParentIndexNumber}:${child.IndexNumber}:${child.IndexNumberEnd}:${child.UserData?.UnplayedItemCount}:${this.childrenRevision}`;
+  }
   @Builder
   private childrenPanel() {
     if (this.children.length > 0) {
@@ -1021,7 +1030,7 @@ struct Detail {
           List({ space: 12 }) {
             ForEach(this.children, (child: MediaItem) => {
               ListItem() { MediaCard({ item: child, onSelect: this.childNavigation(child) }).width(UiLayout.shelfWidth(this.viewportWidth - 32, false, this.fontScale)) }
-            }, (child: MediaItem) => `${child.Id}:${child.Name}:${child.UserData?.Played}:${child.ImageTags?.Primary}:${child.ProductionYear}:${child.CommunityRating}:${child.SeriesName}:${child.ParentIndexNumber}:${child.IndexNumber}:${child.IndexNumberEnd}:${child.UserData?.UnplayedItemCount}:${this.childrenRevision}`)
+            }, (child: MediaItem) => this.childKey(child))
           }.listDirection(Axis.Horizontal).height(UiLayout.shelfHeight(this.viewportWidth - 32, this.fontScale, false)).width('100%')
         } else {
           if (!this.usingCache && !this.fromDownloads && this.downloadableEpisodes().length > 0) {
@@ -1036,19 +1045,10 @@ struct Detail {
               }.width('100%')
             }, (key: string) => key)
           }
-          ForEach(this.children, (child: MediaItem) => {
-            Column({ space: 8 }) {
-              if (this.selectingEpisodes) {
-                Row({ space: 8 }) {
-                  Checkbox().select(this.selectedEpisodes.includes(child.Id)).selectedColor(this.palette.action).enabled(!this.busy && !this.deleted && this.downloadableEpisode(child)).onChange(this.episodeSelection(child))
-                    Text(episodeTitle(child, text)).fontSize(14).fontColor(this.palette.foreground).layoutWeight(1)
-                }.width('100%')
-              }
-              MediaCard({ item: child, wide: true, seasonEpisode: true, onSelect: this.childNavigation(child) }).width('100%')
-            }.width('100%')
-          }, (child: MediaItem) => `${child.Id}:${child.Name}:${child.UserData?.Played}:${child.ImageTags?.Primary}:${child.ProductionYear}:${child.CommunityRating}:${child.SeriesName}:${child.ParentIndexNumber}:${child.IndexNumber}:${child.IndexNumberEnd}:${child.UserData?.UnplayedItemCount}:${this.childrenRevision}`)
         }
-      }.width('100%').padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).alignItems(HorizontalAlign.Start)
+      }.width('100%').padding(16)
+        .borderRadius({ topLeft: 20, topRight: 20, bottomLeft: this.item.Type === 'Season' ? 0 : 20, bottomRight: this.item.Type === 'Season' ? 0 : 20 })
+        .backgroundColor(this.amoled ? this.palette.amoledBackground : this.palette.raised).alignItems(HorizontalAlign.Start)
     } else if (this.loaded && !this.busy && ['Series', 'Season'].includes(this.item.Type)) {
       BrandState({ label: this.item.Type === 'Series' ? $r('app.string.no_seasons') : $r('app.string.no_episodes'), icon: $r('app.media.nav_library_active') })
     }
@@ -1079,19 +1079,8 @@ struct Detail {
     }.width('100%').height(this.artworkHeight())
   }
 
-  build() {
-    Column() {
-      if (this.locked) { PinGate() }
-        else if (this.authorizationFailed || this.readReport) {
-          Column() {
-            BrandHeader({ label: $r('app.string.media_detail'), refreshable: true, available: !this.busy && !this.deleted, onRefresh: () => this.refresh(), onBack: () => router.back() }).padding({ left: 16, right: 16, top: 8, bottom: 8 })
-            this.readFailurePanel()
-          }.width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
-        }
-      else {
-    Column() {
-      BrandHeader({ label: $r('app.string.media_detail'), refreshable: true, available: !this.busy && !this.deleted, onRefresh: () => this.refresh(), onBack: () => router.back() }).padding({ left: 16, right: 16, top: 8, bottom: 8 })
-      Scroll() {
+  @Builder
+  private detailContent() {
         Column({ space: 18 }) {
           Column({ space: 12 }) {
             this.detailArtwork(seasonSeriesTarget(this.item))
@@ -1206,8 +1195,50 @@ struct Detail {
           }
           this.batchPanel()
           this.childrenPanel()
-        }.padding(16).width('100%')
-      }.layoutWeight(1).width('100%').align(Alignment.TopStart)
+        }.padding({ top: 16, left: 16, right: 16, bottom: this.item.Type === 'Season' && this.children.length ? 0 : 16 }).width('100%')
+  }
+
+  @Builder
+  private seasonList() {
+    // A single vertical List keeps the header scrollable and gives episodes a bounded viewport.
+    List() {
+      ListItem() { this.detailContent() }
+      LazyForEach(this.episodeSource, (child: MediaItem, index: number) => {
+        ListItem() {
+          Column({ space: 8 }) {
+            if (this.selectingEpisodes) {
+              Row({ space: 8 }) {
+                Checkbox().select(this.selectedEpisodes.includes(child.Id)).selectedColor(this.palette.action).enabled(!this.busy && !this.deleted && this.downloadableEpisode(child)).onChange(this.episodeSelection(child))
+                Text(episodeTitle(child, text)).fontSize(14).fontColor(this.palette.foreground).layoutWeight(1)
+              }.width('100%')
+            }
+            MediaCard({ item: child, wide: true, seasonEpisode: true, onSelect: this.childNavigation(child) }).width('100%')
+          }.width('100%')
+            .padding({ left: 16, right: 16, bottom: index === this.children.length - 1 ? 16 : 14 })
+            .borderRadius({ bottomLeft: index === this.children.length - 1 ? 20 : 0, bottomRight: index === this.children.length - 1 ? 20 : 0 })
+            .backgroundColor(this.amoled ? this.palette.amoledBackground : this.palette.raised)
+        }.padding({ left: 16, right: 16, bottom: index === this.children.length - 1 ? 16 : 0 })
+      }, (child: MediaItem, index: number) => `${this.childKey(child)}:${index}`)
+    }.layoutWeight(1).width('100%')
+  }
+
+  build() {
+    Column() {
+      if (this.locked) { PinGate() }
+        else if (this.authorizationFailed || this.readReport) {
+          Column() {
+            BrandHeader({ label: $r('app.string.media_detail'), refreshable: true, available: !this.busy && !this.deleted, onRefresh: () => this.refresh(), onBack: () => router.back() }).padding({ left: 16, right: 16, top: 8, bottom: 8 })
+            this.readFailurePanel()
+          }.width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
+        }
+      else {
+    Column() {
+      BrandHeader({ label: $r('app.string.media_detail'), refreshable: true, available: !this.busy && !this.deleted, onRefresh: () => this.refresh(), onBack: () => router.back() }).padding({ left: 16, right: 16, top: 8, bottom: 8 })
+      if (this.item.Type === 'Season') {
+        this.seasonList()
+      } else {
+        Scroll() { this.detailContent() }.layoutWeight(1).width('100%').align(Alignment.TopStart)
+      }
     }.width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
       }
     }.width('100%').height('100%').onAreaChange((_old: Area, area: Area) => { this.viewportWidth = Number.parseFloat(String(area.width)); this.viewportHeight = Number.parseFloat(String(area.height)); })
