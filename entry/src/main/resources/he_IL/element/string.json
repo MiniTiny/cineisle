@@ -921,12 +921,12 @@
       "value": "הצעות לפי שחקנים שבמעקב וסוגות מועדפות; לחיצה ממושכת תציג את הסיבה"
     },
     {
-      "name": "discovery_reason",
-      "value": "למה הפריט הומלץ"
+      "name": "discovery_unwatched",
+      "value": "גילוי כותרים שטרם נצפו"
     },
     {
-      "name": "discovery_recent",
-      "value": "כותרים שלא נצפו ונוספו לאחרונה"
+      "name": "discovery_followed_actors",
+      "value": "שחקנים במעקב: %s"
     },
     {
       "name": "ok",

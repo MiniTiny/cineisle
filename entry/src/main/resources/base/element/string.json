@@ -921,12 +921,12 @@
       "value": "结合关注演员与收藏类型推荐；长按查看推荐原因"
     },
     {
-      "name": "discovery_reason",
-      "value": "推荐原因"
+      "name": "discovery_unwatched",
+      "value": "发现未看作品"
     },
     {
-      "name": "discovery_recent",
-      "value": "最近加入的未看作品"
+      "name": "discovery_followed_actors",
+      "value": "关注演员: %s"
     },
     {
       "name": "ok",

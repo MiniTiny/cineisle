@@ -921,12 +921,12 @@
       "value": "Sugestões com base nos atores seguidos e gêneros favoritos; mantenha pressionado para ver o motivo"
     },
     {
-      "name": "discovery_reason",
-      "value": "Por que este título foi recomendado"
+      "name": "discovery_unwatched",
+      "value": "Descobrir títulos não assistidos"
     },
     {
-      "name": "discovery_recent",
-      "value": "Títulos não assistidos adicionados recentemente"
+      "name": "discovery_followed_actors",
+      "value": "Atores que você segue: %s"
     },
     {
       "name": "ok",

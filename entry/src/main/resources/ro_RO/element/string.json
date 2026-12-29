@@ -921,12 +921,12 @@
       "value": "Sugestii bazate pe actorii urmăriți și genurile preferate. Apasă lung pentru a vedea motivul."
     },
     {
-      "name": "discovery_reason",
-      "value": "De ce a fost recomandat"
+      "name": "discovery_unwatched",
+      "value": "Descoperă titluri nevizionate"
     },
     {
-      "name": "discovery_recent",
-      "value": "Titluri nevizionate adăugate recent"
+      "name": "discovery_followed_actors",
+      "value": "Actori pe care îi urmărești: %s"
     },
     {
       "name": "ok",

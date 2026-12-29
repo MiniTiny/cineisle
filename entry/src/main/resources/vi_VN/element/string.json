@@ -921,12 +921,12 @@
       "value": "Gợi ý dựa trên diễn viên đang theo dõi và thể loại yêu thích. Nhấn giữ để xem lý do."
     },
     {
-      "name": "discovery_reason",
-      "value": "Lý do đề xuất"
+      "name": "discovery_unwatched",
+      "value": "Khám phá phim chưa xem"
     },
     {
-      "name": "discovery_recent",
-      "value": "Tựa chưa xem mới thêm"
+      "name": "discovery_followed_actors",
+      "value": "Diễn viên bạn theo dõi: %s"
     },
     {
       "name": "ok",

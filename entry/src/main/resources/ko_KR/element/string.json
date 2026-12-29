@@ -921,12 +921,12 @@
       "value": "팔로우한 배우와 선호 장르를 바탕으로 추천합니다. 길게 누르면 추천 이유를 볼 수 있습니다."
     },
     {
-      "name": "discovery_reason",
-      "value": "추천 이유"
+      "name": "discovery_unwatched",
+      "value": "아직 보지 않은 작품 찾기"
     },
     {
-      "name": "discovery_recent",
-      "value": "최근 추가된 미시청 작품"
+      "name": "discovery_followed_actors",
+      "value": "팔로우하는 배우: %s"
     },
     {
       "name": "ok",

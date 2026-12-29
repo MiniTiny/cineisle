@@ -921,12 +921,12 @@
       "value": "Propozycje na podstawie obserwowanych aktorów i ulubionych gatunków; przytrzymaj, aby zobaczyć uzasadnienie"
     },
     {
-      "name": "discovery_reason",
-      "value": "Dlaczego to polecono"
+      "name": "discovery_unwatched",
+      "value": "Odkryj nieobejrzane tytuły"
     },
     {
-      "name": "discovery_recent",
-      "value": "Ostatnio dodane nieobejrzane tytuły"
+      "name": "discovery_followed_actors",
+      "value": "Obserwowani aktorzy: %s"
     },
     {
       "name": "ok",
