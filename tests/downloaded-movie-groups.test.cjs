@@ -10,7 +10,7 @@ function record(source, extra = {}) {
 function page(records, extra = {}, scale = 1) {
   if (extra.router) { extra = { ...extra, router: { getParams: () => ({}), ...extra.router } }; }
   const events = []; let subscription;
-  const client = { session: { serverId: 'server', userId: 'a' } };
+  const client = { session: require('./feature-regression.test.cjs').session('a') };
   const service = { client, downloads: records, subscribeDownloads: cb => { subscription = cb; }, unsubscribeDownloads: () => { subscription = undefined; }, pollDownloads: () => {},
     downloadPlayback: r => { events.push(['play', r]); return { filePath: r.path, mediaSourceId: r.mediaSourceId, offline: true }; },
     removeDownload: async r => { events.push(['remove', r]); service.downloads = service.downloads.filter(x => x !== r); subscription?.(); },
@@ -90,7 +90,7 @@ test('live completion, disappearance and record replacement refresh grouped keys
 });
 test('remove confirmation deletes only its version and leaves sibling actionable', async () => {
   const records = [record('one'), record('two')], f = page(records); f.redraw(); await click(buttons(f, 'remove_download')[0]);
-  const dialog = f.events.find(e => e[0] === 'dialog')[1]; assert.deepEqual(f.calls, []); await dialog.secondaryButton.action();
+  const dialog = f.events.find(e => e[0] === 'customDialog')[1]; assert.deepEqual(f.calls, []); await dialog.data.actions[1].action();
   assert.equal(f.calls[0][1], records[0]); assert.equal(f.service.downloads[0], records[1]); assert.equal(f.view.categoryCount('complete'), 1); f.redraw(); await click(buttons(f, 'play')[0]); assert.equal(f.calls.at(-1)[1], records[1]);
 });
 test('subtitle retry applies only to the selected version', async () => {
@@ -98,10 +98,10 @@ test('subtitle retry applies only to the selected version', async () => {
   assert.equal(f.calls[0][1], records[0]); assert.equal(records[0].subtitleState, 'ready'); assert.equal(f.service.downloads.length, 2);
 });
 for (const change of ['hidden', 'hide-show', 'PIN', 'permit', 'busy', 'account', 'removed', 'replaced', 'state']) test('pending remove confirmation rejects ' + change, async () => {
-  const records = [record('one'), record('two')], f = page(records); f.redraw(); await click(buttons(f, 'remove_download')[0]); const dialog = f.events.find(e => e[0] === 'dialog')[1];
+  const records = [record('one'), record('two')], f = page(records); f.redraw(); await click(buttons(f, 'remove_download')[0]); const dialog = f.events.find(e => e[0] === 'customDialog')[1];
   if (change === 'hidden') f.view.onPageHide(); if (change === 'hide-show') { f.view.onPageHide(); f.view.onPageShow(); } if (change === 'PIN') f.view.locked = true; if (change === 'permit') f.AppLock.permit = () => false; if (change === 'busy') f.view.busy = true;
   if (change === 'account') f.service.client = {}; if (change === 'removed') f.service.downloads = [records[1]]; if (change === 'replaced') f.service.downloads = [{ ...records[0] }, records[1]]; if (change === 'state') records[0].state = 'queued';
-  await dialog.secondaryButton.action(); assert.deepEqual(f.calls, []);
+  await dialog.data.actions[1].action(); assert.deepEqual(f.calls, []);
 });
 function deferred() { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; }
 for (const action of ['play', 'details', 'subtitles', 'retry', 'remove']) for (const change of ['hide-show', 'PIN', 'account']) test('late ' + action + ' failure cannot publish after ' + change, async () => {
@@ -109,7 +109,7 @@ for (const action of ['play', 'details', 'subtitles', 'retry', 'remove']) for (c
   const f = page(records, { router: { pushUrl: () => request.promise, back: () => {}, getParams: () => ({}) } });
   f.service.retrySubtitles = f.service.retryDownload = f.service.removeDownload = () => request.promise;
   let pending;
-  if (action === 'remove') { f.view.remove(records[0], false); pending = f.events.find(e => e[0] === 'dialog')[1].secondaryButton.action(); }
+  if (action === 'remove') { f.view.remove(records[0], false); pending = f.events.find(e => e[0] === 'customDialog')[1].data.actions[1].action(); }
   else pending = f.view[action === 'subtitles' ? 'retrySubtitles' : action](records[0]);
   const navigation = action === 'play' || action === 'details';
   assert.equal(f.view.busy, navigation);
@@ -134,7 +134,7 @@ for (const change of ['hidden', 'PIN', 'permit', 'busy', 'account', 'same-server
     if (change === 'removed') f.service.downloads = [records[1]];
     if (change === 'replaced') f.service.downloads = [{ ...records[0] }, records[1]];
     if (change === 'queued') records[0].state = 'queued';
-    await click(control); assert.deepEqual(f.calls, []); assert.equal(f.events.filter(e => e[0] === 'dialog').length, 0);
+    await click(control); assert.deepEqual(f.calls, []); assert.equal(f.events.filter(e => e[0] === 'customDialog').length, 0);
   });
 }
 (async () => { for (const [name, run] of tests) { await run(); console.log('PASS ' + name); } console.log(`${tests.length} downloaded movie grouping regressions passed. Native UI and real downloads remain separate acceptance.`); })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -191,7 +191,7 @@ for (const status of [401, 403]) test('favorites old filters, selection, removal
   const saved = files(A.local.directory), filters = plain([r.p.category, r.p.genre, r.p.query, r.p.unwatched, r.p.order]); await deny(r, status); const before = f.requests().length;
   for (const node of controls) invoke(node); search.attrs.onChange[0]('late search'); for (const node of toggles) node.attrs.onChange[0](true); await settle();
   check(() => { assert.equal(f.requests().length, before); assert.deepEqual(files(A.local.directory), saved); assert.equal(r.p.selection, false); assert.deepEqual(Array.from(r.p.selected), []);
-    assert.deepEqual(plain([r.p.category, r.p.genre, r.p.query, r.p.unwatched, r.p.order]), filters); assert.deepEqual(Array.from(r.p.undoItems, x => x.Id), ['removed']); assert.ok(!r.ui.events.some(e => e[0] === 'dialog')); }); r.p.onPageHide();
+    assert.deepEqual(plain([r.p.category, r.p.genre, r.p.query, r.p.unwatched, r.p.order]), filters); assert.deepEqual(Array.from(r.p.undoItems, x => x.Id), ['removed']); assert.ok(!r.ui.events.some(e => e[0] === 'dialog' || e[0] === 'customDialog')); }); r.p.onPageHide();
 });
 if (require.main === module) f.run(tests).catch(error => { console.error(error); process.exitCode = 1; });
 module.exports = tests;

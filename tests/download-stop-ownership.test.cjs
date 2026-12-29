@@ -13,20 +13,16 @@ function page(name, record) {
     busy: false, pageClient: A.client, client: A.client, item: media(record.id), downloadSources: media(record.id).MediaSources,
     sourceId: 'source' });
   if (name === 'Downloads') ui.view.client = A.client;
-  return { ...ui, pageName: name };
+  return ui;
 }
 function open(ui, label = 'stop_download') {
   const control = button(ui, label);
   assert.ok(control, label);
   control.attrs.onClick[0]();
   const [kind, dialog] = ui.events.findLast(e => e[0] === 'dialog' || e[0] === 'customDialog');
-  if (ui.pageName === 'Detail') {
-    assert.equal(kind, 'customDialog');
-    const { title, actions } = dialog.data;
-    return { title, primaryButton: actions[0], secondaryButton: actions[1] };
-  }
-  assert.equal(kind, 'dialog');
-  return dialog;
+  assert.equal(kind, 'customDialog');
+  const { title, actions } = dialog.data;
+  return { title, primaryButton: actions[0], secondaryButton: actions[1], data: dialog.data };
 }
 async function create(agent) {
   const b = backend(agent);
@@ -76,6 +72,24 @@ for (const agent of [false, true]) {
       check(() => { assert.equal(b.removed.length, 1); assert.equal(A.downloads.length, 0); assert.equal(cold(b).length, 0); });
     });
   }
+  for (const name of ['Downloads', 'Index']) {
+    test(label + name + ' retires a stop prompt on completion but not progress', async check => {
+      const { b, rec, task, finish } = await create(agent);
+      const ui = page(name, rec);
+      if (name === 'Index') { ui.view.discoveryVisible = true; ui.view.observeDownloads(); }
+      const update = () => name === 'Index' ? ui.view.downloadChanged() : ui.view.updateRecords();
+      const closed = () => ui.events.filter(e => e[0] === 'closeCustomDialog').length;
+      const stale = button(ui, 'stop_download').attrs.onClick[0], prompt = open(ui);
+      await b.emit(task, 'progress', 35); await A.pollDownloads(); update(); await settle();
+      const progress = closed();
+      await finish(); update(); await settle(); stale(); await prompt.secondaryButton.action();
+      check(() => {
+        assert.equal(progress, 0); assert.equal(closed(), 1);
+        assert.equal(ui.events.filter(e => e[0] === 'customDialog').length, 1);
+        preserved(b, rec);
+      });
+    });
+  }
   test(label + ' old stop control cannot open a removal prompt after completion', async check => {
     const { b, rec, finish } = await create(agent);
     const ui = page('Detail', rec);
@@ -104,15 +118,26 @@ for (const agent of [false, true]) {
       assert.equal(cold(b).length, 1);
     });
   });
-  for (const action of ['stop_download', 'remove_download']) {
-    for (const reason of ['renewal', 'background']) test(label + action + ' rejects ' + reason, async check => {
+  for (const name of ['Detail', 'Downloads', 'Index']) for (const action of ['stop_download', 'remove_download']) {
+    for (const reason of ['renewal', 'background', 'outside', 'closing']) test(label + name + ' ' + action + ' rejects ' + reason, async check => {
       const { b, rec, finish } = await create(agent);
       if (action === 'remove_download') await finish();
-      const prompt = open(page('Detail', rec), action);
+      const ui = page(name, rec);
+      if (action === 'remove_download' && name === 'Downloads') {
+        ui.view.selectCategory('complete');
+        ui.roots.length = 0; ui.view.initialRender();
+      }
+      const prompt = open(ui, action);
       if (reason === 'renewal') A.client.session.token = 'renewed';
-      else { AppLock.background(); AppLock.foreground(); }
+      if (reason === 'outside') prompt.data.release();
+      if (reason === 'closing') prompt.data.choose(1);
+      if (reason === 'background' || reason === 'closing') { AppLock.background(); AppLock.foreground(); }
+      await settle();
       await prompt.secondaryButton.action();
       check(() => {
+        if (reason === 'background' || reason === 'closing') {
+          assert.equal(ui.events.filter(e => e[0] === 'closeCustomDialog').length, 1);
+        }
         assert.equal(b.removed.length, 0);
         assert.equal(cold(b).length, 1);
         if (action === 'remove_download') preserved(b, rec);

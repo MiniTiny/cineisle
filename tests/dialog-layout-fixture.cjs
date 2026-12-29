@@ -78,7 +78,7 @@ const entries = [
 ].map(([id, page, label, props, action]) => ({ id, page, label, props, action }));
 function makePage(entry, width, height, options = {}) {
   const native = platform(options);
-  const fixtureSession = entry.id === 'index-logout' || entry.id === 'detail-delete' || entry.id === 'detail-download' ? require('./feature-regression.test.cjs').session('a') : undefined;
+  const fixtureSession = ['index-logout', 'detail-delete', 'detail-download', 'downloads-remove', 'favorites-remove', 'index-remove'].includes(entry.id) ? require('./feature-regression.test.cjs').session('a') : undefined;
   const f = trace.call('page-render', () => ui.render(entry.page, { ...entry.props, fixtureSession, viewportWidth: width, viewportHeight: height,
     busy: false, locked: false, errorText, dialogPlatform: native }, options.scale || 1));
   f.view.ownerClient = f.AppService.client; f.view.client = f.AppService.client;

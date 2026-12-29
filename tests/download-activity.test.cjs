@@ -194,8 +194,8 @@ for (const activity of spec.kinds) test('actual SDK Downloads and Detail render 
 });
 for (const activity of spec.kinds) test('actual SDK ' + activity + ' stop confirmation keeps exact version identity', async check => {
   const r = uiRecord(activity), other = uiRecord(activity, { mediaSourceId: 'other', path: '/fixture/other.mp4' }), calls = [];
-  const service = { client: {}, downloads: [r, other], async removeDownload(value) { calls.push(value); } };
-  const d = ui.render('Downloads', { visible: true, locked: false, client: service.client, appService: service, category: 'active', records: service.downloads }); ui.button(d, 'stop_download').attrs.onClick[0](); const dialog = d.events.filter(e => e[0] === 'dialog').at(-1)?.[1]; assert.ok(dialog); assert.equal(calls.length, 0); await dialog.secondaryButton.action();
+  const service = { client: { session: require('./feature-regression.test.cjs').session('a') }, downloads: [r, other], async removeDownload(value) { calls.push(value); } };
+  const d = ui.render('Downloads', { visible: true, locked: false, client: service.client, appService: service, category: 'active', records: service.downloads }); ui.button(d, 'stop_download').attrs.onClick[0](); const dialog = d.events.filter(e => e[0] === 'customDialog').at(-1)?.[1]; assert.ok(dialog); assert.equal(calls.length, 0); await dialog.data.actions[1].action();
   check(() => { assert.equal(calls.length, 1); assert.equal(calls[0], r); assert.equal(d.view.busy, false); });
 });
 test('actual SDK old active record keeps progress text and determinate bar', check => {

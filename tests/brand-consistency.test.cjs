@@ -67,6 +67,8 @@ function logoutPage(props = {}) {
   return f;
 }
 const ownedPrompts = [
+ ['favorite removal',()=>{const f=render('Favorites',{fixtureSession:require('./feature-regression.test.cjs').session('a'),all:[{Id:'a'}],selection:true,selected:['a']});button(f,'batch_unfavorite').attrs.onClick[0]();return f;}],
+ ['download removal',()=>{const f=render('Downloads',{fixtureSession:require('./feature-regression.test.cjs').session('a'),visible:true,category:'complete',records:[{id:'a',path:'/fixture/a.mp4',item:{Id:'a',Name:'A',Type:'Movie'},state:'complete'}]});f.view.client=f.AppService.client;button(f,'remove_download').attrs.onClick[0]();return f;}],
  ['batch download',()=>{const f=render('Detail',{loaded:true,busy:false,selectingEpisodes:true,item:{Id:'s',Name:'S',Type:'Season'},children:[{Id:'a',Name:'A',Type:'Episode',CanDownload:true}],selectedEpisodes:['a']});f.view.batchEpisodes();return f;}],
  ['download confirmation',()=>{const f=render('Detail',{fixtureSession:require('./feature-regression.test.cjs').session('a'),busy:false,loaded:true,usingCache:false,item:{Id:'a',Name:'A',Type:'Movie',CanDownload:true,MediaSources:[{Id:'s'}]}});button(f,'download').attrs.onClick[0]();return f;}],
  ['server delete',()=>{const f=render('Detail',{fixtureSession:require('./feature-regression.test.cjs').session('a'),busy:false,loaded:true,usingCache:false,item:{Id:'a',Name:'A',Type:'Movie',CanDelete:true}});button(f,'server_delete').attrs.onClick[0]();return f;}],
@@ -94,18 +96,7 @@ for (const [name, create] of ownedPrompts) test(name + ' keeps a scrollable prom
   actions[0].attrs.onClick[0]();
   await Promise.resolve();
   assert.equal(f.events.filter(e => e[0] === 'closeCustomDialog').length, 1);
-  assert.ok(!f.events.some(e => ['edit','remove','removeServer','reset','login','logout','deleteMedia','download','batchDownload'].includes(e[0])));
-});
-const cases = [
- ['favorite removal',()=>{const f=render('Favorites',{all:[{Id:'a'}],selection:true,selected:['a']});button(f,'batch_unfavorite').attrs.onClick[0]();return f;}],
- ['download removal',()=>{const f=render('Downloads',{visible:true,category:'complete',records:[{id:'a',path:'/fixture/a.mp4',item:{Id:'a',Name:'A',Type:'Movie'},state:'complete'}]});f.view.client=f.AppService.client;button(f,'remove_download').attrs.onClick[0]();return f;}],
-];
-for (const [name,create] of cases) test(name+' retains native confirmation, palette and cancellation without writes',async()=>{
-  const f=create(),d=f.events.find(e=>e[0]==='dialog')?.[1];assert.ok(d);assert.equal(d.nativeOptions.buttons.length,2);assert.equal(d.nativeOptions.primaryButton,undefined);assert.equal(d.nativeOptions.buttons[0].defaultFocus,true);
-  assert.equal(f.normalize(d.backgroundColor),'app.color.brand_surface_raised');assert.equal(d.backgroundBlurStyle,0);assert.equal(d.cornerRadius,20);assert.equal(d.buttonDirection,1);
-  assert.equal(f.normalize(d.primaryButton.fontColor),'app.color.brand_accent');
-  assert.equal(f.normalize(d.secondaryButton.fontColor),'app.color.brand_danger');
-  await d.primaryButton.action();assert.ok(!f.events.some(e=>['edit','remove','removeServer','reset','removeDownload','deleteMedia','download','batchDownload','login'].includes(e[0])));
+  assert.ok(!f.events.some(e => ['edit','remove','removeServer','reset','login','logout','deleteMedia','removeDownload','download','batchDownload'].includes(e[0])));
 });
 test('recommendation explanation keeps its actual reason and a themed native acknowledgment',()=>{
   const item={Id:'a',Name:'A',Type:'Movie'};const f=index({tab:0,discover:true,discoveryVisible:true,items:[item],discoveries:[{item,actors:['Actor'],genres:['Crime']}]});f.view.sessionClient=f.AppService.client;f.view.reason(item);const d=f.events.at(-1)[1];assert.equal(d.message,'Actor · Crime');assert.equal(f.normalize(d.confirm.fontColor),'app.color.brand_accent');assert.equal(f.normalize(d.backgroundColor),'app.color.brand_surface_raised');

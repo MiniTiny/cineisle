@@ -8,7 +8,8 @@ import { DownloadActivity } from '../utils/DownloadActivity';
 import { downloadActivityText } from '../utils/DownloadActivityText';
 import { downloadRefreshIntervalMs } from '../utils/DownloadRefresh';
 import { DownloadCategory, DownloadRow, downloadCategoryCounts, downloadRows, downloadedSeasons, downloadedEpisodes, downloadRowName, seasonIndex } from '../utils/DownloadOverview';
-import { showBrandDialog } from '../components/CompactDialog';
+import { captureSessionIdentity } from '../utils/Accounts';
+import { BrandDialogOwner, showBrandDialog } from '../components/CompactDialog';
 import { BrandState } from '../components/BrandState';
 import { BrandHeader } from '../components/BrandHeader';
 import { BrandHeading } from '../components/BrandHeading';
@@ -53,9 +54,13 @@ struct Downloads {
   @State recordsRevision: number = 0;
   private actionRevision: number = 0;
   @State retryRevision: number = 0;
-  private removalRevision: number = 0;
+  private readonly removalDialog: BrandDialogOwner = {};
+  private removalCurrent?: () => boolean;
+  private invalidateRemoval(): void {
+    this.removalCurrent = undefined;
+    this.removalDialog.dismiss?.();
+  }
   private invalidateTaskActions(): void { ++this.retryRevision; this.invalidateRemoval(); }
-  private invalidateRemoval(): void { ++this.removalRevision; }
   private viewing: DownloadViewing = new DownloadViewing();
   private recordOwners: Map<string, DownloadRecord> = new Map<string, DownloadRecord>();
   private recordVersions: Map<string, number> = new Map<string, number>();
@@ -91,6 +96,7 @@ struct Downloads {
   aboutToDisappear(): void { this.onPageHide(); }
   private categoryCount(category: DownloadCategory): number { return this.categoryCounts.get(category) ?? 0; }
   private updateRecords(): void {
+    if (this.removalCurrent && !this.removalCurrent()) { this.invalidateRemoval(); }
     if (this.client !== AppService.client) { return; }
     const items = AppService.snapshot?.items;
     if (items && items !== this.viewing.items) { this.viewing = new DownloadViewing(items); }
@@ -293,20 +299,25 @@ struct Downloads {
     const client = this.client;
     const unchanged = downloadRemovalGuard(record);
     const generation = this.generation;
-    const revision = ++this.removalRevision;
+    const matches = captureSessionIdentity(client?.session);
+    const valid = (): boolean => generation === this.generation && client === this.client &&
+      matches(client?.session) && unchanged() && this.currentRecord(record);
+    if (!valid()) { return; }
+    this.invalidateRemoval();
+    this.removalCurrent = valid;
     const dismiss = (): void => {
-      if (revision === this.removalRevision) { this.invalidateRemoval(); }
+      if (this.removalCurrent === valid) { this.invalidateRemoval(); }
     };
     showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: cancel ? $r('app.string.stop_download') : $r('app.string.remove_download'), message: $r('app.string.remove_download_confirm'),
       buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: $r('app.string.cancel'), fontColor: this.palette.accent, action: dismiss }, { value: cancel ? $r('app.string.stop_download') : $r('app.string.remove'), fontColor: this.palette.danger, action: async () => {
-          if (revision !== this.removalRevision) { return; }
-          this.invalidateRemoval();
-          if (generation !== this.generation || client !== this.client || !unchanged() || !this.currentRecord(record)) { return; }
+          if (this.removalCurrent !== valid) { return; }
+          dismiss();
+          if (!valid()) { return; }
           const key = this.beginRecord(record);
           try { await AppService.removeDownload(record); this.changed(); }
           catch (e) { if (generation === this.generation && this.currentPage()) { this.message = errorText(e as Error); } }
           finally { this.finishRecord(key); }
-      } }] }, this.viewportWidth, this.viewportHeight);
+      } }], cancel: dismiss }, this.viewportWidth, this.viewportHeight, this.removalDialog);
   }
   @Builder
   private rowHeading(row: DownloadRow, artwork: DownloadArtwork | undefined) {

@@ -9,7 +9,7 @@ function episode(id, season, index, source = 'a', extra = {}) {
 }
 function page(records, route = {}, extra = {}, scale = 1) {
   const calls = [], events = []; let subscription;
-  const client = { session: { serverId: 'server', userId: 'a' } };
+  const client = { session: require('./feature-regression.test.cjs').session('a') };
   const service = { client, downloads: records, subscribeDownloads: cb => { subscription = cb; }, unsubscribeDownloads: () => { subscription = undefined; }, pollDownloads() {},
     downloadPlayback: record => { calls.push(['play', record]); return { filePath: record.path, mediaSourceId: record.mediaSourceId, offline: true }; },
     retrySubtitles: async record => { calls.push(['subtitles', record]); record.subtitleState = 'ready'; subscription?.(); },
@@ -73,7 +73,7 @@ test('SDK mixed spelling routes survive version removal and preserve the selecte
   assert.equal(buttons(season, 'play').length, 2);
   await click(buttons(season, 'play')[1]); assert.equal(season.routeEvents.at(-1)[2].filePath, records[1].path);
   await click(buttons(season, 'remove_download')[0]);
-  await season.events.find(e => e[0] === 'dialog')[1].secondaryButton.action();
+  await season.events.find(e => e[0] === 'customDialog')[1].data.actions[1].action();
   season.redraw();
   assert.equal(buttons(season, 'play').length, 1);
   await click(buttons(season, 'play')[0]); assert.equal(season.calls.at(-1)[1], records[1]);
@@ -122,7 +122,7 @@ test('SDK season page exposes each version playback, subtitle retry and removal 
   assert.equal(buttons(f, 'play').length, 2); assert.equal(buttons(f, 'remove_download').length, 2); assert.equal(buttons(f, 'retry_subtitles').length, 1);
   await click(buttons(f, 'play')[1]); assert.equal(f.calls.at(-1)[1], records[1]); assert.equal(f.routeEvents.at(-1)[2].filePath, records[1].path);
   await click(buttons(f, 'retry_subtitles')[0]); assert.equal(f.calls.at(-1)[1], records[0]);
-  await click(buttons(f, 'remove_download')[0]); const dialog = f.events.find(event => event[0] === 'dialog')[1]; await dialog.secondaryButton.action();
+  await click(buttons(f, 'remove_download')[0]); const dialog = f.events.find(event => event[0] === 'customDialog')[1]; await dialog.data.actions[1].action();
   assert.equal(f.calls.at(-1)[1], records[0]); assert.equal(f.service.downloads[0], records[1]); f.redraw(); assert.equal(buttons(f, 'play').length, 1);
 });
 test('saved parent names and descriptions come from actual parent metadata, not synthetic episode details', () => {

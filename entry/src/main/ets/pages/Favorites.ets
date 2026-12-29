@@ -4,7 +4,8 @@ import { MediaIdentity } from '../utils/MediaIdentity';
 import { AppRoutes, SearchRoute } from '../utils/Navigation';
 import { favoriteCategories, favoriteOrders, FavoriteChoice, defaultFavoriteCategory, defaultFavoriteOrder } from '../utils/FavoriteOptions';
 import { UiPalette } from '../utils/UiPalette';
-import { showBrandDialog } from '../components/CompactDialog';
+import { captureSessionIdentity } from '../utils/Accounts';
+import { BrandDialogOwner, showBrandDialog } from '../components/CompactDialog';
 import { BrandChoice } from '../components/BrandChoice';
 import { BrandState } from '../components/BrandState';
 import { BrandHeader } from '../components/BrandHeader';
@@ -81,6 +82,7 @@ struct Favorites {
     this.category = prefs.favoriteCategory; this.genre = prefs.favoriteGenre; this.query = prefs.favoriteQuery;
     this.unwatched = prefs.favoriteUnwatched; this.order = prefs.favoriteOrder; this.refresh();
   }
+  private readonly removalDialog: BrandDialogOwner = {};
   private stopRemovals: (() => void) | undefined = undefined;
   private removedDuringAction: Set<string> = new Set<string>();
   onPageShow(): void {
@@ -100,6 +102,7 @@ struct Favorites {
     if (!this.busy) { this.refresh(); }
   }
   aboutToDisappear(): void {
+    this.removalDialog.dismiss?.();
     this.stopRemovals?.();
     this.stopRemovals = undefined;
   }
@@ -111,6 +114,7 @@ struct Favorites {
     if (this.confirmed) {
       this.confirmed.items = this.confirmed.items.filter((item: MediaItem) => !MediaIdentity.same(item.Id, id));
     }
+    if (!this.selected.length) { this.removalDialog.dismiss?.(); }
     const remaining = this.all.filter((item: MediaItem) => !MediaIdentity.same(item.Id, id));
     if (remaining.length !== this.all.length) {
       this.all = remaining;
@@ -120,7 +124,7 @@ struct Favorites {
   private retained(item: MediaItem): boolean {
     return this.removedDuringAction.size === 0 || !this.removedDuringAction.has(MediaIdentity.key(item.Id));
   }
-  onPageHide(): void { this.pulling = false; this.confirmed = undefined; ++this.readVisit; ++this.searchRevision; this.visible = false; ++this.revision; this.busy = false; }
+  onPageHide(): void { this.removalDialog.dismiss?.(); this.pulling = false; this.confirmed = undefined; ++this.readVisit; ++this.searchRevision; this.visible = false; ++this.revision; this.busy = false; }
   private current(revision: number): boolean { return revision === this.revision && this.client === AppService.client; }
   private canAct(): boolean { return this.visible && !this.authorizationFailed && !this.readReport && !this.locked && this.client !== undefined && this.client === AppService.client && AppLock.permit(); }
   private canRecover(revision: number, client: JellyfinClient): boolean {
@@ -192,7 +196,7 @@ struct Favorites {
     }
     const filter: FavoriteFilter = { category: this.category, genre: this.genre, query: this.query, unwatched: this.unwatched, order: this.order };
     const key = JSON.stringify(filter); const changed = key !== this.appliedFilter;
-    if (save && changed) { this.selected = []; }
+    if (save && changed) { this.removalDialog.dismiss?.(); this.selected = []; }
     this.appliedFilter = key;
     this.visibleItems = this.favoriteIndex.filter(filter);
     // Match visible UUID spellings even in previews so the poster and checkbox agree with the count.
@@ -225,7 +229,7 @@ struct Favorites {
     }
   }
   private lockChanged(): void {
-    if (this.locked) { this.pulling = false; ++this.readVisit; }
+    if (this.locked) { this.removalDialog.dismiss?.(); this.pulling = false; ++this.readVisit; }
   }
 
   private cacheRetry(version: number): () => void {
@@ -269,6 +273,7 @@ struct Favorites {
 
   private async refresh(pulled: boolean = false): Promise<void> {
     if (this.client !== AppService.client) { return; }
+    this.removalDialog.dismiss?.();
     this.pulling = pulled;
     const revision = ++this.revision;
     let nextReport: ReadErrorReport | undefined = undefined;
@@ -357,6 +362,7 @@ struct Favorites {
     if (!current) { return; }
     if (!this.selection) { this.open(current); return; }
     if (this.busy) { return; }
+    this.removalDialog.dismiss?.();
     this.selected = this.selected.includes(current.Id) ? this.selected.filter((id: string) => id !== current.Id) : [...this.selected, current.Id];
   }
   private async open(item: MediaItem): Promise<void> {
@@ -370,11 +376,13 @@ struct Favorites {
   }
   private selectVisible(): void {
     if (!this.canAct() || this.busy || !this.selection) { return; }
+    this.removalDialog.dismiss?.();
     const ids = this.visibleItems.map((item: MediaItem) => item.Id); const selected = new Set(this.selected);
     this.selected = selected.size === ids.length && ids.every((id: string) => selected.has(id)) ? [] : ids;
   }
   private select(id: string, value: boolean): void {
     if (!this.canAct() || this.busy || (value && !this.visibleItems.some((item: MediaItem) => item.Id === id))) { return; }
+    if (value !== this.selected.includes(id)) { this.removalDialog.dismiss?.(); }
     if (value && !this.selected.includes(id)) { this.selected = [...this.selected, id]; }
     else if (!value && this.selected.includes(id)) { this.selected = this.selected.filter((selected: string) => selected !== id); }
   }
@@ -401,9 +409,16 @@ struct Favorites {
     const revision = this.revision;
     if (!chosen.length) { return; }
     const allowed = this.editAccess();
+    const matches = captureSessionIdentity(this.client?.session);
+    const owner = AppService.experience;
+    if (!matches(this.client?.session)) { return; }
+    let pending = true;
+    const dismiss = (): void => { pending = false; };
     showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: $r('app.string.batch_unfavorite'), message: text('batch_unfavorite_confirm', chosen.length),
-      buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: text('cancel'), fontColor: this.palette.accent, action: () => {} }, { value: text('confirm'), fontColor: this.palette.danger, action: () => {
-        if (this.current(revision) && allowed()) {
+      buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: text('cancel'), fontColor: this.palette.accent, action: dismiss }, { value: text('confirm'), fontColor: this.palette.danger, action: () => {
+        if (!pending) { return; }
+        dismiss();
+        if (this.current(revision) && allowed() && owner === AppService.experience && matches(this.client?.session)) {
           const currentSelectedIds = new Set(this.selected.map((id: string) => MediaIdentity.key(id)));
           const chosenIds = new Set(chosen.map((item: MediaItem) => MediaIdentity.key(item.Id)));
           this.batch(this.all.filter((item: MediaItem) => {
@@ -411,10 +426,11 @@ struct Favorites {
             return currentSelectedIds.has(key) && chosenIds.has(key);
           }), false);
         }
-      } }] }, this.viewportWidth, this.viewportHeight);
+      } }], cancel: dismiss }, this.viewportWidth, this.viewportHeight, this.removalDialog);
   }
   private async batch(items: MediaItem[], restore: boolean): Promise<void> {
     if (!this.canAct() || this.busy || !items.length) { return; }
+    this.removalDialog.dismiss?.();
     this.removedDuringAction.clear();
     const revision = this.revision; this.busy = true; this.message = ''; const success: MediaItem[] = []; let failed = 0; let queued = 0; let failure = '';
     const targets = uniqueWorks(items);
@@ -490,7 +506,7 @@ struct Favorites {
         }
         Column() { BrandButton({ label: $r('app.string.clear_filters'), icon: $r('app.media.menu_reset'), onSelect: () => { if (!this.canAct()) { return; } this.category = defaultFavoriteCategory; this.genre = ''; this.query = ''; this.unwatched = false; this.order = defaultFavoriteOrder; this.selected = []; this.filter(); } }) }.width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8, right: '2%' })
         Column() {
-          if (this.selection) { BrandButton({ label: $r('app.string.cancel'), icon: $r('app.media.menu_cancel'), available: !this.busy, onSelect: () => { if (!this.canAct() || this.busy) { return; } this.selection = false; this.selected = []; } }) }
+          if (this.selection) { BrandButton({ label: $r('app.string.cancel'), icon: $r('app.media.menu_cancel'), available: !this.busy, onSelect: () => { if (!this.canAct() || this.busy) { return; } this.removalDialog.dismiss?.(); this.selection = false; this.selected = []; } }) }
           else { BrandButton({ label: $r('app.string.select_items'), icon: $r('app.media.nav_check_active'), available: !this.busy, onSelect: () => { if (!this.canAct() || this.busy) { return; } this.selection = true; this.selected = []; } }) }
         }.width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
       }.width('100%')

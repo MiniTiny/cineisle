@@ -1,7 +1,7 @@
 // Product ArkUI builders and actual callbacks, compiled using the local SDK.
 const assert=require('node:assert/strict');
 const {render:sdkRender,flat,button:sdkButton}=require('./brand-forms.test.cjs');
-const render=(name,props={},scale=1)=>{const f=sdkRender(name,{...(name==='Downloads'?{visible:true,strings:{text:(key,...args)=>[key,...args].join(':'),errorText:e=>e.message}}:{}),...props},scale);if(name==='Downloads'){f.view.client=f.AppService.client;f.view.categoryChosen=true;}return f;};
+const render=(name,props={},scale=1)=>{const f=sdkRender(name,{fixtureSession:require('./feature-regression.test.cjs').session('a'),...(name==='Downloads'?{visible:true,strings:{text:(key,...args)=>[key,...args].join(':'),errorText:e=>e.message}}:{}),...props},scale);if(name==='Downloads'){f.view.client=f.AppService.client;f.view.categoryChosen=true;}return f;};
 const button=(f,key)=>sdkButton(f,key)||flat(f.roots).find(n=>n.type==='Button'&&n.attrs.accessibilityText?.[0]?.startsWith('download_tab_count:'+key+':'));
 
 const tests=[],test=(name,fn)=>tests.push([name,fn]);
@@ -10,7 +10,7 @@ const favorite=(props={},scale=1)=>{const f=render('Favorites',{all:structuredCl
 for(const scale of [1,2])test('favorites header and filters use shared original icons at '+scale+'x',()=>{const f=favorite({},scale);assert.equal(button(f,'back').attrs.width[0],44);assert.equal(button(f,'refresh').attrs.enabled[0],true);for(const key of ['clear_filters','select_items']){const b=button(f,key);assert.equal(b.attrs.width[0],'100%');assert.equal(flat(b.children).filter(n=>n.type==='Image').length,1)}assert.ok(flat(f.roots).some(n=>n.type==='Text'&&n.args[0]==='app.string.favorite_filters'))});
 test('favorites clearing filters resets persisted values and prunes hidden selections',()=>{const f=favorite({category:'Movie',genre:'Drama',query:'Island',unwatched:true,order:'continue',selected:['b']});button(f,'clear_filters').attrs.onClick[0]();assert.equal(f.view.category,'');assert.equal(f.view.query,'');assert.equal(f.view.order,'name');assert.equal(f.view.visibleItems.length,2);assert.equal(f.settings.favoriteQuery,'')});
 test('favorite selection and cancellation are live callbacks',()=>{const f=favorite();button(f,'select_items').attrs.onClick[0]();assert.equal(f.view.selection,true);assert.equal(f.view.selected.length,0);const selected=favorite({selection:true});button(selected,'select_all').attrs.onClick[0]();assert.equal(selected.view.selected.length,2);button(selected,'cancel').attrs.onClick[0]();assert.equal(selected.view.selection,false);assert.equal(selected.view.selected.length,0)});
-test('batch removal is destructive and requires explicit confirmation',()=>{const f=favorite({selection:true,selected:['a']});assert.equal(button(f,'batch_unfavorite').attrs.enabled[0],true);button(f,'batch_unfavorite').attrs.onClick[0]();assert.equal(f.events.at(-1)[0],'dialog');assert.equal(f.events.at(-1)[1].message,'batch_unfavorite_confirm');assert.ok(!f.events.some(e=>e[0]==='edit'));assert.equal(flat(button(f,'batch_unfavorite').children).find(n=>n.type==='Text').attrs.fontColor[0],'app.color.brand_danger')});
+test('batch removal is destructive and requires explicit confirmation',()=>{const f=favorite({selection:true,selected:['a']});assert.equal(button(f,'batch_unfavorite').attrs.enabled[0],true);button(f,'batch_unfavorite').attrs.onClick[0]();assert.equal(f.events.at(-1)[0],'customDialog');assert.equal(f.events.at(-1)[1].data.message,'batch_unfavorite_confirm');assert.ok(!f.events.some(e=>e[0]==='edit'));assert.equal(flat(button(f,'batch_unfavorite').children).find(n=>n.type==='Text').attrs.fontColor[0],'app.color.brand_danger')});
 test('busy favorite controls cannot start a second bulk operation',()=>{const f=favorite({selection:true,selected:['a'],undoItems:items,busy:true});for(const name of ['refresh','cancel','select_all','batch_unfavorite','undo'])assert.equal(button(f,name).attrs.enabled[0],false)});
 test('favorite category, genre and sorting selects remain bounded and interactive',()=>{const f=favorite({genres:['Drama','Crime']}),selects=flat(f.roots).filter(n=>n.type==='Select');assert.equal(selects.length,3);for(const s of selects)assert.equal(s.attrs.width[0],'100%');selects[0].attrs.onSelect[0](1);assert.equal(f.view.visibleItems.length,1);selects[2].attrs.onSelect[0](1);assert.equal(f.settings.favoriteOrder,'nameDesc')});
 test('short landscape places favorite filters inside a full-span scrollable grid item',()=>{const f=favorite({viewportWidth:760,viewportHeight:280,landscape:true},2),ns=flat(f.roots);assert.equal(ns.filter(n=>n.type==='Scroll').length,0);const first=ns.find(n=>n.type==='GridItem');assert.equal(first.attrs.columnStart[0],0);assert.equal(first.attrs.columnEnd[0],2)});
@@ -27,7 +27,7 @@ test('retry moves the same download into the active count and keeps the failed t
     row.state = 'queued';
   };
   button(f, 'remove_download').attrs.onClick[0]();
-  assert.equal(f.events.at(-1)[0], 'dialog');
+  assert.equal(f.events.at(-1)[0], 'customDialog');
   await button(f, 'retry').attrs.onClick[0]();
   assert.deepEqual(f.events.find(e => e[0] === 'retry'), ['retry', 'failed']);
   assert.equal(f.view.category, 'failed');
