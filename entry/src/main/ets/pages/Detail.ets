@@ -84,6 +84,8 @@ struct Detail {
   @State private downloadRevision: number = 0;
   private downloadTarget?: () => boolean;
   private readonly downloadDialog: BrandDialogOwner = {};
+  private readonly batchDialog: BrandDialogOwner = {};
+  private batchStopTargets?: Set<DownloadRecord>;
   private readonly deleteDialog: BrandDialogOwner = {};
   private actionPresentation: number = 0;
   private batchPresentation: number = 0;
@@ -316,6 +318,12 @@ struct Detail {
     if (this.pageClient !== AppService.client) { this.batchError = ''; }
     const next = this.loaded && !this.deleted && this.canAct() ?
       SeasonDownloadBatch.status(AppService.downloads, this.item.Id) : undefined;
+    // A newly queued episode cannot keep a stop prompt for an earlier set alive.
+    const targets = this.batchStopTargets;
+    if (targets && (!next?.canStop || !AppService.downloads.some((record: DownloadRecord) =>
+      targets.has(record) && SeasonDownloadBatch.preparing(record, this.item.Id)))) {
+      this.retireBatchPrompt();
+    }
     const previous = this.batchStatus;
     if (previous?.active !== next?.active || previous?.waiting !== next?.waiting || previous?.canStop !== next?.canStop ||
       previous?.completed !== next?.completed || previous?.failed !== next?.failed || previous?.refresh !== next?.refresh) {
@@ -413,6 +421,7 @@ struct Detail {
   private retireActionPrompts(): void {
     this.deleteDialog.dismiss?.();
     this.downloadDialog.dismiss?.();
+    this.retireBatchPrompt();
     ++this.playVisit;
     this.moviePrompt = undefined;
     this.retryVersion = undefined;
@@ -554,7 +563,6 @@ struct Detail {
     if (this.locked) {
       this.retireActionPrompts();
       this.actionPresentation++;
-      this.batchPresentation++;
       this.selectionVisit++;
     } else if (this.fromDownloads) {
       this.downloadChanged();
@@ -833,9 +841,14 @@ struct Detail {
     const current = this.selectionAccess();
     return (): void => { if (current()) { action(); } };
   }
+  private retireBatchPrompt(): void {
+    this.batchPresentation++;
+    this.batchStopTargets = undefined;
+    this.batchDialog.dismiss?.();
+  }
   private toggleEpisodeSelection(): void {
     if (!this.canSelectEpisodes() || !this.downloadableEpisodes().length) { return; }
-    this.batchPresentation++;
+    this.retireBatchPrompt();
     this.selectionVisit++;
     this.selectingEpisodes = !this.selectingEpisodes;
     this.selectedEpisodes = [];
@@ -847,7 +860,7 @@ struct Detail {
   private selectAllEpisodes(): void {
     if (!this.selectingEpisodes || !this.canSelectEpisodes()) { return; }
     const eligible = this.downloadableEpisodes();
-    this.batchPresentation++;
+    this.retireBatchPrompt();
     this.selectedEpisodes = this.allEpisodesSelected(eligible) ? [] : eligible.map((child: MediaItem) => child.Id);
   }
   private episodeSelection(child: MediaItem): (value: boolean) => void {
@@ -857,7 +870,7 @@ struct Detail {
       if (!active() || !this.selectingEpisodes ||
         this.selectedEpisodes.includes(id) === value ||
         !this.downloadableEpisodes().some((episode: MediaItem) => episode.Id === id)) { return; }
-      this.batchPresentation++;
+      this.retireBatchPrompt();
       this.selectedEpisodes = value ? [...this.selectedEpisodes, id] : this.selectedEpisodes.filter((current: string) => current !== id);
     };
   }
@@ -870,11 +883,17 @@ struct Detail {
     const revision = this.childrenRevision;
     const visit = this.generation;
     const owner = AppService.experience;
-    const presentation = ++this.batchPresentation;
-    const dismiss = (): void => { if (presentation === this.batchPresentation) { this.batchPresentation++; } };
+    this.retireBatchPrompt();
+    const presentation = this.batchPresentation;
+    this.batchStopTargets = new Set<DownloadRecord>(records);
+    const dismiss = (): void => {
+      if (presentation !== this.batchPresentation) { return; }
+      this.batchStopTargets = undefined;
+      this.batchPresentation++;
+    };
     const stop = (): void => {
       if (presentation !== this.batchPresentation) { return; }
-      this.batchPresentation++;
+      dismiss();
       if (!this.current(visit, client) || !this.canAct() || !this.loaded || this.deleted ||
         this.item.Type !== 'Season' || this.item.Id !== season || this.childrenRevision !== revision ||
         owner !== AppService.experience) { return; }
@@ -894,7 +913,7 @@ struct Detail {
       message: text('download_tab_count', text('download_waiting'), records.length),
       buttons: [{ defaultFocus: true, value: text('cancel'), fontColor: this.palette.accent, action: dismiss },
         { value: text('stop_download'), fontColor: this.palette.danger, action: stop }]
-    }, this.viewportWidth, this.viewportHeight);
+    }, this.viewportWidth, this.viewportHeight, this.batchDialog);
   }
 
   private batchEpisodes(): void {
@@ -909,9 +928,11 @@ struct Detail {
     const network = this.currentDownloadNetwork();
     const message = network.roaming ? text('batch_download_roaming_confirm', ids.length) :
       network.mobile ? text('batch_download_mobile_confirm', ids.length) : text('batch_download_confirm', ids.length);
-    const presentation = ++this.batchPresentation;
-    showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: $r('app.string.batch_download'), message: message,
-      buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: text('cancel'), fontColor: this.palette.accent, action: () => { if (presentation === this.batchPresentation) { this.batchPresentation++; } } }, { value: text('download'), fontColor: this.palette.accent, action: async () => {
+    this.retireBatchPrompt();
+    const presentation = this.batchPresentation;
+    const dismiss = (): void => { if (presentation === this.batchPresentation) { this.batchPresentation++; } };
+    showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: $r('app.string.batch_download'), message: message, cancel: dismiss,
+      buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: text('cancel'), fontColor: this.palette.accent, action: dismiss }, { value: text('download'), fontColor: this.palette.accent, action: async () => {
         if (presentation !== this.batchPresentation) { return; }
         this.batchPresentation++;
         if (!this.current(token, client) || !this.selectingEpisodes || !this.canSelectEpisodes() ||
@@ -938,7 +959,7 @@ struct Detail {
             this.batchError = errorText(e as Error);
           }
         } finally { if (this.current(token, client)) { this.busy = false; } }
-      } }] }, this.viewportWidth, this.viewportHeight);
+      } }] }, this.viewportWidth, this.viewportHeight, this.batchDialog);
   }
   private actionWidth(): string { return this.viewportWidth < 400 || this.fontScale > 1.2 ? '100%' : '48%'; }
   @Builder

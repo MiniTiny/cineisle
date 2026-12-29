@@ -47,7 +47,7 @@ test('bottom native unstyled parameters retain their original button fields', as
   const r = f.bottom(600, 800, actions); await r.trigger();
   check(() => { assert.equal(r.native.alerts[0].buttons, actions); assert.deepEqual(Object.keys(actions[0]).sort(), ['action', 'defaultFocus', 'value']); assert.equal(actions[0].action, action); });
 });
-const pageBound = entry => entry.page === 'Accounts' || entry.id === 'index-logout' || entry.id === 'detail-delete' || entry.id === 'detail-download';
+const pageBound = entry => entry.page === 'Accounts' || entry.id === 'index-logout' || ['detail-delete', 'detail-download', 'detail-batch', 'detail-stop-batch'].includes(entry.id);
 for (const entry of f.entries) {
   test('entry ' + entry.id, async check => {
     for (const [width, height] of [[599, 439], [600, 439], [601, 439], [800, 440], [800, 441]]) {
@@ -156,7 +156,7 @@ for (const [width, height, count] of [[599,439,2],[600,439,2],[601,439,2],[751,4
 }
 test('entry malformed height dispatch', async check => {
  for (const height of [NaN,439]) {
-  const r=f.makePage(f.entries.find(e => e.id === 'detail-batch'),600,height);await r.trigger();await f.settle();
+  const r=f.makePage(f.entries.find(e => e.id === 'downloads-remove'),600,height);await r.trigger();await f.settle();
   check(()=>{assert.equal(r.native.alerts.length,0);assert.equal(r.native.contents.length,1);assert.equal(r.native.options[0].width,Number.isNaN(height)?undefined:568);});
   geometry(r,600,height,check);
  }
