@@ -119,6 +119,8 @@ struct Index {
   @State searchRevision: number = 0;
   private searchRead: ClientRead | undefined = undefined;
   private recommendationRead: ClientRead | undefined = undefined;
+  private libraryRead: ClientRead | undefined = undefined;
+  @State private libraryAppendFailed: boolean = false;
   @State private historyRevision: number = 0;
   @State searchRetryGeneration: number = 0;
   @State private searchShareFailed: boolean = false;
@@ -392,6 +394,39 @@ struct Index {
     if (this.busy || this.locked || !this.signedIn || !Number.isInteger(index) || index < 0 || index >= searchTypes.length || this.searchType === searchTypes[index]) { return; }
     this.searchType = searchTypes[index];
     if (this.mode === 'search') { await this.load(); }
+  }
+
+  private libraryPageOwner(version: number, client: JellyfinClient): () => boolean {
+    const visit = this.browseVisit;
+    const context = this.browseContext();
+    const store = AppService.experience;
+    const matches = captureSessionIdentity(client.session);
+    return () => this.current(version, client) && visit === this.browseVisit && this.mode === 'library' &&
+      context === this.browseContext() && store === AppService.experience && matches(client.session);
+  }
+
+  private libraryNextAction(version: number): () => void {
+    const client = this.sessionClient;
+    const owned = client ? this.libraryPageOwner(version, client) : () => false;
+    return () => {
+      if (!client || !this.ready || !this.signedIn || this.busy || this.searchExpanded || this.searchOnly ||
+        this.offline || this.usingCache || this.browseError || this.libraryReport || this.tab !== MainTab.Library ||
+        this.items.length >= this.total || !owned() || !this.pageActionCurrent(version, client) ||
+        AppService.experience?.snapshot().offline) { return; }
+      this.load(true);
+    };
+  }
+
+  private libraryScroll(version: number): (first: number, last: number) => void {
+    const next = this.mode === 'library' ? this.libraryNextAction(version) : undefined;
+    return (first: number, last: number): void => {
+      const count = this.items.length;
+      if (!next || !count || this.busy || this.libraryAppendFailed || count >= this.total ||
+        !Number.isInteger(first) || !Number.isInteger(last) || first < 0 || last < first || last > count + 1) { return; }
+      // Sort controls occupy index zero. The last card is at count and the manual footer at count + 1.
+      const columns = UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length;
+      if (last >= count - columns) { next(); }
+    };
   }
 
   private librarySortAction(visit: number, order: boolean): (index: number) => void {
@@ -777,23 +812,30 @@ struct Index {
     read?.cancel?.();
   }
 
+  private cancelLibraryRead(): void {
+    const read = this.libraryRead;
+    this.libraryRead = undefined;
+    read?.cancel?.();
+  }
+
   private cancelBrowseRead(): void {
+    this.cancelLibraryRead();
     this.cancelRecommendationRead();
     const read = this.searchRead;
     this.searchRead = undefined;
     read?.cancel?.();
   }
 
-  private async loadBrowsePage(client: JellyfinClient, version: number, more: boolean, search?: ClientRead): Promise<void> {
+  private async loadBrowsePage(client: JellyfinClient, version: number, more: boolean, owner?: ClientRead): Promise<void> {
     const paged = this.pagedBrowse();
     const paging = this.browsePagination;
     const params = this.params();
     const read = (start: number): Promise<ItemsResult> => client.items([...params,
-      { key: 'StartIndex', value: String(start) }, { key: 'Limit', value: String(BrowseRequestLimits.pageItems) }], search);
+      { key: 'StartIndex', value: String(start) }, { key: 'Limit', value: String(BrowseRequestLimits.pageItems) }], owner);
     const loaded = more ? this.items.length : 0;
     const start = paged ? paging.offset(loaded) : loaded;
     let result = await read(start);
-    if (!this.current(version, client)) { return; }
+    if (!this.current(version, client) || (owner && !owner.current())) { return; }
     if (!paged) {
       const rows = more ? [...this.items, ...(result.Items ?? [])] : result.Items ?? [];
       this.items = projectAccountItems(rows, AppService.experience?.snapshot());
@@ -806,7 +848,7 @@ struct Index {
       if (!this.pageActionCurrent(version, client)) { return; }
       const offset = this.items.length;
       result = await read(offset);
-      if (!this.pageActionCurrent(version, client)) { return; }
+      if (!this.pageActionCurrent(version, client) || (owner && !owner.current())) { return; }
       if (offset !== this.items.length || result.TotalRecordCount !== this.total) { throw new Error('api_response_invalid'); }
     }
     // A seek or local edit can change the loaded prefix while the next page is in flight.
@@ -852,6 +894,8 @@ struct Index {
     const client = AppService.client;
     const browseAllowed = client ? this.browseAction(version, client) : () => false;
     let recommendation: ClientRead | undefined = undefined;
+    let append: ClientRead | undefined = undefined;
+    this.libraryAppendFailed = false;
     this.pulling = pulled;
     this.busy = true; this.message = '';
     this.lastSyncedAt = AppService.snapshot.syncedAt;
@@ -876,8 +920,11 @@ struct Index {
       if (this.mode || this.parentId || this.personId) {
         if (this.mode === 'search') {
           this.searchRead = { current: (): boolean => this.current(version, client) };
+        } else if (more && this.mode === 'library') {
+          append = { current: this.libraryPageOwner(version, client) };
+          this.libraryRead = append;
         }
-        await this.loadBrowsePage(client, version, more, this.searchRead);
+        await this.loadBrowsePage(client, version, more, append ?? this.searchRead);
       } else if (this.tab === MainTab.Discover) {
         recommendation = { current: this.recommendationOwner(version, client) };
         this.recommendationRead = recommendation;
@@ -919,9 +966,13 @@ struct Index {
       }
     } catch (e) {
       if (version !== this.generation || AppService.client !== client || (recommendation && !recommendation.current())) { return; }
+      if (append && !append.current()) { return; }
       this.message = errorText(e as Error);
-      // A failed append must retain its list and offset so the same page can be retried.
-      if (more) { return; }
+      // Keep the prefix and offset. A failed library page now requires an explicit retry.
+      if (more) {
+        this.libraryAppendFailed = this.mode === 'library';
+        return;
+      }
       if (client && authorizationFailure(e as Error) && browseAllowed()) {
         this.browseError = (e as Error).message;
         if (this.browseError === 'login_expired') { this.reauthenticateCurrent(client, browseAllowed); }
@@ -946,6 +997,7 @@ struct Index {
         this.searchRetryGeneration = version;
       }
     } finally {
+      if (append && this.libraryRead === append) { this.libraryRead = undefined; }
       if (recommendation && this.recommendationRead === recommendation) { this.recommendationRead = undefined; }
       if (version === this.generation && AppService.client === client) {
         this.searchRead = undefined;
@@ -1110,6 +1162,7 @@ struct Index {
       this.logoutDialog.dismiss?.();
       this.catalogDialog.dismiss?.();
       this.cancelRecommendationRead();
+      this.cancelLibraryRead();
       this.pulling = false; ++this.browseVisit; this.clearQuickPlay();
       this.invalidateRemoval(); ++this.logoutRevision; this.cancelLogin();
     }
@@ -1504,7 +1557,10 @@ struct Index {
       if (this.mode === 'library' || this.mode === 'offline-library') {
         GridItem() { this.libraryFilters() }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
       }
-      if (this.busy || this.message || this.cacheMessage || this.usingCache) { GridItem() { this.statusPanel() }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1) }
+      if ((this.busy || this.message || this.cacheMessage || this.usingCache) &&
+        !(this.mode === 'library' && this.items.length < this.total)) {
+        GridItem() { this.statusPanel() }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
+      }
       if (!this.mode && this.tab === MainTab.Discover) {
         GridItem() { this.recommendFilters() }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
       }
@@ -1523,10 +1579,20 @@ struct Index {
       }, (item: MediaItem) => this.tab === MainTab.Discover && !this.mode ?
         `${this.generation}|${item.Id}|${JSON.stringify(item)}` : `${item.Id}|${this.browseVisit}|${JSON.stringify(item)}`)
       if (this.mode && this.items.length < this.total) {
-        GridItem() { BrandButton({ label: $r('app.string.load_more'), icon: $r('app.media.menu_add'), available: !this.busy, onSelect: () => this.load(true) }) }
-          .columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
+        GridItem() {
+          Column({ space: 8 }) {
+            if (this.mode === 'library' && (this.busy || this.message || this.cacheMessage || this.usingCache)) {
+              this.statusPanel()
+            }
+            ForEach([this.generation], (version: number) => {
+              BrandButton({ label: $r('app.string.load_more'), icon: $r('app.media.menu_add'), available: !this.busy,
+                onSelect: this.mode === 'library' ? this.libraryNextAction(version) : () => this.load(true) })
+            }, (version: number) => String(version) + '-' + String(this.browseVisit))
+          }.width('100%')
+        }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
       }
     }.columnsTemplate(UiLayout.columns(this.viewportWidth, this.fontScale)).columnsGap(12).rowsGap(20).width('100%').layoutWeight(1)
+      .onScrollIndex(this.libraryScroll(this.generation))
   }
 
   @Builder
