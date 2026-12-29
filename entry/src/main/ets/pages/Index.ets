@@ -106,6 +106,7 @@ struct Index {
   private browsePagination: BrowsePagination = new BrowsePagination();
   @State resume: MediaItem[] = [];
   @State homeSections: HomeSection[] = [];
+  @State private settingsOpeningPage: number | undefined = undefined;
   @State private preparingPlayback: boolean = false;
   @State private quickReport: PlaybackPreparationReport | undefined = undefined;
   @State private quickVisit: number = 0;
@@ -506,6 +507,27 @@ struct Index {
   }
   private pageActionCurrent(version: number, client: JellyfinClient): boolean {
     return this.current(version, client) && this.discoveryVisible && !this.locked && AppLock.permit();
+  }
+  private homeSettingsAction(): () => void {
+    const client = this.sessionClient;
+    const matches = captureSessionIdentity(client?.session);
+    const page = this.dataActionRevision;
+    const visit = this.browseVisit;
+    const search = this.searchRevision;
+    const current = (): boolean => !!client && this.ready && this.signedIn && !this.searchOnly &&
+      !this.preparingPlayback && page === this.dataActionRevision && visit === this.browseVisit &&
+      search === this.searchRevision && matches(client.session) && this.homeActionCurrent(this.generation, client);
+    return async (): Promise<void> => {
+      if (!current() || this.settingsOpeningPage === page) { return; }
+      this.settingsOpeningPage = page;
+      try {
+        await router.pushUrl({ url: AppRoutes.settings });
+      } catch (e) {
+        if (current()) { this.message = text('read_error_unknown'); }
+      } finally {
+        if (this.settingsOpeningPage === page) { this.settingsOpeningPage = undefined; }
+      }
+    };
   }
   private homeOnlineAction(): () => void {
     const client = this.sessionClient;
@@ -2197,6 +2219,18 @@ struct Index {
           }
           Button({ type: ButtonType.Normal }) { Image($r('app.media.menu_sync')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(24).height(24).accessibilityLevel('no') }
             .width(44).height(44).padding(0).borderRadius(14).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).enabled(!this.busy).accessibilityText($r('app.string.refresh')).onClick(() => this.load())
+          if (this.tab === MainTab.Home && !this.searchExpanded) {
+            ForEach([this.browseVisit], (_visit: number) => {
+              Button({ type: ButtonType.Normal }) {
+                Image($r('app.media.menu_settings'))
+                  .colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined))
+                  .width(24).height(24).accessibilityLevel('no')
+              }.width(44).height(44).padding(0).borderRadius(14)
+                .backgroundColor(this.amoled ? this.palette.amoledBackground : this.palette.surface)
+                .enabled(this.ready && !this.preparingPlayback && this.settingsOpeningPage !== this.dataActionRevision)
+                .accessibilityText($r('app.string.settings')).onClick(this.homeSettingsAction())
+            }, (visit: number) => String(visit) + '-' + String(this.searchRevision))
+          }
         }.height(UiLayout.primaryHeaderHeight(this.viewportHeight, this.fontScale, this.landscape)).width('100%').padding({ left: 20, right: 12 })
           }
         }

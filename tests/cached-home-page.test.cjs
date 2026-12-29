@@ -140,12 +140,12 @@ const pop = (version = '10.10.0', library = 'lib') => {
   A.local.saveSnapshot(A.snapshot); A.local.saveHome(stale);
   return c;
 };
-function ui(scale = 1) {
+function ui(scale = 1, pushUrl) {
   // The page renderer returns resource keys. Use the same convention in real service reports.
   f.strings.initializeStrings({ getStringByNameSync: key => key });
   const routes = [];
   const tree = render('Index', { appService: A, appLock: AppLock, networkOptionsModule: network, realMediaCard: true, ready: true,
-    signedIn: true, tab: 1, discoveryVisible: true, router: { pushUrl: async route => routes.push(route) } }, scale);
+    signedIn: true, tab: 1, discoveryVisible: true, router: { pushUrl: pushUrl ?? (async route => routes.push(route)) } }, scale);
   return { tree, p: tree.view, routes };
 }
 const redraw = tree => { tree.roots.length = 0; tree.view.initialRender(); return flat(tree.roots); };
@@ -160,6 +160,107 @@ function plays(tree) {
   return flat(tree.roots).filter(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === 'app.string.play');
 }
 function auto(enabled) { const policy = new NetworkOptions(); policy.autoCache = enabled; NetworkPolicy.publish(policy); }
+
+function homeSettings(tree) {
+  redraw(tree);
+  const control = button(tree, 'settings');
+  assert.ok(control, 'home toolbar must offer settings');
+  return control;
+}
+for (const [width, height, scale] of [[320, 640, 1], [320, 640, 2], [760, 280, 2]]) {
+  test('SDK home settings, search and refresh at ' + [width, height, scale].join('/'), async check => {
+    client(); const { tree, p, routes } = ui(scale);
+    p.viewportWidth = width; p.viewportHeight = height; p.landscape = width > height;
+    const control = homeSettings(tree);
+    const all = ['settings', 'search_hint', 'refresh'].map(key => button(tree, key));
+    button(tree, 'search_hint').attrs.onClick[0](); redraw(tree);
+    const expanded = [p.searchExpanded, !!button(tree, 'settings'), !!button(tree, 'refresh')];
+    button(tree, 'search_hint').attrs.onClick[0]();
+    control.attrs.onClick[0](); await settle();
+    const old = routes.length;
+    homeSettings(tree).attrs.onClick[0](); await settle();
+    check(() => {
+      for (const target of all) {
+        assert.equal(target.attrs.width[0], 44); assert.equal(target.attrs.height[0], 44);
+        assert.equal(flat(target.children).filter(n => n.type === 'Image').length, 1);
+      }
+      assert.deepEqual(expanded, [true, false, true]); assert.equal(old, 0);
+      assert.deepEqual(routes.map(r => r.url), ['pages/Settings']); assert.equal(p.tab, 1);
+      assert.equal(f.requests().length, 0);
+    });
+  });
+}
+test('SDK opening settings during a slow home read returns directly into the new offline preference', async check => {
+  pop(); const pending = h.deferred();
+  f.provider(phase => phase === 'resume' ? pending.promise : response(page([])));
+  const { tree, p, routes } = ui();
+  const loading = p.load(); await settle();
+  const during = p.busy;
+  const open = homeSettings(tree);
+  open.attrs.onClick[0](); open.attrs.onClick[0](); await settle();
+  p.onPageHide(); await loading;
+  A.experience.update(s => { s.offline = true; });
+  p.onPageShow(); await settle();
+  pending.resolve(response(page([item('late', 3, 15)]))); await settle();
+  const offline = [p.offline, p.usingCache, rows(p), !!homeSettings(tree), !!button(tree, 'home_go_online')];
+  open.attrs.onClick[0](); await settle(); p.onPageHide();
+  check(() => {
+    assert.equal(during, true); assert.equal(open.attrs.enabled[0], true);
+    assert.deepEqual(routes.map(r => r.url), ['pages/Settings']);
+    assert.deepEqual(offline, [true, true, expected, true, true]);
+    assert.equal(p.busy, false); assert.equal(f.requests().length, 3);
+  });
+});
+test('SDK home settings ignores stale buttons after PIN, refresh, hide, session and tab changes', async check => {
+  const c = pop(); A.experience.update(s => { s.offline = true; });
+  const { tree, p, routes } = ui(); await p.load();
+  const old = homeSettings(tree).attrs.onClick[0];
+  p.locked = true; p.catalogUpdated(); p.locked = false; p.catalogUpdated(); old(); await settle();
+  const beforeLoad = homeSettings(tree).attrs.onClick[0]; await p.load(); beforeLoad(); await settle();
+  const now = homeSettings(tree).attrs.onClick[0];
+  for (const [key, value] of Object.entries({ locked: true, discoveryVisible: false, ready: false, signedIn: false,
+    searchOnly: true, preparingPlayback: true, mode: 'search', tab: 3 })) {
+    const original = p[key]; p[key] = value; now(); p[key] = original; await settle();
+  }
+  const user = c.session.userId; c.session.userId = 'new'; now(); c.session.userId = user; await settle();
+  p.onPageHide(); now(); await settle(); p.onPageShow(); await settle();
+  const saved = homeSettings(tree).attrs.onClick[0];
+  const beforeSwitch = f.requests().length;
+  // The visible Index legitimately reloads the new account through its account subscription.
+  h.activate('other'); await settle();
+  const refreshed = f.requests().map(r => r.phase);
+  saved(); await settle(); p.onPageHide();
+  check(() => {
+    assert.deepEqual(routes, []); assert.equal(beforeSwitch, 0);
+    assert.deepEqual(refreshed, ['resume', 'nextup', 'views']);
+    assert.deepEqual(f.requests().map(r => r.phase), refreshed);
+  });
+});
+test('SDK settings navigation failures release the current button without touching the next visit', async check => {
+  pop(); A.experience.update(s => { s.offline = true; });
+  const first = h.deferred(), second = h.deferred(), requests = [];
+  const { tree, p } = ui(1, route => {
+    requests.push(route.url);
+    return requests.length === 1 ? first.promise : second.promise;
+  });
+  await p.load();
+  const open = homeSettings(tree).attrs.onClick[0];
+  open(); open(); await settle();
+  const disabled = homeSettings(tree).attrs.enabled[0];
+  p.onPageHide(); p.onPageShow(); await settle();
+  const current = homeSettings(tree).attrs.onClick[0]; current(); await settle();
+  p.message = 'current';
+  first.reject(Error('stale')); await settle(); current(); await settle();
+  const intermediate = [p.message, requests.length, homeSettings(tree).attrs.enabled[0]];
+  second.reject(Error('private router diagnostic')); await settle();
+  const failed = [p.message, homeSettings(tree).attrs.enabled[0]];
+  p.onPageHide();
+  check(() => {
+    assert.equal(disabled, false); assert.deepEqual(intermediate, ['current', 2, false]);
+    assert.deepEqual(failed, ['read_error_unknown', true]);
+    assert.deepEqual(requests, ['pages/Settings', 'pages/Settings']);
+  });
+});
 
 function onlineControl(tree) {
   redraw(tree);
