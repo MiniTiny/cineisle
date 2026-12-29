@@ -143,9 +143,9 @@ const sharedGenreNames = {
   pt_BR: ['crime', 'romance'], pt_PT: ['crime', 'romance'], ro_RO: ['thriller'],
   sk_SK: ['fantasy'], sv_SE: ['thriller', 'action', 'scifi', 'fantasy']
 };
-test('all 26 packs have 705 unique keys, tag guidance and ordered evidence counts',()=>{
+test('all 26 packs have 706 unique keys, tag guidance and ordered evidence counts',()=>{
  const root=path.resolve('entry/src/main/resources'),packs=fs.readdirSync(root).filter(n=>fs.existsSync(path.join(root,n,'element/string.json')));assert.equal(packs.length,26);
- for(const pack of packs){const rows=JSON.parse(fs.readFileSync(path.join(root,pack,'element/string.json'))).string;assert.equal(rows.length,705);assert.equal(new Set(rows.map(r=>r.name)).size,705);const m=new Map(rows.map(r=>[r.name,r.value]));
+ for(const pack of packs){const rows=JSON.parse(fs.readFileSync(path.join(root,pack,'element/string.json'))).string;assert.equal(rows.length,706);assert.equal(new Set(rows.map(r=>r.name)).size,706);const m=new Map(rows.map(r=>[r.name,r.value]));
   for(const key of['actor_genre_evidence','actor_theme_evidence','tag_evidence']){const value=m.get(key);assert.ok(value?.trim());assert.deepEqual(value.match(/%[dsf]/g),['%d','%d'],pack+'/'+key)}
   for (const key of ['actor_filter_tag', 'actor_clear_filter', 'actor_tag_summary', 'actor_insufficient']) {
     assert.ok(m.get(key)?.trim(), pack + '/' + key);

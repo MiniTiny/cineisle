@@ -1221,6 +1221,10 @@
       "value": "Chế độ ngoại tuyến (chỉ dùng bộ nhớ đệm và bản tải xuống của tài khoản này)"
     },
     {
+      "name": "home_go_online",
+      "value": "Chuyển sang chế độ trực tuyến"
+    },
+    {
       "name": "offline_mode_enabled",
       "value": "Tắt chế độ ngoại tuyến trước khi đồng bộ"
     },

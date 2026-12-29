@@ -1221,6 +1221,10 @@
       "value": "离线模式（仅本账户缓存与已下载媒体）"
     },
     {
+      "name": "home_go_online",
+      "value": "切换到在线模式"
+    },
+    {
       "name": "offline_mode_enabled",
       "value": "请先关闭离线模式再同步"
     },

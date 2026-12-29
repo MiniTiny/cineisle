@@ -1221,6 +1221,10 @@
       "value": "오프라인 모드(이 계정의 캐시와 다운로드만 사용)"
     },
     {
+      "name": "home_go_online",
+      "value": "온라인 모드로 전환"
+    },
+    {
       "name": "offline_mode_enabled",
       "value": "동기화하기 전에 오프라인 모드를 끄세요"
     },

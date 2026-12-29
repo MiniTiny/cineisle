@@ -1221,6 +1221,10 @@
       "value": "Mode hors ligne (cache et téléchargements de ce compte uniquement)"
     },
     {
+      "name": "home_go_online",
+      "value": "Passer en ligne"
+    },
+    {
       "name": "offline_mode_enabled",
       "value": "Désactivez le mode hors ligne avant de synchroniser"
     },

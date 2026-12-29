@@ -1221,6 +1221,10 @@
       "value": "Tryb offline (tylko pamięć podręczna i pobrania tego konta)"
     },
     {
+      "name": "home_go_online",
+      "value": "Przejdź w tryb online"
+    },
+    {
       "name": "offline_mode_enabled",
       "value": "Przed synchronizacją wyłącz tryb offline"
     },

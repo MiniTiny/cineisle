@@ -1221,6 +1221,10 @@
       "value": "Offline mód (csak e fiók gyorsítótára és letöltései)"
     },
     {
+      "name": "home_go_online",
+      "value": "Váltás online módra"
+    },
+    {
       "name": "offline_mode_enabled",
       "value": "Szinkronizálás előtt kapcsolja ki az offline módot"
     },

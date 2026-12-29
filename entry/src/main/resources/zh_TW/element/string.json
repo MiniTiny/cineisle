@@ -1221,6 +1221,10 @@
       "value": "離線模式（僅本帳號快取與已下載媒體）"
     },
     {
+      "name": "home_go_online",
+      "value": "切換到線上模式"
+    },
+    {
       "name": "offline_mode_enabled",
       "value": "請先關閉離線模式再同步"
     },

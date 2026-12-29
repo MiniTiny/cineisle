@@ -1221,6 +1221,10 @@
       "value": "Modo sin conexión (solo la caché y las descargas de esta cuenta)"
     },
     {
+      "name": "home_go_online",
+      "value": "Volver al modo en línea"
+    },
+    {
       "name": "offline_mode_enabled",
       "value": "Desactiva el modo sin conexión antes de sincronizar"
     },

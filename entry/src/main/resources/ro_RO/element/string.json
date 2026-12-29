@@ -1221,6 +1221,10 @@
       "value": "Mod offline (doar memoria cache și descărcările acestui cont)"
     },
     {
+      "name": "home_go_online",
+      "value": "Treci în modul online"
+    },
+    {
       "name": "offline_mode_enabled",
       "value": "Dezactivează modul offline înainte de sincronizare"
     },
