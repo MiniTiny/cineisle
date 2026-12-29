@@ -102,7 +102,7 @@ test('matching counts and retry survive narrowing filters to zero results', asyn
   const { p, ui, load, redraw } = setup([favorite('a')]);
   await load();
   const input = flat(ui.roots).find(n => n.type === 'TextInput');
-  input.attrs.onChange[0]('Harbor'); await settle(); redraw();
+  input.attrs.onChange[0]('Harbor'); input.attrs.onSubmit[0](); await settle(); redraw();
   assert.ok(has(ui, 'no_matches') && has(ui, 'favorites_cached_count'));
   f.provider(() => response(page([favorite('b', 'Harbor'), favorite('c', 'Forest')])));
   click(retry(ui)); await settle(); redraw();

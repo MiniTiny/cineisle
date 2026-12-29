@@ -7,6 +7,19 @@ const { render, flat, button } = require('./brand-forms.test.cjs');
 const tests = [], test = (name, run) => tests.push([name, run]);
 const plain = value => JSON.parse(JSON.stringify(value));
 const accountBytes = local => { const file = path.join(local.directory, 'experience.json'); return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : undefined; };
+function queryClock() {
+  let time = 0, next = 0;
+  const timers = new Map();
+  return {
+    setTimeout: (run, delay) => { timers.set(++next, { run, due: time + delay }); return next; },
+    clearTimeout: id => timers.delete(id),
+    pending: () => Array.from(timers.values(), t => t.run),
+    advance(ms) {
+      time += ms;
+      for (const [id, t] of timers) if (t.due <= time) { timers.delete(id); t.run(); }
+    }
+  };
+}
 function form(extra = {}, scale = 1) {
   h.reset(); h.activate();
   const all = [
@@ -20,9 +33,11 @@ function form(extra = {}, scale = 1) {
     s.offline = true; s.favoriteCategory = filter.category; s.favoriteGenre = filter.genre;
     s.favoriteQuery = filter.query; s.favoriteUnwatched = filter.unwatched; s.favoriteOrder = filter.order;
   });
-  const f = render('Favorites', { appService: A, appLock: AppLock, experienceStore: A.experience, realMediaCard: true,
+  const clock = queryClock();
+  const f = render('Favorites', { timerPlatform: clock, appService: A, appLock: AppLock, experienceStore: A.experience, realMediaCard: true,
     all, visibleItems: all, selection: true, selected: ['a'], genres: ['Crime', 'Drama'], preview: false,
     category: filter.category, genre: filter.genre, query: filter.query, unwatched: filter.unwatched, order: filter.order, ...extra }, scale);
+  f.clock = clock;
   f.view.filter(false); f.events.length = 0; return f;
 }
 function card(f, id) { const view = f.childViews.find(v => v.constructor.name === 'MediaCard' && v.item.Id === id); assert.ok(view, id); return view; }
@@ -470,13 +485,99 @@ test('explicit MediaCard long press uses its own handler once and preserves reas
     onLongPress: item => calls.push(['selection', item.Id]), onReason: item => calls.push(['reason', item.Id]) });
   f.gestures.find(g => g.type === 'LongPressGesture').callbacks.onAction(); assert.deepEqual(calls, [['selection', 'media']]);
 });
+function enterQuery(f, value) {
+  searches(f).attrs.onChange[0](value);
+  f.clock.advance(120);
+}
+test('rapid favorite input replaces pending work and applies once after the last distinct edit', () => {
+  const f = form(), p = f.view, change = searches(f).attrs.onChange[0], before = accountBytes(A.local);
+  const index = p.favoriteIndex, filter = index.filter.bind(index), store = A.experience, update = store.update;
+  let scans = 0, writes = 0;
+  index.filter = arg => { ++scans; return filter(arg); };
+  store.update = (...args) => { ++writes; return update.apply(store, args); };
+  try {
+    const old = itemChanges(f)[1], all = button(f, 'select_all').attrs.onClick[0];
+    change('Har');
+    assert.deepEqual(selected(f), []);
+    assert.equal(p.query, 'Har');
+    const stale = f.clock.pending()[0];
+    assert.equal(typeof stale, 'function');
+    f.clock.advance(119);
+    change('Harbor B');
+    stale(); old(true); all(); press(f, 'a')(); click(f)();
+    drawSelection(f);
+    itemChanges(f)[1](true);
+    button(f, 'select_all').attrs.onClick[0]();
+    assert.deepEqual(selected(f), []);
+    assert.equal(f.clock.pending().length, 1);
+    f.clock.advance(119);
+    change('Harbor B');
+    assert.equal(accountBytes(A.local), before);
+    assert.deepEqual([scans, writes, scrolls(f).length, p.visibleItems.length], [0, 0, 0, 3]);
+    f.clock.advance(1);
+    stale(); f.clock.advance(500);
+    assert.deepEqual([scans, writes, scrolls(f).length, f.clock.pending().length], [1, 1, 1, 0]);
+    assert.deepEqual(plain(p.visibleItems.map(item => item.Id)), ['b']);
+    assert.equal(store.snapshot().favoriteQuery, 'Harbor B');
+  } finally { store.update = update; }
+});
+test('text changes dismiss old confirmations and block navigation while old cards are displayed', async () => {
+  const f = form(), choose = click(f);
+  button(f, 'batch_unfavorite').attrs.onClick[0]();
+  const confirm = f.events.find(e => e[0] === 'customDialog')[1].data.actions[1].action;
+  searches(f).attrs.onChange[0]('Harbor B');
+  f.view.setSelection(false); choose(); confirm();
+  f.clock.advance(120); choose(); await finishEdits();
+  assert.equal(f.events.some(e => e[0] === 'route'), false);
+  assert.equal(A.experience.snapshot().pending.length, 0);
+});
+for (const action of ['clear', 'reset', 'submit', 'unwatched', 'hide']) {
+  test('immediate ' + action + ' settles a pending query once and invalidates the timer', () => {
+    const f = form({ query: 'Harbor' }), input = searches(f);
+    input.attrs.onChange[0]('Harbor B');
+    const stale = f.clock.pending()[0];
+    if (action === 'clear') input.attrs.onChange[0]('');
+    if (action === 'reset') { drawSelection(f); button(f, 'clear_filters').attrs.onClick[0](); }
+    if (action === 'submit') input.attrs.onSubmit[0]();
+    if (action === 'unwatched') unwatched(f).attrs.onChange[0](true);
+    if (action === 'hide') f.view.onPageHide();
+    const expected = ['clear', 'reset'].includes(action) ? '' : 'Harbor B';
+    const state = A.experience.snapshot(), before = accountBytes(A.local);
+    assert.equal(state.favoriteQuery, expected);
+    assert.equal(state.favoriteUnwatched, action === 'unwatched');
+    assert.equal(f.view.visibleItems.length, expected === '' ? 3 : action === 'unwatched' ? 0 : 1);
+    assert.equal(f.clock.pending().length, 0);
+    stale(); f.clock.advance(500);
+    assert.equal(accountBytes(A.local), before);
+    assert.equal(scrolls(f).length, 1);
+  });
+}
+for (const reason of ['lock', 'permit', 'renewal', 'account', 'disappear']) {
+  test('a pending query cannot outlive its owner on ' + reason, () => {
+    const f = form({ query: 'Harbor' }), local = A.local, before = accountBytes(local);
+    searches(f).attrs.onChange[0]('Harbor C');
+    const stale = f.clock.pending()[0];
+    if (reason === 'lock') { f.view.locked = true; f.view.lockChanged(); f.view.locked = false; }
+    if (reason === 'permit') AppLock.locked = true;
+    if (reason === 'renewal') A.client.session.token = 'renewed';
+    if (reason === 'account') h.activate('other');
+    if (reason === 'disappear') f.view.aboutToDisappear();
+    if (reason === 'lock' || reason === 'disappear') assert.equal(f.clock.pending().length, 0);
+    f.clock.advance(120); stale();
+    assert.equal(f.view.query, 'Harbor');
+    assert.equal(f.view.visibleItems.length, 3);
+    assert.equal(scrolls(f).length, 0);
+    assert.equal(accountBytes(local), before);
+    if (reason === 'account') assert.equal(accountBytes(A.local), undefined);
+  });
+}
 const changes = [
   ['category', f => selects(f)[0].attrs.onSelect[0](1)],
   ['genre', f => selects(f)[1].attrs.onSelect[0](1)],
   ['sort', f => selects(f)[2].attrs.onSelect[0](1)],
-  ['search', f => searches(f).attrs.onChange[0]('Harbor A')],
+  ['search', f => enterQuery(f, 'Harbor A')],
   ['unwatched', f => unwatched(f).attrs.onChange[0](true)],
-  ['raw search whitespace', f => searches(f).attrs.onChange[0](' Harbor ')]
+  ['raw search whitespace', f => enterQuery(f, ' Harbor ')]
 ];
 for (const [name, change] of changes) test('changed ' + name + ' clears overlapping selection and scrolls once', () => {
   const f = form(); change(f); assert.deepEqual(selected(f), []); assert.equal(f.view.selection, true); assert.equal(scrolls(f).length, 1);
@@ -546,7 +647,7 @@ test('obsolete checkboxes cannot select after cancel or affect the next selectio
 test('a delayed clear or checkbox from a different filter cannot overwrite a new selection', () => {
   const f = form({ query: 'Harbor' });
   const expired = button(f, 'clear_filters').attrs.onClick[0], old = itemChanges(f)[0];
-  searches(f).attrs.onChange[0]('Harbor A');
+  enterQuery(f, 'Harbor A');
   drawSelection(f);
   itemChanges(f)[0](true);
   const before = accountBytes(A.local);
@@ -622,13 +723,13 @@ for (const reason of ['PIN', 'account']) test('preference write checks ' + reaso
     if (!injected && file.endsWith('/experience.lock')) { injected = true; if (reason === 'PIN') AppLock.locked = true; else h.activate('other'); }
     return original(file, mode);
   };
-  try { searches(f).attrs.onChange[0]('Harbor A'); } finally { api.openSync = original; }
+  try { enterQuery(f, 'Harbor A'); } finally { api.openSync = original; }
   assert.equal(injected, true); assert.equal(accountBytes(local), before); if (reason === 'account') assert.equal(accountBytes(A.local), undefined);
 });
 test('preference rename failure preserves prior file and displays failure without a success write', () => {
   const f = form(), before = accountBytes(A.local), api = h.platform.get('@ohos.file.fs'), original = api.renameSync;
   api.renameSync = () => { throw Error('controlled preference failure'); };
-  try { searches(f).attrs.onChange[0]('Harbor A'); } finally { api.renameSync = original; }
+  try { enterQuery(f, 'Harbor A'); } finally { api.renameSync = original; }
   assert.equal(accountBytes(A.local), before); assert.equal(f.view.message, 'controlled preference failure'); assert.deepEqual(selected(f), []);
 });
 test('overlapping batch starts accept only the first original durable edit', async () => {
