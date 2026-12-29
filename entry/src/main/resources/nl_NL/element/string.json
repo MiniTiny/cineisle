@@ -125,6 +125,10 @@
       "value": "Synchroniseer de bibliotheek om acteurs op totaal aantal afspeelbeurten te bekijken"
     },
     {
+      "name": "sync_background_summary",
+      "value": "De synchronisatie kan doorgaan als je deze pagina verlaat. Bij annuleren blijven de cache en downloads behouden."
+    },
+    {
       "name": "sync_library",
       "value": "Bibliotheek synchroniseren"
     },

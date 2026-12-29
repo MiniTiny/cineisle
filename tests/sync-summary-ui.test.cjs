@@ -114,7 +114,8 @@ for (const reason of ['hidden', 'locked', 'PIN', 'client', 'store', 'signedOut',
 function feedback(f) {
   f.roots.length = 0;
   f.view.morePanel();
-  const data = ui.flat(f.roots).find(n => n.type === 'Column' && n.children.some(c => c.args[0] === 'app.string.menu_data'));
+  const data = ui.flat(f.roots).findLast(n => n.type === 'Column' &&
+    ui.flat(n.children).some(c => c.type === 'Text' && c.args[0] === 'app.string.menu_data'));
   assert.ok(data);
   return ui.flat(data.children).filter(n => n.type === 'Text').map(n => n.args[0])
     .filter(t => typeof t === 'string' && (['app.string.pending_changes', 'app.string.sync_changes_active', 'app.string.sync_changes_done'].includes(t) || !t.startsWith('app.')));

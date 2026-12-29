@@ -125,6 +125,10 @@
       "value": "Synchronisieren Sie die Mediathek, um Darsteller nach der Gesamtzahl der Wiedergaben zu durchsuchen"
     },
     {
+      "name": "sync_background_summary",
+      "value": "Die Synchronisierung kann nach Verlassen dieser Seite fortgesetzt werden. Beim Abbrechen bleiben Cache und Downloads erhalten."
+    },
+    {
       "name": "sync_library",
       "value": "Mediathek synchronisieren"
     },

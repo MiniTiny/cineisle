@@ -24,7 +24,9 @@ async function screen() {
   const flush = () => local.transfer(() => PendingSync.flush(client, store, async () => true));
   const labels = () => {
     roots.length = 0; view.morePanel();
-    const data = forms.flat(roots).find(n => n.type === 'Column' && n.children.some(c => c.args[0] === 'app.string.menu_data'));
+    const data = forms.flat(roots).findLast(n => n.type === 'Column' &&
+      forms.flat(n.children).some(c => c.type === 'Text' && c.args[0] === 'app.string.menu_data'));
+    assert.ok(data, 'More must display the data section');
     return forms.flat(data.children).filter(n => n.type === 'Text').map(n => n.args[0])
       .filter(x => ['app.string.pending_changes', 'app.string.sync_changes_active', 'app.string.sync_changes_done'].includes(x))
       .map(x => x.slice(11));

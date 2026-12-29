@@ -125,6 +125,10 @@
       "value": "Szinkronizálja a médiatárat, hogy a színészeket a lejátszások száma alapján böngészhesse"
     },
     {
+      "name": "sync_background_summary",
+      "value": "A szinkronizálás az oldal elhagyása után is folytatódhat. Megszakításkor a gyorsítótár és a letöltések megmaradnak."
+    },
+    {
       "name": "sync_library",
       "value": "Médiatár szinkronizálása"
     },

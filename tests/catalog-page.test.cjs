@@ -16,6 +16,142 @@ function redraw(ui){ui.roots.length=0;ui.view.initialRender();return ui;}
 const press=button=>{assert.ok(button,'original catalog button');return button.attrs.onClick[0]();};
 const messages=ui=>forms.flat(ui.roots).filter(n=>n.type==='Text').map(n=>n.args[0]);
 function dialog(ui){const value=ui.events.findLast(e=>e[0]==='customDialog');assert.ok(value,'page-bound reset confirmation');return value[1].data;}
+// Navigate through the actual settings callback, then bind the SDK Index page to the returned parameters.
+function settings(pushUrl) {
+  const ui=forms.render('Settings', {appService:A, appLock:AppLock, locked:false, deviceVisible:true, router:{pushUrl}});
+  ui.view.aboutToAppear();
+  ui.view.initialRender();
+  return ui;
+}
+async function syncDestination(params = {syncOnly:true}, height = 800, scale = 1) {
+  let back = 0;
+  const ui = forms.render('Index', {appService:A, appLock:AppLock, catalogWork:C, ready:false, signedIn:false,
+    locked:false, viewportHeight:height, viewportWidth:height < 400 ? 760 : 320,
+    router:{getParams:()=>params, back:()=>{ ++back; }},
+    strings:{text:(key,...args)=>[key,...args].join(':'), errorText:e=>e.message}}, scale);
+  // The app is already running when opened from Settings. Keep the fixture's isolated context.
+  const initialize = A.initialize;
+  A.initialized = true;
+  A.initialize = () => initialize.call(A,h.context);
+  try { await ui.view.aboutToAppear(); } finally { A.initialize = initialize; }
+  ui.view.onPageShow();
+  await Promise.resolve();
+  return Object.assign(redraw(ui), {backs:()=>back});
+}
+test('Settings opens sync once, with no account or credential route payload',async()=>{
+  const f = await fixture(), gate = h.deferred(), routes = [];
+  const ui = settings(route=>{routes.push(route);return gate.promise;});
+  const action = forms.button(ui,'menu_data');
+  assert.ok(action,'settings must contain a synchronization entry');
+  press(action); press(action);
+  assert.deepEqual(JSON.parse(JSON.stringify(routes)),[{url:'pages/Index',params:{syncOnly:true}}]);
+  ui.view.onPageHide(); gate.reject(Error('late')); await Promise.resolve();
+  press(action); assert.equal(routes.length,1); assert.equal(ui.view.serverEntryMessage,'');
+  assert.equal(f.requests.length,0);
+});
+for(const reason of ['lock','hide','account','identity']) test('Settings sync entry rejects '+reason,async()=>{
+  const f=await fixture(), routes=[], ui=settings(async route=>routes.push(route));
+  const action=forms.button(ui,'menu_data');
+  if(reason==='lock')ui.view.locked=true;
+  if(reason==='hide')ui.view.onPageHide();
+  if(reason==='account')h.activate('other');
+  if(reason==='identity')f.client.session.userId='different';
+  press(action); await Promise.resolve();
+  assert.deepEqual(routes,[]); assert.equal(f.requests.length,0);
+});
+for(const [height,scale] of [[800,1],[800,2],[280,2]]) test('sync destination shares the running job, cancellation and back without changing tabs '+height+'/'+scale,async()=>{
+  const f=await fixture();
+  A.experience.update(s=>{s.tab=MainTab.Actors;});
+  const ui=await syncDestination({syncOnly:true},height,scale);
+  try {
+    assert.equal(ui.view.catalogTask.requestId,RUN);
+    for(const key of ['search_hint','settings','change_account','tab_home','tab_more','sync_library'])assert.equal(forms.button(ui,key),undefined,key);
+    for(const key of ['sync_summary','flush_changes','cancel_sync'])assert.ok(forms.button(ui,key),key);
+    assert.ok(messages(ui).some(s=>String(s).startsWith('catalog_sync_running:')));
+    press(forms.button(ui,'cancel_sync')); assert.equal(f.store.snapshot().phase,'cancelled');
+    assert.equal(ui.view.onBackPress(),false);
+    press(forms.button(ui,'back')); assert.equal(ui.backs(),1);
+    assert.equal(f.local.experience().tab,MainTab.Actors); assert.equal(f.requests.length,0);
+  } finally {ui.view.onPageHide();}
+});
+for (const origin of ['Settings','More']) test(origin+' shows one cancellation while keeping a distinct error',async()=>{
+  const f=await fixture();
+  f.store.cancel(RUN,300);
+  const ui=origin==='Settings' ? await syncDestination() : page(f);
+  try {
+    const status=ui.view.catalogText();
+    assert.ok(status.includes('cancel'),status);
+    ui.view.syncMessage=status;
+    assert.equal(messages(redraw(ui)).filter(s=>s===status).length,1,'duplicate cancellation');
+    ui.view.syncMessage='storage_failure';
+    const visible=messages(redraw(ui));
+    assert.ok(visible.includes(status) && visible.includes('storage_failure'));
+  } finally {ui.view.onPageHide();}
+});
+test('offline sync destination explains why starting is disabled and keeps the summary and outbox',async()=>{
+  const f=await fixture();f.store.cancel(RUN,300);
+  A.experience.update(s=>{s.offline=true; s.pending.push({id:'film',field:'favorite',value:true,revision:500,item:f.movie});});
+  const ui=await syncDestination();
+  try {
+    const start=forms.button(ui,'sync_library');
+    assert.equal(start.attrs.enabled[0],false);assert.ok(messages(ui).includes('app.string.offline_mode_enabled'));
+    press(start);assert.equal(ui.events.some(x=>x[0]==='customDialog'),false);
+    press(forms.button(ui,'sync_summary'));assert.ok(dialog(ui).message);
+    const flush=A.flushPending;let calls=0;
+    try {
+      A.flushPending=async()=>{++calls;throw Error('offline_mode_enabled');};
+      await press(forms.button(ui,'flush_changes'));assert.equal(calls,1);
+      assert.equal(ui.view.manualSyncError,'offline_mode_enabled');assert.equal(ui.view.pendingCount,1);
+    } finally {A.flushPending=flush;}
+    assert.equal(f.local.experience().pending.length,1);assert.equal(f.requests.length,0);
+  } finally {ui.view.onPageHide();}
+});
+for(const reason of ['cancel','dismiss','lock','hidden','account','next task','offline']) test('settings sync confirmation cannot queue after '+reason,async()=>{
+  const f=await fixture();f.store.cancel(RUN,300);
+  const ui=await syncDestination(), sync=A.sync; let calls=0;
+  try {
+    A.sync=async()=>{++calls;};
+    press(forms.button(ui,'sync_library')); const prompt=dialog(ui);
+    assert.equal(prompt.actions[0].defaultFocus,true);assert.equal(calls,0);
+    if(reason==='cancel')prompt.actions[0].action();
+    if(reason==='dismiss')prompt.release();
+    if(reason==='lock'){ui.view.locked=true;ui.view.catalogUpdated();ui.view.locked=false;}
+    if(reason==='hidden'){ui.view.onPageHide();ui.view.onPageShow();}
+    if(reason==='account')h.activate('other');
+    if(reason==='next task'){f.store.request(NEXT,400);f.store.cancel(NEXT,500);}
+    if(reason==='offline')A.experience.update(s=>{s.offline=true;});
+    await prompt.actions[1].action();assert.equal(calls,0);
+    assert.equal(f.requests.length,0);assert.equal(f.store.snapshot().phase,'cancelled');
+  } finally {A.sync=sync;ui.view.onPageHide();}
+});
+test('confirmed settings sync publishes once after leaving its page, using the original scanner and isolated files',async()=>{
+  const wire=require('./catalog-wire-fixture.cjs'), f=await fixture(), gate=h.deferred(), entered=h.deferred();
+  f.store.cancel(RUN,300);
+  const ui=await syncDestination(), original=A.sync; let calls=0;
+  A.sync=(...args)=>{++calls;return original.apply(A,args);};
+  f.provider(async url=>{
+    if(url.pathname.endsWith('/System/Info/Public'))return f.response({Id:'server',ProductName:'Jellyfin Server',Version:'10.10.0'});
+    if(url.pathname.endsWith('/Users/Me'))return f.response({Id:'a'});
+    if(url.pathname.endsWith('Views'))return f.response(wire.page([wire.library()]));
+    entered.resolve(); await gate.promise;
+    return f.response(wire.page([wire.movie('fresh')]));
+  });
+  try {
+    press(forms.button(ui,'sync_library'));const prompt=dialog(ui);
+    const action=prompt.actions[1].action, work=action();action();
+    await Promise.race([entered.promise,work]);assert.equal(calls,1);
+    assert.equal(f.store.snapshot().phase,'running',ui.view.syncMessage);
+    ui.view.onPageHide();gate.resolve();await work;
+    assert.equal(f.store.snapshot().phase,'complete');
+    assert.deepEqual(f.local.snapshot().items.map(x=>x.Id),[wire.uuid('fresh')]);
+    assert.equal(ui.view.syncMessage,'');assert.equal(ui.view.syncProgress,'');
+    const again=await syncDestination();
+    try {
+      press(forms.button(again,'sync_summary'));
+      assert.match(dialog(again).message,/^sync_summary_detail:.*:1:0:0:0$/);
+    } finally {again.view.onPageHide();}
+  } finally {gate.resolve();A.sync=original;ui.view.onPageHide();}
+});
 for(const phase of ['queued','running','waiting'])test('cold '+phase+' shows saved progress and a real cancel control',async()=>{
  const f=await fixture();f.store.update(RUN,s=>{s.phase=phase;if(phase==='waiting'){s.issue='network';s.failures=2;s.nextRetryAt=2000000000000;}return true;});const ui=page(f);
  assert.ok(messages(ui).some(s=>String(s).startsWith('catalog_sync_'+phase+':')));assert.equal(ui.view.catalogTask.requestId,RUN);assert.equal(forms.button(ui,'sync_library'),undefined);assert.ok(forms.button(ui,'cancel_sync'));assert.equal(f.requests.length,0);ui.view.onPageHide();

@@ -16,6 +16,9 @@ export class AppRoutes {
 // A separate search entry returns to its source page without changing the main tab.
 export interface SearchRoute { searchOnly: boolean }
 
+// Reuse the catalog and pending-change controls without persisting the More tab.
+export interface SyncRoute { syncOnly: boolean }
+
 // Returning from a server selection opens Home once. It does not change the saved tab.
 export interface AccountHomeRoute { openHome: boolean }
 

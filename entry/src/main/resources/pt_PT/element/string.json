@@ -125,6 +125,10 @@
       "value": "Sincronize a biblioteca para percorrer os atores pelo total de reproduções"
     },
     {
+      "name": "sync_background_summary",
+      "value": "A sincronização pode continuar depois de sair desta página. O cancelamento mantém a cache e as transferências."
+    },
+    {
       "name": "sync_library",
       "value": "Sincronizar biblioteca"
     },
