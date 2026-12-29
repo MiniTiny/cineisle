@@ -193,13 +193,13 @@ test('actual SDK legacy failure and absent failure keep original text/resource f
 });
 test('actual SDK retry and confirmed removal keep exact failed version identity', async check => {
   const r = uiRecord('server'), other = uiRecord('storage', { mediaSourceId: 'other', path: '/fixture/other.mp4' }), calls = [];
-  const service = { client: {}, downloads: [r, other], async retryDownload(value) { calls.push(['retry', value]); }, async removeDownload(value) { calls.push(['remove', value]); } };
+  const service = { client: { session: require('./feature-regression.test.cjs').session('a') }, downloads: [r, other], async retryDownload(value) { calls.push(['retry', value]); }, async removeDownload(value) { calls.push(['remove', value]); } };
   const d = ui.render('Downloads', { visible: true, locked: false, client: service.client, appService: service, category: 'failed', records: service.downloads });
   ui.button(d, 'retry').attrs.onClick[0](); await settle();
   ui.button(d, 'remove_download').attrs.onClick[0]();
-  const dialog = d.events.filter(e => e[0] === 'dialog').at(-1)?.[1];
+  const dialog = d.events.filter(e => e[0] === 'customDialog').at(-1)?.[1];
   assert.ok(dialog, 'Product removal confirmation must exist'); assert.equal(calls.length, 1);
-  await dialog.secondaryButton.action();
+  await dialog.data.actions[1].action();
   check(() => { assert.deepEqual(calls.map(c => c[0]), ['retry', 'remove']); assert.ok(calls.every(c => c[1] === r)); assert.equal(d.view.busy, false); });
 });
 for (const state of ['complete', 'downloading', 'queued', 'interrupted', 'missing']) test('stale machine cause is not shown for ' + state, check => {

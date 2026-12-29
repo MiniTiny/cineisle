@@ -149,7 +149,12 @@ struct Index {
   @State syncProgress: string = '';
   @State manualSyncError: string = '';
   @State dataActionRevision: number = 0;
-  private removalRevision: number = 0;
+  private readonly removalDialog: BrandDialogOwner = {};
+  private removalCurrent?: () => boolean;
+  private invalidateRemoval(): void {
+    this.removalCurrent = undefined;
+    this.removalDialog.dismiss?.();
+  }
   private manualSyncRevision: number = 0;
   private readonly logoutDialog: BrandDialogOwner = {};
   private logoutRevision: number = 0;
@@ -201,6 +206,7 @@ struct Index {
     AppService.unsubscribeDownloads(this.downloadChanged);
     const client = this.sessionClient;
     const listener = (): void => {
+      if (this.downloadChanged === listener && this.removalCurrent && !this.removalCurrent()) { this.invalidateRemoval(); }
       if (!this.discoveryVisible || this.downloadChanged !== listener || client !== this.sessionClient || client !== AppService.client) { return; }
       this.downloads = client ? [...AppService.downloads] : [];
       this.homeDownloadCount = unfinishedDownloadCount(this.downloads);
@@ -242,6 +248,7 @@ struct Index {
   }
 
   onPageHide(): void {
+    this.invalidateRemoval();
     this.logoutDialog.dismiss?.();
     this.pulling = false;
     this.cancelSearchRead();
@@ -397,6 +404,7 @@ struct Index {
   }
 
   private resetAccountState(): void {
+    this.invalidateRemoval();
     this.logoutDialog.dismiss?.();
     this.pulling = false;
     this.cancelSearchRead();
@@ -740,6 +748,7 @@ struct Index {
   }
 
   private async load(more: boolean = false, pulled: boolean = false): Promise<void> {
+    this.invalidateRemoval();
     this.cancelSearchRead();
     this.clearQuickPlay();
     if (this.sessionClient !== AppService.client) { this.resetAccountState(); }
@@ -1008,7 +1017,7 @@ struct Index {
     if (this.locked) {
       this.logoutDialog.dismiss?.();
       this.pulling = false; ++this.browseVisit; this.clearQuickPlay();
-      ++this.removalRevision; ++this.logoutRevision; this.cancelLogin();
+      this.invalidateRemoval(); ++this.logoutRevision; this.cancelLogin();
     }
     if (this.locked && (this.searchOnly || this.searchExpanded || this.mode === 'search')) { ++this.searchRevision; }
     if (!this.discoveryVisible || !this.ready || this.locked || !AppLock.permit() || this.sessionClient !== AppService.client) { return; }
@@ -1775,24 +1784,33 @@ struct Index {
 
   }
 
+  private removalAction(record: DownloadRecord): () => void {
+    const stopping = canStopDownload(record);
+    return () => { if (stopping === canStopDownload(record)) { this.confirmDownloadRemoval(record); } };
+  }
   private confirmDownloadRemoval(record: DownloadRecord): void {
     const client = this.sessionClient; const version = this.generation; const page = this.dataActionRevision;
-    const current = (): boolean => client !== undefined && this.pageActionCurrent(version, client) &&
+    const matches = captureSessionIdentity(client?.session);
+    const current = (): boolean => client !== undefined && matches(client.session) && this.pageActionCurrent(version, client) &&
       page === this.dataActionRevision && this.mode === 'downloads';
     if (!current() || this.busy || !AppService.downloads.includes(record)) { return; }
     const stopping = canStopDownload(record);
     const unchanged = downloadRemovalGuard(record);
-    const revision = ++this.removalRevision;
-    const dismiss = (): void => { if (revision === this.removalRevision) { this.removalRevision++; } };
+    const valid = (): boolean => current() && !this.busy && unchanged() && AppService.downloads.includes(record);
+    this.invalidateRemoval();
+    this.removalCurrent = valid;
+    const dismiss = (): void => {
+      if (this.removalCurrent === valid) { this.invalidateRemoval(); }
+    };
     showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: stopping ? $r('app.string.stop_download') : $r('app.string.remove_download'), message: $r('app.string.remove_download_confirm'),
       buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: $r('app.string.cancel'), fontColor: this.palette.accent, action: dismiss }, { value: stopping ? $r('app.string.stop_download') : $r('app.string.remove'), fontColor: this.palette.danger, action: async () => {
-        if (revision !== this.removalRevision) { return; }
+        if (this.removalCurrent !== valid) { return; }
         dismiss();
-        if (!current() || this.busy || !unchanged() || !AppService.downloads.includes(record)) { return; }
+        if (!valid()) { return; }
         try { await AppService.removeDownload(record); if (current()) { this.downloads = [...AppService.downloads]; } }
         catch (e) { if (current()) { this.message = errorText(e as Error); } }
-      } }]
-    }, this.viewportWidth, this.viewportHeight);
+      } }], cancel: dismiss
+    }, this.viewportWidth, this.viewportHeight, this.removalDialog);
   }
 
   @Builder
@@ -1812,9 +1830,7 @@ struct Index {
               Column() { BrandButton({ label: $r('app.string.play'), icon: $r('app.media.detail_play'), primary: true, available: record.state === 'complete' && !this.busy, onSelect: async () => {
                 try { router.pushUrl({ url: AppRoutes.player, params: AppService.downloadPlayback(record) }); } catch (e) { this.message = errorText(e as Error); }
               } }) }.width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8, right: '2%' })
-              Column() { BrandButton({ label: canStopDownload(record) ? $r('app.string.stop_download') : $r('app.string.remove_download'), icon: $r('app.media.detail_remove'), destructive: true, available: !this.busy, onSelect: () => {
-                this.confirmDownloadRemoval(record);
-              } }) }.width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
+              Column() { BrandButton({ label: canStopDownload(record) ? $r('app.string.stop_download') : $r('app.string.remove_download'), icon: $r('app.media.detail_remove'), destructive: true, available: !this.busy, onSelect: this.removalAction(record) }) }.width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
             }
           }.padding(16).width('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(14)
         }

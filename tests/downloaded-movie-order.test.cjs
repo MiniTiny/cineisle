@@ -51,7 +51,7 @@ test('empty and one-group lists retain their identities and no locale option is 
 });
 test('actual SDK sorted cards keep playback, detail and removal bound to the displayed record', async () => {
   const { render, flat } = require('./brand-forms.test.cjs');
-  const z = record('z', 'Zebra'), a = record('a', 'Alfa'), calls = [], client = { session: { serverId: 'server', userId: 'a' } };
+  const z = record('z', 'Zebra'), a = record('a', 'Alfa'), calls = [], client = { session: require('./feature-regression.test.cjs').session('a') };
   const service = { client, downloads: [z, a], subscribeDownloads: cb => { service.listener = cb; }, unsubscribeDownloads: cb => { if (service.listener === cb) service.listener = undefined; }, pollDownloads: () => {},
     downloadPlayback: value => { calls.push(['play', value]); return { filePath: value.path, mediaSourceId: value.mediaSourceId, offline: true }; },
     removeDownload: async value => { calls.push(['remove', value]); service.downloads = service.downloads.filter(r => r !== value); service.listener?.(); } };
@@ -63,7 +63,7 @@ test('actual SDK sorted cards keep playback, detail and removal bound to the dis
   assert.deepEqual(flat(f.roots).filter(n => n.type === 'Text' && ['Alfa', 'Zebra'].includes(n.args[0])).map(n => n.args[0]), ['Alfa', 'Zebra']);
   await buttons('play')[0].attrs.onClick[0](); assert.equal(calls.at(-1)[1], a);
   await buttons('media_detail')[0].attrs.onClick[0](); assert.equal(calls.at(-1)[1], a);
-  buttons('remove_download')[0].attrs.onClick[0](); const dialog = f.events.find(e => e[0] === 'dialog')[1]; await dialog.secondaryButton.action();
+  buttons('remove_download')[0].attrs.onClick[0](); const dialog = f.events.find(e => e[0] === 'customDialog')[1]; await dialog.data.actions[1].action();
   assert.equal(calls.at(-1)[1], a); assert.equal(service.downloads[0], z); assert.equal(f.view.categoryCount('complete'), 1); redraw();
   assert.equal(flat(f.roots).filter(n => n.type === 'Text' && n.args[0] === 'Zebra').length, 1); assert.equal(flat(f.roots).filter(n => n.type === 'Text' && n.args[0] === 'Alfa').length, 0);
 });

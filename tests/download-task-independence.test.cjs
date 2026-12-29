@@ -21,7 +21,7 @@ function action(ui, label, id, source = 'one') {
   assert.ok(version, source); const button = flat(version.children).find(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === 'app.string.' + label);
   assert.ok(button, label); return button;
 }
-function confirm(ui) { const dialog = ui.events.filter(e => e[0] === 'dialog').at(-1); assert.ok(dialog); return dialog[1].buttons[1].action; }
+function confirm(ui) { const dialog = ui.events.filter(e => e[0] === 'customDialog').at(-1); assert.ok(dialog); return dialog[1].data.actions[1].action; }
 const invoke = button => button.attrs.onClick[0]();
 async function create(b, id, source = 'one', state = 'failed') {
   await A.download(title(id), source); const r = A.downloads.find(r => r.id === id && r.mediaSourceId === source);
@@ -38,7 +38,7 @@ for (const agent of [false, true]) {
     const a = await create(b, 'a'), other = await create(b, 'b', 'one', 'downloading');
     const ui = page(), pending = invoke(action(ui, 'retry', 'a')); await settle();
     ui.view.selectCategory('active'); redraw(ui); const stop = action(ui, 'stop_download', 'b');
-    const enabled = stop.attrs.enabled[0]; invoke(stop); const dialogs = ui.events.filter(e => e[0] === 'dialog').length;
+    const enabled = stop.attrs.enabled[0]; invoke(stop); const dialogs = ui.events.filter(e => e[0] === 'customDialog').length;
     if (dialogs) await confirm(ui)(); const during = cold(b).map(r => r.id);
     gate.resolve(title('a')); await pending; ui.view.onPageHide();
     check(() => { assert.equal(enabled, true); assert.equal(dialogs, 1); assert.deepEqual(during, ['a']); assert.equal(reads, 1); assert.ok(!A.downloads.includes(other)); assert.ok(!A.downloads.includes(a)); assert.equal(A.downloads.length, 1); assert.equal(A.downloads[0].id, 'a'); assert.equal(A.downloads[0].state, 'downloading'); });
@@ -60,7 +60,7 @@ for (const agent of [false, true]) {
     const a = await create(b, 'a', 'one', 'downloading'); await create(b, 'b', 'one', 'downloading');
     if (!agent) b.made.forEach(t => { t.delete = async () => { stops++; if (t.tid === '1') await gate.promise; return true; }; });
     const ui = page('active'); invoke(action(ui, 'stop_download', 'a')); const first = confirm(ui)(); await settle(); redraw(ui);
-    const sameDisabled = action(ui, 'stop_download', 'a').attrs.enabled[0]; const dialogs = ui.events.filter(e => e[0] === 'dialog').length; invoke(action(ui, 'stop_download', 'a')); const duplicateDialogs = ui.events.filter(e => e[0] === 'dialog').length;
+    const sameDisabled = action(ui, 'stop_download', 'a').attrs.enabled[0]; const dialogs = ui.events.filter(e => e[0] === 'customDialog').length; invoke(action(ui, 'stop_download', 'a')); const duplicateDialogs = ui.events.filter(e => e[0] === 'customDialog').length;
     const otherEnabled = action(ui, 'stop_download', 'b').attrs.enabled[0]; invoke(action(ui, 'stop_download', 'b')); await confirm(ui)(); redraw(ui); const stillDisabled = action(ui, 'stop_download', 'a').attrs.enabled[0]; const during = cold(b).map(r => r.id);
     gate.resolve(); await first; ui.view.onPageHide();
     check(() => { assert.equal(sameDisabled, false); assert.equal(otherEnabled, true); assert.equal(stillDisabled, false); assert.equal(duplicateDialogs, dialogs); assert.deepEqual(during, ['a']); assert.equal(stops, 2); assert.equal(A.downloads.length, 0); assert.equal(cold(b).length, 0); assert.ok(!fs.existsSync(a.path)); });
@@ -221,12 +221,12 @@ for (const agent of [false, true]) {
     const clock = Date.now, now = clock(); Date.now = () => now + 5000;
     try { await b.emit(b.made[0], 'progress', 50); } finally { Date.now = clock; }
     const updatedKey = ui.view.rowKey(ui.view.visibleRows()[0]); redraw(ui); const progress = flat(ui.roots).find(n => n.type === 'Progress').args[0].value;
-    invoke(stop); const dialogs = ui.events.filter(e => e[0] === 'dialog').length; if (dialogs) await confirm(ui)(); ui.view.onPageHide();
+    invoke(stop); const dialogs = ui.events.filter(e => e[0] === 'customDialog').length; if (dialogs) await confirm(ui)(); ui.view.onPageHide();
     check(() => { assert.equal(updatedKey, key); assert.equal(progress, 50); assert.equal(dialogs, 1); assert.equal(A.downloads.length, 0); assert.equal(cold(b).length, 0); assert.equal(ui.view.recordOwners.size, 0); assert.equal(ui.view.recordVersions.size, 0); });
   });
   test(label + ' identical restored record renews the action owner while stale events and callbacks stay inert', async check => {
     const b = rig(agent); const original = await create(b, 'a', 'one', 'downloading'); const ui = page('active'), old = action(ui, 'stop_download', 'a'), oldKey = ui.view.rowKey(ui.view.visibleRows()[0]);
-    const restored = { ...original }; A.downloads = [restored]; b.local.saveDownloads(A.downloads); A.notifyDownloads(); const freshKey = ui.view.rowKey(ui.view.visibleRows()[0]); invoke(old); const staleDialogs = ui.events.filter(e => e[0] === 'dialog').length;
+    const restored = { ...original }; A.downloads = [restored]; b.local.saveDownloads(A.downloads); A.notifyDownloads(); const freshKey = ui.view.rowKey(ui.view.visibleRows()[0]); invoke(old); const staleDialogs = ui.events.filter(e => e[0] === 'customDialog').length;
     await b.emit(b.made[0], 'progress', 75); const unchanged = cold(b)[0].progress; redraw(ui); invoke(action(ui, 'stop_download', 'a')); await confirm(ui)(); ui.view.onPageHide();
     check(() => { assert.notEqual(freshKey, oldKey); assert.equal(staleDialogs, 0); assert.equal(unchanged, 0); assert.equal(A.downloads.length, 0); assert.equal(cold(b).length, 0); });
   });

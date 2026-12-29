@@ -154,7 +154,7 @@ test('undo after a UUID spelling change keeps refreshed metadata and permits dur
   assert.deepEqual(plain(p.all.map(i => i.Name)), ['Fresh']);
   assert.equal(p.categoryCounts.get(''), 1); assert.equal(p.undoItems.length, 0);
   p.selection = true; p.selectVisible(); p.remove();
-  f.events.filter(e => e[0] === 'dialog').at(-1)[1].secondaryButton.action(); await finishEdits();
+  f.events.filter(e => e[0] === 'customDialog').at(-1)[1].data.actions[1].action(); await finishEdits();
   assert.equal(p.all.length, 0); assert.equal(p.visibleItems.length, 0);
   assert.deepEqual(plain(p.undoItems.map(i => i.Name)), ['Fresh']);
   h.activate();
@@ -209,7 +209,7 @@ test('a delayed confirmation cannot remove a restored title or survive a PIN cyc
   for (const pin of [false, true]) {
     const f = form(), p = f.view;
     button(f, 'batch_unfavorite').attrs.onClick[0]();
-    const accept = f.events.find(e => e[0] === 'dialog')[1].secondaryButton.action;
+    const accept = f.events.find(e => e[0] === 'customDialog')[1].data.actions[1].action;
     if (pin) { p.locked = true; p.lockChanged(); p.locked = false; }
     else { await p.batch([p.all[0]], false); await p.batch(p.undoItems, true); p.selection = true; p.selected = ['a']; }
     const before = accountBytes(A.local); accept(); await finishEdits();
@@ -560,15 +560,44 @@ test('overlapping batch starts accept only the first original durable edit', asy
 });
 for (const reason of ['hidden', 'return', 'PIN', 'account', 'refresh']) test('captured removal confirmation ignores ' + reason, async () => {
   const f = form(), local = A.local, before = accountBytes(local); button(f, 'batch_unfavorite').attrs.onClick[0]();
-  const confirm = f.events.find(e => e[0] === 'dialog')[1].secondaryButton.action;
+  const confirm = f.events.find(e => e[0] === 'customDialog')[1].data.actions[1].action;
   if (reason === 'hidden' || reason === 'return') f.view.onPageHide();
   if (reason === 'return') { f.view.onPageShow(); for (let i = 0; i < 4; ++i) await new Promise(setImmediate); }
   if (reason === 'PIN') f.view.locked = true; if (reason === 'account') h.activate('other');
   if (reason === 'refresh') await f.view.refresh(); confirm(); for (let i = 0; i < 4; ++i) await new Promise(setImmediate);
   assert.equal(accountBytes(local), before); if (reason === 'account') assert.equal(accountBytes(A.local), undefined);
 });
+for (const reason of ['cancel', 'outside', 'renewal', 'background', 'closing', 'reopen', 'checkbox', 'poster', 'all', 'disappear']) {
+  test('delayed favorite removal cannot survive ' + reason, async () => {
+    const f = form(), before = accountBytes(A.local);
+    const open = () => {
+      button(f, 'batch_unfavorite').attrs.onClick[0]();
+      return f.events.findLast(e => e[0] === 'customDialog')[1].data;
+    };
+    const prompt = open();
+    if (reason === 'cancel') prompt.actions[0].action();
+    if (reason === 'outside') prompt.release();
+    if (reason === 'renewal') A.client.session.token = 'renewed';
+    if (reason === 'closing') prompt.choose(1);
+    if (reason === 'background' || reason === 'closing') { AppLock.background(); AppLock.foreground(); }
+    if (reason === 'checkbox') { f.view.select('a', false); f.view.select('a', true); }
+    if (reason === 'poster') { f.view.choose(f.view.all[0]); f.view.choose(f.view.all[0]); }
+    if (reason === 'all') f.view.selectVisible();
+    if (reason === 'disappear') f.view.aboutToDisappear();
+    const fresh = reason === 'reopen' ? open() : undefined;
+    await finishEdits(); prompt.actions[1].action(); await finishEdits();
+    assert.equal(accountBytes(A.local), before);
+    if (!['cancel', 'outside', 'renewal'].includes(reason)) {
+      assert.equal(f.events.filter(e => e[0] === 'closeCustomDialog').length, 1);
+    }
+    if (fresh) {
+      fresh.choose(1); await finishEdits();
+      assert.deepEqual(plain(A.experience.snapshot().pending.map(p => p.id)), ['a']);
+    }
+  });
+}
 test('current confirmation removes only accepted selection and original undo restores it durably', async () => {
-  const f = form(); button(f, 'batch_unfavorite').attrs.onClick[0](); f.events.find(e => e[0] === 'dialog')[1].secondaryButton.action();
+  const f = form(); button(f, 'batch_unfavorite').attrs.onClick[0](); f.events.find(e => e[0] === 'customDialog')[1].data.actions[1].action();
   for (let i = 0; i < 6; ++i) await new Promise(setImmediate);
   assert.deepEqual(plain(f.view.undoItems.map(i => i.Id)), ['a']); assert.deepEqual(plain(A.experience.snapshot().pending.map(p => [p.id, p.value])), [['a', false]]);
   await f.view.batch(f.view.undoItems, true); assert.equal(f.view.undoItems.length, 0); assert.equal(f.view.all.length, 3);
@@ -595,12 +624,12 @@ test('40000-item removal confirmation includes every selected item and cancel wr
   f.view.all = Array.from({ length: 40000 }, (_, n) => ({ Id: 'large-' + n, Name: 'Movie ' + n, Type: 'Movie' }));
   f.view.selected = f.view.all.map(item => item.Id); const before = accountBytes(A.local);
   f.view.remove(); assert.equal(acceptedCount, 40000);
-  f.events.find(e => e[0] === 'dialog')[1].primaryButton.action();
+  f.events.find(e => e[0] === 'customDialog')[1].data.actions[0].action();
   assert.equal(accountBytes(A.local), before); assert.equal(f.view.selected.length, 40000);
 });
 test('current confirmation intersects original accepted IDs with the current selection', async () => {
   const f = form({ selected: ['a', 'b'] }); f.view.remove();
-  const confirm = f.events.find(e => e[0] === 'dialog')[1].secondaryButton.action;
+  const confirm = f.events.find(e => e[0] === 'customDialog')[1].data.actions[1].action;
   f.view.selected = ['b', 'c']; confirm(); for (let i = 0; i < 6; ++i) await new Promise(setImmediate);
   assert.deepEqual(plain(A.experience.snapshot().pending.map(p => [p.id, p.value])), [['b', false]]);
   assert.deepEqual(plain(f.view.undoItems.map(i => i.Id)), ['b']);
