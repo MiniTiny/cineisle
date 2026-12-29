@@ -1,3 +1,4 @@
+import { LengthMetrics } from '@ohos.arkui.node';
 import { ReadErrorActions } from '../components/ReadErrorActions';
 import { ReadArea, ReadErrorReport } from '../utils/ReadErrorReport';
 import { MediaIdentity } from '../utils/MediaIdentity';
@@ -25,6 +26,12 @@ import { ReadFailure, authorizationFailure, mediaReadConnectionFailure } from '.
 import { errorText, text } from '../utils/Strings';
 import { MediaCard } from '../components/MediaCard';
 import { MediaGridDataSource } from '../components/MediaGridDataSource';
+
+interface FavoritePosition {
+  ids: string[];
+  offset?: number;
+  current: () => boolean;
+}
 
 interface ConfirmedFavorites {
   catalog: LibrarySnapshot;
@@ -75,6 +82,9 @@ struct Favorites {
   private hasFavoriteIndex: boolean = false;
   private confirmed: ConfirmedFavorites | undefined = undefined;
   private scroller: Scroller = new Scroller();
+  private firstCell: number = 0;
+  private gridPosition?: FavoritePosition;
+  private stopGridRestore?: () => void;
   private mediaSource: MediaGridDataSource = new MediaGridDataSource();
   private gridDataChanged(): void { this.mediaSource.replace(this.visibleItems); }
   aboutToAppear(): void {
@@ -87,6 +97,8 @@ struct Favorites {
   private stopRemovals: (() => void) | undefined = undefined;
   private removedDuringAction: Set<string> = new Set<string>();
   onPageShow(): void {
+    const saved = this.gridPosition;
+    this.forgetGrid();
     this.searchOpening = false; this.visible = true;
     if (this.client && this.client !== AppService.client) {
       this.favoriteIndex = undefined;
@@ -100,9 +112,10 @@ struct Favorites {
     if (!this.stopRemovals) {
       this.stopRemovals = AppService.observeMediaRemovals((id: string) => this.removeMovie(id));
     }
-    if (!this.busy) { this.refresh(); }
+    if (!this.busy) { this.refresh(false, saved); }
   }
   aboutToDisappear(): void {
+    this.forgetGrid();
     this.removalDialog.dismiss?.();
     this.stopRemovals?.();
     this.stopRemovals = undefined;
@@ -125,7 +138,83 @@ struct Favorites {
   private retained(item: MediaItem): boolean {
     return this.removedDuringAction.size === 0 || !this.removedDuringAction.has(MediaIdentity.key(item.Id));
   }
-  onPageHide(): void { this.removalDialog.dismiss?.(); this.pulling = false; this.confirmed = undefined; ++this.readVisit; ++this.searchRevision; this.visible = false; ++this.revision; this.busy = false; }
+  onPageHide(): void {
+    this.forgetGrid();
+    this.gridPosition = this.rememberGrid();
+    this.firstCell = 0;
+    this.removalDialog.dismiss?.();
+    this.pulling = false;
+    this.confirmed = undefined;
+    ++this.readVisit;
+    ++this.searchRevision;
+    this.visible = false;
+    ++this.revision;
+    this.busy = false;
+  }
+  private filterCells(): number {
+    return UiLayout.separateFilters(this.viewportHeight, this.landscape) ? 0 : 1;
+  }
+
+  private rememberGrid(): FavoritePosition | undefined {
+    const client = this.client;
+    const index = this.firstCell - this.filterCells();
+    if (!client || !this.canAct() || index < 0 || index >= this.visibleItems.length) { return undefined; }
+    let offset: number | undefined = undefined;
+    try {
+      const rect = this.scroller.getItemRect(this.firstCell);
+      if (rect.height > 0 && Number.isFinite(rect.y)) { offset = -rect.y; }
+    } catch (_) {
+      // The grid can detach before the page is hidden. Keep the row without its partial offset.
+    }
+    if (this.firstCell === 0 && !offset) { return undefined; }
+    // A detail action may remove the first title. Prefer its successor, then its predecessor.
+    const ids = [this.visibleItems[index].Id];
+    if (index + 1 < this.visibleItems.length) { ids.push(this.visibleItems[index + 1].Id); }
+    if (index > 0) { ids.push(this.visibleItems[index - 1].Id); }
+    const filter = this.appliedFilter;
+    const store = AppService.experience;
+    const matches = captureSessionIdentity(client.session);
+    return { ids: ids, offset: offset, current: (): boolean => client === this.client &&
+      store === AppService.experience && matches(client.session) && filter === this.appliedFilter };
+  }
+
+  private forgetGrid(): void {
+    this.gridPosition = undefined;
+    this.stopGridRestore?.();
+  }
+
+  private restoreGrid(revision: number): void {
+    const saved = this.gridPosition;
+    if (!saved) { return; }
+    if (this.preview || !this.canAct() || !saved.current() || !this.visibleItems.length) {
+      this.forgetGrid();
+      return;
+    }
+    // A shorter preview can clamp the grid to its last row. Wait until it owns the final data.
+    const observer = this.getUIContext().getUIObserver();
+    const restore = (): void => {
+      if (this.stopGridRestore !== stop) { return; }
+      this.forgetGrid();
+      if (!this.current(revision) || !this.canAct() || !saved.current()) { return; }
+      for (const id of saved.ids) {
+        const index = this.visibleItems.findIndex((item: MediaItem) => MediaIdentity.same(item.Id, id));
+        if (index < 0) { continue; }
+        const cell = index + this.filterCells();
+        if (saved.offset === undefined) {
+          this.scroller.scrollToIndex(cell, false, ScrollAlign.START);
+        } else {
+          this.scroller.scrollToIndex(cell, false, ScrollAlign.START, { extraOffset: LengthMetrics.vp(saved.offset) });
+        }
+        return;
+      }
+    };
+    const stop = (): void => {
+      this.stopGridRestore = undefined;
+      observer.off('didLayout', restore);
+    };
+    this.stopGridRestore = stop;
+    observer.on('didLayout', restore);
+  }
   private current(revision: number): boolean { return revision === this.revision && this.client === AppService.client; }
   private canAct(): boolean { return this.visible && !this.authorizationFailed && !this.readReport && !this.locked && this.client !== undefined && this.client === AppService.client && AppLock.permit(); }
   private canRecover(revision: number, client: JellyfinClient): boolean {
@@ -222,8 +311,11 @@ struct Favorites {
       });
       this.selected = retained;
     }
-    // Data refresh and returning from details keep the current viewport; only changed filters reset it.
-    if (changed) { this.scroller.scrollTo({ xOffset: 0, yOffset: 0 }); }
+    if (changed) {
+      this.forgetGrid();
+      this.firstCell = 0;
+      this.scroller.scrollTo({ xOffset: 0, yOffset: 0 });
+    }
     if (save) {
       const store = AppService.experience; const revision = this.revision;
       try { store?.update((next: ExperienceState) => {
@@ -234,7 +326,13 @@ struct Favorites {
     }
   }
   private lockChanged(): void {
-    if (this.locked) { this.removalDialog.dismiss?.(); this.pulling = false; ++this.readVisit; }
+    if (this.locked) {
+      this.forgetGrid();
+      this.firstCell = 0;
+      this.removalDialog.dismiss?.();
+      this.pulling = false;
+      ++this.readVisit;
+    }
   }
 
   private cacheRetry(version: number): () => void {
@@ -276,8 +374,10 @@ struct Favorites {
     };
   }
 
-  private async refresh(pulled: boolean = false): Promise<void> {
+  private async refresh(pulled: boolean = false, saved?: FavoritePosition): Promise<void> {
+    this.forgetGrid();
     if (this.client !== AppService.client) { return; }
+    if (!pulled && !this.busy) { this.gridPosition = saved ?? this.rememberGrid(); }
     this.removalDialog.dismiss?.();
     this.pulling = pulled;
     const revision = ++this.revision;
@@ -359,7 +459,14 @@ struct Favorites {
         this.setSelection(false);
         if (error.message === 'login_expired') { this.reauthenticate(revision); }
       }
-    } finally { if (this.current(revision)) { this.readReport = nextReport; this.pulling = false; this.busy = false; } }
+    } finally {
+      if (this.current(revision)) {
+        this.readReport = nextReport;
+        this.pulling = false;
+        this.busy = false;
+        this.restoreGrid(revision);
+      }
+    }
   }
   private choose(item: MediaItem): void {
     if (!this.canAct()) { return; }
@@ -623,6 +730,10 @@ struct Favorites {
         }
       }, (item: MediaItem) => `${item.Id}|${JSON.stringify(item)}:${this.selection ? String(this.selectionRevision) + '-' + String(this.readVisit) : 'view'}`)
     }.columnsTemplate(UiLayout.columns(this.viewportWidth, this.fontScale)).columnsGap(12).rowsGap(16).height('100%').width('100%')
+      .onScrollIndex((first: number) => {
+        if (this.visible && !this.locked && Number.isInteger(first) && first >= 0) { this.firstCell = first; }
+      })
+      .onScrollStart(() => { if (this.visible) { this.forgetGrid(); } })
   }
   build() {
     Column() {

@@ -493,6 +493,173 @@ test('an invalid orphan edit cannot add an unreadable record to a flat catalog',
   assert.equal(bytes(local, 'experience'), intent);
 });
 
+// Exercise the SDK grid callbacks and real paginated refresh. Geometry is supplied by the fixture.
+const favoriteRows = () => Array.from({ length: 30 }, (_, i) => ({
+  ...movie(i === 18 ? first : 'film-' + i), Name: 'Movie ' + String(i).padStart(2, '0')
+}));
+const settleGrid = async () => { for (let i = 0; i < 8; i++) await new Promise(setImmediate); };
+async function gridVisit({ compact = false, y = -17.5, index = 18, automatic = true } = {}) {
+  const { client } = setup(true);
+  const options = new NetworkOptions(); options.autoCache = automatic; NetworkPolicy.publish(options);
+  const { render, flat } = require('./brand-forms.test.cjs');
+  const rows = favoriteRows(), jumps = [], resets = [], listeners = new Set(), measured = [];
+  const ui = render('Favorites', { appService: A, appLock: AppLock, experienceStore: A.experience,
+    client, visible: true, locked: false, viewportWidth: compact ? 760 : 360, viewportHeight: compact ? 310 : 780,
+    landscape: compact, scroller: {
+      getItemRect(cell) {
+        measured.push(cell);
+        if (y === null) throw Error('unbound');
+        return { height: 180, width: 105, y, x: 0 };
+      },
+      scrollTo(value) { resets.push([value.xOffset, value.yOffset]); },
+      scrollToIndex(cell, smooth, align, options) {
+        jumps.push([cell, smooth, align, options?.extraOffset?.value, options?.extraOffset?.unit]);
+      }
+    }
+  });
+  const p = ui.view, context = p.getUIContext();
+  p.getUIContext = () => ({ ...context, getUIObserver: () => ({
+    on(event, fn) { assert.equal(event, 'didLayout'); listeners.add(fn); },
+    off(event, fn) { assert.equal(event, 'didLayout'); assert.ok(listeners.delete(fn)); }
+  }) });
+  const layout = () => { for (const fn of [...listeners]) fn(); };
+  h.queue.push(page(rows)); p.onPageShow(); await settleGrid();
+  assert.equal(p.busy, false); assert.deepEqual(ids(p.visibleItems), ids(rows));
+  resets.length = 0;
+  ui.roots.length = 0; p.gridDataChanged(); p.initialRender();
+  const grid = flat(ui.roots).find(n => n.type === 'Grid');
+  const position = (cell) => grid.attrs.onScrollIndex?.[0](cell, cell + 5);
+  const move = () => grid.attrs.onScrollStart?.[0]();
+  position(index + (compact ? 1 : 0));
+  const leave = () => {
+    const item = p.visibleItems[20]; p.choose(item);
+    assert.equal(ui.events.at(-1)[1], 'pages/Detail');
+    p.onPageHide();
+  };
+  const close = () => { p.onPageHide(); p.aboutToDisappear(); assert.equal(listeners.size, 0); };
+  return { p, client, rows, jumps, resets, listeners, measured, position, move, leave, layout, close };
+}
+
+async function returnWithPreview(f) {
+  f.leave();
+  const gate = h.deferred();
+  h.queue.push(page(f.rows.slice(0, 3), 30), gate.promise);
+  f.p.onPageShow(); await settleGrid();
+  assert.deepEqual(offsets(), ['0', '0', '3']);
+  assert.equal(f.p.busy, true); assert.equal(f.p.preview, true);
+  assert.deepEqual(ids(f.p.visibleItems), ids(f.rows.slice(0, 3)));
+  f.position(0); f.layout(); assert.deepEqual(f.jumps, []);
+  return async (tail = f.rows.slice(3)) => {
+    gate.resolve(page(tail, 30)); await settleGrid();
+    assert.equal(f.p.busy, false); assert.equal(f.p.message, '');
+  };
+}
+
+for (const [from, to] of [[false, false], [true, true], [false, true], [true, false]]) {
+  test('favorites return keeps the visible title through a short preview, compact ' + from + ' to ' + to, async () => {
+    const f = await gridVisit({ compact: from, automatic: !from });
+    const finish = await returnWithPreview(f);
+    f.p.landscape = to; f.p.viewportHeight = to ? 310 : 780; f.p.viewportWidth = to ? 760 : 360;
+    const tail = f.rows.slice(3); tail[15] = { ...tail[15], Id: alias, ProductionYear: 2026 };
+    await finish(tail);
+    assert.equal(f.p.visibleItems[18].ProductionYear, 2026);
+    assert.deepEqual(f.jumps, []); assert.deepEqual(f.resets, []);
+    assert.equal(f.listeners.size, 1, 'a shortened favorites preview must not lose the original viewport');
+    f.layout(); f.layout();
+    assert.deepEqual(f.measured, [from ? 19 : 18]);
+    assert.deepEqual(f.jumps, [[to ? 19 : 18, false, 'start', 17.5, 'vp']]);
+    assert.deepEqual(offsets(), ['0', '0', '3']); f.close();
+  });
+}
+
+test('same-filter refresh follows media identity after a title moves', async () => {
+  const f = await gridVisit();
+  const next = [...f.rows]; next[18] = { ...next[18], Name: 'Before all others' };
+  h.queue.push(page(next)); await f.p.refresh();
+  assert.equal(f.p.visibleItems[0].Id, first);
+  f.layout(); assert.deepEqual(f.jumps, [[0, false, 'start', 17.5, 'vp']]); f.close();
+});
+
+test('return uses the adjacent title after the former first item is removed', async () => {
+  const f = await gridVisit({ y: null });
+  f.leave();
+  const updated = f.rows.filter((_, i) => i !== 0 && i !== 18);
+  h.queue.push(page(updated)); f.p.onPageShow(); await settleGrid(); f.layout();
+  assert.equal(f.p.visibleItems[17].Id, 'film-19');
+  assert.deepEqual(f.jumps, [[17, false, 'start', undefined, undefined]]); f.close();
+});
+
+test('an unrelated replacement list never inherits a favorites position', async () => {
+  const f = await gridVisit();
+  f.leave();
+  h.queue.push(page(f.rows.map((row, i) => ({ ...row, Id: 'other-' + i }))));
+  f.p.onPageShow(); await settleGrid(); f.layout();
+  assert.equal(f.p.visibleItems.length, 30); assert.deepEqual(f.jumps, []); f.close();
+});
+
+for (const status of [401, 403, 408]) test('no favorites position survives HTTP ' + status, async () => {
+  const f = await gridVisit();
+  f.leave(); h.queue.push({ responseCode: status, result: '{}' });
+  f.p.onPageShow(); await settleGrid(); f.layout();
+  assert.equal(f.p.visibleItems.length, 0); assert.deepEqual(f.jumps, []); f.close();
+});
+
+for (const action of ['scroll', 'filter', 'lock', 'token', 'hide', 'new refresh']) {
+  test('a delayed favorites page cannot reposition after ' + action, async () => {
+    const f = await gridVisit();
+    const finish = await returnWithPreview(f);
+    if (action === 'scroll') f.move();
+    if (action === 'filter') { f.p.query = 'Movie 1'; f.p.filter(); }
+    if (action === 'lock') { f.p.locked = true; f.p.lockChanged(); f.p.locked = false; }
+    if (action === 'token') f.client.session.token += '-new';
+    if (action === 'hide') f.p.onPageHide();
+    if (action === 'new refresh') { h.queue.push(page([movie('replacement')])); await f.p.refresh(); }
+    await finish(); f.layout();
+    if (action === 'filter') assert.deepEqual(f.resets, [[0, 0]]);
+    if (action === 'new refresh') assert.deepEqual(ids(f.p.visibleItems), ['replacement']);
+    assert.deepEqual(f.jumps, []); f.close();
+  });
+}
+
+for (const action of ['scroll', 'filter', 'hide', 'dispose', 'lock', 'account']) {
+  test('favorites layout callback expires on ' + action, async () => {
+    const f = await gridVisit();
+    const finish = await returnWithPreview(f); await finish();
+    assert.equal(f.listeners.size, 1); const [late] = f.listeners;
+    if (action === 'scroll') f.move();
+    if (action === 'filter') { f.p.query = 'Movie 1'; f.p.filter(); }
+    if (action === 'hide') f.p.onPageHide();
+    if (action === 'dispose') f.p.aboutToDisappear();
+    if (action === 'lock') { f.p.locked = true; f.p.lockChanged(); f.p.locked = false; }
+    if (action === 'account') h.activate('new');
+    if (action !== 'account') assert.equal(f.listeners.size, 0);
+    f.layout(); late(); assert.deepEqual(f.jumps, []); f.close();
+  });
+}
+
+test('a refresh at the top does not reposition unchanged favorites', async () => {
+  const f = await gridVisit({ index: 0, y: 0 });
+  const finish = await returnWithPreview(f); await finish(); f.layout();
+  assert.deepEqual(f.jumps, []); f.close();
+});
+
+for (const index of [18, 12]) test('offline return only restores locally present media at ' + index, async () => {
+  const f = await gridVisit({ index });
+  f.leave(); A.experience.update(s => { s.offline = true; });
+  f.p.onPageShow(); await settleGrid(); f.layout();
+  assert.deepEqual(offsets(), ['0']); assert.equal(f.p.usingCache, true);
+  assert.deepEqual(ids(f.p.visibleItems), [first]);
+  assert.deepEqual(f.jumps, index === 18 ? [[0, false, 'start', 17.5, 'vp']] : []);
+  f.close();
+});
+
+test('a replaced session while away discards the old grid position', async () => {
+  const f = await gridVisit();
+  f.leave(); f.client.session.token += '-new';
+  h.queue.push(page(f.rows)); f.p.onPageShow(); await settleGrid(); f.layout();
+  assert.equal(f.p.visibleItems.length, 30); assert.deepEqual(f.jumps, []); f.close();
+});
+
 (async () => {
   for (const [name, run] of tests) { await run(); console.log('PASS ' + name); }
   console.log(tests.length + ' favorite refresh tests passed. Host SDK and temporary files only.');
