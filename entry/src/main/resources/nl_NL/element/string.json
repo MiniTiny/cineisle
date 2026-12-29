@@ -1,6 +1,10 @@
 {
   "string": [
     {
+      "name": "actor_clear_filter",
+      "value": "Labelfilter wissen"
+    },
+    {
       "name": "actor_filter_tag",
       "value": "Filter op dit label"
     },

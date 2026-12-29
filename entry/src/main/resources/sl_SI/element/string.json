@@ -1,6 +1,10 @@
 {
   "string": [
     {
+      "name": "actor_clear_filter",
+      "value": "Počisti filter po oznaki"
+    },
+    {
       "name": "actor_filter_tag",
       "value": "Filtriraj po tej oznaki"
     },

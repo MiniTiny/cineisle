@@ -1,6 +1,10 @@
 {
   "string": [
     {
+      "name": "actor_clear_filter",
+      "value": "태그 필터 해제"
+    },
+    {
       "name": "actor_filter_tag",
       "value": "이 태그로 필터링"
     },

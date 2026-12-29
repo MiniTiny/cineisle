@@ -1,6 +1,10 @@
 {
   "string": [
     {
+      "name": "actor_clear_filter",
+      "value": "Rensa taggfiltret"
+    },
+    {
       "name": "actor_filter_tag",
       "value": "Filtrera på den här taggen"
     },

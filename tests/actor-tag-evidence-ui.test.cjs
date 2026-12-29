@@ -35,6 +35,75 @@ for(const reason of['profile','works'])test('detail rejects evidence after '+rea
 test('a newer detail confirmation is the only one that can select its tag',()=>{const f=form('Actor'),first=open(f),last=open(f,strings.text('theme_investigation'));first.buttons[1].action();assert.equal(f.view.tag,'');last.buttons[1].action();assert.equal(f.view.tag,'theme:investigation')});
 test('an old summary tag callback resolves currently displayed supporting data',()=>{const f=form(),b=action(f,'犯罪题材'),p=f.view.profiles.find(p=>p.person.Id==='person');f.view.profiles=[{...p,works:[...p.works,h.film('extra')]}];b.attrs.onClick[0]();assert.match(dialog(f).message,/3\/5/)});
 for(const scale of[1,2])test('detail exposes all five tags and the current caption at scale'+scale,()=>{const f=form('Actor',{},scale);const tags=Array.from({length:5},(_,n)=>({key:'genre:tag'+n,title:'Tag '+n,theme:false,works:f.view.works.slice(0,3)}));const r=render('Actor',{appService:A,strings,person:f.view.person,profile:{...f.view.profile,tags},works:f.view.works},scale);for(const tag of tags){const b=action(r,tag.title);assert.ok(b);assert.ok(b.attrs.constraintSize[0].minHeight>=44)}assert.equal(button(r,'all_tags'),undefined);assert.ok(captions(r).includes('app.string.actor_tag_summary'))});
+for (const scale of [1, 2]) {
+  test('list clears only the tag from empty results with hidden tags at ' + scale, () => {
+    const f = form('Index', {}, scale);
+    assert.equal(button(f, 'actor_clear_filter'), undefined);
+    open(f).buttons[1].action();
+    A.experience.update(state => {
+      state.follows = [{ id: 'other', acknowledged: ['work3'] }];
+      state.actorOrder = 'name';
+      state.followedOnly = true;
+      state.showTags = false;
+    });
+    Object.assign(f.view, { actorQuery: ' Other ', actorOrder: 'name', followedOnly: true, showTags: false });
+    f.view.refreshActors();
+    redraw(f);
+    assert.equal(f.view.profiles.length, 0);
+    const reset = button(f, 'actor_clear_filter');
+    assert.ok(reset, 'tag-only reset must remain available without matching rows');
+    assert.ok(reset.attrs.constraintSize[0].minHeight >= 44);
+    assert.ok(button(f, 'clear_filters'));
+    const before = JSON.stringify(A.experience.snapshot()), media = JSON.stringify(A.snapshot);
+    f.view.actorSettings = () => assert.fail('tag reset must not save preferences');
+    reset.attrs.onClick[0]();
+    assert.equal(f.view.actorTag, '');
+    assert.equal(f.view.actorQuery, ' Other ');
+    assert.equal(f.view.followedOnly, true);
+    assert.equal(f.view.showTags, false);
+    assert.equal(f.view.actorOrder, 'name');
+    assert.deepEqual(Array.from(f.view.profiles, p => p.person.Id), ['other']);
+    assert.equal(JSON.stringify(A.experience.snapshot()), before);
+    assert.equal(JSON.stringify(A.snapshot), media);
+    redraw(f);
+    assert.equal(button(f, 'actor_clear_filter'), undefined);
+    assert.ok(button(f, 'clear_filters'));
+  });
+}
+test('tag-only list reset restores other actors and rejects a late evidence confirmation', () => {
+  const f = form();
+  open(f).buttons[1].action();
+  redraw(f);
+  assert.equal(button(f, 'clear_filters'), undefined);
+  const late = open(f, '犯罪调查主题');
+  button(f, 'actor_clear_filter').attrs.onClick[0]();
+  late.buttons[1].action();
+  assert.equal(f.view.actorTag, '');
+  assert.equal(f.view.profiles.length, 2);
+  redraw(f);
+  assert.equal(button(f, 'actor_clear_filter'), undefined);
+});
+test('combined list reset still clears search, followed-only and tag together', () => {
+  const f = form('Index', { actorQuery: 'Actor', followedOnly: true, actorTag: 'genre:missing' });
+  button(f, 'clear_filters').attrs.onClick[0]();
+  assert.deepEqual([f.view.actorQuery, f.view.followedOnly, f.view.actorTag], ['', false, '']);
+  assert.equal(f.view.profiles.length, 2);
+});
+for (const reason of ['new tag', 'hide-return', 'lock', 'account', 'other tab']) {
+  test('old list reset cannot clear a selection after ' + reason, () => {
+    const f = form('Index', { actorTag: 'genre:crime' });
+    const clear = button(f, 'actor_clear_filter').attrs.onClick[0];
+    if (reason === 'new tag') open(f, '犯罪调查主题').buttons[1].action();
+    if (reason === 'hide-return') { f.view.onPageHide(); f.view.discoveryVisible = true; }
+    if (reason === 'lock') f.view.locked = true;
+    if (reason === 'account') h.activate('new-user');
+    if (reason === 'other tab') f.view.tab = 0;
+    const key = f.view.actorTag;
+    assert.ok(key);
+    clear();
+    assert.equal(f.view.actorTag, key);
+  });
+}
 function redraw(f) {
   f.roots.length = 0;
   f.events.length = 0;

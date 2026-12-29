@@ -1,6 +1,10 @@
 {
   "string": [
     {
+      "name": "actor_clear_filter",
+      "value": "Șterge filtrul după etichetă"
+    },
+    {
       "name": "actor_filter_tag",
       "value": "Filtrează după această etichetă"
     },

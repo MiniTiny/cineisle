@@ -1,6 +1,10 @@
 {
   "string": [
     {
+      "name": "actor_clear_filter",
+      "value": "Clear tag filter"
+    },
+    {
       "name": "actor_filter_tag",
       "value": "Filter by this tag"
     },

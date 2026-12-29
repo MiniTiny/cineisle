@@ -1,6 +1,10 @@
 {
   "string": [
     {
+      "name": "actor_clear_filter",
+      "value": "ניקוי הסינון לפי תגית"
+    },
+    {
       "name": "actor_filter_tag",
       "value": "סינון לפי תגית זו"
     },

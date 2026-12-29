@@ -1,6 +1,10 @@
 {
   "string": [
     {
+      "name": "actor_clear_filter",
+      "value": "Xóa bộ lọc theo thẻ"
+    },
+    {
       "name": "actor_filter_tag",
       "value": "Lọc theo thẻ này"
     },

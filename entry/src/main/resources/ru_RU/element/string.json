@@ -1,6 +1,10 @@
 {
   "string": [
     {
+      "name": "actor_clear_filter",
+      "value": "Сбросить фильтр по метке"
+    },
+    {
       "name": "actor_filter_tag",
       "value": "Фильтровать по этой метке"
     },

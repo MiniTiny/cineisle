@@ -1,6 +1,10 @@
 {
   "string": [
     {
+      "name": "actor_clear_filter",
+      "value": "Quitar filtro de etiqueta"
+    },
+    {
       "name": "actor_filter_tag",
       "value": "Filtrar por esta etiqueta"
     },
