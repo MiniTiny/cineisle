@@ -8,6 +8,26 @@ const tests=[],test=(n,f)=>tests.push([n,f]),calls=[];
 initializeStrings({getStringByNameSync(key,...args){calls.push([key,...args]);return [key,...args].join(':')}});
 const actor={Id:'person',Name:'Actor',Type:'Actor'};
 function profile(){return actorProfiles([0,1,2,3].map(n=>({...h.film('work'+n,[actor]),Name:'Title '+n,Genres:n<3?['Crime']:['Drama'],Overview:n<3?'A detective investigation.':'A quiet island.'})))[0]}
+test('Android overview boundaries, case folding and single code point wildcards agree in list and detail',()=>{
+ const {actorDetailProfile}=h.load('utils/Experience.ts');
+ const cases=[
+  ['一名detective调查案件'], ['éinvestigation'], ['revenge𠮷'], ['time travel_'], ['revenge२'],
+  ['（DETECTIVE）','investigation'], ['一名detective，另一位 detective','investigation'],
+  ['inveſtigation','investigation'], ['inve\uFB05igation','investigation'], ['inve\uFB06igation','investigation'],
+  ['İnvestigation'], ['ınvestigation'], ['revenge\u0301'], ['A\u0301revenge'], ['A\u200Drevenge'],
+  ['.\u0301revenge','revenge'], ['\u200Drevenge','revenge'], ['revenge\u200D'],
+  ['侦探detective','investigation'], ['a报仇b','revenge'], ['x时间旅行x','time_travel'], ['x成长x','growth'],
+  ['TIME TRAVEL','time_travel'], ['time-travel'], ['coming  of age'], ['COMING🌙OF🌙AGE','growth'],
+  ['coming-of-age','growth'], ['coming\tof age','growth'], ['coming\u0085of age'], ['coming\vof age'],
+  ['coming\fof age'], ['coming of\nage'], ['coming\u2028of age'], ['coming of\u2029age']
+ ];
+ for(const [Overview,key] of cases){
+  const works=[1,2,3].map(n=>({...h.film('case'+n,[actor]),Genres:[],Overview}));
+  for(const p of [actorProfiles(works)[0],actorDetailProfile(actor.Id,works,[])]){
+   assert.deepEqual(Array.from(p.tags,t=>[t.key,t.works.length]),key?[[`theme:${key}`,3]]:[],JSON.stringify(Overview));
+  }
+ }
+});
 test('genre evidence uses support then unfiltered total and complete supporting titles',()=>{
  const p=profile(),tag=p.tags.find(t=>t.key==='genre:crime');calls.length=0;
  assert.equal(actorTagEvidence(p,tag),'actor_genre_evidence:3:4\n\nTitle 0\nTitle 1\nTitle 2');assert.deepEqual(calls,[['actor_genre_evidence',3,4]]);

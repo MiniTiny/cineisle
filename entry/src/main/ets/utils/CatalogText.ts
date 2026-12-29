@@ -8,7 +8,7 @@ for (const entry of CatalogCaseData.lowerMappings) { lowerMappings.set(entry.cod
 const whitespace: Set<number> = new Set(CatalogCaseData.whitespace);
 const capitalSigma: number = 0x03A3;
 const requiresNativeCase: RegExp = /[\u0130\uD800-\uDBFF]/;
-function inRanges(code: number, ranges: number[]): boolean {
+export function inRanges(code: number, ranges: number[]): boolean {
   let first = 0; let last = ranges.length / 2 - 1;
   while (first <= last) {
     const middle = Math.floor((first + last) / 2); const start = ranges[middle * 2]; const end = ranges[middle * 2 + 1];

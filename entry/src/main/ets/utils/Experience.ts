@@ -1,7 +1,8 @@
 import { MediaIdentity } from './MediaIdentity';
 import { catalogMillis } from './CatalogTime';
 import { CatalogPeople } from './CatalogPeople';
-import { catalogTextOrder, catalogTrim, catalogCaseKey, catalogLowercase } from './CatalogText';
+import { catalogTextOrder, catalogTrim, catalogCaseKey, catalogLowercase, inRanges } from './CatalogText';
+import { ActorThemeData } from './ActorThemeData';
 import { MainTab, persistedTabs } from './Navigation';
 import { SearchHistoryRules } from './SearchHistory';
 import { favoriteCategories, favoriteOrders, FavoriteChoice, defaultFavoriteCategory, defaultFavoriteOrder } from './FavoriteOptions';
@@ -117,13 +118,49 @@ const aliases: Map<string, string> = new Map([
 ]);
 function genreAlias(key: string): string { return aliases.get(key) ?? key; }
 export function genreKey(value: string): string { return genreAlias(value.trim().toLowerCase()); }
-interface ThemeRule { key: string; expression: RegExp }
+interface ThemeRule { key: string; chinese: RegExp; english: RegExp }
 const themes: ThemeRule[] = [
-  { key: 'investigation', expression: /侦探|探案|刑侦|破案|\bdetective\b|\binvestigation\b/i },
-  { key: 'revenge', expression: /复仇|报仇|\brevenge\b/i },
-  { key: 'time_travel', expression: /时间旅行|时空穿越|\btime travel\b/i },
-  { key: 'growth', expression: /成长|青春|\bcoming.of.age\b/i }
+  // Android folds both ST ligatures in "investigation". Its dot excludes all seven line terminators.
+  { key: 'investigation', chinese: /侦探|探案|刑侦|破案/, english: /detective|inve(?:st|[\uFB05\uFB06])igation/giu },
+  { key: 'revenge', chinese: /复仇|报仇/, english: /revenge/giu },
+  { key: 'time_travel', chinese: /时间旅行|时空穿越/, english: /time travel/giu },
+  { key: 'growth', chinese: /成长|青春/, english: /coming[^\n\r\v\f\u0085\u2028\u2029]of[^\n\r\v\f\u0085\u2028\u2029]age/giu }
 ];
+
+// Android skips extending and format characters when looking back, but never breaks immediately before one.
+function startsThemeWord(text: string, index: number): boolean {
+  while (index > 0) {
+    index--;
+    if (index > 0 && text.codePointAt(index - 1)! > 0xFFFF) { index--; }
+    const code = text.codePointAt(index)!;
+    if (!inRanges(code, ActorThemeData.ignoredRanges)) {
+      return !inRanges(code, ActorThemeData.wordRanges);
+    }
+  }
+  return true;
+}
+
+function endsThemeWord(text: string, index: number): boolean {
+  if (index === text.length) { return true; }
+  const code = text.codePointAt(index)!;
+  return !inRanges(code, ActorThemeData.ignoredRanges) && !inRanges(code, ActorThemeData.wordRanges);
+}
+
+function matchesTheme(text: string, rule: ThemeRule): boolean {
+  if (rule.chinese.test(text)) { return true; }
+  const pattern = rule.english;
+  pattern.lastIndex = 0;
+  let match = pattern.exec(text);
+  while (match !== null) {
+    if (startsThemeWord(text, match.index) && endsThemeWord(text, pattern.lastIndex)) {
+      pattern.lastIndex = 0;
+      return true;
+    }
+    match = pattern.exec(text);
+  }
+  return false;
+}
+
 export function uniqueWorks(items: MediaItem[]): MediaItem[] {
   const seen = new Set<string>();
   return items.filter((item: MediaItem) => { if (seen.has(MediaIdentity.key(item.Id))) { return false; } seen.add(MediaIdentity.key(item.Id)); return true; });
@@ -391,7 +428,7 @@ function summarizeActor(actor: ActorProfile, follows: Follow[]): void {
       if (key !== 'drama' && key !== '剧情') { genres.set(key, title); }
     });
     genres.forEach((title: string, key: string) => add('genre:' + key, title, false));
-    themes.forEach((rule: ThemeRule) => { if (rule.expression.test(work.Overview ?? '')) { add('theme:' + rule.key, rule.key, true); } });
+    themes.forEach((rule: ThemeRule) => { if (matchesTheme(work.Overview ?? '', rule)) { add('theme:' + rule.key, rule.key, true); } });
   });
   const minimum = ActorProfileRules.minimumSupport(actor.works.length);
   actor.tags = Array.from(supporting.values()).filter((tag: ActorTag) => tag.works.length >= minimum)
