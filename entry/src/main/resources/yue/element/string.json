@@ -1073,20 +1073,60 @@
       "value": "As: %s"
     },
     {
+      "name": "actor_tag_crime",
+      "value": "犯罪題材"
+    },
+    {
+      "name": "actor_tag_mystery",
+      "value": "懸疑風格"
+    },
+    {
+      "name": "actor_tag_thriller",
+      "value": "驚慄風格"
+    },
+    {
+      "name": "actor_tag_comedy",
+      "value": "喜劇風格"
+    },
+    {
+      "name": "actor_tag_action",
+      "value": "動作題材"
+    },
+    {
+      "name": "actor_tag_romance",
+      "value": "愛情題材"
+    },
+    {
+      "name": "actor_tag_scifi",
+      "value": "科幻題材"
+    },
+    {
+      "name": "actor_tag_fantasy",
+      "value": "奇幻題材"
+    },
+    {
+      "name": "actor_tag_family",
+      "value": "家庭題材"
+    },
+    {
+      "name": "actor_tag_horror",
+      "value": "恐怖題材"
+    },
+    {
       "name": "theme_investigation",
-      "value": "Investigation"
+      "value": "刑偵故事"
     },
     {
       "name": "theme_revenge",
-      "value": "Revenge"
+      "value": "復仇故事"
     },
     {
       "name": "theme_time_travel",
-      "value": "Time travel"
+      "value": "時空穿梭"
     },
     {
       "name": "theme_growth",
-      "value": "Coming of age"
+      "value": "青春成長"
     },
     {
       "name": "change_queued",

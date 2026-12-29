@@ -1073,6 +1073,46 @@
       "value": "Som: %s"
     },
     {
+      "name": "actor_tag_crime",
+      "value": "Kriminalfilm"
+    },
+    {
+      "name": "actor_tag_mystery",
+      "value": "Mysterium"
+    },
+    {
+      "name": "actor_tag_thriller",
+      "value": "Thriller"
+    },
+    {
+      "name": "actor_tag_comedy",
+      "value": "Komedi"
+    },
+    {
+      "name": "actor_tag_action",
+      "value": "Action"
+    },
+    {
+      "name": "actor_tag_romance",
+      "value": "Romantik"
+    },
+    {
+      "name": "actor_tag_scifi",
+      "value": "Science fiction"
+    },
+    {
+      "name": "actor_tag_fantasy",
+      "value": "Fantasy"
+    },
+    {
+      "name": "actor_tag_family",
+      "value": "Familj"
+    },
+    {
+      "name": "actor_tag_horror",
+      "value": "Skräck"
+    },
+    {
       "name": "theme_investigation",
       "value": "Utredning"
     },

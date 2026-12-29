@@ -1073,6 +1073,46 @@
       "value": "Rôle : %s"
     },
     {
+      "name": "actor_tag_crime",
+      "value": "Policier"
+    },
+    {
+      "name": "actor_tag_mystery",
+      "value": "Mystère"
+    },
+    {
+      "name": "actor_tag_thriller",
+      "value": "Thriller"
+    },
+    {
+      "name": "actor_tag_comedy",
+      "value": "Comédie"
+    },
+    {
+      "name": "actor_tag_action",
+      "value": "Action"
+    },
+    {
+      "name": "actor_tag_romance",
+      "value": "Romance"
+    },
+    {
+      "name": "actor_tag_scifi",
+      "value": "Science-fiction"
+    },
+    {
+      "name": "actor_tag_fantasy",
+      "value": "Fantastique"
+    },
+    {
+      "name": "actor_tag_family",
+      "value": "Famille"
+    },
+    {
+      "name": "actor_tag_horror",
+      "value": "Horreur"
+    },
+    {
       "name": "theme_investigation",
       "value": "Enquête"
     },

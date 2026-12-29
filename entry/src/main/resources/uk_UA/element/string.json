@@ -1073,6 +1073,46 @@
       "value": "У ролі: %s"
     },
     {
+      "name": "actor_tag_crime",
+      "value": "Кримінал"
+    },
+    {
+      "name": "actor_tag_mystery",
+      "value": "Детектив"
+    },
+    {
+      "name": "actor_tag_thriller",
+      "value": "Трилер"
+    },
+    {
+      "name": "actor_tag_comedy",
+      "value": "Комедія"
+    },
+    {
+      "name": "actor_tag_action",
+      "value": "Бойовик"
+    },
+    {
+      "name": "actor_tag_romance",
+      "value": "Мелодрама"
+    },
+    {
+      "name": "actor_tag_scifi",
+      "value": "Наукова фантастика"
+    },
+    {
+      "name": "actor_tag_fantasy",
+      "value": "Фентезі"
+    },
+    {
+      "name": "actor_tag_family",
+      "value": "Сімейне кіно"
+    },
+    {
+      "name": "actor_tag_horror",
+      "value": "Жахи"
+    },
+    {
       "name": "theme_investigation",
       "value": "Розслідування"
     },

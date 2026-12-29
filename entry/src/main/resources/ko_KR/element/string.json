@@ -1073,6 +1073,46 @@
       "value": "배역: %s"
     },
     {
+      "name": "actor_tag_crime",
+      "value": "범죄"
+    },
+    {
+      "name": "actor_tag_mystery",
+      "value": "미스터리"
+    },
+    {
+      "name": "actor_tag_thriller",
+      "value": "스릴러"
+    },
+    {
+      "name": "actor_tag_comedy",
+      "value": "코미디"
+    },
+    {
+      "name": "actor_tag_action",
+      "value": "액션"
+    },
+    {
+      "name": "actor_tag_romance",
+      "value": "로맨스"
+    },
+    {
+      "name": "actor_tag_scifi",
+      "value": "공상 과학"
+    },
+    {
+      "name": "actor_tag_fantasy",
+      "value": "판타지"
+    },
+    {
+      "name": "actor_tag_family",
+      "value": "가족"
+    },
+    {
+      "name": "actor_tag_horror",
+      "value": "공포"
+    },
+    {
       "name": "theme_investigation",
       "value": "수사"
     },

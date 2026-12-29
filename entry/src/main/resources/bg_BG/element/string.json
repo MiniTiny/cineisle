@@ -1073,6 +1073,46 @@
       "value": "В ролята на: %s"
     },
     {
+      "name": "actor_tag_crime",
+      "value": "Криминални"
+    },
+    {
+      "name": "actor_tag_mystery",
+      "value": "Мистерия"
+    },
+    {
+      "name": "actor_tag_thriller",
+      "value": "Трилър"
+    },
+    {
+      "name": "actor_tag_comedy",
+      "value": "Комедия"
+    },
+    {
+      "name": "actor_tag_action",
+      "value": "Екшън"
+    },
+    {
+      "name": "actor_tag_romance",
+      "value": "Романтика"
+    },
+    {
+      "name": "actor_tag_scifi",
+      "value": "Научна фантастика"
+    },
+    {
+      "name": "actor_tag_fantasy",
+      "value": "Фентъзи"
+    },
+    {
+      "name": "actor_tag_family",
+      "value": "Семейни"
+    },
+    {
+      "name": "actor_tag_horror",
+      "value": "Ужаси"
+    },
+    {
       "name": "theme_investigation",
       "value": "Разследване"
     },

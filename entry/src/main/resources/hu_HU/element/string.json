@@ -1073,6 +1073,46 @@
       "value": "Szerepe: %s"
     },
     {
+      "name": "actor_tag_crime",
+      "value": "Bűnügyi"
+    },
+    {
+      "name": "actor_tag_mystery",
+      "value": "Rejtély"
+    },
+    {
+      "name": "actor_tag_thriller",
+      "value": "Thriller"
+    },
+    {
+      "name": "actor_tag_comedy",
+      "value": "Vígjáték"
+    },
+    {
+      "name": "actor_tag_action",
+      "value": "Akció"
+    },
+    {
+      "name": "actor_tag_romance",
+      "value": "Romantikus"
+    },
+    {
+      "name": "actor_tag_scifi",
+      "value": "Sci-fi"
+    },
+    {
+      "name": "actor_tag_fantasy",
+      "value": "Fantasy"
+    },
+    {
+      "name": "actor_tag_family",
+      "value": "Családi"
+    },
+    {
+      "name": "actor_tag_horror",
+      "value": "Horror"
+    },
+    {
       "name": "theme_investigation",
       "value": "Nyomozás"
     },

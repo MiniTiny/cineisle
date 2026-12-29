@@ -1073,6 +1073,46 @@
       "value": "בתפקיד: %s"
     },
     {
+      "name": "actor_tag_crime",
+      "value": "פשע"
+    },
+    {
+      "name": "actor_tag_mystery",
+      "value": "מסתורין"
+    },
+    {
+      "name": "actor_tag_thriller",
+      "value": "מתח"
+    },
+    {
+      "name": "actor_tag_comedy",
+      "value": "קומדיה"
+    },
+    {
+      "name": "actor_tag_action",
+      "value": "פעולה"
+    },
+    {
+      "name": "actor_tag_romance",
+      "value": "רומנטיקה"
+    },
+    {
+      "name": "actor_tag_scifi",
+      "value": "מדע בדיוני"
+    },
+    {
+      "name": "actor_tag_fantasy",
+      "value": "פנטזיה"
+    },
+    {
+      "name": "actor_tag_family",
+      "value": "לכל המשפחה"
+    },
+    {
+      "name": "actor_tag_horror",
+      "value": "אימה"
+    },
+    {
       "name": "theme_investigation",
       "value": "חקירה"
     },

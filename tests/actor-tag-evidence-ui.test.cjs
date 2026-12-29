@@ -8,7 +8,7 @@ const tests=[],test=(n,f)=>tests.push([n,f]);
 function form(page='Index',extra={},scale=1){h.reset();h.activate();const person={Id:'person',Name:'Actor',Type:'Actor'},other={Id:'other',Name:'Other actor',Type:'Actor'};const works=[0,1,2,3].map(n=>({...h.film('work'+n,n<3?[person]:[person,other]),Name:'Title '+n,Genres:n<3?['Crime']:['Drama'],Overview:n<3?'A detective investigation.':'A quiet island.',UserData:{Played:n===0}}));A.snapshot=h.snapshot(works);A.snapshot.actors=rankActors(works);A.local.saveSnapshot(A.snapshot);A.experience.update(s=>{s.offline=true});const profiles=actorProfiles(works),profile=profiles.find(p=>p.person.Id==='person');return render(page,{appService:A,strings,ready:true,signedIn:true,locked:false,discoveryVisible:true,sessionClient:A.client,tab:3,profiles,profile,person,works:profile.works,...extra},scale)}
 const action=(f,label)=>flat(f.roots).find(n=>n.type==='Button'&&n.attrs.accessibilityText?.[0]===label);
 const dialog=f=>f.events.filter(e=>e[0]==='dialog').at(-1)?.[1].nativeOptions;
-function open(f,label='Crime'){const b=action(f,label);assert.ok(b,label);b.attrs.onClick[0]();const d=dialog(f);assert.ok(d);return d}
+function open(f,label='犯罪题材'){const b=action(f,label);assert.ok(b,label);b.attrs.onClick[0]();const d=dialog(f);assert.ok(d);assert.equal(d.title,label);return d}
 test('summary opens full genre provenance before any filtering and cancel preserves state',()=>{const f=form(),d=open(f);assert.equal(f.view.actorTag,'');assert.match(d.message,/类型信息/);assert.match(d.message,/3\/4/);for(const name of['Title 0','Title 1','Title 2'])assert.ok(d.message.includes(name));assert.ok(!d.message.includes('Title 3'));d.buttons[0].action();assert.equal(f.view.actorTag,'');assert.equal(f.view.profiles.length,2)});
 test('summary positive button applies the real profile filter without changing preferences or media',()=>{const f=form(),before=JSON.stringify(A.experience.snapshot()),media=JSON.stringify(A.snapshot);open(f).buttons[1].action();assert.equal(f.view.actorTag,'genre:crime');assert.deepEqual(Array.from(f.view.profiles,p=>p.person.Id),['person']);assert.equal(JSON.stringify(A.experience.snapshot()),before);assert.equal(JSON.stringify(A.snapshot),media)});
 test('detail shows overview provenance and full titles without immediately changing the tag',()=>{const f=form('Actor'),d=open(f,strings.text('theme_investigation'));assert.equal(f.view.tag,'');assert.match(d.message,/简介.*关键词/);assert.match(d.message,/3\/4/);assert.ok(d.message.includes('Title 2'));d.buttons[0].action();assert.equal(f.view.tag,'')});
@@ -17,7 +17,7 @@ for(const page of['Index','Actor'])for(const reason of['hide-return','lock','acc
 for(const reason of['snapshot','items','profile-removed'])test('summary rejects evidence after '+reason+' replacement',()=>{const f=form(),d=open(f);if(reason==='snapshot')A.snapshot=h.snapshot([]);if(reason==='items')A.snapshot.items=[...A.snapshot.items];if(reason==='profile-removed')f.view.profiles=[];d.buttons[1].action();assert.equal(f.view.actorTag,'')});
 for(const reason of['profile','works'])test('detail rejects evidence after '+reason+' replacement',()=>{const f=form('Actor'),d=open(f);if(reason==='profile')f.view.profile={...f.view.profile};else f.view.works=[...f.view.works];d.buttons[1].action();assert.equal(f.view.tag,'')});
 test('a newer detail confirmation is the only one that can select its tag',()=>{const f=form('Actor'),first=open(f),last=open(f,strings.text('theme_investigation'));first.buttons[1].action();assert.equal(f.view.tag,'');last.buttons[1].action();assert.equal(f.view.tag,'theme:investigation')});
-test('an old summary tag callback resolves currently displayed supporting data',()=>{const f=form(),b=action(f,'Crime'),p=f.view.profiles.find(p=>p.person.Id==='person');f.view.profiles=[{...p,works:[...p.works,h.film('extra')]}];b.attrs.onClick[0]();assert.match(dialog(f).message,/3\/5/)});
+test('an old summary tag callback resolves currently displayed supporting data',()=>{const f=form(),b=action(f,'犯罪题材'),p=f.view.profiles.find(p=>p.person.Id==='person');f.view.profiles=[{...p,works:[...p.works,h.film('extra')]}];b.attrs.onClick[0]();assert.match(dialog(f).message,/3\/5/)});
 for(const scale of[1,2])test('detail exposes all five tags and the current caption at scale'+scale,()=>{const f=form('Actor',{},scale);const tags=Array.from({length:5},(_,n)=>({key:'genre:tag'+n,title:'Tag '+n,theme:false,works:f.view.works.slice(0,3)}));const r=render('Actor',{appService:A,strings,person:f.view.person,profile:{...f.view.profile,tags},works:f.view.works},scale);for(const tag of tags){const b=action(r,tag.title);assert.ok(b);assert.ok(b.attrs.constraintSize[0].minHeight>=44)}assert.equal(button(r,'all_tags'),undefined);assert.ok(captions(r).includes('app.string.actor_tag_summary'))});
 function redraw(f) {
   f.roots.length = 0;
@@ -61,7 +61,7 @@ for (const scale of [1, 2]) {
     redraw(f);
     assert.ok(captions(f).includes('app.string.actor_insufficient'));
     assert.ok(!captions(f).includes('app.string.actor_tag_summary'));
-    assert.equal(action(f, 'Crime'), undefined);
+    assert.equal(action(f, '犯罪题材'), undefined);
     assert.equal(f.view.tag, 'genre:crime');
     button(f, 'all_tags').attrs.onClick[0]();
     f.view.works = original;
@@ -72,6 +72,52 @@ for (const scale of [1, 2]) {
     assert.equal(f.view.unwatched, true);
     assert.equal(button(f, 'all_tags'), undefined);
     assert.equal(f.view.shown().length, 3);
+  });
+}
+function resourcePack(locale) {
+  const values = new Map(JSON.parse(fs.readFileSync('entry/src/main/resources/' + locale + '/element/string.json'))
+    .string.map(row => [row.name, row.value]));
+  return { ...strings, text(key, ...args) {
+    let index = 0;
+    assert.ok(values.has(key), locale + '/' + key);
+    return values.get(key).replace(/%[ds]/g, () => String(args[index++]));
+  } };
+}
+for (const page of ['Index', 'Actor']) {
+  test(page + ' translates genre controls and dialog titles without translating the filter key', () => {
+    const f = form(page, { strings: resourcePack('sv_SE') }, 2);
+    const original = JSON.stringify(A.snapshot.items);
+    assert.equal(action(f, 'Crime'), undefined);
+    const d = open(f, 'Kriminalfilm');
+    assert.ok(d.message.includes('Title 2'));
+    d.buttons[1].action();
+    redraw(f);
+    if (page === 'Actor') {
+      assert.equal(f.view.tag, 'genre:crime');
+      assert.equal(f.view.currentTagLabel(), 'Kriminalfilm');
+      assert.deepEqual(Array.from(f.view.shown(), w => w.Id), ['work1', 'work2', 'work0']);
+      const en = render('Actor', { appService: A, strings: resourcePack('en_US'), person: f.view.person,
+        profile: f.view.profile, tag: f.view.tag, works: f.view.works });
+      assert.equal(en.view.currentTagLabel(), 'Crime');
+      assert.deepEqual(Array.from(en.view.shown(), w => w.Id), ['work1', 'work2', 'work0']);
+    } else {
+      assert.equal(f.view.actorTag, 'genre:crime');
+      assert.deepEqual(Array.from(f.view.profiles, p => p.person.Id), ['person']);
+      assert.ok(action(f, 'Kriminalfilm'));
+    }
+    assert.equal(JSON.stringify(A.snapshot.items), original);
+  });
+  test(page + ' preserves a custom genre whose title matches a built-in caption', () => {
+    const owner = { Id: 'person', Name: 'Actor', Type: 'Actor' };
+    const works = [1, 2, 3].map(n => ({ ...h.film('work' + n, [owner]), Genres: ['犯罪题材'] }));
+    const profile = actorProfiles(works)[0];
+    const f = form(page, { works, profile, profiles: [profile], strings: resourcePack('en_US') });
+    A.snapshot = h.snapshot(works);
+    const d = open(f, '犯罪题材');
+    d.buttons[1].action();
+    assert.equal(page === 'Index' ? f.view.actorTag : f.view.tag, 'genre:犯罪题材');
+    if (page === 'Index') assert.equal(f.view.profiles.length, 1);
+    else assert.equal(f.view.shown().length, 3);
   });
 }
 (async()=>{for(const[n,f]of tests){await f();console.log('PASS '+n)}console.log(tests.length+' actor tag evidence UI cases passed. SDK trees do not prove native clipping or OS behavior.');})().catch(e=>{console.error(e);process.exitCode=1});

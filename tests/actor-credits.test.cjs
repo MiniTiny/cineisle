@@ -149,7 +149,7 @@ for (const unwatched of [false, true]) for (const clear of [false, true]) {
   test('lost and restored evidence with unwatched=' + unwatched + ' and explicit clear=' + clear, async check => {
     const p = setup(credits());
     await p.refresh(); p.tag = key; p.unwatched = unwatched;
-    const selected = ids(p.shown()); assert.equal(p.currentTagLabel(), 'Crime');
+    const selected = ids(p.shown()); assert.equal(p.currentTagLabel(), f.strings.text('actor_tag_crime'));
     replace(p, credits(false));
     const missing = ids(p.shown()), label = p.currentTagLabel(), saved = p.tag;
     if (clear) p.clearTag();
@@ -194,7 +194,7 @@ test('missing profile does not mask the unwatched list', async check => {
 test('an existing tag with no remaining evidence still filters every work', async check => {
   const p = setup(credits()); await p.refresh(); p.tag = key;
   p.profile.tags[0].works = [];
-  check(() => { assert.deepEqual(ids(p.shown()), []); assert.equal(p.currentTagLabel(), 'Crime'); });
+  check(() => { assert.deepEqual(ids(p.shown()), []); assert.equal(p.currentTagLabel(), f.strings.text('actor_tag_crime')); });
 });
 test('evidence compares UUID aliases and displays the first credit once', async check => {
   const p = setup([]), compact = '0123456789abcdef0123456789abcdef', dashed = '01234567-89ab-cdef-0123-456789abcdef';

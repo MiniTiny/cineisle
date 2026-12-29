@@ -1073,6 +1073,46 @@
       "value": "Como: %s"
     },
     {
+      "name": "actor_tag_crime",
+      "value": "Crimen"
+    },
+    {
+      "name": "actor_tag_mystery",
+      "value": "Misterio"
+    },
+    {
+      "name": "actor_tag_thriller",
+      "value": "Suspenso"
+    },
+    {
+      "name": "actor_tag_comedy",
+      "value": "Comedia"
+    },
+    {
+      "name": "actor_tag_action",
+      "value": "Acción"
+    },
+    {
+      "name": "actor_tag_romance",
+      "value": "Romance"
+    },
+    {
+      "name": "actor_tag_scifi",
+      "value": "Ciencia ficción"
+    },
+    {
+      "name": "actor_tag_fantasy",
+      "value": "Fantasía"
+    },
+    {
+      "name": "actor_tag_family",
+      "value": "Familiar"
+    },
+    {
+      "name": "actor_tag_horror",
+      "value": "Terror"
+    },
+    {
       "name": "theme_investigation",
       "value": "Investigación"
     },
