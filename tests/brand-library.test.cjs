@@ -7,7 +7,23 @@ const button=(f,key)=>sdkButton(f,key)||flat(f.roots).find(n=>n.type==='Button'&
 const tests=[],test=(name,fn)=>tests.push([name,fn]);
 const items=[{Id:'a',Name:'Island',Type:'Movie',Genres:['Drama'],UserData:{IsFavorite:true,Played:false}},{Id:'b',Name:'Tides',Type:'Series',Genres:['Crime'],UserData:{IsFavorite:true,Played:true}}];
 const favorite=(props={},scale=1)=>{const f=render('Favorites',{all:structuredClone(items),visibleItems:structuredClone(items),preview:false,...props},scale);f.view.client=f.view.client||null;return f};
-for(const scale of [1,2])test('favorites header and filters use shared original icons at '+scale+'x',()=>{const f=favorite({},scale);assert.equal(button(f,'back').attrs.width[0],44);assert.equal(button(f,'refresh').attrs.enabled[0],true);for(const key of ['clear_filters','select_items']){const b=button(f,key);assert.equal(b.attrs.width[0],'100%');assert.equal(flat(b.children).filter(n=>n.type==='Image').length,1)}assert.ok(flat(f.roots).some(n=>n.type==='Text'&&n.args[0]==='app.string.favorite_filters'))});
+for (const scale of [1, 2]) for (const height of [360, 800]) {
+  test('favorites header and active filters use shared icons at ' + scale + 'x and ' + height + 'vp', () => {
+    const layout = { viewportWidth: height === 360 ? 760 : 360, viewportHeight: height, landscape: height === 360 };
+    const initial = favorite(layout, scale);
+    assert.equal(button(initial, 'clear_filters'), undefined);
+    assert.equal(button(initial, 'select_items').attrs.width[0], '100%');
+    const f = favorite({ ...layout, unwatched: true }, scale);
+    assert.equal(button(f, 'back').attrs.width[0], 44);
+    assert.equal(button(f, 'refresh').attrs.enabled[0], true);
+    for (const key of ['clear_filters', 'select_items']) {
+      const b = button(f, key);
+      assert.equal(b.attrs.width[0], '100%');
+      assert.equal(flat(b.children).filter(n => n.type === 'Image').length, 1);
+    }
+    assert.ok(flat(f.roots).some(n => n.type === 'Text' && n.args[0] === 'app.string.favorite_filters'));
+  });
+}
 test('favorites clearing filters resets persisted values and prunes hidden selections',()=>{const f=favorite({category:'Movie',genre:'Drama',query:'Island',unwatched:true,order:'continue',selected:['b']});button(f,'clear_filters').attrs.onClick[0]();assert.equal(f.view.category,'');assert.equal(f.view.query,'');assert.equal(f.view.order,'name');assert.equal(f.view.visibleItems.length,2);assert.equal(f.settings.favoriteQuery,'')});
 test('favorite selection and cancellation are live callbacks',()=>{const f=favorite();button(f,'select_items').attrs.onClick[0]();assert.equal(f.view.selection,true);assert.equal(f.view.selected.length,0);const selected=favorite({selection:true});button(selected,'select_all').attrs.onClick[0]();assert.equal(selected.view.selected.length,2);button(selected,'cancel').attrs.onClick[0]();assert.equal(selected.view.selection,false);assert.equal(selected.view.selected.length,0)});
 test('batch removal is destructive and requires explicit confirmation',()=>{const f=favorite({selection:true,selected:['a']});assert.equal(button(f,'batch_unfavorite').attrs.enabled[0],true);button(f,'batch_unfavorite').attrs.onClick[0]();assert.equal(f.events.at(-1)[0],'customDialog');assert.equal(f.events.at(-1)[1].data.message,'batch_unfavorite_confirm');assert.ok(!f.events.some(e=>e[0]==='edit'));assert.equal(flat(button(f,'batch_unfavorite').children).find(n=>n.type==='Text').attrs.fontColor[0],'app.color.brand_danger')});

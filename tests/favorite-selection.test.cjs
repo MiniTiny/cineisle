@@ -493,9 +493,90 @@ for (const [name, extra, change] of [
   assert.deepEqual(selected(f), ['a']); assert.equal(scrolls(f).length, 0); assert.equal(accountBytes(A.local), before);
   if (extra.genre) assert.equal(f.view.genre, 'Crime');
 });
-for (const extra of [{}, { query: 'Harbor', order: 'continue' }]) test('clear filters clears selection even when already default: ' + !!extra.query, () => {
-  const f = form(extra); button(f, 'clear_filters').attrs.onClick[0](); assert.deepEqual(selected(f), []);
-  assert.equal(f.view.category, ''); assert.equal(f.view.genre, ''); assert.equal(f.view.query, ''); assert.equal(f.view.order, 'name');
+function drawSelection(f) {
+  f.roots.length = 0;
+  f.view.initialRender();
+}
+function itemChanges(f) {
+  return flat(f.roots).filter(n => n.type === 'Checkbox').slice(1).map(n => n.attrs.onChange[0]);
+}
+test('default favorites omit reset and preserve existing selection', () => {
+  const f = form(), before = accountBytes(A.local);
+  assert.equal(button(f, 'clear_filters'), undefined);
+  assert.deepEqual(selected(f), ['a']);
+  assert.equal(accountBytes(A.local), before);
+  assert.equal(scrolls(f).length, 0);
+});
+for (const extra of [{ category: 'Movie' }, { genre: 'Crime' }, { query: ' ' }, { unwatched: true },
+  { order: 'continue' }, { query: 'Harbor', order: 'continue' }]) {
+  test('only an active favorite filter can be reset ' + JSON.stringify(extra), () => {
+    const f = form(extra);
+    button(f, 'clear_filters').attrs.onClick[0]();
+    assert.deepEqual(selected(f), []);
+    assert.equal(f.view.selection, true);
+    assert.equal(scrolls(f).length, 1);
+    assert.deepEqual([f.view.category, f.view.genre, f.view.query, f.view.unwatched, f.view.order], ['', '', '', false, 'name']);
+    const saved = A.experience.snapshot();
+    assert.deepEqual([saved.favoriteCategory, saved.favoriteGenre, saved.favoriteQuery, saved.favoriteUnwatched, saved.favoriteOrder],
+      ['', '', '', false, 'name']);
+    drawSelection(f);
+    assert.equal(button(f, 'clear_filters'), undefined);
+    assert.equal(itemChanges(f).length, 3);
+  });
+}
+test('obsolete checkboxes cannot select after cancel or affect the next selection', () => {
+  const f = form(), before = accountBytes(A.local);
+  const old = itemChanges(f)[1];
+  const cancel = button(f, 'cancel').attrs.onClick[0];
+  const all = button(f, 'select_all').attrs.onClick[0];
+  const remove = button(f, 'batch_unfavorite').attrs.onClick[0];
+  cancel(); old(true);
+  assert.deepEqual(selected(f), []);
+  drawSelection(f);
+  assert.equal(itemChanges(f).length, 0);
+  button(f, 'select_items').attrs.onClick[0]();
+  drawSelection(f);
+  itemChanges(f)[0](true);
+  old(true); all(); remove(); cancel();
+  assert.equal(f.view.selection, true);
+  assert.deepEqual(selected(f), ['a']);
+  assert.equal(f.events.some(e => e[0] === 'customDialog'), false);
+  assert.equal(accountBytes(A.local), before);
+});
+test('a delayed clear or checkbox from a different filter cannot overwrite a new selection', () => {
+  const f = form({ query: 'Harbor' });
+  const expired = button(f, 'clear_filters').attrs.onClick[0], old = itemChanges(f)[0];
+  searches(f).attrs.onChange[0]('Harbor A');
+  drawSelection(f);
+  itemChanges(f)[0](true);
+  const before = accountBytes(A.local);
+  old(false); expired();
+  assert.deepEqual(selected(f), ['a']);
+  assert.equal(f.view.query, 'Harbor A');
+  assert.equal(accountBytes(A.local), before);
+  const clear = button(f, 'clear_filters').attrs.onClick[0];
+  clear(); drawSelection(f);
+  itemChanges(f)[1](true); clear();
+  assert.deepEqual(selected(f), ['b']);
+  assert.equal(f.view.query, '');
+  assert.equal(scrolls(f).length, 2);
+});
+test('controls from before a page return cannot change the restored filter or selection', async () => {
+  const f = form({ query: 'Harbor' }), before = accountBytes(A.local);
+  const reset = button(f, 'clear_filters').attrs.onClick[0], old = itemChanges(f)[1];
+  const late = h.deferred();
+  const pending = late.promise.then(() => { old(true); reset(); });
+  f.view.onPageHide(); f.view.onPageShow();
+  await finishEdits();
+  drawSelection(f);
+  late.resolve(); await pending;
+  assert.equal(f.view.query, 'Harbor');
+  assert.deepEqual(selected(f), ['a']);
+  assert.equal(accountBytes(A.local), before);
+  itemChanges(f)[1](true);
+  assert.deepEqual(selected(f), ['a', 'b']);
+  button(f, 'clear_filters').attrs.onClick[0]();
+  assert.deepEqual(selected(f), []);
 });
 test('same-filter manual offline refresh keeps scroll and does not save preferences', async () => {
   const f = form(), before = accountBytes(A.local); await f.view.refresh();

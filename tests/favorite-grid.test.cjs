@@ -13,7 +13,7 @@ const file = path.join(root, 'entry/src/main/ets/pages/Favorites.ets');
 const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.ETS, options);
 const page = source.statements.find(n => ts.isStructDeclaration(n) && n.name.text === 'Favorites');
 const names = new Set(['visibleItems', 'selection', 'selected', 'busy', 'authorizationFailed', 'mediaSource',
-  'gridDataChanged', 'scroller', 'visible', 'revision', 'client', 'current', 'canAct', 'choose', 'hold', 'selectVisible', 'select', 'grid']);
+  'gridDataChanged', 'selectionRevision', 'readVisit', 'setSelection', 'checkboxAction', 'removalDialog', 'scroller', 'visible', 'revision', 'client', 'current', 'canAct', 'choose', 'hold', 'selectVisible', 'select', 'grid']);
 function compile(control = false) {
   let members = page.members.filter(n => names.has(n.name?.getText(source))).map(n => n.getText(source)).join('\n');
   if (control) {
@@ -183,6 +183,20 @@ test('selection mode reloads actual SDK rows and cancel removes all checkbox obs
   f.view.selection = true; f.flush(); assert.equal(f.checkboxes().length, 12);
   assert.ok(f.checkboxes().every(c => c.select === false));
   f.view.selection = false; f.view.selected = []; f.flush(); assert.equal(f.checkboxes().length, 0);
+});
+test('retired SDK checkbox actions cannot change the next selection for the same visible IDs', () => {
+  const f = fixture(); f.update(movies(40000));
+  f.view.setSelection(true); f.flush();
+  const old = f.checkboxes()[1].onChange;
+  f.view.setSelection(false); f.flush();
+  old(true);
+  assert.equal(f.view.selected.length, 0);
+  f.view.setSelection(true); f.flush();
+  old(true); f.flush();
+  assert.ok(f.checkboxes().every(c => !c.select));
+  f.checkboxes()[1].onChange(true); f.flush();
+  assert.deepEqual([...f.view.selected], ['movie-1']);
+  assert.equal(f.cards().length, 12);
 });
 test('full40000 select-all updates visible checkboxes and a second action clears the full selection', () => {
   const f = fixture(); f.update(movies(40000)); f.view.selection = true; f.flush();
