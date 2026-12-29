@@ -29,6 +29,51 @@ test('evidence presentation preserves existing support thresholds, series dedupl
  const p=actorProfiles([one,one,two,three,{...h.film('episode',[actor]),Type:'Episode'}])[0];assert.equal(p.works.length,3);assert.equal(p.tags.length,5);
  for(const t of p.tags)assert.equal(t.works.length,3);assert.equal(actorProfiles([one,two])[0].tags.length,0);
 });
+test('equal support uses the Android key order at the five-tag cutoff, independent of input order', () => {
+  const genres = ['Äther', 'Zulu', 'Echo', 'Delta', 'Bravo', 'Atlas'];
+  const works = [0, 1, 2].map(i => ({ ...h.film('rank' + i, [actor]), Genres: genres }));
+  works.push({ ...h.film('more', [actor]), Genres: ['Zulu'] });
+  for (const items of [works, works.slice().reverse()]) {
+    const p = actorProfiles(items)[0];
+    assert.deepEqual(Array.from(p.tags, t => t.key), ['genre:zulu', 'genre:atlas', 'genre:bravo', 'genre:delta', 'genre:echo']);
+    assert.deepEqual(Array.from(p.tags, t => t.works.length), [4, 3, 3, 3, 3]);
+  }
+});
+test('aliases count one work and the last spelling wins without changing follow or play statistics', () => {
+  const { actorDetailProfile } = h.load('utils/Experience.ts');
+  const { CatalogPeople } = h.load('utils/CatalogPeople.ts');
+  const { CatalogPersonState } = h.load('model/Models.ts');
+  const first = '123456781234123412341234567890ab', dashed = '12345678-1234-1234-1234-1234567890AB';
+  const follows = [{ id: actor.Id, acknowledged: [dashed, 'second'] }];
+  const works = [first, 'second', 'third'].map((id, i) => ({
+    ...h.film(id, [actor, { ...actor, Role: 'Second credit' }]), Type: i === 1 ? 'Series' : 'Movie',
+    Genres: ['Science Fiction', '科幻', 'Sci-Fi', 'Atlas', i === 2 ? ' aTlAs ' : 'ATLAS'],
+    UserData: { Played: i === 0, IsFavorite: i === 1, PlayCount: 2 * i }
+  }));
+  const items = [...works, { ...works[0], Id: dashed, Genres: ['ATLAS'] }, { ...works[1], Id: 'episode', Type: 'Episode' }];
+  const state = new CatalogPersonState();
+  state.people = [actor];
+  state.credits = works.map(w => ({ itemId: w.Id, itemType: w.Type, personId: actor.Id }));
+  const before = JSON.stringify([items, follows, state]);
+  for (const p of [actorProfiles(items, follows)[0], actorDetailProfile(actor.Id, items, follows),
+    actorProfiles(items, follows, state)[0], actorDetailProfile(actor.Id, items, follows, new CatalogPeople(state))]) {
+    assert.deepEqual([p.works.length, p.watched, p.unplayed, p.favorite, p.playCount, p.followed, p.newCount], [3, 1, 2, 1, 6, true, 1]);
+    assert.deepEqual(Array.from(p.tags, t => [t.key, t.title, actorTagTitle(t)]),
+      [['genre:atlas', 'aTlAs', 'aTlAs'], ['genre:scifi', 'Sci-Fi', 'actor_tag_scifi']]);
+    for (const tag of p.tags) assert.deepEqual(Array.from(tag.works, w => w.Id), [first, 'second', 'third']);
+  }
+  assert.equal(JSON.stringify([items, follows, state]), before);
+  assert.equal(actorProfiles(works.slice().reverse())[0].tags[0].title, 'ATLAS');
+});
+test('actor tags use Kotlin trim and case rules while discovery keeps its own normalization', () => {
+  const { genreKey } = h.load('utils/Experience.ts');
+  const works = [0, 1, 2].map(i => ({ ...h.film('unicode' + i, [actor]),
+    Genres: ['\u001cCrime\u001f', '\u001d剧情', 'A\u0301Σ', '\ufeffAtlas', '\u001e'] }));
+  assert.deepEqual(Array.from(actorProfiles(works)[0].tags, t => t.key),
+    ['genre:a\u0301σ', 'genre:crime', 'genre:\ufeffatlas']);
+  assert.equal(genreKey('\ufeffAtlas'), 'atlas');
+  assert.equal(genreKey('\u001cCrime'), '\u001ccrime');
+});
 // Independent label and key pairs from the fixed Android ActorTagUi and core resources.
 const androidTitles = [
   ['crime', '犯罪题材', 'Crime'], ['mystery', '悬疑风格', 'Mystery'], ['thriller', '惊悚风格', 'Thriller'],

@@ -84,6 +84,27 @@ function resourcePack(locale) {
   } };
 }
 for (const page of ['Index', 'Actor']) {
+  test(page + ' uses the same ranked genre keys for visible buttons and filtering', () => {
+    const person = { Id: 'person', Name: 'Actor', Type: 'Actor' };
+    const works = [1, 2, 3].map(n => ({ ...h.film('work' + n, [person]),
+      Genres: ['Äther', 'Zulu', 'Echo', 'Delta', 'Bravo', 'Atlas', 'aTlAs'] }));
+    const profile = actorProfiles(works)[0];
+    const f = form(page, { works, profile, profiles: [profile] });
+    A.snapshot = h.snapshot(works);
+    const labels = page === 'Index' ? ['aTlAs', 'Bravo', 'Delta'] : ['aTlAs', 'Bravo', 'Delta', 'Echo', 'Zulu'];
+    assert.deepEqual(flat(f.roots).filter(n => n.type === 'Button').map(n => n.attrs.accessibilityText?.[0])
+      .filter(label => works[0].Genres.includes(label)), labels);
+    const d = open(f, labels.at(-1));
+    assert.match(d.message, /3\/3/);
+    d.buttons[1].action();
+    if (page === 'Index') {
+      assert.equal(f.view.actorTag, 'genre:delta');
+      assert.equal(f.view.profiles.length, 1);
+    } else {
+      assert.equal(f.view.tag, 'genre:zulu');
+      assert.equal(f.view.shown().length, 3);
+    }
+  });
   test(page + ' translates genre controls and dialog titles without translating the filter key', () => {
     const f = form(page, { strings: resourcePack('sv_SE') }, 2);
     const original = JSON.stringify(A.snapshot.items);
