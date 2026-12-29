@@ -225,6 +225,15 @@ export class JellyfinClient {
     return listItems(result);
   }
 
+  // The public endpoint is available before account version negotiation and needs no token.
+  async checkServerConnection(read: ClientRead): Promise<void> {
+    const serverId = this.session.serverId;
+    const info = await this.isolatedRead<PublicSystemInfo>(read, 'connection_check_cancelled',
+      (api: JellyfinApi): Promise<PublicSystemInfo> => api.getPublicSystemInfo());
+    if (!read.current()) { throw new Error('connection_check_cancelled'); }
+    verifiedServerVersion(info, serverId);
+  }
+
   // Keep version negotiation shared. Each cancellable read owns only its data request.
   private async isolatedRead<T>(read: ClientRead, cancellation: string, run: (api: JellyfinApi) => Promise<T>): Promise<T> {
     if (!read.current()) { throw new Error(cancellation); }
@@ -232,7 +241,7 @@ export class JellyfinClient {
       read.cancel = (): void => owned.close(new Error(cancellation));
       try {
         const api = new JellyfinApi(owned);
-        api.setServerVersion(this.negotiatedVersion);
+        if (this.versionResolved) { api.setServerVersion(this.negotiatedVersion); }
         return await run(api);
       } finally { read.cancel = undefined; }
     });
