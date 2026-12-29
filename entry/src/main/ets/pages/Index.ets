@@ -145,7 +145,10 @@ struct Index {
   private searchErrorReport: SearchErrorReport | undefined = undefined;
   @State private libraryReport: ReadErrorReport | undefined = undefined;
   @State searchFocused: boolean = false;
-  @State libraries: MediaItem[] = [];
+  @State @Watch('librariesChanged') libraries: MediaItem[] = [];
+  private directorySource: MediaGridDataSource = new MediaGridDataSource();
+  private directoryScroller: Scroller = new Scroller();
+  private directoryTarget: string = '';
   @State actors: ActorSummary[] = [];
   @State offline: boolean = false;
   @State @Watch('actorProfilesChanged') profiles: ActorProfile[] = [];
@@ -208,6 +211,10 @@ struct Index {
   private sessionClient: JellyfinClient | undefined = undefined;
   private accountChanged: () => void = () => { if (this.discoveryVisible && this.ready) { this.resetAccountState(); if (this.signedIn) { this.load(); } } };
   private downloadChanged: () => void = () => {};
+
+  private librariesChanged(): void {
+    this.directorySource.replace(this.libraries);
+  }
 
   private mediaItemsChanged(): void {
     this.mediaSource.replace(this.items);
@@ -893,6 +900,7 @@ struct Index {
   }
 
   private cancelBrowseRead(): void {
+    this.directoryTarget = '';
     this.stopSearchRestore?.();
     this.cancelLibraryRead();
     this.cancelRecommendationRead();
@@ -1150,6 +1158,10 @@ struct Index {
   }
 
   private switchTab(index: number): void {
+    const returning = index === MainTab.Library && this.tab === MainTab.Library && this.mode === 'library' &&
+      !this.searchExpanded && this.sessionClient === AppService.client && !this.locked &&
+      this.libraries.some((library: MediaItem) => library.Id === this.parentId);
+    const directoryId = returning ? this.parentId : '';
     if (index !== this.tab) {
       this.logoutDialog.dismiss?.();
       ++this.logoutRevision;
@@ -1161,6 +1173,8 @@ struct Index {
     this.items = []; this.resume = []; this.homeSections = []; this.libraries = []; this.actors = []; this.downloads = [];
     this.sectionTitle = ''; this.total = 0; this.usingCache = false;
     this.load();
+    // A new read cancels prior scroll requests. Bind this return to the new directory visit.
+    this.directoryTarget = directoryId;
   }
 
   onBackPress(): boolean {
@@ -1334,6 +1348,7 @@ struct Index {
   }
   private catalogUpdated(): void {
     if (this.locked) {
+      this.directoryTarget = '';
       this.actorFilterSource = undefined;
       this.logoutDialog.dismiss?.();
       this.catalogDialog.dismiss?.();
@@ -1801,14 +1816,33 @@ struct Index {
       .width(16).height(16).flexShrink(0).accessibilityLevel('no')
   }
 
+  private directoryStatusVisible(): boolean {
+    return this.busy || !!this.message || !!this.cacheMessage || this.usingCache;
+  }
+
+  private directoryScroll(visit: number): (first: number, last: number) => void {
+    const client = this.sessionClient;
+    return (first: number, last: number): void => {
+      if (!this.directoryTarget || !client || visit !== this.browseVisit || !this.signedIn ||
+        !this.pageActionCurrent(this.generation, client) || this.tab !== MainTab.Library || this.mode ||
+        this.searchExpanded || this.busy || this.browseError || this.libraryReport || first < 0 || last < first) { return; }
+      const index = this.libraries.findIndex((library: MediaItem) => library.Id === this.directoryTarget);
+      this.directoryTarget = '';
+      if (index < 0) { return; }
+      // A full-width status row occupies one grid item, independent of the column count.
+      const cell = index + (this.directoryStatusVisible() ? 1 : 0);
+      if (cell < first || cell > last) { this.directoryScroller.scrollToIndex(cell, false, ScrollAlign.START); }
+    };
+  }
+
   @Builder
   libraryPanel() {
-    Grid() {
-      if (this.busy || this.message || this.cacheMessage || this.usingCache) {
+    Grid(this.directoryScroller) {
+      if (this.directoryStatusVisible()) {
         GridItem() { this.statusPanel() }
           .columnStart(0).columnEnd(UiLayout.libraryColumns(this.viewportWidth, this.viewportHeight, this.fontScale).split(' ').length - 1)
       }
-      ForEach(this.libraries, (library: MediaItem) => {
+      LazyForEach(this.directorySource, (library: MediaItem) => {
         GridItem() {
           Button({ type: ButtonType.Normal }) {
             if (this.landscape && this.viewportHeight < 440) {
@@ -1833,6 +1867,7 @@ struct Index {
           .columnStart(0).columnEnd(UiLayout.libraryColumns(this.viewportWidth, this.viewportHeight, this.fontScale).split(' ').length - 1)
       }
     }.columnsTemplate(UiLayout.libraryColumns(this.viewportWidth, this.viewportHeight, this.fontScale))
+      .onScrollIndex(this.directoryScroll(this.browseVisit))
       .columnsGap(12).rowsGap(16).layoutWeight(1).width('100%')
   }
 
