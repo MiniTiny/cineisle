@@ -1113,8 +1113,8 @@ export class AppService {
     const url = client.stream(item.Id, source.Id);
     let task: request.DownloadTask;
     try {
-      task = await request.downloadFile(AppService.context, { url: url, filePath: record.path,
-        enableMetered: record.network.mobile, enableRoaming: record.network.mobile && record.network.roaming });
+      task = await request.downloadFile(AppService.context,
+        DownloadNetworkGuard.legacyConfig(record.network, url, record.path));
     } catch (_) { throw new Error('download_create_failed'); }
     const duplicate = client === AppService.client && local === AppService.local && AppService.downloads.some((value: DownloadRecord) =>
       value !== original && sameDownload(value, record.id, source.Id));
