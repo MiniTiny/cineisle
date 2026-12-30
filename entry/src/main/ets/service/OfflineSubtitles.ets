@@ -145,7 +145,10 @@ export class OfflineSubtitles {
   }
 
   private static removeTrack(subtitle: DownloadSubtitle): void {
-    const stem = subtitle.path.slice(0, subtitle.path.lastIndexOf('.'));
+    OfflineSubtitles.removeTrackFiles(subtitle.path.slice(0, subtitle.path.lastIndexOf('.')));
+  }
+
+  static removeTrackFiles(stem: string): void {
     for (const extension of subtitleFileFormats()) {
       for (const suffix of ['', '.tmp', '.fetch', '.previous']) {
         const path = `${stem}.${extension}${suffix}`; if (fs.accessSync(path)) { fs.unlinkSync(path); }

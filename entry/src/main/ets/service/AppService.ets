@@ -12,7 +12,7 @@ import { TrickplayNetwork } from './TrickplayNetwork';
 import { BIF_LIMIT, BifTicket } from '../utils/Bif';
 import { IntroRepository } from './IntroRepository';
 import util from '@ohos.util';
-import { DownloadMetadataLimits, canRetryDownload, downloadKey, downloadRemovalGuard, downloadStem, sameDownload } from '../utils/DownloadIdentity';
+import { DownloadMetadataLimits, canRetryDownload, downloadKey, downloadRemovalGuard, downloadStem, replacedDownloadStem, sameDownload } from '../utils/DownloadIdentity';
 import background from '@ohos.resourceschedule.backgroundTaskManager';
 import { BackgroundLease } from './BackgroundLease';
 import common from '@ohos.app.ability.common';
@@ -253,6 +253,7 @@ export class AppService {
     records.forEach((record: DownloadRecord) => {
       if (record.state === 'downloading' && !record.agentId) { record.state = 'interrupted'; }
       if (record.state === 'complete') { DownloadedMedia.confirmCompletion(record); }
+      AppService.cleanupReplacedFiles(local, records, record, false);
     });
     local.saveDownloads(records);
     const state = experience.snapshot();
@@ -1000,7 +1001,14 @@ export class AppService {
         throw new Error('login_required');
       }
       outcome.admittedPath = record.path;
-      if (retry) { AppService.removeDownloadFiles(retry.record); }
+      if (record.replacedFiles) {
+        if (!record.replacedFiles.accepted) {
+          record.replacedFiles.accepted = true;
+          try { local.saveDownloads(AppService.downloads); }
+          catch (_) { console.warn('download_cleanup_checkpoint_failed'); }
+        }
+        AppService.cleanupReplacedFiles(local, AppService.downloads, record, false);
+      }
       const source = record.item.MediaSources?.find((value: MediaSource) => value.Id === record!.mediaSourceId);
       if (experience && source) {
         // Remember the last successful admission even when automatic reuse is disabled.
@@ -1097,6 +1105,8 @@ export class AppService {
         if (!pending()) { throw new Error('download_exists'); }
         AppService.requireDownloadOnline();
       }
+      // Settle earlier cleanup before replacing its only durable reference or cancelling this task.
+      AppService.cleanupReplacedFiles(local, AppService.downloads, retry.record, true);
       retry.change.stopping = true;
       await AppService.retireDownload(retry.record, true);
       if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
@@ -1111,6 +1121,14 @@ export class AppService {
     const publish = (): void => {
       // A newer selection may have replaced this one during platform creation.
       record.batchSeasonId = original?.batchSeasonId;
+      if (retry) {
+        const old = retry.record;
+        const prefix = `${local.directory}/${downloadStem(old)}.`;
+        if (old.path.startsWith(prefix)) {
+          record.replacedFiles = { fileId: old.fileId, extension: old.path.slice(prefix.length),
+            tracks: (old.subtitles ?? []).map((track: DownloadSubtitle) => track.index), accepted: !persistent };
+        }
+      }
       const records = AppService.downloads.filter((value: DownloadRecord) => value !== original);
       records.push(record);
       local.saveDownloads(records);
@@ -2190,9 +2208,33 @@ export class AppService {
     catch (_) { console.warn('download_queue_notification_failed'); }
   }
 
-  private static removeDownloadFiles(record: DownloadRecord): void {
+  private static cleanupReplacedFiles(local: LocalStore, records: DownloadRecord[], record: DownloadRecord,
+    required: boolean): void {
+    const files = record.replacedFiles;
+    if (files === undefined) { return; }
+    const stem = replacedDownloadStem(record, records);
+    if (!stem) { record.replacedFiles = undefined; return; }
+    // The persistent API saves its task ID before start(). A cold read alone cannot prove acceptance.
+    if (!required && !files.accepted && record.state !== 'complete') { return; }
+    try {
+      const base = `${local.directory}/${stem}`;
+      AppService.removeVideoFile(`${base}.${files.extension}`);
+      for (const index of files.tracks) { OfflineSubtitles.removeTrackFiles(`${base}.subtitle-${index}`); }
+      record.replacedFiles = undefined;
+    } catch (_) {
+      // Keep the descriptor on the new row until all files are gone. Never report an accepted task as failed.
+      if (required) { throw new AppFailure('sync_cache_write_failed', 'storage'); }
+      console.warn('download_cleanup_pending');
+    }
+  }
+
+  private static removeVideoFile(path: string): void {
     // A directory at the expected path is not an owned video. Never remove its contents on retry.
-    if (fs.accessSync(record.path) && fs.statSync(record.path).isFile()) { fs.unlinkSync(record.path); }
+    if (fs.accessSync(path) && fs.statSync(path).isFile()) { fs.unlinkSync(path); }
+  }
+
+  private static removeDownloadFiles(record: DownloadRecord): void {
+    AppService.removeVideoFile(record.path);
     OfflineSubtitles.remove(record);
   }
 
@@ -2232,9 +2274,10 @@ export class AppService {
     let saved = false;
     try {
       // Keep every path recoverable even if the process exits or storage fails again during cleanup.
-      if (record.subtitles?.length || fs.accessSync(record.path)) {
+      if (record.replacedFiles || record.subtitles?.length || fs.accessSync(record.path)) {
         AppService.saveRemovalCheckpoint(local, record);
         saved = true;
+        AppService.cleanupReplacedFiles(local, AppService.downloads, record, true);
         AppService.removeDownloadFiles(record);
       }
       local.saveDownloads(remaining);
