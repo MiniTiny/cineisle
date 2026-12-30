@@ -10,21 +10,29 @@ export class DownloadedMedia {
   private static signature: string = '';
   private static ids: string[] = [];
 
-  private static nonEmptyFile(record: DownloadRecord): boolean {
-    if (!fs.accessSync(record.path)) { return false; }
+  private static videoBytes(record: DownloadRecord): number {
+    if (!fs.accessSync(record.path)) { return 0; }
     const stat = fs.statSync(record.path);
-    return stat.isFile() && stat.size > 0;
+    return stat.isFile() && stat.size > 0 ? stat.size : 0;
+  }
+
+  static fileBytes(record: DownloadRecord, directory: string): number | undefined {
+    if (!directory || !completedDownloads([record], directory).length) { return undefined; }
+    try {
+      const bytes = DownloadedMedia.videoBytes(record);
+      return bytes > 0 && Number.isSafeInteger(bytes) ? bytes : undefined;
+    } catch (_) { return undefined; }
   }
 
   static hasFile(record: DownloadRecord): boolean {
-    try { return DownloadedMedia.nonEmptyFile(record); }
+    try { return DownloadedMedia.videoBytes(record) > 0; }
     catch (_) { return false; }
   }
 
   // A terminal transfer can outlive its destination. Keep an inaccessible file distinct from an absent video.
   static confirmCompletion(record: DownloadRecord): void {
     try {
-      if (DownloadedMedia.nonEmptyFile(record)) {
+      if (DownloadedMedia.videoBytes(record) > 0) {
         if (record.state !== 'complete') { record.state = 'complete'; record.progress = 1; }
         return;
       }

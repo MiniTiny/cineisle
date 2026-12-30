@@ -148,6 +148,7 @@ function render(name,overrides={},scale=1){
   if(id.endsWith('/DownloadOverview'))return require('./feature-regression.test.cjs').load('utils/DownloadOverview.ts');
   if(id.endsWith('/utils/Accounts'))return require('./feature-regression.test.cjs').load('utils/Accounts.ts');
   if(id.endsWith('/OfflineDetails'))return require('./feature-regression.test.cjs').load('utils/OfflineDetails.ts');
+  if(id.endsWith('/DownloadedMedia'))return require('./feature-regression.test.cjs').load('service/DownloadedMedia.ets');
   if(id.endsWith('/DetailData'))return overrides.detailData||{};
   if(id==='@ohos.router')return {__esModule:true,default:overrides.router||{getParams:()=>({}),back:()=>events.push(['back']),pushUrl:async v=>events.push(['route',v.url,v.params]),replaceUrl:async v=>events.push(['route',v.url]),clear:()=>events.push(['clear'])}};
   if(id.endsWith('/ProgressiveHome'))return require('./feature-regression.test.cjs').load('service/ProgressiveHome.ets');

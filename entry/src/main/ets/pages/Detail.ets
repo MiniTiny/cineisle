@@ -34,11 +34,14 @@ import { detailAfterFlag, authorizationFailure } from '../utils/Experience';
 import { failureCode, missingResourceFailure } from '../utils/Failures';
 import { JellyfinClient } from '../service/JellyfinClient';
 import { DetailRoute, downloadedDetailChildren, loadDetail, loadDownloadSources, localDetailRoute } from '../service/DetailData';
-import { detailMetadata, trailerUrl, episodeSeriesTarget, seasonSeriesTarget } from '../utils/DetailPresentation';
+import { DownloadedMedia } from '../service/DownloadedMedia';
+import { detailMetadata, offlineMetadataItem, trailerUrl, episodeSeriesTarget, seasonSeriesTarget } from '../utils/DetailPresentation';
 import { MediaCard } from '../components/MediaCard';
 import { DetailAction } from '../components/DetailAction';
 import { DetailMetadataPanel } from '../components/DetailMetadata';
 import { episodePremiereDate } from '../service/MediaDates';
+
+interface DetailFile { path: string; bytes?: number }
 
 @Entry
 @Component
@@ -75,6 +78,7 @@ struct Detail {
   @State sourceId: string = '';
   @State offlinePath: string = '';
   @State private defaultOfflinePath: string = '';
+  @State private offlineFile: DetailFile | undefined = undefined;
   @State downloadState: string = '';
   @State batchStatus: SeasonBatchStatus | undefined = undefined;
   @State batchRefreshFailed: boolean = false;
@@ -249,7 +253,7 @@ struct Detail {
         this.sourceId = '';
       }
       if (this.downloadChoiceId && !chooseDownloadSource(sources ?? this.item.MediaSources, this.downloadChoiceId)) { this.downloadChoiceId = ''; }
-      if (this.item.Type !== 'Season') { this.updateDownload(); }
+      if (this.item.Type !== 'Season') { this.updateDownload(true); }
     } catch (e) {
       const client = this.pageClient;
       if (this.visible && token === this.generation && client === AppService.client) {
@@ -310,9 +314,11 @@ struct Detail {
   }
   private version(record: DownloadRecord): string { return downloadVersion(record) || text('download_legacy_version'); }
   private metadataItem(): MediaItem {
+    if (!this.usingCache || (this.item.Type !== 'Movie' && this.item.Type !== 'Episode')) { return this.item; }
+    const file = this.offlineFile;
     const record = this.record();
-    if (!this.usingCache || !record?.item.MediaSources) { return this.item; }
-    const item = JSON.parse(JSON.stringify(this.item)) as MediaItem; item.MediaSources = record.item.MediaSources; return item;
+    if (!record && !this.offlinePath && !this.defaultOfflinePath) { return this.item; }
+    return offlineMetadataItem(this.item, record, file && file.path === record?.path ? file.bytes : undefined);
   }
   private usesFileSelection(): boolean {
     // Older downloads have no source ID. Their path distinguishes them from a remembered sibling.
@@ -362,13 +368,14 @@ struct Detail {
     this.offlineVersionRevision++;
   }
   private clearDownloadStatus(): void {
+    this.offlineFile = undefined;
     this.updateOfflineVersions([]);
     this.downloadState = '';
     this.downloadActive = false;
     this.playbackDownloadAvailable = false;
     this.transferPercent = undefined;
   }
-  private updateDownload(): void {
+  private updateDownload(refreshFile: boolean = false): void {
     if (this.item.Type === 'Season') { this.clearDownloadStatus(); this.updateSeasonBatch(); return; }
     this.batchStatus = undefined;
     if (this.pageClient !== AppService.client || this.authorizationFailed) {
@@ -380,8 +387,15 @@ struct Detail {
     const record = this.downloadRecord();
     this.updateOfflineVersions(this.usingCache && (this.item.Type === 'Movie' || this.item.Type === 'Episode') ?
       this.localRecords() : []);
+    const changed = !this.downloadTarget?.();
+    // Recheck the selected file on a detail read or target change, never from an ArkUI builder.
+    if (!this.usingCache || record?.state !== 'complete') {
+      this.offlineFile = undefined;
+    } else if (refreshFile || changed || !this.offlineFile) {
+      this.offlineFile = { path: record.path, bytes: DownloadedMedia.fileBytes(record, AppService.local?.directory ?? '') };
+    }
     // Keep the same control across progress ticks, but never reuse Stop for a completed file.
-    if (!this.downloadTarget?.()) {
+    if (changed) {
       this.downloadDialog.dismiss?.();
       this.downloadTarget = this.downloadAccess();
       this.downloadRevision++;
