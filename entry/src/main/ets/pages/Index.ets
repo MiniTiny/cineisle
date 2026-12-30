@@ -66,11 +66,18 @@ interface HomeReturn {
   hidden: boolean;
 }
 
-interface RecommendationAnchor {
+interface BrowseAnchor {
   width: number;
   height: number;
   fontScale: number;
   offset?: number;
+}
+
+interface ActorReturn {
+  personId: string;
+  anchor: BrowseAnchor;
+  hidden: boolean;
+  current: () => boolean;
 }
 
 interface BrowseReturn {
@@ -79,7 +86,7 @@ interface BrowseReturn {
   total: number;
   index: number;
   first: number;
-  recommendation?: RecommendationAnchor;
+  recommendation?: BrowseAnchor;
   removed: Set<string>;
   stop?: () => void;
 }
@@ -153,7 +160,7 @@ struct Index {
   private searchScroller: Scroller = new Scroller();
   private browseFirst: number = 0;
   private libraryRestoreAt: number = 0;
-  private stopGridRestore?: () => void;
+  private stopBrowseRestore?: () => void;
   private browseReturn: BrowseReturn | undefined = undefined;
   @State private browseAppendFailed: boolean = false;
   @State private historyRevision: number = 0;
@@ -169,6 +176,8 @@ struct Index {
   @State actors: ActorSummary[] = [];
   @State offline: boolean = false;
   @State @Watch('actorProfilesChanged') profiles: ActorProfile[] = [];
+  private actorScroller: Scroller = new Scroller();
+  private actorReturn?: ActorReturn;
   private actorSource: ListDataSource<ActorProfile> = new ListDataSource<ActorProfile>();
   private actorFilterSource: ActorFilterSource | undefined = undefined;
   @State actorQuery: string = '';
@@ -319,6 +328,7 @@ struct Index {
   onPageHide(): void {
     this.cancelHomeRestore();
     if (this.homeReturn) { this.homeReturn.hidden = true; }
+    if (this.actorReturn) { this.actorReturn.hidden = true; }
     this.actorFilterSource = undefined;
     this.invalidateRemoval();
     this.catalogDialog.dismiss?.();
@@ -361,7 +371,7 @@ struct Index {
   }
 
   private takeBrowseReturn(): BrowseReturn | undefined {
-    this.stopGridRestore?.();
+    this.stopBrowseRestore?.();
     const saved = this.browseReturn;
     this.browseReturn = undefined;
     saved?.stop?.();
@@ -369,6 +379,7 @@ struct Index {
   }
 
   aboutToDisappear(): void {
+    this.actorReturn = undefined;
     this.clearHomePosition();
     this.takeBrowseReturn();
   }
@@ -406,6 +417,8 @@ struct Index {
     if (this.ready && this.signedIn && !this.busy) {
       this.load(false, false, saved?.stop && saved.current() ? saved : undefined,
         home?.hidden && home.current() ? home : undefined);
+    } else {
+      this.actorReturn = undefined;
     }
   }
 
@@ -556,6 +569,7 @@ struct Index {
   }
 
   private resetAccountState(): void {
+    this.actorReturn = undefined;
     this.clearHomePosition();
     this.takeBrowseReturn();
     this.libraryRestoreAt = 0;
@@ -936,7 +950,7 @@ struct Index {
 
   private cancelBrowseRead(): void {
     this.directoryTarget = '';
-    this.stopGridRestore?.();
+    this.stopBrowseRestore?.();
     this.cancelLibraryRead();
     this.cancelRecommendationRead();
     const read = this.searchRead;
@@ -958,7 +972,7 @@ struct Index {
   private restoreSearchAfterLayout(first: number, owner: ClientRead, offset?: number): void {
     if (first <= 0) { return; }
     // When the form fills the viewport, adding results below it need not fire onScrollIndex.
-    this.afterGridLayout(() => {
+    this.afterBrowseLayout(() => {
       if (!owner.current() || !this.searchAllowed() || this.mode !== 'search' || !this.items.length) { return; }
       this.browseFirst = first;
       const index = first + (this.recentSearches.length ? 1 : 0);
@@ -970,18 +984,18 @@ struct Index {
     });
   }
 
-  private afterGridLayout(action: () => void): void {
+  private afterBrowseLayout(action: () => void): void {
     const observer = this.getUIContext().getUIObserver();
     const restore = (): void => {
-      if (this.stopGridRestore !== stop) { return; }
+      if (this.stopBrowseRestore !== stop) { return; }
       stop();
       action();
     };
     const stop = (): void => {
-      this.stopGridRestore = undefined;
+      this.stopBrowseRestore = undefined;
       observer.off('didLayout', restore);
     };
-    this.stopGridRestore = stop;
+    this.stopBrowseRestore = stop;
     observer.on('didLayout', restore);
   }
 
@@ -1055,6 +1069,8 @@ struct Index {
   }
 
   private async load(more: boolean = false, pulled: boolean = false, saved?: BrowseReturn, home?: HomeReturn): Promise<void> {
+    const actor = this.actorReturn;
+    this.actorReturn = undefined;
     if (home && home.current()) {
       this.cancelHomeRestore();
       this.restoringHome = home;
@@ -1089,9 +1105,9 @@ struct Index {
     let returning = saved?.recommendation ? saved : undefined;
     if (returning) {
       // A gesture on the loading grid also takes precedence over a late result.
-      this.stopGridRestore = (): void => {
+      this.stopBrowseRestore = (): void => {
         returning = undefined;
-        this.stopGridRestore = undefined;
+        this.stopBrowseRestore = undefined;
       };
     }
     let recommendation: ClientRead | undefined = undefined;
@@ -1107,7 +1123,11 @@ struct Index {
       const state = AppService.experience?.snapshot();
       this.pendingCount = this.pendingTotal(state);
       this.replaying = AppService.replaying;
-      if (this.tab === MainTab.Actors && !this.mode) { this.refreshActors(false, state); return; }
+      if (this.tab === MainTab.Actors && !this.mode) {
+        this.refreshActors(false, state);
+        if (actor?.hidden && actor.current()) { this.restoreActorAfterLayout(actor); }
+        return;
+      }
       this.offline = state?.offline ?? false;
       if (this.offline && (this.tab === MainTab.Home || this.tab === MainTab.Library || this.mode || this.recommendationFeed())) { this.useCache(state); return; }
       if (this.mode === 'downloads') { this.downloads = [...AppService.downloads]; return; }
@@ -1210,9 +1230,9 @@ struct Index {
         this.busy = false;
         if (returning) {
           const target = returning;
-          this.stopGridRestore?.();
+          this.stopBrowseRestore?.();
           if (this.items.length && browseAllowed() && target.current()) {
-            this.afterGridLayout(() => {
+            this.afterBrowseLayout(() => {
               if (browseAllowed() && target.current()) { this.restoreRecommendation(target); }
             });
           }
@@ -1281,18 +1301,32 @@ struct Index {
     const saved: BrowseReturn = { current: current, items: this.items, total: this.total, index: index,
       first: search ? this.browseFirst : Math.min(this.browseFirst, index + 1), removed: new Set<string>() };
     if (recommendation) {
-      const anchor: RecommendationAnchor = {
-        width: this.viewportWidth, height: this.viewportHeight, fontScale: this.fontScale
-      };
-      saved.recommendation = anchor;
-      try {
-        const rect = this.libraryScroller.getItemRect(this.recommendationCell(index));
-        if (rect.height > 0 && Number.isFinite(rect.y)) { anchor.offset = -rect.y; }
-      } catch (_) {
-        // The grid may be detached. Its item identity still survives the refresh.
-      }
+      saved.recommendation = this.browseAnchor(this.libraryScroller, this.recommendationCell(index));
     }
     return saved;
+  }
+
+  private browseAnchor(scroller: Scroller, index: number): BrowseAnchor {
+    const anchor: BrowseAnchor = {
+      width: this.viewportWidth, height: this.viewportHeight, fontScale: this.fontScale
+    };
+    try {
+      const rect = scroller.getItemRect(index);
+      if (rect.height > 0 && Number.isFinite(rect.y)) { anchor.offset = -rect.y; }
+    } catch (_) {
+      // Detached lists can still restore by identity without an offset.
+    }
+    return anchor;
+  }
+
+  private restoreAnchor(scroller: Scroller, index: number, anchor: BrowseAnchor): void {
+    const sameLayout = anchor.width === this.viewportWidth && anchor.height === this.viewportHeight &&
+      anchor.fontScale === this.fontScale;
+    if (!sameLayout || anchor.offset === undefined) {
+      scroller.scrollToIndex(index, false, ScrollAlign.START);
+    } else {
+      scroller.scrollToIndex(index, false, ScrollAlign.START, { extraOffset: LengthMetrics.vp(anchor.offset) });
+    }
   }
 
   private recommendationCell(index: number): number {
@@ -1303,8 +1337,6 @@ struct Index {
   private restoreRecommendation(saved: BrowseReturn): void {
     const anchor = saved.recommendation;
     if (!anchor) { return; }
-    const sameLayout = anchor.width === this.viewportWidth && anchor.height === this.viewportHeight &&
-      anchor.fontScale === this.fontScale;
     // A watched discovery or a deleted movie may leave the feed. Prefer its next surviving neighbour.
     const positions = new Map<string, number>();
     this.items.forEach((item: MediaItem, index: number) => positions.set(this.mediaPositionKey(item), index));
@@ -1312,12 +1344,7 @@ struct Index {
     for (const item of order) {
       const index = positions.get(this.mediaPositionKey(item));
       if (index === undefined) { continue; }
-      const cell = this.recommendationCell(index);
-      if (!sameLayout || anchor.offset === undefined) {
-        this.libraryScroller.scrollToIndex(cell, false, ScrollAlign.START);
-      } else {
-        this.libraryScroller.scrollToIndex(cell, false, ScrollAlign.START, { extraOffset: LengthMetrics.vp(anchor.offset) });
-      }
+      this.restoreAnchor(this.libraryScroller, this.recommendationCell(index), anchor);
       return;
     }
   }
@@ -1541,6 +1568,7 @@ struct Index {
   }
   private catalogUpdated(): void {
     if (this.locked) {
+      this.actorReturn = undefined;
       this.clearHomePosition();
       this.directoryTarget = '';
       this.actorFilterSource = undefined;
@@ -1985,7 +2013,7 @@ struct Index {
       }
     }.columnsTemplate(UiLayout.columns(this.viewportWidth, this.fontScale)).columnsGap(12).rowsGap(20).width('100%').layoutWeight(1)
       .onScrollIndex(this.browseScroll(this.generation))
-      .onScrollStart(() => { if (!this.mode && this.tab === MainTab.Discover) { this.stopGridRestore?.(); } })
+      .onScrollStart(() => { if (!this.mode && this.tab === MainTab.Discover) { this.stopBrowseRestore?.(); } })
   }
 
   @Builder
@@ -2064,6 +2092,50 @@ struct Index {
     }.columnsTemplate(UiLayout.libraryColumns(this.viewportWidth, this.viewportHeight, this.fontScale))
       .onScrollIndex(this.directoryScroll(this.browseVisit))
       .columnsGap(12).rowsGap(16).layoutWeight(1).width('100%')
+  }
+
+  private actorRow(index: number): number {
+    // The filter panel always occupies a row. A status banner precedes it when present.
+    return index + 1 + (this.busy || this.message || this.cacheMessage ? 1 : 0);
+  }
+
+  private actorFilterKey(): string {
+    return JSON.stringify([this.actorOrder, this.actorQuery, this.actorTag, this.followedOnly, this.showTags]);
+  }
+
+  private async openActor(actor: ActorProfile): Promise<void> {
+    const client = this.sessionClient;
+    if (!client) { return; }
+    const id = actor.person.Id;
+    const index = this.profiles.findIndex((row: ActorProfile) => row.person.Id === id);
+    if (index < 0) { return; }
+    this.stopBrowseRestore?.();
+    const matches = captureSessionIdentity(client.session);
+    const store = AppService.experience;
+    const filters = this.actorFilterKey();
+    const saved: ActorReturn = {
+      personId: id, anchor: this.browseAnchor(this.actorScroller, this.actorRow(index)), hidden: false,
+      current: () => this.pageActionCurrent(this.generation, client) && matches(client.session) &&
+        store === AppService.experience && this.tab === MainTab.Actors && !this.mode && !this.searchExpanded &&
+        filters === this.actorFilterKey()
+    };
+    this.actorReturn = saved;
+    try {
+      await router.pushUrl({ url: AppRoutes.actor, params: { personId: id, personName: actor.person.Name } });
+    } catch (e) {
+      if (this.actorReturn !== saved) { return; }
+      this.actorReturn = undefined;
+      if (saved.current()) { this.message = errorText(e as Error); }
+    }
+  }
+
+  private restoreActorAfterLayout(saved: ActorReturn): void {
+    const visit = this.browseVisit;
+    this.afterBrowseLayout(() => {
+      if (visit !== this.browseVisit || !saved.current()) { return; }
+      const index = this.profiles.findIndex((row: ActorProfile) => MediaIdentity.same(row.person.Id, saved.personId));
+      if (index >= 0) { this.restoreAnchor(this.actorScroller, this.actorRow(index), saved.anchor); }
+    });
   }
 
   private actorAction(action: () => void, actor?: ActorProfile): () => void {
@@ -2200,7 +2272,10 @@ struct Index {
   }
 
   private refreshActors(filterOnly: boolean = false, loaded?: ExperienceState): void {
-    if (this.tab === MainTab.Actors) { this.catalogDialog.dismiss?.(); }
+    if (this.tab === MainTab.Actors) {
+      this.catalogDialog.dismiss?.();
+      if (!this.mode) { this.stopBrowseRestore?.(); }
+    }
     const source = filterOnly ? this.actorFilterSource : undefined;
     const local = AppService.local;
     let profiles: ActorProfile[];
@@ -2466,7 +2541,7 @@ struct Index {
 
   @Builder
   actorPanel() {
-    List({ space: 12 }) {
+    List({ space: 12, scroller: this.actorScroller }) {
       if (this.busy || this.message || this.cacheMessage) { ListItem() { this.statusPanel() } }
       ListItem() { this.actorFilters() }
 
@@ -2492,8 +2567,7 @@ struct Index {
               }.width('100%').hitTestBehavior(HitTestMode.None)
             }.width('100%').padding(0).backgroundColor(Color.Transparent).borderRadius(14)
               .accessibilityText(actor.person.Name).accessibilityDescription(this.actorDescription(actor))
-              .onClick(this.actorAction(() => router.pushUrl({ url: AppRoutes.actor,
-                params: { personId: actor.person.Id, personName: actor.person.Name } }), actor))
+              .onClick(this.actorAction(() => this.openActor(actor), actor))
               .gesture(LongPressGesture({ repeat: false }).onAction(this.actorRemovalAction(actor)))
             BrandButton({ label: $r('app.string.remove'), icon: $r('app.media.detail_remove'), destructive: true, compact: true,
               available: !this.syncing && !this.actorRemoving, onSelect: this.actorRemovalAction(actor) })
@@ -2510,7 +2584,7 @@ struct Index {
       }, (actor: ActorProfile) => `${this.browseVisit}|${JSON.stringify(actor.person)}|${actor.watched}:${actor.unplayed}:${actor.playCount}:${actor.followed}:${actor.newCount}:${JSON.stringify(actor.tags)}`)
       if (this.hasActorProfiles && this.profiles.length === 0 && !this.busy) { ListItem() { BrandState({ label: $r('app.string.no_filter_matches'), icon: $r('app.media.nav_user_active') }) } }
     }.height('100%').width('100%')
-
+      .onScrollStart(() => this.stopBrowseRestore?.())
   }
 
   private removalAction(record: DownloadRecord): () => void {

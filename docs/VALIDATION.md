@@ -559,6 +559,8 @@ node tests/search-sections-ui.test.cjs
 
 ## 演员作品返回专项
 
+运行 `node tests/actor-list-return.test.cjs`。在实际 SDK 转换后的列表中检查重排、改名、同名与 UUID、仅关注筛选、窗口变化、路由失败和失效回调。模拟器中滚动到列表后段，进入演员详情后变更播放次数，核对返回后的人物、邻近排序、行位置和再次打开的详情。同步核对关注状态变化。
+
 运行 `node tests/actor-baseline.test.cjs`，核对七种排序在同分同名时按 Android 的标准 UUID 字符串比较。混用带连字符、紧凑和大小写不同的历史 ID，确认顺序稳定、原 ID 不变、关注别名仍能匹配。非 UUID 的旧标识按原文比较。
 
 在 `tests/actor-credits.test.cjs` 中用多人参演的作品对照详情与列表的统计、标签和关注更新。复用同一索引刷新详情，确认不会枚举所有人物。替换索引后分别检查零作品、已移除人物和影片旧署名，另用同名演员、重复署名与不同形式的 UUID 核对在线统计。

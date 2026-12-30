@@ -28,7 +28,7 @@ function compile(control = false, eager = false, hintControl = false) {
     assert.ok(builder.includes(fixed)); builder = builder.replace(fixed, old);
   }
   const input = ts.createSourceFile(path.join(root, 'ActorRowsProbe.ets'), `@Component struct ActorRowsProbe {
-    ${page.members.filter(n => ['profiles', 'actorSource', 'actorProfilesChanged', 'lastSyncedAt', 'actorQuery', 'actorOrder', 'followedOnly', 'actorIndexPresent', 'hasActorProfiles', 'browseVisit', 'actorRemovalAction', 'actorDescription'].includes(n.name?.getText(source))).map(n => n.getText(source)).join('\n')}
+    ${page.members.filter(n => ['profiles', 'actorSource', 'actorProfilesChanged', 'lastSyncedAt', 'actorQuery', 'actorOrder', 'followedOnly', 'actorIndexPresent', 'hasActorProfiles', 'browseVisit', 'actorRemovalAction', 'actorDescription', 'actorScroller', 'actorRow', 'actorFilterKey', 'openActor', 'browseAnchor'].includes(n.name?.getText(source))).map(n => n.getText(source)).join('\n')}
     @State busy: boolean = false;
     @State message: string = ''; @State cacheMessage: string = '';
     @State syncing: boolean = false; @State actorRemoving: boolean = false;
@@ -139,6 +139,8 @@ function fixture(initial, code = current, window = { first: 0, count: 12 }, cata
   const context = { ViewPU: View, ObservedPropertyObjectPU: Observed, ObservedPropertySimplePU: Observed,
     ObservedObject: { GetRawObject: value => value }, ViewStackProcessor: inert,
     ...Object.fromEntries(['__Common__', 'List', 'ListItem', 'Column', 'Row', 'Button', 'Text', 'Image', 'If', 'Flex', 'ForEach', 'TextInput', 'Checkbox'].map(n => [n, component(n)])),
+    Scroller: class { getItemRect() { return { height: 0 }; } },
+    captureSessionIdentity: require('./feature-regression.test.cjs').load('utils/Accounts.ts').captureSessionIdentity,
     ListDataSource: data.exports.ListDataSource, LazyForEach: lazyComponent,
     actorOrders: require('./feature-regression.test.cjs').load('utils/ActorOrder.ts').actorOrders,
     defaultActorOrder: require('./feature-regression.test.cjs').load('utils/ActorOrder.ts').defaultActorOrder,
