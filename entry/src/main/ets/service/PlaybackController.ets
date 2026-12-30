@@ -81,7 +81,8 @@ interface ManualTrack {
 }
 
 interface PendingReport { route: PlaybackRoute; position: number; paused: boolean; saveFailed?: boolean; revision?: number }
-interface PlaybackLoadState { position: number; paused: boolean; completed: boolean }
+interface PlaybackStart { position: number; paused: boolean }
+interface PlaybackLoadState extends PlaybackStart { completed: boolean }
 export interface PlaybackStatus {
   route: PlaybackRoute; state: string; position: number; duration: number; speed: number; width: number; height: number;
   checkpoint?: number;
@@ -375,6 +376,20 @@ export class PlaybackController {
 
   open(route: PlaybackRoute, surface: string, position: number = -1, paused: boolean = false): Promise<void> {
     return this.load(route, surface, { position, paused, completed: false });
+  }
+
+  // Sample only after the replacement is ready. A pending seek belongs to the
+  // next source, while the departing source stops at its confirmed clock.
+  captureSourceState(): PlaybackStart | undefined {
+    if (this.finalized || this.failed) { return undefined; }
+    if (this.player?.state === 'playing') { this.captureProgress(this.player); }
+    // Play can be queued behind a native pause. A focus interruption still
+    // requires its own resume, even when playback had previously been requested.
+    const queuedPlay = this.pendingPause !== undefined && !this.resumePending;
+    return {
+      position: this.pendingSeekTarget ?? this.position,
+      paused: !this.playRequested || (this.paused && !queuedPlay)
+    };
   }
 
   openSurface(route: PlaybackRoute, surface: string): Promise<void> {

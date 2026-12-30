@@ -130,6 +130,89 @@ for (const item of [movie, episode]) for (const paused of [false, true]) {
       }
     }));
 }
+for (const item of [movie, episode]) {
+  for (const direction of ['server to server', 'server to file', 'file to server']) {
+    test('source handoff samples the running clock: ' + item.name + ' ' + direction, () =>
+      play(setup(item()), async ({ p, client, route, select, stops, record }) => {
+        const offline = direction === 'file to server';
+        if (offline) await select(2);
+        const old = h.nativePlayers.at(-1), stopped = [];
+        client.report = async (event, id, source, session, seconds) => {
+          if (event === 'Stopped') stopped.push([source, seconds]);
+        };
+        old.emit('timeUpdate', 17000);
+        await settle();
+        old.currentTime = 18000;
+        if (direction === 'server to file') {
+          old.currentTime = 19250;
+          await select(2);
+        } else {
+          const gate = h.deferred();
+          client.playbackInfo = () => gate.promise;
+          const switching = p.source(offline ? 0 : 1);
+          await settle();
+          assert.equal(p.busy, true);
+          old.currentTime = 19250;
+          gate.resolve({ MediaSources: route.sources, PlaySessionId: 'live' });
+          await switching;
+          await settle();
+        }
+        const next = h.nativePlayers.at(-1);
+        assert.notEqual(next, old);
+        assert.deepEqual(next.calls.filter(c => c[0] === 'seek'), [['seek', 19250]]);
+        await p.controller.reports;
+        if (offline) assert.deepEqual(stops, [[record.id, 19250, record.path]]);
+        else assert.deepEqual(stopped, [['source-a', 19.25]]);
+        assert.equal(next.state, 'playing');
+      }));
+  }
+}
+for (const action of ['pause', 'play', 'play then pause', 'pause then play']) {
+  test('source handoff honors an unacknowledged ' + action, () =>
+    play(setup(episode()), async ({ p, client, route }) => {
+      const old = h.nativePlayers[0], gate = h.deferred(), native = h.deferred();
+      old.emit('timeUpdate', 17000);
+      if (action.startsWith('play')) await p.controller.pausePlayback();
+      client.playbackInfo = () => gate.promise;
+      const switching = p.source(1);
+      await settle();
+      assert.equal(p.busy, true);
+      old.pause = async () => { await native.promise; old.change('paused'); };
+      old.playWait = native.promise;
+      const operations = [];
+      for (const command of action.split(' then ')) {
+        operations.push(command === 'play' ? p.controller.play() : p.controller.pausePlayback());
+        await settle();
+      }
+      assert.equal(p.state, action.startsWith('play') ? 'paused' : 'playing');
+      gate.resolve({ MediaSources: route.sources, PlaySessionId: 'new' });
+      await switching;
+      await settle();
+      const next = h.nativePlayers[1];
+      const before = next.state;
+      native.resolve();
+      await Promise.all(operations);
+      await settle();
+      const paused = action.endsWith('pause');
+      assert.equal(before, paused ? 'prepared' : 'playing');
+      assert.equal(next.state, before);
+      assert.equal(next.calls.filter(c => c[0] === 'play').length, paused ? 0 : 1);
+      assert.equal(p.state, before);
+    }));
+}
+for (const clock of [NaN, Infinity, -1, 9000, 60001, 'throw', 'paused']) {
+  test('source handoff ignores stale or invalid clocks: ' + clock, () =>
+    play(setup(), async ({ p, select }) => {
+      const old = h.nativePlayers[0];
+      old.emit('timeUpdate', 17000);
+      if (clock === 'paused') await p.controller.pausePlayback();
+      if (clock === 'throw') Object.defineProperty(old, 'currentTime', { get() { throw Error('unavailable'); } });
+      else old.currentTime = clock === 'paused' ? 20000 : clock;
+      await select(2);
+      assert.deepEqual(h.nativePlayers[1].calls.filter(c => c[0] === 'seek'), [['seek', 17000]]);
+      assert.equal(p.state, clock === 'paused' ? 'prepared' : 'playing');
+    }));
+}
 for (const target of [42375, 0]) for (const paused of [false, true]) {
   test('pending seek survives a switch to a download, target=' + target + ', paused=' + paused,
     () => play(setup(), async ({ p, select, record, client }) => {
