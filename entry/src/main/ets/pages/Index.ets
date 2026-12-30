@@ -59,6 +59,13 @@ interface ActorFilterSource {
   current: () => boolean;
 }
 
+interface HomeReturn {
+  shelf: string;
+  offset?: number;
+  current: () => boolean;
+  hidden: boolean;
+}
+
 interface BrowseReturn {
   current: () => boolean;
   items: MediaItem[];
@@ -73,6 +80,7 @@ interface PersonRoute { personId?: string; personName?: string }
 
 const actorSummaryTagLimit: number = 3;
 const searchGridTopPadding: number = 8;
+const homeListTopPadding: number = 8;
 
 @Entry
 @Component
@@ -175,6 +183,10 @@ struct Index {
   @State recentSearches: string[] = [];
   private homeLoader: ProgressiveHome | undefined = undefined;
   private homeScroller: Scroller = new Scroller();
+  private readonly homeWindows: Map<string, string> = new Map<string, string>();
+  private homeReturn?: HomeReturn;
+  private restoringHome?: HomeReturn;
+  private stopHomeRestore?: () => void;
   @State downloads: DownloadRecord[] = [];
   @State homeDownloadCount: number = 0;
   @State homeDownloadRevision: number = 0;
@@ -297,6 +309,8 @@ struct Index {
   }
 
   onPageHide(): void {
+    this.cancelHomeRestore();
+    if (this.homeReturn) { this.homeReturn.hidden = true; }
     this.actorFilterSource = undefined;
     this.invalidateRemoval();
     this.catalogDialog.dismiss?.();
@@ -347,10 +361,13 @@ struct Index {
   }
 
   aboutToDisappear(): void {
+    this.clearHomePosition();
     this.takeBrowseReturn();
   }
 
   onPageShow(): void {
+    const home = this.homeReturn;
+    this.homeReturn = undefined;
     const saved = this.takeBrowseReturn();
     this.discoveryVisible = true;
     AppService.subscribeAccount(this.accountChanged, (id: string) => {
@@ -379,7 +396,8 @@ struct Index {
     }
     this.refreshCatalog();
     if (this.ready && this.signedIn && !this.busy) {
-      this.load(false, false, saved?.stop && saved.current() ? saved : undefined);
+      this.load(false, false, saved?.stop && saved.current() ? saved : undefined,
+        home?.hidden && home.current() ? home : undefined);
     }
   }
 
@@ -530,6 +548,7 @@ struct Index {
   }
 
   private resetAccountState(): void {
+    this.clearHomePosition();
     this.takeBrowseReturn();
     this.libraryRestoreAt = 0;
     this.actorFilterSource = undefined;
@@ -1021,7 +1040,13 @@ struct Index {
     };
   }
 
-  private async load(more: boolean = false, pulled: boolean = false, saved?: BrowseReturn): Promise<void> {
+  private async load(more: boolean = false, pulled: boolean = false, saved?: BrowseReturn, home?: HomeReturn): Promise<void> {
+    if (home && home.current()) {
+      this.cancelHomeRestore();
+      this.restoringHome = home;
+    } else {
+      this.clearHomePosition();
+    }
     this.takeBrowseReturn();
     this.libraryRestoreAt = 0;
     this.invalidateRemoval();
@@ -1161,6 +1186,7 @@ struct Index {
         this.searchRead = undefined;
         this.pulling = false;
         this.busy = false;
+        if (home && client && this.restoringHome === home) { this.restoreHomeAfterLayout(home, version, client); }
       }
     }
   }
@@ -1222,16 +1248,101 @@ struct Index {
       first: search ? this.browseFirst : Math.min(this.browseFirst, index + 1), removed: new Set<string>() };
   }
 
-  private async open(item: MediaItem): Promise<void> {
+  private homeShelfKey(section: HomeSection): string {
+    return section.libraryId ? 'library-' + MediaIdentity.key(section.libraryId) : section.id;
+  }
+
+  private homeItemKey(item: MediaItem): string { return item.Type + ':' + MediaIdentity.key(item.Id); }
+
+  private homeStart(section: HomeSection): number {
+    const saved = this.homeWindows.get(this.homeShelfKey(section));
+    if (!saved) { return 0; }
+    const index = section.items.findIndex((row: MediaItem) => this.homeItemKey(row) === saved);
+    return Math.max(0, index);
+  }
+
+  private homeScroll(id: string): (item: MediaItem) => void {
+    const shelf = this.currentShelf(id);
+    return (item: MediaItem): void => {
+      const section = shelf();
+      if (!section || !section.items.some((row: MediaItem) => row.Id === item.Id && row.Type === item.Type)) { return; }
+      this.cancelHomeRestore();
+      this.homeWindows.set(this.homeShelfKey(section), this.homeItemKey(item));
+    };
+  }
+
+  private homeRow(index: number): number {
+    // The menu is a single row even when it also contains retry actions.
+    const status = this.busy || this.message || this.cacheMessage || this.usingCache;
+    return index + 1 + (status ? 1 : 0) + (this.offline ? 1 : 0) + (this.quickReport ? 1 : 0);
+  }
+
+  private rememberHome(section: HomeSection, item: MediaItem, client: JellyfinClient): HomeReturn {
+    const shelf = this.homeShelfKey(section);
+    const store = AppService.experience;
+    const matches = captureSessionIdentity(client.session);
+    const current = (): boolean => this.homeActionCurrent(this.generation, client) && store === AppService.experience &&
+      matches(client.session) && !this.searchOnly;
+    this.homeWindows.set(shelf, this.homeItemKey(item));
+    const saved: HomeReturn = { shelf: shelf, current: current, hidden: false };
+    try {
+      const rect = this.homeScroller.getItemRect(this.homeRow(this.homeSections.indexOf(section)));
+      if (rect.height > 0 && Number.isFinite(rect.y)) { saved.offset = homeListTopPadding - rect.y; }
+    } catch (_) {
+      // Detached lists still have a section identity.
+    }
+    return saved;
+  }
+
+  private cancelHomeRestore(): void {
+    this.restoringHome = undefined;
+    this.stopHomeRestore?.();
+  }
+
+  private clearHomePosition(): void {
+    this.cancelHomeRestore();
+    this.homeReturn = undefined;
+    this.homeWindows.clear();
+  }
+
+  private restoreHomeAfterLayout(saved: HomeReturn, version: number, client: JellyfinClient): void {
+    if (!saved.current() || this.homeError || !this.homeSections.length) { this.clearHomePosition(); return; }
+    // Wait for the last request and the removal of the loading row before counting visible rows.
+    const observer = this.getUIContext().getUIObserver();
+    const restore = (): void => {
+      if (this.stopHomeRestore !== stop) { return; }
+      this.cancelHomeRestore();
+      if (!this.homeActionCurrent(version, client) || !saved.current() || this.homeError) { return; }
+      const index = this.homeSections.findIndex((section: HomeSection) => this.homeShelfKey(section) === saved.shelf);
+      if (index < 0) { return; }
+      const row = this.homeRow(index);
+      if (saved.offset !== undefined) {
+        this.homeScroller.scrollToIndex(row, false, ScrollAlign.START, { extraOffset: LengthMetrics.vp(saved.offset) });
+      } else {
+        this.homeScroller.scrollToIndex(row, false, ScrollAlign.START);
+      }
+    };
+    const stop = (): void => {
+      this.stopHomeRestore = undefined;
+      observer.off('didLayout', restore);
+    };
+    this.stopHomeRestore = stop;
+    observer.on('didLayout', restore);
+  }
+
+  private async open(item: MediaItem, section?: HomeSection): Promise<void> {
     const client = this.sessionClient;
     const visit = this.browseVisit;
     this.takeBrowseReturn();
     const saved = client ? this.rememberBrowse(item, client) : undefined;
     this.browseReturn = saved;
+    const home = client && section ? this.rememberHome(section, item, client) : undefined;
+    this.homeReturn = home;
     try {
       await router.pushUrl({ url: item.Type === 'BoxSet' ? AppRoutes.collection : AppRoutes.detail, params: { item: item } });
     } catch (e) {
-      if (this.browseReturn !== saved) { return; }
+      if (this.browseReturn !== saved || this.homeReturn !== home) { return; }
+      this.homeReturn = undefined;
       this.takeBrowseReturn();
       if (client && visit === this.browseVisit && this.pageActionCurrent(this.generation, client)) {
         this.message = errorText(e as Error);
@@ -1356,6 +1467,7 @@ struct Index {
   }
   private catalogUpdated(): void {
     if (this.locked) {
+      this.clearHomePosition();
       this.directoryTarget = '';
       this.actorFilterSource = undefined;
       this.logoutDialog.dismiss?.();
@@ -2056,9 +2168,10 @@ struct Index {
   private homeCard(id: string, play: boolean): (item: MediaItem) => void {
     const shelf = this.currentShelf(id);
     return (item: MediaItem): void => {
-      const current = shelf()?.items.find((row: MediaItem) => row.Id === item.Id && row.Type === item.Type);
+      const section = shelf();
+      const current = section?.items.find((row: MediaItem) => row.Id === item.Id && row.Type === item.Type);
       if (!current) { return; }
-      if (play) { this.quickPlay(current, id); } else { this.open(current); }
+      if (play) { this.quickPlay(current, id); } else { this.open(current, section); }
     };
   }
   private homeLibrary(id: string): () => void {
@@ -2554,14 +2667,16 @@ struct Index {
 
       LazyForEach(this.homeSource, (section: HomeSection) => {
         ListItem() {
-          HomeShelf({ section: section, onPlay: this.homeCard(section.id, true), onSelect: this.homeCard(section.id, false),
+          HomeShelf({ section: section, initialCard: this.homeStart(section), onBrowse: this.homeScroll(section.id),
+            onPlay: this.homeCard(section.id, true), onSelect: this.homeCard(section.id, false),
             onLibrary: this.homeLibrary(section.id) })
         }
       }, (section: HomeSection) => `${section.id}|${this.generation}|${JSON.stringify(section)}`)
         if (!this.busy && !this.homeError && !this.homeFailures.length && this.homeSections.length === 0) { ListItem() {
         BrandState({ label: $r('app.string.no_items'), icon: $r('app.media.nav_home_active') })
       } }
-    }.width('100%').height('100%').padding({ top: 8, bottom: 16 }).scrollBar(BarState.Off)
+    }.width('100%').height('100%').padding({ top: homeListTopPadding, bottom: 16 }).scrollBar(BarState.Off)
+      .onScrollStart(() => this.cancelHomeRestore())
   }
 
   @Builder
