@@ -13,11 +13,17 @@ add('overflow-remove',service,capacity,'(page.Items.length === 0 && episodes.len
 for (const [id, old, name] of [
   ['valid-item', '!validMediaItem(episode) || ', 'invalid-item'],
   ['type', "episode.Type !== 'Episode' ||", 'invalid-type'],
-  ['series', ' ||\n          ((!seasonId || !!episode.SeriesId) && !MediaIdentity.same(episode.SeriesId, seriesId))', 'wrong-series'],
+  ['series', ' ||\n          ((resume !== undefined || !!episode.SeriesId) && !MediaIdentity.same(episode.SeriesId, seriesId))', 'wrong-series'],
   ['duplicate', "if (ids.has(key)) { throw new Error('episode_queue_failed'); }", 'duplicate']
 ]) add(id, service, old, '', 'episode queue independent ' + name);
-add('season-parents', service, 'if (seasonId && !MediaIdentity.hasEpisodeParents(episode.Id, episode.SeriesId, episode.SeasonId)) { return false; }', '',
+add('season-parents', service, 'if (!resume && !MediaIdentity.hasEpisodeParents(episode.Id, episode.SeriesId, episode.SeasonId)) { return false; }', '',
   'season candidates require both parents 10.10.0');
+add('full-queue-parents', service, 'if (!resume && !MediaIdentity.hasEpisodeParents(episode.Id,',
+  'if (seasonId && !MediaIdentity.hasEpisodeParents(episode.Id,', 'full series starts after an unlinked page 10.10.0');
+add('unlinked-anchor', service, '(localOnly || MediaIdentity.hasEpisodeParents(row.Id, row.SeriesId, row.SeasonId))',
+  'true', 'keep playing position for an unlinked anchor previousPlayback 10.10.0');
+add('resume-series', service, 'resume !== undefined || !!episode.SeriesId', '!!episode.SeriesId',
+  'resume requires a confirmed series even after a valid anchor 10.10.0');
 add('series-uuid', service, '!MediaIdentity.same(episode.SeriesId, seriesId)', 'episode.SeriesId !== seriesId',
   'queue uses the refreshed UUID anchor nextPlayback 10.10.0');
 add('duplicate-uuid', service, 'const key = MediaIdentity.key(episode.Id);', 'const key = episode.Id;',
