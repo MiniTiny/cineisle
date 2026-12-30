@@ -132,6 +132,68 @@ test('bounded existing sync uses the retained item snapshot without replaying th
   const calls=f.requests.filter(stopped);assert.equal(calls.length,2);assert.equal(calls[0].body.PlaySessionId,'history-session');
   assert.deepEqual(calls[1].body,{ItemId:f.item.Id,PositionTicks:600000000});assert.equal(f.state().experience.positions.length,0);
 });
+for (const status of [401, 403, 503]) {
+  test('a failed online stop preserves normalized state and schedules only eligible replay ' + status, async () => {
+    const f = setup('Episode'), start = Date.now();
+    f.provider(row => stopped(row) ? response(status) : response());
+    await stop(f, 115000);
+    const state = f.state().experience;
+    assert.equal(state.syncBlocked === true, status !== 503);
+    if (status === 503) assert.ok(state.syncNextAt >= start + 30000 && state.syncNextAt <= Date.now() + 30000);
+    assert.equal(state.positions.length, 1);
+    assert.equal(state.positions[0].ticks, 0);
+    assert.equal(state.pending[0].value, true);
+    assert.equal(state.positions[0].revision, state.pending[0].revision);
+    assert.equal(media(f).UserData.Played, true);
+    assert.equal(f.requests.filter(stopped).length, 1);
+    assert.equal(f.requests.filter(stopped)[0].body.PositionTicks, 1150000000);
+    f.provider(() => response());
+    await A.flushPending();
+    assert.deepEqual(f.requests.filter(stopped).map(row => row.body.PlaySessionId), ['history-session', undefined]);
+    assert.deepEqual(f.requests.filter(stopped)[1].body, {ItemId: f.item.Id, PositionTicks: 0});
+    const done = f.state().experience;
+    assert.equal(done.syncBlocked, false); assert.equal(done.pending.length + done.positions.length, 0);
+  });
+}
+for (const replacement of ['download', 'online', 'account', 'same ticks', 'watched']) {
+  test('late online stop denial cannot pause a replacement ' + replacement, async () => {
+    const f = setup(), gate = deferred();
+    f.provider(row => stopped(row) ? gate.promise : response());
+    const request = f.direct();
+    await until(() => f.requests.some(stopped));
+    if (replacement === 'online') A.recordOnlineProgress(f.client, f.item, 43000);
+    if (replacement === 'download') A.recordOfflineStop(f.item, 77000, 120000);
+    if (replacement === 'same ticks') A.recordOfflineStop(f.item, 60000, 120000);
+    if (replacement === 'watched') await A.edit(f.item, false, true, true);
+    if (replacement === 'account') {
+      A.useClient(new JellyfinClient({...f.client.session, userId:'new-viewer'}, '10.10.0'));
+      A.recordOfflineStop(f.item, 40000, 120000);
+    }
+    const original = f.state().experience, active = A.experience.snapshot();
+    gate.resolve(response(403));
+    await assert.rejects(request, /permission_denied/);
+    assert.deepEqual(f.state().experience, original);
+    assert.deepEqual(A.experience.snapshot(), active);
+  });
+}
+test('a refusal pauses a durable stop even when repairing the catalog failed', async () => {
+  const f = setup(), save = f.local.saveSnapshot;
+  f.provider(() => response(403));
+  f.local.saveSnapshot = () => { throw Error('disk_full'); };
+  try { await assert.rejects(f.direct(), /permission_denied/); }
+  finally { f.local.saveSnapshot = save; }
+  const state = f.state().experience;
+  assert.equal(state.positions.length, 1); assert.equal(state.positions[0].ticks, 600000000);
+  assert.equal(state.pending[0].value, false);
+  assert.equal(state.syncBlocked, true);
+});
+test('an unknown duration stop has no watched edit but still pauses after authorization refusal', async () => {
+  const f = setup(); f.provider(() => response(401));
+  await assert.rejects(f.direct(45000, 0), /login_expired/);
+  const state = f.state().experience;
+  assert.equal(state.pending.length, 0); assert.equal(state.positions[0].ticks, 450000000);
+  assert.equal(state.syncBlocked, true);
+});
 test('pending-sync transfer cannot consume the intent before the original stop response',async()=>{
   const f=setup(),gate=deferred();let entered=false,workerEntered=false;
   f.provider(row=>{if(stopped(row)){entered=true;return gate.promise;}return response();});

@@ -1846,8 +1846,11 @@ export class AppService {
           savedPosition = AppService.saveOfflineFlagPosition(next, item, copy, value, revision);
         }
         next.pending = next.pending.filter((p: PendingEdit) => !MediaIdentity.same(p.id, targetId) || p.field !== field);
+        // An explicit edit may replace the last refused intent, but cannot release other queued work.
+        if ((!next.syncBlocked && (next.syncNextAt ?? 0) <= Date.now()) || PendingWork.countItems(next) === 0) {
+          next.syncAttempts = 0; next.syncNextAt = 0; next.syncBlocked = false;
+        }
         next.pending.push({ id: targetId, field: field, value: value, revision: revision, item: copy });
-        next.syncAttempts = 0; next.syncNextAt = 0; next.syncBlocked = false;
       });
       if (savedPosition) { AppService.latestEdits.set(AppService.mutationKey(client, targetId, 'position'), revision); }
       if (!offline) {
@@ -1875,9 +1878,11 @@ export class AppService {
             if (e === deferred) { queued = true; return; }
             // Android retains the durable local intent for every request failure. Ownership/lease/storage failures still throw.
             queued = true;
-            if (client === AppService.client && store === AppService.experience && store?.snapshot().pending.some((p: PendingEdit) => p.id === targetId && p.field === field && p.revision === revision)) {
-              const transient = connectionFailure(e as Error);
-              store.update((next: ExperienceState) => { next.syncAttempts = 0; next.syncBlocked = !transient; next.syncNextAt = transient ? SyncRetryPolicy.nextRetryAt(Date.now(), 1) : 0; });
+            if (client === AppService.client && local === AppService.local && store && store === AppService.experience &&
+              AppService.latestEdits.get(key) === revision) {
+              store.update((next: ExperienceState) => AppService.deferReplay(next, e as Error),
+                (next: ExperienceState): boolean => !next.syncBlocked && next.pending.some((p: PendingEdit) =>
+                  p.id === targetId && p.field === field && p.revision === revision));
             }
           }
         });
@@ -2071,6 +2076,12 @@ export class AppService {
     complete.then(() => { if (AppService.playbackStops.get(key) === complete) { AppService.playbackStops.delete(key); } });
     return result;
   }
+  private static deferReplay(next: ExperienceState, error: Error): void {
+    const transient = connectionFailure(error) && !authorizationFailure(error);
+    next.syncAttempts = 0;
+    next.syncBlocked = !transient;
+    next.syncNextAt = transient ? SyncRetryPolicy.nextRetryAt(Date.now(), 1) : 0;
+  }
   private static async sendPlaybackStop(client: JellyfinClient, item: MediaItem, position: number, duration: number,
     transmit: () => Promise<void>, progressRevision: number | undefined, stopRevision: number): Promise<void> {
     const local = AppService.local, store = AppService.experience;
@@ -2090,11 +2101,22 @@ export class AppService {
             MediaIdentity.same(p.id, item.Id) && p.revision === progressRevision);
         if (ownsPosition) { saved = AppService.persistStoppedPosition(item, position, duration, false, stopRevision); }
       } catch (e) { storageError = e as Error; }
-      await transmit();
-      if (storageError) { throw storageError; }
-      if (current() && saved) {
-        store.acknowledgePlayback(saved, offlineStopState(position, duration)?.played);
+      const played = offlineStopState(position, duration)?.played;
+      try { await transmit(); }
+      catch (e) {
+        // Publish the failure before a waiting background transfer can read this stop.
+        if (current()) {
+          store.update((next: ExperienceState) => AppService.deferReplay(next, e as Error), (next: ExperienceState): boolean => {
+            if (next.syncBlocked || PendingWork.playingOnline(next, item.Id)) { return false; }
+            // Mirror repair may have failed after the journal was committed.
+            const original = saved ?? PendingWork.read(next, item.Id)?.position;
+            return original !== undefined && original.revision === stopRevision && ExperienceStore.ownsPlayback(next, original, played);
+          });
+        }
+        throw e as Error;
       }
+      if (storageError) { throw storageError; }
+      if (current() && saved) { store.acknowledgePlayback(saved, played); }
     });
   }
   private static saveOfflineFlagPosition(next: ExperienceState, item: MediaItem, copy: MediaItem,
