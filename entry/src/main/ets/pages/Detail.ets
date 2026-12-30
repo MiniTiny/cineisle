@@ -88,6 +88,7 @@ struct Detail {
   @State private downloadRevision: number = 0;
   private downloadTarget?: () => boolean;
   private readonly downloadDialog: BrandDialogOwner = {};
+  private readonly playbackDialog: BrandDialogOwner = {};
   private readonly batchDialog: BrandDialogOwner = {};
   private batchStopTargets?: Set<DownloadRecord>;
   private readonly deleteDialog: BrandDialogOwner = {};
@@ -446,6 +447,7 @@ struct Detail {
   }
   private retireActionPrompts(): void {
     this.deleteDialog.dismiss?.();
+    this.playbackDialog.dismiss?.();
     this.downloadDialog.dismiss?.();
     this.retireBatchPrompt();
     ++this.playVisit;
@@ -463,14 +465,42 @@ struct Detail {
     this.message = '';
   }
 
-  private playbackAccess(): () => boolean {
-    const client = this.pageClient; const owner = AppService.experience;
-    const generation = this.generation; const visit = this.playVisit;
+  private versionAccess(): () => boolean {
+    const client = this.pageClient;
+    const matches = captureSessionIdentity(client?.session);
+    const owner = AppService.experience; const local = AppService.local;
+    const visit = this.selectionVisit; const revision = this.childrenRevision;
     const id = this.item.Id; const type = this.item.Type;
+    return (): boolean => visit === this.selectionVisit && revision === this.childrenRevision &&
+      this.loaded && !this.deleted && this.canAct() && client === this.pageClient && matches(client?.session) &&
+      owner === AppService.experience && local === AppService.local && this.item.Id === id && this.item.Type === type;
+  }
+  private serverVersionAction(source: MediaSource): () => void {
+    const current = this.versionAccess();
+    const id = source.Id; const name = source.Name;
+    return (): void => {
+      if (!current() || this.busy || this.usingCache ||
+        !this.item.MediaSources?.some((row: MediaSource) => row.Id === id && row.Name === name)) { return; }
+      this.retireActionPrompts();
+      this.sourceId = id;
+      this.downloadChoiceId = '';
+      this.updateDownload();
+    };
+  }
+  private offlineVersionAction(record: DownloadRecord): () => void {
+    const current = this.versionAccess();
+    const unchanged = downloadRemovalGuard(record);
+    return (): void => {
+      if (current() && unchanged()) { this.selectOfflineVersion(record); }
+    };
+  }
+  private playbackAccess(): () => boolean {
+    const current = this.versionAccess();
+    const generation = this.generation; const visit = this.playVisit;
     const source = this.sourceId; const path = this.offlinePath;
-    return () => !!client && this.current(generation, client) && owner === AppService.experience &&
-      visit === this.playVisit && this.loaded && !this.deleted && this.canAct() &&
-      this.item.Id === id && this.item.Type === type && this.sourceId === source && this.offlinePath === path;
+    const file = this.downloadPath; const cached = this.usingCache;
+    return (): boolean => generation === this.generation && visit === this.playVisit && current() &&
+      this.sourceId === source && this.offlinePath === path && this.downloadPath === file && this.usingCache === cached;
   }
 
   private async requestPlayback(restart: boolean = false): Promise<void> {
@@ -505,7 +535,7 @@ struct Detail {
     };
     try {
       showDownloadVersionDialog(() => this.getUIContext(), {
-        choices: choices, notice: $r('app.string.media_source'),
+        owner: this.playbackDialog, choices: choices, notice: $r('app.string.media_source'),
         playbackTitle: restart ? $r('app.string.start_over') :
           (this.item.UserData?.PlaybackPositionTicks ?? 0) > 0 ? $r('app.string.continue_play') : $r('app.string.play'),
         onCancel: cancel,
@@ -536,7 +566,11 @@ struct Detail {
     if (!this.canPlay() || !this.canAct()) { return; }
     const client = AppService.requireClient(); const token = this.generation;
     this.beginAction();
-    const current = this.playbackAccess();
+    const owns = this.playbackAccess();
+    // The version dialog is already closed while PlaybackInfo is pending.
+    let concealed = false;
+    const detach = AppLock.onConceal(() => { concealed = true; });
+    const current = (): boolean => !concealed && owns();
     let prepared = false;
     try {
       if (this.usingCache && (this.item.Type === 'Series' || this.item.Type === 'Season')) { localDetailRoute(this.item); }
@@ -558,6 +592,7 @@ struct Detail {
         this.playReport = report;
       }
     } finally {
+      detach();
       if (this.current(token, client)) { this.busy = false; }
     }
   }
@@ -1200,8 +1235,8 @@ struct Detail {
                   BrandButton({ label: source.Name || $r('app.string.source_number', index + 1), icon: $r('app.media.nav_library_active'),
                     primary: (this.sourceId || (this.item.Type === 'Movie' ? '' : this.item.MediaSources?.[0]?.Id)) === source.Id,
                     available: !this.busy && !this.deleted,
-                    onSelect: () => { this.retireActionPrompts(); this.sourceId = source.Id; this.downloadChoiceId = ''; this.updateDownload(); } }).width(this.actionWidth()).margin({ bottom: 8 })
-                }, (source: MediaSource) => `${source.Id}:${source.Name}`)
+                    onSelect: this.serverVersionAction(source) }).width(this.actionWidth()).margin({ bottom: 8 })
+                }, (source: MediaSource) => `${this.selectionVisit}:${this.childrenRevision}:${source.Id}:${source.Name}`)
               }.width('100%')
             }.width('100%').alignItems(HorizontalAlign.Start).padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
           }
@@ -1211,8 +1246,8 @@ struct Detail {
               Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
                 ForEach(this.localRecords(), (record: DownloadRecord) => {
                   BrandButton({ label: this.version(record), icon: $r('app.media.menu_offline'), primary: this.record()?.path === record.path,
-                    available: !this.busy && !this.deleted, onSelect: () => this.selectOfflineVersion(record) }).width(this.actionWidth()).margin({ bottom: 8 })
-                }, (record: DownloadRecord) => record.path)
+                    available: !this.busy && !this.deleted, onSelect: this.offlineVersionAction(record) }).width(this.actionWidth()).margin({ bottom: 8 })
+                }, (record: DownloadRecord) => `${this.selectionVisit}:${this.childrenRevision}:${record.path}:${record.mediaSourceId}`)
               }.width('100%')
             }.width('100%').padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
           }
