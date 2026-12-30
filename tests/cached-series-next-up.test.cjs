@@ -47,6 +47,22 @@ function online(next) {
 }
 const nextId = async c => (await loadDetail(c, show.Id)).nextUp?.Id;
 const requests = () => f.requests().map(r => r.url.pathname.split('/').pop());
+test('cached home, series and offline playback agree while the season retains the placeholder', async check => {
+  const c = catalog([ep(1, { MissingEpisode: true }), ep(2)]);
+  local(ep(2));
+  const detail = await loadDetail(c, season.Id);
+  const id = await nextId(c);
+  const home = cachedHome(A.snapshot).find(r => r.id === 'nextup').items;
+  const route = await A.detailPlayback(show, '', true);
+  check(() => {
+    assert.deepEqual(Array.from(detail.children, x => x.Id), ['e1', 'e2']);
+    assert.equal(detail.children[0].MissingEpisode, true);
+    assert.equal(id, 'e2');
+    assert.equal(home[0].Id, 'e2');
+    assert.equal(route.item.Id, 'e2');
+    assert.deepEqual(requests(), []);
+  });
+});
 for (const size of [199, 200, 201]) test('scope series before limiting ' + size + ' episodes', async check => {
   const episodes = Array.from({ length: size }, (_, i) => ep(size - i, { DateCreated: date(500 - i) }));
   const other = Array.from({ length: 220 }, (_, i) => ep(i + 900, { SeriesId: 'other', SeasonId: 'other-season' }));

@@ -81,6 +81,15 @@ export function seasonEpisodes(dto: BaseItemDtoQueryResult): MediaItem[] {
   return episodes;
 }
 
+// Retain the server's placeholder in the snapshot without changing page counts or DTO fingerprints.
+export function catalogItemPage(dto: BaseItemDtoQueryResult): ItemsResult {
+  const page = itemPage(dto);
+  dto.Items!.forEach((row: BaseItemDto, index: number) => {
+    if (row.Type === 'Episode' && virtualEpisode(row)) { page.Items[index].MissingEpisode = true; }
+  });
+  return page;
+}
+
 // Queue exclusions are separate from display metadata and from the server's page count.
 export function episodeQueuePage(dto: BaseItemDtoQueryResult): EpisodeQueuePage {
   const page = itemPage(dto);

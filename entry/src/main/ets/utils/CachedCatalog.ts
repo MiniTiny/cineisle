@@ -60,7 +60,7 @@ export class CachedCatalog {
     records.filter((row: CatalogRecord) => row.item.Type === 'Episode' && !row.item.UserData?.Played)
       .sort(CachedCatalog.byAdded).slice(0, CachedCatalog.episodeWindow).forEach((row: CatalogRecord) => {
         const item = row.item;
-        if (!CachedCatalog.readable(item)) { return; }
+        if (item.MissingEpisode === true || !CachedCatalog.readable(item)) { return; }
         const series = MediaIdentity.key(item.SeriesId!);
         const episodes = groups.get(series) ?? [];
         episodes.push(item);
