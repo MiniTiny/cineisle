@@ -21,7 +21,13 @@ add('wrong-random-range', rules, 'nextIndex(i + 1)', 'nextIndex(i)', 'rewatch fa
 add('ceil-random-index', rules, 'Math.floor(random()', 'Math.ceil(random()', 'rewatch fractional draws preserve floor and descending swap order');
 add('shuffle-only-output-window', rules, 'let i = pool.length - 1;', 'let i = Math.min(pool.length, 15) - 1;', 'rewatch fallback size 16');
 add('remove-optional-plugin-fallback', usecase, 'candidates = [];', 'throw e;', 'rewatch optional plugin status 404');
-add('always-fallback', usecase, 'if (candidates.some((item: MediaItem) => item.UserData?.Played === true))', 'if (false)', 'rewatch real facade preserves uncapped plugin groups');
+add('always-fallback', usecase, 'if (played.length > 0)', 'if (false)', 'rewatch real facade preserves uncapped plugin groups');
+const mixed = 'rewatch keeps the first supported played identity across mixed groups 10.10.0';
+add('raw-plugin-priority', usecase, 'if (played.length > 0)', 'if (candidates.length > 0)', 'rewatch ignores unusable played rows before deciding fallback 10.10.0');
+add('accept-unsupported', rules, 'RewatchRules.supportsHistory(item)', 'true', 'rewatch skips unsupported rows before consuming shuffle draws');
+add('accept-box-set', rules, "item.Type === 'Series'", "item.Type === 'Series' || item.Type === 'BoxSet'", mixed);
+add('accept-orphan-episode', rules, 'MediaIdentity.hasEpisodeParents(item.Id, item.SeriesId, item.SeasonId)', 'true', mixed);
+add('accept-orphan-season', rules, 'MediaIdentity.validParent(item.SeriesId, item.Id)', 'true', mixed);
 add('skip-required-fallback', usecase, 'const fallback = await source.watchedMovies(RewatchRecommendations.fallbackCandidates, RewatchRecommendations.fallbackStartIndex);', 'const fallback: MediaItem[] = [];', fallback);
 add('swallow-initialization-error', adapter, 'async recommend(read?: ClientRead): Promise<MediaItem[]> {\n    await this.ready();', 'async recommend(read?: ClientRead): Promise<MediaItem[]> {\n    await this.ready().catch(() => {});', 'rewatch version failure remains outside optional plugin catch');
 add('fallback-offset-drift', adapter, "{ key: 'StartIndex', value: String(startIndex) }", "{ key: 'StartIndex', value: String(startIndex + 1) }", fallback);

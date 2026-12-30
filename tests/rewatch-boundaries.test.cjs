@@ -68,6 +68,59 @@ for (const [status, key] of [[401, 'login_expired'], [403, 'permission_denied']]
   const result = await observed(c.recommend());
   check(() => { assert.equal(result.error?.message, key); assert.deepEqual(state().trace, ['plugin']); });
 });
+const compactId = 'acbdf01212344abc8abc123456789abc';
+const dashedId = 'ACBDF012-1234-4ABC-8ABC-123456789ABC';
+function unusable() {
+  return [
+    movie(dashedId, true, { Type: 'Person' }),
+    movie('audio', true, { Type: 'Audio' }),
+    movie('collection', true, { Type: 'BoxSet' }),
+    movie('orphan', true, { Type: 'Episode', SeriesId: 'series' }),
+    movie('no-show', true, { Type: 'Episode', SeasonId: 'season' }),
+    movie('loop', true, { Type: 'Episode', SeriesId: dashedId, SeasonId: compactId }),
+    movie('season', true, { Type: 'Season' }),
+    movie(compactId, true, { Type: 'Season', SeriesId: dashedId })
+  ];
+}
+for (const version of ['10.8.13', '10.10.0']) {
+  test('rewatch ignores unusable played rows before deciding fallback ' + version, async check => {
+    client(version);
+    const rows = Array.from({ length: 16 }, (_, i) => movie(i));
+    queueFallback(response([{ Items: [...unusable(), movie('skip', false)] }]),
+      response(page([movie('0', true, { Type: 'Person' }), ...rows, ...unusable()])));
+    const view = h.page({ tab: 0, discover: false }); await view.load();
+    check(() => {
+      assert.equal(view.message, ''); assert.equal(view.busy, false);
+      assert.deepEqual(state().trace, ['plugin', 'libraries', 'fallback', 'calendar']);
+      assert.deepEqual(ids(view.items), dailyIds(16)); assert.equal(view.total, 15);
+      assert.ok(view.items.every(item => item.Type === 'Movie'));
+      assert.equal(h.queue.length, 0);
+    });
+  });
+  test('rewatch keeps the first supported played identity across mixed groups ' + version, async check => {
+    const c = client(version);
+    queue(response([{ Items: unusable() }, { Items: [
+      movie(compactId, true, { Name: 'Playable' }), movie('series', true, { Type: 'Series' }),
+      movie('season', true, { Type: 'Season', SeriesId: 'series' }),
+      movie('orphan', true, { Type: 'Episode', SeasonId: 'season', SeriesId: 'series' }),
+      movie(dashedId)
+    ] }]));
+    const result = await observed(c.recommend());
+    check(() => {
+      assert.ifError(result.error); assert.deepEqual(state().trace, ['plugin']);
+      assert.deepEqual(ids(result.value), [compactId, 'series', 'season', 'orphan']);
+      assert.equal(result.value[0].Name, 'Playable'); assert.equal(result.value[3].SeasonId, 'season');
+    });
+  });
+}
+test('rewatch skips unsupported rows before consuming shuffle draws', check => {
+  const valid = movie(compactId);
+  const value = playedRecommendations(unusable(), [...unusable(), valid, movie('next')]);
+  check(() => {
+    assert.deepEqual(ids(value), ['next', compactId]); assert.strictEqual(value[1], valid);
+    assert.equal(state().randomCalls, 1);
+  });
+});
 test('rewatch plugin keeps the first played UUID spelling and distinct opaque IDs', async check => {
   const c = client(), dashed = 'acbdf012-1234-4abc-8abc-123456789abc', compact = dashed.replaceAll('-', '');
   queue(response([{ Items: [movie(dashed, false), movie(compact, true, { Name: 'First' }), movie('Private')] },

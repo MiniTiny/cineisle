@@ -42,14 +42,15 @@ function run(output = path.join(root, '.local/test-results/rewatch-probes')) {
       assert.equal(result.status, 'detected'); assert.throws(() => verifyExternalFailure(raw, selected), { code: 'ERR_ASSERTION' });
       evidence.selfFaults.push({ id: 'external-capture', rejected: true, result });
     });
-    const later = controls.find(c => c.phase === 'random' && c.requiredCalls);
+    const later = controls.find(c => c.phase === 'calendar' && c.requiredCalls);
+    assert.ok(later, 'Missing daily rewatch calendar control');
     const native = controls.find(c => c.nativeInit);
     mutate('tests/rewatch-fixture.cjs', "external('http-create', () => {", "((phase, operation) => operation())('http-create', () => {", () => {
       const raw = child(native.suite, native.name, native.phase, true), result = classify(raw, native.name); persist('self-fault-native-init-capture', raw);
       assert.equal(result.status, 'detected'); assert.throws(() => verifyExternalFailure(raw, native), { code: 'ERR_ASSERTION' });
       evidence.selfFaults.push({ id: 'native-init-capture', rejected: true, result });
     });
-    mutate('tests/rewatch-fixture.cjs', 'const active = h.activate();', 'Math.random(); const active = h.activate();', () => {
+    mutate('tests/rewatch-fixture.cjs', 'const active = h.activate();', 'RewatchClock.epochDay(); const active = h.activate();', () => {
       const raw = child(later.suite, later.name, later.phase), result = classify(raw, later.name); persist('self-fault-before-requests', raw);
       assert.equal(result.status, 'invalid');
       assert.throws(() => verifyExternalFailure(raw, later), error => error.code === 'ERR_ASSERTION' && error.message.includes('before required plugin'));

@@ -257,7 +257,7 @@ CINEISLE_UI_CAPTURE_DIR=.local/ui-captures python3 tests/brand-player-emulator.t
 
 运行 `node tests/rewatch-experience.test.cjs`，用实际 SDK 编译的卡片长按回调核对两种推荐说明、初始重温状态及显式模式切换；覆盖不同窗口／字号、同一作品刷新标题和 UUID 写法变化、旧卡片点击保护、同 ID 跨账号和类型隔离、发现弹窗的作品名、未看说明和分行显示的关注演员与类型，以及离页、PIN、账号、列表和非推荐页面的旧回调拒绝。核对仅演员、仅类型、两者都有和两者都没有的情况。保留重复类型，没有匹配信息时不显示入库时间推断。实际页面／REST另验初始重温的可选推荐接口与已看回退路径。设备独立检查冷启动默认、两种模式的实际长按弹窗及大字号短横屏；本地夹具不代替原生或真实服务验收。
 
-运行 `node tests/rewatch-boundaries.test.cjs` 和 `node tests/rewatch-library-candidates.test.cjs`，核对可选接口授权拒绝时的请求次数、正常回退、跨库 UUID 去重与每日洗牌顺序。检查账号、令牌、模式、页面和 PIN 状态变化后不再请求下一页。
+运行 `node tests/rewatch-boundaries.test.cjs` 和 `node tests/rewatch-library-candidates.test.cjs`，核对可选接口授权拒绝时的请求次数、正常回退、跨库 UUID 去重与每日洗牌顺序。混入标为已看的人物、合集、缺少归属或父子身份相同的季和单集，验证只剩无效条目时进入媒体库回退。再让有效作品与无效条目共用 ID，核对首条有效作品的标题、顺序与列表总数。检查账号、令牌、模式、页面和 PIN 状态变化后不再请求下一页。
 
 运行 `node tests/recommendation-reason-ownership.test.cjs`，检查发现和重温的 401 重新认证、403 留在当前页、模式切换与旧重试回调失效。以实际推荐页加载方法和 REST 适配覆盖重叠响应的两种先后顺序、迟到认证／服务器错误、发现与重温互切、同媒体ID的账号切换及仅重置账号。卡片、理由、计数和加载／错误状态必须属于同一当前请求。设备另用延迟HTTP响应与实际刷新控件、长按说明弹窗核对文字归属；不以本地回归代替原生交互或真实服务验收。
 
