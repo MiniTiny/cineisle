@@ -293,6 +293,94 @@ for (const [reason, change] of [
     });
   });
 }
+function failedDetail(agent, mode, state = 'failed') {
+  const p = page(agent, mode);
+  const media = p.view.item;
+  const fileId = 'a'.repeat(32);
+  const old = fixture.record({ id: media.Id, item: media, state, mediaSourceId: 'B', fileId,
+    path: path.join(A.local.directory, 'download-' + fileId + '.mp4') });
+  A.downloads = [old];
+  A.local.saveDownloads(A.downloads);
+  p.view.sourceId = 'B';
+  p.view.downloadPath = old.path;
+  p.view.offlinePath = old.path;
+  const draw = () => {
+    p.view.updateDownload();
+    p.ui.roots.length = 0;
+    p.view.initialRender();
+    return button(p.ui, 'retry');
+  };
+  return { ...p, old, draw };
+}
+function retryDialog(p) {
+  const retry = p.draw();
+  assert.ok(retry && button(p.ui, 'remove_download'));
+  retry.attrs.onClick[0]();
+  return p.ui.events.findLast(e => e[0] === 'customDialog')[1].data;
+}
+for (const agent of [false, true]) {
+  for (const [mode, state, network, notice] of [
+    ['manual', 'failed', wifi, 'download_confirm'],
+    ['chooser', 'missing', mobile, 'download_mobile_confirm'],
+    ['chooser', 'interrupted', roaming, 'download_roaming_confirm']
+  ]) test('detail retries the original version once ' + [agent, mode, state], async check => {
+    const p = failedDetail(agent, mode, state);
+    policy(network);
+    const d = retryDialog(p);
+    const confirm = d.actions[1].action;
+    await Promise.all([confirm(), confirm()]);
+    await settle();
+    check(() => {
+      assert.equal(key(d.message), notice);
+      admitted(p, network);
+      assert.notEqual(p.view.downloadPath, p.old.path);
+      assert.equal(p.view.downloadPath, A.downloads[0].path);
+      assert.equal(p.view.downloadRecord(), A.downloads[0]);
+      assert.equal(p.draw(), undefined);
+      assert.ok(button(p.ui, 'stop_download'));
+    });
+  });
+}
+for (const [reason, change] of [
+  ['cancel', (p, d) => d.actions[0].action()],
+  ['change network', () => policy(roaming)],
+  ['revoke permission', p => { p.view.item.CanDownload = false; }],
+  ['switch version', p => { p.view.sourceId = 'A'; }],
+  ['cache', p => { p.view.usingCache = true; }],
+  ['lock', p => { p.view.locked = true; }],
+  ['replace credential', () => { A.client.session.token = 'updated'; }],
+  ['replace transfer', p => { A.downloads = [{ ...p.old }]; }],
+  ['complete', p => { p.old.state = 'complete'; }],
+  ['leave', p => p.view.onPageHide()]
+]) test('detail retry confirmation expires on ' + reason, async check => {
+  const p = failedDetail(true, 'manual');
+  policy(wifi);
+  const d = retryDialog(p);
+  change(p, d);
+  await d.actions[1].action();
+  check(() => {
+    assert.deepEqual(p.transfers.made, []);
+    assert.equal(A.downloads[0].path, p.old.path);
+  });
+});
+test('retry button follows permission and cannot act on an identical replacement', async check => {
+  const p = failedDetail(true, 'manual');
+  const retry = p.draw().attrs.onClick[0];
+  A.downloads = [{ ...p.old }];
+  p.draw();
+  retry();
+  p.view.item.CanDownload = false;
+  const forbidden = p.draw();
+  p.view.item.CanDownload = true;
+  p.view.usingCache = true;
+  const cached = p.draw();
+  check(() => {
+    assert.equal(forbidden, undefined);
+    assert.equal(cached, undefined);
+    assert.ok(button(p.ui, 'remove_download'));
+    assert.equal(p.ui.events.some(e => e[0] === 'customDialog'), false);
+  });
+});
 for (const cancel of [false, true]) test('removal is independent of network preferences, cancelled=' + cancel, async check => {
   const media = item('movie', { MediaSources: [{ Id: 'source', Name: 'HD' }] });
   const record = { id: media.Id, item: media, state: 'complete', mediaSourceId: 'source', path: '/fixture/complete' };

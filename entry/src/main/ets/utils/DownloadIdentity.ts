@@ -19,6 +19,10 @@ export function downloadVersion(record: DownloadRecord): string {
   return record.sourceName || record.item.MediaSources?.find((source) => source.Id === record.mediaSourceId)?.Name || record.mediaSourceId || '';
 }
 
+export function canRetryDownload(record: DownloadRecord | undefined): boolean {
+  return record?.state === 'failed' || record?.state === 'interrupted' || record?.state === 'missing';
+}
+
 export function canStopDownload(record: DownloadRecord | undefined): boolean {
   return record?.state === 'downloading' || record?.state === 'queued';
 }
