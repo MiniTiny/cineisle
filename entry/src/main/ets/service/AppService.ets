@@ -632,6 +632,11 @@ export class AppService {
     if (activeCatalogSync(state)) { CatalogWork.cancel(client.session, state.requestId); }
   }
 
+  private static matchesDownload(record: DownloadRecord, item: MediaItem): boolean {
+    return MediaIdentity.same(record.id, item.Id) && record.item.Type === item.Type &&
+      MediaIdentity.same(record.item.Id, item.Id);
+  }
+
   static async playback(item: MediaItem, sourceId: string = '', offlineOnly: boolean = false, serverChoices?: MediaSource[]): Promise<PlaybackRoute> {
     if (item.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
     // Only an explicit server row bypasses the normal preference for an available file.
@@ -649,8 +654,7 @@ export class AppService {
     offlineOnly = offlineOnly || (AppService.experience?.snapshot().offline ?? false) ||
       (item.Type === 'Episode' && NetworkPolicy.cacheRequired());
     const record = AppService.downloads.find((record: DownloadRecord) =>
-      MediaIdentity.same(record.id, item.Id) &&
-      record.state === 'complete' &&
+      record.state === 'complete' && AppService.matchesDownload(record, item) &&
       (!sourceId || record.mediaSourceId === sourceId) && DownloadedMedia.hasFile(record));
     if (record) {
       const route = AppService.filePlayback(record, item);
@@ -695,8 +699,7 @@ export class AppService {
   }
 
   static selectedFilePlayback(item: MediaItem, record: DownloadRecord, serverChoices: MediaSource[]): PlaybackRoute {
-    if (record.item.Type !== item.Type || !MediaIdentity.same(record.id, item.Id) ||
-      !MediaIdentity.same(record.item.Id, item.Id) || !AppService.downloads.includes(record)) {
+    if (!AppService.downloads.includes(record) || !AppService.matchesDownload(record, item)) {
       throw new Error('next_not_downloaded');
     }
     const route = AppService.filePlayback(record, item);
@@ -767,7 +770,7 @@ export class AppService {
       if (virtualIds.has(episode.Id)) { return false; }
       if (episode.PlayAccess === 'None' || episode.MediaSources?.length !== 0) { return true; }
       return AppService.downloads.some((record: DownloadRecord) => record.state === 'complete' &&
-        record.item.Type === 'Episode' && MediaIdentity.same(record.id, episode.Id) && DownloadedMedia.hasFile(record));
+        AppService.matchesDownload(record, episode) && DownloadedMedia.hasFile(record));
     });
   }
 
@@ -861,7 +864,7 @@ export class AppService {
     }
     if (client !== AppService.client) { throw new Error('login_required'); }
     if (target.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
-    const chosen = downloadPath ? AppService.downloads.find((record: DownloadRecord) => record.path === downloadPath && MediaIdentity.same(record.id, target.Id)) : undefined;
+    const chosen = downloadPath ? AppService.downloads.find((record: DownloadRecord) => record.path === downloadPath && AppService.matchesDownload(record, target)) : undefined;
     if (downloadPath && !chosen) { throw new Error('next_not_downloaded'); }
     const result = chosen ? AppService.filePlayback(chosen, target) : await AppService.playback(target, sourceId, offline);
     if (client !== AppService.client) { throw new Error('login_required'); }
@@ -895,13 +898,14 @@ export class AppService {
   static async previousPlayback(route: PlaybackRoute): Promise<PlaybackRoute | undefined> { return AppService.adjacentPlayback(route, true); }
   private static async adjacentPlayback(route: PlaybackRoute, previous: boolean): Promise<PlaybackRoute | undefined> {
     const item = route.item;
-    if (item.Type !== 'Episode' || !item.SeriesId) { return undefined; }
+    if (item.Type !== 'Episode') { return undefined; }
     const client = AppService.client;
     let localOnly = AppService.localPlaybackQueue(route);
     const catalog: MediaItem[] = [];
     let episodes: MediaItem[] = [];
     let failure: Error | undefined = undefined;
     if (!localOnly) {
+      if (!item.SeriesId) { return undefined; }
       try {
         episodes = await AppService.seriesEpisodes(item.SeriesId, undefined, catalog);
       } catch (e) {
@@ -916,15 +920,16 @@ export class AppService {
       if (!localOnly && AppService.offlinePlaybackRequired()) { throw new Error('offline_mode_enabled'); }
     }
     if (localOnly) { episodes = offlineEpisodes(AppService.snapshot.items, AppService.downloads); }
-    // The current item may have lost its sources or become virtual since playback began.
-    const position = catalog.find((row: MediaItem) => MediaIdentity.same(row.Id, item.Id)) ?? item;
+    // Resolve the current episode before filtering by series. A sync can move a downloaded episode.
+    // Online, the full catalog still includes anchors that became virtual or lost their sources.
+    const position = (localOnly ? episodes : catalog).find((row: MediaItem) => MediaIdentity.same(row.Id, item.Id)) ?? item;
     const next = previous ? precedingEpisode(position, episodes) : followingEpisode(position, episodes);
     if (!next && failure) { throw failure; }
     if (!next) { return undefined; }
     if (next.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
     const current = AppService.downloads.find((record: DownloadRecord) => record.path === route.filePath);
     const matching = route.offline && current?.sourceName ? AppService.downloads.find((record: DownloadRecord) =>
-      MediaIdentity.same(record.id, next.Id) && record.state === 'complete' &&
+      record.state === 'complete' && AppService.matchesDownload(record, next) &&
       record.sourceName === current.sourceName && DownloadedMedia.hasFile(record)) : undefined;
     const result = matching ? AppService.filePlayback(matching, next) : await AppService.playback(next, '', localOnly);
     if (client !== AppService.client) { throw new Error('login_required'); }

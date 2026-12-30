@@ -114,6 +114,48 @@ const seasonId = '0bea04b10f324476a835bf6ee31c300b';
 const seasonAlias = '0BEA04B1-0F32-4476-A835-BF6EE31C300B';
 for (const direction of ['nextPlayback', 'previousPlayback']) {
   const forward = direction === 'nextPlayback';
+  test('current catalog identity moves the playing download before series filtering on ' + direction, async () => {
+    const original = add(2, 'B', { Id: episodeId });
+    add(forward ? 3 : 1, 'B');
+    const destination = { SeriesId: showAlias, SeasonId: seasonId, ParentIndexNumber: forward ? 3 : 1 };
+    add(8, 'A', destination); const chosen = add(8, 'B', destination);
+    cold();
+    const route = A.downloadPlayback(A.downloads.find(r => r.path === original.path));
+    const anchor = episode(2, { Id: episodeAlias, SeriesId: showId, SeasonId: 'middle', ParentIndexNumber: 2 });
+    A.snapshot = h.snapshot([anchor]);
+    const before = JSON.stringify([route, A.snapshot, A.downloads]);
+    const result = await A[direction](route);
+    assert.equal(result.item.Id, 'ep8'); assert.equal(result.filePath, chosen.path);
+    assert.equal(result.subtitles[0].path, chosen.subtitles[0].path);
+    assert.equal(JSON.stringify([route, A.snapshot, A.downloads]), before);
+    A.snapshot = h.snapshot([anchor, { ...chosen.item, PlayAccess: 'None' }]);
+    await assert.rejects(A[direction](route), /play_not_allowed/);
+    A.snapshot = h.snapshot([anchor]); A.downloads = A.downloads.filter(r => r.id !== 'ep8');
+    assert.equal(await A[direction](route), undefined);
+  });
+  test('a legacy download without series can use the current catalog on ' + direction, async () => {
+    const start = add(2, 'A', { SeriesId: undefined });
+    const expected = add(forward ? 3 : 1);
+    const route = A.downloadPlayback(start);
+    assert.equal(await A[direction](route), undefined);
+    A.snapshot = h.snapshot([episode(2)]);
+    assert.equal((await A[direction](route)).filePath, expected.path);
+  });
+}
+for (const fault of ['wrong type', 'wrong item']) test('a cached episode cannot use a same-name file with ' + fault, async () => {
+  const start = add(1, 'B'), stale = add(2, 'B');
+  if (fault === 'wrong type') stale.item.Type = 'Movie';
+  else stale.item.Id = 'other';
+  const target = episode(2); A.snapshot = h.snapshot([target]);
+  const route = A.downloadPlayback(start);
+  await assert.rejects(A.nextPlayback(route), /next_not_downloaded/);
+  await assert.rejects(A.detailPlayback(target, '', true, false, stale.path), /next_not_downloaded/);
+  const valid = add(2, 'A');
+  assert.equal((await A.nextPlayback(route)).filePath, valid.path);
+  assert.equal((await A.playback(target, '', true)).filePath, valid.path);
+});
+for (const direction of ['nextPlayback', 'previousPlayback']) {
+  const forward = direction === 'nextPlayback';
   test('cold alias retains catalog ordering, version and subtitles on ' + direction, async () => {
     const start = add(forward ? 1 : 3, 'B', { SeriesId: showId, SeasonId: seasonId, ParentIndexNumber: undefined });
     add(2, 'A', { Id: episodeId, IndexNumber: 8, SeriesId: showId });
