@@ -351,6 +351,8 @@ node tests/remaining-parity-ui.test.cjs
 
 - 运行 `node tests/sync-summary-ui.test.cjs`、`node tests/pending-media-count.test.cjs`、`node tests/button-layout.test.cjs` 和 `node tests/catalog-page.test.cjs`。在“更多”中分别手动回传和同步媒体库，核对进度消失后完成结果与待回传数量各显示一次。让同一作品的收藏、已看和播放位置共存，再加入另一作品。验证同一 UUID 合并计数、部分成功后的剩余作品数、错误提示及后台重试成功后的自动刷新。延迟手动和后台回传响应，检查当前账户等待时的提示、同时发起两次请求时的状态以及最后一次结束后的完成提示。未知数量、错误及其他账户的任务不能产生成功提示。覆盖读取失败、页面隐藏、换号和迟到请求，再用模拟器检查实际页面。
 
+- 运行 `node tests/download-playback-reports.test.cjs` 和 `node tests/sync-policy.test.cjs`。在下载文件停止回传期间，让其他作品的待回传任务等待账号传输锁。模拟 408、503、400 和 403，核对持久化的重试时间、拒绝暂停和手动恢复。检查第 29999 毫秒仍未重发，第 30000 毫秒才允许自动回传。另测新会话、离线编辑和其他作品已有更晚重试时间。
+
 - 运行 `node tests/playback-stop-history.test.cjs` 和 `node tests/sync-policy.test.cjs`。让后台任务排在在线播放停止请求之后，分别返回 401、403 和 503。检查拒绝后不自动重发、连接故障等待 30 秒、手动回传使用归一化进度且不携带原会话。覆盖账号切换、新播放、镜像写入失败和后续收藏或已看修改。
 
 - 运行 `node tests/sync-policy.test.cjs`。让两个收藏依次成功和返回 403，记录实际写请求。手动回传结束或后台任务取得传输锁后，被拒条目仍保留且不自动重发。覆盖 401、标记已看、播放位置、冷启动、等待中的任务、并发新修改、锁屏、离线和换号。恢复权限后手动重试，核对只提交剩余条目一次。网络故障仍应按照原策略重试。

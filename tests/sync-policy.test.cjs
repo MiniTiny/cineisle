@@ -747,4 +747,50 @@ notice('replacing one item before dispatch still allows a different pending movi
   assert.deepEqual(cold(client).pending.map(p => [p.id, p.value]), [['movie', false]]);
 });
 
+for (const reason of ['network', 'refusal']) {
+  notice('downloaded stop protects its retry window from a waiting worker after ' + reason, async expect => {
+    const client = await save('a', state => { state.pending = [edit('other')]; });
+    const item = h.film('movie'), route = { offline: true, item, filePath: 'local.mp4', mediaSourceId: 'source' };
+    AppService.downloads = [{ id: item.Id, item, path: route.filePath, mediaSourceId: 'source', state: 'complete' }];
+    configureOwner();
+    const local = AppService.local, transfer = local.transfer, clock = Date.now, calls = [];
+    const entered = h.deferred(), release = h.deferred(), queued = h.deferred();
+    const network = reason === 'network';
+    client.validateAccount = async () => calls.push('validate');
+    client.favorite = async id => calls.push('favorite ' + id);
+    client.played = async (id, value) => calls.push('played ' + value);
+    client.offlinePosition = async (id, ticks, admit) => {
+      await admit(); calls.push('position ' + ticks);
+      if (calls.length === 1) {
+        entered.resolve(); await release.promise;
+        throw network ? new AppFailure('network_failed', 'network') : denied();
+      }
+    };
+    let now = 1000000;
+    Date.now = () => now;
+    try {
+      const report = AppService.recordOfflineStop(item, 111000, 120000, route);
+      assert.ok(report);
+      await Promise.race([entered.promise, report.then(() => assert.fail('missing raw stop'))]);
+      local.transfer = function(action) { queued.resolve(); return transfer.call(this, action); };
+      const worker = PendingSync.run();
+      await Promise.race([queued.promise, worker.then(() => assert.fail('worker skipped transfer lock'))]);
+      local.transfer = transfer;
+      release.resolve(); await report; await worker; await PendingSync.jobs;
+      assert.deepEqual(calls, ['position 1110000000']);
+      expect(network ? waiting : auth);
+      assert.equal(cold(client).positions[0].ticks, 0);
+      now += network ? 29999 : 86400000;
+      await PendingSync.run();
+      assert.deepEqual(calls, ['position 1110000000']);
+      if (network) { ++now; await PendingSync.run(); } else { await AppService.flushPending(); }
+      assert.deepEqual(calls, ['position 1110000000', ...(network ? ['validate'] : []),
+        'played true', 'position 0', 'favorite other']);
+      assert.equal(cold(client).positions.length + cold(client).pending.length, 0);
+      expect('');
+    } finally { Date.now = clock; local.transfer = transfer; release.resolve(); }
+  });
+}
+
+
 (async()=>{for(const [name,fn]of tests){h.reset();await fn();console.log('PASS '+name)}console.log(`${tests.length} sync policy tests passed. OS scheduling and HTTP remain explicit fixtures.`)})().catch(e=>{console.error(e);process.exitCode=1});
