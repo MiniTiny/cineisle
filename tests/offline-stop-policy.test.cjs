@@ -21,6 +21,89 @@ test('unknown,nonfinite,negative and unrepresentable values cannot invent a stop
 for(const [position,saved,watched]of [[9999,0,false],[10000,10000,false],[90000,90000,false],[90900,90900,false],[90999,90999,false],[91000,0,true],[100000,0,true]])test(`stop at ${position}/100000 stores ${saved}/${watched} atomically`,()=>{
  const {route:r}=setup();AppService.recordOfflineStop(r.item,position,100000);verify(saved,watched);
 });
+test('offline mark played clears resume without inventing history or losing a favorite', async () => {
+  const {route, client} = setup();
+  AppService.recordOfflineStop(route.item, 45000, 100000);
+  const previous = cold().pending.positions[0];
+  await AppService.edit(route.item, true, true, true);
+  await AppService.edit(route.item, false, true);
+  const revision = verify(0, true);
+  assert.ok(revision > previous.revision);
+  const state = cold();
+  assert.equal(state.pending.positions[0].viewedAt, previous.viewedAt);
+  assert.equal(state.downloads[0].item.UserData.IsFavorite, true);
+  assert.equal(state.downloads[0].item.UserData.Played, true);
+  AppService.useClient(client);
+  assert.equal(AppService.downloadPlayback(AppService.downloads[0]).item.UserData.PlaybackPositionTicks, 0);
+  online();
+  const calls = [];
+  client.played = async (id, value) => calls.push(['played', id, value]);
+  client.favorite = async (id, value) => calls.push(['favorite', id, value]);
+  client.offlinePosition = async (id, value) => calls.push(['stopped', id, value]);
+  await AppService.flushPending();
+  assert.deepEqual(calls, [['played', 'movie', true], ['favorite', 'movie', true], ['stopped', 'movie', 0]]);
+  assert.deepEqual(ticks(), [0, undefined, 0]);
+  assert.equal(cold().pending.pending.length, 0);
+});
+for (const watched of [true, false]) for (const sampled of [true, false]) {
+  test('a queued stop respects a later offline watched edit ' + watched + ' with prior sample ' + sampled, async () => {
+    const {route, client} = setup();
+    online();
+    const gate = h.deferred(), busy = AppService.local.transfer(() => gate.promise);
+    const sample = sampled ? AppService.recordOnlineProgress(client, route.item, 31000) : undefined;
+    let sent = 0;
+    const stopped = AppService.reportPlaybackStop(client, route.item, watched ? 54000 : 98000, 100000,
+      async () => { sent++; }, sample);
+    await AppService.edit(route.item, false, watched, true);
+    const before = cold().pending;
+    gate.resolve(); await busy; await stopped;
+    assert.equal(sent, 1);
+    verify(watched ? 0 : sampled ? 31000 : 17000, watched);
+    assert.equal(cold().pending.onlineProgress, undefined);
+    assert.deepEqual(cold().pending, before);
+  });
+}
+test('failed offline watched write cannot drop the active checkpoint or publish a partial edit', async () => {
+  const {route, client} = setup();
+  AppService.recordOnlineProgress(client, route.item, 31000);
+  const before = cold(), save = AppService.local.saveExperience;
+  AppService.local.saveExperience = () => { throw Error('disk_full'); };
+  try { await assert.rejects(AppService.edit(route.item, false, true, true), /disk_full/); }
+  finally { AppService.local.saveExperience = save; }
+  assert.deepEqual(cold(), before);
+});
+test('unplayed restores a newer checkpoint after the server resets position, including a failed replay', async () => {
+  const {route, client} = setup();
+  AppService.recordOnlineProgress(client, route.item, 31000);
+  await AppService.edit(route.item, false, false);
+  const revision = verify(31000, false);
+  online();
+  const calls = [];
+  client.played = async (id, value) => calls.push(['played', value]);
+  client.offlinePosition = async (id, ticks) => {
+    calls.push(['position', ticks]);
+    if (calls.length === 2) throw Error('network_failed');
+  };
+  const pair = [['played', false], ['position', 310000000]];
+  await AppService.flushPending();
+  assert.deepEqual(calls, pair);
+  assert.equal(verify(31000, false), revision);
+  const store = new (load('service/ExperienceStore.ets').ExperienceStore)(AppService.local);
+  await PendingSync.flush(client, store, async () => true);
+  assert.deepEqual(calls, [...pair, ...pair]);
+  assert.deepEqual(ticks(), [310000000, undefined, 310000000]);
+});
+test('a new playback after marking played owns the next stop', async () => {
+  const {route, client} = setup();
+  await AppService.edit(route.item, false, true, true);
+  verify(0, true);
+  online();
+  const rev = AppService.recordOnlineProgress(client, route.item, 31000);
+  await AppService.reportPlaybackStop(client, route.item, 45000, 100000, async () => {}, rev);
+  assert.deepEqual(ticks(), [450000000, undefined, 450000000]);
+  assert.equal(cold().library.items[0].UserData.Played, false);
+  assert.equal(cold().pending.pending.length, 0);
+});
 test('stop replaces older played intent and preserves favorite intent',async()=>{
  const {route:r}=setup();await AppService.edit(r.item,false,true,true);await AppService.edit(r.item,true,true,true);AppService.recordOfflineStop(r.item,45000,100000);verify(45000,false);const edits=AppService.experience.snapshot().pending;assert.equal(edits.filter(e=>e.field==='played').length,1);assert.equal(edits.find(e=>e.field==='favorite').value,true);assert.equal(cold().library.items[0].UserData.IsFavorite,true);
 });
@@ -178,7 +261,7 @@ test('new position during final response retains the entire latest group for rep
  const {route:r,client}=setup();AppService.recordOfflineStop(r.item,45000,100000);online();const gate=h.deferred();client.played=async()=>{};client.offlinePosition=()=>gate.promise;const replay=AppService.flushPending();await settle();AppService.recordOfflinePosition(r.item,50000);gate.resolve();await replay;assert.equal(AppService.experience.snapshot().positions[0].ticks,500000000);assert.equal(played().value,false);
 });
 test('new played edit during response remains pending and blocks the old position send',async()=>{
- const {route:r,client}=setup();AppService.recordOfflineStop(r.item,45000,100000);online();const gate=h.deferred(),calls=[];client.played=async()=>{calls.push('played');await gate.promise};client.offlinePosition=async()=>calls.push('position');const replay=AppService.flushPending();await settle();await AppService.edit(r.item,false,true,true);gate.resolve();await replay;assert.deepEqual(calls,['played']);assert.equal(played().value,true);assert.equal(AppService.experience.snapshot().positions[0].ticks,450000000);
+ const {route:r,client}=setup();AppService.recordOfflineStop(r.item,45000,100000);online();const gate=h.deferred(),calls=[];client.played=async()=>{calls.push('played');await gate.promise};client.offlinePosition=async()=>calls.push('position');const replay=AppService.flushPending();await settle();await AppService.edit(r.item,false,true,true);gate.resolve();await replay;assert.deepEqual(calls,['played']);verify(0,true);
 });
 test('offline gate during played response retains the complete group and sends no position',async()=>{
  const {route:r,client}=setup();AppService.recordOfflineStop(r.item,45000,100000);online();const gate=h.deferred(),calls=[];client.played=async()=>{calls.push('played');await gate.promise};client.offlinePosition=async()=>calls.push('position');const replay=AppService.flushPending();await settle();AppService.experience.update(s=>{s.offline=true});gate.resolve();await replay;assert.deepEqual(calls,['played']);verify(45000,false);

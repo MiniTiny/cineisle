@@ -119,6 +119,27 @@ for (const mode of ['online', 'download', 'stop', 'new flag', 'hide', 'account']
   assert.equal(view.item.UserData.Played, !['stop', 'new flag'].includes(mode));
   assert.equal(view.item.UserData.IsFavorite, false);
 });
+for (const type of ['Movie', 'Episode']) for (const selected of [false, true]) {
+  test('offline ' + type + ' toggles watched from ' + selected + ' with a stale catalog alias', async () => {
+    const {view, item, client} = setup({type, selected, alias: true});
+    view.usingCache = true;
+    const before = JSON.stringify(item);
+    await view.setFlag(false);
+    const ticks = selected ? 370000000 : 0;
+    preserved(view, true, ticks);
+    assert.equal(view.item.UserData.Played, !selected);
+    assert.equal(view.item.UserData.LastPlayedDate, item.UserData.LastPlayedDate);
+    assert.equal(JSON.stringify(item), before);
+    const state = A.experience.snapshot();
+    assert.deepEqual(state.positions.map(p => [p.id, p.ticks, p.viewedAt]), [[compact, ticks, undefined]]);
+    assert.equal(state.pending[0].revision, state.positions[0].revision);
+    assert.equal(A.local.snapshot().items[0].UserData.PlaybackPositionTicks, ticks);
+    assert.equal(h.requests.length, 0);
+    A.useClient(client);
+    assert.equal(A.snapshot.items[0].UserData.PlaybackPositionTicks, ticks);
+    assert.equal(A.snapshot.items[0].UserData.Played, !selected);
+  });
+}
 test('failed local write keeps the displayed item and never calls the server', async () => {
   const {view, item} = setup(), store = A.experience, update = store.update;
   store.update = () => { throw Error('cache_write_failed'); };

@@ -13,8 +13,8 @@ function setup(played=false,favorite=false,user='a') {
  client.played=async()=>{};client.favorite=async()=>{};client.offlinePosition=async()=>{};client.validateAccount=async()=>{};return {client,item,local,record:AppService.downloads[0]};
 }
 const pending=(local=AppService.local)=>local.experience().pending;
-function verify(local=AppService.local,played=false,favorite=false,ticks=450000000,pendingHome=false) {
- const cachedHome=local.home()[0].items.find(i=>i.Id==='movie');if(pendingHome)assert.equal(cachedHome.UserData.PlaybackPositionTicks,170000000);
+function verify(local=AppService.local,played=false,favorite=false,ticks=450000000,pendingHome=false,previousHomeTicks=170000000) {
+ const cachedHome=local.home()[0].items.find(i=>i.Id==='movie');if(pendingHome)assert.equal(cachedHome.UserData.PlaybackPositionTicks,previousHomeTicks);
  const home=pendingHome?h.load('utils/Experience.ts').applyPending([cachedHome],local.experience().pending,local.experience().positions)[0]:cachedHome;
  const values=[local.snapshot().items.find(i=>i.Id==='movie'),local.downloads()[0].item,home];for(const i of values){assert.equal(i.UserData.Played,played);assert.equal(i.UserData.IsFavorite,favorite);assert.equal(i.UserData.PlaybackPositionTicks,ticks);assert.equal(i.Name,'Current metadata');assert.deepEqual(i.Genres,['Keep']);assert.equal(i.UserData.PlayCount,7);}
  const pos=local.experience().positions[0];if(pos){assert.equal(pos.ticks,ticks);assert.equal(pos.item.UserData.Played,played);assert.equal(pos.item.UserData.IsFavorite,favorite);}
@@ -42,7 +42,7 @@ test('a later successful online edit acknowledges the latest revision after olde
  const one=AppService.edit(item,false,true);await tick();const two=AppService.edit(item,false,true);AppService.recordOfflinePosition(item,45000);gate.resolve();assert.equal(await one,true);await two;verify(local,true);assert.equal(pending().length,0);assert.equal(local.experience().syncBlocked,false);
 });
 test('newer offline intent supersedes waiting online edit and is not blocked by its older failure',async()=>{
- const {item,client,local}=setup(),r=launch(item,false,true,client);await tick();const waiting=AppService.edit(item,false,false);await AppService.edit(item,false,true,true);AppService.recordOfflinePosition(item,45000);let extra=0;const original=client.played;client.played=async(...args)=>{extra++;return original(...args)};r.gate.resolve();assert.equal((await r.result).value,true);assert.equal(await waiting,true);assert.equal(extra,0);verify(local,true,false,450000000,true);assert.equal(pending()[0].value,true);assert.equal(local.experience().syncBlocked,false);
+ const {item,client,local}=setup(),r=launch(item,false,true,client);await tick();const waiting=AppService.edit(item,false,false);await AppService.edit(item,false,true,true);AppService.recordOfflinePosition(item,45000);let extra=0;const original=client.played;client.played=async(...args)=>{extra++;return original(...args)};r.gate.resolve();assert.equal((await r.result).value,true);assert.equal(await waiting,true);assert.equal(extra,0);verify(local,true,false,450000000,true,0);assert.equal(pending()[0].value,true);assert.equal(local.experience().syncBlocked,false);
 });
 test('newer offline stop wins over rejected online played intent',async()=>{
  const {item,client,local}=setup(),r=launch(item,false,true,client);await tick();AppService.recordOfflineStop(item,45000,100000);const revision=pending()[0].revision;r.gate.resolve();assert.equal((await r.result).value,true);assert.equal(pending()[0].revision,revision);verify(local,false,false,450000000,true);assert.equal(local.experience().syncBlocked,false);

@@ -418,6 +418,8 @@ node tests/immersive-player-ui.test.cjs
 
 ### 详情页修改标记后的播放与权限
 
+在 `offline-stop-policy` 和 `detail-flag-metadata` 中检查离线电影、单集的已看与未看操作。对照 Android `JellyfinRepositoryOfflineImpl` 和 `SyncWorker`，检查详情、目录、下载、冷启动以及已看、收藏、位置的回传顺序。覆盖 UUID 别名、旧停止正在等待、旧标记回传中、写入失败与后续播放。已看从零开始，未看保留最新有效位置，不增加观看历史。
+
 运行 `node tests/detail-flag-metadata.test.cjs`。用不同步的旧目录和当前详情分别测试播放、下载、删除权限，选择第二个版本后收藏或标记已看。核对片名、演员、版本、另一标记和续播位置，检查回传失败、并发进度、切换账户及离页重入。设备上另验收刷新后的操作按钮、版本选中态和实际续播。
 
 ### 收藏刷新与缓存提示

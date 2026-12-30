@@ -177,8 +177,18 @@ test('outbox stale acknowledgement cannot remove a newer revision, even with ide
   assert.equal(state().pending.length, 1); assert.ok(state().pending[0].revision > before);
 });
 test('outbox confirms successes and retains network failure plus subsequent edits', async () => {
-  const client = h.activate(); await AppService.edit(film('a'), true, true, true); await AppService.edit(film('b'), false, true, true); client.favorite = async () => {}; client.played = async () => { throw Error('network_failed'); };
-  await AppService.flushPending(); assert.deepEqual(state().pending.map(p => p.id), ['b']);
+  const client = h.activate(), calls = [];
+  // Both movies carry positions so the first group still completes before the second fails.
+  AppService.recordOfflinePosition(film('a'), 23000);
+  await AppService.edit(film('a'), true, true, true);
+  await AppService.edit(film('b'), false, true, true);
+  client.favorite = async id => calls.push(['favorite', id]);
+  client.offlinePosition = async (id, ticks) => calls.push(['position', id, ticks]);
+  client.played = async id => { calls.push(['played', id]); throw Error('network_failed'); };
+  await AppService.flushPending();
+  assert.deepEqual(calls, [['favorite', 'a'], ['position', 'a', 230000000], ['played', 'b']]);
+  assert.deepEqual(state().pending.map(p => p.id), ['b']);
+  assert.deepEqual(state().positions.map(p => [p.id, p.ticks]), [['b', 0]]);
 });
 for (const message of ['permission_denied', 'login_expired', 'api_response_invalid', 'cache_write_failed']) test('request rejection preserves intent while protected detail reads still reject: ' + message, async () => {
   const client = h.activate(); client.favorite = async () => { throw Error(message); }; client.detail = async () => { throw Error(message); }; AppService.snapshot.items = [film('a')];
