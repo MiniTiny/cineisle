@@ -18,6 +18,79 @@ function delayedRemoval(b, agent, gate) {
 }
 for (const agent of [true, false]) {
   const label = agent ? 'persistent' : 'legacy';
+  test(label + ' queued files cannot restart automatically after removal is interrupted', async check => {
+    const b = await batch(agent), row = queued()[0];
+    fs.writeFileSync(row.path, 'leftover');
+    const { unlinkSync } = io;
+    let outcome;
+    try {
+      io.unlinkSync = file => {
+        if (file === row.path) throw Error('busy');
+        unlinkSync(file);
+      };
+      outcome = await observe(A.removeDownload(row));
+    } finally { io.unlinkSync = unlinkSync; }
+    const disk = b.local.downloads().find(r => r.path === row.path);
+    await A.removeDownload(row);
+    await settle();
+    check(() => {
+      assert.equal(outcome.error?.message, 'busy');
+      assert.equal(disk?.state, 'interrupted');
+      assert.equal(row.state, 'interrupted');
+      assert.equal(b.removed.length, 0);
+      assert.equal(b.made.length, 4);
+      assert.ok(!fs.existsSync(row.path));
+    });
+  });
+  test(label + ' successful stop with partial bytes leaves the detached callback owner unchanged', async check => {
+    const b = await batch(agent), row = active()[0];
+    fs.writeFileSync(row.path, 'partial');
+    const original = [row.state, row.agentId, row.taskId];
+    await A.removeDownload(row);
+    await settle();
+    check(() => {
+      assert.deepEqual([row.state, row.agentId, row.taskId], original);
+      assert.ok(!fs.existsSync(row.path) && !A.downloads.includes(row));
+      assert.equal(b.removed.length, 1);
+      assert.equal(b.made.length, 5);
+    });
+  });
+  test(label + ' cold removal after a stop and two storage failures cannot rebind the cancelled task', async check => {
+    const b = await batch(agent), first = A.downloads.find(r => r.id === 'e0');
+    fs.writeFileSync(first.path, 'partial');
+    const { unlinkSync, renameSync } = io;
+    let outcome, blocked = false;
+    try {
+      io.unlinkSync = file => {
+        if (file === first.path) { blocked = true; throw Error('busy'); }
+        unlinkSync(file);
+      };
+      io.renameSync = (from, to) => {
+        if (blocked && f.path.basename(to) === 'downloads.json') throw Error('index unavailable');
+        renameSync(from, to);
+      };
+      outcome = await observe(A.removeDownload(first));
+      await settle();
+    } finally { Object.assign(io, { unlinkSync, renameSync }); }
+    const disk = b.local.downloads().find(r => r.path === first.path);
+    const kept = fs.readFileSync(first.path, 'utf8');
+    const admitted = b.made.length;
+    h.activate();
+    const recovered = A.downloads.find(r => r.path === first.path);
+    if (recovered) await A.removeDownload(recovered);
+    check(() => {
+      assert.ok(outcome.error);
+      assert.equal(disk?.state, 'interrupted');
+      assert.equal(disk.agentId, undefined);
+      assert.equal(disk.taskId, undefined);
+      assert.equal(recovered?.state, 'interrupted');
+      assert.equal(kept, 'partial');
+      assert.equal(admitted, 4);
+      assert.equal(b.removed.length, 1);
+      assert.equal(fs.existsSync(first.path), false);
+      assert.ok(!b.local.downloads().some(r => r.path === first.path));
+    });
+  });
   test(label + ' cancelled platform task survives failed index commit as a removable interrupted row', async check => {
     const b = await batch(agent), first = A.downloads.find(r => r.id === 'e0');
     fs.writeFileSync(first.path, 'partial');

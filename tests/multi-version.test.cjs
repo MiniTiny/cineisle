@@ -120,6 +120,50 @@ for (const fault of ['short write', 'fsync', 'rename']) test('failed index ' + f
   assert.ok(!fs.existsSync(a.path) && !fs.existsSync(a.subtitles[0].path));
   cached(A.local, ['movie']);
 });
+for (const failure of ['video', 'subtitle', 'final index']) {
+  test('removal can resume after losing all further index writes at ' + failure, async () => {
+    const [a, b] = await pair();
+    complete(a); complete(b);
+    const subtitle = a.subtitles[0].path, sibling = [b.path, b.subtitles[0].path];
+    const before = sibling.map(file => fs.readFileSync(file));
+    const index = path.join(A.local.directory, 'downloads.json');
+    const { unlinkSync, renameSync } = io;
+    let atUnlink, blocked = false;
+    const unavailable = () => { throw Object.assign(Error('private storage unavailable'), { code: 13900005 }); };
+    try {
+      io.unlinkSync = file => {
+        if (file === a.path) {
+          atUnlink = JSON.parse(fs.readFileSync(index, 'utf8'));
+          blocked = true;
+          if (failure === 'video') unavailable();
+        }
+        if (file === subtitle && failure === 'subtitle') unavailable();
+        unlinkSync(file);
+      };
+      io.renameSync = (from, to) => {
+        if (blocked && to === index) unavailable();
+        renameSync(from, to);
+      };
+      await assert.rejects(A.removeDownload(a), { failureCode: 'sync_cache_write_failed', category: 'storage' });
+    } finally { Object.assign(io, { unlinkSync, renameSync }); }
+    assert.ok(atUnlink.some(r => r.path === a.path && r.subtitles[0].path === subtitle));
+    assert.equal(a.state, failure === 'video' ? 'complete' : 'missing');
+    assert.equal(fs.existsSync(a.path), failure === 'video');
+    assert.equal(fs.existsSync(subtitle), failure !== 'final index');
+    h.activate('other');
+    assert.equal(A.downloads.length, 0);
+    h.activate();
+    const recovered = find('a');
+    assert.equal(recovered.path, a.path);
+    assert.equal(recovered.state, a.state);
+    assert.equal(recovered.subtitles[0].path, subtitle);
+    assert.equal(fs.existsSync(subtitle), failure !== 'final index');
+    await A.removeDownload(recovered);
+    assert.ok(!fs.existsSync(a.path) && !fs.existsSync(subtitle));
+    assert.deepEqual(Array.from(A.local.downloads(), r => r.path), [b.path]);
+    assert.deepEqual(sibling.map(file => fs.readFileSync(file)), before);
+  });
+}
 test('legacy records release only exact opaque media names after a recoverable unlink error', async () => {
   repositories();
   const r = legacy(undefined);
