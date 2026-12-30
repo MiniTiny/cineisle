@@ -1709,13 +1709,21 @@ export class AppService {
     } finally { stop(); }
   }
 
-  static collectionItems(parentId: string, state: ExperienceState | undefined, current: () => boolean): Promise<MediaItem[]> {
-    return AppService.readItemPages([
+  static async collectionItems(parentId: string, state: ExperienceState | undefined, current: () => boolean): Promise<MediaItem[]> {
+    // Read direct members. Hidden types still count toward the server offset and duplicate checks.
+    const members = await AppService.readItemPages([
       { key: 'ParentId', value: parentId }, { key: 'Recursive', value: 'false' },
-      { key: 'IncludeItemTypes', value: 'Movie,Series,Episode' },
       { key: 'SortBy', value: state?.librarySort ?? 'SortName' },
       { key: 'SortOrder', value: state?.libraryDescending ? 'Descending' : 'Ascending' }
     ], true, undefined, current);
+    if (!current()) { throw new Error('request_cancelled'); }
+    return members.filter((item: MediaItem) => {
+      if (MediaIdentity.same(item.Id, parentId)) { throw new Error('api_response_invalid'); }
+      if (item.Type === 'Episode') {
+        return MediaIdentity.hasEpisodeParents(item.Id, item.SeriesId, item.SeasonId);
+      }
+      return item.Type === 'Movie' || item.Type === 'Series';
+    });
   }
 
   static async allItems(params: QueryParam[], onPage?: (items: MediaItem[]) => void,

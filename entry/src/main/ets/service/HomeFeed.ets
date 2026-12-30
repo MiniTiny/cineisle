@@ -13,19 +13,14 @@ export function supportsHomeLibrary(library: MediaItem): boolean {
 export function homeShelfItems(kind: string, items: MediaItem[]): MediaItem[] {
   return items.filter((item: MediaItem) => {
     if (item.Type === 'Episode') {
-      return validParent(item.SeriesId, item.Id) && validParent(item.SeasonId, item.Id) &&
-        !MediaIdentity.same(item.SeriesId, item.SeasonId);
+      return MediaIdentity.hasEpisodeParents(item.Id, item.SeriesId, item.SeasonId);
     }
     if (kind === 'nextup') { return false; }
     if (item.Type === 'Movie') { return true; }
     if (kind === 'resume') { return false; }
-    if (item.Type === 'Season') { return validParent(item.SeriesId, item.Id); }
+    if (item.Type === 'Season') { return MediaIdentity.validParent(item.SeriesId, item.Id); }
     return item.Type === 'Series' || item.Type === 'BoxSet';
   });
-}
-
-function validParent(id: string | undefined, child: string): boolean {
-  return typeof id === 'string' && /^[a-zA-Z0-9-]+$/.test(id) && !MediaIdentity.same(id, child);
 }
 
 // Match the phone Android feed: resume, next up, then non-empty latest shelves per library.

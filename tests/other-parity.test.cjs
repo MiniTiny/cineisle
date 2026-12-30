@@ -37,13 +37,35 @@ test('home collection shelves preserve type through view-all while normal scopes
  client.items=async params=>{query=params;return {Items:[box],TotalRecordCount:1};};page.openLibrary(page.homeSections[0]);await new Promise(setImmediate);
  assert.equal(query.find(q=>q.key==='IncludeItemTypes').value,'BoxSet');page.switchTab(3);assert.equal(page.collectionType,'');
 });
+for (const version of ['10.8.13', '10.10.0']) test(version + ' reads direct collection members before filtering the complete result', async () => {
+  const client = h.activate();
+  client.api.setServerVersion(version);
+  const episode = { Id: 'next', Name: 'Next', Type: 'Episode', SeriesId: 'show', SeasonId: 'season', LocationType: 'Virtual' };
+  const first = [{ ...film('music'), Type: 'MusicVideo' }, { ...episode, Id: 'unscoped', SeasonId: null }];
+  const last = [film('last'), { ...box, Id: 'nested' }, { ...film('season'), Type: 'Season', SeriesId: 'show' },
+    { ...film('show'), Type: 'Series' }, episode, film('first')];
+  for (const Items of [first, last]) h.queue.push(h.response({ Items, TotalRecordCount: first.length + last.length }));
+  const page = collection(client);
+  await page.load();
+  assert.equal(page.loaded, true);
+  assert.deepEqual(ids(page.items), ['last', 'show', 'next', 'first']);
+  assert.equal(page.items[2].MissingEpisode, true);
+  const queries = h.requests.map(request => new URL(request.url).searchParams);
+  assert.deepEqual(queries.map(query => query.get('startIndex')), ['0', '2']);
+  for (const query of queries) {
+    assert.equal(query.get('parentId'), 'box');
+    assert.deepEqual(query.getAll('recursive'), ['false']);
+    assert.equal(query.has('includeItemTypes'), false);
+    assert.equal(query.get('limit'), '200');
+  }
+});
 test('collection reads all pages atomically and retains movie/show/episode classification',async()=>{
- const client=h.activate(),queries=[];client.items=async params=>{queries.push(params);return {Items:queries.length===1?[film(),{Id:'show',Name:'Show',Type:'Series'}]:[{Id:'ep',Name:'EP',Type:'Episode'}],TotalRecordCount:3};};
+ const client=h.activate(),queries=[];client.items=async params=>{queries.push(params);return {Items:queries.length===1?[film(),{Id:'show',Name:'Show',Type:'Series'}]:[{Id:'ep',Name:'EP',Type:'Episode',SeriesId:'show',SeasonId:'season'}],TotalRecordCount:3};};
  const page=collection(client);await page.load();assert.equal(page.loaded,true);assert.deepEqual(ids(page.items),['movie','show','ep']);
  assert.deepEqual(queries.map(q=>q.find(p=>p.key==='StartIndex').value),['0','2']);assert.equal(queries[0].find(q=>q.key==='Recursive').value,'false');assert.equal(queries[0].find(q=>q.key==='ParentId').value,'box');
 });
-for(const failure of ['network','duplicate','incomplete','wrongType'])test('collection '+failure+' never publishes a partial or empty-success result',async()=>{
- const client=h.activate();let calls=0;client.items=async()=>{calls++;if(calls===1)return {Items:failure==='wrongType'?[box]:[film()],TotalRecordCount:failure==='wrongType'?1:2};if(failure==='network')throw Error('network_failed');return {Items:failure==='duplicate'?[film()]:[],TotalRecordCount:2};};
+for(const failure of ['network','duplicate','incomplete','selfReference'])test('collection '+failure+' never publishes a partial or empty-success result',async()=>{
+ const client=h.activate();let calls=0;client.items=async()=>{calls++;if(calls===1)return {Items:failure==='selfReference'?[box]:[film()],TotalRecordCount:failure==='selfReference'?1:2};if(failure==='network')throw Error('network_failed');return {Items:failure==='duplicate'?[film()]:[],TotalRecordCount:2};};
  const page=collection(client);await page.load();assert.equal(page.loaded,false);assert.equal(page.items.length,0);assert.ok(page.message);assert.equal(page.busy,false);
 });
 test('collection refresh returns the bound grid to its start before removing members or requesting pages',async()=>{
