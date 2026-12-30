@@ -36,6 +36,14 @@ for (const size of [29, 30, 31]) test('resume window ' + size, () => {
   const items = Array.from({ length: size }, (_, n) => film(uid(n), n, n + 1));
   assert.deepEqual(ids(list(items), 'resume'), Array.from({ length: Math.min(size, 30) }, (_, n) => uid(size - n - 1)));
 });
+test('unusable episode links consume resume slots without publishing or refilling them', () => {
+  const rows = Array.from({ length: 30 }, (_, n) => film(uid(n), n, 10));
+  rows.push({ ...ep(uid(40), 's', 40, 1, 8), SeasonId: dashed(40) },
+    { ...ep('one', 'series', 41, 1, 4), SeasonId: 'series' },
+    { ...ep('two', 's', 42, 1, 9), SeasonId: 'bad/path' });
+  assert.deepEqual(ids(list(rows), 'resume'), Array.from({ length: 27 }, (_, n) => uid(29 - n)));
+});
+
 test('an unmappable episode occupies a resume slot before mapping', () => {
   const items = Array.from({ length: 30 }, (_, n) => film(uid(n), n, 10));
   items.push({ ...ep('broken', '', 50, 2, 1), SeriesId: undefined });

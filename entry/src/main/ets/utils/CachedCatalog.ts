@@ -30,7 +30,7 @@ export class CachedCatalog {
   }
 
   static readable(item: MediaItem): boolean {
-    return item.Type !== 'Episode' || (!!item.SeriesId && !!item.SeasonId);
+    return item.Type !== 'Episode' || MediaIdentity.hasEpisodeParents(item.Id, item.SeriesId, item.SeasonId);
   }
 
   static index(items: MediaItem[]): Map<string, CatalogRecord> {

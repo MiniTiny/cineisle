@@ -47,6 +47,40 @@ function online(next) {
 }
 const nextId = async c => (await loadDetail(c, show.Id)).nextUp?.Id;
 const requests = () => f.requests().map(r => r.url.pathname.split('/').pop());
+test('unusable episode parents cannot win cached home, series or first playback', async check => {
+  const rows = [ep(1, { SeasonId: 'show' }), ep(2, { SeasonId: 'e2' }), ep(3, { SeasonId: 'bad/path' }), ep(4)];
+  const c = catalog(rows);
+  const saved = local(ep(4));
+  const home = cachedHome(A.snapshot).find(section => section.id === 'nextup');
+  const detail = await nextId(c);
+  const candidate = await observed(A.detailPlayback(show, '', true));
+  rows[3].UserData.Played = true;
+  const fallback = await observed(A.detailPlayback(show, '', true));
+  check(() => {
+    assert.deepEqual(home.items.map(item => item.Id), ['e4']);
+    assert.equal(detail, 'e4');
+    for (const result of [candidate, fallback]) {
+      assert.ifError(result.error);
+      assert.equal(result.value.filePath, saved.path);
+    }
+    assert.deepEqual(requests(), []);
+  });
+});
+for (const version of ['10.8.13', '10.10.0']) {
+  test(version + ' skips unusable season links before choosing a resume anchor', async check => {
+    const c = catalog(initial(), false, version);
+    online(() => response(page([ep(1, { SeasonId: 'show' }), ep(2, { SeasonId: 'e2' }),
+      ep(3, { SeasonId: 'bad/path' }), ep(7)])));
+    const detail = await loadDetail(c, show.Id);
+    const play = await observed(A.detailPlayback(show));
+    check(() => {
+      assert.equal(detail.nextUp?.Id, 'e7');
+      assert.ifError(play.error);
+      assert.equal(play.value.item.Id, 'e7');
+      assert.deepEqual(requests(), ['show', 'Seasons', 'NextUp', 'NextUp', 'Episodes', 'PlaybackInfo']);
+    });
+  });
+}
 test('cached home, series and offline playback agree while the season retains the placeholder', async check => {
   const c = catalog([ep(1, { MissingEpisode: true }), ep(2)]);
   local(ep(2));

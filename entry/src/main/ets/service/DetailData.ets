@@ -46,10 +46,15 @@ export function downloadDetailRoute(record: DownloadRecord): DetailRoute {
   if (detailDownload(record.id, record.path) !== record) { throw new Error('offline_detail_missing'); }
   return { item: JSON.parse(JSON.stringify(record.item)) as MediaItem, downloadPath: record.path };
 }
+// Pending edits can restore an item into memory without restoring its catalog membership.
+function localCatalogItems(catalog: MediaItem[] = CachedCatalog.items(AppService.snapshot)): MediaItem[] {
+  return offlineDetailItems(catalog, AppService.downloads);
+}
+
 // A child tap chooses a current owned download explicitly; ordinary Episode ID loads keep their existing contract.
 export function localDetailRoute(item: MediaItem, fromDownloads: boolean = false): DetailRoute {
   const client = AppService.requireClient();
-  const items = offlineDetailItems(AppService.snapshot.items, AppService.downloads);
+  const items = localCatalogItems();
   const current = items.find((value: MediaItem) => MediaIdentity.same(value.Id, item.Id));
   if (!current || current.Type !== item.Type) { throw new Error('offline_detail_missing'); }
   if (current.Type === 'Episode') {
@@ -73,9 +78,9 @@ function belongsToParent(parent: MediaItem, child: MediaItem): boolean {
     MediaIdentity.same(child.SeasonId, parent.Id) && MediaIdentity.same(child.SeriesId, parent.SeriesId);
 }
 
-function cachedChildren(item: MediaItem): MediaItem[] {
+function cachedChildren(item: MediaItem, localItems: MediaItem[] = localCatalogItems()): MediaItem[] {
   const state = AppService.experience?.snapshot();
-  const items = projectAccountItems(offlineDetailItems(AppService.snapshot.items, AppService.downloads), state);
+  const items = projectAccountItems(localItems, state);
   return orderedChildren(items.filter((value: MediaItem) => belongsToParent(item, value)));
 }
 // The download entry restricts only the child list. Catalog relationships and pending edits still win.
@@ -87,7 +92,7 @@ export function downloadedDetailChildren(parent: MediaItem, localItems?: MediaIt
     }
   }
   if (!files.size) { return []; }
-  const items = localItems ?? offlineDetailItems(AppService.snapshot.items, AppService.downloads);
+  const items = localItems ?? localCatalogItems();
   const members = new Set<string>();
   for (const item of items) {
     if (item.Type !== 'Episode' || !item.SeasonId || !files.has(MediaIdentity.key(item.Id))) { continue; }
@@ -113,7 +118,9 @@ function cachedDetail(id: string, warning: string, downloadPath: string, fromDow
   const item = cached ?? (stored ? projectAccountItems([JSON.parse(JSON.stringify(stored)) as MediaItem], state)[0] : undefined);
   if (!item) { return undefined; }
   const next = item.Type === 'Series' && AppService.snapshot.syncedAt ? CachedCatalog.seriesNextUp(items, item.Id) : undefined;
-  return { item: cached && people ? people.cachedView(item) : item, children: fromDownloads ? downloadedDetailChildren(item) : cachedChildren(item), nextUp: next,
+  const localItems = localCatalogItems(items);
+  const children = fromDownloads ? downloadedDetailChildren(item, localItems) : cachedChildren(item, localItems);
+  return { item: cached && people ? people.cachedView(item) : item, children: children, nextUp: next,
     defaultDownloadPath: downloadPath ? undefined : defaultDetailDownload(item)?.path, offline: true, warning: warning };
 }
 export async function loadDetail(client: JellyfinClient, id: string, downloadPath: string = '',
