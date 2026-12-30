@@ -1,7 +1,7 @@
 import { AppRoutes, SearchRoute } from '../utils/Navigation';
 import { UiPalette } from '../utils/UiPalette';
 import { MediaIdentity } from '../utils/MediaIdentity';
-import { canStopDownload, downloadRemovalGuard, downloadVersion } from '../utils/DownloadIdentity';
+import { canRetryDownload, canStopDownload, downloadRemovalGuard, downloadVersion } from '../utils/DownloadIdentity';
 import { episodeTitle, playbackPercent } from '../utils/MediaPresentation';
 import { downloadFailureMessage } from '../utils/DownloadFailureText';
 import { DownloadActivity } from '../utils/DownloadActivity';
@@ -407,7 +407,7 @@ struct Downloads {
     };
   }
   private async retry(record: DownloadRecord): Promise<void> {
-    if (!this.currentRecord(record) || !['failed', 'interrupted', 'missing'].includes(record.state)) { return; }
+    if (!this.currentRecord(record) || !canRetryDownload(record)) { return; }
     const revision = this.listRevision;
     // A real preparation failure may change interrupted or missing to failed.
     const target = this.recordIdentity(record, false);
@@ -415,7 +415,7 @@ struct Downloads {
     try { await AppService.retryDownload(record); }
     catch (e) {
       if (revision === this.listRevision && this.currentPage() && AppService.downloads.includes(record) &&
-        target === this.recordIdentity(record, false) && ['failed', 'interrupted', 'missing'].includes(record.state)) {
+        target === this.recordIdentity(record, false) && canRetryDownload(record)) {
         this.message = errorText(e as Error);
       }
     }
@@ -510,7 +510,7 @@ struct Downloads {
             Text(record.subtitleState === 'pending' ? $r('app.string.offline_subtitles_pending') : $r('app.string.offline_subtitles_incomplete')).fontColor(this.palette.warm).fontSize(12).width('100%')
             BrandButton({ label: $r('app.string.retry_subtitles'), icon: $r('app.media.menu_sync'), available: !this.recordBusy(record), onSelect: this.recordAction(record, () => this.retrySubtitles(record)) })
           }
-        } else if (!['downloading', 'queued'].includes(record.state)) {
+        } else if (canRetryDownload(record)) {
           BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), primary: true, available: !this.recordBusy(record), onSelect: this.recordAction(record, () => this.retry(record)) })
         }
         if (canStopDownload(record)) {

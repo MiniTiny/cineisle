@@ -6,7 +6,7 @@ import { PosterImagePolicy } from '../utils/PosterOptions';
 import { AppRoutes } from '../utils/Navigation';
 import { UiPalette } from '../utils/UiPalette';
 import { downloadNetwork, DownloadNetwork } from '../utils/Downloads';
-import { canStopDownload, downloadRemovalGuard, downloadVersion } from '../utils/DownloadIdentity';
+import { canRetryDownload, canStopDownload, downloadRemovalGuard, downloadVersion } from '../utils/DownloadIdentity';
 import { downloadFailureMessage } from '../utils/DownloadFailureText';
 import { detailDownloadPercent } from '../utils/DownloadActivity';
 import { downloadActivityText } from '../utils/DownloadActivityText';
@@ -428,6 +428,11 @@ struct Detail {
     return (this.item.Type === 'Movie' || this.item.Type === 'Episode') &&
       (!!this.downloadRecord() || (this.loaded && !this.usingCache && this.item.CanDownload === true && !!(this.downloadSources ?? this.item.MediaSources)?.length));
   }
+  private canRetryTransfer(): boolean {
+    const record = this.downloadRecord();
+    return this.loaded && !this.deleted && !this.usingCache && !this.authorizationFailed && this.item.CanDownload === true &&
+      (this.item.Type === 'Movie' || this.item.Type === 'Episode') && record?.item.Type === this.item.Type && canRetryDownload(record);
+  }
   private retireActionPrompts(): void {
     this.deleteDialog.dismiss?.();
     this.downloadDialog.dismiss?.();
@@ -608,18 +613,18 @@ struct Detail {
       source === this.downloadSource()?.Id && record === this.downloadRecord() &&
       (unchanged ? unchanged() : choice === this.downloadNeedsChoice());
   }
-  private downloadAction(): () => void {
+  private downloadAction(retry: boolean = false): () => void {
     const visit = this.selectionVisit;
     const revision = this.childrenRevision;
     const target = this.downloadRevision;
     const current = this.downloadAccess();
     return (): void => {
       if (visit === this.selectionVisit && revision === this.childrenRevision &&
-        target === this.downloadRevision && current()) { this.download(); }
+        target === this.downloadRevision && current()) { this.download(retry); }
     };
   }
-  private download(): void {
-    if (!this.canAct() || this.busy || this.deleted || !this.canDownload()) { return; }
+  private download(retry: boolean = false): void {
+    if (!this.canAct() || this.busy || this.deleted || !this.canDownload() || (retry && !this.canRetryTransfer())) { return; }
     const token = this.generation;
     const client = AppService.requireClient();
     const current = this.downloadAccess();
@@ -627,6 +632,7 @@ struct Detail {
     const record = this.downloadRecord();
     const sourceId = this.downloadSource()?.Id ?? '';
     this.retireActionPrompts();
+    const removing = !!record && !retry;
     const stopping = canStopDownload(record);
     const network = this.currentDownloadNetwork();
     const presentation = ++this.actionPresentation;
@@ -638,7 +644,7 @@ struct Detail {
       if (presentation !== this.actionPresentation) { return false; }
       this.actionPresentation++;
       if (!this.current(token, client) || !current() || !this.canAct() || this.busy || this.deleted) { return false; }
-      return !!record || (this.loaded && !this.usingCache && this.item.CanDownload === true && this.matchesDownloadNetwork(network));
+      return removing || (this.loaded && !this.usingCache && this.item.CanDownload === true && this.matchesDownloadNetwork(network));
     };
     const sources = this.downloadSources ?? this.item.MediaSources;
     if (this.downloadNeedsChoice()) {
@@ -661,32 +667,33 @@ struct Detail {
       return;
     }
     if (!record && !sourceId) { this.message = text('no_download_source'); return; }
-    showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: stopping ? $r('app.string.stop_download') : record ? $r('app.string.remove_download') : network.mobile ? $r('app.string.download') : $r('app.string.download_wifi'),
-      cancel: cancel, message: record ? $r('app.string.remove_download_confirm') : this.downloadNotice(network),
-      buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: $r('app.string.cancel'), fontColor: this.palette.accent, action: cancel }, { value: stopping ? $r('app.string.stop_download') : record ? $r('app.string.remove') : $r('app.string.download'), fontColor: record ? this.palette.danger : this.palette.accent, action: async () => {
-        if (accept()) { await this.performDownload(record, sourceId, token, client, network); }
+    showBrandDialog(() => this.getUIContext(), { width: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogWidth(this.viewportWidth) : undefined, height: UiLayout.compactDialog(this.viewportHeight) ? UiLayout.dialogHeightPercent() : undefined, backgroundColor: (this.amoled ? this.palette.amoledBackground : this.palette.raised), backgroundBlurStyle: BlurStyle.NONE, cornerRadius: 20, title: stopping ? $r('app.string.stop_download') : removing ? $r('app.string.remove_download') : network.mobile ? $r('app.string.download') : $r('app.string.download_wifi'),
+      cancel: cancel, message: removing ? $r('app.string.remove_download_confirm') : this.downloadNotice(network),
+      buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: $r('app.string.cancel'), fontColor: this.palette.accent, action: cancel }, { value: stopping ? $r('app.string.stop_download') : removing ? $r('app.string.remove') : retry ? $r('app.string.retry') : $r('app.string.download'), fontColor: removing ? this.palette.danger : this.palette.accent, action: async () => {
+        if (accept()) { await this.performDownload(record, sourceId, token, client, network, retry); }
       } }]
     }, this.viewportWidth, this.viewportHeight, this.downloadDialog);
   }
   private async performDownload(record: DownloadRecord | undefined, sourceId: string,
-    token: number, client: JellyfinClient, network: DownloadNetwork): Promise<void> {
+    token: number, client: JellyfinClient, network: DownloadNetwork, retry: boolean = false): Promise<void> {
     if (!this.current(token, client) || !this.canAct() || this.busy || this.deleted || !this.canDownload() ||
-      this.downloadRecord() !== record || (this.downloadSource()?.Id ?? '') !== sourceId) { return; }
+      (retry && !this.canRetryTransfer()) || this.downloadRecord() !== record || (this.downloadSource()?.Id ?? '') !== sourceId) { return; }
     this.beginAction();
     try {
-      if (record) { await AppService.removeDownload(record); }
+      if (record && !retry) { await AppService.removeDownload(record); }
       else {
         // Admission may wait for another transfer or a PlaybackInfo request.
         const previous = this.downloadPath;
         const id = this.item.Id;
         const matches = captureSessionIdentity(client.session);
-        const outcome = await AppService.download(this.item, sourceId, network);
+        const expectedSource = record ? record.mediaSourceId : sourceId;
+        const outcome = record ? await AppService.retryDownload(record) : await AppService.download(this.item, sourceId, network);
         // A re-download gets a new file. Only follow this admission when the original route has lost its file.
-        if (previous && previous === this.downloadPath && outcome?.admittedPath && this.canRecover(token, client) &&
+        if (previous && (!record || previous === record.path) && previous === this.downloadPath && outcome?.admittedPath && this.canRecover(token, client) &&
           matches(client.session) && id === this.item.Id && this.downloadSource()?.Id === sourceId &&
           !AppService.downloads.some((row: DownloadRecord) => row.path === previous) &&
           AppService.downloads.some((row: DownloadRecord) => row.path === outcome.admittedPath &&
-            MediaIdentity.same(row.id, id) && row.mediaSourceId === sourceId)) {
+            MediaIdentity.same(row.id, id) && (!expectedSource || row.mediaSourceId === expectedSource))) {
           this.downloadPath = outcome.admittedPath;
           this.offlinePath = outcome.admittedPath;
         }
@@ -1160,6 +1167,13 @@ struct Detail {
                 }
                 Text(this.downloadState).fontSize(13).fontColor(this.palette.muted).layoutWeight(1)
               }.width('100%')
+              // Records change in place. Re-evaluate visibility with each new transfer target.
+              ForEach([`${this.selectionVisit}:${this.childrenRevision}:${this.downloadRevision}`], (_key: string) => {
+                if (this.canRetryTransfer()) {
+                  BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), primary: true,
+                    available: !this.busy, onSelect: this.downloadAction(true) })
+                }
+              }, (key: string) => key)
               if (this.downloadActive && this.transferPercent !== undefined) {
                 Progress({ value: this.transferPercent ?? 0, total: 100, type: ProgressType.Linear })
                   .id('detailTransferProgress').color(this.palette.accent).width('100%')

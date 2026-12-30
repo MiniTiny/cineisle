@@ -12,7 +12,7 @@ import { TrickplayNetwork } from './TrickplayNetwork';
 import { BIF_LIMIT, BifTicket } from '../utils/Bif';
 import { IntroRepository } from './IntroRepository';
 import util from '@ohos.util';
-import { DownloadMetadataLimits, downloadKey, downloadRemovalGuard, downloadStem, sameDownload } from '../utils/DownloadIdentity';
+import { DownloadMetadataLimits, canRetryDownload, downloadKey, downloadRemovalGuard, downloadStem, sameDownload } from '../utils/DownloadIdentity';
 import background from '@ohos.resourceschedule.backgroundTaskManager';
 import { BackgroundLease } from './BackgroundLease';
 import common from '@ohos.app.ability.common';
@@ -1262,20 +1262,20 @@ export class AppService {
     } finally { releaseReservation?.(); }
   }
 
-  static async retryDownload(record: DownloadRecord): Promise<void> {
+  static async retryDownload(record: DownloadRecord): Promise<DownloadOutcome> {
     // Different pages can act on the same row before either page sees an updated index.
-    if (!['failed', 'interrupted', 'missing'].includes(record.state) || AppService.downloadChanges.has(record)) {
+    if (!canRetryDownload(record) || AppService.downloadChanges.has(record)) {
       throw new Error('download_exists');
     }
     const change: DownloadChange = { stopping: false };
     AppService.downloadChanges.set(record, change);
-    try { await AppService.retryCurrentDownload(record, change); }
+    try { return await AppService.retryCurrentDownload(record, change); }
     finally {
       if (AppService.downloadChanges.get(record) === change) { AppService.downloadChanges.delete(record); }
     }
   }
 
-  private static async retryCurrentDownload(record: DownloadRecord, change: DownloadChange): Promise<void> {
+  private static async retryCurrentDownload(record: DownloadRecord, change: DownloadChange): Promise<DownloadOutcome> {
     const client = AppService.requireClient();
     const local = AppService.local;
     const item = record.item;
@@ -1301,7 +1301,7 @@ export class AppService {
     const target = JSON.parse(JSON.stringify(latest)) as MediaItem;
     target.Id = record.id;
     try {
-      await AppService.downloadItem(target, source, network, undefined, { record: record, current: current, change: change });
+      return await AppService.downloadItem(target, source, network, undefined, { record: record, current: current, change: change });
     } catch (e) {
       if (current() && !(e instanceof DownloadPreparationOffline)) {
         record.state = 'failed'; record.failure = AppService.preparationFailure(e as Error);
