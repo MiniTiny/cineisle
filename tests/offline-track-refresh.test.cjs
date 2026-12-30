@@ -80,6 +80,63 @@ for (const cause of ['missing', 'corrupt']) test(cause + ' file is repaired with
   await A.retrySubtitles(f.record);
   assert.equal(f.reads.length, 1); verify(f, 'English', 'eng', 'New line');
 });
+async function shortWrite(content, bytes, action) {
+  const io = h.platform.get('@ohos.file.fs'), write = io.writeSync;
+  const encoded = Buffer.from(content, 'utf8');
+  assert.ok(bytes < encoded.length);
+  let hits = 0;
+  io.writeSync = (fd, data, ...args) => {
+    if (data !== content) return write(fd, data, ...args);
+    ++hits;
+    return write(fd, encoded.subarray(0, bytes));
+  };
+  try { await action(); } finally { io.writeSync = write; }
+  assert.equal(hits, 1);
+}
+for (const format of ['srt', 'vtt']) test(format + ' short replacement retains the old version and retries only incomplete tracks', async () => {
+  const f = setup({format, partial: true}), source = f.client.subtitle;
+  const text = '潮汐 🌊', body = f.doc(text);
+  f.client.subtitle = async (...args) => {
+    const value = await source(...args);
+    return args[2] === 8 ? body : value;
+  };
+  // Even a byte count equal to the JS string length leaves a multibyte document incomplete.
+  await shortWrite(body, body.length, () => A.retrySubtitles(f.record));
+  const cold = f.cold();
+  assert.equal(cold.subtitleState, 'failed'); assert.equal(cold.state, 'complete');
+  verify(f, 'Swedish', 'swe', 'Original');
+  assert.equal(O.document(cold.subtitles[1]), srt('Other track'));
+  assert.equal(D.subtitleReservations.size, 0);
+  A.downloads = [cold]; await A.retrySubtitles(cold);
+  assert.deepEqual(f.reads.map(r => r[2]), [8, 9, 8]);
+  assert.equal(f.cold().subtitleState, 'ready'); verify(f, 'English', 'eng', text);
+});
+test('incomplete ASS replacement cannot retire a legacy sidecar even if the prefix parses', async () => {
+  const f = setup();
+  const body = '[Script Info]\n[Events]\nFormat: Start, End, Text\nDialogue: 0:00:00.00,0:00:02.00,字幕 🌊\n';
+  const target = f.old.path.replace(/srt$/, 'ass');
+  f.client.playbackInfo = async () => ({ MediaSources: [
+    { Id: 'chosen', MediaStreams: [stream(8, 'zho', '中文', 'ass')] }
+  ] });
+  f.client.subtitle = async () => body;
+  await shortWrite(body, Buffer.byteLength(body) - 1, () => A.retrySubtitles(f.record));
+  assert.equal(f.cold().subtitleState, 'failed'); verify(f, 'Swedish', 'swe', 'Original');
+  assert.ok(!fs.existsSync(target) && !fs.existsSync(target + '.tmp'));
+  await A.retrySubtitles(f.record);
+  assert.equal(f.cold().subtitleState, 'ready');
+  assert.equal(O.document(f.cold().subtitles[0]), body); assert.ok(!fs.existsSync(f.old.path));
+});
+test('zero-byte first write cannot publish an empty subtitle or remove the completed video', async () => {
+  const f = setup({partial: true, language: 'swe', title: 'Swedish'});
+  const track = f.record.subtitles[1]; track.state = 'pending';
+  await shortWrite(srt('Other track'), 0, () => O.fetch(f.record, f.client, () => true,
+    () => A.local.saveDownloads(A.downloads), h.context));
+  const cold = f.cold();
+  assert.equal(cold.state, 'complete'); assert.equal(cold.subtitleState, 'failed');
+  assert.equal(cold.subtitles[1].state, 'failed');
+  assert.ok(!fs.existsSync(track.path) && !fs.existsSync(track.path + '.tmp'));
+  verify(f, 'Swedish', 'swe', 'Original');
+});
 for (const failure of ['network', 'body', 'write', 'backup', 'publish', 'index']) test('preserve original bytes and labels on ' + failure + ' failure', async () => {
   const f = setup();
   const io = h.platform.get('@ohos.file.fs'), open = io.openSync, rename = io.renameSync;

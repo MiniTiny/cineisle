@@ -70,6 +70,26 @@ test('unavailable fonts fail before publishing a configuration', () => {
   assert.throws(() => AssFonts.prepare(h.directory), /ass_font_unavailable/);
   assert.ok(!fs.existsSync(path.join(h.directory, 'ass-fonts')));
 });
+for (const replace of [false, true]) test('short UTF-8 font configuration write, replacement=' + replace, () => {
+  fixture();
+  const filename = path.join(h.directory, 'ass-fonts', 'fonts.conf');
+  const before = replace ? fs.readFileSync(AssFonts.prepare(h.directory).configuration, 'utf8') : undefined;
+  config.generic[0].alias.push({ name: '字幕字体', weight: 0 });
+  const file = h.platform.get('@ohos.file.fs'), write = file.writeSync;
+  let length = 0;
+  file.writeSync = (fd, content) => {
+    length = Buffer.byteLength(content);
+    return write(fd, Buffer.from(content).subarray(0, length - 1));
+  };
+  try { assert.throws(() => AssFonts.prepare(h.directory), /ass_font_configuration_invalid/); }
+  finally { file.writeSync = write; }
+  assert.ok(length > 1 && !fs.existsSync(filename + '.tmp'));
+  if (replace) assert.equal(fs.readFileSync(filename, 'utf8'), before);
+  else assert.ok(!fs.existsSync(filename));
+  const saved = AssFonts.prepare(h.directory);
+  assert.equal(fs.statSync(saved.configuration).size, length);
+  assert.ok(fs.readFileSync(saved.configuration, 'utf8').includes('字幕字体'));
+});
 test('failed config replacement preserves the previous complete configuration', () => {
   fixture(); const first = AssFonts.prepare(h.directory), previous = fs.readFileSync(first.configuration, 'utf8');
   config.generic[0].alias.push({ name: 'NewAlias', weight: 0 });
