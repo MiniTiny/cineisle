@@ -1,5 +1,6 @@
 import { SubtitleTransferLimits, SubtitleDocumentLimits } from '../utils/SubtitleLimits';
 import fs from '@ohos.file.fs';
+import util from '@ohos.util';
 import common from '@ohos.app.ability.common';
 import { downloadNetwork } from '../utils/Downloads';
 import { SubtitleTransfer } from './SubtitleTransfer';
@@ -79,7 +80,12 @@ export class OfflineSubtitles {
         if (content.length > SubtitleDocumentLimits.maxCodeUnits) { throw new Error('offline_subtitle_failed'); }
         OfflineSubtitles.validate(content, subtitle.format ?? 'srt');
         const file = fs.openSync(subtitle.path + '.tmp', fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNC);
-        try { fs.writeSync(file.fd, content); fs.fsyncSync(file.fd); } finally { fs.closeSync(file); }
+        try {
+          // A truncated document may still parse. Check bytes before moving the previous track.
+          const bytes = new util.TextEncoder().encodeInto(content).byteLength;
+          if (fs.writeSync(file.fd, content) !== bytes) { throw new Error('offline_subtitle_failed'); }
+          fs.fsyncSync(file.fd);
+        } finally { fs.closeSync(file); }
         // Keep the old bytes until the matching title and language have been saved.
         if (old?.state === 'ready' && old.path === subtitle.path && fs.accessSync(old.path)) {
           fs.renameSync(old.path, backup);
