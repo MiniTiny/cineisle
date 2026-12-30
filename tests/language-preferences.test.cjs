@@ -283,6 +283,67 @@ for (const automatic of [false, true]) {
     } finally { gate.resolve(); }
   });
 }
+for (const transition of ['episode', 'source']) {
+  for (const action of ['same save', 'both languages', 'remote language', 'default off', 'reset',
+    'denied replacement', 'audio only', 'failed save', 'explicit replacement']) {
+    test('pending enable after manual off: ' + action + ' then ' + transition, async () => {
+      const gate = deferred(), reads = [], cancelled = [];
+      try {
+        await editLanguages(pref('', 'en'), async p => {
+          assert.equal(p.subtitleKey, 'native:12');
+          await p.track('', false);
+          const pending = p.track('server:20', false);
+          await settle();
+          assert.equal(p.loadingSubtitle, 'server:20');
+          assert.equal(p.subtitleKey, '');
+          if (action === 'denied replacement') {
+            const view = p.controller.view, allowed = view.subtitleAllowed;
+            view.subtitleAllowed = () => false;
+            try { await p.track('server:21', false); } finally { view.subtitleAllowed = allowed; }
+          } else if (action === 'explicit replacement') {
+            await p.track('native:12', false);
+          } else {
+            if (action === 'failed save') fixture.state.failFlush = 1;
+            if (action === 'default off') p.subtitlesOff = true;
+            if (action === 'audio only' || action === 'both languages') p.audioLanguage = 'zh';
+            if (action === 'both languages' || action === 'remote language') p.subtitleLanguage = 'zh';
+            await p.savePreferences(action === 'reset');
+            assert.equal(p.settingsMessage, action === 'failed save' ? 'playback_preferences_save_failed' : 'playback_preferences_saved');
+          }
+          const continues = action === 'audio only' || action === 'failed save';
+          assert.deepEqual(cancelled, continues ? [] : [20]);
+          assert.equal(p.loadingSubtitle, continues ? 'server:20' : '');
+          if (action === 'audio only' || action === 'both languages') assert.equal(p.audioKey, 'native:8');
+          gate.resolve();
+          await pending;
+          await settle();
+          assert.deepEqual(reads, [20]);
+          assert.equal(p.subtitleKey, continues ? 'server:20' : action === 'explicit replacement' ? 'native:12' : '');
+          // A matching native default makes a lost session-off choice observable on the new media.
+          if (['both languages', 'remote language', 'default off', 'reset'].includes(action)) {
+            p.subtitleLanguage = 'en';
+            p.subtitlesOff = false;
+            await p.savePreferences();
+            assert.equal(p.subtitleKey, '');
+          }
+          const next = transition === 'episode' ? route(episode('e2', 1, 2)) : route(p.route.item, 'source-b');
+          await p.controller.open(next, '456');
+          await settle();
+          assert.equal(p.state, 'playing');
+          assert.equal(p.subtitleKey, continues || action === 'explicit replacement' ? 'native:12' : '');
+          assert.equal(p.subtitle, '');
+          await p.track('native:12', false);
+          assert.equal(p.subtitleKey, 'native:12');
+        }, async (item, source, index, start, format, read) => {
+          reads.push(index);
+          read.cancel = () => cancelled.push(index);
+          await gate.promise;
+          return caption;
+        });
+      } finally { gate.resolve(); }
+    });
+  }
+}
 test('a real subtitle change replaces the pending read while applying both edited languages', async () => {
   const gate = deferred();
   try {
