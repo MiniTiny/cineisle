@@ -137,6 +137,57 @@ test('zero-byte first write cannot publish an empty subtitle or remove the compl
   assert.ok(!fs.existsSync(track.path) && !fs.existsSync(track.path + '.tmp'));
   verify(f, 'Swedish', 'swe', 'Original');
 });
+// Restart from actual on-disk cuts of a successful refresh, without giving its catch block a chance to roll back.
+for (const stage of ['published', 'backed up', 'committed']) test('cold same-path replacement after ' + stage, async () => {
+  const f = setup(), io = h.platform.get('@ohos.file.fs'), {renameSync, unlinkSync} = io;
+  const dir = A.local.directory, backup = f.old.path + '.previous';
+  let image;
+  const capture = () => {
+    if (!image) image = fs.readdirSync(dir).filter(n => fs.statSync(path.join(dir, n)).isFile())
+      .map(n => [n, fs.readFileSync(path.join(dir, n))]);
+  };
+  try {
+    io.renameSync = (from, to) => {
+      renameSync(from, to);
+      if ((stage === 'backed up' && to === backup) || (stage === 'published' && to === f.old.path)) capture();
+    };
+    io.unlinkSync = file => {
+      if (stage === 'committed' && file === backup) capture();
+      unlinkSync(file);
+    };
+    await A.retrySubtitles(f.record);
+  } finally { Object.assign(io, {renameSync, unlinkSync}); }
+  assert.ok(image);
+  for (const file of [f.old.path, backup, f.old.path + '.tmp']) fs.rmSync(file, {force:true});
+  for (const [name, bytes] of image) fs.writeFileSync(path.join(dir, name), bytes);
+  h.activate('other');
+  assert.ok(fs.existsSync(backup));
+  h.activate();
+  const committed = stage === 'committed';
+  assert.equal(O.document(A.downloads[0].subtitles[0]), f.doc(committed ? 'New line' : 'Original'));
+  verify(f, committed ? 'English' : 'Swedish', committed ? 'eng' : 'swe', committed ? 'New line' : 'Original');
+  assert.equal(f.cold().subtitleRollback, undefined);
+  assert.equal(f.reads.length, 1);
+});
+test('a failed recovery rename cannot serve the new bytes under the old label', async () => {
+  const f = setup(), io = h.platform.get('@ohos.file.fs'), {renameSync} = io;
+  const backup = f.old.path + '.previous';
+  fs.renameSync(f.old.path, backup);
+  fs.writeFileSync(f.old.path, f.doc('Uncommitted'));
+  f.record.subtitleRollback = 8;
+  A.local.saveDownloads([f.record]);
+  try {
+    io.renameSync = (from, to) => { if (from === backup) throw Error('busy'); renameSync(from, to); };
+    h.activate();
+    assert.equal(A.downloads[0].state, 'complete');
+    assert.equal(A.downloads[0].subtitleState, 'failed');
+    assert.equal(A.downloads[0].subtitles[0].state, 'failed');
+    assert.equal(f.cold().subtitleRollback, 8);
+    assert.ok(fs.existsSync(backup));
+  } finally { io.renameSync = renameSync; }
+  h.activate();
+  verify(f, 'Swedish', 'swe', 'Original');
+});
 for (const failure of ['network', 'body', 'write', 'backup', 'publish', 'index']) test('preserve original bytes and labels on ' + failure + ' failure', async () => {
   const f = setup();
   const io = h.platform.get('@ohos.file.fs'), open = io.openSync, rename = io.renameSync;
@@ -339,6 +390,84 @@ test('withdrawn pending label does not hide a new failure and the next retry dow
   assert.equal(fs.existsSync(f.fragment), false);
   f.client.subtitle = fetch; playback(source); await A.retrySubtitles(f.record);
   assert.deepEqual(f.reads, [['movie', 'chosen', 11]]); assert.equal(f.cold().subtitleState, 'ready');
+  verify(f, 'Swedish', 'swe', 'Original');
+});
+for (const next of ['cold', 'remove', 'retry video', 'return']) test('withdrawn subtitle with busy files followed by ' + next, async () => {
+  const f = partialCache(), io = h.platform.get('@ohos.file.fs'), {unlinkSync} = io;
+  const other = path.join(A.local.directory, 'movie2.subtitle-9.srt.fetch');
+  fs.writeFileSync(other, 'other');
+  try {
+    io.unlinkSync = p => { if (p === f.fragment) throw Error('busy'); unlinkSync(p); };
+    playback(chosen([current]));
+    await A.retrySubtitles(f.record);
+    assert.equal(f.cold().subtitleState, 'ready');
+    assert.equal(f.cold().subtitles.length, 1);
+    assert.ok(fs.existsSync(f.fragment));
+  } finally { io.unlinkSync = unlinkSync; }
+  if (next === 'cold') {
+    h.activate('other');
+    assert.ok(fs.existsSync(f.fragment));
+    h.activate();
+    verify(f, 'Swedish', 'swe', 'Original');
+  } else if (next === 'remove') {
+    await A.removeDownload(f.record);
+    assert.equal(f.cold(), undefined);
+  } else if (next === 'retry video') {
+    f.record.state = 'failed';
+    A.local.saveDownloads([f.record]);
+    f.client.detail = async () => ({...f.record.item, CanDownload:true});
+    playback(chosen([]));
+    const api = h.platform.get('@ohos.request'), download = api.downloadFile;
+    api.downloadFile = async () => ({on() {}, async delete() { return true; }});
+    try { await A.retryDownload(f.record); } finally { api.downloadFile = download; }
+    assert.notEqual(f.cold().path, f.record.path);
+  } else {
+    playback(chosen([current, stream(9, 'deu', 'Other')]));
+    await A.retrySubtitles(f.record);
+    h.activate();
+    assert.equal(O.document(f.cold().subtitles.find(s => s.index === 9)), srt('Other track'));
+  }
+  assert.equal(fs.existsSync(f.fragment), false);
+  assert.equal(fs.readFileSync(other, 'utf8'), 'other');
+});
+test('malformed cleanup indices do not discard media, active subtitles or unrelated files', async () => {
+  const f = partialCache();
+  f.record.subtitleCleanup = [8, 9, -1, '../movie', null];
+  f.record.subtitleRollback = '8';
+  A.local.saveDownloads([f.record]);
+  h.activate();
+  verify(f, 'Swedish', 'swe', 'Original');
+  assert.equal(A.local.recovered, false);
+  assert.equal(f.cold().subtitleCleanup, undefined);
+  assert.equal(f.cold().subtitleRollback, undefined);
+  assert.equal(fs.readFileSync(f.fragment, 'utf8'), 'partial');
+});
+test('a busy obsolete format is removed on restart without retiring the published format', async () => {
+  const f = setup(), io = h.platform.get('@ohos.file.fs'), {unlinkSync} = io;
+  f.client.playbackInfo = async () => ({ MediaSources: [chosen([stream(8, 'eng', 'English', 'vtt')])] });
+  f.client.subtitle = async () => vtt('English line');
+  try {
+    io.unlinkSync = file => { if (file === f.old.path) throw Error('busy'); unlinkSync(file); };
+    await A.retrySubtitles(f.record);
+  } finally { io.unlinkSync = unlinkSync; }
+  assert.ok(fs.existsSync(f.old.path));
+  h.activate();
+  const track = f.cold().subtitles[0];
+  assert.equal(track.format, 'vtt');
+  assert.equal(track.language, 'eng');
+  assert.equal(O.document(track), vtt('English line'));
+  assert.equal(fs.existsSync(f.old.path), false);
+});
+test('a failed rollback checkpoint never moves the previous file', async () => {
+  const f = setup(), save = A.local.saveDownloads.bind(A.local);
+  let rejected = 0;
+  A.local.saveDownloads = rows => {
+    if (rows[0].subtitleRollback === 8) { rejected++; throw Error('storage'); }
+    save(rows);
+  };
+  try { await A.retrySubtitles(f.record); } finally { A.local.saveDownloads = save; }
+  assert.equal(rejected, 1);
+  assert.equal(f.cold().subtitleState, 'failed');
   verify(f, 'Swedish', 'swe', 'Original');
 });
 test('failed retirement commit restores metadata and leaves the fragment until successful retry', async () => {
