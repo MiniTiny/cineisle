@@ -36,7 +36,7 @@ import { RichCaption } from '../components/RichCaption';
 import { PlaybackPreferences } from '../utils/PlaybackPreferences';
 import { SystemPlayback, SystemPlayerState, SystemQueueRequest } from '../service/SystemPlayback';
 import { PlaybackWindow } from '../service/PlaybackWindow';
-import { JellyfinClient } from '../service/JellyfinClient';
+import { ClientRead, JellyfinClient } from '../service/JellyfinClient';
 import { ExperienceState } from '../utils/Experience';
 import { EnginePreferences } from '../service/EnginePreferences';
 import { PlaybackEngines } from '../service/PlaybackEngines';
@@ -222,6 +222,9 @@ struct Player {
   private finishTrack: (() => void) | undefined;
   private loadRevision: number = 0;
   private sourceLookup: number = 0;
+  private sourceRead?: ClientRead;
+  private queueRead?: ClientRead;
+  private autoNextRead?: ClientRead;
   private finished: boolean = false;
   private completionRevision: number = 0;
   private playbackVisit: number = 0;
@@ -247,12 +250,12 @@ struct Player {
     this.window = new PlaybackWindow(getContext(this) as common.UIAbilityContext, (code: string) => { if (this.alive) { this.setMessage(text(code)); this.showControls(); } });
     if (this.ui.rememberBrightness && (this.ui.brightness ?? PlayerOptionRules.systemBrightness) >= 0) { this.windowBrightness = this.ui.brightness!; this.window.setBrightness(this.windowBrightness); }
     this.syncWindow();
-    if (this.route.item.Type === 'Episode') { this.restoreAutoNext(); }
     this.showPreferences(AppService.playbackPreferences.snapshot());
     this.settingsMessage = AppService.playbackPreferences.issue ? text(AppService.playbackPreferences.issue) : '';
     const playbackClient = this.ownerClient;
     const reports = AppService.capturePlaybackOwner(playbackClient);
     this.reportCurrent = reports.active;
+    if (this.route.item.Type === 'Episode') { this.restoreAutoNext(); }
     this.controller = new PlaybackController(playbackClient, {
       state: (state: string) => {
         if (!this.alive) { return; }
@@ -450,14 +453,19 @@ struct Player {
 
   private async restoreAutoNext(): Promise<void> {
     if (!this.ownsPlayback()) { return; }
-    const revision = ++this.autoNextRevision; const client = AppService.client;
+    const revision = ++this.autoNextRevision;
+    this.autoNextRead?.cancel?.();
+    const read: ClientRead = { current: (): boolean => this.alive && this.reportCurrent() && revision === this.autoNextRevision };
+    this.autoNextRead = read;
     this.autoNextLoadFailed = false;
     this.autoNextReady = false; this.autoNextMode = AppService.experience?.snapshot().autoNextMode ?? 'server';
     try {
-      const enabled = await AppService.loadAutoNext(AppService.localPlaybackQueue(this.route));
-      if (this.alive && revision === this.autoNextRevision && client === AppService.client) { this.autoNext = enabled; this.autoNextReady = true; }
+      const enabled = await AppService.loadAutoNext(AppService.localPlaybackQueue(this.route), read);
+      if (read.current()) { this.autoNext = enabled; this.autoNextReady = true; }
     } catch (e) {
-      if (this.alive && revision === this.autoNextRevision && client === AppService.client) { this.autoNextLoadFailed = true; this.autoNext = false; this.autoNextReady = true; this.settingsMessage = text('auto_next_load_failed'); }
+      if (read.current()) { this.autoNextLoadFailed = true; this.autoNext = false; this.autoNextReady = true; this.settingsMessage = text('auto_next_load_failed'); }
+    } finally {
+      if (this.autoNextRead === read) { this.autoNextRead = undefined; }
     }
   }
 
@@ -511,7 +519,7 @@ struct Player {
       previous: async (request?: SystemQueueRequest) => { await this.next(false, true, request); },
       canControl: () => this.ownsPlayback() && !this.locked,
       canNavigate: (fromSession: boolean = false) => (fromSession || !this.controlsLocked) && !this.busy,
-      stopped: () => { if (this.alive) { this.invalidateMenus(); this.finishTrack?.(); this.clearRipples(); ++this.loadRevision; this.busy = false; if (this.state !== 'error') { this.state = 'released'; } this.system = undefined; } }
+      stopped: () => { if (this.alive) { this.invalidateMenus(); this.finishTrack?.(); this.clearRipples(); ++this.loadRevision; this.cancelPlaybackReads(); this.busy = false; if (this.state !== 'error') { this.state = 'released'; } this.system = undefined; } }
     }, () => this.alive && !this.locked && !this.controlsLocked && !this.busy && this.ui.autoPiP, this.ui);
     this.system.initialize();
   }
@@ -592,6 +600,7 @@ struct Player {
     ++this.playbackVisit;
     if (this.immersive) { this.toggleImmersive(); return true; }
     this.returning = true;
+    this.cancelPlaybackReads();
     if (this.route?.offline) {
       ++this.loadRevision;
       this.controller?.settleOfflineExit();
@@ -601,7 +610,7 @@ struct Player {
   private watchCaptions(): void { this.stopCaptions?.(); this.stopCaptions = undefined; if (!this.alive || !this.visible) { return; } this.stopCaptions = SystemCaptions.observe((state) => { if (this.alive && this.visible) { this.captionStyle = captionRenderStyle(state.config); } }); }
   aboutToDisappear(): void {
     this.stopOfflineSubtitles?.(); this.stopOfflineSubtitles = undefined;
-    this.cancelSourceLookup();
+    this.cancelPlaybackReads();
     this.stopCaptions?.(); this.stopCaptions = undefined;
     this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.clearHide();
     if (this.loadingSubtitle) { this.controller?.cancelSubtitleRead(); }
@@ -688,7 +697,7 @@ struct Player {
     if (this.busy || (this.controlsLocked && !automatic && !request?.fromSession) || this.locked || !AppLock.permit()) { return false; }
     this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.saveOffline(); this.busy = true; this.setMessage(''); this.showControls(); const transition = ++this.loadRevision; const client = AppService.client;
     this.stopMediaVolume();
-    const current = (): boolean => this.ownsPlayback() && client === AppService.client &&
+    const current = (): boolean => this.ownsPlayback() && !this.returning && this.reportCurrent() && client === AppService.client &&
       transition === this.loadRevision && system === this.system && !system?.isClosed &&
       (!automatic || completion === this.completionRevision);
     const permitted = (): boolean => {
@@ -697,6 +706,8 @@ struct Player {
         owned && (this.visible || system?.canContinue === true) &&
         (!automatic || (this.autoNextReady && this.autoNext));
     };
+    const read: ClientRead = { current: (): boolean => this.queueRead === read && this.route === completedRoute && permitted() };
+    this.queueRead = read;
     try {
       if (previous && request?.restartCurrent) {
         if (permitted()) {
@@ -704,9 +715,9 @@ struct Player {
         }
         return false;
       }
-      const route = previous ? await AppService.previousPlayback(this.route) : await AppService.nextPlayback(this.route);
+      const route = previous ? await AppService.previousPlayback(this.route, read) : await AppService.nextPlayback(this.route, read);
       if (!current()) { return false; }
-      if (!permitted()) {
+      if (!read.current()) {
         if (automatic) { await system?.queueEnded(); } return false;
       }
       if (!route) {
@@ -725,12 +736,16 @@ struct Player {
       this.route = route; this.finished = false; this.setMessage(''); this.reportMessage = '';
       await this.controller?.open(this.route, this.surfaceId, 0, request?.paused ?? false);
     } catch (e) {
-      if (current() && (!request || permitted())) {
-        this.setMessage(text(previous ? 'previous_episode_failed' : 'next_episode_failed'));
+      if (current()) {
+        // A concealed or superseded lookup can still reject after its controls are available again.
+        if (this.queueRead === read && permitted()) {
+          this.setMessage(text(previous ? 'previous_episode_failed' : 'next_episode_failed'));
+        }
         if (automatic) { await system?.queueEnded(); }
       }
     }
     finally {
+      if (this.queueRead === read) { this.queueRead = undefined; }
       // A revoked lookup must still release its completed item's background task.
       // Replay, a replaced route or a different media session owns its own task.
       if (automatic && !current() && system === this.system && system?.canContinue &&
@@ -745,6 +760,14 @@ struct Player {
     return false;
   }
 
+  private cancelPlaybackReads(): void {
+    this.cancelSourceLookup();
+    this.queueRead?.cancel?.();
+    this.queueRead = undefined;
+    this.autoNextRead?.cancel?.();
+    this.autoNextRead = undefined;
+  }
+
   // Retire the lookup only before the new route is handed to the controller.
   // A late response must not unlock a newer lookup or replace its media.
   private cancelSourceLookup(): void {
@@ -753,6 +776,8 @@ struct Player {
       this.busy = false;
     }
     this.sourceLookup = 0;
+    this.sourceRead?.cancel?.();
+    this.sourceRead = undefined;
   }
 
   private hasSourceChoices(): boolean {
@@ -770,13 +795,16 @@ struct Player {
     const system = this.system;
     const transition = ++this.loadRevision;
     this.sourceLookup = transition;
-    const current = (): boolean => transition === this.loadRevision && system === this.system && this.canControlPlayback();
+    const current = (): boolean => transition === this.loadRevision && system === this.system &&
+      !this.returning && this.reportCurrent() && this.canControlPlayback();
+    const read: ClientRead = { current: (): boolean => current() && this.route === original && this.hasSourceChoices() };
+    this.sourceRead = read;
     this.clearIntro(); this.clearTrickplay(); this.cancelGesture();
     this.busy = true; this.setMessage('');
     this.stopMediaVolume();
     try {
       const route = copy ? AppService.selectedFilePlayback(original.item, copy, original.sources) :
-        await AppService.playback(original.item, source.Id, false, original.sources);
+        await AppService.playback(original.item, source.Id, false, original.sources, read);
       if (!current() || this.route !== original || !this.hasSourceChoices()) { return; }
       this.sourceLookup = 0;
       const position = this.controller?.pendingSeekTarget ?? this.playbackPosition;
@@ -786,6 +814,7 @@ struct Player {
     } catch (_) {
       if (current()) { this.setMessage(text('source_switch_failed')); }
     } finally {
+      if (this.sourceRead === read) { this.sourceRead = undefined; }
       if (this.sourceLookup === transition) { this.sourceLookup = 0; }
       if (this.alive && transition === this.loadRevision) {
         this.busy = false;
@@ -1272,7 +1301,10 @@ struct Player {
     if (this.locked) {
       ++this.playbackVisit; this.invalidateMenus();
       if (this.loadingSubtitle) { this.controller?.revokeSubtitleRead(); }
-      this.cancelSourceLookup(); this.clearIntro(); this.clearTrickplay();
+      this.cancelSourceLookup();
+      this.queueRead?.cancel?.();
+      this.queueRead = undefined;
+      this.clearIntro(); this.clearTrickplay();
       this.cancelGesture(); this.clearHide(); this.controlsVisible = true;
     } else if (this.visible) {
       this.restoreIntro(); this.restoreTrickplay();

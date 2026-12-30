@@ -206,5 +206,116 @@ for (const step of ['page', 'preference']) test('changing accounts cancels the d
     assert.equal(A.experience.snapshot().serverAutoNext, undefined);
   });
 });
+
+for (const phase of ['NextUp', 'Episodes', 'Me', 'PlaybackInfo']) {
+  for (const change of ['token', 'store', 'visit']) test(phase + ' drops retired ' + change + ' before continuing', async check => {
+    const c = f.client(), wait = h.deferred(), entered = h.deferred();
+    let active = true;
+    const visit = { current: () => active };
+    f.provider(url => {
+      const name = url.pathname.split('/').at(-1);
+      const result = { NextUp: page([empty]), Episodes: page([empty, ready]),
+        Me: { Id: c.session.userId, Configuration: { EnableNextEpisodeAutoPlay: true } },
+        PlaybackInfo: { MediaSources: [{ Id: 'stream' }] } }[name];
+      if (name === phase) { entered.resolve(response(result)); return wait.promise; }
+      return response(result);
+    });
+    const old = A.experience;
+    const task = observed(A.detailPlayback(series, '', false, false, '', visit));
+    const reply = await entered.promise;
+    if (change === 'token') c.session.token += '-changed';
+    else if (change === 'store') A.experience = undefined;
+    else active = false;
+    wait.resolve(reply);
+    const { error, value } = await task;
+    A.experience = old;
+    const phases = ['NextUp', 'Episodes', 'Me', 'PlaybackInfo'];
+    check(() => {
+      assert.equal(value, undefined); assert.ok(error);
+      assert.deepEqual(f.requests().map(r => r.url.pathname.split('/').at(-1)), phases.slice(0, phases.indexOf(phase) + 1));
+      assert.equal(old.snapshot().serverAutoNext, phase === 'PlaybackInfo' ? true : undefined);
+    });
+  });
+}
+for (const direction of ['nextPlayback', 'previousPlayback']) {
+  test(direction + ' does not page or fallback after the session changes', async check => {
+    const c = f.client(), wait = h.deferred(), entered = h.deferred();
+    f.provider(url => {
+      if (url.pathname.endsWith('/PlaybackInfo')) return response({ MediaSources: [{ Id: 'stream' }] });
+      if (url.searchParams.get('startIndex') === '0') { entered.resolve(); return wait.promise; }
+      return response(page([ready], 3));
+    });
+    const task = observed(A[direction]({ item: ep(2), offline: false }));
+    await entered.promise; c.session.deviceId += '-new';
+    wait.resolve(response(page([ep(1), ep(2)], 3)));
+    const { error } = await task;
+    check(() => {
+      assert.equal(error?.message, 'login_required'); assert.equal(calls('Episodes').length, 1);
+      assert.deepEqual(streams(), []);
+    });
+  });
+}
+test('cancelling a cold source leaves shared negotiation available to a new episode', async check => {
+  f.client('', true);
+  const wait = h.deferred(), entered = h.deferred(), visit = { current: () => true };
+  f.provider(url => {
+    if (url.pathname.endsWith('/System/Info/Public')) { entered.resolve(); return wait.promise; }
+    return response({ MediaSources: [{ Id: 'stream' }] });
+  });
+  const old = observed(A.playback(ep(1), 'stream', false, [{ Id: 'stream' }], visit));
+  await entered.promise;
+  const fresh = A.detailPlayback(ready);
+  visit.cancel?.();
+  wait.resolve(response({ Id: 'server', ProductName: 'Jellyfin Server', Version: '10.10.0' }));
+  const { error } = await old, route = await fresh;
+  check(() => {
+    assert.ok(error); assert.equal(calls('Public').length, 1);
+    assert.equal(route.item.Id, 'e3'); assert.deepEqual(streams(), ['e3']);
+  });
+});
+test('one cancelled page settles while a second reader and the old native response are pending', async check => {
+  f.client();
+  const gates = [h.deferred(), h.deferred()], started = [h.deferred(), h.deferred()];
+  let i = 0;
+  f.provider(url => {
+    if (url.pathname.endsWith('/PlaybackInfo')) return response({ MediaSources: [{ Id: 'stream' }] });
+    const n = i++; started[n].resolve(); return gates[n].promise;
+  });
+  const visit = { current: () => true }, from = { item: ep(2), offline: false };
+  let firstDone = false, secondDone = false;
+  const old = observed(A.nextPlayback(from, visit)).then(v => { firstDone = true; return v; });
+  await started[0].promise;
+  const fresh = observed(A.previousPlayback(from)).then(v => { secondDone = true; return v; });
+  await started[1].promise;
+  visit.cancel?.(); await new Promise(setImmediate);
+  const early = [firstDone, secondDone];
+  gates.forEach(g => g.resolve(response(page([ep(1), ep(2), ready]))));
+  const first = await old, second = await fresh;
+  check(() => {
+    assert.deepEqual(early, [true, false]); assert.ok(first.error);
+    assert.equal(second.value.item.Id, 'e1'); assert.deepEqual(streams(), ['e1']);
+  });
+});
+for (const retire of [true, false]) test('backup identity probe, retired=' + retire, async check => {
+  const c = f.client(), wait = h.deferred(), entered = h.deferred();
+  const primary = c.session.server, backup = 'https://backup.invalid';
+  c.session.addresses = [primary, backup];
+  f.provider(url => {
+    if (url.pathname.endsWith('/System/Info/Public')) { entered.resolve(); return wait.promise; }
+    if (url.origin !== backup) return response({}, 503);
+    return response({ MediaSources: [{ Id: 'stream' }] });
+  });
+  const task = observed(A.detailPlayback(ready));
+  await entered.promise;
+  if (retire) c.session.userId = 'replacement';
+  wait.resolve(response({ Id: c.session.serverId, ProductName: 'Jellyfin Server', Version: '10.10.0' }));
+  const result = await task;
+  check(() => {
+    assert.equal(c.session.server, retire ? primary : backup); assert.equal(streams().length, retire ? 1 : 2);
+    if (retire) assert.ok(result.error);
+    else assert.equal(result.value.mediaSourceId, 'stream');
+  });
+});
+
 if (require.main === module) f.run(tests).catch(error => { console.error(error); process.exitCode = 1; });
 module.exports = tests;

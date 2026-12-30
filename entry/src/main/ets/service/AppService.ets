@@ -85,6 +85,39 @@ class DuplicateDownload extends Error {
   }
 }
 
+// A preparation is sequential. Only the current data request is cancellable, never shared version negotiation.
+class PlaybackLookup implements ClientRead {
+  cancel?: () => void;
+  private cancelled: boolean = false;
+  private readonly active: () => boolean;
+  private readonly visit?: ClientRead;
+
+  static begin(visit?: ClientRead): PlaybackLookup {
+    const lookup = visit instanceof PlaybackLookup ? visit : new PlaybackLookup(visit);
+    lookup.checkRead();
+    return lookup;
+  }
+
+  private constructor(visit?: ClientRead) {
+    this.active = AppService.capturePlaybackOwner(AppService.requireClient()).active;
+    this.visit = visit;
+    if (visit) {
+      visit.cancel = (): void => {
+        if (this.cancelled) { return; }
+        this.cancelled = true;
+        this.cancel?.();
+      };
+    }
+  }
+
+  current = (): boolean => !this.cancelled && this.active() && (this.visit?.current() ?? true);
+
+  checkRead = (): void => {
+    if (!this.active()) { throw new Error('login_required'); }
+    if (this.cancelled || (this.visit && !this.visit.current())) { throw new Error('playback_cancelled'); }
+  };
+}
+
 export class AppService {
   private static readonly catalogRevisionStateKey: string = 'cineIsleCatalogRevision';
   // Applies to queue pumping only; direct single downloads retain their own admission path.
@@ -596,19 +629,21 @@ export class AppService {
     return AppService.client;
   }
 
-  static async loadAutoNext(offline: boolean = false): Promise<boolean> {
+  static async loadAutoNext(offline: boolean = false, visit?: ClientRead): Promise<boolean> {
+    const read = PlaybackLookup.begin(visit);
     const client = AppService.requireClient(); const store = AppService.experience;
     const state = store?.snapshot();
     if (state?.autoNextMode === 'on' || state?.autoNextMode === 'off') { return state.autoNextMode === 'on'; }
     if (offline || state?.offline) { return state?.serverAutoNext ?? true; }
     try {
-      const enabled = await client.autoNextEnabled();
-      if (client !== AppService.client || store !== AppService.experience) { throw new Error('login_required'); }
+      const enabled = await client.autoNextEnabled(read);
+      read.checkRead();
       store?.update((next: ExperienceState) => { next.serverAutoNext = enabled; });
       const latest = store?.snapshot();
       return latest?.autoNextMode === 'on' ? true : latest?.autoNextMode === 'off' ? false : enabled;
     } catch (e) {
-      if (client !== AppService.client || store !== AppService.experience || !NetworkPolicy.cacheAllowed() || !connectionFailure(e as Error)) { throw e as Error; }
+      read.checkRead();
+      if (!NetworkPolicy.cacheAllowed() || !connectionFailure(e as Error)) { throw e as Error; }
       return store?.snapshot().serverAutoNext ?? true;
     }
   }
@@ -662,17 +697,18 @@ export class AppService {
       MediaIdentity.same(record.item.Id, item.Id);
   }
 
-  static async playback(item: MediaItem, sourceId: string = '', offlineOnly: boolean = false, serverChoices?: MediaSource[]): Promise<PlaybackRoute> {
+  static async playback(item: MediaItem, sourceId: string = '', offlineOnly: boolean = false, serverChoices?: MediaSource[],
+    visit?: ClientRead): Promise<PlaybackRoute> {
     if (item.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
+    const read = PlaybackLookup.begin(visit);
     // Only an explicit server row bypasses the normal preference for an available file.
     if (serverChoices) {
       if (!sourceId || serverChoices.filter((source: MediaSource) => source.Id === sourceId).length !== 1) {
         throw new Error('no_media_source');
       }
-      const client = AppService.requireClient();
       if (offlineOnly || AppService.offlinePlaybackRequired()) { throw new Error('offline_mode_enabled'); }
-      const stream = await AppService.streamPlayback(item, sourceId);
-      if (client !== AppService.client) { throw new Error('login_required'); }
+      const stream = await AppService.streamPlayback(item, sourceId, read);
+      read.checkRead();
       if (AppService.offlinePlaybackRequired()) { throw new Error('offline_mode_enabled'); }
       return stream;
     }
@@ -690,14 +726,14 @@ export class AppService {
       return route;
     }
     if (offlineOnly) { throw new Error('next_not_downloaded'); }
-    return AppService.streamPlayback(item, sourceId);
+    return AppService.streamPlayback(item, sourceId, read);
   }
 
-  private static async streamPlayback(item: MediaItem, sourceId: string): Promise<PlaybackRoute> {
+  private static async streamPlayback(item: MediaItem, sourceId: string, read: PlaybackLookup): Promise<PlaybackRoute> {
     const route = new PlaybackRoute(); route.item = item;
     const client = AppService.requireClient();
-    const info = await client.playbackInfo(item.Id);
-    if (client !== AppService.client) { throw new Error('login_required'); }
+    const info = await client.playbackInfo(item.Id, read);
+    read.checkRead();
     route.sources = (info.MediaSources ?? []).filter((source: MediaSource) => !!source?.Id);
     const matches = sourceId ? route.sources.filter((source: MediaSource) => source.Id === sourceId) : route.sources;
     if (!matches.length || (sourceId && matches.length !== 1)) { throw new Error('no_media_source'); }
@@ -708,8 +744,10 @@ export class AppService {
   }
 
   // The user chose either a server stream or one saved copy. Never substitute one for the other.
-  static async movieVersionPlayback(item: MediaItem, version: MoviePlaybackVersion, restart: boolean): Promise<PlaybackRoute> {
+  static async movieVersionPlayback(item: MediaItem, version: MoviePlaybackVersion, restart: boolean,
+    visit?: ClientRead): Promise<PlaybackRoute> {
     if (item.Type !== 'Movie' || item.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
+    const read = PlaybackLookup.begin(visit);
     const record = version.download;
     if (record) {
       if (record.path !== version.downloadPath || (record.mediaSourceId ?? '') !== version.sourceId) {
@@ -717,9 +755,8 @@ export class AppService {
       }
       return AppService.playbackStart(AppService.selectedFilePlayback(item, record, item.MediaSources ?? []), restart);
     }
-    const client = AppService.client;
-    const route = await AppService.playback(item, version.sourceId, false, item.MediaSources ?? []);
-    if (client !== AppService.client) { throw new Error('login_required'); }
+    const route = await AppService.playback(item, version.sourceId, false, item.MediaSources ?? [], read);
+    read.checkRead();
     return AppService.playbackStart(route, restart);
   }
 
@@ -751,24 +788,26 @@ export class AppService {
   }
 
   // Adjacent playback also needs the original positions, including rows excluded from playback.
-  static async seriesEpisodes(seriesId: string, start?: MediaItem, catalog: MediaItem[] = []): Promise<MediaItem[]> {
+  static async seriesEpisodes(seriesId: string, start?: MediaItem, catalog: MediaItem[] = [],
+    visit?: ClientRead): Promise<MediaItem[]> {
+    const read = PlaybackLookup.begin(visit);
     if (catalog.length) { throw new Error('episode_queue_failed'); }
     if (start?.Type === 'Season') {
       if (!start.Id || !MediaIdentity.same(start.SeriesId, seriesId)) { throw new Error('episode_order_unknown'); }
-      return AppService.readEpisodePages(seriesId, catalog, undefined, start.Id);
+      return AppService.readEpisodePages(seriesId, catalog, read, undefined, start.Id);
     }
-    return AppService.readEpisodePages(seriesId, catalog, start);
+    return AppService.readEpisodePages(seriesId, catalog, read, start);
   }
 
-  private static async readEpisodePages(seriesId: string, episodes: MediaItem[], resume?: MediaItem,
+  private static async readEpisodePages(seriesId: string, episodes: MediaItem[], read: PlaybackLookup, resume?: MediaItem,
     seasonId?: string): Promise<MediaItem[]> {
     const client = AppService.requireClient();
     let total = -1; const ids = new Set<string>();
     const virtualIds = new Set<string>();
     while (true) {
       if (episodes.length && AppService.offlinePlaybackRequired()) { throw new Error('offline_mode_enabled'); }
-      const page: EpisodeQueuePage = await client.episodePage(seriesId, episodes.length, resume, seasonId);
-      if (client !== AppService.client) { throw new Error('login_required'); }
+      const page: EpisodeQueuePage = await client.episodePage(seriesId, episodes.length, resume, seasonId, read);
+      read.checkRead();
       if (!page || !Array.isArray(page.Items) || !Number.isSafeInteger(page.TotalRecordCount) || page.TotalRecordCount < 0 ||
         (total >= 0 && total !== page.TotalRecordCount)) { throw new Error('episode_queue_failed'); }
       total = page.TotalRecordCount;
@@ -817,11 +856,11 @@ export class AppService {
     return candidates;
   }
 
-  private static async resumeEpisode(seriesId: string, resume: MediaItem, allowAdvance: boolean = true): Promise<MediaItem | undefined> {
+  private static async resumeEpisode(seriesId: string, resume: MediaItem, read: PlaybackLookup,
+    allowAdvance: boolean = true): Promise<MediaItem | undefined> {
     if (resume.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
-    const client = AppService.requireClient();
-    const episodes = await AppService.seriesEpisodes(seriesId, resume);
-    if (client !== AppService.client) { throw new Error('login_required'); }
+    const episodes = await AppService.seriesEpisodes(seriesId, resume, [], read);
+    read.checkRead();
     const first = episodes[0];
     if (!first) { return undefined; }
     if (MediaIdentity.same(first.Id, resume.Id)) {
@@ -832,8 +871,8 @@ export class AppService {
     }
     if (!allowAdvance) { return undefined; }
     if (AppService.offlinePlaybackRequired()) { throw new Error('offline_mode_enabled'); }
-    const advance = await AppService.loadAutoNext();
-    if (client !== AppService.client) { throw new Error('login_required'); }
+    const advance = await AppService.loadAutoNext(false, read);
+    read.checkRead();
     return advance ? first : undefined;
   }
 
@@ -862,16 +901,17 @@ export class AppService {
     return firstEpisode(AppService.offlinePlaybackEpisodes(items), seriesId, seasonId);
   }
 
-  static async detailPlayback(item: MediaItem, sourceId: string = '', offline: boolean = false, restart: boolean = false, downloadPath: string = ''): Promise<PlaybackRoute> {
-    const client = AppService.client;
+  static async detailPlayback(item: MediaItem, sourceId: string = '', offline: boolean = false, restart: boolean = false, downloadPath: string = '',
+    visit?: ClientRead): Promise<PlaybackRoute> {
+    const read = PlaybackLookup.begin(visit);
     if (item.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
     let target = item;
     if (item.Type === 'Episode' && item.MissingEpisode === true && !downloadPath &&
       !offline && !AppService.offlinePlaybackRequired()) {
       // A stale source can survive on a virtual episode. Recheck its season before opening any stream.
       if (!item.SeriesId || !item.SeasonId) { throw new Error('episode_order_unknown'); }
-      const episode = await AppService.resumeEpisode(item.SeriesId, item, !sourceId);
-      if (client !== AppService.client) { throw new Error('login_required'); }
+      const episode = await AppService.resumeEpisode(item.SeriesId, item, read, !sourceId);
+      read.checkRead();
       if (AppService.offlinePlaybackRequired()) { throw new Error('offline_mode_enabled'); }
       if (!episode) { throw new Error('no_playable_episode'); }
       target = episode;
@@ -882,13 +922,13 @@ export class AppService {
       let episode: MediaItem | undefined = undefined;
       if (item.Type === 'Series' && !offline) {
         try {
-          const next = await AppService.requireClient().nextUp(seriesId, NextUpRequests.candidateLimit);
-          if (client !== AppService.client) { throw new Error('login_required'); }
+          const next = await AppService.requireClient().nextUp(seriesId, NextUpRequests.candidateLimit, read);
+          read.checkRead();
           episode = firstSeriesNextUp(next, seriesId);
           // Only an empty server result permits a fresh start from the full series.
           if (!episode && next.length > 0) { throw new Error('no_playable_episode'); }
         } catch (e) {
-          if (client !== AppService.client) { throw new Error('login_required'); }
+          read.checkRead();
           const error = e as Error;
           if (!AppService.canUseCachedNextUp(error)) { throw error; }
           offline = true;
@@ -898,20 +938,21 @@ export class AppService {
       if (offline) {
         episode = AppService.offlineStart(item, seriesId, seasonId);
       } else if (episode) {
-        episode = await AppService.resumeEpisode(seriesId, episode);
+        episode = await AppService.resumeEpisode(seriesId, episode, read);
       } else {
         const start = item.Type === 'Season' ? item : undefined;
-        episode = firstEpisode(await AppService.seriesEpisodes(seriesId, start), seriesId, seasonId);
+        episode = firstEpisode(await AppService.seriesEpisodes(seriesId, start, [], read), seriesId, seasonId);
       }
+      read.checkRead();
       if (!episode) { throw new Error('no_playable_episode'); }
       target = episode;
     }
-    if (client !== AppService.client) { throw new Error('login_required'); }
+    read.checkRead();
     if (target.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
     const chosen = downloadPath ? AppService.downloads.find((record: DownloadRecord) => record.path === downloadPath && AppService.matchesDownload(record, target)) : undefined;
     if (downloadPath && !chosen) { throw new Error('next_not_downloaded'); }
-    const result = chosen ? AppService.filePlayback(chosen, target) : await AppService.playback(target, sourceId, offline);
-    if (client !== AppService.client) { throw new Error('login_required'); }
+    const result = chosen ? AppService.filePlayback(chosen, target) : await AppService.playback(target, sourceId, offline, undefined, read);
+    read.checkRead();
     return AppService.playbackStart(result, restart);
   }
 
@@ -938,12 +979,17 @@ export class AppService {
     return !AppService.onlineQueueSelected(route) || NetworkPolicy.cacheRequired();
   }
 
-  static async nextPlayback(route: PlaybackRoute): Promise<PlaybackRoute | undefined> { return AppService.adjacentPlayback(route, false); }
-  static async previousPlayback(route: PlaybackRoute): Promise<PlaybackRoute | undefined> { return AppService.adjacentPlayback(route, true); }
-  private static async adjacentPlayback(route: PlaybackRoute, previous: boolean): Promise<PlaybackRoute | undefined> {
+  static async nextPlayback(route: PlaybackRoute, visit?: ClientRead): Promise<PlaybackRoute | undefined> {
+    return AppService.adjacentPlayback(route, false, visit);
+  }
+  static async previousPlayback(route: PlaybackRoute, visit?: ClientRead): Promise<PlaybackRoute | undefined> {
+    return AppService.adjacentPlayback(route, true, visit);
+  }
+  private static async adjacentPlayback(route: PlaybackRoute, previous: boolean,
+    visit?: ClientRead): Promise<PlaybackRoute | undefined> {
     const item = route.item;
     if (item.Type !== 'Episode') { return undefined; }
-    const client = AppService.client;
+    const read = PlaybackLookup.begin(visit);
     let localOnly = AppService.localPlaybackQueue(route);
     const catalog: MediaItem[] = [];
     let episodes: MediaItem[] = [];
@@ -951,16 +997,16 @@ export class AppService {
     if (!localOnly) {
       if (!item.SeriesId) { return undefined; }
       try {
-        episodes = await AppService.seriesEpisodes(item.SeriesId, undefined, catalog);
+        episodes = await AppService.seriesEpisodes(item.SeriesId, undefined, catalog, read);
       } catch (e) {
-        if (client !== AppService.client) { throw new Error('login_required'); }
+        read.checkRead();
         // Do not discard a partially read catalog, which may already contain a denial.
         const error = e as Error;
         if (!route.offline || catalog.length || !NetworkPolicy.cacheAllowed() || !mediaReadConnectionFailure(error)) { throw error; }
         failure = error;
         localOnly = true;
       }
-      if (client !== AppService.client) { throw new Error('login_required'); }
+      read.checkRead();
       if (!localOnly && AppService.offlinePlaybackRequired()) { throw new Error('offline_mode_enabled'); }
     }
     if (localOnly) { episodes = AppService.offlinePlaybackEpisodes(CachedCatalog.items(AppService.snapshot), item.Id); }
@@ -976,8 +1022,8 @@ export class AppService {
     const matching = route.offline && current?.sourceName ? AppService.downloads.find((record: DownloadRecord) =>
       record.state === 'complete' && AppService.matchesDownload(record, next) &&
       record.sourceName === current.sourceName && DownloadedMedia.hasFile(record)) : undefined;
-    const result = matching ? AppService.filePlayback(matching, next) : await AppService.playback(next, '', localOnly);
-    if (client !== AppService.client) { throw new Error('login_required'); }
+    const result = matching ? AppService.filePlayback(matching, next) : await AppService.playback(next, '', localOnly, undefined, read);
+    read.checkRead();
     if (!result.offline && AppService.offlinePlaybackRequired()) { throw new Error('offline_mode_enabled'); }
     // Temporary loss of connectivity does not change how the queue was started.
     if (result.offline && AppService.onlineQueueSelected(route)) {

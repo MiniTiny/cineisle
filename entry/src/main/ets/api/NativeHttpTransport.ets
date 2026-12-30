@@ -29,6 +29,7 @@ export class NativeHttpTransport implements ApiTransport {
   private pending: Set<() => void> = new Set<() => void>();
   private probes: Set<NativeHttpTransport> = new Set<NativeHttpTransport>();
   endpointChanged: ((address: string) => void) | undefined = undefined;
+  checkRead?: () => void;
   admitRead: (() => Promise<void>) | undefined = undefined;
   constructor(session: Session, budget?: HttpRequestBudget) { this.session = session; this.budget = budget; }
 
@@ -42,6 +43,7 @@ export class NativeHttpTransport implements ApiTransport {
 
   private remaining(): number {
     if (this.closed) { throw this.closed; }
+    this.checkRead?.();
     if (!this.budget) { return Number.MAX_SAFE_INTEGER; }
     const remaining = this.budget.remainingMs();
     if (!Number.isFinite(remaining) || !Number.isSafeInteger(this.budget.requestCapMs) || this.budget.requestCapMs <= 0) {
@@ -135,6 +137,7 @@ export class NativeHttpTransport implements ApiTransport {
       const anonymous = new Session(); anonymous.server = candidate; anonymous.deviceId = this.session.deviceId;
       const probe = new NativeHttpTransport(anonymous, this.budget);
       probe.admitRead = this.admitRead;
+      probe.checkRead = this.checkRead;
       this.probes.add(probe);
       try {
         const response = await probe.at(candidate, '/System/Info/Public', 'GET', [], '', 'application/json', policy);

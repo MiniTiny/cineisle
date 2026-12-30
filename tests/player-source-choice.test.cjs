@@ -300,6 +300,28 @@ for (const local of [false, true]) {
     assert.deepEqual(calls, [[1, undefined], [2, f.record.path]]);
   });
 }
+
+test('a hidden picker releases its request without releasing a newer source lookup', () =>
+  play(setup(), async ({ p, client, route }) => {
+    const gates = [h.deferred(), h.deferred()], cancelled = [];
+    let count = 0;
+    client.playbackInfo = async (id, read) => {
+      const n = count++;
+      if (read) read.cancel = () => cancelled.push(n);
+      return gates[n].promise;
+    };
+    const old = p.source(1); await settle();
+    p.onPageHide(); p.onPageShow(); await settle();
+    const fresh = p.source(1); await settle();
+    gates[0].resolve({ MediaSources: route.sources, PlaySessionId: 'stale' });
+    await old;
+    const busy = p.busy;
+    gates[1].resolve({ MediaSources: route.sources, PlaySessionId: 'fresh' });
+    await fresh;
+    assert.deepEqual(cancelled, [0]); assert.equal(busy, true);
+    assert.equal(p.route.playSessionId, 'fresh'); assert.equal(p.busy, false);
+  }));
+
 let passed = 0;
 process.once('beforeExit', () => { if (passed !== tests.length) process.exitCode = 1; });
 (async () => {

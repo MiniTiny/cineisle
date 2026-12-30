@@ -22,10 +22,12 @@ import { HttpRequestBudget } from '../api/HttpRequestBudget';
 import { PosterTransport } from '../api/PosterTransport';
 import { PosterTarget, PosterTransfer } from '../utils/PosterOptions';
 import { ApiTransport, JellyfinApi, getItemsFromQuery } from '../api/generated/JellyfinApi';
-import { BaseItemKind, GetSubtitleRequest, ImageType, ItemFields, PlayMethod, RecommendationDto, AuthenticationResult, PublicSystemInfo, QuickConnectResult } from '../api/generated/Models';
+import { BaseItemKind, GetSubtitleRequest, ImageType, ItemFields, PlayMethod, RecommendationDto, AuthenticationResult, PublicSystemInfo, UserDto, QuickConnectResult } from '../api/generated/Models';
 import { episodeQueuePage, itemPage, listItems, mediaItem, mediaItems, playbackInfo } from '../api/DomainMapping';
 
 export interface ClientRead {
+  // Recheck ownership after admission waits and before committing an address change.
+  checkRead?: () => void;
   current: () => boolean;
   cancel?: () => void;
 }
@@ -205,8 +207,10 @@ export class JellyfinClient {
   trickplay(id: string, allowed: () => boolean): BifTransfer { return new TrickplayTransport(this.session).fetch(id, allowed); }
   intro(id: string, allowed: () => boolean): IntroTicket { return new IntroTransport(this.session).fetch(id, allowed); }
 
-  async autoNextEnabled(): Promise<boolean> {
-    await this.ready(); const user = await this.api.getCurrentUser();
+  async autoNextEnabled(read?: ClientRead): Promise<boolean> {
+    await this.ready();
+    const user = read ? await this.isolatedRead<UserDto>(read, 'playback_cancelled',
+      (api: JellyfinApi): Promise<UserDto> => api.getCurrentUser()) : await this.api.getCurrentUser();
     if (user?.Id !== this.session.userId) { throw new Error('login_response_invalid'); }
     if (user.Configuration != null && (typeof user.Configuration !== 'object' || Array.isArray(user.Configuration))) { throw new Error('api_response_invalid'); }
     const enabled = user.Configuration?.EnableNextEpisodeAutoPlay;
@@ -237,8 +241,10 @@ export class JellyfinClient {
 
   // Keep version negotiation shared. Each cancellable read owns only its data request.
   private async isolatedRead<T>(read: ClientRead, cancellation: string, run: (api: JellyfinApi) => Promise<T>): Promise<T> {
+    read.checkRead?.();
     if (!read.current()) { throw new Error(cancellation); }
     return this.transport.isolatedRead<T>(async (owned: NativeHttpTransport): Promise<T> => {
+      owned.checkRead = read.checkRead;
       read.cancel = (): void => owned.close(new Error(cancellation));
       try {
         const api = new JellyfinApi(owned);
@@ -400,14 +406,16 @@ export class JellyfinClient {
     return read ? this.isolatedRead<PlaybackInfo>(read, 'detail_cancelled', request) : request(this.api);
   }
 
-  async episodePage(seriesId: string, start: number, resume?: MediaItem, seasonId?: string): Promise<EpisodeQueuePage> {
+  async episodePage(seriesId: string, start: number, resume?: MediaItem, seasonId?: string,
+    read?: ClientRead): Promise<EpisodeQueuePage> {
     await this.ready();
     // Keep a virtual starting item in the response so its identity can be checked before filtering.
-    return episodeQueuePage(await this.api.getEpisodes({
+    const request = async (api: JellyfinApi): Promise<EpisodeQueuePage> => episodeQueuePage(await api.getEpisodes({
       seriesId: seriesId, userId: this.session.userId, fields: [ItemFields.MediaSources],
       seasonId: resume?.SeasonId || seasonId || undefined, startItemId: resume?.Id, isMissing: resume ? undefined : false,
       startIndex: start, limit: EpisodeQueueRequests.pageItems
     }));
+    return read ? this.isolatedRead<EpisodeQueuePage>(read, 'playback_cancelled', request) : request(this.api);
   }
 
   async subtitle(id: string, sourceId: string, index: number, transfer?: ApiTransport, format: string = 'srt',
