@@ -73,6 +73,7 @@ struct Detail {
   @State private selectionVisit: number = 0;
   @State sourceId: string = '';
   @State offlinePath: string = '';
+  @State private defaultOfflinePath: string = '';
   @State downloadState: string = '';
   @State batchStatus: SeasonBatchStatus | undefined = undefined;
   @State batchRefreshFailed: boolean = false;
@@ -161,7 +162,7 @@ struct Detail {
     this.selectingEpisodes = false; this.selectedEpisodes = [];
     this.readReport = undefined;
     this.generation++; this.loaded = false; this.authorizationFailed = false; this.busy = false;
-    this.item = { Id: '', Name: '', Type: '' }; this.replaceChildren([]); this.nextUp = undefined; this.clearDownloadStatus(); this.preferredDownloadName = ''; this.useDownloadDefaults = true; this.downloadChoiceId = ''; this.downloadSources = undefined; this.sourceId = ''; this.offlinePath = ''; this.downloadPath = '';
+    this.item = { Id: '', Name: '', Type: '' }; this.replaceChildren([]); this.nextUp = undefined; this.clearDownloadStatus(); this.preferredDownloadName = ''; this.useDownloadDefaults = true; this.downloadChoiceId = ''; this.downloadSources = undefined; this.sourceId = ''; this.offlinePath = ''; this.defaultOfflinePath = ''; this.downloadPath = '';
   }
   private current(token: number, client: JellyfinClient): boolean {
     return this.visible && token === this.generation && client === this.pageClient && client === AppService.client;
@@ -233,6 +234,7 @@ struct Detail {
         this.selectedEpisodes = this.chosenEpisodes(eligible).map((episode: MediaItem) => episode.Id);
       }
       this.downloadSources = sources;
+      this.defaultOfflinePath = result.defaultDownloadPath ?? '';
       this.usingCache = result.offline; this.loaded = true; this.message = result.warning;
       this.authorizationFailed = false;
       // Only a fresh online detail can renew a delete grant.
@@ -314,7 +316,9 @@ struct Detail {
     const records = this.matchingRecords();
     if (byFile) {
       if (this.offlinePath) { return records.find((record: DownloadRecord) => record.path === this.offlinePath); }
-      return records.find((record: DownloadRecord) => record.state === 'complete') ?? records[0];
+      const preferred = records.find((record: DownloadRecord) =>
+        record.path === this.defaultOfflinePath && record.state === 'complete');
+      return preferred ?? records.find((record: DownloadRecord) => record.state === 'complete') ?? records[0];
     }
     const selected = this.sourceId || this.item.MediaSources?.[0]?.Id || '';
     return this.recordForSource(records, selected) ?? (!this.sourceId ?

@@ -191,6 +191,40 @@ function partialLibrary(online) {
   f.client.nextUp = async () => [structuredClone(f.episodes[2])];
   return f;
 }
+for (const fault of ['removed', 'empty', 'directory']) test('season child picks a surviving version after render when the first file is ' + fault, async () => {
+  const f = partialLibrary(false), [first, second] = A.downloads;
+  const part = await openDetail(await groupRoute(f, true));
+  assert.equal(data.localDetailRoute(part.children[0], true).downloadPath, first.path);
+  if (fault === 'empty') fs.truncateSync(first.path);
+  else fs.unlinkSync(first.path);
+  if (fault === 'directory') fs.mkdirSync(first.path);
+  try {
+    const target = (await routes(() => part.openChild(part.children[0])))[0].params;
+    assert.equal(target.downloadPath, second.path);
+    const detail = await openDetail(target);
+    const play = (await routes(() => detail.play()))[0].params;
+    assert.equal(play.filePath, second.path); assert.equal(play.mediaSourceId, 'b');
+    assert.equal(first.state, 'complete'); assert.equal(f.requests(), 0);
+  } finally {
+    if (fault === 'directory') fs.rmdirSync(first.path);
+  }
+});
+test('a download-only season keeps metadata when all versions disappear and does not stream', async () => {
+  const f = setup(), part = await parent(f, f.seasons[0]);
+  for (const record of f.records.slice(2)) fs.unlinkSync(record.path);
+  const target = (await routes(() => part.openChild(part.children[0])))[0].params;
+  assert.equal(target.downloadPath, f.records[2].path);
+  const detail = await openDetail(target);
+  assert.equal(detail.loaded, true); assert.equal((await routes(() => detail.play())).length, 0);
+  assert.match(detail.message, /next_not_downloaded/); assert.equal(f.requests(), 0);
+});
+test('a missing first version cannot turn a download-only playback denial into an allowed detail', async () => {
+  const f = setup(); f.records[2].item.PlayAccess = 'None'; fs.unlinkSync(f.records[2].path);
+  const part = await parent(f, f.seasons[0]);
+  const detail = await openDetail((await routes(() => part.openChild(part.children[0])))[0].params);
+  assert.equal(detail.loaded, true); assert.equal(detail.canPlay(), false);
+  assert.equal((await routes(() => detail.play())).length, 0); assert.equal(f.requests(), 0);
+});
 for (const mode of ['online', 'manual offline', 'connection fallback']) test(mode + ' download groups only list completed children across both pages', async () => {
   const f = partialLibrary(mode !== 'manual offline');
   if (mode === 'connection fallback') f.client.detail = async () => { throw Error('network_failed'); };

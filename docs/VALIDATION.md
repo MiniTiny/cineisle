@@ -1446,6 +1446,8 @@ MPV 初始字幕可见性采用可选布尔字段，省略时保留开启默认�
 
 运行 `node tests/download-parent-details.test.cjs` 和 `node tests/offline-download-queue.test.cjs`，核对冷启动后同一季的不同 UUID 写法、旧目录冲突和当前剧集归属。交换允许和禁播记录的顺序后复测详情、首集和续播，确认没有网络请求。设备上另查持久化恢复和按版本播放。
 
+运行 `node tests/download-parent-details.test.cjs` 和 `node tests/downloaded-episode-details.test.cjs`。在季列表显示后移除首个版本、清空文件或替换成目录，核对单集路由和实际播放版本。普通离线电影和单集详情检查默认选中项、字幕、刷新后手动选择、禁播与全部丢失时的提示。
+
 运行 `node tests/downloaded-movie-details.test.cjs`，覆盖没有完整媒体库快照的下载资料、普通路由保持缺失反馈、元数据独立副本、离线修改／播放位置、当前片源、版本切换与直接离线播放路由。核对在线新鲜数据和权限／连接／数据错误矩阵、记录移除、离页／PIN／账号变化及迟到结果；实际 SDK 构建器验证按钮、路由参数和原有状态动作。
 
 执行详情、下载、主题及完整回归、协议与 SDK 构建。原生使用实际下载页入口检查详情资料、离线版本选择、页面返回、冷启动、中瑞语言、普通／大字号与短横屏；受控下载元数据和夹具文件不代替真实网络传输、播放解码、物理设备或真实 Jellyfin 验收。
