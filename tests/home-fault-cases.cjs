@@ -27,7 +27,7 @@ for(const [id,file,old,replacement,name]of [
 
 const mixed = 'Index keeps supported home cards in server order 10.10.0';
 add('nextup-accepts-movies', feed, "if (kind === 'nextup') { return false; }", '', mixed);
-add('episode-skips-season-check', feed, 'validParent(item.SeasonId, item.Id) &&', '', mixed);
+add('episode-skips-season-check', 'entry/src/main/ets/utils/MediaIdentity.ts', 'MediaIdentity.validParent(seasonId, id) &&', '', mixed);
 add('batch-latest-unfiltered', feed, "homeShelfItems('latest', latest[index])", 'latest[index]',
   'batch keeps supported home cards in server order 10.8.13');
 add('progressive-unfiltered', loader, 'items = homeShelfItems(request.kind, items);', '', mixed);

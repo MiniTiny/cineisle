@@ -17,6 +17,13 @@ export class MediaIdentity {
     const candidate = /^[a-f\d]{32}$/i.test(value) ? value.toLowerCase() : value;
     return MediaIdentity.canonical(candidate) ?? value;
   }
+  static validParent(id: string | undefined, child: string): boolean {
+    return typeof id === 'string' && /^[a-zA-Z0-9-]+$/.test(id) && !MediaIdentity.same(id, child);
+  }
+  static hasEpisodeParents(id: string, seriesId: string | undefined, seasonId: string | undefined): boolean {
+    return MediaIdentity.validParent(seriesId, id) && MediaIdentity.validParent(seasonId, id) &&
+      !MediaIdentity.same(seriesId, seasonId);
+  }
   static same(left: string | undefined, right: string | undefined): boolean {
     return left === right || (left !== undefined && right !== undefined && MediaIdentity.key(left) === MediaIdentity.key(right));
   }

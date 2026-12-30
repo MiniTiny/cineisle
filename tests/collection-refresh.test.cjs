@@ -37,6 +37,61 @@ async function enter(r, calls = 1) {
   r.p.aboutToAppear(); r.p.onPageShow(); await tick();
   assert.equal(r.calls.length, calls);
 }
+const episode = (id, extra = {}) => ({ Id: id, Name: id, Type: 'Episode', SeriesId: 'show', SeasonId: 'season', ...extra });
+const unsupported = id => ({ Id: id, Name: id, Type: 'MusicVideo' });
+
+test('a collection omits incomplete episodes and preserves the linked episode target', async r => {
+  const valid = episode('episode', { UserData: { PlaybackPositionTicks: 45000000 }, PlayAccess: 'None' });
+  const invalid = [
+    episode('no-series', { SeriesId: undefined }), episode('no-season', { SeasonId: '' }),
+    episode('path', { SeasonId: 'bad/id' }), episode('same', { SeasonId: 'show' }),
+    episode(first, { SeriesId: alias }), episode('self', { SeasonId: 'self' })
+  ];
+  r.read = () => page([...invalid, valid, movie('last')]);
+  await enter(r);
+  assert.deepEqual(ids(r.p.items), ['episode', 'last']);
+  assert.equal(r.p.items[0].UserData.PlaybackPositionTicks, 45000000);
+  assert.equal(r.p.items[0].PlayAccess, 'None');
+  r.p.open(invalid[0]);
+  assert.deepEqual(r.routes, []);
+  r.p.open(r.p.items[0]);
+  assert.equal(r.routes[0].params.item.Id, 'episode');
+});
+
+test('non-displayable first page counts toward the raw offset without publishing partial membership', async r => {
+  const tail = h.deferred();
+  const head = Array.from({ length: 200 }, (_, i) => unsupported('skip-' + i));
+  r.read = q => q.StartIndex === '0' ? page(head, 204) : tail.promise;
+  await enter(r, 2);
+  assert.deepEqual(r.calls.map(q => q.StartIndex), ['0', '200']);
+  assert.equal(r.p.loaded, false);
+  assert.deepEqual(ids(r.p.items), []);
+  tail.resolve(page([movie('z'), { ...box, Id: 'nested' }, movie('a'), episode('next')], 204));
+  await tick();
+  assert.equal(r.p.loaded, true);
+  assert.deepEqual(ids(r.p.items), ['z', 'a', 'next']);
+});
+
+test('a complete collection with no supported members is empty', async r => {
+  r.read = () => page([unsupported('video'), { ...box, Id: 'inner' }, episode('bad', { SeasonId: null })]);
+  await enter(r);
+  assert.equal(r.p.loaded, true);
+  assert.deepEqual(ids(r.p.items), []);
+  assert.equal(r.p.message, '');
+});
+
+for (const [name, row] of [
+  ['duplicate hidden identity', movie(alias)],
+  ['parent in its own members', box],
+  ['malformed hidden member', unsupported('bad/id')]
+]) test(name + ' still invalidates the entire collection', async r => {
+  r.read = q => q.StartIndex === '0' ? page([unsupported(first), movie('good')], 3) : page([row], 3);
+  await enter(r, 2);
+  assert.equal(r.p.loaded, false);
+  assert.deepEqual(ids(r.p.items), []);
+  assert.ok(r.p.readReport);
+});
+
 test('returning to a collection uses the live seek even when an older offline stop is queued', async r => {
   const { p, client } = r, gate = h.deferred();
   await enter(r);
@@ -60,7 +115,7 @@ test('initial appearance reads once, returning reads new members and the current
   r.read = () => page([{ Id: 'series', Type: 'Series', Name: 'Show' }, movie('new')]);
   p.onPageShow(); p.onPageShow(); await tick();
   assert.deepEqual(ids(p.items), ['series', 'new']); assert.equal(calls.length, 2);
-  assert.deepEqual(calls[1], { ParentId: 'box', Recursive: 'false', IncludeItemTypes: 'Movie,Series,Episode',
+  assert.deepEqual(calls[1], { ParentId: 'box', Recursive: 'false',
     SortBy: 'CommunityRating', SortOrder: 'Descending', StartIndex: '0', Limit: '200' });
 });
 for (const order of ['hidden', 'delete-first', 'read-first', 'rejected']) {
