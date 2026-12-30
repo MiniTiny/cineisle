@@ -520,6 +520,111 @@ test('a confirmed delete while away is excluded even if the library still return
   assert.deepEqual(jumps, []); p.onPageHide();
 });
 
+// The compiled grid has two full-width rows in cache mode, for sorting and cache status.
+async function cachedVisit(source = 'offline', type = 'Movie', selected = 18) {
+  const c = h.activate(), jumps = [], rects = [], layouts = new Set(), routes = [];
+  const legacy = source === 'legacy', scope = type === 'Movie' ? 'movies' : 'tvshows';
+  const catalog = (keys, name = 'Original') => {
+    const items = keys.map((key, index) => ({ ...row(key, type), Name: name + String(index).padStart(3, '0') }));
+    A.snapshot = legacy ? h.snapshot(items) : h.snapshot(items, [library(scope)], [{ libraryId: 'lib', itemIds: keys }]);
+  };
+  const original = Array.from({ length: 90 }, (_, i) => i === selected ? movieId : 'film-' + i);
+  catalog(original);
+  if (source === 'fallback') h.queue.push({ responseCode: 503, result: '' });
+  else A.experience.update(s => { s.offline = true; });
+  const grid = onlineGrid(c, {
+    collectionType: legacy ? '' : scope, mode: legacy ? 'offline-library' : 'library', parentId: legacy ? '' : 'lib',
+    librarySort: 'SortName', libraryDescending: false,
+    libraryScroller: {
+      getItemRect(index) { rects.push(index); return { y: 63, height: 212 }; },
+      scrollToIndex(...a) { jumps.push(a); }
+    },
+    router: { pushUrl: async route => { routes.push(route); } }
+  });
+  const { p, redraw, ui } = grid, context = p.getUIContext();
+  p.getUIContext = () => ({ ...context, getUIObserver: () => ({
+    on(name, fn) { assert.equal(name, 'didLayout'); layouts.add(fn); },
+    off(name, fn) { assert.equal(name, 'didLayout'); assert.ok(layouts.delete(fn)); }
+  }) });
+  await p.load(); redraw();
+  assert.equal(p.usingCache, true); assert.equal(p.items[selected]?.Id, movieId);
+  p.browseCard(p.items[selected])(); await settlePage();
+  assert.equal(routes[0].params.item.Id, movieId);
+  p.onPageHide();
+  async function back() { p.onPageShow(); await settlePage(); }
+  function layout() { [...layouts].forEach(fn => fn()); }
+  function scroll() { redraw(); flat(ui.roots).find(n => n.type === 'Grid').attrs.onScrollStart[0](); }
+  return { c, p, original, catalog, jumps, layouts, rects, back, layout, scroll };
+}
+for (const source of ['offline', 'legacy', 'fallback']) test(source + ' library returns to the same work after local reorder', async () => {
+  const f = await cachedVisit(source, source === 'offline' ? 'Series' : 'Movie');
+  f.catalog(['new', 'first', alias, 'tail'], 'Changed');
+  if (source === 'fallback') h.queue.push({ responseCode: 503, result: '' });
+  await f.back();
+  assert.deepEqual(ids(f.p), ['new', 'first', alias, 'tail']);
+  assert.equal(f.p.items[2].Name, 'Changed002');
+  assert.equal(f.layouts.size, 1); assert.deepEqual(f.jumps, []);
+  f.layout(); f.layout();
+  assert.deepEqual(f.rects, [20]); assert.equal(f.jumps.length, 1);
+  assert.deepEqual(f.jumps[0].slice(0, 3), [4, false, 'start']);
+  assert.equal(f.jumps[0][3].extraOffset.value, -63);
+  assert.deepEqual(offsets(), source === 'fallback' ? [0, 0] : []);
+  f.p.onPageHide();
+});
+for (const change of ['next', 'previous', 'unrelated', 'empty', 'resize']) test('cached library handles ' + change + ' after detail', async () => {
+  const f = await cachedVisit();
+  const keys = { next: ['film-17', 'extra', 'film-19'], previous: ['extra', 'film-17'], unrelated: ['extra'],
+    empty: [], resize: ['extra', movieId] };
+  f.catalog(keys[change]);
+  if (change === 'resize') f.p.viewportWidth += 100;
+  await f.back(); f.layout();
+  if (change === 'unrelated' || change === 'empty') assert.deepEqual(f.jumps, []);
+  else if (change === 'resize') assert.deepEqual(f.jumps, [[3, false, 'start']]);
+  else assert.equal(f.jumps[0][0], change === 'next' ? 4 : 3);
+  assert.equal(f.layouts.size, 0); f.p.onPageHide();
+});
+for (const loss of ['scroll', 'refresh', 'hide', 'token', 'lock', 'sort', 'library', 'account']) {
+  test('cached library cancels a queued jump on ' + loss, async () => {
+    const f = await cachedVisit();
+    await f.back();
+    const [late] = f.layouts; assert.equal(typeof late, 'function');
+    if (loss === 'scroll') f.scroll();
+    if (loss === 'refresh') await f.p.load();
+    if (loss === 'hide') f.p.onPageHide();
+    if (loss === 'token') f.c.session.token = 'rotated';
+    if (loss === 'lock') f.p.locked = true;
+    if (loss === 'sort') f.p.libraryDescending = true;
+    if (loss === 'library') f.p.parentId = 'other';
+    if (loss === 'account') h.activate('other');
+    late();
+    assert.deepEqual(f.jumps, []); assert.equal(f.layouts.size, 0);
+    f.p.onPageHide();
+  });
+}
+for (const code of [200, 401, 403]) test('return from fallback never reuses local rows as server pages after HTTP ' + code, async () => {
+  const f = await cachedVisit('fallback', 'Movie', 78);
+  h.queue.push(code === 200 ? h.response(records([row('fresh')])) : { responseCode: code, result: '' });
+  await f.back(); f.layout();
+  assert.deepEqual(offsets(), [0, 0]);
+  assert.equal(f.p.usingCache, false); assert.deepEqual(ids(f.p), code === 200 ? ['fresh'] : []);
+  assert.deepEqual(f.jumps, []); f.p.onPageHide();
+});
+test('an online card can return to fresh cached rows after a connection failure', async () => {
+  const { p, jumps } = await leaveLibrary();
+  const layouts = new Set();
+  p.getUIContext = () => ({ getUIObserver: () => ({
+    on(name, fn) { layouts.add(fn); }, off(name, fn) { layouts.delete(fn); }
+  }) });
+  const keys = ['fresh', 'work-78'];
+  A.snapshot = h.snapshot(keys.map((key, i) => ({ ...row(key), DateCreated: '2025-01-0' + (2 - i) })),
+    [library('movies')], [{ libraryId: 'lib', itemIds: keys }]);
+  h.queue.push({ responseCode: 503, result: '' });
+  p.onPageShow(); await settlePage();
+  assert.equal(p.usingCache, true); assert.deepEqual(ids(p), keys);
+  [...layouts].forEach(fn => fn());
+  assert.deepEqual(jumps, [[3, false, 'start']]); p.onPageHide();
+});
+
 if (require.main === module) (async () => {
   for (const [name, fn] of tests) { h.reset(); await fn(); console.log('PASS ' + name); }
   console.log(`${tests.length} library page tests passed. Host files and controlled HTTP only.`);

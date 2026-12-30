@@ -86,7 +86,8 @@ interface BrowseReturn {
   total: number;
   index: number;
   first: number;
-  recommendation?: BrowseAnchor;
+  gridAnchor?: BrowseAnchor;
+  cachedLibrary?: boolean;
   removed: Set<string>;
   stop?: () => void;
 }
@@ -1009,7 +1010,8 @@ struct Index {
       { key: 'StartIndex', value: String(start) }, { key: 'Limit', value: String(BrowseRequestLimits.pageItems) }], owner);
     const loaded = more ? this.items.length : 0;
     const start = paged ? paging.offset(loaded) : loaded;
-    const returning = saved && !saved.removed.size ? saved : undefined;
+    // A cached grid has no server offset or verified prefix, even when its size happens to match.
+    const returning = saved && !saved.cachedLibrary && !saved.removed.size ? saved : undefined;
     const offset = returning ? Math.floor(returning.index / BrowseRequestLimits.pageItems) * BrowseRequestLimits.pageItems : start;
     let result = await read(offset);
     if (!this.current(version, client) || (owner && !owner.current())) { return; }
@@ -1105,7 +1107,7 @@ struct Index {
     this.libraryReport = undefined;
     const client = AppService.client;
     const browseAllowed = client ? this.browseAction(version, client) : () => false;
-    let returning = saved?.recommendation ? saved : undefined;
+    let returning = saved?.gridAnchor ? saved : undefined;
     if (returning) {
       // A gesture on the loading grid also takes precedence over a late result.
       this.stopBrowseRestore = (): void => {
@@ -1235,9 +1237,10 @@ struct Index {
         if (returning) {
           const target = returning;
           this.stopBrowseRestore?.();
-          if (this.items.length && browseAllowed() && target.current()) {
+          // Successful server pages keep their own verified row restoration.
+          if ((this.recommendationFeed() || this.usingCache) && this.items.length && browseAllowed() && target.current()) {
             this.afterBrowseLayout(() => {
-              if (browseAllowed() && target.current()) { this.restoreRecommendation(target); }
+              if (browseAllowed() && target.current()) { this.restoreGridCard(target); }
             });
           }
         }
@@ -1287,9 +1290,10 @@ struct Index {
   private rememberBrowse(item: MediaItem, client: JellyfinClient): BrowseReturn | undefined {
     const search = this.mode === 'search' && !!this.searchQuery;
     const library = this.tab === MainTab.Library && this.mode === 'library' && !!this.parentId;
+    const cachedLibrary = this.usingCache && (library || (this.tab === MainTab.Library && this.mode === 'offline-library'));
     const recommendation = this.recommendationFeed();
     const discover = this.discover;
-    if (!recommendation && ((!search && !library) || this.usingCache || this.offline ||
+    if (!recommendation && !cachedLibrary && ((!search && !library) || this.usingCache || this.offline ||
       this.browsePagination.hasDeletedRows())) { return undefined; }
     // The server index includes skipped episodes, even when the grid contains only later cards.
     const rows = this.browsePagination.prefix(this.items);
@@ -1305,8 +1309,9 @@ struct Index {
       (!recommendation || (this.recommendationFeed() && discover === this.discover));
     const saved: BrowseReturn = { current: current, items: rows, total: this.browsePagination.prefixSize(this.total), index: index,
       first: search ? this.browseFirst : Math.min(this.browseFirst, index + 1), removed: new Set<string>() };
-    if (recommendation) {
-      saved.recommendation = this.browseAnchor(this.libraryScroller, this.recommendationCell(index));
+    if (recommendation || library || cachedLibrary) {
+      saved.cachedLibrary = cachedLibrary;
+      saved.gridAnchor = this.browseAnchor(this.libraryScroller, this.gridCardCell(index));
     }
     return saved;
   }
@@ -1334,22 +1339,27 @@ struct Index {
     }
   }
 
-  private recommendationCell(index: number): number {
-    // Mode controls and an optional status banner each occupy one full-width grid cell.
-    return index + 1 + (this.busy || this.message || this.cacheMessage || this.usingCache ? 1 : 0);
+  private gridStatusVisible(): boolean {
+    return (this.busy || !!this.message || !!this.cacheMessage || this.usingCache) &&
+      !(this.mode === 'library' && this.items.length < this.total);
   }
 
-  private restoreRecommendation(saved: BrowseReturn): void {
-    const anchor = saved.recommendation;
+  private gridCardCell(index: number): number {
+    // Both grids have one controls row. A paged library shows its loading status in the footer.
+    return index + 1 + (this.gridStatusVisible() ? 1 : 0);
+  }
+
+  private restoreGridCard(saved: BrowseReturn): void {
+    const anchor = saved.gridAnchor;
     if (!anchor) { return; }
-    // A watched discovery or a deleted movie may leave the feed. Prefer its next surviving neighbour.
+    // Resolve against the new list, preferring the next surviving neighbour after a removal.
     const positions = new Map<string, number>();
     this.items.forEach((item: MediaItem, index: number) => positions.set(this.mediaPositionKey(item), index));
     const order = saved.items.slice(saved.index).concat(saved.items.slice(0, saved.index).reverse());
     for (const item of order) {
       const index = positions.get(this.mediaPositionKey(item));
       if (index === undefined) { continue; }
-      this.restoreAnchor(this.libraryScroller, this.recommendationCell(index), anchor);
+      this.restoreAnchor(this.libraryScroller, this.gridCardCell(index), anchor);
       return;
     }
   }
@@ -1983,8 +1993,7 @@ struct Index {
       if (this.mode === 'library' || this.mode === 'offline-library') {
         GridItem() { this.libraryFilters() }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
       }
-      if ((this.busy || this.message || this.cacheMessage || this.usingCache) &&
-        !(this.mode === 'library' && this.items.length < this.total)) {
+      if (this.gridStatusVisible()) {
         GridItem() { this.statusPanel() }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
       }
       if (!this.mode && this.tab === MainTab.Discover) {
@@ -2019,7 +2028,7 @@ struct Index {
       }
     }.columnsTemplate(UiLayout.columns(this.viewportWidth, this.fontScale)).columnsGap(12).rowsGap(20).width('100%').layoutWeight(1)
       .onScrollIndex(this.browseScroll(this.generation))
-      .onScrollStart(() => { if (!this.mode && this.tab === MainTab.Discover) { this.stopBrowseRestore?.(); } })
+      .onScrollStart(() => { if (this.recommendationFeed() || this.tab === MainTab.Library) { this.stopBrowseRestore?.(); } })
   }
 
   @Builder

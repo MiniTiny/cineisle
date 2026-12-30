@@ -130,6 +130,8 @@ CINEISLE_UI_CAPTURE_DIR=.local/ui-captures python3 tests/brand-library-emulator.
 
 运行 `node tests/library-directory-window.test.cjs` 和 `node tests/brand-library.test.cjs`，检查根目录的首尾窗口、同名库、封面更新、缓存提示行、返回定位和旧点击失效。设备上使用长目录滚动到后续库，进入再返回，确认原库可见且可重新进入，刷新后按当前名称和类型导航。SDK 夹具只验证指定窗口，不代表设备实际预取数量。
 
+运行 `node tests/library-pages.test.cjs` 和 `node tests/recommendation-detail-return.test.cjs`。从离线媒体库、旧版平铺目录和 503 回退列表打开详情。返回前更改目录成员及顺序，核对同一作品、邻近作品、窗口变化和手动滚动。恢复联网只取第一页，401 或 403 不展示缓存。模拟器上滚动多屏后打开卡片再返回，核对作品和屏幕纵向位置。
+
 运行 `node tests/library-pages.test.cjs` 检查从已翻页的电影、剧集和合集返回。核对账号、权限、排序、锁屏、删除、响应顺序和列表变动。相同范围复核当前页后只滚动一次，继续加载沿用已读位置。独立在模拟器或设备滚动到第二页，打开详情并返回，核对可见影片、复核偏移、续页和手动刷新。
 
 运行 `node tests/library-pages.test.cjs`、`node tests/library-grid.test.cjs` 和 `node tests/brand-library.test.cjs`。用 SDK 网格回调检查电影、剧集和合集的自动续页、重复触发、手动点击、筛选与排序参数、尾页停止、授权及服务器错误后的手动重试。覆盖换号、刷新、锁屏、离页与旧响应。原生设备另验从“查看全部”或媒体库目录进入长列表，滚动跨过两页，检查加载时的位置、已读卡片、下一页偏移与失败重试。记录模拟器、真机和真实服务各自的范围。
