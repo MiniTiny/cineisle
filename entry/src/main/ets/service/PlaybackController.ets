@@ -909,7 +909,7 @@ export class PlaybackController {
       previous.subtitlesOff !== preferences.subtitlesOff;
     const updateSubtitle = subtitleChanged || !audioChanged;
     const revision = updateSubtitle ? ++this.preferenceRevision : this.preferenceRevision;
-    const subtitleRevision = updateSubtitle ? this.advanceSubtitleSelection() : this.selection;
+    const subtitleRevision = updateSubtitle ? this.replaceSubtitleSelection() : this.selection;
     if (audioChanged || !subtitleChanged) {
       const audioKey = recoveredAudio ?? preferredTrack(this.audio, preferences.audioLanguage, this.audioKey);
       if (!this.audioDisabled && !this.audioOffRequested && ((audioKey && audioKey !== this.audioKey) || this.pendingAudio > 0)) {
@@ -967,6 +967,13 @@ export class PlaybackController {
     return revision;
   }
 
+  private replaceSubtitleSelection(): number {
+    // A replacement on this player starts from the last confirmed choice.
+    // Media transitions instead carry the pending enable to the next player.
+    if (this.subtitleRead) { this.subtitleOffRequested = this.subtitleOffConfirmed; }
+    return this.advanceSubtitleSelection();
+  }
+
   cancelSubtitleRead(): void {
     if (this.subtitleRead) { this.advanceSubtitleSelection(); }
   }
@@ -974,10 +981,7 @@ export class PlaybackController {
   revokeSubtitleRead(): void {
     const read = this.subtitleRead;
     if (!read) { return; }
-    // A rejected enable is not a new session choice. Ordinary media replacement
-    // still carries the latest user intent to the replacement player.
-    this.subtitleOffRequested = this.subtitleOffConfirmed;
-    read.revokedAt = this.advanceSubtitleSelection();
+    read.revokedAt = this.replaceSubtitleSelection();
   }
 
   async selectSubtitle(key: string): Promise<void> {
@@ -1013,7 +1017,7 @@ export class PlaybackController {
     const track = this.subtitles.find((track: TrackChoice) => track.key === key);
     if (!player || typeof key !== 'string' || (key !== '' && !track)) { return false; }
     const manual = explicit ? this.manualChoice(track) : undefined;
-    const revision = this.advanceSubtitleSelection();
+    const revision = this.replaceSubtitleSelection();
     const local = key.startsWith('local:');
     let retired = false;
     const current = (): boolean => {
