@@ -170,5 +170,121 @@ for (const type of ['Movie', 'Collection']) for (const hidden of [false, true]) 
   if (hidden) r.p.onPageHide(); navigation.reject(new Error('navigation_failed')); await settle(); const after = r.p.message;
   check(() => { assert.equal(r.routes.length, 1); assert.equal(after, hidden ? before : 'navigation_failed'); }); r.close();
 });
+
+// Exercise the page and real HTTP adapter with a late response at each read boundary.
+function visit(type = 'Series', cold = false) {
+  NetworkPolicy.publish(new NetworkOptions());
+  const c = client('10.10.0', cold), value = item(type, type === 'Movie' || type === 'Episode');
+  const p = Object.assign(new (h.load('pages/Detail.ets').Detail)(), {
+    item: value, pageClient: c, visible: true, locked: false, busy: false
+  });
+  const normal = part => {
+    if (part === 'children') return response(page([item(type === 'Series' ? 'Season' : 'Episode')]));
+    if (part === 'nextup') return response(page([item('Episode')]));
+    if (part === 'sources') return response({ MediaSources: [source] });
+    return response({ ...value, Name: 'Fresh' });
+  };
+  return { c, p, normal };
+}
+for (const [type, target] of [['Series', 'detail'], ['Series', 'children'], ['Season', 'children'],
+  ['Series', 'nextup'], ['Movie', 'sources'], ['Episode', 'sources']]) {
+  test(`detail visit hide and resume ${type} ${target}`, async check => {
+    const { c, p, normal } = visit(type), gate = h.deferred(), sibling = h.deferred(), parts = [];
+    let held = false;
+    f.provider((_, url) => {
+      if (url.pathname.endsWith('/Items')) return sibling.promise;
+      const part = kind(url); parts.push(part);
+      if (!held && part === target) { held = true; return gate.promise; }
+      return normal(part);
+    });
+    const other = c.items(), pending = p.refresh(); await settle();
+    p.onPageHide(); await settle();
+    const outstanding = c.transport.pending.size, atHide = parts.slice();
+    gate.resolve(normal(target)); sibling.resolve(response(page([media('other')])));
+    await pending; const result = await other;
+    const late = parts.slice(), hidden = p.loaded;
+    p.onPageShow(); await settle(); p.onPageHide();
+    check(() => {
+      assert.equal(atHide.at(-1), target); assert.equal(outstanding, 1); assert.equal(result.Items[0].Id, 'other');
+      assert.deepEqual(late, atHide); assert.equal(hidden, false); assert.equal(p.item.Name, 'Fresh');
+      assert.equal(parts.filter(v => v === 'detail').length, 2); assert.ok(p.loaded);
+      if (target === 'sources') assert.equal(p.downloadSources[0].Id, 'source');
+      if (type === 'Series') assert.equal(p.nextUp.Id, 'episode');
+    });
+  });
+}
+for (const [field, status] of [['token', 200], ['deviceId', 401], ['server', 403], ['store', 503], ['item', 200]]) {
+  test(`detail visit discards late ${field} response ${status}`, async check => {
+    const { c, p, normal } = visit(), gate = h.deferred(), parts = [];
+    f.provider((_, url) => {
+      const part = kind(url); parts.push(part); return part === 'children' ? gate.promise : normal(part);
+    });
+    const pending = p.refresh(); await settle();
+    if (field === 'store') A.experience = undefined;
+    else if (field === 'item') p.item = item('Movie');
+    else c.session[field] = field === 'server' ? 'https://unrelated.invalid' : 'changed';
+    gate.resolve(status === 200 ? normal('children') : response({}, status)); await pending;
+    check(() => {
+      assert.deepEqual(parts, ['detail', 'children']); assert.equal(p.busy, false); assert.equal(p.loaded, false);
+      assert.equal(p.authorizationFailed, false); assert.equal(p.message, ''); assert.equal(p.children.length, 0);
+    });
+  });
+}
+for (const action of ['replace', 'unlock', 'changed', 'dispose']) {
+  test('detail visit pending request ' + action, async check => {
+    const { c, p, normal } = visit(), gate = h.deferred(), parts = [];
+    f.provider((_, url) => {
+      const part = kind(url); parts.push(part); return parts.length === 1 ? gate.promise : normal(part);
+    });
+    const pending = p.refresh(); await settle();
+    if (action === 'replace') await p.refresh();
+    else if (action === 'dispose') p.aboutToDisappear();
+    else {
+      AppLock.locked = p.locked = true; p.actionLockChanged(); p.onPageHide(); p.onPageShow(); await settle();
+      assert.equal(parts.length, 1);
+      if (action === 'changed') c.session.token = 'changed';
+      AppLock.locked = p.locked = false; p.actionLockChanged(); p.actionLockChanged(); await settle();
+    }
+    await settle();
+    const outstanding = c.transport.pending.size;
+    gate.resolve(response({}, 401)); await pending;
+    check(() => {
+      const renewed = action === 'replace' || action === 'unlock';
+      assert.equal(outstanding, 0); assert.equal(p.loaded, renewed); assert.equal(p.authorizationFailed, false);
+      assert.deepEqual(parts, renewed ? ['detail', 'detail', 'children', 'nextup'] : ['detail']);
+    });
+    p.onPageHide();
+  });
+}
+test('detail visit waits for initial PIN unlock', async check => {
+  const { p, normal } = visit(); f.provider((_, url) => normal(kind(url)));
+  AppLock.locked = p.locked = true; await p.refresh(); const before = f.requests().length;
+  AppLock.locked = p.locked = false; p.actionLockChanged(); await settle();
+  check(() => { assert.equal(before, 0); assert.equal(f.requests().length, 3); assert.equal(p.loaded, true); });
+  p.onPageHide();
+});
+test('detail visit leaves shared version negotiation alive', async check => {
+  const { p, c, normal } = visit('Series', true), gate = h.deferred();
+  f.provider((phase, url) => phase === 'version' ? gate.promise :
+    url.pathname.endsWith('/Items') ? response(page([])) : normal(kind(url)));
+  const pending = p.refresh(), sibling = c.items(); await settle(); p.onPageHide();
+  gate.resolve(response({ Id: c.session.serverId, ProductName: 'Jellyfin Server', Version: '10.10.0' }));
+  await Promise.all([pending, sibling]);
+  check(() => { assert.equal(f.requests().length, 2); assert.equal(p.loaded, false); });
+});
+test('detail visit continues after verified address switch', async check => {
+  const { p, c, normal } = visit(), backup = 'https://backup.invalid/alt';
+  c.session.addresses = [c.session.server, backup];
+  f.provider((phase, url) => {
+    if (phase === 'version') return response({ Id: c.session.serverId, ProductName: 'Jellyfin Server', Version: '10.10.0' });
+    return kind(url) === 'children' && url.hostname !== 'backup.invalid' ? response({}, 503) : normal(kind(url));
+  });
+  await p.refresh();
+  check(() => {
+    assert.equal(c.session.server, backup); assert.equal(p.children[0].Id, 'season'); assert.equal(p.nextUp.Id, 'episode');
+    assert.equal(f.requests().at(-1).url.hostname, 'backup.invalid');
+  });
+});
+
 if (require.main === module) f.run(tests).catch(error => { console.error(error); process.exitCode = 1; });
 module.exports = tests;

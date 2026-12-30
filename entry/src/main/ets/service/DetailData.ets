@@ -4,7 +4,7 @@ import { CatalogPeople } from '../utils/CatalogPeople';
 import { DownloadRecord, MediaItem, MediaSource } from '../model/Models';
 import { AppService } from './AppService';
 import { DownloadedMedia } from './DownloadedMedia';
-import { JellyfinClient } from './JellyfinClient';
+import { ClientRead, JellyfinClient } from './JellyfinClient';
 import { errorText } from '../utils/Strings';
 import { projectAccountItems } from '../utils/Experience';
 import { authorizationFailure, mediaReadConnectionFailure } from '../utils/Failures';
@@ -16,11 +16,16 @@ import { offlineCatalogItem, offlineDetailItems } from '../utils/OfflineDetails'
 export interface DetailContent { item: MediaItem; children: MediaItem[]; nextUp?: MediaItem; defaultDownloadPath?: string; offline: boolean; warning: string }
 interface DownloadGroupOwner { serverId: string; userId: string }
 export interface DetailRoute { item: MediaItem; downloadPath?: string; downloadGroup?: DownloadGroupOwner }
+function assertDetailRead(client: JellyfinClient, read?: ClientRead): void {
+  if (client !== AppService.client) { throw new Error('login_required'); }
+  if (read && !read.current()) { throw new Error('detail_cancelled'); }
+}
+
 // Download admission uses PlaybackInfo; detail metadata can have different names/order.
-export async function loadDownloadSources(client: JellyfinClient, id: string): Promise<MediaSource[]> {
-  if (client !== AppService.client) { throw new Error('login_required'); }
-  const info = await client.playbackInfo(id);
-  if (client !== AppService.client) { throw new Error('login_required'); }
+export async function loadDownloadSources(client: JellyfinClient, id: string, read?: ClientRead): Promise<MediaSource[]> {
+  assertDetailRead(client, read);
+  const info = await client.playbackInfo(id, read);
+  assertDetailRead(client, read);
   return info.MediaSources ?? [];
 }
 function detailDownload(id: string, path: string): DownloadRecord | undefined {
@@ -124,8 +129,8 @@ function cachedDetail(id: string, warning: string, downloadPath: string, fromDow
     defaultDownloadPath: downloadPath ? undefined : defaultDetailDownload(item)?.path, offline: true, warning: warning };
 }
 export async function loadDetail(client: JellyfinClient, id: string, downloadPath: string = '',
-  fromDownloads: boolean = false): Promise<DetailContent> {
-  if (client !== AppService.client) { throw new Error('login_required'); }
+  fromDownloads: boolean = false, read?: ClientRead): Promise<DetailContent> {
+  assertDetailRead(client, read);
   if (AppService.experience?.snapshot().offline) {
     const cached = cachedDetail(id, '', downloadPath, fromDownloads);
     if (!cached) { throw new Error('offline_detail_missing'); }
@@ -133,22 +138,22 @@ export async function loadDetail(client: JellyfinClient, id: string, downloadPat
   }
   let item: MediaItem;
   try {
-    item = await client.detail(id);
+    item = await client.detail(id, undefined, read);
     if (!MediaIdentity.same(item.Id, id)) { throw new Error('api_response_invalid'); }
   } catch (e) {
-    if (client !== AppService.client) { throw new Error('login_required'); }
+    assertDetailRead(client, read);
     if (!NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false) || !mediaReadConnectionFailure(e as Error)) { throw e as Error; }
     const cached = cachedDetail(id, errorText(e as Error), downloadPath, fromDownloads);
     if (!cached) { throw e as Error; }
     return cached;
   }
-  if (client !== AppService.client) { throw new Error('login_required'); }
+  assertDetailRead(client, read);
   const result: DetailContent = { item: item, children: [], offline: false, warning: '' };
   if (fromDownloads && item.Type !== 'Series' && item.Type !== 'Season') { throw new Error('api_response_invalid'); }
   if (!fromDownloads && (item.Type === 'Series' || item.Type === 'Season')) {
     try {
-      const children = await client.children(item);
-      if (client !== AppService.client) { throw new Error('login_required'); }
+      const children = await client.children(item, read);
+      assertDetailRead(client, read);
       const ids = new Set(children.map((value: MediaItem) => MediaIdentity.key(value.Id)));
       if (ids.size !== children.length) { throw new Error('episode_queue_failed'); }
       const members = children.filter((child: MediaItem) => {
@@ -164,7 +169,7 @@ export async function loadDetail(client: JellyfinClient, id: string, downloadPat
       });
       result.children = orderedChildren(members);
     } catch (e) {
-      if (client !== AppService.client) { throw new Error('login_required'); }
+      assertDetailRead(client, read);
       const error = e as Error;
       if (authorizationFailure(error)) { throw error; }
       result.warning = errorText(error);
@@ -173,13 +178,13 @@ export async function loadDetail(client: JellyfinClient, id: string, downloadPat
       }
     }
   }
-  if (client !== AppService.client) { throw new Error('login_required'); }
+  assertDetailRead(client, read);
   if (item.Type === 'Series') {
     try {
-      const next = await client.nextUp(item.Id, NextUpRequests.candidateLimit);
+      const next = await client.nextUp(item.Id, NextUpRequests.candidateLimit, read);
       result.nextUp = firstSeriesNextUp(next, item.Id);
     } catch (e) {
-      if (client !== AppService.client) { throw new Error('login_required'); }
+      assertDetailRead(client, read);
       const error = e as Error;
       if (authorizationFailure(error)) { throw error; }
       result.warning = [result.warning, errorText(error)].filter((value: string) => !!value).join(' · ');
@@ -189,7 +194,7 @@ export async function loadDetail(client: JellyfinClient, id: string, downloadPat
       }
     }
   }
-  if (client !== AppService.client) { throw new Error('login_required'); }
+  assertDetailRead(client, read);
   // Re-read membership after Next Up. A local file may have finished or disappeared during the request.
   if (fromDownloads) { result.children = downloadedDetailChildren(item); }
   // Project one current account snapshot after child and Next Up reads have settled.

@@ -17,7 +17,7 @@ for(const [id,file,old,replacement,name]of [
  ['progressive-nextup',loader,"this.client.nextUp('', NextUpRequests.candidateLimit, read)","this.client.nextUp('', 8)",'home library matrix Index'],
  ['batch-latest',feed,'client.latest(library.Id, HomeFeedRequests.latestLimit(library.Id))','client.latest(library.Id, 11)','home library matrix batch'],
  ['progressive-latest',loader,'this.client.latest(i.Id, HomeFeedRequests.latestLimit(i.Id), read)','this.client.latest(i.Id, 11)','home library matrix Index'],
- ['detail-nextup','entry/src/main/ets/service/DetailData.ets','client.nextUp(item.Id, NextUpRequests.candidateLimit)','client.nextUp(item.Id, 1)','home scoped next up through detail consumer'],
+ ['detail-nextup','entry/src/main/ets/service/DetailData.ets','client.nextUp(item.Id, NextUpRequests.candidateLimit, read)','client.nextUp(item.Id, 1, read)','home scoped next up through detail consumer'],
  ['playback-nextup','entry/src/main/ets/service/AppService.ets','nextUp(seriesId, NextUpRequests.candidateLimit)','nextUp(seriesId, 1)','home scoped next up through playback consumer'],
  ['adapter-resume',adapter,'getResumeItems({ userId: this.session.userId, limit: limit,','getResumeItems({ userId: this.session.userId, limit: 20,','home actual resume global 10.10.0 warm'],
  ['adapter-resume-types',adapter,'includeItemTypes: [BaseItemKind.Movie, BaseItemKind.Episode]','includeItemTypes: [BaseItemKind.Movie]','home actual resume global 10.10.0 warm'],

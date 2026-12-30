@@ -279,10 +279,12 @@ export class JellyfinClient {
     return { Items: mapped.Items, TotalRecordCount: mapped.TotalRecordCount, fingerprintInputs: page.fingerprintInputs };
   }
 
-  async detail(id: string, beforeSend?: () => void): Promise<MediaItem> {
+  async detail(id: string, beforeSend?: () => void, read?: ClientRead): Promise<MediaItem> {
     await this.ready();
     beforeSend?.();
-    return mediaItem(await this.api.getItem({ itemId: id, userId: this.session.userId }));
+    const request = async (api: JellyfinApi): Promise<MediaItem> =>
+      mediaItem(await api.getItem({ itemId: id, userId: this.session.userId }));
+    return read ? this.isolatedRead<MediaItem>(read, 'detail_cancelled', request) : request(this.api);
   }
 
   private async homeRead(read: ClientRead | undefined, run: (api: JellyfinApi) => Promise<MediaItem[]>): Promise<MediaItem[]> {
@@ -346,13 +348,16 @@ export class JellyfinClient {
     });
   }
 
-  async children(item: MediaItem): Promise<MediaItem[]> {
+  async children(item: MediaItem, read?: ClientRead): Promise<MediaItem[]> {
     await this.ready();
-    if (item.Type === 'Series') {
-      return listItems(await this.api.getSeasons({ seriesId: item.Id, userId: this.session.userId }));
-    }
-    return listItems(await this.api.getEpisodes({ seriesId: item.SeriesId ?? '', userId: this.session.userId,
-      seasonId: item.Type === 'Season' ? item.Id : undefined, fields: [ItemFields.Overview] }));
+    const request = async (api: JellyfinApi): Promise<MediaItem[]> => {
+      if (item.Type === 'Series') {
+        return listItems(await api.getSeasons({ seriesId: item.Id, userId: this.session.userId }));
+      }
+      return listItems(await api.getEpisodes({ seriesId: item.SeriesId ?? '', userId: this.session.userId,
+        seasonId: item.Type === 'Season' ? item.Id : undefined, fields: [ItemFields.Overview] }));
+    };
+    return read ? this.isolatedRead<MediaItem[]>(read, 'detail_cancelled', request) : request(this.api);
   }
 
   async favorite(id: string, enabled: boolean, admit?: () => Promise<void>): Promise<void> {
@@ -388,9 +393,11 @@ export class JellyfinClient {
   }
   poster(target: PosterTarget, allowed: () => boolean): PosterTransfer { return new PosterTransport(this.session).fetch(target, allowed); }
 
-  async playbackInfo(id: string): Promise<PlaybackInfo> {
+  async playbackInfo(id: string, read?: ClientRead): Promise<PlaybackInfo> {
     await this.ready();
-    return playbackInfo(await this.api.getPlaybackInfo({ itemId: id, userId: this.session.userId }));
+    const request = async (api: JellyfinApi): Promise<PlaybackInfo> =>
+      playbackInfo(await api.getPlaybackInfo({ itemId: id, userId: this.session.userId }));
+    return read ? this.isolatedRead<PlaybackInfo>(read, 'detail_cancelled', request) : request(this.api);
   }
 
   async episodePage(seriesId: string, start: number, resume?: MediaItem, seasonId?: string): Promise<EpisodeQueuePage> {
