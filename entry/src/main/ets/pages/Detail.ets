@@ -31,7 +31,7 @@ import { DownloadRecord, MediaItem, MediaSource, Person } from '../model/Models'
 import { AppService, MoviePlaybackVersion } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
 import { detailAfterFlag, authorizationFailure } from '../utils/Experience';
-import { failureCode } from '../utils/Failures';
+import { failureCode, missingResourceFailure } from '../utils/Failures';
 import { JellyfinClient } from '../service/JellyfinClient';
 import { DetailRoute, downloadedDetailChildren, loadDetail, loadDownloadSources, localDetailRoute } from '../service/DetailData';
 import { detailMetadata, trailerUrl, episodeSeriesTarget, seasonSeriesTarget } from '../utils/DetailPresentation';
@@ -749,7 +749,9 @@ struct Detail {
         const code = failureCode(error);
         if (allowed()) {
           this.message = errorText(error);
-          if (code === 'delete_not_allowed' || code === 'api_response_invalid' || authorizationFailure(error)) {
+          // A missing target invalidates the displayed grant, but does not confirm this deletion.
+          if (code === 'delete_not_allowed' || code === 'api_response_invalid' ||
+            authorizationFailure(error) || missingResourceFailure(error)) {
             this.deletePermissionStale = true;
           }
         }
