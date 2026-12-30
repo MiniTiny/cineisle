@@ -289,6 +289,73 @@ for (const manual of [true,false]) {
     expect(auth);
   });
 }
+for (const reason of ['permission', 'login', 'network']) {
+  notice('a worker waiting behind an online stop rechecks ' + reason + ' before any request', async expect => {
+    const client = await save('a'), item = h.film('movie'), calls = [];
+    configureOwner();
+    const entered = h.deferred(), reply = h.deferred(), queued = h.deferred();
+    client.validateAccount = async () => calls.push('validate');
+    client.played = async (id, value) => calls.push(['played', id, value]);
+    client.offlinePosition = async (id, ticks) => calls.push(['position', id, ticks]);
+    const local = AppService.local, transfer = local.transfer, clock = Date.now;
+    let now = 1000000;
+    Date.now = () => now;
+    try {
+      const report = AppService.reportPlaybackStop(client, item, 36000, 120000, async () => {
+        calls.push('session'); entered.resolve(); await reply.promise;
+      });
+      await Promise.race([entered.promise, report.then(() => assert.fail('missing original stop'))]);
+      local.transfer = function(action) { queued.resolve(); return transfer.call(this, action); };
+      const worker = PendingSync.run();
+      await Promise.race([queued.promise, worker.then(() => assert.fail('worker did not reach transfer lock'))]);
+      local.transfer = transfer;
+      const failure = reason === 'permission' ? denied() : reason === 'login' ?
+        new AppFailure('login_expired', 'authorization') : new AppFailure('network_failed', 'network');
+      reply.reject(failure);
+      await assert.rejects(report, error => error === failure);
+      await worker; await PendingSync.jobs;
+      assert.deepEqual(calls, ['session']);
+      const state = cold(client);
+      assert.equal(state.pending.length, 1); assert.equal(state.positions.length, 1);
+      assert.equal(state.positions[0].ticks, 360000000);
+      const network = reason === 'network';
+      assert.equal(state.syncBlocked === true, !network);
+      expect(network ? waiting : auth);
+      now += network ? 29999 : 86400000;
+      await PendingSync.run();
+      assert.deepEqual(calls, ['session']);
+      if (network) { now++; await PendingSync.run(); } else { await AppService.flushPending(); }
+      assert.deepEqual(calls, ['session', ...(network ? ['validate'] : []), ['played', 'movie', false], ['position', 'movie', 360000000]]);
+      assert.equal(cold(client).positions.length + cold(client).pending.length, 0);
+      expect('');
+    } finally { Date.now = clock; local.transfer = transfer; reply.resolve(); }
+  });
+}
+for (const action of ['watched', 'favorite', 'offline favorite', 'network failure']) {
+  notice('a ' + action + ' edit cannot release a refused stop for automatic replay', async expect => {
+    const client = await save('a'), item = h.film('movie'), calls = [];
+    configureOwner();
+    client.played = async (id, value) => calls.push(['played', value]);
+    client.favorite = async () => {
+      calls.push('favorite');
+      if (action === 'network failure') throw Error('network_failed');
+    };
+    client.offlinePosition = async (id, ticks) => calls.push(['position', ticks]);
+    await assert.rejects(AppService.reportPlaybackStop(client, item, 36000, 120000, async () => { throw denied(); }), /permission_denied/);
+    const queued = await AppService.edit(item, action !== 'watched', true, action === 'offline favorite');
+    assert.equal(queued, action === 'network failure' || action === 'offline favorite');
+    await PendingSync.run(); await PendingSync.jobs;
+    assert.deepEqual(calls, action === 'offline favorite' ? [] : action === 'watched' ? [['played', true]] : ['favorite']);
+    assert.equal(cold(client).syncBlocked, true);
+    assert.equal(cold(client).positions[0].ticks, 360000000);
+    expect(auth);
+    client.favorite = async () => calls.push('retry-favorite');
+    await AppService.flushPending();
+    assert.deepEqual(calls.at(-1), ['position', 360000000]);
+    assert.equal(cold(client).positions.length + cold(client).pending.length, 0);
+    expect('');
+  });
+}
 notice('a worker already queued on the account lock observes manual denial before sending',async expect=>{
   const client=await save('a',s=>{s.pending=[edit('one')];});
   configureOwner();
