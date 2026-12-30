@@ -407,7 +407,7 @@ test('F6 generic item reads retain nullable user-data compatibility outside the 
 function homeFixture() {
   const client = activate();
   client.resume = async () => [film('continue')];
-  client.nextUp = async () => [{ Id: 'next', Name: 'Episode', Type: 'Episode', SeriesId: 'show' }];
+  client.nextUp = async () => [{ Id: 'next', Name: 'Episode', Type: 'Episode', SeriesId: 'show', SeasonId: 'season' }];
   client.libraries = async () => [Object.assign(library('films'), { CollectionType: 'movies' }),
     Object.assign(library('shows'), { CollectionType: 'tvshows' }), Object.assign(library('music'), { CollectionType: 'music' }), library('empty')];
   const scoped = [];

@@ -9,6 +9,8 @@ const strings = h.load('utils/Strings.ets');
 const http = h.platform.get('@ohos.net.http'), originalCreate = http.createHttp;
 let trace, requests, respond;
 const media = id => h.film(id);
+const shelfItem = (phase, id = phase) => phase === 'nextup'
+  ? { ...media(id), Type: 'Episode', SeriesId: 'show', SeasonId: 'season' } : media(id);
 const view = (id, type) => ({ ...h.library(id), CollectionType: type });
 const response = (value, status = 200) => ({ responseCode: status, result: JSON.stringify(value) });
 const page = items => ({ Items: items, TotalRecordCount: items.length });
@@ -18,7 +20,7 @@ async function before() {
   const fault = (process.argv.find(arg => arg.startsWith('--fault=')) || '').slice(8);
   trace = common.external('home', fault); requests = [];
   if (fault === 'setup') assert.fail('unrelated home setup assertion');
-  respond = (phase, url) => phase === 'version' ? response({ Id: 'server', ProductName: 'Jellyfin Server', Version: '10.10.0' }) : phase === 'latest' ? response([media('latest-' + url.searchParams.get('parentId'))]) : phase === 'views' ? response(page([])) : response(page([media(phase)]));
+  respond = (phase, url) => phase === 'version' ? response({ Id: 'server', ProductName: 'Jellyfin Server', Version: '10.10.0' }) : phase === 'latest' ? response([media('latest-' + url.searchParams.get('parentId'))]) : phase === 'views' ? response(page([])) : response(page([shelfItem(phase)]));
   http.createHttp = () => {
     const connection = trace.call('create', () => {
       if (process.argv.includes('--native-init-failure')) throw Object.assign(Error('injected native HTTP initializer failure'), { code: 'EIO', contractInjected: true });
@@ -37,6 +39,6 @@ function client(version = '10.10.0', cold = false) {
 }
 const settle = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
 const observed = promise => Promise.resolve(promise).then(value => ({ value }), error => ({ error }));
-module.exports = { assert, h, A, ProgressiveHome, loadHome, cachedHome, strings, media, view, response, page, client, settle, observed,
+module.exports = { assert, h, A, ProgressiveHome, loadHome, cachedHome, strings, media, shelfItem, view, response, page, client, settle, observed,
   provider: fn => { respond = fn; }, requests: () => requests, trace: () => trace,
   run: tests => common.run(tests, 'home', before, after, () => trace.healthy()) };

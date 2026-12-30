@@ -24,6 +24,16 @@ for(const [id,file,old,replacement,name]of [
  ['adapter-latest',adapter,'parentId: parentId || undefined, limit: limit,','parentId: parentId || undefined, limit: 11,','home actual latest library 10.10.0 warm'],
  ['adapter-nextup',adapter,'seriesId: seriesId || undefined, limit: limit,','seriesId: seriesId || undefined, limit: 2,','home actual nextUp series 10.10.0 warm']
 ])add(id,file,old,replacement,name);
+
+const mixed = 'Index keeps supported home cards in server order 10.10.0';
+add('nextup-accepts-movies', feed, "if (kind === 'nextup') { return false; }", '', mixed);
+add('episode-skips-season-check', feed, 'validParent(item.SeasonId, item.Id) &&', '', mixed);
+add('batch-latest-unfiltered', feed, "homeShelfItems('latest', latest[index])", 'latest[index]',
+  'batch keeps supported home cards in server order 10.8.13');
+add('progressive-unfiltered', loader, 'items = homeShelfItems(request.kind, items);', '', mixed);
+add('preview-unfiltered', feed, 'homeShelfItems(section.kind, section.items)', 'section.items',
+  'saved preview discards unusable cards without rewriting storage and retry retires empty results');
+
 const controls=[
  {name:'home actual resume global 10.10.0 warm',phase:'resume',requiredCalls:{create:1},details:{pathname:'/jellyfin/UserItems/Resume'}},
  {name:'home actual resume global 10.10.0 cold',phase:'version',requiredCalls:{create:1},details:{pathname:'/jellyfin/System/Info/Public'}},

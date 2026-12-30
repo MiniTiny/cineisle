@@ -94,7 +94,7 @@ test('automatic cache switch controls search/list fallback and manual offline st
 });
 test('progressive home drops cached preview when disabled but preserves successful online shelves', async () => {
  NetworkPolicy.publish(options({ autoCache: false })); const updates = [], cached = { id: 'resume', kind: 'resume', name: '', libraryId: '', items: [film()] };
- const client = h.activate(); client.resume = async () => { throw Error('network_failed'); }; client.nextUp = async () => [h.film('online')]; client.libraries = async () => [];
+ const client = h.activate(); client.resume = async () => { throw Error('network_failed'); }; client.nextUp = async () => [{ ...h.film('online'), Type: 'Episode', SeriesId: 'show', SeasonId: 'season' }]; client.libraries = async () => [];
  await new ProgressiveHome(client, v => updates.push(v)).start([cached]); const final = updates.at(-1); assert.equal(final.cached, false); assert.deepEqual(final.sections.flatMap(s => s.items.map(i => i.Id)), ['online']); assert.ok(final.failures.length);
 });
 test('detail and cached child fallback obey the switch while manual offline still works', async () => {
