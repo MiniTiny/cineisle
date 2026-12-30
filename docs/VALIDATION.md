@@ -1542,6 +1542,17 @@ MPV 初始字幕可见性采用可选布尔字段，省略时保留开启默认�
 
 运行 `node tests/account-removal-confirmation.test.cjs`、`node tests/accounts-regression.test.cjs`、服务器地址切换、凭据撤销、弹窗布局和语言资源回归。隔离 Asset 模拟中分别推迟关闭播放、读取、分片写入、根索引写入和重置回执，核对账户与服务器归属、当前用户保护、取消、锁定、离页、恢复和失败后的存储完整性。验证服务器移除、主动退出、损坏存储重置及保留离线数据。
 
+中文竖屏双服务器回归使用隔离包和两个合成账户。先保存 QA South 的 QA Maple，再以 QA North 的 QA Cedar 作为当前账户。两个服务器使用相同的用户 ID 和不同的回环地址。启用 PIN，启动时只在首次准备数据，冷启动不得重新填充。按顺序保留 `uitest dumpLayout` 原始布局，文件名为 `dump-<步骤>.json`。
+
+| 步骤 | 采集时机 |
+| --- | --- |
+| `dialog1`、`brief` | 打开 QA Maple 的移除确认，短暂回到桌面后返回账户页 |
+| `dialog2`、`expired` | 重新打开同一确认，回桌面等待超过 900 秒，原进程返回应用锁 |
+| `unlocked`、`dialog3`、`removed` | 解锁回到账户页，重新打开确认，点确认后等待列表更新 |
+| `cold`、`restored` | 结束测试包进程，冷启动到应用锁，解锁后再次进入账户页 |
+
+同一采集目录下的 `binding.json` 和 `account-lock.json` 均记录同一轮的 `runId` 和已安装测试包的 `hapSha256`。后者的 `frames` 按步骤记录整数 `pid` 和原始布局的 `sha256`。另记两次后台时长 `briefSeconds` 和 `expiredSeconds`，各含设备秒数差 `device` 与主机单调时钟秒数差 `host`。短暂切换记录返回耗时，长等待只计回到桌面后到唤回前的时间。每次返回均核对进程。不要采集 PIN 输入过程。运行 `CINEISLE_UI_CAPTURE_DIR=.local/ui-captures python3 tests/account-lock-return-emulator.test.py` 回放证据。单独核对测试包与产品的账户页、应用锁和存储实现一致。
+
 用独立测试账户检查短横屏、大字、同名用户、未保存的服务器名称和取消焦点。在模拟器和真机上单独验证 PIN、系统 Asset 及重启后的账户状态，真实服务验收与本地模拟结果分开记录。
 
 ### 电影删除确认与权限复核
