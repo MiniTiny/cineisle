@@ -7,7 +7,7 @@ import { downloadFailureMessage } from '../utils/DownloadFailureText';
 import { DownloadActivity } from '../utils/DownloadActivity';
 import { downloadActivityText } from '../utils/DownloadActivityText';
 import { downloadRefreshIntervalMs } from '../utils/DownloadRefresh';
-import { DownloadCategory, DownloadRow, downloadCategoryCounts, downloadRows, downloadedSeasons, downloadedEpisodes, downloadRowName, seasonIndex } from '../utils/DownloadOverview';
+import { DownloadCategory, DownloadRow, downloadCategoryCounts, downloadRows, downloadedSeasons, downloadedEpisodes, downloadRowName, seasonIndex, savedDownloadParent } from '../utils/DownloadOverview';
 import { captureSessionIdentity } from '../utils/Accounts';
 import { BrandDialogOwner, showBrandDialog } from '../components/CompactDialog';
 import { ListDataSource } from '../components/MediaGridDataSource';
@@ -41,6 +41,7 @@ struct Downloads {
   @State viewportWidth: number = 360;
   @State viewportHeight: number = 800;
   @StorageLink('cineIsleLocked') @Watch('lockChanged') locked: boolean = true;
+  @StorageLink('cineIsleCatalogRevision') @Watch('catalogUpdated') catalogRevision: number = 0;
   @State records: DownloadRecord[] = [];
   private readonly scroller: Scroller = new Scroller();
   private readonly rowSource: ListDataSource<DownloadRow> = new ListDataSource<DownloadRow>();
@@ -189,11 +190,14 @@ struct Downloads {
   }
 
   private categoryCount(category: DownloadCategory): number { return this.categoryCounts.get(category) ?? 0; }
+  private catalogUpdated(): void {
+    if (this.visible && AppService.snapshot?.items !== this.viewing.items) { this.updateRecords(); }
+  }
   private updateRecords(): void {
-    if (this.removalCurrent && !this.removalCurrent()) { this.invalidateRemoval(); }
     if (this.client !== AppService.client) { return; }
     const items = AppService.snapshot?.items;
     if (items && items !== this.viewing.items) { this.viewing = new DownloadViewing(items); }
+    if (this.removalCurrent && !this.removalCurrent()) { this.invalidateRemoval(); }
     this.refreshFailed = AppService.downloadRefreshFailed === true;
     this.refreshBusy = AppService.downloadRefreshBusy === true;
     // Restored records can have identical fields and new identity; renew their action callbacks.
@@ -208,7 +212,7 @@ struct Downloads {
     this.recordVersions = versions;
     this.recordsRevision++;
     this.records = [...AppService.downloads];
-    if (!this.seriesId && !this.invalidBrowser) { this.categoryCounts = downloadCategoryCounts(this.records); }
+    if (!this.seriesId && !this.invalidBrowser) { this.categoryCounts = downloadCategoryCounts(this.records, this.viewing); }
     if (!this.categoryChosen) {
       this.category = this.categoryCount('active') > 0 ? 'active' : this.categoryCount('failed') > 0 ? 'failed' : 'complete';
       this.categoryChosen = true;
@@ -218,7 +222,9 @@ struct Downloads {
   private publishRows(rows: DownloadRow[]): void {
     this.emptyRows = rows.length === 0;
     const first = rows[0]?.records[0];
-    this.overview = (this.seasonId ? first?.parents?.season.Overview : first?.parents?.series.Overview) ?? '';
+    const parent = first && this.seriesId ? this.viewing.parent(this.seriesId, this.seasonId) ??
+      savedDownloadParent(first, this.seriesId, this.seasonId) : undefined;
+    this.overview = parent?.Overview ?? '';
     this.rowSource.replace(rows);
   }
   private selectCategory(category: DownloadCategory): void {
@@ -248,19 +254,19 @@ struct Downloads {
   }
   private visibleRows(): DownloadRow[] {
     if (this.invalidBrowser) { return []; }
-    return this.seasonId ? downloadedEpisodes(this.records, this.seriesId, this.seasonId) :
-      this.seriesId ? downloadedSeasons(this.records, this.seriesId) : downloadRows(this.records, this.category);
+    return this.seasonId ? downloadedEpisodes(this.records, this.seriesId, this.seasonId, this.viewing) :
+      this.seriesId ? downloadedSeasons(this.records, this.seriesId, this.viewing) : downloadRows(this.records, this.category, this.viewing);
   }
   private rowTitle(row: DownloadRow): string {
     const name = downloadRowName(row);
-    if (this.seasonId && !row.seriesId) { return episodeTitle(row.records[0].item, text); }
+    if (this.seasonId && !row.seriesId) { return episodeTitle(row.episode ?? row.records[0].item, text); }
     if (name || !row.seriesId) { return name; }
     return row.seasonId ? seasonIndex(row) === Number.MAX_SAFE_INTEGER ? text('media_season') : text('season_number', seasonIndex(row)) : text('media_series');
   }
   private browserTitle(): string {
     if (!this.seriesId) { return text('downloads'); }
-    const rows = this.seasonId ? downloadedSeasons(this.records, this.seriesId).filter((row: DownloadRow) => MediaIdentity.same(row.seasonId, this.seasonId)) :
-      downloadRows(this.records, 'complete').filter((row: DownloadRow) => MediaIdentity.same(row.seriesId, this.seriesId));
+    const rows = this.seasonId ? downloadedSeasons(this.records, this.seriesId, this.viewing).filter((row: DownloadRow) => MediaIdentity.same(row.seasonId, this.seasonId)) :
+      downloadRows(this.records, 'complete', this.viewing).filter((row: DownloadRow) => MediaIdentity.same(row.seriesId, this.seriesId));
     return rows.length ? this.rowTitle(rows[0]) : text(this.seasonId ? 'media_season' : 'media_series');
   }
   private browserOverview(): string {
@@ -284,6 +290,8 @@ struct Downloads {
   }
   private parentItem(row: DownloadRow): MediaItem | undefined {
     if (!row.seriesId) { return undefined; }
+    const parent = this.viewing.parent(row.seriesId, row.seasonId);
+    if (parent) { return parent; }
     return offlineDetailItems([], row.records).find((item: MediaItem) => row.seasonId ?
       item.Type === 'Season' && MediaIdentity.same(item.Id, row.seasonId) && MediaIdentity.same(item.SeriesId, row.seriesId) :
       item.Type === 'Series' && MediaIdentity.same(item.Id, row.seriesId));
@@ -310,7 +318,7 @@ struct Downloads {
     // Renew cover and retry actions on re-entry. Progress alone keeps the same controls.
     const revision = this.category === 'active' ? 0 : this.retryRevision;
     const artwork = this.viewing.artwork(row);
-    return JSON.stringify([row.key, String(revision), artwork, artwork ? this.rowTitle(row) : '', String(this.parentPlayed(row)), ...row.records.map((record: DownloadRecord) => JSON.stringify([
+    return JSON.stringify([row.key, String(revision), artwork, artwork ? this.rowTitle(row) : '', !!row.parent, String(this.parentPlayed(row)), ...row.records.map((record: DownloadRecord) => JSON.stringify([
       String(this.recordVersions.get(record.path) ?? 0), record.path, record.state,
       this.category === 'failed' ? this.retryIdentity(record) : '',
       record.failure ?? '', record.failureKind ?? '', record.activity ?? '', record.subtitleState ?? '',
@@ -350,7 +358,12 @@ struct Downloads {
     return key;
   }
   private finishRecord(key: string): void { this.changing = this.changing.filter((value: string) => value !== key); }
-  private currentRecord(record: DownloadRecord): boolean { return !this.recordBusy(record) && this.currentPage() && AppService.downloads.includes(record); }
+  private currentRecord(record: DownloadRecord): boolean {
+    if (this.recordBusy(record) || !this.currentPage() || !AppService.downloads.includes(record)) { return false; }
+    if (!this.seasonId) { return true; }
+    const item = this.viewing.episode(record.item);
+    return MediaIdentity.same(item.SeriesId, this.seriesId) && MediaIdentity.same(item.SeasonId, this.seasonId);
+  }
   private async details(record: DownloadRecord): Promise<void> {
     if (!this.currentRecord(record) || record.state !== 'complete' || !['Movie', 'Episode'].includes(record.item.Type)) { return; }
     const generation = this.generation;

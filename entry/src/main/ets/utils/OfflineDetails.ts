@@ -1,7 +1,7 @@
 import { DownloadRecord, MediaItem } from '../model/Models';
 import { validDownloadParents } from './Cache';
 import { offlineEpisodes } from './OfflineEpisodes';
-import { DownloadRow } from './DownloadOverview';
+import { DownloadHierarchy, DownloadRow, episodeSeriesId } from './DownloadOverview';
 import { MediaIdentity } from './MediaIdentity';
 
 // A legacy catalog can contain both UUID spellings. Prefer an explicit playback denial within the same type.
@@ -24,7 +24,7 @@ export function offlineCatalogItem(items: MediaItem[], id: string, type?: string
 export interface DownloadArtwork { id: string; tag: string; episode: boolean }
 
 // Files and subtitles belong to a version. Viewing history belongs to the account and work.
-export class DownloadViewing {
+export class DownloadViewing implements DownloadHierarchy {
   private readonly byId = new Map<string, MediaItem>();
 
   constructor(readonly items: MediaItem[] = [], onlyId?: string) {
@@ -44,6 +44,18 @@ export class DownloadViewing {
     return this.byId.get(type + ':' + MediaIdentity.key(id));
   }
 
+  episode(item: MediaItem): MediaItem {
+    if (item.Type !== 'Episode') { return item; }
+    const cached = this.find('Episode', item.Id);
+    return cached && episodeSeriesId(cached) ? cached : item;
+  }
+
+  parent(seriesId: string, seasonId?: string): MediaItem | undefined {
+    if (!seasonId) { return this.find('Series', seriesId); }
+    const season = this.find('Season', seasonId);
+    return season && MediaIdentity.same(season.SeriesId, seriesId) ? season : undefined;
+  }
+
   // A completed work has one primary image, independent of its local source versions.
   artwork(row: DownloadRow): DownloadArtwork | undefined {
     const first = row.records[0];
@@ -53,9 +65,10 @@ export class DownloadViewing {
     const id = row.seasonId ?? row.seriesId ?? first.id;
     if (!id) { return undefined; }
     const cached = this.find(type, id);
+    const episode = row.episode ?? first.item;
     const matchesParent = (type !== 'Season' || !cached?.SeriesId || MediaIdentity.same(cached.SeriesId, row.seriesId)) &&
-      (type !== 'Episode' || ((!cached?.SeasonId || MediaIdentity.same(cached.SeasonId, first.item.SeasonId)) &&
-        (!cached?.SeriesId || MediaIdentity.same(cached.SeriesId, first.item.SeriesId))));
+      (type !== 'Episode' || ((!cached?.SeasonId || MediaIdentity.same(cached.SeasonId, episode.SeasonId)) &&
+        (!cached?.SeriesId || MediaIdentity.same(cached.SeriesId, episode.SeriesId))));
     let tag = matchesParent ? cached?.ImageTags?.Primary : undefined;
     if (tag === undefined) {
       for (const record of row.records) {
@@ -65,6 +78,7 @@ export class DownloadViewing {
           if (!record.parents || !validDownloadParents(item, record.parents) ||
             !MediaIdentity.same(row.seriesId, item.SeriesId)) { continue; }
           item = row.seasonId ? record.parents.season : record.parents.series;
+          if (!MediaIdentity.same(item.Id, id)) { continue; }
         }
         if (item.Type === type && MediaIdentity.same(item.Id, id) && item.ImageTags?.Primary) {
           tag = item.ImageTags.Primary;
@@ -84,10 +98,25 @@ export class DownloadViewing {
   resolve(item: MediaItem): MediaItem {
     const cached = this.find(item.Type, item.Id);
     if (!cached) { return item; }
-    return { ...item, RunTimeTicks: cached.RunTimeTicks ?? item.RunTimeTicks,
+    const episode = this.episode(item);
+    const moved = !MediaIdentity.same(episode.SeriesId, item.SeriesId) || !MediaIdentity.same(episode.SeasonId, item.SeasonId);
+    // Keep version-specific streams, file identity and local titles on unchanged downloads.
+    const result: MediaItem = { ...item, RunTimeTicks: cached.RunTimeTicks ?? item.RunTimeTicks,
       PlayAccess: cached.PlayAccess === 'None' ? 'None' : item.PlayAccess,
       UserData: { ...item.UserData, Played: cached.UserData?.Played ?? item.UserData?.Played,
         PlaybackPositionTicks: cached.UserData?.PlaybackPositionTicks ?? item.UserData?.PlaybackPositionTicks } };
+    if (episode !== item) {
+      result.IndexNumber = episode.IndexNumber ?? (moved ? undefined : item.IndexNumber);
+      result.IndexNumberEnd = episode.IndexNumberEnd ?? (moved ? undefined : item.IndexNumberEnd);
+      result.ParentIndexNumber = episode.ParentIndexNumber ?? (moved ? undefined : item.ParentIndexNumber);
+      if (moved) {
+        result.Name = episode.Name;
+        result.SeriesId = episode.SeriesId;
+        result.SeriesName = episode.SeriesName;
+        result.SeasonId = episode.SeasonId;
+      }
+    }
+    return result;
   }
 }
 

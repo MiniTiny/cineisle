@@ -103,6 +103,55 @@ for (const type of ['Movie', 'Episode']) {
   });
 }
 
+test('a moved episode changes both groups and playback identity without replacing either file', async () => {
+  const item = setup('Episode'), before = JSON.stringify(A.downloads);
+  const root = page(), old = root.buttons('seasons')[0], leaf = page(episodeRoute);
+  const stalePlay = leaf.buttons('play')[0], staleRemove = leaf.buttons('remove_download')[0];
+  const moved = { ...item, SeriesId: 'river', SeriesName: 'River', SeasonId: 'r2', ParentIndexNumber: 2, IndexNumber: 6 };
+  catalog(moved, { PlaybackPositionTicks: 120000000 });
+  root.view.updateRecords(); root.draw(); leaf.view.updateRecords(); leaf.draw();
+  assert.equal(root.view.visibleRows()[0].seriesId, 'river');
+  assert.equal(root.view.categoryCount('complete'), 1); assert.equal(leaf.view.visibleRows().length, 0);
+  await click(old); await click(stalePlay); await click(staleRemove);
+  assert.deepEqual(root.routes, []); assert.deepEqual(leaf.routes, []); assert.equal(leaf.view.removalCurrent, undefined);
+  const group = page({ seriesId: 'river' });
+  assert.equal(group.view.browserTitle(), 'River'); assert.equal(group.view.visibleRows()[0].seasonId, 'r2');
+  const next = page({ seriesId: 'river', seasonId: 'r2' }, 2);
+  assert.equal(next.buttons('continue_play').length, 2);
+  assert.equal(next.buttons('remove_download').length, 2);
+  assert.equal(next.view.visibleRows()[0].records[1], A.downloads[1]);
+  await click(next.buttons('continue_play')[1]);
+  const route = next.routes[0];
+  assert.equal(route.item.SeriesId, 'river'); assert.equal(route.item.ParentIndexNumber, 2);
+  assert.equal(route.item.IndexNumber, 6); assert.equal(route.item.Name, 'Library title');
+  assert.equal(route.filePath, A.downloads[1].path); assert.equal(route.subtitles[0].path, A.downloads[1].subtitles[0].path);
+  assert.equal(JSON.stringify(A.downloads), before); assert.equal(h.requests.length, 0);
+  for (const p of [root, leaf, group, next]) p.view.onPageHide();
+});
+test('new episode membership updates counters, order and visible groups on catalog publication', () => {
+  const item = setup('Episode');
+  const other = structuredClone(A.downloads[0]); other.path += '-other'; other.item.Id = other.id = 'other';
+  other.item.IndexNumber = 1; A.downloads.push(other);
+  const root = page(), leaf = page(episodeRoute);
+  assert.equal(root.view.categoryCount('complete'), 1);
+  A.snapshot = h.snapshot([{ ...item, SeasonId: 'season-b', SeriesId: 'second-show' }]);
+  root.view.catalogUpdated(); leaf.view.catalogUpdated();
+  assert.equal(root.view.categoryCount('complete'), 2); assert.equal(root.view.visibleRows().length, 2);
+  assert.equal(leaf.view.visibleRows().length, 1);
+  A.snapshot = h.snapshot([{ ...item, IndexNumber: 0 }, { ...other.item, IndexNumber: 9 }]);
+  root.view.catalogUpdated(); leaf.view.catalogUpdated();
+  assert.equal(root.view.categoryCount('complete'), 1);
+  assert.deepEqual(Array.from(leaf.view.visibleRows(), r => r.records[0].id), ['film', 'other']);
+  root.view.onPageHide(); leaf.view.onPageHide();
+});
+for (const fields of [{ SeasonId: undefined }, { SeriesId: 'film' }, { SeasonId: 'next', SeriesId: 'next' },
+  { Type: 'Movie' }, { SeasonId: 'bad/id' }]) test('an incomplete or unrelated hierarchy keeps both saved files ' + JSON.stringify(fields), () => {
+  const item = setup('Episode');
+  A.snapshot = h.snapshot([{ ...item, SeriesId: 'new-series', SeasonId: 'new-season', ...fields }]);
+  const p = page(episodeRoute);
+  assert.equal(p.buttons('play').length, 2);
+  assert.equal(p.view.visibleRows()[0].records[1], A.downloads[1]); p.view.onPageHide();
+});
 test('completed episodes do not mark their series or season watched', () => {
   const item = setup('Episode'); A.recordOfflineStop(item, 115000, 120000);
   for (const route of [{}, { seriesId: 'show' }]) {
