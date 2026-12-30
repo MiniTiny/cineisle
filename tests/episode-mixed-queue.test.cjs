@@ -166,6 +166,24 @@ for (const [mode, reason] of [
     });
   } finally { NetworkPolicy.publish(saved); }
 });
+for (const version of ['10.8.9', '10.10.0']) test('local fallback repositions a moved episode and then resumes online ' + version, async check => {
+  client(version);
+  const start = save(1), stale = save(2), moved = save(3);
+  const group = { SeriesId: 'new-show', SeasonId: 'new-season' };
+  Object.assign(moved.item, group);
+  const route = await A.detailPlayback(start.item);
+  A.snapshot = h.snapshot([episode(1, group)]);
+  f.provider(() => response({}, 503));
+  const local = await A.nextPlayback(route);
+  const calls = requests().length;
+  supply([episode(3, group), episode(4, group)]);
+  const online = await A.nextPlayback(local);
+  check(() => {
+    assert.equal(calls, 1); assert.equal(local.onlineEpisodeQueue, true);
+    assert.notEqual(local.filePath, stale.path); assert.equal(local.filePath, moved.path);
+    assert.equal(online.item.Id, 'e4'); assert.deepEqual(streams(), ['e4']);
+  });
+});
 for (const mode of ['503', 'disconnected']) test('online queue resumes after ' + mode, async check => {
   client();
   save(1);
