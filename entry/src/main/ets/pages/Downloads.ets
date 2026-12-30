@@ -87,6 +87,7 @@ struct Downloads {
     if (this.visible) { this.updateRecords(); }
   };
   private timer: number = -1;
+  private pollVersion: number = 0;
   aboutToAppear(): void {
     this.client = AppService.client;
     const route = router.getParams() as DownloadBrowserRoute | undefined;
@@ -102,7 +103,7 @@ struct Downloads {
   onPageShow(): void {
     this.searchOpening = false;
     if (this.client && this.client !== AppService.client) {
-      this.visible = false;
+      this.onPageHide();
       this.records = [];
       this.categoryCounts.clear();
       this.publishRows([]);
@@ -111,8 +112,7 @@ struct Downloads {
     }
     this.visible = true;
     AppService.subscribeDownloads(this.changed); this.changed();
-    if (this.timer >= 0) { clearInterval(this.timer); }
-    this.timer = setInterval(() => { AppService.pollDownloads(); }, downloadRefreshIntervalMs);
+    this.startPolling();
     this.checkConnection();
   }
   onPageHide(): void {
@@ -122,7 +122,22 @@ struct Downloads {
     this.viewing = new DownloadViewing();
     this.invalidateNavigation();
     AppService.unsubscribeDownloads(this.changed);
+    this.stopPolling();
+  }
+  private stopPolling(): void {
+    ++this.pollVersion;
     if (this.timer >= 0) { clearInterval(this.timer); this.timer = -1; }
+  }
+  private startPolling(): void {
+    this.stopPolling();
+    if (!this.client || !this.currentPage()) { return; }
+    const version = this.pollVersion;
+    const local = AppService.local;
+    this.timer = setInterval(() => {
+      // A queued tick can outlive clearInterval and the next visit can reuse its timer ID.
+      if (version !== this.pollVersion || local !== AppService.local || !this.currentPage()) { return; }
+      AppService.pollDownloads();
+    }, downloadRefreshIntervalMs);
   }
   aboutToDisappear(): void { this.onPageHide(); }
   private invalidateNavigation(): void {
@@ -134,9 +149,12 @@ struct Downloads {
   private lockChanged(): void {
     this.invalidateTaskActions();
     if (this.locked) {
+      this.stopPolling();
       this.invalidateNavigation();
       this.listVisible = false;
       this.endConnectionCheck();
+    } else if (this.visible) {
+      this.startPolling();
     }
   }
 

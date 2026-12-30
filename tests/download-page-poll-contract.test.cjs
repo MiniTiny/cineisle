@@ -31,10 +31,74 @@ for (const layer of ['lower', 'sdk']) for (const backend of ['legacy', 'agent'])
     const result = await f.invoke(async () => { const r = await f.page(layer, backend); r.show(); const gate = f.defer(); await f.clock().advance(1000); r.hide(); gate.resolve(); await f.clock().advance(1000); return r.snapshot(); });
     checked(check, result, state => { assert.equal(number(state, 'poll'), 1); assert.equal(number(state, query), 1); assert.equal(state.cold[0].progress, .5); assert.equal(state.changes, 1); assert.equal(state.listenerAbsent, true); });
   });
-  test(prefix + ' already queued callback retains original post-hide behavior', async check => {
-    const result = await f.invoke(async () => { const r = await f.page(layer, backend); r.show(); const callback = f.clock().jobs.get(r.p.timer).callback; r.hide(); callback(); await f.clock().advance(0); return r.snapshot(); });
-    checked(check, result, state => { assert.deepEqual(state.timers, []); assert.equal(number(state, query), 1); assert.equal(state.cold[0].progress, .5); assert.equal(state.changes, 1); });
-  });
+  for (const event of ['hide', 'reopen', 'show', 'lock', 'unlock', 'replace account', 'replace store']) {
+    test(prefix + ' rejects an old timer after ' + event, async check => {
+      const result = await f.invoke(async () => {
+        const r = await f.page(layer, backend);
+        r.show();
+        const callback = f.clock().jobs.get(r.p.timer).callback;
+        if (event === 'hide' || event === 'reopen') r.hide();
+        if (event === 'show' || event === 'reopen') r.show();
+        if (event === 'lock' || event === 'unlock') { r.p.locked = true; r.p.lockChanged(); }
+        if (event === 'unlock') { r.p.locked = false; r.p.lockChanged(); }
+        if (event === 'replace account') f.h.activate('b');
+        if (event === 'replace store') f.A.local = new r.local.constructor(f.h.context, r.client.session);
+        callback();
+        await f.clock().advance(0);
+        const early = r.snapshot();
+        await f.clock().advance(1000);
+        return { early, after: r.snapshot() };
+      });
+      checked(check, result, ({ early, after }) => {
+        assert.equal(number(early, 'poll'), 0);
+        assert.equal(number(early, query), 0);
+        assert.equal(early.cold[0].progress, 0);
+        if (event === 'hide' || event === 'lock') assert.deepEqual(after.timers, []);
+        const resumed = ['show', 'reopen', 'unlock'].includes(event);
+        assert.equal(number(after, 'poll'), resumed ? 1 : 0);
+        assert.equal(number(after, query), resumed ? 1 : 0);
+        assert.equal(after.cold[0].progress, resumed ? .5 : 0);
+      });
+    });
+  }
+  for (const user of ['a', 'b']) {
+    test(prefix + ' replacement can refresh during an old query for ' + user, async check => {
+      const result = await f.invoke(async () => {
+        const old = await f.page(layer, backend);
+        old.show();
+        const previous = f.defer();
+        await f.clock().advance(1000);
+        old.hide();
+        const current = await f.page(layer, backend, true, user);
+        current.show();
+        const pending = f.defer();
+        await f.clock().advance(1000);
+        const before = current.snapshot(), started = f.A.downloadRefreshBusy;
+        f.env().unavailable = true;
+        previous.resolve();
+        await f.clock().advance(0);
+        const busy = f.A.downloadRefreshBusy;
+        f.env().unavailable = false;
+        await f.clock().advance(1000);
+        const blocked = current.snapshot();
+        pending.resolve();
+        await f.clock().advance(0);
+        return { before, started, busy, blocked, after: current.snapshot(), original: old.record.progress };
+      });
+      checked(check, result, ({ before, started, busy, blocked, after, original }) => {
+        assert.equal(number(before, query), 2);
+        assert.equal(started, true);
+        assert.equal(busy, true);
+        assert.equal(number(blocked, query), 2);
+        assert.equal(blocked.changes, 1);
+        assert.equal(blocked.refreshFailed, false);
+        assert.equal(blocked.cold[0].progress, 0);
+        assert.equal(after.cold[0].progress, .5);
+        assert.equal(after.changes, 2);
+        assert.equal(original, 0);
+      });
+    });
+  }
   test(prefix + ' unavailable query preserves event-stream authority and reports refresh failure', async check => {
     const result = await f.invoke(async () => { const r = await f.page(layer, backend); r.p.message = 'existing feedback'; r.show(); f.env().unavailable = true; await f.clock().advance(1000); return r.snapshot(); });
     checked(check, result, state => { assert.equal(number(state, query), 1); assert.equal(state.progress, 0); assert.equal(state.cold[0].progress, 0); assert.equal(state.message, 'existing feedback'); assert.equal(state.changes, 2); assert.equal(state.refreshFailed, true); assert.equal(state.refreshBusy, false); });
@@ -42,6 +106,22 @@ for (const layer of ['lower', 'sdk']) for (const backend of ['legacy', 'agent'])
   test(prefix + ' old page hide preserves newer listener and interval', async check => {
     const result = await f.invoke(async () => { const first = await f.page(layer, backend); first.show(); const second = await f.page(layer, backend, false); second.show(); first.hide(); await f.clock().advance(1000); return { old: first.snapshot(), next: second.snapshot() }; });
     checked(check, result, ({ old, next }) => { assert.deepEqual(next.timers, [1]); assert.equal(old.changes, 1); assert.equal(next.changes, 2); assert.equal(next.listener, true); assert.equal(number(next, query), 1); });
+  });
+  test(prefix + ' account mismatch on repeated show releases the old subscription', async check => {
+    const result = await f.invoke(async () => {
+      const r = await f.page(layer, backend);
+      r.show();
+      f.h.activate('other');
+      r.show();
+      await f.clock().advance(1000);
+      return r.snapshot();
+    });
+    checked(check, result, state => {
+      assert.equal(state.backs, 1);
+      assert.deepEqual(state.timers, []);
+      assert.equal(state.listenerAbsent, true);
+      assert.equal(number(state, 'poll'), 0);
+    });
   });
   test(prefix + ' account mismatch leaves without starting a timer', async check => {
     const result = await f.invoke(async () => { const r = await f.page(layer, backend); f.h.activate('other'); r.show(); await f.clock().advance(1000); return r.snapshot(); });

@@ -1447,7 +1447,9 @@ export class AppService {
     }
   }
   static async pollDownloads(): Promise<void> {
-    if (AppService.polling) { return; } AppService.polling = true;
+    // A pending system read belongs to its client and store. A replacement can refresh immediately.
+    if (AppService.downloadRefreshBusy) { return; }
+    AppService.polling = true;
     const client = AppService.client; const local = AppService.local;
     const previousFailure = AppService.downloadRefreshFailed;
     AppService.downloadRefreshClient = client; AppService.downloadRefreshLocal = local;
@@ -1504,7 +1506,9 @@ export class AppService {
       finally { DownloadObservations.end(record, observation); }
     }
     } finally {
-      AppService.polling = false;
+      if (client === AppService.downloadRefreshClient && local === AppService.downloadRefreshLocal) {
+        AppService.polling = false;
+      }
       if (client === AppService.client && local === AppService.local) {
         const failed = AppService.downloads.some((record: DownloadRecord) => unavailable.has(record) &&
           unavailable.get(record) === DownloadObservations.revision(record));
