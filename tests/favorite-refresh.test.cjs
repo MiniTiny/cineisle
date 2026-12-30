@@ -457,6 +457,68 @@ test('cold list and connection fallback retain orphan flags and pending edits wi
   assert.equal(bytes(local), saved);
 });
 
+test('a restored progress item does not shadow a server favorite or pin an old position', async () => {
+  const { view, local } = setup(true);
+  const old = { ...movie(laterAlias, false), Name: 'Old seed' };
+  A.experience.update(s => { s.positions = [{ id: laterAlias, item: old, revision: 1, ticks: 23000000 }]; });
+  h.queue.push(page([movie(alias), movie(later)]));
+  await view.refresh();
+  assert.equal(view.all[1].UserData.PlaybackPositionTicks, 23000000);
+  assert.deepEqual(ids(disk().items), [first, second]);
+  const saved = bytes(local);
+  view.selection = true; view.selected = [later];
+  A.experience.update(s => {
+    s.positions = [];
+    s.pending = [{ id: laterAlias, item: old, field: 'played', value: true, revision: 2 }];
+  });
+  const edits = bytes(local, 'experience');
+  h.queue.push(page([movie('partial')], 2), outage());
+  await view.refresh();
+  assert.equal(view.usingCache, true);
+  assert.deepEqual(ids(view.all), [first, later]);
+  assert.deepEqual(plain(view.selected), [later]);
+  assert.equal(view.all[1].Name, movie(later).Name);
+  assert.equal(view.all[1].UserData.Played, true);
+  assert.ok(!view.all[1].UserData.PlaybackPositionTicks);
+  assert.equal(bytes(local), saved); assert.equal(bytes(local, 'experience'), edits);
+  A.experience.update(s => { s.pending = []; });
+  h.queue.push(outage()); await view.refresh();
+  assert.deepEqual(ids(view.all), [first, later]);
+  assert.ok(!view.all[1].UserData.Played && !view.all[1].UserData.PlaybackPositionTicks);
+});
+
+test('server metadata wins over a pending favorite while pending-only titles expire with the edit', async () => {
+  const { view } = setup(true);
+  A.experience.update(s => {
+    s.pending = [laterAlias, 'pending-only'].map((id, i) =>
+      ({ id, item: movie(id), field: 'favorite', value: true, revision: i + 1 }));
+  });
+  h.queue.push(page([movie(later)]), outage(), outage());
+  await view.refresh(); await view.refresh();
+  assert.deepEqual(ids(view.all).sort(), [later, 'pending-only'].sort());
+  assert.equal(view.all.find(i => i.Id === later).Name, movie(later).Name);
+  A.experience.update(s => { s.pending = []; });
+  await view.refresh();
+  assert.deepEqual(ids(view.all), [later]);
+});
+
+test('replacement during index preparation cannot inherit the previous catalog extras', async () => {
+  const { view, client } = setup(true);
+  const realItems = client.items;
+  const rows = Array.from({ length: 601 }, (_, n) => movie('remote-' + n));
+  client.items = async params => {
+    const start = Number(params.find(p => p.key === 'StartIndex').value);
+    return { Items: rows.slice(start, start + 200), TotalRecordCount: rows.length };
+  };
+  let turns = 0;
+  view.nextIndexTurn = async () => { if (++turns === 1) A.snapshot = disk(); };
+  await view.refresh();
+  assert.ok(turns > 0);
+  client.items = realItems;
+  h.queue.push(outage()); await view.refresh();
+  assert.deepEqual(ids(view.all), []);
+});
+
 test('a failed later refresh keeps confirmed favorites outside the synced catalog until success', async () => {
   const { view, local } = setup(true);
   h.queue.push(page([movie(alias), movie(later)]));
