@@ -809,7 +809,8 @@ struct Detail {
     finally { if (this.current(token, client)) { this.busy = false; } }
   }
   private openPerson(person: Person): void {
-    if (this.visible && !this.authorizationFailed && !this.readReport && this.pageClient === AppService.client) { router.pushUrl({ url: AppRoutes.actor, params: { personId: person.Id, personName: person.Name } }); }
+    if (!this.canAct() || this.deleted) { return; }
+    router.pushUrl({ url: AppRoutes.actor, params: { personId: person.Id, personName: person.Name } });
   }
 
   private canSelectEpisodes(): boolean {
@@ -1180,7 +1181,7 @@ struct Detail {
               }.width('100%')
             }.width('100%').padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
           }
-          DetailMetadataPanel({ item: this.metadataItem(), sourceId: this.usingCache ? this.record()?.mediaSourceId ?? '' : this.sourceId, stacked: this.viewportWidth < 400 || this.fontScale > 1.2,
+          DetailMetadataPanel({ item: this.metadataItem(), viewportWidth: this.viewportWidth, viewportHeight: this.viewportHeight, sourceId: this.usingCache ? this.record()?.mediaSourceId ?? '' : this.sourceId, stacked: this.viewportWidth < 400 || this.fontScale > 1.2,
             onPerson: (person: Person) => this.openPerson(person) })
           if (this.nextUp) {
             Column({ space: 12 }) {

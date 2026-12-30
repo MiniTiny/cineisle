@@ -51,8 +51,14 @@ class BrandMediaDetail(unittest.TestCase):
     ns=nodes(m['name']+'-'+key);_,t=target(ns,label,'Text');self.complete(t);ims=[n for n in descendants(ns,ns[t['parent']])if n['type']=='Image'];self.assertEqual(len(ims),1);self.complete(ims[0]);self.assertGreater(box(t)[0],box(ims[0])[2])
  def test_cast_entry_fits_scroll_and_routes_to_person(self):
   for m in self.modes:
-   ns=nodes(m['name']+'-movie-cast');b,t=target(ns,'潮汐 · 演员测试');ims=[n for n in descendants(ns,b)if n['type']=='Image'];self.assertEqual(len(ims),2)
-   for n in [b,t,*ims]:self.complete(n);self.assertTrue(contains(b,n))
+   ns=nodes(m['name']+'-movie-cast');b,t=target(ns,'潮汐 · 演员测试')
+   items=descendants(ns,b)
+   portrait,=[n for n in items if n['type']=='Image']
+   role=next(n for n in items if n.get('text')=='侦探')
+   for n in [b,t,portrait,role]:self.complete(n);self.assertTrue(contains(b,n))
+   self.assertTrue(any(n['type']=='List' and b in descendants(ns,n) for n in ns))
+   self.assertLessEqual(box(t)[3],box(role)[1])
+   self.assertTrue(box(portrait)[2]<=box(t)[0] or box(portrait)[3]<=box(t)[1])
    scroll=next(n for n in ns if n['type']=='Scroll');self.assertLessEqual(box(b)[3]-box(b)[1],box(scroll)[3]-box(scroll)[1])
    ns=nodes(m['name']+'-person-route');self.assertTrue(any(n.get('text')=='潮汐 · 演员测试'and n.get('visible')=='true'for n in ns));self.assertTrue(any(n.get('text') in ['关注','取消关注']for n in ns))
  def test_metadata_labels_and_values_are_complete_without_overlap(self):

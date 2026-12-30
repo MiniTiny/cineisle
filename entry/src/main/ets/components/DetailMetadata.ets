@@ -4,16 +4,61 @@ import { BrandHeading } from './BrandHeading';
 import { MediaItem, Person } from '../model/Models';
 import { detailMetadata, DetailRow } from '../utils/DetailPresentation';
 import { CachedImage } from './CachedImage';
+import { ListDataSource } from './MediaGridDataSource';
+import { UiLayout } from '../utils/UiLayout';
+
 @Component
 export struct DetailMetadataPanel {
   @StorageLink('cineIslePalette') palette: UiPalette = new UiPalette();
   @StorageLink('cineIsleExtraInfo') extraInfo: boolean = false;
   @StorageLink('cineIsleAmoled') amoled: boolean = false;
   @StorageLink('cineIsleFontScale') fontScale: number = 1;
-  @Prop item: MediaItem;
+  @Prop @Watch('castChanged') item: MediaItem;
+  private readonly castSource: ListDataSource<Person> = new ListDataSource<Person>();
+  private castRevision: number = 0;
   @Prop sourceId: string = '';
   @Prop stacked: boolean = false;
+  @Prop viewportHeight: number = 800;
+  @Prop viewportWidth: number = 360;
   onPerson: (person: Person) => void = () => {};
+
+  aboutToAppear(): void { this.castChanged(); }
+
+  aboutToDisappear(): void { this.castRevision++; }
+
+  private castChanged(): void {
+    this.castRevision++;
+    this.castSource.replace(detailMetadata(this.item).actors);
+  }
+
+  private personAction(person: Person): () => void {
+    const revision = this.castRevision;
+    return (): void => {
+      if (revision === this.castRevision) { this.onPerson(person); }
+    };
+  }
+
+  // Keep the phone portrait ratio and reserve two lines each for the name and role.
+  private portraitScale(): number { return Math.min(1.5, UiLayout.scale(this.fontScale)); }
+
+  private portraitHeight(): number { return 160 * this.portraitScale(); }
+
+  private compactCast(): boolean {
+    const available = this.viewportHeight - UiLayout.headerHeight(this.fontScale);
+    return this.portraitHeight() + this.castTextHeight() > available;
+  }
+
+  private castTextHeight(): number { return 12 + 80 * UiLayout.scale(this.fontScale); }
+
+  private castHeight(): number {
+    return this.castTextHeight() + (this.compactCast() ? 0 : this.portraitHeight());
+  }
+
+  private castWidth(): number {
+    return this.compactCast() ? Math.min(240 * this.portraitScale(), Math.max(160, this.viewportWidth - 80)) :
+      110 * this.portraitScale();
+  }
+
   private rows(technical: boolean): DetailRow[] {
     return detailMetadata(this.item, this.sourceId).rows.filter((row: DetailRow) => ['size', 'video', 'audio', 'subtitles'].includes(row.key) === technical);
   }
@@ -53,20 +98,30 @@ export struct DetailMetadataPanel {
       if (detailMetadata(this.item).actors.length) {
         Column({ space: 14 }) {
           BrandHeading({ label: $r('app.string.cast'), icon: $r('app.media.nav_user_active') })
-          ForEach(detailMetadata(this.item).actors, (person: Person) => {
-            Button({ type: ButtonType.Normal }) {
-              Row({ space: 12 }) {
-                        CachedImage({ imageId: person.Id, tag: person.PrimaryImageTag ?? '', pixelWidth: PosterImagePolicy.smallWidthPx, radius: 24, placeholder: $r('app.media.nav_user_muted') })
-                          .width(48).height(48).flexShrink(0)
-                Column({ space: 6 }) {
-                  Text(person.Name).fontColor(this.palette.foreground).fontSize(14).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
-                  if (person.Role) { Text(person.Role).fontColor(this.palette.muted).fontSize(12).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%') }
-                }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-                Image($r('app.media.menu_chevron')).matchTextDirection(true).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(20).height(20).flexShrink(0).accessibilityLevel('no')
-              }.width('100%').constraintSize({ minHeight: Math.max(64, 56 * this.fontScale) + 16 }).padding(12).hitTestBehavior(HitTestMode.None)
-            }.width('100%').constraintSize({ minHeight: Math.max(64, 56 * this.fontScale) + 16 }).padding(0).borderRadius(16).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface))
-              .accessibilityText(person.Name).onClick(() => this.onPerson(person))
-          }, (person: Person) => person.Id + ':' + person.Name + ':' + (person.Role ?? '') + ':' + (person.PrimaryImageTag ?? ''))
+          List({ space: 16 }) {
+            LazyForEach(this.castSource, (person: Person) => {
+              ListItem() {
+                Button({ type: ButtonType.Normal }) {
+                  Flex({ direction: this.compactCast() ? FlexDirection.Row : FlexDirection.Column, alignItems: ItemAlign.Center }) {
+                    CachedImage({ imageId: person.Id, tag: person.PrimaryImageTag ?? '', pixelWidth: PosterImagePolicy.smallWidthPx,
+                      radius: 12, placeholder: $r('app.media.nav_user_muted') })
+                      .width(this.compactCast() ? 60 : '100%').height(this.compactCast() ? 86 : this.portraitHeight()).flexShrink(0)
+                    Column({ space: 4 }) {
+                      Text(person.Name).fontColor(this.palette.foreground).fontSize(14).maxLines(2)
+                        .textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
+                      if (person.Role) {
+                        Text(person.Role).fontColor(this.palette.muted).fontSize(12).maxLines(2)
+                          .textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
+                      }
+                    }.width(this.compactCast() ? undefined : '100%').layoutWeight(this.compactCast() ? 1 : 0)
+                      .padding(this.compactCast() ? { left: 10, right: 6 } : { top: 4 })
+                  }.width('100%').height(this.castHeight()).hitTestBehavior(HitTestMode.None)
+                }.width('100%').height(this.castHeight()).padding(0).borderRadius(12)
+                  .backgroundColor(this.amoled ? this.palette.amoledBackground : this.palette.surface)
+                  .accessibilityText(person.Name).accessibilityDescription(person.Role ?? '').onClick(this.personAction(person))
+              }.width(this.castWidth())
+            }, (person: Person, index: number) => `${this.castRevision}:${index}:${person.Id}`)
+          }.listDirection(Axis.Horizontal).height(this.castHeight()).width('100%').scrollBar(BarState.Off)
         }.width('100%').padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).alignItems(HorizontalAlign.Start)
       }
     }.width('100%').alignItems(HorizontalAlign.Start)
