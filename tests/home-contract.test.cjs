@@ -1,7 +1,7 @@
 const f = require('./home-contract-fixture.cjs');
 const { assert, h, A, ProgressiveHome, loadHome, cachedHome, media, view, response, page, client, settle, observed } = f;
 const tests = [], test = (name, action) => tests.push({ name, action });
-for (const version of ['10.8.13', '10.10.0']) for (const cold of [false, true]) for (const [method, argument, limit] of [['resume', undefined, 6], ['latest', '', 30], ['latest', 'library', 12], ['nextUp', '', 9], ['nextUp', 'series', 1]]) {
+for (const version of ['10.8.13', '10.10.0']) for (const cold of [false, true]) for (const [method, argument, limit] of [['resume', undefined, 6], ['latest', '', 30], ['latest', 'library', 12], ['nextUp', '', 9], ['nextUp', 'series', 9]]) {
   const name = `home actual ${method} ${argument || 'global'} ${version} ${cold ? 'cold' : 'warm'}`;
   test(name, async check => {
     const c = client(version, cold);
@@ -103,13 +103,13 @@ test('home batch loader preserves all-or-nothing error',async check=>{
   const c=client();f.provider(phase=>phase==='resume'?response({},403):response(page([])));const result=await observed(loadHome(c));check(()=>assert.equal(result.error?.message,'permission_denied'));
 });
 test('home scoped next up through detail consumer',async check=>{
-  const c=client();f.provider((phase,url)=>phase==='nextup'?response(page([{...media('episode'),Type:'Episode',SeriesId:'series'}])):url.pathname.endsWith('/Items/series')?response({...media('series'),Type:'Series'}):url.pathname.endsWith('/Seasons')?response(page([])):assert.fail('Unexpected detail operation'));
+  const c=client();f.provider((phase,url)=>phase==='nextup'?response(page([{...media('episode'),Type:'Episode',SeriesId:'series',SeasonId:'one'}])):url.pathname.endsWith('/Items/series')?response({...media('series'),Type:'Series'}):url.pathname.endsWith('/Seasons')?response(page([])):assert.fail('Unexpected detail operation'));
   const result=await observed(h.load('service/DetailData.ets').loadDetail(c,'series'));
-  check(()=>{assert.ifError(result.error);assert.equal(result.value.nextUp.Id,'episode');assert.equal(f.requests().find(r=>r.phase==='nextup').url.searchParams.get('limit'),'1');});
+  check(()=>{assert.ifError(result.error);assert.equal(result.value.nextUp.Id,'episode');assert.equal(f.requests().find(r=>r.phase==='nextup').url.searchParams.get('limit'),'9');});
 });
 test('home scoped next up through playback consumer',async check=>{
   client();
-  const next = {...media('episode'), Type: 'Episode', SeriesId: 'series'};
+  const next = {...media('episode'), Type: 'Episode', SeriesId: 'series', SeasonId: 'one'};
   f.provider((phase, url) => {
     if (phase === 'nextup') return response(page([next]));
     if (url.pathname.endsWith('/Episodes')) {
@@ -120,7 +120,7 @@ test('home scoped next up through playback consumer',async check=>{
     assert.fail('Unexpected playback operation');
   });
   const result=await observed(A.detailPlayback({...media('series'),Type:'Series'}));
-  check(()=>{assert.ifError(result.error);assert.equal(result.value.item.Id,'episode');assert.equal(f.requests().find(r=>r.phase==='nextup').url.searchParams.get('limit'),'1');});
+  check(()=>{assert.ifError(result.error);assert.equal(result.value.item.Id,'episode');assert.equal(f.requests().find(r=>r.phase==='nextup').url.searchParams.get('limit'),'9');});
 });
 if(require.main===module)f.run(tests).catch(error=>{console.error(error);process.exitCode=1;});
 module.exports=tests;

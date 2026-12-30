@@ -79,7 +79,7 @@ export class ProgressiveHome {
     const finished = new Promise<void>((resolve) => { this.complete = resolve; });
     this.initialRequests = [
       { id: 'resume', kind: 'resume', name: '', libraryId: '', fetch: () => this.client.resume(HomeFeedRequests.resumeLimit) },
-      { id: 'nextup', kind: 'nextup', name: '', libraryId: '', fetch: () => this.client.nextUp('', NextUpRequests.feedLimit) },
+      { id: 'nextup', kind: 'nextup', name: '', libraryId: '', fetch: () => this.client.nextUp('', NextUpRequests.candidateLimit) },
       { id: 'libraries', kind: '', name: '', libraryId: '', fetch: () => this.client.libraries() }
     ];
     this.requests = [...this.initialRequests];

@@ -9,14 +9,9 @@ export class HomeFeedRequests {
   }
 }
 
-// Detail/playback consumers share the scoped query, rather than a homepage display limit.
+// Android requests the same candidate window with or without a series filter.
 export class NextUpRequests {
-  static readonly feedLimit: number = 9;
-  static readonly seriesLimit: number = 1;
-
-  static limit(seriesId: string): number {
-    return seriesId ? NextUpRequests.seriesLimit : NextUpRequests.feedLimit;
-  }
+  static readonly candidateLimit: number = 9;
 }
 
 // Complete episode queues page independently of home shelves and catalog synchronization.

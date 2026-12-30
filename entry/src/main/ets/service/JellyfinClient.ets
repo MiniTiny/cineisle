@@ -296,7 +296,7 @@ export class JellyfinClient {
     return mediaItems(await this.api.getLatestMedia({ userId: this.session.userId, parentId: parentId || undefined, limit: limit, includeItemTypes: parentId ? undefined : [BaseItemKind.Movie, BaseItemKind.Series], enableUserData: true }));
   }
 
-  async nextUp(seriesId: string = '', limit: number = NextUpRequests.limit(seriesId)): Promise<MediaItem[]> {
+  async nextUp(seriesId: string = '', limit: number = NextUpRequests.candidateLimit): Promise<MediaItem[]> {
     await this.ready();
     return listItems(await this.api.getNextUp({ userId: this.session.userId, seriesId: seriesId || undefined, limit: limit, enableUserData: true }));
   }

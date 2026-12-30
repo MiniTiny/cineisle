@@ -132,10 +132,10 @@ test('detail path is generated/escaped and DTO metadata survives domain mapping'
   assert.equal(result.MediaSources[0].Container, 'mp4'); assert.equal(result.ParentIndexNumber, 1);
 });
 for (const version of ['10.8.13', '10.10.0']) {
-  test(version + ' detail next-up uses series scope and a single result', async () => {
+  test(version + ' detail next-up requests nine candidates in the series', async () => {
     queue.push(response(page([{ Id: 'episode', Name: 'Next', Type: 'Episode', SeriesId: 'series' }])));
     await new JellyfinClient(session(), version).nextUp('series');
-    route('GetNextUp', '/Shows/NextUp'); assert.equal(param('seriesId'), 'series'); assert.equal(param('limit'), '1'); assert.equal(param('userId'), 'account-a');
+    route('GetNextUp', '/Shows/NextUp'); assert.equal(param('seriesId'), 'series'); assert.equal(param('limit'), '9'); assert.equal(param('userId'), 'account-a');
   });
   test(version + ' generated delete operation encodes the item path and accepts 204', async () => {
     queue.push(response('', 204)); await new JellyfinClient(session(), version).removeItem('movie/ &');

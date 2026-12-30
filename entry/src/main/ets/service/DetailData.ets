@@ -8,7 +8,7 @@ import { JellyfinClient } from './JellyfinClient';
 import { errorText } from '../utils/Strings';
 import { projectAccountItems } from '../utils/Experience';
 import { authorizationFailure, mediaReadConnectionFailure } from '../utils/Failures';
-import { orderedChildren } from '../utils/DetailPresentation';
+import { firstSeriesNextUp, orderedChildren } from '../utils/DetailPresentation';
 import { NetworkPolicy } from '../utils/NetworkOptions';
 import { NextUpRequests } from '../utils/FeedRequests';
 import { offlineCatalogItem, offlineDetailItems } from '../utils/OfflineDetails';
@@ -160,9 +160,8 @@ export async function loadDetail(client: JellyfinClient, id: string, downloadPat
   if (client !== AppService.client) { throw new Error('login_required'); }
   if (item.Type === 'Series') {
     try {
-      const next = await client.nextUp(item.Id, NextUpRequests.limit(item.Id));
-      if (next.some((value: MediaItem) => value.Type !== 'Episode' || !MediaIdentity.same(value.SeriesId, item.Id))) { throw new Error('episode_queue_failed'); }
-      result.nextUp = next[0];
+      const next = await client.nextUp(item.Id, NextUpRequests.candidateLimit);
+      result.nextUp = firstSeriesNextUp(next, item.Id);
     } catch (e) {
       if (client !== AppService.client) { throw new Error('login_required'); }
       const error = e as Error;

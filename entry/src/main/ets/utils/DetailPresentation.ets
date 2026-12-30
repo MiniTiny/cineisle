@@ -131,6 +131,19 @@ export function trailerUrl(item: MediaItem): string {
 export function orderedChildren(items: MediaItem[]): MediaItem[] {
   return [...items].sort((a: MediaItem, b: MediaItem) => (a.IndexNumber ?? Number.MAX_SAFE_INTEGER) - (b.IndexNumber ?? Number.MAX_SAFE_INTEGER) || a.Name.localeCompare(b.Name));
 }
+
+// Keep server priority. An incomplete episode cannot anchor a season, and a foreign row invalidates the response.
+export function firstSeriesNextUp(items: MediaItem[], seriesId: string): MediaItem | undefined {
+  let first: MediaItem | undefined = undefined;
+  for (const item of items) {
+    if (item.Type !== 'Episode' || (item.SeriesId && !MediaIdentity.same(item.SeriesId, seriesId))) {
+      throw new Error('episode_queue_failed');
+    }
+    if (!first && item.SeriesId && item.SeasonId) { first = item; }
+  }
+  return first;
+}
+
 export function firstEpisode(items: MediaItem[], seriesId: string, seasonId: string = ''): MediaItem | undefined {
   const episodes = items.filter((item: MediaItem) => item.Type === 'Episode' && MediaIdentity.same(item.SeriesId, seriesId) && (!seasonId || MediaIdentity.same(item.SeasonId, seasonId)));
   if (!episodes.length) { return undefined; }
