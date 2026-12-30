@@ -51,6 +51,8 @@ for (const offline of [false, true]) for (const paused of [false, true]) {
       fs.writeFileSync(video, 'fixture'); fs.writeFileSync(sub, srt);
       Object.assign(item, { offline: true, filePath: video, url: 'file://' + video,
         subtitles: [{ index: 8, title: 'SRT', language: 'zho', path: sub, state: 'ready', format: 'srt' }] });
+      AppService.downloads = [{ id: item.item.Id, item: item.item, path: video, state: 'complete',
+        mediaSourceId: item.mediaSourceId, subtitles: item.subtitles }];
     }
     const p = await page(item), n = nativePlayers[0];
     await p.controller.selectSubtitle(offline ? 'local:8' : 'server:20');
@@ -73,6 +75,16 @@ for (const offline of [false, true]) for (const paused of [false, true]) {
     p.controller.seek(3500);
     n.completeSeek(3500, 4100);
     both('Second');
+    if (offline) {
+      const record = AppService.downloads[0];
+      record.subtitles = [{ ...record.subtitles[0], language: 'eng', title: 'English' }];
+      fs.writeFileSync(record.subtitles[0].path, srt.replace('Second', 'Updated'));
+      AppService.notifyDownloads();
+      both('');
+      assert.equal(p.subtitleKey, '');
+      await p.controller.selectSubtitle('local:8');
+      both('Updated');
+    }
     assert.equal(n.state, paused ? 'paused' : 'playing');
   });
 }

@@ -5,7 +5,7 @@ import { nativePlaybackSpeed } from './PlaybackSpeedAdapter';
 import media from '@ohos.multimedia.media';
 import audio from '@ohos.multimedia.audio';
 import fs from '@ohos.file.fs';
-import { PlaybackRoute } from '../model/Models';
+import { DownloadSubtitle, PlaybackRoute } from '../model/Models';
 import { subtitleContentAt, SubtitleCue, subtitleFormat, textSubtitle, TrackChoice, validAssDocument } from '../utils/Playback';
 import { parseTextSubtitle } from '../utils/TextSubtitle';
 import { SubtitleContent, PositionedSubtitle } from '../utils/InlineSubtitle';
@@ -23,6 +23,7 @@ export interface PlayerView {
   time: (position: number, duration: number) => void;
   tracks: (audio: TrackChoice[], subtitles: TrackChoice[], audioKey: string, subtitleKey: string) => void;
   subtitle: (value: string) => void;
+  localSubtitles?: (route: PlaybackRoute) => DownloadSubtitle[];
   subtitleAllowed?: () => boolean;
   subtitleLoading?: (key: string, applying: boolean) => void;
   trackResult?: (audio: boolean, message: string) => void;
@@ -125,6 +126,7 @@ export class PlaybackController {
   private route: PlaybackRoute = new PlaybackRoute();
   private audio: PlaybackTrack[] = [];
   private subtitles: PlaybackTrack[] = [];
+  private localTracksReady: boolean = false;
   private manualAudio: ManualTrack | undefined;
   private manualSubtitle: ManualTrack | undefined;
   private audioKey: string = '';
@@ -317,6 +319,7 @@ export class PlaybackController {
   }
 
   private async releasePlayer(): Promise<void> {
+    this.localTracksReady = false;
     this.stopReport(); ++this.generation; this.advanceSubtitleSelection(); ++this.audioSelection; ++this.preferenceRevision;
     this.audioOperations = Promise.resolve(); this.pendingAudio = 0;
     this.audioOutputMayBeOff = false;
@@ -628,13 +631,8 @@ export class PlaybackController {
       }
       this.nativeWindow.key = this.subtitleKey;
       if (this.route.offline) {
-        for (const subtitle of this.route.subtitles ?? []) {
-          if (subtitle.state === 'ready') {
-            this.subtitles.push({ key: `local:${subtitle.index}`, index: subtitle.index, type: media.MediaType.MEDIA_TYPE_SUBTITLE,
-              label: text('offline_subtitle', subtitle.title || subtitle.language || subtitle.index.toString()), remote: false,
-              language: subtitle.language, path: subtitle.path, format: subtitle.format ?? 'srt', sourceTitle: subtitle.title });
-          }
-        }
+        this.localTracksReady = true;
+        this.refreshLocalSubtitles(false);
       } else {
         const source = this.route.sources.find((source) => source.Id === this.route.mediaSourceId);
         for (const stream of source?.MediaStreams ?? []) {
@@ -708,6 +706,45 @@ export class PlaybackController {
       this.volume = value; return true;
     } catch (e) { this.view.error(text('volume_failed')); return false; }
   }
+  private localSubtitles(): DownloadSubtitle[] {
+    return this.view.localSubtitles ? this.view.localSubtitles(this.route) : (this.route.subtitles ?? []);
+  }
+
+  // A retry can reuse a path and stream number. Retain the track object only for the same choice.
+  refreshLocalSubtitles(publish: boolean = true): void {
+    if (!this.localTracksReady || !this.route.offline || this.closed || this.failed) { return; }
+    const previous = this.subtitles;
+    const next = previous.filter((track: PlaybackTrack) => !track.key.startsWith('local:'));
+    const local = new Map<number, PlaybackTrack>();
+    for (const track of previous) {
+      if (track.key.startsWith('local:')) { local.set(track.index, track); }
+    }
+    for (const subtitle of this.localSubtitles()) {
+      if (subtitle.state !== 'ready') { continue; }
+      const old = local.get(subtitle.index);
+      if (old && old.path === subtitle.path && old.format === (subtitle.format ?? 'srt') &&
+        old.language === subtitle.language && old.sourceTitle === subtitle.title) {
+        next.push(old);
+      } else {
+        next.push({ key: `local:${subtitle.index}`, index: subtitle.index, type: media.MediaType.MEDIA_TYPE_SUBTITLE,
+          label: text('offline_subtitle', subtitle.title || subtitle.language || subtitle.index.toString()), remote: false,
+          language: subtitle.language, path: subtitle.path, format: subtitle.format ?? 'srt', sourceTitle: subtitle.title });
+      }
+    }
+    if (next.length === previous.length && next.every((track: PlaybackTrack, i: number) => track === previous[i])) { return; }
+    this.subtitles = next;
+    if (!publish) { return; }
+    const lost = (key: string): boolean => key.startsWith('local:') &&
+      !next.some((track: PlaybackTrack) => track.key === key && previous.includes(track));
+    if (lost(this.automaticSubtitleRestoreKey)) { this.automaticSubtitleRestoreKey = ''; }
+    if (this.manualSubtitle && lost(this.manualSubtitle.track.key)) { this.manualSubtitle = undefined; }
+    if (lost(this.subtitleKey)) {
+      this.subtitleKey = ''; this.cues = [];
+      this.closeStyled(); this.renderSubtitle();
+    }
+    this.emitTracks();
+  }
+
   private emitTracks(): void { this.view.tracks(this.audio.slice(), this.subtitles.slice(), this.audioKey, this.subtitleKey); }
   private publishCaption(value: SubtitleContent): void {
     value = displaySubtitleContent(value);
@@ -946,8 +983,19 @@ export class PlaybackController {
     if (!player || typeof key !== 'string' || (key !== '' && !track)) { return false; }
     const manual = explicit ? this.manualChoice(track) : undefined;
     const revision = this.advanceSubtitleSelection();
+    const local = key.startsWith('local:');
+    let retired = false;
     const current = (): boolean => {
       if (!this.active(player, generation) || revision !== this.selection) { return false; }
+      if (local && track) {
+        this.refreshLocalSubtitles();
+        if (!this.active(player, generation) || revision !== this.selection) { return false; }
+        if (!this.subtitles.includes(track)) {
+          retired = true;
+          if (explicit) { this.subtitleOffRequested = this.subtitleOffConfirmed; }
+          return false;
+        }
+      }
       if (track?.remote && this.view.subtitleAllowed?.() === false) {
         // The permission check can itself publish the lock and cancel this read.
         if (revision === this.selection) { this.revokeSubtitleRead(); }
@@ -964,7 +1012,8 @@ export class PlaybackController {
       let cues: SubtitleCue[] = [];
       let document = '';
       if (track?.key.startsWith('local:')) {
-        const subtitle = this.route.subtitles.find((s) => s.index === track.index && s.path === track.path && s.state === 'ready');
+        const subtitle = this.localSubtitles().find((s: DownloadSubtitle) => s.index === track.index &&
+          s.path === track.path && s.state === 'ready');
         if (!this.route.offline || !subtitle) { throw new Error('offline_subtitle_failed'); }
         if (track.format === 'ass') { document = OfflineSubtitles.document(subtitle); }
         else { cues = OfflineSubtitles.read(subtitle); }
@@ -995,7 +1044,7 @@ export class PlaybackController {
       if (track?.key.startsWith('native:')) {
         await this.selectNativeSubtitle(player, track, current);
       } else {
-        restoreNative = !!read && this.subtitleKey.startsWith('native:') && !this.initialSubtitlesHidden;
+        restoreNative = (local || !!read) && this.subtitleKey.startsWith('native:') && !this.initialSubtitlesHidden;
         await player.setNativeSubtitleVisible(false);
       }
       if (!current()) { return false; }
@@ -1023,10 +1072,11 @@ export class PlaybackController {
       }
       // Revocation may arrive after the engine has started hiding a confirmed
       // native track. A newer request or another player owns its own visibility.
-      if (restoreNative && read?.revokedAt === this.selection && this.active(player, generation)) {
+      const restoreRevision = retired ? revision : read?.revokedAt;
+      if (restoreNative && restoreRevision === this.selection && this.active(player, generation)) {
         try { await player.setNativeSubtitleVisible(true); }
         catch (e) {
-          if (read.revokedAt === this.selection && this.active(player, generation)) {
+          if (restoreRevision === this.selection && this.active(player, generation)) {
             this.reportTrackResult(false, text('subtitle_failed'));
           }
         }
