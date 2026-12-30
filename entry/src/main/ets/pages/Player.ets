@@ -807,8 +807,9 @@ struct Player {
         await AppService.playback(original.item, source.Id, false, original.sources, read);
       if (!current() || this.route !== original || !this.hasSourceChoices()) { return; }
       this.sourceLookup = 0;
-      const position = this.controller?.pendingSeekTarget ?? this.playbackPosition;
-      const paused = this.state !== 'playing';
+      const handoff = this.controller?.captureSourceState();
+      const position = handoff?.position ?? this.playbackPosition;
+      const paused = handoff?.paused ?? (this.state !== 'playing');
       this.route = route; this.finished = false; this.setMessage(''); this.reportMessage = '';
       await this.controller?.open(this.route, this.surfaceId, position, paused);
     } catch (_) {
