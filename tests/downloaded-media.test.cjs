@@ -9,6 +9,96 @@ function record(id='movie',fileId,source='main'){
  if(fileId)r.fileId=fileId;r.path=path.join(A.local.directory,fileId?'download-'+fileId+'.mp4':id+'.mp4');return r;
 }
 function present(r){fs.writeFileSync(r.path,'isolated availability fixture, not a decode sample');return r;}
+for (const type of ['Movie', 'Episode']) {
+ test(type + ' completed versions show measured sizes and independently lose and regain playback', () => {
+  const { render, flat } = require('./brand-forms.test.cjs');
+  const id = type === 'Movie' ? 'movie' : 'episode';
+  const a = record(id, 'a'.repeat(32), 'one'), b = record(id, 'b'.repeat(32), 'two');
+  for (const r of [a, b]) {
+   r.subtitleState = 'ready';
+   if (type === 'Episode') Object.assign(r.item, { SeriesId: 'show', SeasonId: 'season', IndexNumber: 1 });
+  }
+  b.expectedSize = 65536;
+  fs.writeFileSync(a.path, Buffer.alloc(37));
+  fs.writeFileSync(b.path, Buffer.alloc(81));
+  A.local.saveDownloads([a, b]);
+  refresh([a, b]);
+  const ui = render('Downloads', { records: [a, b], category: 'complete', categoryChosen: true, visible: true,
+   seriesId: type === 'Episode' ? 'show' : '', seasonId: type === 'Episode' ? 'season' : '', client: A.client, appService: A });
+  const p = ui.view;
+  const nodes = () => flat(ui.roots);
+  const texts = () => nodes().filter(n => n.type === 'Text').map(n => n.args[0]);
+  const buttons = key => nodes().filter(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === 'app.string.' + key);
+  const play = () => buttons('play').map(n => n.attrs.enabled[0]);
+  const draw = () => { ui.roots.length = 0; p.initialRender(); };
+  assert.ok(texts().includes('37 B') && texts().includes('81 B'), 'each completed file has its own measured length');
+  assert.ok(!texts().includes('app.string.download_size_unknown'));
+  assert.deepEqual(play(), [true, true]);
+  A.subscribeDownloads(p.changed);
+  p.changed();
+  const key = () => p.rowKey(p.visibleRows()[0]);
+  const start = key(), revision = p.recordsRevision;
+  fs.unlinkSync(b.path);
+  A.refreshDownloadedMedia();
+  assert.equal(p.recordsRevision, revision + 1);
+  assert.notEqual(key(), start);
+  assert.deepEqual(latest(), [id]);
+  draw();
+  assert.ok(texts().includes('37 B') && !texts().includes('81 B'));
+  assert.equal(texts().filter(t => t === 'app.string.download_complete').length, 1);
+  assert.equal(texts().filter(t => t === 'app.string.next_not_downloaded').length, 1);
+  assert.deepEqual(play(), [true, false]);
+  assert.equal(buttons('media_detail').length, 2);
+  assert.equal(buttons('remove_download').length, 2);
+  assert.deepEqual(A.local.downloads().map(r => r.state), ['complete', 'complete']);
+  fs.writeFileSync(b.path, Buffer.alloc(117));
+  A.refreshDownloadedMedia();
+  draw();
+  assert.ok(texts().includes('117 B'));
+  assert.deepEqual(play(), [true, true]);
+  assert.equal(p.category, 'complete');
+  assert.equal(p.recordsRevision, revision + 2);
+  A.refreshDownloadedMedia();
+  assert.equal(p.recordsRevision, revision + 2);
+  A.unsubscribeDownloads(p.changed);
+ });
+}
+test('per-file observations share badge reads and never expose another account or invalid path', () => {
+ const a = present(record()), dir = A.local.directory;
+ const stat = io.statSync;
+ let probes = 0, notices = 0;
+ io.statSync = path => { probes++; return stat(path); };
+ try {
+  refresh([a]);
+  assert.equal(probes, 1);
+  const listener = () => notices++;
+  A.subscribeDownloads(listener);
+  assert.equal(probes, 2);
+  assert.equal(notices, 0);
+  assert.equal(D.measuredBytes(a, dir), fs.statSync(a.path).size);
+  assert.notEqual(D.measuredBytes(a, dir + '-other'), fs.statSync(a.path).size);
+  assert.notEqual(D.measuredBytes({ ...a, mediaSourceId: 'other' }, dir), fs.statSync(a.path).size);
+  for (let i = 0; i < 8; i++) { A.notifyDownloads(); D.measuredBytes(a, dir); }
+  assert.equal(probes, 2);
+  assert.equal(notices, 8);
+  fs.writeFileSync(a.path, Buffer.alloc(1048576));
+  A.refreshDownloadedMedia();
+  assert.equal(notices, 9);
+  assert.equal(D.measuredBytes(a, dir), 1048576);
+  fs.writeFileSync(a.path, '');
+  A.refreshDownloadedMedia();
+  assert.equal(D.measuredBytes(a, dir), 0);
+  fs.unlinkSync(a.path);
+  fs.mkdirSync(a.path);
+  A.refreshDownloadedMedia();
+  assert.equal(D.measuredBytes(a, dir), 0);
+  fs.rmdirSync(a.path);
+  present(a);
+  A.refreshDownloadedMedia();
+  D.unbind(publish);
+  assert.equal(D.measuredBytes(a, dir), undefined);
+ } finally { io.statSync = stat; }
+});
 function latest(){return writes.at(-1);}
 function refresh(records){A.downloads=records;A.refreshDownloadedMedia();}
 test('only complete records count, independently of progress and partial file presence',()=>{

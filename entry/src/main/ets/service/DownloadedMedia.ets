@@ -9,6 +9,20 @@ export class DownloadedMedia {
   private static publisher: ((ids: string[]) => void) | undefined = undefined;
   private static signature: string = '';
   private static ids: string[] = [];
+  private static directory: string = '';
+  private static measurements: Map<string, number> = new Map<string, number>();
+
+  private static fileKey(record: DownloadRecord): string {
+    return JSON.stringify([record.id, record.path, record.mediaSourceId, record.fileId]);
+  }
+
+  // A zero means the completed file was checked but unavailable. No UI owner means no observation.
+  static measuredBytes(record: DownloadRecord, directory: string): number | undefined {
+    if (!DownloadedMedia.publisher || !directory || directory !== DownloadedMedia.directory || record.state !== 'complete') {
+      return undefined;
+    }
+    return DownloadedMedia.measurements.get(DownloadedMedia.fileKey(record)) ?? 0;
+  }
 
   private static videoBytes(record: DownloadRecord): number {
     if (!fs.accessSync(record.path)) { return 0; }
@@ -49,6 +63,8 @@ export class DownloadedMedia {
 
   static bind(publisher: (ids: string[]) => void): void {
     DownloadedMedia.publisher = publisher;
+    DownloadedMedia.directory = '';
+    DownloadedMedia.measurements.clear();
     DownloadedMedia.signature = '';
     DownloadedMedia.ids = [];
     DownloadedMedia.publish([]);
@@ -56,6 +72,8 @@ export class DownloadedMedia {
   static unbind(publisher: (ids: string[]) => void): void {
     if (DownloadedMedia.publisher !== publisher) { return; }
     DownloadedMedia.publisher = undefined;
+    DownloadedMedia.directory = '';
+    DownloadedMedia.measurements.clear();
     DownloadedMedia.signature = '';
     DownloadedMedia.ids = [];
   }
@@ -69,18 +87,30 @@ export class DownloadedMedia {
       return false;
     }
   }
-  static refresh(owner: string, directory: string, records: DownloadRecord[], force: boolean = false): void {
-    if (!DownloadedMedia.publisher) { return; }
+  static refresh(owner: string, directory: string, records: DownloadRecord[], force: boolean = false): boolean {
+    if (!DownloadedMedia.publisher) { return false; }
     const candidates = owner && directory ? completedDownloads(records, directory) : [];
-    const signature = JSON.stringify([owner, directory, candidates.map((record: DownloadRecord) => JSON.stringify([record.id, record.path])).sort()]);
+    const keys = candidates.map((record: DownloadRecord) => DownloadedMedia.fileKey(record));
+    const signature = JSON.stringify([owner, directory, keys.slice().sort()]);
     // Progress and subtitle updates do not repeatedly stat every completed video.
-    if (!force && signature === DownloadedMedia.signature) { return; }
-    // Normalize only after validating each original record and its own file.
-    const ids = Array.from(new Set(candidates.filter((record: DownloadRecord) =>
-      DownloadedMedia.hasFile(record)).map((record: DownloadRecord) => MediaIdentity.key(record.id)))).sort();
+    if (!force && signature === DownloadedMedia.signature) { return false; }
+    const measurements = new Map<string, number>();
+    const available = new Set<string>();
+    let changed = candidates.length !== DownloadedMedia.measurements.size || directory !== DownloadedMedia.directory;
+    candidates.forEach((record: DownloadRecord, index: number) => {
+      let bytes = 0;
+      try { bytes = DownloadedMedia.videoBytes(record); } catch (_) { /* Recheck on the next visit. */ }
+      if (bytes > 0) { available.add(MediaIdentity.key(record.id)); }
+      measurements.set(keys[index], bytes);
+      if (DownloadedMedia.measurements.get(keys[index]) !== bytes) { changed = true; }
+    });
+    DownloadedMedia.measurements = measurements;
+    DownloadedMedia.directory = directory;
+    const ids = Array.from(available).sort();
     // An empty signature also represents an unconfirmed clear: retry even an empty ID list.
-    if ((DownloadedMedia.signature === '' || JSON.stringify(ids) !== JSON.stringify(DownloadedMedia.ids)) && !DownloadedMedia.publish(ids)) { return; }
+    if ((DownloadedMedia.signature === '' || JSON.stringify(ids) !== JSON.stringify(DownloadedMedia.ids)) && !DownloadedMedia.publish(ids)) { return changed; }
     DownloadedMedia.ids = ids;
     DownloadedMedia.signature = signature;
+    return changed;
   }
 }

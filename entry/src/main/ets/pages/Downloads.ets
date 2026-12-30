@@ -20,6 +20,8 @@ import { PinGate } from '../components/PinGate';
 import router from '@ohos.router';
 import { DownloadRecord, MediaItem } from '../model/Models';
 import { AppService } from '../service/AppService';
+import { DownloadedMedia } from '../service/DownloadedMedia';
+import { mediaFileSize } from '../utils/DetailPresentation';
 import { downloadDetailRoute, localDetailRoute } from '../service/DetailData';
 import { CachedImage } from '../components/CachedImage';
 import { DownloadArtwork, DownloadViewing, offlineDetailItems } from '../utils/OfflineDetails';
@@ -327,6 +329,10 @@ struct Downloads {
     const item = this.viewing.resolve(record.item);
     return `${item.UserData?.Played}:${item.UserData?.PlaybackPositionTicks}:${item.RunTimeTicks}`;
   }
+  private fileBytes(record: DownloadRecord): number | undefined {
+    return record.state === 'complete' && this.client === AppService.client ?
+      DownloadedMedia.measuredBytes(record, AppService.local?.directory ?? '') : undefined;
+  }
   private rowKey(row: DownloadRow): string {
     // A button belongs to one list visit and one transfer. Progress alone keeps it mounted.
     const revision = this.listRevision;
@@ -334,7 +340,8 @@ struct Downloads {
     return JSON.stringify([row.key, String(revision), artwork, artwork ? this.rowTitle(row) : '', !!row.parent, String(this.parentPlayed(row)), ...row.records.map((record: DownloadRecord) => JSON.stringify([
       String(this.recordVersions.get(record.path) ?? 0), this.recordIdentity(record),
       record.failure ?? '', record.failureKind ?? '', record.activity ?? '', record.subtitleState ?? '',
-      record.item.Name, downloadVersion(record), String(record.expectedSize), row.seriesId ? '' : this.viewingKey(record)
+      record.item.Name, downloadVersion(record), String(record.expectedSize), row.seriesId ? '' : this.viewingKey(record),
+      !row.seriesId && this.fileBytes(record) === 0
     ]))]);
   }
   private rowAction(row: DownloadRow, details: boolean = false): () => Promise<void> {
@@ -484,11 +491,22 @@ struct Downloads {
       ForEach([this.recordsRevision], (_revision: number) => {
       Column({ space: 10 }) {
       Text(downloadVersion(record) || $r('app.string.download_legacy_version')).fontColor(this.palette.muted).fontSize(13).width('100%')
-      if (record.expectedSize === undefined) { Text($r('app.string.download_size_unknown')).fontColor(this.palette.warm).fontSize(12).width('100%') }
-      Text(record.state === 'queued' ? $r('app.string.download_queued') : record.state === 'complete' ? $r('app.string.download_complete') : record.state === 'downloading' ?
-        downloadActivityText(record.activity, record.progress) : record.state === 'failed' ?
-          downloadFailureMessage(record.failureKind, record.failure) || record.failure || $r('app.string.download_interrupted') :
-          $r('app.string.download_interrupted')).fontColor(this.palette.muted).width('100%')
+      if (record.state === 'complete') {
+        if (this.fileBytes(record) === 0) {
+          Text($r('app.string.next_not_downloaded')).fontColor(this.palette.warm).width('100%')
+        } else {
+          if (this.fileBytes(record)) {
+            Text(mediaFileSize(this.fileBytes(record))).fontColor(this.palette.muted).fontSize(13).width('100%')
+          }
+          Text($r('app.string.download_complete')).fontColor(this.palette.muted).width('100%')
+        }
+      } else {
+        if (record.expectedSize === undefined) { Text($r('app.string.download_size_unknown')).fontColor(this.palette.warm).fontSize(12).width('100%') }
+        Text(record.state === 'queued' ? $r('app.string.download_queued') : record.state === 'downloading' ?
+          downloadActivityText(record.activity, record.progress) : record.state === 'failed' ?
+            downloadFailureMessage(record.failureKind, record.failure) || record.failure || $r('app.string.download_interrupted') :
+            $r('app.string.download_interrupted')).fontColor(this.palette.muted).width('100%')
+      }
       if (record.state === 'downloading' && record.activity === DownloadActivity.Waiting) {
         LoadingProgress().color(this.palette.accent).width(24).height(24).accessibilityText($r('app.string.download_waiting'))
       } else if (record.state === 'downloading') { Progress({ value: record.progress * 100, total: 100 }).color(this.palette.accent).width('100%') }
@@ -505,7 +523,7 @@ struct Downloads {
           if (record.item.Type === 'Movie' || record.item.Type === 'Episode') {
             BrandButton({ label: $r('app.string.media_detail'), icon: $r('app.media.detail_film'), available: !this.recordBusy(record), onSelect: this.recordAction(record, () => this.details(record)) })
           }
-          BrandButton({ label: (item.UserData?.PlaybackPositionTicks ?? 0) > 0 ? $r('app.string.continue_play') : $r('app.string.play'), icon: $r('app.media.detail_play'), primary: true, available: !this.recordBusy(record), onSelect: this.recordAction(record, () => this.play(record)) })
+          BrandButton({ label: (item.UserData?.PlaybackPositionTicks ?? 0) > 0 ? $r('app.string.continue_play') : $r('app.string.play'), icon: $r('app.media.detail_play'), primary: true, available: this.fileBytes(record) !== 0 && !this.recordBusy(record), onSelect: this.recordAction(record, () => this.play(record)) })
           if (record.subtitleState !== 'ready') {
             Text(record.subtitleState === 'pending' ? $r('app.string.offline_subtitles_pending') : $r('app.string.offline_subtitles_incomplete')).fontColor(this.palette.warm).fontSize(12).width('100%')
             BrandButton({ label: $r('app.string.retry_subtitles'), icon: $r('app.media.menu_sync'), available: !this.recordBusy(record), onSelect: this.recordAction(record, () => this.retrySubtitles(record)) })

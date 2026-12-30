@@ -33,7 +33,7 @@ function profile(stream: MediaStream): string {
   if (stream.VideoDoViTitle || (stream.DvProfile ?? 0) > 0 || /^DOVI/.test(range)) { return 'Dolby Vision'; }
   return ['HDR', 'HDR10', 'HDR10Plus', 'HLG'].includes(range) ? range === 'HDR10Plus' ? 'HDR10+' : range : '';
 }
-function size(bytes: number | undefined): string {
+export function mediaFileSize(bytes: number | undefined): string {
   if (!Number.isSafeInteger(bytes) || bytes! <= 0) { return ''; }
   if (bytes! >= bytesPerGiB) { return (bytes! / bytesPerGiB).toFixed(2) + ' GiB'; }
   if (bytes! >= bytesPerMiB) { return (bytes! / bytesPerMiB).toFixed(1) + ' MiB'; }
@@ -92,7 +92,7 @@ export function detailMetadata(item: MediaItem, sourceId: string = '', premiere:
   if (subtitles.length) { chips.push(text('subtitle_chip')); }
   const rows: DetailRow[] = [];
   const add = (key: string, value: string): void => { if (value) { rows.push({ key: key, label: text('detail_' + key), value: value }); } };
-  add('size', size(source?.Size));
+  add('size', mediaFileSize(source?.Size));
   add('video', video ? [description(video), video.Width && video.Height ? `${video.Width}×${video.Height}` : '', profile(video),
     video.BitDepth ? text('bit_depth', video.BitDepth) : ''].filter((value: string) => !!value).join(' · ') : '');
   add('audio', audio.map(description).filter((value: string) => !!value).join('\n'));
