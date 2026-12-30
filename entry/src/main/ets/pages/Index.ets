@@ -413,9 +413,12 @@ struct Index {
         this.items = remaining;
       }
     }, (state?: ExperienceState) => {
-      if (state?.offline && !this.offline && this.ready && this.signedIn && this.tab === MainTab.Home &&
-        !this.mode && !this.searchOnly && this.sessionClient && this.pageActionCurrent(this.generation, this.sessionClient)) {
-        this.load();
+      if (state && this.browseSourceChanged(state.offline) && this.ready && this.signedIn &&
+        this.discoveryVisible && this.sessionClient && this.sessionClient === AppService.client) {
+        if (this.locked || !AppLock.permit()) {
+          // A completed list has no active request for the PIN observer to resume.
+          if (!this.resumeBrowse) { this.resumeBrowse = this.browseRouteOwner(this.generation, this.sessionClient); }
+        } else { this.load(); }
         return;
       }
       if (!this.dataActionCurrent(this.dataActionRevision, this.sessionClient)) { return; }
@@ -506,6 +509,16 @@ struct Index {
     if (this.mode === 'search') { await this.load(); }
   }
 
+  private browseSourceChanged(offline: boolean): boolean {
+    if (offline === this.offline) { return false; }
+    if (this.mode === 'search') { return !!this.searchQuery; }
+    if (this.searchOnly) { return false; }
+    // The home action already reloads after its own committed return to online mode.
+    if (this.tab === MainTab.Home && !this.mode) { return offline; }
+    return this.recommendationFeed() || (this.tab === MainTab.Library &&
+      (!this.mode || this.mode === 'library' || this.mode === 'offline-library'));
+  }
+
   private browsePageOwner(version: number, client: JellyfinClient): () => boolean {
     const visit = this.browseVisit;
     const route = this.browseRouteOwner(version, client);
@@ -516,9 +529,13 @@ struct Index {
     const context = this.browseContext();
     const standalone = this.searchOnly;
     const store = AppService.experience;
-    const matches = captureSessionIdentity(client.session);
+    const matches = captureSessionIdentity(client.session, true);
+    // An unsubmitted search draft does not replace the underlying recommendation feed.
+    const feed = this.recommendationFeed();
+    const discover = this.discover;
     return () => this.current(version, client) && standalone === this.searchOnly &&
-      context === this.browseContext() && store === AppService.experience && matches(client.session);
+      (feed ? this.recommendationFeed() && discover === this.discover : context === this.browseContext()) &&
+      store === AppService.experience && matches(client.session);
   }
 
   private libraryNextAction(version: number): () => void {
@@ -739,17 +756,9 @@ struct Index {
   private browseContext(): string {
     return JSON.stringify([this.tab, this.mode, this.parentId, this.collectionType, this.personId, this.searchQuery || this.search, this.searchType, this.librarySort, this.libraryDescending]);
   }
-  private recommendationOwner(version: number, client: JellyfinClient): () => boolean {
-    const visit = this.browseVisit;
-    const discover = this.discover;
-    const store = AppService.experience;
-    const matches = captureSessionIdentity(client.session);
-    return () => this.current(version, client) && visit === this.browseVisit && this.recommendationFeed() &&
-      discover === this.discover && store === AppService.experience && matches(client.session);
-  }
   private browseAction(version: number, client: JellyfinClient): () => boolean {
     if (this.recommendationFeed()) {
-      const current = this.recommendationOwner(version, client);
+      const current = this.browsePageOwner(version, client);
       return () => current() && this.pageActionCurrent(version, client) && !this.searchExpanded;
     }
     const context = this.browseContext();
@@ -1152,7 +1161,8 @@ struct Index {
       if (this.tab === MainTab.More && !this.mode) { return; }
       const directory = this.tab === MainTab.Library && (!this.mode || this.mode === 'offline-library') && !this.parentId;
       const home = this.tab === MainTab.Home && !this.mode;
-      if ((home || directory || this.mode === 'library' || this.mode === 'search') && !AppLock.permit()) {
+      if ((home || directory || this.recommendationFeed() || this.mode === 'library' || this.mode === 'search') &&
+        !AppLock.permit()) {
         if (!more) { this.resumeBrowse = this.browseRouteOwner(version, client); }
         return;
       }
@@ -1173,7 +1183,7 @@ struct Index {
         }
         await this.loadBrowsePage(client, version, more, pageRead, saved);
       } else if (this.tab === MainTab.Discover) {
-        recommendation = { current: this.recommendationOwner(version, client) };
+        recommendation = { current: this.browsePageOwner(version, client) };
         this.recommendationRead = recommendation;
         const candidates = this.discover ? await client.discoveryCandidates(DiscoveryRules.candidateLimit, recommendation) :
           await client.recommend(recommendation);
@@ -1324,7 +1334,7 @@ struct Index {
     if (index < 0) { return undefined; }
     const context = this.browseContext();
     const standalone = this.searchOnly;
-    const matches = captureSessionIdentity(client.session);
+    const matches = captureSessionIdentity(client.session, true);
     const store = AppService.experience;
     const current = (): boolean => this.sessionClient === client && AppService.client === client &&
       store === AppService.experience && matches(client.session) && context === this.browseContext() &&
@@ -1644,7 +1654,8 @@ struct Index {
       // Only interrupted first pages need a new read. Keep loaded rows on a cancelled append.
       const client = this.sessionClient;
       const homeBusy = !!this.homeLoader && this.busy;
-      const interrupted = homeBusy || ((this.libraryRead || this.searchRead) && !this.items.length);
+      const interrupted = homeBusy || !!this.recommendationRead ||
+        ((this.libraryRead || this.searchRead) && !this.items.length);
       if (homeBusy) { this.cancelHomeRead(); }
       const resume = this.resumeBrowse;
       ++this.browseVisit;

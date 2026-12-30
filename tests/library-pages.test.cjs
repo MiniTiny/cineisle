@@ -694,6 +694,163 @@ for (const area of ['directory', 'library', 'search']) {
   });
 }
 
+const alternate = 'https://backup.invalid/alt';
+const unavailable = { responseCode: 503, result: '{}' };
+const identity = id => h.response({ Id: id, ProductName: 'Jellyfin Server', Version: '10.10.0' });
+function withBackup() {
+  const client = h.activate();
+  client.session.addresses = [client.session.server, alternate];
+  return client;
+}
+for (const area of ['directory', 'library', 'search', 'discover', 'rewatch']) {
+  const open = () => Object.assign(area === 'library' ? view() : area === 'search' ? searchPage() :
+    h.page({ tab: area === 'directory' ? 2 : 0, discover: area === 'discover', locked: false }),
+    { discoveryVisible: true });
+  const movie = id => ({ ...row(id), Name: 'River', CommunityRating: 8, UserData: { Played: area === 'rewatch' } });
+  const reply = id => {
+    const result = records([area === 'directory' ? { ...library('movies'), Id: id } : movie(id)]);
+    return h.response(area === 'rewatch' ? [result] : result);
+  };
+  const shown = p => area === 'directory' ? Array.from(p.libraries, item => item.Id) : ids(p);
+
+  test(area + ' displays a verified alternate response without losing query scope', async () => {
+    const client = withBackup(), p = open();
+    h.queue.push(unavailable, identity('server'), reply('fresh'));
+    await p.load();
+    assert.equal(client.session.server, alternate);
+    assert.equal(h.requests.length, 3);
+    const [original, probe, replay] = h.requests;
+    assert.equal(probe.url, alternate + '/System/Info/Public');
+    assert.ok(!probe.options.header.Authorization.includes('Token='));
+    assert.equal(replay.url, original.url.replace('https://example.invalid/jellyfin', alternate));
+    assert.deepEqual(shown(p), ['fresh']); assert.equal(p.message, ''); assert.equal(p.usingCache, false);
+  });
+
+  test(area + ' keeps authorization failure after recovery distinct from cached data', async () => {
+    withBackup(); const p = open();
+    A.snapshot = h.snapshot([movie('cached')], [library('movies')], [{ libraryId: 'lib', itemIds: ['cached'] }]);
+    h.queue.push(unavailable, identity('server'), { responseCode: 403, result: '{}' });
+    await p.load();
+    assert.equal(h.requests.length, 3); assert.equal(p.browseError, 'permission_denied');
+    assert.deepEqual(shown(p), []); assert.equal(p.usingCache, false);
+  });
+
+  test(area + ' immediately switches to the committed offline catalog and rejects late data', async () => {
+    const client = h.activate(), p = open(), gate = h.deferred();
+    A.snapshot = h.snapshot([movie('cached')], [library('movies')], [{ libraryId: 'lib', itemIds: ['cached'] }]);
+    h.queue.push(gate.promise);
+    p.onPageShow(); await settlePage();
+    assert.equal(h.requests.length, 1); assert.equal(p.busy, true);
+    A.experience.update(s => { s.offline = true; }); await settlePage();
+    const switched = [p.busy, p.offline, p.usingCache, client.transport.pending.size];
+    gate.resolve(reply('late')); await settlePage();
+    const local = shown(p);
+    const version = p.generation;
+    A.experience.update(s => { s.followedOnly = true; }); await settlePage();
+    assert.equal(p.generation, version); assert.equal(h.requests.length, 1);
+    h.queue.push(reply('live')); A.experience.update(s => { s.offline = false; }); await settlePage();
+    p.onPageHide();
+    assert.deepEqual(switched, [false, true, true, 0]);
+    assert.deepEqual(local, [area === 'directory' ? 'lib' : 'cached']);
+    assert.deepEqual(shown(p), ['live']); assert.equal(h.requests.length, 2); assert.equal(p.usingCache, false);
+    if (area === 'search') { assert.equal(p.searchQuery, 'River'); assert.equal(p.search, 'unsent'); }
+  });
+
+  if (area === 'discover' || area === 'rewatch') {
+    test(area + ' cancels on PIN and resumes the same mode only once', async () => {
+      const client = h.activate(), p = open(), slow = h.deferred();
+      h.queue.push(slow.promise, reply('fresh'));
+      const pending = p.load(); await settlePage();
+      p.locked = true; p.catalogUpdated(); p.catalogUpdated(); await settlePage();
+      assert.equal(client.transport.pending.size, 0);
+      p.locked = false; p.catalogUpdated(); p.catalogUpdated(); await settlePage();
+      slow.resolve(reply('old')); await pending;
+      assert.equal(h.requests.length, 2); assert.deepEqual(shown(p), ['fresh']); assert.equal(p.busy, false);
+    });
+    for (const change of ['mode', 'session', 'none']) test(area + ' defers entry under PIN with ' + change, async () => {
+      const { AppLock } = h.load('service/AppLock.ets');
+      const client = h.activate(), p = open();
+      h.queue.push(reply('fresh'));
+      p.locked = AppLock.locked = true;
+      try { await p.load(); assert.equal(h.requests.length, 0); }
+      finally { p.locked = AppLock.locked = false; }
+      if (change === 'mode') p.discover = !p.discover;
+      if (change === 'session') client.session.token = 'renewed';
+      p.catalogUpdated(); p.catalogUpdated(); await settlePage();
+      assert.equal(h.requests.length, change === 'none' ? 1 : 0);
+      assert.deepEqual(shown(p), change === 'none' ? ['fresh'] : []);
+    });
+  }
+}
+
+for (const change of ['removed', 'new-address', 'new-token', 'wrong-server']) {
+  test('library rejects obsolete alternate read after ' + change, async () => {
+    const client = withBackup(), p = view(), gate = h.deferred();
+    h.queue.push(unavailable, identity(change === 'wrong-server' ? 'other' : 'server'), gate.promise);
+    const pending = p.load(); await settlePage();
+    if (change === 'removed') client.session.addresses = [];
+    if (change === 'new-token') client.session.token = 'renewed';
+    if (change === 'new-address') {
+      client.session.server = 'https://other.invalid';
+      client.session.addresses.push(client.session.server);
+    }
+    gate.resolve(h.response(records([row('obsolete')]))); await pending;
+    assert.deepEqual(ids(p), []); assert.equal(h.requests.length, change === 'wrong-server' ? 2 : 3);
+    assert.equal(p.busy, false);
+  });
+}
+
+for (const area of ['library', 'search']) {
+  test(area + ' preserves page offset when recovering on append', async () => {
+    withBackup(); const p = area === 'library' ? view() : searchPage();
+    h.queue.push(h.response(records([row('one')], 2)), unavailable, identity('server'), h.response(records([row('two')], 2)));
+    await p.load(); await p.load(true);
+    assert.equal(new URL(h.requests[3].url).searchParams.get('startIndex'), '1');
+    assert.deepEqual(ids(p), ['one', 'two']); assert.equal(p.browseAppendFailed, false);
+  });
+}
+
+for (const area of ['library', 'search']) {
+  test(area + ' keeps the saved detail return through verified recovery', async () => {
+    const client = withBackup(), p = area === 'library' ? view() : searchPage();
+    p.discoveryVisible = true;
+    const reply = h.response(records([row('one'), row('two')]));
+    h.queue.push(reply, unavailable, identity('server'), reply);
+    await p.load();
+    const saved = p.rememberBrowse(p.items[1], client);
+    assert.ok(saved?.current());
+    await p.load(false, false, saved);
+    assert.equal(saved.current(), true); assert.deepEqual(ids(p), ['one', 'two']);
+    assert.equal(h.requests.length, 4);
+  });
+
+  test(area + ' applies a source change made while locked on unlock', async () => {
+    const client = h.activate(), p = area === 'library' ? view() : searchPage();
+    const cached = { ...row('local'), Name: 'River' };
+    A.snapshot = h.snapshot([cached], [library('movies')], [{ libraryId: 'lib', itemIds: ['local'] }]);
+    h.queue.push(h.response(records([row('online')])));
+    p.onPageShow(); await settlePage();
+    assert.deepEqual(ids(p), ['online']);
+    p.locked = true; p.catalogUpdated(); A.experience.update(s => { s.offline = true; });
+    assert.deepEqual(ids(p), ['online']); assert.equal(p.offline, false);
+    p.locked = false; p.catalogUpdated(); p.catalogUpdated(); await settlePage();
+    p.onPageHide(); assert.equal(A.client, client);
+    assert.deepEqual(ids(p), ['local']); assert.equal(p.usingCache, true); assert.equal(h.requests.length, 1);
+  });
+}
+
+test('changing offline mode never submits a standalone search draft', async () => {
+  h.activate(); const p = searchPage('');
+  p.onPageShow(); await settlePage();
+  const version = p.generation;
+  for (const offline of [true, false]) {
+    A.experience.update(s => { s.offline = offline; }); await settlePage();
+    assert.equal(h.requests.length, 0); assert.equal(p.generation, version);
+    assert.equal(p.search, 'unsent'); assert.equal(p.searchQuery, '');
+  }
+  p.onPageHide();
+});
+
 if (require.main === module) (async () => {
   for (const [name, fn] of tests) { h.reset(); await fn(); console.log('PASS ' + name); }
   console.log(`${tests.length} library page tests passed. Host files and controlled HTTP only.`);
