@@ -501,6 +501,12 @@ node tests/search-sections-ui.test.cjs
 
 用独立模拟器包和合成服务核对首页首尾卡片、快捷续播位置、退出播放后的再次请求和顺序更新。真实 Jellyfin 对筛选参数的处理需单独验证。
 
+## 首页卡片的媒体类型和归属
+
+运行 `node tests/home-contract.test.cjs`、`node tests/home-prefix-contract.test.cjs` 和 `node tests/cached-home-page.test.cjs`。两版接口中混排电影、单集、剧集、季、合集、普通视频和音乐视频，加入缺失、格式错误及相互冲突的父级 ID。验证批量加载、分区发布、首页落盘与重试的结果和顺序。检查禁播、虚拟集标记和播放进度。缺少条目 ID 时必须报告分区错误。
+
+模拟器从合成服务加载混合分区，检查首张有效卡片的详情跳转、快捷播放和实际取流。真实服务兼容性另验。
+
 ## 同步目录中的首页分区
 
 执行 `node tests/cached-home.test.cjs` 和 `node tests/cached-home-page.test.cjs`。同时运行 home-contract、home-prefix-contract、home-authorization-recovery、network-preferences 和 download-availability-feedback 回归。

@@ -4,7 +4,7 @@ import { ReadFailure } from '../utils/Failures';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { NetworkPolicy } from '../utils/NetworkOptions';
 import { authorizationFailure } from '../utils/Experience';
-import { supportsHomeLibrary } from './HomeFeed';
+import { homeShelfItems, supportsHomeLibrary } from './HomeFeed';
 import { HomeFeedRequests, NextUpRequests } from '../utils/FeedRequests';
 
 export interface HomeFailure { id: string; name: string; message: string; reason?: ReadFailure; attempt?: number }
@@ -114,9 +114,6 @@ export class ProgressiveHome {
   private async run(request: HomeRequest): Promise<void> {
     try {
       let items = await request.fetch(); if (!this.alive) { return; }
-      if (request.id !== 'libraries' && this.removedIds.size) {
-        items = items.filter((item: MediaItem) => !this.removedIds.has(MediaIdentity.key(item.Id)));
-      }
       if (request.id === 'libraries') {
         const libraries = items.filter(supportsHomeLibrary);
         this.reconcileLibraries(libraries);
@@ -125,9 +122,16 @@ export class ProgressiveHome {
           const next: HomeRequest = { id: 'library-' + i.Id, kind: 'latest', name: i.Name, libraryId: i.Id, collectionType: i.CollectionType, fetch: () => this.client.latest(i.Id, HomeFeedRequests.latestLimit(i.Id)) };
           this.requests.push(next); this.enqueue(next);
         });
-      } else if (items.length) {
-        this.sections.set(request.id, { id: request.id, kind: request.kind, name: request.name, libraryId: request.libraryId, collectionType: request.collectionType, items: items });
-      } else { this.sections.delete(request.id); }
+      } else {
+        items = homeShelfItems(request.kind, items);
+        if (this.removedIds.size) {
+          items = items.filter((item: MediaItem) => !this.removedIds.has(MediaIdentity.key(item.Id)));
+        }
+        if (items.length) {
+          this.sections.set(request.id, { id: request.id, kind: request.kind, name: request.name,
+            libraryId: request.libraryId, collectionType: request.collectionType, items: items });
+        } else { this.sections.delete(request.id); }
+      }
       this.cachedIds.delete(request.id);
       this.errors.delete(request.id);
     } catch (e) {

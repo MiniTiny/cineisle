@@ -75,8 +75,8 @@ module.exports = {
     {
       "id": "cancel-publication-protection",
       "file": "entry/src/main/ets/service/ProgressiveHome.ets",
-      "old": "if (!this.alive) { return; }\n    this.publish",
-      "replacement": "if (false) { return; }\n    this.publish",
+      "old": "if (!this.alive) { return; }\n    const update: HomeUpdate",
+      "replacement": "if (false) { return; }\n    const update: HomeUpdate",
       "name": "cancelled initial requests cannot enqueue libraries or publish late data",
       "suite": "home-prefix-contract.test.cjs"
     }

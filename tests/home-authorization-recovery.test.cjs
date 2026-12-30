@@ -22,7 +22,7 @@ function rig(status, target, afterPartial = false) {
     if (phase === target && stage !== 'recovered') return response({}, stage === 'partial' ? 500 : status);
     if (phase === 'views') return response(page([view('movies', 'movies')]));
     if (phase === 'latest') return response([media('fresh-latest')]);
-    return response(page([media('fresh-' + phase)]));
+    return response(page([f.shelfItem(phase, 'fresh-' + phase)]));
   });
   return { c, local, stage: value => { stage = value; }, ...home() };
 }

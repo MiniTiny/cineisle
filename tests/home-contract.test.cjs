@@ -52,9 +52,89 @@ test('home resume retry filters before limiting and preserves positions in serve
     assert.deepEqual(rows.map(item => item.UserData.PlaybackPositionTicks), [90000000, 80000000, 60000000, 50000000, 40000000, 30000000]);
   });
 });
+const episode = (id, extra = {}) => ({
+  ...media(id), Type: 'Episode', SeriesId: 'show', SeasonId: 'season', ...extra
+});
+const ids = sections => sections.map(section => [section.id, ...section.items.map(item => item.Id)]);
+function mixedFeed(phase) {
+  const broken = [episode('orphan', { SeriesId: null }), episode('unscoped', { SeasonId: '' }),
+    episode('self', { SeriesId: 'self' }), episode('same', { SeriesId: 'season' })];
+  const unsupported = { ...media('music'), Type: 'MusicVideo' };
+  if (phase === 'views') return response(page([view('a', 'movies'), view('b', 'boxsets')]));
+  if (phase === 'resume') return response(page([unsupported, ...broken,
+    episode('watch', { UserData: { PlaybackPositionTicks: 51000000 } }), media('film'), { ...media('series'), Type: 'Series' }]));
+  if (phase === 'nextup') return response(page([media('movie'), ...broken,
+    episode('late', { IndexNumber: 9, PlayAccess: 'None' }), episode('early', { IndexNumber: 1, LocationType: 'Virtual' })]));
+  return response([unsupported, { ...media('set'), Type: 'BoxSet' }, ...broken,
+    { ...media('show'), Type: 'Series' }, { ...media('invalid-season'), Type: 'Season' },
+    { ...media('season'), Type: 'Season', SeriesId: 'show' }, episode('live'), media('recent')]);
+}
+for (const version of ['10.8.13', '10.10.0']) for (const entry of ['batch', 'progressive', 'Index']) {
+  test(entry + ' keeps supported home cards in server order ' + version, async check => {
+    const c = client(version);
+    f.provider((phase, url) => phase === 'latest' && url.searchParams.get('parentId') === 'b'
+      ? response([{ ...media('video'), Type: 'Video' }]) : mixedFeed(phase));
+    let sections;
+    if (entry === 'batch') sections = await loadHome(c);
+    if (entry === 'progressive') {
+      const updates = [];
+      await new ProgressiveHome(c, update => updates.push(update)).start([]);
+      sections = updates.at(-1).sections;
+    }
+    if (entry === 'Index') {
+      const p = h.page({ tab: 1 });
+      await p.load();
+      sections = p.homeSections;
+    }
+    check(() => {
+      const expected = [['resume', 'watch', 'film'], ['nextup', 'late', 'early'],
+        ['library-a', 'set', 'show', 'season', 'live', 'recent']];
+      assert.deepEqual(ids(sections), expected);
+      assert.equal(sections[0].items[0].UserData.PlaybackPositionTicks, 51000000);
+      assert.equal(sections[1].items[0].PlayAccess, 'None');
+      assert.equal(sections[1].items[1].MissingEpisode, true);
+      if (entry === 'Index') assert.deepEqual(ids(A.local.home()), expected);
+      assert.equal(f.requests().length, 5);
+    });
+  });
+}
+test('saved preview discards unusable cards without rewriting storage and retry retires empty results', async check => {
+  client();
+  const invalid = episode('broken', { SeasonId: 'bad/path' });
+  const saved = [
+    { id: 'resume', kind: 'resume', libraryId: '', name: '', items: [invalid, media('keep')] },
+    { id: 'nextup', kind: 'nextup', libraryId: '', name: '', items: [media('movie'), episode('next')] },
+    { id: 'library-x', kind: 'latest', libraryId: 'x', name: 'X', items: [invalid, media('recent')] }
+  ];
+  A.local.saveHome(saved);
+  let retry = false;
+  f.provider(phase => retry && phase === 'nextup' ? response(page([invalid, media('not-an-episode')])) : response({}, 503));
+  const p = h.page({ tab: 1 });
+  await p.load();
+  const initial = ids(p.homeSections);
+  retry = true;
+  p.homeLoader.retry('nextup');
+  await settle();
+  check(() => {
+    assert.deepEqual(initial, [['resume', 'keep'], ['nextup', 'next'], ['library-x', 'recent']]);
+    assert.deepEqual(ids(p.homeSections), [['resume', 'keep'], ['library-x', 'recent']]);
+    assert.equal(p.homeLoader.isCached('nextup'), false);
+    assert.deepEqual(p.homeFailures.map(row => row.id).sort(), ['libraries', 'resume']);
+    assert.deepEqual(A.local.home(), saved);
+  });
+});
+test('a malformed item still fails its section before any unsupported types are filtered', async check => {
+  const c = client(), updates = [];
+  f.provider(phase => phase === 'resume' ? response(page([media('valid'), { Type: 'Video', Name: 'no ID' }])) : response(page([])));
+  await new ProgressiveHome(c, update => updates.push(update)).start([]);
+  check(() => {
+    assert.deepEqual(updates.at(-1).sections, []);
+    assert.deepEqual(updates.at(-1).failures.map(r => [r.id, r.message]), [['resume', 'api_response_invalid']]);
+  });
+});
 for (const entry of ['batch', 'progressive', 'Index', 'cached']) test('home library matrix ' + entry, async check => {
   const c = client(), libraries = [view('movie','movies'),view('show','tvshows'),view('box','boxsets'),view('missing'),view('empty',''),view('unknown','music')];
-  f.provider((phase, url) => phase === 'views' ? response(page(libraries)) : phase === 'latest' ? response([media('item-' + url.searchParams.get('parentId'))]) : response(page([media(phase)])));
+  f.provider((phase, url) => phase === 'views' ? response(page(libraries)) : phase === 'latest' ? response([media('item-' + url.searchParams.get('parentId'))]) : response(page([f.shelfItem(phase)])));
   let sections;
   if (entry === 'batch') sections = await loadHome(c);
   if (entry === 'progressive') { const updates = []; await new ProgressiveHome(c, value => updates.push(value)).start([]); sections = updates.at(-1).sections; }
@@ -95,7 +175,7 @@ test('home authorization clears cache and cancels late results',async check=>{
   check(()=>{assert.deepEqual(last.sections,[]);assert.equal(last.cached,false);assert.deepEqual(last.failures,[]);assert.equal(last.error.message,'login_expired');assert.equal(updates.length,count);});
 });
 test('home partial HTTP error preserves independent shelves',async check=>{
-  const c=client();f.provider((phase,url)=>phase==='views'?response(page([view('fail','movies')])):phase==='latest'?response({},500):response(page([media(phase)])));
+  const c=client();f.provider((phase,url)=>phase==='views'?response(page([view('fail','movies')])):phase==='latest'?response({},500):response(page([f.shelfItem(phase)])));
   const updates=[];await new ProgressiveHome(c,u=>updates.push(u)).start([]);const last=updates.at(-1);
   check(()=>{assert.deepEqual(last.sections.map(s=>s.id),['resume','nextup']);assert.equal(last.failures.length,1);assert.equal(last.failures[0].message,'http_failed:500');});
 });
