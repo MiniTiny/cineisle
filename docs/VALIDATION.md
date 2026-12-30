@@ -1389,6 +1389,8 @@ MPV 初始字幕可见性采用可选布尔字段，省略时保留开启默认�
 
 ### 视频 Surface 重建的位置与暂停意图
 
+运行 `node tests/surface-resume.test.cjs` 和 `node tests/system-queue-controls.test.cjs`。挂起选轨，让用户连续拖动、回到零点、快进或请求播放。核对实际跳转顺序、确认落点、重试与重建位置，确认恢复完成前没有播放，重复请求只启动一次。分别在恢复前暂停、锁定、换集或使选轨失败。
+
 在播放与暂停时连续跳转，目标为零或 44 秒，插入旧视频帧的进度后重建 Surface。核对恢复位置、旧播放器的迟到确认、实际落点与目标不同的情况，并验证同 ID 新路由不继承待确认的目标。
 
 运行 `node tests/surface-resume.test.cjs`、`node tests/player-error-ui.test.cjs` 及既有播放器、音频中断、会话交接、自动 PiP 和停止顺序专项，再执行协议、完整回归与 `scripts/build.sh`。通过 SDK 编译的实际 `onLoad` 回调和真实控制器，检查当前进度、待确认 seek、尚未准备的恢复目标、播放／暂停、完成检查点、重复重建、释放期间的新暂停、关闭取消、错误显式重试及旧媒体回传身份。离页与切账号后的 Surface 回调应直接停止，不更换当前 Surface 身份。

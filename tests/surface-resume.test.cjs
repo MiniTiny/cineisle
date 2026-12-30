@@ -162,6 +162,75 @@ test('an audio-interrupted Surface stays paused and a late gain cannot start its
   r.native.emit('audioInterrupt', { eventType: 2, forceType: 1, hintType: 1 }); await h.settle(); assert.equal(plays(replacement), 0);
 });
 
+async function opening(paused, start = 23000) {
+  const r = rig(), route = item(start), gate = h.deferred(), native = new h.NativePlayer();
+  native.getTrackDescription = async () => { await gate.promise; return native.tracks; };
+  native.getSelectedTracks = async () => { native.calls.push(['selected']); return native.selected; };
+  h.nativeQueue.push(native);
+  await r.c.open(route, 'first', -1, paused); await h.settle();
+  assert.equal(native.state, 'prepared');
+  return { ...r, route, native, finish: async () => { gate.resolve(); await h.settle(); } };
+}
+for (const paused of [true, false]) for (const target of [0, 42000]) for (const confirmed of [false, true]) {
+  test('opening manual seek wins, paused=' + paused + ', target=' + target + ', confirmed=' + confirmed, async () => {
+    const r = await opening(paused);
+    const landing = target === 0 ? 0 : 41830;
+    r.native.seek = ms => r.native.calls.push(['seek', ms]);
+    r.c.seek(31000); r.c.seek(target);
+    if (confirmed) r.native.completeSeek(target, landing);
+    else r.native.emit('timeUpdate', 126);
+    await r.finish();
+    assert.deepEqual(seeks(r.native), [31000, target]);
+    assert.equal(plays(r.native), paused ? 0 : 1);
+    assert.equal(r.c.snapshot().checkpoint, confirmed ? landing : undefined);
+    assert.equal(r.c.pendingSeekTarget, confirmed ? undefined : target);
+    if (confirmed) assert.equal(r.values.position, landing);
+    else r.native.completeSeek(target, landing);
+    assert.equal(r.c.snapshot().checkpoint, landing);
+    assert.equal(r.c.seekRevision, 2);
+  });
+}
+test('opening rejected seek leaves the saved resume and its revision intact', async () => {
+  const r = await opening(false), seek = r.native.seek;
+  r.native.seek = () => { throw Error('rejected'); };
+  r.c.seek(42000); r.native.seek = seek;
+  await r.finish();
+  assert.deepEqual(seeks(r.native), [23000]); assert.equal(plays(r.native), 1);
+  assert.equal(r.c.seekRevision, 0); assert.deepEqual(r.values.errors, ['play_error']);
+});
+for (const recovery of ['surface', 'retry']) for (const manual of [false, true]) {
+  test('opening clock cannot replace the ' + recovery + ' target, manual=' + manual, async () => {
+    const r = await opening(true);
+    if (manual) r.c.seek(0);
+    r.native.emit('timeUpdate', 126);
+    const target = manual ? 0 : 23000;
+    if (recovery === 'retry') { r.native.change('error'); await h.settle(); await r.c.retry('recover'); }
+    else await r.c.openSurface(r.route, 'recover');
+    await r.finish();
+    const fresh = h.nativePlayers.at(-1);
+    assert.deepEqual(seeks(fresh), target ? [target] : []);
+    assert.equal(plays(fresh), recovery === 'retry' ? 1 : 0);
+    assert.equal(r.native.calls.some(c => c[0] === 'selected'), false);
+  });
+}
+test('opening relative skip starts at requested resume despite an early native sample', async () => {
+  const r = await opening(false);
+  r.native.emit('timeUpdate', 113);
+  const before = r.c.snapshot().checkpoint;
+  r.c.seek(r.c.relativeSeekPosition + 5000); await r.finish();
+  assert.equal(before, undefined); assert.deepEqual(seeks(r.native), [28000]);
+  assert.equal(r.c.snapshot().checkpoint, 28000); assert.equal(r.values.position, 28000);
+});
+test('opening media replacement never inherits the departing seek', async () => {
+  const r = await opening(false);
+  r.c.seek(42000);
+  await r.c.open(item(7000), 'new'); await r.finish();
+  const fresh = h.nativePlayers.at(-1);
+  assert.deepEqual(seeks(fresh), [7000]); assert.equal(plays(fresh), 1);
+  assert.equal(plays(r.native), 0); assert.equal(r.native.calls.some(c => c[0] === 'selected'), false);
+});
+
+
 (async () => {
   for (const [name, run] of tests) {
     h.reset();
