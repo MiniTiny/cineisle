@@ -35,6 +35,101 @@ function setup({api = '10.10.0', start = 370000000, type = 'Movie', props = {}, 
   const draw = () => { ui.roots.length = 0; ui.view.initialRender(); };
   return {ui, view: ui.view, item, client, record, events, click, open, draw, routes: () => events('route').map(e => e[2])};
 }
+function inline(p, name = 'Cinema') {
+  const control = flat(p.ui.roots).find(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === name);
+  assert.ok(control, name);
+  return control.attrs.onClick[0];
+}
+for (const [stage, retire] of [
+  ['background without PIN', () => { AppLock.background(); AppLock.foreground(); }],
+  ['page left', p => { p.view.onPageHide(); p.view.visible = true; }],
+  ['lock and unlock', p => { p.view.locked = true; p.view.actionLockChanged(); p.view.locked = false; }],
+  ['refresh', p => { ++p.view.childrenRevision; p.view.retireActionPrompts(); }]
+]) for (const pending of [false, true]) test('playback picker closes on ' + stage + ', pending=' + pending, async () => {
+  const p = setup();
+  const data = await p.open();
+  if (pending) data.choose(2);
+  retire(p);
+  await settle();
+  assert.equal(p.events('closeCustomDialog').length, 1);
+  assert.equal(p.routes().length, 0);
+  data.choose(0); await settle();
+  assert.equal(h.requests.length, 0);
+  const fresh = await p.open('start_over');
+  fresh.choose(2); await settle();
+  assert.equal(p.routes().length, 1);
+  assert.equal(p.routes()[0].filePath, p.record.path);
+  assert.equal(p.routes()[0].item.UserData.PlaybackPositionTicks, 0);
+});
+const changes = [
+  ['credential renewal', p => { p.client.session.token = 'renewed'; }],
+  ['address change', p => { p.client.session.server = 'https://new.invalid'; }],
+  ['new device', p => { p.client.session.deviceId = 'other-device'; }],
+  ['recreated session', p => { p.client.session = {...p.client.session}; }],
+  ['new local store', () => { A.local = Object.create(A.local); }]
+];
+for (const [name, change] of changes) test('delayed prompt selection cannot start playback after ' + name, async () => {
+  const p = setup(), data = await p.open();
+  data.choose(2); change(p); await settle();
+  assert.equal(p.routes().length, 0);
+  assert.equal(h.requests.length, 0);
+  assert.equal(p.view.busy, false);
+});
+for (const [name, change] of [...changes, ['background without PIN', () => { AppLock.background(); AppLock.foreground(); }]]) {
+  for (const success of [true, false]) test('late playback preparation dropped after ' + name + ', success=' + success, async () => {
+    const p = setup(), data = await p.open(), gate = h.deferred(), started = h.deferred();
+    p.client.playbackInfo = () => { started.resolve(); return gate.promise; };
+    data.choose(0); await started.promise;
+    change(p);
+    if (success) gate.resolve({MediaSources: sources()});
+    else gate.reject(Error('no_media_source'));
+    await settle();
+    assert.equal(p.routes().length, 0);
+    assert.equal(p.view.message, '');
+    assert.equal(p.view.playReport, undefined);
+    assert.equal(p.view.busy, false);
+  });
+}
+for (const [name, change] of [...changes,
+  ['new visit', p => { p.view.onPageHide(); p.view.visible = true; }],
+  ['new details', p => p.view.replaceChildren([])],
+  ['lock cycle', p => { p.view.locked = true; p.view.actionLockChanged(); p.view.locked = false; }],
+  ['busy', p => { p.view.busy = true; }],
+  ['new account', () => h.activate('another')],
+  ['source removed', p => { p.item.MediaSources = [sources()[1]]; }],
+  ['source renamed', p => { p.item.MediaSources[0].Name = 'New label'; }],
+  ['offline fallback', p => { p.view.usingCache = true; }]
+]) test('captured inline episode version ignores ' + name, () => {
+  const p = setup({type: 'Episode', props: {downloadChoiceId: 'b'}});
+  const choose = inline(p);
+  change(p); choose();
+  assert.equal(p.view.sourceId, '');
+  assert.equal(p.view.downloadChoiceId, 'b');
+  assert.equal(h.requests.length, 0);
+});
+test('an old inline button cannot close the current picker after a new visit', async () => {
+  const p = setup(), old = inline(p);
+  p.view.onPageHide(); p.view.visible = true; p.draw();
+  const data = await p.open();
+  old(); data.choose(2); await settle();
+  assert.equal(p.view.sourceId, '');
+  assert.equal(p.routes().length, 1);
+  assert.equal(p.routes()[0].filePath, p.record.path);
+  inline(p)();
+  assert.equal(p.view.sourceId, 'a');
+});
+for (const [name, change] of [
+  ['new visit', p => { p.view.onPageHide(); p.view.visible = true; }],
+  ['new session', p => { p.client.session = {...p.client.session}; }],
+  ['changed source', p => { p.record.mediaSourceId = 'replacement'; }]
+]) test('offline version selection belongs to the displayed copy after ' + name, () => {
+  const p = setup({type: 'Episode', props: {usingCache: true}});
+  const old = inline(p, 'Extended');
+  change(p); old();
+  assert.equal(p.view.offlinePath, '');
+  p.draw(); inline(p, 'Extended')();
+  assert.equal(p.view.offlinePath, p.record.path);
+});
 for (const api of ['10.8.9', '10.10.0']) for (const [action, start, expected] of [
   ['play', 0, 0], ['continue_play', 370000000, 370000000], ['start_over', 370000000, 0]
 ]) for (const selection of [0, 1, 2]) test(api + ' ' + action + ' selects ' + selection + ' before resolving reversed sources', async () => {
