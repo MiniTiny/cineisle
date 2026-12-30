@@ -15,6 +15,7 @@ import { authorizationFailure, failureCode } from '../utils/Failures';
 import { SyncRetryPolicy, SyncSchedule } from '../utils/SyncPolicy';
 
 export interface SyncOwner { client: JellyfinClient; local: LocalStore; store: ExperienceStore }
+interface ReplayFailure { intent: PendingWork; retryable: boolean }
 interface SyncChange { store: ExperienceStore; state: ExperienceState }
 // The OS stores only a fixed job identity. Credentials remain in Asset, intents in account-private files.
 export class PendingSync {
@@ -209,6 +210,7 @@ export class PendingSync {
       };
       const interrupted = new Error('sync_interrupted');
       const finishReplay = PendingSync.beginReplay(store);
+      let savingRetry = false;
       try {
         await local.transfer(async () => {
           if (!await allowed()) { return; }
@@ -219,22 +221,33 @@ export class PendingSync {
           await client.validateAccount(async (): Promise<void> => {
             if (!await allowed()) { throw interrupted; }
           });
-          await PendingSync.flush(client, store, allowed);
+          const failures: ReplayFailure[] = [];
+          await PendingSync.replayItems(client, store, allowed, failures);
+          if (!failures.length || !await allowed()) { return; }
+          // Successful siblings have changed the batch. Charge one attempt only for failures
+          // whose complete item still matches, before releasing the account transfer lock.
+          savingRetry = true;
+          const result = store.update((next: ExperienceState) => {
+            const blocked = failures.some((failure: ReplayFailure) => !failure.retryable && failure.intent.matches(next));
+            PendingSync.backoff(next, !blocked);
+          }, (next: ExperienceState): boolean => !next.offline && !next.syncBlocked &&
+            (next.syncAttempts ?? 0) < SyncRetryPolicy.maxAttempts && (next.syncNextAt ?? 0) <= Date.now() &&
+            failures.some((failure: ReplayFailure) => failure.intent.matches(next)));
+          savingRetry = false;
+          if (!result.syncBlocked && (result.syncAttempts ?? 0) < SyncRetryPolicy.maxAttempts &&
+            (result.syncNextAt ?? 0) > Date.now()) { retryAt = Math.min(retryAt, result.syncNextAt!); }
         });
         if (!await allowed()) { continue; }
         store.update((next: ExperienceState) => { next.syncAttempts = 0; next.syncNextAt = 0; next.syncBlocked = false; });
         if (PendingWork.replayReady(store.snapshot())) { retryAt = Math.min(retryAt, Date.now() + SyncSchedule.continuationDelayMs); }
       } catch (e) {
+        if (savingRetry) { PendingSync.refreshIssue(undefined, store); return; }
         if (e === interrupted || !await allowed()) { continue; }
         if (PendingSync.stamp(store.snapshot()) !== stamp) { retryAt = Math.min(retryAt, Date.now() + SyncSchedule.continuationDelayMs); continue; }
         const transient = connectionFailure(e as Error) || failureCode(e as Error) === 'sync_cache_write_failed';
         let result: ExperienceState;
         try {
-          result = store.update((next: ExperienceState) => {
-            next.syncAttempts = SyncRetryPolicy.nextAttempt(next.syncAttempts);
-            next.syncBlocked = !transient;
-            next.syncNextAt = SyncRetryPolicy.nextRetryAt(Date.now(), next.syncAttempts);
-          });
+          result = store.update((next: ExperienceState) => PendingSync.backoff(next, transient));
         } catch (writeError) {
           // Retry metadata could not be saved. Only this store's owner may see the failure.
           PendingSync.refreshIssue(undefined, store);
@@ -248,6 +261,11 @@ export class PendingSync {
     if (PendingSync.interactive && retryAt < Number.MAX_SAFE_INTEGER && AppLock.permit()) {
       PendingSync.timer = setTimeout(() => { PendingSync.timer = -1; PendingSync.run().catch(() => {}); }, Math.max(SyncSchedule.continuationDelayMs, retryAt - Date.now()));
     }
+  }
+  private static backoff(next: ExperienceState, retryable: boolean): void {
+    next.syncAttempts = SyncRetryPolicy.nextAttempt(next.syncAttempts);
+    next.syncBlocked = !retryable;
+    next.syncNextAt = SyncRetryPolicy.nextRetryAt(Date.now(), next.syncAttempts);
   }
   private static stamp(state: ExperienceState): string {
     return state.pending.map((p: PendingEdit) => `${p.id}/${p.field}/${p.revision}/${p.value}/${p.localOnly ?? false}`).join('|') + ':' +
@@ -267,17 +285,19 @@ export class PendingSync {
       // Persist the refusal before releasing the transfer lock. Earlier acknowledgements may have
       // changed the batch, so verify the rejected item itself under the store's write lock.
       if (authorizationFailure(e as Error) && await allowed()) {
-        store.update((next: ExperienceState) => {
-          next.syncAttempts = SyncRetryPolicy.nextAttempt(next.syncAttempts);
-          next.syncBlocked = true;
-          next.syncNextAt = SyncRetryPolicy.nextRetryAt(Date.now(), next.syncAttempts);
-        }, (next: ExperienceState) => !next.offline && !next.syncBlocked && intent.matches(next));
+        store.update((next: ExperienceState) => PendingSync.backoff(next, false),
+          (next: ExperienceState) => !next.offline && !next.syncBlocked && intent.matches(next));
       }
       throw e as Error;
     }
   }
 
   static async flush(client: JellyfinClient, store: ExperienceStore, allowed: () => Promise<boolean>): Promise<void> {
+    await PendingSync.replayItems(client, store, allowed);
+  }
+
+  private static async replayItems(client: JellyfinClient, store: ExperienceStore, allowed: () => Promise<boolean>,
+    failures?: ReplayFailure[]): Promise<void> {
     if (!await allowed()) { return; }
     store.settleLocalEdits();
     const initial = store.snapshot();
@@ -286,30 +306,40 @@ export class PendingSync {
       const state = store.snapshot();
       const intent = PendingWork.read(state, id);
       if (!intent || intent.heldForPlayback(state) || intent.edits.some((edit: PendingEdit) => edit.localOnly === true)) { continue; }
-      let stale = false;
-      // Frozen Android sync applies played, favorite, then position. Marking unplayed resets the server position.
-      for (const edit of [intent.played, intent.favorite]) {
-        if (!edit) { continue; }
-        if (!await allowed()) { return; }
-        if (!intent.matches(store.snapshot())) { stale = true; break; }
-        const sent = await PendingSync.send(store, intent, allowed, (admit: () => Promise<void>): Promise<void> =>
-          edit.field === 'played' ? client.played(edit.id, edit.value, admit) : client.favorite(edit.id, edit.value, admit));
-        if (!sent) { stale = true; break; }
-        if (!await allowed()) { return; }
-        if (!intent.matches(store.snapshot())) { stale = true; break; }
+      try {
+        let stale = false;
+        // Frozen Android sync applies played, favorite, then position. Marking unplayed resets the server position.
+        for (const edit of [intent.played, intent.favorite]) {
+          if (!edit) { continue; }
+          if (!await allowed()) { return; }
+          if (!intent.matches(store.snapshot())) { stale = true; break; }
+          const sent = await PendingSync.send(store, intent, allowed, (admit: () => Promise<void>): Promise<void> =>
+            edit.field === 'played' ? client.played(edit.id, edit.value, admit) : client.favorite(edit.id, edit.value, admit));
+          if (!sent) { stale = true; break; }
+          if (!await allowed()) { return; }
+          if (!intent.matches(store.snapshot())) { stale = true; break; }
+        }
+        if (stale) { continue; }
+        const position = intent.position;
+        if (position) {
+          if (!await allowed()) { return; }
+          if (!intent.matches(store.snapshot())) { continue; }
+          const sent = await PendingSync.send(store, intent, allowed, (admit: () => Promise<void>): Promise<void> =>
+            client.offlinePosition(position.id, position.ticks, admit));
+          if (!sent) { continue; }
+          if (!await allowed()) { return; }
+        }
+        // Keep the whole item pending on partial failure or a concurrent edit, as Android's snapshot acknowledgement does.
+        store.acknowledgeReplay(intent);
+      } catch (e) {
+        const error = e as Error;
+        // Manual sync propagates the original error. Only the background worker can
+        // advance to another title, and only after a connection failure.
+        if (!failures) { throw error; }
+        const connectionError = connectionFailure(error) && !authorizationFailure(error);
+        failures.push({ intent: intent, retryable: connectionError || failureCode(error) === 'sync_cache_write_failed' });
+        if (!connectionError || !await allowed()) { return; }
       }
-      if (stale) { continue; }
-      const position = intent.position;
-      if (position) {
-        if (!await allowed()) { return; }
-        if (!intent.matches(store.snapshot())) { continue; }
-        const sent = await PendingSync.send(store, intent, allowed, (admit: () => Promise<void>): Promise<void> =>
-          client.offlinePosition(position.id, position.ticks, admit));
-        if (!sent) { continue; }
-        if (!await allowed()) { return; }
-      }
-      // Keep the whole item pending on partial failure or a concurrent edit, as Android's snapshot acknowledgement does.
-      store.acknowledgeReplay(intent);
     }
   }
 }

@@ -1855,7 +1855,7 @@ export class AppService {
         }
         next.pending = next.pending.filter((p: PendingEdit) => !MediaIdentity.same(p.id, targetId) || p.field !== field);
         // An explicit edit may replace the last refused intent, but cannot release other queued work.
-        if ((!next.syncBlocked && (next.syncNextAt ?? 0) <= Date.now()) || PendingWork.countItems(next) === 0) {
+        if (PendingWork.countItems(next) === 0) {
           next.syncAttempts = 0; next.syncNextAt = 0; next.syncBlocked = false;
         }
         next.pending.push({ id: targetId, field: field, value: value, revision: revision, item: copy });
