@@ -117,7 +117,8 @@ struct Index {
   private searchSources: Map<string, MediaGridDataSource> = new Map<string, MediaGridDataSource>();
   private browsePagination: BrowsePagination = new BrowsePagination();
   @State resume: MediaItem[] = [];
-  @State homeSections: HomeSection[] = [];
+  @State @Watch('homeSectionsChanged') homeSections: HomeSection[] = [];
+  private readonly homeSource: ListDataSource<HomeSection> = new ListDataSource<HomeSection>();
   @State private settingsOpeningPage: number | undefined = undefined;
   @State private preparingPlayback: boolean = false;
   @State private quickReport: PlaybackPreparationReport | undefined = undefined;
@@ -206,11 +207,18 @@ struct Index {
   @State usingCache: boolean = false;
   @State librarySort: string = 'SortName';
   @State libraryDescending: boolean = false;
-  @State private generation: number = 0;
+  @State @Watch('homeSectionsChanged') private generation: number = 0;
   @State private browseVisit: number = 0;
   private sessionClient: JellyfinClient | undefined = undefined;
   private accountChanged: () => void = () => { if (this.discoveryVisible && this.ready) { this.resetAccountState(); if (this.signedIn) { this.load(); } } };
   private downloadChanged: () => void = () => {};
+
+  private homeSectionsChanged(): void {
+    // A new load owns new card actions even when the cached sections have identical contents.
+    if (this.homeSections.length || this.homeSource.totalCount()) {
+      this.homeSource.replace(this.homeSections);
+    }
+  }
 
   private librariesChanged(): void {
     this.directorySource.replace(this.libraries);
@@ -2544,7 +2552,7 @@ struct Index {
     }, (failure: HomeFailure) => JSON.stringify([this.generation, this.dataActionRevision, failure.id, failure.attempt]))
       }.width('100%') }
 
-      ForEach(this.homeSections, (section: HomeSection) => {
+      LazyForEach(this.homeSource, (section: HomeSection) => {
         ListItem() {
           HomeShelf({ section: section, onPlay: this.homeCard(section.id, true), onSelect: this.homeCard(section.id, false),
             onLibrary: this.homeLibrary(section.id) })

@@ -3,16 +3,24 @@ import { BrandButton } from './BrandButton';
 import { UiLayout } from '../utils/UiLayout';
 import { HomeSection, MediaItem } from '../model/Models';
 import { MediaCard } from './MediaCard';
+import { MediaGridDataSource } from './MediaGridDataSource';
 
 @Component
 export struct HomeShelf {
   @StorageLink('cineIsleFontScale') fontScale: number = 1;
   @State viewportWidth: number = 360;
   @State viewportHeight: number = 800;
-  @Prop section: HomeSection;
+  @Prop @Watch('sectionChanged') section: HomeSection;
+  private readonly cardSource: MediaGridDataSource = new MediaGridDataSource();
   onSelect: (item: MediaItem) => void = () => {};
   onLibrary: (section: HomeSection) => void = () => {};
   onPlay: (item: MediaItem) => void = () => {};
+
+  aboutToAppear(): void { this.sectionChanged(); }
+
+  private sectionChanged(): void {
+    this.cardSource.replace(this.section.items);
+  }
 
   private title(): ResourceStr {
     if (this.section.kind === 'resume') { return $r('app.string.continue_watching'); }
@@ -32,7 +40,7 @@ export struct HomeShelf {
         }
       }.width('100%').padding({ left: 20, right: 20 })
       List({ space: 16 }) {
-        ForEach(this.section.items, (item: MediaItem) => {
+        LazyForEach(this.cardSource, (item: MediaItem) => {
           ListItem() {
             MediaCard({ item: item, wide: this.section.kind === 'resume' || this.section.kind === 'nextup', onSelect: this.onSelect, onPlay: this.onPlay })
           }.width(UiLayout.shelfWidth(this.viewportWidth, this.section.kind === 'resume' || this.section.kind === 'nextup', this.fontScale))
