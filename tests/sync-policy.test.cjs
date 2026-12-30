@@ -793,4 +793,187 @@ for (const reason of ['network', 'refusal']) {
 }
 
 
+// Android's worker handles connection errors per title. The retry budget belongs to the account.
+for (const failed of [['last'], ['first'], ['first', 'last']]) {
+  notice('background replay backs off once after partial success: ' + failed.join('+'), async expect => {
+    const ids = ['first', 'middle', 'last'], calls = [], clock = Date.now;
+    const client = await save('a', s => { s.pending = ids.map(edit); });
+    configureOwner();
+    let now = 1000000, down = true;
+    Date.now = () => now;
+    client.favorite = async id => {
+      calls.push(id);
+      if (down && failed.includes(id)) throw new AppFailure('network_failed', 'network');
+    };
+    try {
+      await PendingSync.run();
+      assert.deepEqual(calls, ids);
+      const state = cold(client);
+      assert.deepEqual(state.pending.map(e => e.id), failed);
+      assert.equal(state.syncAttempts, 1); assert.equal(state.syncNextAt, 1030000); expect(waiting);
+      now += 29999; await PendingSync.run(); assert.deepEqual(calls, ids);
+      now++; await PendingSync.run(); assert.deepEqual(calls, [...ids, ...failed]);
+      assert.equal(cold(client).syncAttempts, 2); assert.equal(cold(client).syncNextAt, now + 60000);
+      down = false; now += 60000; await PendingSync.run();
+      assert.deepEqual(calls, [...ids, ...failed, ...failed]);
+      assert.deepEqual(cold(client).pending, []); assert.equal(cold(client).syncAttempts, 0); expect('');
+    } finally { Date.now = clock; }
+  });
+}
+
+for (const field of ['played', 'favorite', 'position']) {
+  notice('failed ' + field + ' keeps the whole movie but permits another title', async expect => {
+    const client = await save('a', s => {
+      s.positions = [position()];
+      s.pending = [{...edit('movie'), field: 'played'}, edit('movie'), edit('other')];
+    });
+    configureOwner();
+    const calls = [], order = ['played', 'favorite', 'position'];
+    let down = true;
+    for (const name of order) client[name === 'position' ? 'offlinePosition' : name] = async id => {
+      calls.push(id === 'movie' ? name : id);
+      if (down && id === 'movie' && name === field) throw Error('network_failed');
+    };
+    await PendingSync.run();
+    assert.deepEqual(calls, [...order.slice(0, order.indexOf(field) + 1), 'other']);
+    const state = cold(client);
+    assert.deepEqual(state.pending.map(e => e.field), ['played', 'favorite']);
+    assert.equal(state.positions[0].ticks, 123); assert.equal(state.syncAttempts, 1); expect(waiting);
+    down = false; calls.length = 0; await AppService.flushPending();
+    assert.deepEqual(calls, order); expect('');
+  });
+}
+
+for (const kind of ['permission', 'invalid', 'cache']) {
+  notice('background decision after earlier successes and ' + kind + ' failure', async expect => {
+    const client = await save('a', s => { s.pending = ['ok', 'broken', 'after'].map(edit); });
+    const calls = [];
+    configureOwner();
+    const store = AppService.experience, acknowledge = store.acknowledgeReplay;
+    const cache = kind === 'cache';
+    client.favorite = async id => {
+      calls.push(id);
+      if (id === 'broken' && !cache) throw kind === 'permission' ? denied() : new AppFailure('http_failed', 'response', 'invalid', [], 400);
+    };
+    store.acknowledgeReplay = function(work) {
+      if (cache && work.id === 'broken') throw new AppFailure('sync_cache_write_failed', 'storage');
+      return acknowledge.call(this, work);
+    };
+    try { await PendingSync.run(); } finally { store.acknowledgeReplay = acknowledge; }
+    assert.deepEqual(calls, ['ok', 'broken']);
+    const state = cold(client);
+    assert.deepEqual(state.pending.map(e => e.id), ['broken', 'after']);
+    assert.equal(state.syncAttempts, 1); assert.equal(state.syncBlocked, !cache);
+    expect(cache ? waiting : auth);
+  });
+}
+
+for (const change of ['same', 'different', 'offline', 'lock', 'stop', 'credentials']) {
+  notice('in-flight failure checks current item and worker after ' + change, async expect => {
+    const client = await save('a', s => { s.pending = ['first', 'slow', 'last'].map(edit); });
+    configureOwner();
+    const calls = [], sent = h.deferred(), reply = h.deferred();
+    client.favorite = async id => {
+      calls.push(id);
+      if (id === 'slow') { sent.resolve(); await reply.promise; throw Error('network_failed'); }
+    };
+    const work = PendingSync.run();
+    await Promise.race([sent.promise, work.then(() => assert.fail('no request'))]);
+    if (change === 'same') AppService.experience.update(s => { s.pending[0].revision++; s.pending[0].value = false; });
+    if (change === 'different') AppService.experience.update(s => { s.pending.push(edit('new')); });
+    if (change === 'offline') AppService.experience.update(s => { s.offline = true; });
+    if (change === 'lock') AppLock.locked = true;
+    if (change === 'stop') PendingSync.stop();
+    if (change === 'credentials') await SessionStore.save({...client.session, token: 'rotated'});
+    reply.resolve(); await work;
+    const state = cold(client);
+    const active = change === 'same' || change === 'different';
+    assert.deepEqual(calls, active ? ['first', 'slow', 'last'] : ['first', 'slow']);
+    assert.equal(state.syncAttempts ?? 0, change === 'different' ? 1 : 0);
+    if (change === 'same') { assert.equal(state.pending[0].value, false); expect(''); }
+    if (change === 'different') { assert.deepEqual(state.pending.map(e => e.id), ['slow', 'new']); expect(waiting); }
+  });
+}
+
+for (const count of [2, 5]) notice('an unrelated edit preserves an elapsed retry budget at ' + count, async expect => {
+  const client = await save('a', s => { s.pending = [edit('previous')]; s.syncAttempts = count; s.syncNextAt = 1; });
+  configureOwner();
+  const calls = [];
+  client.favorite = async id => { calls.push(id); if (id === 'previous') throw Error('network_failed'); };
+  await AppService.edit(h.film('other'), true, true, true);
+  assert.equal(cold(client).syncAttempts, count);
+  await PendingSync.run();
+  assert.deepEqual(calls, count === 5 ? [] : ['previous', 'other']);
+  assert.equal(cold(client).syncAttempts, count === 5 ? 5 : 3); expect(count === 5 ? exhausted : waiting);
+});
+
+notice('a later refusal takes priority over a temporary item failure', async expect => {
+  const client = await save('a', s => { s.pending = ['slow', 'ok', 'denied', 'later'].map(edit); });
+  configureOwner();
+  const calls = [];
+  client.favorite = async id => {
+    calls.push(id);
+    if (id === 'slow') throw Error('network_failed');
+    if (id === 'denied') throw denied();
+  };
+  await PendingSync.run(); await PendingSync.run();
+  assert.deepEqual(calls, ['slow', 'ok', 'denied']);
+  const state = cold(client);
+  assert.equal(state.syncAttempts, 1); assert.equal(state.syncBlocked, true);
+  assert.deepEqual(state.pending.map(e => e.id), ['slow', 'denied', 'later']);
+  expect(auth);
+});
+
+notice('a completed sibling cannot delay an already replaced retry', async expect => {
+  const client = await save('a', s => { s.pending = ['old', 'other'].map(edit); });
+  configureOwner();
+  const calls = [], sent = h.deferred(), release = h.deferred();
+  client.favorite = async id => {
+    calls.push(id);
+    if (id === 'old') throw Error('network_failed');
+    sent.resolve(); await release.promise;
+  };
+  const worker = PendingSync.run();
+  await Promise.race([sent.promise, worker.then(() => assert.fail('missing second item'))]);
+  AppService.experience.update(s => { s.pending[0].revision++; s.pending[0].value = false; });
+  release.resolve(); await worker;
+  assert.deepEqual(calls, ['old', 'other']);
+  const state = cold(client);
+  assert.equal(state.pending.length, 1); assert.equal(state.pending[0].value, false);
+  assert.equal(state.syncAttempts, 0); assert.equal(state.syncNextAt, 0); expect('');
+});
+
+notice('temporary failures in one account do not delay a second account', async expect => {
+  const client = await save('a', s => { s.pending = ['first', 'second'].map(edit); });
+  const other = await save('b', s => { s.pending = [edit('first')]; });
+  AppService.useClient(client);
+  configureOwner();
+  const calls = [];
+  JellyfinClient.prototype.validateAccount = async () => {};
+  JellyfinClient.prototype.favorite = client.favorite = async function(id) {
+    calls.push(this.session.userId + '/' + id);
+    if (this.session.userId === 'a' && id === 'first') throw Error('network_failed');
+  };
+  await PendingSync.run(); await PendingSync.jobs;
+  assert.deepEqual(calls.sort(), ['a/first', 'a/second', 'b/first']);
+  assert.deepEqual(cold(client).pending.map(e => e.id), ['first']);
+  assert.equal(cold(other).pending.length, 0); assert.equal(cold(other).syncAttempts, 0);
+  expect(waiting);
+});
+
+test('a failed admission after a manual send stops the entire batch', async () => {
+  const client = await save('a', s => { s.pending = ['first', 'second'].map(edit); });
+  const calls = [];
+  let cancelled = false;
+  client.favorite = async id => { calls.push(id); cancelled = true; };
+  await PendingSync.flush(client, AppService.experience, async () => {
+    if (!cancelled) return true;
+    cancelled = false;
+    return false;
+  });
+  assert.deepEqual(calls, ['first']);
+  assert.deepEqual(cold(client).pending.map(e => e.id), ['first', 'second']);
+});
+
+
 (async()=>{for(const [name,fn]of tests){h.reset();await fn();console.log('PASS '+name)}console.log(`${tests.length} sync policy tests passed. OS scheduling and HTTP remain explicit fixtures.`)})().catch(e=>{console.error(e);process.exitCode=1});
