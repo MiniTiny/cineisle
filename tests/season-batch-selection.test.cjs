@@ -131,6 +131,43 @@ const seven = () => [0, 2, 3, 4, 5, 6, 7].map(n => episode('e' + n));
 for (const agent of [true, false]) {
   const type = agent ? 'agent' : 'legacy';
   for (const action of ['download', 'stop']) {
+    for (const [change, replace] of [
+      ['credential renewal', () => { A.client.session.token = 'renewed'; }],
+      ['session replacement', () => { A.client.session = { ...A.client.session }; }],
+      ['new server address', () => { A.client.session.server = 'https://other.invalid'; }],
+      ['new device', () => { A.client.session.deviceId = 'new-device'; }],
+      ['new user', () => { A.client.session.userId = 'other'; }],
+      ['new server identity', () => { A.client.session.serverId = 'other'; }],
+      ['local store replacement', () => { A.local = Object.create(A.local); }]
+    ]) {
+      test(type + ' season ' + action + ' discards confirmation after ' + change, async check => {
+        const p = page(agent, seven());
+        p.view.onPageShow(); await settle(); p.draw(); p.all();
+        if (action === 'stop') { await p.confirm().secondaryButton.action(); await settle(); }
+        const before = p.saved(), selected = p.ids(), saves = p.transfers.saves.length;
+        const old = action === 'stop' ? stopDialog(p) : p.confirm();
+        const session = A.client.session, values = { ...session }, local = A.local;
+        try {
+          old.data.choose(1);
+          replace();
+          await settle();
+        } finally {
+          A.local = local;
+          A.client.session = session;
+          Object.assign(session, values);
+        }
+        await old.secondaryButton.action();
+        await settle();
+        const saved = p.saved(), after = p.transfers.saves.length, ids = p.ids(), started = p.transfers.made.length;
+        p.view.onPageHide();
+        check(() => {
+          assert.equal(after, saves);
+          assert.deepEqual(saved, before);
+          assert.deepEqual(ids, selected);
+          assert.equal(started, action === 'stop' ? 4 : 0);
+        });
+      });
+    }
     test(type + ' ' + action + ' cannot outlive a pending close when the app is hidden', async check => {
       const p = page(agent, seven());
       p.view.onPageShow(); await settle(); p.draw(); p.all();
@@ -151,6 +188,51 @@ for (const agent of [true, false]) {
       p.view.onPageHide();
     });
   }
+  test(type + ' fresh season confirmations work after renewal and ignore the retired actions', async check => {
+    const p = page(agent, seven());
+    p.view.onPageShow(); await settle(); p.draw(); p.all();
+    const old = p.confirm();
+    A.client.session.token = 'renewed';
+    await old.secondaryButton.action();
+    const before = p.saved();
+    p.draw();
+    await p.confirm().secondaryButton.action();
+    await settle();
+    const stop = stopDialog(p);
+    A.client.session.token = 'next';
+    stop.secondaryButton.action();
+    const waiting = p.saved().length;
+    const fresh = stopDialog(p);
+    await old.secondaryButton.action();
+    stop.secondaryButton.action();
+    fresh.secondaryButton.action();
+    await settle();
+    const after = p.saved().length;
+    p.view.onPageHide();
+    check(() => {
+      assert.deepEqual(before, []);
+      assert.equal(waiting, 7);
+      assert.equal(after, 4);
+      assert.equal(p.transfers.made.length, 4);
+    });
+  });
+  test(type + ' a late batch result cannot clear selection after session renewal', async check => {
+    const gate = h.deferred();
+    const p = page(agent, [episode('e0')], { playbackInfo: () => gate.promise });
+    p.all();
+    const pending = p.confirm().secondaryButton.action();
+    await settle();
+    A.client.session.token = 'renewed';
+    gate.resolve({ MediaSources: [{ Id: 'source', Name: 'HD', Container: 'mp4', Size: 100 }] });
+    await pending;
+    const selected = p.ids();
+    p.view.onPageHide();
+    check(() => {
+      assert.deepEqual(selected, ['e0']);
+      assert.equal(p.transfers.made.length, 1);
+      assert.equal(p.saved().length, 1);
+    });
+  });
   test(type + ' stop dialog closes when the last waiting episode starts', async check => {
     const p = page(agent, seven().slice(0, 5));
     p.view.onPageShow(); await settle(); p.draw(); p.all();

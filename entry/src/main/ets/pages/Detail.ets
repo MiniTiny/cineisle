@@ -883,15 +883,23 @@ struct Detail {
       this.selectedEpisodes = value ? [...this.selectedEpisodes, id] : this.selectedEpisodes.filter((current: string) => current !== id);
     };
   }
+  private batchOwner(client: JellyfinClient): () => boolean {
+    const matches = captureSessionIdentity(client.session);
+    const local = AppService.local;
+    const owner = AppService.experience;
+    const season = this.item.Id;
+    const revision = this.childrenRevision;
+    return (): boolean => matches(client.session) && local === AppService.local && owner === AppService.experience &&
+      this.item.Type === 'Season' && this.item.Id === season && this.childrenRevision === revision;
+  }
   private stopSeasonPreparation(): void {
     const client = this.pageClient;
     if (!client || !this.canAct() || !this.loaded || this.deleted || this.item.Type !== 'Season') { return; }
     const season = this.item.Id;
     const records = AppService.downloads.filter((record: DownloadRecord) => SeasonDownloadBatch.preparing(record, season));
     if (!records.length) { return; }
-    const revision = this.childrenRevision;
     const visit = this.generation;
-    const owner = AppService.experience;
+    const ownsBatch = this.batchOwner(client);
     this.retireBatchPrompt();
     const presentation = this.batchPresentation;
     this.batchStopTargets = new Set<DownloadRecord>(records);
@@ -903,9 +911,7 @@ struct Detail {
     const stop = (): void => {
       if (presentation !== this.batchPresentation) { return; }
       dismiss();
-      if (!this.current(visit, client) || !this.canAct() || !this.loaded || this.deleted ||
-        this.item.Type !== 'Season' || this.item.Id !== season || this.childrenRevision !== revision ||
-        owner !== AppService.experience) { return; }
+      if (!this.current(visit, client) || !ownsBatch() || !this.canAct() || !this.loaded || this.deleted) { return; }
       try {
         AppService.stopSeasonPreparation(season, records);
         this.batchError = '';
@@ -932,8 +938,7 @@ struct Detail {
     if (!ids.length || ids.length !== this.selectedEpisodes.length) { return; }
     const token = this.generation;
     const season = this.item.Id;
-    const revision = this.childrenRevision;
-    const owner = AppService.experience;
+    const ownsBatch = this.batchOwner(client);
     const network = this.currentDownloadNetwork();
     const message = network.roaming ? text('batch_download_roaming_confirm', ids.length) :
       network.mobile ? text('batch_download_mobile_confirm', ids.length) : text('batch_download_confirm', ids.length);
@@ -944,8 +949,7 @@ struct Detail {
       buttonDirection: UiLayout.compactDialog(this.viewportHeight) && UiLayout.wideDialog(this.viewportWidth) ? DialogButtonDirection.HORIZONTAL : DialogButtonDirection.VERTICAL, buttons: [{ defaultFocus: true, value: text('cancel'), fontColor: this.palette.accent, action: dismiss }, { value: text('download'), fontColor: this.palette.accent, action: async () => {
         if (presentation !== this.batchPresentation) { return; }
         this.batchPresentation++;
-        if (!this.current(token, client) || !this.selectingEpisodes || !this.canSelectEpisodes() ||
-          this.item.Id !== season || this.childrenRevision !== revision || owner !== AppService.experience) { return; }
+        if (!this.current(token, client) || !ownsBatch() || !this.selectingEpisodes || !this.canSelectEpisodes()) { return; }
         if (!this.matchesDownloadNetwork(network)) { return; }
         const chosen = this.chosenEpisodes(this.downloadableEpisodes());
         if (this.selectedEpisodes.length !== ids.length || chosen.length !== ids.length ||
@@ -955,7 +959,7 @@ struct Detail {
         this.batchError = '';
         try {
           const failures = await AppService.batchDownload(chosen, '', season, network);
-          if (this.canRecover(token, client) && owner === AppService.experience && revision === this.childrenRevision) {
+          if (this.canRecover(token, client) && ownsBatch()) {
             this.updateSeasonBatch();
             // A stopped preparation can leave no status. Do not report removed episodes as processed.
             if (failures.length > (this.batchStatus?.failed ?? 0)) {
@@ -964,7 +968,7 @@ struct Detail {
             this.selectedEpisodes = failures;
           }
         } catch (e) {
-          if (this.canRecover(token, client) && owner === AppService.experience && revision === this.childrenRevision) {
+          if (this.canRecover(token, client) && ownsBatch()) {
             this.batchError = errorText(e as Error);
           }
         } finally { if (this.current(token, client)) { this.busy = false; } }
