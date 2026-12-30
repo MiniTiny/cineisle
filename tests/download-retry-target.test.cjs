@@ -41,6 +41,63 @@ function replaced(b) {
 }
 for (const agent of [false, true]) {
   const label = agent ? 'agent ' : 'legacy ';
+  for (const [phase, before, after, expected] of [
+    ['detail', [false, false], [true, true], [false, false]],
+    ['sources', [true, false], [true, true], [true, false]],
+    ['space', [true, true], [false, false], [false, false]],
+    ['retire', [true, true], [true, false], [true, false]]
+  ]) test(label + 'retry cannot gain network permissions during ' + phase, async check => {
+    const gate = h.deferred(), entered = h.deferred();
+    const wait = async value => { entered.resolve(); await gate.promise; return value; };
+    const b = setup(agent, {
+      detail: id => phase === 'detail' ? wait(item(id)) : item(id),
+      playbackInfo: () => phase === 'sources' ? wait(info()) : info(),
+      remove: () => phase === 'retire' ? wait() : undefined
+    });
+    if (!agent && phase === 'retire') A.tasks.set(b.old.path, { delete: () => wait(true) });
+    const saved = f.D.check;
+    if (phase === 'space') f.D.check = async (...args) => { await saved.apply(f.D, args); await wait(); };
+    const update = ([mobile, roaming]) => A.experience.update(s => { s.downloadMobile = mobile; s.downloadRoaming = roaming; });
+    // The failed task's policy must not override the user's new retry choice.
+    b.old.network = { mobile: !expected[0], roaming: false };
+    b.local.saveDownloads(A.downloads);
+    try {
+      update(before);
+      const pending = observe(A.retryDownload(b.old));
+      await Promise.race([entered.promise, pending.then(() => { throw Error('did not reach ' + phase); })]);
+      update(after); gate.resolve();
+      const { error } = await pending;
+      check(() => {
+        assert.equal(error, undefined);
+        assert.equal(b.made.length, 1);
+        const o = b.made[0].options;
+        assert.deepEqual(agent ? [o.metered, o.roaming] : [o.enableMetered, o.enableRoaming], expected);
+        if (agent) assert.equal(o.network, expected[0] ? 37 : 41);
+        const next = b.local.downloads().find(row => row.mediaSourceId === 'source');
+        assert.deepEqual(next.network, { mobile: expected[0], roaming: expected[1] });
+        replaced(b);
+      });
+    } finally { gate.resolve(); f.D.check = saved; }
+  });
+  if (!agent) test('legacy restricted retry keeps the old handle until a permitted retry', async check => {
+    const b = setup(false), net = h.platform.get('@ohos.net.connection');
+    let deleted = 0;
+    const original = { delete: async () => { ++deleted; return true; } };
+    A.tasks.set(b.old.path, original);
+    net.isDefaultNetMeteredSync = () => true;
+    const { error } = await observe(A.retryDownload(b.old));
+    const before = [deleted, b.made.length, A.tasks.get(b.old.path) === original, b.local.downloads()[0].failure];
+    retained(b);
+    A.experience.update(s => { s.downloadMobile = true; });
+    await A.retryDownload(b.old);
+    check(() => {
+      assert.equal(error?.message, 'download_network_restricted');
+      assert.deepEqual(before, [0, 0, true, 'download_network_restricted']);
+      assert.equal(deleted, 1); assert.equal(b.made.length, 1);
+      assert.equal(b.made[0].options.enableMetered, true);
+      replaced(b);
+    });
+  });
   for (const [name, mismatch] of [
     ['different item', { Id: 'elsewhere' }], ['different type', { Type: 'Movie' }],
     ['different show', { SeriesId: 'another' }], ['different season', { SeasonId: 'other' }],
