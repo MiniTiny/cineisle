@@ -1,7 +1,7 @@
 import { HomeSection, LibrarySnapshot, MediaItem } from '../model/Models';
 import { JellyfinClient } from './JellyfinClient';
 import { CachedHome } from '../utils/CachedHome';
-import { ExperienceState } from '../utils/Experience';
+import { ExperienceState, projectAccountItems } from '../utils/Experience';
 import { HomeFeedRequests, NextUpRequests } from '../utils/FeedRequests';
 
 export function supportsHomeLibrary(library: MediaItem): boolean {
@@ -25,4 +25,28 @@ export async function loadHome(client: JellyfinClient): Promise<HomeSection[]> {
 
 export function cachedHome(snapshot: LibrarySnapshot, state?: ExperienceState): HomeSection[] {
   return CachedHome.sections(snapshot, snapshot.libraries.filter(supportsHomeLibrary), state);
+}
+
+// A saved online feed is only a partial list. Keep its order and unknown progress,
+// and let the loader project the latest account state again on each publication.
+export function savedHomePreview(sections: HomeSection[], state?: ExperienceState): HomeSection[] {
+  const preview: HomeSection[] = [];
+  sections.forEach((section: HomeSection) => {
+    if (section.kind !== 'resume' && section.kind !== 'nextup') {
+      preview.push(section);
+      return;
+    }
+    const current = projectAccountItems(section.items, state);
+    const items = section.items.filter((_item: MediaItem, index: number) => {
+      const data = current[index].UserData;
+      const ticks = data?.PlaybackPositionTicks;
+      if (section.kind === 'resume') { return ticks == undefined || ticks > 0; }
+      return !data?.Played && (ticks == undefined || ticks === 0);
+    });
+    if (items.length) {
+      preview.push({ id: section.id, kind: section.kind, name: section.name, libraryId: section.libraryId,
+        collectionType: section.collectionType, items: items });
+    }
+  });
+  return preview;
 }
