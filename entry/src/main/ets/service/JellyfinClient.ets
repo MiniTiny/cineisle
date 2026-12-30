@@ -22,7 +22,7 @@ import { HttpRequestBudget } from '../api/HttpRequestBudget';
 import { PosterTransport } from '../api/PosterTransport';
 import { PosterTarget, PosterTransfer } from '../utils/PosterOptions';
 import { ApiTransport, JellyfinApi, getItemsFromQuery } from '../api/generated/JellyfinApi';
-import { BaseItemKind, GetSubtitleRequest, ImageType, ItemFields, MediaType, PlayMethod, RecommendationDto, AuthenticationResult, PublicSystemInfo, QuickConnectResult } from '../api/generated/Models';
+import { BaseItemKind, GetSubtitleRequest, ImageType, ItemFields, PlayMethod, RecommendationDto, AuthenticationResult, PublicSystemInfo, QuickConnectResult } from '../api/generated/Models';
 import { episodeQueuePage, itemPage, listItems, mediaItem, mediaItems, playbackInfo } from '../api/DomainMapping';
 
 export interface ClientRead {
@@ -286,7 +286,8 @@ export class JellyfinClient {
 
   async resume(limit: number = HomeFeedRequests.resumeLimit): Promise<MediaItem[]> {
     await this.ready();
-    const result = await this.api.getResumeItems({ userId: this.session.userId, limit: limit, mediaTypes: [MediaType.Video] });
+    const result = await this.api.getResumeItems({ userId: this.session.userId, limit: limit,
+      includeItemTypes: [BaseItemKind.Movie, BaseItemKind.Episode] });
     return listItems(result);
   }
 

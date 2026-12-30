@@ -1,7 +1,7 @@
 const f = require('./home-contract-fixture.cjs');
 const { assert, h, A, ProgressiveHome, loadHome, cachedHome, media, view, response, page, client, settle, observed } = f;
 const tests = [], test = (name, action) => tests.push({ name, action });
-for (const version of ['10.8.13', '10.10.0']) for (const cold of [false, true]) for (const [method, argument, limit] of [['resume', undefined, 20], ['latest', '', 30], ['latest', 'library', 12], ['nextUp', '', 9], ['nextUp', 'series', 1]]) {
+for (const version of ['10.8.13', '10.10.0']) for (const cold of [false, true]) for (const [method, argument, limit] of [['resume', undefined, 6], ['latest', '', 30], ['latest', 'library', 12], ['nextUp', '', 9], ['nextUp', 'series', 1]]) {
   const name = `home actual ${method} ${argument || 'global'} ${version} ${cold ? 'cold' : 'warm'}`;
   test(name, async check => {
     const c = client(version, cold);
@@ -13,12 +13,45 @@ for (const version of ['10.8.13', '10.10.0']) for (const cold of [false, true]) 
       assert.equal(query.get('userId'), legacy ? null : 'a');
       if (legacy) assert.ok(requests.at(-1).url.pathname.startsWith('/jellyfin/Users/a/Items/'));
       if (cold) assert.equal(requests[0].phase, 'version');
-      if (method === 'resume') assert.equal(query.get('mediaTypes'), 'Video');
+      if (method === 'resume') {
+        assert.deepEqual(query.getAll('includeItemTypes'), ['Movie', 'Episode']);
+        assert.equal(query.has('mediaTypes'), false);
+      }
       if (method === 'nextUp') assert.equal(query.get('seriesId'), argument || null);
       if (method === 'latest') { assert.equal(query.get('parentId'), argument || null); assert.deepEqual(query.getAll('includeItemTypes'), argument ? [] : ['Movie', 'Series']); }
     });
   });
 }
+test('home resume retry filters before limiting and preserves positions in server order', async check => {
+  const c = client(), updates = [];
+  const items = ['Video', 'Episode', 'Movie', 'MusicVideo', 'Movie', 'Episode', 'Episode', 'Movie', 'Movie']
+    .map((Type, index) => ({
+      ...media('item-' + index), Type, SeriesId: 'show', SeasonId: 'season',
+      UserData: { PlaybackPositionTicks: (10 - index) * 10000000 }
+    }));
+  let attempts = 0;
+  f.provider((phase, url) => {
+    if (phase !== 'resume') return response(page([]));
+    if (++attempts === 1) return response({}, 503);
+    const query = url.searchParams, types = query.getAll('includeItemTypes');
+    const allowed = items.filter(item => !types.length || types.includes(item.Type));
+    return response(page(allowed.slice(0, Number(query.get('limit')))));
+  });
+  const loader = new ProgressiveHome(c, update => updates.push(update));
+  await loader.start([]);
+  const failed = updates.at(-1);
+  loader.retry('resume');
+  await settle();
+  const finished = updates.at(-1);
+  check(() => {
+    assert.equal(failed.failures.length, 1);
+    assert.equal(finished.failures.length, 0);
+    assert.equal(attempts, 2);
+    const rows = finished.sections.find(section => section.id === 'resume').items;
+    assert.deepEqual(rows.map(item => item.Id), ['item-1', 'item-2', 'item-4', 'item-5', 'item-6', 'item-7']);
+    assert.deepEqual(rows.map(item => item.UserData.PlaybackPositionTicks), [90000000, 80000000, 60000000, 50000000, 40000000, 30000000]);
+  });
+});
 for (const entry of ['batch', 'progressive', 'Index', 'cached']) test('home library matrix ' + entry, async check => {
   const c = client(), libraries = [view('movie','movies'),view('show','tvshows'),view('box','boxsets'),view('missing'),view('empty',''),view('unknown','music')];
   f.provider((phase, url) => phase === 'views' ? response(page(libraries)) : phase === 'latest' ? response([media('item-' + url.searchParams.get('parentId'))]) : response(page([media(phase)])));
@@ -31,7 +64,7 @@ for (const entry of ['batch', 'progressive', 'Index', 'cached']) test('home libr
     assert.deepEqual(sections.filter(s=>s.libraryId).map(s=>s.libraryId), ['movie','show','box','missing','empty']);
     if (entry !== 'cached') {
       assert.deepEqual(f.requests().filter(r=>r.phase==='latest').map(r=>r.url.searchParams.get('limit')),Array(5).fill('12'));
-      assert.equal(f.requests().find(r=>r.phase==='resume').url.searchParams.get('limit'),'20');
+      assert.equal(f.requests().find(r=>r.phase==='resume').url.searchParams.get('limit'),'6');
       assert.equal(f.requests().find(r=>r.phase==='nextup').url.searchParams.get('limit'),'9');
     }
   });

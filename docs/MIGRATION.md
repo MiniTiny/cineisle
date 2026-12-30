@@ -269,6 +269,10 @@
 
 专项与设备验收方法见[验证说明](VALIDATION.md)。模拟器窗口属性、触控注入和合成解码不代替真机多指竞争、扬声器响度或真实Jellyfin兼容性验收。
 
+### 在线首页的继续观看
+
+对照固定 Android 基准的 `JellyfinRepositoryImpl.getResumeItems`，在线首页向服务器请求最多 6 条电影或单集。批量加载、分区加载和重试均通过 `includeItemTypes` 在服务端限定候选类型，按返回顺序展示并保留播放进度。离线目录和上次保存的预览仍使用下列独立规则。
+
 ### 同步目录中的首页分区
 
 对照固定 Android 手机端的 HomeViewModel、JellyfinRepositoryOfflineImpl 和 CachedMediaBrowser。手动离线或自动缓存开启且已确认断网时，直接使用当前账户的同步目录。在线加载时先按相同规则生成预览，逐区替换。已同步的空目录也优先于旧首页。关闭自动缓存不影响手动离线。

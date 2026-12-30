@@ -151,9 +151,11 @@ test('detail fields and technical metadata survive generated DTO to domain mappi
   assert.deepEqual(item.Genres, ['Drama']); assert.equal(item.EndDate, undefined); assert.equal(item.RemoteTrailers[0].Name, undefined);
   assert.equal(item.MediaSources[0].Size, 1073741824); assert.equal(item.MediaSources[0].MediaStreams[0].Height, 1600); assert.equal(item.MediaSources[0].MediaStreams[1].AudioSpatialFormat, 'DolbyAtmos');
 });
-test('resume is generated with a numeric limit and video media type', async () => {
+test('resume requests six movies or episodes', async () => {
   queue.push(response(page([film]))); assert.equal((await new JellyfinClient(session(), '10.10.0').resume())[0].Id, 'movie');
-  route('GetResumeItems', '/UserItems/Resume'); assert.equal(param('limit'), '20'); assert.equal(param('mediaTypes'), 'Video');
+  route('GetResumeItems', '/UserItems/Resume'); assert.equal(param('limit'), '6');
+  assert.deepEqual(url().searchParams.getAll('includeItemTypes'), ['Movie', 'Episode']);
+  assert.equal(url().searchParams.has('mediaTypes'), false);
 });
 test('latest preserves array response and typed movie/series filters', async () => {
   queue.push(response([film])); assert.equal((await new JellyfinClient(session(), '10.10.0').latest())[0].Id, 'movie');
