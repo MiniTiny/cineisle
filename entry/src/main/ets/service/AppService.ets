@@ -1644,14 +1644,15 @@ export class AppService {
   }
 
   // A full sync owns catalog membership. Retain only newer server favorites for this page.
-  static favoriteExtras(favorites: MediaItem[]): MediaItem[] {
-    if (!favorites.length || !AppService.snapshot.personCache?.catalogComplete) { return []; }
+  private static favoriteExtras(favorites: MediaItem[], catalog: LibrarySnapshot): MediaItem[] {
+    if (!favorites.length || !catalog.personCache?.catalogComplete) { return []; }
     const missing = new Set(favorites.map((item: MediaItem) => MediaIdentity.key(item.Id)));
-    for (const item of AppService.snapshot.items) {
+    for (const item of catalog.items) {
       missing.delete(MediaIdentity.key(item.Id));
       if (!missing.size) { return []; }
     }
-    return favorites.filter((item: MediaItem) => missing.has(MediaIdentity.key(item.Id)));
+    return favorites.filter((item: MediaItem) =>
+      missing.has(MediaIdentity.key(item.Id)) && AppService.isVisibleFavorite(item));
   }
 
   // Keep every server identity for paging and reconciliation. Only linked episodes can enter the favorite index.
@@ -1666,9 +1667,14 @@ export class AppService {
   static cachedFavorites(state: ExperienceState | undefined, extras: MediaItem[] = []): MediaItem[] {
     let items = CachedCatalog.items(AppService.snapshot);
     if (state && (extras.length || state.pending.length)) {
-      // A local favorite may predate its first catalog sync. Catalog metadata wins for known IDs.
+      // Prefer catalog metadata, then confirmed server rows, then any pending-only additions.
       const seeds: MediaItem[] = [];
       const excluded = deletedSeedKeys(state);
+      if (!state.offline) {
+        for (const item of extras) {
+          if (!excluded.has(MediaIdentity.key(item.Id))) { seeds.push(item); }
+        }
+      }
       PendingWork.group(state.pending, []).forEach((work: PendingWork, key: string) => {
         if (excluded.has(key)) { return; }
         const edit = work.favorite;
@@ -1676,18 +1682,13 @@ export class AppService {
           seeds.push(edit.item);
         }
       });
-      if (!state.offline) {
-        for (const item of extras) {
-          if (!excluded.has(MediaIdentity.key(item.Id))) { seeds.push(item); }
-        }
-      }
       if (seeds.length) { items = uniqueWorks([...items, ...seeds]); }
     }
     return projectAccountItems(items, state).filter(AppService.isVisibleFavorite);
   }
 
   static async refreshFavorites(current: () => boolean, preview: (items: MediaItem[]) => void,
-    firstPreviewOnly: boolean = false): Promise<MediaItem[]> {
+    firstPreviewOnly: boolean = false, confirm?: (catalog: LibrarySnapshot, extras: MediaItem[]) => void): Promise<MediaItem[]> {
     const client = AppService.requireClient();
     const local = AppService.local;
     if (!local) { throw new Error('login_required'); }
@@ -1709,15 +1710,20 @@ export class AppService {
         preview(projectAccountItems(retained(items), state).filter(AppService.isVisibleFavorite));
       }, active, firstPreviewOnly);
       if (!active()) { throw new Error('login_required'); }
-      const result = local.saveFavorites(retained(online), active);
+      const received = retained(online);
+      const result = local.saveFavorites(received, active);
       if (!active()) { throw new Error('login_required'); }
+      // Capture server rows before restoring outbox items. Neither edits nor positions imply catalog membership.
+      const extras = confirm ? AppService.favoriteExtras(received, result.snapshot) : [];
       // Preserve the same unacknowledged progress and item seeds that a cold start sees.
       AppService.restoreIntents(result.snapshot, result.state);
       AppService.snapshot = result.snapshot;
       // Reconciliation already applied pending edits. Live positions belong to the displayed rows.
       const visible = result.favorites.filter(AppService.isVisibleFavorite);
       const live = onlinePositions(result.state);
-      return live.length ? applyPending(visible, [], [], live) : visible;
+      const rows = live.length ? applyPending(visible, [], [], live) : visible;
+      confirm?.(result.snapshot, extras);
+      return rows;
     } finally { stop(); }
   }
 

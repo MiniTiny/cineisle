@@ -542,6 +542,7 @@ struct Favorites {
       }
 
       const catalog = AppService.snapshot;
+      const completed: ConfirmedFavorites = { catalog: catalog, items: [] };
       requested = true;
       const request = AppService.refreshFavorites((): boolean => largeCache ? active() : this.current(revision), (items: MediaItem[]) => {
         // A partial remote page must not replace a larger cache or discard its later selections.
@@ -550,7 +551,10 @@ struct Favorites {
           this.all = items;
           this.filter(false);
         }
-      }, true);
+      }, true, (snapshot: LibrarySnapshot, extras: MediaItem[]) => {
+        completed.catalog = snapshot;
+        completed.items = extras;
+      });
       if (largeCache) {
         expanding = true;
         this.expandCache(local, (): boolean => expanding && active() && catalog === AppService.snapshot &&
@@ -566,9 +570,9 @@ struct Favorites {
         if (!prepared || !active()) { return; }
       }
       this.all = prepared?.source ?? result;
-      // Only a completed read may supply missing titles. A partial preview is never a recovery source.
-      const extras = AppService.favoriteExtras(this.all);
-      this.confirmed = extras.length ? { catalog: AppService.snapshot, items: extras } : undefined;
+      // The catalog may have changed or titles may have been removed between index slices.
+      completed.items = completed.items.filter((item: MediaItem) => this.retained(item));
+      this.confirmed = completed.catalog === AppService.snapshot && completed.items.length ? completed : undefined;
       this.preview = false;
       this.usingCache = false;
       this.filter(false, false, prepared);
