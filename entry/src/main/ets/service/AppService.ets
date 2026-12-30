@@ -21,7 +21,7 @@ import fs from '@ohos.file.fs';
 import fileUri from '@ohos.file.fileuri';
 import { Session, DownloadRecord, DownloadSubtitle, EpisodeQueuePage, LibraryMembership, LibrarySnapshot, MediaItem, MediaSource, PlaybackRoute, QueryParam } from '../model/Models';
 import { rankActors } from '../utils/Protocol';
-import { JellyfinClient } from './JellyfinClient';
+import { ClientRead, JellyfinClient } from './JellyfinClient';
 import { AppLock } from './AppLock';
 import { PosterCache } from './PosterCache';
 import { NetworkPreferences } from './NetworkPreferences';
@@ -1723,12 +1723,13 @@ export class AppService {
     return projectAccountItems(items, state).filter(AppService.isVisibleFavorite);
   }
 
-  static async refreshFavorites(current: () => boolean, preview: (items: MediaItem[]) => void,
+  static async refreshFavorites(owner: ClientRead | (() => boolean), preview: (items: MediaItem[]) => void,
     firstPreviewOnly: boolean = false, confirm?: (catalog: LibrarySnapshot, extras: MediaItem[]) => void): Promise<MediaItem[]> {
     const client = AppService.requireClient();
     const local = AppService.local;
     if (!local) { throw new Error('login_required'); }
-    const active = (): boolean => client === AppService.client && local === AppService.local && current();
+    const read: ClientRead = typeof owner === 'function' ? { current: owner } : owner;
+    const active = (): boolean => client === AppService.client && local === AppService.local && read.current();
     // Count and validate raw server pages. Only project away deletes confirmed during this read.
     const removed = new Set<string>();
     const stop = AppService.observeMediaRemovals((id: string) => {
@@ -1744,7 +1745,7 @@ export class AppService {
         if (!active()) { return; }
         const state = AppService.experience?.snapshot();
         preview(projectAccountItems(retained(items), state).filter(AppService.isVisibleFavorite));
-      }, active, firstPreviewOnly);
+      }, active, firstPreviewOnly, read);
       if (!active()) { throw new Error('login_required'); }
       const received = retained(online);
       const result = local.saveFavorites(received, active);
@@ -1781,19 +1782,21 @@ export class AppService {
   }
 
   static async allItems(params: QueryParam[], onPage?: (items: MediaItem[]) => void,
-    current?: () => boolean, firstPreviewOnly: boolean = false): Promise<MediaItem[]> {
+    current?: () => boolean, firstPreviewOnly: boolean = false, read?: ClientRead): Promise<MediaItem[]> {
     const favorites = params.some((param: QueryParam) => param.key === 'Filters' && param.value === 'IsFavorite');
-    return AppService.readItemPages(params, favorites, onPage, current, firstPreviewOnly);
+    return AppService.readItemPages(params, favorites, onPage, current, firstPreviewOnly, read);
   }
 
   // Collections and favorites reconcile confirmed deletions using canonical media identities.
   private static async readItemPages(params: QueryParam[], strictPages: boolean,
     onPage?: (items: MediaItem[]) => void, current?: () => boolean,
-    firstPreviewOnly: boolean = false): Promise<MediaItem[]> {
+    firstPreviewOnly: boolean = false, read?: ClientRead): Promise<MediaItem[]> {
     const client = AppService.requireClient(); const items: MediaItem[] = []; const seen = new Set<string>(); let total = -1;
     while (true) {
       if (current && !current()) { throw new Error('request_cancelled'); }
-      const page = await client.items([...params, { key: 'StartIndex', value: String(items.length) }, { key: 'Limit', value: String(BrowseRequestLimits.allItemsPageItems) }]);
+      const page = await client.items([...params, { key: 'StartIndex', value: String(items.length) },
+        { key: 'Limit', value: String(BrowseRequestLimits.allItemsPageItems) }], read);
+      if (read && !read.current()) { throw new Error('request_cancelled'); }
       if (client !== AppService.client) { throw new Error('login_required'); }
       if (!page || !Array.isArray(page.Items) || !Number.isSafeInteger(page.TotalRecordCount) || page.TotalRecordCount < 0) { throw new Error('sync_incomplete'); }
       if (total >= 0 && page.TotalRecordCount !== total) { throw new Error('sync_incomplete'); } total = page.TotalRecordCount;
