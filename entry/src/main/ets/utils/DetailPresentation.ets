@@ -1,5 +1,5 @@
 import { MediaIdentity } from './MediaIdentity';
-import { MediaItem, MediaLink, MediaSource, MediaStream, Person } from '../model/Models';
+import { DownloadRecord, MediaItem, MediaLink, MediaSource, MediaStream, Person } from '../model/Models';
 import { text } from './Strings';
 import { JellyfinTime } from './JellyfinTime';
 
@@ -42,6 +42,33 @@ function size(bytes: number | undefined): string {
 function description(stream: MediaStream): string {
   return stream.DisplayTitle?.trim() || [codec(stream), stream.Language?.trim(), stream.Type === 'Audio' ? channels(stream) : ''].filter((value: string | undefined) => !!value).join(' · ');
 }
+// Display only. Keep catalog text and cast, but never borrow a sibling's file size or streams.
+export function offlineMetadataItem(item: MediaItem, record: DownloadRecord | undefined, bytes?: number): MediaItem {
+  const view = JSON.parse(JSON.stringify(item)) as MediaItem;
+  view.MediaSources = undefined;
+  view.MediaStreams = undefined;
+  if (!record || record.state !== 'complete') { return view; }
+  const sources = record.item.MediaSources ?? [];
+  const id = record.mediaSourceId ?? '';
+  const selected = id ? sources.find((source: MediaSource) => source.Id === id) :
+    sources.length === 1 ? sources[0] : undefined;
+  if (selected) {
+    view.MediaSources = sources.map((source: MediaSource) => {
+      if (source !== selected) { return source; }
+      const copy = JSON.parse(JSON.stringify(source)) as MediaSource;
+      copy.Size = bytes;
+      return copy;
+    });
+  } else {
+    // Legacy files may only have item-level streams. Multiple unnamed versions are ambiguous.
+    const streams = !id && !sources.length ? record.item.MediaStreams : undefined;
+    if (bytes !== undefined || streams?.length) {
+      view.MediaSources = [{ Id: id, Size: bytes, MediaStreams: streams }];
+    }
+  }
+  return view;
+}
+
 export function detailMetadata(item: MediaItem, sourceId: string = '', premiere: string = ''): DetailMetadata {
   const source: MediaSource | undefined = sourceId ? item.MediaSources?.find((value: MediaSource) => value.Id === sourceId) : item.MediaSources?.[0];
   const streams = source?.MediaStreams ?? (sourceId ? [] : item.MediaStreams ?? []);

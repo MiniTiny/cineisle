@@ -29,6 +29,101 @@ async function capturePlay(p) {
   const router = h.platform.get('@ohos.router'), prior = router.pushUrl, routes = []; router.pushUrl = async value => routes.push(value);
   try { await p.play(); } finally { router.pushUrl = prior; } return routes;
 }
+function technical(p) {
+  const { detailMetadata } = h.load('utils/DetailPresentation.ets');
+  const meta = detailMetadata(p.metadataItem(), p.record()?.mediaSourceId ?? '');
+  return { chips: Array.from(meta.chips), size: meta.rows.find(row => row.key === 'size')?.value };
+}
+for (const type of ['Movie', 'Episode']) {
+  test(type + ' cached file size and tracks follow the selected file, not stale catalog or expected bytes', async () => {
+    const f = await page(type), { p, records: [first, second] } = f;
+    fs.writeFileSync(second.path, Buffer.alloc(73));
+    second.item.MediaSources[1].MediaStreams[0].Width = 1280;
+    second.item.MediaSources[1].MediaStreams[0].Height = 720;
+    await p.refresh();
+    p.item.Overview = 'Current story';
+    p.item.MediaStreams = [{ Type: 'Audio', Index: 0, Codec: 'flac' }];
+    const snapshot = JSON.stringify([p.item, f.records]);
+    const io = h.platform.get('@ohos.file.fs'), stat = io.statSync;
+    let reads = 0;
+    io.statSync = (...args) => { reads++; return stat(...args); };
+    try {
+      assert.equal(technical(p).size, '73 B');
+      assert.ok(technical(p).chips.includes('1280×720'));
+      for (let i = 0; i < 5; i++) { p.downloadChanged(); technical(p); }
+      assert.equal(reads, 0, 'no file access from rendering or progress notifications');
+      p.selectOfflineVersion(first);
+      assert.equal(technical(p).size, fs.statSync(first.path).size + ' B');
+      assert.ok(technical(p).chips.includes('640×360'));
+      assert.equal(reads, 1);
+      assert.equal(JSON.stringify([p.item, f.records]), snapshot);
+      fs.writeFileSync(first.path, Buffer.alloc(82));
+      A.downloads = [{ ...first }, second];
+      p.downloadChanged();
+      assert.equal(technical(p).size, '82 B');
+      assert.equal(reads, 2);
+      A.downloads = [second];
+      p.downloadChanged();
+      assert.equal(technical(p).size, undefined);
+      assert.deepEqual(technical(p).chips, []);
+      assert.equal(p.metadataItem().Overview, p.item.Overview);
+      assert.equal(p.record(), undefined);
+      assert.equal(f.requests(), 0);
+    } finally { io.statSync = stat; }
+  });
+  test(type + ' unavailable files never display expected bytes and a refreshed file is measured again', async () => {
+    const { p, records: [, second] } = await page(type);
+    fs.unlinkSync(second.path);
+    await p.refresh();
+    assert.equal(technical(p).size, undefined);
+    assert.equal(p.metadataItem().Overview, 'Stored episode overview');
+    fs.writeFileSync(second.path, '');
+    await p.refresh();
+    assert.equal(technical(p).size, undefined);
+    fs.writeFileSync(second.path, Buffer.alloc(64));
+    await p.refresh();
+    assert.equal(technical(p).size, '64 B');
+    p.usingCache = false;
+    p.updateDownload();
+    assert.equal(p.metadataItem(), p.item);
+    assert.equal(technical(p).size, '1024 B');
+  });
+  test(type + ' unidentifiable legacy version keeps local bytes without borrowing unrelated tracks', async () => {
+    const { p, records: [, second] } = await page(type);
+    delete second.mediaSourceId;
+    second.item.MediaStreams = [{ Type: 'Audio', Index: 0, Codec: 'flac' }];
+    p.downloadChanged();
+    const actual = fs.statSync(second.path).size + ' B';
+    assert.deepEqual(technical(p), { size: actual, chips: [] });
+    second.item.MediaSources = [second.item.MediaSources[1]];
+    assert.ok(technical(p).chips.includes('H264'));
+    delete second.item.MediaSources;
+    assert.deepEqual(technical(p), { size: actual, chips: ['FLAC'] });
+    second.mediaSourceId = 'absent';
+    p.downloadChanged();
+    assert.deepEqual(technical(p), { size: actual, chips: [] });
+  });
+}
+test('local byte lookup rejects foreign paths, invalid records, directories and inaccessible files', async () => {
+  const { DownloadedMedia } = h.load('service/DownloadedMedia.ets');
+  const { records: [first] } = setup();
+  const dir = A.local.directory;
+  const io = h.platform.get('@ohos.file.fs'), stat = io.statSync;
+  let reads = 0;
+  io.statSync = () => { reads++; throw Error('storage unavailable'); };
+  try {
+    assert.equal(DownloadedMedia.fileBytes(first, dir + '-other'), undefined);
+    assert.equal(DownloadedMedia.fileBytes({ ...first, state: 'downloading' }, dir), undefined);
+    assert.equal(DownloadedMedia.fileBytes({ ...first, id: 'different' }, dir), undefined);
+    assert.equal(reads, 0);
+    assert.equal(DownloadedMedia.fileBytes(first, dir), undefined);
+    assert.equal(reads, 1);
+  } finally { io.statSync = stat; }
+  fs.unlinkSync(first.path);
+  fs.mkdirSync(first.path);
+  assert.equal(DownloadedMedia.fileBytes(first, dir), undefined);
+  fs.rmdirSync(first.path);
+});
 for (const type of ['Movie', 'Episode']) {
   for (const [state, sources] of [['failed', []], ['queued', undefined], ['downloading', []], ['missing', undefined], ['interrupted', []]]) {
     test(type + ' detail plays the completed copy after ' + state + ' with no server sources', async () => {
