@@ -638,6 +638,133 @@ test('an unversioned stop blocked on transfer cannot replace a new zero checkpoi
   assert.equal(sent, 1); checkpoint(0);
   assert.equal(f.store.snapshot().onlineProgress[0].revision, revision);
 });
+for (const stalled of ['start', 'progress', 'no sample']) {
+  test('a later online watched change follows the queued stop during ' + stalled, async () => {
+    const f = setup(), gate = hold(), entered = hold(), events = [];
+    const watched = stalled !== 'start';
+    f.client.report = async (event, id, source, session, seconds) => {
+      events.push(event || 'Start');
+      if (event === (stalled === 'progress' ? 'Progress' : '')) {
+        entered.resolve(); await gate.promise;
+      }
+    };
+    f.client.played = async (id, value, admit) => { await admit(); events.push('played-' + value); };
+    const {p, n} = await f.start();
+    if (stalled === 'progress') n.emit('timeUpdate', 35000);
+    await entered.promise;
+    if (stalled === 'start') n.change('completed');
+    else await p.controller.close();
+    const changes = A.edit(f.item, false, watched);
+    await h.settle();
+    const before = events.slice();
+    gate.resolve();
+    await p.controller.reports;
+    assert.equal(await changes, false);
+    const earlier = stalled === 'progress' ? ['Start', 'Progress'] : ['Start'];
+    assert.deepEqual(before, earlier);
+    assert.deepEqual(events, [...earlier, 'Stopped', 'played-' + watched]);
+    const state = fixture.cold();
+    assert.equal(state.pending.positions.length, 0);
+    assert.equal(state.pending.pending.length, 0);
+    for (const item of [state.library.items[0], state.downloads[0].item, f.local.home()[0].items[0]]) {
+      assert.equal(item.UserData.Played, watched);
+      assert.equal(item.UserData.PlaybackPositionTicks, stalled === 'progress' ? 350000000 : 0);
+    }
+  });
+}
+for (const fail of [false, true]) test('a watched edit after transfer contention survives stop failure=' + fail, async () => {
+  const f = setup(), gate = hold(), events = [], busy = f.local.transfer(() => gate.promise);
+  const rev = A.recordOnlineProgress(f.client, f.item, 33000);
+  f.client.played = async (id, value, admit) => { await admit(); events.push('played-' + value); };
+  const stop = A.reportPlaybackStop(f.client, f.item, 35000, 120000, async () => {
+    events.push('stop'); if (fail) throw Error('network_failed');
+  }, rev);
+  const outcome = fail ? assert.rejects(stop, /network_failed/) : stop;
+  const edit = A.edit(f.item, false, true);
+  await h.settle();
+  gate.resolve(); await busy; await outcome;
+  assert.equal(await edit, false);
+  assert.deepEqual(events, ['stop', 'played-true']);
+  const cold = fixture.cold();
+  assert.equal(cold.library.items[0].UserData.Played, true);
+  assert.equal(cold.library.items[0].UserData.PlaybackPositionTicks, 350000000);
+  assert.equal(cold.pending.pending.length, 0);
+  assert.deepEqual(cold.pending.positions.map(p => p.ticks), fail ? [350000000] : []);
+});
+test('a stalled stop does not block favorites or a different movie and an offline action supersedes the waiting edit', async () => {
+  const f = setup(), gate = hold(), entered = hold(), events = [];
+  f.client.report = async event => {
+    if (!event) { entered.resolve(); await gate.promise; }
+    else events.push(event);
+  };
+  f.client.played = async (id, value) => events.push(id + '-' + value);
+  f.client.favorite = async (id, value) => events.push('favorite-' + value);
+  const {p, n} = await f.start();
+  await entered.promise; n.change('completed');
+  const waiting = A.edit(f.item, false, false);
+  const favorite = A.edit(f.item, true, false);
+  const other = A.edit(A.snapshot.items[1], false, true);
+  await Promise.all([favorite, other]);
+  await A.edit(f.item, false, true, true);
+  gate.resolve(); await p.controller.reports;
+  assert.equal(await waiting, true);
+  assert.deepEqual(events, ['favorite-false', 'other-true', 'Stopped']);
+  const cold = fixture.cold();
+  assert.equal(cold.library.items[0].UserData.Played, true);
+  assert.equal(cold.library.items[0].UserData.IsFavorite, false);
+  assert.deepEqual(cold.pending.pending.map(p => [p.field, p.value]), [['played', true]]);
+});
+for (const reverse of [false, true]) test('a watched action waits for overlapping sessions across UUID spellings, reverse=' + reverse, async () => {
+  const f = setup(), one = hold(), two = hold(), events = [];
+  const compact = '10000000000040008000000000000001', alias = '10000000-0000-4000-8000-000000000001';
+  const movie = {...f.item, Id: compact}, route = {...movie, Id: alias};
+  A.snapshot.items = [movie]; f.local.saveSnapshot(A.snapshot);
+  f.client.played = async (id, value) => events.push([id, value]);
+  const first = A.reportPlaybackStop(f.client, route, 28000, 120000, async () => { events.push('first'); }, undefined, one.promise);
+  const second = A.reportPlaybackStop(f.client, movie, 56000, 120000, async () => { events.push('second'); }, undefined, two.promise);
+  const edit = A.edit(route, false, true);
+  if (reverse) { two.resolve(); await second; } else { one.resolve(); await first; }
+  await h.settle();
+  const before = events.slice();
+  one.resolve(); two.resolve();
+  await Promise.all([first, second]);
+  assert.equal(await edit, false);
+  assert.deepEqual(before, [reverse ? 'second' : 'first']);
+  assert.deepEqual(events, [...(reverse ? ['second', 'first'] : ['first', 'second']), [compact, true]]);
+  const item = fixture.cold().library.items[0];
+  assert.equal(item.UserData.Played, true);
+  assert.equal(item.UserData.PlaybackPositionTicks, 560000000);
+});
+test('account replacement while a watched action waits only ends the original session', async () => {
+  const f = setup(), gate = hold(), events = [];
+  f.client.played = async () => events.push('edit');
+  const stop = A.reportPlaybackStop(f.client, f.item, 41000, 120000, async () => { events.push('stop'); }, undefined, gate.promise);
+  const edit = assert.rejects(A.edit(f.item, false, true), /login_required/);
+  await h.settle();
+  const before = file(f.local, 'experience');
+  A.useClient(new JellyfinClient({...f.client.session, userId: 'replacement'}, '10.10.0'));
+  const current = A.experience.snapshot();
+  gate.resolve(); await stop; await edit;
+  assert.deepEqual(events, ['stop']);
+  assert.equal(file(f.local, 'experience'), before);
+  assert.deepEqual(A.experience.snapshot(), current);
+});
+test('a refused watched request after stop is retained for the next manual replay', async () => {
+  const f = setup(), gate = hold(), events = [];
+  const stop = A.reportPlaybackStop(f.client, f.item, 42000, 120000, async () => { events.push('stop'); }, undefined, gate.promise);
+  f.client.played = async () => { events.push('rejected'); throw Error('permission_denied'); };
+  const edit = A.edit(f.item, false, true);
+  await h.settle(); gate.resolve(); await stop; assert.equal(await edit, true);
+  const cold = fixture.cold();
+  assert.equal(cold.pending.syncBlocked, true);
+  assert.equal(cold.pending.pending[0].value, true);
+  assert.equal(cold.library.items[0].UserData.Played, true);
+  assert.equal(cold.library.items[0].UserData.PlaybackPositionTicks, 420000000);
+  f.client.played = async (id, value) => events.push('retry-' + value);
+  await A.flushPending();
+  assert.deepEqual(events, ['stop', 'rejected', 'retry-true']);
+  assert.equal(f.store.snapshot().pending.length, 0);
+});
 test('old stopped request waiting on the transfer lock cannot settle a newer playback of the same media', async () => {
   const f = setup(), gate = hold();
   const busy = f.local.transfer(() => gate.promise);

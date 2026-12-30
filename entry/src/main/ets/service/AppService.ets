@@ -142,6 +142,7 @@ export class AppService {
   private static editRevision: number = 0;
   private static mutations: Map<string, Promise<void>> = new Map();
   private static latestEdits: Map<string, number> = new Map();
+  private static playbackStops: Map<string, Promise<void>> = new Map();
   private static polling: boolean = false;
   private static downloadRefreshClient: JellyfinClient | undefined = undefined;
   private static downloadRefreshLocal: LocalStore | undefined = undefined;
@@ -1814,14 +1815,21 @@ export class AppService {
     const result = previous.then(operation); const settled = result.then(() => {}, () => {}); AppService.mutations.set(key, settled);
     settled.then(() => { if (AppService.mutations.get(key) === settled) { AppService.mutations.delete(key); } }); return result;
   }
+  private static nextEditRevision(): number {
+    AppService.editRevision = Math.max(Date.now(), AppService.editRevision + 1);
+    return AppService.editRevision;
+  }
   private static mutationKey(client: JellyfinClient, id: string, field: string): string { return `${client.session.serverId ?? client.session.server}/${client.session.userId}/${MediaIdentity.key(id)}/${field}`; }
   static async edit(item: MediaItem, favorite: boolean, value: boolean, offline: boolean = false): Promise<boolean> {
     const client = AppService.requireClient(); const local = AppService.local; const store = AppService.experience;
     offline = offline || (store?.snapshot().offline ?? false); if (offline && !store) { throw new Error('cache_write_failed'); }
     const field = favorite ? 'favorite' : 'played'; const key = AppService.mutationKey(client, item.Id, field);
-    const revision = AppService.editRevision = Math.max(Date.now(), AppService.editRevision + 1); AppService.latestEdits.set(key, revision);
+    const revision = AppService.nextEditRevision(); AppService.latestEdits.set(key, revision);
+    // Only an online watched change follows earlier stops. Never wait under the transfer lock.
+    const preceding = offline || favorite ? undefined : AppService.playbackStops.get(key);
     let queued = offline;
     const operation = async (): Promise<void> => {
+      if (preceding) { await preceding; }
       if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
       if (AppService.latestEdits.get(key) !== revision) { queued = true; return; }
       store?.settleLocalEdits();
@@ -1898,16 +1906,13 @@ export class AppService {
     applyPlaybackPositions([copy], [progress]);
     return copy;
   }
-  static playbackRevision(): number {
-    return AppService.editRevision;
-  }
   static recordOnlineProgress(client: JellyfinClient, item: MediaItem, position: number): number | undefined {
     const local = AppService.local;
     if (!local || client !== AppService.client || !item.Id.trim() || !Number.isFinite(position) || position < 0) { return undefined; }
     const ticks = Math.round(position * JellyfinTime.ticksPerMillisecond);
     if (!Number.isSafeInteger(ticks)) { throw new Error('api_numeric_range'); }
     // Write only the compact position under the account lock. Never rewrite a full catalog on a five-second timer.
-    const revision = AppService.editRevision = Math.max(Date.now(), AppService.editRevision + 1);
+    const revision = AppService.nextEditRevision();
     const saved: OnlineCheckpoint = { id: item.Id, ticks: ticks, revision: revision };
     local.changeExperience((state: ExperienceState) => {
       const live = onlinePositions(state).filter((p: PlaybackPoint) => !MediaIdentity.same(p.id, item.Id));
@@ -2016,11 +2021,11 @@ export class AppService {
     }, (next: ExperienceState): boolean => next.positions.some(pending));
   }
   private static persistStoppedPosition(item: MediaItem, position: number, duration: number,
-    reporting: boolean = false): PendingPosition | undefined {
+    reporting: boolean = false, stopRevision?: number): PendingPosition | undefined {
     const stopped = offlineStopState(position, duration);
     // Capture viewing from the confirmed raw checkpoint, before short/completed playback normalizes it to zero.
     const viewedAt = Number.isFinite(position) && position > 0 ? Date.now() : undefined;
-    return AppService.persistOfflinePosition(item, stopped?.position ?? position, stopped?.played, viewedAt, false, reporting);
+    return AppService.persistOfflinePosition(item, stopped?.position ?? position, stopped?.played, viewedAt, false, reporting, stopRevision);
   }
   static async reportPlaybackProgress(client: JellyfinClient, id: string, revision: number, transmit: () => Promise<void>): Promise<void> {
     const local = AppService.local;
@@ -2039,9 +2044,35 @@ export class AppService {
     // Pause or resume can confirm the exact same revision after a failed periodic request.
     if (current()) { local.recordProgressResult(id, revision); }
   }
-  static async reportPlaybackStop(client: JellyfinClient, item: MediaItem, position: number, duration: number,
-    transmit: () => Promise<void>, progressRevision?: number,
-    stopRevision: number = AppService.playbackRevision()): Promise<void> {
+  static async reportPlaybackStop(client: JellyfinClient, item: MediaItem, position: number | undefined, duration: number,
+    transmit: () => Promise<void>, progressRevision?: number, previous?: Promise<void>): Promise<void> {
+    const local = AppService.local, store = AppService.experience;
+    if (!local || !store || client !== AppService.client) {
+      if (previous) { await previous; }
+      return transmit();
+    }
+    const key = AppService.mutationKey(client, item.Id, 'played');
+    // Compare issue order, not HTTP completion order, even for two stops before the first sample.
+    const stopRevision = AppService.nextEditRevision();
+    const send = async (): Promise<void> => {
+      if (previous) { await previous; }
+      if (position === undefined || client !== AppService.client || local !== AppService.local || store !== AppService.experience) {
+        return transmit();
+      }
+      await AppService.sendPlaybackStop(client, item, position, duration, transmit, progressRevision, stopRevision);
+    };
+    // Sessions finish independently. A later edit waits for all earlier sessions of this item,
+    // including a stop still queued behind Start or Progress. A failed stop must release the edit.
+    const prior = AppService.playbackStops.get(key);
+    const result = send();
+    const settled = result.then(() => {}, () => {});
+    const complete = prior ? Promise.all([prior, settled]).then(() => {}) : settled;
+    AppService.playbackStops.set(key, complete);
+    complete.then(() => { if (AppService.playbackStops.get(key) === complete) { AppService.playbackStops.delete(key); } });
+    return result;
+  }
+  private static async sendPlaybackStop(client: JellyfinClient, item: MediaItem, position: number, duration: number,
+    transmit: () => Promise<void>, progressRevision: number | undefined, stopRevision: number): Promise<void> {
     const local = AppService.local, store = AppService.experience;
     const current = (): boolean => client === AppService.client && local === AppService.local && store === AppService.experience;
     if (!local || !store || !current()) { await transmit(); return; }
@@ -2057,7 +2088,7 @@ export class AppService {
           (AppService.latestEdits.get(AppService.mutationKey(client, item.Id, 'position')) ?? 0) <= stopRevision :
           onlinePositions(store.snapshot()).some((p: PlaybackPoint) =>
             MediaIdentity.same(p.id, item.Id) && p.revision === progressRevision);
-        if (ownsPosition) { saved = AppService.persistStoppedPosition(item, position, duration); }
+        if (ownsPosition) { saved = AppService.persistStoppedPosition(item, position, duration, false, stopRevision); }
       } catch (e) { storageError = e as Error; }
       await transmit();
       if (storageError) { throw storageError; }
@@ -2091,7 +2122,7 @@ export class AppService {
     next.positions.push(saved);
   }
   private static persistOfflinePosition(item: MediaItem, position: number, played?: boolean, viewedAt?: number,
-    checkpointOnly: boolean = false, reporting: boolean = false): PendingPosition | undefined {
+    checkpointOnly: boolean = false, reporting: boolean = false, stopRevision?: number): PendingPosition | undefined {
     const store = AppService.experience; const local = AppService.local; if (!store || !local || !Number.isFinite(position) || position < 0) { return; }
     const pending = store.snapshot();
     const index = checkpointOnly && AppService.snapshot.syncedAt ? AppService.progressIndex(item.Id) : -1;
@@ -2105,7 +2136,7 @@ export class AppService {
       copy.UserData.LastPlayedDate = CachedPlaybackHistory.latestDate(copy.UserData.LastPlayedDate, new Date(viewedAt).toISOString());
     }
     if (played !== undefined) { copy.UserData.Played = played; }
-    const revision = AppService.editRevision = Math.max(Date.now(), AppService.editRevision + 1);
+    const revision = stopRevision ?? AppService.nextEditRevision();
     const saved: PendingPosition = { id: targetId, ticks: ticks, revision: revision, item: copy, viewedAt: viewedAt };
     if (index >= 0) { saved.checkpointOnly = true; }
     if (checkpointOnly || reporting) { saved.liveDownload = true; }
@@ -2121,7 +2152,13 @@ export class AppService {
     // For existing catalog members the durable position journal also serves cold readers.
     // Final stop and sync acknowledgement still materialize all mirrors before retiring it.
     if (index >= 0) { AppService.publishProgress(index, saved); return saved; }
-    if (played !== undefined && AppService.client) { AppService.latestEdits.set(AppService.mutationKey(AppService.client, targetId, 'played'), revision); }
+    if (played !== undefined && AppService.client) {
+      const key = AppService.mutationKey(AppService.client, targetId, 'played');
+      // A user may have requested a new watched state while this stop waited for the network.
+      if ((AppService.latestEdits.get(key) ?? 0) <= revision) {
+        AppService.latestEdits.set(key, revision);
+      }
+    }
     // Retain the checkpoint journal and materialize catalog/download recency; confirmation repairs home before ACK.
     store.retainPosition(targetId, revision);
     AppService.snapshot = local.snapshot();

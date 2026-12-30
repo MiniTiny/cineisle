@@ -40,8 +40,7 @@ export interface PlayerView {
   saveProgress?: (route: PlaybackRoute, position: number) => number | undefined;
   reportDownload?: (route: PlaybackRoute, current: () => boolean, transmit: (admit: () => Promise<void>) => Promise<void>, progressMs?: number) => Promise<void>;
   reportProgress?: (route: PlaybackRoute, revision: number, transmit: () => Promise<void>) => Promise<void>;
-  playbackRevision?: () => number;
-  reportStop?: (status: PlaybackStatus, transmit: () => Promise<void>) => Promise<void>;
+  reportStop?: (status: PlaybackStatus, transmit: () => Promise<void>, previous: Promise<void>) => Promise<void>;
   styledSubtitle?: (frame: StyledSubtitleFrame | undefined) => void;
   createStyledSubtitle?: (document: string, publish: (frame: StyledSubtitleFrame | undefined) => void, failure: () => void) => Promise<StyledSubtitleSession>;
 }
@@ -86,7 +85,6 @@ export interface PlaybackStatus {
   route: PlaybackRoute; state: string; position: number; duration: number; speed: number; width: number; height: number;
   checkpoint?: number;
   progressRevision?: number;
-  stopRevision?: number;
   checkpointCompleted?: boolean;
   backend?: PlaybackBackendInfo;
 }
@@ -202,9 +200,6 @@ export class PlaybackController {
     if (event === '') { this.reportedStartPosition = report.position; }
     if (status) {
       status.progressRevision = this.progressRevision;
-      if (status.progressRevision === undefined && status.checkpoint !== undefined) {
-        status.stopRevision = this.view.playbackRevision?.();
-      }
       // End the server session at the same checkpoint as local history. Without
       // a sample, retain its start rather than committing an unconfirmed jump.
       if (this.seeking) { report.position = status.checkpoint ?? this.reportedStartPosition; }
@@ -230,6 +225,17 @@ export class PlaybackController {
       this.pendingProgress.set(generation, report);
     }
     // Capture identity before enqueueing, so old stop/progress cannot be attributed to a new source.
+    const transmit = (): Promise<void> => client.report(event, report.route.item.Id, report.route.mediaSourceId,
+      report.route.playSessionId, report.position / JellyfinTime.millisecondsPerSecond, report.paused);
+    if (status && this.view.reportStop) {
+      // Register now so a watched edit from the returning detail page cannot pass this stop.
+      this.reports = this.view.reportStop(status, transmit, this.reports).then(() => {
+        if (generation === this.generation) { this.view.reportError(false); }
+      }, () => {
+        if (generation === this.generation) { this.view.reportError(true); }
+      });
+      return;
+    }
     this.reports = this.reports.then(async () => {
       if (event === 'Progress') {
         this.pendingProgress.delete(generation);
@@ -252,10 +258,7 @@ export class PlaybackController {
           }
           return;
         }
-        const transmit = (): Promise<void> => client.report(event, report.route.item.Id, report.route.mediaSourceId,
-          report.route.playSessionId, report.position / JellyfinTime.millisecondsPerSecond, report.paused);
-        if (status && this.view.reportStop) { await this.view.reportStop(status, transmit); }
-        else if (report.revision !== undefined && this.view.reportProgress) {
+        if (report.revision !== undefined && this.view.reportProgress) {
           await this.view.reportProgress(report.route, report.revision, transmit);
         } else { await transmit(); }
         if (generation === this.generation) { this.view.reportError(report.saveFailed === true); }

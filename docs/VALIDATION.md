@@ -717,6 +717,8 @@ node tests/poster-cache-ui.test.cjs
 
 运行 `node tests/cached-series-next-up.test.cjs` 和 `node tests/cached-series-page.test.cjs`，同时复跑 detail-regression、cached-home、cached-home-page、home-contract、episode-contract、download-parent-details、offline-download-queue 和 multi-version。
 
+- 在 `online-playback-progress` 中分别延迟开播、进度和账号传输，退出或播完后立即在线标记已看或未看。核对停止和标记请求的先后与次数，以及冷读目录、下载、首页和待回传记录。覆盖无有效进度、停止失败、同一作品多会话、离线覆盖和账号切换。等待期间检查独立收藏与其他影片标记。
+
 - 在 `online-playback-progress` 中阻塞开播响应，让视频在首次进度回调前播完。依次模拟同一作品重新在线播放、改用下载文件、新停止已确认，检查原会话只发一次停止请求，冷读仍保留新进度和已看状态。另测后台同步占锁、重复零点、其他作品和写入失败。
 
 - 在 `online-playback-progress` 中保留未回传的 70 秒进度，再记录在线 23 秒、零点和 95 秒。核对首页继续观看、重温、发现、收藏预览与刷新结果、详情、下载和流媒体起点。检查从头播放仍从零开始，读取后原队列与当前进度都保留。

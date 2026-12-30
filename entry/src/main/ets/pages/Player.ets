@@ -287,11 +287,10 @@ struct Player {
         if (!playbackClient || playbackClient !== AppService.client || route.offline) { return transmit(); }
         return AppService.reportPlaybackProgress(playbackClient, route.item.Id, revision, transmit);
       },
-      playbackRevision: (): number => AppService.playbackRevision(),
-      reportStop: (status: PlaybackStatus, transmit: () => Promise<void>): Promise<void> => {
-        if (!playbackClient || playbackClient !== AppService.client || status.route.offline || status.checkpoint === undefined) { return transmit(); }
+      reportStop: (status: PlaybackStatus, transmit: () => Promise<void>, previous: Promise<void>): Promise<void> => {
+        if (!playbackClient || status.route.offline) { return previous.then(transmit); }
         return AppService.reportPlaybackStop(playbackClient, status.route.item, status.checkpoint, status.duration,
-          transmit, status.progressRevision, status.stopRevision);
+          transmit, status.progressRevision, previous);
       },
       time: (position: number, duration: number) => { if (this.alive) { this.playbackPosition = position; this.duration = duration; const status = this.controller?.snapshot(); this.syncBackend(status); this.speed = status?.speed ?? 1; if (status && status.width > 0 && status.height > 0) { this.videoAspect = status.width / status.height; } this.system?.sync(); if (this.route.offline && (this.state === 'paused' || Date.now() - this.lastOfflineSave >= offlineProgressSaveIntervalMs)) { this.saveOffline(); } } },
       localSubtitles: (route: PlaybackRoute): DownloadSubtitle[] => AppService.playbackSubtitles(playbackClient, route),
