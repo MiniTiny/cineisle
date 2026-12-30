@@ -64,6 +64,7 @@ import { CatalogSyncState, CatalogSyncPhase, activeCatalogSync } from '../utils/
 import { ExperienceState, PlaybackPoint, OnlineCheckpoint, ProgressRecovery, applyPlaybackPositions, onlinePositions, authorizationFailure, PendingEdit, PendingPosition, PendingWork, applyPending, projectAccountItems, deletedSeedKeys, connectionFailure, uniqueWorks } from '../utils/Experience';
 
 interface PreparedAccount { local: LocalStore; snapshot: LibrarySnapshot; records: DownloadRecord[]; experience: ExperienceStore }
+interface PlaybackStopState { position: number; played?: boolean; viewedAt?: number }
 interface DownloadStopReport { position: PendingPosition; played?: boolean }
 interface DownloadChange { stopping: boolean; retiredAgentId?: string }
 interface DownloadRetry { record: DownloadRecord; current: () => boolean; change: DownloadChange }
@@ -2011,15 +2012,16 @@ export class AppService {
     AppService.persistOfflinePosition(item, completed ? 0 : position, undefined, undefined, checkpointOnly && !completed);
   }
   static recordOfflineStop(item: MediaItem, position: number, duration: number, route?: PlaybackRoute): Promise<void> | undefined {
+    const stop = AppService.playbackStopState(position, duration);
     const client = AppService.client, store = AppService.experience;
     if (!route || !client || !store || !MediaIdentity.same(route.item.Id, item.Id) || !AppService.canReportDownload(client, route)) {
-      AppService.persistStoppedPosition(item, position, duration);
+      AppService.persistOfflinePosition(item, stop.position, stop.played, stop.viewedAt);
       return undefined;
     }
     // Before returning to detail, save the normalized pair. Hold it out of replay until the raw stop settles.
-    const saved = AppService.persistStoppedPosition(item, position, duration, true);
+    const saved = AppService.persistOfflinePosition(item, stop.position, stop.played, stop.viewedAt, false, true);
     if (!saved) { return undefined; }
-    return AppService.sendDownloadStop(client, store, route, saved, position, offlineStopState(position, duration)?.played);
+    return AppService.sendDownloadStop(client, store, route, saved, position, stop.played);
   }
   private static async sendDownloadStop(client: JellyfinClient, store: ExperienceStore, route: PlaybackRoute,
     saved: PendingPosition, position: number, played?: boolean): Promise<void> {
@@ -2041,12 +2043,12 @@ export class AppService {
       next.positions.forEach((p: PendingPosition) => { if (pending(p)) { p.liveDownload = undefined; } });
     }, (next: ExperienceState): boolean => next.positions.some(pending));
   }
-  private static persistStoppedPosition(item: MediaItem, position: number, duration: number,
-    reporting: boolean = false, stopRevision?: number): PendingPosition | undefined {
-    const stopped = offlineStopState(position, duration);
-    // Capture viewing from the confirmed raw checkpoint, before short/completed playback normalizes it to zero.
+  private static playbackStopState(position: number, duration: number): PlaybackStopState {
+    // Take the viewing time before waiting for earlier reports or the account transfer lock.
+    // Short and completed playbacks still count as viewed when their resume position becomes zero.
     const viewedAt = Number.isFinite(position) && position > 0 ? Date.now() : undefined;
-    return AppService.persistOfflinePosition(item, stopped?.position ?? position, stopped?.played, viewedAt, false, reporting, stopRevision);
+    const stopped = offlineStopState(position, duration);
+    return { position: stopped?.position ?? position, played: stopped?.played, viewedAt: viewedAt };
   }
   static async reportPlaybackProgress(client: JellyfinClient, id: string, revision: number, transmit: () => Promise<void>): Promise<void> {
     const local = AppService.local;
@@ -2075,12 +2077,13 @@ export class AppService {
     const key = AppService.mutationKey(client, item.Id, 'played');
     // Compare issue order, not HTTP completion order, even for two stops before the first sample.
     const stopRevision = AppService.nextEditRevision();
+    const stop = position === undefined ? undefined : AppService.playbackStopState(position, duration);
     const send = async (): Promise<void> => {
       if (previous) { await previous; }
-      if (position === undefined || client !== AppService.client || local !== AppService.local || store !== AppService.experience) {
+      if (!stop || client !== AppService.client || local !== AppService.local || store !== AppService.experience) {
         return transmit();
       }
-      await AppService.sendPlaybackStop(client, item, position, duration, transmit, progressRevision, stopRevision);
+      await AppService.sendPlaybackStop(client, item, stop, transmit, progressRevision, stopRevision);
     };
     // Sessions finish independently. A later edit waits for all earlier sessions of this item,
     // including a stop still queued behind Start or Progress. A failed stop must release the edit.
@@ -2099,7 +2102,7 @@ export class AppService {
     next.syncBlocked = !transient;
     next.syncNextAt = transient ? Math.max(next.syncNextAt ?? 0, SyncRetryPolicy.nextRetryAt(Date.now(), 1)) : 0;
   }
-  private static async sendPlaybackStop(client: JellyfinClient, item: MediaItem, position: number, duration: number,
+  private static async sendPlaybackStop(client: JellyfinClient, item: MediaItem, stop: PlaybackStopState,
     transmit: () => Promise<void>, progressRevision: number | undefined, stopRevision: number): Promise<void> {
     const local = AppService.local, store = AppService.experience;
     const current = (): boolean => client === AppService.client && local === AppService.local && store === AppService.experience;
@@ -2116,9 +2119,11 @@ export class AppService {
           (AppService.latestEdits.get(AppService.mutationKey(client, item.Id, 'position')) ?? 0) <= stopRevision :
           onlinePositions(store.snapshot()).some((p: PlaybackPoint) =>
             MediaIdentity.same(p.id, item.Id) && p.revision === progressRevision);
-        if (ownsPosition) { saved = AppService.persistStoppedPosition(item, position, duration, false, stopRevision); }
+        if (ownsPosition) {
+          saved = AppService.persistOfflinePosition(item, stop.position, stop.played, stop.viewedAt, false, false, stopRevision);
+        }
       } catch (e) { storageError = e as Error; }
-      const played = offlineStopState(position, duration)?.played;
+      const played = stop.played;
       try { await transmit(); }
       catch (e) {
         // Publish the failure before a waiting background transfer can read this stop.
