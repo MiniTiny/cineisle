@@ -75,8 +75,8 @@ export class SubtitleTransfer implements ApiTransport {
             if (!this.owned()) { await finish(true); return; }
             await task.start();
           } else {
-            const task = await request.downloadFile(this.context, { url: this.url(path, query), filePath: this.path,
-              enableMetered: this.policy.mobile, enableRoaming: this.policy.mobile && this.policy.roaming });
+            const task = await request.downloadFile(this.context,
+              DownloadNetworkGuard.legacyConfig(this.policy, this.url(path, query), this.path));
             remove = async () => { if (!await task.delete()) { throw new Error('cancel_download_failed'); } };
             task.on('complete', () => { finish(false); }); task.on('fail', () => { finish(true); });
             task.on('progress', (received: number) => { if (!this.owned() || received > SubtitleTransferLimits.maxBytes) { finish(true); } });

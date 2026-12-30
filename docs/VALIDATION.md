@@ -505,6 +505,8 @@ node tests/search-sections-ui.test.cjs
 
 - `node tests/other-parity-ui.test.cjs` 和 `node tests/other-parity.test.cjs` 覆盖计费网络与漫游联动、账户隔离、旧控件失效、存储失败和重试。检查冷读状态及返回设置后显示的选项。
 - `node tests/download-choice-flow.test.cjs` 检查版本复用和清除操作保留其他下载偏好。`node tests/season-batch-selection.test.cjs` 在确认与入队之间改变偏好，核对每集持久化记录及两种下载接口的参数。
+- `node tests/other-parity.test.cjs` 核对旧接口视频与外挂字幕的网络位掩码、计费和漫游参数。仅限 Wi-Fi 时模拟蜂窝、混合承载、计费 Wi-Fi、无默认网络、查询失败和查询中切网，检查未创建任务或遗留字幕临时文件。
+- 在支持旧接口的设备上，分别在视频和外挂字幕传输中从非计费 Wi-Fi 切到蜂窝，检查仅限 Wi-Fi 的任务是否停止使用流量，再切回 Wi-Fi 检查任务状态。
 - 设备上先允许计费网络和漫游，关闭版本复用。冷启动检查三项，关闭再开启计费网络，确认漫游保持关闭。真实运营商网络、漫游计费和服务器传输须另行验证。
 
 ## 离线开关与账户文件

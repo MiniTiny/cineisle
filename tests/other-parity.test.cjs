@@ -18,7 +18,10 @@ function transfer(size=20*M,subs=[]) {
   h.platform.get('@ohos.request').downloadFile=async(_context,options)=>{made.push(options);return {on:(name,fn)=>{callbacks[options.filePath+':'+name]=fn;},delete:async()=>true};};
   return {client,made,callbacks};
 }
-function reset() { h.reset();require('./download-platform.cjs').install(h.platform); }
+function reset() {
+ h.reset();require('./download-platform.cjs').install(h.platform);
+ Object.assign(h.platform.get('@ohos.request'), { NETWORK_WIFI: 0x40, NETWORK_MOBILE: 0x02 });
+}
 for(const version of ['10.8.13','10.10.0'])test(version+' collection library preserves BoxSet query, sort and paging',async()=>{
  const client=h.activate();client.api.setServerVersion(version);h.queue.push(h.response({Items:[box],TotalRecordCount:2}));
  const page=h.page({tab:2,mode:'library',parentId:'lib',collectionType:'boxsets',librarySort:'CommunityRating',libraryDescending:true});await page.load();
@@ -88,6 +91,7 @@ test('subtitle allowance is included in preflight and unknown source size stays 
 });
 for(const mobile of [false,true])for(const roaming of [false,true])test('video/record policy mobile='+mobile+' roaming='+roaming,async()=>{
  const {made}=transfer();AppService.experience.update(s=>{s.downloadMobile=mobile;s.downloadRoaming=roaming;});await AppService.download(film());
+ assert.equal(made[0].networkType,mobile ? 0x42 : 0x40);
  assert.equal(made[0].enableMetered,mobile);assert.equal(made[0].enableRoaming,mobile&&roaming);assert.deepEqual(AppService.local.downloads()[0].network,{mobile,roaming:mobile&&roaming});
 });
 test('legacy Wi-Fi-only policy refuses cellular before video transfer',async()=>{
@@ -133,11 +137,41 @@ for(const mobile of [false,true])test('real subtitle facade uses generated SRT r
  const policy={mobile,roaming:mobile},filename=path.join(AppService.local.directory,'a.srt');const text=await client.subtitle('a','source',7,new SubtitleTransfer(client.subtitleTransport(),h.context,filename,policy,()=>true));
  assert.ok(text.includes('字幕'));assert.equal(new URL(made[0].url).pathname,'/jellyfin/Videos/a/source/Subtitles/7/Stream.srt');assert.equal(made[0].network,mobile?2:1);assert.equal(made[0].metered,mobile);assert.equal(made[0].roaming,mobile);assert.equal(fs.existsSync(filename+'.fetch'),false);assert.deepEqual(removed,['11']);assert.equal(h.requests.length,0);
 });
-test('subtitle transfer legacy fallback honors network constraints and deletes temporary files',async()=>{
- const client=h.activate(),made=[];h.platform.get('@ohos.request').downloadFile=async(_c,options)=>{made.push(options);return {on:(event,cb)=>{if(event==='complete')queueMicrotask(()=>{fs.writeFileSync(options.filePath,'SRT');cb();});},delete:async()=>true};};
- const filename=path.join(AppService.local.directory,'a.srt'),transfer=()=>new SubtitleTransfer(client.subtitleTransport(),h.context,filename,{mobile:false,roaming:false},()=>true);
- assert.equal(await client.subtitle('a','s',1,transfer()),'SRT');assert.equal(made[0].enableMetered,false);assert.equal(made[0].enableRoaming,false);assert.equal(fs.existsSync(filename+'.fetch'),false);
- h.platform.get('@ohos.net.connection').getNetCapabilities=async()=>({bearerTypes:[0]});await assert.rejects(client.subtitle('a','s',1,transfer()),/download_network_restricted/);assert.equal(made.length,1);
+for (const [mobile, roaming] of [[false,false], [false,true], [true,false], [true,true]]) {
+ test('legacy subtitle network flags and cleanup mobile='+mobile+' roaming='+roaming, async()=>{
+  const client=h.activate(), made=[];
+  h.platform.get('@ohos.request').downloadFile=async(_c,options)=>{
+   made.push(options);
+   return {on:(event,cb)=>{if(event==='complete')queueMicrotask(()=>{fs.writeFileSync(options.filePath,'SRT');cb();});},delete:async()=>true};
+  };
+  const filename=path.join(AppService.local.directory,'a.srt');
+  const subtitle=new SubtitleTransfer(client.subtitleTransport(),h.context,filename,{mobile,roaming},()=>true);
+  assert.equal(await client.subtitle('a','s',1,subtitle),'SRT');
+  assert.equal(made.length,1);
+  assert.equal(made[0].networkType,mobile ? 0x42 : 0x40);
+  assert.equal(made[0].enableMetered,mobile);
+  assert.equal(made[0].enableRoaming,mobile && roaming);
+  assert.equal(fs.existsSync(filename+'.fetch'),false);
+ });
+}
+for (const [name, overrides] of [
+ ['cellular', {getNetCapabilities:async()=>({bearerTypes:[0]})}],
+ ['Wi-Fi with cellular', {getNetCapabilities:async()=>({bearerTypes:[1,0]})}],
+ ['metered Wi-Fi', {isDefaultNetMeteredSync:()=>true}],
+ ['missing default network', {getDefaultNet:async()=>({netId:0}),getDefaultNetSync:()=>({netId:0})}],
+ ['network changed during lookup', {getDefaultNetSync:()=>({netId:2})}],
+ ['failed capability query', {getNetCapabilities:async()=>{throw new Error('platform detail');}}],
+ ['failed metering query', {isDefaultNetMeteredSync:()=>{throw new Error('platform detail');}}]
+]) test('legacy Wi-Fi restriction blocks both transfers on '+name,async()=>{
+ const {client,made}=transfer();
+ const net=h.platform.get('@ohos.net.connection');
+ Object.assign(net,overrides);
+ const filename=path.join(AppService.local.directory,'blocked.srt');
+ const subtitle=new SubtitleTransfer(client.subtitleTransport(),h.context,filename,{mobile:false,roaming:false},()=>true);
+ await assert.rejects(AppService.download(film()),{message:'download_network_restricted'});
+ await assert.rejects(subtitle.text('/Videos/a/s/Subtitles/1/Stream.srt','GET',[],''),{message:'download_network_restricted'});
+ assert.equal(made.length,0);
+ assert.equal(fs.existsSync(filename+'.fetch'),false);
 });
 test('subtitle task failure cannot become successful cache or leak a temporary file',async()=>{
  const client=h.activate();h.capabilities.add('SystemCapability.Request.FileTransferAgent');let removed=0;h.platform.get('@ohos.request').agent={Action:{DOWNLOAD:1},Mode:{FOREGROUND:1},Network:{WIFI:1},remove:async()=>{removed++;},create:async(_c,options)=>{const handlers={};return {tid:'2',on:(name,fn)=>{handlers[name]=fn;},start:async()=>{fs.writeFileSync(options.saveas,'partial');handlers.failed();}};}};
