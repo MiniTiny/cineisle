@@ -32,16 +32,16 @@ async function query(backend) {
 }
 const f = { assert, h, A, trace: () => trace, clock: () => clock, env: () => environment,
   defer() { const gate = h.deferred(); gates.push(gate); environment.gate = gate; return gate; },
-  async page(layer, backend, seed = true) {
+  async page(layer, backend, seed = true, user = 'a') {
     if (seed) {
-      h.activate(); const record = { id: 'movie', item: { Id: 'movie', Name: 'Fixture', Type: 'Movie' }, path: path.join(A.local.directory, 'movie.mp4'), state: 'downloading', progress: 0, received: 0, total: 100, expectedSize: 100, ...(backend === 'agent' ? { agentId: '1' } : {}) };
+      h.activate(user); const record = { id: 'movie', item: { Id: 'movie', Name: 'Fixture', Type: 'Movie' }, path: path.join(A.local.directory, 'movie.mp4'), state: 'downloading', progress: 0, received: 0, total: 100, expectedSize: 100, ...(backend === 'agent' ? { agentId: '1' } : {}) };
       fs.writeFileSync(record.path, 'explicit partial file fixture'); A.downloads = [record]; A.local.saveDownloads(A.downloads);
       await fixture('download-seed', () => assert.equal(new LocalStore(h.context, A.client.session).downloads()[0]?.id, 'movie'));
       if (backend === 'legacy') A.tasks.set(downloadKey(record), { getTaskInfo: () => query('legacy') });
     }
     let p, form;
     if (layer === 'sdk') { const ui = trace.call('ui-compile', () => require('./brand-forms.test.cjs')); form = ui.render('Downloads', { locked: false, records: A.downloads, appService: A, intervals: clock }); p = form.view; }
-    else p = new Downloads();
+    else { p = new Downloads(); p.locked = false; }
     const actualChanged = p.changed; let changes = 0; p.changed = () => { ++changes; return actualChanged(); }; p.aboutToAppear();
     const client = A.client, local = A.local, record = A.downloads[0];
     const r = { p, form, client, local, record, show: () => p.onPageShow(), hide: () => p.onPageHide(), disappear: () => p.aboutToDisappear(),

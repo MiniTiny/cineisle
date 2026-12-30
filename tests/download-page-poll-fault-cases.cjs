@@ -1,6 +1,38 @@
 module.exports = {
   "recipes": [
     {
+      "id": "stale-visit",
+      "file": "entry/src/main/ets/pages/Downloads.ets",
+      "old": "version !== this.pollVersion || ",
+      "replacement": "",
+      "name": "sdk legacy rejects an old timer after reopen",
+      "suite": "download-page-poll-contract.test.cjs"
+    },
+    {
+      "id": "stale-store",
+      "file": "entry/src/main/ets/pages/Downloads.ets",
+      "old": "local !== AppService.local || !this.currentPage()",
+      "replacement": "!this.currentPage()",
+      "name": "lower agent rejects an old timer after replace store",
+      "suite": "download-page-poll-contract.test.cjs"
+    },
+    {
+      "id": "cross-owner-block",
+      "file": "entry/src/main/ets/service/AppService.ets",
+      "old": "if (AppService.downloadRefreshBusy) { return; }",
+      "replacement": "if (AppService.polling) { return; }",
+      "name": "sdk agent replacement can refresh during an old query for b",
+      "suite": "download-page-poll-contract.test.cjs"
+    },
+    {
+      "id": "late-release",
+      "file": "entry/src/main/ets/service/AppService.ets",
+      "old": "if (client === AppService.downloadRefreshClient && local === AppService.downloadRefreshLocal) {",
+      "replacement": "if (true) {",
+      "name": "lower legacy replacement can refresh during an old query for a",
+      "suite": "download-page-poll-contract.test.cjs"
+    },
+    {
       "id": "interval-1",
       "file": "entry/src/main/ets/utils/DownloadRefresh.ts",
       "old": "downloadRefreshIntervalMs: number = 1000",
@@ -27,15 +59,15 @@ module.exports = {
     {
       "id": "poll-callback-remove",
       "file": "entry/src/main/ets/pages/Downloads.ets",
-      "old": "setInterval(() => { AppService.pollDownloads(); }, downloadRefreshIntervalMs)",
-      "replacement": "setInterval(() => {}, downloadRefreshIntervalMs)",
+      "old": "      AppService.pollDownloads();",
+      "replacement": "",
       "name": "sdk legacy first interval 999 1000 1001",
       "suite": "download-page-poll-contract.test.cjs"
     },
     {
       "id": "poll-backend-bypass",
       "file": "entry/src/main/ets/service/AppService.ets",
-      "old": "if (AppService.polling) { return; } AppService.polling = true;",
+      "old": "if (AppService.downloadRefreshBusy) { return; }",
       "replacement": "return;",
       "name": "sdk agent first interval 999 1000 1001",
       "suite": "download-page-poll-contract.test.cjs"
@@ -43,7 +75,7 @@ module.exports = {
     {
       "id": "show-timer-clear-remove",
       "file": "entry/src/main/ets/pages/Downloads.ets",
-      "old": "if (this.timer >= 0) { clearInterval(this.timer); }",
+      "old": "if (this.timer >= 0) { clearInterval(this.timer); this.timer = -1; }",
       "replacement": "",
       "name": "lower legacy repeated show replaces zero timer and resets deadline",
       "suite": "download-page-poll-contract.test.cjs"
@@ -51,8 +83,8 @@ module.exports = {
     {
       "id": "show-zero-timer-comparator",
       "file": "entry/src/main/ets/pages/Downloads.ets",
-      "old": "if (this.timer >= 0) { clearInterval(this.timer); }",
-      "replacement": "if (this.timer > 0) { clearInterval(this.timer); }",
+      "old": "if (this.timer >= 0) { clearInterval(this.timer); this.timer = -1; }",
+      "replacement": "if (this.timer > 0) { clearInterval(this.timer); this.timer = -1; }",
       "name": "sdk agent repeated show replaces zero timer and resets deadline",
       "suite": "download-page-poll-contract.test.cjs"
     },
@@ -83,8 +115,8 @@ module.exports = {
     {
       "id": "old-listener-identity-remove",
       "file": "entry/src/main/ets/service/AppService.ets",
-      "old": "if (AppService.downloadListener === listener)",
-      "replacement": "if (true)",
+      "old": "static unsubscribeDownloads(listener: () => void): void {\n    if (AppService.downloadListener === listener)",
+      "replacement": "static unsubscribeDownloads(listener: () => void): void {\n    if (true)",
       "name": "sdk legacy old page hide preserves newer listener and interval",
       "suite": "download-page-poll-contract.test.cjs"
     },
@@ -107,8 +139,8 @@ module.exports = {
     {
       "id": "overlap-coalescing-remove",
       "file": "entry/src/main/ets/service/AppService.ets",
-      "old": "if (AppService.polling) { return; } AppService.polling = true;",
-      "replacement": "AppService.polling = true;",
+      "old": "if (AppService.downloadRefreshBusy) { return; }",
+      "replacement": "",
       "name": "lower legacy overlapping ticks coalesce native query work",
       "suite": "download-page-poll-contract.test.cjs"
     }
@@ -182,8 +214,8 @@ module.exports = {
   ],
   "fixture": "tests/download-page-poll-fixture.cjs",
   "earlyPhase": "task-query",
-  "earlyOld": "h.activate(); const record =",
-  "earlyReplacement": "trace.call('task-query', () => {}); h.activate(); const record =",
+  "earlyOld": "h.activate(user); const record =",
+  "earlyReplacement": "trace.call('task-query', () => {}); h.activate(user); const record =",
   "selfFaults": [
     {
       "id": "interval-body-observer-remove",
