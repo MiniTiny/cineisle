@@ -715,6 +715,8 @@ node tests/poster-cache-ui.test.cjs
 
 运行 `node tests/cached-series-next-up.test.cjs` 和 `node tests/cached-series-page.test.cjs`，同时复跑 detail-regression、cached-home、cached-home-page、home-contract、episode-contract、download-parent-details、offline-download-queue 和 multi-version。
 
+- 在 `online-playback-progress` 中阻塞开播响应，让视频在首次进度回调前播完。依次模拟同一作品重新在线播放、改用下载文件、新停止已确认，检查原会话只发一次停止请求，冷读仍保留新进度和已看状态。另测后台同步占锁、重复零点、其他作品和写入失败。
+
 - 在 `online-playback-progress` 中保留未回传的 70 秒进度，再记录在线 23 秒、零点和 95 秒。核对首页继续观看、重温、发现、收藏预览与刷新结果、详情、下载和流媒体起点。检查从头播放仍从零开始，读取后原队列与当前进度都保留。
 - 运行 `node tests/paused-session-clock.test.cjs`，让 AVPlayer 回调请求位置并在 `currentTime` 返回不同落点，核对进度条、系统会话与保存位置。覆盖前次确认晚到、重复确认、零点、同步拒绝、时钟无效及恢复前再次跳转。设备上另查暂停和播放中连续跳转时的原生回调与实际时钟。
 - 运行 `node tests/online-playback-progress.test.cjs`、`node tests/playback-timing-contract.test.cjs` 和 `node tests/playback-stop-history.test.cjs`。检查在线进度的 4999、5000、5001 毫秒边界，延迟或拒绝上报后重新打开账号文件核对位置。暂停、恢复、未确认跳转、换源、切换账号、写盘失败与恢复重试均不能误记停止或观看时间。

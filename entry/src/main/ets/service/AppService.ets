@@ -1889,6 +1889,9 @@ export class AppService {
     applyPlaybackPositions([copy], [progress]);
     return copy;
   }
+  static playbackRevision(): number {
+    return AppService.editRevision;
+  }
   static recordOnlineProgress(client: JellyfinClient, item: MediaItem, position: number): number | undefined {
     const local = AppService.local;
     if (!local || client !== AppService.client || !item.Id.trim() || !Number.isFinite(position) || position < 0) { return undefined; }
@@ -1901,6 +1904,8 @@ export class AppService {
       const live = onlinePositions(state).filter((p: PlaybackPoint) => !MediaIdentity.same(p.id, item.Id));
       live.push(saved); state.onlineProgress = live;
     });
+    // Only a committed write supersedes a queued stop. Keep the revision even after an ACK retires the journal.
+    AppService.latestEdits.set(AppService.mutationKey(client, item.Id, 'position'), revision);
     AppService.publishProgress(AppService.progressIndex(item.Id), saved);
     return revision;
   }
@@ -2026,7 +2031,8 @@ export class AppService {
     if (current()) { local.recordProgressResult(id, revision); }
   }
   static async reportPlaybackStop(client: JellyfinClient, item: MediaItem, position: number, duration: number,
-    transmit: () => Promise<void>, progressRevision?: number): Promise<void> {
+    transmit: () => Promise<void>, progressRevision?: number,
+    stopRevision: number = AppService.playbackRevision()): Promise<void> {
     const local = AppService.local, store = AppService.experience;
     const current = (): boolean => client === AppService.client && local === AppService.local && store === AppService.experience;
     if (!local || !store || !current()) { await transmit(); return; }
@@ -2036,9 +2042,12 @@ export class AppService {
       let saved: PendingPosition | undefined;
       let storageError: Error | undefined;
       try {
-        // The previous session's stop may have waited behind HTTP while a new source already advanced.
-        const ownsPosition = progressRevision === undefined || onlinePositions(store.snapshot()).some((p: PlaybackPoint) =>
-          MediaIdentity.same(p.id, item.Id) && p.revision === progressRevision);
+        // Completion can precede the first progress sample. In that case compare the revision
+        // captured before the HTTP queue and account lock, even if the newer stop is already acknowledged.
+        const ownsPosition = progressRevision === undefined ?
+          (AppService.latestEdits.get(AppService.mutationKey(client, item.Id, 'position')) ?? 0) <= stopRevision :
+          onlinePositions(store.snapshot()).some((p: PlaybackPoint) =>
+            MediaIdentity.same(p.id, item.Id) && p.revision === progressRevision);
         if (ownsPosition) { saved = AppService.persistStoppedPosition(item, position, duration); }
       } catch (e) { storageError = e as Error; }
       await transmit();
@@ -2082,6 +2091,9 @@ export class AppService {
       // Periodic file saves must not restart retries for unrelated items or clear an account refusal.
       if (!checkpointOnly && !next.syncBlocked) { next.syncAttempts = 0; next.syncNextAt = 0; }
     });
+    if (AppService.client) {
+      AppService.latestEdits.set(AppService.mutationKey(AppService.client, targetId, 'position'), revision);
+    }
     // For existing catalog members the durable position journal also serves cold readers.
     // Final stop and sync acknowledgement still materialize all mirrors before retiring it.
     if (index >= 0) { AppService.publishProgress(index, saved); return saved; }
