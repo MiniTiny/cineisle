@@ -353,6 +353,110 @@ for (const cause of ['hide', 'switch', 'newer response']) test('discard late res
 const later = 'badc0ffe333344445555666677778888';
 const laterAlias = 'BADC0FFE-3333-4444-5555-666677778888';
 const outage = () => ({ responseCode: 503, result: '{}' });
+const episode = (id, extra = {}) => ({ ...movie(id), Type: 'Episode', SeriesId: 'series', SeasonId: 'season',
+  SeriesName: 'Islands', ...extra });
+for (const version of ['10.8.13', '10.10.0']) test(version + ' favorite previews count raw rows but only offer linked episodes', async () => {
+  const { client, view, local, original } = setup(false);
+  client.api.setServerVersion(version);
+  const hidden = [
+    episode('no-show', { SeriesId: undefined }), episode('no-season', { SeasonId: null }),
+    episode('bad', { SeasonId: 'bad/id' }), episode('self', { SeriesId: 'self' }),
+    episode('same', { SeriesId: later, SeasonId: laterAlias })
+  ];
+  const good = episode('linked', { PlayAccess: 'None', LocationType: 'Virtual',
+    UserData: { IsFavorite: true, PlaybackPositionTicks: 4560000 } });
+  const next = h.deferred();
+  h.queue.push(page([...hidden, good], 8), next.promise);
+  const reading = view.refresh();
+  await new Promise(setImmediate);
+  assert.deepEqual(offsets(), ['0', '6']);
+  assert.equal(view.preview, true);
+  assert.deepEqual(ids(view.all), ['linked']);
+  assert.equal(view.categoryCounts.get('Episode'), 1);
+  assert.equal(bytes(local), original);
+  view.selection = true;
+  view.selectVisible();
+  assert.deepEqual(plain(view.selected), ['linked']);
+  next.resolve(page([movie(second), { ...movie(first), Type: 'Series' }], 8));
+  await reading;
+  assert.equal(view.preview, false);
+  assert.deepEqual(ids(view.all), ['linked', second, first]);
+  assert.equal(view.categoryCounts.get(''), 3);
+  assert.equal(view.all[0].MissingEpisode, true);
+  assert.equal(view.all[0].PlayAccess, 'None');
+  assert.equal(view.all[0].UserData.PlaybackPositionTicks, 4560000);
+  assert.deepEqual(plain(view.selected), ['linked']);
+  view.category = 'Episode'; view.query = 'Islands'; view.filter(false);
+  assert.deepEqual(ids(view.visibleItems), ['linked']);
+  assert.equal(disk().items.find(item => item.Id === 'no-show').UserData.IsFavorite, true);
+  for (const request of h.requests) {
+    const q = new URL(request.url).searchParams;
+    assert.deepEqual(q.getAll('includeItemTypes'), ['Movie', 'Series', 'Episode']);
+    assert.equal(q.get('filters'), 'IsFavorite');
+    assert.equal(q.get('recursive'), 'true');
+  }
+});
+
+test('a hidden episode still participates in cross-page UUID duplicate validation', async () => {
+  const { local, original } = setup(true);
+  h.queue.push(page([episode(later, { SeriesId: laterAlias })], 2), page([episode(laterAlias)], 2));
+  const previews = [];
+  await assert.rejects(A.refreshFavorites(() => true, rows => previews.push(ids(rows))), /sync_incomplete/);
+  assert.deepEqual(offsets(), ['0', '1']);
+  assert.deepEqual(previews, [[]]);
+  assert.equal(bytes(local), original);
+});
+
+test('an all-hidden first page still permits a later linked favorite and authoritative empty refresh', async () => {
+  const { view } = setup(true);
+  const head = Array.from({ length: 200 }, (_, i) => episode('orphan-' + i, { SeasonId: undefined }));
+  h.queue.push(page(head, 201), page([episode(later)], 201));
+  await view.refresh();
+  assert.deepEqual(offsets(), ['0', '200']);
+  assert.deepEqual(ids(view.all), [later]);
+  view.selection = true; view.selected = [later];
+  h.queue.push(page([episode(laterAlias, { SeriesId: null })]));
+  await view.refresh();
+  assert.equal(view.preview, false);
+  assert.equal(view.message, '');
+  assert.deepEqual(ids(view.all), []);
+  assert.deepEqual(plain(view.selected), []);
+  h.queue.push(outage()); await view.refresh();
+  assert.equal(view.usingCache, true);
+  assert.deepEqual(ids(view.all), []);
+});
+
+test('cold list and connection fallback retain orphan flags and pending edits without offering them for selection', async () => {
+  const { view, local } = setup(false);
+  const orphan = episode('orphan', { SeasonId: '' });
+  A.snapshot.items.push(orphan, episode('linked'), { ...movie('season'), Type: 'Season' });
+  local.saveSnapshot(A.snapshot);
+  A.experience.update(s => {
+    s.pending = [episode('unlinked', { SeriesId: undefined }), episode('pending')].map((item, i) =>
+      ({ id: item.Id, item, field: 'favorite', value: true, revision: i + 1 }));
+  });
+  const edits = bytes(local, 'experience');
+  h.queue.push(page([orphan, episode('linked'), movie(second)]));
+  await view.refresh();
+  assert.deepEqual(ids(view.all), ['linked', second, 'pending']);
+  const saved = bytes(local);
+  assert.equal(disk().items.find(item => item.Id === 'orphan').UserData.IsFavorite, true);
+  h.queue.push(page([episode('partial')], 2), outage());
+  await view.refresh();
+  assert.equal(view.usingCache, true);
+  assert.deepEqual(ids(view.all), [second, 'linked', 'pending']);
+  assert.equal(view.categoryCounts.get('Episode'), 2);
+  assert.equal(bytes(local), saved);
+  assert.equal(bytes(local, 'experience'), edits);
+  h.activate('owner');
+  A.experience.update(s => { s.offline = true; });
+  const offline = Object.assign(new Favorites(), { client: A.client, visible: true, locked: false });
+  await offline.refresh();
+  assert.deepEqual(ids(offline.all), [second, 'linked', 'pending']);
+  assert.deepEqual(offsets(), ['0', '0', '1']);
+  assert.equal(bytes(local), saved);
+});
+
 test('a failed later refresh keeps confirmed favorites outside the synced catalog until success', async () => {
   const { view, local } = setup(true);
   h.queue.push(page([movie(alias), movie(later)]));
