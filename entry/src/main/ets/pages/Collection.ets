@@ -6,7 +6,8 @@ import { UiPalette } from '../utils/UiPalette';
 import router from '@ohos.router';
 import { AppService } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
-import { JellyfinClient } from '../service/JellyfinClient';
+import { ClientRead, JellyfinClient } from '../service/JellyfinClient';
+import { captureSessionIdentity } from '../utils/Accounts';
 import { MediaItem } from '../model/Models';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { projectAccountItems, authorizationFailure } from '../utils/Experience';
@@ -40,6 +41,8 @@ struct Collection {
   @State private readReport: ReadErrorReport | undefined = undefined;
   @State private readVisit: number = 0;
   private owner: JellyfinClient | undefined;
+  private memberRead?: ClientRead;
+  private ownsList?: () => boolean;
   private alive: boolean = false;
   private visible: boolean = true;
   private revision: number = 0;
@@ -104,6 +107,9 @@ struct Collection {
   private cancelRead(): void {
     ++this.readVisit;
     ++this.revision;
+    const read = this.memberRead;
+    this.memberRead = undefined;
+    read?.cancel?.();
     this.busy = false;
   }
 
@@ -115,7 +121,7 @@ struct Collection {
   private lockChanged(): void {
     if (this.locked) {
       this.cancelRead();
-    } else if (this.visible && this.alive && !this.authorizationFailed && !this.busy) {
+    } else if (this.visible && this.alive && !this.authorizationFailed && !this.busy && this.ownsList?.()) {
       this.load();
     }
   }
@@ -123,6 +129,7 @@ struct Collection {
   private release(): void {
     this.visible = false;
     this.alive = false;
+    this.ownsList = undefined;
     this.cancelRead();
     this.stopRemovals?.();
     this.stopRemovals = undefined;
@@ -159,10 +166,20 @@ struct Collection {
 
   private async load(): Promise<void> {
     const client = this.owner;
-    if (!this.canRecover(this.revision, client)) { return; }
+    if (!this.alive || !this.visible || client !== AppService.client) { return; }
     const id = this.item.Id;
-    const revision = ++this.revision;
-    const current = (): boolean => this.item.Id === id && this.canRecover(revision, client);
+    const store = AppService.experience;
+    const matches = captureSessionIdentity(client?.session, true);
+    const ownsList = (): boolean => client === this.owner && client === AppService.client &&
+      this.item.Id === id && store === AppService.experience && (!client || matches(client.session));
+    // A locked entry can resume only the collection and session that requested it.
+    this.ownsList = ownsList;
+    if (!this.canRecover(this.revision, client)) { return; }
+    this.cancelRead();
+    const revision = this.revision;
+    const current = (): boolean => ownsList() && this.canRecover(revision, client);
+    const read: ClientRead = { current: current };
+    this.memberRead = read;
     let nextReport: ReadErrorReport | undefined = undefined;
     let requested = false;
     this.scroller.scrollTo({ xOffset: 0, yOffset: 0 });
@@ -174,7 +191,7 @@ struct Collection {
       const state = AppService.experience?.snapshot();
       if (state?.offline) { throw new Error('collection_online_required'); }
       requested = true;
-      const values = await AppService.collectionItems(id, state, current);
+      const values = await AppService.collectionItems(id, state, read);
       if (!current()) { return; }
       if (values.some((value: MediaItem) => !this.categories.includes(value.Type))) { throw new Error('api_response_invalid'); }
       // Filter only after validating all raw pages so omitted rows still count towards the next offset.
@@ -198,7 +215,11 @@ struct Collection {
         }
       }
     } finally {
-      if (current()) { this.readReport = nextReport; this.busy = false; }
+      if (this.memberRead === read) {
+        this.memberRead = undefined;
+        this.busy = false;
+        if (current()) { this.readReport = nextReport; }
+      }
     }
   }
   private open(item: MediaItem): void {

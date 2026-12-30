@@ -1765,14 +1765,16 @@ export class AppService {
     } finally { stop(); }
   }
 
-  static async collectionItems(parentId: string, state: ExperienceState | undefined, current: () => boolean): Promise<MediaItem[]> {
+  static async collectionItems(parentId: string, state: ExperienceState | undefined,
+    owner: ClientRead | (() => boolean)): Promise<MediaItem[]> {
+    const read: ClientRead = typeof owner === 'function' ? { current: owner } : owner;
     // Read direct members. Hidden types still count toward the server offset and duplicate checks.
     const members = await AppService.readItemPages([
       { key: 'ParentId', value: parentId }, { key: 'Recursive', value: 'false' },
       { key: 'SortBy', value: state?.librarySort ?? 'SortName' },
       { key: 'SortOrder', value: state?.libraryDescending ? 'Descending' : 'Ascending' }
-    ], true, undefined, current);
-    if (!current()) { throw new Error('request_cancelled'); }
+    ], true, undefined, read.current, false, read);
+    if (!read.current()) { throw new Error('request_cancelled'); }
     return members.filter((item: MediaItem) => {
       if (MediaIdentity.same(item.Id, parentId)) { throw new Error('api_response_invalid'); }
       if (item.Type === 'Episode') {

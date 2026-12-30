@@ -1174,6 +1174,79 @@ test('hiding during shared version negotiation prevents the favorite GET but lea
 });
 
 
+const backup = 'https://backup.invalid/alt';
+const verified = () => h.response({ Id: 'server', ProductName: 'Jellyfin Server', Version: '10.10.0' });
+const gateway = { responseCode: 503, result: '{}' };
+for (const stage of ['first', 'second', 'negotiation']) {
+  test('favorites finish all pages on verified fallback during ' + stage, async () => {
+    const { client, view, local, original } = setup(true);
+    client.session.addresses = [client.session.server, backup];
+    if (stage === 'negotiation') client.versionResolved = false;
+    const tail = h.deferred();
+    if (stage !== 'second') h.queue.push(gateway, verified());
+    if (stage === 'negotiation') h.queue.push(verified());
+    h.queue.push(page([movie(first)], 2));
+    if (stage === 'second') h.queue.push(gateway, verified());
+    h.queue.push(tail.promise);
+    const reading = view.refresh(); await settleGrid();
+    const during = [view.preview, view.busy, bytes(local) === original, ids(view.all)];
+    tail.resolve(page([movie(second)], 2)); await reading;
+    assert.equal(client.session.server, backup);
+    assert.deepEqual(during, [true, true, true, [first]]);
+    assert.deepEqual(offsets().filter(x => x !== null), stage === 'negotiation' ? ['0', '1'] :
+      stage === 'first' ? ['0', '0', '1'] : ['0', '1', '1']);
+    assert.deepEqual(ids(view.all), [first, second]); assert.equal(view.preview, false);
+    assert.equal(view.usingCache, false); assert.equal(view.message, '');
+    assert.equal(disk().items[0].UserData.IsFavorite, true);
+  });
+}
+
+for (const status of [403, 503]) test('favorites drop partial results after backup returns ' + status, async () => {
+  const { client, view, original, local } = setup(true);
+  client.session.addresses = [client.session.server, backup];
+  h.queue.push(page([movie(first)], 2), gateway, verified(), { responseCode: status, result: '{}' });
+  await view.refresh();
+  assert.deepEqual(ids(view.all), status === 403 ? [] : [second]);
+  assert.equal(view.authorizationFailed, status === 403); assert.equal(view.usingCache, status === 503);
+  assert.equal(bytes(local), original); assert.equal(view.busy, false);
+});
+
+test('favorite grid follows a visible title through recovery on the return trip', async () => {
+  const f = await gridVisit();
+  f.client.session.addresses = [f.client.session.server, backup];
+  f.leave();
+  h.queue.push(gateway, verified(), page(f.rows));
+  f.p.onPageShow(); await settleGrid(); f.layout(); f.layout();
+  assert.equal(f.p.preview, false); assert.deepEqual(f.jumps, [[18, false, 'start', 17.5, 'vp']]);
+  f.close();
+});
+
+for (const change of ['removed', 'token', 'new address']) test('favorites reject an obsolete backup result after ' + change, async () => {
+  const { client, view, original, local } = setup(true);
+  const gate = h.deferred();
+  client.session.addresses = [client.session.server, backup];
+  h.queue.push(gateway, verified(), gate.promise);
+  const pending = view.refresh(); await settleGrid();
+  if (change === 'removed') client.session.addresses = [];
+  if (change === 'token') client.session.token += '-new';
+  if (change === 'new address') {
+    client.session.server = 'https://new.invalid'; client.session.addresses.push(client.session.server);
+  }
+  gate.resolve(page([movie(first)])); await pending;
+  assert.equal(bytes(local), original); assert.equal(view.busy, false);
+  assert.deepEqual(ids(view.all), [second]); assert.equal(view.message, '');
+});
+
+test('favorite unlock cannot restart a prior session after token renewal', async () => {
+  const { client, view, original, local } = setup(true);
+  const gate = h.deferred(); h.queue.push(gate.promise, page([movie(first)]));
+  const pending = view.refresh(); await settleGrid();
+  view.locked = true; view.lockChanged(); client.session.token += '-new';
+  view.locked = false; view.lockChanged(); gate.resolve(page([movie('late')])); await pending; await settleGrid();
+  assert.equal(h.requests.length, 1); assert.equal(bytes(local), original); assert.equal(view.busy, false);
+});
+
+
 (async () => {
   for (const [name, run] of tests) { await run(); console.log('PASS ' + name); }
   console.log(tests.length + ' favorite refresh tests passed. Host SDK and temporary files only.');
