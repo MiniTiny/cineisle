@@ -10,7 +10,13 @@ test('UI state literal subscribers agree with fixed publisher contract',async ch
   ['entry/src/main/ets/components/DownloadVersionDialog.ets','locked','cineIsleLocked'],
   ['entry/src/main/ets/components/ReadErrorActions.ets','amoled','cineIsleAmoled'],
   ['entry/src/main/ets/components/ReadErrorActions.ets','locked','cineIsleLocked'],
-  ['entry/src/main/ets/components/ReadErrorActions.ets','palette','cineIslePalette']
+  ['entry/src/main/ets/components/ReadErrorActions.ets','palette','cineIslePalette'],
+  ['entry/src/main/ets/components/ManualServerConnect.ets','locked','cineIsleLocked'],
+  ['entry/src/main/ets/components/ManualServerConnect.ets','palette','cineIslePalette'],
+  ['entry/src/main/ets/components/PublicUserPicker.ets','amoled','cineIsleAmoled'],
+  ['entry/src/main/ets/components/PublicUserPicker.ets','fontScale','cineIsleFontScale'],
+  ['entry/src/main/ets/components/UserPortrait.ets','locked','cineIsleLocked'],
+  ['entry/src/main/ets/components/UserPortrait.ets','palette','cineIslePalette']
 ].sort((a,b)=>a[0].localeCompare(b[0])||a[1].localeCompare(b[1]))));});
 test('UI state actual poster cancellation publishes epoch and honors silent flag',async check=>{const {PosterCache}=h.load('service/PosterCache.ets'),cache=new PosterCache(h.context);cache.cancelAll();cache.cancelAll(false);cache.cancelAll(true);check(()=>assert.deepEqual(f.events(),[['cineIslePosterRevision',1],['cineIslePosterRevision',3]]));});
 for(const [message,expected]of [['offline','sync_retry_waiting'],['http_401','sync_auth_required']])test('UI state actual sync deferred '+message,async check=>{

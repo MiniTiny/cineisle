@@ -30,7 +30,17 @@ export default class EntryAbility extends UIAbility {
     DownloadedMedia.bind(this.downloadsChanged);
     AppService.refreshDownloadedMedia();
     this.onConfigurationUpdated(this.context.config);
-    AppService.closePlayback = async () => { await SystemPlayback.current?.dispose(); await PlaybackWindow.current?.dispose(); };
+    AppService.closePlayback = async () => {
+      const playback = SystemPlayback.current;
+      const playbackWindow = PlaybackWindow.current;
+      await playback?.dispose();
+      // A new player may have acquired the window while the old session was closing.
+      if (PlaybackWindow.current === playbackWindow && (!SystemPlayback.current || SystemPlayback.current === playback)) {
+        await playbackWindow?.dispose();
+      }
+      // Failed platform cleanup keeps its owner for retry. Do not commit credentials yet.
+      if (SystemPlayback.current || PlaybackWindow.current) { throw new Error('system_playback_cleanup_failed'); }
+    };
     stage.loadContent(AppRoutes.index, (error) => {
       if (error.code) { console.warn('CineIsle window content unavailable'); return; }
       LanguagePreferences.attach(this.context).catch(() => { console.warn('CineIsle application language unavailable'); });
