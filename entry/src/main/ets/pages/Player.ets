@@ -167,6 +167,7 @@ struct Player {
   private mediaVolume: PlaybackVolume | undefined;
   private window: PlaybackWindow | undefined;
   private ownerClient: JellyfinClient | undefined;
+  private reportCurrent: () => boolean = (): boolean => false;
   private hideTimer: number = -1;
   private hideRevision: number = 0;
   private panMode: string = '';
@@ -250,6 +251,8 @@ struct Player {
     this.showPreferences(AppService.playbackPreferences.snapshot());
     this.settingsMessage = AppService.playbackPreferences.issue ? text(AppService.playbackPreferences.issue) : '';
     const playbackClient = this.ownerClient;
+    const reports = AppService.capturePlaybackOwner(playbackClient);
+    this.reportCurrent = reports.active;
     this.controller = new PlaybackController(playbackClient, {
       state: (state: string) => {
         if (!this.alive) { return; }
@@ -274,21 +277,22 @@ struct Player {
       },
       frame: (ready: boolean) => { if (this.alive) { this.frameReady = ready; } },
       closed: (status: PlaybackStatus) => { this.finishOffline(status); },
-      progressAllowed: (): boolean => playbackClient !== undefined && playbackClient === AppService.client,
+      progressAllowed: reports.active,
+      stopAllowed: reports.sameSession,
       saveProgress: (route: PlaybackRoute, position: number): number | undefined => {
-        if (!this.alive || !playbackClient || playbackClient !== AppService.client || route.offline) { return undefined; }
+        if (!this.alive || !playbackClient || !reports.active() || route.offline) { return undefined; }
         return AppService.recordOnlineProgress(playbackClient, route.item, position);
       },
       reportDownload: async (route: PlaybackRoute, current: () => boolean, transmit: (admit: () => Promise<void>) => Promise<void>, progressMs?: number): Promise<void> => {
         if (!playbackClient) { return; }
-        await AppService.reportDownload(playbackClient, route, (): boolean => this.alive && current(), transmit, progressMs);
+        await AppService.reportDownload(playbackClient, route, (): boolean => this.alive && reports.active() && current(), transmit, progressMs);
       },
       reportProgress: (route: PlaybackRoute, revision: number, transmit: () => Promise<void>): Promise<void> => {
-        if (!playbackClient || playbackClient !== AppService.client || route.offline) { return transmit(); }
+        if (!playbackClient || !reports.active() || route.offline) { return Promise.resolve(); }
         return AppService.reportPlaybackProgress(playbackClient, route.item.Id, revision, transmit);
       },
       reportStop: (status: PlaybackStatus, transmit: () => Promise<void>, previous: Promise<void>): Promise<void> => {
-        if (!playbackClient || status.route.offline) { return previous.then(transmit); }
+        if (!playbackClient || !reports.active() || status.route.offline) { return previous.then(transmit); }
         return AppService.reportPlaybackStop(playbackClient, status.route.item, status.checkpoint, status.duration,
           transmit, status.progressRevision, previous);
       },
@@ -318,7 +322,7 @@ struct Player {
       createStyledSubtitle: (document: string, publish: (frame: StyledSubtitleFrame | undefined) => void, failure: () => void) =>
         AssSubtitle.create(document, (getContext(this) as common.UIAbilityContext).cacheDir, publish, failure),
       error: (message: string) => { if (this.alive) { this.setMessage(message); this.showControls(); } },
-      reportError: (failed: boolean) => { if (this.alive) { this.reportMessage = failed ? text('progress_not_saved') : ''; } },
+      reportError: (failed: boolean) => { if (this.alive && reports.active()) { this.reportMessage = failed ? text('progress_not_saved') : ''; } },
       complete: () => { this.completed(); },
       beforePlay: async () => { if (!this.alive || this.ownerClient !== AppService.client || !AppLock.permit()) { return false; } return this.system ? this.system.permitPlay() : this.visible; },
         beforeFrame: () => this.alive && !this.locked && this.ownerClient === AppService.client && AppLock.permit(),
@@ -541,7 +545,7 @@ struct Player {
   }
 
   private saveOffline(completed: boolean = false): void {
-    if (!this.route.offline || !this.alive || this.ownerClient !== AppService.client) { return; }
+    if (!this.route.offline || !this.alive || !this.reportCurrent()) { return; }
     const status = this.controller?.snapshot();
     // Loading clocks and pending seeks are presentation, not a new durable playback position.
     if (!status || status.state === 'released' || !status.route.offline || status.route.item.Id !== this.route.item.Id ||
@@ -568,12 +572,12 @@ struct Player {
     const revision = this.loadRevision;
     const result = AppService.recordOfflineStop(status.route.item, position, status.duration, status.route);
     result?.catch(() => {
-      if (this.alive && owner === AppService.client && revision === this.loadRevision && !this.returning &&
+      if (this.alive && this.reportCurrent() && owner === AppService.client && revision === this.loadRevision && !this.returning &&
         this.route.filePath === status.route.filePath) { this.reportMessage = text('progress_not_saved'); }
     });
   }
   private finishOffline(status: PlaybackStatus): void {
-    if (this.ownerClient !== AppService.client || !status.route.offline || status.checkpoint === undefined) { return; }
+    if (!this.reportCurrent() || !status.route.offline || status.checkpoint === undefined) { return; }
     if (this.savedCompletion && status.checkpointCompleted) { return; }
     try { this.commitDownloadStop(status, status.checkpoint); }
     catch (e) { this.reportMessage = text('progress_not_saved'); }

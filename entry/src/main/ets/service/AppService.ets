@@ -54,7 +54,7 @@ import { EnginePreferences } from './EnginePreferences';
 import { offlineStopState } from '../utils/OfflinePlayback';
 import { CachedPlaybackHistory } from '../utils/CachedPlaybackHistory';
 import { DiscoveredServer } from '../utils/ServerDiscovery';
-import { AccountSummary, ServerProfile, sessionKey, addresses, addVerifiedAddress, canRemoveAddress, sameServerProfile } from '../utils/Accounts';
+import { AccountSummary, ServerProfile, captureSessionIdentity, sessionKey, addresses, addVerifiedAddress, canRemoveAddress, sameServerProfile } from '../utils/Accounts';
 import { ExperienceStore } from './ExperienceStore';
 import { PendingSync, SyncOwner } from './PendingSync';
 import { CatalogWork } from './CatalogWork';
@@ -64,6 +64,10 @@ import { CatalogSyncState, CatalogSyncPhase, activeCatalogSync } from '../utils/
 import { ExperienceState, PlaybackPoint, OnlineCheckpoint, ProgressRecovery, applyPlaybackPositions, onlinePositions, authorizationFailure, PendingEdit, PendingPosition, PendingWork, applyPending, projectAccountItems, deletedSeedKeys, connectionFailure, uniqueWorks } from '../utils/Experience';
 
 interface PreparedAccount { local: LocalStore; snapshot: LibrarySnapshot; records: DownloadRecord[]; experience: ExperienceStore }
+export interface PlaybackOwner {
+  active: () => boolean;
+  sameSession: () => boolean;
+}
 interface PlaybackStopState { position: number; played?: boolean; viewedAt?: number }
 interface DownloadStopReport { position: PendingPosition; played?: boolean }
 interface DownloadChange { stopping: boolean; retiredAgentId?: string }
@@ -1922,6 +1926,17 @@ export class AppService {
     applyPlaybackPositions([copy], [progress]);
     return copy;
   }
+  static capturePlaybackOwner(client: JellyfinClient | undefined): PlaybackOwner {
+    const local = AppService.local;
+    const store = AppService.experience;
+    const matches = captureSessionIdentity(client?.session, true);
+    // A replaced client can still end its own unchanged server session, never edit the new account.
+    const sameSession = (): boolean => matches(client?.session);
+    const active = (): boolean => sameSession() && client === AppService.client &&
+      local === AppService.local && store === AppService.experience;
+    return { active: active, sameSession: sameSession };
+  }
+
   static recordOnlineProgress(client: JellyfinClient, item: MediaItem, position: number): number | undefined {
     const local = AppService.local;
     if (!local || client !== AppService.client || !item.Id.trim() || !Number.isFinite(position) || position < 0) { return undefined; }
@@ -1965,8 +1980,8 @@ export class AppService {
   static async reportDownload(client: JellyfinClient, route: PlaybackRoute, current: () => boolean,
     transmit: (admit: () => Promise<void>) => Promise<void>, progressMs?: number, stop?: DownloadStopReport): Promise<void> {
     const local = AppService.local, store = AppService.experience;
-    const owned = (): boolean => local === AppService.local && store === AppService.experience &&
-      client === AppService.client && current();
+    const owner = AppService.capturePlaybackOwner(client);
+    const owned = (): boolean => owner.active() && current();
     const active = (): boolean => owned() && AppService.canReportDownload(client, route);
     if (!local || !store || !active()) { return; }
     const saved = PendingWork.read(store.snapshot(), route.item.Id)?.position;
@@ -2025,7 +2040,7 @@ export class AppService {
   }
   private static async sendDownloadStop(client: JellyfinClient, store: ExperienceStore, route: PlaybackRoute,
     saved: PendingPosition, position: number, played?: boolean): Promise<void> {
-    const owned = (): boolean => store === AppService.experience && client === AppService.client;
+    const owned = AppService.capturePlaybackOwner(client).active;
     const current = (): boolean => owned() && ExperienceStore.ownsPlayback(store.snapshot(), saved, played);
     try {
       await AppService.reportDownload(client, route, current, async (admit: () => Promise<void>) => {
@@ -2052,8 +2067,9 @@ export class AppService {
   }
   static async reportPlaybackProgress(client: JellyfinClient, id: string, revision: number, transmit: () => Promise<void>): Promise<void> {
     const local = AppService.local;
-    const current = (): boolean => client === AppService.client && local === AppService.local;
-    if (!local || !current()) { await transmit(); return; }
+    const current = AppService.capturePlaybackOwner(client).active;
+    if (!current()) { return; }
+    if (!local) { await transmit(); return; }
     try {
       await transmit();
     } catch (e) {
@@ -2069,10 +2085,11 @@ export class AppService {
   }
   static async reportPlaybackStop(client: JellyfinClient, item: MediaItem, position: number | undefined, duration: number,
     transmit: () => Promise<void>, progressRevision?: number, previous?: Promise<void>): Promise<void> {
-    const local = AppService.local, store = AppService.experience;
-    if (!local || !store || client !== AppService.client) {
+    const owner = AppService.capturePlaybackOwner(client);
+    if (!AppService.local || !AppService.experience || !owner.active()) {
       if (previous) { await previous; }
-      return transmit();
+      if (owner.sameSession()) { await transmit(); }
+      return;
     }
     const key = AppService.mutationKey(client, item.Id, 'played');
     // Compare issue order, not HTTP completion order, even for two stops before the first sample.
@@ -2080,10 +2097,9 @@ export class AppService {
     const stop = position === undefined ? undefined : AppService.playbackStopState(position, duration);
     const send = async (): Promise<void> => {
       if (previous) { await previous; }
-      if (!stop || client !== AppService.client || local !== AppService.local || store !== AppService.experience) {
-        return transmit();
-      }
-      await AppService.sendPlaybackStop(client, item, stop, transmit, progressRevision, stopRevision);
+      if (!owner.sameSession()) { return; }
+      if (!stop || !owner.active()) { return transmit(); }
+      await AppService.sendPlaybackStop(client, item, stop, transmit, progressRevision, stopRevision, owner);
     };
     // Sessions finish independently. A later edit waits for all earlier sessions of this item,
     // including a stop still queued behind Start or Progress. A failed stop must release the edit.
@@ -2103,12 +2119,16 @@ export class AppService {
     next.syncNextAt = transient ? Math.max(next.syncNextAt ?? 0, SyncRetryPolicy.nextRetryAt(Date.now(), 1)) : 0;
   }
   private static async sendPlaybackStop(client: JellyfinClient, item: MediaItem, stop: PlaybackStopState,
-    transmit: () => Promise<void>, progressRevision: number | undefined, stopRevision: number): Promise<void> {
+    transmit: () => Promise<void>, progressRevision: number | undefined, stopRevision: number, owner: PlaybackOwner): Promise<void> {
     const local = AppService.local, store = AppService.experience;
-    const current = (): boolean => client === AppService.client && local === AppService.local && store === AppService.experience;
-    if (!local || !store || !current()) { await transmit(); return; }
+    const current = owner.active;
+    if (!local || !store || !current()) {
+      if (owner.sameSession()) { await transmit(); }
+      return;
+    }
     // PendingSync cannot replay this intent while the original stop is still awaiting a response.
     await local.transfer(async () => {
+      if (!owner.sameSession()) { return; }
       if (!current()) { await transmit(); return; }
       let saved: PendingPosition | undefined;
       let storageError: Error | undefined;

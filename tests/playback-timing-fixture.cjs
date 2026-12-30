@@ -15,7 +15,7 @@ function disk(){
 }
 async function offlinePage(){
  disk();stage='account-init';const A=h.AppService,{JellyfinClient}=h.load('service/JellyfinClient.ets');A.context=h.systemPlatform.context;
- A.useClient(new JellyfinClient({server:'https://example.invalid/jellyfin',serverId:'server',userId:'timing-'+(++sequence),deviceId:'device',token:'fixture-token'},'10.10.0'));
+ A.useClient(new JellyfinClient({server:'https://example.invalid/jellyfin',serverId:'server',userName:'Timing',userId:'timing-'+(++sequence),deviceId:'device',token:'fixture-token'},'10.10.0'));
  stage='business';const file=path.join(A.local.directory,'video.mp4');fs.writeFileSync(file,'fixture');const route={...h.route({Id:'one',Name:'Offline',Type:'Movie'}),offline:true,filePath:file};h.setRoute(route);
  const sessionAPI=h.platform.get('@ohos.multimedia.avsession');wrap(sessionAPI,'createAVSession','page-session-create');
  const p=new h.Player();pages.push(p);p.aboutToAppear();await p.system.initialize();p.surfaceId='surface';await p.controller.open(p.route,'surface');await h.settle();return{p,player:h.nativePlayers.at(-1),store:A.experience};
