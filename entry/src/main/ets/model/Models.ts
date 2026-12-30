@@ -93,6 +93,8 @@ export interface ReplacedDownloadFiles {
 }
 export class DownloadRecord {
   replacedFiles?: ReplacedDownloadFiles;
+  subtitleRollback?: number;
+  subtitleCleanup?: number[];
   batchSeasonId?: string;
   seasonPreparation?: SeasonPreparation;
   parents?: DownloadParents;

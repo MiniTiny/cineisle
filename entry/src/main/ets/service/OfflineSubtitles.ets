@@ -60,8 +60,63 @@ export class OfflineSubtitles {
     catch (e) { return false; }
   }
 
+  // Loaded rows have already passed the account path checks. Persist only track numbers for cleanup.
+  private static cleanupIndices(record: DownloadRecord): number[] {
+    const indices = record.subtitleCleanup;
+    if (!Array.isArray(indices) || !indices.every((n: number) => Number.isSafeInteger(n) && n >= 0)) { return []; }
+    return Array.from(new Set<number>(indices));
+  }
+
+  static fileIndices(record: DownloadRecord): number[] {
+    const live = (record.subtitles ?? []).map((track: DownloadSubtitle) => track.index);
+    return Array.from(new Set<number>(live.concat(OfflineSubtitles.cleanupIndices(record))));
+  }
+
+  private static cleanup(record: DownloadRecord): void {
+    if (record.subtitleCleanup === undefined) { return; }
+    const pending: number[] = [];
+    for (const index of OfflineSubtitles.cleanupIndices(record)) {
+      const live = record.subtitles?.find((s: DownloadSubtitle) => s.index === index);
+      if (live && live.state !== 'ready') { continue; }
+      const stem = live ? live.path.slice(0, live.path.lastIndexOf('.')) :
+        record.path.slice(0, record.path.lastIndexOf('.')) + '.subtitle-' + index;
+      try { OfflineSubtitles.removeTrackFiles(stem, live?.path); }
+      catch (_) { pending.push(index); }
+    }
+    record.subtitleCleanup = pending.length ? pending : undefined;
+  }
+
+  static recover(record: DownloadRecord): void {
+    const index = record.subtitleRollback;
+    if (index !== undefined) {
+      const old = record.subtitles?.find((s: DownloadSubtitle) => s.index === index);
+      if (old) {
+        const backup = old.path + '.previous';
+        try {
+          // No backup means the process stopped before the move or after restoring the file.
+          if (fs.accessSync(backup)) {
+            fs.renameSync(backup, old.path);
+            old.state = 'ready';
+          } else if (!fs.accessSync(old.path)) { old.state = 'failed'; }
+          OfflineSubtitles.unlink(old.path + '.tmp');
+        } catch (_) {
+          // Never expose uncommitted bytes under the old label. Keep the backup for another attempt.
+          old.state = 'failed';
+          record.subtitleState = 'failed';
+          return;
+        }
+        record.subtitleState = 'failed';
+      }
+      record.subtitleRollback = undefined;
+    }
+    OfflineSubtitles.cleanup(record);
+  }
+
   static async fetch(record: DownloadRecord, client: JellyfinClient, owned: () => boolean, save: () => void, context: common.UIAbilityContext,
     refreshedPlan?: DownloadSubtitle[]): Promise<void> {
+    if (!owned()) { return; }
+    OfflineSubtitles.recover(record);
+    if (record.subtitleRollback !== undefined) { throw new Error('offline_subtitle_failed'); }
     const plan = refreshedPlan ?? record.subtitles ?? [];
     let failed = false;
     for (const planned of plan) {
@@ -88,6 +143,10 @@ export class OfflineSubtitles {
         } finally { fs.closeSync(file); }
         // Keep the old bytes until the matching title and language have been saved.
         if (old?.state === 'ready' && old.path === subtitle.path && fs.accessSync(old.path)) {
+          if (fs.accessSync(backup)) { fs.unlinkSync(backup); }
+          record.subtitleRollback = old.index;
+          save();
+          if (!owned()) { return; }
           fs.renameSync(old.path, backup);
           backedUp = true;
         }
@@ -95,44 +154,59 @@ export class OfflineSubtitles {
       } catch (e) {
         if (!owned()) { return; }
         failed = true; subtitle.state = 'failed'; OfflineSubtitles.unlink(subtitle.path + '.tmp');
-        if (backedUp) { fs.renameSync(backup, subtitle.path); }
+        if (backedUp) { OfflineSubtitles.recover(record); }
+        else { record.subtitleRollback = undefined; }
+        if (record.subtitleRollback !== undefined) { throw new Error('offline_subtitle_failed'); }
         // A usable sidecar must retain its own label if the replacement failed.
         if (old && OfflineSubtitles.reusable(old, old)) { continue; }
       }
       const previous = record.subtitles;
       record.subtitles = (previous ?? []).map((value: DownloadSubtitle) => value.index === subtitle.index ? subtitle : value);
       if (!old) { record.subtitles.push(subtitle); }
+      const cleanup = record.subtitleCleanup;
+      const changedPath = downloaded && old && old.path !== subtitle.path;
+      if (backedUp || changedPath) {
+        record.subtitleRollback = undefined;
+        record.subtitleCleanup = [...(cleanup ?? []), subtitle.index];
+      }
       try { save(); }
       catch (e) {
         record.subtitles = previous;
-        if (backedUp) { fs.renameSync(backup, subtitle.path); }
-        else if (downloaded) { OfflineSubtitles.unlink(subtitle.path); }
+        record.subtitleCleanup = cleanup;
+        if (backedUp) {
+          record.subtitleRollback = subtitle.index;
+          OfflineSubtitles.recover(record);
+        } else if (downloaded) { OfflineSubtitles.unlink(subtitle.path); }
         throw e as Error;
       }
-      if (backedUp) { OfflineSubtitles.unlink(backup); }
-      if (downloaded && old && old.path !== subtitle.path) { OfflineSubtitles.unlink(old.path); }
+      if (!owned()) { return; }
+      if (changedPath && old) { OfflineSubtitles.unlink(old.path); }
+      OfflineSubtitles.cleanup(record);
     }
     if (owned()) {
       const previous = record.subtitleState;
       const tracks = record.subtitles;
-      const retired: DownloadSubtitle[] = [];
+      const retired: number[] = [];
+      const cleanup = record.subtitleCleanup;
       if (refreshedPlan && tracks) {
         const current = new Set<number>(refreshedPlan.map((s: DownloadSubtitle) => s.index));
         // A local copy remains playable even if its server track is gone.
         record.subtitles = tracks.filter((s: DownloadSubtitle) => {
           if (s.state === 'ready' || current.has(s.index)) { return true; }
-          retired.push(s);
+          retired.push(s.index);
           return false;
         });
       }
       record.subtitleState = !failed && (record.subtitles ?? []).every((s: DownloadSubtitle) => s.state === 'ready') ? 'ready' : 'failed';
+      if (retired.length) { record.subtitleCleanup = (cleanup ?? []).concat(retired); }
       try { save(); }
-      catch (e) { record.subtitles = tracks; record.subtitleState = previous; throw e as Error; }
-      if (owned()) {
-        for (const track of retired) {
-          try { OfflineSubtitles.removeTrack(track); } catch (e) { /* The saved index no longer references these partial files. */ }
-        }
+      catch (e) {
+        record.subtitles = tracks;
+        record.subtitleState = previous;
+        record.subtitleCleanup = cleanup;
+        throw e as Error;
       }
+      if (owned()) { OfflineSubtitles.cleanup(record); }
     }
   }
 
@@ -142,16 +216,21 @@ export class OfflineSubtitles {
 
   static remove(record: DownloadRecord): void {
     for (const subtitle of record.subtitles ?? []) { OfflineSubtitles.removeTrack(subtitle); }
+    for (const index of OfflineSubtitles.cleanupIndices(record)) {
+      const base = record.path.slice(0, record.path.lastIndexOf('.'));
+      OfflineSubtitles.removeTrackFiles(`${base}.subtitle-${index}`);
+    }
   }
 
   private static removeTrack(subtitle: DownloadSubtitle): void {
     OfflineSubtitles.removeTrackFiles(subtitle.path.slice(0, subtitle.path.lastIndexOf('.')));
   }
 
-  static removeTrackFiles(stem: string): void {
+  static removeTrackFiles(stem: string, keep?: string): void {
     for (const extension of subtitleFileFormats()) {
       for (const suffix of ['', '.tmp', '.fetch', '.previous']) {
-        const path = `${stem}.${extension}${suffix}`; if (fs.accessSync(path)) { fs.unlinkSync(path); }
+        const path = `${stem}.${extension}${suffix}`;
+        if (path !== keep && fs.accessSync(path)) { fs.unlinkSync(path); }
       }
     }
   }

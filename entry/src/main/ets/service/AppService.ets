@@ -253,6 +253,7 @@ export class AppService {
     records.forEach((record: DownloadRecord) => {
       if (record.state === 'downloading' && !record.agentId) { record.state = 'interrupted'; }
       if (record.state === 'complete') { DownloadedMedia.confirmCompletion(record); }
+      OfflineSubtitles.recover(record);
       AppService.cleanupReplacedFiles(local, records, record, false);
     });
     local.saveDownloads(records);
@@ -1126,7 +1127,7 @@ export class AppService {
         const prefix = `${local.directory}/${downloadStem(old)}.`;
         if (old.path.startsWith(prefix)) {
           record.replacedFiles = { fileId: old.fileId, extension: old.path.slice(prefix.length),
-            tracks: (old.subtitles ?? []).map((track: DownloadSubtitle) => track.index), accepted: !persistent };
+            tracks: OfflineSubtitles.fileIndices(old), accepted: !persistent };
         }
       }
       const records = AppService.downloads.filter((value: DownloadRecord) => value !== original);
@@ -2274,7 +2275,7 @@ export class AppService {
     let saved = false;
     try {
       // Keep every path recoverable even if the process exits or storage fails again during cleanup.
-      if (record.replacedFiles || record.subtitles?.length || fs.accessSync(record.path)) {
+      if (record.replacedFiles || record.subtitles?.length || record.subtitleCleanup?.length || fs.accessSync(record.path)) {
         AppService.saveRemovalCheckpoint(local, record);
         saved = true;
         AppService.cleanupReplacedFiles(local, AppService.downloads, record, true);
