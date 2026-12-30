@@ -56,6 +56,74 @@ for (const direction of ['nextPlayback', 'previousPlayback']) {
     await assert.rejects(A[direction](A.downloadPlayback(current)), /next_not_downloaded/);
   });
 }
+for (const direction of ['nextPlayback', 'previousPlayback']) {
+  test('cold ' + direction + ' ignores an unlinked catalog row even with an old file', async () => {
+    for (const n of [1, 2, 3]) for (const version of ['A', 'B']) add(n, version);
+    A.local.saveDownloads(A.downloads);
+    A.local.saveSnapshot(h.snapshot([episode(2, { SeasonId: undefined })]));
+    h.activate();
+    const before = JSON.stringify([A.snapshot, A.downloads]);
+    const forward = direction === 'nextPlayback';
+    const route = A.downloadPlayback(find(forward ? 1 : 3, 'B'));
+    checkRoute(await A[direction](route), forward ? 3 : 1, 'B');
+    assert.equal(JSON.stringify([A.snapshot, A.downloads]), before);
+    checkRoute(A.downloadPlayback(find(2, 'B')), 2, 'B');
+  });
+  test(direction + ' keeps the real barrier after an unlinked episode', async () => {
+    const forward = direction === 'nextPlayback';
+    const current = add(forward ? 1 : 4);
+    add(forward ? 4 : 1);
+    const unlinked = episode(forward ? 2 : 3, { SeasonId: 'series' });
+    const blocked = episode(forward ? 3 : 2, { PlayAccess: 'None' });
+    A.snapshot = h.snapshot([unlinked, blocked]);
+    await assert.rejects(A[direction](A.downloadPlayback(current)), /play_not_allowed/);
+    blocked.PlayAccess = 'Full';
+    await assert.rejects(A[direction](A.downloadPlayback(current)), /next_not_downloaded/);
+  });
+}
+test('unlinked downloaded episodes stay directly playable without becoming series starts', async () => {
+  add(1, 'A', { SeasonId: undefined });
+  add(2, 'A', { SeasonId: 'ep2' });
+  add(3);
+  cold();
+  checkRoute(A.downloadPlayback(find(1, 'A')), 1, 'A');
+  checkRoute(await A.detailPlayback({ Id: 'series', Name: 'Show', Type: 'Series' }, '', true), 3, 'A');
+});
+
+for (const complete of [true, false]) test('restored playback positions respect catalog membership complete=' + complete, async () => {
+  const { loadDetail, localDetailRoute } = h.load('service/DetailData.ets');
+  const parent = { Id: 'season', Type: 'Season', SeriesId: 'series', Name: 'Season' };
+  const items = [parent, episode(1), episode(3)];
+  const snapshot = h.snapshot(items);
+  snapshot.personCache = { version: 1, people: [], credits: [], catalogComplete: complete,
+    fingerprints: items.map(item => ({ itemId: item.Id, signature: 'a'.repeat(64) })) };
+  A.local.saveSnapshot(snapshot);
+  add(1); add(3);
+  A.local.saveDownloads(A.downloads);
+  A.experience.update(state => {
+    state.offline = true;
+    state.positions.push({ id: 'ep2', ticks: 45000000, revision: 1, item: episode(2) });
+  });
+  const client = h.activate();
+  assert.ok(A.snapshot.items.some(item => item.Id === 'ep2'));
+  const state = JSON.stringify(A.experience.snapshot().positions);
+  const detail = await loadDetail(client, parent.Id);
+  assert.deepEqual(detail.children.map(item => item.Id), complete ? ['ep1', 'ep3'] : ['ep1', 'ep2', 'ep3']);
+  const start = A.downloadPlayback(find(1, 'A'));
+  if (complete) {
+    assert.throws(() => localDetailRoute(episode(2)), /offline_detail_missing/);
+    checkRoute(await A.nextPlayback(start), 3, 'A');
+    checkRoute(await A.previousPlayback(A.downloadPlayback(find(3, 'A'))), 1, 'A');
+    add(2);
+    checkRoute(await A.nextPlayback(start), 2, 'A');
+    assert.equal((await loadDetail(client, parent.Id)).children[1].UserData.PlaybackPositionTicks, 45000000);
+  } else {
+    await assert.rejects(A.nextPlayback(start), /next_not_downloaded/);
+  }
+  assert.equal(JSON.stringify(A.experience.snapshot().positions), state);
+  assert.deepEqual(A.local.snapshot().items.map(item => item.Id), ['season', 'ep1', 'ep3']);
+});
+
 test('virtual tail ends the offline queue without creating a missing download', async () => {
   const first = add(1); A.snapshot = h.snapshot([episode(2, { MissingEpisode: true })]);
   assert.equal(await A.nextPlayback(A.downloadPlayback(first)), undefined);

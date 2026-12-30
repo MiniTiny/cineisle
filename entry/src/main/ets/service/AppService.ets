@@ -823,7 +823,8 @@ export class AppService {
   private static offlinePlaybackEpisodes(items: MediaItem[], anchorId: string = ''): MediaItem[] {
     // Resolve catalog identities before filtering. A placeholder may still locate the playing file.
     return offlineEpisodes(items, AppService.downloads).filter((episode: MediaItem) =>
-      episode.MissingEpisode !== true || (!!anchorId && MediaIdentity.same(episode.Id, anchorId)));
+      MediaIdentity.hasEpisodeParents(episode.Id, episode.SeriesId, episode.SeasonId) &&
+      (episode.MissingEpisode !== true || (!!anchorId && MediaIdentity.same(episode.Id, anchorId))));
   }
 
   private static offlineStart(item: MediaItem, seriesId: string, seasonId: string): MediaItem | undefined {
@@ -941,7 +942,7 @@ export class AppService {
       if (client !== AppService.client) { throw new Error('login_required'); }
       if (!localOnly && AppService.offlinePlaybackRequired()) { throw new Error('offline_mode_enabled'); }
     }
-    if (localOnly) { episodes = AppService.offlinePlaybackEpisodes(AppService.snapshot.items, item.Id); }
+    if (localOnly) { episodes = AppService.offlinePlaybackEpisodes(CachedCatalog.items(AppService.snapshot), item.Id); }
     // Resolve the current episode before filtering by series. A sync can move a downloaded episode.
     // Virtual and empty-source rows still locate the current episode. An unlinked online row cannot relocate it.
     const position = (localOnly ? episodes : catalog).find((row: MediaItem) => MediaIdentity.same(row.Id, item.Id) &&

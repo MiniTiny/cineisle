@@ -139,7 +139,7 @@ export function firstSeriesNextUp(items: MediaItem[], seriesId: string): MediaIt
     if (item.Type !== 'Episode' || (item.SeriesId && !MediaIdentity.same(item.SeriesId, seriesId))) {
       throw new Error('episode_queue_failed');
     }
-    if (!first && item.SeriesId && item.SeasonId) { first = item; }
+    if (!first && MediaIdentity.hasEpisodeParents(item.Id, item.SeriesId, item.SeasonId)) { first = item; }
   }
   return first;
 }

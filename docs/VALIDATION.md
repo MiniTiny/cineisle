@@ -689,6 +689,8 @@ node tests/poster-cache-ui.test.cjs
 
 ## 前后集和离线下载的身份匹配
 
+保存仅有第 1、3 集的目录和第 2 集的待回传位置，冷启动后核对完整目录下的季列表和双向切集不包含第 2 集。确认进度仍保留，补回已完成下载后显示当前位置。部分目录下验证原有缺集提示。
+
 用 `node tests/episode-contract.test.cjs` 分别验证全剧首播、在线播放与在线队列播放本机文件时的前后切集。让首个短页缺少剧集或季 ID，检查后续偏移和跨季目标。将第 2 集在服务器上改为无季 ID 的第 9 集，核对前后集仍为第 1、3 集。用模拟器验证整页无有效单集后的取流、解码和片尾自动连播。
 
 运行 `node tests/episode-contract.test.cjs` 和 `node tests/offline-download-queue.test.cjs`。分别验证两版协议的分页、剧集和单集 UUID 写法变化、跨页重复及当前集序号更新。让播放中的第 9 集在下一页改为第 2 集，分别返回虚拟集和空源，检查上一集只请求第 1 集、下一集只请求第 3 集。在线队列正在播放本机文件时重复验证。第 3 集禁播时不得越过它播放第 4 集。冷启动恢复两个下载版本，核对前后集选中的视频与字幕文件、缓存权限、缺文件和账户隔离。真机使用同一剧集的多版本下载，断网后从第二个版本切换前后集，检查实际解码和字幕。
@@ -706,6 +708,8 @@ node tests/poster-cache-ui.test.cjs
 模拟器使用混合候选和可区分的视频样片，打开剧集详情并从剧集开播，对照卡片、实际取流 ID、解码画面和续播时间。真实 Jellyfin 返回顺序需另行验收。
 
 ## 剧集详情的离线下一集
+
+混入缺少季 ID、单集与季的 UUID 写法不同但身份相同、剧集和季共用 ID 及路径异常的记录。核对继续观看窗口不补位、剧集详情和开播目标一致。冷启动恢复多个版本与字幕，验证旧文件不覆盖目录归属，直接打开文件仍可用。前后切集遇到有效但禁播或未下载的一集仍须停止。模拟器离线复核本机视频解码和片尾连播。
 
 运行 `node tests/cached-series-next-up.test.cjs` 和 `node tests/cached-series-page.test.cjs`，同时复跑 detail-regression、cached-home、cached-home-page、home-contract、episode-contract、download-parent-details、offline-download-queue 和 multi-version。
 
