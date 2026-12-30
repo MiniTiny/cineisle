@@ -19,7 +19,7 @@ import { LibrarySnapshot, MediaItem } from '../model/Models';
 import { AppService } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
 import { NetworkPolicy } from '../utils/NetworkOptions';
-import { JellyfinClient } from '../service/JellyfinClient';
+import { ClientRead, JellyfinClient } from '../service/JellyfinClient';
 import { ExperienceState, uniqueWorks } from '../utils/Experience';
 import { FavoriteFilter, FavoriteIndex } from '../utils/FavoriteIndex';
 import { ReadFailure, authorizationFailure, mediaReadConnectionFailure } from '../utils/Failures';
@@ -92,6 +92,8 @@ struct Favorites {
   @State private usingCache: boolean = false;
   @State private cacheRetryRevision: number = 0;
   private hasFavoriteIndex: boolean = false;
+  private favoriteRead?: ClientRead;
+  private reloadOnUnlock: boolean = false;
   private confirmed: ConfirmedFavorites | undefined = undefined;
   private scroller: Scroller = new Scroller();
   private firstCell: number = 0;
@@ -129,6 +131,8 @@ struct Favorites {
   }
   aboutToDisappear(): void {
     ++this.readVisit;
+    this.reloadOnUnlock = false;
+    this.cancelFavoriteRead();
     this.cancelQuery();
     this.forgetGrid();
     this.removalDialog.dismiss?.();
@@ -163,6 +167,8 @@ struct Favorites {
     this.pulling = false;
     this.confirmed = undefined;
     ++this.readVisit;
+    this.reloadOnUnlock = false;
+    this.cancelFavoriteRead();
     ++this.searchRevision;
     this.visible = false;
     ++this.revision;
@@ -403,6 +409,12 @@ struct Favorites {
       catch (e) { if (this.current(revision) && this.canAct()) { this.message = errorText(e as Error); } }
     }
   }
+  private cancelFavoriteRead(): void {
+    const read = this.favoriteRead;
+    this.favoriteRead = undefined;
+    read?.cancel?.();
+  }
+
   private lockChanged(): void {
     if (this.locked) {
       this.cancelQuery();
@@ -411,6 +423,13 @@ struct Favorites {
       this.removalDialog.dismiss?.();
       this.pulling = false;
       ++this.readVisit;
+      if (this.favoriteRead) {
+        this.reloadOnUnlock = true;
+        this.cancelFavoriteRead();
+      }
+    } else if (this.reloadOnUnlock && this.visible) {
+      // Never leave a partial preview as the final list after an interrupted refresh.
+      this.refresh();
     }
   }
 
@@ -495,6 +514,9 @@ struct Favorites {
 
   private async refresh(pulled: boolean = false, saved?: FavoritePosition): Promise<void> {
     if (this.editing || this.client !== AppService.client) { return; }
+    if (!AppLock.permit()) { this.reloadOnUnlock = true; return; }
+    this.reloadOnUnlock = false;
+    this.cancelFavoriteRead();
     this.forgetGrid();
     if (!pulled && !this.busy) { this.gridPosition = saved ?? this.rememberGrid(); }
     this.removalDialog.dismiss?.();
@@ -504,11 +526,12 @@ struct Favorites {
     const owner = AppService.experience;
     const matches = captureSessionIdentity(this.client?.session);
     const active = (): boolean => this.current(revision) && visit === this.readVisit &&
-      owner === AppService.experience && matches(this.client?.session);
+      owner === AppService.experience && matches(this.client?.session) && AppLock.permit();
+    const read: ClientRead = { current: active };
+    this.favoriteRead = read;
     let nextReport: ReadErrorReport | undefined = undefined;
     let requested = false;
     let expanding = false;
-    let largeCache = false;
     this.removedDuringAction.clear();
     this.cacheRetryRevision = 0;
     this.busy = true;
@@ -532,7 +555,7 @@ struct Favorites {
         this.message = '';
         return;
       }
-      largeCache = local.length > FavoriteIndex.previewItems;
+      const largeCache = local.length > FavoriteIndex.previewItems;
       const keepGrid = largeCache && this.canKeepGrid(local);
       this.preview = true;
       this.usingCache = local.length > 0;
@@ -544,7 +567,7 @@ struct Favorites {
       const catalog = AppService.snapshot;
       const completed: ConfirmedFavorites = { catalog: catalog, items: [] };
       requested = true;
-      const request = AppService.refreshFavorites((): boolean => largeCache ? active() : this.current(revision), (items: MediaItem[]) => {
+      const request = AppService.refreshFavorites(read, (items: MediaItem[]) => {
         // A partial remote page must not replace a larger cache or discard its later selections.
         if (!this.authorizationFailed && !largeCache) {
           this.usingCache = false;
@@ -562,7 +585,7 @@ struct Favorites {
       }
       const favorites = await request;
       expanding = false;
-      if (!this.current(revision) || (largeCache && !active())) { return; }
+      if (!active()) { return; }
       const result = favorites.filter((item: MediaItem) => this.retained(item));
       let prepared: FavoriteIndex | undefined;
       if (result.length > FavoriteIndex.sliceItems) {
@@ -581,7 +604,7 @@ struct Favorites {
       this.message = '';
     } catch (e) {
       expanding = false;
-      if (!this.current(revision) || (largeCache && !active())) { return; }
+      if (!active()) { return; }
       const error = e as Error;
       this.message = errorText(error);
       // Discard the remote preview. A retry after an authorization failure must stay hidden.
@@ -629,11 +652,14 @@ struct Favorites {
         if (error.message === 'login_expired') { this.reauthenticate(revision); }
       }
     } finally {
+      if (this.favoriteRead === read) { this.favoriteRead = undefined; }
       if (this.current(revision)) {
-        this.readReport = nextReport;
         this.pulling = false;
         this.busy = false;
-        this.restoreGrid(revision);
+        if (active()) {
+          this.readReport = nextReport;
+          this.restoreGrid(revision);
+        }
       }
     }
   }

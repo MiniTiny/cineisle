@@ -1057,6 +1057,123 @@ test('sliced index matches synchronous Unicode, UUID, genre and playback orderin
   }
 });
 
+// A short cache must have the same read lifetime as the sliced large-cache path.
+for (const count of [0, 1, 200, 201]) {
+  test('a renewed session cannot commit a late second page with ' + count + ' cached favorites', async () => {
+    const { view, client, local } = setup(false), reply = h.deferred();
+    A.snapshot = h.snapshot(Array.from({ length: count }, (_, i) => movie('cached-' + i)));
+    A.local.saveSnapshot(A.snapshot);
+    const original = bytes(local), snapshot = A.snapshot;
+    h.queue.push(page([movie('preview')], 2), reply.promise);
+    const reading = view.refresh(true);
+    await settleGrid();
+    assert.deepEqual(offsets(), ['0', '1']);
+    const visible = ids(view.all);
+    client.session.token += '-renewed';
+    reply.resolve(page([movie('stale')], 2));
+    await reading;
+    assert.equal(bytes(local), original, 'old response wrote to the catalog file');
+    assert.equal(A.snapshot, snapshot, 'a past login must not replace the shared catalog');
+    assert.deepEqual(ids(view.all), visible);
+    assert.equal(view.busy || view.pulling, false);
+    h.queue.push(page([movie('fresh')]));
+    await view.refresh();
+    assert.deepEqual(ids(view.all), ['fresh']); assert.equal(view.preview, false);
+  });
+}
+
+for (const change of ['renewal', 'store', 'device', 'permit', 'dispose', 'lock cycle']) {
+  test('a late first page cannot publish a preview or fetch the next page after ' + change, async () => {
+    const { client, view, local, original } = setup(true);
+    const reply = h.deferred();
+    h.queue.push(reply.promise, page([movie('late')], 2));
+    const reading = view.refresh();
+    await settleGrid(); assert.deepEqual(offsets(), ['0']);
+    const before = view.all;
+    const owner = A.experience;
+    try {
+      if (change === 'renewal') client.session.token += '-new';
+      if (change === 'store') A.experience = undefined;
+      if (change === 'device') client.session.deviceId += '-new';
+      if (change === 'permit') AppLock.locked = true;
+      if (change === 'dispose') view.aboutToDisappear();
+      if (change === 'lock cycle') { view.locked = true; view.lockChanged(); view.locked = false; }
+      reply.resolve(page([movie('stale')], 2)); await reading;
+      assert.deepEqual(offsets(), ['0']);
+      assert.equal(view.all, before); assert.equal(bytes(local), original);
+      assert.equal(view.message, ''); assert.equal(view.busy, false);
+    } finally { AppLock.locked = false; A.experience = owner; }
+  });
+}
+
+for (const status of [401, 403, 503]) {
+  test('renewal discards delayed HTTP ' + status + ' without a login, retry or fallback', async () => {
+    const { view, client, original, local } = setup(true), reply = h.deferred();
+    let login = 0; view.reauthenticate = () => { login++; };
+    h.queue.push(reply.promise);
+    const reading = view.refresh();
+    await settleGrid();
+    const before = view.all;
+    client.session.token += '-new';
+    reply.resolve({ responseCode: status, result: '{}' }); await reading;
+    assert.equal(view.all, before); assert.equal(view.authorizationFailed, false); assert.equal(login, 0);
+    assert.equal(view.message, ''); assert.equal(view.readReport, undefined);
+    assert.equal(view.cacheRetryRevision, 0); assert.equal(bytes(local), original);
+  });
+}
+
+for (const action of ['hide', 'replace', 'dispose', 'lock']) {
+  test('cancel the active favorite transport on ' + action + ' without closing a sibling request', async () => {
+    const { view, client, local, original } = setup(true);
+    const reply = h.deferred(), sibling = h.deferred(), fresh = h.deferred();
+    let finished = false;
+    h.queue.push(page([movie('preview')], 2), reply.promise, sibling.promise);
+    const reading = view.refresh(true).then(() => { finished = true; });
+    await settleGrid();
+    const other = client.items(); await settleGrid();
+    assert.deepEqual(offsets(), ['0', '1', null]);
+    h.queue.push(fresh.promise);
+    if (action === 'lock') { view.locked = true; view.lockChanged(); }
+    if (action === 'hide') view.onPageHide();
+    if (action === 'dispose') view.aboutToDisappear();
+    const next = action === 'replace' ? view.refresh(true) : undefined;
+    await settleGrid();
+    const cancelled = finished;
+    if (action === 'lock') { view.locked = false; view.lockChanged(); await settleGrid(); }
+    reply.resolve(page([movie('late')], 2));
+    sibling.resolve(page([movie('sibling')]));
+    await reading;
+    if (!cancelled) { fresh.resolve(page([movie('late')])); await next; }
+    assert.equal(cancelled, true, 'must settle before the transport responds');
+    assert.deepEqual(ids((await other).Items), ['sibling']);
+    assert.equal(bytes(local), original);
+    const reload = action === 'lock' || action === 'replace';
+    assert.equal(view.busy, reload); assert.equal(view.pulling, action === 'replace');
+    assert.deepEqual(offsets().slice(3), reload ? ['0'] : []);
+    fresh.resolve(page([movie(first)])); await next; await settleGrid();
+    if (reload) { assert.deepEqual(ids(view.all), [first]); assert.equal(view.preview, false); }
+    assert.equal(view.busy || view.pulling, false);
+  });
+}
+test('hiding during shared version negotiation prevents the favorite GET but leaves negotiation usable', async () => {
+  const { view, client, local, original } = setup(false);
+  const gate = h.deferred();
+  client.versionResolved = false; client.versionRequest = undefined;
+  h.queue.push(gate.promise, page([movie('other')]), page([movie('other')]));
+  const reading = view.refresh();
+  const other = client.items([{ key: 'SearchTerm', value: 'sibling' }]);
+  await settleGrid();
+  assert.equal(h.requests.length, 1);
+  view.onPageHide();
+  gate.resolve(h.response({ Id: client.session.serverId, ProductName: 'Jellyfin Server', Version: '10.10.0' }));
+  await reading;
+  assert.deepEqual(ids((await other).Items), ['other']);
+  assert.equal(h.requests.length, 2);
+  assert.equal(new URL(h.requests[1].url).searchParams.get('searchTerm'), 'sibling');
+  assert.equal(bytes(local), original);
+});
+
+
 (async () => {
   for (const [name, run] of tests) { await run(); console.log('PASS ' + name); }
   console.log(tests.length + ' favorite refresh tests passed. Host SDK and temporary files only.');
