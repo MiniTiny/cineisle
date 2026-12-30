@@ -64,6 +64,7 @@ import { CatalogSyncState, CatalogSyncPhase, activeCatalogSync } from '../utils/
 import { ExperienceState, PlaybackPoint, OnlineCheckpoint, ProgressRecovery, applyPlaybackPositions, onlinePositions, authorizationFailure, PendingEdit, PendingPosition, PendingWork, applyPending, projectAccountItems, deletedSeedKeys, connectionFailure, uniqueWorks } from '../utils/Experience';
 
 interface PreparedAccount { local: LocalStore; snapshot: LibrarySnapshot; records: DownloadRecord[]; experience: ExperienceStore }
+interface DownloadStopReport { position: PendingPosition; played?: boolean }
 interface DownloadChange { stopping: boolean; retiredAgentId?: string }
 interface DownloadRetry { record: DownloadRecord; current: () => boolean; change: DownloadChange }
 interface DownloadBindingOwner { client: JellyfinClient; local: LocalStore; agentId: string }
@@ -1959,7 +1960,7 @@ export class AppService {
     return !!state && !state.offline && !state.syncBlocked && AppService.playbackDownload(route) !== undefined;
   }
   static async reportDownload(client: JellyfinClient, route: PlaybackRoute, current: () => boolean,
-    transmit: (admit: () => Promise<void>) => Promise<void>, progressMs?: number): Promise<void> {
+    transmit: (admit: () => Promise<void>) => Promise<void>, progressMs?: number, stop?: DownloadStopReport): Promise<void> {
     const local = AppService.local, store = AppService.experience;
     const owned = (): boolean => local === AppService.local && store === AppService.experience &&
       client === AppService.client && current();
@@ -1987,12 +1988,19 @@ export class AppService {
         });
       } catch (e) {
         if (e === superseded) { return; }
-        if (authorizationFailure(e as Error) && active()) {
+        if (stop && owned()) {
+          // A worker for another title can already be waiting on this account transfer.
+          store.update((next: ExperienceState) => AppService.deferReplay(next, e as Error),
+            (next: ExperienceState): boolean => !next.syncBlocked && !PendingWork.playingOnline(next, stop.position.id) &&
+              ExperienceStore.ownsPlayback(next, stop.position, stop.played));
+        } else if (!stop && authorizationFailure(e as Error) && active()) {
           store.update((next: ExperienceState) => { next.syncBlocked = true; });
         }
         if (sample && owned()) { store.recordDownloadReport(sample, false); }
         throw e as Error;
       }
+      // A failed local acknowledgement is distinct from a refused HTTP request.
+      if (stop && owned()) { store.acknowledgePlayback(stop.position, stop.played); }
       if (sample && owned()) { store.recordDownloadReport(sample, true); }
     });
   }
@@ -2019,8 +2027,7 @@ export class AppService {
       await AppService.reportDownload(client, route, current, async (admit: () => Promise<void>) => {
         // Like Android, report the actual stop even when local resume is zero. No stream session exists.
         await client.offlinePosition(saved.id, Math.round(position * JellyfinTime.ticksPerMillisecond), admit);
-        if (owned()) { store.acknowledgePlayback(saved, played); }
-      });
+      }, undefined, { position: saved, played: played });
     } catch (e) {
       // The normalized intent remains durable on transport, permission or acknowledgement failure.
     }
@@ -2085,9 +2092,10 @@ export class AppService {
   }
   private static deferReplay(next: ExperienceState, error: Error): void {
     const transient = connectionFailure(error) && !authorizationFailure(error);
-    next.syncAttempts = 0;
+    // A foreground failure must not shorten another pending item's backoff or replenish its retries.
+    next.syncAttempts = next.syncAttempts ?? 0;
     next.syncBlocked = !transient;
-    next.syncNextAt = transient ? SyncRetryPolicy.nextRetryAt(Date.now(), 1) : 0;
+    next.syncNextAt = transient ? Math.max(next.syncNextAt ?? 0, SyncRetryPolicy.nextRetryAt(Date.now(), 1)) : 0;
   }
   private static async sendPlaybackStop(client: JellyfinClient, item: MediaItem, position: number, duration: number,
     transmit: () => Promise<void>, progressRevision: number | undefined, stopRevision: number): Promise<void> {
@@ -2170,10 +2178,13 @@ export class AppService {
     if (index >= 0) { saved.checkpointOnly = true; }
     if (checkpointOnly || reporting) { saved.liveDownload = true; }
     store.update((next: ExperienceState) => {
+      // A new position can start a fresh retry budget only when no earlier work is waiting.
+      if (!checkpointOnly && !next.syncBlocked && PendingWork.countItems(next) === 0) {
+        next.syncAttempts = 0;
+        next.syncNextAt = 0;
+      }
       AppService.replacePosition(next, saved);
       if (played !== undefined) { next.pending = next.pending.filter((p: PendingEdit) => !MediaIdentity.same(p.id, targetId) || p.field !== 'played'); next.pending.push({ id: targetId, field: 'played', value: played, revision: revision, item: copy }); }
-      // Periodic file saves must not restart retries for unrelated items or clear an account refusal.
-      if (!checkpointOnly && !next.syncBlocked) { next.syncAttempts = 0; next.syncNextAt = 0; }
     });
     if (AppService.client) {
       AppService.latestEdits.set(AppService.mutationKey(AppService.client, targetId, 'position'), revision);

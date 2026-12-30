@@ -579,6 +579,81 @@ test('old file retains the actual stop if deletion is the only change', async ()
   assert.equal(PendingWork.replayReady(f.store.snapshot()), true);
   assert.deepEqual(f.events(), []);
 });
+for (const code of [408, 503, 400, 403]) test('file stop publishes retry policy with its durable pair after HTTP ' + code, async () => {
+  const f = await open({response: event => event === 'Stopped' ? code : 204});
+  await f.tick(111);
+  await fixture.leave(f.p); page = undefined; await h.settle();
+  const saved = fixture.cold().pending, retry = code === 408 || code === 503;
+  assert.deepEqual(f.events(), ['Start', 'Progress', 'Stopped']);
+  assert.equal(f.calls[2].body.PositionTicks, 1110000000);
+  assert.equal(saved.positions[0].ticks, 0); assert.equal(saved.positions[0].liveDownload, undefined);
+  assert.equal(saved.pending[0].value, true);
+  assert.equal(saved.syncBlocked === true, !retry);
+  assert.equal(saved.syncNextAt ?? 0, retry ? now + 30000 : 0);
+});
+
+for (const replacement of ['file', 'online', 'offline edit']) test('obsolete failed stop cannot delay new ' + replacement, async () => {
+  const hold = gate(), entered = gate();
+  const f = await open({response: async event => {
+    if (event !== 'Stopped') return 204;
+    entered.resolve(); await hold.promise; return 503;
+  }});
+  await f.tick(111); await fixture.leave(f.p); page = undefined; await entered.promise;
+  if (replacement === 'file') A.recordOfflinePosition(f.route.item, 26000, false, true);
+  if (replacement === 'online') A.recordOnlineProgress(f.client, f.route.item, 26000);
+  if (replacement === 'offline edit') await A.edit(f.route.item, false, false, true);
+  hold.resolve(); await f.local.transfer(async () => {}); await h.settle();
+  const state = fixture.cold().pending;
+  assert.equal(state.syncNextAt ?? 0, 0); assert.ok(!state.syncBlocked);
+  if (replacement === 'file') assert.equal(state.positions[0].liveDownload, true);
+  if (replacement === 'online') assert.equal(state.onlineProgress[0].ticks, 260000000);
+  if (replacement === 'offline edit') assert.equal(state.pending[0].value, false);
+});
+
+for (const code of [204, 503]) test('file exit preserves an unrelated account retry deadline after ' + code, async () => {
+  const f = await open({response: event => event === 'Stopped' ? code : 204});
+  await f.tick(36);
+  f.store.update(s => {
+    s.pending.push({id: 'other', field: 'favorite', value: true, revision: 1, item: {Id: 'other', Name: 'Other', Type: 'Movie'}});
+    s.syncAttempts = 3; s.syncNextAt = now + 120000;
+  });
+  await fixture.leave(f.p); page = undefined; await h.settle();
+  const state = fixture.cold().pending;
+  assert.equal(state.pending[0].id, 'other');
+  assert.equal(state.syncAttempts, 3); assert.equal(state.syncNextAt, now + 120000);
+});
+
+
+test('a failed local stop acknowledgement retains replay without a transport refusal', async () => {
+  const f = await open();
+  await f.tick(36);
+  const ack = f.store.acknowledgePlayback;
+  f.store.acknowledgePlayback = () => { throw Error('sync_cache_write_failed'); };
+  try { await fixture.leave(f.p); page = undefined; await h.settle(); }
+  finally { f.store.acknowledgePlayback = ack; }
+  assert.deepEqual(f.events(), ['Start', 'Progress', 'Stopped']);
+  const state = fixture.cold().pending;
+  assert.equal(state.positions[0].ticks, 360000000);
+  assert.equal(state.positions[0].liveDownload, undefined);
+  assert.ok(!state.syncBlocked); assert.equal(state.syncNextAt ?? 0, 0);
+  await f.flush();
+  assert.deepEqual(f.events().slice(3), ['played', 'Stopped']);
+});
+
+test('a new file stop does not replenish exhausted automatic retries for another movie', async () => {
+  const f = await open({response: event => event === 'Stopped' ? 503 : 204});
+  await f.tick(36);
+  f.store.update(s => {
+    s.pending.push({id: 'other', field: 'favorite', value: true, revision: 1});
+    s.syncAttempts = 5; s.syncNextAt = now - 1;
+  });
+  await fixture.leave(f.p); page = undefined; await h.settle();
+  const state = fixture.cold().pending;
+  assert.equal(state.syncAttempts, 5);
+  assert.equal(state.pending.length, 2); assert.equal(state.positions.length, 1);
+});
+
+
 let finished = 0;
 process.on('beforeExit', () => { if (finished !== tests.length) process.exitCode = 1; });
 (async () => {
