@@ -1831,8 +1831,17 @@ export class AppService {
       const targetId = copy.Id;
       copy.UserData = copy.UserData ?? {};
       if (favorite) { copy.UserData.IsFavorite = value; } else { copy.UserData.Played = value; }
-      // The entire online operation serializes by field; later online intents capture the preceding resolved state.
-      store?.update((next: ExperienceState) => { next.pending = next.pending.filter((p: PendingEdit) => !MediaIdentity.same(p.id, targetId) || p.field !== field); next.pending.push({ id: targetId, field: field, value: value, revision: revision, item: copy }); next.syncAttempts = 0; next.syncNextAt = 0; next.syncBlocked = false; });
+      const offlinePlayback = offline && !favorite && (item.Type === 'Movie' || item.Type === 'Episode');
+      let savedPosition = false;
+      store?.update((next: ExperienceState) => {
+        if (offlinePlayback) {
+          savedPosition = AppService.saveOfflineFlagPosition(next, item, copy, value, revision);
+        }
+        next.pending = next.pending.filter((p: PendingEdit) => !MediaIdentity.same(p.id, targetId) || p.field !== field);
+        next.pending.push({ id: targetId, field: field, value: value, revision: revision, item: copy });
+        next.syncAttempts = 0; next.syncNextAt = 0; next.syncBlocked = false;
+      });
+      if (savedPosition) { AppService.latestEdits.set(AppService.mutationKey(client, targetId, 'position'), revision); }
       if (!offline) {
         await local!.transfer(async () => {
           if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
@@ -2057,6 +2066,30 @@ export class AppService {
       }
     });
   }
+  private static saveOfflineFlagPosition(next: ExperienceState, item: MediaItem, copy: MediaItem,
+    played: boolean, revision: number): boolean {
+    // Android clears resume only for offline mark-as-played. Unplayed needs the
+    // current position replayed after the server changes the watched flag.
+    const ticks = played ? 0 : projectAccountItems([item], next)[0].UserData?.PlaybackPositionTicks ??
+      copy.UserData?.PlaybackPositionTicks;
+    if (ticks === undefined || !Number.isSafeInteger(ticks) || ticks < 0) { return false; }
+    copy.UserData = copy.UserData ?? {};
+    copy.UserData.PlaybackPositionTicks = ticks;
+    AppService.replacePosition(next, { id: copy.Id, ticks: ticks, revision: revision, item: copy });
+    return true;
+  }
+  private static replacePosition(next: ExperienceState, saved: PendingPosition): void {
+    const live = onlinePositions(next).filter((p: PlaybackPoint) => !MediaIdentity.same(p.id, saved.id));
+    next.onlineProgress = live.length ? live : undefined;
+    // Alias spellings share a viewing history. A checkpoint must not drop an earlier confirmed stop.
+    for (const previous of next.positions) {
+      if (MediaIdentity.same(previous.id, saved.id) && previous.viewedAt !== undefined) {
+        saved.viewedAt = Math.max(saved.viewedAt ?? 0, previous.viewedAt);
+      }
+    }
+    next.positions = next.positions.filter((p: PendingPosition) => !MediaIdentity.same(p.id, saved.id));
+    next.positions.push(saved);
+  }
   private static persistOfflinePosition(item: MediaItem, position: number, played?: boolean, viewedAt?: number,
     checkpointOnly: boolean = false, reporting: boolean = false): PendingPosition | undefined {
     const store = AppService.experience; const local = AppService.local; if (!store || !local || !Number.isFinite(position) || position < 0) { return; }
@@ -2077,16 +2110,7 @@ export class AppService {
     if (index >= 0) { saved.checkpointOnly = true; }
     if (checkpointOnly || reporting) { saved.liveDownload = true; }
     store.update((next: ExperienceState) => {
-      const live = onlinePositions(next).filter((p: PlaybackPoint) => !MediaIdentity.same(p.id, targetId));
-      next.onlineProgress = live.length ? live : undefined;
-      // Alias spellings share a viewing history. A checkpoint must not drop an earlier confirmed stop.
-      for (const previous of next.positions) {
-        if (MediaIdentity.same(previous.id, targetId) && previous.viewedAt !== undefined) {
-          saved.viewedAt = Math.max(saved.viewedAt ?? 0, previous.viewedAt);
-        }
-      }
-      next.positions = next.positions.filter((p: PendingPosition) => !MediaIdentity.same(p.id, targetId));
-      next.positions.push(saved);
+      AppService.replacePosition(next, saved);
       if (played !== undefined) { next.pending = next.pending.filter((p: PendingEdit) => !MediaIdentity.same(p.id, targetId) || p.field !== 'played'); next.pending.push({ id: targetId, field: 'played', value: played, revision: revision, item: copy }); }
       // Periodic file saves must not restart retries for unrelated items or clear an account refusal.
       if (!checkpointOnly && !next.syncBlocked) { next.syncAttempts = 0; next.syncNextAt = 0; }
