@@ -295,4 +295,81 @@ test('background position replay cannot erase a viewing marker changed during tr
   assert.deepEqual(f.state().experience.positions, before.positions);
   assert.deepEqual(f.state().experience.pending, before.pending);
 });
+
+// Separate the time of a confirmed stop from the time the request queue drains.
+function historyTest(name, run) {
+  test(name, async () => {
+    const clock = Date.now;
+    let now = Date.parse('2026-10-12T08:00:00.120Z');
+    Date.now = () => now;
+    try {
+      await run(() => { now += 60000; });
+    } finally { Date.now = clock; }
+  });
+}
+const { cachedItems } = h.load('utils/Browse.ts');
+const iso = () => new Date(Date.now()).toISOString();
+for (const waiting of ['Start', 'Progress', 'transfer']) {
+  for (const status of [204, 503]) historyTest('stop history clock while waiting for ' + waiting + ' with ' + status, async advance => {
+    const f = setup('Episode'), gate = deferred(), before = Date.now();
+    const barrier = waiting === 'transfer' ? f.local.transfer(() => gate.promise) : undefined;
+    const target = waiting === 'Start' ? '/Sessions/Playing' : '/Sessions/Playing/Progress';
+    f.provider(row => {
+      if (stopped(row)) return response(status);
+      return !barrier && row.path.endsWith(target) ? gate.promise : response();
+    });
+    const { p, n } = await f.start();
+    if (waiting !== 'Start') n.emit('timeUpdate', 48000);
+    if (!barrier) await until(() => f.requests.some(row => row.path.endsWith(target)));
+    if (waiting === 'Start') n.change('completed');
+    else await p.controller.close();
+    await h.settle();
+    assert.equal(f.requests.filter(stopped).length, 0);
+    advance(); gate.resolve(response());
+    await barrier; await p.controller.reports;
+    const state = f.state(), point = state.experience.positions[0], expected = new Date(before).toISOString();
+    assert.deepEqual(f.requests.filter(stopped).map(r => r.body.PositionTicks), [waiting === 'Start' ? 1200000000 : 480000000]);
+    for (const row of [media(f), media(f, 'show'), state.downloads[0].item]) assert.equal(row.UserData.LastPlayedDate, expected);
+    if (status === 204) {
+      assert.equal(point, undefined);
+      assert.equal(state.home[0].items.find(row => row.Id === 'show').UserData.LastPlayedDate, expected);
+    } else {
+      assert.equal(point.viewedAt, before);
+      assert.equal(state.experience.syncNextAt, Date.now() + 30000);
+      assert.equal(point.ticks, waiting === 'Start' ? 0 : 480000000);
+    }
+  });
+}
+for (const sameSeries of [false, true]) {
+  historyTest('late episode cannot outrank the next viewing, same series=' + sameSeries, async advance => {
+    const f = setup('Episode'), gate = deferred(), first = iso(), calls = [];
+    const parent = sameSeries ? f.show : { ...f.show, Id: 'other-show' };
+    const episode = { ...f.item, Id: 'next-item', SeriesId: parent.Id };
+    if (!sameSeries) A.snapshot.items.push(parent);
+    A.snapshot.items.push(episode); f.local.saveSnapshot(A.snapshot);
+    const delayed = A.reportPlaybackStop(f.client, f.item, 25000, 120000, async () => { calls.push('first'); }, undefined, gate.promise);
+    advance(); const second = iso();
+    await A.reportPlaybackStop(f.client, episode, 119000, 120000, async () => { calls.push('second'); });
+    advance(); gate.resolve(); await delayed;
+    assert.deepEqual(calls, ['second', 'first']);
+    const library = f.state().library;
+    const order = Array.from(cachedItems(library, 'library', '', '', '', 'DatePlayed', true), row => row.Id);
+    assert.deepEqual(order, sameSeries ? ['show'] : ['other-show', 'show']);
+    assert.equal(media(f, 'show').UserData.LastPlayedDate, sameSeries ? second : first);
+    assert.equal(media(f).UserData.LastPlayedDate, first);
+    assert.equal(media(f, episode.Id).UserData.LastPlayedDate, second);
+    assert.equal(media(f, parent.Id).UserData.LastPlayedDate, second);
+  });
+}
+for (const position of [0, 1, 115000]) {
+  historyTest('queued stop uses raw viewing time independently of zero resume at ' + position, async advance => {
+    const f = setup(), gate = deferred(), first = iso();
+    const request = A.reportPlaybackStop(f.client, f.item, position, 120000, async () => {}, undefined, gate.promise);
+    advance(); gate.resolve(); await request;
+    const data = media(f).UserData;
+    assert.equal(data.PlaybackPositionTicks, 0); assert.equal(data.Played, position > 110000);
+    assert.equal(data.LastPlayedDate, position ? first : old);
+  });
+}
+
 (async()=>{for(const[name,run]of tests){pages=[];gates=[];try{await run();console.log('PASS '+name);}finally{for(const gate of gates)gate.resolve(response());for(const p of pages){await helpers.leave(p);await p.controller?.reports;}io.renameSync=originalRename;http.createHttp=originalHttp;}}console.log(`${tests.length} playback stop history regressions passed. Actual temp files and explicit HTTP/AV/SDK fixtures; native playback and real Jellyfin remain separate.`);})().catch(error=>{console.error(error);process.exitCode=1});
