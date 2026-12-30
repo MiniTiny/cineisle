@@ -26,7 +26,7 @@ async function rig(item = route()) {
 }
 async function command(session, event, value) { await session.emit(event, value); await settle(); }
 async function page() {
-  h.setRoute(route()); AppService.client = { report: async () => {} };
+  h.setRoute(route()); AppService.client.report = async () => {};
   const p = new Player(); p.aboutToAppear(); await p.system.initialize(); all.push(p.system);
   p.surfaceId = 'surface-page'; await p.controller.open(p.route, p.surfaceId); await settle(); return p;
 }
@@ -544,6 +544,24 @@ test('actual player page continues next episode in authorized background and upd
   try { await p.system.setBackground(true); p.onPageHide(); nativePlayers.at(-1).change('completed'); await settle();
     assert.equal(p.route.item.Id, 'e2'); assert.equal(nativePlayers.at(-1).state, 'playing'); assert.equal(nativePlayers.at(-1).calls.some(c => c[0] === 'seek'), false);
     assert.equal(sdk.sessions[0].metadata.at(-1).assetId, 'e2'); assert.equal(sdk.taskActive, true);
+  } finally { AppService.nextPlayback = original; p.aboutToDisappear(); await settle(); }
+});
+for (const failure of [false, true]) test('lock cycle cancels a background lookup without a stale prompt, failure=' + failure, async () => {
+  const p = await page(), original = AppService.nextPlayback, wait = deferred();
+  let cancelled = 0;
+  AppService.nextPlayback = (_, visit) => {
+    visit.cancel = () => { ++cancelled; };
+    return wait.promise;
+  };
+  try {
+    await p.system.setBackground(true); p.onPageHide();
+    nativePlayers[0].change('completed'); await settle();
+    p.locked = true; p.windowStateChanged(); p.locked = false; p.windowStateChanged();
+    if (failure) wait.resolve(Promise.reject(Error('network_failed')));
+    else wait.resolve(route(episode('e2', 1, 2)));
+    await settle();
+    assert.equal(cancelled, 1); assert.equal(p.route.item.Id, 'e1'); assert.equal(p.message, '');
+    assert.equal(p.busy, false); assert.equal(sdk.taskActive, false); assert.equal(nativePlayers.length, 1);
   } finally { AppService.nextPlayback = original; p.aboutToDisappear(); await settle(); }
 });
 test('pause during delayed auto-next response prevents new player startup', async () => {

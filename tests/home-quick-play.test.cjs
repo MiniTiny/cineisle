@@ -205,6 +205,19 @@ for (const [reason, change] of Object.entries(changes)) {
     });
   });
 }
+test('revoking a card releases its pending HTTP read before the delayed response', async check => {
+  const gate = h.deferred(), x = home(() => gate.promise);
+  let settled = false;
+  const old = x.p.quickPlay(x.sections[0].items[0], 'resume').then(() => { settled = true; });
+  await settle();
+  deny(x, 0); await settle();
+  const early = settled;
+  gate.resolve(ready()); await old;
+  check(() => {
+    assert.equal(early, true); assert.deepEqual(x.reads, ['private-film']);
+    assert.equal(x.routes.length, 0); assert.equal(x.p.message, ''); assert.equal(x.loading(), 0);
+  });
+});
 test('previous failure cannot unlock or replace a newer pending request', async check => {
   const old = h.deferred(), latest = h.deferred();
   const x = home(n => n === 1 ? old.promise : latest.promise);

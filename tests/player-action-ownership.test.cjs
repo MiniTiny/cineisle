@@ -125,6 +125,9 @@ function controls() {
     }
   });
   const p = ui.view, service = ui.AppService;
+  // The isolated control renderer skips aboutToAppear. Bind the same account guard as the page.
+  p.ownerClient = service.client = h.AppService.client;
+  p.reportCurrent = h.AppService.capturePlaybackOwner(service.client).active;
   const action = ui.gestures.find(g => g.type === 'TapGesture' && g.args[0].count === 2).callbacks.onAction;
   const switchAccount = () => { service.client = { session: { userId: 'fixture-b' } }; };
   service.saveAutoNext = () => calls.push('preference');

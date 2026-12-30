@@ -258,4 +258,24 @@ test('episode list failure retries the season without reading unrelated detail',
     assert.equal(p.view.item.Type, 'Season'); assert.equal(p.view.message, 'Server request failed (HTTP 503)');
   });
 });
+
+for (const reason of ['hide', 'lock']) test(reason + ' retires the episode lookup before opening a stream', async check => {
+  const p = page('Series'), gate = h.deferred(), started = h.deferred();
+  const load = p.client.episodePage;
+  let cancellations = 0;
+  p.client.episodePage = async (...args) => {
+    const read = args[4];
+    if (read) read.cancel = () => { cancellations++; };
+    started.resolve(); await gate.promise; return load(...args);
+  };
+  const task = p.click('play'); await started.promise;
+  if (reason === 'lock') lockCycle(p);
+  else { p.view.onPageHide(); p.view.visible = true; }
+  gate.resolve(); await task; await settle();
+  check(() => {
+    assert.equal(cancellations, 1); assert.deepEqual(p.reads, []);
+    assert.equal(p.routes().length, 0); assert.equal(p.view.busy, false);
+  });
+});
+
 f.run(tests, 'playback preparation error').catch(error => { console.error(error); process.exitCode = 1; });

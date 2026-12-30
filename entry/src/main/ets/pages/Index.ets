@@ -148,6 +148,7 @@ struct Index {
   @State private preparingPlayback: boolean = false;
   @State private quickReport: PlaybackPreparationReport | undefined = undefined;
   @State private quickVisit: number = 0;
+  private quickRead?: ClientRead;
   private quickCurrent: () => boolean = () => false;
   private quickRetry: (() => void) | undefined = undefined;
   @State searchExpanded: boolean = false;
@@ -917,6 +918,8 @@ struct Index {
 
   private clearQuickPlay(): void {
     ++this.quickVisit;
+    this.quickRead?.cancel?.();
+    this.quickRead = undefined;
     this.preparingPlayback = false;
     if (this.quickReport?.summary === this.message) { this.message = ''; }
     this.quickReport = undefined;
@@ -2437,16 +2440,21 @@ struct Index {
     if (!target()) { return; }
     this.clearQuickPlay();
     const visit = this.quickVisit;
+    const matches = captureSessionIdentity(client.session, true);
+    const local = AppService.local;
     // Other shelves can finish while this request is in flight. Only this card owns the result.
-    const current = (): boolean => visit === this.quickVisit && owner === AppService.experience &&
+    const current = (): boolean => visit === this.quickVisit && matches(client.session) && local === AppService.local &&
+      owner === AppService.experience &&
       this.homeActionCurrent(version, client) && !this.homeError && loader === this.homeLoader &&
       offline === this.quickOffline(sectionId) && !!target();
     this.quickCurrent = current;
+    const read: ClientRead = { current: current };
+    this.quickRead = read;
     this.preparingPlayback = true;
     this.message = '';
     let prepared = false;
     try {
-      const route = await AppService.detailPlayback(item, '', offline);
+      const route = await AppService.detailPlayback(item, '', offline, false, '', read);
       if (!current()) { return; }
       prepared = true;
       await router.pushUrl({ url: AppRoutes.player, params: route });
@@ -2467,6 +2475,7 @@ struct Index {
       }
       this.homeScroller.scrollTo({ xOffset: 0, yOffset: 0 });
     } finally {
+      if (this.quickRead === read) { this.quickRead = undefined; }
       if (visit === this.quickVisit) {
         this.preparingPlayback = false;
         if (!this.quickReport) { this.quickCurrent = () => false; }

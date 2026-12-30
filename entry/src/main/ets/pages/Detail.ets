@@ -109,6 +109,7 @@ struct Detail {
   private visible: boolean = true;
   private generation: number = 0;
   private detailRead?: DetailRead;
+  private playRead?: ClientRead;
   private resumeDetail?: () => boolean;
   private pageClient: JellyfinClient | undefined = undefined;
   private downloadPath: string = '';
@@ -553,6 +554,8 @@ struct Detail {
     this.downloadDialog.dismiss?.();
     this.retireBatchPrompt();
     ++this.playVisit;
+    this.playRead?.cancel?.();
+    this.playRead = undefined;
     this.moviePrompt = undefined;
     this.retryVersion = undefined;
     if (this.playReport || this.offlinePlaybackMessage === this.message) {
@@ -568,9 +571,9 @@ struct Detail {
     this.message = '';
   }
 
-  private versionAccess(): () => boolean {
+  private versionAccess(allowFailover: boolean = false): () => boolean {
     const client = this.pageClient;
-    const matches = captureSessionIdentity(client?.session);
+    const matches = captureSessionIdentity(client?.session, allowFailover);
     const owner = AppService.experience; const local = AppService.local;
     const visit = this.selectionVisit; const revision = this.childrenRevision;
     const id = this.item.Id; const type = this.item.Type;
@@ -598,7 +601,7 @@ struct Detail {
     };
   }
   private playbackAccess(): () => boolean {
-    const current = this.versionAccess();
+    const current = this.versionAccess(true);
     const generation = this.generation; const visit = this.playVisit;
     const source = this.sourceId; const path = this.offlinePath;
     const file = this.downloadPath; const cached = this.usingCache;
@@ -672,14 +675,16 @@ struct Detail {
     const owns = this.playbackAccess();
     // The version dialog is already closed while PlaybackInfo is pending.
     let concealed = false;
-    const detach = AppLock.onConceal(() => { concealed = true; });
     const current = (): boolean => !concealed && owns();
+    const read: ClientRead = { current: current };
+    this.playRead = read;
+    const detach = AppLock.onConceal(() => { concealed = true; read.cancel?.(); });
     let prepared = false;
     try {
       if (this.usingCache && (this.item.Type === 'Series' || this.item.Type === 'Season')) { localDetailRoute(this.item); }
       const selectedPath = this.playbackFilePath();
-      const route = version ? await AppService.movieVersionPlayback(this.item, version, restart) :
-        await AppService.detailPlayback(this.item, this.usingCache ? '' : this.sourceId, this.usingCache, restart, selectedPath);
+      const route = version ? await AppService.movieVersionPlayback(this.item, version, restart, read) :
+        await AppService.detailPlayback(this.item, this.usingCache ? '' : this.sourceId, this.usingCache, restart, selectedPath, read);
       if (!current() || this.item.PlayAccess === 'None') { return; }
       prepared = true;
       await router.pushUrl({ url: AppRoutes.player, params: route });
@@ -697,6 +702,7 @@ struct Detail {
       }
     } finally {
       detach();
+      if (this.playRead === read) { this.playRead = undefined; }
       if (this.current(token, client)) { this.busy = false; }
     }
   }
