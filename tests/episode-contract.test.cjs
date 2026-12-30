@@ -131,6 +131,66 @@ for (const version of ['10.8.9', '10.10.0']) {
       assert.ok(f.requests().every(r => r.url.pathname.endsWith('/Episodes')));
     });
   });
+  test('full series starts after an unlinked page ' + version, async check => {
+    client(version);
+    queueReplies([episode(1, { SeriesId: null }), episode(2, { SeasonId: undefined }), available(4), available(3)]);
+    const result = await observed(A.detailPlayback(movie('series', { Type: 'Series' })));
+    check(() => {
+      assert.ifError(result.error);
+      assert.equal(result.value.item.Id, '3');
+      const urls = f.requests().map(r => r.url);
+      assert.ok(urls[0].pathname.endsWith('/NextUp'));
+      assert.deepEqual(urls.slice(1, -1).map(url => url.searchParams.get('startIndex')), ['0', '2']);
+      assert.ok(urls.slice(1, -1).every(url => !url.searchParams.has('seasonId')));
+      assert.ok(urls.at(-1).pathname.endsWith('/Items/3/PlaybackInfo'));
+    });
+  });
+  for (const direction of ['nextPlayback', 'previousPlayback']) {
+    const forward = direction === 'nextPlayback';
+    for (const local of [false, true]) test('skip unlinked neighbors ' + direction + ' local=' + local + ' ' + version, async check => {
+      client(version);
+      const first = available(1);
+      const last = episode(4, { SeasonId: 'two', ParentIndexNumber: 2, IndexNumber: 1 });
+      queueReplies([first, episode(2, { SeasonId: null }), episode(3, { SeriesId: '' }), last]);
+      const result = await observed(A[direction]({ item: forward ? first : last, offline: local, onlineEpisodeQueue: true }));
+      check(() => {
+        assert.ifError(result.error);
+        const id = forward ? '4' : '1';
+        assert.equal(result.value.item.Id, id);
+        const urls = f.requests().map(r => r.url);
+        assert.deepEqual(urls.slice(0, -1).map(url => url.searchParams.get('startIndex')), ['0', '2']);
+        assert.ok(urls.at(-1).pathname.endsWith('/Items/' + id + '/PlaybackInfo'));
+      });
+    });
+    test('keep playing position for an unlinked anchor ' + direction + ' ' + version, async check => {
+      client(version);
+      queueReplies([available(1), episode(9, { Id: episodeAlias, SeasonId: undefined }), available(3), available(8)]);
+      const result = await observed(A[direction]({ item: episode(2, { Id: episodeId }), offline: false }));
+      check(() => {
+        assert.ifError(result.error);
+        assert.equal(result.value.item.Id, forward ? '3' : '1');
+      });
+    });
+  }
+  for (const [name, row, message] of [
+    ['duplicate', available(2), 'episode_queue_failed'],
+    ['other series', episode(3, { SeriesId: 'other', SeasonId: null }), 'episode_queue_failed'],
+    ['denied', episode(3, { PlayAccess: 'None' }), 'play_not_allowed']
+  ]) test('full queue after incomplete row still rejects ' + name + ' ' + version, async check => {
+    client(version);
+    queueReplies([available(1), episode(2, { SeriesId: null }), row, available(4)]);
+    const result = await observed(A.nextPlayback({ item: episode(1), offline: false }));
+    check(() => {
+      assert.equal(result.error?.message, message);
+      assert.deepEqual(f.requests().map(r => r.url.searchParams.get('startIndex')), ['0', '2']);
+    });
+  });
+  test('resume requires a confirmed series even after a valid anchor ' + version, async check => {
+    client(version);
+    queueReplies([available(1), episode(2, { SeriesId: null })]);
+    const result = await observed(A.seriesEpisodes('series', episode(1)));
+    check(() => assert.equal(result.error?.message, 'episode_queue_failed'));
+  });
   test('season candidates require both parents ' + version, async check => {
     client(version);
     queueReplies([episode(1, { SeriesId: undefined }), episode(2, { SeasonId: null }), available(3)]);
