@@ -64,7 +64,8 @@ import { CatalogSyncState, CatalogSyncPhase, activeCatalogSync } from '../utils/
 import { ExperienceState, PlaybackPoint, OnlineCheckpoint, ProgressRecovery, applyPlaybackPositions, onlinePositions, authorizationFailure, PendingEdit, PendingPosition, PendingWork, applyPending, projectAccountItems, deletedSeedKeys, connectionFailure, uniqueWorks } from '../utils/Experience';
 
 interface PreparedAccount { local: LocalStore; snapshot: LibrarySnapshot; records: DownloadRecord[]; experience: ExperienceStore }
-interface DownloadRetry { record: DownloadRecord; current: () => boolean }
+interface DownloadChange { stopping: boolean; retiredAgentId?: string }
+interface DownloadRetry { record: DownloadRecord; current: () => boolean; change: DownloadChange }
 interface DownloadBindingOwner { client: JellyfinClient; local: LocalStore; agentId: string }
 export interface DownloadOutcome { preferenceSaved: boolean; admittedPath?: string }
 export interface MoviePlaybackVersion { sourceId: string; download?: DownloadRecord; downloadPath?: string }
@@ -134,6 +135,7 @@ export class AppService {
   private static downloadRefreshClient: JellyfinClient | undefined = undefined;
   private static downloadRefreshLocal: LocalStore | undefined = undefined;
   private static downloadRefreshUnavailable: boolean = false;
+  private static downloadChanges: WeakMap<DownloadRecord, DownloadChange> = new WeakMap();
   private static subtitleRetries: WeakMap<DownloadRecord, Promise<void>> = new WeakMap();
   private static bindingDownloads: WeakMap<DownloadRecord, string> = new WeakMap();
   private static stoppedDownloads: WeakMap<DownloadRecord, boolean> = new WeakMap();
@@ -1066,9 +1068,13 @@ export class AppService {
         if (!pending()) { throw new Error('download_exists'); }
         AppService.requireDownloadOnline();
       }
+      retry.change.stopping = true;
       await AppService.retireDownload(retry.record, true);
       if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
       if (!pending()) { throw new Error('download_exists'); }
+      // Explicit removal may still supersede the replacement while the platform creates it.
+      retry.change.retiredAgentId = retry.record.agentId;
+      retry.change.stopping = false;
       AppService.requireDownloadOnline();
       record.network = retryDownloadNetwork(record.network, AppService.currentDownloadNetwork());
     }
@@ -1252,7 +1258,19 @@ export class AppService {
   }
 
   static async retryDownload(record: DownloadRecord): Promise<void> {
-    if (!['failed', 'interrupted', 'missing'].includes(record.state)) { throw new Error('download_exists'); }
+    // Different pages can act on the same row before either page sees an updated index.
+    if (!['failed', 'interrupted', 'missing'].includes(record.state) || AppService.downloadChanges.has(record)) {
+      throw new Error('download_exists');
+    }
+    const change: DownloadChange = { stopping: false };
+    AppService.downloadChanges.set(record, change);
+    try { await AppService.retryCurrentDownload(record, change); }
+    finally {
+      if (AppService.downloadChanges.get(record) === change) { AppService.downloadChanges.delete(record); }
+    }
+  }
+
+  private static async retryCurrentDownload(record: DownloadRecord, change: DownloadChange): Promise<void> {
     const client = AppService.requireClient();
     const local = AppService.local;
     const item = record.item;
@@ -1260,7 +1278,8 @@ export class AppService {
     const owns = (): boolean => client === AppService.client && local === AppService.local && AppService.downloads.includes(record);
     if (!local || !owns()) { throw new Error('login_required'); }
     const unchanged = downloadRemovalGuard(record);
-    const current = (): boolean => owns() && unchanged() && record.item === item;
+    const current = (): boolean => AppService.downloadChanges.get(record) === change &&
+      owns() && unchanged() && record.item === item;
     AppService.requireDownloadOnline();
     const network = AppService.currentDownloadNetwork();
     const latest = await client.detail(record.id);
@@ -1277,7 +1296,7 @@ export class AppService {
     const target = JSON.parse(JSON.stringify(latest)) as MediaItem;
     target.Id = record.id;
     try {
-      await AppService.downloadItem(target, source, network, undefined, { record: record, current: current });
+      await AppService.downloadItem(target, source, network, undefined, { record: record, current: current, change: change });
     } catch (e) {
       if (current() && !(e instanceof DownloadPreparationOffline)) {
         record.state = 'failed'; record.failure = AppService.preparationFailure(e as Error);
@@ -2166,10 +2185,16 @@ export class AppService {
   }
 
   static async removeDownload(record: DownloadRecord): Promise<void> {
-    await AppService.retireDownload(record, false);
+    const prior = AppService.downloadChanges.get(record);
+    if (prior?.stopping) { throw new Error('cancel_download_failed'); }
+    // Replacing the owner invalidates a pending retry even if removal later fails.
+    const removal: DownloadChange = { stopping: true };
+    AppService.downloadChanges.set(record, removal);
+    try { await AppService.retireDownload(record, false, prior?.retiredAgentId); }
+    finally { AppService.downloadChanges.delete(record); }
   }
 
-  private static async retireDownload(record: DownloadRecord, keepRecord: boolean): Promise<void> {
+  private static async retireDownload(record: DownloadRecord, keepRecord: boolean, retiredAgentId?: string): Promise<void> {
     const client = AppService.requireClient(); const local = AppService.local;
     if (!local || !AppService.downloads.includes(record)) { throw new Error('login_required'); }
     const wasActive = record.state === 'downloading';
@@ -2178,7 +2203,7 @@ export class AppService {
     const task = AppService.tasks.get(key);
     DownloadObservations.invalidate(record);
     if (record.agentId && !['complete', 'missing'].includes(record.state)) {
-      await PersistentDownload.remove(record);
+      if (record.agentId !== retiredAgentId) { await PersistentDownload.remove(record); }
     } else if (task && !await task.delete()) { throw new Error('cancel_download_failed'); }
     if (client !== AppService.client || local !== AppService.local || !AppService.downloads.includes(record)) { throw new Error('login_required'); }
     // A completion or task replacement can win the race with platform cancellation.

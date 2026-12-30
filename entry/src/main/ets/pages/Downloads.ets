@@ -369,9 +369,9 @@ struct Downloads {
     catch (e) { if (generation === this.generation && this.currentPage()) { this.message = errorText(e as Error); } }
     finally { this.busy = false; }
   }
-  private retryIdentity(record: DownloadRecord): string {
+  private retryIdentity(record: DownloadRecord, includeState: boolean = true): string {
     return JSON.stringify([record.id, record.mediaSourceId ?? '', record.fileId ?? '', record.agentId ?? '',
-      String(record.taskId), record.path, record.state]);
+      String(record.taskId), record.path, includeState ? record.state : '']);
   }
   private retryAction(record: DownloadRecord): () => Promise<void> {
     const revision = this.retryRevision;
@@ -384,17 +384,28 @@ struct Downloads {
   private async retry(record: DownloadRecord): Promise<void> {
     if (!this.currentRecord(record) || !['failed', 'interrupted', 'missing'].includes(record.state)) { return; }
     const revision = this.retryRevision;
+    // A real preparation failure may change interrupted or missing to failed.
+    const target = this.retryIdentity(record, false);
     const key = this.beginRecord(record);
     try { await AppService.retryDownload(record); }
-    catch (e) { if (revision === this.retryRevision && this.currentPage()) { this.message = errorText(e as Error); } }
+    catch (e) {
+      if (revision === this.retryRevision && this.currentPage() && AppService.downloads.includes(record) &&
+        target === this.retryIdentity(record, false) && ['failed', 'interrupted', 'missing'].includes(record.state)) {
+        this.message = errorText(e as Error);
+      }
+    }
     finally { this.finishRecord(key); this.changed(); }
   }
   private async retrySubtitles(record: DownloadRecord): Promise<void> {
     if (!this.currentRecord(record) || record.state !== 'complete') { return; }
-    const generation = this.generation;
+    const revision = this.retryRevision;
+    const target = this.retryIdentity(record);
     const key = this.beginRecord(record);
     try { await AppService.retrySubtitles(record); }
-    catch (e) { if (generation === this.generation && this.currentPage()) { this.message = errorText(e as Error); } }
+    catch (e) {
+      if (revision === this.retryRevision && this.currentPage() && AppService.downloads.includes(record) &&
+        target === this.retryIdentity(record)) { this.message = errorText(e as Error); }
+    }
     finally { this.finishRecord(key); this.changed(); }
   }
   private remove(record: DownloadRecord, cancel: boolean): void {
