@@ -1,6 +1,6 @@
 // Feed quantities are product request policies; generated operations only encode their values.
 export class HomeFeedRequests {
-  static readonly resumeLimit: number = 20;
+  static readonly resumeLimit: number = 6;
   private static readonly libraryLatestLimit: number = 12;
   private static readonly globalLatestLimit: number = 30;
 

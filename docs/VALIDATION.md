@@ -495,6 +495,12 @@ node tests/search-sections-ui.test.cjs
 
 原生验证使用独立包、额外启动Ability和仅监听本机的合成服务，逐文件核对产品源码资源一致后，检查类型选择、分组、分页提示与滚动。可用`CINEISLE_VISUAL_SEARCH_ITEMS`为已有界面夹具提供最多180条交错类型数据；默认数据不变。触控注入、合成服务和SDK夹具不能代替真实Jellyfin大库、实体设备键盘及多机型布局验收。
 
+## 在线首页的继续观看
+
+运行 `node tests/home-contract.test.cjs` 和 `node tests/openapi-regression.test.cjs`。核对 Jellyfin 10.8 与 10.10 冷、热启动请求的用户范围、`limit=6`、两个 `includeItemTypes` 值 Movie 和 Episode，以及未传 `mediaTypes`。混排普通视频、音乐视频和超过六条电影或单集，首次返回 503，重试后检查前六条合格内容的顺序和播放位置。
+
+用独立模拟器包和合成服务核对首页首尾卡片、快捷续播位置、退出播放后的再次请求和顺序更新。真实 Jellyfin 对筛选参数的处理需单独验证。
+
 ## 同步目录中的首页分区
 
 执行 `node tests/cached-home.test.cjs` 和 `node tests/cached-home-page.test.cjs`。同时运行 home-contract、home-prefix-contract、home-authorization-recovery、network-preferences 和 download-availability-feedback 回归。
