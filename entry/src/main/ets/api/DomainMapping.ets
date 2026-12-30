@@ -43,6 +43,8 @@ export function mediaItem(dto: BaseItemDto): MediaItem {
     People: dto.People ? people(dto.People) : undefined,
     MediaSources: dto.MediaSources ? mediaSources(dto.MediaSources) : undefined
   };
+  // Detail, shelves and synchronized pages must agree even when a placeholder still lists sources.
+  if (result.Type === 'Episode' && virtualEpisode(dto)) { result.MissingEpisode = true; }
   if (!validMediaItem(result)) { throw new Error('api_response_invalid'); }
   return result;
 }
@@ -72,30 +74,16 @@ function virtualEpisode(row: BaseItemDto): boolean {
   return false;
 }
 
-// The season list includes placeholders. Keep their identity and navigation intact.
-export function seasonEpisodes(dto: BaseItemDtoQueryResult): MediaItem[] {
-  const episodes = listItems(dto);
-  dto.Items!.forEach((row: BaseItemDto, index: number) => {
-    if (virtualEpisode(row)) { episodes[index].MissingEpisode = true; }
-  });
-  return episodes;
-}
-
-// Retain the server's placeholder in the snapshot without changing page counts or DTO fingerprints.
-export function catalogItemPage(dto: BaseItemDtoQueryResult): ItemsResult {
-  const page = itemPage(dto);
-  dto.Items!.forEach((row: BaseItemDto, index: number) => {
-    if (row.Type === 'Episode' && virtualEpisode(row)) { page.Items[index].MissingEpisode = true; }
-  });
-  return page;
-}
-
 // Queue exclusions are separate from display metadata and from the server's page count.
 export function episodeQueuePage(dto: BaseItemDtoQueryResult): EpisodeQueuePage {
   const page = itemPage(dto);
   const virtualIds: string[] = [];
   dto.Items!.forEach((row: BaseItemDto, index: number) => {
-    if (virtualEpisode(row)) { virtualIds.push(page.Items[index].Id); }
+    const item = page.Items[index];
+    if (item.MissingEpisode) {
+      virtualIds.push(item.Id);
+      item.MissingEpisode = undefined;
+    }
     if (row.MediaSources?.length && !page.Items[index].MediaSources?.length) {
       throw new Error('api_response_invalid');
     }
