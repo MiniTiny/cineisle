@@ -1,7 +1,7 @@
 // Actual SDK page builders with an explicit viewport. Native geometry and caching are separate.
 const assert = require('node:assert/strict');
 const { render, flat, button } = require('./brand-forms.test.cjs');
-const { session } = require('./feature-regression.test.cjs');
+const { session, deferred } = require('./feature-regression.test.cjs');
 const tests = [];
 function test(name, run) { tests.push({ name, run }); }
 const title = i => 'Transfer ' + String(i).padStart(3, '0');
@@ -10,7 +10,7 @@ function task(i, state = 'downloading', version = 'a') {
   return { id, mediaSourceId: version, path: '/fixture/' + id + '-' + version, state, progress: .25,
     expectedSize: 100, subtitleState: 'ready', item: { Id: id, Type: 'Movie', Name: title(i) } };
 }
-function page(records, first = 0, route = {}, scale = 1) {
+function page(records, first = 0, route = {}, scale = 1, push) {
   let current, changed, reloads = 0;
   const client = { session: session('a') }, played = [], routes = [];
   const service = { client, downloads: records, subscribeDownloads: fn => { changed = fn; },
@@ -32,8 +32,9 @@ function page(records, first = 0, route = {}, scale = 1) {
     pop() {}
   };
   const ui = render('Downloads', { appService: service, client, lazyForEach: lazy,
+    detailData: { downloadDetailRoute: r => ({ item: r.item, downloadPath: r.path }) },
     viewportWidth: scale === 1 ? 360 : 684, viewportHeight: scale === 1 ? 800 : 320, landscape: scale > 1,
-    router: { getParams: () => ({ serverId: 'server', userId: 'a', ...route }), back() {}, pushUrl: async r => routes.push(r) }
+    router: { getParams: () => ({ serverId: 'server', userId: 'a', ...route }), back() {}, pushUrl: async r => { routes.push(r); if (push) await push(r); } }
   }, scale);
   const p = ui.view;
   p.aboutToAppear();
@@ -88,6 +89,91 @@ test('task progress keeps action keys, restored objects renew them and reject ol
   assert.ok(!f.ui.events.some(e => e[0] === 'customDialog'));
   f.actions('stop_download')[0]();
   assert.ok(f.ui.events.some(e => e[0] === 'customDialog'));
+});
+const dialogs = f => f.ui.events.filter(e => e[0] === 'customDialog').length;
+function revisit(f, reason) {
+  if (reason === 'category') {
+    const selected = f.p.category;
+    f.p.selectCategory('failed'); f.p.selectCategory(selected);
+  } else if (reason === 'lock') {
+    f.p.locked = true; f.p.lockChanged(); f.p.locked = false; f.p.lockChanged();
+  } else {
+    f.p.onPageHide(); f.p.onPageShow();
+  }
+  f.draw();
+}
+for (const reason of ['category', 'lock', 'return']) {
+  test('completed actions belong to one visible list across ' + reason, async () => {
+    const f = page([{ ...task(1, 'complete'), subtitleState: 'failed' }]);
+    let retries = 0;
+    f.service.retrySubtitles = async () => { retries++; };
+    const old = ['play', 'media_detail', 'retry_subtitles', 'remove_download'].map(k => f.actions(k)[0]);
+    revisit(f, reason);
+    for (const action of old) await action();
+    assert.deepEqual(f.routes, []); assert.equal(retries, 0); assert.equal(dialogs(f), 0);
+    await f.actions('media_detail')[0](); await new Promise(setImmediate);
+    assert.equal(f.routes[0].params.downloadPath, f.service.downloads[0].path);
+    await f.actions('play')[0](); await new Promise(setImmediate); assert.equal(f.played.length, 1);
+    await f.actions('retry_subtitles')[0](); assert.equal(retries, 1);
+    f.actions('remove_download')[0](); assert.equal(dialogs(f), 1);
+  });
+  test('active stop renews after ' + reason + ' and stays valid across progress', () => {
+    const f = page([task(3)]), old = f.actions('stop_download')[0], keys = f.keys();
+    revisit(f, reason);
+    old(); assert.equal(dialogs(f), 0); assert.notDeepEqual(f.keys(), keys);
+    const fresh = f.actions('stop_download')[0];
+    f.service.downloads[0].progress = .63; f.update(); fresh(); assert.equal(dialogs(f), 1);
+  });
+  test('group buttons cannot reopen old download browser after ' + reason, async () => {
+    const r = task(5, 'complete');
+    Object.assign(r.item, { Type: 'Episode', SeriesId: 'show', SeasonId: 's1', SeriesName: 'Show' });
+    const f = page([r]), old = f.actions('seasons')[0];
+    revisit(f, reason);
+    await old(); assert.deepEqual(f.routes, []);
+    await f.actions('seasons')[0](); assert.equal(f.routes[0].params.seriesId, 'show');
+  });
+}
+for (const field of ['taskId', 'agentId', 'mediaSourceId', 'fileId']) {
+  test('an in-place ' + field + ' replacement cannot inherit a stop button', () => {
+    const record = { ...task(4), [field]: field === 'taskId' ? 100 : 'before' };
+    const f = page([record]), old = f.actions('stop_download')[0], keys = f.keys();
+    record[field] = field === 'taskId' ? 101 : 'after'; f.update(); f.draw();
+    old(); assert.equal(dialogs(f), 0); assert.notDeepEqual(f.keys(), keys);
+    f.actions('stop_download')[0](); assert.equal(dialogs(f), 1);
+  });
+}
+test('a saved movie cover cannot silently switch to a replacement version', async () => {
+  const r = task(7, 'complete'), f = page([r]);
+  const poster = () => flat(f.ui.roots).find(n => n.type === 'Row' && n.attrs.onClick &&
+    flat(n.children).some(child => child.args[0] === title(7))).attrs.onClick[0];
+  const old = poster();
+  r.mediaSourceId = 'b'; r.path = '/fixture/film-7-b'; f.update(); f.draw();
+  await old(); assert.deepEqual(f.routes, []);
+  const fresh = poster(); await fresh(); assert.equal(f.routes[0].params.downloadPath, r.path);
+});
+test('a pending search excludes row navigation and stop dialogs until it settles', async () => {
+  const gate = deferred(), f = page([task(1, 'complete')], 0, {}, 1, r => r.params.searchOnly ? gate.promise : undefined);
+  const pending = f.p.searchAction()();
+  for (const key of ['media_detail', 'play', 'remove_download']) await f.actions(key)[0]();
+  assert.equal(f.routes.length, 1); assert.equal(dialogs(f), 0); assert.deepEqual(f.played, []);
+  gate.reject(Error('route failed')); await pending;
+  await f.actions('play')[0](); assert.equal(f.played.length, 1);
+});
+test('late playback navigation cannot release or report into the new visit', async () => {
+  const first = deferred(), second = deferred();
+  let count = 0;
+  const r = task(1, 'complete'), f = page([r], 0, {}, 1, route => route.params.searchOnly ? undefined :
+    (++count === 1 ? first.promise : second.promise));
+  const old = f.p.play(r);
+  await f.p.searchAction()(); assert.equal(f.routes.length, 1);
+  revisit(f, 'return');
+  const fresh = f.p.details(r); assert.equal(count, 2);
+  assert.equal(f.routes[1].params.downloadPath, r.path);
+  first.reject(Error('old route')); await old;
+  assert.equal(f.p.busy, true); assert.equal(f.p.message, '');
+  await f.p.searchAction()(); assert.equal(f.routes.length, 2);
+  second.resolve(); await fresh; assert.equal(f.p.busy, false);
+  await f.p.searchAction()(); assert.equal(f.routes.length, 3);
 });
 test('only changing categories returns the list to its heading', () => {
   const f = page(Array.from({ length: 90 }, (_, i) => task(i)).concat(task(100, 'failed')), 48);

@@ -61,19 +61,19 @@ struct Downloads {
   @State changing: string[] = [];
   private client: JellyfinClient | undefined = undefined;
   private visible: boolean = false;
-  private searchOpening: boolean = false;
+  @State private searchOpening: boolean = false;
   @State searchRevision: number = 0;
   private categoryChosen: boolean = false;
   @State recordsRevision: number = 0;
   private actionRevision: number = 0;
-  @State retryRevision: number = 0;
+  @State listRevision: number = 0;
   private readonly removalDialog: BrandDialogOwner = {};
   private removalCurrent?: () => boolean;
   private invalidateRemoval(): void {
     this.removalCurrent = undefined;
     this.removalDialog.dismiss?.();
   }
-  private invalidateTaskActions(): void { ++this.retryRevision; this.invalidateRemoval(); }
+  private invalidateTaskActions(): void { ++this.listRevision; this.invalidateRemoval(); }
   private viewing: DownloadViewing = new DownloadViewing();
   private recordOwners: Map<string, DownloadRecord> = new Map<string, DownloadRecord>();
   private recordVersions: Map<string, number> = new Map<string, number>();
@@ -118,15 +118,21 @@ struct Downloads {
     this.endConnectionCheck();
     this.invalidateTaskActions();
     this.viewing = new DownloadViewing();
-    ++this.searchRevision;
-    this.generation++;
+    this.invalidateNavigation();
     AppService.unsubscribeDownloads(this.changed);
     if (this.timer >= 0) { clearInterval(this.timer); this.timer = -1; }
   }
   aboutToDisappear(): void { this.onPageHide(); }
+  private invalidateNavigation(): void {
+    ++this.searchRevision;
+    ++this.generation;
+    this.searchOpening = false;
+    this.busy = false;
+  }
   private lockChanged(): void {
     this.invalidateTaskActions();
     if (this.locked) {
+      this.invalidateNavigation();
       this.listVisible = false;
       this.endConnectionCheck();
     }
@@ -272,15 +278,26 @@ struct Downloads {
   private browserOverview(): string {
     return this.overview;
   }
+  private async navigate(push: () => Promise<void>): Promise<void> {
+    if (this.searchOpening || this.busy || !this.currentPage()) { return; }
+    const generation = this.generation;
+    const visit = this.listRevision;
+    this.busy = true;
+    this.message = '';
+    try { await push(); }
+    catch (e) {
+      if (generation === this.generation && visit === this.listRevision && this.currentPage()) {
+        this.message = errorText(e as Error);
+      }
+    } finally {
+      if (generation === this.generation) { this.busy = false; }
+    }
+  }
   private async openGroup(row: DownloadRow): Promise<void> {
     if (!this.currentRow(row) || this.seasonId || !row.seriesId) { return; }
-    const generation = this.generation;
     const params: DownloadBrowserRoute = { seriesId: row.seriesId, serverId: this.client!.session.serverId, userId: this.client!.session.userId };
     if (this.seriesId) { params.seasonId = row.seasonId; }
-    this.busy = true; this.message = '';
-    try { await router.pushUrl({ url: AppRoutes.downloads, params: params }); }
-    catch (e) { if (generation === this.generation && this.currentPage()) { this.message = errorText(e as Error); } }
-    finally { this.busy = false; }
+    await this.navigate(() => router.pushUrl({ url: AppRoutes.downloads, params: params }));
   }
   private currentRow(row: DownloadRow): boolean {
     if (this.busy || !this.currentPage() || this.category !== 'complete') { return false; }
@@ -300,11 +317,7 @@ struct Downloads {
     if (!this.currentRow(row)) { return; }
     const item = this.parentItem(row);
     if (!item) { return; }
-    const generation = this.generation;
-    this.busy = true; this.message = '';
-    try { await router.pushUrl({ url: AppRoutes.detail, params: localDetailRoute(item, true) }); }
-    catch (e) { if (generation === this.generation && this.currentPage()) { this.message = errorText(e as Error); } }
-    finally { this.busy = false; }
+    await this.navigate(() => router.pushUrl({ url: AppRoutes.detail, params: localDetailRoute(item, true) }));
   }
   private parentPlayed(row: DownloadRow): boolean {
     return !!row.seriesId && this.viewing.parentPlayed(row.seriesId, row.seasonId, this.parentItem(row));
@@ -315,31 +328,37 @@ struct Downloads {
     return `${item.UserData?.Played}:${item.UserData?.PlaybackPositionTicks}:${item.RunTimeTicks}`;
   }
   private rowKey(row: DownloadRow): string {
-    // Renew cover and retry actions on re-entry. Progress alone keeps the same controls.
-    const revision = this.category === 'active' ? 0 : this.retryRevision;
+    // A button belongs to one list visit and one transfer. Progress alone keeps it mounted.
+    const revision = this.listRevision;
     const artwork = this.viewing.artwork(row);
     return JSON.stringify([row.key, String(revision), artwork, artwork ? this.rowTitle(row) : '', !!row.parent, String(this.parentPlayed(row)), ...row.records.map((record: DownloadRecord) => JSON.stringify([
-      String(this.recordVersions.get(record.path) ?? 0), record.path, record.state,
-      this.category === 'failed' ? this.retryIdentity(record) : '',
+      String(this.recordVersions.get(record.path) ?? 0), this.recordIdentity(record),
       record.failure ?? '', record.failureKind ?? '', record.activity ?? '', record.subtitleState ?? '',
       record.item.Name, downloadVersion(record), String(record.expectedSize), row.seriesId ? '' : this.viewingKey(record)
     ]))]);
   }
-  private artworkAction(row: DownloadRow): () => Promise<void> {
-    const visit = this.retryRevision;
+  private rowAction(row: DownloadRow, details: boolean = false): () => Promise<void> {
+    const visit = this.listRevision;
     const client = this.client;
+    const version = row.seriesId ? undefined : this.recordIdentity(row.records[0]);
     return async () => {
-      if (!client || this.client !== client || visit !== this.retryRevision || this.searchOpening ||
+      if (!client || this.client !== client || visit !== this.listRevision || this.searchOpening ||
         this.category !== 'complete' || !this.currentPage()) { return; }
-      if (row.seriesId) { await this.openGroup(row); return; }
-      if (this.currentRow(row)) { await this.details(row.records[0]); }
+      if (row.seriesId) {
+        if (details) { await this.parentDetails(row); }
+        else { await this.openGroup(row); }
+        return;
+      }
+      if (version === this.recordIdentity(row.records[0]) && this.currentRow(row)) {
+        await this.details(row.records[0]);
+      }
     };
   }
   private searchAction(): () => Promise<void> {
     const revision = this.searchRevision; const client = this.client;
     const allowed = (): boolean => client !== undefined && revision === this.searchRevision && client === this.client && this.currentPage();
     return async () => {
-      if (this.searchOpening || !allowed()) { return; }
+      if (this.searchOpening || this.busy || !allowed()) { return; }
       this.searchOpening = true;
       const params: SearchRoute = { searchOnly: true };
       try { await router.pushUrl({ url: AppRoutes.index, params: params }); }
@@ -350,7 +369,7 @@ struct Downloads {
   private currentPage(): boolean { return !this.invalidBrowser && this.visible && !this.locked && AppLock.permit() && this.client === AppService.client; }
   // The page client fixes the account; item/source identity survives retry file replacement.
   private recordKey(record: DownloadRecord): string { return JSON.stringify([MediaIdentity.key(record.id), record.mediaSourceId ?? '']); }
-  private recordBusy(record: DownloadRecord): boolean { return this.busy || this.changing.includes(this.recordKey(record)); }
+  private recordBusy(record: DownloadRecord): boolean { return this.busy || this.searchOpening || this.changing.includes(this.recordKey(record)); }
   private beginRecord(record: DownloadRecord): string {
     const key = this.recordKey(record);
     this.changing = [...this.changing, key];
@@ -366,44 +385,37 @@ struct Downloads {
   }
   private async details(record: DownloadRecord): Promise<void> {
     if (!this.currentRecord(record) || record.state !== 'complete' || !['Movie', 'Episode'].includes(record.item.Type)) { return; }
-    const generation = this.generation;
-    this.busy = true; this.message = '';
-    try { await router.pushUrl({ url: AppRoutes.detail, params: downloadDetailRoute(record) }); }
-    catch (e) {
-      if (generation === this.generation && this.currentPage()) { this.message = errorText(e as Error); }
-    }
-    finally { this.busy = false; }
+    await this.navigate(() => router.pushUrl({ url: AppRoutes.detail, params: downloadDetailRoute(record) }));
   }
   private async play(record: DownloadRecord): Promise<void> {
     if (!this.currentRecord(record) || record.state !== 'complete') { return; }
-    const generation = this.generation;
-    this.busy = true; this.message = '';
-    try { await router.pushUrl({ url: AppRoutes.player, params: AppService.downloadPlayback(record) }); }
-    catch (e) { if (generation === this.generation && this.currentPage()) { this.message = errorText(e as Error); } }
-    finally { this.busy = false; }
+    await this.navigate(() => router.pushUrl({ url: AppRoutes.player, params: AppService.downloadPlayback(record) }));
   }
-  private retryIdentity(record: DownloadRecord, includeState: boolean = true): string {
+  private recordIdentity(record: DownloadRecord, includeState: boolean = true): string {
     return JSON.stringify([record.id, record.mediaSourceId ?? '', record.fileId ?? '', record.agentId ?? '',
       String(record.taskId), record.path, includeState ? record.state : '']);
   }
-  private retryAction(record: DownloadRecord): () => Promise<void> {
-    const revision = this.retryRevision;
-    const identity = this.retryIdentity(record);
-    return async () => {
-      if (revision !== this.retryRevision || this.category !== 'failed' || identity !== this.retryIdentity(record)) { return; }
-      await this.retry(record);
+  private recordAction(record: DownloadRecord, action: () => Promise<void>): () => Promise<void> {
+    const visit = this.listRevision;
+    const category = this.category;
+    const identity = this.recordIdentity(record);
+    return () => {
+      if (visit !== this.listRevision || category !== this.category || identity !== this.recordIdentity(record)) {
+        return Promise.resolve();
+      }
+      return action();
     };
   }
   private async retry(record: DownloadRecord): Promise<void> {
     if (!this.currentRecord(record) || !['failed', 'interrupted', 'missing'].includes(record.state)) { return; }
-    const revision = this.retryRevision;
+    const revision = this.listRevision;
     // A real preparation failure may change interrupted or missing to failed.
-    const target = this.retryIdentity(record, false);
+    const target = this.recordIdentity(record, false);
     const key = this.beginRecord(record);
     try { await AppService.retryDownload(record); }
     catch (e) {
-      if (revision === this.retryRevision && this.currentPage() && AppService.downloads.includes(record) &&
-        target === this.retryIdentity(record, false) && ['failed', 'interrupted', 'missing'].includes(record.state)) {
+      if (revision === this.listRevision && this.currentPage() && AppService.downloads.includes(record) &&
+        target === this.recordIdentity(record, false) && ['failed', 'interrupted', 'missing'].includes(record.state)) {
         this.message = errorText(e as Error);
       }
     }
@@ -411,13 +423,13 @@ struct Downloads {
   }
   private async retrySubtitles(record: DownloadRecord): Promise<void> {
     if (!this.currentRecord(record) || record.state !== 'complete') { return; }
-    const revision = this.retryRevision;
-    const target = this.retryIdentity(record);
+    const revision = this.listRevision;
+    const target = this.recordIdentity(record);
     const key = this.beginRecord(record);
     try { await AppService.retrySubtitles(record); }
     catch (e) {
-      if (revision === this.retryRevision && this.currentPage() && AppService.downloads.includes(record) &&
-        target === this.retryIdentity(record)) { this.message = errorText(e as Error); }
+      if (revision === this.listRevision && this.currentPage() && AppService.downloads.includes(record) &&
+        target === this.recordIdentity(record)) { this.message = errorText(e as Error); }
     }
     finally { this.finishRecord(key); this.changed(); }
   }
@@ -456,7 +468,7 @@ struct Downloads {
       }.width('100%').alignItems(VerticalAlign.Center)
         .accessibilityGroup(true).accessibilityText(this.rowTitle(row))
         .enabled(!this.busy && !this.searchOpening && (!!row.seriesId || !this.recordBusy(row.records[0])))
-        .onClick(this.artworkAction(row))
+        .onClick(this.rowAction(row))
     } else {
       Text(this.rowTitle(row)).fontColor(this.palette.foreground).fontSize(18).width('100%')
     }
@@ -491,20 +503,20 @@ struct Downloads {
               .accessibilityText($r('app.string.player_seek'))
           }
           if (record.item.Type === 'Movie' || record.item.Type === 'Episode') {
-            BrandButton({ label: $r('app.string.media_detail'), icon: $r('app.media.detail_film'), available: !this.recordBusy(record), onSelect: () => this.details(record) })
+            BrandButton({ label: $r('app.string.media_detail'), icon: $r('app.media.detail_film'), available: !this.recordBusy(record), onSelect: this.recordAction(record, () => this.details(record)) })
           }
-          BrandButton({ label: (item.UserData?.PlaybackPositionTicks ?? 0) > 0 ? $r('app.string.continue_play') : $r('app.string.play'), icon: $r('app.media.detail_play'), primary: true, available: !this.recordBusy(record), onSelect: () => this.play(record) })
+          BrandButton({ label: (item.UserData?.PlaybackPositionTicks ?? 0) > 0 ? $r('app.string.continue_play') : $r('app.string.play'), icon: $r('app.media.detail_play'), primary: true, available: !this.recordBusy(record), onSelect: this.recordAction(record, () => this.play(record)) })
           if (record.subtitleState !== 'ready') {
             Text(record.subtitleState === 'pending' ? $r('app.string.offline_subtitles_pending') : $r('app.string.offline_subtitles_incomplete')).fontColor(this.palette.warm).fontSize(12).width('100%')
-            BrandButton({ label: $r('app.string.retry_subtitles'), icon: $r('app.media.menu_sync'), available: !this.recordBusy(record), onSelect: () => this.retrySubtitles(record) })
+            BrandButton({ label: $r('app.string.retry_subtitles'), icon: $r('app.media.menu_sync'), available: !this.recordBusy(record), onSelect: this.recordAction(record, () => this.retrySubtitles(record)) })
           }
         } else if (!['downloading', 'queued'].includes(record.state)) {
-          BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), primary: true, available: !this.recordBusy(record), onSelect: this.retryAction(record) })
+          BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), primary: true, available: !this.recordBusy(record), onSelect: this.recordAction(record, () => this.retry(record)) })
         }
         if (canStopDownload(record)) {
-          BrandButton({ label: $r('app.string.stop_download'), icon: $r('app.media.menu_cancel'), available: !this.recordBusy(record), onSelect: () => this.remove(record, true) })
+          BrandButton({ label: $r('app.string.stop_download'), icon: $r('app.media.menu_cancel'), available: !this.recordBusy(record), onSelect: this.recordAction(record, async () => this.remove(record, true)) })
         } else {
-          BrandButton({ label: $r('app.string.remove_download'), icon: $r('app.media.detail_remove'), destructive: true, available: !this.recordBusy(record), onSelect: () => this.remove(record, false) })
+          BrandButton({ label: $r('app.string.remove_download'), icon: $r('app.media.detail_remove'), destructive: true, available: !this.recordBusy(record), onSelect: this.recordAction(record, async () => this.remove(record, false)) })
         }
       }.width('100%')
     }.width('100%')
@@ -573,9 +585,9 @@ struct Downloads {
               if (row.seriesId) {
                   if (this.parentPlayed(row)) { this.watched() }
                   if (this.parentItem(row)) {
-                    BrandButton({ label: $r('app.string.media_detail'), icon: $r('app.media.detail_film'), available: !this.busy, onSelect: () => this.parentDetails(row) })
+                    BrandButton({ label: $r('app.string.media_detail'), icon: $r('app.media.detail_film'), available: !this.busy, onSelect: this.rowAction(row, true) })
                   }
-                BrandButton({ label: row.seasonId ? $r('app.string.episodes') : $r('app.string.seasons'), icon: $r('app.media.detail_film'), available: !this.busy, onSelect: () => this.openGroup(row) })
+                BrandButton({ label: row.seasonId ? $r('app.string.episodes') : $r('app.string.seasons'), icon: $r('app.media.detail_film'), available: !this.busy, onSelect: this.rowAction(row) })
               } else {
                 ForEach(row.records, (record: DownloadRecord) => {
                   this.versionPanel(record, this.viewing.resolve(record.item))
