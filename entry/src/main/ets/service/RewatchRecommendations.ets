@@ -25,7 +25,8 @@ export class RewatchRecommendations {
       if (authorizationFailure(e as Error) || (e as Error).message === 'items_cancelled') { throw e as Error; }
       candidates = [];
     }
-    if (candidates.some((item: MediaItem) => item.UserData?.Played === true)) { return RewatchRules.select(candidates, []); }
+    const played = RewatchRules.watched(candidates);
+    if (played.length > 0) { return played; }
     const fallback = await source.watchedMovies(RewatchRecommendations.fallbackCandidates, RewatchRecommendations.fallbackStartIndex);
     const random = new DailyRewatchRandom(RewatchClock.epochDay());
     return RewatchRules.selectWithIndex([], fallback, (until: number): number => random.nextInt(until));

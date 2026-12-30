@@ -5,9 +5,19 @@ import { MediaIdentity } from './MediaIdentity';
 export class RewatchRules {
   private static readonly maxFallbackItems: number = 15;
 
-  private static watched(items: MediaItem[]): MediaItem[] {
+  // Android maps these types with playback history. Box sets always map to unplayed.
+  private static supportsHistory(item: MediaItem): boolean {
+    if (item.Type === 'Episode') {
+      return MediaIdentity.hasEpisodeParents(item.Id, item.SeriesId, item.SeasonId);
+    }
+    if (item.Type === 'Season') { return MediaIdentity.validParent(item.SeriesId, item.Id); }
+    return item.Type === 'Movie' || item.Type === 'Series';
+  }
+
+  static watched(items: MediaItem[]): MediaItem[] {
     const ids = new Set<string>();
-    return items.filter((item: MediaItem) => item.UserData?.Played === true).filter((item: MediaItem) => {
+    return items.filter((item: MediaItem) => {
+      if (!(item.UserData?.Played === true && RewatchRules.supportsHistory(item))) { return false; }
       const id = MediaIdentity.key(item.Id);
       if (ids.has(id)) { return false; }
       ids.add(id);
