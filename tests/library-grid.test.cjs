@@ -46,7 +46,7 @@ function compile(method, call, home = false, detail = false) {
   validation.componentCollection.customComponents.add('HomeShelf');
   validation.componentCollection.customComponents.add('ReadErrorActions');
   for(const n of ['BrandState','BrandButton','BrandHeading','BrandChoice','DetailAction']) validation.componentCollection.customComponents.add(n);
-  const detailMethods = detail ? ['episodeSource', 'replaceChildren', 'childKey', 'childNavigation', 'downloadableEpisode', 'downloadableEpisodes',
+  const detailMethods = detail ? ['childSource', 'replaceChildren', 'childKey', 'childNavigation', 'downloadableEpisode', 'downloadableEpisodes',
     'selectionVisit', 'selectionAccess', 'selectionAction', 'canSelectEpisodes', 'canAct'].map(name =>
     detailPage.members.find(n => n.name?.getText(detailSource) === name).getText(detailSource)).join('\n') : '';
   const gridMetrics = call === 'this.searchPanel()' ? source.statements.find(node =>

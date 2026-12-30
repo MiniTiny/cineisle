@@ -51,7 +51,7 @@ struct Detail {
   @StorageLink('cineIsleLocked') @Watch('actionLockChanged') locked: boolean = true;
   @State item: MediaItem = { Id: '', Name: '', Type: '' };
   @State children: MediaItem[] = [];
-  private readonly episodeSource: MediaGridDataSource = new MediaGridDataSource();
+  private readonly childSource: MediaGridDataSource = new MediaGridDataSource();
   @State childrenRevision: number = 0;
   @State nextUp: MediaItem | undefined = undefined;
   @State message: string = '';
@@ -144,7 +144,7 @@ struct Detail {
     this.childrenRevision++;
     this.children = items;
     // Selection and routing always use the full list, even for rows outside the viewport.
-    this.episodeSource.replace(this.item.Type === 'Season' ? items : []);
+    this.childSource.replace(this.item.Type === 'Series' || this.item.Type === 'Season' ? items : []);
   }
   private completedRecords(): DownloadRecord[] {
     return AppService.downloads.filter((record: DownloadRecord) => record.state === 'complete' && record.item.Type === 'Episode');
@@ -1028,9 +1028,9 @@ struct Detail {
         BrandHeading({ label: this.item.Type === 'Series' ? $r('app.string.seasons') : $r('app.string.episodes'), icon: $r('app.media.nav_library_active') })
         if (this.item.Type === 'Series') {
           List({ space: 12 }) {
-            ForEach(this.children, (child: MediaItem) => {
+            LazyForEach(this.childSource, (child: MediaItem, index: number) => {
               ListItem() { MediaCard({ item: child, onSelect: this.childNavigation(child) }).width(UiLayout.shelfWidth(this.viewportWidth - 32, false, this.fontScale)) }
-            }, (child: MediaItem) => this.childKey(child))
+            }, (child: MediaItem, index: number) => `${this.childKey(child)}:${index}`)
           }.listDirection(Axis.Horizontal).height(UiLayout.shelfHeight(this.viewportWidth - 32, this.fontScale, false)).width('100%')
         } else {
           if (!this.usingCache && !this.fromDownloads && this.downloadableEpisodes().length > 0) {
@@ -1203,7 +1203,7 @@ struct Detail {
     // A single vertical List keeps the header scrollable and gives episodes a bounded viewport.
     List() {
       ListItem() { this.detailContent() }
-      LazyForEach(this.episodeSource, (child: MediaItem, index: number) => {
+      LazyForEach(this.childSource, (child: MediaItem, index: number) => {
         ListItem() {
           Column({ space: 8 }) {
             if (this.selectingEpisodes) {
