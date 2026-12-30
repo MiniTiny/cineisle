@@ -683,6 +683,12 @@ node tests/poster-cache-ui.test.cjs
 
 运行 `node tests/episode-mixed-queue.test.cjs`，核对两版协议下前后切集、下载版本与字幕、连播偏好、连接故障、权限和账号切换。另跑 episode-contract、offline-download-queue 和 player-queue-finish。设备验收时只下载第二集，在线从第一集自然播至第三集再返回，核对实际片源、字幕、进度回传与片尾行为。从下载页直接播放第二集时检查不会联网补播。
 
+## 在线剧集的下一集候选
+
+运行 `node tests/cached-series-next-up.test.cjs`、`node tests/home-contract.test.cjs`、`node tests/series-resume-queue.test.cjs` 和 `node tests/openapi-regression.test.cjs`。两版接口均检查剧集范围和 9 条请求上限。让第 3 或第 9 条才有完整归属，核对详情目标、单集列表起点和实际播放条目；混入其他剧集、类型错误或禁播条目时检查未向错误目标取流。另测归属全缺、权限失败、网络回退和账户切换。
+
+模拟器使用混合候选和可区分的视频样片，打开剧集详情并从剧集开播，对照卡片、实际取流 ID、解码画面和续播时间。真实 Jellyfin 返回顺序需另行验收。
+
 ## 剧集详情的离线下一集
 
 运行 `node tests/cached-series-next-up.test.cjs` 和 `node tests/cached-series-page.test.cjs`，同时复跑 detail-regression、cached-home、cached-home-page、home-contract、episode-contract、download-parent-details、offline-download-queue 和 multi-version。

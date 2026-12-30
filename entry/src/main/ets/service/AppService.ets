@@ -45,7 +45,7 @@ import { SyncRetryPolicy } from '../utils/SyncPolicy';
 import { initializeStrings, text } from '../utils/Strings';
 import { validDownloads, validMediaItem } from '../utils/Cache';
 import { followingEpisode, precedingEpisode } from '../utils/Playback';
-import { firstEpisode } from '../utils/DetailPresentation';
+import { firstEpisode, firstSeriesNextUp } from '../utils/DetailPresentation';
 import { offlineEpisodes } from '../utils/OfflineEpisodes';
 import { DownloadViewing, offlineCatalogItem } from '../utils/OfflineDetails';
 
@@ -858,12 +858,11 @@ export class AppService {
       let episode: MediaItem | undefined = undefined;
       if (item.Type === 'Series' && !offline) {
         try {
-          const next = await AppService.requireClient().nextUp(seriesId, NextUpRequests.limit(seriesId));
+          const next = await AppService.requireClient().nextUp(seriesId, NextUpRequests.candidateLimit);
           if (client !== AppService.client) { throw new Error('login_required'); }
-          if (next.some((value: MediaItem) => value.Type !== 'Episode' || !MediaIdentity.same(value.SeriesId, seriesId))) {
-            throw new Error('episode_queue_failed');
-          }
-          episode = next[0];
+          episode = firstSeriesNextUp(next, seriesId);
+          // Only an empty server result permits a fresh start from the full series.
+          if (!episode && next.length > 0) { throw new Error('no_playable_episode'); }
         } catch (e) {
           if (client !== AppService.client) { throw new Error('login_required'); }
           const error = e as Error;

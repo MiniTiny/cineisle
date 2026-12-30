@@ -154,13 +154,62 @@ test('a requested version and restart apply to the selected episode only', async
     assert.equal(wrong.error?.message, 'next_not_downloaded'); assert.deepEqual(requests(), []); });
 });
 for (const version of ['10.8.13', '10.10.0']) {
-  test(version + ' live NextUp outranks cached rows and retains the scoped request limit', async check => {
+  for (const position of [3, 9]) test(version + ' series uses first complete NextUp at position ' + position, async check => {
+    const c = catalog(initial(), false, version);
+    const incomplete = Array.from({ length: position - 1 }, (_, i) =>
+      ep(10 + i, i % 2 ? { SeriesId: null } : { SeasonId: undefined }));
+    const candidates = [...incomplete, ep(7), ep(1)];
+    online(url => response(page(candidates.slice(0, Number(url.searchParams.get('limit'))))));
+    const detail = await loadDetail(c, show.Id);
+    const play = await observed(A.detailPlayback(show));
+    check(() => {
+      assert.equal(detail.nextUp?.Id, 'e7');
+      assert.equal(detail.warning, '');
+      assert.ifError(play.error);
+      assert.equal(play.value.item.Id, 'e7');
+      assert.deepEqual(requests(), ['show', 'Seasons', 'NextUp', 'NextUp', 'Episodes', 'PlaybackInfo']);
+    });
+  });
+  test(version + ' incomplete NextUp relationships yield no card or cached substitute', async check => {
+    const c = catalog(initial(), false, version);
+    online(() => response(page([ep(8, { SeriesId: undefined }), ep(9, { SeasonId: null })])));
+    const detail = await loadDetail(c, show.Id), play = await observed(A.detailPlayback(show));
+    check(() => {
+      assert.equal(detail.nextUp, undefined);
+      assert.equal(detail.warning, '');
+      assert.equal(play.error?.message, 'no_playable_episode');
+      assert.deepEqual(requests(), ['show', 'Seasons', 'NextUp', 'NextUp']);
+    });
+  });
+  for (const [name, invalid] of [['foreign series', { SeriesId: 'foreign' }], ['wrong type', { Type: 'Movie' }]]) {
+    test(version + ' rejects a later NextUp with ' + name, async check => {
+      const c = catalog(initial(), false, version);
+      online(() => response(page([ep(7), ep(8, invalid)])));
+      const detail = await loadDetail(c, show.Id), play = await observed(A.detailPlayback(show));
+      check(() => {
+        assert.ok(detail.warning);
+        assert.equal(detail.nextUp, undefined);
+        assert.equal(play.error?.message, 'episode_queue_failed');
+        assert.deepEqual(requests(), ['show', 'Seasons', 'NextUp', 'NextUp']);
+      });
+    });
+  }
+  test(version + ' cannot skip a denied NextUp in favor of a later episode', async check => {
+    catalog(initial(), false, version);
+    online(() => response(page([ep(6, { PlayAccess: 'None' }), ep(7)])));
+    const play = await observed(A.detailPlayback(show));
+    check(() => {
+      assert.equal(play.error?.message, 'play_not_allowed');
+      assert.deepEqual(requests(), ['NextUp']);
+    });
+  });
+  test(version + ' live NextUp outranks cached rows and requests nine candidates', async check => {
     const c = catalog(initial(), false, version); local(ep(3)); online(() => response(page([ep(7)])));
     const detail = await loadDetail(c, 'show'), route = await A.detailPlayback(detail.item);
     const calls = f.requests().filter(r => r.url.pathname.endsWith('/NextUp'));
     check(() => { assert.equal(detail.nextUp.Id, 'e7'); assert.equal(detail.offline, false); assert.equal(route.item.Id, 'e7');
       assert.equal(route.mediaSourceId, 'live'); assert.equal(calls.length, 2);
-      for (const { url } of calls) { assert.equal(url.searchParams.get('seriesId'), 'show'); assert.equal(url.searchParams.get('limit'), '1'); }
+      for (const { url } of calls) { assert.equal(url.searchParams.get('seriesId'), 'show'); assert.equal(url.searchParams.get('limit'), '9'); }
     });
   });
   test(version + ' offline detail on 503 exposes the cached target and the warning', async check => {

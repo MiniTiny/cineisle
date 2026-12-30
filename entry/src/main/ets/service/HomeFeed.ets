@@ -10,7 +10,7 @@ export function supportsHomeLibrary(library: MediaItem): boolean {
 
 // Match the phone Android feed: resume, next up, then non-empty latest shelves per library.
 export async function loadHome(client: JellyfinClient): Promise<HomeSection[]> {
-  const results = await Promise.all([client.resume(HomeFeedRequests.resumeLimit), client.nextUp('', NextUpRequests.feedLimit), client.libraries()]);
+  const results = await Promise.all([client.resume(HomeFeedRequests.resumeLimit), client.nextUp('', NextUpRequests.candidateLimit), client.libraries()]);
   const resume = results;
   const libraries = results[2].filter(supportsHomeLibrary);
   const latest = await Promise.all(libraries.map((library: MediaItem) => client.latest(library.Id, HomeFeedRequests.latestLimit(library.Id))));
