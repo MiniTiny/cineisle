@@ -38,7 +38,7 @@ import { SeasonRetry } from '../utils/SeasonRetry';
 import { DownloadedMedia } from './DownloadedMedia';
 import { loadDownloadParents } from './DownloadParents';
 import { DownloadNetworkGuard } from './DownloadNetworkGuard';
-import { DownloadNetwork, downloadNetwork } from '../utils/Downloads';
+import { DownloadNetwork, downloadNetwork, retryDownloadNetwork } from '../utils/Downloads';
 import { ServerChange, SessionStore } from './SessionStore';
 import { LocalStore } from './LocalStore';
 import { SyncRetryPolicy } from '../utils/SyncPolicy';
@@ -1056,13 +1056,21 @@ export class AppService {
     AppService.checkPreparation(queued);
     if (!pending()) { throw new Error('download_exists'); }
     if (parents) { record.parents = parents; }
-    // Retire a failed platform handle only after validating the new source and space.
-    // Keep the old files and index entry until the replacement is admitted.
+    const persistent = PersistentDownload.available();
     if (retry) {
+      record.network = retryDownloadNetwork(record.network, AppService.currentDownloadNetwork());
+      // Do not revoke a retained handle for a replacement that already fails Wi-Fi admission.
+      if (!persistent && (retry.record.agentId || AppService.tasks.has(downloadKey(retry.record)))) {
+        await DownloadNetworkGuard.legacy(record.network);
+        if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
+        if (!pending()) { throw new Error('download_exists'); }
+        AppService.requireDownloadOnline();
+      }
       await AppService.retireDownload(retry.record, true);
       if (client !== AppService.client || local !== AppService.local) { throw new Error('login_required'); }
       if (!pending()) { throw new Error('download_exists'); }
       AppService.requireDownloadOnline();
+      record.network = retryDownloadNetwork(record.network, AppService.currentDownloadNetwork());
     }
     // Merge with any unrelated progress saved while platform creation was suspended.
     const publish = (): void => {
@@ -1073,7 +1081,7 @@ export class AppService {
       local.saveDownloads(records);
       AppService.downloads = records;
     };
-    if (PersistentDownload.available()) {
+    if (persistent) {
       const url = client.stream(item.Id, source.Id);
       let published = !original;
       if (published) { AppService.downloads.push(record); }
@@ -1187,6 +1195,11 @@ export class AppService {
     }, AppService.context, plan);
   }
 
+  private static currentDownloadNetwork(): DownloadNetwork {
+    const preference = AppService.experience?.snapshot();
+    return downloadNetwork(preference?.downloadMobile, preference?.downloadRoaming);
+  }
+
   static async retrySubtitles(record: DownloadRecord): Promise<void> {
     const client = AppService.requireClient(); const local = AppService.local;
     if (!local || !AppService.downloads.includes(record) || record.state !== 'complete') { throw new Error('offline_subtitle_failed'); }
@@ -1199,16 +1212,17 @@ export class AppService {
     check();
     const active = AppService.subtitleRetries.get(record);
     if (active) { return active; }
+    const network = AppService.currentDownloadNetwork();
     // Queue the metadata read behind the initial fetch. Duplicate taps share the entire operation.
     const task = AppService.mutation(`subtitles:${downloadKey(record)}`,
-      () => AppService.prepareSubtitleRetry(record, client, local, check, unchanged));
+      () => AppService.prepareSubtitleRetry(record, client, local, network, check, unchanged));
     AppService.subtitleRetries.set(record, task);
     try { await task; }
     finally { AppService.subtitleRetries.delete(record); }
   }
 
   private static async prepareSubtitleRetry(record: DownloadRecord, client: JellyfinClient, local: LocalStore,
-    check: () => void, unchanged: () => boolean): Promise<void> {
+    network: DownloadNetwork, check: () => void, unchanged: () => boolean): Promise<void> {
     check();
     const info = await client.playbackInfo(record.id);
     check();
@@ -1229,9 +1243,8 @@ export class AppService {
     });
     try {
       check();
-      const preference = AppService.experience?.snapshot();
       const previousNetwork = record.network;
-      record.network = downloadNetwork(preference?.downloadMobile, preference?.downloadRoaming);
+      record.network = retryDownloadNetwork(network, AppService.currentDownloadNetwork());
       try { local.saveDownloads(AppService.downloads); } catch (e) { record.network = previousNetwork; throw e as Error; }
       // Space accounting can use a prior file. Fetch always uses current stream metadata.
       await AppService.fetchSubtitles(record, client, local, plan, unchanged);
@@ -1249,6 +1262,7 @@ export class AppService {
     const unchanged = downloadRemovalGuard(record);
     const current = (): boolean => owns() && unchanged() && record.item === item;
     AppService.requireDownloadOnline();
+    const network = AppService.currentDownloadNetwork();
     const latest = await client.detail(record.id);
     if (!owns()) { throw new Error('login_required'); }
     if (!current()) { throw new Error('download_exists'); }
@@ -1263,7 +1277,7 @@ export class AppService {
     const target = JSON.parse(JSON.stringify(latest)) as MediaItem;
     target.Id = record.id;
     try {
-      await AppService.downloadItem(target, source, undefined, undefined, { record: record, current: current });
+      await AppService.downloadItem(target, source, network, undefined, { record: record, current: current });
     } catch (e) {
       if (current() && !(e instanceof DownloadPreparationOffline)) {
         record.state = 'failed'; record.failure = AppService.preparationFailure(e as Error);

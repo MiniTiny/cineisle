@@ -117,6 +117,36 @@ for (const available of [12582911, 12582912]) test('changed track requires free 
     }
   } finally { api.getFreeSize = free; }
 });
+for (const [phase, before, after, expected] of [
+  ['metadata', [false, false], [true, true], [false, false]],
+  ['space', [true, false], [true, true], [true, false]],
+  ['space', [true, true], [false, false], [false, false]]
+]) test('subtitle retry bounds network at ' + phase + ' from ' + before, async () => {
+  const f = setup(), entered = h.deferred(), release = h.deferred();
+  const metadata = f.client.playbackInfo, space = D.check, read = f.client.subtitle;
+  const wait = async () => { entered.resolve(); await release.promise; };
+  const update = ([mobile, roaming]) => A.experience.update(s => { s.downloadMobile = mobile; s.downloadRoaming = roaming; });
+  const policies = [];
+  if (phase === 'metadata') f.client.playbackInfo = async id => { await wait(); return metadata(id); };
+  else D.check = async (...args) => { await space.apply(D, args); await wait(); };
+  f.client.subtitle = async (...args) => {
+    const policy = args[3].policy;
+    policies.push([policy.mobile, policy.roaming]);
+    return read(...args);
+  };
+  try {
+    update(before);
+    const first = A.retrySubtitles(f.record);
+    await Promise.race([entered.promise, first.then(() => { throw Error('did not reach ' + phase); })]);
+    update(after);
+    const duplicate = A.retrySubtitles(f.record);
+    release.resolve();
+    await Promise.all([first, duplicate]);
+    assert.deepEqual(policies, [expected]);
+    assert.deepEqual(f.cold().network, { mobile: expected[0], roaming: expected[1] });
+    verify(f, 'English', 'eng', 'New line');
+  } finally { release.resolve(); D.check = space; }
+});
 test('two views share one subtitle retry through publication while a sibling source stays available', async () => {
   const f = setup(), entered = h.deferred(), release = h.deferred();
   const fileId = 'b'.repeat(32);
