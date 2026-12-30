@@ -32,6 +32,48 @@ function rig(agent, hooks = {}) { const b = backend(agent, { detail: title, play
 const cold = b => new LocalStore(h.context, b.client.session).downloads();
 for (const agent of [false, true]) {
   const label = agent ? 'persistent' : 'legacy';
+  test(label + ' removed retry target cannot publish a login error', async check => {
+    const gate = h.deferred();
+    const b = rig(agent, {detail: () => gate.promise});
+    const rec = await create(b, 'a');
+    const ui = page(), pending = invoke(action(ui, 'retry', 'a')); await settle();
+    await A.removeDownload(rec);
+    ui.view.message = 'Current feedback';
+    gate.resolve(title('a')); await pending;
+    const message = ui.view.message;
+    ui.view.onPageHide();
+    check(() => { assert.equal(A.downloads.length, 0); assert.equal(message, 'Current feedback'); });
+  });
+  for (const change of ['removed', 'replaced', 'complete', 'current']) {
+    test(label + ' pending retry feedback belongs to the same task after ' + change, async check => {
+      const gate = h.deferred();
+      const b = rig(agent, {detail: () => gate.promise});
+      const rec = await create(b, 'a');
+      const ui = page(), pending = invoke(action(ui, 'retry', 'a')); await settle();
+      if (change === 'removed') await A.removeDownload(rec);
+      if (change === 'replaced') A.downloads = [{ ...rec }];
+      if (change === 'complete') rec.state = 'complete';
+      ui.view.message = 'New feedback';
+      gate.reject(Error('network_failed')); await pending;
+      const message = ui.view.message;
+      ui.view.onPageHide();
+      check(() => { assert.equal(message, change === 'current' ? 'network_failed' : 'New feedback'); });
+    });
+  }
+  for (const removed of [false, true]) test(label + ' subtitle retry feedback after removal=' + removed, async check => {
+    const gate = h.deferred();
+    const b = rig(agent);
+    const rec = await create(b, 'a', 'one', 'complete');
+    rec.subtitleState = 'failed'; b.local.saveDownloads(A.downloads);
+    b.client.playbackInfo = () => gate.promise;
+    const ui = page('complete'), pending = invoke(action(ui, 'retry_subtitles', 'a')); await settle();
+    if (removed) await A.removeDownload(rec);
+    ui.view.message = 'New feedback';
+    gate.reject(Error('network_failed')); await pending;
+    const message = ui.view.message;
+    ui.view.onPageHide();
+    check(() => { assert.equal(message, removed ? 'New feedback' : 'network_failed'); });
+  });
   test(label + ' pending retry keeps another active task stop available and durable', async check => {
     const gate = h.deferred(); let reads = 0;
     const b = rig(agent, { detail: id => { reads++; return id === 'a' ? gate.promise : title(id); } });

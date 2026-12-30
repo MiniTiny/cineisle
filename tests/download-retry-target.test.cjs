@@ -325,10 +325,110 @@ for (const agent of [false, true]) {
       assert.ok(error); assert.ok(b.removed.includes('1'));
       if (change === 'switch') assert.equal(A.downloads.length, 0);
       if (change === 'remove') {
+        if (agent) assert.deepEqual(b.removed, ['99', '1']);
         assert.equal(b.local.downloads().length, 1); assert.equal(fs.existsSync(b.old.path), false);
       } else retained(b);
       if (change === 'complete') assert.equal(b.local.downloads().find(row => row.path === b.old.path).state, 'complete');
       retained(b, b.sibling, 'other');
+    });
+  });
+  test(label + 'second retry cannot overtake a pending detail check', async check => {
+    let details = 0;
+    const gate = h.deferred();
+    const b = setup(agent, {detail: id => ++details === 1 ? gate.promise : item(id)});
+    const first = observe(A.retryDownload(b.old));
+    const duplicate = observe(A.retryDownload(b.old));
+    await settle();
+    const during = [details, b.reads(), b.made.length];
+    gate.resolve(item('movie', {CanDownload: false}));
+    const [denied, skipped] = await Promise.all([first, duplicate]);
+    check(() => {
+      assert.deepEqual(during, [1, 0, 0]);
+      assert.equal(denied.error?.message, 'download_not_allowed');
+      assert.equal(skipped.error?.message, 'download_exists');
+      assert.equal(b.made.length, 0); retained(b); retained(b, b.sibling, 'other');
+    });
+  });
+  test(label + 'overlapping retries cannot replay a failed request and a fresh retry is allowed', async check => {
+    let details = 0;
+    const gate = h.deferred(), entered = h.deferred();
+    const b = setup(agent, {
+      detail: id => { ++details; return item(id); },
+      playbackInfo: () => { entered.resolve(); return b.reads() === 1 ? gate.promise : info(); }
+    });
+    const first = observe(A.retryDownload(b.old));
+    await entered.promise;
+    const duplicate = observe(A.retryDownload(b.old));
+    gate.resolve({ MediaSources: [] });
+    const outcomes = await Promise.all([first, duplicate]);
+    const before = [details, b.reads(), b.made.length, b.removed.length];
+    const fresh = await observe(A.retryDownload(b.old));
+    check(() => {
+      assert.deepEqual(outcomes.map(r => r.error?.message), ['no_download_source', 'download_exists']);
+      assert.deepEqual(before, [1, 1, 0, 0]);
+      assert.equal(fresh.error, undefined); assert.equal(details, 2);
+      assert.equal(b.reads(), 2); assert.equal(b.made.length, 1); replaced(b);
+    });
+  });
+  for (const first of ['remove', 'retry']) test(label + first + ' owns a pending platform cancellation', async check => {
+    const gate = h.deferred(), entered = h.deferred();
+    let stops = 0, details = 0;
+    const stop = async () => { ++stops; entered.resolve(); await gate.promise; return true; };
+    const b = setup(agent, {remove: stop, detail: id => { ++details; return item(id); }});
+    if (!agent) A.tasks.set(b.old.path, {delete: stop});
+    const owner = observe(first === 'remove' ? A.removeDownload(b.old) : A.retryDownload(b.old));
+    await entered.promise;
+    const remove = observe(A.removeDownload(b.old)), retry = observe(A.retryDownload(b.old));
+    await settle();
+    const during = [stops, details, b.reads(), b.made.length];
+    retained(b); retained(b, b.sibling, 'other');
+    gate.resolve();
+    const [winner, skippedRemove, skippedRetry] = await Promise.all([owner, remove, retry]);
+    check(() => {
+      assert.deepEqual(during, first === 'remove' ? [1, 0, 0, 0] : [1, 1, 1, 0]);
+      assert.equal(winner.error, undefined);
+      assert.equal(skippedRemove.error?.message, 'cancel_download_failed');
+      assert.equal(skippedRetry.error?.message, 'download_exists');
+      assert.equal(stops, 1); assert.equal(fs.existsSync(b.old.path), false);
+      if (first === 'retry') replaced(b);
+      else { assert.equal(b.local.downloads().length, 1); retained(b, b.sibling, 'other'); }
+    });
+  });
+  test(label + 'removal invalidates pending retry even when cancellation fails', async check => {
+    const gate = h.deferred(), entered = h.deferred();
+    let stops = 0, details = 0;
+    const stop = async () => { if (++stops === 1) throw Error('cancel_download_failed'); return true; };
+    const b = setup(agent, {
+      remove: stop, detail: id => { ++details; entered.resolve(); return details === 1 ? gate.promise : item(id); }
+    });
+    if (!agent) A.tasks.set(b.old.path, {delete: stop});
+    const old = observe(A.retryDownload(b.old));
+    await entered.promise;
+    const removal = await observe(A.removeDownload(b.old));
+    retained(b);
+    gate.resolve(item());
+    const late = await old;
+    const before = [b.reads(), b.made.length, stops];
+    const next = await observe(A.retryDownload(b.old));
+    check(() => {
+      assert.equal(removal.error?.message, 'cancel_download_failed');
+      assert.equal(late.error?.message, 'download_exists'); assert.deepEqual(before, [0, 0, 1]);
+      assert.equal(next.error, undefined); assert.equal(stops, 2); replaced(b);
+    });
+  });
+  test(label + 'removal of another version proceeds during a retry', async check => {
+    const gate = h.deferred(), entered = h.deferred();
+    const b = setup(agent, {detail: () => { entered.resolve(); return gate.promise; }});
+    const pending = observe(A.retryDownload(b.old));
+    await entered.promise;
+    await A.removeDownload(b.sibling);
+    const remaining = b.local.downloads().map(row => row.mediaSourceId);
+    gate.resolve(item());
+    const outcome = await pending;
+    check(() => {
+      assert.deepEqual(remaining, ['source']); assert.equal(outcome.error, undefined);
+      assert.equal(b.made.length, 1); assert.equal(b.local.downloads().length, 1);
+      assert.equal(fs.existsSync(b.sibling.path), false);
     });
   });
   test(label + 'overlapping retries leave one live replacement and a single source query', async check => {
