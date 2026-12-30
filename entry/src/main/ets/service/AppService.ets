@@ -96,7 +96,7 @@ export class AppService {
     return (): void => { AppService.removalListeners.delete(listener); };
   }
   private static notifyAccount(): void {
-    AppService.refreshDownloadedMedia();
+    AppService.scanDownloadedMedia(true);
     const listener = AppService.accountListener;
     try { listener?.(); } catch (e) { if (listener) { AppService.unsubscribeAccount(listener); } }
   }
@@ -166,9 +166,13 @@ export class AppService {
   static cacheRecovered: boolean = false;
   private static downloadListener: (() => void) | undefined = undefined;
 
-  static refreshDownloadedMedia(force: boolean = true): void {
+  private static scanDownloadedMedia(force: boolean): boolean {
     const client = AppService.client; const local = AppService.local;
-    DownloadedMedia.refresh(client && local ? sessionKey(client.session) : '', local?.directory ?? '', AppService.downloads, force);
+    return DownloadedMedia.refresh(client && local ? sessionKey(client.session) : '', local?.directory ?? '', AppService.downloads, force);
+  }
+  static refreshDownloadedMedia(force: boolean = true): void {
+    // A foreground check can change just one version without changing the item's badge.
+    if (AppService.scanDownloadedMedia(force) && force) { AppService.notifyDownloadRefresh(); }
   }
   private static notifyDownloads(): void {
     AppService.refreshDownloadedMedia(false);
@@ -176,7 +180,7 @@ export class AppService {
   }
   static subscribeDownloads(listener: () => void): void {
     AppService.downloadListener = listener;
-    AppService.refreshDownloadedMedia();
+    AppService.scanDownloadedMedia(true);
   }
   static unsubscribeDownloads(listener: () => void): void {
     if (AppService.downloadListener === listener) { AppService.downloadListener = undefined; }
