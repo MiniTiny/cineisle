@@ -25,7 +25,7 @@ function form(extra = {}, scale = 1) {
   const all = [
     { ...h.film('a'), Name: 'Harbor A', Genres: ['Crime'], UserData: { IsFavorite: true, Played: false } },
     { ...h.film('b'), Name: 'Harbor B', Genres: ['Drama'], UserData: { IsFavorite: true, Played: true } },
-    { ...h.film('c'), Name: 'Harbor C', Type: 'Episode', SeriesName: 'Harbor Series', UserData: { IsFavorite: true, Played: false } }
+    { ...h.film('c'), Name: 'Harbor C', Type: 'Episode', SeriesId: 'show', SeasonId: 'season', SeriesName: 'Harbor Series', UserData: { IsFavorite: true, Played: false } }
   ];
   A.snapshot = h.snapshot(all); A.local.saveSnapshot(A.snapshot);
   const filter = { category: '', genre: '', query: '', unwatched: false, order: 'name', ...extra };

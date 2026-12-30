@@ -1650,6 +1650,15 @@ export class AppService {
     return favorites.filter((item: MediaItem) => missing.has(MediaIdentity.key(item.Id)));
   }
 
+  // Keep every server identity for paging and reconciliation. Only linked episodes can enter the favorite index.
+  private static isVisibleFavorite(item: MediaItem): boolean {
+    if (item.UserData?.IsFavorite !== true) { return false; }
+    if (item.Type === 'Episode') {
+      return MediaIdentity.hasEpisodeParents(item.Id, item.SeriesId, item.SeasonId);
+    }
+    return item.Type === 'Movie' || item.Type === 'Series';
+  }
+
   static cachedFavorites(state: ExperienceState | undefined, extras: MediaItem[] = []): MediaItem[] {
     let items = CachedCatalog.items(AppService.snapshot);
     if (state && (extras.length || state.pending.length)) {
@@ -1670,8 +1679,7 @@ export class AppService {
       }
       if (seeds.length) { items = uniqueWorks([...items, ...seeds]); }
     }
-    return projectAccountItems(items, state).filter((item: MediaItem) => item.UserData?.IsFavorite === true &&
-      (item.Type === 'Movie' || item.Type === 'Series' || item.Type === 'Episode'));
+    return projectAccountItems(items, state).filter(AppService.isVisibleFavorite);
   }
 
   static async refreshFavorites(current: () => boolean, preview: (items: MediaItem[]) => void,
@@ -1694,8 +1702,7 @@ export class AppService {
       ], (items: MediaItem[]) => {
         if (!active()) { return; }
         const state = AppService.experience?.snapshot();
-        preview(projectAccountItems(retained(items), state)
-          .filter((item: MediaItem) => item.UserData?.IsFavorite === true));
+        preview(projectAccountItems(retained(items), state).filter(AppService.isVisibleFavorite));
       }, active, firstPreviewOnly);
       if (!active()) { throw new Error('login_required'); }
       const result = local.saveFavorites(retained(online), active);
@@ -1704,8 +1711,9 @@ export class AppService {
       AppService.restoreIntents(result.snapshot, result.state);
       AppService.snapshot = result.snapshot;
       // Reconciliation already applied pending edits. Live positions belong to the displayed rows.
+      const visible = result.favorites.filter(AppService.isVisibleFavorite);
       const live = onlinePositions(result.state);
-      return live.length ? applyPending(result.favorites, [], [], live) : result.favorites;
+      return live.length ? applyPending(visible, [], [], live) : visible;
     } finally { stop(); }
   }
 
