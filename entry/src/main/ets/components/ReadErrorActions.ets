@@ -15,6 +15,7 @@ export struct ReadErrorActions {
   @StorageLink('cineIsleLocked') @Watch('lockChanged') locked: boolean = true;
   @Prop viewportWidth: number = 360;
   @Prop viewportHeight: number = 800;
+  @Prop retryDescription: string = '';
   @State private failed: boolean = false;
   report?: ErrorReport;
   current: () => boolean = () => false;
@@ -87,7 +88,8 @@ export struct ReadErrorActions {
   build() {
     Column({ space: 10 }) {
       if (this.retry) {
-        BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), onSelect: () => this.retryRead() })
+        BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'),
+          actionDescription: this.retryDescription, onSelect: () => this.retryRead() })
       }
       if (this.report) {
         BrandButton({ label: $r('app.string.error_details'), icon: $r('app.media.nav_more_muted'), onSelect: () => this.preview() })

@@ -1847,7 +1847,8 @@ struct Index {
             ForEach([this.searchRetryGeneration], (version: number) => {
               ReadErrorActions({ viewportWidth: this.viewportWidth, viewportHeight: this.viewportHeight,
                 report: this.searchErrorReport, current: this.searchFailureAccess(version),
-                retry: this.searchRetryAction(version), prepare: () => this.prepareSearchReport(),
+                retry: this.searchRetryAction(version), retryDescription: text('search_results_for', this.searchQuery),
+                prepare: () => this.prepareSearchReport(),
                 feedback: (failed: boolean) => { this.searchShareFailed = failed; } })
             }, (version: number) => String(version) + '-' + String(this.searchRevision))
             if (this.searchShareFailed) { Text($r('app.string.share_open_failed')).fontSize(12).fontColor(this.palette.danger).width('100%') }

@@ -5,6 +5,7 @@ export struct BrandButton {
   @StorageLink('cineIsleAmoled') amoled: boolean = false;
   @StorageLink('cineIsleFontScale') fontScale: number = 1;
   @Prop label: ResourceStr;
+  @Prop actionDescription: string = '';
   @Prop icon: Resource;
   @Prop available: boolean = true;
   @Prop focus: boolean = false;
@@ -33,7 +34,8 @@ export struct BrandButton {
     }.width('100%').constraintSize({ minHeight: Math.max(36, 32 * this.fontScale) + 16 }).padding(0).borderRadius(16)
       .backgroundColor(this.primary ? this.palette.action : (this.amoled ? this.palette.amoledBackground : this.palette.surface))
       // API 12 declares separate string/Resource overloads; both are native accepted captions.
-      .defaultFocus(this.focus).enabled(this.available).opacity(this.available ? 1 : 0.5).accessibilityText(this.label as Resource).onClick(this.onSelect)
+      .defaultFocus(this.focus).enabled(this.available).opacity(this.available ? 1 : 0.5).accessibilityText(this.label as Resource)
+      .accessibilityDescription(this.actionDescription).onClick(this.onSelect)
     }.width('100%').constraintSize({ minHeight: Math.max(36, 32 * this.fontScale) + 16 })
   }
 }
