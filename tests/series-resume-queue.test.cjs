@@ -18,6 +18,8 @@ function setup(rows, { version, anchor = ep(2), mode, server = true, batch = 1, 
   const c = f.client(version);
   if (mode) A.saveAutoNext(mode);
   f.provider(url => {
+    if (url.pathname.endsWith('/Items/e2')) return response(anchor);
+    if (url.pathname.endsWith('/Resume')) return response(page([anchor]));
     if (url.pathname.endsWith('/NextUp')) return response(page([anchor]));
     if (url.pathname.endsWith('/Episodes')) {
       const offset = Number(url.searchParams.get('startIndex'));
@@ -30,6 +32,83 @@ function setup(rows, { version, anchor = ep(2), mode, server = true, batch = 1, 
     assert.fail('Unexpected HTTP operation');
   });
 }
+for (const version of ['10.8.9', '10.10.0']) for (const entry of ['detail', 'resume']) {
+  test(version + ' ' + entry + ' rechecks a virtual episode before streaming its same-season successor', async check => {
+    setup([missing, ready], { version, anchor: missing });
+    const item = entry === 'detail' ? await A.client.detail('e2') : (await A.client.resume())[0];
+    const route = await A.detailPlayback(item);
+    check(() => {
+      assert.equal(item.MissingEpisode, true);
+      assert.equal(route.item.Id, 'e3');
+      assert.deepEqual(streams(), ['e3']);
+      assert.equal(calls('NextUp').length, 0);
+      assert.equal(calls('Me').length, 1);
+      assert.deepEqual(calls('Episodes').map(r => ['seasonId', 'startItemId', 'startIndex'].map(k =>
+        r.url.searchParams.get(k))), [['one', 'e2', '0'], ['one', 'e2', '1']]);
+    });
+  });
+}
+for (const [name, options, rows, expected, source = ''] of [
+  ['server preference off', {server: false}, [missing, ready], 'no_playable_episode'],
+  ['local preference off', {mode: 'off'}, [missing, ready], 'no_playable_episode'],
+  ['specific source', {mode: 'on'}, [missing, ready], 'no_playable_episode', 'ghost'],
+  ['no series', {anchor: {...missing, SeriesId: undefined}}, [missing, ready], 'episode_order_unknown'],
+  ['no season', {anchor: {...missing, SeasonId: undefined}}, [missing, ready], 'episode_order_unknown'],
+  ['anchor absent', {}, [ready], 'episode_queue_failed'],
+  ['origin denied', {}, [{...missing, PlayAccess: 'None'}, ready], 'play_not_allowed'],
+  ['target denied', {}, [missing, {...ready, PlayAccess: 'None'}, ep(4)], 'play_not_allowed'],
+  ['another season', {}, [missing, {...ready, SeasonId: 'two'}], 'episode_queue_failed'],
+  ['late authorization failure', {queue: n => n ? response({}, 403) : response(page([missing], 2))}, [], 'permission_denied']
+]) test('virtual episode direct start refuses ' + name, async check => {
+  setup(rows, { anchor: missing, ...options });
+  const item = await A.client.detail('e2');
+  const {error} = await observed(A.detailPlayback(item, source));
+  check(() => {
+    assert.equal(error?.message, expected);
+    assert.deepEqual(streams(), []);
+    if (source || options.mode || !item.SeriesId || !item.SeasonId) assert.equal(calls('Me').length, 0);
+    if (!item.SeriesId || !item.SeasonId) assert.equal(calls('Episodes').length, 0);
+  });
+});
+test('a refreshed real episode retains its own playback position and honors restart', async check => {
+  setup([ep(2, {UserData: {PlaybackPositionTicks: 510000000}}), ready], {anchor: missing});
+  const item = await A.client.detail('e2');
+  const resumed = await A.detailPlayback(item), restart = await A.detailPlayback(item, '', false, true);
+  check(() => {
+    assert.equal(resumed.item.UserData.PlaybackPositionTicks, 510000000);
+    assert.equal(restart.item.UserData.PlaybackPositionTicks, 0);
+    assert.deepEqual(streams(), ['e2', 'e2']);
+    assert.equal(calls('Me').length, 0);
+  });
+});
+test('explicit local copy and offline direct episode stay pinned despite a virtual marker', async check => {
+  setup([missing, ready], { anchor: missing });
+  const item = await A.client.detail('e2');
+  const file = path.join(A.local.directory, 'e2.mp4');
+  fs.writeFileSync(file, 'episode');
+  A.downloads = [{ id: 'e2', item: ep(2), mediaSourceId: 'v1', state: 'complete', path: file }];
+  const explicit = await A.detailPlayback(item, 'v1', false, false, file);
+  const local = await A.detailPlayback(item, '', true);
+  fs.unlinkSync(file);
+  const lost = await observed(A.detailPlayback(item, 'v1', false, false, file));
+  check(() => {
+    assert.equal(explicit.filePath, file);
+    assert.equal(local.filePath, file);
+    assert.equal(lost.error?.message, 'next_not_downloaded');
+    assert.equal(f.requests().length, 1);
+  });
+});
+test('a normal episode ignores a spoofed domain flag without fetching a queue', async check => {
+  setup([], {anchor: ep(2, {MissingEpisode: true, MediaSources: []})});
+  const item = await A.client.detail('e2');
+  const route = await A.detailPlayback(item);
+  check(() => {
+    assert.equal(item.MissingEpisode, undefined);
+    assert.equal(route.item.Id, 'e2');
+    assert.deepEqual(streams(), ['e2']);
+    assert.equal(calls('Episodes').length, 0);
+  });
+});
 for (const version of ['10.8.9', '10.10.0']) {
   for (const [kind, first] of [['missing', missing], ['empty', empty]]) {
     test(version + ' starts at the confirmed season anchor and skips ' + kind, async check => {

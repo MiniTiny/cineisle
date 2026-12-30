@@ -794,7 +794,7 @@ export class AppService {
     return candidates;
   }
 
-  private static async resumeEpisode(seriesId: string, resume: MediaItem): Promise<MediaItem | undefined> {
+  private static async resumeEpisode(seriesId: string, resume: MediaItem, allowAdvance: boolean = true): Promise<MediaItem | undefined> {
     if (resume.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
     const client = AppService.requireClient();
     const episodes = await AppService.seriesEpisodes(seriesId, resume);
@@ -807,9 +807,11 @@ export class AppService {
       current.UserData = resume.UserData;
       return current;
     }
-    if (!await AppService.loadAutoNext()) { return undefined; }
+    if (!allowAdvance) { return undefined; }
+    if (AppService.offlinePlaybackRequired()) { throw new Error('offline_mode_enabled'); }
+    const advance = await AppService.loadAutoNext();
     if (client !== AppService.client) { throw new Error('login_required'); }
-    return first;
+    return advance ? first : undefined;
   }
 
   static canUseCachedNextUp(error: Error): boolean {
@@ -840,7 +842,16 @@ export class AppService {
     const client = AppService.client;
     if (item.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
     let target = item;
-    if (item.Type === 'Series' || item.Type === 'Season') {
+    if (item.Type === 'Episode' && item.MissingEpisode === true && !downloadPath &&
+      !offline && !AppService.offlinePlaybackRequired()) {
+      // A stale source can survive on a virtual episode. Recheck its season before opening any stream.
+      if (!item.SeriesId || !item.SeasonId) { throw new Error('episode_order_unknown'); }
+      const episode = await AppService.resumeEpisode(item.SeriesId, item, !sourceId);
+      if (client !== AppService.client) { throw new Error('login_required'); }
+      if (AppService.offlinePlaybackRequired()) { throw new Error('offline_mode_enabled'); }
+      if (!episode) { throw new Error('no_playable_episode'); }
+      target = episode;
+    } else if (item.Type === 'Series' || item.Type === 'Season') {
       const seriesId = item.Type === 'Series' ? item.Id : item.SeriesId ?? '';
       if (!seriesId) { throw new Error('episode_order_unknown'); }
       offline = offline || AppService.offlinePlaybackRequired();
