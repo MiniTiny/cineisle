@@ -115,6 +115,78 @@ test('acknowledgement failure after all mirrors are durable retains a recoverabl
  const {item,client,local}=setup();intent(item);const original=local.saveExperience;client.offlinePosition=async()=>{local.saveExperience=()=>{throw Error('disk_full')}};
  await assert.rejects(AppService.flushPending(),/sync_cache_write_failed/);verify(local);assert.equal(local.experience().pending.length,1);assert.equal(local.experience().positions.length,1);local.saveExperience=original;client.offlinePosition=async()=>{};await AppService.flushPending();drained();verify();
 });
+function shortWrite(local, name, length) {
+  const io = h.platform.get('@ohos.file.fs'), {openSync, writeSync} = io;
+  const file = path.join(local.directory, name + '.json'), before = fs.readFileSync(file);
+  let target, hits = 0;
+  io.openSync = (p, ...args) => {
+    const result = openSync(p, ...args);
+    if (p === file + '.tmp') target = result.fd;
+    return result;
+  };
+  io.writeSync = (fd, data, ...args) => {
+    if (fd !== target) return writeSync(fd, data, ...args);
+    target = undefined;
+    hits++;
+    const bytes = Buffer.from(data), count = length(data, bytes);
+    assert.ok(count < bytes.length);
+    return writeSync(fd, bytes.subarray(0, count));
+  };
+  return () => {
+    Object.assign(io, {openSync, writeSync});
+    assert.equal(hits, 1);
+    assert.deepEqual(fs.readFileSync(file), before);
+  };
+}
+for (const name of ['library', 'home']) {
+  test(name + ' short UTF-8 write keeps the old file and both pending edits for cold replay', async () => {
+    const {item, client, local, record} = setup();
+    const snapshot = local.snapshot(), home = local.home();
+    snapshot.items[1].Name = home[0].items[1].Name = '潮汐🌊';
+    local.saveSnapshot(snapshot);
+    local.saveHome(home);
+    intent(item);
+    const restore = shortWrite(local, name, data => data.length);
+    try {
+      await assert.rejects(AppService.flushPending(), /sync_cache_write_failed/);
+    } finally { restore(); }
+    const cold = new LocalStore(h.context, client.session);
+    assert.equal(cold.experience().pending.length, 1);
+    assert.equal(cold.experience().positions.length, 1);
+    await cold.transfer(() => PendingSync.flush(client, new ExperienceStore(cold), async () => true));
+    drained(cold);
+    verify(cold);
+    assert.equal(cold.snapshot().items[1].Name, '潮汐🌊');
+    assert.equal(cold.home()[0].items[1].Name, '潮汐🌊');
+    assert.equal(fs.readFileSync(record.path, 'utf8'), 'fixture-media');
+    assert.equal(cold.recovered, false);
+  });
+  test(name + ' zero-byte write cannot consume an online playback checkpoint', () => {
+    const {item, client, local} = setup();
+    AppService.experience.update(s => { s.onlineProgress = [{id:item.Id, ticks:12345, revision:101}]; });
+    const restore = shortWrite(local, name, () => 0);
+    try {
+      assert.throws(() => local.recoverOnlineProgress(), /sync_cache_write_failed/);
+    } finally { restore(); }
+    const cold = new LocalStore(h.context, client.session);
+    assert.equal(cold.experience().onlineProgress[0].ticks, 12345);
+    cold.recoverOnlineProgress();
+    assert.equal(cold.experience().onlineProgress?.length ?? 0, 0);
+    drained(cold);
+    verify(cold, 12345, false);
+    assert.equal(cold.recovered, false);
+  });
+}
+test('a complete large catalog can split a UTF-16 pair at the byte-counting boundary', () => {
+  const {local} = setup(), snapshot = local.snapshot();
+  const item = snapshot.items[1];
+  item.Name = 'boundary';
+  const offset = JSON.stringify(snapshot).indexOf(item.Name);
+  assert.ok(offset > 0);
+  item.Name = '映'.repeat(65535 - offset) + '🌊' + '屿'.repeat(65536);
+  local.saveSnapshot(snapshot);
+  assert.equal(local.snapshot().items[1].Name, item.Name);
+});
 test('real rename failure leaves the intent and original cache recoverable',async()=>{
  const {item,local}=setup();intent(item);const api=h.platform.get('@ohos.file.fs'),original=api.renameSync;api.renameSync=(a,b)=>{if(b===local.directory+'/downloads.json')throw Error('ENOSPC');return original(a,b)};
  try{await assert.rejects(AppService.flushPending(),/sync_cache_write_failed/);assert.equal(local.experience().positions.length,1);}finally{api.renameSync=original}
