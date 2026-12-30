@@ -7,15 +7,19 @@ export interface AccountVault { version: number; servers: ServerProfile[]; accou
 export function emptyVault(): AccountVault { return { version: AccountVaultFormat.version, servers: [], accounts: [], active: '' }; }
 export function sessionKey(session: Session): string { return accountKey(session.serverId, session.userId); }
 // Capture values at render time. Renewal can mutate the same session before a tap or close completes.
-export function captureSessionIdentity(session: Session | undefined): (current: Session | undefined) => boolean {
+export function captureSessionIdentity(session: Session | undefined, allowFailover: boolean = false): (current: Session | undefined) => boolean {
   if (!session || !validSession(session)) { return (): boolean => false; }
   const serverId = session.serverId;
   const userId = session.userId;
   const address = session.server;
+  // In-flight reads can follow the transport's verified switch to a known endpoint.
+  const alternatives = allowFailover ? session.addresses?.slice() : undefined;
   const token = session.token;
   const deviceId = session.deviceId;
   return (current: Session | undefined): boolean => !!current && current === session &&
-    current.serverId === serverId && current.userId === userId && current.server === address &&
+    current.serverId === serverId && current.userId === userId &&
+    (current.server === address || (alternatives?.includes(current.server) === true &&
+      current.addresses?.includes(current.server) === true)) &&
     current.token === token && current.deviceId === deviceId;
 }
 

@@ -593,5 +593,98 @@ test('SDK late PlaybackInfo cannot open a player after another home request deni
   check(() => { assert.equal(requests, 1); assert.equal(p.homeError, 'permission_denied'); assert.equal(p.message, message);
     assert.deepEqual(rows(p), []); assert.deepEqual(routes, []); });
 });
+test('hide releases four active home requests and leaves a parallel item read alone', async check => {
+  const c = client(), slow = h.deferred(), sibling = h.deferred();
+  f.provider((phase, url) => url.pathname.endsWith('/Items') ? sibling.promise : phase === 'views' ?
+    response(page(Array.from({ length: 6 }, (_, i) => view('lib' + i, 'movies')))) : slow.promise);
+  const p = h.page({ tab: 1 }), pending = p.load(), other = c.items(); await settle();
+  const active = c.transport.pending.size;
+  p.onPageHide(); const busy = p.busy; await settle();
+  const remaining = c.transport.pending.size;
+  sibling.resolve(response(page([media('sibling')]))); slow.resolve(response(page([])));
+  await pending; const result = await other; await settle();
+  check(() => {
+    assert.equal(active, 5); assert.equal(busy, false); assert.equal(remaining, 1);
+    assert.equal(result.Items[0].Id, 'sibling'); assert.equal(f.requests().filter(r => r.phase === 'latest').length, 2);
+    assert.equal(c.transport.pending.size, 0);
+  });
+});
+test('cancelled cold home shares negotiation without starting its own data reads', async check => {
+  const c = client('10.10.0', true), version = h.deferred();
+  f.provider(phase => phase === 'version' ? version.promise : response(page([media('sibling')])));
+  const p = h.page({ tab: 1 }), pending = p.load(), other = c.items(); await settle();
+  p.aboutToDisappear(); await settle();
+  version.resolve(response({ Id: 'server', ProductName: 'Jellyfin Server', Version: '10.10.0' }));
+  await pending; const result = await other; await settle();
+  check(() => {
+    assert.equal(result.Items[0].Id, 'sibling'); assert.deepEqual(f.requests().map(r => r.phase), ['version', 'views']);
+    assert.deepEqual(rows(p), []);
+  });
+});
+test('PIN blocks initial home and resumes once after interrupting a shelf retry', async check => {
+  const c = client(), slow = h.deferred(); let attempts = 0;
+  f.provider(phase => phase !== 'resume' ? response(page([])) : ++attempts === 1 ? fail() :
+    attempts === 2 ? slow.promise : response(page([item('fresh', 2, 10)])));
+  const p = h.page({ tab: 1, discoveryVisible: true, locked: true });
+  AppLock.locked = true; await p.load(); const cold = f.requests().length;
+  p.locked = AppLock.locked = false; p.catalogUpdated(); await settle();
+  p.homeLoader.retry('resume'); await settle(); const active = c.transport.pending.size;
+  p.locked = AppLock.locked = true; p.catalogUpdated(); p.catalogUpdated(); await settle();
+  const blocked = [p.busy, c.transport.pending.size];
+  p.locked = AppLock.locked = false; p.catalogUpdated(); p.catalogUpdated(); await settle();
+  slow.resolve(response({}, 403)); await settle();
+  check(() => {
+    assert.equal(cold, 0); assert.equal(active, 1); assert.deepEqual(blocked, [false, 0]);
+    assert.equal(attempts, 3); assert.deepEqual(rows(p), [['resume', 'fresh']]); assert.equal(p.homeError, '');
+  });
+});
+test('visible home switches to offline cache while its requests are pending', async check => {
+  const c = pop(), slow = h.deferred(); f.provider(() => slow.promise);
+  const p = h.page({ tab: 1, locked: false, ready: false }); p.onPageShow(); p.ready = true;
+  const pending = p.load(); await settle();
+  A.experience.update(state => { state.offline = true; }); await settle();
+  const switched = [p.offline, p.busy, c.transport.pending.size, rows(p)];
+  slow.resolve(response({}, 403)); await pending; await settle(); p.onPageHide();
+  check(() => {
+    assert.deepEqual(switched, [true, false, 0, expected]); assert.deepEqual(rows(p), expected);
+    assert.equal(p.homeError, ''); assert.equal(f.requests().length, 3);
+  });
+});
+test('authorization terminates sibling requests before their late success', async check => {
+  const c = client(), slow = h.deferred(); A.local.saveHome(stale);
+  f.provider(phase => phase === 'resume' ? response({}, 403) : slow.promise);
+  const p = h.page({ tab: 1 }), pending = p.load(); await settle();
+  const remaining = c.transport.pending.size;
+  slow.resolve(response(page([]))); await pending; await settle();
+  check(() => {
+    assert.equal(remaining, 0); assert.equal(p.homeError, 'permission_denied'); assert.deepEqual(rows(p), []);
+  });
+});
+for (const field of ['token', 'serverId', 'server']) test('home stops after in-place change of ' + field, async check => {
+  const c = client(), slow = h.deferred(); A.local.saveHome(stale);
+  f.provider(() => slow.promise);
+  const p = h.page({ tab: 1 }), pending = p.load(); await settle();
+  c.session[field] = field === 'server' ? 'https://changed.invalid' : 'changed';
+  slow.resolve(field === 'serverId' ? response({}, 403) : response(page([item('obsolete', 2, 10)])));
+  await pending; await settle();
+  check(() => {
+    assert.deepEqual(rows(p), [['resume', 'stale']]); assert.equal(p.homeError, '');
+    assert.equal(A.local.home()[0].items[0].Id, 'stale'); assert.equal(p.busy, false);
+  });
+});
+test('replacement home uses verified alternate address and discards late errors', async check => {
+  const c = client(), old = h.deferred(), fresh = h.deferred();
+  const alternate = 'https://backup.invalid';
+  c.session.addresses = [c.session.server, alternate];
+  f.provider(() => old.promise);
+  const p = h.page({ tab: 1 }), first = p.load(); await settle();
+  f.provider(phase => phase === 'resume' ? fresh.promise : response(page([])));
+  const second = p.load(); await settle(); const active = c.transport.pending.size;
+  c.session.server = alternate; fresh.resolve(response(page([item('fresh', 3, 10)])));
+  old.resolve(response({}, 403)); await Promise.all([first, second]); await settle();
+  check(() => {
+    assert.equal(active, 1); assert.deepEqual(rows(p), [['resume', 'fresh']]); assert.equal(p.homeError, '');
+  });
+});
 if (require.main === module) f.run(tests).catch(error => { console.error(error); process.exitCode = 1; });
 module.exports = tests;
