@@ -283,9 +283,9 @@ export class PendingSync {
     const initial = store.snapshot();
     const ids = Array.from(PendingWork.group(initial.pending, initial.positions).keys());
     for (const id of ids) {
-      const intent = PendingWork.read(store.snapshot(), id);
-      // offlinePosition sends Stopped. Never use it for the current player's periodic saves.
-      if (!intent || intent.position?.liveDownload === true || intent.edits.some((edit: PendingEdit) => edit.localOnly === true)) { continue; }
+      const state = store.snapshot();
+      const intent = PendingWork.read(state, id);
+      if (!intent || intent.heldForPlayback(state) || intent.edits.some((edit: PendingEdit) => edit.localOnly === true)) { continue; }
       let stale = false;
       // Frozen Android sync applies played, favorite, then position. Marking unplayed resets the server position.
       for (const edit of [intent.played, intent.favorite]) {

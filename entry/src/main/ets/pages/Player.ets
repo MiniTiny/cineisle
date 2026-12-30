@@ -279,7 +279,7 @@ struct Player {
         if (!this.alive || !playbackClient || playbackClient !== AppService.client || route.offline) { return undefined; }
         return AppService.recordOnlineProgress(playbackClient, route.item, position);
       },
-      reportDownload: async (route: PlaybackRoute, current: () => boolean, transmit: () => Promise<void>, progressMs?: number): Promise<void> => {
+      reportDownload: async (route: PlaybackRoute, current: () => boolean, transmit: (admit: () => Promise<void>) => Promise<void>, progressMs?: number): Promise<void> => {
         if (!playbackClient) { return; }
         await AppService.reportDownload(playbackClient, route, (): boolean => this.alive && current(), transmit, progressMs);
       },

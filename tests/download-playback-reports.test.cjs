@@ -397,6 +397,188 @@ test('a failed confirmation write keeps the last durable recovery position', asy
   const flush = await restart(f); await flush();
   assert.deepEqual(f.events(), ['Start', 'Progress', 'Stopped']);
 });
+// Hold the real version negotiation between admission and the generated playback operation.
+function discovery(f) {
+  const hold = gate(), entered = gate(), create = http.createHttp;
+  f.client.versionResolved = false;
+  f.client.versionRequest = undefined;
+  http.createHttp = () => {
+    const req = create(), request = req.request.bind(req);
+    req.request = async (address, options) => {
+      if (!new URL(address).pathname.endsWith('/System/Info/Public')) return request(address, options);
+      entered.resolve(); await hold.promise;
+      return { responseCode: 200, result: JSON.stringify({ Id: 'server', ProductName: 'Jellyfin Server', Version: '10.10.0' }) };
+    };
+    return req;
+  };
+  return { entered: entered.promise, resume: hold.resolve };
+}
+for (const event of ['Start', 'Progress', 'Stopped']) for (const change of ['remove', 'offline', 'new-session']) {
+  test(event + ' rechecks ' + change + ' after version negotiation', async () => {
+    const f = await open();
+    if (event !== 'Start') await f.tick(25);
+    const before = f.calls.length, blocked = f.store.snapshot().syncBlocked, pending = discovery(f);
+    if (event === 'Stopped') { await fixture.leave(f.p); page = undefined; }
+    else { now += 5000; f.n.emit('timeUpdate', 31000); }
+    await pending.entered;
+    if (change === 'remove') await A.removeDownload(A.downloads[0]);
+    if (change === 'offline') f.store.update(s => { s.offline = true; });
+    if (change === 'new-session') A.recordOfflinePosition(f.route.item, 31000, false, true);
+    pending.resume();
+    await f.p.controller.reports;
+    await f.local.transfer(async () => {});
+    await h.settle();
+    assert.deepEqual(f.events().slice(before), []);
+    assert.equal(f.store.snapshot().syncBlocked, blocked);
+    const checkpoint = f.store.snapshot().positions[0];
+    assert.equal(checkpoint.reportedProgress, undefined);
+    if (event === 'Stopped' && change !== 'new-session') {
+      assert.equal(checkpoint.liveDownload, undefined);
+      assert.equal(checkpoint.ticks, 250000000);
+    }
+    if (event === 'Start' && change === 'offline') {
+      f.store.update(s => { s.offline = false; });
+      await f.tick(36);
+      assert.deepEqual(f.events(), ['Start', 'Progress']);
+    }
+  });
+}
+for (const stage of ['queued', 'removed', 'replay', 'between-edits', 'wire']) {
+  test('a newer online checkpoint holds a downloaded stop at ' + stage, async () => {
+    const direct = stage === 'queued' || stage === 'removed';
+    const f = await open({manual: !direct});
+    await f.tick(39);
+    const before = f.calls.length;
+    const wait = gate(), held = f.local.transfer(() => wait.promise);
+    await fixture.leave(f.p); page = undefined;
+    if (stage === 'removed') await A.removeDownload(A.downloads[0]);
+    f.store.update(s => { s.offline = false; });
+    const start = () => A.recordOnlineProgress(f.client, f.route.item, 62000);
+    let revision;
+    if (stage === 'between-edits') f.client.played = async () => { revision = start(); };
+    else if (stage !== 'wire') revision = start();
+    if (stage === 'wire') delete f.client.played; // Exercise real version discovery and admission for the first edit.
+    const pending = stage === 'wire' ? discovery(f) : undefined;
+    wait.resolve(); await held;
+    const replay = f.flush();
+    if (pending) { await pending.entered; revision = start(); pending.resume(); }
+    await replay; await h.settle();
+    assert.deepEqual(f.events().slice(before), []);
+    const saved = f.store.snapshot();
+    assert.equal(saved.onlineProgress[0].revision, revision);
+    assert.equal(saved.positions[0].ticks, 390000000);
+    assert.equal(saved.positions[0].liveDownload, undefined);
+    assert.equal(PendingWork.countItems(saved), 1);
+    assert.equal(PendingWork.replayReady(saved), false);
+    assert.equal(fixture.ticks()[0], 620000000);
+    await A.reportPlaybackStop(f.client, f.route.item, 69000, 120000, async () => {}, revision);
+    await f.flush();
+    assert.equal(fixture.ticks()[0], 690000000);
+    assert.equal(f.store.snapshot().positions.length, 0);
+    assert.deepEqual(f.events().slice(before), []);
+  });
+}
+test('a live online item holds its whole stop group while unrelated work remains eligible', async () => {
+  const f = await open({manual: true}); await f.tick(30);
+  await fixture.leave(f.p); page = undefined;
+  A.recordOnlineProgress(f.client, f.route.item, 51000);
+  f.store.update(s => {
+    s.offline = false;
+    s.pending.push({ id:'movie', field:'favorite', value:true, revision:22, item:f.route.item });
+    s.pending.push({ id:'other', field:'favorite', value:true, revision:23, item:{ ...f.route.item, Id:'other' } });
+  });
+  assert.equal(PendingWork.replayReady(f.store.snapshot()), true);
+  await f.flush();
+  assert.deepEqual(f.calls, [{event:'favorite', id:'other', value:true}]);
+  assert.equal(PendingWork.replayReady(f.store.snapshot()), false);
+  assert.equal(f.store.snapshot().pending.length, 2);
+  A.useClient(f.client);
+  assert.equal(PendingWork.replayReady(A.experience.snapshot()), true);
+  await A.local.transfer(() => PendingSync.flush(f.client, A.experience, async () => true));
+  assert.deepEqual(f.events(), ['favorite', 'played', 'favorite', 'Stopped']);
+  assert.equal(f.calls.at(-1).body.PositionTicks, 510000000);
+});
+test('a standalone favorite can sync during online playback, unlike played changes for a UUID alias', async () => {
+  const f = await open();
+  const raw = 'f2bc868f-ec3d-49fa-9c12-212fd6559749', alias = raw.replaceAll('-', '').toUpperCase();
+  A.recordOnlineProgress(f.client, { ...f.route.item, Id:raw }, 52000);
+  f.store.update(s => { s.pending = [{id:alias, field:'favorite', value:true, revision:21}]; });
+  assert.equal(PendingWork.replayReady(f.store.snapshot()), true);
+  await f.flush();
+  assert.deepEqual(f.calls, [{event:'favorite', id:alias, value:true}]);
+  f.store.update(s => { s.pending = [{id:alias, field:'played', value:false, revision:22}]; });
+  assert.equal(PendingWork.replayReady(f.store.snapshot()), false);
+  await f.flush();
+  assert.equal(f.calls.length, 1);
+  assert.equal(f.store.snapshot().pending[0].revision, 22);
+});
+test('online progress arriving while a replay request is in flight keeps the group for the new stop', async () => {
+  const wait = gate(), entered = gate();
+  const f = await open({manual:true, response: async event => {
+    if (event === 'Stopped') { entered.resolve(); await wait.promise; }
+    return 204;
+  }});
+  await f.tick(35);
+  await fixture.leave(f.p); page = undefined;
+  f.store.update(s => { s.offline = false; });
+  const sending = f.flush();
+  await entered.promise;
+  const revision = A.recordOnlineProgress(f.client, f.route.item, 78000);
+  wait.resolve(); await sending;
+  assert.equal(f.store.snapshot().onlineProgress[0].revision, revision);
+  assert.equal(f.store.snapshot().positions[0].ticks, 350000000);
+  assert.equal(fixture.ticks()[0], 780000000);
+  await f.flush();
+  assert.deepEqual(f.events(), ['played', 'Stopped']);
+});
+async function secondDownload(f, remove = false, same = false) {
+  const old = A.downloads[0];
+  if (remove) await A.removeDownload(old);
+  if (!same) {
+    const fileId = 'b'.repeat(32), path = old.path.replace(old.fileId, fileId);
+    require('node:fs').writeFileSync(path, 'replacement file');
+    A.downloads.push({ ...old, fileId, path, mediaSourceId: remove ? old.mediaSourceId : 'other-version' });
+    f.local.saveDownloads(A.downloads);
+  }
+  const route = A.downloadPlayback(A.downloads.at(-1));
+  const second = await fixture.start(route);
+  second.p.autoNext = false;
+  return second;
+}
+for (const mode of ['replaced', 'sibling', 'same-file', 'equal-ticks', 'first-sample']) {
+  test('late callbacks cannot replace newer playback after ' + mode, async () => {
+    const f = await open({manual: true});
+    if (mode !== 'first-sample') await f.tick(33);
+    const second = await secondDownload(f, mode === 'replaced', mode === 'same-file');
+    try {
+      const seconds = mode === 'equal-ticks' ? 33 : 47;
+      now += 5000;
+      second.n.emit('timeUpdate', seconds * 1000);
+      const saved = fixture.cold().pending.positions[0];
+      assert.equal(saved.ticks, seconds * 10000000);
+      assert.equal(saved.liveDownload, true);
+      const edits = fixture.cold().pending.pending;
+      assert.equal(f.n.state, 'released');
+      await f.tick(83);
+      f.n.change('paused');
+      await f.exit();
+      assert.deepEqual(fixture.ticks(), Array(3).fill(seconds * 10000000));
+      assert.deepEqual(fixture.cold().pending.positions, [saved]);
+      assert.deepEqual(fixture.cold().pending.pending, edits);
+    } finally { await fixture.leave(second.p); }
+  });
+}
+test('old file retains the actual stop if deletion is the only change', async () => {
+  const f = await open({manual: true});
+  await f.tick(35);
+  await A.removeDownload(A.downloads[0]);
+  await f.tick(41);
+  await f.exit();
+  assert.deepEqual(fixture.ticks(), [410000000, 410000000, undefined]);
+  assert.equal(fixture.cold().pending.positions[0].liveDownload, undefined);
+  assert.equal(PendingWork.replayReady(f.store.snapshot()), true);
+  assert.deepEqual(f.events(), []);
+});
 let finished = 0;
 process.on('beforeExit', () => { if (finished !== tests.length) process.exitCode = 1; });
 (async () => {
