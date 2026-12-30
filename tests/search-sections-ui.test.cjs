@@ -397,10 +397,10 @@ for (const standalone of [false, true]) test('an unlinked first page preserves t
 });
 
 // The selected REST index and the first visible grid cell can be in different orders.
-async function leaveResults({ standalone = false, type = '', selected = 80, first = 108, history = true } = {}) {
+async function leaveResults({ standalone = false, type = '', selected = 80, first = 108, history = true, y } = {}) {
   const jumps = [], routes = [];
   const grid = await resultGrid(standalone, type, {
-    searchScroller: { scrollToIndex: (...args) => jumps.push(args) },
+    searchScroller: { getItemRect: () => ({ y, height: 200 }), scrollToIndex: (...args) => jumps.push(args) },
     router: { pushUrl: async route => { routes.push(route); } }
   });
   const { p, ui, redraw } = grid;
@@ -538,6 +538,124 @@ for (const action of ['lock', 'replace', 'hide', 'token']) test('no stale search
   assert.equal(p.items.length, action === 'replace' ? 1 : 0); assert.deepEqual(jumps, []);
   assert.equal(p.message, ''); p.onPageHide();
 });
+
+// The cache is ordered by title, while the rendered grid groups movies, shows and episodes.
+const focusId = 'ab124f69-1e40-4b64-9c83-7617478aedaa';
+const aliasId = focusId.replaceAll('-', '').toUpperCase();
+const hit = (Id, name, Type = 'Movie') => ({ ...searchHost.film(Id), Name: 'Island ' + name, Type,
+  ...(Type === 'Episode' ? { SeriesId: 'show', SeasonId: 'season' } : {}) });
+const cacheRows = [hit('next', 'D', 'Series'), hit('movie', 'F'), hit('previous', 'A', 'Series'),
+  hit('episode', 'C', 'Episode'), hit(focusId, 'B', 'Series')];
+const dragGrid = ui => flat(ui.roots).find(n => n.type === 'Grid').attrs.onScrollStart[0];
+async function leaveCache({ fallback = false, type = '', selected = focusId } = {}) {
+  const jumps = [], measured = [], routes = [];
+  const grid = await resultGrid(fallback, type, {
+    searchScroller: {
+      getItemRect(index) { measured.push(index); return { y: 58, height: 200 }; },
+      scrollToIndex(index, smooth, align, options) { jumps.push([index, smooth, align, options?.extraOffset.value]); }
+    },
+    router: { pushUrl: async route => { routes.push(route); } }
+  });
+  const { p, redraw, ui } = grid;
+  const events = observeSearchGrid(p, ui);
+  searchService.experience.update(state => { state.offline = !fallback; state.searches = ['Previous']; });
+  searchService.snapshot = searchHost.snapshot(cacheRows);
+  if (fallback) searchHost.queue.push({ responseCode: 503, result: '' });
+  await p.load(); redraw();
+  assert.equal(p.usingCache, true);
+  p.browseCard(p.items.find(v => v.Id === selected))(); await settleSearch();
+  assert.equal(routes[0].params.item.Id, selected);
+  p.onPageHide();
+  async function back(rows = cacheRows) {
+    searchService.snapshot = searchHost.snapshot(rows);
+    p.onPageShow(); await settleSearch(); redraw();
+  }
+  return { ...grid, ...events, back, measured, jumps };
+}
+
+for (const fallback of [false, true]) test('cached search returns to a renamed show after grouping, fallback=' + fallback, async () => {
+  const f = await leaveCache({ fallback });
+  searchService.experience.update(state => { state.searches = []; });
+  if (fallback) searchHost.queue.push({ responseCode: 503, result: '' });
+  await f.back([hit('episode', 'A', 'Episode'), hit('new', 'E'), hit(aliasId, 'B', 'Series'),
+    hit('movie', 'C'), hit('show', 'F', 'Series')]);
+  assert.equal(f.listeners.size, 1); assert.deepEqual(f.jumps, []);
+  f.layout(); f.layout();
+  // Originally form, history, summary, movie heading, movie, shows heading, previous, selected.
+  assert.deepEqual(f.measured, [7]);
+  assert.deepEqual(f.jumps, [[6, false, 'start', -50]]);
+  assert.deepEqual(offsets(), fallback ? [0, 0, 0] : [0]);
+  assert.equal(f.p.search, 'Draft'); assert.equal(f.p.searchQuery, 'Island');
+  f.p.onPageHide();
+});
+
+for (const [change, rows, target] of [
+  ['next show before episode', [hit('episode', 'C', 'Episode'), hit('next', 'D', 'Series'), hit('previous', 'A', 'Series')], 5],
+  ['previous show', [hit('previous', 'A', 'Series')], 4],
+  ['changed type', [hit(focusId, 'A')], undefined],
+  ['unrelated', [hit('new', 'A')], undefined],
+  ['empty', [], undefined]
+]) test('cached search handles removal and ' + change, async () => {
+  const f = await leaveCache();
+  await f.back(rows); f.layout();
+  assert.deepEqual(f.jumps, target === undefined ? [] : [[target, false, 'start', -50]]);
+  f.p.onPageHide();
+});
+
+for (const change of ['resize', 'font', 'drag', 'lock', 'hide', 'token', 'query', 'type', 'entry']) {
+  test('filtered cached episode return after ' + change, async () => {
+    const f = await leaveCache({ type: 'Episode', selected: 'episode' });
+    await f.back([hit('before', 'A', 'Episode'), ...cacheRows]);
+    const [late] = f.listeners;
+    assert.equal(typeof late, 'function');
+    if (change === 'resize') f.p.viewportWidth += 100;
+    if (change === 'font') f.p.fontScale = 2;
+    if (change === 'drag') dragGrid(f.ui)();
+    if (change === 'lock') { f.p.locked = true; f.p.catalogUpdated(); }
+    if (change === 'hide') f.p.onPageHide();
+    if (change === 'token') f.c.session.token += '-changed';
+    if (change === 'query') f.p.searchQuery = 'Elsewhere';
+    if (change === 'type') f.p.searchType = 'Movie';
+    if (change === 'entry') f.p.searchOnly = true;
+    late(); f.layout();
+    assert.equal(f.listeners.size, 0); assert.deepEqual(f.measured, [4]);
+    assert.deepEqual(f.jumps, ['resize', 'font'].includes(change) ? [[5, false, 'start', undefined]] : []);
+    f.p.onPageHide();
+  });
+}
+for (const code of [200, 401, 403]) test('cached search cannot seed server pages, HTTP ' + code, async () => {
+  const f = await leaveCache({ fallback: true });
+  searchHost.queue.push(code === 200 ? resultPage(0, 1, 1) : { responseCode: code, result: '{}' });
+  await f.back(); f.layout();
+  assert.deepEqual(offsets(), [0, 0, 0]); assert.deepEqual(f.jumps, []);
+  assert.equal(f.p.usingCache, false);
+  assert.deepEqual(Array.from(f.p.items, row => row.Id), code === 200 ? ['hit-0'] : []);
+  f.p.onPageHide();
+});
+
+for (const change of ['history', 'resize', 'drag during read', 'drag after read']) {
+  test('online detail return preserves measured first row unless superseded by ' + change, async () => {
+    const { p, ui, redraw, layout, jumps } = await leaveResults({ y: -19 });
+    searchService.experience.update(s => { s.searches = []; });
+    const gate = searchHost.deferred();
+    searchHost.queue.push(gate.promise);
+    p.onPageShow(); await settleSearch(); redraw();
+    if (change === 'drag during read') dragGrid(ui)();
+    gate.resolve(resultPage(60, 60, 121)); await settleSearch(); redraw();
+    if (change === 'drag after read') dragGrid(ui)();
+    if (change === 'resize') p.viewportHeight += 20;
+    layout(); layout();
+    assert.deepEqual(offsets(), [0, 60, 60]); assert.equal(p.items.length, 120);
+    if (change.startsWith('drag')) assert.deepEqual(jumps, []);
+    else if (change === 'resize') assert.deepEqual(jumps, [[107, false, 'start']]);
+    else {
+      assert.deepEqual(jumps[0].slice(0, 3), [107, false, 'start']);
+      assert.equal(jumps[0][3].extraOffset.value, 27);
+    }
+    p.onPageHide();
+  });
+}
+
 
 (async () => { for (const [name, fn] of tests) { await fn(); console.log('PASS ' + name); }
   console.log(`${tests.length} search section UI regressions passed. SDK builder fixtures do not prove native geometry or real-server behavior.`);

@@ -87,7 +87,8 @@ interface BrowseReturn {
   index: number;
   first: number;
   gridAnchor?: BrowseAnchor;
-  cachedLibrary?: boolean;
+  cachedGrid?: boolean;
+  verifiedSearch?: boolean;
   removed: Set<string>;
   stop?: () => void;
 }
@@ -960,29 +961,19 @@ struct Index {
     read?.cancel?.();
   }
 
-  private searchAppendOffset(): number | undefined {
-    try {
-      const rect = this.searchScroller.getItemRect(this.browseFirst + (this.recentSearches.length ? 1 : 0));
-      // getItemRect includes top padding, but START aligns the row inside that padding.
-      if (rect.height > 0 && Number.isFinite(rect.y)) { return searchGridTopPadding - rect.y; }
-    } catch (_) {
-      // A detached controller has no geometry. The row is still known.
-    }
-    return undefined;
+  private searchScrollStart(visit: number): () => void {
+    return (): void => {
+      if (this.mode === 'search' && visit === this.browseVisit) { this.stopBrowseRestore?.(); }
+    };
   }
 
-  private restoreSearchAfterLayout(first: number, owner: ClientRead, offset?: number): void {
+  private restoreSearchAfterLayout(first: number, owner: ClientRead, anchor: BrowseAnchor): void {
     if (first <= 0) { return; }
     // When the form fills the viewport, adding results below it need not fire onScrollIndex.
     this.afterBrowseLayout(() => {
       if (!owner.current() || !this.searchAllowed() || this.mode !== 'search' || !this.items.length) { return; }
       this.browseFirst = first;
-      const index = first + (this.recentSearches.length ? 1 : 0);
-      if (offset !== undefined) {
-        this.searchScroller.scrollToIndex(index, false, ScrollAlign.START, { extraOffset: LengthMetrics.vp(offset) });
-      } else {
-        this.searchScroller.scrollToIndex(index, false, ScrollAlign.START);
-      }
+      this.restoreAnchor(this.searchScroller, this.searchCell(first), anchor);
     });
   }
 
@@ -1011,7 +1002,7 @@ struct Index {
     const loaded = more ? this.items.length : 0;
     const start = paged ? paging.offset(loaded) : loaded;
     // A cached grid has no server offset or verified prefix, even when its size happens to match.
-    const returning = saved && !saved.cachedLibrary && !saved.removed.size ? saved : undefined;
+    const returning = saved && !saved.cachedGrid && !saved.removed.size ? saved : undefined;
     const offset = returning ? Math.floor(returning.index / BrowseRequestLimits.pageItems) * BrowseRequestLimits.pageItems : start;
     let result = await read(offset);
     if (!this.current(version, client) || (owner && !owner.current())) { return; }
@@ -1021,7 +1012,7 @@ struct Index {
       if (resumed) {
         this.items = projectAccountItems(resumed, AppService.experience?.snapshot());
         this.total = paging.visibleTotal(result.TotalRecordCount);
-        if (this.mode === 'search' && owner) { this.restoreSearchAfterLayout(returning.first, owner); }
+        if (this.mode === 'search') { returning.verifiedSearch = true; }
         else { this.libraryRestoreAt = returning.first; }
         return;
       }
@@ -1054,10 +1045,10 @@ struct Index {
     const target = more && this.mode === 'search' ?
       searchAppendPosition(this.browseFirst, this.items, rows.slice(this.items.length)) : this.browseFirst;
     const moved = target !== this.browseFirst;
-    const extraOffset = moved ? this.searchAppendOffset() : undefined;
+    const anchor = moved ? this.browseAnchor(this.searchScroller, this.searchCell(this.browseFirst), searchGridTopPadding) : undefined;
     this.items = projectAccountItems(rows, state);
     this.total = paging.visibleTotal(result.TotalRecordCount);
-    if (moved && owner) { this.restoreSearchAfterLayout(target, owner, extraOffset); }
+    if (anchor && owner) { this.restoreSearchAfterLayout(target, owner, anchor); }
   }
 
   private pullAction(tab: number, visit: number): () => Promise<void> {
@@ -1237,8 +1228,11 @@ struct Index {
         if (returning) {
           const target = returning;
           this.stopBrowseRestore?.();
-          // Successful server pages keep their own verified row restoration.
-          if ((this.recommendationFeed() || this.usingCache) && this.items.length && browseAllowed() && target.current()) {
+          // A refreshed server search only owns the old row after its raw page passed revalidation.
+          if (target.verifiedSearch && pageRead && target.gridAnchor) {
+            this.restoreSearchAfterLayout(target.first, pageRead, target.gridAnchor);
+          } else if ((this.recommendationFeed() || this.usingCache) && this.items.length &&
+            (this.mode !== 'search' || target.cachedGrid) && browseAllowed() && target.current()) {
             this.afterBrowseLayout(() => {
               if (browseAllowed() && target.current()) { this.restoreGridCard(target); }
             });
@@ -1290,13 +1284,13 @@ struct Index {
   private rememberBrowse(item: MediaItem, client: JellyfinClient): BrowseReturn | undefined {
     const search = this.mode === 'search' && !!this.searchQuery;
     const library = this.tab === MainTab.Library && this.mode === 'library' && !!this.parentId;
-    const cachedLibrary = this.usingCache && (library || (this.tab === MainTab.Library && this.mode === 'offline-library'));
+    const cachedGrid = this.usingCache && (search || library || (this.tab === MainTab.Library && this.mode === 'offline-library'));
     const recommendation = this.recommendationFeed();
     const discover = this.discover;
-    if (!recommendation && !cachedLibrary && ((!search && !library) || this.usingCache || this.offline ||
+    if (!recommendation && !cachedGrid && ((!search && !library) || this.usingCache || this.offline ||
       this.browsePagination.hasDeletedRows())) { return undefined; }
     // The server index includes skipped episodes, even when the grid contains only later cards.
-    const rows = this.browsePagination.prefix(this.items);
+    const rows = search && cachedGrid ? this.groupedSearchCards() : this.browsePagination.prefix(this.items);
     const index = rows.findIndex((row: MediaItem) => row.Id === item.Id && row.Type === item.Type);
     if (index < 0) { return undefined; }
     const context = this.browseContext();
@@ -1309,20 +1303,42 @@ struct Index {
       (!recommendation || (this.recommendationFeed() && discover === this.discover));
     const saved: BrowseReturn = { current: current, items: rows, total: this.browsePagination.prefixSize(this.total), index: index,
       first: search ? this.browseFirst : Math.min(this.browseFirst, index + 1), removed: new Set<string>() };
-    if (recommendation || library || cachedLibrary) {
-      saved.cachedLibrary = cachedLibrary;
+    saved.cachedGrid = cachedGrid;
+    if (search) {
+      // A stable server page can keep the first visible row. Cache refreshes can reorder every group.
+      const cell = cachedGrid ? this.searchCardCell(rows, index) : this.searchCell(this.browseFirst);
+      saved.gridAnchor = this.browseAnchor(this.searchScroller, cell, searchGridTopPadding);
+    } else {
       saved.gridAnchor = this.browseAnchor(this.libraryScroller, this.gridCardCell(index));
     }
     return saved;
   }
 
-  private browseAnchor(scroller: Scroller, index: number): BrowseAnchor {
+  private groupedSearchCards(): MediaItem[] {
+    return searchTypes.slice(1).flatMap((type: string) => this.items.filter((item: MediaItem) => item.Type === type));
+  }
+
+  private searchCell(first: number): number {
+    return first + (this.recentSearches.length ? 1 : 0);
+  }
+
+  private searchCardCell(rows: MediaItem[], index: number): number {
+    // The form and summary precede one heading per nonempty group, including the selected group.
+    let cell = this.searchCell(2 + index);
+    for (let i = 0; i <= index; i++) {
+      if (i === 0 || rows[i].Type !== rows[i - 1].Type) { cell++; }
+    }
+    return cell;
+  }
+
+  private browseAnchor(scroller: Scroller, index: number, topPadding: number = 0): BrowseAnchor {
     const anchor: BrowseAnchor = {
       width: this.viewportWidth, height: this.viewportHeight, fontScale: this.fontScale
     };
     try {
       const rect = scroller.getItemRect(index);
-      if (rect.height > 0 && Number.isFinite(rect.y)) { anchor.offset = -rect.y; }
+      // getItemRect includes padding, while START aligns inside the padded content.
+      if (rect.height > 0 && Number.isFinite(rect.y)) { anchor.offset = topPadding - rect.y; }
     } catch (_) {
       // Detached lists can still restore by identity without an offset.
     }
@@ -1354,12 +1370,17 @@ struct Index {
     if (!anchor) { return; }
     // Resolve against the new list, preferring the next surviving neighbour after a removal.
     const positions = new Map<string, number>();
-    this.items.forEach((item: MediaItem, index: number) => positions.set(this.mediaPositionKey(item), index));
+    const rows = this.mode === 'search' ? this.groupedSearchCards() : this.items;
+    rows.forEach((item: MediaItem, index: number) => positions.set(this.mediaPositionKey(item), index));
     const order = saved.items.slice(saved.index).concat(saved.items.slice(0, saved.index).reverse());
     for (const item of order) {
       const index = positions.get(this.mediaPositionKey(item));
       if (index === undefined) { continue; }
-      this.restoreAnchor(this.libraryScroller, this.gridCardCell(index), anchor);
+      if (this.mode === 'search') {
+        this.restoreAnchor(this.searchScroller, this.searchCardCell(rows, index), anchor);
+      } else {
+        this.restoreAnchor(this.libraryScroller, this.gridCardCell(index), anchor);
+      }
       return;
     }
   }
@@ -1936,6 +1957,7 @@ struct Index {
     }.columnsTemplate(UiLayout.columns(this.viewportWidth, this.fontScale)).columnsGap(12).rowsGap(16).width('100%').layoutWeight(1)
       .padding({ left: 16, right: 16, top: searchGridTopPadding, bottom: 16 })
       .onScrollIndex(this.browseScroll(this.generation))
+      .onScrollStart(this.searchScrollStart(this.browseVisit))
   }
 
   @Builder
