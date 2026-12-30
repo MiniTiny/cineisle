@@ -90,8 +90,13 @@ export class ProgressiveHome {
     // Cached latest shelves keep their position until the current views response establishes order.
     preview.filter((s: HomeSection) => s.libraryId).forEach((s: HomeSection) => this.requests.push({ id: s.id, kind: s.kind, name: s.name, libraryId: s.libraryId, collectionType: s.collectionType, fetch: () => this.client.latest(s.libraryId, HomeFeedRequests.latestLimit(s.libraryId)) }));
     preview.filter((s: HomeSection) => s.id === 'cached').forEach((s: HomeSection) => this.requests.push({ id: s.id, kind: s.kind, name: s.name, libraryId: '', fetch: async () => [] }));
-    // The first enqueue publishes a busy preview. It must never be saved as a completed response.
-    this.initialRequests.forEach((r: HomeRequest) => this.enqueue(r));
+    // A fast response can complete during a preview update. Register the whole batch before publishing.
+    this.initialRequests.forEach((r: HomeRequest) => {
+      this.pending.add(r.id);
+      this.queue.push(r);
+    });
+    this.emit();
+    this.drain();
     return finished;
   }
   retry(id: string): void {
