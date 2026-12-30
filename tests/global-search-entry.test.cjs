@@ -143,15 +143,15 @@ test('standalone account change resets history and form for the new current acco
 });
 test('standalone online search preserves server term, type and paging query', async () => {
   h.activate(); const f = h.page({ searchOnly: true, mode: 'search', searchQuery: 'Ocean', searchType: 'Episode' });
-  h.queue.push(h.response({ Items: [{ ...h.film('first'), Type: 'Episode' }], TotalRecordCount: 2 })); await f.load();
-  h.queue.push(h.response({ Items: [{ ...h.film('second'), Type: 'Episode' }], TotalRecordCount: 2 })); await f.load(true);
+  h.queue.push(h.response({ Items: [{ ...h.film('first'), Type: 'Episode', SeriesId: 'show', SeasonId: 'season' }], TotalRecordCount: 2 })); await f.load();
+  h.queue.push(h.response({ Items: [{ ...h.film('second'), Type: 'Episode', SeriesId: 'show', SeasonId: 'season' }], TotalRecordCount: 2 })); await f.load(true);
   assert.deepEqual(f.items.map(i => i.Id), ['first', 'second']); assert.equal(f.total, 2);
   const [one, two] = h.requests.map(r => new URL(r.url).searchParams);
   assert.equal(one.get('searchTerm'), 'Ocean'); assert.equal(one.get('includeItemTypes'), 'Episode');
   assert.equal(one.get('startIndex'), '0'); assert.equal(two.get('startIndex'), '1');
 });
 test('standalone offline search uses only the active account cache with existing type filtering', async () => {
-  h.activate(); A.experience.update(state => { state.offline = true; }); A.snapshot = h.snapshot([{ ...h.film('movie'), Name: 'Ocean' }, { Id: 'episode', Type: 'Episode', Name: 'Ocean' }]);
+  h.activate(); A.experience.update(state => { state.offline = true; }); A.snapshot = h.snapshot([{ ...h.film('movie'), Name: 'Ocean' }, { Id: 'episode', Type: 'Episode', Name: 'Ocean', SeriesId: 'show', SeasonId: 'season' }]);
   const f = h.page({ searchOnly: true, mode: 'search', searchQuery: 'Ocean', searchType: 'Episode', offline: true });
   await f.load(); assert.deepEqual(f.items.map(i => i.Id), ['episode']); assert.equal(f.usingCache, true); assert.equal(h.requests.length, 0);
 });

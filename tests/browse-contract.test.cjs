@@ -35,6 +35,8 @@ test('browse allItems old account response is rejected',async check=>{
 for(const kind of ['favorites','actor','collection'])test('browse actual consumer '+kind,async check=>{
  const c=client(),values=Array.from({length:201},(_,i)=>movie(i,{UserData:{IsFavorite:true},People:[{Id:'person',Name:'Actor',Type:'Actor'}]}));
  f.provider(url=>url.pathname.endsWith('/Items/person')?response({Id:'person',Name:'Actor',Type:'Person'}):response(page(Number(url.searchParams.get('startIndex'))===0?values.slice(0,200):values.slice(200),201)));
+ // The experience and catalog locks open before the atomic snapshot write.
+ if (kind === 'favorites') f.fileTargets((name, phase) => phase !== 'file-open' || name === 'library.json.tmp');
  let p,loaded;if(kind==='favorites'){const {Favorites}=h.load('pages/Favorites.ets');p=new Favorites();p.client=c;await p.refresh();loaded=p.all;}
  if(kind==='actor'){const {Actor}=h.load('pages/Actor.ets');p=new Actor();p.client=c;p.person={Id:'person',Name:'Actor'};await p.refresh();loaded=p.works;}
  if(kind==='collection'){const {Collection}=h.load('pages/Collection.ets');p=new Collection();p.owner=c;p.alive=true;p.locked=false;p.item={Id:'set',Name:'Set',Type:'BoxSet'};await p.load();loaded=p.items;}

@@ -902,6 +902,7 @@ struct Index {
 
   private useCache(state: ExperienceState | undefined = AppService.experience?.snapshot()): void {
     const recommendation = this.recommendationFeed();
+    if (this.pagedBrowse()) { this.browsePagination.discardServerPositions(); }
     const project = (rows: MediaItem[]): MediaItem[] => projectAccountItems(rows, state);
     if (!AppService.snapshot.syncedAt) {
       if (this.tab === MainTab.Library && !this.parentId) { this.libraries = []; }
@@ -1017,7 +1018,7 @@ struct Index {
         result.TotalRecordCount, this.searchType);
       if (resumed) {
         this.items = projectAccountItems(resumed, AppService.experience?.snapshot());
-        this.total = result.TotalRecordCount;
+        this.total = paging.visibleTotal(result.TotalRecordCount);
         if (this.mode === 'search' && owner) { this.restoreSearchAfterLayout(returning.first, owner); }
         else { this.libraryRestoreAt = returning.first; }
         return;
@@ -1038,10 +1039,12 @@ struct Index {
     if (shifted) {
       // Re-read once from the shortened prefix instead of silently skipping the next card.
       if (!this.pageActionCurrent(version, client)) { return; }
-      const offset = this.items.length;
+      const offset = paging.prefixSize(this.items.length);
       result = await read(offset);
       if (!this.pageActionCurrent(version, client) || (owner && !owner.current())) { return; }
-      if (offset !== this.items.length || result.TotalRecordCount !== this.total) { throw new Error('api_response_invalid'); }
+      if (offset !== paging.prefixSize(this.items.length) || result.TotalRecordCount !== paging.prefixSize(this.total)) {
+        throw new Error('api_response_invalid');
+      }
     }
     // A seek or local edit can change the loaded prefix while the next page is in flight.
     const state = AppService.experience?.snapshot();
@@ -1287,9 +1290,10 @@ struct Index {
     const recommendation = this.recommendationFeed();
     const discover = this.discover;
     if (!recommendation && ((!search && !library) || this.usingCache || this.offline ||
-      this.browsePagination.offset(this.items.length) !== this.items.length)) { return undefined; }
-    // Search groups cards by type. Only the ungrouped server index identifies the page to recheck.
-    const index = this.items.findIndex((row: MediaItem) => row.Id === item.Id && row.Type === item.Type);
+      this.browsePagination.hasDeletedRows())) { return undefined; }
+    // The server index includes skipped episodes, even when the grid contains only later cards.
+    const rows = this.browsePagination.prefix(this.items);
+    const index = rows.findIndex((row: MediaItem) => row.Id === item.Id && row.Type === item.Type);
     if (index < 0) { return undefined; }
     const context = this.browseContext();
     const standalone = this.searchOnly;
@@ -1299,7 +1303,7 @@ struct Index {
       store === AppService.experience && matches(client.session) && context === this.browseContext() &&
       !this.locked && AppLock.permit() && (search ? this.searchOnly === standalone : !this.searchExpanded) &&
       (!recommendation || (this.recommendationFeed() && discover === this.discover));
-    const saved: BrowseReturn = { current: current, items: this.items, total: this.total, index: index,
+    const saved: BrowseReturn = { current: current, items: rows, total: this.browsePagination.prefixSize(this.total), index: index,
       first: search ? this.browseFirst : Math.min(this.browseFirst, index + 1), removed: new Set<string>() };
     if (recommendation) {
       saved.recommendation = this.browseAnchor(this.libraryScroller, this.recommendationCell(index));

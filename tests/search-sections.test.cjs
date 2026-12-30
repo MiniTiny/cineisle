@@ -4,7 +4,8 @@ const h = require('./feature-regression.test.cjs');
 const { AppService } = h.load('service/AppService.ets');
 const { searchPage, browseParams, cachedItems } = h.load('utils/Browse.ts');
 const tests = [], test = (name, fn) => tests.push([name, fn]);
-const item = (id, type = 'Movie', name = 'Island') => ({ Id: id, Type: type, Name: name });
+const item = (id, type = 'Movie', name = 'Island') => ({ Id: id, Type: type, Name: name,
+  ...(type === 'Episode' ? { SeriesId: 'show', SeasonId: 'season' } : {}) });
 const ids = values => Array.from(values, i => i.Id);
 const value = (params, key) => params.find(p => p.key === key)?.value;
 function page(props = {}) {
@@ -124,6 +125,69 @@ async function returning(searchOnly = false) {
   };
   return { p, remove, finish, next, offsets, reads, reply };
 }
+const orphan = id => ({ ...item(id, 'Episode'), SeasonId: undefined });
+
+test('switching to a shorter offline result discards online gaps before local removal', async () => {
+  const p = page();
+  h.queue.push(h.response(result([item('a'), item('b'), item('c'), orphan('missing')], 5)));
+  await p.load();
+  assert.equal(p.total, 4);
+  AppService.snapshot = h.snapshot([item('offline')]);
+  AppService.experience.update(s => { s.offline = true; });
+  await p.load(true);
+  assert.equal(p.usingCache, true);
+  assert.deepEqual(ids(p.items), ['offline']);
+  assert.deepEqual(ids(p.browsePagination.remove(p.items, 'offline')), []);
+  assert.equal(h.requests.length, 1);
+});
+
+test('search hides unlinked episodes after raw identity validation and keeps the retry position', async () => {
+  const p = page();
+  const skipped = [orphan(target), { ...item('self', 'Episode'), SeriesId: 'self' },
+    { ...item('same', 'Episode'), SeasonId: 'show' }, { ...item('bad', 'Episode'), SeasonId: 'bad/path' },
+    { ...item('empty', 'Episode'), SeriesId: '' }];
+  const linked = { ...item('keep', 'Episode'), PlayAccess: 'None', LocationType: 'Virtual', UserData: { PlaybackPositionTicks: 42 } };
+  h.queue.push(h.response(result([...skipped, linked], 7)), h.response(result([item(alias)], 7)),
+    h.response(result([item('tail')], 7)));
+  await p.load();
+  assert.deepEqual(ids(p.items), ['keep']); assert.equal(p.total, 2);
+  assert.equal(p.items[0].PlayAccess, 'None'); assert.equal(p.items[0].MissingEpisode, true);
+  assert.equal(p.items[0].UserData.PlaybackPositionTicks, 42);
+  await p.load(true);
+  assert.ok(p.message); assert.deepEqual(ids(p.items), ['keep']); assert.equal(p.total, 2);
+  await p.load(true);
+  assert.deepEqual(ids(p.items), ['keep', 'tail']); assert.equal(p.total, 2);
+  assert.deepEqual(h.requests.map(r => new URL(r.url).searchParams.get('startIndex')), ['0', '6', '6']);
+});
+
+for (const removeFirst of [false, true]) test('only a confirmed deletion shifts a search with missing parents, remove first=' + removeFirst, async () => {
+  const { p, remove, finish, next, offsets } = await returning();
+  if (removeFirst) await remove();
+  await finish([item(alias), orphan('missing'), item('keep')], 4);
+  if (!removeFirst) await remove();
+  assert.deepEqual(ids(p.items), ['keep']); assert.equal(p.total, 2);
+  next(result([], 3), Error('retry'), result([], 3), result([item('tail', 'Episode')], 3));
+  await p.load(true);
+  assert.ok(p.message); assert.deepEqual(ids(p.items), ['keep']);
+  await p.load(true);
+  assert.deepEqual(offsets(), ['0', '3', '2', '3', '2']);
+  assert.deepEqual(ids(p.items), ['keep', 'tail']); assert.equal(p.total, 2);
+  p.onPageHide();
+});
+
+for (const offline of [false, true]) test('cache projection omits invalid parent IDs without modifying the snapshot, offline=' + offline, async () => {
+  const p = page({ searchType: 'Episode' });
+  AppService.snapshot = h.snapshot([orphan('missing'), item('e', 'Episode'), item('movie'),
+    { ...item(alias, 'Episode'), SeasonId: target }, { ...item('bad', 'Episode'), SeriesId: target, SeasonId: alias }]);
+  const before = JSON.stringify(AppService.snapshot);
+  AppService.experience.update(s => { s.offline = offline; });
+  if (!offline) h.queue.push({ responseCode: 503, result: '{}' });
+  await p.load();
+  assert.equal(h.requests.length, offline ? 0 : 1); assert.equal(p.usingCache, true);
+  assert.deepEqual(ids(p.items), ['e']); assert.equal(p.total, 1);
+  assert.equal(JSON.stringify(AppService.snapshot), before);
+});
+
 for (const standalone of [false, true]) for (const resultFirst of [false, true]) {
   test('return to search during DELETE standalone=' + standalone + ', result first=' + resultFirst, async () => {
     const { p, remove, finish, next, offsets } = await returning(standalone);
