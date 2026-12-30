@@ -99,13 +99,38 @@ test('movie aliases coalesce, prefer catalog artwork, and update only for a new 
   assert.equal(f.pictures()[0].tag, 'next');
   assert.equal(records[0].item.ImageTags.Primary, 'saved-Movie');
 });
+test('catalog reassignment uses current parent titles, covers, overview and detail routes', async () => {
+  const entry = record('Episode');
+  const series = { ...media('river', 'Series', 'River', 'new-series'), Overview: 'New show' };
+  const part = { ...media('winter', 'Season', 'Winter', 'new-season'), SeriesId: 'river', IndexNumber: 4, Overview: 'New season' };
+  const moved = { ...entry.item, SeriesId: 'river', SeasonId: 'winter', ParentIndexNumber: 4, ImageTags: { Primary: 'new-episode' } };
+  const catalog = [series, part, moved];
+  const root = setup([entry], {}, catalog);
+  assert.equal(root.pictures()[0].imageId, 'river'); assert.equal(root.pictures()[0].tag, 'new-series');
+  await click(root.buttons('media_detail')[0]); assert.equal(root.routes[0].params.item.Id, 'river');
+  const middle = setup([entry], { seriesId: 'river' }, catalog);
+  assert.equal(middle.view.browserTitle(), 'River'); assert.equal(middle.view.browserOverview(), 'New show');
+  assert.equal(middle.pictures()[0].tag, 'new-season');
+  await click(middle.buttons('media_detail')[0]); assert.equal(middle.routes[0].params.item.Id, 'winter');
+  const leaf = setup([entry], { seriesId: 'river', seasonId: 'winter' }, catalog);
+  assert.equal(leaf.view.browserTitle(), 'Winter'); assert.equal(leaf.view.browserOverview(), 'New season');
+  assert.equal(leaf.pictures()[0].tag, 'new-episode');
+  await click(leaf.buttons('media_detail')[0]); assert.equal(leaf.routes[0].params.downloadPath, entry.path);
+  assert.equal(entry.item.SeriesId, show);
+});
 test('a conflicting season or episode parent cannot select the wrong catalog image', () => {
   const episode = record('Episode');
   const catalog = [{ ...episode.parents.season, SeriesId: 'other', ImageTags: { Primary: 'wrong' } },
     { ...episode.item, SeasonId: 'other', ImageTags: { Primary: 'also-wrong' } }];
-  const f = setup([episode], serial, catalog);
+  const f = setup([episode], serial, [catalog[0]]);
   assert.equal(f.pictures()[0].tag, 'saved-Season');
+  const old = f.view.visibleRows()[0];
+  app.snapshot = h.snapshot(catalog); f.view.catalogUpdated(); f.draw();
+  assert.equal(f.view.viewing.artwork(old).tag, 'saved-Season');
   assert.equal(f.view.viewing.artwork({ records: [episode] }).tag, 'saved-Episode');
+  assert.equal(f.pictures()[0].imageId, 'other');
+  assert.equal(f.pictures()[0].tag, '');
+  assert.equal(f.buttons('media_detail').length, 0);
 });
 test('older downloads without parent metadata still use the exact parent ID', () => {
   const item = record('Episode');

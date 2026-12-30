@@ -1,8 +1,19 @@
-import { DownloadRecord } from '../model/Models';
+import { DownloadRecord, MediaItem } from '../model/Models';
 import { MediaIdentity } from './MediaIdentity';
 
 export type DownloadCategory = 'active' | 'complete' | 'failed';
-export interface DownloadRow { key: string; records: DownloadRecord[]; seriesId?: string; seasonId?: string }
+export interface DownloadHierarchy {
+  episode(item: MediaItem): MediaItem;
+  parent(seriesId: string, seasonId?: string): MediaItem | undefined;
+}
+export interface DownloadRow {
+  key: string;
+  records: DownloadRecord[];
+  seriesId?: string;
+  seasonId?: string;
+  episode?: MediaItem;
+  parent?: MediaItem;
+}
 
 // A missing file belonged to a successful task; subtitle retries are separate from video tasks.
 export function unfinishedDownloadCount(records: DownloadRecord[]): number {
@@ -16,18 +27,37 @@ function downloadCategory(state: string): DownloadCategory | undefined {
   return undefined;
 }
 
-export function downloadedSeriesId(record: DownloadRecord): string {
-  const item = record.item;
-  return item.Type === 'Episode' && item.Id === record.id && !!item.SeriesId && !!item.SeasonId &&
+export function episodeSeriesId(item: MediaItem): string {
+  return item.Type === 'Episode' && !!item.SeriesId && !!item.SeasonId &&
     /^[a-zA-Z0-9-]+$/.test(item.SeriesId) && /^[a-zA-Z0-9-]+$/.test(item.SeasonId) &&
     !MediaIdentity.same(item.SeriesId, item.Id) && !MediaIdentity.same(item.SeasonId, item.Id) &&
     !MediaIdentity.same(item.SeriesId, item.SeasonId) ? item.SeriesId : '';
 }
 
+export function downloadedSeriesId(record: DownloadRecord, item: MediaItem = record.item): string {
+  return record.id === record.item.Id ? episodeSeriesId(item) : '';
+}
+
+function episodeFor(record: DownloadRecord, hierarchy?: DownloadHierarchy): MediaItem {
+  return hierarchy && record.item.Type === 'Episode' && record.id === record.item.Id ?
+    hierarchy.episode(record.item) : record.item;
+}
+
+// A moved episode keeps its original file, but its old parents must not label the new group.
+export function savedDownloadParent(record: DownloadRecord, seriesId: string, seasonId?: string): MediaItem | undefined {
+  const parents = record.parents;
+  if (!parents?.series || !MediaIdentity.same(parents.series.Id, seriesId)) { return undefined; }
+  if (!seasonId) { return parents.series; }
+  return parents.season && MediaIdentity.same(parents.season.Id, seasonId) && MediaIdentity.same(parents.season.SeriesId, seriesId) ?
+    parents.season : undefined;
+}
+
 export function downloadRowName(row: DownloadRow): string {
   const first = row.records[0];
-  return row.seriesId ? row.seasonId ? first.parents?.season.Name ?? '' :
-    first.parents?.series.Name || first.item.SeriesName || '' : first.item.Name;
+  if (!row.seriesId) { return first.item.Name; }
+  const parent = row.parent ?? savedDownloadParent(first, row.seriesId, row.seasonId);
+  if (row.seasonId) { return parent?.Name ?? ''; }
+  return parent?.Name || (row.episode ?? first.item).SeriesName || '';
 }
 
 function completedGroup(record: DownloadRecord, seriesId: string): string {
@@ -39,7 +69,7 @@ function completedGroup(record: DownloadRecord, seriesId: string): string {
 }
 
 // Count each task or completed group once without reading titles or ordering hidden lists.
-export function downloadCategoryCounts(records: DownloadRecord[]): Map<string, number> {
+export function downloadCategoryCounts(records: DownloadRecord[], hierarchy?: DownloadHierarchy): Map<string, number> {
   const groups = new Set<string>();
   let active = 0;
   let failed = 0;
@@ -49,7 +79,7 @@ export function downloadCategoryCounts(records: DownloadRecord[]): Map<string, n
     if (category === 'active') { active++; }
     if (category === 'failed') { failed++; }
     if (category === 'complete') {
-      const key = completedGroup(record, downloadedSeriesId(record));
+      const key = completedGroup(record, downloadedSeriesId(record, episodeFor(record, hierarchy)));
       if (key) { groups.add(key); }
       else { complete++; }
     }
@@ -62,52 +92,65 @@ export function downloadCategoryCounts(records: DownloadRecord[]): Map<string, n
 }
 
 // Group completed works only. Every source remains available to the leaf's per-version actions.
-export function downloadRows(records: DownloadRecord[], category: DownloadCategory): DownloadRow[] {
+export function downloadRows(records: DownloadRecord[], category: DownloadCategory, hierarchy?: DownloadHierarchy): DownloadRow[] {
   const rows: DownloadRow[] = [];
   const groups = new Map<string, DownloadRow>();
   for (const record of records) {
     if (downloadCategory(record.state) !== category) { continue; }
-    const seriesId = category === 'complete' ? downloadedSeriesId(record) : '';
+    const item = category === 'complete' ? episodeFor(record, hierarchy) : record.item;
+    const seriesId = category === 'complete' ? downloadedSeriesId(record, item) : '';
     const key = category === 'complete' ? completedGroup(record, seriesId) : '';
     const existing = key ? groups.get(key) : undefined;
     if (existing) { existing.records.push(record); continue; }
     const row: DownloadRow = { key: key || `record:${record.path}`, records: [record] };
-    if (seriesId) { row.seriesId = seriesId; }
+    if (seriesId) {
+      row.seriesId = seriesId;
+      row.episode = item;
+      row.parent = hierarchy?.parent(seriesId);
+    }
     if (key) { groups.set(key, row); }
     rows.push(row);
   }
   return category === 'complete' ? orderNamedRows(orderNamedRows(rows, 'movie:'), 'series:') : rows;
 }
 
-export function downloadedSeasons(records: DownloadRecord[], seriesId: string): DownloadRow[] {
+export function downloadedSeasons(records: DownloadRecord[], seriesId: string, hierarchy?: DownloadHierarchy): DownloadRow[] {
   const seasons = new Map<string, DownloadRow>();
   for (const record of records) {
-    if (record.state !== 'complete' || !seriesId || !MediaIdentity.same(downloadedSeriesId(record), seriesId)) { continue; }
-    const seasonId = record.item.SeasonId!;
+    if (record.state !== 'complete' || !seriesId) { continue; }
+    const item = episodeFor(record, hierarchy);
+    if (!MediaIdentity.same(downloadedSeriesId(record, item), seriesId)) { continue; }
+    const seasonId = item.SeasonId!;
     const key = MediaIdentity.key(seasonId);
     const existing = seasons.get(key);
     if (existing) { existing.records.push(record); }
-    else { seasons.set(key, { key: `season:${key}`, records: [record], seriesId: seriesId, seasonId: seasonId }); }
+    else {
+      seasons.set(key, { key: `season:${key}`, records: [record], seriesId: seriesId, seasonId: seasonId,
+        episode: item, parent: hierarchy?.parent(seriesId, seasonId) });
+    }
   }
   return Array.from(seasons.values()).sort((left: DownloadRow, right: DownloadRow) => seasonIndex(left) - seasonIndex(right));
 }
 
-export function downloadedEpisodes(records: DownloadRecord[], seriesId: string, seasonId: string): DownloadRow[] {
+export function downloadedEpisodes(records: DownloadRecord[], seriesId: string, seasonId: string, hierarchy?: DownloadHierarchy): DownloadRow[] {
   const episodes = new Map<string, DownloadRow>();
   for (const record of records) {
-    if (record.state !== 'complete' || !seriesId || !seasonId || !MediaIdentity.same(downloadedSeriesId(record), seriesId) ||
-      !MediaIdentity.same(record.item.SeasonId, seasonId)) { continue; }
+    if (record.state !== 'complete' || !seriesId || !seasonId) { continue; }
+    const item = episodeFor(record, hierarchy);
+    if (!MediaIdentity.same(downloadedSeriesId(record, item), seriesId) || !MediaIdentity.same(item.SeasonId, seasonId)) { continue; }
     const key = MediaIdentity.key(record.id);
     const existing = episodes.get(key);
     if (existing) { existing.records.push(record); }
-    else { episodes.set(key, { key: `episode:${key}`, records: [record] }); }
+    else { episodes.set(key, { key: `episode:${key}`, records: [record], episode: item }); }
   }
   return Array.from(episodes.values()).sort((left: DownloadRow, right: DownloadRow) =>
-    (left.records[0].item.IndexNumber ?? Number.MAX_SAFE_INTEGER) - (right.records[0].item.IndexNumber ?? Number.MAX_SAFE_INTEGER));
+    (left.episode?.IndexNumber ?? Number.MAX_SAFE_INTEGER) - (right.episode?.IndexNumber ?? Number.MAX_SAFE_INTEGER));
 }
 
 export function seasonIndex(row: DownloadRow): number {
-  return row.records[0].parents?.season.IndexNumber ?? row.records[0].item.ParentIndexNumber ?? Number.MAX_SAFE_INTEGER;
+  const first = row.records[0];
+  const parent = row.parent ?? savedDownloadParent(first, row.seriesId ?? '', row.seasonId);
+  return parent?.IndexNumber ?? (row.episode ?? first.item).ParentIndexNumber ?? Number.MAX_SAFE_INTEGER;
 }
 
 function orderNamedRows(rows: DownloadRow[], prefix: string): DownloadRow[] {
