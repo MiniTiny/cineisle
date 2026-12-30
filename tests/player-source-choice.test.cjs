@@ -52,6 +52,38 @@ async function play(f, action) {
     A.recordOfflinePosition = position;
   }
 }
+test('only usable local files appear alongside the two server sources', () =>
+  play(setup(), async ({ p, record, reads }) => {
+    const { DownloadedMedia } = h.load('service/DownloadedMedia.ets');
+    const publish = () => {};
+    const previous = A.local;
+    A.local = { directory: h.directory };
+    DownloadedMedia.bind(publish);
+    const refresh = () => DownloadedMedia.refresh('owner', h.directory, [record], true);
+    try {
+      record.progress = 1;
+      const subtitle = record.subtitles[0];
+      const file = path.join(h.directory, record.id + '.subtitle-' + subtitle.index + '.srt');
+      fs.renameSync(subtitle.path, file);
+      subtitle.path = file;
+      refresh();
+      assert.equal(p.sourceOptions().length, 3);
+      const pick = p.sourceMenu(p.menuRevision);
+      fs.unlinkSync(record.path);
+      refresh();
+      assert.equal(p.sourceOptions().length, 2);
+      pick(2);
+      await settle();
+      assert.equal(p.route.offline, false);
+      assert.deepEqual(reads, []);
+      fs.writeFileSync(record.path, 'back');
+      refresh();
+      assert.equal(p.sourceOptions().length, 3);
+    } finally {
+      DownloadedMedia.unbind(publish);
+      A.local = previous;
+    }
+  }));
 for (const item of [movie, episode]) for (const paused of [false, true]) {
   test(item.name + ' switches between server and local copies with the same source, paused=' + paused,
     () => play(setup(item()), async ({ p, select, record, reads, stops }) => {

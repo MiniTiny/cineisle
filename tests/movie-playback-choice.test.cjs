@@ -35,6 +35,69 @@ function setup({api = '10.10.0', start = 370000000, type = 'Movie', props = {}, 
   const draw = () => { ui.roots.length = 0; ui.view.initialRender(); };
   return {ui, view: ui.view, item, client, record, events, click, open, draw, routes: () => events('route').map(e => e[2])};
 }
+function watchCopies(p, run) {
+  const {DownloadedMedia} = h.load('service/DownloadedMedia.ets');
+  const publish = () => {};
+  DownloadedMedia.bind(publish);
+  A.subscribeDownloads(p.view.downloadChanged);
+  p.view.downloadChanged();
+  return run().finally(() => {
+    A.unsubscribeDownloads(p.view.downloadChanged);
+    DownloadedMedia.unbind(publish);
+  });
+}
+for (const type of ['Movie', 'Episode']) for (const start of [0, 370000000]) {
+  test(type + ' keeps the selected missing file removable and restores its actions, position=' + start, () => {
+    const p = setup({type, start, props: {usingCache: true}});
+    p.view.selectOfflineVersion(p.record);
+    return watchCopies(p, async () => {
+      const check = (available, bytes) => {
+        p.draw();
+        assert.equal(p.view.downloadState, strings.text(available ? 'download_complete' : 'next_not_downloaded'));
+        assert.equal(p.view.offlineFile?.bytes, bytes);
+        assert.equal(button(p.ui, start ? 'continue_play' : 'play').attrs.enabled[0], available);
+        if (start) assert.equal(button(p.ui, 'start_over').attrs.enabled[0], available);
+        assert.equal(p.view.downloadRecord(), p.record);
+        assert.equal(p.view.canDownload(), true);
+      };
+      check(true, 13);
+      fs.unlinkSync(p.record.path);
+      A.refreshDownloadedMedia();
+      check(false, undefined);
+      await p.click(start ? 'continue_play' : 'play');
+      assert.equal(p.routes().length, 0);
+      fs.writeFileSync(p.record.path, 'restored');
+      A.refreshDownloadedMedia();
+      check(true, 8);
+      await p.click(start ? 'continue_play' : 'play');
+      await settle();
+      assert.equal(p.routes()[0].filePath, p.record.path);
+      assert.equal(h.requests.length, 0);
+    });
+  });
+}
+test('a missing remembered download leaves both online movie versions available', () => {
+  const p = setup();
+  fs.truncateSync(p.record.path);
+  return watchCopies(p, async () => {
+    p.draw();
+    assert.equal(button(p.ui, 'continue_play').attrs.enabled[0], true);
+    const data = await p.open();
+    assert.deepEqual(Array.from(data.choices, c => c.label), ['Cinema', 'Extended']);
+  });
+});
+test('online refresh keeps a missing routed file pinned until another server version is chosen', () => {
+  const p = setup({props: {sourceId: 'b'}});
+  p.view.downloadPath = p.record.path;
+  fs.unlinkSync(p.record.path);
+  return watchCopies(p, async () => {
+    p.draw();
+    assert.equal(button(p.ui, 'continue_play').attrs.enabled[0], false);
+    inline(p)();
+    p.draw();
+    assert.equal(button(p.ui, 'continue_play').attrs.enabled[0], true);
+  });
+});
 function inline(p, name = 'Cinema') {
   const control = flat(p.ui.roots).find(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === name);
   assert.ok(control, name);
