@@ -153,7 +153,8 @@ for (const mode of ['offline', 'fallback', 'online']) {
       network.NetworkPolicy.publish(new network.NetworkOptions());
       const types = ['Movie', 'Series', 'Episode'];
       const items = types.flatMap((Type, i) => ['Åland', 'Zurich', 'alpha', 'ALPHA'].map((name, j) =>
-        ({ ...media(id(i * 10 + 4 - j)), Type, Name: 'River ' + name })));
+        ({ ...media(id(i * 10 + 4 - j)), Type, Name: 'River ' + name,
+          ...(Type === 'Episode' ? { SeriesId: 'show', SeasonId: 'season' } : {}) })));
       A.snapshot = h.snapshot(items);
       const before = JSON.stringify(A.snapshot);
       A.experience.update(state => { state.offline = mode === 'offline'; });

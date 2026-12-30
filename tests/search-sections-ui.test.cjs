@@ -129,7 +129,8 @@ const searchService = searchHost.load('service/AppService.ets').AppService;
 const settleSearch = async () => { for (let i = 0; i < 8; i++) await new Promise(setImmediate); };
 const resultPage = (start, count, total, type = '') => searchHost.response({
   StartIndex: start, TotalRecordCount: total, Items: Array.from({ length: count }, (_, i) => ({
-    ...searchHost.film('hit-' + (i + start)), Type: type || ['Movie', 'Series', 'Episode'][i % 3]
+    ...searchHost.film('hit-' + (i + start)), Type: type || ['Movie', 'Series', 'Episode'][i % 3],
+    ...((type === 'Episode' || (!type && i % 3 === 2)) ? { SeriesId: 'show', SeasonId: 'season' } : {})
   }))
 });
 const offsets = () => searchHost.requests.map(r => Number(new URL(r.url).searchParams.get('startIndex')));
@@ -360,6 +361,40 @@ for (const action of ['hide', 'lock', 'token', 'reload', 'dispose']) {
     assert.equal(listeners.size, 0); assert.deepEqual(jumps, []); p.onPageHide();
   });
 }
+
+for (const standalone of [false, true]) test('an unlinked first page preserves the next raw offset and detail return ' + standalone, async () => {
+  const routes = [];
+  const { p, ui, redraw, footer } = await resultGrid(standalone, 'Episode', {
+    router: { pushUrl: async route => { routes.push(route); } }
+  });
+  const head = JSON.parse(resultPage(0, 60, 61, 'Episode').result);
+  for (const row of head.Items) delete row.SeasonId;
+  const tail = resultPage(60, 1, 61, 'Episode');
+  searchHost.queue.push(searchHost.response(head), tail);
+  await p.load(); redraw();
+  assert.equal(p.items.length, 0); assert.equal(p.total, 1);
+  assert.ok(!flat(ui.roots).some(v => v.type === 'Text' && v.args[0] === 'app.string.no_items'));
+  footer().visible(true, 1); await settleSearch(); redraw();
+  assert.deepEqual(offsets(), [0, 0, 60]);
+  assert.equal(p.items.length, 1); assert.equal(p.items[0].Id, 'hit-60');
+  assert.equal(p.total, 1); assert.equal(button(ui, 'load_more'), undefined);
+  p.browseCard(p.items[0])(); await settleSearch();
+  assert.equal(routes[0].params.item.Id, 'hit-60');
+  p.onPageHide();
+  const edited = JSON.parse(tail.result);
+  edited.Items[0].Name = 'Updated';
+  searchHost.queue.push(searchHost.response(edited));
+  p.onPageShow(); await settleSearch(); redraw();
+  assert.deepEqual(offsets(), [0, 0, 60, 60]);
+  assert.equal(p.total, 1); assert.equal(p.items.length, 1); assert.equal(p.items[0].Name, 'Updated');
+  p.browseCard(p.items[0])(); await settleSearch(); p.onPageHide();
+  delete edited.Items[0].SeriesId;
+  searchHost.queue.push(searchHost.response(edited), resultPage(0, 1, 1, 'Episode'));
+  p.onPageShow(); await settleSearch();
+  assert.deepEqual(offsets(), [0, 0, 60, 60, 60, 0]);
+  assert.equal(p.items.length, 1); assert.equal(p.items[0].Id, 'hit-0');
+  p.onPageHide();
+});
 
 // The selected REST index and the first visible grid cell can be in different orders.
 async function leaveResults({ standalone = false, type = '', selected = 80, first = 108, history = true } = {}) {

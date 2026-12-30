@@ -56,6 +56,10 @@ export function searchAppendPosition(first: number, current: MediaItem[], append
   return first;
 }
 
+function readableSearchItem(item: MediaItem): boolean {
+  return item.Type !== 'Episode' || MediaIdentity.hasEpisodeParents(item.Id, item.SeriesId, item.SeasonId);
+}
+
 export function searchPage(current: MediaItem[], page: MediaItem[], total: number, type: string = '',
   hidden: Set<string> = new Set<string>()): MediaItem[] {
   return checkedPage(current, page, total, searchItemTypes(type), hidden);
@@ -84,6 +88,8 @@ export class BrowsePagination {
   private readonly libraryTypes: string[] | undefined;
   private removed: Set<string> = new Set<string>();
   private hidden: Set<string> = new Set<string>();
+  // Unlinked episodes occupy server positions even when a confirmed deletion shifts later pages.
+  private unlinked: Map<number, MediaItem> = new Map<number, MediaItem>();
 
   constructor(collectionType?: string) {
     this.libraryTypes = collectionType === undefined ? undefined : libraryItemTypes(collectionType);
@@ -94,11 +100,43 @@ export class BrowsePagination {
     return searchPage(current, page, total, type, hidden);
   }
 
-  offset(loaded: number): number { return loaded + this.hidden.size; }
-  visibleTotal(total: number): number { return total - this.hidden.size; }
+  prefixSize(visible: number): number { return visible + this.unlinked.size; }
+  offset(loaded: number): number { return this.prefixSize(loaded) + this.hidden.size; }
+  visibleTotal(total: number): number { return total - this.hidden.size - this.unlinked.size; }
+  hasDeletedRows(): boolean { return this.hidden.size > 0; }
+
+  // A manual offline switch can replace a partially loaded grid without starting a new query.
+  // Preserve confirmed removal identities, but no server positions belong to the cache.
+  discardServerPositions(): void {
+    this.unlinked.clear();
+    this.hidden.clear();
+  }
+
+  // Merge skipped positions with the latest cards, including any local edits made during the read.
+  prefix(items: MediaItem[]): MediaItem[] {
+    if (!this.unlinked.size) { return items; }
+    const rows: MediaItem[] = [];
+    const length = this.prefixSize(items.length);
+    let next = 0;
+    for (let index = 0; index < length; index++) {
+      rows.push(this.unlinked.get(index) ?? items[next++]);
+    }
+    return rows;
+  }
+
+  private cards(rows: MediaItem[]): MediaItem[] {
+    if (this.libraryTypes) { return rows; }
+    this.unlinked.clear();
+    return rows.filter((item: MediaItem, index: number) => {
+      if (readableSearchItem(item)) { return true; }
+      this.unlinked.set(index, item);
+      return false;
+    });
+  }
 
   remove(items: MediaItem[], id: string): MediaItem[] {
     this.removed.add(MediaIdentity.key(id));
+    if (this.unlinked.size) { return this.cards(this.visible(this.prefix(items))); }
     return this.visible(items);
   }
 
@@ -121,7 +159,8 @@ export class BrowsePagination {
     }
     for (let index = 0; index < page.length; index++) {
       const before = previous[start + index];
-      if (before.Type !== page[index].Type || !MediaIdentity.same(before.Id, page[index].Id)) { return undefined; }
+      if (before.Type !== page[index].Type || !MediaIdentity.same(before.Id, page[index].Id) ||
+        readableSearchItem(before) !== readableSearchItem(page[index])) { return undefined; }
     }
     const rows = previous.slice();
     rows.splice(start, page.length, ...page);
@@ -130,10 +169,10 @@ export class BrowsePagination {
 
   // A live catalog may already have closed the holes in the loaded prefix.
   shifted(current: MediaItem[], visibleTotal: number, page: MediaItem[], total: number, type: string): boolean {
-    if (!this.hidden.size || total !== visibleTotal) { return false; }
+    if (!this.hidden.size || total !== this.prefixSize(visibleTotal)) { return false; }
     // The original offset can now be beyond the end. Only an empty tail is valid there.
     if (page.length || total >= this.offset(current.length)) {
-      this.validate(current, page, total, type, this.hidden);
+      this.validate(this.prefix(current), page, total, type, this.hidden);
     }
     return true;
   }
@@ -143,10 +182,10 @@ export class BrowsePagination {
       throw new Error('api_response_invalid');
     }
     const hidden = shifted ? new Set<string>() : this.hidden;
-    const values = this.validate(current, page, total, type, hidden);
+    const values = this.validate(this.prefix(current), page, total, type, hidden);
     // A failed read or invalid page leaves the previous offset available for retry.
     this.hidden = hidden;
-    return this.visible(values);
+    return this.cards(this.visible(values));
   }
 }
 
@@ -185,7 +224,8 @@ export function cachedItems(snapshot: LibrarySnapshot, mode: string, search: str
   if (mode === 'favorites') { items = items.filter((item: MediaItem) => item.UserData?.IsFavorite === true); }
   if (mode === 'search') {
     const term = search.trim().toLocaleLowerCase();
-    items = items.filter((item: MediaItem) => item.Name.toLocaleLowerCase().includes(term) && (!searchTypes.slice(1).includes(searchType) || item.Type === searchType));
+    items = items.filter((item: MediaItem) => readableSearchItem(item) &&
+      item.Name.toLocaleLowerCase().includes(term) && (!searchTypes.slice(1).includes(searchType) || item.Type === searchType));
     return sortCachedRows(items, 'Name', false);
   }
   if (mode === 'library' || mode === 'offline-library') {

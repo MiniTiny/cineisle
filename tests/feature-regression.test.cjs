@@ -249,7 +249,7 @@ test('F3 an uncached library fails explicitly instead of mixing items from other
   assert.equal(p.items.length, 0); assert.match(p.message, /cache_library_unavailable/);
 });
 test('F2/F3 offline search trims the term and includes matching episodes', async () => {
-  const client = activate(); AppService.snapshot = snapshot([{ Id: 'ep', Name: '测试单集', Type: 'Episode' }, film('other')]);
+  const client = activate(); AppService.snapshot = snapshot([{ Id: 'ep', Name: '测试单集', Type: 'Episode', SeriesId: 'show', SeasonId: 'season' }, film('other')]);
   client.items = async () => { throw new Error('offline'); };
   const p = page({ mode: 'search', search: ' 单集 ' }); await p.load(); assert.deepEqual(ids(p.items), ['ep']);
 });
