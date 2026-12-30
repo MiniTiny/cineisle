@@ -84,7 +84,15 @@ export class PlaybackRoute {
 export interface DownloadSubtitle { index: number; title: string; language: string; path: string; state: string; format?: string }
 export interface DownloadParents { series: MediaItem; season: MediaItem }
 export interface SeasonPreparation { seasonId: string; attempt: number; readyAt: number }
+// One prior generation per retry. Never persist a deletion path supplied by a server.
+export interface ReplacedDownloadFiles {
+  fileId?: string;
+  extension: string;
+  tracks: number[];
+  accepted: boolean;
+}
 export class DownloadRecord {
+  replacedFiles?: ReplacedDownloadFiles;
   batchSeasonId?: string;
   seasonPreparation?: SeasonPreparation;
   parents?: DownloadParents;

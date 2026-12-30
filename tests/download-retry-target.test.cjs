@@ -41,6 +41,92 @@ function replaced(b) {
 }
 for (const agent of [false, true]) {
   const label = agent ? 'agent ' : 'legacy ';
+  for (const blocked of ['video', 'subtitle']) test(label + 'accepted retry completes new subtitles and recovers busy old ' + blocked, async check => {
+    const b = setup(agent, { playbackInfo: () => ({ MediaSources: [{ Id: 'source', Container: 'mp4', Size: 210,
+      MediaStreams: [{ Index: 7, Type: 'Subtitle', IsExternal: true, Codec: 'srt' }] }] }) });
+    b.client.subtitle = async () => '1\n00:00:00,000 --> 00:00:01,000\nnew subtitle\n';
+    const sub = b.old.subtitles[0].path, busy = blocked === 'video' ? b.old.path : sub;
+    const backup = sub.replace('.srt', '.ass.previous');
+    fs.writeFileSync(backup, 'old copy');
+    const { unlinkSync } = f.io;
+    let result, durable;
+    try {
+      f.io.unlinkSync = file => {
+        if (file === busy) {
+          durable = b.local.downloads().find(r => r.mediaSourceId === 'source');
+          throw Error('private file busy');
+        }
+        unlinkSync(file);
+      };
+      result = await observe(A.retryDownload(b.old));
+    } finally { f.io.unlinkSync = unlinkSync; }
+    const next = A.downloads.find(r => r.mediaSourceId === 'source');
+    const pending = fs.existsSync(busy);
+    const track = next.subtitles?.[0];
+    h.activate('unrelated');
+    const isolated = fs.existsSync(busy);
+    h.activate();
+    check(() => {
+      assert.ifError(result.error);
+      assert.equal(result.value.admittedPath, next.path);
+      assert.equal(durable?.replacedFiles?.accepted, true);
+      assert.ok(pending && isolated);
+      assert.equal(track?.state, 'ready');
+      assert.match(fs.readFileSync(track.path, 'utf8'), /new subtitle/);
+      assert.equal(b.made.length, 1);
+      assert.ok(![b.old.path, sub, backup].some(p => fs.existsSync(p)));
+      assert.equal(A.local.downloads().find(r => r.path === next.path)?.replacedFiles, undefined);
+      retained(b, b.sibling, 'other');
+    });
+  });
+  test(label + 'another retry cannot drop a busy legacy file or cancel the current task early', async check => {
+    const b = setup(agent), { unlinkSync } = f.io;
+    const old = b.old;
+    const legacyPath = path.join(b.local.directory, 'movie.mkv'), sub = path.join(b.local.directory, 'movie.subtitle-7.srt');
+    fs.renameSync(old.path, legacyPath);
+    fs.renameSync(old.subtitles[0].path, sub);
+    old.path = legacyPath;
+    old.fileId = undefined;
+    old.subtitles[0].path = sub;
+    b.local.saveDownloads(A.downloads);
+    let again, before, current;
+    try {
+      f.io.unlinkSync = file => { if (file === legacyPath) throw Error('busy'); unlinkSync(file); };
+      await A.retryDownload(old);
+      current = A.downloads.find(r => r.mediaSourceId === 'source');
+      current.state = 'failed';
+      fs.writeFileSync(current.path, 'partial');
+      b.local.saveDownloads(A.downloads);
+      const priorStops = b.removed.length;
+      again = await observe(A.retryDownload(current));
+      before = [b.made.length, b.removed.length - priorStops, fs.existsSync(legacyPath), fs.existsSync(current.path),
+        b.local.downloads().find(r => r.path === current.path)?.replacedFiles?.extension];
+    } finally { f.io.unlinkSync = unlinkSync; }
+    await A.retryDownload(current);
+    check(() => {
+      assert.equal(again.error?.failureCode, 'sync_cache_write_failed');
+      assert.deepEqual(before, [1, 0, true, true, 'mkv']);
+      assert.equal(b.made.length, 2);
+      assert.ok(![legacyPath, sub, current.path].some(p => fs.existsSync(p)));
+      retained(b, b.sibling, 'other');
+    });
+  });
+  test(label + 'explicit removal cleans a previous retry even if the replacement has no files', async check => {
+    const b = setup(agent), { unlinkSync } = f.io;
+    let outcome;
+    try {
+      f.io.unlinkSync = file => { if (file === b.old.path) throw Error('busy'); unlinkSync(file); };
+      outcome = await observe(A.retryDownload(b.old));
+    } finally { f.io.unlinkSync = unlinkSync; }
+    const current = A.downloads.find(r => r.mediaSourceId === 'source');
+    await A.removeDownload(current);
+    check(() => {
+      assert.ifError(outcome.error);
+      assert.ok(!fs.existsSync(b.old.path) && !fs.existsSync(b.old.subtitles[0].path));
+      assert.equal(A.local.downloads().length, 1);
+      retained(b, b.sibling, 'other');
+    });
+  });
   for (const [phase, before, after, expected] of [
     ['detail', [false, false], [true, true], [false, false]],
     ['sources', [true, false], [true, true], [true, false]],
@@ -460,4 +546,72 @@ for (const agent of [false, true]) {
     });
   });
 }
+test('cleanup never interprets an account index as an old video', async check => {
+  const b = setup(false);
+  const file = path.join(b.local.directory, 'library.json');
+  const owner = { ...b.old, id: 'library', item: item('library'),
+    replacedFiles: { extension: 'json', tracks: [], accepted: true } };
+  b.local.saveSnapshot(h.snapshot([item('keep')]));
+  const before = fs.readFileSync(file);
+  b.local.saveDownloads([owner, b.sibling]);
+  h.activate();
+  check(() => {
+    assert.deepEqual(fs.readFileSync(file), before);
+    assert.equal(A.local.downloads()[0].replacedFiles, undefined);
+    retained(b, b.sibling, 'other');
+  });
+});
+test('pending agent start cannot retire the prior files on cold account activation', async check => {
+  const gate = h.deferred(), entered = h.deferred();
+  const b = setup(true, { start: async () => { entered.resolve(); await gate.promise; } });
+  const action = observe(A.retryDownload(b.old));
+  await Promise.race([entered.promise, action.then(() => { throw Error('start skipped'); })]);
+  const published = b.local.downloads().find(r => r.mediaSourceId === 'source');
+  h.activate();
+  gate.resolve();
+  const stale = await action;
+  const kept = fs.existsSync(b.old.path) && fs.existsSync(b.old.subtitles[0].path);
+  const row = A.downloads.find(r => r.path === published.path);
+  fs.writeFileSync(row.path, 'accepted');
+  row.state = 'complete';
+  A.local.saveDownloads(A.downloads);
+  h.activate();
+  check(() => {
+    assert.equal(stale.error?.message, 'login_required');
+    assert.equal(published.replacedFiles?.accepted, false);
+    assert.ok(kept);
+    assert.ok(!fs.existsSync(b.old.path) && !fs.existsSync(b.old.subtitles[0].path));
+    assert.equal(fs.readFileSync(row.path, 'utf8'), 'accepted');
+    retained(b, b.sibling, 'other');
+  });
+});
+test('cold retry cleanup ignores malformed, active, legacy metadata and traversal targets', async check => {
+  const b = setup(false);
+  const sub = b.old.subtitles[0].path;
+  const video = fs.readFileSync(b.old.path);
+  const neighbor = path.join(b.local.directory, 'outside.mp4');
+  fs.writeFileSync(neighbor, 'keep');
+  const base = { fileId: b.old.fileId, extension: 'mp4', tracks: [7], accepted: true };
+  const candidates = [null, {...base, tracks: [7, -1]}, {...base, tracks: '7'}, {...base, fileId: '../outside'},
+    {...base, extension: '../outside.mp4'}, {...base, accepted: 1}, {...base, fileId: b.sibling.fileId},
+    {...base, fileId: undefined, extension: 'json'}];
+  for (const value of candidates) {
+    const r = { ...b.old, fileId: 'c'.repeat(32), path: path.join(b.local.directory, 'download-' + 'c'.repeat(32) + '.mp4'),
+      subtitles: [], replacedFiles: value };
+    b.local.saveDownloads([r, b.sibling]);
+    h.activate();
+    const rows = A.local.downloads();
+    check(() => {
+      assert.equal(rows.length, 2);
+      assert.equal(rows[0].replacedFiles, undefined);
+      assert.equal(A.local.recovered, false);
+    });
+  }
+  check(() => {
+    assert.deepEqual(fs.readFileSync(b.old.path), video);
+    assert.ok(fs.existsSync(sub));
+    assert.equal(fs.readFileSync(neighbor, 'utf8'), 'keep');
+    retained(b, b.sibling, 'other');
+  });
+});
 f.run(tests, 'download retry identity').catch(error => { console.error(error); process.exitCode = 1; });
