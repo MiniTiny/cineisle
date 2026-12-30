@@ -13,14 +13,14 @@ function test(name, run) {
     }
   } });
 }
-function setup({ standalone = true, scale = 1, autoCache = true, cold = false } = {}) {
+function setup({ standalone = true, scale = 1, autoCache = true, cold = false, strings } = {}) {
   const c = client('10.10.0', cold), options = new network.NetworkOptions();
   options.autoCache = autoCache;
   network.NetworkPolicy.publish(options);
   A.snapshot = h.snapshot([{ ...media('saved'), Name: 'Northern Lights' }]);
   A.experience.update(s => { s.searches = ['Older']; });
   const ui = render('Index', {
-    appService: A, appLock: AppLock, networkOptionsModule: network, ready: true, signedIn: true,
+    appService: A, appLock: AppLock, strings, networkOptionsModule: network, ready: true, signedIn: true,
     discoveryVisible: true, tab: 1, searchOnly: standalone, searchExpanded: true,
     mode: 'search', search: 'Northern', searchQuery: 'Northern', searchType: 'Movie',
     viewportWidth: scale === 1 ? 320 : 760, viewportHeight: scale === 1 ? 700 : 320
@@ -78,6 +78,35 @@ for (const fault of [408, 429, 'disabled', 'unsynced', 'invalid']) {
       assert.deepEqual(ids(p), ['fresh']);
       assert.equal(JSON.stringify(A.experience.snapshot()), store);
       assert.ok(A.experience.snapshot().pending.length);
+    });
+    p.onPageHide();
+  });
+}
+
+for (const standalone of [true, false]) {
+  test('retry describes only the submitted search after a draft edit, standalone=' + standalone, async check => {
+    const strings = {
+      text: (key, value) => key === 'search_results_for' ? 'Search: ' + value : key,
+      errorText: e => e.message
+    };
+    const { ui, p, redraw, input } = setup({ standalone, strings });
+    f.provider(fails); await p.load(); redraw();
+    input().attrs.onChange[0]('South'); redraw();
+    const first = button(ui, 'retry');
+    const details = button(ui, 'error_details');
+    click(first); await settle(); redraw();
+    const again = button(ui, 'retry');
+    click(button(ui, 'search_action')); await settle(); redraw();
+    const replaced = button(ui, 'retry');
+    click(first); click(again); await settle();
+    check(() => {
+      assert.deepEqual(queries(), ['Northern', 'Northern', 'South']);
+      assert.equal(first.attrs.accessibilityText[0], 'app.string.retry');
+      assert.equal(first.attrs.accessibilityDescription?.[0], 'Search: Northern');
+      assert.equal(again.attrs.accessibilityDescription?.[0], 'Search: Northern');
+      assert.equal(replaced.attrs.accessibilityDescription?.[0], 'Search: South');
+      assert.ok(!details.attrs.accessibilityDescription?.[0]);
+      assert.ok(!button(ui, 'search_action').attrs.accessibilityDescription?.[0]);
     });
     p.onPageHide();
   });
