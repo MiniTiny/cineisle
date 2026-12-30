@@ -66,12 +66,20 @@ interface HomeReturn {
   hidden: boolean;
 }
 
+interface RecommendationAnchor {
+  width: number;
+  height: number;
+  fontScale: number;
+  offset?: number;
+}
+
 interface BrowseReturn {
   current: () => boolean;
   items: MediaItem[];
   total: number;
   index: number;
   first: number;
+  recommendation?: RecommendationAnchor;
   removed: Set<string>;
   stop?: () => void;
 }
@@ -145,7 +153,7 @@ struct Index {
   private searchScroller: Scroller = new Scroller();
   private browseFirst: number = 0;
   private libraryRestoreAt: number = 0;
-  private stopSearchRestore?: () => void;
+  private stopGridRestore?: () => void;
   private browseReturn: BrowseReturn | undefined = undefined;
   @State private browseAppendFailed: boolean = false;
   @State private historyRevision: number = 0;
@@ -353,7 +361,7 @@ struct Index {
   }
 
   private takeBrowseReturn(): BrowseReturn | undefined {
-    this.stopSearchRestore?.();
+    this.stopGridRestore?.();
     const saved = this.browseReturn;
     this.browseReturn = undefined;
     saved?.stop?.();
@@ -928,7 +936,7 @@ struct Index {
 
   private cancelBrowseRead(): void {
     this.directoryTarget = '';
-    this.stopSearchRestore?.();
+    this.stopGridRestore?.();
     this.cancelLibraryRead();
     this.cancelRecommendationRead();
     const read = this.searchRead;
@@ -950,10 +958,7 @@ struct Index {
   private restoreSearchAfterLayout(first: number, owner: ClientRead, offset?: number): void {
     if (first <= 0) { return; }
     // When the form fills the viewport, adding results below it need not fire onScrollIndex.
-    const observer = this.getUIContext().getUIObserver();
-    const restore = (): void => {
-      if (this.stopSearchRestore !== stop) { return; }
-      stop();
+    this.afterGridLayout(() => {
       if (!owner.current() || !this.searchAllowed() || this.mode !== 'search' || !this.items.length) { return; }
       this.browseFirst = first;
       const index = first + (this.recentSearches.length ? 1 : 0);
@@ -962,12 +967,21 @@ struct Index {
       } else {
         this.searchScroller.scrollToIndex(index, false, ScrollAlign.START);
       }
+    });
+  }
+
+  private afterGridLayout(action: () => void): void {
+    const observer = this.getUIContext().getUIObserver();
+    const restore = (): void => {
+      if (this.stopGridRestore !== stop) { return; }
+      stop();
+      action();
     };
     const stop = (): void => {
-      this.stopSearchRestore = undefined;
+      this.stopGridRestore = undefined;
       observer.off('didLayout', restore);
     };
-    this.stopSearchRestore = stop;
+    this.stopGridRestore = stop;
     observer.on('didLayout', restore);
   }
 
@@ -1072,6 +1086,14 @@ struct Index {
     this.libraryReport = undefined;
     const client = AppService.client;
     const browseAllowed = client ? this.browseAction(version, client) : () => false;
+    let returning = saved?.recommendation ? saved : undefined;
+    if (returning) {
+      // A gesture on the loading grid also takes precedence over a late result.
+      this.stopGridRestore = (): void => {
+        returning = undefined;
+        this.stopGridRestore = undefined;
+      };
+    }
     let recommendation: ClientRead | undefined = undefined;
     let pageRead: ClientRead | undefined = undefined;
     this.browseAppendFailed = false;
@@ -1186,6 +1208,15 @@ struct Index {
         this.searchRead = undefined;
         this.pulling = false;
         this.busy = false;
+        if (returning) {
+          const target = returning;
+          this.stopGridRestore?.();
+          if (this.items.length && browseAllowed() && target.current()) {
+            this.afterGridLayout(() => {
+              if (browseAllowed() && target.current()) { this.restoreRecommendation(target); }
+            });
+          }
+        }
         if (home && client && this.restoringHome === home) { this.restoreHomeAfterLayout(home, version, client); }
       }
     }
@@ -1232,8 +1263,10 @@ struct Index {
   private rememberBrowse(item: MediaItem, client: JellyfinClient): BrowseReturn | undefined {
     const search = this.mode === 'search' && !!this.searchQuery;
     const library = this.tab === MainTab.Library && this.mode === 'library' && !!this.parentId;
-    if ((!search && !library) || this.usingCache || this.offline ||
-      this.browsePagination.offset(this.items.length) !== this.items.length) { return undefined; }
+    const recommendation = this.recommendationFeed();
+    const discover = this.discover;
+    if (!recommendation && ((!search && !library) || this.usingCache || this.offline ||
+      this.browsePagination.offset(this.items.length) !== this.items.length)) { return undefined; }
     // Search groups cards by type. Only the ungrouped server index identifies the page to recheck.
     const index = this.items.findIndex((row: MediaItem) => row.Id === item.Id && row.Type === item.Type);
     if (index < 0) { return undefined; }
@@ -1243,21 +1276,62 @@ struct Index {
     const store = AppService.experience;
     const current = (): boolean => this.sessionClient === client && AppService.client === client &&
       store === AppService.experience && matches(client.session) && context === this.browseContext() &&
-      !this.locked && AppLock.permit() && (search ? this.searchOnly === standalone : !this.searchExpanded);
-    return { current: current, items: this.items, total: this.total, index: index,
+      !this.locked && AppLock.permit() && (search ? this.searchOnly === standalone : !this.searchExpanded) &&
+      (!recommendation || (this.recommendationFeed() && discover === this.discover));
+    const saved: BrowseReturn = { current: current, items: this.items, total: this.total, index: index,
       first: search ? this.browseFirst : Math.min(this.browseFirst, index + 1), removed: new Set<string>() };
+    if (recommendation) {
+      const anchor: RecommendationAnchor = {
+        width: this.viewportWidth, height: this.viewportHeight, fontScale: this.fontScale
+      };
+      saved.recommendation = anchor;
+      try {
+        const rect = this.libraryScroller.getItemRect(this.recommendationCell(index));
+        if (rect.height > 0 && Number.isFinite(rect.y)) { anchor.offset = -rect.y; }
+      } catch (_) {
+        // The grid may be detached. Its item identity still survives the refresh.
+      }
+    }
+    return saved;
+  }
+
+  private recommendationCell(index: number): number {
+    // Mode controls and an optional status banner each occupy one full-width grid cell.
+    return index + 1 + (this.busy || this.message || this.cacheMessage || this.usingCache ? 1 : 0);
+  }
+
+  private restoreRecommendation(saved: BrowseReturn): void {
+    const anchor = saved.recommendation;
+    if (!anchor) { return; }
+    const sameLayout = anchor.width === this.viewportWidth && anchor.height === this.viewportHeight &&
+      anchor.fontScale === this.fontScale;
+    // A watched discovery or a deleted movie may leave the feed. Prefer its next surviving neighbour.
+    const positions = new Map<string, number>();
+    this.items.forEach((item: MediaItem, index: number) => positions.set(this.mediaPositionKey(item), index));
+    const order = saved.items.slice(saved.index).concat(saved.items.slice(0, saved.index).reverse());
+    for (const item of order) {
+      const index = positions.get(this.mediaPositionKey(item));
+      if (index === undefined) { continue; }
+      const cell = this.recommendationCell(index);
+      if (!sameLayout || anchor.offset === undefined) {
+        this.libraryScroller.scrollToIndex(cell, false, ScrollAlign.START);
+      } else {
+        this.libraryScroller.scrollToIndex(cell, false, ScrollAlign.START, { extraOffset: LengthMetrics.vp(anchor.offset) });
+      }
+      return;
+    }
   }
 
   private homeShelfKey(section: HomeSection): string {
     return section.libraryId ? 'library-' + MediaIdentity.key(section.libraryId) : section.id;
   }
 
-  private homeItemKey(item: MediaItem): string { return item.Type + ':' + MediaIdentity.key(item.Id); }
+  private mediaPositionKey(item: MediaItem): string { return item.Type + ':' + MediaIdentity.key(item.Id); }
 
   private homeStart(section: HomeSection): number {
     const saved = this.homeWindows.get(this.homeShelfKey(section));
     if (!saved) { return 0; }
-    const index = section.items.findIndex((row: MediaItem) => this.homeItemKey(row) === saved);
+    const index = section.items.findIndex((row: MediaItem) => this.mediaPositionKey(row) === saved);
     return Math.max(0, index);
   }
 
@@ -1267,7 +1341,7 @@ struct Index {
       const section = shelf();
       if (!section || !section.items.some((row: MediaItem) => row.Id === item.Id && row.Type === item.Type)) { return; }
       this.cancelHomeRestore();
-      this.homeWindows.set(this.homeShelfKey(section), this.homeItemKey(item));
+      this.homeWindows.set(this.homeShelfKey(section), this.mediaPositionKey(item));
     };
   }
 
@@ -1283,7 +1357,7 @@ struct Index {
     const matches = captureSessionIdentity(client.session);
     const current = (): boolean => this.homeActionCurrent(this.generation, client) && store === AppService.experience &&
       matches(client.session) && !this.searchOnly;
-    this.homeWindows.set(shelf, this.homeItemKey(item));
+    this.homeWindows.set(shelf, this.mediaPositionKey(item));
     const saved: HomeReturn = { shelf: shelf, current: current, hidden: false };
     try {
       const rect = this.homeScroller.getItemRect(this.homeRow(this.homeSections.indexOf(section)));
@@ -1911,6 +1985,7 @@ struct Index {
       }
     }.columnsTemplate(UiLayout.columns(this.viewportWidth, this.fontScale)).columnsGap(12).rowsGap(20).width('100%').layoutWeight(1)
       .onScrollIndex(this.browseScroll(this.generation))
+      .onScrollStart(() => { if (!this.mode && this.tab === MainTab.Discover) { this.stopGridRestore?.(); } })
   }
 
   @Builder
