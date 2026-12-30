@@ -357,6 +357,63 @@ test('no synchronized directory keeps the last online preview as a compatibility
   const p = h.page({ tab: 1 }); await p.load();
   check(() => { assert.deepEqual(rows(p), [['resume', 'stale']]); assert.equal(p.usingCache, true); });
 });
+test('saved home rechecks progress and played flags without rewriting the file or consuming pending work', async check => {
+  const c = client(), started = episode('started', 1), done = episode('done', 2);
+  const legacy = { ...media('legacy'), UserData: undefined };
+  const saved = [
+    { ...stale[0], items: [alias, legacy, keep] },
+    { ...stale[0], id: 'nextup', kind: 'nextup', items: [started, done, episode('untouched', 3)] },
+    beforeDelete[1]
+  ];
+  A.local.saveHome(saved);
+  A.experience.update(s => {
+    s.positions.push({ id: deletedMovie.Id, item: deletedMovie, ticks: 0, revision: 2 },
+      { id: started.Id, item: started, ticks: 75, revision: 3 });
+    s.pending.push({ id: done.Id, item: done, field: 'played', value: true, revision: 4 });
+  });
+  h.activate('other'); h.activate('a'); f.provider(fail);
+  const p = h.page({ tab: 1 }); await p.load();
+  const cold = new LocalStore(h.context, c.session);
+  check(() => {
+    assert.deepEqual(rows(p), [['resume', 'legacy', 'keep'], ['nextup', 'untouched'],
+      ['library-lib', 'first', deletedMovie.Id, 'keep', alias.Id]]);
+    assert.equal(p.items[1].UserData.PlaybackPositionTicks, 0);
+    assert.equal(p.homeLoader.isCached('resume'), true);
+    assert.deepEqual(cold.home(), JSON.parse(JSON.stringify(saved)));
+    assert.equal(cold.experience().positions.length, 2); assert.equal(cold.experience().pending.length, 1);
+  });
+});
+test('live zero wins over queued progress and an empty saved shelf does not suppress the online retry', async check => {
+  client(); A.local.saveHome(stale);
+  const old = stale[0].items[0];
+  A.experience.update(s => {
+    s.positions.push({ id: old.Id, item: old, ticks: 80, revision: 2 });
+    s.onlineProgress = [{ id: old.Id, ticks: 0, revision: 3 }];
+  });
+  f.provider(fail);
+  const p = h.page({ tab: 1 }); await p.load();
+  const before = [rows(p), p.usingCache, p.homeLoader.isCached('resume')];
+  f.provider(() => response(page([item('live', 7, 0)])));
+  p.homeLoader.retry('resume'); await settle();
+  check(() => {
+    assert.deepEqual(before, [[], false, false]);
+    assert.deepEqual(rows(p), [['resume', 'live']]); assert.equal(p.usingCache, false);
+    assert.equal(A.experience.snapshot().positions[0].ticks, 80);
+    assert.equal(A.experience.snapshot().onlineProgress[0].ticks, 0);
+  });
+});
+test('materialized progress prunes obsolete saved cards even after journal acknowledgement', async check => {
+  client(); const done = episode('done', 2);
+  A.local.saveHome([{ ...stale[0], items: [item('finished', 2)] },
+    { ...stale[0], id: 'nextup', kind: 'nextup', items: [episode('started', 1, 40),
+      { ...done, UserData: { Played: true } }] }]);
+  f.provider(fail);
+  const p = h.page({ tab: 1 }); await p.load();
+  check(() => {
+    assert.deepEqual(rows(p), []); assert.equal(p.usingCache, false);
+    assert.equal(p.homeFailures.length, 3); assert.equal(A.local.home().length, 2);
+  });
+});
 test('auto-cache off suppresses both catalog and saved previews, preserving successful online sections', async check => {
   const c = pop(); auto(false);
   f.provider(phase => phase === 'resume' ? response(page([item('online', 11, 9)])) : fail());

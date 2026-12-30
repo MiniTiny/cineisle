@@ -45,7 +45,7 @@ import { AppLock } from '../service/AppLock';
 import { MediaCard } from '../components/MediaCard';
 import { MediaGridDataSource, ListDataSource } from '../components/MediaGridDataSource';
 import { HomeShelf } from '../components/HomeShelf';
-import { cachedHome, supportsHomeLibrary } from '../service/HomeFeed';
+import { cachedHome, savedHomePreview, supportsHomeLibrary } from '../service/HomeFeed';
 import { ClientRead, JellyfinClient } from '../service/JellyfinClient';
 import { BrowseRequestLimits, browseParams, cachedItems, librarySortFields, searchTypes, searchAppendPosition, BrowsePagination } from '../utils/Browse';
 
@@ -1169,7 +1169,8 @@ struct Index {
         if (NetworkPolicy.cacheRequired() && AppService.snapshot.syncedAt) { this.useCache(); return; }
         // A completed catalog, including an empty one, supersedes an older saved online feed.
         const preview = NetworkPolicy.cacheAllowed() ? (AppService.snapshot.syncedAt ?
-          cachedHome(AppService.snapshot, AppService.experience?.snapshot()) : AppService.local?.home() ?? []) : [];
+          cachedHome(AppService.snapshot, AppService.experience?.snapshot()) :
+          savedHomePreview(AppService.local?.home() ?? [], AppService.experience?.snapshot())) : [];
         this.homeLoader = new ProgressiveHome(client, (value: HomeUpdate) => {
           if (!this.current(version, client)) { return; }
           const state = AppService.experience?.snapshot();
