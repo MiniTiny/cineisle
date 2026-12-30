@@ -247,6 +247,109 @@ test('repeated shows subscribe once and leaving permanently removes the observer
   r.p.aboutToDisappear(); assert.equal(A.removalListeners.size, before);
   r.p.onPageShow(); await tick(); assert.equal(A.removalListeners.size, before); assert.equal(r.calls.length, 2);
 });
+function useTransport(r) {
+  delete r.client.items;
+  Object.assign(r.p, { owner: r.client, alive: true, visible: true, item: box });
+}
+const backup = 'https://backup.invalid/alt';
+const info = () => h.response({ Id: 'server', ProductName: 'Jellyfin Server', Version: '10.10.0' });
+const gateway = { responseCode: 503, result: '{}' };
+for (const loss of ['hide', 'dispose', 'lock', 'refresh']) {
+  test('collection cancels only its own second page on ' + loss, async r => {
+    useTransport(r);
+    const slow = h.deferred(), other = h.deferred(), fresh = h.deferred();
+    h.queue.push(h.response(page([movie('first')], 2)), slow.promise, other.promise, fresh.promise);
+    let finished = false;
+    const pending = r.p.load().then(() => { finished = true; }); await tick();
+    const sibling = r.client.items(); await tick();
+    assert.equal(h.requests.length, 3);
+    if (loss === 'hide') r.p.onPageHide();
+    if (loss === 'dispose') r.p.aboutToDisappear();
+    if (loss === 'lock') { r.p.locked = true; r.p.lockChanged(); }
+    if (loss === 'refresh') r.p.load();
+    await tick();
+    const released = finished;
+    if (loss === 'lock') { r.p.locked = false; r.p.lockChanged(); }
+    slow.resolve({ responseCode: 401, result: '{}' }); other.resolve(h.response(page([movie('sibling')])));
+    await pending; assert.deepEqual(ids((await sibling).Items), ['sibling']);
+    fresh.resolve(h.response(page([movie('fresh')]))); await tick();
+    assert.equal(released, true); assert.deepEqual(r.routes, []);
+    assert.deepEqual(ids(r.p.items), ['refresh', 'lock'].includes(loss) ? ['fresh'] : []);
+    assert.equal(r.p.busy, false);
+  });
+}
+
+for (const change of ['token', 'deviceId', 'serverId', 'server', 'store', 'removed address']) {
+  test('collection rejects the old first page after ' + change, async r => {
+    useTransport(r);
+    const gate = h.deferred(), store = A.experience;
+    r.client.session.addresses = [r.client.session.server, backup];
+    h.queue.push(gate.promise, h.response(page([movie('tail')], 2)));
+    const pending = r.p.load(); await tick();
+    if (change === 'store') A.experience = Object.create(store);
+    else if (change === 'removed address') {
+      r.client.session.server = backup; r.client.session.addresses = [];
+    } else r.client.session[change] += '-changed';
+    try {
+      gate.resolve(h.response(page([movie('obsolete')], 2))); await pending;
+      assert.equal(h.requests.length, 1); assert.deepEqual(ids(r.p.items), []);
+      assert.equal(r.p.loaded, false); assert.equal(r.p.busy, false); assert.equal(r.p.message, '');
+    } finally { A.experience = store; }
+  });
+}
+
+for (const status of [401, 403, 503]) {
+  test('renewal suppresses stale collection error ' + status, async r => {
+    useTransport(r);
+    const gate = h.deferred(); h.queue.push(gate.promise);
+    const pending = r.p.load(); await tick(); r.client.session.token += '-new';
+    gate.resolve({ responseCode: status, result: '{}' }); await pending;
+    assert.deepEqual(r.routes, []); assert.equal(r.p.authorizationFailed, false);
+    assert.equal(r.p.readReport, undefined); assert.equal(r.p.message, ''); assert.equal(r.p.busy, false);
+  });
+}
+
+test('collection disposal keeps cold negotiation shared and skips the abandoned read', async r => {
+  useTransport(r);
+  r.client.versionResolved = false;
+  const gate = h.deferred(); h.queue.push(gate.promise, h.response(page([movie('sibling')])), h.response(initial()));
+  const pending = r.p.load(), sibling = r.client.items([{ key: 'SearchTerm', value: 'other' }]);
+  await tick(); r.p.aboutToDisappear(); gate.resolve(info()); await pending;
+  const rows = (await sibling).Items;
+  assert.equal(h.requests.length, 2); assert.deepEqual(ids(rows), ['sibling']);
+  assert.equal(new URL(h.requests[1].url).searchParams.get('searchTerm'), 'other');
+});
+
+test('collection hide cancels the anonymous backup probe before any replay', async r => {
+  useTransport(r);
+  r.client.session.addresses = [r.client.session.server, backup];
+  const gate = h.deferred(); h.queue.push(gateway, gate.promise, h.response(initial()));
+  let finished = false;
+  const pending = r.p.load().then(() => { finished = true; }); await tick();
+  assert.equal(h.requests.length, 2); r.p.onPageHide(); await tick(); const released = finished;
+  gate.resolve(info()); await pending;
+  assert.equal(released, true); assert.equal(h.requests.length, 2); assert.notEqual(r.client.session.server, backup);
+});
+
+test('collection recovers a later page using raw offsets across verified addresses', async r => {
+  useTransport(r); r.client.session.addresses = [r.client.session.server, backup];
+  h.queue.push(h.response(page([unsupported('hidden'), movie('head')], 3)), gateway, info(),
+    h.response(page([movie('tail')], 3)));
+  await r.p.load();
+  assert.deepEqual(ids(r.p.items), ['head', 'tail']); assert.equal(r.p.loaded, true);
+  assert.deepEqual(h.requests.map(v => new URL(v.url).searchParams.get('startIndex')), ['0', '2', null, '2']);
+  assert.equal(r.client.session.server, backup);
+});
+
+test('collection unlock does not replay an interrupted read for a renewed session', async r => {
+  const old = h.deferred(); r.read = () => old.promise;
+  await enter(r); r.p.locked = true; r.p.lockChanged();
+  r.client.session.token += '-new'; r.read = initial;
+  r.p.locked = false; r.p.lockChanged(); await tick(); old.resolve(initial()); await tick();
+  assert.equal(r.calls.length, 1); assert.equal(r.p.busy, false); assert.deepEqual(ids(r.p.items), []);
+});
+
+
 (async () => {
   for (const [name, run] of tests) {
     const { pushUrl, back } = router, r = setup();

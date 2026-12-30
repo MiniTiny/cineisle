@@ -30,6 +30,10 @@ import { MediaGridDataSource } from '../components/MediaGridDataSource';
 // FavoriteViewModel.render waits for non-empty text before filtering.
 const favoriteQueryDelayMs: number = 120;
 
+interface FavoriteRead extends ClientRead {
+  ownsSession: () => boolean;
+}
+
 interface FavoriteQuery {
   timer: number;
   current: () => boolean;
@@ -92,8 +96,8 @@ struct Favorites {
   @State private usingCache: boolean = false;
   @State private cacheRetryRevision: number = 0;
   private hasFavoriteIndex: boolean = false;
-  private favoriteRead?: ClientRead;
-  private reloadOnUnlock: boolean = false;
+  private favoriteRead?: FavoriteRead;
+  private reloadOnUnlock?: () => boolean;
   private confirmed: ConfirmedFavorites | undefined = undefined;
   private scroller: Scroller = new Scroller();
   private firstCell: number = 0;
@@ -131,7 +135,7 @@ struct Favorites {
   }
   aboutToDisappear(): void {
     ++this.readVisit;
-    this.reloadOnUnlock = false;
+    this.reloadOnUnlock = undefined;
     this.cancelFavoriteRead();
     this.cancelQuery();
     this.forgetGrid();
@@ -167,7 +171,7 @@ struct Favorites {
     this.pulling = false;
     this.confirmed = undefined;
     ++this.readVisit;
-    this.reloadOnUnlock = false;
+    this.reloadOnUnlock = undefined;
     this.cancelFavoriteRead();
     ++this.searchRevision;
     this.visible = false;
@@ -197,7 +201,7 @@ struct Favorites {
     if (index > 0) { ids.push(this.visibleItems[index - 1].Id); }
     const filter = this.appliedFilter;
     const store = AppService.experience;
-    const matches = captureSessionIdentity(client.session);
+    const matches = captureSessionIdentity(client.session, true);
     return { ids: ids, offset: offset, current: (): boolean => client === this.client &&
       store === AppService.experience && matches(client.session) && filter === this.appliedFilter };
   }
@@ -424,12 +428,13 @@ struct Favorites {
       this.pulling = false;
       ++this.readVisit;
       if (this.favoriteRead) {
-        this.reloadOnUnlock = true;
+        this.reloadOnUnlock = this.favoriteRead.ownsSession;
         this.cancelFavoriteRead();
       }
     } else if (this.reloadOnUnlock && this.visible) {
-      // Never leave a partial preview as the final list after an interrupted refresh.
-      this.refresh();
+      const resume = this.reloadOnUnlock;
+      this.reloadOnUnlock = undefined;
+      if (resume()) { this.refresh(); }
     }
   }
 
@@ -514,8 +519,13 @@ struct Favorites {
 
   private async refresh(pulled: boolean = false, saved?: FavoritePosition): Promise<void> {
     if (this.editing || this.client !== AppService.client) { return; }
-    if (!AppLock.permit()) { this.reloadOnUnlock = true; return; }
-    this.reloadOnUnlock = false;
+    const client = this.client;
+    const owner = AppService.experience;
+    const matches = captureSessionIdentity(client?.session, true);
+    const ownsSession = (): boolean => client === this.client && client === AppService.client &&
+      owner === AppService.experience && matches(client?.session);
+    if (!AppLock.permit()) { this.reloadOnUnlock = ownsSession; return; }
+    this.reloadOnUnlock = undefined;
     this.cancelFavoriteRead();
     this.forgetGrid();
     if (!pulled && !this.busy) { this.gridPosition = saved ?? this.rememberGrid(); }
@@ -523,11 +533,8 @@ struct Favorites {
     this.pulling = pulled;
     const revision = ++this.revision;
     const visit = this.readVisit;
-    const owner = AppService.experience;
-    const matches = captureSessionIdentity(this.client?.session);
-    const active = (): boolean => this.current(revision) && visit === this.readVisit &&
-      owner === AppService.experience && matches(this.client?.session) && AppLock.permit();
-    const read: ClientRead = { current: active };
+    const active = (): boolean => this.current(revision) && visit === this.readVisit && ownsSession() && AppLock.permit();
+    const read: FavoriteRead = { current: active, ownsSession: ownsSession };
     this.favoriteRead = read;
     let nextReport: ReadErrorReport | undefined = undefined;
     let requested = false;
