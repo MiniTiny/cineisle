@@ -36,6 +36,37 @@ const calls = () => f.requests().map(r => r.url.pathname.split('/').at(-1));
 const ids = list => list.map(item => item.Id);
 const load = (client, parent) => data.loadDetail(client, parent.Id);
 
+test('season skips unlinked episodes without hiding valid siblings', async check => {
+  const client = setup();
+  online(season, () => response(page([
+    { ...episode, Id: 'e3', IndexNumber: 3, PlayAccess: 'None' },
+    { ...episode, Id: 'orphan', SeriesId: null }, { ...episode, Id: 'unknown', SeasonId: undefined },
+    { ...episode, Id: 'blank', SeriesId: '' }, episode
+  ])));
+  const detail = await load(client, season);
+  check(() => {
+    assert.equal(detail.warning, '');
+    assert.deepEqual(ids(detail.children), ['e1', 'e3']);
+    assert.equal(detail.children[1].PlayAccess, 'None');
+    assert.deepEqual(calls(), ['one', 'Episodes']);
+  });
+});
+
+for (const [name, extra] of [
+  ['duplicate before filtering', { Id: 'e1', SeasonId: null }],
+  ['foreign season', { SeriesId: null, SeasonId: 'other' }],
+  ['foreign series', { SeriesId: 'other', SeasonId: null }],
+  ['wrong type', { Type: 'Movie', SeasonId: null }]
+]) test('incomplete season still rejects ' + name, async check => {
+  const client = setup();
+  online(season, () => response(page([episode, { ...episode, Id: 'e2', ...extra }])));
+  const detail = await load(client, season);
+  check(() => {
+    assert.ok(detail.warning);
+    assert.deepEqual(detail.children, []);
+  });
+});
+
 for (const [parent, child, endpoint] of [[show, season, 'Seasons'], [season, episode, 'Episodes']]) {
   const expected = parent === show ? ['show', 'Seasons', 'NextUp'] : ['one', 'Episodes'];
   for (const status of [400, 401, 403, 404, 408, 429, 499, 500, 503, 599]) {

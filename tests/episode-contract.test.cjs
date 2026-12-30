@@ -131,6 +131,42 @@ for (const version of ['10.8.9', '10.10.0']) {
       assert.ok(f.requests().every(r => r.url.pathname.endsWith('/Episodes')));
     });
   });
+  test('season candidates require both parents ' + version, async check => {
+    client(version);
+    queueReplies([episode(1, { SeriesId: undefined }), episode(2, { SeasonId: null }), available(3)]);
+    const result = await observed(A.seriesEpisodes('series', movie('season', { Type: 'Season', SeriesId: 'series' })));
+    check(() => {
+      assert.ifError(result.error);
+      assert.deepEqual(ids(result.value), ['3']);
+    });
+  });
+  test('season skips an unlinked page at raw offsets ' + version, async check => {
+    client(version);
+    const selected = movie('season', { Type: 'Season', SeriesId: 'series' });
+    queueReplies([episode(1, { SeriesId: null }), episode(2, { SeasonId: undefined }), available(4), available(3)]);
+    const result = await observed(A.detailPlayback(selected));
+    check(() => {
+      assert.ifError(result.error);
+      assert.equal(result.value.item.Id, '3');
+      const calls = f.requests().map(r => r.url);
+      assert.deepEqual(calls.slice(0, -1).map(url => url.searchParams.get('startIndex')), ['0', '2']);
+      assert.ok(calls.at(-1).pathname.endsWith('/Items/3/PlaybackInfo'));
+    });
+  });
+  for (const [name, last, error] of [
+    ['duplicate', available(1), 'episode_queue_failed'],
+    ['foreign series', episode(3, { SeriesId: 'other', SeasonId: null }), 'episode_queue_failed'],
+    ['no members', episode(3, { SeasonId: '' }), 'no_playable_episode'],
+    ['denied', episode(3, { PlayAccess: 'None' }), 'play_not_allowed']
+  ]) test('season after incomplete page ' + name + ' ' + version, async check => {
+    client(version);
+    queueReplies([episode(1, { SeriesId: undefined }), episode(2, { SeasonId: null }), last]);
+    const result = await observed(A.detailPlayback(movie('season', { Type: 'Season', SeriesId: 'series' })));
+    check(() => {
+      assert.equal(result.error?.message, error);
+      assert.deepEqual(f.requests().map(r => r.url.searchParams.get('startIndex')), ['0', '2']);
+    });
+  });
   test('season playback requests only the selected season on every page ' + version, async check => {
     client(version);
     const selected = movie('season', { Type: 'Season', SeriesId: 'series' });
