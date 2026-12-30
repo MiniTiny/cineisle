@@ -590,6 +590,54 @@ test('stop takes over the same media while another live position survives', asyn
   assert.deepEqual(cold.pending.onlineProgress.map(row => row.id), ['other']);
   assert.equal(f.reports.filter(r => r.event === 'Stopped').length, 1);
 });
+for (const source of ['stream', 'download', 'acknowledged stop', 'unrelated', 'failed save']) {
+  test('completion before first progress waits behind Start without replacing newer ' + source, async () => {
+    const f = setup(), gate = hold(), entered = hold(), report = f.client.report;
+    f.client.report = async (...args) => {
+      await report(...args);
+      if (args[0] === '') { entered.resolve(); await gate.promise; }
+    };
+    const {p, n} = await f.start();
+    await entered.promise;
+    n.change('completed');
+    assert.equal(f.store.snapshot().onlineProgress, undefined);
+    assert.equal(f.reports.length, 1);
+    if (source === 'stream') A.recordOnlineProgress(f.client, f.item, 47000);
+    if (source === 'download') A.recordOfflinePosition(f.item, 47000, false, true);
+    if (source === 'acknowledged stop') {
+      await A.reportPlaybackStop(f.client, f.item, 47000, 120000, async () => {});
+      assert.equal(f.store.snapshot().positions.length, 0);
+    }
+    if (source === 'unrelated') A.recordOnlineProgress(f.client, A.snapshot.items[1], 47000);
+    if (source === 'failed save') {
+      io.renameSync = (from, to) => { if (path.basename(to) === 'experience.json') throw Error('fixture storage'); return rename(from, to); };
+      assert.throws(() => A.recordOnlineProgress(f.client, f.item, 47000), /fixture storage/);
+      io.renameSync = rename;
+    }
+    const before = f.store.snapshot();
+    gate.resolve(); await p.controller.reports;
+    assert.deepEqual(f.reports.map(r => [r.event, r.session]), [['', 'live-session'], ['Stopped', 'live-session']]);
+    const cold = fixture.cold();
+    if (source === 'unrelated' || source === 'failed save') {
+      assert.equal(cold.library.items[0].UserData.Played, true);
+      assert.deepEqual(cold.pending.onlineProgress, before.onlineProgress);
+    } else {
+      assert.equal(cold.library.items[0].UserData.PlaybackPositionTicks, 470000000);
+      assert.equal(cold.library.items[0].UserData.Played, false);
+      assert.deepEqual(cold.pending, before);
+    }
+  });
+}
+test('an unversioned stop blocked on transfer cannot replace a new zero checkpoint', async () => {
+  const f = setup(), gate = hold(), busy = f.local.transfer(() => gate.promise);
+  A.recordOnlineProgress(f.client, f.item, 0);
+  let sent = 0;
+  const stopped = A.reportPlaybackStop(f.client, f.item, 119000, 120000, async () => { sent++; });
+  const revision = A.recordOnlineProgress(f.client, f.item, 0);
+  gate.resolve(); await busy; await stopped;
+  assert.equal(sent, 1); checkpoint(0);
+  assert.equal(f.store.snapshot().onlineProgress[0].revision, revision);
+});
 test('old stopped request waiting on the transfer lock cannot settle a newer playback of the same media', async () => {
   const f = setup(), gate = hold();
   const busy = f.local.transfer(() => gate.promise);

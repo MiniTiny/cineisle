@@ -40,6 +40,7 @@ export interface PlayerView {
   saveProgress?: (route: PlaybackRoute, position: number) => number | undefined;
   reportDownload?: (route: PlaybackRoute, current: () => boolean, transmit: (admit: () => Promise<void>) => Promise<void>, progressMs?: number) => Promise<void>;
   reportProgress?: (route: PlaybackRoute, revision: number, transmit: () => Promise<void>) => Promise<void>;
+  playbackRevision?: () => number;
   reportStop?: (status: PlaybackStatus, transmit: () => Promise<void>) => Promise<void>;
   styledSubtitle?: (frame: StyledSubtitleFrame | undefined) => void;
   createStyledSubtitle?: (document: string, publish: (frame: StyledSubtitleFrame | undefined) => void, failure: () => void) => Promise<StyledSubtitleSession>;
@@ -85,6 +86,7 @@ export interface PlaybackStatus {
   route: PlaybackRoute; state: string; position: number; duration: number; speed: number; width: number; height: number;
   checkpoint?: number;
   progressRevision?: number;
+  stopRevision?: number;
   checkpointCompleted?: boolean;
   backend?: PlaybackBackendInfo;
 }
@@ -200,6 +202,9 @@ export class PlaybackController {
     if (event === '') { this.reportedStartPosition = report.position; }
     if (status) {
       status.progressRevision = this.progressRevision;
+      if (status.progressRevision === undefined && status.checkpoint !== undefined) {
+        status.stopRevision = this.view.playbackRevision?.();
+      }
       // End the server session at the same checkpoint as local history. Without
       // a sample, retain its start rather than committing an unconfirmed jump.
       if (this.seeking) { report.position = status.checkpoint ?? this.reportedStartPosition; }
