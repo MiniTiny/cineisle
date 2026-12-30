@@ -27,6 +27,11 @@ export function connectionFailure(error: Error): boolean {
   return /network|timeout|connection|offline|ECONN|ENET|EHOST|fetch failed|\b408\b|\b50[0-9]\b|^http_[0-9]{3}$/.test(message) && !/^http_4/.test(message);
 }
 
+export function missingResourceFailure(error: Error): boolean {
+  return error instanceof AppFailure && error.category === 'response' && error.failureCode === 'http_failed' &&
+    (error.status === 404 || error.status === 410);
+}
+
 export function authorizationFailure(error: Error): boolean {
   if (error instanceof AppFailure) { return error.category === 'authorization'; }
   return /\b(401|403)\b|http_(401|403)|login_expired|permission_denied/.test(error.message);

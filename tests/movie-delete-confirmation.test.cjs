@@ -219,6 +219,31 @@ for (const stage of ['read', 'write']) {
     });
   }
 }
+for (const stage of ['read', 'write']) {
+  for (const status of [404, 410]) {
+    test(stage + ' missing movie ' + status + ' requires a new online grant', async (p, local) => {
+      const original = p.open();
+      if (stage === 'write') h.queue.push(h.response(movie()));
+      h.queue.push({ responseCode: status, result: '' });
+      await original.confirm();
+      const expected = stage === 'read' ? ['GET'] : ['GET', 'DELETE'];
+      assert.deepEqual(methods(), expected);
+      assert.equal(p.view.message, 'http_failed:' + status);
+      expectDeleteHidden(p);
+      sameCatalog(local);
+      h.queue.push(h.response({ ...movie(), CanDownload: false }));
+      await p.view.refresh();
+      await original.confirm();
+      assert.deepEqual(methods(), [...expected, 'GET']);
+      sameCatalog(local);
+      h.queue.push(h.response(movie()), removed);
+      await p.open().confirm();
+      assert.deepEqual(methods(), [...expected, 'GET', 'GET', 'DELETE']);
+      assert.equal(p.back(), 1);
+      assert.deepEqual(ids(local.snapshot()), ['other']);
+    });
+  }
+}
 test('only an online grant restores deletion and the original prompt stays consumed', async (p, local) => {
   const original = p.open();
   h.queue.push(h.response({ ...movie(), CanDelete: false }));
@@ -266,6 +291,13 @@ test('a late rejection cannot suppress a newer permission grant', async p => {
   assert.equal(p.view.message, '');
   p.open().cancel();
   assert.deepEqual(methods(), ['GET', 'DELETE', 'GET']);
+});
+test('a transport message mentioning 404 cannot invalidate a grant', async (p, local) => {
+  h.queue.push(new Error('network request 404 timed out'));
+  await p.open().confirm();
+  p.open().cancel();
+  assert.deepEqual(methods(), ['GET']);
+  sameCatalog(local);
 });
 test('a temporary HTTP failure keeps manual retry available without replay', async (p, local) => {
   h.queue.push(h.response(movie()), { responseCode: 503, result: '' });
