@@ -29,6 +29,84 @@ async function capturePlay(p) {
   const router = h.platform.get('@ohos.router'), prior = router.pushUrl, routes = []; router.pushUrl = async value => routes.push(value);
   try { await p.play(); } finally { router.pushUrl = prior; } return routes;
 }
+for (const type of ['Movie', 'Episode']) {
+  for (const [state, sources] of [['failed', []], ['queued', undefined], ['downloading', []], ['missing', undefined], ['interrupted', []]]) {
+    test(type + ' detail plays the completed copy after ' + state + ' with no server sources', async () => {
+      const f = setup(type);
+      f.records[0].state = state;
+      const item = { ...f.item, MediaSources: sources };
+      f.client.detail = async () => item;
+      let reads = 0;
+      f.client.playbackInfo = async () => { reads++; throw Error('unexpected stream'); };
+      h.setRoute({ item });
+      const p = new Detail(); p.locked = false; await p.aboutToAppear();
+      assert.equal(p.loaded, true);
+      assert.equal(p.usingCache, false);
+      assert.equal(p.downloadRecord(), f.records[0]);
+      assert.equal(p.canPlay(), true);
+      const routes = await capturePlay(p);
+      assert.equal(routes.length, 1);
+      const route = routes[0].params;
+      assert.equal(route.filePath, f.records[1].path);
+      assert.equal(route.subtitles[0].path, f.records[1].subtitles[0].path);
+      assert.equal(route.mediaSourceId, 'two');
+      assert.equal(route.offline, true);
+      assert.equal(!!route.onlineEpisodeQueue, type === 'Episode');
+      assert.equal(p.downloadRecord(), f.records[0]);
+      assert.equal(reads, 0);
+    });
+  }
+  for (const action of ['continue_play', 'start_over']) test(type + ' ' + action + ' follows a sibling completion and removal', async () => {
+    const f = setup(type);
+    const [retry, other] = f.records;
+    retry.state = 'failed';
+    other.state = 'downloading';
+    const item = { ...f.item, MediaSources: [], UserData: { PlaybackPositionTicks: 370000000 } };
+    const { render, button } = require('./brand-forms.test.cjs');
+    const ui = render('Detail', { item, pageClient: f.client, appService: A, appLock: AppLock, busy: false, loaded: true,
+      locked: false, visible: true });
+    const draw = () => {
+      ui.view.downloadChanged();
+      ui.roots.length = 0;
+      ui.view.initialRender();
+      assert.equal(ui.view.downloadRecord(), retry);
+      return button(ui, action).attrs;
+    };
+    assert.equal(draw().enabled[0], false);
+    other.state = 'complete';
+    const ready = draw();
+    assert.equal(ready.enabled[0], true);
+    await ready.onClick[0]();
+    await new Promise(setImmediate);
+    const routes = () => ui.events.filter(e => e[0] === 'route').map(e => e[2]);
+    assert.equal(routes().length, 1);
+    assert.equal(routes()[0].filePath, other.path);
+    assert.equal(routes()[0].item.UserData.PlaybackPositionTicks, action === 'start_over' ? 0 : 370000000);
+    A.downloads = [retry];
+    await ready.onClick[0]();
+    await new Promise(setImmediate);
+    assert.equal(routes().length, 1);
+    assert.equal(draw().enabled[0], false);
+  });
+  for (const reason of ['source', 'path', 'permission', 'type', 'owner', 'media']) {
+    test(type + ' sibling is ineligible for ' + reason, async () => {
+      const f = setup(type);
+      const [first, other] = f.records;
+      first.state = 'failed';
+      const p = new Detail();
+      Object.assign(p, { item: { ...f.item, MediaSources: [] }, pageClient: f.client, locked: false, loaded: true, busy: false });
+      if (reason === 'source') p.sourceId = 'one';
+      if (reason === 'path') p.downloadPath = p.offlinePath = first.path;
+      if (reason === 'permission') p.item.PlayAccess = 'None';
+      if (reason === 'type') other.item.Type = type === 'Movie' ? 'Episode' : 'Movie';
+      if (reason === 'owner') other.id = 'foreign';
+      if (reason === 'media') other.item.Id = 'foreign';
+      p.updateDownload();
+      assert.equal(p.canPlay(), false);
+      assert.deepEqual(await capturePlay(p), []);
+    });
+  }
+}
 test('completed Episode route captures its exact source and detaches nested metadata', () => {
   const f = setup(), r = data.downloadDetailRoute(f.records[1]); assert.equal(r.downloadPath, f.records[1].path); assert.equal(r.item.Type, 'Episode');
   r.item.Name = 'Forged'; r.item.MediaSources[0].Name = 'Changed'; assert.equal(f.records[1].item.Name, 'Stored episode'); assert.equal(f.records[1].item.MediaSources[0].Name, 'Version one');
