@@ -86,6 +86,30 @@ test('progress callback failure yields its page without consuming a network retr
 test('initialized resume without its edit history fails before another HTTP request',async()=>{
  const f=fixture();f.store.update(RUN,s=>{s.initialized=true;s.libraries=[f.library()];return true;});assert.equal(A.experience.snapshot().catalogTracking,undefined);const result=await f.run();assert.equal(result.state.phase,'failed');assert.equal(result.state.issue,'storage');assert.equal(f.requests.length,0);f.kept();
 });
+for (const version of ['10.8.13', '10.10.0']) test(version + ' incomplete catalog publication fails and retains the last good library', async () => {
+  const f = fixture(version), {openSync, writeSync} = io;
+  let target, hits = 0;
+  io.openSync = (p, ...args) => {
+    const result = openSync(p, ...args);
+    if (p === f.file + '.tmp') target = result.fd;
+    return result;
+  };
+  io.writeSync = (fd, data, ...args) => {
+    if (fd !== target) return writeSync(fd, data, ...args);
+    target = undefined;
+    hits++;
+    return writeSync(fd, Buffer.from(data).subarray(0, -1));
+  };
+  try {
+    const result = await f.run();
+    assert.equal(hits, 1);
+    assert.equal(result.state.phase, 'failed');
+    assert.equal(result.state.issue, 'storage');
+    assert.equal(result.snapshot, undefined);
+    assert.equal(f.store.snapshot().phase, 'failed');
+    f.kept();
+  } finally { Object.assign(io, {openSync, writeSync}); }
+});
 test('failed tracking write is a storage failure before any metadata request',async()=>{
  const f=fixture(),rename=io.renameSync;io.renameSync=(from,to)=>{if(to===path.join(f.local.directory,'experience.json'))throw Error('owned tracker IO fault');return rename(from,to);};
  try{const result=await f.run();assert.equal(result.state.phase,'failed');assert.equal(result.state.issue,'storage');assert.equal(result.error.message,'catalog_sync_storage_failed');assert.equal(f.requests.length,0);f.kept();}finally{io.renameSync=rename;}

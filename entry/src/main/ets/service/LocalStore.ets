@@ -42,15 +42,30 @@ export class LocalStore {
     return fallback;
   }
 
+  // Bound the temporary encoding buffer even when publishing the full library.
+  private static utf8Bytes(data: string): number {
+    const encoder = new util.TextEncoder();
+    const chunkCodeUnits = 64 * 1024;
+    let bytes = 0;
+    let start = 0;
+    while (start < data.length) {
+      let end = Math.min(start + chunkCodeUnits, data.length);
+      // Keep both halves of a surrogate pair in the same chunk.
+      const last = data.charCodeAt(end - 1);
+      if (end < data.length && last >= 0xD800 && last <= 0xDBFF) { end--; }
+      bytes += encoder.encodeInto(data.slice(start, end)).byteLength;
+      start = end;
+    }
+    return bytes;
+  }
+
   private write<T>(name: string, value: T): void {
     const path = `${this.directory}/${name}.json`;
     const file = fs.openSync(path + '.tmp', fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNC);
     try {
       const data = JSON.stringify(value);
       const written = fs.writeSync(file.fd, data);
-      // Partial UTF-8 writes must not replace media indexes or the account's preferences and pending edits.
-      if ((name === 'downloads' || name === 'intros' || name === 'experience') &&
-        written !== new util.TextEncoder().encodeInto(data).byteLength) {
+      if (written !== LocalStore.utf8Bytes(data)) {
         throw new AppFailure('sync_cache_write_failed', 'storage');
       }
       fs.fsyncSync(file.fd);
