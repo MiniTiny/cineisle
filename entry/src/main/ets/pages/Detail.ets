@@ -79,6 +79,7 @@ struct Detail {
   @State batchRefreshFailed: boolean = false;
   @State batchError: string = '';
   @State private downloadActive: boolean = false;
+  @State private playbackDownloadAvailable: boolean = false;
   @State private transferPercent: number | undefined = undefined;
   @State preferredDownloadName: string = '';
   @State useDownloadDefaults: boolean = true;
@@ -345,6 +346,7 @@ struct Detail {
   private clearDownloadStatus(): void {
     this.downloadState = '';
     this.downloadActive = false;
+    this.playbackDownloadAvailable = false;
     this.transferPercent = undefined;
   }
   private updateDownload(): void {
@@ -364,6 +366,8 @@ struct Detail {
       this.downloadRevision++;
     }
     this.downloadActive = canStopDownload(record);
+    // A different version can finish while the displayed transfer stays unchanged.
+    this.playbackDownloadAvailable = this.hasPlaybackDownload();
     this.transferPercent = record?.state === 'downloading' ? detailDownloadPercent(record.activity, record.progress) : undefined;
     this.updateDownloadRefresh(record);
     this.downloadState = !record ? '' : record.state === 'complete' ? text('download_complete') :
@@ -419,10 +423,17 @@ struct Detail {
     return !this.usingCache && !this.downloadRecord() && needsDownloadVersionChoice(
       this.downloadSources ?? this.item.MediaSources, explicitId, this.useDownloadDefaults, this.preferredDownloadName);
   }
-  private canPlay(): boolean {
+  private hasPlaybackDownload(): boolean {
+    if (this.item.MediaSources?.length || (this.item.Type !== 'Movie' && this.item.Type !== 'Episode')) { return false; }
+    if (this.usesFileSelection() || this.downloadPath || this.sourceId) { return this.record()?.state === 'complete'; }
+    // Automatic playback considers every completed copy, independently of the download action.
+    return this.localRecords().some((record: DownloadRecord) =>
+      record.item.Type === this.item.Type && MediaIdentity.same(record.item.Id, this.item.Id));
+  }
+  private canPlay(downloaded: boolean = this.hasPlaybackDownload()): boolean {
     return this.loaded && !this.busy && !this.deleted && this.item.PlayAccess !== 'None' &&
       (this.item.Type === 'Series' || this.item.Type === 'Season' ||
-      ((this.item.Type === 'Movie' || this.item.Type === 'Episode') && (!!this.item.MediaSources?.length || this.record()?.state === 'complete')));
+      ((this.item.Type === 'Movie' || this.item.Type === 'Episode') && (!!this.item.MediaSources?.length || downloaded)));
   }
   private canDownload(): boolean {
     return (this.item.Type === 'Movie' || this.item.Type === 'Episode') &&
@@ -1129,10 +1140,10 @@ struct Detail {
           Column({ space: 12 }) {
             BrandHeading({ label: $r('app.string.detail_actions'), icon: $r('app.media.detail_play') })
             BrandButton({ label: this.nextUp && this.item.Type === 'Series' ? $r('app.string.play_next_episode') :
-              (this.item.UserData?.PlaybackPositionTicks ?? 0) > 0 ? $r('app.string.continue_play') : $r('app.string.play'), icon: $r('app.media.detail_play'), primary: true, available: this.canPlay(), onSelect: () => this.requestPlayback() })
+              (this.item.UserData?.PlaybackPositionTicks ?? 0) > 0 ? $r('app.string.continue_play') : $r('app.string.play'), icon: $r('app.media.detail_play'), primary: true, available: this.canPlay(this.playbackDownloadAvailable), onSelect: () => this.requestPlayback() })
             Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
               if ((this.item.Type === 'Movie' || this.item.Type === 'Episode') && (this.item.UserData?.PlaybackPositionTicks ?? 0) > 0) {
-                DetailAction({ label: $r('app.string.start_over'), icon: $r('app.media.menu_sync'), available: this.canPlay(), onSelect: () => this.requestPlayback(true) }).width(this.actionWidth()).margin({ bottom: 8 })
+                DetailAction({ label: $r('app.string.start_over'), icon: $r('app.media.menu_sync'), available: this.canPlay(this.playbackDownloadAvailable), onSelect: () => this.requestPlayback(true) }).width(this.actionWidth()).margin({ bottom: 8 })
               }
               if (trailerUrl(this.item)) {
                 DetailAction({ label: $r('app.string.trailer'), icon: $r('app.media.detail_film'), available: this.loaded && !this.busy && !this.deleted, onSelect: () => this.trailer() }).width(this.actionWidth()).margin({ bottom: 8 })
