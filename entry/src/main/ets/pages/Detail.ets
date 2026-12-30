@@ -32,7 +32,7 @@ import { AppService, MoviePlaybackVersion } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
 import { detailAfterFlag, authorizationFailure } from '../utils/Experience';
 import { failureCode, missingResourceFailure } from '../utils/Failures';
-import { JellyfinClient } from '../service/JellyfinClient';
+import { ClientRead, JellyfinClient } from '../service/JellyfinClient';
 import { DetailRoute, downloadedDetailChildren, loadDetail, loadDownloadSources, localDetailRoute } from '../service/DetailData';
 import { DownloadedMedia } from '../service/DownloadedMedia';
 import { detailMetadata, offlineMetadataItem, trailerUrl, episodeSeriesTarget, seasonSeriesTarget } from '../utils/DetailPresentation';
@@ -40,6 +40,10 @@ import { MediaCard } from '../components/MediaCard';
 import { DetailAction } from '../components/DetailAction';
 import { DetailMetadataPanel } from '../components/DetailMetadata';
 import { episodePremiereDate } from '../service/MediaDates';
+
+interface DetailRead extends ClientRead {
+  owns: () => boolean;
+}
 
 interface DetailFile { path: string; bytes?: number }
 
@@ -104,6 +108,8 @@ struct Detail {
   private batchPresentation: number = 0;
   private visible: boolean = true;
   private generation: number = 0;
+  private detailRead?: DetailRead;
+  private resumeDetail?: () => boolean;
   private pageClient: JellyfinClient | undefined = undefined;
   private downloadPath: string = '';
   private fromDownloads: boolean = false;
@@ -126,10 +132,11 @@ struct Detail {
     if (this.pageClient && this.pageClient !== AppService.client) { this.clearPage(); router.back(); return; }
     this.downloadRefreshVisible = true;
     AppService.subscribeDownloads(this.downloadChanged); this.updateDownload();
-    if (this.loaded && !this.busy && !this.deleted) { this.refresh(); }
+    if (this.resumeDetail) { this.resumeInterruptedRead(); }
+    else if (this.loaded && !this.busy && !this.deleted) { this.refresh(); }
   }
-  onPageHide(): void { this.retireActionPrompts(); ++this.readVisit; ++this.selectionVisit; this.visible = false; this.batchStatus = undefined; this.downloadRefreshVisible = false; this.stopDownloadRefresh(); this.generation++; this.busy = false; AppService.unsubscribeDownloads(this.downloadChanged); }
-  aboutToDisappear(): void { this.onPageHide(); }
+  onPageHide(): void { this.cancelDetailRead(true); this.retireActionPrompts(); ++this.readVisit; ++this.selectionVisit; this.visible = false; this.batchStatus = undefined; this.downloadRefreshVisible = false; this.stopDownloadRefresh(); this.generation++; this.busy = false; AppService.unsubscribeDownloads(this.downloadChanged); }
+  aboutToDisappear(): void { this.onPageHide(); this.resumeDetail = undefined; }
 
   async aboutToAppear(): Promise<void> {
     const params = router.getParams() as DetailRoute;
@@ -161,6 +168,7 @@ struct Detail {
     return AppService.downloads.filter((record: DownloadRecord) => record.state === 'complete' && record.item.Type === 'Episode');
   }
   private clearPage(): void {
+    this.cancelDetailRead();
     this.fromDownloads = false;
     this.completedEpisodes = [];
     this.retireActionPrompts();
@@ -211,9 +219,46 @@ struct Detail {
       this.canRecover(revision, client) && !this.busy && !this.authorizationFailed && this.item.Id === id;
   }
 
+  private cancelDetailRead(resume: boolean = false): void {
+    const read = this.detailRead;
+    if (!resume) { this.resumeDetail = undefined; }
+    if (!read) { return; }
+    if (resume) { this.resumeDetail = read.owns; }
+    this.detailRead = undefined;
+    this.busy = false;
+    read.cancel?.();
+  }
+
+  private resumeInterruptedRead(): void {
+    if (!this.visible || !this.resumeDetail || !AppLock.permit()) { return; }
+    const owns = this.resumeDetail;
+    this.resumeDetail = undefined;
+    if (!this.busy && owns()) { this.refresh(); }
+  }
+
+  private beginDetailRead(client: JellyfinClient, token: number): DetailRead {
+    const matches = captureSessionIdentity(client.session, true);
+    const owner = AppService.experience;
+    const id = this.item.Id;
+    const path = this.downloadPath;
+    const group = this.fromDownloads;
+    const owns = (): boolean => client === this.pageClient && client === AppService.client &&
+      matches(client.session) && owner === AppService.experience && !this.deleted &&
+      MediaIdentity.same(id, this.item.Id) && path === this.downloadPath && group === this.fromDownloads;
+    const read: DetailRead = {
+      owns: owns,
+      current: (): boolean => this.detailRead?.owns === owns && this.visible && token === this.generation &&
+        owns() && AppLock.permit()
+    };
+    this.detailRead = read;
+    return read;
+  }
+
   private async refresh(): Promise<void> {
     if (!this.visible || this.deleted || !this.item.Id) { return; }
     this.retireActionPrompts();
+    this.cancelDetailRead();
+    let read: DetailRead | undefined = undefined;
     const token = ++this.generation; this.busy = true;
     let nextReport: ReadErrorReport | undefined = undefined;
     // Keep the private content hidden until a new read succeeds.
@@ -223,18 +268,20 @@ struct Detail {
       const client = AppService.requireClient();
       if (this.pageClient && this.pageClient !== client) { this.clearPage(); router.back(); return; }
       this.pageClient = client;
-      const result = await loadDetail(client, this.item.Id, this.downloadPath, this.fromDownloads);
-      if (!this.current(token, client)) { return; }
+      read = this.beginDetailRead(client, token);
+      if (!AppLock.permit()) { this.cancelDetailRead(true); return; }
+      const result = await loadDetail(client, this.item.Id, this.downloadPath, this.fromDownloads, read);
+      if (!read.current()) { return; }
       if (this.fromDownloads && result.item.Type !== this.item.Type) { throw new Error('api_response_invalid'); }
       let sources: MediaSource[] | undefined = undefined;
       if (!result.offline && result.item.CanDownload === true && (result.item.Type === 'Movie' || result.item.Type === 'Episode')) {
-        try { sources = await loadDownloadSources(client, result.item.Id); }
+        try { sources = await loadDownloadSources(client, result.item.Id, read); }
         catch (e) {
           if (authorizationFailure(e as Error)) { throw e as Error; }
           sources = [];
           result.warning = [result.warning, errorText(e as Error)].filter((value: string) => !!value).join(' · ');
         }
-        if (!this.current(token, client)) { return; }
+        if (!read.current()) { return; }
       }
       if (this.fromDownloads) { this.completedEpisodes = this.completedRecords(); }
       this.item = result.item; this.replaceChildren(result.children); this.nextUp = result.nextUp;
@@ -257,7 +304,7 @@ struct Detail {
       if (this.item.Type !== 'Season') { this.updateDownload(true); }
     } catch (e) {
       const client = this.pageClient;
-      if (this.visible && token === this.generation && client === AppService.client) {
+      if (this.visible && token === this.generation && client === AppService.client && (!read || read.current())) {
         this.message = errorText(e as Error);
         if (client && !this.authorizationFailed && !authorizationFailure(e as Error) &&
           this.canReportReadFailure()) {
@@ -279,11 +326,14 @@ struct Detail {
       }
     }
     finally {
-      if (this.visible && token === this.generation) {
-        this.readReport = nextReport;
+      if (this.visible && token === this.generation && (!read || read === this.detailRead)) {
         this.busy = false;
-        if (this.item.Type === 'Season') { this.updateSeasonBatch(); }
+        if (!read || read.current()) {
+          this.readReport = nextReport;
+          if (this.item.Type === 'Season') { this.updateSeasonBatch(); }
+        }
       }
+      if (this.detailRead === read) { this.detailRead = undefined; }
     }
   }
   private matchingRecords(): DownloadRecord[] {
@@ -676,9 +726,14 @@ struct Detail {
   }
   private actionLockChanged(): void {
     if (this.locked) {
+      this.cancelDetailRead(true);
+      this.readVisit++;
       this.retireActionPrompts();
       this.actionPresentation++;
       this.selectionVisit++;
+    } else if (this.resumeDetail) {
+      this.resumeInterruptedRead();
+      return;
     } else if (this.fromDownloads) {
       this.downloadChanged();
       return;
