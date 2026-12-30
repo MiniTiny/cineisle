@@ -12,10 +12,12 @@ add('gap-remove',service,capacity,'episodes.length + page.Items.length > total',
 add('overflow-remove',service,capacity,'(page.Items.length === 0 && episodes.length < total)','episode queue independent overflow');
 for (const [id, old, name] of [
   ['valid-item', '!validMediaItem(episode) || ', 'invalid-item'],
-  ['type', "episode.Type !== 'Episode' || ", 'invalid-type'],
-  ['series', ' || !MediaIdentity.same(episode.SeriesId, seriesId)', 'wrong-series'],
+  ['type', "episode.Type !== 'Episode' ||", 'invalid-type'],
+  ['series', ' ||\n          ((!seasonId || !!episode.SeriesId) && !MediaIdentity.same(episode.SeriesId, seriesId))', 'wrong-series'],
   ['duplicate', "if (ids.has(key)) { throw new Error('episode_queue_failed'); }", 'duplicate']
 ]) add(id, service, old, '', 'episode queue independent ' + name);
+add('season-parents', service, 'if (seasonId && !MediaIdentity.hasEpisodeParents(episode.Id, episode.SeriesId, episode.SeasonId)) { return false; }', '',
+  'season candidates require both parents 10.10.0');
 add('series-uuid', service, '!MediaIdentity.same(episode.SeriesId, seriesId)', 'episode.SeriesId !== seriesId',
   'queue uses the refreshed UUID anchor nextPlayback 10.10.0');
 add('duplicate-uuid', service, 'const key = MediaIdentity.key(episode.Id);', 'const key = episode.Id;',

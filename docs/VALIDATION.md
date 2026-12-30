@@ -679,6 +679,8 @@ node tests/poster-cache-ui.test.cjs
 
 ## 在线剧集的可播放单集
 
+运行 `node tests/detail-cache-fallback.test.cjs` 和 `node tests/episode-contract.test.cjs`。在季内混入缺少剧集或季 ID 的单集，核对有效卡片的顺序和权限。让开播查询的整页都缺少父级，确认按原始行数请求下一页，不能跳过重复身份检查或改播禁播项。全无有效单集时不得请求播放源。
+
 运行 `node tests/episode-contract.test.cjs`。用两版客户端核对按季播放每一页的季 ID、短页偏移、虚拟集过滤和最终播放项。让全剧查询失败时仍能从所选季开播，服务端忽略季筛选时不得改播其他季。核对全剧首播、上一集和下一集仍可跨季。真机连接多季媒体库复核按季播放及跨季切换。
 
 运行 `node tests/series-resume-queue.test.cjs`。核对从剧集详情续播时的起点和季、短分页偏移、虚拟集、空源及已下载版本。分别验证跟随服务器、开启与关闭连播，确认新权限、续播位置及本机待回传进度生效。真机接入 Jellyfin 复核服务端起点分页、缺集跳转与实际解码。

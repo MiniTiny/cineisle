@@ -753,7 +753,8 @@ export class AppService {
       total = page.TotalRecordCount;
       if ((page.Items.length === 0 && episodes.length < total) || episodes.length + page.Items.length > total) { throw new Error('episode_queue_failed'); }
       for (const episode of page.Items) {
-        if (!validMediaItem(episode) || episode.Type !== 'Episode' || !MediaIdentity.same(episode.SeriesId, seriesId)) {
+        if (!validMediaItem(episode) || episode.Type !== 'Episode' ||
+          ((!seasonId || !!episode.SeriesId) && !MediaIdentity.same(episode.SeriesId, seriesId))) {
           throw new Error('episode_queue_failed');
         }
         if (resume?.SeasonId && !MediaIdentity.same(episode.SeasonId, resume.SeasonId)) {
@@ -771,6 +772,7 @@ export class AppService {
     // MediaSources field still allows PlaybackInfo, unlike an explicitly empty list.
     const candidates = resume ? AppService.resumeCandidates(episodes, resume) : episodes;
     return candidates.filter((episode: MediaItem) => {
+      if (seasonId && !MediaIdentity.hasEpisodeParents(episode.Id, episode.SeriesId, episode.SeasonId)) { return false; }
       if (virtualIds.has(episode.Id)) { return false; }
       if (episode.PlayAccess === 'None' || episode.MediaSources?.length !== 0) { return true; }
       return AppService.downloads.some((record: DownloadRecord) => record.state === 'complete' &&

@@ -143,10 +143,19 @@ export async function loadDetail(client: JellyfinClient, id: string, downloadPat
       const children = await client.children(item);
       if (client !== AppService.client) { throw new Error('login_required'); }
       const ids = new Set(children.map((value: MediaItem) => MediaIdentity.key(value.Id)));
-      if (ids.size !== children.length || children.some((value: MediaItem) => !belongsToParent(item, value))) {
-        throw new Error('episode_queue_failed');
-      }
-      result.children = orderedChildren(children);
+      if (ids.size !== children.length) { throw new Error('episode_queue_failed'); }
+      const members = children.filter((child: MediaItem) => {
+        if (item.Type === 'Season' && child.Type === 'Episode') {
+          if ((child.SeriesId && !MediaIdentity.same(child.SeriesId, item.SeriesId)) ||
+            (child.SeasonId && !MediaIdentity.same(child.SeasonId, item.Id))) {
+            throw new Error('episode_queue_failed');
+          }
+          return MediaIdentity.hasEpisodeParents(child.Id, child.SeriesId, child.SeasonId);
+        }
+        if (!belongsToParent(item, child)) { throw new Error('episode_queue_failed'); }
+        return true;
+      });
+      result.children = orderedChildren(members);
     } catch (e) {
       if (client !== AppService.client) { throw new Error('login_required'); }
       const error = e as Error;
