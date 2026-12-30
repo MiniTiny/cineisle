@@ -18,6 +18,24 @@ for (const version of ['10.8.9', '10.10.0']) test('typed catalog uses exact fiel
   assert.deepEqual(url.searchParams.getAll('fields'), ['People', 'Genres', 'Overview', 'DateCreated']); assert.equal(url.searchParams.get('limit'), '100'); assert.equal(url.searchParams.get('recursive'), 'true');
   assert.equal(url.searchParams.get('includeItemTypes'), 'Movie'); assert.equal(url.searchParams.has('enableUserData'), false); assert.equal(request.options.header.Accept, 'application/json'); assert.equal(request.options.usingCache, false); assert.ok(!request.url.includes('fixture-token'));
 });
+for (const version of ['10.8.9', '10.10.0']) test(version + ' catalog carries only explicit virtual episodes through persistence', async () => {
+  const client = new JellyfinClient(session(), version);
+  const rows = ['Virtual', 'FileSystem', 'Offline', 'Remote', undefined, null].map((location, i) =>
+    item({ Id: String(i + 1).padStart(32, '0'), Type: 'Episode', LocationType: location, MissingEpisode: true, MediaSources: [] }));
+  rows.push(item({ Id: '7'.padStart(32, '0'), LocationType: 'Virtual' }));
+  h.queue.push(response(page(rows)));
+  const result = await client.catalogPage([], dates());
+  assert.equal(result.TotalRecordCount, 7);
+  assert.equal(result.fingerprintInputs.length, 7);
+  assert.deepEqual(Array.from(result.Items, x => x.MissingEpisode), [true, undefined, undefined, undefined, undefined, undefined, undefined]);
+  const { AppService: A } = h.load('service/AppService.ets');
+  h.activate();
+  A.local.saveSnapshot(h.snapshot(result.Items));
+  h.activate();
+  assert.equal(A.snapshot.items[0].MissingEpisode, true);
+  assert.equal(A.snapshot.items.length, 7);
+  assert.equal(h.requests.length, 1);
+});
 test('typed catalog shares negotiated field compatibility with the generated API', async () => {
   const legacy = new JellyfinClient(session(), '10.8.9'); await assert.rejects(() => legacy.catalogPage([{ key: 'IndexNumber', value: '1' }], dates()), /api_parameter_invalid/); assert.equal(h.requests.length, 0);
   const modern = new JellyfinClient(session(), '10.10.0'); h.queue.push(response(page([item()]))); await modern.catalogPage([{ key: 'IndexNumber', value: '1' }], dates()); assert.equal(new URL(h.requests[0].url).searchParams.get('indexNumber'), '1');

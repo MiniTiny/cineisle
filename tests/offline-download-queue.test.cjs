@@ -27,6 +27,48 @@ function checkRoute(route, number, version) {
   assert.equal(fs.readFileSync(route.filePath, 'utf8'), 'ep' + number + ':' + version);
   assert.equal(route.subtitles[0].path, record.subtitles[0].path); assert.match(fs.readFileSync(route.subtitles[0].path, 'utf8'), new RegExp('ep' + number + ':' + version));
 }
+for (const direction of ['nextPlayback', 'previousPlayback']) {
+  test('cold ' + direction + ' skips a catalog placeholder even with stale files, keeping the target version', async () => {
+    for (const n of [1, 2, 3]) for (const version of ['A', 'B']) add(n, version);
+    A.local.saveDownloads(A.downloads);
+    A.local.saveSnapshot(h.snapshot([episode(2, { MissingEpisode: true })]));
+    h.activate();
+    assert.equal(A.snapshot.items[0].MissingEpisode, true);
+    const forward = direction === 'nextPlayback';
+    checkRoute(await A[direction](A.downloadPlayback(find(forward ? 1 : 3, 'B'))), forward ? 3 : 1, 'B');
+    assert.equal(A.snapshot.items.length, 1);
+    assert.equal(A.downloads.length, 6);
+  });
+  test(direction + ' uses the updated position of a playing file now marked virtual', async () => {
+    const current = add(5);
+    add(1); add(3);
+    A.snapshot = h.snapshot([episode(5, { MissingEpisode: true, IndexNumber: 2 })]);
+    checkRoute(await A[direction](A.downloadPlayback(current)), direction === 'nextPlayback' ? 3 : 1, 'A');
+  });
+  test(direction + ' stops at a real unavailable episode beyond a placeholder', async () => {
+    const forward = direction === 'nextPlayback';
+    const current = add(forward ? 1 : 4);
+    add(forward ? 4 : 1);
+    A.snapshot = h.snapshot([episode(forward ? 2 : 3, { MissingEpisode: true }),
+      episode(forward ? 3 : 2, { MediaSources: [], PlayAccess: 'None' })]);
+    await assert.rejects(A[direction](A.downloadPlayback(current)), /play_not_allowed/);
+    A.snapshot.items[1].PlayAccess = 'Full';
+    await assert.rejects(A[direction](A.downloadPlayback(current)), /next_not_downloaded/);
+  });
+}
+test('virtual tail ends the offline queue without creating a missing download', async () => {
+  const first = add(1); A.snapshot = h.snapshot([episode(2, { MissingEpisode: true })]);
+  assert.equal(await A.nextPlayback(A.downloadPlayback(first)), undefined);
+});
+for (const type of ['Series', 'Season']) test(type + ' start ignores unnumbered virtual entries but preserves real order checks', async () => {
+  const parent = { Id: type === 'Series' ? 'series' : 'season', Name: type, Type: type, SeriesId: 'series' };
+  add(2);
+  A.snapshot = h.snapshot([episode(1, { MissingEpisode: true, IndexNumber: undefined })]);
+  checkRoute(await A.detailPlayback(parent, '', true), 2, 'A');
+  A.snapshot.items[0].MissingEpisode = false;
+  if (type === 'Season') await assert.rejects(A.detailPlayback(parent, '', true), /episode_order_unknown/);
+  else await assert.rejects(A.detailPlayback(parent, '', true), /next_not_downloaded/);
+});
 test('cold empty catalog continues each version to its independently persisted next file and subtitle', async () => {
   for (const number of [1, 2]) for (const version of ['A', 'B']) add(number, version);
   cold(); const disk = fs.readFileSync(path.join(A.local.directory, 'downloads.json'), 'utf8');

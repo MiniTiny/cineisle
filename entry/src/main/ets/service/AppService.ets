@@ -816,6 +816,12 @@ export class AppService {
     return !!AppService.snapshot.syncedAt && NetworkPolicy.cacheAllowed() && mediaReadConnectionFailure(error);
   }
 
+  private static offlinePlaybackEpisodes(items: MediaItem[], anchorId: string = ''): MediaItem[] {
+    // Resolve catalog identities before filtering. A placeholder may still locate the playing file.
+    return offlineEpisodes(items, AppService.downloads).filter((episode: MediaItem) =>
+      episode.MissingEpisode !== true || (!!anchorId && MediaIdentity.same(episode.Id, anchorId)));
+  }
+
   private static offlineStart(item: MediaItem, seriesId: string, seasonId: string): MediaItem | undefined {
     const items = CachedCatalog.items(AppService.snapshot, AppService.experience?.snapshot());
     const current = offlineCatalogItem(items, item.Id, item.Type);
@@ -827,7 +833,7 @@ export class AppService {
         return next;
       }
     }
-    return firstEpisode(offlineEpisodes(items, AppService.downloads), seriesId, seasonId);
+    return firstEpisode(AppService.offlinePlaybackEpisodes(items), seriesId, seasonId);
   }
 
   static async detailPlayback(item: MediaItem, sourceId: string = '', offline: boolean = false, restart: boolean = false, downloadPath: string = ''): Promise<PlaybackRoute> {
@@ -923,7 +929,7 @@ export class AppService {
       if (client !== AppService.client) { throw new Error('login_required'); }
       if (!localOnly && AppService.offlinePlaybackRequired()) { throw new Error('offline_mode_enabled'); }
     }
-    if (localOnly) { episodes = offlineEpisodes(AppService.snapshot.items, AppService.downloads); }
+    if (localOnly) { episodes = AppService.offlinePlaybackEpisodes(AppService.snapshot.items, item.Id); }
     // Resolve the current episode before filtering by series. A sync can move a downloaded episode.
     // Online, the full catalog still includes anchors that became virtual or lost their sources.
     const position = (localOnly ? episodes : catalog).find((row: MediaItem) => MediaIdentity.same(row.Id, item.Id)) ?? item;

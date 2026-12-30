@@ -23,7 +23,7 @@ import { PosterTransport } from '../api/PosterTransport';
 import { PosterTarget, PosterTransfer } from '../utils/PosterOptions';
 import { ApiTransport, JellyfinApi, getItemsFromQuery } from '../api/generated/JellyfinApi';
 import { BaseItemKind, GetSubtitleRequest, ImageType, ItemFields, MediaType, PlayMethod, RecommendationDto, AuthenticationResult, PublicSystemInfo, QuickConnectResult } from '../api/generated/Models';
-import { episodeQueuePage, itemPage, listItems, mediaItem, mediaItems, playbackInfo, seasonEpisodes } from '../api/DomainMapping';
+import { catalogItemPage, episodeQueuePage, itemPage, listItems, mediaItem, mediaItems, playbackInfo, seasonEpisodes } from '../api/DomainMapping';
 
 export interface ClientRead {
   current: () => boolean;
@@ -271,7 +271,7 @@ export class JellyfinClient {
     const page = await api.getItems(options) as CatalogWirePage;
     // Fixed Android catalog projections use empty names for nullable item/person names.
     page.Items.forEach((item) => { item.Name = item.Name ?? ''; item.People?.forEach((person) => { person.Name = person.Name ?? ''; }); });
-    const mapped = itemPage(page);
+    const mapped = catalogItemPage(page);
     // Signatures retain full SDK64-bit values; UI media models still require exactly representable numbers.
     validateNumbers(mapped.Items);
     if (!Array.isArray(page.fingerprintInputs) || page.fingerprintInputs.length !== mapped.Items.length) { throw new Error('api_response_invalid'); }
