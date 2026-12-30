@@ -2206,30 +2206,50 @@ export class AppService {
     catch (_) { console.warn('trickplay_cache_cleanup_failed'); }
   }
 
+  private static interruptRemoval(record: DownloadRecord): void {
+    record.state = 'interrupted';
+    record.seasonPreparation = undefined;
+    record.activity = undefined;
+    record.agentId = undefined;
+    record.taskId = undefined;
+    record.failure = undefined;
+    record.failureKind = undefined;
+  }
+
+  private static saveRemovalCheckpoint(local: LocalStore, record: DownloadRecord): void {
+    if (record.state !== 'downloading' && record.state !== 'queued') {
+      local.saveDownloads(AppService.downloads);
+      return;
+    }
+    // Do not mutate a retired callback's owner on success or resume a cancelled task on startup.
+    const stopped = JSON.parse(JSON.stringify(record)) as DownloadRecord;
+    AppService.interruptRemoval(stopped);
+    local.saveDownloads(AppService.downloads.map((row: DownloadRecord) => row === record ? stopped : row));
+  }
+
   private static commitDownloadRemoval(local: LocalStore, record: DownloadRecord): void {
     const remaining = AppService.downloads.filter((item: DownloadRecord) => item !== record);
-    // Keep the old row and every file until the replacement index has committed.
-    let committed = false;
+    let saved = false;
     try {
+      // Keep every path recoverable even if the process exits or storage fails again during cleanup.
+      if (record.subtitles?.length || fs.accessSync(record.path)) {
+        AppService.saveRemovalCheckpoint(local, record);
+        saved = true;
+        AppService.removeDownloadFiles(record);
+      }
       local.saveDownloads(remaining);
-      committed = true;
-      AppService.removeDownloadFiles(record);
     } catch (e) {
       if (record.state === 'downloading') {
-        // A confirmed system cancellation cannot be rolled back with the index.
-        // Invalidate late events and remember the slot until this row is removed.
-        record.state = 'interrupted';
-        record.activity = undefined;
-        record.agentId = undefined;
-        record.taskId = undefined;
-        record.failure = undefined;
-        record.failureKind = undefined;
+        // The system cancellation cannot be rolled back. Keep the slot until removal succeeds.
+        AppService.interruptRemoval(record);
         AppService.stoppedDownloads.set(record, true);
-      } else if (committed && record.state === 'complete' && !fs.accessSync(record.path)) {
+      } else if (saved && record.state === 'queued') {
+        AppService.interruptRemoval(record);
+      } else if (saved && record.state === 'complete' && !fs.accessSync(record.path)) {
         record.state = 'missing';
+        // If this update also fails, prepareClient rechecks the retained video on startup.
+        local.saveDownloads(AppService.downloads);
       }
-      // Keep a retry target even if only sidecars remain after a partial removal.
-      if (committed) { local.saveDownloads(AppService.downloads); }
       throw e as Error;
     }
     AppService.downloads = remaining;
