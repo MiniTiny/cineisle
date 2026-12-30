@@ -348,7 +348,7 @@ struct Index {
       this.libraryReport = undefined;
       this.busy = false;
     }
-    this.homeLoader?.cancel();
+    this.cancelHomeRead();
     AppService.unsubscribeDownloads(this.downloadChanged);
     AppService.unsubscribeAccount(this.accountChanged);
     this.libraryRestoreAt = 0;
@@ -381,8 +381,16 @@ struct Index {
     return saved;
   }
 
+  private cancelHomeRead(): void {
+    if (!this.homeLoader) { return; }
+    this.homeLoader.cancel();
+    this.homeLoader = undefined;
+    this.busy = false;
+  }
+
   aboutToDisappear(): void {
     ++this.browseVisit;
+    this.cancelHomeRead();
     this.cancelBrowseRead();
     this.actorReturn = undefined;
     this.clearHomePosition();
@@ -405,6 +413,11 @@ struct Index {
         this.items = remaining;
       }
     }, (state?: ExperienceState) => {
+      if (state?.offline && !this.offline && this.ready && this.signedIn && this.tab === MainTab.Home &&
+        !this.mode && !this.searchOnly && this.sessionClient && this.pageActionCurrent(this.generation, this.sessionClient)) {
+        this.load();
+        return;
+      }
       if (!this.dataActionCurrent(this.dataActionRevision, this.sessionClient)) { return; }
       this.replaying = AppService.replaying;
       if (!state) { return; }
@@ -601,7 +614,7 @@ struct Index {
     ++this.actorTagRevision;
     ++this.actorRemovalRevision; this.actorRemoving = false; this.actorIndexPresent = false; this.hasActorProfiles = false;
     this.discoveredId = ''; this.cancelLogin();
-    this.homeLoader?.cancel(); this.homeLoader = undefined;
+    this.cancelHomeRead();
     this.profiles = []; this.discoveries = []; this.homeFailures = []; this.homeError = ''; this.browseError = ''; this.actorQuery = ''; this.actorTag = ''; this.password = '';
     this.generation++; this.sessionClient = AppService.client; this.signedIn = this.sessionClient !== undefined;
     const state = AppService.experience?.snapshot();
@@ -1100,8 +1113,7 @@ struct Index {
     }
     // A fresh standalone entry shows the existing form/history without a blank server query or home load.
     if (this.searchOnly && !this.searchQuery) { return; }
-    this.homeLoader?.cancel();
-    this.homeLoader = undefined;
+    this.cancelHomeRead();
     this.homeFailures = [];
     const version = ++this.generation;
     this.clearSearchFailure();
@@ -1139,7 +1151,8 @@ struct Index {
       if (this.mode === 'downloads') { this.downloads = [...AppService.downloads]; return; }
       if (this.tab === MainTab.More && !this.mode) { return; }
       const directory = this.tab === MainTab.Library && (!this.mode || this.mode === 'offline-library') && !this.parentId;
-      if ((directory || this.mode === 'library' || this.mode === 'search') && !AppLock.permit()) {
+      const home = this.tab === MainTab.Home && !this.mode;
+      if ((home || directory || this.mode === 'library' || this.mode === 'search') && !AppLock.permit()) {
         if (!more) { this.resumeBrowse = this.browseRouteOwner(version, client); }
         return;
       }
@@ -1180,8 +1193,11 @@ struct Index {
         const preview = NetworkPolicy.cacheAllowed() ? (AppService.snapshot.syncedAt ?
           cachedHome(AppService.snapshot, AppService.experience?.snapshot()) :
           savedHomePreview(AppService.local?.home() ?? [], AppService.experience?.snapshot())) : [];
+        const store = AppService.experience;
+        const matches = captureSessionIdentity(client.session, true);
+        const ownsHome = (): boolean => this.current(version, client) && AppLock.permit() &&
+          store === AppService.experience && matches(client.session);
         this.homeLoader = new ProgressiveHome(client, (value: HomeUpdate) => {
-          if (!this.current(version, client)) { return; }
           const state = AppService.experience?.snapshot();
           this.showHome(value.sections.map((section: HomeSection): HomeSection => ({
             id: section.id, kind: section.kind, name: section.name, libraryId: section.libraryId,
@@ -1196,7 +1212,7 @@ struct Index {
           } else if (!value.localChange && !value.busy && !value.cached && !value.failures.length) {
             try { AppService.local?.saveHome(this.homeSections); } catch (e) { this.cacheMessage = errorText(e as Error); }
           }
-        });
+        }, ownsHome);
         await this.homeLoader.start(preview);
       }
     } catch (e) {
@@ -1627,7 +1643,9 @@ struct Index {
       this.libraryRestoreAt = 0;
       // Only interrupted first pages need a new read. Keep loaded rows on a cancelled append.
       const client = this.sessionClient;
-      const interrupted = (this.libraryRead || this.searchRead) && !this.items.length;
+      const homeBusy = !!this.homeLoader && this.busy;
+      const interrupted = homeBusy || ((this.libraryRead || this.searchRead) && !this.items.length);
+      if (homeBusy) { this.cancelHomeRead(); }
       const resume = this.resumeBrowse;
       ++this.browseVisit;
       this.cancelBrowseRead();

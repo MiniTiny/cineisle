@@ -285,21 +285,28 @@ export class JellyfinClient {
     return mediaItem(await this.api.getItem({ itemId: id, userId: this.session.userId }));
   }
 
-  async resume(limit: number = HomeFeedRequests.resumeLimit): Promise<MediaItem[]> {
+  private async homeRead(read: ClientRead | undefined, run: (api: JellyfinApi) => Promise<MediaItem[]>): Promise<MediaItem[]> {
     await this.ready();
-    const result = await this.api.getResumeItems({ userId: this.session.userId, limit: limit,
-      includeItemTypes: [BaseItemKind.Movie, BaseItemKind.Episode] });
-    return listItems(result);
+    return read ? this.isolatedRead<MediaItem[]>(read, 'home_cancelled', run) : run(this.api);
   }
 
-  async latest(parentId: string = '', limit: number = HomeFeedRequests.latestLimit(parentId)): Promise<MediaItem[]> {
-    await this.ready();
-    return mediaItems(await this.api.getLatestMedia({ userId: this.session.userId, parentId: parentId || undefined, limit: limit, includeItemTypes: parentId ? undefined : [BaseItemKind.Movie, BaseItemKind.Series], enableUserData: true }));
+  async resume(limit: number = HomeFeedRequests.resumeLimit, read?: ClientRead): Promise<MediaItem[]> {
+    return this.homeRead(read, async (api: JellyfinApi): Promise<MediaItem[]> =>
+      listItems(await api.getResumeItems({ userId: this.session.userId, limit: limit,
+        includeItemTypes: [BaseItemKind.Movie, BaseItemKind.Episode] })));
   }
 
-  async nextUp(seriesId: string = '', limit: number = NextUpRequests.candidateLimit): Promise<MediaItem[]> {
-    await this.ready();
-    return listItems(await this.api.getNextUp({ userId: this.session.userId, seriesId: seriesId || undefined, limit: limit, enableUserData: true }));
+  async latest(parentId: string = '', limit: number = HomeFeedRequests.latestLimit(parentId),
+    read?: ClientRead): Promise<MediaItem[]> {
+    return this.homeRead(read, async (api: JellyfinApi): Promise<MediaItem[]> =>
+      mediaItems(await api.getLatestMedia({ userId: this.session.userId, parentId: parentId || undefined, limit: limit,
+        includeItemTypes: parentId ? undefined : [BaseItemKind.Movie, BaseItemKind.Series], enableUserData: true })));
+  }
+
+  async nextUp(seriesId: string = '', limit: number = NextUpRequests.candidateLimit, read?: ClientRead): Promise<MediaItem[]> {
+    return this.homeRead(read, async (api: JellyfinApi): Promise<MediaItem[]> =>
+      listItems(await api.getNextUp({ userId: this.session.userId, seriesId: seriesId || undefined, limit: limit,
+        enableUserData: true })));
   }
 
   async recommend(read?: ClientRead): Promise<MediaItem[]> {
