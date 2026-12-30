@@ -95,7 +95,18 @@ export class AppService {
     AppService.removalListeners.add(listener);
     return (): void => { AppService.removalListeners.delete(listener); };
   }
+  private static subtitleListeners: Set<() => void> = new Set<() => void>();
+  static observeOfflineSubtitles(listener: () => void): () => void {
+    AppService.subtitleListeners.add(listener);
+    return (): void => { AppService.subtitleListeners.delete(listener); };
+  }
+  private static notifyOfflineSubtitles(): void {
+    AppService.subtitleListeners.forEach((listener: () => void) => {
+      try { listener(); } catch (_) { /* A player cannot roll back the saved download index. */ }
+    });
+  }
   private static notifyAccount(): void {
+    AppService.notifyOfflineSubtitles();
     AppService.scanDownloadedMedia(true);
     const listener = AppService.accountListener;
     try { listener?.(); } catch (e) { if (listener) { AppService.unsubscribeAccount(listener); } }
@@ -175,6 +186,7 @@ export class AppService {
     if (AppService.scanDownloadedMedia(force) && force) { AppService.notifyDownloadRefresh(); }
   }
   private static notifyDownloads(): void {
+    AppService.notifyOfflineSubtitles();
     AppService.refreshDownloadedMedia(false);
     AppService.downloadListener?.();
   }
@@ -1899,13 +1911,21 @@ export class AppService {
       if (MediaIdentity.same(record.item.Id, saved.id)) { record.item = AppService.withProgress(record.item, saved); }
     });
   }
+  private static playbackDownload(route: PlaybackRoute): DownloadRecord | undefined {
+    if (!route.offline || !route.filePath) { return undefined; }
+    return AppService.downloads.find((record: DownloadRecord) =>
+      record.state === 'complete' && record.path === route.filePath && MediaIdentity.same(record.id, route.item.Id) &&
+      (record.mediaSourceId ?? '') === route.mediaSourceId);
+  }
+  static playbackSubtitles(client: JellyfinClient | undefined, route: PlaybackRoute): DownloadSubtitle[] {
+    if (!client || client !== AppService.client) { return []; }
+    return AppService.playbackDownload(route)?.subtitles ?? [];
+  }
   private static canReportDownload(client: JellyfinClient, route: PlaybackRoute): boolean {
     if (client !== AppService.client || !AppLock.permit() || !route.offline || !route.filePath ||
       NetworkPolicy.cacheRequired()) { return false; }
     const state = AppService.experience?.snapshot();
-    return !!state && !state.offline && !state.syncBlocked && AppService.downloads.some((record: DownloadRecord) =>
-      record.state === 'complete' && record.path === route.filePath && MediaIdentity.same(record.id, route.item.Id) &&
-      (record.mediaSourceId ?? '') === route.mediaSourceId);
+    return !!state && !state.offline && !state.syncBlocked && AppService.playbackDownload(route) !== undefined;
   }
   static async reportDownload(client: JellyfinClient, route: PlaybackRoute, current: () => boolean,
     transmit: () => Promise<void>, progressMs?: number): Promise<void> {

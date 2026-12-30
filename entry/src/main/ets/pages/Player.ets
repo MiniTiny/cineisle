@@ -16,7 +16,7 @@ import { AppLock } from '../service/AppLock';
 import { PinGate } from '../components/PinGate';
 import router from '@ohos.router';
 import common from '@ohos.app.ability.common';
-import { DownloadRecord, PlaybackRoute, MediaSource } from '../model/Models';
+import { DownloadRecord, DownloadSubtitle, PlaybackRoute, MediaSource } from '../model/Models';
 import { downloadVersion } from '../utils/DownloadIdentity';
 import { DownloadedMedia } from '../service/DownloadedMedia';
 import { TrackChoice } from '../utils/Playback';
@@ -214,6 +214,7 @@ struct Player {
   private system: SystemPlayback | undefined = undefined;
   private alive: boolean = false;
   @State captionStyle: CaptionRenderStyle = new CaptionRenderStyle();
+  private stopOfflineSubtitles?: () => void;
   private stopCaptions: (() => void) | undefined = undefined;
   @State visible: boolean = true;
   @State private menuRevision: number = 0;
@@ -291,6 +292,7 @@ struct Player {
         return AppService.reportPlaybackStop(playbackClient, status.route.item, status.checkpoint, status.duration, transmit, status.progressRevision);
       },
       time: (position: number, duration: number) => { if (this.alive) { this.playbackPosition = position; this.duration = duration; const status = this.controller?.snapshot(); this.syncBackend(status); this.speed = status?.speed ?? 1; if (status && status.width > 0 && status.height > 0) { this.videoAspect = status.width / status.height; } this.system?.sync(); if (this.route.offline && (this.state === 'paused' || Date.now() - this.lastOfflineSave >= offlineProgressSaveIntervalMs)) { this.saveOffline(); } } },
+      localSubtitles: (route: PlaybackRoute): DownloadSubtitle[] => AppService.playbackSubtitles(playbackClient, route),
       subtitleAllowed: (): boolean => this.ownsPlayback() && !this.locked && AppLock.permit() && !this.system?.isClosed,
       trackResult: (audio: boolean, message: string) => {
         if (!this.alive || (!message && this.trackMessageAudio !== audio)) { return; }
@@ -321,6 +323,10 @@ struct Player {
         beforeFrame: () => this.alive && !this.locked && this.ownerClient === AppService.client && AppLock.permit(),
           interrupted: () => { this.cancelGesture(); this.system?.interrupted(); }
     }, () => AppService.playbackPreferences.snapshot(), () => PlaybackEngines.create(EnginePreferences.requireChoice(), getContext(this) as common.UIAbilityContext));
+    this.stopOfflineSubtitles?.();
+    this.stopOfflineSubtitles = AppService.observeOfflineSubtitles(() => {
+      if (this.alive) { this.controller?.refreshLocalSubtitles(); }
+    });
     this.connectSystem(); this.restoreIntro(); this.restoreTrickplay();
   }
 
@@ -589,6 +595,7 @@ struct Player {
   }
   private watchCaptions(): void { this.stopCaptions?.(); this.stopCaptions = undefined; if (!this.alive || !this.visible) { return; } this.stopCaptions = SystemCaptions.observe((state) => { if (this.alive && this.visible) { this.captionStyle = captionRenderStyle(state.config); } }); }
   aboutToDisappear(): void {
+    this.stopOfflineSubtitles?.(); this.stopOfflineSubtitles = undefined;
     this.cancelSourceLookup();
     this.stopCaptions?.(); this.stopCaptions = undefined;
     this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.clearHide();

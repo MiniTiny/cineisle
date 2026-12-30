@@ -484,6 +484,165 @@ test('offline restoration reads the current file only while its path matches', a
   assert.deepEqual(keys(r), ['native:8', '']);
   assert.deepEqual(r.values.errors, []);
 });
+async function offlinePlayer(run, format = 'srt') {
+  const service = h.AppService;
+  const video = path.join(h.directory, 'refresh.mp4'), file = path.join(h.directory, 'refresh.subtitle-9.' + format);
+  const prior = { index: 9, title: 'Swedish', language: 'swe', path: file, state: 'ready' };
+  if (format !== 'srt') prior.format = format;
+  fs.writeFileSync(video, 'fixture');
+  fs.writeFileSync(file, format === 'ass' ? ass : cue('Original'));
+  const route = Object.assign(h.route(), { offline: true, filePath: video, subtitles: [{ ...prior }] });
+  const record = { id: route.item.Id, item: route.item, path: video, mediaSourceId: route.mediaSourceId,
+    state: 'complete', subtitles: [prior] };
+  const sibling = { ...record, path: video + '.other', mediaSourceId: 'other', subtitles: [{ ...prior, language: 'deu' }] };
+  service.downloads = [sibling, record];
+  const replace = (fields = {}) => {
+    fs.writeFileSync(file, format === 'ass' ? ass : cue('Replacement'));
+    record.subtitles = [{ ...prior, language: 'eng', title: 'English', ...fields }];
+  };
+  h.setRoute(route);
+  const p = new h.Player();
+  p.aboutToAppear();
+  const c = p.controller;
+  const local = () => p.subtitles.find(t => t.key === 'local:9');
+  const notify = () => service.notifyDownloads();
+  try {
+    p.surfaceId = '123';
+    await c.open(p.route, '123');
+    await h.settle();
+    assert.equal(local()?.language, 'swe');
+    await run({ c, p, record, sibling, replace, local, notify, file, service });
+  } finally {
+    p.aboutToDisappear();
+    await h.settle();
+  }
+}
+test('a stale offline picker never reads replacement bytes under the old label', () =>
+  offlinePlayer(async ({ c, p, replace, local, file }) => {
+    replace();
+    const io = h.platform.get('@ohos.file.fs'), read = io.readTextSync;
+    let attempts = 0;
+    io.readTextSync = name => { if (name === file) attempts++; return read(name); };
+    try { await c.selectSubtitle('local:9'); } finally { io.readTextSync = read; }
+    h.nativePlayers.at(-1).emit('timeUpdate', 1500);
+    assert.equal(p.subtitle, '');
+    assert.equal(attempts, 0);
+    assert.equal(p.subtitleKey, '');
+    assert.equal(local().language, 'eng');
+    await c.selectSubtitle('local:9');
+    assert.equal(p.subtitle, 'Replacement');
+  }));
+for (const changed of [{language: 'swe'}, {title: 'Swedish'}, {}]) {
+  test('download notification invalidates only the changed offline selection ' + JSON.stringify(changed), () =>
+    offlinePlayer(async ({ c, p, replace, local, sibling, notify }) => {
+      await c.selectAudio('native:8');
+      await c.selectSubtitle('local:9');
+      h.nativePlayers.at(-1).emit('timeUpdate', 1500);
+      assert.equal(p.subtitle, 'Original');
+      const menu = p.subtitles;
+      sibling.subtitles = [];
+      notify();
+      assert.equal(p.subtitles, menu);
+      assert.equal(p.subtitle, 'Original');
+      replace(changed);
+      notify();
+      assert.equal(p.subtitleKey, '');
+      assert.equal(p.subtitle, '');
+      assert.equal(p.audioKey, 'native:8');
+      assert.notEqual(p.subtitles, menu);
+      assert.equal(local().language, changed.language || 'eng');
+      assert.equal(local().sourceTitle, changed.title || 'English');
+      await c.selectSubtitle('local:9');
+      assert.equal(p.subtitle, 'Replacement');
+    }));
+}
+test('surface reconstruction uses current file metadata and forgets an obsolete manual choice', () =>
+  offlinePlayer(async ({ c, p, replace, local }) => {
+    await c.selectSubtitle('local:9');
+    replace();
+    await c.openSurface(p.route, '456');
+    await h.settle();
+    assert.equal(p.subtitleKey, '');
+    assert.equal(local().language, 'eng');
+    h.nativePlayers.at(-1).emit('timeUpdate', 1500);
+    assert.equal(p.subtitle, '');
+  }));
+for (const change of ['account', 'path', 'version', 'item', 'state', 'missing', 'pending']) {
+  test('offline tracks cannot outlive their ' + change + ' owner', () =>
+    offlinePlayer(async ({ c, p, record, service, notify, local }) => {
+      if (change === 'account') service.client = undefined;
+      if (change === 'path') record.path += '.other';
+      if (change === 'version') record.mediaSourceId = 'other';
+      if (change === 'item') record.id = 'other';
+      if (change === 'state') record.state = 'failed';
+      if (change === 'pending') record.subtitles[0].state = 'pending';
+      if (change === 'missing') service.downloads = [];
+      notify();
+      await c.selectSubtitle('local:9');
+      assert.equal(local(), undefined);
+      assert.equal(p.subtitleKey, '');
+      assert.ok(p.subtitles.some(t => t.key === 'native:12'));
+    }));
+}
+test('ASS renderer finishing after a local replacement is released without publication', () =>
+  offlinePlayer(async ({ c, p, replace, notify, local }) => {
+    const gate = h.deferred();
+    let closed = 0, started = 0;
+    c.view.createStyledSubtitle = async () => { started++; await gate.promise; return {
+      render() {}, clear() {}, close() { closed++; }
+    }; };
+    const pending = c.selectSubtitle('local:9');
+    await h.settle();
+    assert.equal(started, 1);
+    replace(); notify();
+    gate.resolve();
+    await pending;
+    assert.equal(closed, 1);
+    assert.equal(p.subtitleKey, '');
+    assert.equal(local().language, 'eng');
+  }, 'ass'));
+test('refresh adds a newly ready sidecar without interrupting an unchanged cue', () =>
+  offlinePlayer(async ({ c, p, record, notify }) => {
+    await c.selectSubtitle('local:9');
+    h.nativePlayers.at(-1).emit('timeUpdate', 1500);
+    const file = path.join(h.directory, 'refresh.subtitle-10.vtt');
+    fs.writeFileSync(file, 'WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nNew version\n');
+    record.subtitles = [...record.subtitles, { ...record.subtitles[0], index: 10, format: 'vtt', path: file }];
+    notify();
+    assert.equal(p.subtitle, 'Original');
+    assert.equal(p.subtitleKey, 'local:9');
+    assert.ok(p.subtitles.some(t => t.key === 'local:10'));
+    record.subtitles = [{ ...record.subtitles[1], index: 9 }];
+    notify();
+    assert.equal(p.subtitle, '');
+    assert.equal(p.subtitleKey, '');
+    await c.selectSubtitle('local:9');
+    assert.equal(p.subtitleKey, 'local:9');
+    assert.equal(p.positionedSubtitles[0].text, 'New version');
+  }));
+test('a revoked offline choice restores the previously visible native track after the hide completes', () =>
+  offlinePlayer(async ({ c, p, replace, notify }) => {
+    await c.selectSubtitle('native:12');
+    const gate = h.deferred(), calls = [];
+    c.player.setNativeSubtitleVisible = async visible => { calls.push(visible); if (!visible) await gate.promise; };
+    const pending = c.selectSubtitle('local:9');
+    await h.settle();
+    assert.deepEqual(calls, [false]);
+    replace(); notify();
+    gate.resolve();
+    await pending;
+    assert.deepEqual(calls, [false, true]);
+    assert.equal(p.subtitleKey, 'native:12');
+  }));
+test('leaving the page removes its offline listener without replacing the download page listener', async () => {
+  const before = h.AppService.subtitleListeners.size;
+  const listener = h.AppService.downloadListener;
+  await offlinePlayer(async ({ service }) => {
+    assert.equal(service.subtitleListeners.size, before + 1);
+    assert.equal(service.downloadListener, listener);
+  });
+  assert.equal(h.AppService.subtitleListeners.size, before);
+});
 test('ASS restoration discards the previous renderer and builds a fresh one', async () => {
   const r = setup(), engines = [];
   r.c.client.subtitle = async () => ass;
