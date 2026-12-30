@@ -67,6 +67,21 @@ for (const error of ['permission_denied', 'login_expired', 'http_401', 'http_403
 test('late connection fallback cannot load records from the replacement account', async () => {
   const f = setup(), gate = h.deferred(); f.client.detail = () => gate.promise; const pending = data.loadDetail(f.client, f.item.Id, f.records[1].path); h.activate('other'); gate.reject(Error('network_failed')); await assert.rejects(pending, /login_required/);
 });
+for (const type of ['Movie', 'Episode']) test(type + ' cached detail defaults to an existing file and respects a subsequent explicit choice', async () => {
+  const f = setup(type), [first, second] = f.records;
+  A.snapshot = h.snapshot([f.item]); A.experience.update(s => { s.offline = true; });
+  fs.unlinkSync(first.path); h.setRoute({ item: f.item });
+  const p = new Detail(); p.locked = false; await p.aboutToAppear();
+  assert.equal(p.loaded, true); assert.equal(p.record(), second);
+  const play = (await capturePlay(p))[0].params;
+  assert.equal(play.filePath, second.path); assert.equal(play.mediaSourceId, 'two');
+  assert.equal(play.subtitles[0].path, second.subtitles[0].path);
+  fs.writeFileSync(first.path, 'restored'); await p.refresh();
+  assert.equal(p.record(), first);
+  p.selectOfflineVersion(second); fs.unlinkSync(second.path); await p.refresh();
+  assert.equal(p.record(), second); assert.equal((await capturePlay(p)).length, 0);
+  assert.match(p.message, /next_not_downloaded/); assert.equal(f.requests(), 0);
+});
 test('actual Detail lifecycle renders downloaded Episode data and plays the captured source/file/subtitle', async () => {
   const f = await page(); assert.equal(f.p.item.Overview, 'Stored episode overview'); assert.equal(f.p.item.IndexNumber, 2); assert.equal(f.p.record(), f.records[1]);
   const routes = await capturePlay(f.p); assert.equal(routes.length, 1); const route = routes[0].params; assert.equal(route.filePath, f.records[1].path); assert.equal(route.mediaSourceId, 'two'); assert.equal(route.subtitles[0].path, f.records[1].subtitles[0].path); assert.equal(route.offline, true); assert.equal(f.requests(), 0);

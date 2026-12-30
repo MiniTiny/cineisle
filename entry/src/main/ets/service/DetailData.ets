@@ -3,6 +3,7 @@ import { MediaIdentity } from '../utils/MediaIdentity';
 import { CatalogPeople } from '../utils/CatalogPeople';
 import { DownloadRecord, MediaItem, MediaSource } from '../model/Models';
 import { AppService } from './AppService';
+import { DownloadedMedia } from './DownloadedMedia';
 import { JellyfinClient } from './JellyfinClient';
 import { errorText } from '../utils/Strings';
 import { projectAccountItems } from '../utils/Experience';
@@ -12,7 +13,7 @@ import { NetworkPolicy } from '../utils/NetworkOptions';
 import { NextUpRequests } from '../utils/FeedRequests';
 import { offlineCatalogItem, offlineDetailItems } from '../utils/OfflineDetails';
 
-export interface DetailContent { item: MediaItem; children: MediaItem[]; nextUp?: MediaItem; offline: boolean; warning: string }
+export interface DetailContent { item: MediaItem; children: MediaItem[]; nextUp?: MediaItem; defaultDownloadPath?: string; offline: boolean; warning: string }
 interface DownloadGroupOwner { serverId: string; userId: string }
 export interface DetailRoute { item: MediaItem; downloadPath?: string; downloadGroup?: DownloadGroupOwner }
 // Download admission uses PlaybackInfo; detail metadata can have different names/order.
@@ -26,6 +27,19 @@ function detailDownload(id: string, path: string): DownloadRecord | undefined {
   return path ? AppService.downloads.find((record: DownloadRecord) => MediaIdentity.same(record.id, id) && MediaIdentity.same(record.item.Id, id) &&
     record.path === path && record.state === 'complete' && (record.item.Type === 'Movie' || record.item.Type === 'Episode')) : undefined;
 }
+// Only implicit selection may skip a stale file. Keep the first record for metadata and removal if none survive.
+function defaultDetailDownload(item: MediaItem): DownloadRecord | undefined {
+  if (item.Type !== 'Episode' && item.Type !== 'Movie') { return undefined; }
+  let first: DownloadRecord | undefined = undefined;
+  for (const record of AppService.downloads) {
+    if (record.state !== 'complete' || record.item.Type !== item.Type ||
+      !MediaIdentity.same(record.id, item.Id) || !MediaIdentity.same(record.item.Id, item.Id)) { continue; }
+    if (!first) { first = record; }
+    if (first.item.PlayAccess === 'None' || DownloadedMedia.hasFile(record)) { return record; }
+  }
+  return first;
+}
+
 export function downloadDetailRoute(record: DownloadRecord): DetailRoute {
   AppService.requireClient();
   if (!AppService.downloads.includes(record)) { throw new Error('login_required'); }
@@ -39,7 +53,7 @@ export function localDetailRoute(item: MediaItem, fromDownloads: boolean = false
   const current = items.find((value: MediaItem) => MediaIdentity.same(value.Id, item.Id));
   if (!current || current.Type !== item.Type) { throw new Error('offline_detail_missing'); }
   if (current.Type === 'Episode') {
-    const record = AppService.downloads.find((value: DownloadRecord) => MediaIdentity.same(value.id, current.Id) && value.state === 'complete');
+    const record = defaultDetailDownload(current);
     if (record) { return downloadDetailRoute(record); }
   }
   const route: DetailRoute = { item: JSON.parse(JSON.stringify(current)) as MediaItem };
@@ -100,7 +114,7 @@ function cachedDetail(id: string, warning: string, downloadPath: string, fromDow
   if (!item) { return undefined; }
   const next = item.Type === 'Series' && AppService.snapshot.syncedAt ? CachedCatalog.seriesNextUp(items, item.Id) : undefined;
   return { item: cached && people ? people.cachedView(item) : item, children: fromDownloads ? downloadedDetailChildren(item) : cachedChildren(item), nextUp: next,
-    offline: true, warning: warning };
+    defaultDownloadPath: downloadPath ? undefined : defaultDetailDownload(item)?.path, offline: true, warning: warning };
 }
 export async function loadDetail(client: JellyfinClient, id: string, downloadPath: string = '',
   fromDownloads: boolean = false): Promise<DetailContent> {
