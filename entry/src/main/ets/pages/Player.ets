@@ -18,7 +18,7 @@ import router from '@ohos.router';
 import common from '@ohos.app.ability.common';
 import { DownloadRecord, PlaybackRoute, MediaSource } from '../model/Models';
 import { downloadVersion } from '../utils/DownloadIdentity';
-import { MediaIdentity } from '../utils/MediaIdentity';
+import { DownloadedMedia } from '../service/DownloadedMedia';
 import { TrackChoice } from '../utils/Playback';
 import { text } from '../utils/Strings';
 import { episodeTitle } from '../utils/MediaPresentation';
@@ -797,9 +797,8 @@ struct Player {
   private sourceCopies(): DownloadRecord[] {
     const item = this.route.item;
     if (!this.ownsPlayback() || !item?.Id || item.PlayAccess === 'None') { return []; }
-    return AppService.downloads.filter((record: DownloadRecord) => record.state === 'complete' &&
-      record.item.Type === item.Type && record.item.PlayAccess !== 'None' &&
-      MediaIdentity.same(record.id, item.Id) && MediaIdentity.same(record.item.Id, item.Id));
+    return AppService.downloads.filter((record: DownloadRecord) =>
+      DownloadedMedia.playbackCandidate(record, item, AppService.local?.directory ?? ''));
   }
 
   private sourceOptions(): SelectOption[] {

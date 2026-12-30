@@ -85,6 +85,7 @@ struct Detail {
   @State batchError: string = '';
   @State private downloadActive: boolean = false;
   @State private playbackDownloadAvailable: boolean = false;
+  @State private playbackFileUnavailable: boolean = false;
   @State private transferPercent: number | undefined = undefined;
   @State preferredDownloadName: string = '';
   @State useDownloadDefaults: boolean = true;
@@ -124,7 +125,7 @@ struct Detail {
     this.visible = true;
     if (this.pageClient && this.pageClient !== AppService.client) { this.clearPage(); router.back(); return; }
     this.downloadRefreshVisible = true;
-    this.updateDownload(); AppService.subscribeDownloads(this.downloadChanged);
+    AppService.subscribeDownloads(this.downloadChanged); this.updateDownload();
     if (this.loaded && !this.busy && !this.deleted) { this.refresh(); }
   }
   onPageHide(): void { this.retireActionPrompts(); ++this.readVisit; ++this.selectionVisit; this.visible = false; this.batchStatus = undefined; this.downloadRefreshVisible = false; this.stopDownloadRefresh(); this.generation++; this.busy = false; AppService.unsubscribeDownloads(this.downloadChanged); }
@@ -373,6 +374,7 @@ struct Detail {
     this.downloadState = '';
     this.downloadActive = false;
     this.playbackDownloadAvailable = false;
+    this.playbackFileUnavailable = false;
     this.transferPercent = undefined;
   }
   private updateDownload(refreshFile: boolean = false): void {
@@ -388,11 +390,18 @@ struct Detail {
     this.updateOfflineVersions(this.usingCache && (this.item.Type === 'Movie' || this.item.Type === 'Episode') ?
       this.localRecords() : []);
     const changed = !this.downloadTarget?.();
-    // Recheck the selected file on a detail read or target change, never from an ArkUI builder.
+    const directory = AppService.local?.directory ?? '';
+    const measured = record ? DownloadedMedia.measuredBytes(record, directory) : undefined;
+    // Refresh the selected version even if a sibling kept the item's download badge visible.
     if (!this.usingCache || record?.state !== 'complete') {
       this.offlineFile = undefined;
+    } else if (measured !== undefined) {
+      const bytes = measured || undefined;
+      if (this.offlineFile?.path !== record.path || this.offlineFile?.bytes !== bytes) {
+        this.offlineFile = { path: record.path, bytes: bytes };
+      }
     } else if (refreshFile || changed || !this.offlineFile) {
-      this.offlineFile = { path: record.path, bytes: DownloadedMedia.fileBytes(record, AppService.local?.directory ?? '') };
+      this.offlineFile = { path: record.path, bytes: DownloadedMedia.fileBytes(record, directory) };
     }
     // Keep the same control across progress ticks, but never reuse Stop for a completed file.
     if (changed) {
@@ -403,9 +412,14 @@ struct Detail {
     this.downloadActive = canStopDownload(record);
     // A different version can finish while the displayed transfer stays unchanged.
     this.playbackDownloadAvailable = this.hasPlaybackDownload();
+    // A remembered download target need not be the file bound to the play button.
+    const path = this.playbackFilePath();
+    this.playbackFileUnavailable = !!path && !this.localRecords().some((copy: DownloadRecord) =>
+      copy.path === path && DownloadedMedia.playbackCandidate(copy, this.item, directory));
     this.transferPercent = record?.state === 'downloading' ? detailDownloadPercent(record.activity, record.progress) : undefined;
     this.updateDownloadRefresh(record);
-    this.downloadState = !record ? '' : record.state === 'complete' ? text('download_complete') :
+    this.downloadState = measured === 0 || (!record && this.playbackFileUnavailable) ? text('next_not_downloaded') :
+      !record ? '' : record.state === 'complete' ? text('download_complete') :
       record.state === 'queued' ? text('download_queued') :
       record.state === 'downloading' ? downloadActivityText(record.activity, record.progress) :
       record.state === 'failed' ? downloadFailureMessage(record.failureKind, record.failure) ?? text('download_interrupted') :
@@ -460,13 +474,17 @@ struct Detail {
   }
   private hasPlaybackDownload(): boolean {
     if (this.item.MediaSources?.length || (this.item.Type !== 'Movie' && this.item.Type !== 'Episode')) { return false; }
-    if (this.usesFileSelection() || this.downloadPath || this.sourceId) { return this.record()?.state === 'complete'; }
+    const directory = AppService.local?.directory ?? '';
+    if (this.usesFileSelection() || this.downloadPath || this.sourceId) {
+      const selected = this.record();
+      return !!selected && DownloadedMedia.playbackCandidate(selected, this.item, directory);
+    }
     // Automatic playback considers every completed copy, independently of the download action.
     return this.localRecords().some((record: DownloadRecord) =>
-      record.item.Type === this.item.Type && MediaIdentity.same(record.item.Id, this.item.Id));
+      DownloadedMedia.playbackCandidate(record, this.item, directory));
   }
   private canPlay(downloaded: boolean = this.hasPlaybackDownload()): boolean {
-    return this.loaded && !this.busy && !this.deleted && this.item.PlayAccess !== 'None' &&
+    return this.loaded && !this.busy && !this.deleted && !this.playbackFileUnavailable && this.item.PlayAccess !== 'None' &&
       (this.item.Type === 'Series' || this.item.Type === 'Season' ||
       ((this.item.Type === 'Movie' || this.item.Type === 'Episode') && (!!this.item.MediaSources?.length || downloaded)));
   }
@@ -561,7 +579,7 @@ struct Detail {
       add(source.Name || source.Container || '', { sourceId: source.Id });
     }
     for (const record of this.localRecords()) {
-      if (record.item.Type === 'Movie' && record.item.PlayAccess !== 'None') {
+      if (DownloadedMedia.playbackCandidate(record, this.item, AppService.local?.directory ?? '')) {
         add(this.version(record), { sourceId: record.mediaSourceId ?? '', download: record, downloadPath: record.path });
       }
     }

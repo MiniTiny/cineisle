@@ -1,6 +1,6 @@
 import fs from '@ohos.file.fs';
 import { DownloadFailureKind } from '../utils/DownloadFailure';
-import { DownloadRecord } from '../model/Models';
+import { DownloadRecord, MediaItem } from '../model/Models';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { completedDownloads } from '../utils/DownloadAvailability';
 
@@ -22,6 +22,14 @@ export class DownloadedMedia {
       return undefined;
     }
     return DownloadedMedia.measurements.get(DownloadedMedia.fileKey(record)) ?? 0;
+  }
+
+  // Menus use the last observation. Opening a file still requires a fresh check by AppService.
+  static playbackCandidate(record: DownloadRecord, item: MediaItem, directory: string): boolean {
+    return record.state === 'complete' && record.item.Type === item.Type &&
+      item.PlayAccess !== 'None' && record.item.PlayAccess !== 'None' &&
+      MediaIdentity.same(record.id, item.Id) && MediaIdentity.same(record.item.Id, item.Id) &&
+      DownloadedMedia.measuredBytes(record, directory) !== 0;
   }
 
   private static videoBytes(record: DownloadRecord): number {
