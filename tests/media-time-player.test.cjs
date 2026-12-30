@@ -1,7 +1,25 @@
 const f=require('./playback-rate-fixture.cjs').make('media-time'),{assert,h}=f,tests=[],test=(name,action)=>tests.push({name,action});
-for(const [ticks,ms]of [[0,0],[1,0.0001],[123456789,12345.6789]])test('media time actual resume '+ticks,async check=>{
- const route=h.route(h.episode('e1',1,1,{UserData:{PlaybackPositionTicks:ticks}})),r=await f.native('sdk',route);check(()=>{assert.equal(r.c.snapshot().position,ms);const seek=h.nativePlayers.at(-1).calls.filter(c=>c[0]==='seek').at(-1);if(ticks>0)assert.equal(seek[1],ms);else assert.equal(seek,undefined);});
-});
+// Check exact tick conversion at the controller boundary, then observe the real adapter and AVPlayer clock.
+for (const [ticks, ms, requested] of [[0, 0, undefined], [1, 0.0001, 0], [123456789, 12345.6789, 12345]]) {
+  test('media time actual resume ' + ticks, async check => {
+    const route = h.route(h.episode('e1', 1, 1, { UserData: { PlaybackPositionTicks: ticks } }));
+    const engine = h.load('service/PlaybackEngine.ets').NativePlaybackEngine.prototype;
+    const seek = engine.seek, targets = [];
+    engine.seek = function (position, mode) {
+      targets.push(position);
+      return seek.call(this, position, mode);
+    };
+    try {
+      const r = await f.native('sdk', route);
+      const requests = h.nativePlayers.at(-1).calls.filter(c => c[0] === 'seek').map(c => c[1]);
+      check(() => {
+        assert.deepEqual(targets, ticks ? [ms] : []);
+        assert.deepEqual(requests, requested === undefined ? [] : [requested]);
+        assert.equal(r.c.snapshot().position, requested ?? 0);
+      });
+    } finally { engine.seek = seek; }
+  });
+}
 for(const [ticks,ms]of [[0,0],[1,0.0001],[123456789,12345.6789]])test('media time actual session initial duration '+ticks,async check=>{
  const route=h.route(h.episode('e1',1,1,{RunTimeTicks:ticks})),r=await f.system(route,false);check(()=>{assert.equal(r.session.metadata[0].duration,ms);assert.deepEqual(r.errors,[]);});
 });

@@ -194,13 +194,22 @@ export class PendingWork {
     return ids.size;
   }
 
-  // A file in use can still have pending edits. Replay the entire intent in order after playback ends.
+  static playingOnline(state: ExperienceState, id: string): boolean {
+    return onlinePositions(state).some((point: PlaybackPoint) => MediaIdentity.same(point.id, id));
+  }
+
+  // Both marking an item unplayed and sending Stopped can reset a newer stream's position.
+  private blockedByPlayback(online: boolean): boolean {
+    return this.position?.liveDownload === true || (online && (!!this.position || !!this.played));
+  }
+
   static replayReady(state: ExperienceState): boolean {
-    if (!state.positions.some((p: PendingPosition) => p.liveDownload === true)) {
+    const online = new Set<string>(onlinePositions(state).map((point: PlaybackPoint) => MediaIdentity.key(point.id)));
+    if (!online.size && !state.positions.some((p: PendingPosition) => p.liveDownload === true)) {
       return state.pending.length > 0 || state.positions.length > 0;
     }
     const groups = PendingWork.group(state.pending, state.positions);
-    return Array.from(groups.values()).some((work: PendingWork) => work.position?.liveDownload !== true);
+    return Array.from(groups.values()).some((work: PendingWork) => !work.blockedByPlayback(online.has(MediaIdentity.key(work.id))));
   }
 
   static group(edits: PendingEdit[], positions: PendingPosition[]): Map<string, PendingWork> {
@@ -239,7 +248,12 @@ export class PendingWork {
       position.item.SeriesId === expected.item.SeriesId && position.item.UserData?.LastPlayedDate === expected.item.UserData?.LastPlayedDate;
   }
 
+  heldForPlayback(state: ExperienceState): boolean {
+    return this.blockedByPlayback(PendingWork.playingOnline(state, this.id));
+  }
+
   matches(state: ExperienceState): boolean {
+    if (this.heldForPlayback(state)) { return false; }
     const current = PendingWork.read(state, this.id);
     if (!current || current.edits.length !== this.edits.length || current.positions.length !== this.positions.length) { return false; }
     return current.edits.every((edit: PendingEdit, index: number) => {

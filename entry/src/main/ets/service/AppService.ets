@@ -1928,22 +1928,35 @@ export class AppService {
     return !!state && !state.offline && !state.syncBlocked && AppService.playbackDownload(route) !== undefined;
   }
   static async reportDownload(client: JellyfinClient, route: PlaybackRoute, current: () => boolean,
-    transmit: () => Promise<void>, progressMs?: number): Promise<void> {
+    transmit: (admit: () => Promise<void>) => Promise<void>, progressMs?: number): Promise<void> {
     const local = AppService.local, store = AppService.experience;
     const owned = (): boolean => local === AppService.local && store === AppService.experience &&
       client === AppService.client && current();
-    const permitted = (): boolean => owned() && AppService.canReportDownload(client, route);
-    if (!local || !store || !permitted()) { return; }
-    // Capture only Progress. Neither a successful start nor a terminal report confirms an intervening save.
-    const saved = progressMs === undefined ? undefined : PendingWork.read(store.snapshot(), route.item.Id)?.position;
+    const active = (): boolean => owned() && AppService.canReportDownload(client, route);
+    if (!local || !store || !active()) { return; }
+    const saved = PendingWork.read(store.snapshot(), route.item.Id)?.position;
+    const permitted = (): boolean => {
+      if (!active()) { return false; }
+      const state = store.snapshot();
+      if (PendingWork.playingOnline(state, route.item.Id)) { return false; }
+      const latest = PendingWork.read(state, route.item.Id)?.position;
+      return saved ? !!latest && PendingWork.samePosition(latest, saved) : !latest;
+    };
+    // Only Progress can confirm a saved sample. Start and Stopped have their own lifetimes.
     const sample = saved && progressMs !== undefined && saved.ticks === Math.round(progressMs * JellyfinTime.ticksPerMillisecond) ?
       saved : undefined;
     // Serialize against replay. Recheck the active page or the exact stop intent after waiting.
     await local.transfer(async () => {
       if (!permitted()) { return; }
-      try { await transmit(); }
-      catch (e) {
-        if (authorizationFailure(e as Error) && permitted()) {
+      // Version discovery can yield after admission to the account transfer queue.
+      const superseded = new Error('sync_superseded');
+      try {
+        await transmit(async (): Promise<void> => {
+          if (!permitted()) { throw superseded; }
+        });
+      } catch (e) {
+        if (e === superseded) { return; }
+        if (authorizationFailure(e as Error) && active()) {
           store.update((next: ExperienceState) => { next.syncBlocked = true; });
         }
         if (sample && owned()) { store.recordDownloadReport(sample, false); }
@@ -1972,9 +1985,9 @@ export class AppService {
     const owned = (): boolean => store === AppService.experience && client === AppService.client;
     const current = (): boolean => owned() && ExperienceStore.ownsPlayback(store.snapshot(), saved, played);
     try {
-      await AppService.reportDownload(client, route, current, async () => {
+      await AppService.reportDownload(client, route, current, async (admit: () => Promise<void>) => {
         // Like Android, report the actual stop even when local resume is zero. No stream session exists.
-        await client.offlinePosition(saved.id, Math.round(position * JellyfinTime.ticksPerMillisecond));
+        await client.offlinePosition(saved.id, Math.round(position * JellyfinTime.ticksPerMillisecond), admit);
         if (owned()) { store.acknowledgePlayback(saved, played); }
       });
     } catch (e) {
