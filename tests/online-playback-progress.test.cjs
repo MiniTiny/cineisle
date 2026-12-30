@@ -833,6 +833,104 @@ test('invalid live metadata cannot quarantine independent edits or turn nonfinit
   A.recordOnlineProgress(f.client, f.item, 28000); checkpoint(28);
   assert.equal(f.store.snapshot().onlineProgress.length, 1); assert.equal(f.store.snapshot().pending[0].revision, 43);
 });
+
+// Hold real adapter calls across the controller queue, version discovery and account transfer.
+function reportTraffic(f, phase, replyCode = 204) {
+  const reply = hold(), calls = [];
+  delete f.client.report;
+  http.createHttp = () => ({destroy() {}, async request(address, options) {
+    const url = new URL(address);
+    const event = url.pathname.endsWith('/Public') ? 'version' : url.pathname.endsWith('/Playing') ? 'Start' :
+      url.pathname.split('/').pop();
+    calls.push({event, host: url.hostname, body: options.extraData ? JSON.parse(options.extraData) : {}});
+    if (event === phase) { await reply.promise; }
+    if (event === 'version') return {responseCode: 200, result: JSON.stringify({Id: 'server', ProductName: 'Jellyfin Server', Version: '10.10.0'})};
+    return {responseCode: event === phase ? replyCode : 204, result: ''};
+  }});
+  return { calls, events: () => calls.map(row => row.event), reply };
+}
+function changeOwner(f, change) {
+  if (change === 'store') A.useClient(f.client);
+  else if (change === 'client') reopen(f);
+  else if (change === 'address') f.client.session.server = 'https://unrelated.invalid';
+  else if (change === 'session') f.client.session = {...f.client.session};
+  else f.client.session[change] = 'changed';
+}
+for (const change of ['token', 'deviceId', 'userId', 'serverId', 'session', 'address', 'store', 'client']) {
+  test('report owner changes during start and queued progress ' + change, async () => {
+    const f = setup(), traffic = reportTraffic(f, 'Start'), {p, n} = await f.start();
+    assert.deepEqual(traffic.events(), ['Start']);
+    n.emit('timeUpdate', 32000); await h.settle();
+    changeOwner(f, change);
+    const original = file(f.local, 'experience'), next = A.experience.snapshot();
+    now += 6000; n.emit('timeUpdate', 49000); await p.controller.close();
+    traffic.reply.resolve(); await p.controller.reports;
+    const ending = change === 'store' || change === 'client';
+    assert.deepEqual(traffic.events(), ending ? ['Start', 'Stopped'] : ['Start']);
+    if (ending) assert.equal(traffic.calls.at(-1).body.PlaySessionId, 'live-session');
+    assert.equal(file(f.local, 'experience'), original); assert.deepEqual(A.experience.snapshot(), next);
+  });
+}
+for (const event of ['Start', 'Progress', 'Stopped']) {
+  for (const change of ['token', 'client']) test('report owner version wait ' + event + ' ' + change, async () => {
+    const f = setup(), traffic = reportTraffic(f, 'version');
+    if (event === 'Start') f.client.versionResolved = false;
+    const {p, n} = await f.start();
+    if (event !== 'Start') {
+      await p.controller.reports;
+      f.client.versionResolved = false;
+      if (event === 'Progress') n.emit('timeUpdate', 33000);
+      else await p.controller.close();
+      await h.settle();
+    }
+    assert.equal(traffic.events().at(-1), 'version');
+    changeOwner(f, change);
+    const before = traffic.events(), state = A.experience.snapshot();
+    traffic.reply.resolve(); await p.controller.reports;
+    const originalStop = event === 'Stopped' && change === 'client';
+    assert.deepEqual(traffic.events(), originalStop ? [...before, 'Stopped'] : before);
+    assert.deepEqual(A.experience.snapshot(), state);
+  });
+}
+for (const event of ['Progress', 'Stopped']) {
+  for (const code of [204, 403, 503]) test('report owner late ' + event + ' response ' + code, async () => {
+    const f = setup(), traffic = reportTraffic(f, event, code), {p, n} = await f.start();
+    n.emit('timeUpdate', 38000); await h.settle();
+    if (event === 'Stopped') { await p.controller.close(); await h.settle(); }
+    assert.equal(traffic.events().at(-1), event);
+    if (event === 'Progress' && code === 204) f.store.update(s => { s.onlineProgress[0].recovery = 'retry'; });
+    const before = file(f.local, 'experience'), message = p.reportMessage;
+    changeOwner(f, 'deviceId'); traffic.reply.resolve(); await p.controller.reports;
+    assert.equal(file(f.local, 'experience'), before); assert.equal(p.reportMessage, message);
+  });
+}
+test('report owner changes behind account transfer before stop', async () => {
+  const f = setup(), gate = hold(), busy = f.local.transfer(() => gate.promise);
+  const {p, n} = await f.start(); n.emit('timeUpdate', 39000); await p.controller.reports;
+  await p.controller.close(); await h.settle();
+  const state = file(f.local, 'experience');
+  changeOwner(f, 'token'); gate.resolve(); await busy; await p.controller.reports;
+  assert.deepEqual(f.reports.map(v => v.event), ['', 'Progress']); assert.equal(file(f.local, 'experience'), state);
+});
+test('report owner follows the verified backup after a failed Start without replaying it', async () => {
+  const f = setup(), backup = 'https://backup.invalid/alt';
+  f.client.session.addresses = [f.client.session.server, backup];
+  const traffic = reportTraffic(f, 'Start', 503), {p, n} = await f.start();
+  n.emit('timeUpdate', 41000); traffic.reply.resolve(); await p.controller.reports;
+  await p.controller.close(); await p.controller.reports;
+  assert.equal(f.client.session.server, backup);
+  assert.deepEqual(traffic.events(), ['Start', 'version', 'Progress', 'Stopped']);
+  assert.ok(traffic.calls.slice(1).every(row => row.host === 'backup.invalid'));
+  assert.equal(f.local.snapshot().items[0].UserData.PlaybackPositionTicks, 410000000);
+});
+for (const change of ['token', 'store']) test('report owner rejects late local file callbacks ' + change, async () => {
+  const f = setup(), route = A.downloadPlayback(A.downloads[0]);
+  const {p, n} = await fixture.start(route); players.push(p);
+  changeOwner(f, change); const before = file(f.local, 'experience');
+  now += 6000; n.emit('timeUpdate', 42000); await h.settle(); await p.controller.close(); await p.controller.reports;
+  assert.deepEqual(f.reports, []); assert.equal(file(f.local, 'experience'), before);
+});
+
 if (require.main === module) (async () => {
   for (const {name, action} of tests) {
     now = clock(); Date.now = () => now; players = []; gates = [];

@@ -99,7 +99,7 @@ const response = value => ({ responseCode: 200, result: typeof value === 'string
 const srt = '\uFEFF1\r\n00:00:01,000 --> 00:00:03,000\r\n<b>你好</b> &amp; hello\r\n\r\n2\r\n00:00:04,000 --> 00:00:05,000\r\nSecond\r\n';
 const sources = [{ Id: 'source-a', Name: 'A', MediaStreams: [{ Type: 'Audio', Index: 1 }, { Type: 'Subtitle', Index: 20, Codec: 'subrip', IsExternal: true, DisplayTitle: '中文' }, { Type: 'Subtitle', Index: 21, Codec: 'ass' }, { Type: 'Subtitle', Index: 22, Codec: 'hdmv_pgs_subtitle' }] }, { Id: 'source-b', Name: 'B' }];
 function route(item = episode('e1', 1, 1), source = 'source-a') { return Object.assign(new PlaybackRoute(), { item, mediaSourceId: source, playSessionId: 'session-' + source, url: 'https://example.invalid/video', sources }); }
-function client() { return new JellyfinClient({ server: 'https://example.invalid/jellyfin', userId: 'user', token: 'mock-token', deviceId: 'device' }, '10.10.0'); }
+function client() { return new JellyfinClient({ server: 'https://example.invalid/jellyfin', serverId: 'server', userId: 'user', userName: 'Fixture', token: 'mock-token', deviceId: 'device' }, '10.10.0'); }
 function deferred() { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; }
 async function settle() { for (let i = 0; i < 5; i++) await new Promise(setImmediate); }
 function rig(overrides = {}) {

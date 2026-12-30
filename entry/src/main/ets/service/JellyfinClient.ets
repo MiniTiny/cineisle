@@ -438,12 +438,13 @@ export class JellyfinClient {
   }
 
   async report(event: string, id: string, sourceId: string, playSessionId: string, seconds: number, paused: boolean,
-    admit?: () => Promise<void>): Promise<void> {
+    admit?: () => Promise<void>, allowed?: () => boolean): Promise<void> {
     const position = secondsToTicks(seconds);
     if (!Number.isSafeInteger(position)) { throw new Error('api_numeric_range'); }
     if (event !== '' && event !== 'Progress' && event !== 'Stopped') { throw new Error('api_parameter_invalid'); }
     await this.ready();
     if (admit) { await admit(); }
+    if (allowed && !allowed()) { throw new Error('sync_superseded'); }
     // A downloaded file has no server playback session. Omit both identifiers from the wire.
     const file = !sourceId && !playSessionId;
     switch (event) {
