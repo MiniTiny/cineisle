@@ -219,10 +219,11 @@ export class JellyfinClient {
       { key: 'Limit', value: String(limit) }, { key: 'SortBy', value: 'DateCreated' }, { key: 'SortOrder', value: 'Descending' }], read)).Items;
   }
 
-  async libraries(): Promise<MediaItem[]> {
+  async libraries(read?: ClientRead): Promise<MediaItem[]> {
     await this.ready();
-    const result = await this.api.getUserViews({ userId: this.session.userId });
-    return listItems(result);
+    const views = async (api: JellyfinApi): Promise<MediaItem[]> =>
+      listItems(await api.getUserViews({ userId: this.session.userId }));
+    return read ? this.isolatedRead<MediaItem[]>(read, 'libraries_cancelled', views) : views(this.api);
   }
 
   // The public endpoint is available before account version negotiation and needs no token.

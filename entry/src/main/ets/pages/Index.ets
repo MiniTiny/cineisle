@@ -158,6 +158,7 @@ struct Index {
   private searchRead: ClientRead | undefined = undefined;
   private recommendationRead: ClientRead | undefined = undefined;
   private libraryRead: ClientRead | undefined = undefined;
+  private resumeBrowse: (() => boolean) | undefined = undefined;
   private libraryScroller: Scroller = new Scroller();
   private searchScroller: Scroller = new Scroller();
   private browseFirst: number = 0;
@@ -381,6 +382,8 @@ struct Index {
   }
 
   aboutToDisappear(): void {
+    ++this.browseVisit;
+    this.cancelBrowseRead();
     this.actorReturn = undefined;
     this.clearHomePosition();
     this.takeBrowseReturn();
@@ -492,10 +495,16 @@ struct Index {
 
   private browsePageOwner(version: number, client: JellyfinClient): () => boolean {
     const visit = this.browseVisit;
+    const route = this.browseRouteOwner(version, client);
+    return () => AppLock.permit() && visit === this.browseVisit && route();
+  }
+
+  private browseRouteOwner(version: number, client: JellyfinClient): () => boolean {
     const context = this.browseContext();
+    const standalone = this.searchOnly;
     const store = AppService.experience;
     const matches = captureSessionIdentity(client.session);
-    return () => this.current(version, client) && visit === this.browseVisit && (this.mode === 'library' || this.mode === 'search') &&
+    return () => this.current(version, client) && standalone === this.searchOnly &&
       context === this.browseContext() && store === AppService.experience && matches(client.session);
   }
 
@@ -505,7 +514,7 @@ struct Index {
     return () => {
       if (!client || !this.ready || !this.signedIn || this.busy || this.searchExpanded || this.searchOnly ||
         this.offline || this.usingCache || this.browseError || this.libraryReport || this.tab !== MainTab.Library ||
-        this.items.length >= this.total || !owned() || !this.pageActionCurrent(version, client) ||
+        this.mode !== 'library' || this.items.length >= this.total || !owned() || !this.pageActionCurrent(version, client) ||
         AppService.experience?.snapshot().offline) { return; }
       this.load(true);
     };
@@ -952,6 +961,7 @@ struct Index {
   }
 
   private cancelBrowseRead(): void {
+    this.resumeBrowse = undefined;
     this.directoryTarget = '';
     this.stopBrowseRestore?.();
     this.cancelLibraryRead();
@@ -1128,24 +1138,27 @@ struct Index {
       if (this.offline && (this.tab === MainTab.Home || this.tab === MainTab.Library || this.mode || this.recommendationFeed())) { this.useCache(state); return; }
       if (this.mode === 'downloads') { this.downloads = [...AppService.downloads]; return; }
       if (this.tab === MainTab.More && !this.mode) { return; }
-      if (this.tab === MainTab.Library && (!this.mode || this.mode === 'offline-library') && !this.parentId) {
+      const directory = this.tab === MainTab.Library && (!this.mode || this.mode === 'offline-library') && !this.parentId;
+      if ((directory || this.mode === 'library' || this.mode === 'search') && !AppLock.permit()) {
+        if (!more) { this.resumeBrowse = this.browseRouteOwner(version, client); }
+        return;
+      }
+      if (directory) {
         this.libraries = [];
-        const libraries = await client.libraries();
-        if (this.current(version, client)) { this.libraries = libraries.filter(supportsHomeLibrary); this.mode = ''; }
+        pageRead = { current: this.browsePageOwner(version, client) };
+        this.libraryRead = pageRead;
+        const libraries = await client.libraries(pageRead);
+        if (pageRead.current()) { this.libraries = libraries.filter(supportsHomeLibrary); this.mode = ''; }
         return;
       }
       if (this.mode || this.parentId || this.personId) {
-        if (this.mode === 'search') {
-          if (more || saved) {
-            const owner = this.browsePageOwner(version, client);
-            pageRead = { current: (): boolean => owner() && (!saved || saved.current()) };
-          }
-          this.searchRead = pageRead ?? { current: (): boolean => this.current(version, client) };
-        } else if ((more || saved) && this.mode === 'library') {
-          pageRead = { current: this.browsePageOwner(version, client) };
-          this.libraryRead = pageRead;
+        if (this.mode === 'search' || this.mode === 'library') {
+          const owner = this.browsePageOwner(version, client);
+          pageRead = { current: (): boolean => owner() && (!saved || saved.current()) };
+          if (this.mode === 'search') { this.searchRead = pageRead; }
+          else { this.libraryRead = pageRead; }
         }
-        await this.loadBrowsePage(client, version, more, pageRead ?? this.searchRead, saved);
+        await this.loadBrowsePage(client, version, more, pageRead, saved);
       } else if (this.tab === MainTab.Discover) {
         recommendation = { current: this.recommendationOwner(version, client) };
         this.recommendationRead = recommendation;
@@ -1612,13 +1625,21 @@ struct Index {
       this.catalogDialog.dismiss?.();
       this.takeBrowseReturn();
       this.libraryRestoreAt = 0;
-      this.cancelRecommendationRead();
-      this.cancelLibraryRead();
-      this.pulling = false; ++this.browseVisit; this.clearQuickPlay();
+      // Only interrupted first pages need a new read. Keep loaded rows on a cancelled append.
+      const client = this.sessionClient;
+      const interrupted = (this.libraryRead || this.searchRead) && !this.items.length;
+      const resume = this.resumeBrowse;
+      ++this.browseVisit;
+      this.cancelBrowseRead();
+      this.resumeBrowse = interrupted && client ? this.browseRouteOwner(this.generation, client) : resume;
+      this.pulling = false; this.clearQuickPlay();
       this.invalidateRemoval(); ++this.logoutRevision; this.cancelLogin();
     }
     if (this.locked && (this.searchOnly || this.searchExpanded || this.mode === 'search')) { ++this.searchRevision; }
     if (!this.discoveryVisible || !this.ready || this.locked || !AppLock.permit() || this.sessionClient !== AppService.client) { return; }
+    const resume = this.resumeBrowse;
+    this.resumeBrowse = undefined;
+    if (resume?.()) { this.load(); }
     this.refreshCatalog();
     if (this.lastSyncedAt !== AppService.snapshot.syncedAt) { this.lastSyncedAt = AppService.snapshot.syncedAt; this.refreshActors(); }
   }

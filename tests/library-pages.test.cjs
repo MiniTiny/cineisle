@@ -144,7 +144,7 @@ for (const source of ['10.8.13', '10.10.0', 'offline', '503']) {
     A.snapshot = h.snapshot([row('unrelated')], online ? [h.library('cached')] : incoming);
     const before = structuredClone(A.snapshot.libraries);
     if (online) {
-      client.api.setServerVersion(source);
+      client.useServerVersion(source);
       h.queue.push(h.response(records(incoming)));
     } else if (source === 'offline') {
       A.experience.update(s => { s.offline = true; });
@@ -189,7 +189,7 @@ test('offline without a snapshot clears previously visible directory entries', a
 for (const [type, types] of [['movies', ['Movie']], ['tvshows', ['Series']], ['boxsets', ['BoxSet']],
   ['', ['Movie', 'Series']], ['unknown', ['Movie', 'Series']]]) {
   for (const version of ['10.8.13', '10.10.0']) test(version + ' scope and order survive both pages of ' + (type || 'legacy'), async () => {
-    const client = h.activate(); client.api.setServerVersion(version);
+    const client = h.activate(); client.useServerVersion(version);
     const p = view(type);
     h.queue.push(h.response(records([row('first', types[0])], 2)), h.response(records([row('last', types.at(-1))], 2)));
     await p.load(); await p.load(true);
@@ -363,7 +363,7 @@ for (const [version, collectionType, type, width, scale] of [
   ['10.8.13', 'movies', 'Movie', 360, 1], ['10.10.0', 'tvshows', 'Series', 760, 2],
   ['10.10.0', 'boxsets', 'BoxSet', 320, 1]
 ]) test('visible grid requests the next library page exactly once for ' + type, async () => {
-  const c = h.activate(), next = h.deferred(); c.api.setServerVersion(version);
+  const c = h.activate(), next = h.deferred(); c.useServerVersion(version);
   const { p, redraw, scroll, manual } = onlineGrid(c, { collectionType, viewportWidth: width, viewportHeight: width === 760 ? 280 : 740 }, scale);
   h.queue.push(h.response(records(slice(0, 60, type), 121)), next.promise, h.response(records(slice(120, 1, type), 121)));
   await p.load(); redraw();
@@ -431,7 +431,7 @@ for (const loss of ['lock', 'visit', 'session', 'refresh']) test('an automatic p
 // Exercise the compiled grid, the card navigation callback, page lifecycle and real query adapter.
 async function leaveLibrary(version = '10.10.0', type = 'Movie', selected = 78) {
   const c = h.activate(), jumps = [], routes = [];
-  c.api.setServerVersion(version);
+  c.useServerVersion(version);
   const collectionType = type === 'Movie' ? 'movies' : type === 'Series' ? 'tvshows' : 'boxsets';
   const grid = onlineGrid(c, { collectionType, libraryScroller: { scrollToIndex: (...args) => jumps.push(args) },
     router: { pushUrl: async route => { routes.push(route); } } });
@@ -624,6 +624,75 @@ test('an online card can return to fresh cached rows after a connection failure'
   [...layouts].forEach(fn => fn());
   assert.deepEqual(jumps, [[3, false, 'start']]); p.onPageHide();
 });
+
+for (const area of ['directory', 'library', 'search']) {
+  const open = () => Object.assign(area === 'library' ? view() : area === 'search' ? searchPage() :
+    h.page({ tab: 2, mode: '', locked: false }), { discoveryVisible: true });
+  const reply = id => h.response(records([area === 'directory' ? { ...library('movies'), Id: id } : row(id)]));
+  const shown = p => area === 'directory' ? Array.from(p.libraries, item => item.Id) : ids(p);
+
+  for (const status of [200, 401, 503]) test(area + ' discards a late first response after session renewal ' + status, async () => {
+    const client = h.activate(), gate = h.deferred(), p = open();
+    const item = { ...row('cache'), Name: 'River' };
+    A.snapshot = h.snapshot([item], [library('movies')], [{ libraryId: 'lib', itemIds: ['cache'] }]);
+    h.queue.push(gate.promise);
+    const pending = p.load(); await settlePage(); assert.equal(h.requests.length, 1);
+    client.session.token = 'renewed';
+    gate.resolve(status === 200 ? reply('old') : { responseCode: status, result: '{}' }); await pending;
+    assert.deepEqual(shown(p), []); assert.equal(p.usingCache, false); assert.equal(p.message, '');
+    assert.equal(p.browseError, ''); assert.equal(p.busy, false); assert.equal(A.client, client);
+  });
+
+  test(area + ' cancels on PIN lock and reads the first page once on unlock', async () => {
+    h.activate(); const gate = h.deferred(), p = open();
+    h.queue.push(gate.promise, reply('fresh'));
+    let ended = false;
+    const pending = p.load().then(() => { ended = true; }); await settlePage();
+    assert.equal(h.requests.length, 1);
+    p.locked = true; p.catalogUpdated(); p.catalogUpdated(); await settlePage();
+    const released = ended; assert.equal(h.requests.length, 1);
+    p.locked = false; p.catalogUpdated(); p.catalogUpdated(); await settlePage();
+    gate.resolve(reply('old')); await pending; await settlePage();
+    assert.equal(released, true); assert.equal(h.requests.length, 2);
+    assert.equal(h.requests[0].url, h.requests[1].url); assert.deepEqual(shown(p), ['fresh']);
+    assert.equal(p.busy, false); assert.equal(p.message, '');
+  });
+
+  test(area + ' waits for PIN on entry and never restarts a replaced session', async () => {
+    const client = h.activate(), p = open(), { AppLock } = h.load('service/AppLock.ets');
+    h.queue.push(reply('fresh'));
+    AppLock.locked = p.locked = true;
+    await p.load(); p.catalogUpdated(); assert.equal(h.requests.length, 0);
+    client.session.token = 'renewed';
+    AppLock.locked = p.locked = false;
+    p.catalogUpdated(); await settlePage(); assert.equal(h.requests.length, 0);
+    await p.load(); assert.deepEqual(shown(p), ['fresh']);
+  });
+
+  test(area + ' disposal cancels only the page data request', async () => {
+    const client = h.activate(), gate = h.deferred(), p = open();
+    h.queue.push(gate.promise, h.response(records([row('sibling')])));
+    let ended = false;
+    const pending = p.load().then(() => { ended = true; }); await settlePage();
+    const other = client.items(); p.aboutToDisappear(); await settlePage();
+    const released = ended;
+    gate.resolve(reply('old')); await pending;
+    assert.equal((await other).Items[0].Id, 'sibling'); assert.equal(released, true);
+    assert.deepEqual(shown(p), []); assert.equal(p.message, '');
+  });
+
+  test(area + ' departure preserves shared negotiation but skips its own data request', async () => {
+    const client = h.activate(), gate = h.deferred(), p = open();
+    client.versionResolved = false;
+    h.queue.push(gate.promise, h.response(records([row('sibling')])), reply('old'));
+    const pending = p.load(), other = client.items([{ key: 'SearchTerm', value: 'sibling' }]);
+    await settlePage(); assert.equal(h.requests.length, 1); p.onPageHide();
+    gate.resolve(h.response({ Id: client.session.serverId, ProductName: 'Jellyfin Server', Version: '10.10.0' }));
+    await pending; const data = await other;
+    assert.equal(h.requests.length, 2); assert.match(h.requests[1].url, /sibling/);
+    assert.equal(data.Items[0].Id, 'sibling'); assert.deepEqual(shown(p), []);
+  });
+}
 
 if (require.main === module) (async () => {
   for (const [name, fn] of tests) { h.reset(); await fn(); console.log('PASS ' + name); }
