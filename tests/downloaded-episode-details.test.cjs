@@ -107,6 +107,83 @@ for (const type of ['Movie', 'Episode']) {
     });
   }
 }
+for (const type of ['Movie', 'Episode']) {
+  test(type + ' mounted offline version list follows completed siblings without switching files', () => {
+    const f = setup(type);
+    const [first, second] = f.records;
+    second.state = 'downloading';
+    const { render, flat } = require('./brand-forms.test.cjs');
+    const ui = render('Detail', { item: f.item, pageClient: f.client, appService: A, appLock: AppLock, loaded: true,
+      busy: false, visible: true, locked: false, usingCache: true, offlinePath: first.path });
+    const p = ui.view;
+    const rendered = () => flat(ui.roots).filter(n => n.type === 'Button' && /^Version /.test(n.attrs.accessibilityText?.[0]));
+    let buttons = rendered();
+    const names = () => buttons.map(n => n.attrs.accessibilityText[0]);
+    assert.deepEqual(names(), ['Version one']);
+    p.downloadChanged();
+    const updates = ui.elementUpdates.filter(u => u.dependencies.has(p.__offlineVersionRevision));
+    assert.ok(updates.length, 'mounted list must observe changes beyond the selected transfer');
+    const refresh = () => {
+      const prior = p.offlineVersionRevision;
+      p.downloadChanged();
+      assert.notEqual(p.offlineVersionRevision, prior);
+      // The SDK harness appends each partial update to the existing tree.
+      const priorButtons = new Set(rendered());
+      for (const u of updates) u.callback(1, false);
+      buttons = rendered().filter(n => !priorButtons.has(n));
+      return names();
+    };
+    const revision = p.offlineVersionRevision;
+    second.progress = 0.5;
+    A.downloads = [first, second, { ...first, id: 'unrelated' }];
+    p.downloadChanged();
+    assert.equal(p.offlineVersionRevision, revision);
+    second.state = 'complete';
+    assert.deepEqual(refresh(), ['Version one', 'Version two']);
+    assert.equal(p.record(), first);
+    const renamed = buttons[1].attrs.onClick[0];
+    second.sourceName = 'Version new';
+    assert.deepEqual(refresh(), ['Version one', 'Version new']);
+    renamed();
+    assert.equal(p.record(), first);
+    const replaced = buttons[1].attrs.onClick[0];
+    const replacement = { ...second };
+    A.downloads = [first, replacement];
+    assert.deepEqual(refresh(), ['Version one', 'Version new']);
+    replaced();
+    assert.equal(p.record(), first);
+    buttons[1].attrs.onClick[0]();
+    assert.equal(p.record(), replacement);
+    A.downloads = [first];
+    assert.deepEqual(refresh(), ['Version one']);
+    assert.equal(p.record(), undefined);
+    assert.equal(p.canDownload(), false);
+    assert.equal(p.offlinePath, replacement.path);
+    buttons[0].attrs.onClick[0]();
+    assert.equal(p.record(), first);
+    A.downloads = [];
+    assert.deepEqual(refresh(), []);
+    A.downloads = [replacement];
+    assert.deepEqual(refresh(), ['Version new']);
+  });
+  test(type + ' cached detail rejects a changed item identity in a completed version', () => {
+    const f = setup(type);
+    const [first, second] = f.records;
+    const p = new Detail();
+    Object.assign(p, { item: f.item, pageClient: f.client, loaded: true, busy: false, visible: true, locked: false,
+      usingCache: true, offlinePath: first.path });
+    const select = p.offlineVersionAction(second);
+    second.item.Id = 'different';
+    select();
+    assert.equal(p.record(), first);
+    assert.deepEqual(p.localRecords(), [first]);
+    second.item.Id = f.item.Id;
+    second.item.Type = type === 'Movie' ? 'Episode' : 'Movie';
+    p.selectOfflineVersion(second);
+    assert.equal(p.record(), first);
+    assert.deepEqual(p.localRecords(), [first]);
+  });
+}
 test('completed Episode route captures its exact source and detaches nested metadata', () => {
   const f = setup(), r = data.downloadDetailRoute(f.records[1]); assert.equal(r.downloadPath, f.records[1].path); assert.equal(r.item.Type, 'Episode');
   r.item.Name = 'Forged'; r.item.MediaSources[0].Name = 'Changed'; assert.equal(f.records[1].item.Name, 'Stored episode'); assert.equal(f.records[1].item.MediaSources[0].Name, 'Version one');
@@ -159,6 +236,11 @@ for (const type of ['Movie', 'Episode']) test(type + ' cached detail defaults to
   p.selectOfflineVersion(second); fs.unlinkSync(second.path); await p.refresh();
   assert.equal(p.record(), second); assert.equal((await capturePlay(p)).length, 0);
   assert.match(p.message, /next_not_downloaded/); assert.equal(f.requests(), 0);
+  p.selectOfflineVersion(first);
+  assert.equal(p.message, '');
+  p.message = 'unrelated change pending';
+  p.selectOfflineVersion(second);
+  assert.equal(p.message, 'unrelated change pending');
 });
 test('actual Detail lifecycle renders downloaded Episode data and plays the captured source/file/subtitle', async () => {
   const f = await page(); assert.equal(f.p.item.Overview, 'Stored episode overview'); assert.equal(f.p.item.IndexNumber, 2); assert.equal(f.p.record(), f.records[1]);
