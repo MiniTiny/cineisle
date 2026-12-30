@@ -107,6 +107,7 @@ export class PlaybackController {
   private failed: boolean = false;
   private closed: boolean = true;
   private retryPosition: number = 0;
+  private openingPosition: number | undefined;
   private checkpoint: number | undefined = undefined;
   private seeking: boolean = false;
   private progressAfterSeek: boolean = false;
@@ -332,6 +333,7 @@ export class PlaybackController {
   }
 
   private async releasePlayer(): Promise<void> {
+    this.openingPosition = undefined;
     this.localTracksReady = false;
     this.stopReport(); ++this.generation; this.advanceSubtitleSelection(); ++this.audioSelection; ++this.preferenceRevision;
     this.audioOperations = Promise.resolve(); this.pendingAudio = 0;
@@ -410,6 +412,7 @@ export class PlaybackController {
     this.rate = this.selectedRate;
     this.position = 0;
     this.retryPosition = Number.isFinite(resume) && resume >= 0 ? resume : 0;
+    this.openingPosition = state.completed ? undefined : this.retryPosition;
     // Publish the pending request before release yields; a newer pause or Surface must own the latest intent.
     this.paused = state.paused;
     this.requestPlayback(!state.paused);
@@ -465,7 +468,7 @@ export class PlaybackController {
             });
           } catch (e) { this.fail(generation); }
         } else if (state === 'prepared') {
-          this.prepared(player, generation, resume);
+          this.prepared(player, generation);
         } else if (state === 'playing') {
           this.paused = false;
           if (!this.started) { this.started = true; this.send(''); } else { this.send('Progress'); }
@@ -483,10 +486,12 @@ export class PlaybackController {
         }
       }, time: (position: number) => {
         if (!this.active(player, generation) || !Number.isFinite(position) || position < 0) { return; }
+        // The engine may tick while discovering tracks, before the opening seek.
+        if (!this.configured && !this.seeking) { return; }
         this.position = position;
-        if (!this.seeking) {
-          if (this.started) { this.confirmPosition(position, player.duration); }
-          if (this.started || position > 0) { this.retryPosition = position; }
+        if (this.started && !this.seeking) {
+          this.confirmPosition(position, player.duration);
+          this.retryPosition = position;
         }
         this.view.time(position, player.duration); this.renderSubtitle();
         if (!this.seeking && this.started && !this.paused && Date.now() - this.lastReport >= PlaybackController.progressReportIntervalMs) { this.lastReport = Date.now(); this.send('Progress'); }
@@ -506,7 +511,7 @@ export class PlaybackController {
         target.cue = { start: start, end: start + (info.duration ?? 0),
           content: info.content ?? new SubtitleContent(info.text ?? '') };
         if (!this.incomingWindow) { this.renderSubtitle(); }
-        }, frame: () => { if (this.active(player, generation) && (!this.paused || this.view.beforeFrame?.() !== false)) { this.view.frame?.(true); } }, error: () => { if (this.active(player, generation)) { this.fail(generation); } },
+        }, frame: () => { if (this.active(player, generation) && this.view.beforeFrame?.() !== false) { this.view.frame?.(true); } }, error: () => { if (this.active(player, generation)) { this.fail(generation); } },
         interrupt: (event: PlaybackInterruption) => { this.interrupted(player, generation, event); }});
       if (route.offline && route.filePath) {
         this.file = fs.openSync(route.filePath, fs.OpenMode.READ_ONLY);
@@ -618,13 +623,14 @@ export class PlaybackController {
     }
   }
 
-  private async prepared(player: PlaybackEngine, generation: number, resume: number): Promise<void> {
+  private async prepared(player: PlaybackEngine, generation: number): Promise<void> {
     try {
       const preparing = this.preparation;
       if (preparing) { await preparing; }
       if (!this.active(player, generation)) { return; }
       this.duration = Number.isFinite(player.duration) && player.duration > 0 ? player.duration : 0;
       const descriptions = await player.getTrackDescription();
+      if (!this.active(player, generation)) { return; }
       const selected = await player.getSelectedTracks();
       if (!this.active(player, generation)) { return; }
       for (const info of descriptions) {
@@ -682,10 +688,13 @@ export class PlaybackController {
       this.manualSubtitle = this.subtitleOffRequested ? undefined :
         this.recoverTrack(this.manualSubtitle, this.subtitles, preferences.subtitleLanguage, preferences.subtitlesOff);
       if (this.manualSubtitle) { this.subtitleKey = ''; }
-      this.emitTracks(); this.view.time(0, player.duration);
+      this.emitTracks(); this.view.time(this.position, player.duration);
       await this.applyTrackPreferences(preferences, SubtitleWait.None, undefined, this.manualAudio?.track.key, this.manualSubtitle?.track.key);
       if (!this.active(player, generation)) { return; }
-      if (Number.isFinite(resume) && resume > 0 && resume < player.duration) {
+      // A seek accepted during preparation already owns the target, including zero.
+      const resume = this.openingPosition;
+      this.openingPosition = undefined;
+      if (resume !== undefined && resume > 0 && resume < player.duration) {
         this.submitSeek(player, resume);
       }
       player.setSpeed(nativePlaybackSpeed(this.rate)!);
@@ -1103,28 +1112,22 @@ export class PlaybackController {
 
   async play(restoring: boolean = false): Promise<boolean> {
     const player = this.player;
-    if (restoring) {
-      if (!this.suspended || this.hidden) { return false; }
-      // Preparation owns the initial seek, track selection and first play. A
-      // native play already dispatched before Home also owns its completion.
-      if (!this.configured || this.starting) {
-        this.requestPlayback(true);
-        this.paused = false;
-        return true;
-      }
+    if (this.hidden || (restoring && !this.suspended)) { return false; }
+    const ready = player && ['playing', 'prepared', 'paused', 'completed'].includes(player.state);
+    if (!restoring && !ready) { return false; }
+    // A prepared engine can still be restoring audio, tracks or position.
+    // Let that operation (or the in-flight native play) own the first start.
+    if (!this.configured || this.starting) {
+      this.requestPlayback(true);
+      this.paused = false;
+      return true;
     }
-    if (!player || this.hidden) { return false; }
-    if (!['playing', 'prepared', 'paused', 'completed'].includes(player.state)) { return false; }
+    if (!player || !ready) { return false; }
     const revision = this.requestPlayback(true);
     try {
-      const preparing = this.preparation;
-      if (preparing) {
-        await preparing;
-        if (this.player !== player || revision !== this.intentRevision || this.hidden || this.closed || this.failed) { return false; }
-      }
       const pausing = this.pendingPause;
-      if (pausing) { await pausing; }
-      if (preparing || pausing) {
+      if (pausing) {
+        await pausing;
         if (this.player !== player || revision !== this.intentRevision || this.hidden || this.closed || this.failed) { return false; }
         // Publishing the pause acknowledgement can release the old background
         // lease. Recheck permission before the new request unpauses native media.
@@ -1189,7 +1192,7 @@ export class PlaybackController {
   get pendingSeekTarget(): number | undefined {
     // Before seekDone, a time update may still describe the outgoing frame.
     // Zero is a valid target even when the previous checkpoint was nonzero.
-    return this.seeking ? this.retryPosition : undefined;
+    return this.seeking ? this.retryPosition : this.openingPosition;
   }
 
   currentPosition(): number {
@@ -1212,6 +1215,7 @@ export class PlaybackController {
     if (!Number.isFinite(position) || !this.player || !['prepared', 'playing', 'paused', 'completed'].includes(this.player.state)) { return; }
     try {
       this.submitSeek(this.player, Math.max(0, Math.min(position, this.player.duration)));
+      this.openingPosition = undefined;
       ++this.acceptedSeeks;
     } catch (e) { this.view.error(text('play_error')); }
   }

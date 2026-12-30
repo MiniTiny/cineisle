@@ -484,6 +484,42 @@ test('a detached preparation cannot clear the replacement player preparation or 
     assert.equal(oldPlayer.calls.some(c => c[0] === 'play'), false);
   });
 });
+for (const action of ['play', 'pause', 'lock', 'replace', 'fail']) {
+  test('opening explicit play during track discovery respects ' + action, () => page({ paused: true }, async r => {
+    const gate = h.deferred(), native = new h.NativePlayer();
+    native.getTrackDescription = async () => {
+      await gate.promise;
+      if (action === 'fail') throw Error('unavailable');
+      return native.tracks;
+    };
+    h.nativeQueue.push(native); await r.emit();
+    assert.equal(native.state, 'prepared');
+    const command = r.system.play(); await h.settle();
+    const early = native.calls.filter(c => c[0] === 'play').length;
+    if (action === 'pause') await r.system.pause();
+    if (action === 'lock') AppLock.fault = true;
+    if (action === 'replace') await r.p.controller.open(h.route(h.episode('e3', 1, 3)), 'other', 0, true);
+    try {
+      gate.resolve(); await command; await h.settle();
+      assert.equal(early, 0);
+      assert.equal(native.calls.filter(c => c[0] === 'play').length, action === 'play' ? 1 : 0);
+      if (action === 'fail') assert.equal(r.p.state, 'error');
+      if (action === 'replace') assert.equal(h.nativePlayers.at(-1).state, 'prepared');
+    } finally { AppLock.fault = false; }
+  }));
+}
+test('opening repeated play during actual native startup only starts the engine once', async () => {
+  const gate = h.deferred(), native = new h.NativePlayer(); native.playWait = gate.promise;
+  await page({}, async r => {
+    h.nativeQueue.push(native); await r.emit();
+    const command = r.system.play(); await h.settle();
+    gate.resolve(); await command; await h.settle();
+    assert.equal(native.calls.filter(c => c[0] === 'play').length, 1);
+    assert.equal(native.state, 'playing');
+  });
+});
+
+
 (async () => {
   for (const [name, run] of tests) { await run(); console.log('PASS ' + name); }
   console.log(`${tests.length} system queue controls regressions passed. Explicit platform/network fixtures do not prove native playback or real Jellyfin.`);
