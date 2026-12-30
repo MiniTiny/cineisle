@@ -93,7 +93,7 @@ export class PlaybackController {
     this.cues = []; this.nativeSubtitle = ''; this.view.subtitle('');
     try { if (player) { await player.release(); } }
     catch (e) { this.view.error(text('player_release_failed')); }
-    finally { if (file) { fs.closeSync(file); } }
+    finally { if (file) { await fs.close(file); } }
   }
 
   async open(route: PlaybackRoute, surface: string, position: number = -1, paused: boolean = false): Promise<void> {
@@ -149,8 +149,17 @@ export class PlaybackController {
           // Resume requires an explicit play command, so an interruption cannot undo a user's pause.
       });
       if (route.offline && route.filePath) {
-        this.file = fs.openSync(route.filePath, fs.OpenMode.READ_ONLY);
-        player.fdSrc = { fd: this.file.fd, offset: 0, length: fs.statSync(route.filePath).size };
+        const file: fs.File = await fs.open(route.filePath, fs.OpenMode.READ_ONLY);
+        let transferred: boolean = false;
+        try {
+          if (!this.active(player, generation)) { return; }
+          const size: number = (await fs.stat(file.fd)).size;
+          if (!this.active(player, generation)) { return; }
+          this.file = file; transferred = true;
+          player.fdSrc = { fd: file.fd, offset: 0, length: size };
+        } finally {
+          if (!transferred) { await fs.close(file); }
+        }
       } else { player.url = route.url; }
     } catch (e) { if (generation === this.generation) { await this.close(); this.view.error(text('play_error')); } }
   }
