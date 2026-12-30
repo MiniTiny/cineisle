@@ -689,7 +689,7 @@ export class PlaybackController {
         this.recoverTrack(this.manualSubtitle, this.subtitles, preferences.subtitleLanguage, preferences.subtitlesOff);
       if (this.manualSubtitle) { this.subtitleKey = ''; }
       this.emitTracks(); this.view.time(this.position, player.duration);
-      await this.applyTrackPreferences(preferences, SubtitleWait.None, undefined, this.manualAudio?.track.key, this.manualSubtitle?.track.key);
+      await this.applyTrackPreferences(preferences, SubtitleWait.None, undefined, this.manualAudio?.track.key, this.manualSubtitle);
       if (!this.active(player, generation)) { return; }
       // A seek accepted during preparation already owns the target, including zero.
       const resume = this.openingPosition;
@@ -899,7 +899,7 @@ export class PlaybackController {
   }
 
   private async applyTrackPreferences(preferences: PlaybackPreferences, wait: SubtitleWait,
-    previous?: PlaybackPreferences, recoveredAudio?: string, recoveredSubtitle?: string): Promise<void> {
+    previous?: PlaybackPreferences, recoveredAudio?: string, recoveredSubtitle?: ManualTrack): Promise<void> {
     const player = this.player; const generation = this.generation;
     if (!player) { return; }
     // Compare canonical, persisted fields. A one-sided edit must not cancel the other
@@ -916,13 +916,22 @@ export class PlaybackController {
         await this.selectAudioCandidate(audioKey ?? this.audioKey, false);
       }
     }
-    if (!updateSubtitle) { return; }
-    if (!this.active(player, generation) || revision !== this.preferenceRevision || subtitleRevision !== this.selection) { return; }
+    const current = (): boolean => this.active(player, generation) &&
+      revision === this.preferenceRevision && subtitleRevision === this.selection;
+    if (!updateSubtitle || !current()) { return; }
     if (recoveredSubtitle && !this.subtitleOffRequested) {
-      // A confirmed manual choice may override an unchanged default-off preference.
-      // Like other external captions, restoration must not delay video playback.
-      this.selectSubtitleCandidate(recoveredSubtitle, false);
-      return;
+      // A download can retire a sidecar and reuse its index while audio restoration waits.
+      if (recoveredSubtitle.track.key.startsWith('local:')) {
+        this.refreshLocalSubtitles();
+        if (!current()) { return; }
+      }
+      if (this.manualSubtitle === recoveredSubtitle) {
+        // A confirmed choice overrides unchanged default-off without delaying playback.
+        this.selectSubtitleCandidate(recoveredSubtitle.track.key, false);
+        return;
+      }
+      // Preparation hid the native selection while the manual choice was pending.
+      this.subtitleKey = this.nativeWindow.key;
     }
     if (preferences.subtitlesOff && !this.subtitleOffRequested && this.subtitleKey) {
       // Automatic off masks the current source's choice; it is not a manual session off.

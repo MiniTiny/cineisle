@@ -567,6 +567,66 @@ test('surface reconstruction uses current file metadata and forgets an obsolete 
     h.nativePlayers.at(-1).emit('timeUpdate', 1500);
     assert.equal(p.subtitle, '');
   }));
+for (const recovery of ['surface', 'retry']) {
+  for (const change of ['language', 'title', 'removed and restored', 'default off', 'native default',
+    'preference', 'late notification', 'manual off', 'new selection', 'unchanged']) {
+    test('offline ' + recovery + ' rechecks subtitles after audio recovery: ' + change, () =>
+      offlinePlayer(async ({ c, p, record, replace, notify, file }) => {
+        const prefs = { version: 1, audioLanguage: '', subtitleLanguage: ['preference', 'late notification'].includes(change) ? 'en' : '',
+          subtitlesOff: change === 'default off' };
+        c.preferences = () => prefs;
+        await c.selectAudio('native:8');
+        await c.selectSubtitle('local:9');
+        assert.equal(p.subtitleKey, 'local:9');
+        const gate = h.deferred(), n = new h.NativePlayer();
+        if (change === 'native default') n.selected.push(12);
+        n.muteWait = gate.promise;
+        h.nativeQueue.push(n);
+        if (recovery === 'retry') {
+          h.nativePlayers.at(-1).emit('error', Error('fixture'));
+          await h.settle();
+          await c.retry('456');
+        } else {
+          await c.openSurface(p.route, '456');
+        }
+        await h.settle();
+        assert.ok(n.calls.some(call => call[0] === 'select' && call[1] === 8));
+        assert.equal(n.state, 'prepared');
+        assert.equal(p.subtitleKey, '');
+        const io = h.platform.get('@ohos.file.fs'), read = io.readTextSync;
+        let reads = 0;
+        io.readTextSync = name => { if (name === file) reads++; return read(name); };
+        try {
+          if (change === 'removed and restored') {
+            const tracks = record.subtitles;
+            record.subtitles = [];
+            notify();
+            record.subtitles = tracks;
+          } else if (change === 'unchanged') {
+            record.subtitles = record.subtitles.map(track => ({ ...track }));
+          } else {
+            replace(change === 'title' ? { language: 'swe' } : { title: 'Swedish' });
+          }
+          if (change !== 'late notification') notify();
+          if (change === 'manual off') await c.selectSubtitle('');
+          if (change === 'new selection') await c.selectSubtitle('local:9');
+          gate.resolve();
+          await h.settle();
+        } finally {
+          gate.resolve();
+          io.readTextSync = read;
+        }
+        n.emit('timeUpdate', 1500);
+        const local = change === 'unchanged' || change === 'new selection';
+        const native = ['native default', 'preference', 'late notification'].includes(change);
+        assert.equal(reads, local ? 1 : 0);
+        assert.equal(p.subtitleKey, local ? 'local:9' : native ? 'native:12' : '');
+        assert.equal(p.subtitle, change === 'unchanged' ? 'Original' : local ? 'Replacement' : '');
+        assert.equal(p.audioKey, 'native:8');
+        assert.equal(n.state, 'playing');
+      }));
+  }
+}
 for (const change of ['account', 'path', 'version', 'item', 'state', 'missing', 'pending']) {
   test('offline tracks cannot outlive their ' + change + ' owner', () =>
     offlinePlayer(async ({ c, p, record, service, notify, local }) => {
