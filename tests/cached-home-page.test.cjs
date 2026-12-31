@@ -420,6 +420,140 @@ test('SDK returning from playback hides a reset resume action and routes the rem
     assert.equal(A.experience.snapshot().onlineProgress[0].ticks, 0);
   });
 });
+// In-flight responses may predate a successful stop even when the outbox is empty at publication.
+for (const order of ['resume nextup latest', 'nextup latest resume', 'latest resume nextup']) {
+  test('ack before delayed home responses in order ' + order, async check => {
+    const c = client(), gates = { resume: h.deferred(), nextup: h.deferred(), latest: h.deferred() };
+    const done = episode('done', 2, 35), started = episode('started', 1);
+    f.provider(phase => phase === 'views' ? response(page([view('lib', 'tvshows')])) :
+      phase === 'capabilities' ? response({}) : gates[phase].promise);
+    const p = h.page({ tab: 1 }), loading = p.load(); await settle();
+    const sent = f.requests().map(r => r.phase);
+    for (const [row, ms] of [[deletedMovie, 3000], [started, 60000], [done, 115000]]) {
+      await A.reportPlaybackStop(c, row, ms, 120000, async () => {});
+    }
+    const disk = new LocalStore(h.context, c.session), before = disk.experience();
+    const answers = {resume: response(page([alias, started, done, keep])),
+      nextup: response(page([started, done, episode('fresh', 3)])),
+      latest: response([{...done, Name: 'Updated', PlayAccess: 'None'}, alias, started])};
+    const partial = [];
+    for (const key of order.split(' ')) {
+      gates[key].resolve(answers[key]); await settle();
+      partial.push(rows(p));
+    }
+    await loading;
+    check(() => {
+      assert.deepEqual(sent, ['resume', 'nextup', 'views', 'latest']);
+      assert.deepEqual(before.pending, []); assert.deepEqual(before.positions, []);
+      const expected = [['resume', 'started', 'keep'], ['nextup', 'fresh'], ['library-lib', 'done', alias.Id, 'started']];
+      for (const [i, sections] of partial.entries()) {
+        assert.equal(sections.length, i + 1);
+        assert.deepEqual(sections, expected.filter(row => sections.some(s => s[0] === row[0])));
+      }
+      assert.deepEqual(rows(p), expected);
+      assert.equal(p.resume[0].UserData.PlaybackPositionTicks, 600000000);
+      assert.equal(p.items[0].UserData.Played, true);
+      assert.equal(p.items[0].Name, 'Updated'); assert.equal(p.items[0].PlayAccess, 'None');
+      assert.deepEqual(Array.from(p.items, i => i.UserData.PlaybackPositionTicks), [0, 0, 600000000]);
+      assert.deepEqual(disk.home(), JSON.parse(JSON.stringify(p.homeSections)));
+      assert.deepEqual(disk.experience(), before);
+      assert.equal(A.experience.playbackReads.size, 0);
+    });
+  });
+}
+
+for (const source of ['preview', 'published']) test('a confirmed stop updates ' + source + ' cards during another read', async check => {
+  const c = client(), gate = h.deferred();
+  if (source === 'preview') A.local.saveHome([{...stale[0], items: [alias, keep]}]);
+  f.provider(phase => phase === 'resume' ? source === 'preview' ? fail() : response(page([alias, keep])) :
+    phase === 'nextup' ? gate.promise : response(page([])));
+  const p = h.page({tab: 1}), loading = p.load(); await settle();
+  const initial = rows(p);
+  await A.reportPlaybackStop(c, deletedMovie, 3000, 120000, async () => {});
+  gate.resolve(response(page([]))); await loading;
+  check(() => {
+    assert.deepEqual(initial, [['resume', alias.Id, keep.Id]]);
+    assert.deepEqual(rows(p), [['resume', keep.Id]]);
+    assert.equal(p.usingCache, source === 'preview');
+    assert.equal(A.experience.playbackReads.size, 0);
+  });
+});
+
+for (const fresh of ['retry', 'latest']) test('post-ack ' + fresh + ' can supersede a stop before an older sibling returns', async check => {
+  const c = client(), gate = h.deferred(), views = h.deferred(); let retry = false;
+  f.provider(phase => phase === 'views' ? views.promise : phase === 'nextup' ? gate.promise :
+    phase === 'latest' ? response([keep]) : phase === 'resume' && !retry ? fail() : response(page([keep])));
+  const p = h.page({tab: 1}), loading = p.load(); await settle();
+  await A.reportPlaybackStop(c, keep, 52000, 120000, async () => {});
+  retry = true;
+  views.resolve(response(page(fresh === 'latest' ? [view('lib', 'movies')] : [])));
+  if (fresh === 'retry') p.homeLoader.retry('resume');
+  await settle();
+  const current = () => (fresh === 'retry' ? p.resume : p.items)[0]?.UserData.PlaybackPositionTicks;
+  const during = current();
+  gate.resolve(response(page([]))); await loading;
+  check(() => {
+    assert.equal(during, 12); assert.equal(current(), 12);
+    assert.equal(A.experience.playbackReads.size, 0);
+  });
+});
+
+test('a queued latest shelf starts after the ACK while earlier shelves keep the stop', async check => {
+  const c = client(), gate = h.deferred(), sent = [];
+  const views = ['a', 'b', 'c', 'd', 'e'].map(id => view(id, 'movies'));
+  f.provider((phase, url) => {
+    if (phase === 'views') return response(page(views));
+    if (phase !== 'latest') return response(page([]));
+    const id = url.searchParams.get('parentId');
+    sent.push(id);
+    return id === 'e' ? response([keep]) : gate.promise;
+  });
+  const p = h.page({tab: 1}), loading = p.load(); await settle();
+  const initial = sent.slice();
+  await A.reportPlaybackStop(c, keep, 52000, 120000, async () => {});
+  gate.resolve(response([keep])); await loading;
+  check(() => {
+    assert.deepEqual(initial, ['a', 'b', 'c', 'd']);
+    assert.deepEqual(sent, [...initial, 'e']);
+    assert.deepEqual(Array.from(p.homeSections, shelf => shelf.items[0].UserData.PlaybackPositionTicks),
+      [520000000, 520000000, 520000000, 520000000, 12]);
+    assert.deepEqual(new LocalStore(h.context, c.session).home(), JSON.parse(JSON.stringify(p.homeSections)));
+    assert.equal(A.experience.playbackReads.size, 0);
+  });
+});
+
+for (const update of ['live', 'new stop']) test('delayed resume honors later playback: ' + update, async check => {
+  const c = client(), gate = h.deferred();
+  f.provider(phase => phase === 'resume' ? gate.promise : response(page([])));
+  const p = h.page({tab: 1}), loading = p.load(); await settle();
+  await A.reportPlaybackStop(c, keep, 3000, 120000, async () => {});
+  if (update === 'live') A.recordOnlineProgress(c, keep, 41000);
+  else await A.reportPlaybackStop(c, keep, 41000, 120000, async () => {});
+  gate.resolve(response(page([keep]))); await loading;
+  check(() => {
+    assert.deepEqual(rows(p), [['resume', keep.Id]]);
+    assert.equal(p.resume[0].UserData.PlaybackPositionTicks, 410000000);
+    assert.equal(A.experience.playbackReads.size, 0);
+  });
+});
+
+for (const exit of ['cancel', 'authorization', 'account']) test('home confirmation tracking releases on ' + exit, async check => {
+  const c = client(), store = A.experience, gate = h.deferred(), other = h.deferred();
+  f.provider(phase => phase === 'resume' ? gate.promise : phase === 'nextup' ? other.promise : response(page([])));
+  const p = h.page({tab: 1}), loading = p.load(); await settle();
+  await A.reportPlaybackStop(c, keep, 3000, 120000, async () => {});
+  if (exit === 'cancel') p.homeLoader.cancel();
+  if (exit === 'authorization') other.resolve(response({}, 403));
+  if (exit === 'account') { h.activate('other'); other.resolve(response(page([]))); }
+  await settle(); const open = store.playbackReads.size;
+  gate.resolve(response(page([keep]))); other.resolve(response(page([]))); await loading; await settle();
+  check(() => {
+    assert.equal(open, 0); assert.equal(store.playbackReads.size, 0);
+    assert.deepEqual(rows(p), []);
+    assert.deepEqual(new LocalStore(h.context, c.session).home(), []);
+  });
+});
+
 test('ack between shelf responses cannot reinsert a finished title or roll back resume ticks', async check => {
   client(); const views = h.deferred();
   A.experience.update(s => {

@@ -3,12 +3,14 @@ import { ClientRead, JellyfinClient } from './JellyfinClient';
 import { mediaReadConnectionFailure, ReadFailure } from '../utils/Failures';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { NetworkPolicy } from '../utils/NetworkOptions';
-import { authorizationFailure, ExperienceState } from '../utils/Experience';
+import { authorizationFailure } from '../utils/Experience';
+import { ExperienceStore, PlaybackRead } from './ExperienceStore';
 import { homeShelfItems, projectHomeItems, supportsHomeLibrary } from './HomeFeed';
 import { HomeFeedRequests, NextUpRequests } from '../utils/FeedRequests';
 
 export interface HomeFailure { id: string; name: string; message: string; reason?: ReadFailure; attempt?: number }
 export interface HomeUpdate { sections: HomeSection[]; failures: HomeFailure[]; busy: boolean; cached: boolean; error?: Error; localChange?: boolean }
+interface HomeRead extends ClientRead { releasePlayback?: () => void }
 interface HomeRequest { collectionType?: string; id: string; kind: string; name: string; libraryId: string; fetch: (read: ClientRead) => Promise<MediaItem[]> }
 
 // One account/page owns this loader. Four shared slots include independent retries.
@@ -29,15 +31,17 @@ export class ProgressiveHome {
   private client: JellyfinClient;
   private publish: (value: HomeUpdate) => void;
   private owns: () => boolean;
-  private account?: () => ExperienceState | undefined;
-  private reads: Set<ClientRead> = new Set<ClientRead>();
+  private store?: ExperienceStore;
+  private reads: Set<HomeRead> = new Set();
+  private displayed?: PlaybackRead;
+  private releaseDisplayed?: () => void;
 
   constructor(client: JellyfinClient, publish: (value: HomeUpdate) => void, owns: () => boolean = () => true,
-    account?: () => ExperienceState | undefined) {
+    store?: ExperienceStore) {
     this.client = client;
     this.publish = publish;
     this.owns = owns;
-    this.account = account;
+    this.store = store;
   }
 
   private current(): boolean {
@@ -50,7 +54,11 @@ export class ProgressiveHome {
     this.alive = false;
     this.queue = [];
     this.pending.clear();
-    this.reads.forEach((read: ClientRead) => read.cancel?.());
+    this.watchDisplayed(false);
+    this.reads.forEach((read: HomeRead) => {
+      read.releasePlayback?.();
+      read.cancel?.();
+    });
     this.reads.clear();
     this.complete?.();
     this.complete = undefined;
@@ -95,17 +103,28 @@ export class ProgressiveHome {
     if (this.cachedIds.delete(id)) { this.sections.delete(id); }
   }
 
-  private emit(localChange: boolean = false): void {
+  // Existing cards only need confirmations since their last publication. A new
+  // request, including a retry, gets its own window starting at dispatch.
+  private watchDisplayed(active: boolean): void {
+    if (active && this.displayed && !this.displayed.changed) { return; }
+    this.releaseDisplayed?.();
+    this.displayed = active && this.store ? new PlaybackRead() : undefined;
+    this.releaseDisplayed = this.displayed ? this.store?.trackPlaybackRead(this.displayed) : undefined;
+  }
+
+  private emit(localChange: boolean = false, receivedId: string = '', received?: PlaybackRead): void {
     if (!this.alive) { return; }
     if (this.cachedIds.size && !NetworkPolicy.cacheAllowed()) {
       this.cachedIds.forEach((id: string) => this.discardPreview(id));
     }
-    const state = this.account?.();
+    const state = this.store?.snapshot('playback', this.displayed);
+    const incoming = receivedId && received?.changed ? this.store?.snapshot('playback', received) : state;
+    this.watchDisplayed(this.pending.size > 0);
     const sections: HomeSection[] = [];
     for (const request of this.requests) {
       const section = this.sections.get(request.id);
       if (!section) { continue; }
-      const items = projectHomeItems(section.kind, section.items, state);
+      const items = projectHomeItems(section.kind, section.items, request.id === receivedId ? incoming : state);
       // Acknowledgement between responses must not let a later shelf restore stale progress.
       // A fresh response for this section replaces it in run().
       if (!items.length) {
@@ -161,8 +180,11 @@ export class ProgressiveHome {
     }
   }
   private async run(request: HomeRequest): Promise<void> {
-    const read: ClientRead = { current: (): boolean => this.current() };
+    const read: HomeRead = { current: (): boolean => this.current() };
+    const confirmations = request.id !== 'libraries' && this.store ? new PlaybackRead() : undefined;
+    if (confirmations) { read.releasePlayback = this.store?.trackPlaybackRead(confirmations); }
     this.reads.add(read);
+    let receivedId = '';
     try {
       let items = await request.fetch(read);
       if (!this.current()) { return; }
@@ -176,6 +198,7 @@ export class ProgressiveHome {
         });
       } else {
         items = homeShelfItems(request.kind, items);
+        receivedId = request.id;
         if (this.removedIds.size) {
           items = items.filter((item: MediaItem) => !this.removedIds.has(MediaIdentity.key(item.Id)));
         }
@@ -213,7 +236,9 @@ export class ProgressiveHome {
       --this.active; this.pending.delete(request.id);
       // A later refresh or retry can show a title restored on the server.
       if (!this.pending.size) { this.removedIds.clear(); }
-      this.emit(); this.drain();
+      try { this.emit(false, receivedId, confirmations); }
+      finally { read.releasePlayback?.(); }
+      this.drain();
       if (this.alive && this.pending.size === 0) { this.complete?.(); this.complete = undefined; }
     }
   }

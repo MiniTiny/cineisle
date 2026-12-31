@@ -1412,7 +1412,7 @@ struct Index {
             const state = store?.snapshot();
             if (ownsHome() && state && !state.offline) { client.registerVideoPlayback(); }
           }
-        }, ownsHome, (): ExperienceState | undefined => store?.snapshot('playback'));
+        }, ownsHome, store);
         await this.homeLoader.start(preview);
       }
     } catch (e) {

@@ -15,6 +15,8 @@ export class PlaybackRead {
   private edits: Map<string, PendingEdit> = new Map();
   private points: Map<string, PendingPosition> = new Map();
 
+  get changed(): boolean { return this.edits.size > 0 || this.points.size > 0; }
+
   remember(pending: PendingEdit[], positions: PendingPosition[]): void {
     for (const edit of pending) {
       const key = edit.field + ':' + MediaIdentity.key(edit.id);
