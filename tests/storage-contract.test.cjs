@@ -78,9 +78,96 @@ test('fifth failed PIN blocks until exactly thirty seconds and a correct PIN res
  h.assets.set(pinAlias,encode(legacyPin()));await AppLock.initialize();const original=Date.now;let now=1000000;Date.now=()=>now;
  try{for(let i=0;i<5;i++)assert.equal(await AppLock.verify('654321'),false);assert.equal(await AppLock.verify('123456'),false);now+=29999;assert.equal(await AppLock.verify('123456'),false);now++;assert.equal(await AppLock.verify('123456'),true);assert.equal(AppLock.failures,0)}finally{Date.now=original}
 });
-for(const method of ['foreground','permit'])test('fifteen-minute background lock boundary: '+method,()=>{
- const original=Date.now;let now=1000000;Date.now=()=>now;AppLock.enabled=true;AppLock.locked=false;
- try{AppLock.background();now+=899999;AppLock[method]();assert.equal(AppLock.locked,false);if(method==='foreground'){now=1000000;AppLock.background();now+=900000}else now++;AppLock[method]();assert.equal(AppLock.locked,true)}finally{Date.now=original}
+function lockClock(run) {
+  const sdk = h.platform.get('@ohos.systemDateTime');
+  const read = sdk.getUptime, date = Date.now;
+  const clock = { elapsed: 0, wall: 10000000 };
+  const calls = [];
+  sdk.getUptime = (type, nanos = false) => {
+    calls.push([type, nanos]);
+    if (clock.elapsed instanceof Error) throw clock.elapsed;
+    return clock.elapsed;
+  };
+  Date.now = () => clock.wall;
+  AppLock.enabled = true;
+  AppLock.locked = false;
+  try {
+    run(clock);
+    assert.ok(calls.length > 0);
+    for (const call of calls) assert.deepEqual(call, [0, false], 'startup milliseconds including deep sleep');
+  } finally {
+    sdk.getUptime = read;
+    Date.now = date;
+    AppLock.changed = undefined;
+  }
+}
+for (const method of ['foreground', 'permit']) {
+  for (const [delta, correction] of [[899999, 86400000], [900000, -86400000], [900001, 0]]) {
+    test('background elapsed ' + delta + ' ms independent of calendar via ' + method, () => lockClock(clock => {
+      AppLock.background();
+      assert.equal(AppLock.canPresentPrivateContent(), false);
+      clock.wall += correction;
+      clock.elapsed += delta;
+      const allowed = AppLock[method]();
+      assert.equal(AppLock.locked, delta >= 900000);
+      if (method === 'permit') assert.equal(allowed, delta < 900000);
+      assert.equal(AppLock.canPresentPrivateContent(), method === 'foreground' && delta < 900000);
+    }));
+  }
+  test('duplicate background notifications preserve the first start for ' + method, () => lockClock(clock => {
+    let published = 0;
+    AppLock.changed = () => ++published;
+    clock.elapsed = 1800000;
+    AppLock.background();
+    clock.elapsed += 899999;
+    assert.equal(AppLock.permit(), true);
+    AppLock.background();
+    clock.elapsed++;
+    AppLock[method]();
+    AppLock.permit();
+    AppLock.foreground();
+    assert.equal(AppLock.locked, true);
+    assert.equal(published, 1);
+  }));
+  for (const bad of [NaN, Infinity, -1, 199, new Error('no uptime')]) {
+    test('invalid or regressing elapsed time locks via ' + method + ' ' + bad, () => lockClock(clock => {
+      clock.elapsed = 200;
+      AppLock.background();
+      clock.elapsed = bad;
+      AppLock[method]();
+      assert.equal(AppLock.locked, true);
+    }));
+  }
+}
+test('foreground duration and completed short visits do not consume the next interval', () => lockClock(clock => {
+  for (let i = 0; i < 3; ++i) {
+    clock.elapsed += 1800000;
+    assert.equal(AppLock.permit(), true);
+    AppLock.background();
+    clock.elapsed += 899999;
+    AppLock.foreground();
+    AppLock.foreground();
+    assert.equal(AppLock.canPresentPrivateContent(), true);
+  }
+}));
+test('unavailable start time does not grant a new grace period', () => lockClock(clock => {
+  clock.elapsed = new Error('missing startup time');
+  AppLock.background();
+  clock.elapsed = 1000000;
+  AppLock.foreground();
+  assert.equal(AppLock.locked, true);
+}));
+test('disabled lock permits background and foreground even without a clock', () => {
+  const sdk = h.platform.get('@ohos.systemDateTime'), read = sdk.getUptime;
+  sdk.getUptime = () => { throw new Error('missing startup time'); };
+  try {
+    AppLock.enabled = false;
+    AppLock.background();
+    assert.equal(AppLock.permit(), true);
+    AppLock.foreground();
+    assert.equal(AppLock.canPresentPrivateContent(), true);
+  } finally { sdk.getUptime = read; }
 });
+
 for(const value of ['12345','1234567890123','１２３４５６','12345a'])test('PIN syntax remains rejected: '+value,async()=>{await assert.rejects(AppLock.configure('',value),/lock_pin_format/);assert.equal(h.assets.has(pinAlias),false)});
-(async()=>{for(const[name,fn]of tests){h.reset();AppLock.secret=undefined;AppLock.failures=0;AppLock.blockedUntil=0;AppLock.backgroundAt=0;await fn();console.log('PASS '+name)}console.log(`${tests.length} storage contract tests passed. File/Asset/OS fixtures do not prove native durability.`)})().catch(e=>{console.error(e);process.exitCode=1});
+(async()=>{for(const[name,fn]of tests){h.reset();AppLock.secret=undefined;AppLock.failures=0;AppLock.blockedUntil=0;AppLock.backgroundAt=undefined;await fn();console.log('PASS '+name)}console.log(`${tests.length} storage contract tests passed. File/Asset/OS fixtures do not prove native durability.`)})().catch(e=>{console.error(e);process.exitCode=1});

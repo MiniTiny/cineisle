@@ -32,7 +32,7 @@ const f = { assert, h, A, policy, trace: () => trace, legacy, snapshot,
     } catch (unexpected) { return { unexpected }; }
   },
   run: tests => common.run(tests, 'pin-contract', () => {
-    h.reset(); A.secret = undefined; A.failures = 0; A.blockedUntil = 0; A.backgroundAt = 0; A.initialization = undefined;
+    h.reset(); A.secret = undefined; A.failures = 0; A.blockedUntil = 0; A.backgroundAt = undefined; A.initialization = undefined;
     h.load('utils/Strings.ets').initializeStrings(h.context.resourceManager);
     trace = common.external('pin-contract', (process.argv.find(a => a.startsWith('--fault=')) || '').slice(8)); specs = [];
     if (process.argv.includes('--fault=setup')) assert.fail('unrelated PIN setup assertion');

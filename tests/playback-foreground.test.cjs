@@ -9,6 +9,9 @@ const test = (name, run) => tests.push([name, run]);
 const count = (n, action) => n.calls.filter(c => c[0] === action).length;
 async function page(run, setup) {
   h.reset();
+  const clock = h.platform.get('@ohos.systemDateTime'), read = clock.getUptime;
+  let elapsed = 1000;
+  clock.getUptime = () => elapsed;
   const a = new EntryAbility(), n = new h.NativePlayer();
   h.nativeQueue.push(n);
   h.setRoute(h.route());
@@ -19,7 +22,7 @@ async function page(run, setup) {
   try {
     await s.initialize();
     const session = h.systemPlatform.sessions[0];
-    const r = { a, n, p, s, c, session };
+    const r = { a, n, p, s, c, session, advance: ms => { elapsed += ms; } };
     if (setup) setup(r);
     p.surfaceId = 'main';
     await c.open(p.route, p.surfaceId);
@@ -31,7 +34,8 @@ async function page(run, setup) {
     await s.dispose();
     AppLock.enabled = false;
     AppLock.locked = false;
-    AppLock.backgroundAt = 0;
+    AppLock.backgroundAt = undefined;
+    clock.getUptime = read;
     await h.settle();
     assert.equal(h.systemPlatform.taskActive, false);
   }
@@ -82,10 +86,11 @@ for (const when of ['before', 'hidden', 'approved']) {
   }));
 }
 for (const reason of ['pin', 'expired', 'owner', 'error', 'stop', 'dispose', 'focus', 'new route']) {
-  test('drop a suspended request on ' + reason, () => page(async ({ a, n, p, s, session, c }) => {
+  test('drop a suspended request on ' + reason, () => page(async ({ a, n, p, s, session, c, advance }) => {
+    if (reason === 'expired') AppLock.enabled = true;
     a.onBackground(); await h.settle();
     if (reason === 'pin') AppLock.locked = true;
-    if (reason === 'expired') { AppLock.enabled = true; AppLock.backgroundAt = Date.now() - 16 * 60 * 1000; }
+    if (reason === 'expired') advance(16 * 60 * 1000);
     if (reason === 'owner') h.AppService.client = undefined;
     if (reason === 'error') n.change('error');
     if (reason === 'stop') await session.emit('stop');
@@ -194,9 +199,23 @@ test('a paused PiP is still paused on restore', () => page(async ({ s, a, n, ses
   a.onForeground(); await h.settle();
   assert.equal(n.state, 'paused'); assert.equal(count(n, 'play'), 1);
 }));
-test('an expired return is not retried on a later unlocked visit', () => page(async ({ a, n }) => {
+for (const elapsed of [899999, 900000, 900001]) {
+  test('foreground playback uses the first background time at ' + elapsed, () => page(async ({ a, n, advance }) => {
+    AppLock.enabled = true;
+    a.onBackground(); await h.settle();
+    advance(600000);
+    a.onBackground();
+    advance(elapsed - 600000);
+    a.onForeground(); await h.settle();
+    assert.equal(AppLock.locked, elapsed >= 900000);
+    assert.equal(n.state, elapsed < 900000 ? 'playing' : 'paused');
+    assert.equal(count(n, 'play'), elapsed < 900000 ? 2 : 1);
+  }));
+}
+test('an expired return is not retried on a later unlocked visit', () => page(async ({ a, n, advance }) => {
+  AppLock.enabled = true;
   a.onBackground(); await h.settle();
-  AppLock.enabled = true; AppLock.backgroundAt = Date.now() - 16 * 60 * 1000;
+  advance(16 * 60 * 1000);
   a.onForeground(); await h.settle();
   assert.equal(AppLock.locked, true);
   AppLock.locked = false;

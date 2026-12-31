@@ -221,8 +221,10 @@ test('app lock storage read/write failures fail closed and never disable existin
 });
 test('app lock relocks after 15 background minutes and throttles repeated wrong PIN', async () => {
   h.platform.set('@ohos.security.asset', asset); assetValues.clear(); AppLock.blockedUntil = 0; await AppLock.initialize(); await AppLock.configure('', '123456');
+  const sdk = h.platform.get('@ohos.systemDateTime'), read = sdk.getUptime;
   const original = Date.now; let now = original(); Date.now = () => now;
-  try { AppLock.background(); now += 14 * 60000; AppLock.foreground(); assert.equal(AppLock.locked, false); AppLock.background(); now += 15 * 60000; AppLock.foreground(); assert.equal(AppLock.locked, true); for (let i = 0; i < 5; i++) await AppLock.verify('000000'); assert.equal(await AppLock.unlock('123456'), false); now += 30001; assert.equal(await AppLock.unlock('123456'), true); } finally { Date.now = original; }
+  sdk.getUptime = () => now;
+  try { AppLock.background(); now += 14 * 60000; AppLock.foreground(); assert.equal(AppLock.locked, false); AppLock.background(); now += 15 * 60000; AppLock.foreground(); assert.equal(AppLock.locked, true); for (let i = 0; i < 5; i++) await AppLock.verify('000000'); assert.equal(await AppLock.unlock('123456'), false); now += 30001; assert.equal(await AppLock.unlock('123456'), true); } finally { Date.now = original; sdk.getUptime = read; }
 });
 test('native HTTP connection error is classified and permission remains distinct', async () => {
   const client = h.activate(); h.queue.push(Object.assign(Error('native failure'), { code: 2300007 })); await assert.rejects(client.detail('a'), /network_failed/); h.queue.push({ responseCode: 403, result: '' }); await assert.rejects(client.detail('a'), /permission_denied/);
