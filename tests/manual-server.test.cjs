@@ -159,7 +159,7 @@ test('clearing a prefilled address admits one fresh LAN scan', async () => {
   assert.equal(f.events.filter(e => e[0] === 'discoveryStart').length, 1);
 });
 const manual = f => f.childViews.findLast(v => v.constructor.name === 'ManualServerConnect');
-function form(kind, server = 'nas:8096/prefix', scale = 1) {
+function form(kind, server = 'nas:8096/prefix', scale = 1, overrides = {}) {
   const owner = { session: { serverId: 'home', userId: 'one', server: 'https://saved.invalid' } };
   const options = {
     index: {}, add: {}, quick: { quickEntry: true }, register: { serversOnly: true, registeringServer: true },
@@ -169,7 +169,7 @@ function form(kind, server = 'nas:8096/prefix', scale = 1) {
   const appService = { client: owner };
   const f = render(kind === 'index' ? 'Index' : 'Accounts', {
     server, adding: true, scopedServerId: 'home', locked: false, ready: true, viewportWidth: 320, viewportHeight: 640,
-    appService, ...options
+    appService, ...options, ...overrides
   }, scale);
   f.provider = appService;
   manual(f)?.aboutToAppear();
@@ -209,6 +209,97 @@ for (const kind of ['index', 'add', 'register', 'backup', 'quick']) {
     probes([]);
   });
 }
+const directory = f => f.childViews.findLast(v => v.constructor.name === 'PublicUserPicker');
+function addressSubmit(f) {
+  const input = flat(f.roots).find(n => n.type === 'TextInput');
+  assert.equal(input.attrs.enterKeyType?.[0], 2);
+  return input.attrs.onSubmit[0];
+}
+for (const kind of ['index', 'add', 'quick']) {
+  test(kind + ' address Go resolves shorthand once without starting a login', async () => {
+    const f = form(kind, undefined, 2);
+    const submit = addressSubmit(f);
+    submit(1);
+    probes([]);
+    h.queue.push(info());
+    submit(2); submit(2);
+    await click(f, 'connect_server');
+    probes(['https://nas:8096/prefix']);
+    assert.equal(f.view.server, 'https://nas:8096/prefix');
+    assert.equal(f.view.discoveredId, 'home');
+    assert.equal(f.events.some(e => ['login', 'saveServer', 'route'].includes(e[0])), false);
+    assert.ok(!f.view.quickCode);
+  });
+}
+for (const kind of ['index', 'add']) {
+  test(kind + ' full address Go shares directory loading with the button and keeps credentials local', async () => {
+    const gate = h.deferred(), calls = [];
+    const server = 'https://edge.invalid';
+    const f = form(kind, server, 1, { publicRequest(address, id, allowed) {
+      calls.push([address, id, allowed()]);
+      return gate.promise;
+    } });
+    const picker = directory(f);
+    picker.aboutToAppear();
+    f.view.username = 'Unsent'; f.view.password = 'fixture';
+    const submit = addressSubmit(f);
+    submit(1);
+    assert.deepEqual(calls, []);
+    submit(2); submit(2);
+    await click(f, 'public_users_load');
+    gate.resolve([{ name: 'Bee', id: 'two' }]);
+    await settle();
+    assert.deepEqual(calls, [[server, '', true]]);
+    assert.equal(picker.users[0].name, 'Bee');
+    assert.equal(f.view.username, 'Unsent');
+    assert.equal(f.view.password, 'fixture');
+    assert.equal(f.events.some(e => ['login', 'saveServer', 'route'].includes(e[0])), false);
+    probes([]);
+  });
+  test(kind + ' address Go ignores blocked states and discards results after editing', async () => {
+    const gate = h.deferred();
+    let calls = 0;
+    const f = form(kind, 'https://edge.invalid', 1, { publicRequest() { ++calls; return gate.promise; } });
+    const picker = directory(f);
+    picker.aboutToAppear();
+    const submit = addressSubmit(f);
+    for (const key of ['busy', 'locked']) {
+      f.view[key] = true; submit(2); f.view[key] = false;
+    }
+    const visible = kind === 'index' ? 'discoveryVisible' : 'visible';
+    f.view[visible] = false; submit(2); f.view[visible] = true;
+    assert.equal(calls, 0);
+    submit(2);
+    assert.equal(calls, 1);
+    f.view.changeServer('https://other.invalid');
+    gate.resolve([{ name: 'Old', id: 'one' }]);
+    await settle();
+    assert.equal(picker.loaded, false);
+    assert.equal(picker.users.length, 0);
+    picker.aboutToDisappear();
+    submit(2);
+    assert.equal(calls, 1);
+  });
+}
+test('Quick Connect Go needs an explicit address and cannot replace an active code', async () => {
+  const gate = h.deferred(), calls = [];
+  const f = form('quick', 'https://edge.invalid', 1, { quickConnect: class {
+    cancel() {}
+    begin(address, id) { calls.push([address, id]); return gate.promise; }
+  } });
+  const submit = addressSubmit(f);
+  submit(1);
+  f.view.locked = true; submit(2); f.view.locked = false;
+  assert.deepEqual(calls, []);
+  submit(2); submit(2);
+  await click(f, 'quick_connect_login');
+  gate.resolve('123456'); await settle();
+  submit(2);
+  assert.deepEqual(calls, [['https://edge.invalid', '']]);
+  assert.equal(f.view.quickCode, '123456');
+  assert.equal(f.events.some(e => ['login', 'route'].includes(e[0])), false);
+});
+
 test('scoped backup rejects a different server before save', async () => {
   const f = form('backup');
   h.queue.push(info('other'), down());

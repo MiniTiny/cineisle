@@ -1,4 +1,5 @@
 import { UiPalette } from '../utils/UiPalette';
+import { ManualServerSubmit } from './ManualServerConnect';
 import { BrandButton } from './BrandButton';
 import { UserPortrait } from './UserPortrait';
 import { UserPortraits } from '../service/UserPortraits';
@@ -28,8 +29,20 @@ export struct PublicUserPicker {
   private alive: boolean = false;
   private attempted: boolean = false;
 
-  aboutToAppear(): void { this.alive = true; this.serverChanged(); }
-  aboutToDisappear(): void { this.alive = false; this.reset(); }
+  submit?: ManualServerSubmit;
+  private readonly submitLoad: () => void = () => { this.load(); };
+
+  aboutToAppear(): void {
+    this.alive = true;
+    if (this.submit) { this.submit.connect = this.submitLoad; }
+    this.serverChanged();
+  }
+
+  aboutToDisappear(): void {
+    if (this.submit && this.submit.connect === this.submitLoad) { this.submit.connect = undefined; }
+    this.alive = false;
+    this.reset();
+  }
 
   private permitted(): boolean {
     return this.alive && this.active && this.available && this.current(this.server, this.expectedServerId);

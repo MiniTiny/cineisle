@@ -30,7 +30,7 @@ import { UiLayout } from '../utils/UiLayout';
 import { PinGate } from '../components/PinGate';
 import { PublicUserPicker } from '../components/PublicUserPicker';
 import { needsServerLookup } from '../utils/ManualServerAddress';
-import { ManualServerConnect } from '../components/ManualServerConnect';
+import { ManualServerConnect, ManualServerSubmit } from '../components/ManualServerConnect';
 import { ServerDiscoveryPicker } from '../components/ServerDiscoveryPicker';
 import { DiscoveredServer } from '../utils/ServerDiscovery';
 import { NetworkPolicy } from '../utils/NetworkOptions';
@@ -149,6 +149,7 @@ struct Index {
   private offerQuickConnect(): boolean {
     return this.quickAvailable ?? !this.discoveredId;
   }
+  private readonly manualSubmit: ManualServerSubmit = {};
   private loginRevision: number = 0;
   private loginPending: boolean = false;
   @State private pulling: boolean = false;
@@ -2340,9 +2341,11 @@ struct Index {
           BrandHeading({ label: $r('app.string.login_credentials'), icon: $r('app.media.menu_login') })
           Text($r('app.string.server_address_label')).fontSize(12).fontColor(this.palette.muted).width('100%')
           TextInput({ text: this.server, placeholder: $r('app.string.server_placeholder') }).height(UiLayout.buttonHeight(this.fontScale)).fontSize(14).onChange((value: string) => this.changeServer(value))
+            .enterKeyType(EnterKeyType.Go)
+            .onSubmit((key: EnterKeyType) => { if (key === EnterKeyType.Go) { this.manualSubmit.connect?.(); } })
             .fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).enabled(!this.busy)
           if (needsServerLookup(this.server)) {
-            ManualServerConnect({ address: this.server,
+            ManualServerConnect({ address: this.server, submit: this.manualSubmit,
               active: this.discoveryVisible && this.ready && !this.signedIn && !this.busy && !this.locked,
               current: (input: string) => this.discoveryVisible && this.ready && !this.signedIn && !this.busy &&
                 this.sessionClient === AppService.client && this.server === input && !this.discoveredId,
@@ -2351,7 +2354,7 @@ struct Index {
             ServerDiscoveryPicker({ address: this.server, active: this.discoveryVisible && !this.signedIn,
               available: this.ready && !this.busy && !this.locked, onSelect: (server: DiscoveredServer) => this.selectDiscovered(server) })
             Text($r('app.string.username')).fontSize(12).fontColor(this.palette.muted).width('100%')
-            PublicUserPicker({ server: this.server, expectedServerId: this.discoveredId, active: this.discoveryVisible && !this.signedIn,
+            PublicUserPicker({ server: this.server, expectedServerId: this.discoveredId, submit: this.manualSubmit, active: this.discoveryVisible && !this.signedIn,
               available: this.ready && !this.busy && !this.locked,
               current: (address: string, id: string) => this.discoveryVisible && this.ready && !this.signedIn && !this.busy &&
                 !this.locked && AppLock.permit() && this.sessionClient === AppService.client &&
