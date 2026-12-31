@@ -93,6 +93,110 @@ test('lock-screen seek and skip clamp positions; nonfinite values are rejected',
   await command(session, 'seek', Infinity); assert.equal(c.snapshot().position, 0);
   await command(session, 'seek', 999999); assert.equal(c.snapshot().position, 60000);
 });
+async function panPage() {
+  const p = await page();
+  p.surfaceWidth = 400; p.surfaceHeight = 300;
+  p.getUIContext = () => ({ vp2px: value => value });
+  p.ui.gestures = true; p.ui.seek = true; p.ui.vertical = true;
+  const n = nativePlayers.at(-1);
+  n.emit('timeUpdate', 10000);
+  const pan = (dx = 100) => { p.beginPan(100, 100); p.updatePan(dx, 0); };
+  return { p, n, session: sdk.sessions.at(-1), pan };
+}
+for (const [event, amount, target] of [['seek', 31000, 31000], ['fastForward', 6000, 16000], ['rewind', 4000, 6000]]) {
+  test('accepted session ' + event + ' supersedes an earlier video drag before release', async () => {
+    const { p, n, session, pan } = await panPage();
+    const calls = [];
+    n.seek = value => calls.push(value);
+    pan();
+    assert.equal(p.seekPreview, 19000);
+    await command(session, event, amount);
+    const during = [p.seekPreview, p.gestureHint];
+    p.endPan();
+    assert.deepEqual(calls, [target]);
+    assert.deepEqual(during, [-1, '']);
+    pan(-60);
+    p.endPan();
+    assert.deepEqual(calls, [target, target - 5400]);
+    p.cancelGesture();
+  });
+}
+test('a second pending seek drops the drag even when the finger keeps moving', async () => {
+  const { p, n, session, pan } = await panPage();
+  const calls = [];
+  n.seek = value => calls.push(value);
+  await command(session, 'seek', 12000);
+  pan();
+  assert.equal(p.seekPreview, 21000);
+  await command(session, 'seek', 24000);
+  p.updatePan(140, 0);
+  p.endPan();
+  assert.deepEqual(calls, [12000, 24000]);
+});
+test('native confirmation of an earlier seek preserves the new preview', async () => {
+  const { p, n, session, pan } = await panPage();
+  const calls = [];
+  n.seek = value => calls.push(value);
+  await command(session, 'seek', 12000);
+  pan();
+  n.emit('timeUpdate', 12000);
+  n.emit('seekDone', 12000);
+  assert.equal(p.seekPending, false);
+  assert.equal(p.seekPreview, 21000);
+  p.endPan();
+  assert.deepEqual(calls, [12000, 21000]);
+  p.cancelGesture();
+});
+test('clock ticks, invalid commands and failed dispatch leave the drag usable', async () => {
+  const { p, n, session, pan } = await panPage();
+  pan();
+  n.emit('timeUpdate', 13000);
+  await command(session, 'seek', Infinity);
+  const seek = n.seek;
+  n.seek = () => { throw Error('refused'); };
+  await command(session, 'seek', 20000);
+  n.seek = seek;
+  p.updatePan(120, 0);
+  assert.equal(p.seekPreview, 23800);
+  p.endPan();
+  assert.equal(p.controller.snapshot().position, 23800);
+  assert.ok(p.gestureHint);
+  await command(session, 'seek', 12000);
+  assert.equal(p.gestureHint, '');
+});
+test('a synchronous session seek clears the slider before the next touch callback', async () => {
+  const { p, session } = await panPage();
+  const modes = global.SliderChangeMode;
+  try {
+    global.SliderChangeMode = { Begin: 0, Moving: 1, End: 2, Click: 3 };
+    const old = p.sliderAction(p.menuRevision, p.options);
+    old(34000, SliderChangeMode.Begin);
+    assert.equal(p.sliderPreview, 34000);
+    await command(session, 'seek', 25000);
+    assert.equal(p.sliderPreview, -1);
+    p.sliderSeek(36000, SliderChangeMode.Moving);
+    p.sliderSeek(36000, SliderChangeMode.End);
+    assert.equal(p.controller.snapshot().position, 25000);
+    const fresh = p.sliderAction(p.menuRevision, p.options);
+    fresh(41000, SliderChangeMode.Begin);
+    old(36000, SliderChangeMode.Click);
+    old(36000, SliderChangeMode.End);
+    assert.equal(p.sliderPreview, 41000);
+    fresh(42000, SliderChangeMode.End);
+    assert.equal(p.controller.snapshot().position, 42000);
+  } finally {
+    if (modes === undefined) delete global.SliderChangeMode;
+    else global.SliderChangeMode = modes;
+  }
+});
+test('a session seek keeps an unrelated vertical gesture active', async () => {
+  const { p, session } = await panPage();
+  p.beginPan(80, 150); p.updatePan(0, -60);
+  assert.equal(p.panMode, 'brightness');
+  await command(session, 'seek', 30000);
+  assert.equal(p.panMode, 'brightness');
+  p.cancelGesture();
+});
 test('lock-screen speed sets real native rate and rejects unsupported values', async () => {
   const { session, c, n, v } = await rig(); await command(session, 'setSpeed', 1.25); assert.equal(c.snapshot().speed, 1.25);
   assert.deepEqual(n.calls.at(-1), ['speed', 2]); assert.equal(session.states.at(-1).speed, 1.25);

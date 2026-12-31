@@ -22,6 +22,7 @@ export interface PlayerView {
   state: (state: string) => void;
   time: (position: number, duration: number) => void;
   seekPending?: (pending: boolean) => void;
+  seekAccepted?: () => void;
   tracks: (audio: TrackChoice[], subtitles: TrackChoice[], audioKey: string, subtitleKey: string) => void;
   subtitle: (value: string) => void;
   localSubtitles?: (route: PlaybackRoute) => DownloadSubtitle[];
@@ -1264,16 +1265,16 @@ export class PlaybackController {
       this.openingPosition = Math.max(0, position);
       this.retryPosition = this.openingPosition;
       this.deferredSeek = true;
-      ++this.acceptedSeeks;
-      return;
+    } else {
+      if (!state || !['prepared', 'playing', 'paused', 'completed'].includes(state)) { return; }
+      try {
+        this.submitSeek(player, this.seekTarget(player, position));
+        this.deferredSeek = false;
+        this.openingPosition = undefined;
+      } catch (e) { this.view.error(text('play_error')); return; }
     }
-    if (!state || !['prepared', 'playing', 'paused', 'completed'].includes(state)) { return; }
-    try {
-      this.submitSeek(player, this.seekTarget(player, position));
-      this.deferredSeek = false;
-      this.openingPosition = undefined;
-      ++this.acceptedSeeks;
-    } catch (e) { this.view.error(text('play_error')); }
+    ++this.acceptedSeeks;
+    this.view.seekAccepted?.();
   }
 
   private seekTarget(player: PlaybackEngine, position: number): number {
