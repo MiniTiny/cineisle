@@ -121,6 +121,129 @@ test('a subtitle loaded during a pending seek waits for a usable native clock', 
   assert.equal(p.subtitle, 'Second');
   assert.equal(textOf(window), 'Second');
 });
+async function nativeCaptions() {
+  const p = await page(), n = nativePlayers[0];
+  await p.controller.selectSubtitle('native:12');
+  const window = await pip(p);
+  const at = ms => n.emit('timeUpdate', ms);
+  const send = (text, startTime, duration) => n.emit('subtitleUpdate', { text, startTime, duration });
+  function both(text) {
+    assert.equal(p.subtitle, text);
+    assert.equal(textOf(window), text);
+  }
+  return { p, n, at, send, both };
+}
+for (const paused of [false, true]) {
+  test('early native caption preserves active text and gap, paused ' + paused, async () => {
+    const { n, at, send, both } = await nativeCaptions();
+    at(1500);
+    if (paused) n.change('paused');
+    send('Current', 1000, 2000);
+    send('Next', 4000, 1000);
+    both('Current');
+    at(2999); both('Current');
+    at(3000); both('');
+    at(3999); both('');
+    at(4000); both('Next');
+    at(5000); both('');
+  });
+}
+test('native lookahead respects corrections and never restores replaced text', async () => {
+  const { at, send, both } = await nativeCaptions();
+  at(1000);
+  send('Long', 1000, 5000);
+  send('Draft', 2000, 500);
+  send('Corrected', 2000, 750);
+  both('Long');
+  at(2000); both('Corrected');
+  at(2750); both('');
+  at(4000); both('');
+});
+test('a later native callback cannot displace the nearest upcoming text', async () => {
+  const { at, send, both } = await nativeCaptions();
+  at(900);
+  send('First', 1000, 1000);
+  send('Second', 2000, 1000);
+  send('Far', 9000, 2000);
+  both('');
+  at(1000); both('First');
+  at(2000); both('Second');
+  send('Third', 3000, 1000);
+  at(3000); both('Third');
+});
+for (const [landing, expected] of [[1200, 'First'], [2000, ''], [3500, 'Second']]) {
+  test('two cues before seek acknowledgement follow landing ' + landing, async () => {
+    const { p, n, at, send, both } = await nativeCaptions();
+    at(8000);
+    n.seek = () => {
+      send('First', 1000, 1000);
+      send('Second', 3000, 1000);
+    };
+    p.controller.seek(3300);
+    at(9800); both('');
+    n.completeSeek(3300, landing); both(expected);
+    at(3600); both('Second');
+    at(4000); both('');
+  });
+}
+test('a refused seek restores both cues and a new seek drops both', async () => {
+  const { p, n, at, send, both } = await nativeCaptions();
+  at(1000);
+  send('First', 1000, 1000);
+  send('Next', 2000, 1000);
+  n.seek = () => { send('Discard', 500, 6000); throw Error('refused'); };
+  p.controller.seek(500);
+  both('First');
+  at(2000); both('Next');
+  send('Old future', 3000, 2000);
+  n.seek = () => {};
+  p.controller.seek(3500); both('');
+  n.completeSeek(3500, 3500); both('');
+});
+test('new native seek clears both slots from the superseded pending seek', async () => {
+  const { p, n, at, send, both } = await nativeCaptions();
+  n.seek = () => {};
+  p.controller.seek(1100);
+  send('Old', 1000, 1000); send('Old next', 3000, 1000);
+  p.controller.seek(3200);
+  n.completeSeek(1100, 1100); both('');
+  n.completeSeek(3200, 3200); both('');
+  at(3700); both('');
+});
+test('correction of the active cue leaves its successor intact', async () => {
+  const { at, send, both } = await nativeCaptions();
+  at(1000);
+  send('Active', 0, 2000); send('Next', 2000, 1000);
+  send('Correction', 0, 1500);
+  both('Correction'); at(1500); both(''); at(2000); both('Next');
+});
+for (const clear of [true, false]) {
+  test('a new pair fits after a gap, explicit clear ' + clear, async () => {
+    const { at, send, both } = await nativeCaptions();
+    send('Past', 0, 1000);
+    at(1500);
+    if (clear) send('', 1500, 0);
+    send('First', 2000, 1000); send('Next', 3000, 1000);
+    both(''); at(2000); both('First'); at(3000); both('Next');
+  });
+}
+test('explicit native clear removes scheduled text', async () => {
+  const { at, send, both } = await nativeCaptions();
+  at(1000);
+  send('Active', 0, 2000); send('Next', 2000, 1000);
+  send('', 1000, 0);
+  both(''); at(2000); both('');
+});
+test('switching away from a buffered native pair keeps server captions authoritative', async () => {
+  const { p, at, send, both } = await nativeCaptions();
+  at(1000);
+  send('Active', 0, 2000); send('Next', 2000, 1000);
+  await serverCue(p);
+  at(2000); both('你好 & hello\n第二行');
+  await p.controller.selectSubtitle('');
+  at(2200); both('');
+});
+
 test('a native cue delivered inside seek survives only at its confirmed landing position', async () => {
   const p = await page(), n = nativePlayers[0];
   await p.controller.selectSubtitle('native:12');

@@ -93,6 +93,7 @@ interface NativeSubtitleCue {
 interface NativeSubtitleWindow {
   key: string;
   cue?: NativeSubtitleCue;
+  next?: NativeSubtitleCue;
 }
 
 interface ManualTrack {
@@ -604,8 +605,8 @@ export class PlaybackController {
         // and visibility change succeed, without replacing the confirmed cue.
         const target = this.incomingWindow ?? this.nativeWindow;
         const start = info.startTime ?? this.position;
-        target.cue = { start: start, end: start + (info.duration ?? 0),
-          content: info.content ?? new SubtitleContent(info.text ?? '') };
+        this.receiveNativeCue(target, { start: start, end: start + (info.duration ?? 0),
+          content: info.content ?? new SubtitleContent(info.text ?? '') });
         if (!this.incomingWindow) { this.renderSubtitle(); }
         }, frame: () => { if (this.active(player, generation) && this.view.beforeFrame?.() !== false) { this.view.frame?.(true); } }, error: () => { if (this.active(player, generation)) { this.fail(generation); } },
         interrupt: (event: PlaybackInterruption) => { this.interrupted(player, generation, event); }});
@@ -879,12 +880,44 @@ export class PlaybackController {
     value.positioned.forEach((cue: PositionedSubtitle) => { cue.revision = value.revision; });
     if (this.view.caption) { this.view.caption(value); } else { this.view.subtitle(value.text); }
   }
+  private receiveNativeCue(target: NativeSubtitleWindow, cue: NativeSubtitleCue): void {
+    if (!Number.isFinite(cue.start) || !Number.isFinite(cue.end) || cue.end <= cue.start ||
+      (!cue.content.text && !cue.content.positioned.length)) {
+      target.cue = undefined;
+      target.next = undefined;
+      return;
+    }
+    // Only a confirmed track can associate two updates with the same selection.
+    if (target === this.nativeWindow) {
+      if (!this.seeking && target.cue && this.position >= target.cue.end) {
+        target.cue = target.next;
+        target.next = undefined;
+      }
+      if (target.cue && cue.start === target.cue.start) {
+        target.cue = cue;
+        return;
+      }
+      if (target.cue && cue.start > target.cue.start && (this.seeking || cue.start > this.position)) {
+        if (!target.next || cue.start <= target.next.start) { target.next = cue; }
+        return;
+      }
+    }
+    target.cue = cue;
+    target.next = undefined;
+  }
+
   private clearNativeCues(): void {
     this.nativeWindow.cue = undefined;
+    this.nativeWindow.next = undefined;
     if (this.incomingWindow) { this.incomingWindow.cue = undefined; }
   }
 
   private renderSubtitle(): void {
+    const next = this.nativeWindow.next;
+    if (!this.seeking && next && this.position >= next.start) {
+      this.nativeWindow.cue = next;
+      this.nativeWindow.next = undefined;
+    }
     if (this.styled) { this.publishCaption(new SubtitleContent()); this.syncStyled(); return; }
     if (this.seeking || this.subtitleEnded || !this.player) { this.publishCaption(new SubtitleContent()); return; }
     if (this.subtitleKey.startsWith('server:') || this.subtitleKey.startsWith('local:')) {
@@ -1374,6 +1407,7 @@ export class PlaybackController {
   private submitSeek(player: PlaybackEngine, target: number): void {
     const priorSeeking = this.seeking;
     const priorCue = this.nativeWindow.cue;
+    const priorNext = this.nativeWindow.next;
     const incomingCue = this.incomingWindow?.cue;
     // Reset before dispatch. The engine may deliver a new cue or even confirm
     // the landing position inside seek(), before control returns here.
@@ -1385,6 +1419,7 @@ export class PlaybackController {
     } catch (e) {
       this.setSeeking(priorSeeking);
       this.nativeWindow.cue = priorCue;
+      this.nativeWindow.next = priorNext;
       if (this.incomingWindow) { this.incomingWindow.cue = incomingCue; }
       this.renderSubtitle();
       throw e as Error;
