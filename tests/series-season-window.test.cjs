@@ -208,6 +208,12 @@ function mounted(params, children, options = {}) {
   p.onPageShow();
   return { p, routes, backs, jumps, scrolls, ready, calls: () => calls,
     layout() { for (const fn of [...layouts]) fn(); },
+    title() {
+      ui.roots.length = 0; p.initialRender();
+      const button = flat(ui.roots).find(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === 'Origin show');
+      assert.ok(button, 'episode series button');
+      return button.attrs.onClick[0];
+    },
     tab(target) {
       ui.roots.length = 0; p.initialRender();
       const button = flat(ui.roots).find(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === 'app.string.tab_' + target);
@@ -337,6 +343,102 @@ test('series routes reject invalid paths, extra depths and non-finite geometry',
     assert.equal(detailNavigation(nav(path)), undefined);
   }
   assert.deepEqual(copy(detailNavigation(nav([{ ...first, privateField: 'omit' },second])).series), [first,second]);
+});
+
+const parent = { parent: 'e9', id: 'show', kind: 'ParentSeries', scroll: 360, width: 360, height: 800, scale: 1 };
+const sourceEpisode = { ...ep(9), SeriesName: 'Origin show' };
+test('episode title keeps the tab, restores the refreshed series shelf and returns once to the source episode', async () => {
+  start();
+  const a = mounted({ item: sourceEpisode, navigation: nav() }, []);
+  await a.ready; await a.title()();
+  assert.equal(a.routes.length, 1);
+  const params = a.routes[0].params;
+  assert.deepEqual(params.item, { Id: 'show', Type: 'Series', Name: 'Origin show' });
+  assert.equal(params.seriesDepth, 1);
+  assert.deepEqual(params.navigation.series, [parent]);
+  a.p.aboutToDisappear();
+  const b = mounted(params, [season(1), season(3)]);
+  await b.ready; b.p.firstSeason = 1; b.tab('more')();
+  const saved = copy(b.backs[0].params);
+  assert.deepEqual(saved.series, [parent, { ...first, kind: 'Shelf' }]);
+  b.p.aboutToDisappear();
+  const c = mounted({ item: { ...sourceEpisode, SeriesName: 'Renamed' }, navigation: nav(saved.series, 518) }, []);
+  await c.ready; c.p.onPageHide();
+  assert.equal(c.routes[0].params.item.Name, 'Renamed');
+  const d = mounted(c.routes[0].params, [season(3), season(1)]);
+  await d.ready; d.layout();
+  assert.deepEqual(d.jumps, [[0, -73]]);
+  assert.deepEqual(d.scrolls, [360]);
+  d.tab('home')(); assert.deepEqual(d.backs, [undefined]); d.p.aboutToDisappear();
+  c.p.onPageShow(); await tick(); c.layout();
+  assert.deepEqual(c.scrolls, [360]); assert.equal(c.routes.length, 1);
+  c.p.aboutToDisappear();
+});
+for (const reason of ['changed','removed','self','cache','pin','replaced','scroll','unauthorized','other tab']) {
+  test('do not reopen a stale parent on ' + reason, async () => {
+    start();
+    const wait = h.deferred(), item = { ...sourceEpisode };
+    if (reason === 'changed') item.SeriesId = 'new';
+    if (reason === 'removed') delete item.SeriesId;
+    if (reason === 'self') item.SeriesId = item.Id;
+    const f = mounted({ item, navigation: nav([parent, first], 550) }, [],
+      { wait: wait.promise, offline: reason === 'cache', error: reason === 'unauthorized' ? Error('http_403') : undefined });
+    if (reason === 'pin') { f.p.locked = true; f.p.actionLockChanged(); }
+    if (reason === 'replaced') h.activate('another');
+    if (reason === 'scroll') f.p.detailScrollStart(f.p.readVisit)();
+    if (reason === 'other tab') f.p.tabAction()(4);
+    wait.resolve(); await f.ready; f.layout();
+    assert.deepEqual(f.routes, []); assert.ok(!f.scrolls.includes(550));
+    if (reason === 'changed') assert.deepEqual(f.scrolls, [360]);
+    f.p.aboutToDisappear();
+  });
+}
+for (const mode of ['season','next','deep','wrong visit','wrong origin','wrong index','wrong series','wrong level','session','missing']) {
+  test('title reuses only a confirmed series ancestor, ' + mode, async () => {
+    const client = start(), path = mode === 'next' ? [next] : mode === 'deep' ? [parent,first,second] : [first,second];
+    const depth = mode === 'deep' ? 1 : 0;
+    const params = { item: { ...show }, navigation: nav(), seriesDepth: depth };
+    const f = mounted({ item: { ...ep(7), SeriesName: 'Origin show' }, navigation: nav(path), seriesDepth: path.length }, []);
+    await f.ready;
+    if (mode === 'wrong series') params.item.Id = 'other';
+    if (mode === 'wrong visit') params.navigation.visit++;
+    if (mode === 'wrong origin') params.navigation.origin = 4;
+    if (mode === 'wrong level') params.seriesDepth++;
+    if (mode === 'session') client.session.token += '-replaced';
+    const pops = [], index = 3 + depth;
+    const stack = { getState: () => ({ index: 3 + path.length }),
+      getStateByIndex: i => i !== index || mode === 'missing' ? undefined : { index: mode === 'wrong index' ? i+1 : i, params },
+      back: n => pops.push(n) };
+    const ctx = f.p.getUIContext();
+    f.p.getUIContext = () => ({ ...ctx, getRouter: () => stack });
+    const action = f.title(); await action(); await action();
+    assert.deepEqual(pops, ['season','next','deep'].includes(mode) ? [index] : []);
+    assert.deepEqual(f.routes, []); f.p.aboutToDisappear();
+  });
+}
+test('a standalone season can reach its series, another season and an episode across tabs', async () => {
+  start();
+  const path = [{ ...second, id: 'e9' }, parent, first, second];
+  const root = mounted({ item: season(3), navigation: nav(path, 456) }, [sourceEpisode]);
+  await root.ready;
+  const a = mounted(root.routes[0].params, []);
+  await a.ready;
+  const b = mounted(a.routes[0].params, [season(3)]);
+  await b.ready;
+  const c = mounted(b.routes[0].params, [ep(7)]);
+  await c.ready;
+  const d = mounted(c.routes[0].params, []); await d.ready; d.layout();
+  assert.equal(d.p.item.Id, 'e7'); assert.deepEqual(d.scrolls, [456]);
+  for (const f of [d,c,b,a,root]) f.p.aboutToDisappear();
+});
+test('a source episode can also be Next Up, but the route cannot repeat a series ascent', () => {
+  const { detailNavigation } = h.load('utils/Navigation.ts');
+  assert.ok(detailNavigation(nav([parent,{ ...next, id: 'e9' }])));
+  for (const path of [[parent, parent], [first,second,{ ...parent, parent: 'e7' }],
+    [parent,first,second,{ ...parent, parent: 'e7' }], [parent, { ...first, parent: 'another' }],
+    [parent, { ...first, id: 'e9' }], [parent,first,second,parent,first]]) {
+    assert.equal(detailNavigation(nav(path)), undefined);
+  }
 });
 
 (async () => {
