@@ -843,9 +843,13 @@ struct Player {
       DownloadedMedia.playbackCandidate(record, item, AppService.local?.directory ?? ''));
   }
 
+  private serverSourceLabel(source: MediaSource, index: number): string {
+    return source.Name || `${source.Container || text('media_source')} ${index + 1}`;
+  }
+
   private sourceOptions(): SelectOption[] {
     const options = this.route.sources.map((source: MediaSource, index: number): SelectOption =>
-      ({ value: source.Name || `${source.Container || text('media_source')} ${index + 1}` }));
+      ({ value: this.serverSourceLabel(source, index) }));
     for (const record of this.sourceCopies()) {
       const label = downloadVersion(record) || text('download_legacy_version');
       options.push({ value: text('downloads') + ' · ' + label });
@@ -864,18 +868,24 @@ struct Player {
   private sourceMenu(revision: number): (index: number) => void {
     const current = this.menuOwner(revision);
     const ids = this.route.sources.map((source: MediaSource) => source.Id);
+    const labels = this.route.sources.map((source: MediaSource, index: number) => this.serverSourceLabel(source, index));
     const copies = this.sourceCopies();
     const paths = copies.map((record: DownloadRecord) => record.path);
     const sources = copies.map((record: DownloadRecord) => record.mediaSourceId);
+    const versions = copies.map((record: DownloadRecord) => downloadVersion(record));
     return (index: number): void => {
       if (!current() || !this.hasSourceChoices() || this.route.sources.length !== ids.length) { return; }
       if (index < ids.length) {
-        if (ids[index] && this.route.sources[index]?.Id === ids[index]) { this.source(index); }
+        const source = this.route.sources[index];
+        if (ids[index] && source?.Id === ids[index] && this.serverSourceLabel(source, index) === labels[index]) {
+          this.source(index);
+        }
         return;
       }
       const row = index - ids.length;
       const copy = copies[row];
-      if (copy && copy === this.sourceCopies()[row] && copy.path === paths[row] && copy.mediaSourceId === sources[row]) {
+      if (copy && copy === this.sourceCopies()[row] && copy.path === paths[row] &&
+        copy.mediaSourceId === sources[row] && downloadVersion(copy) === versions[row]) {
         this.source(index, copy);
       }
     };

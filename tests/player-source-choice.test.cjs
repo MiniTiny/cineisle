@@ -134,6 +134,53 @@ for (const reason of ['removed', 'ambiguous', 'disconnected']) {
     } finally { NetworkPolicy.networkAvailable = network; }
   });
 }
+for (const kind of ['server name', 'server container', 'download name', 'download metadata']) {
+  test('rendered source selection expires on changed ' + kind, () => {
+    const f = setup();
+    const source = f.route.sources[1];
+    const row = kind.startsWith('server') ? 1 : 2;
+    if (kind === 'server container') { source.Name = ''; source.Container = 'mkv'; }
+    if (kind === 'download metadata') {
+      f.record.sourceName = '';
+      f.record.item.MediaSources = [{ Id: 'source-b', Name: 'Original' }];
+    }
+    const calls = [];
+    const renderPicker = () => {
+      const ui = render('Player', {
+        records: [f.record], route: f.route, alive: true, visible: true, locked: false, state: 'playing', options: true,
+        introEnabled: false, trickplayEnabled: false, source: (index, copy) => calls.push([index, copy?.path])
+      });
+      const picker = flat(ui.roots).find(n => n.type === 'Select' && n.attrs.accessibilityText[0] === 'app.string.media_source');
+      const label = picker.args[0][row].value;
+      return { label, choose: () => picker.attrs.onSelect[0](row, label) };
+    };
+    const original = renderPicker();
+    if (kind === 'server name') source.Name = 'Director cut';
+    if (kind === 'server container') source.Container = 'mp4';
+    if (kind === 'download name') f.record.sourceName = 'Director cut';
+    if (kind === 'download metadata') f.record.item.MediaSources[0].Name = 'Director cut';
+    original.choose();
+    assert.deepEqual(calls, [], 'stale source label accepted');
+    const updated = renderPicker();
+    assert.notEqual(updated.label, original.label);
+    updated.choose();
+    assert.deepEqual(calls, [[row, row === 2 ? f.record.path : undefined]]);
+  });
+}
+for (const row of [1, 2]) {
+  test('source selection survives unchanged visible version at row ' + row, () =>
+    play(setup(), async ({ p, record, route, reads }) => {
+      const pick = p.sourceMenu(p.menuRevision);
+      record.progress = 1;
+      route.sources[1].Container = 'mp4';
+      route.sources[0].Name = 'Renamed other version';
+      pick(row);
+      await settle();
+      assert.equal(p.route.mediaSourceId, 'source-b');
+      assert.equal(p.route.offline, row === 2);
+      assert.deepEqual(reads, row === 2 ? [] : ['movie']);
+    }));
+}
 test('SDK picker exposes one online movie version beside its automatic local copy', async () => {
   const f = setup();
   const route = await A.detailPlayback({ ...f.item, MediaSources: [f.route.sources[1]] });
