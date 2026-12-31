@@ -81,6 +81,11 @@ interface ActorReturn {
   current: () => boolean;
 }
 
+interface TabPosition {
+  current: () => boolean;
+  restore: () => void;
+}
+
 interface BrowseReturn {
   current: () => boolean;
   items: MediaItem[];
@@ -164,7 +169,7 @@ struct Index {
   private libraryScroller: Scroller = new Scroller();
   private searchScroller: Scroller = new Scroller();
   private browseFirst: number = 0;
-  private readonly tabPositions: Map<number, () => void> = new Map<number, () => void>();
+  private readonly tabPositions: Map<number, TabPosition> = new Map<number, TabPosition>();
   private stopBrowseRestore?: () => void;
   private browseReturn: BrowseReturn | undefined = undefined;
   @State private browseAppendFailed: boolean = false;
@@ -1381,45 +1386,66 @@ struct Index {
       const actor = this.profiles[this.browseFirst - this.actorRow(0)];
       if (!actor) { return; }
       const saved = this.actorPosition(actor.person.Id, this.browseFirst, client);
-      this.tabPositions.set(tab, () => this.restoreActorRow(saved));
+      this.tabPositions.set(tab, { current: saved.current, restore: () => this.restoreActorRow(saved) });
+      return;
+    }
+    const matches = captureSessionIdentity(client.session, true);
+    const store = AppService.experience;
+    const current = (): boolean => this.signedIn && store === AppService.experience &&
+      this.pageActionCurrent(this.generation, client) && matches(client.session);
+    if (tab === MainTab.Library) {
+      const index = this.browseFirst - (this.directoryStatusVisible() ? 1 : 0);
+      const id = this.directoryTarget || this.libraries[index]?.Id;
+      const anchor = id && !this.directoryTarget ? this.browseAnchor(this.directoryScroller, this.browseFirst) : undefined;
+      this.tabPositions.set(tab, { current: current, restore: () => {
+        if (!id || this.browseError || this.libraryReport) { return; }
+        const row = this.libraries.findIndex((item: MediaItem) => MediaIdentity.same(item.Id, id));
+        if (row < 0) { return; }
+        const cell = row + (this.directoryStatusVisible() ? 1 : 0);
+        this.browseFirst = cell;
+        if (anchor) { this.restoreAnchor(this.directoryScroller, cell, anchor); }
+        else { this.directoryScroller.scrollToIndex(cell, false, ScrollAlign.START); }
+      } });
     } else if (this.recommendationFeed()) {
       const index = this.browseFirst - this.gridCardCell(0);
       if (!this.items[index]) { return; }
       const anchor = this.browseAnchor(this.libraryScroller, this.browseFirst);
       const order = this.mediaReturnOrder(this.items, index);
       const discover = this.discover;
-      const matches = captureSessionIdentity(client.session, true);
-      const store = AppService.experience;
-      this.tabPositions.set(tab, () => {
-        if (this.recommendationFeed() && this.discover === discover && store === AppService.experience &&
-          this.pageActionCurrent(this.generation, client) && matches(client.session)) {
-          this.restoreMediaPosition(order, anchor);
-        }
+      this.tabPositions.set(tab, {
+        current: () => current() && this.recommendationFeed() && this.discover === discover,
+        restore: () => this.restoreMediaPosition(order, anchor)
       });
     }
   }
 
   private restoreTabAfterLayout(): void {
     const tab = this.tab;
-    const restore = this.tabPositions.get(tab);
-    if (!restore || this.mode || this.searchExpanded) { return; }
+    const position = this.tabPositions.get(tab);
+    if (!position || this.mode || this.searchExpanded) { return; }
     const visit = this.browseVisit;
     this.afterBrowseLayout(() => {
       if (visit !== this.browseVisit || tab !== this.tab || this.mode || this.searchExpanded ||
-        this.tabPositions.get(tab) !== restore) { return; }
+        this.tabPositions.get(tab) !== position) { return; }
       this.tabPositions.delete(tab);
-      restore();
+      if (position.current()) { position.restore(); }
     });
   }
 
-  private switchTab(index: number): void {
-    const resumeTab = index !== this.tab || this.searchExpanded || this.mode === 'search';
-    const returning = index === MainTab.Library && this.tab === MainTab.Library && this.mode === 'library' &&
+  private switchTab(requested: number): void {
+    // Back from the directory pops it. Returning to More from another tab resumes it.
+    const leaveDirectory = this.tab === MainTab.Library && !this.libraryFromHome && requested === MainTab.More;
+    const resumeDirectory = requested === MainTab.More && !leaveDirectory &&
+      this.tabPositions.get(MainTab.Library)?.current() === true;
+    const index = resumeDirectory ? MainTab.Library : requested;
+    const resumeTab = resumeDirectory || index !== this.tab || this.searchExpanded || this.mode === 'search';
+    const returning = !resumeDirectory && index === MainTab.Library && this.tab === MainTab.Library && this.mode === 'library' &&
       !this.searchExpanded && this.sessionClient === AppService.client && !this.locked &&
       this.libraries.some((library: MediaItem) => library.Id === this.parentId);
     const directoryId = returning ? this.parentId : '';
     if (index !== this.tab) {
-      this.saveTabPosition();
+      if (!leaveDirectory) { this.saveTabPosition(); }
+      if (index === MainTab.More) { this.tabPositions.delete(MainTab.Library); }
       this.logoutDialog.dismiss?.();
       ++this.logoutRevision;
     }
@@ -2379,9 +2405,12 @@ struct Index {
   private directoryScroll(visit: number): (first: number, last: number) => void {
     const client = this.sessionClient;
     return (first: number, last: number): void => {
-      if (!this.directoryTarget || !client || visit !== this.browseVisit || !this.signedIn ||
+      if (!client || visit !== this.browseVisit || !this.signedIn ||
         !this.pageActionCurrent(this.generation, client) || this.tab !== MainTab.Library || this.mode ||
-        this.searchExpanded || this.busy || this.browseError || this.libraryReport || first < 0 || last < first) { return; }
+        this.searchExpanded || this.busy || this.browseError || this.libraryReport ||
+        !Number.isInteger(first) || !Number.isInteger(last) || first < 0 || last < first) { return; }
+      this.browseFirst = first;
+      if (!this.directoryTarget) { return; }
       const index = this.libraries.findIndex((library: MediaItem) => library.Id === this.directoryTarget);
       this.directoryTarget = '';
       if (index < 0) { return; }
@@ -2424,6 +2453,7 @@ struct Index {
       }
     }.columnsTemplate(UiLayout.libraryColumns(this.viewportWidth, this.viewportHeight, this.fontScale))
       .onScrollIndex(this.directoryScroll(this.browseVisit))
+      .onScrollStart(this.browseScrollStart(this.browseVisit))
       .columnsGap(12).rowsGap(16).layoutWeight(1).width('100%')
   }
 

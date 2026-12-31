@@ -18,7 +18,13 @@ function fixture(extra = {}, scale = 1) {
   const windows = [], jumps = [], calls = [];
   const listener = { onDataReloaded() { reloads++; } };
   const lazyForEach = {
-    create(_id, _owner, data, generate, key) {
+    create(_id, owner, data, generate, key) {
+      // The intermediate Actors tab owns a separate, empty list in this fixture.
+      if (owner.tab === 3) {
+        assert.equal(data, owner.actorSource);
+        assert.equal(data.totalCount(), 0);
+        return;
+      }
       if (!source) { source = data; data.registerDataChangeListener(listener); }
       assert.equal(data, source);
       const keys = [];
@@ -135,6 +141,110 @@ for (const reason of ['refresh', 'lock', 'account', 'leave']) {
     assert.equal(f.calls.length, 1);
   });
 }
+function scrolled() {
+  const f = fixture(), p = f.p, layouts = new Set(), context = p.getUIContext();
+  A.experience.update(state => { state.tab = 4; });
+  p.getUIContext = () => ({ ...context, getUIObserver: () => ({
+    on(event, callback) { assert.equal(event, 'didLayout'); layouts.add(callback); },
+    off(event, callback) { assert.equal(event, 'didLayout'); assert.ok(layouts.delete(callback)); }
+  }) });
+  f.grid().args[0].getItemRect = index => {
+    assert.equal(index, 38);
+    return { y: -24, height: 124 };
+  };
+  f.scroll()(38, 43);
+  const tap = name => { f.draw(); f.click('app.string.' + name)(); };
+  const layout = () => [...layouts].forEach(callback => callback());
+  const moved = [...libraries.slice(10), ...libraries.slice(0, 10)];
+  f.client.libraries = async () => moved;
+  return { ...f, moved, tap, layout };
+}
+function checkJump(f, cell) {
+  f.layout(); f.layout();
+  assert.equal(f.jumps.length, 1);
+  assert.deepEqual(f.jumps[0].slice(0, 3), [cell, false, 'start']);
+  assert.equal(f.jumps[0][3].extraOffset.value, 24);
+}
+for (const via of ['close', 'header', 'system', 'results', 'other tab']) {
+  test('directory follows the first visible library after ' + via, async () => {
+    const f = scrolled();
+    if (via === 'other tab') {
+      f.tap('tab_actors');
+      f.tap('tab_more');
+    } else {
+      f.tap('search_hint');
+      assert.ok(f.p.searchExpanded);
+      if (via === 'header') f.tap('search_hint');
+      if (via === 'close') f.tap('close_search');
+      if (via === 'results') {
+        f.p.search = 'Blue Island';
+        f.p.performSearch(); await settle();
+        assert.equal(f.p.mode, 'search');
+      }
+      if (via === 'system' || via === 'results') assert.equal(f.p.onBackPress(), true);
+    }
+    await settle();
+    assert.equal(f.p.tab, 2);
+    assert.equal(f.p.mode, '');
+    assert.equal(f.p.searchExpanded, false);
+    assert.equal(A.experience.snapshot().tab, 4);
+    checkJump(f, via === 'header' ? 38 : 28);
+  });
+}
+test('a cached directory counts the status row once after leaving search', async () => {
+  const f = scrolled();
+  f.tap('search_hint');
+  A.snapshot = h.snapshot([], f.moved);
+  A.experience.update(state => { state.offline = true; });
+  f.tap('close_search'); await settle();
+  assert.equal(f.p.usingCache, true);
+  checkJump(f, 29);
+});
+test('a resized directory locates the same ID without a stale offset', async () => {
+  const f = scrolled();
+  f.tap('tab_actors'); f.p.viewportWidth = 820;
+  f.tap('tab_more'); await settle(); f.layout();
+  assert.deepEqual(f.jumps, [[28, false, 'start']]);
+});
+test('explicit Back leaves the directory and does not reopen it on the next More visit', async () => {
+  const f = scrolled();
+  f.tap('search_hint'); f.tap('back');
+  assert.equal(f.p.tab, 4);
+  f.tap('tab_actors'); f.tap('tab_more'); await settle(); f.layout();
+  assert.equal(f.p.tab, 4);
+  assert.deepEqual(f.jumps, []);
+});
+for (const change of ['removed', 'refresh', 'gesture', 'lock', 'reset', 'token', 'dispose']) {
+  test('directory return drops a pending jump on ' + change, async () => {
+    const f = scrolled();
+    f.tap('tab_actors');
+    if (change === 'removed') f.client.libraries = async () => [library(80), library(81)];
+    if (change === 'lock') { f.p.locked = true; f.p.catalogUpdated(); f.p.locked = false; }
+    if (change === 'reset') f.p.resetAccountState();
+    if (change === 'token') f.client.session.token = 'rotated';
+    if (change === 'dispose') f.p.aboutToDisappear();
+    f.tap('tab_more'); await settle();
+    if (['lock', 'reset', 'token', 'dispose'].includes(change)) assert.equal(f.p.tab, 4);
+    else assert.equal(f.p.tab, 2);
+    if (change === 'refresh') await f.p.load();
+    if (change === 'gesture') { f.draw(); f.grid().attrs.onScrollStart[0](); }
+    f.layout();
+    assert.deepEqual(f.jumps, []);
+  });
+}
+test('a second departure before the response retains the original anchor and rejects stale events', async () => {
+  const f = scrolled(), wait = h.deferred();
+  const stale = f.scroll();
+  f.client.libraries = () => wait.promise;
+  f.tap('tab_actors'); f.tap('tab_more');
+  assert.equal(f.p.busy, true);
+  f.tap('tab_actors');
+  f.client.libraries = async () => f.moved;
+  f.tap('tab_more'); await settle();
+  stale(0, 5);
+  wait.resolve([library(2)]); await settle();
+  checkJump(f, 28);
+});
 (async () => {
   for (const { name, run } of tests) { await run(); console.log('PASS ' + name); }
   console.log(tests.length + ' library directory checks passed');
