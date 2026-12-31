@@ -15,7 +15,26 @@ export class ExperienceStore {
   changed: ((state: ExperienceState) => void) | undefined = undefined;
   acknowledged: ((pending: PendingEdit[], positions: PendingPosition[]) => void) | undefined = undefined;
   constructor(local: LocalStore) { this.local = local; }
-  snapshot(): ExperienceState { return this.local.experience(); }
+  private stopPreviews: Map<string, (state: ExperienceState) => void> = new Map();
+
+  // LocalStore returns a fresh account snapshot. Only presentation and playback
+  // selection see queued stops. Sync, writes and pending counts use stored state.
+  snapshot(view: 'stored' | 'playback' = 'stored'): ExperienceState {
+    const state = this.local.experience();
+    if (view === 'playback') {
+      this.stopPreviews.forEach((project: (state: ExperienceState) => void) => project(state));
+    }
+    return state;
+  }
+
+  previewStop(id: string, project: (state: ExperienceState) => void): () => void {
+    const key = MediaIdentity.key(id);
+    this.stopPreviews.set(key, project);
+    return (): void => {
+      if (this.stopPreviews.get(key) === project) { this.stopPreviews.delete(key); }
+    };
+  }
+
   private captureCatalog(state: ExperienceState, previousEdits?: PendingEdit[], previousPositions?: PendingPosition[]): void {
     const tracking = state.catalogTracking;
     if (!validCatalogEditTracking(tracking) || !tracking) { return; }

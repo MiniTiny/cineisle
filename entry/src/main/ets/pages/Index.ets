@@ -1108,7 +1108,7 @@ struct Index {
     this.total = this.items.length;
   }
 
-  private useCache(state: ExperienceState | undefined = AppService.experience?.snapshot()): void {
+  private useCache(state: ExperienceState | undefined = AppService.experience?.snapshot('playback')): void {
     const recommendation = this.recommendationFeed();
     if (this.pagedBrowse()) { this.browsePagination.discardServerPositions(); }
     const project = (rows: MediaItem[]): MediaItem[] => projectAccountItems(rows, state);
@@ -1344,7 +1344,7 @@ struct Index {
         return;
       }
       this.offline = state?.offline ?? false;
-      if (this.offline && (this.tab === MainTab.Home || this.tab === MainTab.Library || this.mode || this.recommendationFeed())) { this.useCache(state); return; }
+      if (this.offline && (this.tab === MainTab.Home || this.tab === MainTab.Library || this.mode || this.recommendationFeed())) { this.useCache(); return; }
       if (this.mode === 'downloads') { this.downloads = [...AppService.downloads]; return; }
       if (this.tab === MainTab.More && !this.mode) { return; }
       const directory = this.tab === MainTab.Library && (!this.mode || this.mode === 'offline-library') && !this.parentId;
@@ -1356,7 +1356,7 @@ struct Index {
       }
       // A confirmed disconnection can start from the catalog, but cannot replace an online page being extended.
       if (catalogBrowse && !more && AppService.snapshot.syncedAt && NetworkPolicy.cacheRequired()) {
-        this.useCache(state);
+        this.useCache();
         return;
       }
       if (directory) {
@@ -1393,8 +1393,8 @@ struct Index {
       } else {
         // A completed catalog, including an empty one, supersedes an older saved online feed.
         const preview = NetworkPolicy.cacheAllowed() ? (AppService.snapshot.syncedAt ?
-          cachedHome(AppService.snapshot, AppService.experience?.snapshot()) :
-          savedHomePreview(AppService.local?.home() ?? [], AppService.experience?.snapshot())) : [];
+          cachedHome(AppService.snapshot, AppService.experience?.snapshot('playback')) :
+          savedHomePreview(AppService.local?.home() ?? [], AppService.experience?.snapshot('playback'))) : [];
         const store = AppService.experience;
         const matches = captureSessionIdentity(client.session, true);
         const ownsHome = (): boolean => this.current(version, client) && AppLock.permit() &&
@@ -1412,7 +1412,7 @@ struct Index {
             const state = store?.snapshot();
             if (ownsHome() && state && !state.offline) { client.registerVideoPlayback(); }
           }
-        }, ownsHome, (): ExperienceState | undefined => store?.snapshot());
+        }, ownsHome, (): ExperienceState | undefined => store?.snapshot('playback'));
         await this.homeLoader.start(preview);
       }
     } catch (e) {

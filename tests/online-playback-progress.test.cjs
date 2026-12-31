@@ -163,6 +163,99 @@ for (const offline of [false, true]) test('detail and playback routes keep the c
   assert.equal(f.store.snapshot().onlineProgress[0].ticks, 230000000); assert.equal(f.reports.length, 0);
 });
 
+for (const source of ['server', 'cache', 'offline']) for (const [ms, ticks, played] of [
+  [11999, 0, false], [12000, 120000000, false], [109199, 1091990000, false], [109200, 0, true]
+]) test('queued stop projects ' + ms + ' into ' + source + ' detail and restart choices', async () => {
+  const f = setup(), gate = hold(), {loadDetail} = h.load('service/DetailData.ets');
+  const {cachedHome, projectHomeItems} = h.load('service/HomeFeed.ets');
+  const revision = A.recordOnlineProgress(f.client, f.item, 35000);
+  const sends = [];
+  const stop = A.reportPlaybackStop(f.client, f.item, ms, 120000, async () => { sends.push(ms); }, revision, gate.promise);
+  f.client.detail = async () => {
+    if (source === 'cache') throw Error('network_failed');
+    return {...f.item, Name: 'Fresh'};
+  };
+  f.store.update(s => { s.offline = source === 'offline'; });
+  const before = file(f.local, 'experience');
+  try {
+    const result = await loadDetail(f.client, f.item.Id);
+    assert.equal(result.offline, source !== 'server');
+    assert.equal(result.item.Name, result.offline ? f.item.Name : 'Fresh');
+    assert.equal(result.item.UserData.PlaybackPositionTicks, ticks);
+    assert.equal(result.item.UserData.Played, played);
+    assert.equal(result.item.UserData.IsFavorite, true);
+    const download = await A.detailPlayback(f.item, '', result.offline);
+    assert.equal(download.item.UserData.PlaybackPositionTicks, ticks);
+    assert.equal((await A.detailPlayback(f.item, '', result.offline, true)).item.UserData.PlaybackPositionTicks, 0);
+    if (!result.offline) {
+      f.client.playbackInfo = async () => ({MediaSources: [{Id: 'server'}]});
+      f.client.stream = () => 'fixture-stream';
+      const route = await A.detailPlayback(f.item, 'server');
+      assert.equal(route.item.UserData.PlaybackPositionTicks, ticks);
+      assert.equal(route.offline, false);
+    }
+    const state = f.store.snapshot('playback');
+    const resume = cachedHome(A.snapshot, state).find(s => s.kind === 'resume');
+    assert.equal(resume?.items[0].UserData.PlaybackPositionTicks ?? 0, ticks);
+    assert.equal(projectHomeItems('resume', [f.item], state).length, ticks ? 1 : 0);
+    assert.equal(file(f.local, 'experience'), before);
+    assert.equal(f.store.snapshot().onlineProgress[0].ticks, 350000000);
+    assert.deepEqual(f.store.snapshot().pending, []);
+    assert.deepEqual(sends, []);
+  } finally { gate.resolve(); await stop; }
+  assert.deepEqual(sends, [ms]);
+  assert.deepEqual(f.store.snapshot('playback'), f.store.snapshot());
+});
+
+test('transfer wait previews a completion without a progress sample or a synthetic stop in storage', async () => {
+  const f = setup(), gate = hold(), busy = f.local.transfer(() => gate.promise);
+  const original = file(f.local, 'experience');
+  const stop = A.reportPlaybackStop(f.client, f.item, 120000, 120000, async () => {});
+  await h.settle();
+  try {
+    assert.equal(A.downloadPlayback(A.downloads[0]).item.UserData.Played, true);
+    assert.equal(file(f.local, 'experience'), original);
+    assert.equal(f.store.snapshot().positions.length, 0);
+  } finally { gate.resolve(); await busy; await stop; }
+  assert.deepEqual(f.store.snapshot('playback'), f.store.snapshot());
+});
+for (const mode of ['online', 'offline', 'account', 'failed queue']) {
+  test('a waiting completion yields to ' + mode, async () => {
+    const f = setup(), gate = hold();
+    const rev = A.recordOnlineProgress(f.client, f.item, 32000);
+    const prior = gate.promise.then(() => { if (mode === 'failed queue') throw Error('prior failed'); });
+    const stop = A.reportPlaybackStop(f.client, f.item, 119000, 120000, async () => {}, rev, prior);
+    try {
+      assert.equal(A.downloadPlayback(A.downloads[0]).item.UserData.Played, true);
+      if (mode === 'online') A.recordOnlineProgress(f.client, f.item, 52000);
+      if (mode === 'offline') A.recordOfflinePosition(f.item, 42000);
+      if (mode === 'account') A.useClient(new JellyfinClient({...f.client.session, userId: 'replacement'}, '10.10.0'));
+      if (mode !== 'failed queue') assert.deepEqual(f.store.snapshot('playback'), f.store.snapshot());
+    } finally {
+      if (mode === 'failed queue') {
+        gate.resolve();
+        await assert.rejects(stop, /prior failed/);
+      } else { gate.resolve(); await stop; }
+    }
+    assert.deepEqual(f.store.snapshot('playback'), f.store.snapshot());
+  });
+}
+test('newer stop survives retirement of the first queued UUID alias', async () => {
+  const f = setup(), first = hold(), second = hold();
+  const id = '12345678-9012-3456-7890-123456789012';
+  const item = {...f.item, Id: id}, alias = {...item, Id: id.replaceAll('-', '')};
+  const one = A.reportPlaybackStop(f.client, item, 31000, 120000, async () => {}, undefined, first.promise);
+  const two = A.reportPlaybackStop(f.client, alias, 44000, 120000, async () => {}, undefined, second.promise);
+  const {projectAccountItems} = h.load('utils/Experience.ts');
+  const position = () => projectAccountItems([item], f.store.snapshot('playback'))[0].UserData.PlaybackPositionTicks;
+  try {
+    assert.equal(position(), 440000000);
+    first.resolve(); await one;
+    assert.equal(position(), 440000000);
+  } finally { first.resolve(); second.resolve(); await Promise.all([one, two]); }
+  assert.deepEqual(f.store.snapshot('playback'), f.store.snapshot());
+});
+
 test('favorite refresh preserves current playback from preview to the final catalog', async () => {
   const f = setup(), previews = [];
   A.recordOfflinePosition(f.item, 70000); A.recordOnlineProgress(f.client, f.item, 23000);

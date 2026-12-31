@@ -901,7 +901,7 @@ export class AppService {
   }
 
   private static offlineStart(item: MediaItem, seriesId: string, seasonId: string): MediaItem | undefined {
-    const items = CachedCatalog.items(AppService.snapshot, AppService.experience?.snapshot());
+    const items = CachedCatalog.items(AppService.snapshot, AppService.experience?.snapshot('playback'));
     const current = offlineCatalogItem(items, item.Id, item.Type);
     if (current?.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
     if (item.Type === 'Series' && AppService.snapshot.syncedAt) {
@@ -916,7 +916,7 @@ export class AppService {
 
   private static downloadedStart(parent: MediaItem, seriesId: string, seasonId: string, resume: MediaItem | undefined,
     sourceId: string, failure: Error): PlaybackRoute {
-    const items = CachedCatalog.items(AppService.snapshot, AppService.experience?.snapshot());
+    const items = CachedCatalog.items(AppService.snapshot, AppService.experience?.snapshot('playback'));
     const current = offlineCatalogItem(items, parent.Id, parent.Type);
     if (current?.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
     if (seasonId && current?.SeriesId && !MediaIdentity.same(current.SeriesId, seriesId)) { throw failure; }
@@ -944,7 +944,7 @@ export class AppService {
     let onlineQueue = false;
     let fromNextUp = false;
     const checkNextUp = (episode: MediaItem): void => {
-      if (fromNextUp && seriesCompletionPending(episode.Id, AppService.experience?.snapshot())) {
+      if (fromNextUp && seriesCompletionPending(episode.Id, AppService.experience?.snapshot('playback'))) {
         throw new Error('no_playable_episode');
       }
     };
@@ -967,7 +967,7 @@ export class AppService {
         try {
           const next = await AppService.requireClient().nextUp(seriesId, NextUpRequests.candidateLimit, read);
           read.checkRead();
-          episode = firstSeriesNextUp(next, seriesId, AppService.experience?.snapshot());
+          episode = firstSeriesNextUp(next, seriesId, AppService.experience?.snapshot('playback'));
           fromNextUp = episode !== undefined;
           // Only an empty server result permits a fresh start from the full series.
           if (!episode && next.length > 0) { throw new Error('no_playable_episode'); }
@@ -1020,7 +1020,7 @@ export class AppService {
 
   private static playbackStart(result: PlaybackRoute, restart: boolean): PlaybackRoute {
     // Resolve the initial position after source selection. An in-player switch supplies its own position.
-    result.item = projectAccountItems([result.item], AppService.experience?.snapshot())[0];
+    result.item = projectAccountItems([result.item], AppService.experience?.snapshot('playback'))[0];
     if (restart) {
       const current = JSON.parse(JSON.stringify(result.item)) as MediaItem;
       if (!current.UserData) { current.UserData = {}; }
@@ -2237,17 +2237,31 @@ export class AppService {
     // Compare issue order, not HTTP completion order, even for two stops before the first sample.
     const stopRevision = AppService.nextEditRevision();
     const stop = position === undefined ? undefined : AppService.playbackStopState(position, duration);
+    const store = AppService.experience;
+    // Completion can precede the first progress sample. Compare issue order
+    // even when a newer stop has already been acknowledged.
+    const ownsPosition = (state?: ExperienceState): boolean => progressRevision === undefined ?
+      (AppService.latestEdits.get(AppService.mutationKey(client, item.Id, 'position')) ?? 0) <= stopRevision :
+      onlinePositions(state ?? store.snapshot()).some((p: PlaybackPoint) =>
+        MediaIdentity.same(p.id, item.Id) && p.revision === progressRevision);
+    const retire = stop ? store.previewStop(item.Id, (state: ExperienceState): void => {
+      if (!owner.active() || !ownsPosition(state)) { return; }
+      const ticks = Math.round(stop.position * JellyfinTime.ticksPerMillisecond);
+      if (!Number.isSafeInteger(ticks) || ticks < 0) { return; }
+      const saved: PendingPosition = { id: item.Id, item: item, ticks: ticks, viewedAt: stop.viewedAt, revision: stopRevision };
+      AppService.replacePlayback(state, saved, stop.played);
+    }) : undefined;
     const send = async (): Promise<void> => {
       if (previous) { await previous; }
       if (!owner.sameSession()) { return; }
       if (!stop || !owner.active()) { return transmit(); }
-      await AppService.sendPlaybackStop(client, item, stop, transmit, progressRevision, stopRevision, owner);
+      await AppService.sendPlaybackStop(client, item, stop, transmit, ownsPosition, stopRevision, owner);
     };
     // Sessions finish independently. A later edit waits for all earlier sessions of this item,
     // including a stop still queued behind Start or Progress. A failed stop must release the edit.
     const prior = AppService.playbackStops.get(key);
     const result = send();
-    const settled = result.then(() => {}, () => {});
+    const settled = result.then(() => { retire?.(); }, () => { retire?.(); });
     const complete = prior ? Promise.all([prior, settled]).then(() => {}) : settled;
     AppService.playbackStops.set(key, complete);
     complete.then(() => { if (AppService.playbackStops.get(key) === complete) { AppService.playbackStops.delete(key); } });
@@ -2261,7 +2275,7 @@ export class AppService {
     next.syncNextAt = transient ? Math.max(next.syncNextAt ?? 0, SyncRetryPolicy.nextRetryAt(Date.now(), 1)) : 0;
   }
   private static async sendPlaybackStop(client: JellyfinClient, item: MediaItem, stop: PlaybackStopState,
-    transmit: () => Promise<void>, progressRevision: number | undefined, stopRevision: number, owner: PlaybackOwner): Promise<void> {
+    transmit: () => Promise<void>, ownsPosition: () => boolean, stopRevision: number, owner: PlaybackOwner): Promise<void> {
     const local = AppService.local, store = AppService.experience;
     const current = owner.active;
     if (!local || !store || !current()) {
@@ -2275,13 +2289,7 @@ export class AppService {
       let saved: PendingPosition | undefined;
       let storageError: Error | undefined;
       try {
-        // Completion can precede the first progress sample. In that case compare the revision
-        // captured before the HTTP queue and account lock, even if the newer stop is already acknowledged.
-        const ownsPosition = progressRevision === undefined ?
-          (AppService.latestEdits.get(AppService.mutationKey(client, item.Id, 'position')) ?? 0) <= stopRevision :
-          onlinePositions(store.snapshot()).some((p: PlaybackPoint) =>
-            MediaIdentity.same(p.id, item.Id) && p.revision === progressRevision);
-        if (ownsPosition) {
+        if (ownsPosition()) {
           saved = AppService.persistOfflinePosition(item, stop.position, stop.played, stop.viewedAt, false, false, stopRevision);
         }
       } catch (e) { storageError = e as Error; }
@@ -2332,6 +2340,12 @@ export class AppService {
     next.positions = next.positions.filter((p: PendingPosition) => !MediaIdentity.same(p.id, saved.id));
     next.positions.push(saved);
   }
+  private static replacePlayback(next: ExperienceState, saved: PendingPosition, played?: boolean): void {
+    AppService.replacePosition(next, saved);
+    if (played === undefined) { return; }
+    next.pending = next.pending.filter((p: PendingEdit) => !MediaIdentity.same(p.id, saved.id) || p.field !== 'played');
+    next.pending.push({ id: saved.id, field: 'played', value: played, revision: saved.revision, item: saved.item });
+  }
   private static persistOfflinePosition(item: MediaItem, position: number, played?: boolean, viewedAt?: number,
     checkpointOnly: boolean = false, reporting: boolean = false, stopRevision?: number): PendingPosition | undefined {
     const store = AppService.experience; const local = AppService.local; if (!store || !local || !Number.isFinite(position) || position < 0) { return; }
@@ -2357,8 +2371,7 @@ export class AppService {
         next.syncAttempts = 0;
         next.syncNextAt = 0;
       }
-      AppService.replacePosition(next, saved);
-      if (played !== undefined) { next.pending = next.pending.filter((p: PendingEdit) => !MediaIdentity.same(p.id, targetId) || p.field !== 'played'); next.pending.push({ id: targetId, field: 'played', value: played, revision: revision, item: copy }); }
+      AppService.replacePlayback(next, saved, played);
     });
     if (AppService.client) {
       AppService.latestEdits.set(AppService.mutationKey(AppService.client, targetId, 'position'), revision);
