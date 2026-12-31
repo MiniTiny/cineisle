@@ -4,6 +4,7 @@ import { PlayerOptions, playerOptions } from '../utils/PlayerOptions';
 import { BackgroundLease } from './BackgroundLease';
 import { AppLock } from './AppLock';
 import common from '@ohos.app.ability.common';
+import { BusinessError } from '@ohos.base';
 import avSession from '@ohos.multimedia.avsession';
 import backgroundTaskManager from '@ohos.resourceschedule.backgroundTaskManager';
 import wantAgent, { WantAgent } from '@ohos.app.ability.wantAgent';
@@ -41,6 +42,8 @@ export interface SystemPlayerView {
 
 // One owner per UIAbility. Page exit and ability destruction tear down the same resources.
 export class SystemPlayback {
+  // AVSession Core reports this specific error when the session no longer exists.
+  private static readonly missingSessionCode: number = 6600102;
   private static readonly publicationIntervalMs: number = 1000;
   private static readonly autoPiPWaitMs: number = 1200;
   private static readonly autoPiPRetryMs: number = 30000;
@@ -73,6 +76,8 @@ export class SystemPlayback {
   private positionedSubtitles: PositionedSubtitle[] = EMPTY_POSITIONED_SUBTITLES;
   private styledFrame: StyledSubtitleFrame | undefined;
   private ready: boolean = false;
+  private stopSessionWatch?: () => void;
+  private sessionRecoveryUsed: boolean = false;
   private disposed: boolean = false;
   // Page and UIAbility notifications can arrive in either order.
   private pageHidden: boolean = false;
@@ -159,27 +164,88 @@ export class SystemPlayback {
       // API 12 audio sessions provide lock-screen controls for background listening to the movie.
       const session = await avSession.createAVSession(this.context, ProductIdentity.CLIENT_NAME, 'audio');
       this.session = session;
-      if (this.disposed) { return; }
+      if (!this.canFinishSession()) { return; }
       this.agent = await wantAgent.getWantAgent({ wants: [{ bundleName: this.context.abilityInfo.bundleName, abilityName: this.context.abilityInfo.name }],
         operationType: wantAgent.OperationType.START_ABILITY, requestCode: 0, wantAgentFlags: [wantAgent.WantAgentFlags.UPDATE_PRESENT_FLAG] });
-      if (this.disposed) { return; }
+      if (!this.canFinishSession()) { return; }
       this.bindCommands(session);
       await session.setLaunchAbility(this.agent);
-      if (this.disposed) { return; }
+      if (!this.canFinishSession()) { return; }
       await session.setAVMetadata(this.metadata(this.latest));
-      if (this.disposed) { return; }
+      if (!this.canFinishSession()) { return; }
       await session.setAVPlaybackState(this.playbackState(this.latest));
-      if (this.disposed) { return; }
+      if (!this.canFinishSession()) { return; }
       await session.activate();
-      if (this.disposed) { return; }
+      if (!this.canFinishSession()) { return; }
       this.ready = true; this.emit(); this.sync(true);
+      await this.watchSession(session);
     } catch (e) {
       if (!this.disposed) {
         this.ready = false; this.view.error(text('session_unavailable')); this.emit();
         const session = this.session; this.session = undefined;
-        if (session) { try { await session.destroy(); } catch (error) { this.session = session; this.view.error(text('system_playback_cleanup_failed')); } }
+        if (session) {
+          try { await session.destroy(); }
+          catch (error) {
+            if ((error as BusinessError)?.code !== SystemPlayback.missingSessionCode) {
+              this.session = session; this.view.error(text('system_playback_cleanup_failed'));
+            }
+          }
+        }
       }
     }
+  }
+
+  private canFinishSession(): boolean {
+    if (this.disposed) { return false; }
+    // Recovery runs over multiple platform calls. A lock or account change
+    // must dispose the partial replacement before it can become ready.
+    if (this.sessionRecoveryUsed && !this.controlAllowed()) { throw new Error('session_unavailable'); }
+    return true;
+  }
+
+  private async watchSession(session: avSession.AVSession): Promise<void> {
+    try {
+      const controller = await session.getController();
+      if (this.disposed || this.session !== session) { return; }
+      const ended = (): void => this.sessionLost(session);
+      controller.on('sessionDestroy', ended);
+      this.stopSessionWatch = (): void => {
+        try { controller.off('sessionDestroy', ended); }
+        catch (e) { /* A destroyed session also invalidates its controller. */ }
+      };
+    } catch (e) {
+      // Publication can still detect loss if the controller cannot be observed.
+      if ((e as BusinessError)?.code === SystemPlayback.missingSessionCode) { this.sessionLost(session); }
+    }
+  }
+
+  private sessionLost(session: avSession.AVSession): void {
+    if (this.disposed || !this.ready || this.session !== session || SystemPlayback.current !== this) { return; }
+    this.ready = false;
+    this.session = undefined;
+    this.stopSessionWatch?.();
+    this.stopSessionWatch = undefined;
+    this.pending = undefined;
+    this.publication = undefined;
+    ++this.commandRevision;
+    // A successor waits for our disposal. Enqueuing behind that successor would
+    // deadlock, so keep recovery inside the current owner's initialization.
+    this.initialization = Promise.resolve().then(async () => {
+      if (this.disposed || SystemPlayback.current !== this) { return; }
+      if (!this.sessionRecoveryUsed && this.controlAllowed()) {
+        this.sessionRecoveryUsed = true;
+        await this.createSession();
+      } else {
+        this.view.error(text('session_unavailable'));
+      }
+      if (this.disposed || this.ready || SystemPlayback.current !== this) { return; }
+      this.backgroundEnabled = false;
+      this.setAutoStart(false);
+      this.emit();
+      if (this.hidden && !await this.controller.hide(false)) { this.stop(); return; }
+      await this.setTask(false);
+    });
+    this.emit();
   }
 
   private bindCommands(session: avSession.AVSession): void {
@@ -254,21 +320,29 @@ export class SystemPlayback {
     this.refreshAutoPiP();
     if (!this.ready || (!force && !changed && !positionChangedWithoutPlayback && Date.now() - this.lastPublication < SystemPlayback.publicationIntervalMs)) { return; }
     this.lastPublication = Date.now(); this.pending = status;
-    if (!this.publication) { this.publication = this.publish().finally(() => {
-      this.publication = undefined;
-      if (this.pending && !this.disposed) { this.sync(true); }
-    }); }
+    if (!this.publication) {
+      const publication: Promise<void> = this.publish().finally(() => {
+        if (this.publication !== publication) { return; }
+        this.publication = undefined;
+        if (this.pending && !this.disposed) { this.sync(true); }
+      });
+      this.publication = publication;
+    }
   }
 
   private async publish(): Promise<void> {
     const session = this.session;
-    while (this.pending && session && !this.disposed) {
+    while (this.pending && session && session === this.session && !this.disposed) {
       const status = this.pending; this.pending = undefined;
       try {
         await session.setAVMetadata(this.metadata(status));
-        if (this.disposed) { return; }
+        if (this.disposed || session !== this.session) { return; }
         await session.setAVPlaybackState(this.playbackState(status));
-      } catch (e) { if (!this.disposed) { this.view.error(text('session_update_failed')); } }
+      } catch (e) {
+        if (this.disposed || session !== this.session) { return; }
+        if ((e as BusinessError)?.code === SystemPlayback.missingSessionCode) { this.sessionLost(session); return; }
+        this.view.error(text('session_update_failed'));
+      }
     }
   }
 
@@ -810,10 +884,16 @@ export class SystemPlayback {
   }
 
   private async releaseSession(): Promise<void> {
+    this.stopSessionWatch?.();
+    this.stopSessionWatch = undefined;
     const session = this.session;
     if (session) {
       try { await session.deactivate(); } catch (e) { /* It may never have reached activate. */ }
-      try { await session.destroy(); this.session = undefined; } catch (e) { this.view.error(text('system_playback_cleanup_failed')); }
+      try { await session.destroy(); this.session = undefined; }
+      catch (e) {
+        if ((e as BusinessError)?.code === SystemPlayback.missingSessionCode) { this.session = undefined; }
+        else { this.view.error(text('system_playback_cleanup_failed')); }
+      }
     }
   }
 
