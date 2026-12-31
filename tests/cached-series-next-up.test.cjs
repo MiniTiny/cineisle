@@ -318,6 +318,129 @@ test('transport timeout without an HTTP response can recover the scoped candidat
   check(() => { assert.ok(detail.warning); assert.equal(detail.nextUp.Id, 'e3'); assert.equal(route.item.Id, 'e3');
     assert.equal(route.offline, true); assert.deepEqual(requests(), ['show', 'Seasons']); });
 });
+// Stop after NextUp when connectivity drops. Do not consult a second live endpoint or
+// substitute the cached recommendation for an explicit server answer.
+for (const version of ['10.8.13', '10.10.0']) {
+  for (const mode of ['live', 'restart', 'empty', 'outage', 'outage connected']) {
+    test(version + ' series reconnects after NextUp ' + mode, async check => {
+      catalog(initial(), false, version);
+      const first = local(ep(1)), cached = local(ep(3));
+      local(ep(4));
+      const live = local(ep(4), 'cut');
+      live.subtitles = [{ index: 3, state: 'ready', path: live.path + '.srt' }];
+      const gate = h.deferred();
+      f.provider(url => url.pathname.endsWith('/NextUp') ? gate.promise : response({}, 403));
+      const outage = mode.startsWith('outage');
+      const expected = outage ? cached : mode === 'empty' ? first : live;
+      const task = observed(A.detailPlayback(show, expected.mediaSourceId, false, mode === 'restart'));
+      await f.settle();
+      assert.deepEqual(requests(), ['NextUp']);
+      NetworkPolicy.networkAvailable = () => mode === 'outage connected';
+      gate.resolve(outage ? response({}, 503) : response(page(mode === 'empty' ? [] :
+        [ep(4, { UserData: { PlaybackPositionTicks: 777 } })])));
+      const start = await task, before = requests();
+      NetworkPolicy.networkAvailable = () => true;
+      f.provider(url => url.pathname.endsWith('/Episodes') ? response(page([expected.item, ep(5)])) :
+        response({ MediaSources: [{ Id: 'live-next' }] }));
+      const next = start.value && await observed(A.nextPlayback(start.value));
+      check(() => {
+        assert.deepEqual(before, ['NextUp']);
+        assert.ifError(start.error);
+        assert.equal(start.value.offline, true);
+        assert.equal(start.value.item.Id, expected.item.Id);
+        assert.equal(start.value.filePath, expected.path);
+        assert.equal(start.value.mediaSourceId, expected.mediaSourceId);
+        if (expected === live) {
+          assert.equal(start.value.subtitles[0].path, live.path + '.srt');
+          assert.equal(start.value.item.UserData.PlaybackPositionTicks, mode === 'restart' ? 0 : 777);
+        }
+        assert.equal(start.value.onlineEpisodeQueue, true);
+        assert.ifError(next.error);
+        assert.equal(next.value.item.Id, 'e5');
+        assert.equal(next.value.mediaSourceId, 'live-next');
+        assert.deepEqual(requests(), ['NextUp', 'Episodes', 'PlaybackInfo']);
+      });
+    });
+  }
+}
+for (const [mode, message] of [
+  ['denied', 'play_not_allowed'], ['cache denied', 'play_not_allowed'], ['parent denied', 'play_not_allowed'],
+  // An unavailable fallback must preserve the catalog read failure.
+  ['file denied', 'play_not_allowed'], ['absent', 'network_failed'], ['moved', 'network_failed'],
+  ['virtual', 'network_failed'], ['version', 'network_failed'], ['empty gap', 'network_failed'],
+  ['wrong path', 'network_failed'], ['manual', 'offline_mode_enabled'], ['manual outage', 'offline_mode_enabled'],
+  ['expired', 'playback_cancelled'], ['renewed', 'login_required']
+]) test('NextUp disconnect refuses ' + mode, async check => {
+  const rows = initial();
+  if (mode === 'cache denied') rows[3].PlayAccess = 'None';
+  if (mode === 'moved') rows[3].SeasonId = 'another';
+  const c = catalog(rows, false, '10.10.0', mode === 'parent denied' ? { ...show, PlayAccess: 'None' } : show);
+  const other = local(ep(3));
+  const file = local(ep(4, mode === 'file denied' ? { PlayAccess: 'None' } : {}));
+  let current = true;
+  const gate = h.deferred();
+  f.provider(url => url.pathname.endsWith('/NextUp') ? gate.promise : response({}, 403));
+  const task = observed(A.detailPlayback(show, mode === 'version' ? 'cut' : '', false, false,
+    mode === 'wrong path' ? other.path : '', { current: () => current }));
+  await f.settle();
+  NetworkPolicy.networkAvailable = () => false;
+  if (mode === 'absent') fs.unlinkSync(file.path);
+  if (mode === 'expired') current = false;
+  if (mode === 'renewed') c.session.token = 'renewed';
+  if (mode.startsWith('manual')) A.experience.update(s => { s.offline = true; });
+  const target = ep(4);
+  if (mode === 'denied') target.PlayAccess = 'None';
+  if (mode === 'virtual') target.LocationType = 'Virtual';
+  gate.resolve(mode === 'manual outage' ? response({}, 503) : response(page(mode === 'empty gap' ? [] : [target])));
+  const result = await task;
+  check(() => {
+    assert.deepEqual(requests(), ['NextUp']);
+    assert.equal(result.value, undefined);
+    assert.equal(result.error?.message, message);
+  });
+});
+for (const mode of ['cached page', 'manual', 'already disconnected']) test(mode + ' series entry stays local', async check => {
+  catalog(initial(), mode === 'manual'); local(ep(3));
+  NetworkPolicy.networkAvailable = () => mode !== 'already disconnected';
+  const start = await A.detailPlayback(show, '', mode === 'cached page');
+  A.experience.update(s => { s.offline = false; });
+  NetworkPolicy.networkAvailable = () => true;
+  const next = await observed(A.nextPlayback(start));
+  check(() => {
+    assert.equal(start.item.Id, 'e3');
+    assert.equal(start.offline, true);
+    assert.notEqual(start.onlineEpisodeQueue, true);
+    assert.equal(next.error?.message, 'next_not_downloaded');
+    assert.deepEqual(requests(), []);
+  });
+});
+for (const direction of ['nextPlayback', 'previousPlayback']) {
+  test('cached NextUp keeps the queue through a second local file and ' + direction, async check => {
+    catalog(initial(), false);
+    const forward = direction === 'nextPlayback';
+    local(ep(3));
+    const neighbor = local(ep(forward ? 4 : 2));
+    f.provider(() => response({}, 503));
+    const start = await A.detailPlayback(show);
+    NetworkPolicy.networkAvailable = () => false;
+    const middle = await A[direction](start);
+    const before = requests();
+    NetworkPolicy.networkAvailable = () => true;
+    const remote = ep(forward ? 5 : 1);
+    f.provider(url => url.pathname.endsWith('/Episodes') ? response(page([neighbor.item, remote])) :
+      response({ MediaSources: [{ Id: 'online' }] }));
+    const last = await observed(A[direction](middle));
+    check(() => {
+      assert.deepEqual(before, ['NextUp']);
+      assert.equal(middle.filePath, neighbor.path);
+      assert.equal(middle.onlineEpisodeQueue, true);
+      assert.ifError(last.error);
+      assert.equal(last.value.item.Id, remote.Id);
+      assert.equal(last.value.offline, false);
+      assert.deepEqual(requests(), ['NextUp', 'Episodes', 'PlaybackInfo']);
+    });
+  });
+}
 function outage(next = [], status = 503) {
   f.provider(url => {
     if (url.pathname.endsWith('/NextUp')) return response(page(next));
