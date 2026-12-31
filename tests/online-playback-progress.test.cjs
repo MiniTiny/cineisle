@@ -883,6 +883,76 @@ test('an unversioned stop blocked on transfer cannot replace a new zero checkpoi
   assert.equal(sent, 1); checkpoint(0);
   assert.equal(f.store.snapshot().onlineProgress[0].revision, revision);
 });
+// The destination can act before the old page disappears or PiP cleanup releases the engine.
+for (const exit of ['Back', 'header', 'removal']) for (const watched of [true, false]) {
+  test(exit + ' orders a returning watched edit before delayed native cleanup, watched=' + watched, async () => {
+    const f = setup(), start = hold(), cleanup = hold(), events = [];
+    f.client.report = async (event, id, source, session, seconds) => {
+      if (!event) await start.promise;
+      if (event === 'Stopped') events.push(['stop', seconds]);
+    };
+    f.client.played = async (id, value, admit) => { await admit(); events.push(['edit', value]); };
+    const {p, n} = await f.start(), owner = p.system;
+    const release = owner.releasePiP.bind(owner);
+    let waiting = false;
+    owner.releasePiP = async () => { waiting = true; await cleanup.promise; return release(); };
+    const position = watched ? 5600 : 112000;
+    n.emit('timeUpdate', position);
+    if (exit === 'Back') { p.immersive = false; assert.equal(p.onBackPress(), false); }
+    if (exit === 'header') assert.equal(p.handleBack(true), false);
+    if (exit === 'removal') { p.onPageHide(); p.aboutToDisappear(); }
+    const change = A.edit(f.item, false, watched);
+    await h.settle();
+    const early = events.slice();
+    if (exit !== 'removal') { p.onPageHide(); p.aboutToDisappear(); }
+    await h.settle();
+    try {
+      assert.ok(waiting);
+      assert.deepEqual(early, []);
+      assert.notEqual(n.state, 'released');
+      n.emit('timeUpdate', 47000);
+      start.resolve();
+      await p.controller.reports;
+      assert.equal(await change, false);
+      assert.deepEqual(events, [['stop', position / 1000], ['edit', watched]]);
+      const cold = fixture.cold();
+      for (const item of [cold.library.items[0], cold.downloads[0].item, f.local.home()[0].items[0]]) {
+        assert.equal(item.UserData.Played, watched);
+        assert.equal(item.UserData.PlaybackPositionTicks, 0);
+      }
+    } finally {
+      start.resolve(); cleanup.resolve(); await owner.closing; await p.controller.reports;
+    }
+    assert.equal(n.state, 'released');
+    assert.equal(events.length, 2);
+  });
+}
+test('nonterminal Back and a temporary hide keep the online session available', async () => {
+  const f = setup(), {p, n} = await f.start();
+  n.emit('timeUpdate', 11000);
+  p.controlsLocked = true; assert.equal(p.onBackPress(), true);
+  p.controlsLocked = false; assert.equal(p.onBackPress(), true);
+  p.onPageHide(); await h.settle(); await p.controller.reports;
+  assert.equal(f.reports.some(r => r.event === 'Stopped'), false);
+  p.onPageShow(); await h.settle(); await p.system.play(); await h.settle();
+  n.emit('timeUpdate', 32000);
+  assert.equal(p.onBackPress(), false);
+  await p.controller.reports;
+  assert.deepEqual(f.reports.filter(r => r.event === 'Stopped').map(r => r.seconds), [32]);
+});
+for (const seek of [false, true]) test('final Back freezes confirmed online time, pending seek=' + seek, async () => {
+  const f = setup(), {p, n} = await f.start();
+  n.emit('timeUpdate', 30000); await p.controller.reports;
+  if (seek) { n.seek = () => {}; p.controller.seek(95000); }
+  n.currentTime = seek ? 94500 : 31875;
+  p.immersive = false;
+  assert.equal(p.onBackPress(), false);
+  n.emit('timeUpdate', 97000);
+  await p.controller.reports;
+  const expected = seek ? 30 : 31.875;
+  assert.deepEqual(f.reports.filter(r => r.event === 'Stopped').map(r => r.seconds), [expected]);
+  assert.equal(fixture.ticks()[0], expected * 10000000);
+});
 for (const stalled of ['start', 'progress', 'no sample']) {
   test('a later online watched change follows the queued stop during ' + stalled, async () => {
     const f = setup(), gate = hold(), entered = hold(), events = [];

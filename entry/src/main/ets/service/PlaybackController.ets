@@ -366,12 +366,13 @@ export class PlaybackController {
     }
   }
 
-  // The detail page can resume while SystemPlayback is still releasing PiP.
-  // Commit the offline stop now, but leave the native player and file to close().
-  settleOfflineExit(): void {
-    if (!this.route.offline || this.finalized) { return; }
-    ++this.generation;
+  // Detail can issue a watched edit before PiP releases the engine. Register
+  // the stop in report order now and leave native resources to close().
+  settlePageExit(): void {
+    if (this.finalized) { return; }
     this.beginClose(true);
+    this.stopReport();
+    ++this.generation;
   }
 
   async close(finalize: boolean = true): Promise<void> {

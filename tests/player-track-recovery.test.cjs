@@ -519,8 +519,8 @@ test('offline exit before session disposal clears both choices and finalizes onc
   await start(r);
   await r.c.selectAudio('');
   await r.c.selectSubtitle('');
-  r.c.settleOfflineExit();
-  r.c.settleOfflineExit();
+  r.c.settlePageExit();
+  r.c.settlePageExit();
   assert.deepEqual(stops, ['e1']);
   await r.c.close();
   assert.deepEqual(stops, ['e1']);
