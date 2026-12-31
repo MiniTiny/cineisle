@@ -38,6 +38,8 @@ test('PiP switches between plain and outlined text without losing the cue or an 
   assert.equal(node.params.runs[0].text,'cue');
   assert.equal(node.params.style.edge,'uniform');
   pf.external(true,{...nativeStyle(),fontEdgeType:'none'});
+  assert.equal(node.params.runs[0].text,'cue');
+  pf.external(true,{...nativeStyle(),fontEdgeType:'none',backgroundColor:'#0000FF00'});
   assert.equal(node.params.runs.length,0);
   assert.equal(node.params.text,'cue');
   c.setText('cue',[{text:'cue',bold:true}]);
@@ -45,6 +47,24 @@ test('PiP switches between plain and outlined text without losing the cue or an 
   assert.equal(node.params.runs[0].bold,true);
   c.setText('');
   assert.equal(node.params.runs.length,0);
+});
+test('PiP background-only change switches paths on a paused cue and survives a new node',()=>{
+  player().onPageHide();
+  const c=new PiPSubtitleController(()=>assert.fail('PiP failed'));
+  nodes.push(c);
+  c.setText('Current');
+  const make=()=>c.makeNode(p.systemPlatform.uiContext()).builderNode;
+  const first=make();
+  const style={...nativeStyle(),fontEdgeType:'none',backgroundColor:'#800000FF'};
+  pf.external(true,style);
+  assert.equal(first.params.runs[0].text,'Current');
+  assert.equal(first.params.style.background,'#800000FF');
+  c.aboutToDisappear();
+  const second=make();
+  assert.equal(second.params.runs[0].text,'Current');
+  pf.external(false,style);
+  assert.equal(second.params.runs.length,0);
+  assert.equal(second.params.text,'Current');
 });
 test('PiP recomputes physical shadow geometry when the owning window changes', () => {
   player().onPageHide();

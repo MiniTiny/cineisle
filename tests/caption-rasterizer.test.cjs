@@ -6,6 +6,18 @@ const request=(body='<sup>A</sup>',scale=1,system=false)=>{const f=rasterFixture
 test('request preserves closed metric span order,size and complete independent run styles',()=>{const f=rasterFixture(),{SubtitleMetrics}=metricFixture(),v=f.captionRequest(runs('<big><sup>A</sup></big><sup><big>B</big></sup>'),new CaptionRenderStyle(),20,200,2,false,{fp2px:v=>v,vp2px:v=>v},new SubtitleMetrics());assert.deepEqual(plain(v.runs.map(x=>[x.size,x.baseline])),[[25,9],[25,11]]);assert.equal(v.width,200);assert.equal(v.maxLines,2);assert.equal(v.intrinsic,false)});
 test('owning-window fp applies once and independent system vp is retained',()=>{const a=request('<sup>A</sup>',2),b=request('<sup>A</sup>',2,true);assert.equal(a.runs[0].size,40);assert.equal(a.runs[0].baseline,18);assert.equal(b.runs[0].size,20);assert.equal(b.runs[0].baseline,9)});
 test('ARGB normalization preserves native alpha and short forms without CSS channel reordering',()=>{const {captionArgb}=rasterFixture();for(const [a,b]of [['#123',0xff112233],['#8123',0x88112233],['#80112233',0x80112233],[-1,0xffffffff],['#00000000',0]])assert.equal(captionArgb(a),b)});
+test('system text background fills only unstyled runs and preserves explicit transparency', () => {
+  const {captionRequest} = rasterFixture(), {SubtitleMetrics} = metricFixture();
+  const style = Object.assign(new CaptionRenderStyle(), {system:true, background:'#8123', window:'#FFFF00FF'});
+  const input = [{text:'A',background:''}, {text:'B',background:'#00000000'}, {text:'C',background:'#FFFF0000'}];
+  const make = () => captionRequest(input,style,20,300,2,false,{vp2px:v=>v},new SubtitleMetrics(),1);
+  assert.deepEqual(plain(make().runs.map(r=>r.background)), [0x88112233,0,0xffff0000]);
+  style.background = -16711936;
+  assert.equal(make().runs[0].background,0xff00ff00);
+  style.system = false;
+  assert.deepEqual(plain(make().runs.map(r=>r.background)), [0,0,0xffff0000]);
+  assert.equal(input[0].background,'');
+});
 test('uniform edge sends one physical stroke and retains run styling without shadow copies', () => {
   const {captionRequest} = rasterFixture(), {SubtitleMetrics} = metricFixture();
   const style = Object.assign(new CaptionRenderStyle(), {system:true, edge:'uniform'});

@@ -5,20 +5,16 @@ import { UIContext } from '@ohos.arkui.UIContext';
 import { InlineSubtitleImage, SubtitleRun } from './InlineSubtitle';
 import { EMPTY_SUBTITLE_PARAGRAPHS, SubtitleParagraphSpan, SubtitleParagraphLimits } from './SubtitleParagraph';
 import { SubtitleMetrics } from './SubtitleMetrics';
-import { CaptionColor, CaptionRenderStyle, captionColor } from './CaptionStyle';
+import { CaptionColor, CaptionRenderStyle, captionArgb, captionTextBackground } from './CaptionStyle';
 import { captionEdgeWidthPx, captionShadows } from './CaptionUI';
 import { subtitlePixelMapInput } from './SubtitleBitmapPixels';
+
+export { captionArgb } from './CaptionStyle';
 
 export interface CaptionPicture {
   bitmap: image.PixelMap;
   width: number; height: number; layoutWidth: number; layoutHeight: number; halo: number;
   firstLineHeight?: number; longestLineWidth?: number;
-}
-export function captionArgb(value: CaptionColor): number {
-  let hex = (captionColor(value) ?? '#FFFFFFFF').slice(1);
-  if (hex.length === 3 || hex.length === 4) { hex = hex.split('').map((v: string): string => v + v).join(''); }
-  if (hex.length === 6) { hex = 'FF' + hex; }
-  return Number.parseInt(hex, 16);
 }
 export function captionRequest(runs: SubtitleRun[], style: CaptionRenderStyle, size: number, width: number,
   maxLines: number, intrinsic: boolean, context: UIContext, metrics: SubtitleMetrics, fontScale?: number, revision: string = '',
@@ -44,10 +40,12 @@ export function captionRequest(runs: SubtitleRun[], style: CaptionRenderStyle, s
     !span || !Number.isInteger(span.start) || !Number.isInteger(span.end) || span.start < 0 || span.end <= span.start || span.end > content.length ||
     !['start', 'center', 'end', 'bullet', 'quote'].includes(span.kind) ||
     (span.start > 0 && content[span.start - 1] !== '\n') || (span.end < content.length && content[span.end - 1] !== '\n'))) { throw new Error('subtitle_failed'); }
+  const background = captionTextBackground(style);
   const request: native.NativeCaptionRequest = { revision: revision, width: context.vp2px(width), maxLines: maxLines, intrinsic: intrinsic,
     runs: runs.map((run: SubtitleRun): native.NativeCaptionRun => ({ text: run.text,
         family: run.family || style.family, size: run.sizePx ?? (style.system ? context.vp2px(size * (run.sizeScale ?? 1)) : fontScale === undefined ? context.fp2px(size * (run.sizeScale ?? 1)) : context.vp2px(size * (run.sizeScale ?? 1) * fontScale)),
-      baseline: metrics.offset(run, style, size, context, fontScale), color: captionArgb(run.color || style.foreground), background: run.background ? captionArgb(run.background) : 0,
+      baseline: metrics.offset(run, style, size, context, fontScale), color: captionArgb(run.color || style.foreground),
+      background: run.background ? captionArgb(run.background) : background,
       bold: !!run.bold, italic: !!run.italic, underline: !!run.underline, strike: !!run.strike, image: run.image })),
     shadows: captionShadows(style.edge, context).map((shadow: ShadowOptions): native.NativeCaptionShadow => ({ color: captionArgb(shadow.color as CaptionColor),
       x: Number(shadow.offsetX ?? 0), y: Number(shadow.offsetY ?? 0),

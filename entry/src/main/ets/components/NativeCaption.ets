@@ -61,7 +61,7 @@ export struct NativeCaption {
       }
     }.id(this.identifier).width(this.stretch ? '100%' : this.getUIContext().px2vp(this.picture?.layoutWidth ?? 0) + this.padX * 2)
       .height(this.issue ? undefined : this.getUIContext().px2vp(this.picture?.layoutHeight ?? 0) + this.padY * 2)
-      .backgroundColor(this.captionStyle.background).borderRadius(this.radius)
+      .backgroundColor(this.captionStyle.system && !this.issue ? '#00000000' : this.captionStyle.background).borderRadius(this.radius)
       .padding({ left: this.padX, right: this.padX, top: this.padY, bottom: this.padY })
       .accessibilityText(this.issue ? text('subtitle_failed') : this.runs.map((run: SubtitleRun): string => run.text).join(''))
       .opacity(this.picture || this.issue ? 1 : 0)

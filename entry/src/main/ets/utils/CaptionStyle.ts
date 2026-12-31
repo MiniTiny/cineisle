@@ -67,6 +67,21 @@ export function captionColor(value: CaptionColor): string | undefined {
   }
   return typeof value === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value) ? value.toUpperCase() : undefined;
 }
+export function captionArgb(value: CaptionColor): number {
+  let hex = (captionColor(value) ?? '#FFFFFFFF').slice(1);
+  if (hex.length === 3 || hex.length === 4) { hex = hex.split('').map((v: string): string => v + v).join(''); }
+  if (hex.length === 6) { hex = 'FF' + hex; }
+  return Number.parseInt(hex, 16);
+}
+// System text backgrounds follow the authored runs. The app default stays on the view.
+export function captionTextBackground(style: CaptionRenderStyle): number {
+  return style.system && style.background !== undefined ? captionArgb(style.background) : 0;
+}
+
+export function needsCaptionRaster(style: CaptionRenderStyle): boolean {
+  return style.edge === 'uniform' || (captionTextBackground(style) >>> 24) !== 0;
+}
+
 export function validCaptionConfig(value: CaptionConfig): boolean {
   return !!value && typeof value.enabled === 'boolean' && CaptionScaleRules.valid(value.fontScale) &&
     CAPTION_FAMILIES.includes(value.family) && CAPTION_EDGES.includes(value.edge) && captionColor(value.foreground) !== undefined &&
