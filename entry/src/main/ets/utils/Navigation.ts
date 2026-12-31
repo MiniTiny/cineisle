@@ -31,6 +31,22 @@ export interface ListAnchor {
   offset?: number;
 }
 
+export interface DetailNavigation {
+  origin: number;
+  visit: number;
+  offset?: number;
+}
+
+export function detailNavigation(value?: DetailNavigation): DetailNavigation | undefined {
+  if (!value || !persistedTabs.includes(value.origin) ||
+    !Number.isSafeInteger(value.visit) || value.visit < 1) { return undefined; }
+  return { origin: value.origin, visit: value.visit, offset: detailOffset(value.offset) };
+}
+
+function detailOffset(offset?: number): number | undefined {
+  return offset !== undefined && Number.isFinite(offset) && offset > 0 ? offset : undefined;
+}
+
 export interface PersonalRoute {
   origin: number;
   visit: number;
@@ -41,6 +57,7 @@ export interface PersonalReturn {
   visit: number;
   target: number;
   anchor?: ListAnchor;
+  offset?: number;
 }
 
 function listAnchor(value?: ListAnchor): ListAnchor | undefined {
@@ -61,7 +78,7 @@ export function personalReturn(params: Object, visit: number, offline: boolean):
   const result = params as PersonalReturn;
   if (!result || result.visit !== visit || !persistedTabs.includes(result.target) ||
     (offline && result.target === MainTab.Discover)) { return undefined; }
-  return { visit: visit, target: result.target, anchor: listAnchor(result.anchor) };
+  return { visit: visit, target: result.target, anchor: listAnchor(result.anchor), offset: detailOffset(result.offset) };
 }
 
 export enum MainTab { Discover = 0, Home = 1, Library = 2, Actors = 3, More = 4 }

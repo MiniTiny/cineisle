@@ -1,7 +1,7 @@
 import { LengthMetrics } from '@ohos.arkui.node';
 import { UIContext } from '@ohos.arkui.UIContext';
 import { PosterImagePolicy } from '../utils/PosterOptions';
-import { AccountHomeRoute, AppRoutes, MainTab, SearchRoute, SyncRoute, storedTab, ListAnchor, PersonalRoute, personalReturn } from '../utils/Navigation';
+import { AccountHomeRoute, AppRoutes, MainTab, SearchRoute, SyncRoute, storedTab, ListAnchor, PersonalRoute, personalReturn, DetailNavigation } from '../utils/Navigation';
 import { MainNavigation } from '../components/MainNavigation';
 import { BrowseChoice, librarySortChoices, searchTypeChoices } from '../utils/Browse';
 import { actorOrders, ActorOrderChoice, defaultActorOrder } from '../utils/ActorOrder';
@@ -85,6 +85,14 @@ interface ActorReturn {
 interface TabPosition {
   current: () => boolean;
   restore: () => void;
+}
+
+interface DetailPage {
+  route: DetailNavigation;
+  item: MediaItem;
+  current: () => boolean;
+  stop?: () => void;
+  feed?: BrowseReturn;
 }
 
 interface PersonalPage {
@@ -326,6 +334,8 @@ struct Index {
     return this.homeDownloadCount > 0 ? text('download_tab_count', text('downloads'), this.homeDownloadCount) : $r('app.string.downloads');
   }
 
+  private detailPage?: DetailPage;
+  private readonly detailTabs: Map<number, DetailPage> = new Map<number, DetailPage>();
   private personalVisit: number = 0;
   private personalPage?: PersonalPage;
   private readonly personalTabs: Map<number, PersonalPage> = new Map<number, PersonalPage>();
@@ -506,7 +516,7 @@ struct Index {
       if (this.searchExpanded || this.mode === 'search') { this.refreshSearchHistory(); }
     }
     this.refreshCatalog();
-    if (this.returnFromPersonal()) { return; }
+    if (this.returnFromPersonal() || this.returnFromDetail(home, saved)) { return; }
     if (this.ready && this.signedIn && !this.busy) {
       this.load(false, false, saved?.stop && saved.current() ? saved : undefined,
         home?.hidden && home.current() ? home : undefined);
@@ -1497,6 +1507,9 @@ struct Index {
     this.browseTabs.clear();
     this.personalPage = undefined;
     this.personalTabs.clear();
+    this.detailPage = undefined;
+    this.detailTabs.forEach((page: DetailPage) => { page.stop?.(); });
+    this.detailTabs.clear();
     this.restoringPage = undefined;
   }
 
@@ -1607,13 +1620,33 @@ struct Index {
     this.collectionType = '';
     this.items = []; this.resume = []; this.homeSections = []; this.libraries = []; this.actors = []; this.downloads = [];
     this.sectionTitle = ''; this.total = 0; this.usingCache = false;
+    const detail = this.detailTabs.get(requested);
+    this.detailTabs.delete(requested);
+    detail?.stop?.();
+    if (destination && destination.current()) { destination.restore(); }
+    const home = index === MainTab.Home && !destination ? this.takeHomeTab() : undefined;
+    const saved = destination?.page ?? detail?.feed;
+    if (detail?.current() && (!destination || destination.current()) && (!saved || saved.current())) {
+      // The detail is still on top. Defer refreshing its parent until the user actually returns.
+      this.cancelHomeRead();
+      this.cancelBrowseRead();
+      this.clearQuickPlay();
+      ++this.generation;
+      ++this.browseVisit;
+      this.busy = false;
+      this.browseError = '';
+      this.homeError = '';
+      this.tabPositions.delete(index);
+      if (saved) { saved.stop = undefined; }
+      this.pushMedia(detail.item, saved, home, detail.route.offset, true);
+      return;
+    }
     if (destination && destination.current()) {
-      destination.restore();
       // Restore the route before checking its page context. Never submit the draft or rewrite history.
       this.load(false, false, destination.page?.current() ? destination.page : undefined);
       return;
     }
-    this.load(false, false, undefined, index === MainTab.Home ? this.takeHomeTab() : undefined, resumeTab);
+    this.load(false, false, undefined, home, resumeTab);
     // A new read cancels prior scroll requests. Bind this return to the new directory visit.
     this.directoryTarget = directoryId;
     const personal = this.personalTabs.get(index);
@@ -1891,21 +1924,74 @@ struct Index {
     observer.on('didLayout', restore);
   }
 
-  private async open(item: MediaItem, section?: HomeSection): Promise<void> {
+  private detailOrigin(): number {
+    return this.libraryFromHome ? MainTab.Home : storedTab(this.tab);
+  }
+
+  private returnFromDetail(home?: HomeReturn, saved?: BrowseReturn): boolean {
+    const page = this.detailPage;
+    this.detailPage = undefined;
+    if (!page || !page.current() || page.route.origin !== this.detailOrigin()) { return false; }
+    const result = personalReturn(router.getParams?.(), page.route.visit, AppService.experience?.snapshot().offline ?? this.offline);
+    if (!result || result.target === page.route.origin) { return false; }
+    if (home?.hidden && home.current()) { this.restoringHome = home; }
+    if (saved?.current()) {
+      if (this.recommendationFeed()) { page.feed = saved; }
+      else { this.restoringPage = saved; }
+    }
+    page.route.offset = result.offset;
+    const origin = page.route.origin;
+    page.stop = AppService.observeMediaRemovals((id: string) => {
+      page.feed?.removed.add(MediaIdentity.key(id));
+      if (MediaIdentity.same(id, page.item.Id) && this.detailTabs.get(origin) === page) {
+        this.detailTabs.delete(origin);
+        page.stop?.();
+      }
+    });
+    this.detailTabs.set(origin, page);
+    this.switchTab(result.target);
+    return true;
+  }
+
+  private open(item: MediaItem, section?: HomeSection): Promise<void> {
+    const client = this.sessionClient;
+    const saved = client ? this.rememberBrowse(item, client) : undefined;
+    const home = client && section ? this.rememberHome(section, item, client) : undefined;
+    return this.pushMedia(item, saved, home);
+  }
+
+  private async pushMedia(item: MediaItem, saved?: BrowseReturn, home?: HomeReturn, offset?: number,
+    resuming: boolean = false): Promise<void> {
     const client = this.sessionClient;
     const visit = this.browseVisit;
+    if (this.detailPage?.current()) { return; }
     this.takeBrowseReturn();
-    const saved = client ? this.rememberBrowse(item, client) : undefined;
     this.browseReturn = saved;
-    const home = client && section ? this.rememberHome(section, item, client) : undefined;
     this.homeReturn = home;
+    let page: DetailPage | undefined = undefined;
+    if (client && !this.searchOnly && !this.syncOnly && this.mode !== 'offline-library' &&
+      ['Movie', 'Series', 'Episode'].includes(item.Type)) {
+      const matches = captureSessionIdentity(client.session, true);
+      const store = AppService.experience;
+      const route: DetailNavigation = { origin: this.detailOrigin(), visit: ++this.personalVisit, offset: offset };
+      page = { item: { Id: item.Id, Type: item.Type, Name: item.Name }, route: route,
+        current: () => this.ready && this.signedIn && store === AppService.experience &&
+          client === this.sessionClient && matches(client.session) && this.pageActionCurrent(this.generation, client) };
+    }
+    this.detailPage = page;
     try {
-      await router.pushUrl({ url: item.Type === 'BoxSet' ? AppRoutes.collection : AppRoutes.detail, params: { item: item } });
+      if (page) {
+        await router.pushUrl({ url: AppRoutes.detail, params: { item: item, navigation: page.route } });
+      } else {
+        await router.pushUrl({ url: item.Type === 'BoxSet' ? AppRoutes.collection : AppRoutes.detail, params: { item: item } });
+      }
     } catch (e) {
-      if (this.browseReturn !== saved || this.homeReturn !== home) { return; }
+      if (this.detailPage !== page || this.browseReturn !== saved || this.homeReturn !== home) { return; }
+      this.detailPage = undefined;
       this.homeReturn = undefined;
       this.takeBrowseReturn();
       if (client && visit === this.browseVisit && this.pageActionCurrent(this.generation, client)) {
+        if (resuming && page?.current()) { this.load(false, false, saved, home); }
         this.message = errorText(e as Error);
       }
     }
