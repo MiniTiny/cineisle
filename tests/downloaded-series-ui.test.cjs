@@ -36,6 +36,38 @@ function versions() {
     season: { Id: seasonAlias, SeriesId: showAlias, Type: 'Season', Name: 'Stored season' } };
   return [a, b];
 }
+function movie(id, name, source = 'main') {
+  const value = episode(id, '', 0, source);
+  value.item = { Id: id, Name: name, Type: 'Movie' };
+  return value;
+}
+test('completed downloads concatenate movies then shows even when a show was saved first', () => {
+  const [show, version] = versions(), other = episode('other', 's1', 1);
+  other.item.SeriesName = 'Amber';
+  const z = movie('z', 'Zulu'), second = movie('z', 'Another title', 'second'), b = movie('b', 'Beta');
+  const records = [show, z, other, version, b, second], before = JSON.stringify(records);
+  assert.deepEqual(rows(downloadRows(records, 'complete')), [[b.path], [z.path, second.path], [other.path], [show.path, version.path]]);
+  assert.equal(JSON.stringify(records), before);
+});
+test('standalone files keep their positions between grouped works and ties stay stable within type', () => {
+  const detached = episode('detached', '', 1), a = episode('a', 's1', 1), b = episode('b', 's2', 1);
+  b.item.SeriesId = 'next';
+  const m = movie('m', 'Saved Show'), n = movie('n', 'Saved Show');
+  const records = [b, detached, n, a, m];
+  assert.deepEqual(rows(downloadRows(records, 'complete')), [[n.path], [detached.path], [m.path], [b.path], [a.path]]);
+});
+test('SDK completing a movie before a listed show keeps both actions on the displayed targets', async () => {
+  const [show] = versions(), film = movie('film', 'Zulu'), pending = { ...film, state: 'downloading' };
+  const f = page([show, pending]); f.view.selectCategory('complete'); f.redraw();
+  assert.equal(f.view.categoryCount('complete'), 1);
+  f.update([show, film]); f.redraw();
+  const titles = () => flat(f.roots).filter(n => n.type === 'Text' && ['Zulu', 'Stored series'].includes(n.args[0])).map(n => n.args[0]);
+  assert.deepEqual(titles(), ['Zulu', 'Stored series']);
+  assert.equal(f.view.categoryCount('complete'), 2);
+  await click(buttons(f, 'play')[0]); assert.equal(f.calls.at(-1)[1], film);
+  await click(buttons(f, 'seasons')[0]); assert.equal(f.routeEvents.at(-1)[2].seriesId, showId);
+  f.update([show]); f.redraw(); assert.deepEqual(titles(), ['Stored series']);
+});
 test('UUID aliases group through three levels without replacing a file or its identity', () => {
   const records = versions(), before = JSON.stringify(records);
   for (const list of [downloadRows(records, 'complete'), downloadedSeasons(records, showAlias),
