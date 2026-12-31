@@ -1201,8 +1201,29 @@ struct Player {
     this.showControls();
   }
 
+  private playbackReady(): boolean {
+    return ['prepared', 'playing', 'paused', 'completed'].includes(this.state);
+  }
+
   private transportReady(): boolean {
-    return !this.options && ['prepared', 'playing', 'paused', 'completed'].includes(this.state);
+    return !this.options && this.playbackReady();
+  }
+
+  private queueActionEnabled(action: number | 'previous' | 'next'): boolean {
+    if (!this.options || this.busy || this.settingsBusy || this.pipActive || !this.canControlPlayback()) { return false; }
+    if (typeof action === 'number') { return this.playbackReady(); }
+    // A failed episode can still be skipped from the expanded controls.
+    return this.route.item.Type === 'Episode' && (this.playbackReady() || this.state === 'error');
+  }
+
+  private queueAction(action: number | 'previous' | 'next', revision: number): () => void {
+    const current = this.menuOwner(revision);
+    return (): void => {
+      if (!current() || !this.queueActionEnabled(action)) { return; }
+      if (typeof action === 'number') { this.changeSpeed(action); }
+      else if (action === 'previous') { this.system?.previous(); }
+      else { this.system?.next(); }
+    };
   }
 
   private transportEnabled(action: TransportAction): boolean {
@@ -2273,7 +2294,8 @@ struct Player {
             Button(`${speed}×`).labelStyle({ maxLines: 1, overflow: TextOverflow.Ellipsis }).fontSize(14).fontColor(this.palette.foreground)
               .width('100%').constraintSize({ minHeight: UiLayout.buttonHeight(this.fontScale) }).borderRadius(14)
               .backgroundColor(this.speed === speed ? this.palette.action : (this.amoled ? this.palette.amoledBackground : this.palette.surface))
-              .accessibilityText(`${speed}×`).onClick(() => this.changeSpeed(speed))
+              .enabled(this.queueActionEnabled(speed)).opacity(this.queueActionEnabled(speed) ? 1 : 0.5)
+              .accessibilityText(`${speed}×`).onClick(this.queueAction(speed, this.menuRevision))
           }.width(this.controlWidth >= 360 && this.fontScale < 1.5 ? '31%' : '48%').margin({ bottom: 8 })
         })
       }.width('100%')
@@ -2287,10 +2309,13 @@ struct Player {
         Text(this.autoNextMode === 'server' ? $r('app.string.auto_next_server') : $r('app.string.auto_next_local')).fontColor(this.palette.muted).fontSize(12).width('100%')
         BrandButton({ label: $r('app.string.auto_next_follow'), icon: $r('app.media.menu_sync'), available: !this.busy,
           onSelect: () => this.changeAutoNext('server') })
+        // BrandButton keeps its initial callback. Bind a fresh pair when the menu owner changes.
+        ForEach([this.menuRevision], (revision: number) => {
           BrandButton({ label: $r('app.string.previous_episode'), icon: $r('app.media.player_previous'),
-            available: !this.busy && this.state !== 'released', onSelect: () => { this.system?.previous(); } })
-        BrandButton({ label: $r('app.string.next_episode'), icon: $r('app.media.player_next'),
-          available: !this.busy && this.state !== 'released', onSelect: () => { this.system?.next(); } })
+            available: this.queueActionEnabled('previous'), onSelect: this.queueAction('previous', revision) })
+          BrandButton({ label: $r('app.string.next_episode'), icon: $r('app.media.player_next'),
+            available: this.queueActionEnabled('next'), onSelect: this.queueAction('next', revision) })
+        }, (revision: number) => revision.toString())
       }
     }.padding(16).width('100%').borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).alignItems(HorizontalAlign.Start)
   }

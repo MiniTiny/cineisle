@@ -82,6 +82,96 @@ for (const duration of [0, NaN, Infinity]) test('missing finite duration disable
   assert.equal(button(ui, forward).attrs.enabled[0], false);
   click(back); click(forward); click('pause'); assert.deepEqual(calls, ['pause']);
 });
+function expanded(extra = {}) {
+  const f = screen({ route: episode(), options: true, ...extra });
+  f.p.controller.setSpeed = rate => { f.calls.push(rate); return true; };
+  const controls = nodes => {
+    const find = label => nodes.find(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === 'app.string.' + label);
+    const speed = nodes.find(n => n.type === 'Button' && n.args[0] === '1.5×');
+    const buttons = [speed, find('previous_episode'), find('next_episode')];
+    assert.ok(buttons.every(Boolean));
+    return { enabled: buttons.map(b => b.attrs.enabled?.[0] ?? true),
+      click: () => buttons.forEach(b => b.attrs.onClick[0]()) };
+  };
+  const redraw = () => {
+    const before = new Set(flat(f.ui.roots));
+    f.p.initialRender();
+    return controls(flat(f.ui.roots).filter(n => !before.has(n)));
+  };
+  return { ...f, ...controls(f.nodes), redraw };
+}
+test('expanded speed and episode commands retire when the playing item changes', () => {
+  const f = expanded();
+  f.p.route = { ...episode(), item: h.episode('e2', 1, 2) };
+  f.click();
+  assert.deepEqual(f.calls, []);
+  const current = f.redraw();
+  assert.deepEqual(current.enabled, [true, true, true]);
+  current.click();
+  assert.deepEqual(f.calls, [1.5, 'previous', 'next']);
+});
+test('expanded commands belong to the rendered source, visit and control state', () => {
+  const f = expanded({ immersive: true });
+  const p = f.p;
+  for (const [target, key, value] of [[p.route, 'mediaSourceId', 'other'], [p.route, 'playSessionId', 'other'],
+    [p.route, 'offline', true], [p.route, 'filePath', 'other'], [p.route.item, 'Id', 'other'],
+    [p, 'busy', true], [p, 'settingsBusy', true], [p, 'controlsLocked', true], [p, 'locked', true],
+    [p, 'visible', false], [p, 'alive', false], [p, 'pipActive', true], [p, 'ownerClient', {}],
+    [p, 'options', false], [p, 'state', 'released'], [p, 'state', 'loading'], [p.system, 'isClosed', true]]) {
+    const original = target[key]; target[key] = value;
+    f.click(); assert.deepEqual(f.calls, [], key);
+    target[key] = original;
+  }
+  p.toggleOptions(); p.toggleOptions();
+  f.click();
+  assert.deepEqual(f.calls, []);
+  f.redraw().click();
+  assert.deepEqual(f.calls, [1.5, 'previous', 'next']);
+  p.clearHide();
+});
+for (const extra of [{ busy: true }, { settingsBusy: true }, { state: 'loading' }, { state: 'released' }]) {
+  test('expanded controls show the blocked state until ready ' + JSON.stringify(extra), () => {
+    const f = expanded(extra);
+    assert.deepEqual(f.enabled, [false, false, false]);
+    f.click(); assert.deepEqual(f.calls, []);
+    Object.assign(f.p, { busy: false, settingsBusy: false, state: 'paused' });
+    const fresh = f.redraw();
+    assert.deepEqual(fresh.enabled, [true, true, true]);
+    fresh.click();
+    assert.deepEqual(f.calls, [1.5, 'previous', 'next']);
+  });
+}
+test('a failed episode keeps queue recovery without staging a new speed', () => {
+  const f = expanded({ state: 'error' });
+  assert.deepEqual(f.enabled, [false, true, true]);
+  f.click();
+  assert.deepEqual(f.calls, ['previous', 'next']);
+  assert.ok(button(f.ui, 'player_retry'));
+});
+test('a delayed episode request disables the expanded commands and restores them after failure', async () => {
+  const f = expanded({ introEnabled: false, trickplayEnabled: false });
+  const gate = h.deferred();
+  const p = f.p;
+  p.system.canAutoAdvance = true;
+  p.reportCurrent = () => true;
+  f.ui.AppService.nextPlayback = async () => { await gate.promise; throw new Error('network'); };
+  const pending = p.next();
+  try {
+    assert.equal(p.busy, true);
+    const waiting = f.redraw();
+    assert.deepEqual(waiting.enabled, [false, false, false]);
+    f.click(); waiting.click();
+    assert.deepEqual(f.calls, []);
+  } finally {
+    gate.resolve();
+    await pending;
+  }
+  assert.equal(p.busy, false);
+  assert.equal(p.message, 'next_episode_failed');
+  f.redraw().click();
+  assert.deepEqual(f.calls, [1.5, 'previous', 'next']);
+  p.clearHide();
+});
 test('an already drawn toolbar cannot control a different visit, source, queue or owner', () => {
   const { ui, p, calls, click } = screen({ route: episode(), immersive: true });
   const invalid = [[p, 'busy', true], [p, 'settingsBusy', true], [p, 'controlsLocked', true], [p, 'locked', true],
