@@ -381,9 +381,13 @@ struct Player {
   }
   private showThumbnail(position: number): void { if (this.trickplayEnabled && this.canScrub()) { this.preview.request(position, this.duration); } else { this.preview.hide(); } }
   private scrubBounds(): ScrubRect {
-    const track: ScrubRect = { x: this.seekBar.x - this.pageLeft, y: this.seekBar.y - this.pageTop,
+    // The measured slider already moved with the controls. Clamp in safe-area coordinates.
+    const insets = this.controlInsets();
+    const track: ScrubRect = { x: this.seekBar.x - this.pageLeft - insets.left, y: this.seekBar.y - this.pageTop - insets.top,
       width: this.seekBar.width, height: this.seekBar.height };
-    return UiLayout.scrubPreview(this.viewportWidth, this.viewportHeight, track, this.sliderPreview / this.duration);
+    const frame = UiLayout.scrubPreview(this.controlAreaWidth(), this.viewportHeight - insets.top - insets.bottom,
+      track, this.sliderPreview / this.duration);
+    return { x: frame.x + insets.left, y: frame.y + insets.top, width: frame.width, height: frame.height };
   }
 
   private measureSeekBar(area: Area): void {
@@ -1563,6 +1567,28 @@ struct Player {
   }
   private changeDim(value: number): void { if (!this.locked && !this.controlsLocked && Number.isFinite(value)) { this.dimOpacity = Math.max(PlayerOptionRules.minDimOpacity, Math.min(PlayerOptionRules.maxDimOpacity, value)); this.saveDisplay(false, this.dimOpacity); } }
 
+  // Gestures still use the full video surface. Only the feedback needs to clear the cutout.
+  private feedbackWidth(): number {
+    const insets = this.controlInsets();
+    return this.surfaceWidth - insets.left - insets.right;
+  }
+
+  private feedbackHeight(): number {
+    const insets = this.controlInsets();
+    return this.surfaceHeight - insets.top - insets.bottom;
+  }
+
+  private panPreviewTop(): number {
+    const room = this.feedbackHeight() - UiLayout.scrubClockHeightVp - UiLayout.scrubClockGapVp;
+    // On very short surfaces leave at least a third of the remaining space for the image.
+    return Math.min(this.immersive ? 64 : 16, Math.max(0, room * 2 / 3));
+  }
+
+  private panPreviewHeight(): number {
+    const room = this.feedbackHeight() - this.panPreviewTop() - UiLayout.scrubClockHeightVp - UiLayout.scrubClockGapVp;
+    return Math.max(1, Math.min(90, this.feedbackWidth() * 9 / 16, room));
+  }
+
   // Match the phone's integer percentage without rounding a near-maximum level up.
   private displayPercent(): number {
     const fraction = this.displayIndicator === 'brightness' ? this.windowBrightness : this.volume;
@@ -1674,14 +1700,16 @@ struct Player {
                 this.playbackControls()
               }.width('100%').height('100%').padding(this.cutout).hitTestBehavior(HitTestMode.Transparent)
             }
-            if (this.displayIndicator && this.canGesture() && this.surfaceHeight >= 80 && this.surfaceWidth >= 96) {
+            if (this.displayIndicator && this.canGesture() && this.feedbackHeight() >= 80 && this.feedbackWidth() >= 96) {
               this.displayMeter()
             }
             if (this.thumbnail && this.canScrub() && this.sliderPreview < 0 && this.seekPreview >= 0) {
               Column({ space: UiLayout.scrubClockGapVp }) {
                 this.previewContent(false)
               }.width('100%').height('100%').justifyContent(FlexAlign.Start).alignItems(HorizontalAlign.Center)
-                .padding({ top: this.immersive ? 64 : 16 }).hitTestBehavior(HitTestMode.None)
+                .padding({ left: this.controlInsets().left, right: this.controlInsets().right,
+                  top: this.controlInsets().top + this.panPreviewTop(), bottom: this.controlInsets().bottom })
+                .hitTestBehavior(HitTestMode.None)
             }
           }.layoutWeight(1).backgroundColor('#000000')
             .clip(true)
@@ -1713,7 +1741,8 @@ struct Player {
   private previewContent(followSlider: boolean) {
     if (this.thumbnail) {
       Image(this.thumbnail)
-        .width(followSlider ? this.scrubBounds().width : 160).height(followSlider ? this.scrubBounds().height : 90)
+        .width(followSlider ? this.scrubBounds().width : this.panPreviewHeight() * 16 / 9)
+        .height(followSlider ? this.scrubBounds().height : this.panPreviewHeight())
         .objectFit(ImageFit.Contain).borderRadius(8).accessibilityText($r('app.string.player_trickplay_frame'))
         .onComplete(() => this.preview.rendered()).onError(() => this.preview.hide())
       Text(this.clock(this.thumbnailTime)).fontSize(12).maxFontScale(1.5).maxLines(1)
@@ -1730,10 +1759,10 @@ struct Player {
       Column() {
         Text(this.displayPercent() + '%').width('100%').height(24).textAlign(TextAlign.Center)
           .fontSize(16).maxFontSize(18).minFontSize(12).maxLines(1).fontColor('#FFFFFF')
-        if (this.surfaceHeight >= 128) {
+        if (this.feedbackHeight() >= 128) {
           Stack({ alignContent: Alignment.Bottom }) {
             Column() {}.id('playerDisplayFill').width('100%').height(this.displayPercent() + '%').backgroundColor('#8DE8D2')
-          }.width(8).height(Math.min(125, this.surfaceHeight - 104)).borderRadius(4).clip(true)
+          }.width(8).height(Math.min(125, this.feedbackHeight() - 104)).borderRadius(4).clip(true)
             .backgroundColor('#55FFFFFF').margin({ top: 8, bottom: 8 })
         }
         Image(this.displayIndicator === 'brightness' ? $r('app.media.player_brightness') : $r('app.media.player_audio'))
@@ -1741,7 +1770,10 @@ struct Player {
       }.id('playerDisplayIndicator').width(64).padding({ top: 8, bottom: 8, left: 4, right: 4 })
         .backgroundColor('#DD0D1924').borderRadius(12).accessibilityGroup(true).accessibilityText(this.displayLabel())
       if (this.displayIndicator === 'volume') { Blank().layoutWeight(1) }
-    }.id('playerDisplayOverlay').width('100%').padding({ left: 16, right: 16 }).hitTestBehavior(HitTestMode.None)
+    }.id('playerDisplayOverlay').width('100%')
+      .padding({ left: 16 + this.controlInsets().left, right: 16 + this.controlInsets().right,
+        top: this.controlInsets().top, bottom: this.controlInsets().bottom })
+      .hitTestBehavior(HitTestMode.None)
   }
 
   @Builder

@@ -177,6 +177,33 @@ for (const kind of ['brightness', 'volume']) {
     r.cancel(); assert.equal(r.p.displayIndicator, ''); assert.equal(r.timers.size, 0);
   });
 }
+for (const kind of ['volume', 'brightness']) {
+  test('immersive ' + kind + ' feedback uses the safe surface and resets in ordinary layout', async () => {
+    const r = indicatorPage(kind, 2);
+    r.p.immersive = true;
+    r.p.cutout = { left: 35, right: 20, top: 14, bottom: 6 };
+    r.begin(); r.move(-320); await h.settle(); r.end(); await h.settle();
+    r.p.measureSurface(300, 147);
+    const overlay = nodes => nodes.find(n => n.attrs.id?.[0] === 'playerDisplayOverlay');
+    const short = r.nodes();
+    assert.deepEqual({ ...overlay(short).attrs.padding[0] }, { left: 51, right: 36, top: 14, bottom: 6 });
+    assert.ok(!short.some(n => n.attrs.id?.[0] === 'playerDisplayFill'));
+    r.p.measureSurface(300, 148);
+    assert.ok(r.nodes().some(n => n.attrs.id?.[0] === 'playerDisplayFill'));
+    r.p.measureSurface(150, 148);
+    assert.equal(overlay(r.nodes()), undefined);
+    r.p.measureSurface(151, 100);
+    assert.ok(overlay(r.nodes()));
+    r.p.measureSurface(151, 99);
+    assert.equal(overlay(r.nodes()), undefined);
+    r.p.immersive = false;
+    const normal = overlay(r.nodes());
+    assert.equal(normal.attrs.padding[0].left, 16);
+    assert.equal(normal.attrs.padding[0].right, 16);
+    r.tick(1000);
+    assert.equal(overlay(r.nodes()), undefined);
+  });
+}
 test('short player retains the icon and percentage without clipping a tall bar', async () => {
   const r = indicatorPage('brightness', 2);
   r.begin(); r.move(-320); await h.settle(); r.end(); await h.settle();

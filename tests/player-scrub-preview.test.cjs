@@ -28,6 +28,46 @@ function preview(options) {
   return { ...f, x: box.attrs.position[0].x, y: box.attrs.position[0].y,
     width: image.attrs.width[0], height: image.attrs.height[0] };
 }
+test('the first and last frames clear physical cutouts without shifting the measured bar center', () => {
+  const args = { viewportWidth: 810, viewportHeight: 366, pageLeft: 20, pageTop: 10,
+    cutout: { left: 35, right: 29, top: 0, bottom: 0 }, seekBar: { x: 117, y: 238, width: 650, height: 40 } };
+  const first = preview({ ...args, sliderPreview: 0 });
+  const last = preview({ ...args, sliderPreview: 120000 });
+  const center = preview({ ...args, sliderPreview: 60000 });
+  assert.equal(first.x, 43);
+  assert.equal(last.x + last.width, 773);
+  assert.equal(center.x + center.width / 2, 422);
+  assert.equal(center.y, 98);
+  assert.equal(first.width, 160);
+  assert.equal(preview({ ...args, immersive: false, sliderPreview: 0 }).x, 17);
+});
+test('the fallback preview stays inside the usable area before a slider measurement', () => {
+  const f = preview({ viewportWidth: 320, viewportHeight: 300, sliderPreview: 60000,
+    cutout: { left: 40, right: 10, top: 10, bottom: 30 } });
+  assert.equal(f.x + f.width / 2, 175);
+  assert.equal(f.y + f.height + 32, 262);
+});
+test('top and bottom cutouts determine which side of a short track can fit the full clock', () => {
+  const args = { viewportWidth: 350, viewportHeight: 218,
+    seekBar: { x: 12, y: 95, width: 270, height: 28 } };
+  const below = preview({ ...args, cutout: { left: 0, top: 30, right: 0, bottom: 10 } });
+  const above = preview({ ...args, cutout: { left: 0, top: 10, right: 0, bottom: 30 } });
+  assert.equal(below.y, 131);
+  assert.equal(below.y + below.height + 32, 200);
+  assert.equal(above.y, 18);
+  assert.equal(above.y + above.height + 32, 87);
+  assert.equal(above.width / above.height, 16 / 9);
+});
+test('a surface swipe fits the cached frame and clock inside the short safe surface', () => {
+  const f = player({ seekPreview: 53000, thumbnailTime: 30000, thumbnail: {}, surfaceHeight: 180,
+    surfaceWidth: 300, cutout: { left: 35, top: 12, right: 0, bottom: 14 } });
+  const image = f.nodes.find(n => n.type === 'Image' && n.args[0] === f.view.thumbnail);
+  assert.ok(image.attrs.height[0] > 0 && image.attrs.height[0] + 32 + 64 <= 154);
+  assert.equal(image.attrs.width[0] * 9, image.attrs.height[0] * 16);
+  const frame = f.nodes.find(n => n.type === 'Column' && n.attrs.hitTestBehavior?.[0] === 1 && flat(n.children).includes(image));
+  assert.deepEqual({ ...frame.attrs.padding[0] }, { left: 35, right: 0, top: 76, bottom: 14 });
+  assert.ok(f.texts.includes('00:30'));
+});
 test('a drag with no plugin reports its target, not stale playback time', () => {
   const f = player({ sliderPreview: 46500, trickplayEnabled: false });
   assert.ok(f.texts.includes('00:47'));
