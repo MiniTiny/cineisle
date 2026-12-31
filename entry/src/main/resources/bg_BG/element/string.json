@@ -2827,6 +2827,22 @@
     {
       "name": "connect_server",
       "value": "Свързване със сървъра"
+    },
+    {
+      "name": "artwork_poster",
+      "value": "Плакат"
+    },
+    {
+      "name": "artwork_backdrop",
+      "value": "Фоново изображение"
+    },
+    {
+      "name": "artwork_still",
+      "value": "Кадър от епизода"
+    },
+    {
+      "name": "artwork_portrait",
+      "value": "Портрет"
     }
   ]
 }

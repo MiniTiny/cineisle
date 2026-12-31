@@ -2827,6 +2827,22 @@
     {
       "name": "connect_server",
       "value": "连接服务器"
+    },
+    {
+      "name": "artwork_poster",
+      "value": "海报"
+    },
+    {
+      "name": "artwork_backdrop",
+      "value": "背景图"
+    },
+    {
+      "name": "artwork_still",
+      "value": "单集剧照"
+    },
+    {
+      "name": "artwork_portrait",
+      "value": "人物肖像"
     }
   ]
 }

@@ -2827,6 +2827,22 @@
     {
       "name": "connect_server",
       "value": "התחברות לשרת"
+    },
+    {
+      "name": "artwork_poster",
+      "value": "כרזה"
+    },
+    {
+      "name": "artwork_backdrop",
+      "value": "תמונת רקע"
+    },
+    {
+      "name": "artwork_still",
+      "value": "תמונה מהפרק"
+    },
+    {
+      "name": "artwork_portrait",
+      "value": "דיוקן"
     }
   ]
 }

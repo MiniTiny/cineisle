@@ -20,6 +20,7 @@ export struct CachedImage {
   @Prop placeholder: Resource = $r('app.media.poster_placeholder');
   @Prop radius: number = 8;
   @Prop label: string = '';
+  @Prop artworkDescription: string = '';
   @StorageLink('cineIsleLocked') @Watch('lockChanged') locked: boolean = true;
   @StorageLink('cineIslePosterRevision') @Watch('reload') cacheRevision: number = 0;
   @State source: image.PixelMap | Resource = $r('app.media.poster_placeholder');
@@ -77,9 +78,16 @@ export struct CachedImage {
       if (this.allowed(revision)) { this.activeImageId = ''; this.source = this.placeholder; }
     }
   }
+  private accessibleName(): string {
+    return !this.locked && this.label?.trim() ? this.label : '';
+  }
+
   build() {
     Image(this.source).alt(this.placeholder).width('100%').height('100%').objectFit(ImageFit.Cover).borderRadius(this.radius)
-      .backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).accessibilityText(this.label).accessibilityLevel(this.label ? 'yes' : 'no')
+      .backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface))
+      .accessibilityText(this.accessibleName())
+      .accessibilityDescription(this.accessibleName() ? this.artworkDescription : '')
+      .accessibilityLevel(this.accessibleName() ? 'yes' : 'no')
       .onComplete(() => this.releaseRetired()).onError(() => { this.reset(); this.releaseRetired(); })
       .onVisibleAreaChange([0], (visible: boolean) => this.visibleArea(visible))
   }

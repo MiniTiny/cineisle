@@ -74,6 +74,67 @@ test('unrelated detail headers retain their backdrop and locked episodes hide st
   const locked = page({ item: still, locked: true });
   assert.deepEqual(positions(locked), []); assert.deepEqual(artwork(locked), []);
 });
+// Inspect the SDK Image nodes, including placeholders, rather than only the parent props.
+function spokenImages(form) {
+  return flat(form.roots).filter(n => n.type === 'Image' && n.attrs.onVisibleAreaChange).map(n => [
+    n.attrs.accessibilityText[0], n.attrs.accessibilityDescription[0], n.attrs.accessibilityLevel[0]
+  ]);
+}
+for (const item of [movie, series, still]) {
+  test('named detail artwork at large type and offline: ' + item.Type, () => {
+    const f = page({ item: { ...item, People: [] }, usingCache: true, viewportWidth: 720, viewportHeight: 300 }, 2);
+    assert.deepEqual(spokenImages(f), [[item.Name, item === still ? 'artwork_still' : 'artwork_backdrop', 'yes']]);
+  });
+}
+test('a season reads only the correct owner of each image', () => {
+  for (const [SeriesName, expected] of [['Lighthouse', ['Lighthouse', 'artwork_backdrop', 'yes']], ['   ', ['', '', 'no']]]) {
+    const f = page({ item: { ...seasonHeader, SeriesName } });
+    assert.deepEqual(spokenImages(f), [expected, ['Season 2', 'artwork_poster', 'yes']]);
+  }
+  const fallback = page({ item: { ...seasonHeader, SeriesId: undefined } });
+  assert.deepEqual(spokenImages(fallback), [['Season 2', 'artwork_backdrop', 'yes'], ['Season 2', 'artwork_poster', 'yes']]);
+});
+for (const [item, wide, kind] of [[movie, false, 'artwork_poster'], [movie, true, 'artwork_backdrop'],
+  [still, false, 'artwork_poster'], [still, true, 'artwork_still'], [series, true, 'artwork_poster']]) {
+  test('card image identifies ' + item.Type + ' wide=' + wide, () => {
+    const f = render('MediaCard', { item, wide, realMediaCard: true });
+    assert.deepEqual(spokenImages(f), [[item.Name, kind, 'yes']]);
+    assert.equal(artwork(f)[0].imageId, !wide && item === still ? 'show' : item.Id);
+  });
+}
+test('portrait names are independent of the cast button and role', () => {
+  const person = movie.People[0];
+  const actor = render('Actor', { person, locked: false, detailLoaded: true });
+  assert.deepEqual(spokenImages(actor), [[person.Name, 'artwork_portrait', 'yes']]);
+  const film = page();
+  const cast = flat(film.roots).find(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === person.Name);
+  assert.equal(cast.attrs.accessibilityDescription[0], person.Role);
+  assert.deepEqual(spokenImages({ roots: cast.children }), [['', '', 'no']]);
+});
+test('reused artwork drops stale names while locked or unnamed', () => {
+  const f = page({ item: { ...movie, People: [] } });
+  const image = artwork(f)[0];
+  for (const [locked, name, expected] of [[true, movie.Name, ['', '', 'no']], [false, ' ', ['', '', 'no']],
+    [false, 'New name', ['New name', 'artwork_backdrop', 'yes']]]) {
+    image.locked = locked; image.label = name;
+    f.roots.length = 0; image.initialRender();
+    assert.deepEqual(spokenImages(f), [expected]);
+  }
+});
+test('all locales distinguish the four image descriptions without embedding a title', () => {
+  const fs = require('node:fs'), root = require('node:path').join(__dirname, '../entry/src/main/resources');
+  const packs = fs.readdirSync(root).filter(dir => fs.existsSync(root + '/' + dir + '/element/string.json'));
+  assert.equal(packs.length, 26);
+  for (const dir of packs) {
+    const rows = JSON.parse(fs.readFileSync(root + '/' + dir + '/element/string.json', 'utf8')).string;
+    const roles = ['poster', 'backdrop', 'still', 'portrait'].map(key => rows.find(r => r.name === 'artwork_' + key).value);
+    assert.equal(new Set(roles).size, 4, dir);
+    assert.ok(roles.every(v => v.trim() && !/[\n%]/.test(v)), dir);
+    if (dir === 'base') assert.deepEqual(roles, ['海报', '背景图', '单集剧照', '人物肖像']);
+    if (dir === 'en_US') assert.deepEqual(roles, ['Poster', 'Backdrop', 'Episode still', 'Portrait']);
+  }
+});
+
 for(const [w,h,scale] of [[320,640,1],[360,740,2],[760,280,1],[760,280,2]]){
  test(`detail targets wrap and remain inside the scroll at ${w}/${scale}x`,()=>{const f=page({viewportWidth:w,viewportHeight:h},scale),ns=flat(f.roots),scroll=ns.find(n=>n.type==='Scroll');for(const key of ['continue_play','start_over','trailer','mark_unplayed','unfavorite','download','server_delete']){const b=button(f,key);assert.ok(b,key);assert.ok(flat(scroll.children).includes(b));assert.equal(images(b).length,1);assert.equal(b.attrs.constraintSize[0].minHeight,scale===2?80:52)}assert.equal(f.view.actionWidth(),w<400||scale>1.2?'100%':'48%');for(const key of ['back','refresh'])assert.equal(button(f,key).attrs.width[0],44);});
  test(`metadata groups grow and contain native actor targets at ${w}/${scale}x`,()=>{const f=page({viewportWidth:w,viewportHeight:h},scale),ns=flat(f.roots);for(const key of ['detail_story','detail_technical','cast'])assert.ok(ns.find(n=>n.type==='Text'&&n.args[0]==='app.string.'+key));const b=ns.find(n=>n.type==='Button'&&n.attrs.accessibilityText?.[0]==='潮汐演员');const shelf=ns.find(n=>n.type==='List'&&flat(n.children).includes(b));assert.ok(shelf);assert.equal(b.attrs.height[0],shelf.attrs.height[0]);assert.ok(b.attrs.height[0]>=64*scale+16&&b.attrs.height[0]<=h-48*scale);assert.equal(b.children[0].args[0].direction,h<400?1:2);assert.equal(b.attrs.width[0],'100%');assert.equal(b.attrs.accessibilityDescription[0],'岛屿旅人');assert.ok(flat(b.children).some(n=>n.type==='Text'&&n.args[0]==='岛屿旅人'));assert.equal(b.children[0].attrs.hitTestBehavior[0],1);const rows=ns.filter(n=>n.type==='Flex'&&n.args[0]?.direction&&!flat(b.children).includes(n));assert.ok(rows.every(n=>n.args[0].direction===(w<400||scale>1.2?2:1)));const title=ns.find(n=>n.type==='Text'&&n.args[0]===movie.Name);assert.equal(title.attrs.maxLines,undefined);});

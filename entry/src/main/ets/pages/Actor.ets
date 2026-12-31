@@ -657,7 +657,8 @@ struct Actor {
   private portraitImage(wide: boolean) {
     Column() {
       CachedImage({ imageId: this.portraitPerson().Id, tag: this.portraitPerson().PrimaryImageTag ?? '',
-        label: this.person.Name, placeholder: $r('app.media.nav_user_active'), reuseOfflineThumbnail: true })
+        label: this.person.Name, artworkDescription: text('artwork_portrait'),
+        placeholder: $r('app.media.nav_user_active'), reuseOfflineThumbnail: true })
         .width('100%').height('100%')
     }.width(wide ? 176 : 220).constraintSize({ maxWidth: '100%' })
       .aspectRatio(wide ? 176 / 274 : 220 / 345).flexShrink(0)

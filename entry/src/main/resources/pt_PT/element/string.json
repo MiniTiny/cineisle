@@ -2827,6 +2827,22 @@
     {
       "name": "connect_server",
       "value": "Ligar ao servidor"
+    },
+    {
+      "name": "artwork_poster",
+      "value": "Cartaz"
+    },
+    {
+      "name": "artwork_backdrop",
+      "value": "Imagem de fundo"
+    },
+    {
+      "name": "artwork_still",
+      "value": "Cena do episódio"
+    },
+    {
+      "name": "artwork_portrait",
+      "value": "Retrato"
     }
   ]
 }

@@ -2827,6 +2827,22 @@
     {
       "name": "connect_server",
       "value": "Conectează-te la server"
+    },
+    {
+      "name": "artwork_poster",
+      "value": "Afiș"
+    },
+    {
+      "name": "artwork_backdrop",
+      "value": "Imagine de fundal"
+    },
+    {
+      "name": "artwork_still",
+      "value": "Cadru din episod"
+    },
+    {
+      "name": "artwork_portrait",
+      "value": "Portret"
     }
   ]
 }

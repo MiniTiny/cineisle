@@ -2827,6 +2827,22 @@
     {
       "name": "connect_server",
       "value": "Poveži se s strežnikom"
+    },
+    {
+      "name": "artwork_poster",
+      "value": "Plakat"
+    },
+    {
+      "name": "artwork_backdrop",
+      "value": "Slika ozadja"
+    },
+    {
+      "name": "artwork_still",
+      "value": "Prizor iz epizode"
+    },
+    {
+      "name": "artwork_portrait",
+      "value": "Portret"
     }
   ]
 }

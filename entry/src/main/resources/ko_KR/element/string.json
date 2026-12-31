@@ -2827,6 +2827,22 @@
     {
       "name": "connect_server",
       "value": "서버에 연결"
+    },
+    {
+      "name": "artwork_poster",
+      "value": "포스터"
+    },
+    {
+      "name": "artwork_backdrop",
+      "value": "배경 이미지"
+    },
+    {
+      "name": "artwork_still",
+      "value": "에피소드 스틸컷"
+    },
+    {
+      "name": "artwork_portrait",
+      "value": "인물 사진"
     }
   ]
 }

@@ -38,6 +38,11 @@ export struct MediaCard {
     return this.item.Name;
   }
 
+  private artworkDescription(): string {
+    if (this.wide && this.item.Type === 'Episode') { return text('artwork_still'); }
+    return posterTarget(this.item, this.wide).backdrop ? text('artwork_backdrop') : text('artwork_poster');
+  }
+
   private typeLabel(): Resource {
     switch (this.item.Type) {
       case 'Movie': return $r('app.string.media_movie');
@@ -53,7 +58,8 @@ export struct MediaCard {
     Column({ space: 4 }) {
       Stack() {
         CachedImage({ imageId: posterTarget(this.item, this.wide).id, tag: posterTarget(this.item, this.wide).tag ?? '',
-          backdrop: posterTarget(this.item, this.wide).backdrop, pixelWidth: this.wide ? PosterImagePolicy.largeWidthPx : PosterImagePolicy.mediumWidthPx, label: this.item.Name })
+          backdrop: posterTarget(this.item, this.wide).backdrop, pixelWidth: this.wide ? PosterImagePolicy.largeWidthPx : PosterImagePolicy.mediumWidthPx,
+          label: this.item.Name, artworkDescription: this.artworkDescription() })
           .width('100%').aspectRatio(this.wide ? 16 / 9 : 2 / 3)
         if (this.highlighted) {
           Column() {}

@@ -1710,12 +1710,14 @@ struct Detail {
       CachedImage({ imageId: series?.Id ?? this.item.Id,
         tag: series ? '' : this.item.Type === 'Episode' ? this.item.ImageTags?.Primary ?? '' : this.item.BackdropImageTags?.[0] ?? '',
         backdrop: this.item.Type !== 'Episode', pixelWidth: PosterImagePolicy.largeWidthPx, radius: 16,
-        label: this.item.Type === 'Episode' ? this.item.Name : series?.Name ?? '' })
+        label: series ? series.Name : this.item.Name,
+        artworkDescription: this.item.Type === 'Episode' ? text('artwork_still') : text('artwork_backdrop') })
         .width('100%').height('100%')
       if (this.item.Type === 'Season') {
         Column() {
           CachedImage({ imageId: this.item.Id, tag: this.item.ImageTags?.Primary ?? '', backdrop: false,
-            pixelWidth: PosterImagePolicy.mediumWidthPx, radius: 8, label: this.item.Name })
+            pixelWidth: PosterImagePolicy.mediumWidthPx, radius: 8, label: this.item.Name,
+            artworkDescription: text('artwork_poster') })
             .width((this.artworkHeight() - 32) * 2 / 3).height(this.artworkHeight() - 32)
         }.padding(2).backgroundColor(this.palette.surface).borderRadius(10).margin(12)
       }

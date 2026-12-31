@@ -2827,6 +2827,22 @@
     {
       "name": "connect_server",
       "value": "Підключитися до сервера"
+    },
+    {
+      "name": "artwork_poster",
+      "value": "Постер"
+    },
+    {
+      "name": "artwork_backdrop",
+      "value": "Фонове зображення"
+    },
+    {
+      "name": "artwork_still",
+      "value": "Кадр із серії"
+    },
+    {
+      "name": "artwork_portrait",
+      "value": "Портрет"
     }
   ]
 }

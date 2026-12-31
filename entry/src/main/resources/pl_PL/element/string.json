@@ -2827,6 +2827,22 @@
     {
       "name": "connect_server",
       "value": "Połącz z serwerem"
+    },
+    {
+      "name": "artwork_poster",
+      "value": "Plakat"
+    },
+    {
+      "name": "artwork_backdrop",
+      "value": "Obraz tła"
+    },
+    {
+      "name": "artwork_still",
+      "value": "Kadr z odcinka"
+    },
+    {
+      "name": "artwork_portrait",
+      "value": "Portret"
     }
   ]
 }
