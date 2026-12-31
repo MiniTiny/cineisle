@@ -13,7 +13,7 @@ const tests = [];
 function test(name, run) {
   tests.push({ name, action: async check => {
     NetworkPolicy.publish(new NetworkOptions());
-    try { await run(check); } finally { NetworkPolicy.publish(new NetworkOptions()); }
+    try { await run(check); } finally { NetworkPolicy.networkAvailable = undefined; NetworkPolicy.publish(new NetworkOptions()); }
   } });
 }
 function setup(autoCache = true) {
@@ -264,6 +264,74 @@ test('a late connection failure cannot replace a newer live list', async check =
     assert.equal(view.message, '');
     assert.equal(view.busy, false);
     assert.deepEqual(calls(), ['one', 'Episodes', 'one', 'Episodes', 'one', 'Episodes']);
+  });
+});
+for (const parent of [show, season, episode]) test('disconnected detail ' + parent.Type, async check => {
+  const client = setup();
+  const original = client.detail;
+  let attempts = 0;
+  client.detail = (...args) => { attempts++; return original.apply(client, args); };
+  NetworkPolicy.networkAvailable = () => false;
+  const cached = await load(client, parent);
+  const before = attempts;
+  NetworkPolicy.networkAvailable = () => true;
+  online(parent, () => response(page([])));
+  const fresh = await load(client, parent);
+  check(() => {
+    assert.equal(before, 0);
+    assert.equal(cached.warning, '');
+    assert.equal(cached.offline, true);
+    assert.equal(cached.item.Name, parent.Name);
+    assert.deepEqual(ids(cached.children), parent === show ? ['one'] : parent === season ? ['e1'] : []);
+    assert.equal(fresh.item.Name, 'Fresh');
+    assert.equal(fresh.offline, false);
+    assert.equal(attempts, 1);
+    assert.equal(A.experience.snapshot().offline, false);
+  });
+});
+for (const mode of ['disabled', 'unknown', 'probe failed']) test('detail reads online when ' + mode, async check => {
+  const client = setup(mode !== 'disabled');
+  NetworkPolicy.networkAvailable = mode === 'unknown' ? undefined : () => {
+    if (mode === 'probe failed') throw Error('no signal');
+    return false;
+  };
+  online(season, () => response(page([])));
+  const result = await load(client, season);
+  check(() => {
+    assert.equal(result.item.Name, 'Fresh');
+    assert.deepEqual(calls(), ['one', 'Episodes']);
+  });
+});
+test('disconnected detail miss keeps the network error and permits online recovery', async check => {
+  const client = setup();
+  A.snapshot = h.snapshot([]);
+  NetworkPolicy.networkAvailable = () => false;
+  const { error } = await observed(load(client, season));
+  NetworkPolicy.networkAvailable = () => true;
+  online(season, () => response(page([])));
+  const result = await load(client, season);
+  check(() => {
+    assert.equal(error?.failureCode, 'network_failed');
+    assert.equal(result.item.Name, 'Fresh');
+    assert.deepEqual(calls(), ['one', 'Episodes']);
+  });
+});
+for (const code of [401, 403]) test('disconnected detail retry keeps prior denial ' + code, async check => {
+  setup();
+  f.provider(() => response({}, code));
+  const { view } = await openSeason();
+  assert.equal(view.authorizationFailed, true);
+  NetworkPolicy.networkAvailable = () => false;
+  await view.refresh();
+  const denied = [view.authorizationFailed, view.loaded, view.children.length, view.usingCache];
+  NetworkPolicy.networkAvailable = () => true;
+  online(season, () => response(page([episode])));
+  await view.refresh();
+  check(() => {
+    assert.deepEqual(denied, [true, false, 0, false]);
+    assert.equal(view.authorizationFailed, false);
+    assert.equal(view.item.Name, 'Fresh');
+    assert.deepEqual(calls(), ['one', 'one', 'Episodes']);
   });
 });
 if (require.main === module) f.run(tests).catch(error => { console.error(error); process.exitCode = 1; });

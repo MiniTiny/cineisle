@@ -548,7 +548,9 @@ struct Favorites {
       const offline = state?.offline ?? false;
       const local = (!this.authorizationFailed || offline) && NetworkPolicy.cacheAllowed(offline) ?
         this.localFavorites(state) : [];
-      if (offline) {
+      // A synchronized catalog can legitimately have no favorites. An uninitialized one cannot confirm that.
+      const hasLocalResult = !!AppService.snapshot.syncedAt || local.length > 0 || this.hasFavoriteIndex;
+      if (offline || (!this.authorizationFailed && hasLocalResult && NetworkPolicy.cacheRequired())) {
         let cachedIndex: FavoriteIndex | undefined;
         if (local.length > FavoriteIndex.sliceItems) {
           cachedIndex = await this.prepareIndex(local, active);

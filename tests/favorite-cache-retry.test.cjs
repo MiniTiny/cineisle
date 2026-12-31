@@ -11,7 +11,8 @@ function setup(items = [], autoCache = true, compact = false) {
   options.autoCache = autoCache;
   NetworkPolicy.publish(options);
   A.snapshot = h.snapshot(items, [h.library('movies')], [{ libraryId: 'movies', itemIds: items.map(i => i.Id) }]);
-  const ui = render('Favorites', { appService: A, appLock: AppLock, networkOptionsModule: { NetworkPolicy, NetworkOptions },
+  const ui = render('Favorites', { appService: A, appLock: AppLock, timerPlatform: { setTimeout, clearTimeout },
+    networkOptionsModule: { NetworkPolicy, NetworkOptions },
     viewportWidth: compact ? 760 : 360, viewportHeight: compact ? 320 : 800, landscape: compact }, compact ? 2 : 1);
   const p = ui.view;
   const redraw = () => { ui.roots.length = 0; p.initialRender(); };
@@ -31,7 +32,7 @@ const tests = [];
 function test(name, run) {
   tests.push({ name, action: async check => {
     try { await run(check); }
-    finally { AppLock.locked = false; NetworkPolicy.publish(new NetworkOptions()); }
+    finally { AppLock.locked = false; NetworkPolicy.networkAvailable = undefined; NetworkPolicy.publish(new NetworkOptions()); }
   } });
 }
 
@@ -238,6 +239,74 @@ test('cached preview, pending edits and a late failure after replacement stay is
     assert.ok(!retry(ui) && !p.authorizationFailed);
     assert.ok(f.requests().every(r => r.url.pathname.endsWith('/Items')));
   });
+});
+for (const count of [1, 0, 650]) test('disconnected favorite list ' + count, async check => {
+  const rows = Array.from({ length: count }, (_, i) => favorite('stored-' + i));
+  const { ui, p, load } = setup([...rows, h.film('not-a-favorite')]);
+  NetworkPolicy.networkAvailable = () => false;
+  const original = A.refreshFavorites;
+  let attempts = 0;
+  A.refreshFavorites = (...args) => { attempts++; return original.apply(A, args); };
+  try {
+    await load();
+    const cached = [attempts, p.message, p.all.length, p.preview, has(ui, 'favorites_cached_count'),
+      !!retry(ui), !!button(ui, 'error_details'), has(ui, 'no_favorites')];
+    NetworkPolicy.networkAvailable = () => true;
+    await load(200, [favorite('live')]);
+    check(() => {
+      assert.deepEqual(cached, [0, '', count, false, true, false, false, count === 0]);
+      assert.equal(attempts, 1);
+      assert.deepEqual(offsets(), ['0']);
+      assert.deepEqual(ids(p), ['live']);
+      assert.equal(A.experience.snapshot().offline, false);
+      assert.ok(!has(ui, 'favorites_cached_count') && !retry(ui));
+    });
+  } finally { A.refreshFavorites = original; }
+});
+test('disconnected unsynced favorites are not an accepted empty list', async check => {
+  const { ui, load } = setup();
+  A.snapshot.syncedAt = 0;
+  NetworkPolicy.networkAvailable = () => false;
+  await load();
+  check(() => {
+    assert.ok(button(ui, 'error_details') && !has(ui, 'no_favorites'));
+    assert.deepEqual(offsets(), []);
+  });
+});
+test('disconnected favorites retain confirmed extras and retire the previous retry', async check => {
+  const { ui, p, load } = setup([favorite('a')]);
+  await load(200, [favorite('extra')]);
+  await load(503);
+  const stale = retry(ui);
+  assert.ok(stale);
+  NetworkPolicy.networkAvailable = () => false;
+  await load();
+  NetworkPolicy.networkAvailable = () => true;
+  click(stale); await settle();
+  check(() => {
+    assert.deepEqual(ids(p), ['extra']);
+    assert.equal(p.message, '');
+    assert.ok(!retry(ui) && has(ui, 'favorites_cached_count'));
+    assert.deepEqual(offsets(), ['0', '0']);
+  });
+});
+for (const code of [401, 403]) test('disconnected favorite retry keeps prior denial ' + code, async check => {
+  const { ui, p, load } = setup([favorite('private')]);
+  await load(code);
+  NetworkPolicy.networkAvailable = () => false;
+  await load();
+  check(() => {
+    assert.ok(p.authorizationFailed && button(ui, 'retry'));
+    assert.ok(!has(ui, 'favorites_cached_count'));
+    assert.deepEqual(ids(p), []);
+    assert.deepEqual(offsets(), ['0']);
+  });
+});
+test('disconnected favorites still request online data with automatic cache disabled', async check => {
+  const { p, load } = setup([favorite('stored')], false);
+  NetworkPolicy.networkAvailable = () => false;
+  await load(200, [favorite('live')]);
+  check(() => { assert.deepEqual(ids(p), ['live']); assert.deepEqual(offsets(), ['0']); });
 });
 if (require.main === module) f.run(tests).catch(error => { console.error(error); process.exitCode = 1; });
 module.exports = tests;
