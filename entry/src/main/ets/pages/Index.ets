@@ -248,6 +248,7 @@ struct Index {
   @State @Watch('homeSectionsChanged') private generation: number = 0;
   @State private browseVisit: number = 0;
   private librarySearchVisit?: number;
+  @State private libraryFromHome: boolean = false;
   private sessionClient: JellyfinClient | undefined = undefined;
   private accountChanged: () => void = () => { if (this.discoveryVisible && this.ready) { this.resetAccountState(); if (this.signedIn) { this.load(); } } };
   private downloadChanged: () => void = () => {};
@@ -597,15 +598,25 @@ struct Index {
     };
   }
 
-  private librarySearchAction(visit: number): () => void {
+  private libraryHeaderAccess(visit: number): () => boolean {
     const client = this.sessionClient;
     const context = this.browseContext();
     const store = AppService.experience;
     const matches = captureSessionIdentity(client?.session, true);
-    const current = (): boolean => !!client && this.ready && this.signedIn && this.tab === MainTab.Library &&
+    return (): boolean => !!client && this.ready && this.signedIn && this.tab === MainTab.Library &&
       !this.searchOnly && !this.searchExpanded && (this.mode === 'library' || this.mode === 'offline-library') &&
       visit === this.browseVisit && this.pageActionCurrent(this.generation, client) && context === this.browseContext() &&
       store === AppService.experience && matches(client.session);
+  }
+
+  private libraryBackAction(visit: number): () => void {
+    const current = this.libraryHeaderAccess(visit);
+    return () => { if (current()) { this.leaveLibrary(); } };
+  }
+
+  private librarySearchAction(visit: number): () => void {
+    const client = this.sessionClient;
+    const current = this.libraryHeaderAccess(visit);
     return async () => {
       if (!client || !current() || this.librarySearchVisit === visit) { return; }
       this.takeBrowseReturn();
@@ -654,6 +665,7 @@ struct Index {
   }
 
   private resetAccountState(): void {
+    this.libraryFromHome = false;
     this.actorReturn = undefined;
     this.tabPositions.clear();
     this.clearHomePosition();
@@ -1413,6 +1425,7 @@ struct Index {
     }
     if (this.searchExpanded || this.mode === 'search') { ++this.searchRevision; }
     try { AppService.experience?.update((state: ExperienceState) => { state.tab = storedTab(index); }); } catch (e) { this.message = errorText(e as Error); }
+    this.libraryFromHome = false;
     this.tab = index; this.mode = ''; this.parentId = ''; this.personId = ''; this.search = ''; this.searchQuery = ''; this.searchType = ''; this.searchExpanded = false; this.searchFocused = false;
     this.collectionType = '';
     this.items = []; this.resume = []; this.homeSections = []; this.libraries = []; this.actors = []; this.downloads = [];
@@ -1420,6 +1433,15 @@ struct Index {
     this.load(false, false, undefined, index === MainTab.Home ? this.takeHomeTab() : undefined, resumeTab);
     // A new read cancels prior scroll requests. Bind this return to the new directory visit.
     this.directoryTarget = directoryId;
+  }
+
+  private leaveLibrary(): void {
+    // A legacy flat cache is the directory itself. Reopening the directory would show it again.
+    if (this.mode !== 'library') {
+      this.switchTab(MainTab.More);
+      return;
+    }
+    this.switchTab(this.libraryFromHome ? MainTab.Home : MainTab.Library);
   }
 
   onBackPress(): boolean {
@@ -1434,7 +1456,7 @@ struct Index {
       return true;
     }
     if (!this.locked && this.signedIn && this.tab === MainTab.Library) {
-      this.switchTab(this.mode ? MainTab.Library : MainTab.More);
+      this.leaveLibrary();
       return true;
     }
     return false;
@@ -1962,7 +1984,7 @@ struct Index {
   private openLibrary(section: HomeSection): void {
     this.saveHomeTab();
     const type = section.collectionType ?? this.libraries.find((library: MediaItem) => library.Id === section.libraryId)?.CollectionType ?? '';
-    this.enterLibrary(section.libraryId, section.name, type);
+    this.enterLibrary(section.libraryId, section.name, type, true);
   }
 
   private libraryAction(id: string): () => void {
@@ -1976,7 +1998,8 @@ struct Index {
     };
   }
 
-  private enterLibrary(id: string, name: string, type: string): void {
+  private enterLibrary(id: string, name: string, type: string, fromHome: boolean = false): void {
+    this.libraryFromHome = fromHome;
     this.collectionType = type;
     this.tab = MainTab.Library; this.mode = 'library'; this.parentId = id; this.personId = '';
     this.sectionTitle = name; this.search = ''; this.searchExpanded = false; this.searchFocused = false; this.load();
@@ -3208,15 +3231,19 @@ struct Index {
       .onScrollStart(() => this.cancelHomeRestore())
   }
 
+  private navSelected(index: number): boolean {
+    return tabSelected(this.tab === MainTab.Library && this.libraryFromHome ? MainTab.Home : this.tab, index);
+  }
+
   @Builder
   navItem(index: number, label: Resource, active: Resource, muted: Resource) {
     Button({ type: ButtonType.Normal }) {
       Column({ space: 4 }) {
         Stack() {
-          Image(tabSelected(this.tab, index) ? active : muted).colorFilter(this.palette.filter(this.palette.dynamic ? (tabSelected(this.tab, index) ? this.palette.accent : this.palette.muted) : undefined)).width(24).height(24)
-        }.width(56).height(30).borderRadius(15).backgroundColor(tabSelected(this.tab, index) ? this.palette.selected : Color.Transparent)
-        Text(label).fontSize(12).fontWeight(tabSelected(this.tab, index) ? FontWeight.Medium : FontWeight.Regular)
-          .fontColor(tabSelected(this.tab, index) ? this.palette.accent : this.palette.muted).maxLines(1)
+          Image(this.navSelected(index) ? active : muted).colorFilter(this.palette.filter(this.palette.dynamic ? (this.navSelected(index) ? this.palette.accent : this.palette.muted) : undefined)).width(24).height(24)
+        }.width(56).height(30).borderRadius(15).backgroundColor(this.navSelected(index) ? this.palette.selected : Color.Transparent)
+        Text(label).fontSize(12).fontWeight(this.navSelected(index) ? FontWeight.Medium : FontWeight.Regular)
+          .fontColor(this.navSelected(index) ? this.palette.accent : this.palette.muted).maxLines(1)
       }.width('100%')
     }.layoutWeight(1).height(34 + 16 * this.fontScale).padding(0).backgroundColor(Color.Transparent)
       .accessibilityText(label).onClick(() => this.switchTab(index))
@@ -3282,7 +3309,7 @@ struct Index {
             } else if (this.mode === 'library' || this.mode === 'offline-library') {
               ForEach([this.browseVisit], (visit: number) => {
                 BrandHeader({ label: this.sectionTitle, searchable: true, onSearch: this.librarySearchAction(visit),
-                  refreshable: true, available: !this.busy, onRefresh: () => this.load(), onBack: () => this.switchTab(this.tab) })
+                  refreshable: true, available: !this.busy, onRefresh: () => this.load(), onBack: this.libraryBackAction(visit) })
               }, (visit: number) => 'library-header-' + visit.toString())
             } else {
               BrandHeader({ label: this.sectionTitle || (this.mode === 'favorites' ? $r('app.string.favorites') : this.mode === 'downloads' ? $r('app.string.downloads') : $r('app.string.search_results')),

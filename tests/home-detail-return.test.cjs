@@ -236,6 +236,104 @@ test('home view all and return via the home button retains the shelf', async () 
   assert.equal(f.draw()[3].args[0].initialIndex, 7);
   assert.equal(f.calls.at(-1)[0], 'row');
 });
+async function viewAll(f) {
+  browse(f);
+  f.client.items = async () => ({ Items: [h.film('full')], TotalRecordCount: 1 });
+  const cards = flat(f.ui.roots).filter(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === 'app.string.view_all');
+  assert.equal(cards.length, 2);
+  cards[1].attrs.onClick[0]();
+  await f.pending();
+  assert.equal(f.p.tab, 2);
+  assert.equal(f.p.parentId, 'b');
+}
+function libraryButton(f, name) {
+  f.draw();
+  const control = flat(f.ui.roots).find(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === 'app.string.' + name);
+  assert.ok(control, name);
+  return control.attrs.onClick[0];
+}
+for (const route of ['system', 'header', 'search', 'refresh']) test('view all returns directly to the refreshed home shelf via ' + route, async () => {
+  const f = await fixture();
+  await viewAll(f);
+  if (route === 'search') {
+    await libraryButton(f, 'search_hint')();
+    assert.equal(f.routes[0].params.searchOnly, true);
+    await f.back();
+    assert.equal(f.p.parentId, 'b');
+  }
+  if (route === 'refresh') await f.p.load();
+  f.data.order.reverse();
+  f.data.b.splice(2, 0, f.data.b.splice(7, 1)[0]);
+  if (route === 'system') assert.equal(f.p.onBackPress(), true);
+  else libraryButton(f, 'back')();
+  await f.pending();
+  assert.equal(f.p.tab, 1);
+  assert.equal(f.p.mode, '');
+  assert.equal(f.p.parentId, '');
+  assert.equal(service.experience.snapshot().tab, 1);
+  assert.equal(f.draw()[2].args[0].initialIndex, 2);
+  f.layout();
+  assert.deepEqual(f.calls.at(-1).slice(0, 2), ['row', 2]);
+  assert.equal(f.calls.at(-1)[4].extraOffset.value, -40);
+  assert.equal(f.p.onBackPress(), false);
+});
+test('view all highlights Home and cannot divert the next directory visit', async () => {
+  const f = await fixture();
+  await viewAll(f);
+  const highlighted = name => flat(f.ui.roots).some(n => n.type === 'Image' && n.args[0] === 'app.media.nav_' + name + '_active');
+  f.draw();
+  assert.ok(highlighted('home'));
+  assert.ok(!highlighted('more'));
+  await f.tab('more');
+  libraryButton(f, 'tab_library')();
+  await f.pending();
+  f.p.libraryAction('b')();
+  await f.pending();
+  assert.equal(f.p.parentId, 'b');
+  f.draw();
+  assert.ok(highlighted('more'));
+  assert.ok(!highlighted('home'));
+  libraryButton(f, 'back')();
+  await f.pending();
+  assert.equal(f.p.tab, 2);
+  assert.equal(f.p.mode, '');
+  assert.equal(f.p.directoryTarget, 'b');
+  assert.equal(f.p.onBackPress(), true);
+  assert.equal(f.p.tab, 4);
+});
+test('back during view all discards a late response even if the catalog has not settled', async () => {
+  const f = await fixture(), gate = h.deferred();
+  browse(f);
+  f.client.items = () => gate.promise;
+  f.p.homeLibrary('library-b')();
+  const pending = f.pending();
+  assert.equal(f.p.busy, true);
+  libraryButton(f, 'back')();
+  await f.pending();
+  gate.resolve({ Items: [h.film('late')], TotalRecordCount: 1 });
+  await pending;
+  f.layout();
+  assert.equal(f.p.tab, 1);
+  assert.equal(f.p.items.some(i => i.Id === 'late'), false);
+  assert.deepEqual(f.calls.at(-1).slice(0, 2), ['row', 3]);
+});
+test('a lock clears the scroll target but keeps the home route for the same account', async () => {
+  const f = await fixture();
+  await viewAll(f);
+  const back = libraryButton(f, 'back');
+  f.p.locked = true; f.p.catalogUpdated();
+  assert.equal(f.p.onBackPress(), false);
+  back();
+  assert.equal(f.p.parentId, 'b');
+  f.p.locked = false; f.p.catalogUpdated();
+  back();
+  assert.equal(f.p.parentId, 'b');
+  assert.equal(f.p.onBackPress(), true);
+  await f.pending();
+  f.layout();
+  assert.equal(f.p.tab, 1);
+  assert.equal(f.calls.some(c => c[0] === 'row'), false);
+});
 test('closing the home search form returns to the scrolled shelf', async () => {
   const f = await fixture();
   browse(f);
