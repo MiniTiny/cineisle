@@ -46,4 +46,13 @@ test('metadata remains plain text even when its title contains markup-like text'
   const label='Audio track 6 · <b>Commentary</b> · English · AAC';const f=page({audio:[{key:'native:5',label}]});assert.ok(detail(f,label));
   assert.equal(f.nodes.some(n=>n.type==='Span'&&n.args[0]==='Commentary'),false);
 });
+for(const prefix of ['server','local'])test(prefix+' subtitle details and settings selection use the complete track labels',()=>{
+  const choices=[{key:prefix+':9',label:'Twin · Swedish · vtt'},{key:prefix+':11',label:'Twin · English · vtt'}];
+  const f=page({subtitles:choices,subtitleKey:prefix+':11'},2);
+  assert.ok(detail(f,choices[1].label));assert.equal(detail(f,choices[0].label),undefined);
+  const select=f.nodes.find(n=>n.type==='Select'&&n.attrs.accessibilityText?.[0]==='app.string.subtitle_track');
+  assert.deepEqual(Array.from(select.args[0].slice(1),v=>v.value),choices.map(t=>t.label));
+  select.attrs.onSelect[0](1);
+  assert.deepEqual(f.calls,[[prefix+':9',false]]);
+});
 (async()=>{for(const[name,fn]of tests){try{await fn();}catch(e){e.message=name+': '+e.message;throw e;}}console.log(tests.length+' media track label UI regressions passed. Real SDK builders;native glyphs and geometry separate.');})().catch(e=>{console.error(e);process.exitCode=1;});

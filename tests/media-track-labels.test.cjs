@@ -2,10 +2,12 @@
 // Decoder metadata availability,actual language names and popup layout need native acceptance.
 const assert = require('node:assert/strict');
 const h = require('./player-regression.test.cjs');
-const { nativeTrackLabel } = h.load('service/MediaTrackLabels.ets');
+const { nativeTrackLabel, externalSubtitleDetails } = h.load('service/MediaTrackLabels.ets');
 const i18n = h.platform.get('@ohos.i18n').System;
 const calls = [];
 h.load('utils/Strings.ets').initializeStrings({getStringByNameSync(name,index) {
+  if(name==='server_subtitle')return 'Server · '+index;
+  if(name==='offline_subtitle')return 'Offline · '+index;
   return (name==='audio_track_number'?'Audio track ':'Subtitle track ')+index;
 }});
 const names = { en:'English', zh:'Chinese', ja:'Japanese', sv:'Swedish' };
@@ -92,5 +94,62 @@ test('same-language titles and codecs pass through the actual controller without
 test('invalid optional metadata does not turn successful preparation into a playback error',async()=>{
   const n=new h.NativePlayer([{track_index:5,track_type:0,track_name:{bad:true},language:42,codec_mime:['bad']}]);n.selected=[5];h.nativeQueue.push(n);const {c,values}=h.rig();
   try{await c.open(h.route(),'surface');await h.settle();assert.equal(values.state,'playing');assert.equal(values.audio[0].label,'Audio track 6');assert.equal(values.audio[0].language,'');assert.deepEqual(values.errors,[]);}finally{await c.close();}
+});
+test('equal server titles keep independent languages, codecs and selection keys',async()=>{
+  const route=h.route(),{c,values}=h.rig();
+  route.sources=[{Id:route.mediaSourceId,MediaStreams:[
+    {Type:'Subtitle',Index:7,DisplayTitle:'Twin',Language:'eng',Codec:'subrip'},
+    {Type:'Subtitle',Index:9,DisplayTitle:'Twin',Language:'swe',Codec:'subrip'},
+    {Type:'Subtitle',Index:13,DisplayTitle:'Twin',Language:'swe',Codec:'webvtt'},
+    {Type:'Subtitle',Index:18,IsTextSubtitle:true}
+  ]}];
+  try{
+    await c.open(route,'surface');await h.settle();
+    const tracks=values.subtitles.filter(t=>t.key.startsWith('server:'));
+    assert.deepEqual(tracks.map(t=>[t.key,t.language,t.label]),[
+      ['server:7','eng','Server · Twin · English · subrip'],
+      ['server:9','swe','Server · Twin · Swedish · subrip'],
+      ['server:13','swe','Server · Twin · Swedish · webvtt'],
+      ['server:18','','Server · 18']
+    ]);
+    assert.equal(h.load('utils/PlaybackPreferences.ts').preferredTrack(tracks,'sv',''),'server:9');
+    await c.selectSubtitle('server:9');assert.equal(values.subtitleKey,'server:9');
+    assert.deepEqual(values.errors,[]);
+  }finally{await c.close();}
+});
+test('offline labels reflect only ready files, update on replacement and retain original metadata',async()=>{
+  const fs=require('node:fs'),path=require('node:path'),video=path.join(h.directory,'labels.mp4');
+  const file=path.join(h.directory,'labels.srt');
+  fs.writeFileSync(video,'fixture');fs.writeFileSync(file,'1\n00:00:01,000 --> 00:00:03,000\nHello\n');
+  const ready={index:9,title:'Twin',language:'eng',format:'srt',state:'ready',path:file};
+  const route=Object.assign(h.route(),{offline:true,filePath:video,subtitles:[
+    ready,{...ready,index:12,state:'pending'},{...ready,index:15,title:'swe',language:'swe',format:undefined}
+  ]});
+  const {c,values}=h.rig({subtitle:async()=>assert.fail('unexpected server read')});
+  const rows=()=>values.subtitles.filter(t=>t.key.startsWith('local:')).map(t=>[t.key,t.language,t.label]);
+  try{
+    await c.open(route,'surface');await h.settle();
+    assert.deepEqual(rows(),[['local:9','eng','Offline · Twin · English · srt'],['local:15','swe','Offline · Swedish']]);
+    await c.selectSubtitle('local:9');assert.equal(values.subtitleKey,'local:9');
+    ready.language='jpn';ready.format='vtt';ready.path=path.join(h.directory,'replacement.vtt');
+    c.refreshLocalSubtitles();
+    assert.equal(values.subtitleKey,'');assert.deepEqual(rows()[0],['local:9','jpn','Offline · Twin · Japanese · vtt']);
+    assert.deepEqual(values.errors,[]);assert.deepEqual(values.reports,[]);
+  }finally{await c.close();}
+});
+for(const [title,language,format,expected] of [
+  ['English','eng','srt','English · srt'],['eng','eng','srt','English · srt'],
+  ['SRT','','srt','SRT'],['CC\n字幕','und','ASS','CC 字幕 · und · ASS'],
+  [undefined,'jpn',undefined,'Japanese'],['  ','','webvtt','webvtt'],
+  ['x'.repeat(513),'eng','vtt','English · vtt'],[{},42,['bad'],'7']
+])test('external subtitle metadata fallback '+expected+' with '+String(title).slice(0,10),()=>{
+  assert.equal(externalSubtitleDetails(title,language,format,7),expected);
+});
+test('external display language uses the application locale and preserves raw code on failure',()=>{
+  i18n.getAppPreferredLanguage=()=> 'sv-SE';
+  i18n.getDisplayLanguage=(lang,locale)=>{assert.equal(lang,'en');assert.equal(locale,'sv-SE');return 'engelska';};
+  assert.equal(externalSubtitleDetails('CC','eng','vtt',0),'CC · engelska · vtt');
+  i18n.getDisplayLanguage=()=>{throw new Error('unavailable');};
+  assert.equal(externalSubtitleDetails('CC','eng','vtt',0),'CC · eng · vtt');
 });
 (async()=>{for(const [name,fn]of tests){reset();try{await fn();}catch(e){e.message=name+': '+e.message;throw e;}}console.log(tests.length+' media track label regressions passed. SDK metadata/display fixtures;native UI is separate.');})().catch(e=>{console.error(e);process.exitCode=1;});
