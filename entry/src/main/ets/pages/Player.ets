@@ -203,7 +203,9 @@ struct Player {
   @State private forwardRipple: TapRipple = new TapRipple();
   private rippleSequence: number = 0;
   private seekAnchor: number = -1;
-  private heldSpeed: number = 0;
+  @State private heldSpeed: number = 0;
+  @State private immersiveHeaderHeight: number = 0;
+  private holdBlocked: boolean = false;
   private savedCompletion: boolean = false;
   private lastOfflineSave: number = 0;
   private lastOfflinePosition: number | undefined = undefined;
@@ -1286,6 +1288,21 @@ struct Player {
       if (this.gestureHint === hint) { this.gestureHint = ''; }
     }, panFeedbackDurationMs);
   }
+  private releaseSpeedHold(): void {
+    // A failed long press can be cancelled after a pan or pinch has taken over.
+    if (this.heldSpeed > 0) { this.cancelGesture(); }
+  }
+
+  private speedHoldTouch(event: TouchEvent): void {
+    // On API 12 a one-finger recognizer can still accept a multi-touch sequence.
+    if (event.type === TouchType.Down && event.touches.length === 1) {
+      this.holdBlocked = false;
+    } else if (event.touches.length > 1 || event.type === TouchType.Up || event.type === TouchType.Cancel) {
+      this.holdBlocked = true;
+      this.releaseSpeedHold();
+    }
+  }
+
   private holdSpeed(x: number, y: number): void {
     if (!this.canGesture() || !this.insideGesture(x, y) || this.state !== 'playing' || this.heldSpeed > 0) { return; }
     this.cancelGesture();
@@ -1652,18 +1669,25 @@ struct Player {
                 .position({ x: 0, y: this.webVttWithControls() ? this.webVttTop : 0 })
                 .clip(true).hitTestBehavior(HitTestMode.None)
             }
-            if (this.gestureHint) {
+            if (this.gestureHint && this.heldSpeed === 0) {
               Text(this.gestureHint).fontSize(16).fontColor('#FFFFFF').textAlign(TextAlign.Center)
                 .backgroundColor('#BB0D1924').padding(12).borderRadius(12).hitTestBehavior(HitTestMode.None)
                 .accessibilityText(this.seekPreview >= 0 ? text('gesture_seek_preview', playerPanTimestamp(this.seekPreview)) : this.gestureHint)
             }
-            Column() {}.width('100%').height('100%')
+            Column() {}.id('playerGestureSurface').width('100%').height('100%')
+            .onTouch((event: TouchEvent) => this.speedHoldTouch(event))
             .gesture(GestureGroup(GestureMode.Exclusive,
               PinchGesture({ fingers: 2 }).onActionStart((event: GestureEvent) => this.beginPinch(event.scale))
                   .onActionUpdate((event: GestureEvent) => this.pinch(event.scale))
                   .onActionEnd(() => this.cancelGesture()).onActionCancel(() => this.cancelGesture()),
-              LongPressGesture({ fingers: 1, duration: speedHoldTriggerMs }).onAction((event: GestureEvent) => { const finger = event.fingerList[0]; if (finger) { this.holdSpeed(finger.localX, finger.localY); } })
-                .onActionEnd(() => this.cancelGesture()).onActionCancel(() => this.cancelGesture()),
+              LongPressGesture({ fingers: 1, duration: speedHoldTriggerMs })
+                .onAction((event: GestureEvent) => {
+                  const finger = event.fingerList[0];
+                  if (!this.holdBlocked && event.fingerList.length === 1 && finger) {
+                    this.holdSpeed(finger.localX, finger.localY);
+                  }
+                })
+                .onActionEnd(() => this.releaseSpeedHold()).onActionCancel(() => this.releaseSpeedHold()),
               PanGesture({ fingers: 1, direction: PanDirection.All, distance: 12 })
                 .onActionStart((event: GestureEvent) => { const finger = event.fingerList[0]; if (finger) { this.beginPan(finger.localX - event.offsetX, finger.localY - event.offsetY); this.updatePan(event.offsetX, event.offsetY); } })
                 .onActionUpdate((event: GestureEvent) => this.updatePan(event.offsetX, event.offsetY)).onActionEnd(() => this.endPan()).onActionCancel(() => this.cancelGesture()),
@@ -1685,6 +1709,10 @@ struct Player {
             } else if (this.immersive && this.controlsVisible && !this.pipActive) {
               Flex({ direction: FlexDirection.Column, alignItems: ItemAlign.Center }) {
                 Column() { this.playerHeader() }.width('100%').flexShrink(0)
+                  .onAreaChange((_old: Area, area: Area) => {
+                    const height = Number.parseFloat(String(area.height));
+                    if (Number.isFinite(height) && height >= 0) { this.immersiveHeaderHeight = height; }
+                  })
                 if (this.webVttWithControls()) {
                   // Measure the actual gap. Keep the subtitle layer below gestures and outside the scroll view.
                   Column() {}.id('playerWebVttSpace').width('100%').height(this.webVttMinimumHeight())
@@ -1699,6 +1727,9 @@ struct Player {
                 }
                 this.playbackControls()
               }.width('100%').height('100%').padding(this.cutout).hitTestBehavior(HitTestMode.Transparent)
+            }
+            if (this.heldSpeed > 0 && this.canGesture() && this.feedbackHeight() >= 40 && this.feedbackWidth() >= 96) {
+              this.speedHoldIndicator()
             }
             if (this.displayIndicator && this.canGesture() && this.feedbackHeight() >= 80 && this.feedbackWidth() >= 96) {
               this.displayMeter()
@@ -1749,6 +1780,26 @@ struct Player {
         .fontColor('#FFFFFF').backgroundColor('#BB0D1924').padding({ left: 4, right: 4 })
         .height(UiLayout.scrubClockHeightVp)
     }
+  }
+
+  private speedHoldTop(): number {
+    const header = this.immersive && this.controlsVisible ? this.immersiveHeaderHeight : 0;
+    return this.controlInsets().top + Math.min(header + 16, Math.max(0, this.feedbackHeight() - 64));
+  }
+
+  @Builder
+  private speedHoldIndicator() {
+    Column() {
+      Row({ space: 12 }) {
+        Text(`${this.speed}×`).fontColor('#FFFFFF').fontSize(20).maxFontScale(1.5).maxLines(1)
+        Image($r('app.media.player_speed')).width(24).height(24).accessibilityLevel('no')
+      }.id('playerSpeedHold').height(Math.min(64, this.feedbackHeight()))
+        .padding({ left: 16, right: 16 }).backgroundColor('#DD0D1924').borderRadius(12)
+        .accessibilityGroup(true).accessibilityText(this.gestureHint)
+    }.id('playerSpeedHoldLayer').width('100%').height('100%').alignItems(HorizontalAlign.Center)
+      .padding({ left: this.controlInsets().left, top: this.speedHoldTop(),
+        right: this.controlInsets().right, bottom: this.controlInsets().bottom })
+      .hitTestBehavior(HitTestMode.None)
   }
 
   @Builder
