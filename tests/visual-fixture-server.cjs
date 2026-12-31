@@ -78,7 +78,8 @@ const server = http.createServer((req, res) => {
   else if (p === '/QuickConnect/Enabled') result = true;
   else if (p === '/QuickConnect/Initiate' || p === '/QuickConnect/Connect') result = { Code: '246810', Secret: 'local-layout-quick-secret', Authenticated: false };
   else if (p === '/Users/AuthenticateByName') result = { User: { Id: userId, Name: 'UI 测试', Policy: { EnableContentDeletion: true } }, AccessToken: 'local-fixture-token' };
-  else if (p.endsWith('/Views') || p === '/UserViews') result = page(libraries);
+  else if (p.endsWith('/Views') || p === '/UserViews' ||
+    (p === '/Items' && q.size === 1 && q.get('userid') === userId)) result = page(libraries);
   else if (p === '/Shows/NextUp') result = page([episode]);
   else if (p.endsWith('/Seasons')) result = page([season]);
   else if (p.endsWith('/Episodes')) { const start=Number(q.get('startindex')||0),limit=Number(q.get('limit')||episodes.length); result={Items:episodes.slice(start,start+limit),TotalRecordCount:episodes.length,StartIndex:start}; }

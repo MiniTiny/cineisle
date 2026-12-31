@@ -128,7 +128,7 @@ for (const change of ['shift', 'delete', 'forbidden']) {
 }
 test('explicitly exiting the resumed directory search leaves the directory, then More', async () => {
   const f = await tabResults({ tab: 2 });
-  f.c.libraries = async () => [searchHost.library('coast')];
+  f.c.rootLibraries = async () => [{ ...searchHost.library('coast'), CollectionType: 'movies' }];
   searchHost.queue.push(resultPage(60, 60, 121));
   f.resume(); await settleSearch(); f.layout();
   assert.equal(f.p.onBackPress(), true); await settleSearch();

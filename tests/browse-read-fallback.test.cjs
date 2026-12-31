@@ -174,7 +174,7 @@ for (const [entry, route] of Object.entries(routes)) {
       if (fault === 'disabled') { policy(false); }
       if (fault === 'unsynced') { A.snapshot.syncedAt = 0; }
       if (fault === 'timeout') {
-        const method = { root: 'libraries', library: 'items', search: 'items', discovery: 'discoveryCandidates', rewatch: 'recommend' }[entry];
+        const method = { root: 'rootLibraries', library: 'items', search: 'items', discovery: 'discoveryCandidates', rewatch: 'recommend' }[entry];
         c[method] = async () => { throw new AppFailure('network_timeout', 'network'); };
       }
       const before = JSON.stringify(A.snapshot);

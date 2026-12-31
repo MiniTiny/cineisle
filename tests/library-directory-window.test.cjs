@@ -42,7 +42,7 @@ function fixture(extra = {}, scale = 1) {
     calls.push(Object.fromEntries(params.map(p => [p.key, p.value])));
     return { Items: [], TotalRecordCount: 0 };
   };
-  client.libraries = async () => libraries;
+  client.rootLibraries = async () => libraries;
   const ui = render('Index', { signedIn: true, ready: true, discoveryVisible: true, locked: false,
     appService: A, appLock: AppLock, sessionClient: client, tab: 2, libraries, lazyForEach, ...extra }, scale);
   const p = ui.view;
@@ -86,10 +86,10 @@ test('directory watcher republishes metadata and resolves a retained ID against 
 });
 test('a late online response cannot replace newer cards or make the old visit clickable', async () => {
   const f = fixture(), old = f.click('Library 0'), wait = h.deferred();
-  f.client.libraries = () => wait.promise;
+  f.client.rootLibraries = () => wait.promise;
   const pending = f.p.load();
   assert.equal(f.total(), 0);
-  f.client.libraries = async () => [library(0), library(8)];
+  f.client.rootLibraries = async () => [library(0), library(8)];
   await f.p.load();
   wait.resolve([library(75)]); await pending;
   f.draw(); assert.deepEqual(f.names(), ['Library 0', 'Library 8']);
@@ -103,7 +103,7 @@ async function returning(cached = false, rows = [...libraries.slice(70), ...libr
   const stale = f.scroll();
   f.click('Library 17')(); await settle();
   assert.equal(f.p.parentId, 'lib17'); assert.equal(f.p.mode, 'library');
-  f.client.libraries = async () => rows;
+  f.client.rootLibraries = async () => rows;
   if (cached) {
     A.snapshot = h.snapshot([], rows);
     A.experience.update(s => { s.offline = true; });
@@ -156,7 +156,7 @@ function scrolled() {
   const tap = name => { f.draw(); f.click('app.string.' + name)(); };
   const layout = () => [...layouts].forEach(callback => callback());
   const moved = [...libraries.slice(10), ...libraries.slice(0, 10)];
-  f.client.libraries = async () => moved;
+  f.client.rootLibraries = async () => moved;
   return { ...f, moved, tap, layout };
 }
 function checkJump(f, cell) {
@@ -218,7 +218,7 @@ for (const change of ['removed', 'refresh', 'gesture', 'lock', 'reset', 'token',
   test('directory return drops a pending jump on ' + change, async () => {
     const f = scrolled();
     f.tap('tab_actors');
-    if (change === 'removed') f.client.libraries = async () => [library(80), library(81)];
+    if (change === 'removed') f.client.rootLibraries = async () => [library(80), library(81)];
     if (change === 'lock') { f.p.locked = true; f.p.catalogUpdated(); f.p.locked = false; }
     if (change === 'reset') f.p.resetAccountState();
     if (change === 'token') f.client.session.token = 'rotated';
@@ -235,11 +235,11 @@ for (const change of ['removed', 'refresh', 'gesture', 'lock', 'reset', 'token',
 test('a second departure before the response retains the original anchor and rejects stale events', async () => {
   const f = scrolled(), wait = h.deferred();
   const stale = f.scroll();
-  f.client.libraries = () => wait.promise;
+  f.client.rootLibraries = () => wait.promise;
   f.tap('tab_actors'); f.tap('tab_more');
   assert.equal(f.p.busy, true);
   f.tap('tab_actors');
-  f.client.libraries = async () => f.moved;
+  f.client.rootLibraries = async () => f.moved;
   f.tap('tab_more'); await settle();
   stale(0, 5);
   wait.resolve([library(2)]); await settle();

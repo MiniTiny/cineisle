@@ -1335,8 +1335,8 @@ struct Index {
         this.libraries = [];
         pageRead = { current: this.browsePageOwner(version, client) };
         this.libraryRead = pageRead;
-        const libraries = await client.libraries(pageRead);
-        if (pageRead.current()) { this.libraries = libraries.filter(supportsHomeLibrary); this.mode = ''; }
+        const libraries = await client.rootLibraries(pageRead);
+        if (pageRead.current()) { this.libraries = libraries; this.mode = ''; }
         return;
       }
       if (this.mode || this.parentId || this.personId) {

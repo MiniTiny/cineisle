@@ -25,6 +25,11 @@ export const searchTypeChoices: BrowseChoice[] = [
 ];
 export const librarySortFields: string[] = librarySortChoices.map((choice: BrowseChoice) => choice.value);
 export const searchTypes: string[] = searchTypeChoices.map((choice: BrowseChoice) => choice.value);
+// The online root can also contain non-library items. Only explicit collection types qualify.
+export function supportedRootLibrary(library: MediaItem): boolean {
+  return ['movies', 'tvshows', 'boxsets'].includes(library.CollectionType ?? '');
+}
+
 function libraryItemTypes(collectionType: string): string[] {
   if (collectionType === 'movies') { return ['Movie']; }
   if (collectionType === 'tvshows') { return ['Series']; }

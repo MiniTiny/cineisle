@@ -146,7 +146,7 @@ CINEISLE_UI_CAPTURE_DIR=.local/ui-captures python3 tests/brand-library-emulator.
 
 运行 `node tests/library-pages.test.cjs`、`node tests/library-grid.test.cjs` 和 `node tests/brand-library.test.cjs`。用 SDK 网格回调检查电影、剧集和合集的自动续页、重复触发、手动点击、筛选与排序参数、尾页停止、授权及服务器错误后的手动重试。覆盖换号、刷新、锁屏、离页与旧响应。原生设备另验从“查看全部”或媒体库目录进入长列表，滚动跨过两页，检查加载时的位置、已读卡片、下一页偏移与失败重试。记录模拟器、真机和真实服务各自的范围。
 
-运行 `node tests/library-pages.test.cjs`，核对 10.8.13 和 10.10.0 的模拟响应、手动离线和 503 回退。混合目录保留支持的库及未声明类型的旧库，并保持顺序。全部类型都不支持时显示空目录，避免展示其他缓存媒体。验证无目录旧缓存、无快照和两种目录间的切换。
+运行 `node tests/library-pages.test.cjs`，核对 10.8.13 和 10.10.0 的模拟响应、手动离线和 503 回退。让用户视图和根目录返回不同的库，核对首页与目录同步走用户视图，更多中的在线媒体库只向 `GetItems` 传当前用户 ID。在线根目录按原序保留电影、剧集和合集，跳过无类型条目。进入库后核对父 ID、递归、媒体类型和排序。手动离线与连接失败回退仍可显示未声明类型的旧库。全部类型都不支持时显示空目录，避免展示其他缓存媒体。验证无目录旧缓存、无快照和两种目录间的切换。
 
 运行 `node tests/brand-library.test.cjs` 和 `node tests/library-pages.test.cjs`，核对媒体库目录的主图、标签刷新、分类占位、同名库、选中库范围和过期点击。检查 600vp 短边分界、短横屏、倍字号和缓存模式。在设备另验加载失败占位、实际宽高、滚动和离线图片复用。
 

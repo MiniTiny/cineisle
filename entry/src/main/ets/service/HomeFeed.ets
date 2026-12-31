@@ -1,4 +1,5 @@
 import { HomeSection, LibrarySnapshot, MediaItem } from '../model/Models';
+import { supportedRootLibrary } from '../utils/Browse';
 import { JellyfinClient } from './JellyfinClient';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { CachedHome } from '../utils/CachedHome';
@@ -6,7 +7,7 @@ import { ExperienceState, projectAccountItems } from '../utils/Experience';
 import { HomeFeedRequests, NextUpRequests } from '../utils/FeedRequests';
 
 export function supportsHomeLibrary(library: MediaItem): boolean {
-  return !library.CollectionType || ['movies', 'tvshows', 'boxsets'].includes(library.CollectionType);
+  return !library.CollectionType || supportedRootLibrary(library);
 }
 
 // Filter only after the response has passed protocol validation. Keep server order and playback metadata.
