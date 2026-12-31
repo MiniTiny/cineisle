@@ -406,6 +406,100 @@ async function pausedOnline(f) {
   checkpoint(30);
   return {p, n};
 }
+test('downloaded playback rejects oversized ticks and waits for a valid paused landing', async () => {
+  const {route} = fixture.setup(0);
+  const {p, n} = await fixture.start(route);
+  players.push(p);
+  n.emit('timeUpdate', 30000);
+  now += 5000;
+  n.emit('timeUpdate', 120001);
+  await p.controller.pausePlayback();
+  assert.deepEqual(fixture.ticks(), [300000000, 300000000, 300000000]);
+  n.seek = () => {};
+  p.controller.seek(50000);
+  n.completeSeek(50000, 120001);
+  n.emit('timeUpdate', 120002);
+  assert.deepEqual(fixture.ticks(), [300000000, 300000000, 300000000]);
+  n.emit('timeUpdate', 49750);
+  assert.deepEqual(fixture.ticks(), [497500000, 497500000, 497500000]);
+});
+test('oversized AVPlayer updates cannot replace the page, resume point or next progress slot', async () => {
+  const f = setup(), calls = progressHttp(f, 204), {p, n} = await f.start();
+  n.emit('timeUpdate', 30000);
+  await p.controller.reports;
+  const count = calls.length;
+  now += 5000;
+  n.emit('timeUpdate', 120001);
+  await p.controller.reports;
+  assert.equal(p.playbackPosition, 30000, 'clock exceeded duration');
+  assert.equal(p.controller.snapshot().checkpoint, 30000);
+  assert.equal(p.controller.relativeSeekPosition, 30000);
+  assert.equal(calls.length, count);
+  checkpoint(30);
+  n.emit('timeUpdate', 35000);
+  await p.controller.reports;
+  assert.equal(calls.length, count + 1);
+  assert.equal(calls.at(-1).body.PositionTicks, 350000000);
+  checkpoint(35);
+});
+for (const landing of [120001, -1, NaN]) {
+  test('paused AVPlayer waits through oversized updates after seek clock ' + landing, async () => {
+    const f = setup(), calls = progressHttp(f, 204), {p, n} = await pausedOnline(f);
+    const count = calls.length;
+    n.seek = () => {};
+    p.controller.seek(51000);
+    n.completeSeek(51000, landing);
+    n.emit('timeUpdate', 120001);
+    await p.controller.reports;
+    assert.equal(p.controller.pendingSeekTarget, 51000);
+    assert.equal(p.controller.snapshot().checkpoint, 30000);
+    assert.equal(calls.length, count);
+    checkpoint(30);
+    n.emit('timeUpdate', 50800);
+    await p.controller.reports;
+    assert.equal(p.controller.pendingSeekTarget, undefined);
+    assert.equal(p.playbackPosition, 50800);
+    assert.equal(calls.length, count + 1);
+    assert.equal(calls.at(-1).body.PositionTicks, 508000000);
+    checkpoint(50.8);
+  });
+}
+test('leaving during oversized seek readback stops at the last confirmed position', async () => {
+  const f = setup(), calls = progressHttp(f, 204), {p, n} = await pausedOnline(f);
+  n.seek = () => {};
+  p.controller.seek(26000);
+  n.completeSeek(26000, 120001);
+  await p.controller.close();
+  await p.controller.reports;
+  assert.ok(calls.at(-1).path.endsWith('/Stopped'));
+  assert.equal(calls.at(-1).body.PositionTicks, 300000000);
+  assert.equal(fixture.ticks()[0], 300000000);
+});
+test('a new seek supersedes an oversized readback waiting for the next sample', async () => {
+  const f = setup(), calls = progressHttp(f, 204), {p, n} = await pausedOnline(f);
+  const count = calls.length;
+  n.seek = () => {};
+  p.controller.seek(50000);
+  n.completeSeek(50000, 150000);
+  p.controller.seek(0);
+  n.emit('timeUpdate', 49990);
+  await p.controller.reports;
+  assert.equal(p.controller.pendingSeekTarget, 0);
+  assert.equal(calls.length, count);
+  n.completeSeek(0, 0);
+  await p.controller.reports;
+  assert.equal(p.controller.snapshot().checkpoint, 0);
+  assert.equal(calls.at(-1).body.PositionTicks, 0);
+});
+for (const [duration, value] of [[120000,119999], [120000,120000], [0,37000], [-1,38000]]) {
+  test('AVPlayer accepts valid progress ' + value + ' with duration ' + duration, async () => {
+    const f = setup(), {p, n} = await f.start();
+    n.duration = duration;
+    n.emit('timeUpdate', value);
+    assert.equal(p.playbackPosition, value);
+    assert.equal(p.controller.snapshot().checkpoint, value);
+  });
+}
 test('out-of-order and invalid AVPlayer clocks cannot leak a target to disk or HTTP', async () => {
   const f = setup(), calls = progressHttp(f, 204), {p, n} = await pausedOnline(f);
   const prior = calls.length, requests = [];
