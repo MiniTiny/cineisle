@@ -1514,6 +1514,8 @@ MPV 初始字幕可见性采用可选布尔字段，省略时保留开启默认�
 
 ### 单集所属剧集导航
 
+运行 `node tests/series-season-window.test.cjs`，从独立的在线单集点剧名，切换主页签后核对单集与所属剧集重读、阅读位置和横向季列表。继续进入季和单集后再点剧名，验证复用同次访问的既有剧集页，返回不会重新进入刚退出的季。补测剧集身份变化、下一集、错误栈索引、锁屏与账号变化。
+
 用 `node tests/brand-media-detail.test.cjs` 和 `node tests/episode-series-navigation.test.cjs` 核对季详情背景、海报的 ID 和标签，覆盖缓存、窄屏、短横屏大字号、PIN 遮挡和父级 ID 异常。季页只显示剧名，保留单集的返回剧集入口。设备上另验海报比例、文字换行和真实服务图片加载。
 
 运行 `node tests/brand-media-detail.test.cjs`，核对单集详情使用单集主图，电影与剧集仍用背景图。检查缓存详情、短横屏大字号、无片长、越界进度、继续播放所选来源和 PIN 遮挡。

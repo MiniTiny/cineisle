@@ -95,7 +95,9 @@ function collectionBookmark(value?: CollectionBookmark): CollectionBookmark | un
     width: value.width, height: value.height, scale: value.scale, offset: value.offset };
 }
 
-// Online detail pages can descend through a season or go straight to Next Up.
+// A directly opened season can lead to an episode, its parent series, then a season and an episode.
+// From there the series already exists in the stack. A second ParentSeries is never valid.
+const maxSeriesSteps: number = 4;
 // Retain only identities and positions. Re-read the parent's children before following a step.
 export interface SeriesStep {
   parent: string;
@@ -109,18 +111,26 @@ export interface SeriesStep {
   scale: number;
 }
 
+function followsSeriesPath(steps: SeriesStep[], step: SeriesStep): boolean {
+  if (!steps.length) { return true; }
+  const previous = steps[steps.length - 1];
+  if (previous.id !== step.parent || (previous.parent === step.id && step.kind !== 'NextUp')) { return false; }
+  if (step.kind === 'ParentSeries') { return steps.length === 1 && previous.kind === 'Episode'; }
+  if (step.kind === 'Episode') { return previous.kind === 'Season'; }
+  return previous.kind === 'ParentSeries';
+}
+
 function seriesSteps(value?: SeriesStep[]): SeriesStep[] | undefined {
-  if (!Array.isArray(value) || !value.length || value.length > 2) { return undefined; }
+  if (!Array.isArray(value) || !value.length || value.length > maxSeriesSteps) { return undefined; }
   const steps: SeriesStep[] = [];
   for (const step of value) {
     if (!step || typeof step.parent !== 'string' || !step.parent || typeof step.id !== 'string' || !step.id ||
-      step.parent === step.id || !['Season', 'Episode', 'NextUp', 'Shelf'].includes(step.kind) ||
+      step.parent === step.id || !['Season', 'Episode', 'NextUp', 'Shelf', 'ParentSeries'].includes(step.kind) ||
       (step.shelf !== undefined && (step.kind !== 'NextUp' || typeof step.shelf !== 'string' || !step.shelf)) ||
       (step.card !== undefined && !Number.isFinite(step.card)) ||
       (step.scroll !== undefined && (!Number.isFinite(step.scroll) || step.scroll < 0)) ||
       ![step.width, step.height, step.scale].every((n: number) => Number.isFinite(n) && n > 0)) { return undefined; }
-    if (steps.length && (steps[0].kind !== 'Season' || step.kind !== 'Episode' ||
-      steps[0].id !== step.parent || steps[0].parent === step.id)) { return undefined; }
+    if (!followsSeriesPath(steps, step)) { return undefined; }
     steps.push({ parent: step.parent, id: step.id, kind: step.kind, shelf: step.shelf, scroll: detailOffset(step.scroll),
       card: step.card, width: step.width, height: step.height, scale: step.scale });
   }

@@ -136,6 +136,7 @@ struct Detail {
   private childReturn?: ChildReturn;
   private firstSeason: number = 0;
   private seriesDepth: number = 0;
+  private navigationOwner?: () => boolean;
   private parentScroll?: number;
   private stopChildRestore?: () => void;
   private scrolledVisit: number = -1;
@@ -200,7 +201,8 @@ struct Detail {
     if ((navigation?.steps || (!group && params.downloadPath === undefined)) &&
       ['Movie', 'Series', 'Season', 'Episode'].includes(params.item.Type) &&
       (depth === 0 || (Number.isInteger(depth) && previous && MediaIdentity.same(previous.id, params.item.Id) &&
-        params.item.Type === (previous.kind === 'Season' ? 'Season' : 'Episode')))) {
+        previous.kind !== 'Shelf' && params.item.Type === (previous.kind === 'ParentSeries' ? 'Series' :
+          previous.kind === 'Season' ? 'Season' : 'Episode')))) {
       this.seriesDepth = depth;
       this.navigation = navigation;
       if (this.navigation) { this.offlineTab = AppService.experience?.snapshot().offline ?? false; }
@@ -211,6 +213,7 @@ struct Detail {
       this.offlinePath = this.downloadPath;
       this.sourceId = AppService.downloads.find((record: DownloadRecord) => MediaIdentity.same(record.id, this.item.Id) && record.path === this.downloadPath)?.mediaSourceId ?? '';
     }
+    if (this.navigation && this.pageClient) { this.navigationOwner = this.detailOwner(this.pageClient); }
     await this.refresh();
   }
   private tabAction(): (target: number) => void {
@@ -268,17 +271,17 @@ struct Detail {
   }
 
   private tabSeries(route: DetailNavigation): SeriesStep[] | undefined {
-    if (route.series || this.busy) { return route.series; }
+    if (route.series?.[this.seriesDepth] || this.busy) { return route.series; }
     const saved = this.seasonAnchor();
-    if (!saved) { return undefined; }
+    if (!saved) { return route.series; }
     const step = this.seriesStep(saved.rows[saved.index], saved);
-    if (!step) { return undefined; }
+    if (!step) { return route.series; }
     step.kind = 'Shelf';
-    return [step];
+    return (route.series ?? []).concat([step]);
   }
 
   private seriesStep(item: MediaItem, saved?: ChildReturn): SeriesStep | undefined {
-    if (this.usingCache || this.fromDownloads || !this.navigation || this.seriesDepth >= 2) { return undefined; }
+    if (this.usingCache || this.fromDownloads || !this.navigation) { return undefined; }
     const parent = this.item;
     let kind = item.Type;
     if (parent.Type === 'Series') {
@@ -304,6 +307,17 @@ struct Detail {
     this.cancelDetailPosition();
     if (!this.canAct() || this.leavingTab || this.usingCache || this.fromDownloads ||
       !MediaIdentity.same(this.item.Id, step.parent)) { return false; }
+    const resume: DetailNavigation = { origin: route.origin, visit: route.visit, actor: route.actor,
+      collection: route.collection, steps: route.steps, series: path, offset: offset };
+    if (step.kind === 'ParentSeries') {
+      const target = episodeSeriesTarget(this.item);
+      if (!target || !MediaIdentity.same(target.Id, step.id) || (this.navigationOwner && !this.navigationOwner())) {
+        route.offset = step.scroll;
+        return false;
+      }
+      this.openSeries(resume);
+      return true;
+    }
     const next = step.kind === 'NextUp';
     const index = next ? -1 : this.children.findIndex((row: MediaItem) =>
       row.Type === step.kind && MediaIdentity.same(row.Id, step.id));
@@ -316,8 +330,6 @@ struct Detail {
       }
       return false;
     }
-    const resume: DetailNavigation = { origin: route.origin, visit: route.visit, actor: route.actor,
-      collection: route.collection, steps: route.steps, series: path, offset: offset };
     this.openChild(child, this.childrenRevision, next ? undefined : index, resume);
     return true;
   }
@@ -373,6 +385,7 @@ struct Detail {
   private clearPage(): void {
     this.cancelDetailPosition();
     this.navigation = undefined;
+    this.navigationOwner = undefined;
     this.parentScroll = undefined;
     this.childReturn = undefined;
     this.stopChildRestore?.();
@@ -1305,20 +1318,60 @@ struct Detail {
     }
     finally { if (this.current(token, client)) { this.busy = false; } }
   }
-  private async openSeries(): Promise<void> {
+  private returnToSeries(route: DetailNavigation, target: MediaItem): boolean {
+    // Only Season and NextUp depart from a series. Never jump by URL: every detail shares it.
+    const path = route.series;
+    if (!path) { return false; }
+    for (let depth = this.seriesDepth - 1; depth >= 0; --depth) {
+      const step = path[depth];
+      if (step.kind !== 'Season' && step.kind !== 'NextUp') { continue; }
+      if (!MediaIdentity.same(step.parent, target.Id)) { return true; }
+      const stack = this.getUIContext().getRouter();
+      const index = stack.getState().index - (this.seriesDepth - depth);
+      if (index < 1) { return true; }
+      const state = stack.getStateByIndex(index);
+      const params = state?.params as RootDetailRoute;
+      if (state?.index !== index || params?.item?.Type !== 'Series' || !MediaIdentity.same(params.item.Id, target.Id) ||
+        (params.seriesDepth ?? 0) !== depth || params.navigation?.visit !== route.visit ||
+        params.navigation.origin !== route.origin) { return true; }
+      this.leavingTab = true;
+      stack.back(index);
+      return true;
+    }
+    return false;
+  }
+
+  private async openSeries(resume?: DetailNavigation): Promise<void> {
     const target = episodeSeriesTarget(this.item);
     const client = this.pageClient;
-    if (!target || !client || client !== AppService.client || !this.visible || !this.loaded ||
-      this.busy || this.deleted || this.locked || !AppLock.permit()) { return; }
+    if (!target || !client || !this.canAct() || !this.loaded || this.leavingTab ||
+      this.busy || this.deleted || (this.navigationOwner && !this.navigationOwner())) { return; }
     if (!target.Name) { target.Name = text('media_series'); }
     const token = this.generation;
+    const route = this.navigation;
+    const params: RootDetailRoute = { item: target };
+    if (route && !this.usingCache && !this.fromDownloads && !this.downloadPath) {
+      if (!resume) {
+        try { if (this.returnToSeries(route, target)) { return; } }
+        catch (e) { this.leavingTab = false; this.message = errorText(e as Error); return; }
+      }
+      const step: SeriesStep = { parent: MediaIdentity.key(this.item.Id), id: MediaIdentity.key(target.Id),
+        kind: 'ParentSeries', scroll: this.readingOffset(), width: this.viewportWidth,
+        height: this.viewportHeight, scale: this.fontScale };
+      params.seriesDepth = this.seriesDepth + 1;
+      params.navigation = resume ?? { origin: route.origin, visit: route.visit, steps: route.steps, actor: route.actor,
+        collection: route.collection, series: (route.series ?? []).concat([step]) };
+      this.parentScroll = resume ? resume.series?.[this.seriesDepth]?.scroll : step.scroll;
+    }
     this.beginAction();
     try {
-      const params: DetailRoute = { item: target };
       await router.pushUrl({ url: AppRoutes.detail, params: params });
-    }
-    catch (e) { if (this.current(token, client) && !this.locked && AppLock.permit()) { this.message = errorText(e as Error); } }
-    finally { if (this.current(token, client)) { this.busy = false; } }
+    } catch (e) {
+      if (this.current(token, client)) {
+        this.parentScroll = undefined;
+        if (this.canAct() && (!this.navigationOwner || this.navigationOwner())) { this.message = errorText(e as Error); }
+      }
+    } finally { if (this.current(token, client)) { this.busy = false; } }
   }
   private openPerson(person: Person): void {
     if (!this.canAct() || this.deleted) { return; }
