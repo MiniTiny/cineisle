@@ -1,4 +1,6 @@
-import { AppRoutes, SearchRoute } from '../utils/Navigation';
+import { AppRoutes, SearchRoute, MainTab, PersonalRoute, PersonalReturn, personalRoute, ListAnchor } from '../utils/Navigation';
+import { MainNavigation } from '../components/MainNavigation';
+import { LengthMetrics } from '@ohos.arkui.node';
 import { UiPalette } from '../utils/UiPalette';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { canRetryDownload, canStopDownload, downloadRemovalGuard, downloadVersion } from '../utils/DownloadIdentity';
@@ -65,6 +67,8 @@ struct Downloads {
   private visible: boolean = false;
   @State private searchOpening: boolean = false;
   @State searchRevision: number = 0;
+  private personal?: PersonalRoute;
+  @State private offlineTab: boolean = false;
   private categoryChosen: boolean = false;
   @State recordsRevision: number = 0;
   private actionRevision: number = 0;
@@ -97,10 +101,19 @@ struct Downloads {
         route.serverId !== this.client?.session.serverId || route.userId !== this.client?.session.userId;
       if (!this.invalidBrowser) { this.seriesId = route.seriesId!; this.seasonId = route.seasonId ?? ''; }
     }
+    if (!this.invalidBrowser && !this.seriesId) {
+      this.personal = personalRoute(route);
+      const saved = this.personal?.anchor?.filter;
+      if (saved === 'active' || saved === 'complete' || saved === 'failed') {
+        this.category = saved;
+        this.categoryChosen = true;
+      }
+    }
     this.updateRecords();
     if (this.seriesId) { this.category = 'complete'; this.categoryChosen = true; }
   }
   onPageShow(): void {
+    if (this.personal) { this.offlineTab = AppService.experience?.snapshot().offline ?? false; }
     this.searchOpening = false;
     if (this.client && this.client !== AppService.client) {
       this.onPageHide();
@@ -112,6 +125,7 @@ struct Downloads {
     }
     this.visible = true;
     AppService.subscribeDownloads(this.changed); this.changed();
+    this.restoreTab();
     this.startPolling();
     this.checkConnection();
   }
@@ -141,6 +155,7 @@ struct Downloads {
   }
   aboutToDisappear(): void { this.onPageHide(); }
   private invalidateNavigation(): void {
+    this.cancelTabRestore?.();
     ++this.searchRevision;
     ++this.generation;
     this.searchOpening = false;
@@ -203,6 +218,7 @@ struct Downloads {
         }, (latest: ExperienceState) => read.current() && !latest.offline);
         if (!read.current()) { return; }
         this.switchedOffline = saved.offline;
+        this.offlineTab = saved.offline;
         this.offerOffline = !saved.offline;
         this.connectionMessage = '';
       } catch (e) {
@@ -253,11 +269,75 @@ struct Downloads {
     this.overview = parent?.Overview ?? '';
     this.rowSource.replace(rows);
   }
+  private firstRow: number = 0;
+  private cancelTabRestore?: () => void;
+
+  private filterRows(): number {
+    return UiLayout.separateFilters(this.viewportHeight, this.landscape) ? 0 : 1;
+  }
+
+  private positionKey(row: DownloadRow): string {
+    if (row.seriesId) { return 'series:' + MediaIdentity.key(row.seriesId); }
+    const record = row.records[0];
+    return this.category === 'complete' ? 'item:' + MediaIdentity.key(record.id) : this.recordKey(record);
+  }
+
+  private downloadAnchor(): ListAnchor {
+    const anchor: ListAnchor = { ids: [], filter: this.category };
+    const index = this.firstRow - this.filterRows();
+    if (index < 0 || index >= this.rowSource.totalCount()) { return anchor; }
+    for (const i of [index, index + 1, index - 1]) {
+      if (i >= 0 && i < this.rowSource.totalCount()) { anchor.ids.push(this.positionKey(this.rowSource.getData(i))); }
+    }
+    try {
+      const rect = this.scroller.getItemRect(this.firstRow);
+      if (rect.height > 0 && Number.isFinite(rect.y)) { anchor.offset = -rect.y; }
+    } catch (_) {
+      // The list may have detached. Its media identities are sufficient to find the row.
+    }
+    return anchor;
+  }
+
+  private restoreTab(): void {
+    const anchor = this.personal?.anchor;
+    if (!this.personal || !anchor) { return; }
+    this.personal.anchor = undefined;
+    if (!anchor.ids.length || !this.currentPage() || anchor.filter !== this.category) { return; }
+    const observer = this.getUIContext().getUIObserver();
+    const visit = this.searchRevision;
+    const matches = captureSessionIdentity(this.client?.session, true);
+    const restore = (): void => {
+      if (this.cancelTabRestore !== cancel) { return; }
+      cancel();
+      if (!this.currentPage() || visit !== this.searchRevision || !matches(this.client?.session) ||
+        anchor.filter !== this.category) { return; }
+      for (const id of anchor.ids) {
+        for (let i = 0; i < this.rowSource.totalCount(); i++) {
+          if (this.positionKey(this.rowSource.getData(i)) !== id) { continue; }
+          this.firstRow = i + this.filterRows();
+          if (anchor.offset === undefined) { this.scroller.scrollToIndex(this.firstRow, false, ScrollAlign.START); }
+          else {
+            this.scroller.scrollToIndex(this.firstRow, false, ScrollAlign.START, { extraOffset: LengthMetrics.vp(anchor.offset) });
+          }
+          return;
+        }
+      }
+    };
+    const cancel = (): void => {
+      this.cancelTabRestore = undefined;
+      observer.off('didLayout', restore);
+    };
+    this.cancelTabRestore = cancel;
+    observer.on('didLayout', restore);
+  }
+
   private selectCategory(category: DownloadCategory): void {
     if (!this.visible || this.locked || !AppLock.permit() || this.client !== AppService.client) { return; }
     this.categoryChosen = true;
     if (category === this.category) { this.invalidateRemoval(); return; }
     this.invalidateTaskActions();
+    this.cancelTabRestore?.();
+    this.firstRow = 0;
     this.category = category;
     this.publishRows(this.visibleRows());
     // Only a new category resets the viewport. Transfer progress keeps the current position.
@@ -379,6 +459,24 @@ struct Downloads {
       }
     };
   }
+  private tabAction(): (target: number) => void {
+    const page = this.personal;
+    const client = this.client;
+    const store = AppService.experience;
+    const matches = captureSessionIdentity(client?.session, true);
+    const visit = this.searchRevision;
+    return (target: number): void => {
+      if (!page || page !== this.personal || !client || client !== this.client || !matches(client.session) ||
+        store !== AppService.experience || visit !== this.searchRevision || this.searchOpening ||
+        !(this.currentPage() && !this.busy) || (target === MainTab.Discover && store?.snapshot().offline)) { return; }
+      const anchor = this.downloadAnchor();
+      const result: PersonalReturn = { visit: page.visit, target: target, anchor: anchor };
+      this.searchOpening = true;
+      try { router.back({ url: AppRoutes.index, params: result }); }
+      catch (e) { this.searchOpening = false; this.message = errorText(e as Error); }
+    };
+  }
+
   private searchAction(): () => Promise<void> {
     const revision = this.searchRevision; const client = this.client;
     const allowed = (): boolean => client !== undefined && revision === this.searchRevision && client === this.client && this.currentPage();
@@ -636,12 +734,19 @@ struct Downloads {
             BrandState({ label: this.seriesId || this.invalidBrowser ? $r('app.string.offline_detail_missing') : $r('app.string.no_downloads'), icon: $r('app.media.menu_offline') })
         } }
       }.layoutWeight(1).width('100%')
+        .onScrollIndex((first: number) => { if (this.visible && first >= 0) { this.firstRow = first; } })
+        .onScrollStart(() => { this.cancelTabRestore?.(); })
         .onVisibleAreaChange([0], (visible: boolean) => {
           this.listVisible = visible;
           if (visible) { this.checkConnection(); }
         })
 
-    }.padding(16).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background)).width('100%').height('100%')
+    }.padding(16).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background)).width('100%').layoutWeight(1)
+      }
+      if (!this.locked && this.personal) {
+        ForEach([this.searchRevision], (_revision: number) => {
+          MainNavigation({ tab: this.personal!.origin, offline: this.offlineTab, onSelect: this.tabAction() })
+        }, (revision: number) => 'tabs-' + revision)
       }
     }.width('100%').height('100%').onAreaChange((_old: Area, area: Area) => { this.viewportWidth = Number.parseFloat(String(area.width)); this.viewportHeight = Number.parseFloat(String(area.height)); })
   }

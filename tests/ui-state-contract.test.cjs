@@ -7,6 +7,9 @@ test('UI state actual configuration entry publishes original viewport keys',asyn
 test('UI state actual lock initialization publishes closed then unlocked',async check=>{const {AppLock}=h.load('service/AppLock.ets');await AppLock.initialize();check(()=>{assert.deepEqual(f.events(),[['cineIsleLocked',true],['cineIsleLocked',false]]);assert.equal(AppStorage.values.get('cineIsleLocked'),false);});});
 test('UI state literal subscribers agree with fixed publisher contract',async check=>{const found=f.trace().call('subscriber-read',()=>{const keys=[],walk=dir=>{for(const e of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,e.name);if(e.isDirectory())walk(file);else if(e.name.endsWith('.ets'))for(const m of fs.readFileSync(file,'utf8').matchAll(/@StorageLink\('([^']+)'\)\s*(?:@Watch\('[^']+'\)\s*)?(\w+)\s*:/g))keys.push([file,m[2],m[1]]);}};walk('entry/src/main/ets');return keys.sort((a,b)=>a[0].localeCompare(b[0])||a[1].localeCompare(b[1]));});check(()=>assert.deepEqual(found,[...require('./fixtures/ui-state-subscribers.json').bindings, ['entry/src/main/ets/pages/Index.ets','catalogRevision','cineIsleCatalogRevision'],
   ['entry/src/main/ets/pages/Downloads.ets','catalogRevision','cineIsleCatalogRevision'],
+  ['entry/src/main/ets/components/MainNavigation.ets','amoled','cineIsleAmoled'],
+  ['entry/src/main/ets/components/MainNavigation.ets','fontScale','cineIsleFontScale'],
+  ['entry/src/main/ets/components/MainNavigation.ets','palette','cineIslePalette'],
   ['entry/src/main/ets/components/CompactDialog.ets','locked','cineIsleLocked'],
   ['entry/src/main/ets/components/DownloadVersionDialog.ets','locked','cineIsleLocked'],
   ['entry/src/main/ets/components/ReadErrorActions.ets','amoled','cineIsleAmoled'],

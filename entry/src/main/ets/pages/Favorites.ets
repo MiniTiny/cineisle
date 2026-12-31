@@ -2,7 +2,8 @@ import { LengthMetrics } from '@ohos.arkui.node';
 import { ReadErrorActions } from '../components/ReadErrorActions';
 import { ReadArea, ReadErrorReport } from '../utils/ReadErrorReport';
 import { MediaIdentity } from '../utils/MediaIdentity';
-import { AppRoutes, SearchRoute } from '../utils/Navigation';
+import { AppRoutes, SearchRoute, MainTab, PersonalRoute, PersonalReturn, personalRoute, ListAnchor } from '../utils/Navigation';
+import { MainNavigation } from '../components/MainNavigation';
 import { favoriteCategories, favoriteOrders, FavoriteChoice, defaultFavoriteCategory, defaultFavoriteOrder } from '../utils/FavoriteOptions';
 import { UiPalette } from '../utils/UiPalette';
 import { captureSessionIdentity } from '../utils/Accounts';
@@ -87,6 +88,8 @@ struct Favorites {
   private visible: boolean = false;
   private searchOpening: boolean = false;
   @State searchRevision: number = 0;
+  private personal?: PersonalRoute;
+  @State private offlineTab: boolean = false;
   private appliedFilter: string = '';
   @State private appliedQuery: string = '';
   private pendingQuery?: FavoriteQuery;
@@ -109,14 +112,27 @@ struct Favorites {
     this.client = AppService.client;
     const prefs = AppService.experience?.snapshot() ?? new ExperienceState();
     this.category = prefs.favoriteCategory; this.genre = prefs.favoriteGenre; this.query = prefs.favoriteQuery;
-    this.unwatched = prefs.favoriteUnwatched; this.order = prefs.favoriteOrder; this.refresh();
+    this.unwatched = prefs.favoriteUnwatched; this.order = prefs.favoriteOrder;
+    this.personal = personalRoute(router.getParams());
+    const anchor = this.personal?.anchor;
+    const client = this.client;
+    const store = AppService.experience;
+    const matches = captureSessionIdentity(client?.session, true);
+    const saved: FavoritePosition | undefined = anchor && client ? {
+      ids: anchor.ids, offset: anchor.offset, current: () => client === this.client && matches(client.session) &&
+        store === AppService.experience && this.appliedFilter === anchor.filter
+    } : undefined;
+    // A synchronous offline refresh must wait for onPageShow before restoring a returned grid.
+    if (saved) { this.gridPosition = saved; }
+    else { this.refresh(); }
   }
   private readonly removalDialog: BrandDialogOwner = {};
   private stopRemovals: (() => void) | undefined = undefined;
   private removedDuringAction: Set<string> = new Set<string>();
   onPageShow(): void {
+    if (this.personal) { this.offlineTab = AppService.experience?.snapshot().offline ?? false; }
     const saved = this.gridPosition;
-    this.forgetGrid();
+    if (!this.busy) { this.forgetGrid(); }
     this.searchOpening = false; this.visible = true;
     if (this.client && this.client !== AppService.client) {
       this.favoriteIndex = undefined;
@@ -248,6 +264,27 @@ struct Favorites {
   private canRecover(revision: number, client: JellyfinClient): boolean {
     return this.visible && !this.locked && AppLock.permit() && this.current(revision) && this.client === client;
   }
+  private tabAction(): (target: number) => void {
+    const page = this.personal;
+    const client = this.client;
+    const store = AppService.experience;
+    const matches = captureSessionIdentity(client?.session, true);
+    const visit = this.searchRevision;
+    return (target: number): void => {
+      if (!page || page !== this.personal || !client || client !== this.client || !matches(client.session) ||
+        store !== AppService.experience || visit !== this.searchRevision || this.searchOpening ||
+        !(this.canRecover(this.revision, client)) || (target === MainTab.Discover && store?.snapshot().offline)) { return; }
+      if (this.pendingQuery) { this.filter(); }
+      const position = this.gridPosition ?? this.rememberGrid();
+      const anchor: ListAnchor | undefined = position?.current() ?
+        { ids: position.ids, filter: this.appliedFilter, offset: position.offset } : undefined;
+      const result: PersonalReturn = { visit: page.visit, target: target, anchor: anchor };
+      this.searchOpening = true;
+      try { router.back({ url: AppRoutes.index, params: result }); }
+      catch (e) { this.searchOpening = false; this.message = errorText(e as Error); }
+    };
+  }
+
   private searchAction(): () => Promise<void> {
     const revision = this.searchRevision; const client = this.client;
     const allowed = (): boolean => client !== undefined && revision === this.searchRevision && client === this.client && this.canRecover(this.revision, client);
@@ -398,7 +435,8 @@ struct Favorites {
       }
       this.selected = retained;
     }
-    if (changed) {
+    // A new page applies its initial filter before the final server page arrives.
+    if (changed && (save || !this.gridPosition?.current())) {
       this.forgetGrid();
       this.firstCell = 0;
       this.scroller.scrollTo({ xOffset: 0, yOffset: 0 });
@@ -421,6 +459,7 @@ struct Favorites {
 
   private lockChanged(): void {
     if (this.locked) {
+      ++this.searchRevision;
       this.cancelQuery();
       this.forgetGrid();
       this.firstCell = 0;
@@ -997,7 +1036,7 @@ struct Favorites {
             BrandHeader({ label: $r('app.string.favorites'), searchable: true, onSearch: this.searchAction(), refreshable: true, available: !this.busy, onBack: () => router.back(), onRefresh: this.failureRefresh() })
           }, (revision: number) => String(revision) + '-' + String(this.revision))
           this.readFailurePanel()
-        }.padding(16).width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
+        }.padding(16).width('100%').layoutWeight(1).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
       }
       else {
     Column({ space: 10 }) {
@@ -1013,7 +1052,12 @@ struct Favorites {
       }.width('100%').layoutWeight(1)
         .pullToRefresh(!this.busy && !this.searchOpening)
         .onRefreshing(this.pullAction(this.readVisit))
-    }.padding(16).width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
+    }.padding(16).width('100%').layoutWeight(1).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
+      }
+      if (!this.locked && this.personal) {
+        ForEach([this.searchRevision], (_revision: number) => {
+          MainNavigation({ tab: this.personal!.origin, offline: this.offlineTab, onSelect: this.tabAction() })
+        }, (revision: number) => 'tabs-' + revision)
       }
     }.width('100%').height('100%').onAreaChange((_old: Area, area: Area) => { this.viewportWidth = Number.parseFloat(String(area.width)); this.viewportHeight = Number.parseFloat(String(area.height)); })
   }
