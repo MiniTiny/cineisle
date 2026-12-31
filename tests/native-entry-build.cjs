@@ -13,7 +13,7 @@ exports.build=({core=false,captionLayout=false,assErrors=false,assTimestamp=fals
   assert.ok(fs.existsSync(path.join(prefix,'include/ass/ass.h')),'Prepare the pinned native ASS headers with scripts/build.sh');
   const include=path.join(directory,'include');fs.mkdirSync(path.join(include,'napi'),{recursive:true});
   fs.writeFileSync(path.join(include,'napi/native_api.h'),'#include <node_api.h>\n');
-  for(const name of ['native_drawing','info'])fs.symlinkSync(path.join(require('./deveco-runtime.cjs').resolveDeveco().nativeHome,'sysroot/usr/include',name),path.join(include,name),'dir');
+  for(const name of ['native_drawing','info','multimedia'])fs.symlinkSync(path.join(require('./deveco-runtime.cjs').resolveDeveco().nativeHome,'sysroot/usr/include',name),path.join(include,name),'dir');
   const compiler=process.env.CXX||'clang++';
   const common=['-std=c++17','-fPIC','-I'+include,'-I'+nodeInclude,'-I'+path.join(prefix,'include')];
   const run=(command,args)=>{
@@ -23,6 +23,8 @@ exports.build=({core=false,captionLayout=false,assErrors=false,assTimestamp=fals
   const sources=[captionParagraph?'tests/native-entry-fixture/caption-paragraph-entry.cpp':captionInput?'tests/native-entry-fixture/caption-input-entry.cpp':assTimestamp?'tests/native-entry-fixture/ass-timestamp-entry.cpp':assErrors?'tests/native-entry-fixture/ass-errors-entry.cpp':'entry/src/main/cpp/ass/NapiAssRenderer.cpp','entry/src/main/cpp/ass/AssRenderer.cpp',
     captionParagraph?'tests/native-entry-fixture/caption-paragraph.cpp':captionInput?'tests/native-entry-fixture/caption-input.cpp':captionLayout?'tests/native-entry-fixture/caption-layout.cpp':'tests/native-entry-fixture/caption.cpp',assTimestamp?'tests/native-entry-fixture/ass-timestamp-engine.cpp':assErrors?'tests/native-entry-fixture/ass-errors-engine.cpp':'tests/native-entry-fixture/ass-engine.cpp'];
   if(captionLayout)sources.push('tests/native-entry-fixture/drawing-layout.cpp');
+  const embedded=sources.length;
+  sources.push('entry/src/main/cpp/caption/NapiEmbeddedSubtitle.cpp');
   const objects=sources.map((source,i)=>{
     const object=path.join(directory,i+'.o');run(compiler,[...common,'-c',source,'-o',object]);return object;
   });
@@ -32,8 +34,16 @@ exports.build=({core=false,captionLayout=false,assErrors=false,assTimestamp=fals
   const implemented=captionLayout?new Set([...run(process.env.NM||'nm',['-g',objects[4]]).matchAll(/\bT\s+_?((?:OH_Drawing_|fribidi_)[A-Za-z0-9_]+)/g)].map(m=>m[1])):new Set();
   const names=[...new Set([...undefinedSymbols.matchAll(/\b_?((?:OH_Drawing_|fribidi_)[A-Za-z0-9_]+)/g)].map(m=>m[1]))].filter(name=>!implemented.has(name));
   assert.ok(names.length>0,'Expected explicit unexecuted drawing dependencies');
-  const traps=path.join(directory,'drawing-traps.cpp');
-  fs.writeFileSync(traps,'#include <cstdlib>\n'+names.map(name=>`extern "C" void ${name}() { std::abort(); }`).join('\n'));
+  // Compile the real embedded subtitle callback. The host can verify arguments
+  // and file descriptors, but must stop if it ever reaches the device demuxer.
+  const media=run(process.env.NM||'nm',['-u',objects[embedded]]);
+  const functions=[...new Set([...media.matchAll(/\b_?(OH_AV[A-Za-z0-9_]+)/g)].map(m=>m[1]))];
+  const keys=[...new Set([...media.matchAll(/\b_?(OH_MD_KEY_[A-Za-z0-9_]+)/g)].map(m=>m[1]))];
+  assert.ok(functions.includes('OH_AVSource_CreateWithFD') && keys.length>0,'Expected platform media dependencies');
+  const traps=path.join(directory,'platform-traps.cpp');
+  fs.writeFileSync(traps,'#include <cstdlib>\n'+
+    [...names,...functions].map(name=>`extern "C" void ${name}() { std::abort(); }`).join('\n')+
+    '\nextern "C" {\n'+keys.map(name=>`const char *${name} = nullptr;`).join('\n')+'\n}\n');
   const output=path.join(directory,'entry.node');
   const linking=process.platform==='darwin'?['-bundle','-undefined','dynamic_lookup']:['-shared'];
   run(compiler,[...common,...linking,...objects,traps,'-o',output]);
