@@ -30,6 +30,7 @@ export interface SystemQueueRequest {
 export interface SystemPlayerView {
   changed: (state: SystemPlayerState) => void;
   error: (message: string) => void;
+  speedRejected?: () => void;
   speedChanged?: (speed: number) => void;
   next: (request?: SystemQueueRequest) => Promise<void>;
   previous?: (request?: SystemQueueRequest) => Promise<void>;
@@ -199,7 +200,11 @@ export class SystemPlayback {
     });
     session.on('setSpeed', (speed: number) => {
       if (!active() || !this.controlAllowed()) { return; }
-      if (!isPlaybackRate(speed)) { this.view.error(text('speed_failed')); return; }
+      if (!isPlaybackRate(speed)) {
+        if (this.view.speedRejected) { this.view.speedRejected(); }
+        else { this.view.error(text('speed_failed')); }
+        return;
+      }
       if (this.controller.setSpeed(speed)) { this.view.speedChanged?.(speed); }
       this.sync(true);
     });
