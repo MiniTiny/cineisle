@@ -50,6 +50,7 @@ platform.set('@ohos.net.http', { RequestMethod: { GET: 'GET', POST: 'POST', DELE
     if (value instanceof Error) throw value;
     assert.ok(value, 'Each platform request must have an explicit fixture'); return value;
   }, destroy() {} }) });
+platform.set('@ohos.arkui.node', { LengthMetrics: { vp: value => ({ value, unit: 'vp' }) } });
 platform.set('@ohos.router', { getParams: () => routeParams, back() { navigation.push({ back: true }); }, async pushUrl(route) { navigation.push(route); } });
 
 function load(relative) {
@@ -74,8 +75,8 @@ function load(relative) {
     const base = path.resolve(path.dirname(file), id);
     return load(fs.existsSync(base + '.ts') ? base + '.ts' : base + '.ets');
   };
-  vm.runInThisContext('(function(require,module,exports,getContext,$r,AlertDialog,canIUse){' + js + '\n})', { filename: file })
-    (localRequire, module, module.exports, () => context, id => ({ id }), { show: value => { dialog = require('./dialog-fixture.cjs').dialogFixture(value); } }, () => false);
+  vm.runInThisContext('(function(require,module,exports,getContext,$r,AlertDialog,canIUse,Scroller){' + js + '\n})', { filename: file })
+    (localRequire, module, module.exports, () => context, id => ({ id }), { show: value => { dialog = require('./dialog-fixture.cjs').dialogFixture(value); } }, () => false, class Scroller {});
   return module.exports;
 }
 const { AppService } = load('service/AppService.ets');

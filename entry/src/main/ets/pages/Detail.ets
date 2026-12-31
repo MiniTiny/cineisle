@@ -1,3 +1,4 @@
+import { LengthMetrics } from '@ohos.arkui.node';
 import { MediaGridDataSource } from '../components/MediaGridDataSource';
 import { ReadErrorActions } from '../components/ReadErrorActions';
 import { PlaybackPreparationReport, ReadErrorReport } from '../utils/ReadErrorReport';
@@ -43,6 +44,18 @@ import { episodePremiereDate } from '../service/MediaDates';
 
 interface DetailRead extends ClientRead {
   owns: () => boolean;
+}
+
+interface ChildReturn {
+  rows: MediaItem[];
+  index: number;
+  cancelled?: boolean;
+  owns: () => boolean;
+  season: boolean;
+  width: number;
+  height: number;
+  scale: number;
+  offset?: number;
 }
 
 interface DetailFile { path: string; bytes?: number }
@@ -108,6 +121,10 @@ struct Detail {
   private batchPresentation: number = 0;
   private visible: boolean = true;
   private generation: number = 0;
+  private childScroller: Scroller = new Scroller();
+  private childReturn?: ChildReturn;
+  private stopChildRestore?: () => void;
+  private scrolledVisit: number = -1;
   private detailRead?: DetailRead;
   private playRead?: ClientRead;
   private resumeDetail?: () => boolean;
@@ -133,11 +150,18 @@ struct Detail {
     if (this.pageClient && this.pageClient !== AppService.client) { this.clearPage(); router.back(); return; }
     this.downloadRefreshVisible = true;
     AppService.subscribeDownloads(this.downloadChanged); this.updateDownload();
+    const saved = this.childReturn;
+    this.childReturn = undefined;
     if (this.resumeDetail) { this.resumeInterruptedRead(); }
-    else if (this.loaded && !this.busy && !this.deleted) { this.refresh(); }
+    else if (this.loaded && !this.busy && !this.deleted) { this.refresh(saved); }
   }
-  onPageHide(): void { this.cancelDetailRead(true); this.retireActionPrompts(); ++this.readVisit; ++this.selectionVisit; this.visible = false; this.batchStatus = undefined; this.downloadRefreshVisible = false; this.stopDownloadRefresh(); this.generation++; this.busy = false; AppService.unsubscribeDownloads(this.downloadChanged); }
-  aboutToDisappear(): void { this.onPageHide(); this.resumeDetail = undefined; }
+  onPageHide(): void {
+    this.stopChildRestore?.();
+    this.cancelDetailRead(true); this.retireActionPrompts(); ++this.readVisit; ++this.selectionVisit;
+    this.visible = false; this.batchStatus = undefined; this.downloadRefreshVisible = false;
+    this.stopDownloadRefresh(); this.generation++; this.busy = false; AppService.unsubscribeDownloads(this.downloadChanged);
+  }
+  aboutToDisappear(): void { this.onPageHide(); this.resumeDetail = undefined; this.childReturn = undefined; }
 
   async aboutToAppear(): Promise<void> {
     const params = router.getParams() as DetailRoute;
@@ -169,6 +193,8 @@ struct Detail {
     return AppService.downloads.filter((record: DownloadRecord) => record.state === 'complete' && record.item.Type === 'Episode');
   }
   private clearPage(): void {
+    this.childReturn = undefined;
+    this.stopChildRestore?.();
     this.cancelDetailRead();
     this.fromDownloads = false;
     this.completedEpisodes = [];
@@ -237,15 +263,19 @@ struct Detail {
     if (!this.busy && owns()) { this.refresh(); }
   }
 
-  private beginDetailRead(client: JellyfinClient, token: number): DetailRead {
+  private detailOwner(client: JellyfinClient): () => boolean {
     const matches = captureSessionIdentity(client.session, true);
     const owner = AppService.experience;
     const id = this.item.Id;
     const path = this.downloadPath;
     const group = this.fromDownloads;
-    const owns = (): boolean => client === this.pageClient && client === AppService.client &&
+    return (): boolean => client === this.pageClient && client === AppService.client &&
       matches(client.session) && owner === AppService.experience && !this.deleted &&
       MediaIdentity.same(id, this.item.Id) && path === this.downloadPath && group === this.fromDownloads;
+  }
+
+  private beginDetailRead(client: JellyfinClient, token: number): DetailRead {
+    const owns = this.detailOwner(client);
     const read: DetailRead = {
       owns: owns,
       current: (): boolean => this.detailRead?.owns === owns && this.visible && token === this.generation &&
@@ -255,8 +285,12 @@ struct Detail {
     return read;
   }
 
-  private async refresh(): Promise<void> {
+  private async refresh(saved?: ChildReturn): Promise<void> {
     if (!this.visible || this.deleted || !this.item.Id) { return; }
+    this.stopChildRestore?.();
+    this.childReturn = undefined;
+    this.readVisit++;
+    let refreshed = false;
     this.retireActionPrompts();
     this.cancelDetailRead();
     let read: DetailRead | undefined = undefined;
@@ -303,6 +337,7 @@ struct Detail {
       }
       if (this.downloadChoiceId && !chooseDownloadSource(sources ?? this.item.MediaSources, this.downloadChoiceId)) { this.downloadChoiceId = ''; }
       if (this.item.Type !== 'Season') { this.updateDownload(true); }
+      refreshed = true;
     } catch (e) {
       const client = this.pageClient;
       if (this.visible && token === this.generation && client === AppService.client && (!read || read.current())) {
@@ -336,6 +371,7 @@ struct Detail {
       }
       if (this.detailRead === read) { this.detailRead = undefined; }
     }
+    if (saved && refreshed && this.visible && token === this.generation) { this.restoreChild(saved, token); }
   }
   private matchingRecords(): DownloadRecord[] {
     const cachedVideo = this.usingCache && (this.item.Type === 'Movie' || this.item.Type === 'Episode');
@@ -732,6 +768,8 @@ struct Detail {
   }
   private actionLockChanged(): void {
     if (this.locked) {
+      this.stopChildRestore?.();
+      this.childReturn = undefined;
       this.cancelDetailRead(true);
       this.readVisit++;
       this.retireActionPrompts();
@@ -947,24 +985,102 @@ struct Detail {
       ]
     }, this.viewportWidth, this.viewportHeight, this.deleteDialog);
   }
-  private childNavigation(child: MediaItem): (item: MediaItem) => void {
-    const revision = this.childrenRevision; const id = child.Id; const type = child.Type;
-    return (item: MediaItem): void => {
-      if (item.Id === id && item.Type === type) { this.openChild(item, revision); }
+  private rememberChild(client: JellyfinClient, index: number): ChildReturn {
+    const season = this.item.Type === 'Season';
+    const saved: ChildReturn = {
+      rows: this.children, index, owns: this.detailOwner(client), season,
+      width: this.viewportWidth, height: this.viewportHeight, scale: this.fontScale
+    };
+    try {
+      // The season header occupies the first vertical row. The horizontal shelf has no header.
+      const rect = this.childScroller.getItemRect(index + (season ? 1 : 0));
+      const start = season ? rect.y : rect.x;
+      if ((season ? rect.height : rect.width) > 0 && Number.isFinite(start)) { saved.offset = -start; }
+    } catch (_) {
+      // The list may already be detached. Its member identity still applies.
+    }
+    return saved;
+  }
+
+  private childReturnIndex(saved: ChildReturn): number {
+    const selected = saved.rows[saved.index];
+    const index = this.children.findIndex((row: MediaItem) => MediaIdentity.same(row.Id, selected.Id));
+    if (index >= 0) { return index; }
+    // Keep the old display order for fallback, even when the refreshed rows were reordered.
+    const positions = new Map<string, number>();
+    this.children.forEach((row: MediaItem, i: number) => { positions.set(MediaIdentity.key(row.Id), i); });
+    for (let i = saved.index + 1; i < saved.rows.length; i++) {
+      const next = positions.get(MediaIdentity.key(saved.rows[i].Id));
+      if (next !== undefined) { return next; }
+    }
+    for (let i = saved.index - 1; i >= 0; i--) {
+      const previous = positions.get(MediaIdentity.key(saved.rows[i].Id));
+      if (previous !== undefined) { return previous; }
+    }
+    return -1;
+  }
+
+  private childScrollStart(visit: number): () => void {
+    return (): void => {
+      if (visit !== this.readVisit || !this.visible) { return; }
+      this.scrolledVisit = visit;
+      this.stopChildRestore?.();
     };
   }
-  private async openChild(item: MediaItem, revision?: number): Promise<void> {
+
+  private restoreChild(saved: ChildReturn, token: number): void {
+    if (saved.cancelled || this.scrolledVisit === this.readVisit || !this.children.length || !saved.owns()) { return; }
+    const observer = this.getUIContext().getUIObserver();
+    const restore = (): void => {
+      if (this.stopChildRestore !== stop) { return; }
+      stop();
+      if (saved.cancelled || token !== this.generation || !this.canAct() || this.busy || !saved.owns() ||
+        this.item.Type !== (saved.season ? 'Season' : 'Series')) { return; }
+      const index = this.childReturnIndex(saved);
+      if (index < 0) { return; }
+      const cell = index + (saved.season ? 1 : 0);
+      if (saved.offset !== undefined && saved.width === this.viewportWidth &&
+        saved.height === this.viewportHeight && saved.scale === this.fontScale) {
+        this.childScroller.scrollToIndex(cell, false, ScrollAlign.START, { extraOffset: LengthMetrics.vp(saved.offset) });
+      } else {
+        this.childScroller.scrollToIndex(cell, false, ScrollAlign.START);
+      }
+    };
+    const stop = (): void => {
+      this.stopChildRestore = undefined;
+      observer.off('didLayout', restore);
+    };
+    this.stopChildRestore = stop;
+    observer.on('didLayout', restore);
+  }
+
+  private childNavigation(child: MediaItem, index?: number): (item: MediaItem) => void {
+    const revision = this.childrenRevision; const id = child.Id; const type = child.Type;
+    return (item: MediaItem): void => {
+      if (item.Id === id && item.Type === type) { this.openChild(item, revision, index); }
+    };
+  }
+  private async openChild(item: MediaItem, revision?: number, index?: number): Promise<void> {
     if (!this.canAct() || !this.loaded || this.busy || this.deleted ||
       (revision !== undefined && revision !== this.childrenRevision) ||
       (!(this.nextUp?.Id === item.Id && this.nextUp.Type === item.Type) &&
       !this.children.some((child: MediaItem) => child.Id === item.Id && child.Type === item.Type))) { return; }
     const client = AppService.requireClient(); const token = this.generation;
+    this.stopChildRestore?.();
+    const saved = index !== undefined && this.children[index]?.Id === item.Id ?
+      this.rememberChild(client, index) : undefined;
+    this.childReturn = saved;
     this.beginAction();
     try {
       const downloadedChild = this.fromDownloads && this.children.some((child: MediaItem) => child.Id === item.Id && child.Type === item.Type);
       const params: DetailRoute = this.usingCache || downloadedChild ? localDetailRoute(item, downloadedChild) : { item: item };
       await router.pushUrl({ url: AppRoutes.detail, params: params });
-    } catch (e) { if (this.current(token, client)) { this.message = errorText(e as Error); } }
+    } catch (e) {
+      // Page show may already have handed this intent to a pending refresh.
+      if (saved) { saved.cancelled = true; }
+      if (this.childReturn === saved) { this.childReturn = undefined; }
+      if (this.current(token, client)) { this.message = errorText(e as Error); }
+    }
     finally { if (this.current(token, client)) { this.busy = false; } }
   }
   private async openSeries(): Promise<void> {
@@ -1206,11 +1322,12 @@ struct Detail {
       Column({ space: 14 }) {
         BrandHeading({ label: this.item.Type === 'Series' ? $r('app.string.seasons') : $r('app.string.episodes'), icon: $r('app.media.nav_library_active') })
         if (this.item.Type === 'Series') {
-          List({ space: 12 }) {
+          List({ space: 12, scroller: this.childScroller }) {
             LazyForEach(this.childSource, (child: MediaItem, index: number) => {
-              ListItem() { MediaCard({ item: child, onSelect: this.childNavigation(child) }).width(UiLayout.shelfWidth(this.viewportWidth - 32, false, this.fontScale)) }
+              ListItem() { MediaCard({ item: child, onSelect: this.childNavigation(child, index) }).width(UiLayout.shelfWidth(this.viewportWidth - 32, false, this.fontScale)) }
             }, (child: MediaItem, index: number) => `${this.childKey(child)}:${index}`)
-          }.listDirection(Axis.Horizontal).height(UiLayout.shelfHeight(this.viewportWidth - 32, this.fontScale, false)).width('100%')
+          }.onScrollStart(this.childScrollStart(this.readVisit))
+            .listDirection(Axis.Horizontal).height(UiLayout.shelfHeight(this.viewportWidth - 32, this.fontScale, false)).width('100%')
         } else {
           if (!this.usingCache && !this.fromDownloads && this.downloadableEpisodes().length > 0) {
             // DetailAction stores its callback at creation. Rebind it when the selection or list is replaced.
@@ -1391,7 +1508,7 @@ struct Detail {
   @Builder
   private seasonList() {
     // A single vertical List keeps the header scrollable and gives episodes a bounded viewport.
-    List() {
+    List({ scroller: this.childScroller }) {
       ListItem() { this.detailContent() }
       LazyForEach(this.childSource, (child: MediaItem, index: number) => {
         ListItem() {
@@ -1402,14 +1519,14 @@ struct Detail {
                 Text(episodeTitle(child, text)).fontSize(14).fontColor(this.palette.foreground).layoutWeight(1)
               }.width('100%')
             }
-            MediaCard({ item: child, wide: true, seasonEpisode: true, onSelect: this.childNavigation(child) }).width('100%')
+            MediaCard({ item: child, wide: true, seasonEpisode: true, onSelect: this.childNavigation(child, index) }).width('100%')
           }.width('100%')
             .padding({ left: 16, right: 16, bottom: index === this.children.length - 1 ? 16 : 14 })
             .borderRadius({ bottomLeft: index === this.children.length - 1 ? 20 : 0, bottomRight: index === this.children.length - 1 ? 20 : 0 })
             .backgroundColor(this.amoled ? this.palette.amoledBackground : this.palette.raised)
         }.padding({ left: 16, right: 16, bottom: index === this.children.length - 1 ? 16 : 0 })
       }, (child: MediaItem, index: number) => `${this.childKey(child)}:${index}`)
-    }.layoutWeight(1).width('100%')
+    }.layoutWeight(1).width('100%').onScrollStart(this.childScrollStart(this.readVisit))
   }
 
   build() {

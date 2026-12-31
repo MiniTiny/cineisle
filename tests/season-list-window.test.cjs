@@ -34,7 +34,7 @@ function fixture(scale = 1, count = 240) {
     pop() {}
   };
   const ui = render('Detail', { realMediaCard: true, appService: A, strings, lazyForEach,
-    detailData: { loadDetail: async () => { if (result.failure) throw result.failure; return result; }, localDetailRoute: item => ({ item, offline: true }) },
+    detailData: { loadDetail: async () => { if (result.wait) await result.wait; if (result.failure) throw result.failure; return result; }, localDetailRoute: item => ({ item, offline: true }) },
     router: { pushUrl: async route => routes.push(route), back: () => routes.push('back') },
     viewportWidth: scale === 1 ? 360 : 720, viewportHeight: scale === 1 ? 800 : 290,
     loaded: true, busy: false, locked: false, item: season, children: result.children }, scale);
@@ -134,6 +134,82 @@ test('empty season has its message and no batch controls', () => {
   const f = fixture(1, 0);
   assert.equal(f.total(), 0); assert.ok(!button(f.ui, 'batch_download'));
   assert.ok(f.nodes().some(n => n.args[0] === 'app.string.no_episodes'));
+});
+function openEpisode(f, y = -23.5) {
+  const jumps = [], layouts = new Set(), measured = [];
+  const list = () => f.nodes().find(n => n.type === 'List');
+  const scroller = list().args[0]?.scroller;
+  assert.ok(scroller);
+  scroller.getItemRect = index => { measured.push(index); return { x: 10, y, width: 300, height: 150 }; };
+  scroller.scrollToIndex = (...args) => jumps.push(structuredClone(args));
+  const context = f.view.getUIContext();
+  f.view.getUIContext = () => ({ ...context, getUIObserver: () => ({
+    on(name, fn) { assert.equal(name, 'didLayout'); layouts.add(fn); },
+    off(name, fn) { assert.equal(name, 'didLayout'); assert.ok(layouts.delete(fn)); }
+  }) });
+  f.draw(120);
+  f.card('Plot 121')();
+  assert.equal(f.routes[0].params.item.Id, 'e121');
+  f.view.onPageHide();
+  return { jumps, layouts, measured, list, layout: () => [...layouts].forEach(fn => fn()) };
+}
+const settle = () => new Promise(setImmediate);
+test('return to a reordered episode counts the header and preserves the selection and clipping', async () => {
+  const f = fixture();
+  f.click('batch_download'); f.draw(120); f.boxes()[1].attrs.onChange[0](true);
+  const p = openEpisode(f);
+  assert.deepEqual(p.measured, [122]);
+  f.result.children = [episode(300), ...f.result.children.map(e => e.Id === 'e121' ? { ...e, Overview: 'Plot new' } : e)];
+  f.view.onPageShow(); await settle();
+  assert.ok(f.draw(120).includes('Plot new')); assert.deepEqual(f.ids(), ['e121']);
+  assert.deepEqual(p.jumps, []); p.layout(); p.layout();
+  assert.equal(p.layouts.size, 0);
+  assert.deepEqual(p.jumps, [[123, false, 'start', { extraOffset: { value: 23.5, unit: 'vp' } }]]);
+  await f.view.refresh(); p.layout(); assert.equal(p.jumps.length, 1);
+  f.view.aboutToDisappear();
+});
+for (const [label, ids, index] of [['next', [120, 124, 123], 3], ['previous', [119, 120], 2], ['none', [260], null]]) {
+  test('episode removed while away uses ' + label + ' surviving row', async () => {
+    const f = fixture(), p = openEpisode(f);
+    f.result.children = ids.map(episode);
+    f.view.onPageShow(); await settle(); f.view.viewportWidth++; p.layout();
+    assert.deepEqual(p.jumps, index === null ? [] : [[index, false, 'start']]);
+    f.view.aboutToDisappear();
+  });
+}
+for (const change of ['scroll', 'lock', 'refresh', 'hide', 'dispose', 'token', 'group', 'season', 'client']) {
+  test('pending episode layout loses ownership on ' + change, async () => {
+    const f = fixture(), p = openEpisode(f), v = f.view;
+    v.onPageShow(); await settle(); f.draw();
+    const [stale] = p.layouts; assert.equal(typeof stale, 'function');
+    if (change === 'scroll') p.list().attrs.onScrollStart[0]();
+    if (change === 'lock') { v.locked = true; v.actionLockChanged(); }
+    if (change === 'refresh') await v.refresh();
+    if (change === 'hide') v.onPageHide();
+    if (change === 'dispose') v.aboutToDisappear();
+    if (change === 'token') f.client.session.token += '-renewed';
+    if (change === 'group') v.fromDownloads = true;
+    if (change === 'season') v.item = { ...season, Id: 'other' };
+    if (change === 'client') h.activate('another');
+    stale(); assert.deepEqual(p.jumps, []); assert.equal(p.layouts.size, 0);
+    v.aboutToDisappear();
+  });
+}
+test('scroll during a delayed refresh keeps new data and cancels repositioning', async () => {
+  const f = fixture(), p = openEpisode(f), gate = h.deferred();
+  f.result.wait = gate.promise;
+  f.view.onPageShow(); f.draw(); p.list().attrs.onScrollStart[0]();
+  f.result.children = [episode(121)]; gate.resolve(); await settle(); p.layout();
+  assert.equal(f.total(), 1); assert.deepEqual(p.jumps, []);
+  f.view.aboutToDisappear();
+});
+test('a failed return read never moves the old rows or the retry', async () => {
+  const f = fixture(), p = openEpisode(f);
+  f.result.failure = Error('http_401');
+  f.view.onPageShow(); await settle();
+  assert.equal(f.view.authorizationFailed, true); assert.equal(p.layouts.size, 0);
+  delete f.result.failure; await f.view.refresh(); p.layout(); assert.deepEqual(p.jumps, []);
+  f.view.aboutToDisappear();
 });
 (async () => {
   for (const { name, run } of tests) {
