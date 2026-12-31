@@ -70,6 +70,12 @@ struct Accounts {
     return (!this.usersOnly && !this.addressesOnly) || (!!this.scopedServerId && !!owner && owner === AppService.client &&
       owner.session.serverId === this.scopedServerId);
   }
+  private addingAction(): () => void {
+    const visit = this.pickerVisit;
+    return () => {
+      if (this.pickerCurrent(visit)) { this.toggleAdding(); }
+    };
+  }
   private toggleAdding(): void {
     if (this.usersOnly && (this.busy || !this.visible || this.locked || !AppLock.permit() || !this.scopeCurrent())) { return; }
     this.removalRevision++;
@@ -77,6 +83,7 @@ struct Accounts {
     this.quickAvailable = undefined;
     const adding = !this.adding;
     if (this.usersOnly) {
+      this.pickerVisit++;
       this.resetLoginForm();
       this.message = '';
       if (adding && this.addressClient) {
@@ -116,6 +123,7 @@ struct Accounts {
       this.quickAvailable = undefined;
       this.removalRevision++;
       this.switchRevision++;
+      if (this.usersOnly) { this.pickerVisit++; }
       this.cancelServerSave();
       if (this.addressesOnly || this.serversOnly) { this.clearServerPage(); }
       this.cancelQuick();
@@ -188,6 +196,7 @@ struct Accounts {
     if (this.addressesOnly || this.serversOnly) {
       this.clearServerPage();
     } else if (this.usersOnly) {
+      this.pickerVisit++;
       this.accounts = [];
       this.servers = [];
       this.resetLoginForm();
@@ -203,8 +212,16 @@ struct Accounts {
   aboutToDisappear(): void { this.onPageHide(); }
   onBackPress(): boolean {
     if (this.quickCode) { this.cancelQuick(); this.top(); return true; }
-    if (this.serversOnly && this.adding && !this.busy) { this.returnToServers(this.pickerVisit); return true; }
-    return false;
+    if (!this.adding || !(this.usersOnly || this.addressesOnly || this.serversOnly) ||
+      !this.visible || this.locked || !AppLock.permit() || !this.scopeCurrent()) { return false; }
+    // These settings forms share the list route. Retire pending work before returning to its list.
+    if (this.savingServer) { this.cancelServerSave(); }
+    if (this.loginPending) { this.cancelQuick(); }
+    if (this.busy) { return false; }
+    if (this.addressesOnly) { this.addressForm(this.addressVisit, false); }
+    else if (this.usersOnly) { this.toggleAdding(); }
+    else { this.returnToServers(this.pickerVisit); }
+    return true;
   }
   private async reload(allowed: () => boolean = (): boolean => true): Promise<void> {
     const revision = this.revision;
@@ -280,6 +297,7 @@ struct Accounts {
       // The session is already committed. Retry from the active server card without signing in again.
       this.addressClient = selected;
       if (this.serversOnly) { this.scopedServerId = selected.session.serverId; }
+      if (this.usersOnly) { this.pickerVisit++; }
       this.resetLoginForm();
       this.accounts = [];
       this.servers = [];
@@ -452,8 +470,10 @@ struct Accounts {
       if (selected ? !visible() || selected !== AppService.client : !current()) { return; }
       this.message = errorText(e as Error);
       if (!selected && ['login_expired', 'permission_denied'].includes(failureCode(e as Error))) {
-        if (this.serversOnly) { this.pickerVisit++; }
-        if (this.usersOnly || this.serversOnly) { this.reauthenticating = true; }
+        if (this.usersOnly || this.serversOnly) {
+          this.pickerVisit++;
+          this.reauthenticating = true;
+        }
         this.quickAvailable = undefined;
         this.adding = true; this.discoveredId = account.serverId; this.password = ''; this.serverName = '';
         this.server = account.address; this.username = account.userName; this.top();
@@ -689,7 +709,7 @@ struct Accounts {
     };
   }
   private pickerCurrent(visit: number): boolean {
-    return !this.serversOnly || (visit === this.pickerVisit && this.scopeCurrent() &&
+    return (!this.serversOnly && !this.usersOnly) || (visit === this.pickerVisit && this.scopeCurrent() &&
       this.visible && !this.locked && AppLock.permit());
   }
   private beginServerLogin(endpoint?: DiscoveredServer): void {
@@ -788,7 +808,7 @@ struct Accounts {
       } else {
         PublicUserPicker({ server: this.server, expectedServerId: this.discoveredId, active: this.visible && this.adding,
           available: !this.busy && !this.locked,
-          current: (address: string, id: string) => this.canLogin() && this.adding && !this.quickCode && !this.quickEntry &&
+          current: (address: string, id: string) => this.pickerCurrent(visit) && this.canLogin() && this.adding && !this.quickCode && !this.quickEntry &&
             !this.busy && this.server === address && this.discoveredId === id,
           onQuickConnect: (enabled: boolean) => {
             if (this.pickerCurrent(visit)) { this.quickAvailable = enabled; }
@@ -1031,7 +1051,7 @@ struct Accounts {
       else {
         Column({ space: 14 }) {
           BrandHeader({ label: this.serversOnly ? $r('app.string.switch_server') : this.addressesOnly ? $r('app.string.current_server_address') : this.usersOnly ? $r('app.string.switch_server_user') :
-            this.quickEntry ? $r('app.string.quick_connect_title') : $r('app.string.accounts_servers'), onBack: () => router.back() })
+            this.quickEntry ? $r('app.string.quick_connect_title') : $r('app.string.accounts_servers'), onBack: () => { if (!this.onBackPress()) { router.back(); } } })
           if (this.message) {
             Scroll() { Text(this.message).fontColor(this.palette.danger).fontSize(13).width('100%').padding(12) }
               .width('100%').height(Math.min(64 * this.fontScale, this.viewportHeight * 0.2))
@@ -1060,9 +1080,9 @@ struct Accounts {
               else {
                 if (this.adding) {
                   this.loginForm(this.pickerVisit)
-                  BrandButton({ label: $r('app.string.saved_accounts'), icon: $r('app.media.menu_accounts'), available: !this.busy, onSelect: () => this.toggleAdding() })
+                  BrandButton({ label: $r('app.string.saved_accounts'), icon: $r('app.media.menu_accounts'), available: !this.busy, onSelect: this.addingAction() })
                 } else {
-                  BrandButton({ label: this.usersOnly ? $r('app.string.add_server_user') : $r('app.string.add_account_server'), icon: $r('app.media.menu_add'), primary: true, available: !this.busy, onSelect: () => this.toggleAdding() })
+                  BrandButton({ label: this.usersOnly ? $r('app.string.add_server_user') : $r('app.string.add_account_server'), icon: $r('app.media.menu_add'), primary: true, available: !this.busy, onSelect: this.addingAction() })
                   this.accountCards()
                   if (!this.usersOnly) { this.serverCards() }
                 }
