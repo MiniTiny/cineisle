@@ -33,26 +33,45 @@ export class QuickConnectLogin {
     if (typeof state?.Code !== 'string' || !/^[A-Za-z0-9]{6}$/.test(state.Code) || typeof state.Secret !== 'string' || !state.Secret || state.Secret.length > QuickConnectLogin.maximumSecretCodeUnits || typeof state.Authenticated !== 'boolean') { throw new Error('api_response_invalid'); }
     this.client = client; this.secret = state.Secret; this.code = state.Code; this.expires = Date.now() + QuickConnectLogin.validityMs; return this.code;
   }
+  get remainingMs(): number {
+    return Math.max(0, this.expires - Date.now());
+  }
+
+  get throttled(): boolean {
+    return Boolean(this.lastPoll && Date.now() - this.lastPoll < QuickConnectLogin.pollIntervalMs);
+  }
+
   async poll(): Promise<JellyfinClient | undefined> {
     const client = this.client; const revision = this.revision;
     if (!client || !this.secret || !this.permitted()) { throw new Error('quick_connect_cancelled'); }
     if (Date.now() >= this.expires) { this.cancel(); throw new Error('quick_connect_expired'); }
-    if (this.checking || (this.lastPoll && Date.now() - this.lastPoll < QuickConnectLogin.pollIntervalMs)) { return undefined; }
-    this.checking = true; this.lastPoll = Date.now();
+    if (this.checking || this.throttled) { return undefined; }
+    this.checking = true;
+    this.lastPoll = Date.now();
+    let exchanging = false;
     try {
       const state = await client.quickState(this.secret);
       if (revision !== this.revision || !this.permitted()) { throw new Error('quick_connect_cancelled'); }
       if (typeof state?.Authenticated !== 'boolean' || (state.Secret != null && state.Secret !== this.secret) || (state.Code != null && state.Code !== this.code)) { throw new Error('api_response_invalid'); }
-      if (Date.now() >= this.expires) { this.cancel(); throw new Error('quick_connect_expired'); }
+      if (Date.now() >= this.expires) { throw new Error('quick_connect_expired'); }
       if (!state.Authenticated) { return undefined; }
+      // A lost authentication response must not turn into another POST on the next poll.
+      exchanging = true;
       await client.quickAuthenticate(this.secret);
       if (revision !== this.revision || !this.permitted()) { throw new Error('quick_connect_cancelled'); }
-      this.cancel(); return client;
+      if (!this.remainingMs) { throw new Error('quick_connect_expired'); }
+      this.cancel();
+      return client;
     } catch (e) {
-      if (revision !== this.revision && (e as Error).message !== 'quick_connect_expired') {
+      if (revision !== this.revision) {
         throw new Error('quick_connect_cancelled');
       }
-      if (['login_expired', 'permission_denied'].includes((e as Error).message) || [404, 410].includes((e as QuickHttpError).status ?? 0)) { this.cancel(); throw new Error('quick_connect_expired'); }
+      if (!this.remainingMs || ['login_expired', 'permission_denied'].includes((e as Error).message) ||
+        [404, 410].includes((e as QuickHttpError).status ?? 0)) {
+        this.cancel();
+        throw new Error('quick_connect_expired');
+      }
+      if (exchanging) { this.cancel(); }
       throw e as Error;
     } finally { if (revision === this.revision) { this.checking = false; } }
   }

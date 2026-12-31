@@ -184,7 +184,17 @@ test('only whitelisted session fields reach Asset even if a caller includes a pa
  await SessionStore.save({...session(),password:'never-store-password',AuthenticationResult:{Pw:'never-store-password'}});assert.ok([...h.assets.values()].every(v=>!new TextDecoder().decode(v).includes('never-store-password')));assert.equal((await saved()).password,undefined);
 });
 test('Quick Connect page keeps its code after a transient 503', async () => {
- const p=new Accounts();p.visible=true;p.locked=false;p.quickCode='123456';p.schedule=()=>{};p.quick.poll=async()=>{throw Object.assign(Error('http_failed:503'),{status:503})};await p.checkQuick();assert.equal(p.quickCode,'123456');assert.equal(p.busy,false);
+ const p = new Accounts();
+ p.visible = true;
+ p.locked = false;
+ p.quickCode = await initiate(p.quick);
+ h.queue.push(reply({}, 503));
+ try {
+   await p.checkQuick();
+   assert.equal(p.quickCode, '123456');
+   assert.equal(p.busy, false);
+   assert.equal(h.requests.length, 4);
+ } finally { p.cancelQuick(); }
 });
 test('a target account explicit offline preference prevents every switch network request', async () => {
  await SessionStore.save(session('one','b'));AppService.useClient(new JellyfinClient(session('one','b'),'10.10.0'));AppService.experience.update(s=>{s.offline=true});AppService.useClient(new JellyfinClient(session(),'10.10.0'));await AppService.switchAccount('one_b');assert.equal(h.requests.length,0);assert.equal(AppService.client.session.userId,'b');assert.equal(AppService.experience.snapshot().offline,true);

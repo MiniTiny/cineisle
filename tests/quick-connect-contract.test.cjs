@@ -22,4 +22,129 @@ test('quick connect actual page scheduling and expiry display',async(check,time)
 for(const [status,message,retains]of [[403,'quick_connect_expired:',false],[503,'http_failed:503',true]])test('quick connect actual page poll error '+status,async(check,time)=>{
  const now={value:100000},restore=setup(now);try{const {Accounts}=h.load('pages/Accounts.ets'),p=new Accounts();p.visible=true;p.locked=false;p.server='https://example.invalid/jellyfin';await p.startQuick();f.provider(()=>f.response({},status));await p.checkQuick();const code=p.quickCode,scheduled=time.scheduled.at(-1).ms,count=time.pending.size;p.cancelQuick();check(()=>{assert.equal(p.message,message);assert.equal(code,retains?'ABC123':'');assert.equal(count,retains?1:0);if(retains)assert.equal(scheduled,5000);assert.equal(p.busy,false);});}finally{restore();}
 });
+const host = 'https://example.invalid/jellyfin';
+const approved = () => f.response({ ...state, Authenticated: true });
+const authenticated = () => f.response({ User: { Id: 'user', Name: 'User' }, AccessToken: 'fixture-token', ServerId: 'server' });
+const exchanges = () => f.requests().filter(r => r.url.pathname.endsWith('/AuthenticateWithQuickConnect')).length;
+function pairingTest(name, action) {
+  test(name, async (check, time) => {
+    const now = { value: 100000 }, restore = setup(now);
+    const { Accounts } = h.load('pages/Accounts.ets');
+    const p = new Accounts();
+    const advance = async ms => { now.value += ms; time.tick(ms); await f.settle(); };
+    try {
+      Object.assign(p, { visible: true, locked: false, server: host, adding: true, quickEntry: true });
+      await p.startQuick();
+      await action({ check, time, now, p, advance });
+    } finally { restore(); }
+  });
+}
+for (const status of [408, 503]) {
+  pairingTest('no automatic authentication replay after ' + status, async ({ check, p, time, advance }) => {
+    f.provider(url => url.pathname.endsWith('/Connect') ? approved() : f.response({}, status));
+    await p.checkQuick();
+    const result = [p.quickCode, p.quick.secret, p.message, p.busy, time.pending.size];
+    await advance(5000);
+    await p.checkQuick();
+    check(() => {
+      assert.deepEqual(result, ['', '', 'http_failed:' + status, false, 0]);
+      assert.equal(exchanges(), 1);
+      assert.equal(f.requests().length, 5);
+      assert.equal(h.assets.size, 0);
+      assert.equal(A.client, undefined);
+    });
+  });
+}
+pairingTest('failed exchange allows a fresh pairing without a stale retry', async ({ check, p, advance }) => {
+  f.provider(url => url.pathname.endsWith('/Connect') ? approved() : f.response({}, 503));
+  await p.checkQuick();
+  f.catalogProvider(url => url.pathname.endsWith('/Enabled') ? f.response(true) :
+    f.response({ ...state, Code: 'DEF456', Secret: 'new-fixture' }));
+  await p.startQuick();
+  const fresh = [p.quickCode, p.message, p.busy];
+  p.onPageHide();
+  await advance(5000);
+  check(() => {
+    assert.deepEqual(fresh, ['DEF456', '', false]);
+    assert.equal(exchanges(), 1);
+    assert.equal(f.requests().length, 8);
+    assert.equal(p.quick.secret, '');
+  });
+});
+pairingTest('early manual check preserves scheduled retry after transient read failure', async ({ check, p, advance }) => {
+  let reads = 0;
+  f.provider(() => ++reads === 1 ? f.response({}, 503) : f.response(state));
+  await p.checkQuick();
+  await advance(4999);
+  await p.checkQuick();
+  const before = [reads, p.message, p.quickCode];
+  await advance(1);
+  check(() => {
+    assert.deepEqual(before, [1, 'http_failed:503', 'ABC123']);
+    assert.equal(reads, 2);
+    assert.equal(p.message, '');
+    assert.equal(p.quickCode, 'ABC123');
+    assert.equal(exchanges(), 0);
+  });
+});
+pairingTest('the last automatic check stops at five minutes even after a slow read', async ({ check, p, time, now, advance }) => {
+  now.value += 298000;
+  await p.checkQuick();
+  await advance(1999);
+  const code = p.quickCode;
+  await advance(1);
+  check(() => {
+    assert.equal(code, 'ABC123');
+    assert.equal(p.quickCode, '');
+    assert.equal(p.message, 'quick_connect_expired:');
+    assert.equal(f.requests().length, 4);
+    assert.equal(time.pending.size, 0);
+  });
+});
+for (const phase of ['read', 'exchange']) {
+  pairingTest('expiry during ' + phase + ' releases the form before the old response', async ({ check, p, now, advance }) => {
+    now.value += 299000;
+    const gate = h.deferred();
+    f.provider(url => phase === 'exchange' && url.pathname.endsWith('/Connect') ? approved() : gate.promise);
+    const pending = p.checkQuick();
+    await f.settle();
+    await advance(1000);
+    const atDeadline = [p.busy, p.quickCode, p.message, p.quick.secret];
+    f.catalogProvider(url => url.pathname.endsWith('/Enabled') ? f.response(true) :
+      f.response({ ...state, Code: 'NEXT12', Secret: 'next-fixture' }));
+    await p.startQuick();
+    gate.resolve(phase === 'read' ? approved() : authenticated());
+    await pending;
+    check(() => {
+      assert.deepEqual(atDeadline, [false, '', 'quick_connect_expired:', '']);
+      assert.equal(p.quickCode, 'NEXT12');
+      assert.equal(p.message, '');
+      assert.equal(p.quick.secret, 'next-fixture');
+      assert.equal(exchanges(), phase === 'exchange' ? 1 : 0);
+      assert.equal(h.assets.size, 0);
+      assert.equal(A.client, undefined);
+    });
+  });
+}
+test('controller rejects authentication completing exactly at expiry', async check => {
+  const now = { value: 100000 }, restore = setup(now);
+  try {
+    const q = new QuickConnectLogin();
+    await q.begin(host);
+    const gate = h.deferred();
+    f.provider(url => url.pathname.endsWith('/Connect') ? approved() : gate.promise);
+    const pending = f.observed(q.poll());
+    await f.settle();
+    now.value += 300000;
+    gate.resolve(authenticated());
+    const result = await pending;
+    check(() => {
+      assert.equal(exchanges(), 1);
+      assert.equal(result.error?.message, 'quick_connect_expired');
+      assert.equal(result.value, undefined);
+      assert.equal(q.secret, '');
+    });
+  } finally { restore(); }
+});
+
 if(require.main===module)f.run(tests).catch(error=>{console.error(error);process.exitCode=1;});module.exports=tests;
