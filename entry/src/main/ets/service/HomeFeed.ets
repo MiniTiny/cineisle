@@ -3,7 +3,7 @@ import { supportedRootLibrary } from '../utils/Browse';
 import { JellyfinClient } from './JellyfinClient';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { CachedHome } from '../utils/CachedHome';
-import { ExperienceState, projectAccountItems } from '../utils/Experience';
+import { ExperienceState, onlinePositions, projectAccountItems } from '../utils/Experience';
 import { HomeFeedRequests, NextUpRequests } from '../utils/FeedRequests';
 
 export function supportsHomeLibrary(library: MediaItem): boolean {
@@ -43,6 +43,28 @@ export async function loadHome(client: JellyfinClient): Promise<HomeSection[]> {
 
 export function cachedHome(snapshot: LibrarySnapshot, state?: ExperienceState): HomeSection[] {
   return CachedHome.sections(snapshot, snapshot.libraries.filter(supportsHomeLibrary), state);
+}
+
+// The server owns shelf membership unless this account has a conflicting playback change.
+// A favorite edit, for example, says nothing about a server-selected zero position.
+export function projectHomeItems(kind: string, items: MediaItem[], state?: ExperienceState): MediaItem[] {
+  const current = projectAccountItems(items, state);
+  if (!state || (kind !== 'resume' && kind !== 'nextup') || current === items) { return current; }
+  const positions = new Set<string>();
+  const played = new Set<string>();
+  for (const point of state.positions ?? []) { positions.add(MediaIdentity.key(point.id)); }
+  for (const point of onlinePositions(state)) { positions.add(MediaIdentity.key(point.id)); }
+  if (kind === 'nextup') {
+    for (const edit of state.pending ?? []) {
+      if (edit.field === 'played') { played.add(MediaIdentity.key(edit.id)); }
+    }
+  }
+  return current.filter((item: MediaItem) => {
+    const key = MediaIdentity.key(item.Id);
+    const ticks = item.UserData?.PlaybackPositionTicks;
+    if (kind === 'resume') { return !positions.has(key) || ticks !== 0; }
+    return !(played.has(key) && item.UserData?.Played) && !(positions.has(key) && (ticks ?? 0) > 0);
+  });
 }
 
 // A saved online feed is only a partial list. Keep its order and unknown progress,

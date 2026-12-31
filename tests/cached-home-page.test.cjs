@@ -371,6 +371,93 @@ test('no synchronized directory keeps the last online preview as a compatibility
   const p = h.page({ tab: 1 }); await p.load();
   check(() => { assert.deepEqual(rows(p), [['resume', 'stale']]); assert.equal(p.usingCache, true); });
 });
+for (const version of ['10.8.13', '10.10.0']) {
+  test('online ' + version + ' reconciles stale resume and next up with explicit account progress', async check => {
+    const c = client(version), started = episode('started', 1), done = episode('done', 2);
+    const untouched = item('server-zero', 6), positive = episode('server-next', 3, 8);
+    A.experience.update(s => {
+      s.positions.push({ id: deletedMovie.Id, item: deletedMovie, ticks: 0, revision: 2 },
+        { id: started.Id, item: started, ticks: 75, revision: 3 });
+      s.pending.push({ id: done.Id, item: done, field: 'played', value: true, revision: 4 },
+        { id: untouched.Id, item: untouched, field: 'favorite', value: true, revision: 5 });
+    });
+    f.provider(phase => phase === 'views' ? response(page([view('lib', 'movies')])) :
+      phase === 'latest' ? response([alias, keep]) :
+      response(page(phase === 'resume' ? [alias, untouched, keep] : [started, positive, done, episode('fresh', 4)])));
+    const p = h.page({ tab: 1 }); await p.load();
+    const disk = new LocalStore(h.context, c.session);
+    check(() => {
+      assert.deepEqual(rows(p), [['resume', 'server-zero', 'keep'], ['nextup', 'server-next', 'fresh'],
+        ['library-lib', alias.Id, 'keep']]);
+      assert.equal(p.resume[0].UserData.IsFavorite, true); assert.equal(p.items[0].UserData.PlaybackPositionTicks, 0);
+      assert.deepEqual(rows({ homeSections: disk.home() }), rows(p));
+      assert.equal(disk.experience().positions.length, 2); assert.equal(disk.experience().pending.length, 2);
+      assert.equal(p.homeFailures.length, 0); assert.equal(p.usingCache, false);
+    });
+  });
+}
+test('SDK returning from playback hides a reset resume action and routes the remaining card', async check => {
+  client(); let reads = 0;
+  f.provider((phase, url) => {
+    if (url.pathname.endsWith('/PlaybackInfo')) { ++reads; return response({ MediaSources: [{ Id: 'source' }] }); }
+    return response(page(phase === 'resume' ? [alias, keep] : []));
+  });
+  const { tree, p, routes } = ui(2); await p.load();
+  const previous = plays(tree)[0].attrs.onClick[0];
+  p.onPageHide();
+  A.experience.update(s => {
+    s.positions.push({ id: deletedMovie.Id, item: deletedMovie, ticks: 80, revision: 2 });
+    s.onlineProgress = [{ id: alias.Id, ticks: 0, revision: 3 }];
+  });
+  p.onPageShow(); await settle();
+  const controls = plays(tree); previous(); await settle();
+  const staleReads = reads;
+  controls[0].attrs.onClick[0](); await settle();
+  check(() => {
+    assert.deepEqual(rows(p), [['resume', 'keep']]);
+    assert.equal(controls.length, 1); assert.equal(staleReads, 0); assert.equal(reads, 1);
+    assert.deepEqual(routes.map(r => r.params.item.Id), ['keep']);
+    assert.equal(A.experience.snapshot().onlineProgress[0].ticks, 0);
+  });
+});
+test('ack between shelf responses cannot reinsert a finished title or roll back resume ticks', async check => {
+  client(); const views = h.deferred();
+  A.experience.update(s => {
+    s.positions.push({ id: deletedMovie.Id, item: deletedMovie, ticks: 0, revision: 2 },
+      { id: keep.Id, item: keep, ticks: 91, revision: 3 });
+  });
+  f.provider(phase => phase === 'views' ? views.promise : response(page(phase === 'resume' ? [alias, keep] : [])));
+  const p = h.page({ tab: 1 }), loading = p.load(); await settle();
+  const during = rows(p), busy = p.busy;
+  for (const id of [deletedMovie.Id, keep.Id]) A.experience.acknowledge(id, () => true);
+  views.resolve(response(page([]))); await loading;
+  const after = rows(p), ticks = p.resume.at(-1).UserData.PlaybackPositionTicks, disk = A.local.home();
+  await p.load();
+  check(() => {
+    assert.equal(busy, true); assert.deepEqual(during, [['resume', 'keep']]); assert.deepEqual(after, during);
+    assert.equal(ticks, 91); assert.deepEqual(rows({ homeSections: disk }), during);
+    assert.equal(disk[0].items[0].UserData.PlaybackPositionTicks, 91);
+    assert.equal(A.experience.snapshot().positions.length, 0);
+    assert.deepEqual(rows(p), [['resume', alias.Id, 'keep']]); assert.equal(p.resume[1].UserData.PlaybackPositionTicks, 12);
+  });
+});
+test('retry reevaluates newer positions, suppresses an empty next up and keeps the resume action', async check => {
+  client(); const ep = episode('retry', 1), retry = h.deferred(); let attempts = 0;
+  f.provider(phase => phase === 'nextup' ? (++attempts === 1 ? fail() : retry.promise) :
+    response(page(phase === 'resume' ? [ep] : [])));
+  const p = h.page({ tab: 1 }); await p.load();
+  p.homeLoader.retry('nextup'); await settle();
+  A.experience.update(s => {
+    s.positions.push({ id: ep.Id, item: ep, ticks: 0, revision: 2 });
+    s.onlineProgress = [{ id: ep.Id, ticks: 72, revision: 3 }];
+  });
+  retry.resolve(response(page([ep]))); await settle();
+  check(() => {
+    assert.equal(attempts, 2); assert.deepEqual(rows(p), [['resume', ep.Id]]);
+    assert.equal(p.homeFailures.length, 0); assert.equal(p.resume[0].UserData.PlaybackPositionTicks, 72);
+    assert.equal(p.usingCache, false); assert.deepEqual(rows({ homeSections: A.local.home() }), rows(p));
+  });
+});
 test('saved home rechecks progress and played flags without rewriting the file or consuming pending work', async check => {
   const c = client(), started = episode('started', 1), done = episode('done', 2);
   const legacy = { ...media('legacy'), UserData: undefined };
