@@ -188,8 +188,10 @@ struct Detail {
       }
     }
     this.fromDownloads = group !== undefined;
-    if (!group && params.downloadPath === undefined && ['Movie', 'Series', 'Episode'].includes(params.item.Type)) {
-      this.navigation = detailNavigation(params.navigation);
+    const navigation = detailNavigation(params.navigation);
+    if ((navigation?.steps || (!group && params.downloadPath === undefined)) &&
+      (['Movie', 'Series', 'Episode'].includes(params.item.Type) || (group && params.item.Type === 'Season'))) {
+      this.navigation = navigation;
       if (this.navigation) { this.offlineTab = AppService.experience?.snapshot().offline ?? false; }
     }
     this.item = params.item; this.pageClient = AppService.client; this.visible = true;
@@ -210,15 +212,25 @@ struct Detail {
       if (!route || route !== this.navigation || visit !== this.readVisit || this.leavingTab ||
         !client || !this.canRecover(this.generation, client) || !matches(client.session) ||
         store !== AppService.experience || (target === MainTab.Discover && store?.snapshot().offline)) { return; }
+      if (route.steps && target === route.origin) {
+        this.leavingTab = true;
+        try { router.back(); }
+        catch (e) { this.leavingTab = false; this.message = errorText(e as Error); }
+        return;
+      }
       let offset = route.offset;
       if (!offset && this.loaded && this.canAct()) {
-        try { offset = this.detailScroller.currentOffset().yOffset; } catch (_) { /* Scroll is detached. */ }
+        try { offset = this.readingScroller().currentOffset().yOffset; } catch (_) { /* Scroll is detached. */ }
       }
-      const result: PersonalReturn = { visit: route.visit, target: target, offset: offset };
+      const result: PersonalReturn = { visit: route.visit, target: target, offset: offset, steps: route.steps };
       this.leavingTab = true;
       try { router.back({ url: AppRoutes.index, params: result }); }
       catch (e) { this.leavingTab = false; this.message = errorText(e as Error); }
     };
+  }
+
+  private readingScroller(): Scroller {
+    return this.item.Type === 'Season' ? this.childScroller : this.detailScroller;
   }
 
   private cancelDetailPosition(): void {
@@ -240,7 +252,7 @@ struct Detail {
       if (this.stopDetailRestore !== stop) { return; }
       this.cancelDetailPosition();
       if (this.current(token, client) && matches(client.session) && this.canAct() && !this.leavingTab &&
-        !this.busy && !this.deleted) { this.detailScroller.scrollTo({ xOffset: 0, yOffset: offset }); }
+        !this.busy && !this.deleted) { this.readingScroller().scrollTo({ xOffset: 0, yOffset: offset }); }
     };
     const stop = (): void => {
       this.stopDetailRestore = undefined;
@@ -1115,6 +1127,7 @@ struct Detail {
   private childScrollStart(visit: number): () => void {
     return (): void => {
       if (visit !== this.readVisit || !this.visible) { return; }
+      if (this.item.Type === 'Season') { this.cancelDetailPosition(); }
       this.scrolledVisit = visit;
       this.stopChildRestore?.();
     };

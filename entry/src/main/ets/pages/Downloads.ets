@@ -1,4 +1,4 @@
-import { AppRoutes, SearchRoute, MainTab, PersonalRoute, PersonalReturn, personalRoute, ListAnchor } from '../utils/Navigation';
+import { AppRoutes, SearchRoute, MainTab, PersonalRoute, PersonalReturn, personalRoute, ListAnchor, PersonalStep, DetailNavigation } from '../utils/Navigation';
 import { MainNavigation } from '../components/MainNavigation';
 import { LengthMetrics } from '@ohos.arkui.node';
 import { UiPalette } from '../utils/UiPalette';
@@ -24,7 +24,7 @@ import { DownloadRecord, MediaItem } from '../model/Models';
 import { AppService } from '../service/AppService';
 import { DownloadedMedia } from '../service/DownloadedMedia';
 import { mediaFileSize } from '../utils/DetailPresentation';
-import { downloadDetailRoute, localDetailRoute } from '../service/DetailData';
+import { DetailRoute, downloadDetailRoute, localDetailRoute } from '../service/DetailData';
 import { CachedImage } from '../components/CachedImage';
 import { DownloadArtwork, DownloadViewing, offlineDetailItems } from '../utils/OfflineDetails';
 import { AppLock } from '../service/AppLock';
@@ -33,7 +33,15 @@ import { connectionFailure } from '../utils/Failures';
 import { ClientRead, JellyfinClient } from '../service/JellyfinClient';
 import { errorText, text } from '../utils/Strings';
 
-interface DownloadBrowserRoute { seriesId?: string; seasonId?: string; serverId?: string; userId?: string }
+interface DownloadBrowserRoute {
+  seriesId?: string;
+  seasonId?: string;
+  serverId?: string;
+  userId?: string;
+  navigation?: PersonalRoute;
+}
+
+interface DownloadDetailRoute extends DetailRoute { navigation?: DetailNavigation }
 
 @Entry
 @Component
@@ -68,6 +76,7 @@ struct Downloads {
   @State private searchOpening: boolean = false;
   @State searchRevision: number = 0;
   private personal?: PersonalRoute;
+  private pendingRoute?: PersonalRoute;
   @State private offlineTab: boolean = false;
   private categoryChosen: boolean = false;
   @State recordsRevision: number = 0;
@@ -101,8 +110,8 @@ struct Downloads {
         route.serverId !== this.client?.session.serverId || route.userId !== this.client?.session.userId;
       if (!this.invalidBrowser) { this.seriesId = route.seriesId!; this.seasonId = route.seasonId ?? ''; }
     }
-    if (!this.invalidBrowser && !this.seriesId) {
-      this.personal = personalRoute(route);
+    if (!this.invalidBrowser) {
+      this.prepareRoute(personalRoute(this.seriesId ? route?.navigation : route));
       const saved = this.personal?.anchor?.filter;
       if (saved === 'active' || saved === 'complete' || saved === 'failed') {
         this.category = saved;
@@ -125,11 +134,12 @@ struct Downloads {
     }
     this.visible = true;
     AppService.subscribeDownloads(this.changed); this.changed();
-    this.restoreTab();
+    if (!this.resumeRoute()) { this.restoreTab(); }
     this.startPolling();
     this.checkConnection();
   }
   onPageHide(): void {
+    this.pendingRoute = undefined;
     this.visible = false;
     this.endConnectionCheck();
     this.invalidateTaskActions();
@@ -164,6 +174,7 @@ struct Downloads {
   private lockChanged(): void {
     this.invalidateTaskActions();
     if (this.locked) {
+      this.pendingRoute = undefined;
       this.stopPolling();
       this.invalidateNavigation();
       this.listVisible = false;
@@ -273,10 +284,12 @@ struct Downloads {
   private cancelTabRestore?: () => void;
 
   private filterRows(): number {
+    if (this.seriesId) { return 1; }
     return UiLayout.separateFilters(this.viewportHeight, this.landscape) ? 0 : 1;
   }
 
   private positionKey(row: DownloadRow): string {
+    if (row.seasonId) { return 'season:' + MediaIdentity.key(row.seasonId); }
     if (row.seriesId) { return 'series:' + MediaIdentity.key(row.seriesId); }
     const record = row.records[0];
     return this.category === 'complete' ? 'item:' + MediaIdentity.key(record.id) : this.recordKey(record);
@@ -388,15 +401,74 @@ struct Downloads {
     catch (e) {
       if (generation === this.generation && visit === this.listRevision && this.currentPage()) {
         this.message = errorText(e as Error);
+        this.restoreTab();
       }
     } finally {
       if (generation === this.generation) { this.busy = false; }
     }
   }
-  private async openGroup(row: DownloadRow): Promise<void> {
+  private prepareRoute(route?: PersonalRoute): void {
+    if (!route) { return; }
+    const steps = route.steps ?? [];
+    const depth = this.seasonId ? 2 : this.seriesId ? 1 : 0;
+    if (this.seriesId && (!steps[0]?.folder || steps[0].key !== 'series:' + MediaIdentity.key(this.seriesId))) { return; }
+    if (this.seasonId && (!steps[1]?.folder || steps[1].key !== 'season:' + MediaIdentity.key(this.seasonId))) { return; }
+    // Each page owns only its ancestors. Its child may be opened once, after refreshing the rows.
+    this.personal = { origin: route.origin, visit: route.visit, steps: steps.slice(0, depth),
+      anchor: steps[depth]?.anchor ?? route.anchor };
+    if (steps.length > depth) { this.pendingRoute = route; }
+  }
+
+  private fileKey(record: DownloadRecord): string {
+    return record.item.Type + ':' + this.recordKey(record);
+  }
+
+  private resumeRoute(): boolean {
+    const route = this.pendingRoute;
+    this.pendingRoute = undefined;
+    const step = route?.steps?.[this.personal?.steps?.length ?? 0];
+    if (!route || !step || !this.currentPage() || this.category !== 'complete' || step.anchor.filter !== this.category) {
+      return false;
+    }
+    for (const row of this.visibleRows()) {
+      if (row.seriesId && this.positionKey(row) === step.key) {
+        if (step.folder) { this.openGroup(row, route); }
+        else if (this.parentItem(row)) { this.parentDetails(row, route); }
+        else { return false; }
+        return true;
+      }
+      if (!row.seriesId && !step.folder) {
+        const record = row.records.find((value: DownloadRecord) => this.fileKey(value) === step.key);
+        if (!record || !this.currentRecord(record)) { continue; }
+        this.details(record, route);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private childRoute(key: string, folder: boolean): PersonalRoute | undefined {
+    const page = this.personal;
+    if (!page) { return undefined; }
+    const step: PersonalStep = { key: key, folder: folder, anchor: this.downloadAnchor() };
+    return { origin: page.origin, visit: page.visit, steps: (page.steps ?? []).concat([step]) };
+  }
+
+  private pushDetail(params: DetailRoute, route?: PersonalRoute): Promise<void> {
+    if (route) {
+      const navigation: DetailNavigation = { origin: route.origin, visit: route.visit, steps: route.steps, offset: route.offset };
+      const child: DownloadDetailRoute = { item: params.item, downloadGroup: params.downloadGroup,
+        downloadPath: params.downloadPath, navigation: navigation };
+      return router.pushUrl({ url: AppRoutes.detail, params: child });
+    }
+    return router.pushUrl({ url: AppRoutes.detail, params: params });
+  }
+
+  private async openGroup(row: DownloadRow, resume?: PersonalRoute): Promise<void> {
     if (!this.currentRow(row) || this.seasonId || !row.seriesId) { return; }
     const params: DownloadBrowserRoute = { seriesId: row.seriesId, serverId: this.client!.session.serverId, userId: this.client!.session.userId };
     if (this.seriesId) { params.seasonId = row.seasonId; }
+    if (this.personal) { params.navigation = resume ?? this.childRoute(this.positionKey(row), true); }
     await this.navigate(() => router.pushUrl({ url: AppRoutes.downloads, params: params }));
   }
   private currentRow(row: DownloadRow): boolean {
@@ -413,11 +485,11 @@ struct Downloads {
       item.Type === 'Season' && MediaIdentity.same(item.Id, row.seasonId) && MediaIdentity.same(item.SeriesId, row.seriesId) :
       item.Type === 'Series' && MediaIdentity.same(item.Id, row.seriesId));
   }
-  private async parentDetails(row: DownloadRow): Promise<void> {
+  private async parentDetails(row: DownloadRow, resume?: PersonalRoute): Promise<void> {
     if (!this.currentRow(row)) { return; }
     const item = this.parentItem(row);
     if (!item) { return; }
-    await this.navigate(() => router.pushUrl({ url: AppRoutes.detail, params: localDetailRoute(item, true) }));
+    await this.navigate(() => this.pushDetail(localDetailRoute(item, true), resume ?? this.childRoute(this.positionKey(row), false)));
   }
   private parentPlayed(row: DownloadRow): boolean {
     return !!row.seriesId && this.viewing.parentPlayed(row.seriesId, row.seasonId, this.parentItem(row));
@@ -469,8 +541,14 @@ struct Downloads {
       if (!page || page !== this.personal || !client || client !== this.client || !matches(client.session) ||
         store !== AppService.experience || visit !== this.searchRevision || this.searchOpening ||
         !(this.currentPage() && !this.busy) || (target === MainTab.Discover && store?.snapshot().offline)) { return; }
+      if (this.seriesId && target === page.origin) {
+        this.searchOpening = true;
+        try { router.back(); }
+        catch (e) { this.searchOpening = false; this.message = errorText(e as Error); }
+        return;
+      }
       const anchor = this.downloadAnchor();
-      const result: PersonalReturn = { visit: page.visit, target: target, anchor: anchor };
+      const result: PersonalReturn = { visit: page.visit, target: target, anchor: anchor, steps: page.steps };
       this.searchOpening = true;
       try { router.back({ url: AppRoutes.index, params: result }); }
       catch (e) { this.searchOpening = false; this.message = errorText(e as Error); }
@@ -506,9 +584,9 @@ struct Downloads {
     const item = this.viewing.episode(record.item);
     return MediaIdentity.same(item.SeriesId, this.seriesId) && MediaIdentity.same(item.SeasonId, this.seasonId);
   }
-  private async details(record: DownloadRecord): Promise<void> {
+  private async details(record: DownloadRecord, resume?: PersonalRoute): Promise<void> {
     if (!this.currentRecord(record) || record.state !== 'complete' || !['Movie', 'Episode'].includes(record.item.Type)) { return; }
-    await this.navigate(() => router.pushUrl({ url: AppRoutes.detail, params: downloadDetailRoute(record) }));
+    await this.navigate(() => this.pushDetail(downloadDetailRoute(record), resume ?? this.childRoute(this.fileKey(record), false)));
   }
   private async play(record: DownloadRecord): Promise<void> {
     if (!this.currentRecord(record) || record.state !== 'complete') { return; }

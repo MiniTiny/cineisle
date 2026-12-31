@@ -31,7 +31,27 @@ export interface ListAnchor {
   offset?: number;
 }
 
+// One entry per parent list. Downloads can descend through series and season before a detail.
+export interface PersonalStep {
+  key: string;
+  folder: boolean;
+  anchor: ListAnchor;
+}
+
+function personalSteps(value?: PersonalStep[]): PersonalStep[] | undefined {
+  if (!Array.isArray(value) || !value.length || value.length > 3) { return undefined; }
+  const steps: PersonalStep[] = [];
+  for (const step of value) {
+    const anchor = listAnchor(step?.anchor);
+    if (!anchor || typeof step.key !== 'string' || !step.key || typeof step.folder !== 'boolean' ||
+      (!step.folder && steps.length !== value.length - 1) || (step.folder && steps.length >= 2)) { return undefined; }
+    steps.push({ key: step.key, folder: step.folder, anchor: anchor });
+  }
+  return steps;
+}
+
 export interface DetailNavigation {
+  steps?: PersonalStep[];
   origin: number;
   visit: number;
   offset?: number;
@@ -40,7 +60,10 @@ export interface DetailNavigation {
 export function detailNavigation(value?: DetailNavigation): DetailNavigation | undefined {
   if (!value || !persistedTabs.includes(value.origin) ||
     !Number.isSafeInteger(value.visit) || value.visit < 1) { return undefined; }
-  return { origin: value.origin, visit: value.visit, offset: detailOffset(value.offset) };
+  const steps = personalSteps(value.steps);
+  if (value.steps !== undefined && (!steps || steps[steps.length - 1].folder ||
+    (value.origin !== MainTab.Home && value.origin !== MainTab.More))) { return undefined; }
+  return { origin: value.origin, visit: value.visit, offset: detailOffset(value.offset), steps: steps };
 }
 
 function detailOffset(offset?: number): number | undefined {
@@ -48,12 +71,15 @@ function detailOffset(offset?: number): number | undefined {
 }
 
 export interface PersonalRoute {
+  steps?: PersonalStep[];
+  offset?: number;
   origin: number;
   visit: number;
   anchor?: ListAnchor;
 }
 
 export interface PersonalReturn {
+  steps?: PersonalStep[];
   visit: number;
   target: number;
   anchor?: ListAnchor;
@@ -71,14 +97,16 @@ export function personalRoute(params?: Object): PersonalRoute | undefined {
   const route = params as PersonalRoute;
   if (!route || (route.origin !== MainTab.Home && route.origin !== MainTab.More) ||
     !Number.isSafeInteger(route.visit) || route.visit < 1) { return undefined; }
-  return { origin: route.origin, visit: route.visit, anchor: listAnchor(route.anchor) };
+  return { origin: route.origin, visit: route.visit, anchor: listAnchor(route.anchor),
+    steps: personalSteps(route.steps), offset: detailOffset(route.offset) };
 }
 
 export function personalReturn(params: Object, visit: number, offline: boolean): PersonalReturn | undefined {
   const result = params as PersonalReturn;
   if (!result || result.visit !== visit || !persistedTabs.includes(result.target) ||
     (offline && result.target === MainTab.Discover)) { return undefined; }
-  return { visit: visit, target: result.target, anchor: listAnchor(result.anchor), offset: detailOffset(result.offset) };
+  return { visit: visit, target: result.target, anchor: listAnchor(result.anchor),
+    steps: personalSteps(result.steps), offset: detailOffset(result.offset) };
 }
 
 export enum MainTab { Discover = 0, Home = 1, Library = 2, Actors = 3, More = 4 }

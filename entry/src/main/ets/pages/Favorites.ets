@@ -2,7 +2,7 @@ import { LengthMetrics } from '@ohos.arkui.node';
 import { ReadErrorActions } from '../components/ReadErrorActions';
 import { ReadArea, ReadErrorReport } from '../utils/ReadErrorReport';
 import { MediaIdentity } from '../utils/MediaIdentity';
-import { AppRoutes, SearchRoute, MainTab, PersonalRoute, PersonalReturn, personalRoute, ListAnchor } from '../utils/Navigation';
+import { AppRoutes, SearchRoute, MainTab, PersonalRoute, PersonalReturn, personalRoute, ListAnchor, DetailNavigation, PersonalStep } from '../utils/Navigation';
 import { MainNavigation } from '../components/MainNavigation';
 import { favoriteCategories, favoriteOrders, FavoriteChoice, defaultFavoriteCategory, defaultFavoriteOrder } from '../utils/FavoriteOptions';
 import { UiPalette } from '../utils/UiPalette';
@@ -41,6 +41,8 @@ interface FavoriteQuery {
 }
 
 interface FavoritePosition {
+  detailKey?: string;
+  readingOffset?: number;
   ids: string[];
   offset?: number;
   current: () => boolean;
@@ -114,12 +116,15 @@ struct Favorites {
     this.category = prefs.favoriteCategory; this.genre = prefs.favoriteGenre; this.query = prefs.favoriteQuery;
     this.unwatched = prefs.favoriteUnwatched; this.order = prefs.favoriteOrder;
     this.personal = personalRoute(router.getParams());
-    const anchor = this.personal?.anchor;
+    const steps = this.personal?.steps;
+    const detail = steps?.length === 1 && !steps[0].folder ? steps[0] : undefined;
+    const anchor = detail?.anchor ?? this.personal?.anchor;
     const client = this.client;
     const store = AppService.experience;
     const matches = captureSessionIdentity(client?.session, true);
     const saved: FavoritePosition | undefined = anchor && client ? {
-      ids: anchor.ids, offset: anchor.offset, current: () => client === this.client && matches(client.session) &&
+      ids: anchor.ids, offset: anchor.offset, detailKey: detail?.key, readingOffset: this.personal?.offset,
+      current: () => client === this.client && matches(client.session) &&
         store === AppService.experience && this.appliedFilter === anchor.filter
     } : undefined;
     // A synchronous offline refresh must wait for onPageShow before restoring a returned grid.
@@ -180,8 +185,9 @@ struct Favorites {
   onPageHide(): void {
     // Preserve a final edit before leaving while this page still owns the preference.
     if (this.pendingQuery) { this.filter(); }
+    const pending = this.gridPosition;
     this.forgetGrid();
-    this.gridPosition = this.rememberGrid();
+    this.gridPosition = pending?.current() ? pending : this.rememberGrid();
     this.firstCell = 0;
     this.removalDialog.dismiss?.();
     this.pulling = false;
@@ -706,7 +712,7 @@ struct Favorites {
         this.busy = false;
         if (active()) {
           this.readReport = nextReport;
-          this.restoreGrid(revision);
+          if (!this.resumeFavorite(saved)) { this.restoreGrid(revision); }
         }
       }
     }
@@ -720,10 +726,47 @@ struct Favorites {
     this.removalDialog.dismiss?.();
     this.selected = this.selected.includes(current.Id) ? this.selected.filter((id: string) => id !== current.Id) : [...this.selected, current.Id];
   }
-  private async open(item: MediaItem): Promise<void> {
+  private favoriteKey(item: MediaItem): string {
+    return item.Type + ':' + MediaIdentity.key(item.Id);
+  }
+
+  private resumeFavorite(saved?: FavoritePosition): boolean {
+    if (!saved?.detailKey) { return false; }
+    const key = saved.detailKey;
+    // A later Back must show the refreshed list, never reopen the same detail.
+    saved.detailKey = undefined;
+    if (!this.personal || this.preview || !this.canAct() || this.selection || this.searchOpening ||
+      this.pendingQuery || this.gridPosition !== saved || !saved.current()) { return false; }
+    const item = this.visibleItems.find((value: MediaItem) => this.favoriteKey(value) === key);
+    if (!item) { return false; }
+    this.open(item, saved.readingOffset);
+    return true;
+  }
+
+  private async open(item: MediaItem, offset?: number): Promise<void> {
+    if (this.searchOpening) { return; }
     const revision = this.revision;
-    try { await router.pushUrl({ url: AppRoutes.detail, params: { item: item } }); }
-    catch (e) { if (this.current(revision) && this.canAct()) { this.message = errorText(e as Error); } }
+    const visit = this.searchRevision;
+    const page = this.personal;
+    this.searchOpening = true;
+    try {
+      if (page && ['Movie', 'Series', 'Episode'].includes(item.Type)) {
+        const position = this.gridPosition ?? this.rememberGrid();
+        const anchor: ListAnchor = { ids: position?.ids ?? [], filter: this.appliedFilter, offset: position?.offset };
+        const step: PersonalStep = { key: this.favoriteKey(item), folder: false, anchor: anchor };
+        const navigation: DetailNavigation = { origin: page.origin, visit: page.visit, steps: [step], offset: offset };
+        await router.pushUrl({ url: AppRoutes.detail, params: { item: item, navigation: navigation } });
+      } else {
+        await router.pushUrl({ url: AppRoutes.detail, params: { item: item } });
+      }
+    } catch (e) {
+      if (this.current(revision) && this.canAct()) {
+        this.message = errorText(e as Error);
+        this.restoreGrid(revision);
+      }
+    } finally {
+      if (visit === this.searchRevision) { this.searchOpening = false; }
+    }
   }
   private hold(item: MediaItem): void {
     if (this.pendingQuery || !this.canAct() || this.editing || !this.visibleItems.some((value: MediaItem) => value.Id === item.Id)) { return; }

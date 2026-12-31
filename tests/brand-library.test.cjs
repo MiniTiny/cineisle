@@ -366,4 +366,162 @@ for (const loss of ['session', 'pin', 'visit', 'invalid', 'offline', 'store']) {
   });
 }
 
+const copyRoute = value => JSON.parse(JSON.stringify(value));
+const listVisit = { origin: 1, visit: 7 };
+const currentFilter = JSON.stringify({ category: '', genre: '', query: '', unwatched: false, order: 'name' });
+async function favoriteRoute() {
+  const pushed = [];
+  const f = personalList('Favorites', 1, { visibleItems: items, appliedFilter: currentFilter, firstCell: 1,
+    preview: false, scroller: { getItemRect: () => ({ height: 240, y: -26 }) },
+    router: { pushUrl: async route => pushed.push(copyRoute(route)) } });
+  f.view.choose(items[0]); f.view.choose(items[0]);
+  assert.equal(pushed.length, 1);
+  return pushed[0].params;
+}
+function leaveDetail(params, target = 'tab_more') {
+  const backs = [];
+  const ui = render('Detail', { ...params, loaded: true, busy: false, router: { back: r => backs.push(r) },
+    detailScroller: { currentOffset: () => ({ yOffset: 137 }) } });
+  const select = button(ui, target).attrs.onClick[0];
+  select(); select(); assert.equal(backs.length, 1);
+  return backs[0] && copyRoute(backs[0]);
+}
+test('reselecting the origin of a favorite detail pops one level', async () => {
+  assert.equal(leaveDetail(await favoriteRoute(), 'tab_home'), undefined);
+});
+test('root consumes a nested return only once and renews the visit', async () => {
+  const detail = await favoriteRoute(), pushed = [];
+  const f = render('Index', { ready: true, signedIn: true, tab: 1, load() {},
+    router: { pushUrl: async route => pushed.push(copyRoute(route)), getParams: () => result } });
+  button(f, 'favorites').attrs.onClick[0]();
+  detail.navigation.visit = pushed[0].params.visit;
+  const result = leaveDetail(detail).params;
+  assert.equal(f.view.returnFromPersonal(), true);
+  f.view.switchTab(1);
+  assert.equal(pushed[1].url, 'pages/Favorites');
+  assert.equal(pushed[1].params.offset, 137);
+  assert.equal(pushed[1].params.visit, 2);
+  assert.equal(f.view.returnFromPersonal(), false);
+});
+for (const change of ['fresh', 'removed', 'type', 'filter', 'gesture', 'hide', 'pin', 'session']) {
+  test('revalidate a favorite before restoring its detail after ' + change, async () => {
+    const params = leaveDetail(await favoriteRoute()).params;
+    assert.deepEqual(params.steps[0].anchor, { ids: ['a', 'b'], filter: currentFilter, offset: 26 });
+    const h = require('./feature-regression.test.cjs'), { AppService: A } = h.load('service/AppService.ets');
+    const { AppLock } = h.load('service/AppLock.ets');
+    h.reset(); const client = h.activate('visitor'), pushed = [], listeners = new Set(), jumps = [];
+    const rows = [{ ...h.film('a'), Name: 'New name', Type: change === 'type' ? 'Series' : 'Movie', UserData: { IsFavorite: true } }];
+    if (change === 'removed') rows.length = 0;
+    if (change === 'filter') params.steps[0].anchor.filter = 'old';
+    const ui = sdkRender('Favorites', { appService: A, appLock: AppLock, client, locked: false,
+      router: { getParams: () => ({ ...params, origin: 1, visit: 9 }), pushUrl: async r => pushed.push(copyRoute(r)) },
+      scroller: { scrollTo() {}, scrollToIndex: (i, smooth, align, extra) => jumps.push([i, extra.extraOffset.value]) } });
+    const p = ui.view, context = p.getUIContext();
+    p.getUIContext = () => ({ ...context, getUIObserver: () => ({
+      on: (name, fn) => listeners.add(fn), off: (name, fn) => listeners.delete(fn)
+    }) });
+    const respond = () => h.queue.push(h.response({ Items: rows, TotalRecordCount: rows.length }));
+    const settle = async () => { for (let i = 0; i < 8; ++i) await new Promise(setImmediate); };
+    respond(); p.aboutToAppear(); p.onPageShow();
+    if (change === 'gesture') p.forgetGrid();
+    if (change === 'hide') p.onPageHide();
+    if (change === 'pin') { p.locked = true; p.lockChanged(); }
+    if (change === 'session') client.session.token = 'changed';
+    await settle();
+    assert.equal(pushed.length, change === 'fresh' ? 1 : 0);
+    if (change === 'fresh') {
+      const back = pushed[0].params;
+      assert.equal(back.item.Name, 'New name');
+      assert.equal(back.navigation.visit, 9); assert.equal(back.navigation.offset, 137);
+      p.onPageHide(); respond(); p.onPageShow(); await settle();
+      for (const fn of [...listeners]) fn();
+      assert.equal(pushed.length, 1); assert.deepEqual(jumps, [[0, 26]]);
+    }
+    p.onPageHide(); p.aboutToDisappear();
+  });
+}
+function downloadTree() {
+  const h = require('./feature-regression.test.cjs'), { AppService: A } = h.load('service/AppService.ets');
+  h.reset(); const client = h.activate('visitor'), detailData = h.load('service/DetailData.ets');
+  A.experience.update(s => { s.offline = true; });
+  const series = { Id: 'show', Type: 'Series', Name: 'Show' };
+  const season = { Id: 's2', Type: 'Season', SeriesId: 'show', Name: 'Season 2', IndexNumber: 2 };
+  const item = { Id: 'ep', Name: 'Island', Type: 'Episode', SeriesId: 'show', SeasonId: 's2',
+    SeriesName: 'Show', IndexNumber: 3, ParentIndexNumber: 2 };
+  A.downloads = ['a', 'b'].map(source => ({ id: item.Id, item, mediaSourceId: source, path: '/private/' + source,
+    state: 'complete', parents: { series, season } }));
+  const open = params => {
+    const pushed = [], backs = [], layouts = new Set();
+    const ui = sdkRender('Downloads', { client, appService: A, detailData, locked: false,
+      startPolling() {}, checkConnection() {},
+      scroller: { getItemRect: i => ({ height: 180, y: -11 - i }) },
+      router: { getParams: () => copyRoute(params), pushUrl: async r => pushed.push(copyRoute(r)), back: r => backs.push(r) } });
+    const p = ui.view, context = p.getUIContext();
+    p.getUIContext = () => ({ ...context, getUIObserver: () => ({
+      on: (name, fn) => layouts.add(fn), off: (name, fn) => layouts.delete(fn)
+    }) });
+    p.aboutToAppear(); p.onPageShow();
+    p.firstRow = p.seriesId ? 1 : 0;
+    return { p, pushed, backs, close: () => p.onPageHide() };
+  };
+  return { A, open };
+}
+async function episodePath(tree) {
+  let params = listVisit;
+  for (const id of ['show', 's2']) {
+    const f = tree.open(params);
+    await f.p.openGroup(f.p.visibleRows()[0]);
+    params = f.pushed[0].params; f.close();
+    assert.equal(params.seasonId || params.seriesId, id);
+  }
+  const f = tree.open(params);
+  await f.p.details(tree.A.downloads[1]); f.close();
+  const d = f.pushed[0].params;
+  assert.equal(d.downloadPath, '/private/b');
+  assert.equal(d.navigation.steps.length, 3);
+  const result = leaveDetail(d);
+  assert.equal(result.url, 'pages/Index'); assert.ok(!JSON.stringify(result).includes('/private/'));
+  return { ...result.params, origin: 1, visit: 10 };
+}
+for (const change of ['path', 'source', 'season', 'series', 'malformed', 'wrong group']) {
+  test('download detail reconstructs only valid ancestors after ' + change, async () => {
+    const tree = downloadTree(), { A, open } = tree;
+    const route = await episodePath(tree);
+    if (change === 'path') A.downloads[1].path = '/private/replaced';
+    if (change === 'source') A.downloads.pop();
+    if (change === 'season') A.downloads.forEach(r => { r.item.SeasonId = 'other'; });
+    if (change === 'series') A.downloads = [];
+    if (change === 'malformed') route.steps.push(route.steps[2]);
+    let params = route;
+    const entries = [];
+    for (let i = 0; i < 3; ++i) {
+      const f = open(params); await new Promise(setImmediate);
+      f.close();
+      if (!f.pushed.length) break;
+      assert.equal(f.pushed.length, 1); entries.push(f.pushed[0].url);
+      params = f.pushed[0].params;
+      if (change === 'wrong group') params.seriesId = 'unrelated';
+    }
+    const count = { path: 3, source: 2, season: 1, series: 0, malformed: 0, 'wrong group': 1 }[change];
+    assert.deepEqual(entries, ['pages/Downloads', 'pages/Downloads', 'pages/Detail'].slice(0, count));
+    if (change === 'path') {
+      assert.equal(params.downloadPath, '/private/replaced'); assert.equal(params.navigation.visit, 10);
+      assert.equal(params.navigation.offset, 137);
+    }
+  });
+}
+for (const kind of ['Series', 'Season']) test('downloaded ' + kind + ' retains its local group owner', async () => {
+  const { open, A } = downloadTree();
+  let f = open(listVisit);
+  if (kind === 'Season') {
+    await f.p.openGroup(f.p.visibleRows()[0]); f.close();
+    f = open(f.pushed[0].params);
+  }
+  await f.p.parentDetails(f.p.visibleRows()[0]); f.close();
+  const params = f.pushed[0].params;
+  assert.equal(params.item.Type, kind); assert.equal(params.downloadGroup.userId, A.client.session.userId);
+  assert.equal(params.navigation.steps.length, kind === 'Series' ? 1 : 2);
+  assert.equal(leaveDetail(params, 'tab_home'), undefined);
+});
+
 (async()=>{for(const [n,fn]of tests){await fn();console.log('PASS '+n)}console.log(`${tests.length} brand library regressions passed. SDK callbacks do not prove native geometry or media decoding.`)})().catch(e=>{console.error(e);process.exitCode=1});

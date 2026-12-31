@@ -1,7 +1,7 @@
 import { LengthMetrics } from '@ohos.arkui.node';
 import { UIContext } from '@ohos.arkui.UIContext';
 import { PosterImagePolicy } from '../utils/PosterOptions';
-import { AccountHomeRoute, AppRoutes, MainTab, SearchRoute, SyncRoute, storedTab, ListAnchor, PersonalRoute, personalReturn, DetailNavigation } from '../utils/Navigation';
+import { AccountHomeRoute, AppRoutes, MainTab, SearchRoute, SyncRoute, storedTab, PersonalRoute, personalReturn, DetailNavigation } from '../utils/Navigation';
 import { MainNavigation } from '../components/MainNavigation';
 import { BrowseChoice, librarySortChoices, searchTypeChoices } from '../utils/Browse';
 import { actorOrders, ActorOrderChoice, defaultActorOrder } from '../utils/ActorOrder';
@@ -340,14 +340,15 @@ struct Index {
   private personalPage?: PersonalPage;
   private readonly personalTabs: Map<number, PersonalPage> = new Map<number, PersonalPage>();
 
-  private async openPersonal(url: string, anchor?: ListAnchor): Promise<void> {
+  private async openPersonal(url: string, previous?: PersonalRoute): Promise<void> {
     const client = this.sessionClient;
     if (!client || client !== AppService.client || !this.discoveryVisible || this.locked || !AppLock.permit() ||
       (this.tab !== MainTab.Home && this.tab !== MainTab.More) || this.mode || this.searchExpanded ||
       this.personalPage?.current()) { return; }
     const store = AppService.experience;
     const matches = captureSessionIdentity(client.session, true);
-    const route: PersonalRoute = { origin: this.tab, visit: ++this.personalVisit, anchor: anchor };
+    const route: PersonalRoute = { origin: this.tab, visit: ++this.personalVisit,
+      anchor: previous?.anchor, steps: previous?.steps, offset: previous?.offset };
     const page: PersonalPage = { url: url, route: route, current: () => client === this.sessionClient &&
       client === AppService.client && matches(client.session) && store === AppService.experience };
     this.personalPage = page;
@@ -368,6 +369,8 @@ struct Index {
     // System Back, the header and reselecting the current tab all pop the list.
     if (!result || result.target === this.tab) { return false; }
     page.route.anchor = result.anchor;
+    page.route.steps = result.steps;
+    page.route.offset = result.offset;
     this.personalTabs.set(this.tab, page);
     this.switchTab(result.target);
     return true;
@@ -1651,7 +1654,7 @@ struct Index {
     this.directoryTarget = directoryId;
     const personal = this.personalTabs.get(index);
     this.personalTabs.delete(index);
-    if (personal?.current()) { this.openPersonal(personal.url, personal.route.anchor); }
+    if (personal?.current()) { this.openPersonal(personal.url, personal.route); }
   }
 
   private leaveLibrary(): void {
