@@ -120,6 +120,59 @@ test('positioned output uses pixels for native pictures and window color only in
   assert.equal(nodes.filter(n => n.attrs.backgroundColor?.[0] === '#55000000').length, 1);
   assert.equal(nodes.find(n => n.attrs.id?.[0] === '').attrs.backgroundColor, undefined);
 });
+function mainCaption(props = {}, scale = 1) {
+  const f = render('Player', { alive: true, visible: true, frameReady: true, state: 'paused', immersive: true,
+    controlsVisible: true, route: { item: { Id: 'demo', Type: 'Movie', Name: 'Test' }, sources: [] },
+    surfaceWidth: 760, surfaceHeight: 280, viewportWidth: 760, viewportHeight: 280,
+    positionedSubtitles: [cue('', 'ABC\nשלום')], ...props }, scale);
+  const nodes = flat(f.roots);
+  const slot = nodes.find(n => n.attrs.id?.[0] === 'playerWebVttSpace');
+  const captions = f.childViews.filter(v => v.constructor.name === 'PositionedCaption');
+  return { f, nodes, slot, captions };
+}
+for (const [width, height, scale] of [[760, 280, 1], [320, 700, 1], [760, 280, 2], [320, 700, 2]]) {
+  test('immersive controls reserve measured WebVTT space ' + [width, height, scale], () => {
+    const props = { options: true, viewportWidth: width, viewportHeight: height, surfaceWidth: width, surfaceHeight: height };
+    const { f, nodes, slot } = mainCaption(props, scale);
+    assert.ok(slot);
+    const controls = nodes.find(n => n.type === 'Scroll');
+    assert.ok(nodes.indexOf(slot) < nodes.indexOf(controls));
+    assert.equal(slot.attrs.hitTestBehavior[0], 1);
+    assert.equal(slot.attrs.flexGrow[0], 1); assert.equal(slot.attrs.flexShrink[0], 0);
+    assert.ok(slot.attrs.height[0] >= 52 && slot.attrs.height[0] < height / 2);
+    const resize = slot.attrs.onAreaChange[0];
+    resize({}, { height: '98.5', position: { y: '78.5' } });
+    assert.equal(f.view.webVttHeight, 98.5); assert.equal(f.view.webVttTop, 78.5);
+    resize({}, { height: NaN, position: { y: -2 } });
+    assert.equal(f.view.webVttHeight, 98.5); assert.equal(f.view.webVttTop, 78.5);
+    const next = mainCaption({ ...props, webVttHeight: f.view.webVttHeight, webVttTop: f.view.webVttTop }, scale);
+    assert.equal(next.captions.length, 1);
+    assert.equal(next.captions[0].canvasHeight, 98.5); assert.equal(next.captions[0].canvasWidth, width);
+    const layer = next.nodes.find(n => n.type === 'Stack' && n.attrs.position?.[0]?.y === 78.5);
+    assert.equal(layer.attrs.height[0], 98.5); assert.equal(layer.attrs.hitTestBehavior[0], 1);
+    assert.equal(layer.attrs.clip[0], true); assert.equal(next.nodes.filter(n => n.type === 'XComponent').length, 1);
+  });
+}
+for (const state of [{ controlsVisible: false }, { controlsLocked: true }, { immersive: false }]) {
+  test('full video canvas ignores the previous WebVTT control area ' + JSON.stringify(state), () => {
+    const { slot, captions } = mainCaption({ ...state, webVttHeight: 84, webVttTop: 70 });
+    assert.equal(slot, undefined); assert.equal(captions.length, 1);
+    assert.equal(captions[0].canvasHeight, 280);
+  });
+}
+test('simultaneous WebVTT cues share the measured canvas while scrubbing', () => {
+  const cues = subtitleContentAt(parseWebVtt('WEBVTT\n\n00:00.000 --> 00:10.000\nOne\n\n00:00.000 --> 00:08.000 line:30%\nTwo\n'), 500).positioned;
+  const { captions } = mainCaption({ positionedSubtitles: cues, webVttHeight: 125, webVttTop: 70, sliderPreview: 1000 });
+  assert.equal(captions.length, 2);
+  assert.ok(captions.every(c => c.canvasHeight === 125));
+  assert.deepEqual(Array.from(captions, c => c.cue.text).sort(), ['One', 'Two']);
+});
+test('switching off, losing visibility or entering PiP removes the control reservation and cues', () => {
+  for (const state of [{ positionedSubtitles: [] }, { visible: false }, { pipActive: true }, { locked: true }, { frameReady: false }]) {
+    const { slot, captions } = mainCaption(state);
+    assert.equal(slot, undefined); assert.equal(captions.length, 0);
+  }
+});
 (async () => { for (const [name, run] of tests) { await run(); console.log('PASS ' + name); }
   console.log(`${tests.length} WebVTT ArkUI callback regressions passed. Actual native drawing, Player/PiP and decoder acceptance remain separate.`);
 })().catch(e => { console.error(e); process.exitCode = 1; });
