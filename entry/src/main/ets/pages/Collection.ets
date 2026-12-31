@@ -418,7 +418,7 @@ struct Collection {
     if (route && saved) {
       const navigation: DetailNavigation = { origin: route.origin, visit: route.visit,
         collection: this.bookmark(item, saved, true), offset: restored ? route.offset : undefined,
-        series: restored ? route.series : undefined };
+        cast: restored ? route.cast : undefined, series: restored ? route.series : undefined };
       router.pushUrl({ url: AppRoutes.detail, params: { item: item, navigation: navigation } })?.catch(failed);
     } else {
       router.pushUrl({ url: AppRoutes.detail, params: { item: item } })?.catch(failed);

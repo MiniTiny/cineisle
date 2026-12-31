@@ -50,7 +50,7 @@ function personalSteps(value?: PersonalStep[]): PersonalStep[] | undefined {
   return steps;
 }
 
-// In-memory state for a visit through the Actors tab. Resolve the person and credits again on return.
+// In-memory state for a profile visit. Resolve the person and credits again on return.
 export interface ActorBookmark {
   unwatched: boolean;
   tag: string;
@@ -137,7 +137,40 @@ function seriesSteps(value?: SeriesStep[]): SeriesStep[] | undefined {
   return steps;
 }
 
+// Each hop records the detail that actually listed the person, then the chosen credit.
+// Bound restoration so alternating actors and works cannot exhaust the router stack.
+export const maxCastSteps: number = 4;
+export interface CastStep {
+  parent: string;
+  type: string;
+  id: string;
+  series?: SeriesStep[];
+  offset?: number;
+  position?: ActorBookmark;
+}
+
+function castSteps(value?: CastStep[]): CastStep[] | undefined {
+  if (!Array.isArray(value) || !value.length || value.length > maxCastSteps) { return undefined; }
+  const path: CastStep[] = [];
+  for (const step of value) {
+    const position = actorBookmark(step?.position);
+    const series = seriesSteps(step?.series);
+    if (!step || typeof step.parent !== 'string' || !step.parent || typeof step.id !== 'string' || !step.id ||
+      !['Movie', 'Series', 'Season', 'Episode'].includes(step.type) ||
+      (step.series !== undefined && (!series || series.some((s: SeriesStep) => s.kind === 'Shelf'))) ||
+      (step.position !== undefined && !position) || (!position?.workId && path.length < value.length - 1) ||
+      (step.offset !== undefined && !Number.isFinite(step.offset))) { return undefined; }
+    path.push({ parent: step.parent, type: step.type, id: step.id, series: series,
+      offset: detailOffset(step.offset), position: position });
+  }
+  return path;
+}
+
+export interface CastRoute { personId: string; personName: string; navigation?: DetailNavigation }
+
 export interface DetailNavigation {
+  castDepth?: number;
+  cast?: CastStep[];
   series?: SeriesStep[];
   collection?: CollectionBookmark;
   actor?: ActorBookmark;
@@ -159,7 +192,13 @@ export function detailNavigation(value?: DetailNavigation): DetailNavigation | u
   if (value.collection !== undefined && (!collection || actor || steps || value.origin === MainTab.Actors)) { return undefined; }
   const series = seriesSteps(value.series);
   if (value.series !== undefined && !series) { return undefined; }
-  return { origin: value.origin, visit: value.visit, offset: detailOffset(value.offset), steps: steps, series: series,
+  const cast = castSteps(value.cast);
+  const depth = value.castDepth;
+  if ((value.cast !== undefined && !cast) || (depth !== undefined &&
+    (!cast || !Number.isSafeInteger(depth) || depth < 0 || depth > cast.length || (depth > 0 && !cast[depth - 1].position?.workId)))) {
+    return undefined;
+  }
+  return { origin: value.origin, visit: value.visit, cast: cast, castDepth: depth, offset: detailOffset(value.offset), steps: steps, series: series,
     actor: actor, collection: collection };
 }
 
@@ -168,6 +207,7 @@ function detailOffset(offset?: number): number | undefined {
 }
 
 export interface PersonalRoute {
+  cast?: CastStep[];
   series?: SeriesStep[];
   steps?: PersonalStep[];
   offset?: number;
@@ -177,6 +217,7 @@ export interface PersonalRoute {
 }
 
 export interface PersonalReturn {
+  cast?: CastStep[];
   series?: SeriesStep[];
   collection?: CollectionBookmark;
   actor?: ActorBookmark;
@@ -199,7 +240,7 @@ export function personalRoute(params?: Object): PersonalRoute | undefined {
   if (!route || (route.origin !== MainTab.Home && route.origin !== MainTab.More) ||
     !Number.isSafeInteger(route.visit) || route.visit < 1) { return undefined; }
   return { origin: route.origin, visit: route.visit, anchor: listAnchor(route.anchor),
-    steps: personalSteps(route.steps), series: seriesSteps(route.series), offset: detailOffset(route.offset) };
+    steps: personalSteps(route.steps), series: seriesSteps(route.series), cast: castSteps(route.cast), offset: detailOffset(route.offset) };
 }
 
 export function personalReturn(params: Object, visit: number, offline: boolean): PersonalReturn | undefined {
@@ -207,7 +248,7 @@ export function personalReturn(params: Object, visit: number, offline: boolean):
   if (!result || result.visit !== visit || !persistedTabs.includes(result.target) ||
     (offline && result.target === MainTab.Discover)) { return undefined; }
   return { visit: visit, target: result.target, anchor: listAnchor(result.anchor),
-    collection: collectionBookmark(result.collection), series: seriesSteps(result.series),
+    collection: collectionBookmark(result.collection), series: seriesSteps(result.series), cast: castSteps(result.cast),
     steps: personalSteps(result.steps), offset: detailOffset(result.offset), actor: actorBookmark(result.actor) };
 }
 
