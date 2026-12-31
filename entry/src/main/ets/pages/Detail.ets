@@ -32,7 +32,7 @@ import { episodeTitle, playbackPercent } from '../utils/MediaPresentation';
 import { DownloadRecord, MediaItem, MediaSource, Person } from '../model/Models';
 import { AppService, MoviePlaybackVersion } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
-import { detailAfterFlag, authorizationFailure } from '../utils/Experience';
+import { detailAfterFlag, authorizationFailure, projectAccountItems } from '../utils/Experience';
 import { failureCode, missingResourceFailure } from '../utils/Failures';
 import { ClientRead, JellyfinClient } from '../service/JellyfinClient';
 import { DetailRoute, downloadedDetailChildren, loadDetail, loadDownloadSources, localDetailRoute } from '../service/DetailData';
@@ -568,6 +568,12 @@ struct Detail {
           this.clearDownloadStatus();
           this.stopDownloadRefresh();
           if (client && (e as Error).message === 'login_expired') { this.reauthenticate(token, client); }
+        } else if (read && this.loaded && this.downloadPath && !this.authorizationFailed) {
+          // Download detail stays visible on read failure. Keep its version and permissions.
+          try {
+            const state = AppService.experience?.snapshot();
+            this.item = projectAccountItems([this.item], state)[0];
+          } catch (_) { /* Keep the original read error if local progress is unavailable. */ }
         }
       }
     }

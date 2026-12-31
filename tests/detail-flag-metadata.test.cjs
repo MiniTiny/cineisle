@@ -146,6 +146,77 @@ test('failed local write keeps the displayed item and never calls the server', a
   try { await view.setFlag(true); } finally { store.update = update; }
   assert.equal(view.item, item); assert.equal(h.requests.length, 0); assert.equal(view.busy, false); assert.ok(view.message);
 });
+const rejectedDetail = status => ({ responseCode: status, result: '{}' });
+for (const type of ['Movie', 'Episode']) for (const mode of ['offline', 'online', 'completed']) {
+  test(type + ' return retains current metadata and applies ' + mode + ' on HTTP 429', async () => {
+    const {client, view, item} = setup({type, alias: true});
+    view.downloadPath = '/local/selected.mp4';
+    const played = {...item, Id: compact};
+    const before = JSON.stringify(item);
+    if (mode === 'online') A.recordOnlineProgress(client, played, 45000);
+    if (mode === 'offline') A.recordOfflinePosition(played, 45000);
+    if (mode === 'completed') A.recordOfflineStop(played, 99000, 100000);
+    h.queue.push(rejectedDetail(429));
+    await view.refresh();
+    assert.ok(view.loaded && !view.readReport && view.message && !view.usingCache && !view.busy);
+    assert.equal(view.item.UserData.Played, mode === 'completed');
+    preserved(view, true, mode === 'completed' ? 0 : 450000000);
+    assert.equal(JSON.stringify(item), before);
+    assert.equal(h.requests.length, 1);
+  });
+}
+test('ordinary online refresh failure still hides actions behind the retry panel', async () => {
+  const {view, item} = setup();
+  A.recordOfflinePosition(item, 45000);
+  h.queue.push(rejectedDetail(429));
+  await view.refresh();
+  assert.ok(view.readReport && !view.canAct());
+  assert.equal(view.item, item);
+});
+test('download refresh with no pending state keeps server metadata despite a stale catalog', async () => {
+  const {view, item} = setup();
+  view.downloadPath = '/local/selected.mp4';
+  h.queue.push(rejectedDetail(408));
+  await view.refresh();
+  assert.ok(view.message && !view.readReport);
+  assert.equal(view.item, item);
+  preserved(view, true);
+});
+for (const mode of ['denial', 'initial', 'account', 'hidden', 'superseded']) {
+  test('failed detail does not project retained progress after ' + mode, async () => {
+    const {client, view, item} = setup();
+    A.recordOfflinePosition(item, 45000);
+    view.downloadPath = '/local/selected.mp4';
+    if (mode === 'initial') view.loaded = false;
+    const done = h.deferred();
+    client.detail = () => done.promise;
+    const task = view.refresh();
+    if (mode === 'account') h.activate('other');
+    if (mode === 'hidden') view.onPageHide();
+    if (mode === 'superseded') {
+      client.detail = async () => ({...item, Name: 'New', CanDownload: false});
+      await view.refresh();
+    }
+    done.reject(Error(mode === 'denial' ? 'permission_denied' : 'http_429'));
+    await task;
+    if (mode === 'superseded') {
+      assert.equal(view.item.Name, 'New'); assert.equal(view.message, '');
+    } else assert.equal(view.item, item);
+    if (mode === 'denial') assert.ok(view.authorizationFailed && !view.loaded);
+  });
+}
+test('an unreadable local store cannot reject the download detail error handler', async () => {
+  const {client, view, item} = setup();
+  view.downloadPath = '/local/selected.mp4';
+  const store = A.experience, snapshot = store.snapshot;
+  client.detail = async () => {
+    store.snapshot = () => { throw Error('cache_read_failed'); };
+    throw Error('http_429');
+  };
+  try { await view.refresh(); } finally { store.snapshot = snapshot; }
+  assert.equal(view.item, item);
+  assert.ok(view.message && !view.busy && !view.readReport);
+});
 let ran = 0;
 process.on('beforeExit', () => { if (ran !== tests.length) process.exitCode = 1; });
 (async () => {
