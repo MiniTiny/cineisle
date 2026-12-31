@@ -6,6 +6,21 @@ import { PlayerOptionRules } from '../utils/PlayerOptions';
 
 export interface PlaybackWindowState { visible: boolean; playing: boolean; immersive: boolean; locked: boolean; pip: boolean; controlsLocked?: boolean }
 
+export interface PlaybackCutout { left: number; top: number; right: number; bottom: number }
+
+// A camera island can be inset from its edge. Include that gap, not just the
+// size of the island. Ignore stale rects from a different window orientation.
+function cutoutDepth(rect: window.Rect, bounds: window.Rect, horizontal: boolean, trailing: boolean): number {
+  if (![rect.left, rect.top, rect.width, rect.height].every((v: number) => Number.isFinite(v)) ||
+    rect.left < 0 || rect.top < 0 || rect.width <= 0 || rect.height <= 0 ||
+    rect.left + rect.width > bounds.width || rect.top + rect.height > bounds.height) { return 0; }
+  const size = horizontal ? bounds.width : bounds.height;
+  const start = horizontal ? rect.left : rect.top;
+  const length = horizontal ? rect.width : rect.height;
+  const depth = trailing ? size - start : start + length;
+  return depth <= size / 2 ? depth : 0;
+}
+
 // Window mutations are serialized. A late native response must be followed by the latest
 // desired state (including restoration), never by an obsolete foreground request.
 export class PlaybackWindow {
@@ -34,7 +49,15 @@ export class PlaybackWindow {
   private work: Promise<void> | undefined;
   private context: common.UIAbilityContext;
   private error: (code: string) => void;
-  constructor(context: common.UIAbilityContext, error: (code: string) => void) {
+  private cutoutChanged?: (value: PlaybackCutout) => void;
+  private cutout: PlaybackCutout = { left: 0, top: 0, right: 0, bottom: 0 };
+  private observingCutout: boolean = false;
+  private readonly onAvoidArea = (event: window.AvoidAreaOptions): void => {
+    if (event.type === window.AvoidAreaType.TYPE_CUTOUT) { this.refreshCutout(); }
+  };
+
+  constructor(context: common.UIAbilityContext, error: (code: string) => void, cutoutChanged?: (value: PlaybackCutout) => void) {
+    this.cutoutChanged = cutoutChanged;
     this.context = context; this.error = error;
     this.previous = PlaybackWindow.current; PlaybackWindow.current = this;
   }
@@ -60,6 +83,28 @@ export class PlaybackWindow {
   }
   private get visible(): boolean {
     return !this.closed && !this.hidden && !this.locked && this.state.visible && !this.state.locked && !this.state.pip;
+  }
+
+  refreshCutout(): void {
+    const main = this.main;
+    if (!main || !this.cutoutChanged || !this.visible || !this.state.immersive || PlaybackWindow.current !== this) { return; }
+    let next: PlaybackCutout = { left: 0, top: 0, right: 0, bottom: 0 };
+    try {
+      const bounds = main.getWindowProperties().windowRect;
+      // Hidden system bars can report visible=false while the cutout still occupies pixels.
+      const area = main.getWindowAvoidArea(window.AvoidAreaType.TYPE_CUTOUT);
+      const ui = main.getUIContext();
+      const inset = (rect: window.Rect, horizontal: boolean, trailing: boolean): number => {
+        const vp = ui.px2vp(cutoutDepth(rect, bounds, horizontal, trailing));
+        return Number.isFinite(vp) && vp > 0 ? Math.ceil(vp) : 0;
+      };
+      next = { left: inset(area.leftRect, true, false), top: inset(area.topRect, false, false),
+        right: inset(area.rightRect, true, true), bottom: inset(area.bottomRect, false, true) };
+    } catch (_) { /* Use the ordinary control margins until the window is measurable. */ }
+    const old = this.cutout;
+    if (next.left === old.left && next.right === old.right && next.top === old.top && next.bottom === old.bottom) { return; }
+    this.cutout = next;
+    this.cutoutChanged(next);
   }
 
   private readDirection(main: window.Window): window.Orientation {
@@ -113,6 +158,11 @@ export class PlaybackWindow {
   }
   dispose(): Promise<void> {
     this.closed = true;
+    this.cutoutChanged = undefined;
+    if (this.main && this.observingCutout) {
+      this.observingCutout = false;
+      try { this.main.off('avoidAreaChange', this.onAvoidArea); } catch (_) { /* The window may already be gone. */ }
+    }
     this.lockDirection = undefined;
     this.lockSuspended = false;
     return this.schedule();
@@ -138,6 +188,12 @@ export class PlaybackWindow {
     this.appliedBrightness = this.original.brightness; this.appliedKeep = this.original.isKeepScreenOn;
     this.appliedLayout = this.original.isLayoutFullScreen; this.appliedBars = this.original.isFullScreen;
     this.appliedOrientation = this.orientation;
+    if (!this.closed && this.cutoutChanged && PlaybackWindow.current === this) {
+      try {
+        main.on('avoidAreaChange', this.onAvoidArea);
+        this.observingCutout = true;
+      } catch (_) { /* Layout and foreground changes still refresh the current bounds. */ }
+    }
   }
   private async attempt(action: () => Promise<void>, code: string): Promise<boolean> {
     try { await action(); return true; }
@@ -170,6 +226,7 @@ export class PlaybackWindow {
       if (this.appliedLayout !== layout && await this.attempt(() => main.setWindowLayoutFullScreen(layout), 'window_unavailable')) { this.appliedLayout = layout; }
       if (this.dirty) { continue; }
       if (this.appliedBars !== bars && await this.attempt(() => main.setWindowSystemBarEnable(bars ? [] : ['status', 'navigation']), 'window_unavailable')) { this.appliedBars = bars; }
+      this.refreshCutout();
       this.restored = this.appliedKeep === original.isKeepScreenOn && this.appliedBrightness === original.brightness &&
         this.appliedOrientation === this.orientation && this.appliedLayout === original.isLayoutFullScreen && this.appliedBars === original.isFullScreen;
     }

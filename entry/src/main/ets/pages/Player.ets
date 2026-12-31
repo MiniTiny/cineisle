@@ -35,7 +35,7 @@ import { PositionedCaption } from '../components/PositionedCaption';
 import { RichCaption } from '../components/RichCaption';
 import { PlaybackPreferences } from '../utils/PlaybackPreferences';
 import { SystemPlayback, SystemPlayerState, SystemQueueRequest } from '../service/SystemPlayback';
-import { PlaybackWindow } from '../service/PlaybackWindow';
+import { PlaybackCutout, PlaybackWindow } from '../service/PlaybackWindow';
 import { ClientRead, JellyfinClient } from '../service/JellyfinClient';
 import { ExperienceState } from '../utils/Experience';
 import { EnginePreferences } from '../service/EnginePreferences';
@@ -98,6 +98,7 @@ struct Player {
   @State viewportWidth: number = 360;
   @State viewportHeight: number = 800;
   @State controlWidth: number = 360;
+  @State private cutout: PlaybackCutout = { left: 0, top: 0, right: 0, bottom: 0 };
   @State surfaceWidth: number = 360;
   @State surfaceHeight: number = 200;
   @State webVttTop: number = 0;
@@ -252,7 +253,9 @@ struct Player {
     this.ownerClient = AppService.client; this.immersive = true;
     this.ui = playerOptions(AppService.experience?.snapshot().playerUi); this.introEnabled = this.ui.introSkipper ?? true; this.trickplayEnabled = this.ui.trickplay ?? true; this.zoomed = this.ui.startMaximized;
     this.dimOpacity = this.ui.dimOpacity ?? PlayerOptionRules.defaultDimOpacity;
-    this.window = new PlaybackWindow(getContext(this) as common.UIAbilityContext, (code: string) => { if (this.alive) { this.setMessage(text(code)); this.showControls(); } });
+    this.window = new PlaybackWindow(getContext(this) as common.UIAbilityContext,
+      (code: string) => { if (this.alive) { this.setMessage(text(code)); this.showControls(); } },
+      (insets: PlaybackCutout) => { if (this.alive) { this.cutout = insets; } });
     if (this.ui.rememberBrightness && (this.ui.brightness ?? PlayerOptionRules.systemBrightness) >= 0) { this.windowBrightness = this.ui.brightness!; this.window.setBrightness(this.windowBrightness); }
     this.syncWindow();
     this.showPreferences(AppService.playbackPreferences.snapshot());
@@ -1097,9 +1100,18 @@ struct Player {
     this.showControls();
   }
 
+  private controlInsets(): PlaybackCutout {
+    return this.immersive ? this.cutout : { left: 0, top: 0, right: 0, bottom: 0 };
+  }
+
+  private controlAreaWidth(): number {
+    const insets = this.controlInsets();
+    return this.viewportWidth - insets.left - insets.right;
+  }
+
   private inlineQuickButtons(): boolean {
     // Keep at least 96vp for the title beside the actions, back, lock and full-screen buttons.
-    return this.viewportWidth >= (this.pipSupported ? 552 : 500);
+    return this.controlAreaWidth() >= (this.pipSupported ? 552 : 500);
   }
 
   private quickAvailable(kind: QuickAction): boolean {
@@ -1636,9 +1648,11 @@ struct Player {
               Column() { Blank().layoutWeight(1).hitTestBehavior(HitTestMode.None)
                 Row() { Blank().layoutWeight(1).hitTestBehavior(HitTestMode.None)
                   BrandButton({ label: $r('app.string.player_skip_intro'), icon: $r('app.media.player_next'), compact: true, onSelect: this.introAction() })
-                    .width(this.fontScale > 1.2 || this.viewportWidth < 400 ? '100%' : 220)
+                    .width(this.fontScale > 1.2 || this.controlAreaWidth() < 400 ? '100%' : 220)
                 }.width('100%')
-              }.width('100%').height('100%').padding(16).hitTestBehavior(HitTestMode.Transparent)
+              }.width('100%').height('100%')
+                .padding({ left: 16 + this.cutout.left, right: 16 + this.cutout.right, bottom: 16 + this.cutout.bottom, top: 16 + this.cutout.top })
+                .hitTestBehavior(HitTestMode.Transparent)
             }
             if (this.controlsLocked) {
               if (this.ownsVisiblePlayer() && (this.controlsVisible || this.hasPlaybackNotice())) { this.lockedOverlay() }
@@ -1658,7 +1672,7 @@ struct Player {
                     .padding({ bottom: 8 }).flexShrink(0).hitTestBehavior(HitTestMode.None)
                 }
                 this.playbackControls()
-              }.width('100%').height('100%').hitTestBehavior(HitTestMode.Transparent)
+              }.width('100%').height('100%').padding(this.cutout).hitTestBehavior(HitTestMode.Transparent)
             }
             if (this.displayIndicator && this.canGesture() && this.surfaceHeight >= 80 && this.surfaceWidth >= 96) {
               this.displayMeter()
@@ -1691,6 +1705,7 @@ struct Player {
       this.viewportWidth = Number.parseFloat(String(area.width)); this.viewportHeight = Number.parseFloat(String(area.height));
       this.pageLeft = Number.parseFloat(String(area.globalPosition.x));
       this.pageTop = Number.parseFloat(String(area.globalPosition.y));
+      this.window?.refreshCutout();
     })
   }
 
@@ -1839,14 +1854,16 @@ struct Player {
     if (this.hasPlaybackNotice()) {
       Scroll() {
         Column({ space: 8 }) { this.playbackNotices() }.width('100%').padding(12)
-      }.width(Math.max(1, this.surfaceWidth - 92)).constraintSize({ maxHeight: Math.max(44, this.surfaceHeight - 24) })
-        .backgroundColor(this.palette.background).borderRadius(14).position({ x: 12, y: 12 })
+      }.width(Math.max(1, this.surfaceWidth - 92 - this.controlInsets().left - this.controlInsets().right))
+        .constraintSize({ maxHeight: Math.max(44, this.surfaceHeight - 24 - this.controlInsets().top - this.controlInsets().bottom) })
+        .backgroundColor(this.palette.background).borderRadius(14)
+        .position({ x: 12 + this.controlInsets().left, y: 12 + this.controlInsets().top })
     }
     Button({ type: ButtonType.Normal }) {
       Image($r('app.media.menu_unlock')).colorFilter(this.palette.filter(this.palette.onAction))
         .width(24).height(24).accessibilityLevel('no')
     }.id('playerUnlock').width(56).height(56).padding(0).borderRadius(16).backgroundColor(this.palette.action)
-      .position({ x: Math.max(0, this.surfaceWidth - 68), y: 12 })
+      .position({ x: Math.max(0, this.surfaceWidth - 68 - this.controlInsets().right), y: 12 + this.controlInsets().top })
       .accessibilityText($r('app.string.controls_unlock')).accessibilityDescription($r('app.string.player_locked_hint'))
       .onClick(this.lockClick(true, this.menuRevision))
   }

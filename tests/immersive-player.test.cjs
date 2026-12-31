@@ -10,7 +10,7 @@ const tests=[],test=(n,f)=>tests.push([n,f]),owners=[];
 const visible={visible:true,playing:true,immersive:true,locked:false,pip:false};
 const originals=Object.fromEntries(['playback','seriesEpisodes','nextPlayback','previousPlayback','recordOfflinePosition'].map(k=>[k,h.AppService[k]]));
 async function win(flags={}){const errors=[],w=new PlaybackWindow(h.systemPlatform.context,c=>errors.push(c));owners.push(w);await w.update({...visible,...flags});return {w,errors,n:native.main};}
-function page(extra={}){const calls=[],p=new h.Player();Object.assign(p,{alive:true,visible:true,locked:false,ownerClient:h.AppService.client,state:'playing',route:h.route(h.episode('e2',1,2)),duration:60000,playbackPosition:12000,surfaceWidth:400,surfaceHeight:300,system:{canAutoAdvance:true,canContinue:false,queueEnded:async()=>calls.push(['end']),sync(){},refreshAutoPiP(){}},controller:{snapshot:()=>({route:p.route,state:'playing',checkpoint:12000}),open:async r=>calls.push(['open',r.item.Id]),setSpeed(){},setStyledSubtitleVisible(value){this.styledVisible=value;},setVolume:v=>{calls.push(['volume',v]);return true},seek:v=>calls.push(['seek',v])},...extra});return {p,calls};}
+function page(extra={}){const calls=[],p=new h.Player();Object.assign(p,{alive:true,visible:true,locked:false,ownerClient:h.AppService.client,reportCurrent:h.AppService.capturePlaybackOwner(h.AppService.client).active,state:'playing',route:h.route(h.episode('e2',1,2)),duration:60000,playbackPosition:12000,surfaceWidth:400,surfaceHeight:300,system:{canAutoAdvance:true,canContinue:false,queueEnded:async()=>calls.push(['end']),sync(){},refreshAutoPiP(){}},controller:{snapshot:()=>({route:p.route,state:'playing',checkpoint:12000}),open:async r=>calls.push(['open',r.item.Id]),setSpeed(){},setStyledSubtitleVisible(value){this.styledVisible=value;},setVolume:v=>{calls.push(['volume',v]);return true},seek:v=>calls.push(['seek',v])},...extra});return {p,calls};}
 test('visible playing video owns immersive orientation, bars and screen-on',async()=>{const {n}=await win();assert.equal(n.props.isKeepScreenOn,true);assert.equal(n.props.isLayoutFullScreen,true);assert.equal(n.props.isFullScreen,true);assert.equal(n.orientation,7)});
 test('pause releases screen-on while keeping the viewing layout',async()=>{const {w,n}=await win();await w.update({...visible,playing:false});assert.equal(n.props.isKeepScreenOn,false);assert.equal(n.props.isFullScreen,true)});
 for(const flag of [{visible:false},{locked:true},{pip:true}])test('visibility/PIN/PiP restores brightness, bars and orientation '+JSON.stringify(flag),async()=>{const {w,n}=await win();await w.setBrightness(.3);await w.update({...visible,...flag});assert.equal(n.props.isKeepScreenOn,false);assert.equal(n.props.brightness,-1);assert.equal(n.props.isFullScreen,false);assert.equal(n.orientation,0)});
@@ -39,6 +39,23 @@ test('service resolves previous episode through the existing playback admission 
 test('service rejects account switch during previous episode scan',async()=>{const gate=h.deferred();h.AppService.seriesEpisodes=()=>gate.promise;const pending=h.AppService.previousPlayback(h.route(h.episode('e2',1,2)));h.AppService.client={session:{userId:'different'}};gate.resolve([h.episode('e1',1,1)]);await assert.rejects(pending,/login_required/)});
 test('offline previous uses only the account snapshot and propagates a missing download',async()=>{h.AppService.snapshot.items=[h.episode('e1',1,1),h.episode('e2',1,2)];h.AppService.seriesEpisodes=()=>{throw Error('HTTP forbidden')};h.AppService.playback=async()=>{throw Error('offline_file_missing')};await assert.rejects(h.AppService.previousPlayback({...h.route(h.episode('e2',1,2)),offline:true}),/offline_file_missing/)});
 test('page switches to previous and saves departing offline progress',async()=>{const {p,calls}=page();p.route.offline=true;h.AppService.recordOfflinePosition=(i,ms)=>calls.push(['position',i.Id,ms]);h.AppService.previousPlayback=async()=>h.route(h.episode('e1',1,1));await p.next(false,true);assert.deepEqual(calls,[['position','e2',12000],['open','e1']]);assert.equal(p.route.item.Id,'e1')});
+test('changing the playback store invalidates a pending previous result even with the same client',async()=>{
+  const gate=h.deferred(),{p,calls}=page(),store=h.AppService.experience;
+  h.AppService.previousPlayback=()=>gate.promise;
+  try {
+    assert.equal(p.reportCurrent(),true);
+    const pending=p.next(false,true);
+    h.AppService.experience={};
+    assert.equal(p.reportCurrent(),false);
+    gate.resolve(h.route(h.episode('e1',1,1)));
+    await pending;
+    assert.equal(p.route.item.Id,'e2');
+    assert.deepEqual(calls,[]);
+  } finally {
+    h.AppService.experience=store;
+    p.clearHide();
+  }
+});
 for(const change of ['PIN','control lock','account','leave'])test('late previous result cannot publish after '+change,async()=>{const gate=h.deferred(),{p,calls}=page();h.AppService.previousPlayback=()=>gate.promise;const pending=p.next(false,true);if(change==='PIN')p.locked=true;else if(change==='control lock')p.controlsLocked=true;else if(change==='account')h.AppService.client={};else{p.visible=false;}gate.resolve(h.route(h.episode('e1',1,1)));await pending;assert.equal(p.route.item.Id,'e2');assert.ok(!calls.some(c=>c[0]==='open'))});
 test('queue-start and previous failures keep current playback and do not fake a transition',async()=>{const {p,calls}=page();h.AppService.previousPlayback=async()=>undefined;await p.next(false,true);assert.equal(p.message,'queue_first_episode');assert.equal(calls.length,0);h.AppService.previousPlayback=async()=>{throw Error('offline_file_missing')};await p.next(false,true);assert.equal(p.message,'previous_episode_failed');assert.equal(p.route.item.Id,'e2')});
 test('actual PIN locking during a request blocks previous even before its UI storage link updates',async()=>{const gate=h.deferred(),{p,calls}=page();h.AppService.previousPlayback=()=>gate.promise;const pending=p.next(false,true);AppLock.locked=true;gate.resolve(h.route(h.episode('e1',1,1)));await pending;assert.equal(p.route.item.Id,'e2');assert.equal(calls.length,0)});
