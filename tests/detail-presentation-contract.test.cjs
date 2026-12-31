@@ -33,4 +33,21 @@ for (const mode of ['helper', 'page']) test(mode + ' metadata chip and row order
   const item = f.item(3840, 2160, 1048576, 600000000); Object.assign(item.MediaSources[0].MediaStreams[0], { Codec: 'h264', VideoRangeType: 'HDR10Plus', BitDepth: 10 }); item.MediaSources[0].MediaStreams.push({ Type: 'Audio', Codec: 'aac', Channels: 2, DisplayTitle: 'Dolby Atmos', AudioSpatialFormat: 'DolbyAtmos' }, { Type: 'Subtitle', Codec: 'srt' }); item.Genres = ['Genre A', 'Genre B']; item.People = [{ Id: 'd', Name: 'Director', Type: 'Director' }, { Id: 'w', Name: 'Writer', Type: 'Writer' }];
   checked(check, f.invoke(mode, item), r => { assert.deepEqual(r.chips, ['4K', 'H264', 'HDR10+', 'AAC', 'channel_count:2', 'Atmos', 'subtitle_chip']); assert.deepEqual(r.rows.map(v => v.key), mode === 'helper' ? ['size', 'video', 'audio', 'subtitles', 'genres', 'directors', 'writers'] : ['genres', 'directors', 'writers', 'size', 'video', 'audio', 'subtitles']); assert.equal(r.summary, 'runtime_minutes:1'); });
 });
+for (const mode of ['panel', 'page']) test(mode + ' multi-track technical details follow source selection', async check => {
+  const item = f.item(1920, 1080);
+  item.MediaSources.push({ Id: 'alternate', MediaStreams: [
+    { Type: 'Video', DisplayTitle: 'Front', Width: 1280, Height: 720 },
+    { Type: 'Audio', DisplayTitle: 'Music' },
+    { Type: 'Video', DisplayTitle: 'Side', VideoRangeType: 'HLG' }
+  ] });
+  const results = ['source', 'alternate', 'missing'].map(id => f.invoke(mode, item, id));
+  check(() => {
+    for (const result of results) assert.ifError(result.unexpected);
+    const [first, other, missing] = results.map(r => r.value);
+    assert.deepEqual(first.rows.map(r => r.value), ['1920×1080']);
+    assert.deepEqual(other.chips, ['1280×720']);
+    assert.deepEqual(other.rows.map(r => [r.key, r.value]), [['video', 'Front · 1280×720\nSide · HLG'], ['audio', 'Music']]);
+    assert.deepEqual(missing.rows, []);
+  });
+});
 f.run(tests).catch(error => { console.error(error); process.exitCode = 1; });
