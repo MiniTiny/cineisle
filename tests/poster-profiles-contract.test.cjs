@@ -51,5 +51,70 @@ for (const status of [401, 403, 404, 500]) test('poster profile error placeholde
   const entry = f.producer('card'); await f.load(entry);
   check(() => { assert.equal(f.requests().length, 1); assert.equal(entry.view.bitmap, undefined); assert.equal(entry.view.source, entry.view.placeholder); assert.equal(p.imageState.decoded.length, 0); });
 });
+const { NetworkOptions, NetworkPolicy } = h.load('utils/NetworkOptions.ts');
+function networkTest(name, run) {
+  test(name, async check => {
+    const previous = NetworkPolicy.snapshot(), available = NetworkPolicy.networkAvailable;
+    try {
+      NetworkPolicy.publish(new NetworkOptions());
+      NetworkPolicy.networkAvailable = () => false;
+      f.client(); A.posters = f.cache();
+      f.provider(() => ({ responseCode: 200, result: f.jpeg() }));
+      await run(check);
+    } finally {
+      NetworkPolicy.networkAvailable = available; NetworkPolicy.publish(previous);
+    }
+  });
+}
+for (const [name, width] of producers) {
+  networkTest('disconnected image and recovery ' + name, async check => {
+    const entry = f.producer(name);
+    await f.load(entry);
+    const missing = [f.requests().length, entry.view.source === entry.view.placeholder, (await A.posters.usage()).files];
+    entry.show(false);
+    NetworkPolicy.networkAvailable = () => true;
+    await f.load(entry);
+    const online = entry.view.bitmap?.width;
+    entry.show(false);
+    NetworkPolicy.networkAvailable = () => false;
+    A.posters = f.cache();
+    await f.load(entry);
+    const cached = entry.view.bitmap?.width;
+    check(() => {
+      assert.deepEqual(missing, [0, true, 0]);
+      assert.equal(online, width); assert.equal(cached, width);
+      assert.equal(f.requests().length, 1);
+    });
+  });
+}
+for (const mode of ['unknown', 'probe error', 'auto disabled', 'manual', 'disk disabled']) {
+  networkTest('image network policy ' + mode, async check => {
+    if (mode === 'unknown') NetworkPolicy.networkAvailable = undefined;
+    if (mode === 'probe error') NetworkPolicy.networkAvailable = () => { throw Error('unavailable'); };
+    if (mode === 'auto disabled' || mode === 'manual') NetworkPolicy.publish({ ...new NetworkOptions(), autoCache: false });
+    if (mode === 'manual') A.experience.update(s => { s.offline = true; });
+    if (mode === 'disk disabled') await A.posters.save({ enabled: false, maxMb: 20 }, () => true);
+    const entry = f.producer('card');
+    await f.load(entry);
+    const online = ['unknown', 'probe error', 'auto disabled'].includes(mode);
+    const loaded = !!entry.view.bitmap;
+    check(() => {
+      assert.equal(f.requests().length, online ? 1 : 0);
+      assert.equal(loaded, online);
+    });
+  });
+}
+networkTest('loss before lookup finishes prevents a transfer even for an initially online image', async check => {
+  NetworkPolicy.networkAvailable = () => true;
+  const entry = f.producer('detail');
+  entry.show(true);
+  NetworkPolicy.networkAvailable = () => false;
+  await f.settle(); await A.posters.usage(); await f.settle();
+  const missing = entry.view.source === entry.view.placeholder;
+  check(() => {
+    assert.equal(f.requests().length, 0);
+    assert.equal(missing, true);
+  });
+});
 if (require.main === module) f.run(tests).catch(error => { console.error(error); process.exitCode = 1; });
 module.exports = tests;
