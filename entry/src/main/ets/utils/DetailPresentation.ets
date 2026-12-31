@@ -42,6 +42,11 @@ export function mediaFileSize(bytes: number | undefined): string {
 function description(stream: MediaStream): string {
   return stream.DisplayTitle?.trim() || [codec(stream), stream.Language?.trim(), stream.Type === 'Audio' ? channels(stream) : ''].filter((value: string | undefined) => !!value).join(' · ');
 }
+function videoDescription(stream: MediaStream): string {
+  const dimensions = stream.Width && stream.Height ? `${stream.Width}×${stream.Height}` : '';
+  const depth = stream.BitDepth ? text('bit_depth', stream.BitDepth) : '';
+  return [description(stream), dimensions, profile(stream), depth].filter((value: string) => !!value).join(' · ');
+}
 // Display only. Keep catalog text and cast, but never borrow a sibling's file size or streams.
 export function offlineMetadataItem(item: MediaItem, record: DownloadRecord | undefined, bytes?: number): MediaItem {
   const view = JSON.parse(JSON.stringify(item)) as MediaItem;
@@ -72,7 +77,8 @@ export function offlineMetadataItem(item: MediaItem, record: DownloadRecord | un
 export function detailMetadata(item: MediaItem, sourceId: string = '', premiere: string = ''): DetailMetadata {
   const source: MediaSource | undefined = sourceId ? item.MediaSources?.find((value: MediaSource) => value.Id === sourceId) : item.MediaSources?.[0];
   const streams = source?.MediaStreams ?? (sourceId ? [] : item.MediaStreams ?? []);
-  const video = streams.find((value: MediaStream) => value.Type === 'Video');
+  const videos = streams.filter((value: MediaStream) => value.Type === 'Video');
+  const video = videos[0];
   const audio = streams.filter((value: MediaStream) => value.Type === 'Audio');
   const subtitles = streams.filter((value: MediaStream) => value.Type === 'Subtitle');
   const chips: string[] = [];
@@ -93,8 +99,7 @@ export function detailMetadata(item: MediaItem, sourceId: string = '', premiere:
   const rows: DetailRow[] = [];
   const add = (key: string, value: string): void => { if (value) { rows.push({ key: key, label: text('detail_' + key), value: value }); } };
   add('size', mediaFileSize(source?.Size));
-  add('video', video ? [description(video), video.Width && video.Height ? `${video.Width}×${video.Height}` : '', profile(video),
-    video.BitDepth ? text('bit_depth', video.BitDepth) : ''].filter((value: string) => !!value).join(' · ') : '');
+  add('video', videos.map(videoDescription).filter((value: string) => !!value).join('\n'));
   add('audio', audio.map(description).filter((value: string) => !!value).join('\n'));
   add('subtitles', subtitles.map(description).filter((value: string) => !!value).join('\n'));
   add('genres', (item.Genres ?? []).filter((value: string) => !!value.trim()).join('、'));

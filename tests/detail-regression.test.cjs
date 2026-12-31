@@ -86,7 +86,7 @@ const { JellyfinClient } = load('service/JellyfinClient.ets');
 const { LibrarySnapshot } = load('model/Models.ts');
 const { Detail } = load('pages/Detail.ets');
 const { loadDetail } = load('service/DetailData.ets');
-const { detailMetadata, dateRange, trailerUrl, firstEpisode } = load('utils/DetailPresentation.ets');
+const { detailMetadata, offlineMetadataItem, dateRange, trailerUrl, firstEpisode } = load('utils/DetailPresentation.ets');
 const { mediaItem, playbackInfo } = load('api/DomainMapping.ets');
 const { validMediaItem, validDownloads } = load('utils/Cache.ts');
 load('utils/Strings.ets').initializeStrings(context.resourceManager);
@@ -153,6 +153,39 @@ for (const [options, expected] of [
   [{ PremiereDate: '2020-01-01T00:00:00Z', Status: 'Ended', EndDate: 'bad' }, '2020'],
   [{ ProductionYear: undefined, PremiereDate: 'bad', EndDate: 'bad' }, '']
 ]) test('broadcast range: ' + expected, () => assert.equal(dateRange(show(options)), expected));
+test('video rows follow wire order and keep independent profiles without changing primary chips', () => {
+  const value = mediaItem(movie({ MediaSources: [source('one', { MediaStreams: [
+    { Type: 'Video', Index: 7, DisplayTitle: ' Wide ', Width: 1920, Height: 800, VideoRangeType: 'HDR10' },
+    { Type: 'Audio', Index: 6, DisplayTitle: 'Sound' },
+    { Type: 'Video', Index: 3, Codec: 'hevc', Width: 3840, Height: 2160, DvProfile: 5, BitDepth: 10 },
+    { Type: 'Subtitle', Index: 2, DisplayTitle: 'Captions' },
+    { Type: 'Video', Index: 1, DisplayTitle: 'Close' }
+  ] })] }));
+  assert.equal(row(value, 'video'), 'Wide · 1920×800 · HDR10\nHEVC · 3840×2160 · Dolby Vision · 10 位\nClose');
+  assert.deepEqual(detailMetadata(value).chips, ['1920×800', 'HDR10', 'CC']);
+  assert.equal(row(value, 'audio'), 'Sound'); assert.equal(row(value, 'subtitles'), 'Captions');
+});
+test('unnamed empty video tracks leave no blank lines and duplicate titles remain separate tracks', () => {
+  const value = movie({ MediaSources: [], MediaStreams: [
+    { Type: 'Video', Index: 0 }, { Type: 'Video', Index: 1, DisplayTitle: 'Angle' },
+    { Type: 'Video', Index: 2, DisplayTitle: ' ' }, { Type: 'Video', Index: 3, DisplayTitle: 'Angle' }
+  ] });
+  assert.equal(row(value, 'video'), 'Angle\nAngle');
+  value.MediaStreams = [value.MediaStreams[0], value.MediaStreams[2]];
+  assert.equal(row(value, 'video'), undefined);
+});
+for (const type of ['Movie', 'Episode']) test(type + ' downloaded track list uses only the chosen file metadata', () => {
+  const view = movie({ Type: type, MediaStreams: [{ Type: 'Video', DisplayTitle: 'Server' }] });
+  const item = movie({ Type: type, MediaSources: [
+    source('one', { MediaStreams: [{ Type: 'Video', DisplayTitle: 'Sibling' }] }),
+    source('two', { MediaStreams: [{ Type: 'Video', DisplayTitle: 'Main' }, { Type: 'Video', DisplayTitle: 'Extra' }] })
+  ] });
+  const record = { state: 'complete', mediaSourceId: 'two', item };
+  const result = detailMetadata(offlineMetadataItem(view, record, 123), 'two');
+  assert.equal(result.rows.find(r => r.key === 'video').value, 'Main\nExtra');
+  assert.equal(result.rows.find(r => r.key === 'size').value, '123 B');
+  assert.deepEqual(detailMetadata(offlineMetadataItem(view, { ...record, state: 'failed' }), 'two').rows, []);
+});
 test('selected source controls file size, video profile, all audio and subtitle rows', () => {
   const value = movie({ MediaSources: [source('one', { Size: 1 }), source('two', { Size: 2 * 1073741824, MediaStreams: [
     { Type: 'Video', Index: 0, Codec: 'hevc', Width: 3840, Height: 1600, VideoRangeType: 'DOVIWithHDR10', BitDepth: 10 },
