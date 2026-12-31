@@ -212,7 +212,7 @@ struct Detail {
       if (!route || route !== this.navigation || visit !== this.readVisit || this.leavingTab ||
         !client || !this.canRecover(this.generation, client) || !matches(client.session) ||
         store !== AppService.experience || (target === MainTab.Discover && store?.snapshot().offline)) { return; }
-      if ((route.steps || route.actor) && target === route.origin) {
+      if ((route.steps || route.actor || route.collection) && target === route.origin) {
         this.leavingTab = true;
         try { router.back(); }
         catch (e) { this.leavingTab = false; this.message = errorText(e as Error); }
@@ -222,7 +222,8 @@ struct Detail {
       if (!offset && this.loaded && this.canAct()) {
         try { offset = this.readingScroller().currentOffset().yOffset; } catch (_) { /* Scroll is detached. */ }
       }
-      const result: PersonalReturn = { visit: route.visit, target: target, offset: offset, steps: route.steps, actor: route.actor };
+      const result: PersonalReturn = { visit: route.visit, target: target, offset: offset, steps: route.steps,
+        actor: route.actor, collection: route.collection };
       this.leavingTab = true;
       try { router.back({ url: AppRoutes.index, params: result }); }
       catch (e) { this.leavingTab = false; this.message = errorText(e as Error); }

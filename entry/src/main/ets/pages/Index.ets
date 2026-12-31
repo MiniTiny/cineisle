@@ -1,7 +1,7 @@
 import { LengthMetrics } from '@ohos.arkui.node';
 import { UIContext } from '@ohos.arkui.UIContext';
 import { PosterImagePolicy } from '../utils/PosterOptions';
-import { AccountHomeRoute, AppRoutes, MainTab, SearchRoute, SyncRoute, storedTab, PersonalRoute, personalReturn, DetailNavigation } from '../utils/Navigation';
+import { AccountHomeRoute, AppRoutes, MainTab, SearchRoute, SyncRoute, storedTab, PersonalRoute, personalReturn, DetailNavigation, CollectionBookmark } from '../utils/Navigation';
 import { MainNavigation } from '../components/MainNavigation';
 import { BrowseChoice, librarySortChoices, searchTypeChoices } from '../utils/Browse';
 import { actorOrders, ActorOrderChoice, defaultActorOrder } from '../utils/ActorOrder';
@@ -1645,7 +1645,7 @@ struct Index {
       this.homeError = '';
       this.tabPositions.delete(index);
       if (saved) { saved.stop = undefined; }
-      this.pushMedia(detail.item, saved, home, detail.route.offset, true);
+      this.pushMedia(detail.item, saved, home, detail.route.offset, true, detail.route.collection);
       return;
     }
     if (destination && destination.current()) {
@@ -1947,9 +1947,11 @@ struct Index {
       else { this.restoringPage = saved; }
     }
     page.route.offset = result.offset;
+    if (page.item.Type === 'BoxSet') { page.route.collection = result.collection; }
     const origin = page.route.origin;
     page.stop = AppService.observeMediaRemovals((id: string) => {
       page.feed?.removed.add(MediaIdentity.key(id));
+      if (page.route.collection && MediaIdentity.same(id, page.route.collection.id)) { page.route.collection = undefined; }
       if (MediaIdentity.same(id, page.item.Id) && this.detailTabs.get(origin) === page) {
         this.detailTabs.delete(origin);
         page.stop?.();
@@ -1968,7 +1970,7 @@ struct Index {
   }
 
   private async pushMedia(item: MediaItem, saved?: BrowseReturn, home?: HomeReturn, offset?: number,
-    resuming: boolean = false): Promise<void> {
+    resuming: boolean = false, collection?: CollectionBookmark): Promise<void> {
     const client = this.sessionClient;
     const visit = this.browseVisit;
     if (this.detailPage?.current()) { return; }
@@ -1977,10 +1979,10 @@ struct Index {
     this.homeReturn = home;
     let page: DetailPage | undefined = undefined;
     if (client && !this.searchOnly && !this.syncOnly && this.mode !== 'offline-library' &&
-      ['Movie', 'Series', 'Episode'].includes(item.Type)) {
+      ['Movie', 'Series', 'Episode', 'BoxSet'].includes(item.Type)) {
       const matches = captureSessionIdentity(client.session, true);
       const store = AppService.experience;
-      const route: DetailNavigation = { origin: this.detailOrigin(), visit: ++this.personalVisit, offset: offset };
+      const route: DetailNavigation = { origin: this.detailOrigin(), visit: ++this.personalVisit, offset: offset, collection: collection };
       page = { item: { Id: item.Id, Type: item.Type, Name: item.Name }, route: route,
         current: () => this.ready && this.signedIn && store === AppService.experience &&
           client === this.sessionClient && matches(client.session) && this.pageActionCurrent(this.generation, client) };
@@ -1988,7 +1990,8 @@ struct Index {
     this.detailPage = page;
     try {
       if (page) {
-        await router.pushUrl({ url: AppRoutes.detail, params: { item: item, navigation: page.route } });
+        await router.pushUrl({ url: item.Type === 'BoxSet' ? AppRoutes.collection : AppRoutes.detail,
+          params: { item: item, navigation: page.route } });
       } else {
         await router.pushUrl({ url: item.Type === 'BoxSet' ? AppRoutes.collection : AppRoutes.detail, params: { item: item } });
       }

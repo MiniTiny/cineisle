@@ -73,7 +73,30 @@ function actorBookmark(value?: ActorBookmark): ActorBookmark | undefined {
     offset: value.offset, workId: value.workId, workType: value.workType };
 }
 
+// Resolve a single collection member against the fresh grouped grid, never carry the member list.
+export interface CollectionBookmark {
+  id: string;
+  type: string;
+  detail: boolean;
+  sort: string;
+  descending: boolean;
+  width: number;
+  height: number;
+  scale: number;
+  offset?: number;
+}
+
+function collectionBookmark(value?: CollectionBookmark): CollectionBookmark | undefined {
+  if (!value || typeof value.id !== 'string' || !value.id || !['Movie', 'Series', 'Episode'].includes(value.type) ||
+    typeof value.detail !== 'boolean' || typeof value.sort !== 'string' || typeof value.descending !== 'boolean' ||
+    ![value.width, value.height, value.scale].every((n: number) => Number.isFinite(n) && n > 0) ||
+    (value.offset !== undefined && !Number.isFinite(value.offset))) { return undefined; }
+  return { id: value.id, type: value.type, detail: value.detail, sort: value.sort, descending: value.descending,
+    width: value.width, height: value.height, scale: value.scale, offset: value.offset };
+}
+
 export interface DetailNavigation {
+  collection?: CollectionBookmark;
   actor?: ActorBookmark;
   steps?: PersonalStep[];
   origin: number;
@@ -89,7 +112,10 @@ export function detailNavigation(value?: DetailNavigation): DetailNavigation | u
     (value.origin !== MainTab.Home && value.origin !== MainTab.More))) { return undefined; }
   const actor = actorBookmark(value.actor);
   if (value.actor !== undefined && (!actor || value.origin !== MainTab.Actors)) { return undefined; }
-  return { origin: value.origin, visit: value.visit, offset: detailOffset(value.offset), steps: steps, actor: actor };
+  const collection = collectionBookmark(value.collection);
+  if (value.collection !== undefined && (!collection || actor || steps || value.origin === MainTab.Actors)) { return undefined; }
+  return { origin: value.origin, visit: value.visit, offset: detailOffset(value.offset), steps: steps,
+    actor: actor, collection: collection };
 }
 
 function detailOffset(offset?: number): number | undefined {
@@ -105,6 +131,7 @@ export interface PersonalRoute {
 }
 
 export interface PersonalReturn {
+  collection?: CollectionBookmark;
   actor?: ActorBookmark;
   steps?: PersonalStep[];
   visit: number;
@@ -133,6 +160,7 @@ export function personalReturn(params: Object, visit: number, offline: boolean):
   if (!result || result.visit !== visit || !persistedTabs.includes(result.target) ||
     (offline && result.target === MainTab.Discover)) { return undefined; }
   return { visit: visit, target: result.target, anchor: listAnchor(result.anchor),
+    collection: collectionBookmark(result.collection),
     steps: personalSteps(result.steps), offset: detailOffset(result.offset), actor: actorBookmark(result.actor) };
 }
 
