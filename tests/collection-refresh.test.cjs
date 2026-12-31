@@ -350,6 +350,93 @@ test('collection unlock does not replay an interrupted read for a renewed sessio
 });
 
 
+global.ScrollAlign = { START: 'start' };
+function track(r, y = 85) {
+  const { p } = r, measured = [], jumps = [], listeners = new Set();
+  p.scroller.getItemRect = index => { measured.push(index); return { height: 138, y }; };
+  p.scroller.scrollToIndex = (...args) => jumps.push(args);
+  const observer = {
+    on(name, fn) { assert.equal(name, 'didLayout'); listeners.add(fn); },
+    off(name, fn) { assert.equal(name, 'didLayout'); assert.ok(listeners.delete(fn)); }
+  };
+  p.getUIContext = () => ({ getUIObserver: () => observer });
+  return { measured, jumps, listeners, layout() { for (const fn of [...listeners]) fn(); } };
+}
+async function leave(r, y) {
+  const probe = track(r, y);
+  r.read = () => page([episode('ep'), movie('before'), movie(alias), movie('after')]);
+  await enter(r);
+  r.p.open(r.p.items[2]); assert.equal(r.routes[0].params.item.Id, alias);
+  r.p.onPageHide();
+  return probe;
+}
+
+test('member return measures the grouped card and follows its alias past a new row after layout', async r => {
+  const probe = await leave(r, -12.5);
+  r.read = () => page([movie('new'), episode('ep'), movie('after'), movie(first)]);
+  r.p.onPageShow(); await tick();
+  assert.deepEqual(probe.measured, [2]); assert.equal(r.calls.length, 2);
+  assert.deepEqual(probe.jumps, []); probe.layout(); probe.layout();
+  assert.deepEqual(probe.jumps, [[3, false, 'start', { extraOffset: { value: 12.5, unit: 'vp' } }]]);
+  assert.equal(probe.listeners.size, 0);
+  await r.p.load(); probe.layout(); assert.equal(probe.jumps.length, 1);
+});
+test('episode return counts only current headings and discards the old offset after reflow', async r => {
+  const probe = track(r);
+  r.read = () => page([episode('ep'), { Id: 'series', Name: 'series', Type: 'Series' }, movie('film')]);
+  await enter(r); r.p.open(r.p.items[0]); r.p.onPageHide();
+  r.read = () => page([episode('ep'), movie('film')]);
+  r.p.onPageShow(); await tick(); r.p.fontScale = 1.4; probe.layout();
+  assert.deepEqual(probe.measured, [5]); assert.deepEqual(probe.jumps, [[3, false, 'start']]);
+});
+for (const [scenario, remaining, index] of [
+  ['next', ['before', 'new', 'after'], 3], ['previous', ['before', 'new'], 1], ['none', ['new'], undefined]
+]) {
+  test('missing member restores a surviving neighbor in previous display order, ' + scenario, async r => {
+    const probe = await leave(r);
+    r.read = () => page(remaining.map(movie)); r.p.onPageShow(); await tick(); probe.layout();
+    assert.deepEqual(probe.jumps, index === undefined ? [] : [[index, false, 'start', { extraOffset: { value: -85, unit: 'vp' } }]]);
+  });
+}
+for (const reason of ['refresh', 'scroll', 'hide', 'release', 'lock', 'token', 'offline', 'sort', 'collection']) {
+  test('pending member restore drops stale layout on ' + reason, async r => {
+    const { p } = r, probe = await leave(r);
+    p.onPageShow(); await tick();
+    const [late] = probe.listeners;
+    assert.equal(typeof late, 'function');
+    if (reason === 'refresh') await p.load();
+    if (reason === 'scroll') p.memberScrollStart(p.readVisit)();
+    if (reason === 'hide') p.onPageHide();
+    if (reason === 'release') p.aboutToDisappear();
+    if (reason === 'lock') { p.locked = true; p.lockChanged(); }
+    if (reason === 'token') r.client.session.token += '-new';
+    if (reason === 'offline') A.experience.update(s => { s.offline = true; });
+    if (reason === 'sort') A.experience.update(s => { s.libraryDescending = !s.libraryDescending; });
+    if (reason === 'collection') p.item = { ...box, Id: 'other' };
+    late(); assert.deepEqual(probe.jumps, []); assert.equal(probe.listeners.size, 0);
+  });
+}
+test('a scroll during the return read wins without cancelling fresh members', async r => {
+  const probe = await leave(r), gate = h.deferred();
+  r.read = () => gate.promise; r.p.onPageShow(); r.p.memberScrollStart(r.p.readVisit)();
+  gate.resolve(initial()); await tick(); probe.layout();
+  assert.deepEqual(probe.jumps, []); assert.deepEqual(ids(r.p.items), [alias, 'keep']);
+});
+test('late scroll and layout callbacks cannot consume a newer navigation', async r => {
+  const probe = await leave(r), p = r.p;
+  p.onPageShow(); await tick();
+  const [late] = probe.listeners, scroll = p.memberScrollStart(p.readVisit);
+  p.open(p.items[1]); p.onPageHide(); p.onPageShow(); await tick();
+  late(); scroll(); probe.layout();
+  assert.deepEqual(probe.jumps, [[1, false, 'start', { extraOffset: { value: -85, unit: 'vp' } }]]);
+});
+test('a rejected detail route leaves no anchor for a later foreground read', async r => {
+  const probe = track(r); await enter(r);
+  router.pushUrl = () => Promise.reject(new Error('route_failed'));
+  r.p.open(r.p.items[0]); await tick(); r.p.onPageHide(); r.p.onPageShow(); await tick();
+  probe.layout(); assert.deepEqual(probe.jumps, []);
+});
+
 (async () => {
   for (const [name, run] of tests) {
     const { pushUrl, back } = router, r = setup();

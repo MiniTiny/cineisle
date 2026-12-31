@@ -13,7 +13,7 @@ const file = path.join(root, 'entry/src/main/ets/pages/Collection.ets');
 const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.ETS, options);
 const page = source.statements.find(n => ts.isStructDeclaration(n) && n.name.text === 'Collection');
 const names = new Set(['items', 'loaded', 'busy', 'authorizationFailed', 'readReport', 'message', 'memberSources', 'categories', 'scroller',
-  'collectionItemsChanged', 'memberSource', 'label', 'open', 'build', 'canRecover', 'owner', 'visible', 'alive', 'revision']);
+  'collectionItemsChanged', 'memberSource', 'label', 'open', 'rememberMember', 'memberScrollStart', 'readVisit', 'build', 'canRecover', 'owner', 'visible', 'alive', 'revision']);
 const resources = {
   string: Object.fromEntries(JSON.parse(fs.readFileSync(path.join(root, 'entry/src/main/resources/base/element/string.json'))).string.map((value, index) => [value.name, index + 1])),
   media: Object.fromEntries(fs.readdirSync(path.join(root, 'entry/src/main/resources/base/media')).filter(name => name.endsWith('.svg')).map((name, index) => [name.slice(0, -4), index + 10000]))
@@ -63,7 +63,7 @@ function fixture(code = current, window = { first: 0, count: 12 }, initial = [])
   let active, scope;
   const cards = new Map(), headings = new Map(), states = new Map(), created = [], lazy = new Map(), routes = [], spans = new Map();
   const component = new Proxy({}, { get: () => () => {} });
-  const gridArguments = []; const gridComponent = { create(scroller) { gridArguments.push(scroller); }, pop() {}, columnsTemplate() {}, columnsGap() {}, rowsGap() {}, width() {}, layoutWeight() {} };
+  const gridArguments = []; const gridComponent = { onScrollStart(fn) { this.start = fn; }, create(scroller) { gridArguments.push(scroller); }, pop() {}, columnsTemplate() {}, columnsGap() {}, rowsGap() {}, width() {}, layoutWeight() {} };
   class View {
     constructor() { this.next = 1; this.callbacks = new Map(); this.dirty = new Set(); this.watches = new Map();
       this.lists = new Map(); this.rowChildren = new Map(); this.branches = new Map(); }
@@ -160,7 +160,7 @@ function fixture(code = current, window = { first: 0, count: 12 }, initial = [])
     Text: component, FontWeight: { Medium: 500 }, LazyForEach: lazyComponent,
     UiPalette: class { constructor() { this.danger = '#ff0000'; } },
     UiLayout: require('./ui-layout-fixture.cjs').UiLayout, AppRoutes: { detail: 'pages/Detail' },
-    router: { pushUrl: value => routes.push(value), back() {} }, $r: id => id,
+    router: { pushUrl: async value => { routes.push(value); }, back() {} }, $r: id => id,
     MediaGridDataSource: dataModule.exports.MediaGridDataSource
   };
   for (const kind of ['MediaCard', 'BrandHeading', 'BrandHeader', 'BrandState', 'PinGate']) context[kind] = class {
