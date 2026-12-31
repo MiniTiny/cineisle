@@ -995,6 +995,8 @@ node tests/ass-ui.test.cjs
 
 运行 `node tests/plain-subtitle-ui.test.cjs`、`node tests/srt-css-ui.test.cjs`、`node tests/srt-position-ui.test.cjs`、`node tests/caption-rasterizer.test.cjs` 和 `node tests/system-captions-ui.test.cjs`。在灰色画面上显示长短不同的两行对白，设蓝色文字背景、透明窗口。检查短行两端仍可看到画面，切换半透明背景并开启轮廓后底色仅合成一次。用红色和透明的作者背景检查颜色优先级。单独切换窗口色，核对文字外的区域。暂停时在主窗与画中画切换透明和可见背景，确认原句更新、清屏、恢复与窗口重建。关闭系统样式后检查原默认底色。
 
+追加 `node tests/system-captions.test.cjs` 和 `node tests/webvtt-position.test.cjs`。仅开启窗口颜色，保持同一句短字幕切换颜色、透明和轮廓。核对字幕窗口宽度随最长行及当前字号变化，背景覆盖全部行，高度不包含阴影留白。打开另一种文字背景，检查两种底色可以同时看到。主窗、定位字幕、设置预览、横向及方形画中画分别检查居中或锚点、窄画布边界和清屏。画布归零时旧位图不可重新出现。WebVTT 保持原有定位和窗口宽度。
+
 ## 系统字幕边缘的窗口密度
 
 运行 `node tests/caption-rasterizer.test.cjs`、`node tests/plain-subtitle-ui.test.cjs` 和 `node tests/system-captions-ui.test.cjs`。检查主窗口、预览与画中画重建时的阴影参数。密度 2.25 时，投影半径和两个方向的偏移应为 5 像素，凸起和凹陷的两层偏移分别为 −2.5 和 2.5 像素，改变字号不重复换算。
