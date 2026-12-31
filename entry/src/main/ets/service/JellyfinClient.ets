@@ -421,8 +421,9 @@ export class JellyfinClient {
   }
   poster(target: PosterTarget, allowed: () => boolean): PosterTransfer { return new PosterTransport(this.session).fetch(target, allowed); }
 
-  async playbackInfo(id: string, read?: ClientRead): Promise<PlaybackInfo> {
+  async playbackInfo(id: string, read?: ClientRead, beforeRequest?: () => void): Promise<PlaybackInfo> {
     await this.ready();
+    beforeRequest?.();
     const request = async (api: JellyfinApi): Promise<PlaybackInfo> =>
       playbackInfo(await api.getPlaybackInfo({ itemId: id, userId: this.session.userId }));
     return read ? this.isolatedRead<PlaybackInfo>(read, 'detail_cancelled', request) : request(this.api);

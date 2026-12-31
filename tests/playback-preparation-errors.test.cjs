@@ -69,6 +69,28 @@ function page(kind = 'Movie', options = {}) {
   };
   return { ui, view, client: b.client, reads, preview, launch, click, draw, routes: () => ui.events.filter(e => e[0] === 'route') };
 }
+for (const kind of ['Movie', 'Episode']) for (const mode of ['manual', 'disconnected']) {
+  test(kind + ' detail refuses a late stream after ' + mode, async check => {
+    const { NetworkPolicy } = h.load('utils/NetworkOptions.ts');
+    const probe = NetworkPolicy.networkAvailable, gate = h.deferred();
+    try {
+      NetworkPolicy.networkAvailable = () => true;
+      const p = page(kind, { source: 'b', request: () => gate.promise });
+      const task = p.click('play');
+      await settle();
+      assert.equal(p.reads.length, 1);
+      if (mode === 'manual') A.experience.update(s => { s.offline = true; });
+      else NetworkPolicy.networkAvailable = () => false;
+      gate.resolve({ MediaSources: sources }); await task; await settle(); p.draw();
+      check(() => {
+        assert.equal(p.routes().length, 0);
+        assert.equal(p.view.message, labels.get(mode === 'manual' ? 'offline_mode' : 'network_failed'));
+        assert.equal(p.view.busy, false); assert.equal(p.view.sourceId, 'b');
+        assert.equal(button(p.ui, 'error_details'), undefined);
+      });
+    } finally { NetworkPolicy.networkAvailable = probe; }
+  });
+}
 for (const kind of ['Movie', 'Episode', 'Series', 'Season']) {
   test(kind + ' preparation remains actionable and shares only the preview', async (check, sends) => {
     const compact = kind === 'Episode' || kind === 'Season';

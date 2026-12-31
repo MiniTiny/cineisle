@@ -497,6 +497,8 @@ node tests/immersive-player-ui.test.cjs
 
 ### 播放准备错误详情与分享
 
+运行 `node tests/home-quick-play.test.cjs`、`node tests/playback-preparation-errors.test.cjs` 和 `node tests/episode-mixed-queue.test.cjs`。在首页及详情直接播放电影和单集，分别在版本协商和播放信息请求期间切换离线状态。核对请求次数、无过期跳转、手动离线与断网提示、恢复后重新开播。另测 401、403、网络状态未知和关闭自动缓存。
+
 运行 `node tests/home-quick-play.test.cjs` 核对继续观看和下一集的权限变化。明确禁播时仅移除对应的快速播放按钮，保留详情和另一分区的操作。检查旧点击、准备中撤权、权限恢复、失效重试和分享，并验证旧结果不会覆盖另一张卡片的播放请求。
 
 运行 `node tests/home-quick-play.test.cjs` 和 `node tests/cached-home-page.test.cjs`。延迟播放信息响应和路由完成，连续点击继续观看及下一集，核对只准备第一项并且只跳转一次。确认准备提示独立于分区加载，其他分区更新不会打断当前请求，缓存分区缺文件时不转在线。模拟 HTTP 503 和重复失败，核对原卡片重试、当前进度、预览与分享正文，并检查换号、锁定、刷新、搜索、离页、移除卡片和缓存状态改变会使旧回调失效。

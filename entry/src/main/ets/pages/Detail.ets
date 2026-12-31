@@ -743,7 +743,7 @@ struct Detail {
       if (!current()) { return; }
       // Navigation failures do not describe the server request.
       if (prepared) { this.message = text('read_error_unknown'); return; }
-      const report = new PlaybackPreparationReport(e as Error);
+      const report = new PlaybackPreparationReport(e as Error, AppService.experience?.snapshot().offline);
       this.message = report.summary;
       if (this.usingCache) { this.offlinePlaybackMessage = report.summary; }
       if (report.shareable && !this.usingCache && this.canReportReadFailure()) {

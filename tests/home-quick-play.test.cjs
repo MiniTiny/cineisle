@@ -83,6 +83,89 @@ function deny(x, index) {
   sections[index].items[0].PlayAccess = 'None';
   x.p.showHome(sections);
 }
+const { NetworkPolicy } = h.load('utils/NetworkOptions.ts');
+async function withNetwork(run) {
+  const probe = NetworkPolicy.networkAvailable, policy = NetworkPolicy.snapshot();
+  NetworkPolicy.networkAvailable = () => true;
+  NetworkPolicy.publish({ ...policy, autoCache: true });
+  try { await run(); }
+  finally { NetworkPolicy.networkAvailable = probe; NetworkPolicy.publish(policy); }
+}
+for (const index of [0, 1]) {
+  const name = index ? 'next episode' : 'resume movie';
+  for (const mode of ['disconnected', 'manual']) {
+    test(name + ' drops a late stream after ' + mode, check => withNetwork(async () => {
+      const gate = h.deferred(), x = home(n => n === 1 ? gate.promise : ready());
+      x.controls()[index](); await settle();
+      assert.equal(x.reads.length, 1);
+      if (mode === 'manual') A.experience.update(s => { s.offline = true; });
+      else NetworkPolicy.networkAvailable = () => false;
+      gate.resolve(ready()); await settle(); x.draw();
+      const blocked = [x.routes.length, x.p.message, x.loading(), !!button(x.ui, 'error_details')];
+      NetworkPolicy.networkAvailable = () => true;
+      if (mode === 'manual') A.experience.update(s => { s.offline = false; });
+      x.controls()[index](); await settle();
+      check(() => {
+        assert.deepEqual(blocked, [0, labels.get(mode === 'manual' ? 'offline_mode' : 'network_failed'), 0, false]);
+        assert.equal(x.reads.length, 2);
+        assert.equal(x.routes.length, 1);
+        assert.equal(x.routes[0].params.item.Id, x.sections[index].items[0].Id);
+      });
+    }));
+  }
+  test(name + ' checks for a local file before requesting playback data when disconnected', check => withNetwork(async () => {
+    const x = home(ready);
+    let lookups = 0;
+    x.c.playbackInfo = async () => { ++lookups; return { MediaSources: [{ Id: 'live' }] }; };
+    NetworkPolicy.networkAvailable = () => false;
+    x.controls()[index](); await settle(); x.draw();
+    check(() => {
+      assert.equal(lookups, 0); assert.equal(x.routes.length, 0);
+      assert.equal(x.p.message, labels.get('next_not_downloaded'));
+      assert.equal(button(x.ui, 'error_details'), undefined);
+    });
+  }));
+}
+for (const mode of ['disabled', 'unknown']) {
+  test('stream remains available when automatic offline status is ' + mode, check => withNetwork(async () => {
+    const x = home(ready);
+    NetworkPolicy.publish({ ...NetworkPolicy.snapshot(), autoCache: mode !== 'disabled' });
+    NetworkPolicy.networkAvailable = () => { if (mode === 'unknown') throw Error('probe'); return false; };
+    await x.start();
+    check(() => {
+      assert.equal(x.reads.length, 1); assert.equal(x.routes.length, 1);
+      assert.equal(x.routes[0].params.item.UserData.PlaybackPositionTicks, 80000000);
+    });
+  }));
+}
+for (const status of [401, 403]) {
+  test('disconnect does not conceal playback HTTP ' + status, check => withNetwork(async () => {
+    const gate = h.deferred(), x = home(() => gate.promise);
+    await x.start(); NetworkPolicy.networkAvailable = () => false;
+    gate.resolve(response({}, status)); await settle();
+    check(() => {
+      assert.equal(x.routes.length, 0); assert.equal(x.reads.length, 1);
+      assert.equal(x.p.message, labels.get(status === 401 ? 'login_expired' : 'permission_denied'));
+    });
+  }));
+}
+test('switching offline during shared version negotiation skips only the stream request', async check => {
+  const c = client('10.10.0', true), gate = h.deferred();
+  f.provider(phase => phase === 'version' ? gate.promise : ready());
+  const pending = f.observed(A.detailPlayback(f.media('cold')));
+  await settle();
+  A.experience.update(s => { s.offline = true; });
+  gate.resolve(response({ Id: 'server', ProductName: 'Jellyfin Server', Version: '10.10.0' }));
+  const result = await pending;
+  const before = f.requests().map(r => r.phase);
+  A.experience.update(s => { s.offline = false; });
+  await c.playbackInfo('fresh');
+  check(() => {
+    assert.deepEqual(before, ['version']); assert.equal(result.error?.message, 'offline_mode_enabled');
+    assert.equal(f.requests().length, 2);
+    assert.match(f.requests()[1].url.pathname, /fresh\/PlaybackInfo$/);
+  });
+});
 for (const [index, id] of ['resume', 'nextup'].entries()) {
   test(id + ' denies only quick play while keeping detail and the other shelf available', async check => {
     const x = home(ready, { compact: index === 1 });

@@ -721,14 +721,12 @@ export class AppService {
       if (AppService.offlinePlaybackRequired()) { throw new Error('offline_mode_enabled'); }
       return stream;
     }
-    offlineOnly = offlineOnly || (AppService.experience?.snapshot().offline ?? false) ||
-      (item.Type === 'Episode' && NetworkPolicy.cacheRequired());
+    offlineOnly = offlineOnly || AppService.offlinePlaybackRequired();
     const record = AppService.playbackFile(item, sourceId);
     if (record) {
       const route = AppService.filePlayback(record, item);
       // An automatic file match keeps the online choices without fetching PlaybackInfo.
-      const onlineMovie = item.Type === 'Movie' && !offlineOnly && !NetworkPolicy.cacheRequired();
-      if (onlineMovie || (!offlineOnly && item.Type === 'Episode')) {
+      if (!offlineOnly && (item.Type === 'Movie' || item.Type === 'Episode')) {
         if (item.Type === 'Episode') { route.onlineEpisodeQueue = true; }
         route.sources = item.MediaSources ?? [];
       }
@@ -741,8 +739,14 @@ export class AppService {
   private static async streamPlayback(item: MediaItem, sourceId: string, read: PlaybackLookup): Promise<PlaybackRoute> {
     const route = new PlaybackRoute(); route.item = item;
     const client = AppService.requireClient();
-    const info = await client.playbackInfo(item.Id, read);
-    read.checkRead();
+    // Version negotiation can outlive connectivity. Keep the shared probe alive, but
+    // do not start this request or construct a stream URL after switching offline.
+    const checkOnline = (): void => {
+      read.checkRead();
+      if (AppService.offlinePlaybackRequired()) { throw new Error('offline_mode_enabled'); }
+    };
+    const info = await client.playbackInfo(item.Id, read, checkOnline);
+    checkOnline();
     route.sources = (info.MediaSources ?? []).filter((source: MediaSource) => !!source?.Id);
     const matches = sourceId ? route.sources.filter((source: MediaSource) => source.Id === sourceId) : route.sources;
     if (!matches.length || (sourceId && matches.length !== 1)) { throw new Error('no_media_source'); }
@@ -997,7 +1001,7 @@ export class AppService {
     if (downloadPath && !chosen) { throw new Error('next_not_downloaded'); }
     const result = chosen ? AppService.filePlayback(chosen, target) : await AppService.playback(target, sourceId, offline, undefined, read);
     read.checkRead();
-    if (onlineQueue && !result.offline && AppService.offlinePlaybackRequired()) { throw new Error('offline_mode_enabled'); }
+    if (!result.offline && AppService.offlinePlaybackRequired()) { throw new Error('offline_mode_enabled'); }
     // A temporary NextUp or catalog fallback changes the file, not the queue chosen at entry.
     if (onlineQueue && !chosen && result.offline) { result.onlineEpisodeQueue = true; }
     return AppService.playbackStart(result, restart);
