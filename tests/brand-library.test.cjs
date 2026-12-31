@@ -187,6 +187,78 @@ function sortControls(props = {}) {
   return { ...f, controls, loads: () => loads };
 }
 
+function toolbarSort(f) {
+  const b = button(f, 'library_sort');
+  assert.ok(b);
+  assert.equal(b.attrs.accessibilityDescription[0], 'app.string.library_order');
+  assert.deepEqual([b.attrs.width[0], b.attrs.height[0]], [44, 44]);
+  const grid = flat(f.roots).find(n => n.type === 'Grid');
+  assert.ok(grid && !flat(grid.children).includes(b));
+  return b.attrs.bindMenu[0];
+}
+
+for (const [width, height, scale, mode] of [[320, 760, 2, 'library'], [760, 280, 2, 'offline-library']]) {
+  test('sort toolbar retains both choices outside the scrolling grid at ' + width, () => {
+    const f = render('Index', { signedIn: true, ready: true, tab: 2, mode, sectionTitle: 'A long title '.repeat(8),
+      viewportWidth: width, viewportHeight: height, landscape: width > height, librarySort: 'CriticRating',
+      libraryDescending: true, browseFirst: 44 }, scale);
+    const menu = toolbarSort(f);
+    assert.deepEqual(Array.from(menu, e => e.value), ['sort_name', 'sort_rating', 'sort_critic', 'sort_added',
+      'sort_played', 'sort_premiere', 'sort_ascending', 'sort_descending']);
+    assert.deepEqual(Array.from(menu.filter(e => e.icon), e => e.value), ['sort_critic', 'sort_descending']);
+    for (const key of ['back', 'refresh', 'search_hint']) assert.ok(button(f, key));
+  });
+}
+
+for (const [i, expected] of ['SortName', 'CommunityRating', 'CriticRating', 'DateCreated', 'DatePlayed', 'PremiereDate'].entries()) {
+  test('sort toolbar reloads from the top for ' + expected, () => {
+    const jumps = [];
+    const f = sortControls({ browseFirst: 78, libraryDescending: true, librarySort: i ? 'SortName' : 'DateCreated',
+      libraryScroller: { scrollToIndex: (...args) => jumps.push(args) } });
+    const menu = toolbarSort(f);
+    ++f.view.generation; // Appending rows does not replace the visit.
+    menu[i].action();
+    assert.equal(f.settings.librarySort, expected); assert.equal(f.settings.libraryDescending, true);
+    assert.deepEqual(jumps, [[0, false, 'start']]); assert.equal(f.loads(), 1);
+    menu[6].action(); assert.equal(f.loads(), 1); assert.equal(f.settings.libraryDescending, true);
+  });
+}
+
+for (const descending of [true, false]) test('sort toolbar preserves cached field for descending=' + descending, () => {
+  const f = sortControls({ mode: 'offline-library', parentId: '', libraryDescending: !descending, librarySort: 'DatePlayed' });
+  toolbarSort(f)[descending ? 7 : 6].action();
+  assert.equal(f.settings.librarySort, 'DatePlayed'); assert.equal(f.settings.libraryDescending, descending);
+  assert.equal(f.loads(), 1);
+});
+
+test('sort toolbar cannot act during loading or after a session change, lock, search or library switch', () => {
+  const f = sortControls({ busy: true }), menu = toolbarSort(f), initial = structuredClone(f.settings);
+  assert.equal(button(f, 'library_sort').attrs.enabled[0], false);
+  const act = () => { menu[3].action(); menu[7].action(); };
+  act(); f.view.busy = false;
+  for (const [field, value] of Object.entries({ locked: true, searchExpanded: true, parentId: 'other',
+    collectionType: 'tvshows', libraryReport: {}, browseError: 'permission_denied', discoveryVisible: false })) {
+    const previous = f.view[field]; f.view[field] = value; act(); f.view[field] = previous;
+  }
+  f.view.sessionClient.session.token = 'renewed'; act();
+  assert.deepEqual(f.settings, initial); assert.equal(f.loads(), 0);
+});
+
+test('sort toolbar leaves the old list and position intact on a preference write failure', () => {
+  const jumps = [], f = sortControls({ items, browseFirst: 1, librarySort: 'SortName',
+    libraryScroller: { scrollToIndex: (...args) => jumps.push(args) } });
+  const menu = toolbarSort(f);
+  f.AppService.experience.update = () => { throw Error('cache_write_failed'); };
+  menu[3].action();
+  assert.equal(f.view.message, 'cache_write_failed'); assert.equal(f.loads(), 0);
+  assert.equal(f.view.librarySort, 'SortName'); assert.deepEqual(f.view.items, items); assert.deepEqual(jumps, []);
+});
+
+test('sort toolbar is absent on the library directory', () => {
+  const f = render('Index', { signedIn: true, ready: true, tab: 2, mode: '' });
+  assert.equal(button(f, 'library_sort'), undefined);
+});
+
 test('library sort rejects a locked or hidden page and a different account before writing', () => {
   const f = sortControls(), [sort, order] = f.controls(), initial = structuredClone(f.settings);
   const select = () => { sort(3); order(1); };

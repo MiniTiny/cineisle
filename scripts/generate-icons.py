@@ -28,6 +28,7 @@ DETAIL = {
 
 # Original management symbols extend the same rounded, 24-unit CineIsle family.
 MENU = {
+    'sort': '<path d="M4 5H13M4 11H10.5M4 17H8M17 4.5V19.5M13.4 15.9L17 19.5L20.6 15.9"/>',
     'settings': '<path d="M4.2 6.3H6M10 6.3H19.8M4.2 12H14M18 12H19.8M4.2 17.7H8M12 17.7H19.8"/><circle cx="8" cy="6.3" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="17.7" r="2"/>',
     'sync': '<path d="M5.1 9C6.3 5.9 9 4.3 12.2 4.3C15.5 4.3 18.2 6 19.4 8.9M19.4 8.9V4.7M19.4 8.9H15.2M18.9 15C17.7 18.1 15 19.7 11.8 19.7C8.5 19.7 5.8 18 4.6 15.1M4.6 15.1V19.3M4.6 15.1H8.8"/>',
     'upload': '<path d="M12 15V4.5M8.4 8.1L12 4.5L15.6 8.1M4.4 15.8V18C4.4 19.2 5.2 20 6.4 20H17.6C18.8 20 19.6 19.2 19.6 18V15.8"/>',
