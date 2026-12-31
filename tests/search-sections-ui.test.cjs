@@ -4,6 +4,46 @@ const { render, flat, button } = require('./brand-forms.test.cjs');
 const tests = [], test = (name, fn) => tests.push([name, fn]);
 const items = [{ Id: 'e', Name: 'Island', Type: 'Episode' }, { Id: 'm', Name: 'Island', Type: 'Movie' }, { Id: 's', Name: 'Island', Type: 'Series' }];
 const page = (props = {}, scale = 1) => render('Index', { ready: true, signedIn: true, mode: 'search', searchExpanded: true, searchQuery: 'Island', items, total: 80, ...props }, scale);
+for (const [searchOnly, width, height, scale, via] of [
+  [false, 320, 700, 1, 'keyboard'], [true, 760, 320, 2, 'button'], [false, 320, 700, 2, 'history']
+]) test('submitted results precede all history until editing resumes via ' + via, () => {
+  const history = Array.from({ length: 20 }, (_, i) => 'Find ' + i);
+  const queries = [], writes = [], scrolls = [];
+  const f = page({ mode: '', searchOnly, viewportWidth: width, viewportHeight: height, search: 'Find 19',
+    searchType: 'Movie', recentSearches: history, searchScroller: { scrollTo: v => scrolls.push([v.xOffset, v.yOffset]) },
+    load() { queries.push([this.searchQuery, this.searchType]); } }, scale);
+  f.AppService.experience.search = v => writes.push(v);
+  f.AppService.experience.snapshot = () => ({ searches: history });
+  const draw = () => { f.roots.length = 0; f.view.initialRender(); };
+  const field = () => flat(f.roots).find(n => n.type === 'TextInput').attrs;
+  const chip = () => flat(f.roots).find(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === 'Find 19');
+  const oldClear = button(f, 'search_clear_history').attrs.onClick[0];
+  const oldChip = chip().attrs.onClick[0];
+  if (via === 'keyboard') field().onSubmit[0]();
+  else if (via === 'button') button(f, 'search_action').attrs.onClick[0]();
+  else oldChip();
+  draw();
+  assert.equal(!!chip(), false, 'submitted search still inserts history before the first result');
+  assert.equal(button(f, 'search_clear_history'), undefined);
+  assert.equal(button(f, 'close_search'), undefined);
+  assert.ok(button(f, 'search_action'));
+  assert.ok(flat(f.roots).some(n => n.type === 'Select'));
+  assert.ok(flat(f.roots).some(n => n.type === 'Text' && n.args[0] === 'app.string.search_results_for'));
+  assert.deepEqual(scrolls, [[0, 0]]);
+  const edit = button(f, 'search_hint').attrs.onClick[0];
+  if (via === 'keyboard') field().onFocus[0]();
+  else { edit(); assert.deepEqual(scrolls, [[0, 0], [0, 0]]); }
+  draw();
+  assert.ok(chip()); assert.ok(button(f, 'search_clear_history'));
+  field().onChange[0]('Draft');
+  f.AppService.experience.clearSearches = () => assert.fail('retired history action');
+  oldClear(); oldChip();
+  assert.equal(f.view.search, 'Draft'); assert.equal(f.view.searchQuery, 'Find 19');
+  assert.deepEqual(queries, [['Find 19', 'Movie']]); assert.deepEqual(writes, ['Find 19']);
+  const before = scrolls.length;
+  f.view.locked = true; edit();
+  assert.equal(scrolls.length, before);
+});
 for (const [width, height, scale] of [[320, 700, 1], [320, 700, 2], [760, 360, 1], [760, 360, 2]]) test(`search ${width}x${height}vp/${scale}x uses one scrolling grid with nonempty type headings`, () => {
   const f = page({ viewportWidth: width, viewportHeight: height }, scale); const nodes = flat(f.roots);
   assert.equal(nodes.filter(n => n.type === 'Grid').length, 1);
@@ -397,9 +437,10 @@ for (const standalone of [false, true]) test('an unlinked first page preserves t
 });
 
 // The selected REST index and the first visible grid cell can be in different orders.
-async function leaveResults({ standalone = false, type = '', selected = 80, first = 108, history = true, y } = {}) {
+async function leaveResults({ standalone = false, type = '', selected = 80, first = 108, history = true, expanded = true, y } = {}) {
   const jumps = [], routes = [];
   const grid = await resultGrid(standalone, type, {
+    searchExpanded: expanded,
     searchScroller: { getItemRect: () => ({ y, height: 200 }), scrollToIndex: (...args) => jumps.push(args) },
     router: { pushUrl: async route => { routes.push(route); } }
   });
@@ -460,6 +501,16 @@ for (const history of [true, false]) test('search position follows an optional h
   searchHost.queue.push(resultPage(60, 60, 121));
   p.onPageShow(); await settleSearch(); redraw(); layout();
   assert.deepEqual(jumps, [[history ? 107 : 109, false, 'start']]); p.onPageHide();
+});
+
+for (const history of [true, false]) test('hidden history cannot shift compact results on detail return, initially ' + history, async () => {
+  const { p, redraw, layout, jumps } = await leaveResults({ history, expanded: false, standalone: true });
+  searchService.experience.update(s => { s.searches = history ? [] : ['New']; });
+  searchHost.queue.push(resultPage(60, 60, 121));
+  p.onPageShow(); await settleSearch(); redraw(); layout();
+  assert.deepEqual(jumps, [[108, false, 'start']]);
+  assert.equal(p.searchExpanded, false);
+  p.onPageHide();
 });
 
 for (const action of ['hide', 'reload', 'lock', 'dispose']) test('pending search layout is cancelled on ' + action, async () => {

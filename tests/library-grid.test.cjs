@@ -53,7 +53,7 @@ function compile(method, call, home = false, detail = false) {
     ts.isVariableStatement(node) && node.declarationList.declarations.some(d =>
       d.name.getText(source) === 'searchGridTopPadding')).getText(source) : '';
   const historyMethods = call === 'this.searchPanel()' ?
-    ['searchFormCurrent', 'searchMoreAction', 'searchHistoryAction', 'searchHistoryAccess', 'searchAllowed', 'searchRead', 'canSubmitSearch', 'clearSearchHistory', 'refreshSearchHistory', 'performSearch']
+    ['searchExpanded', 'searchScroller', 'showSearchHistory', 'editSearch', 'searchFormCurrent', 'searchMoreAction', 'searchHistoryAction', 'searchHistoryAccess', 'searchAllowed', 'searchRead', 'canSubmitSearch', 'clearSearchHistory', 'refreshSearchHistory', 'performSearch']
       .map(name => page.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n') : '';
   const state = detail ? "@State children: MediaItem[] = [];\n@State childrenRevision: number = 0;\n@State item: MediaItem = { Id: 'show', Type: 'Series' };" : home ?
     page.members.filter(n => ['homeSections', 'homeSource', 'homeSectionsChanged', 'homeFailures', 'usingCache', 'busy', 'generation',
@@ -227,6 +227,18 @@ tests.push(['keyboard-like portrait height changes keep recommendations in a ful
  const f=fixture(current);f.view.tab=0;f.view.viewportHeight=280;f.view.landscape=false;f.view.rerender();assert.ok(f.spans.some(s=>s.columnStart===0));
 }]);
 module.exports = { createGrid: window => fixture(current, window), createSearch: window => fixture(search, window), createHome: () => fixture(home), createDetail: () => fixture(detail) };
+tests.push(['search grid observes editor visibility without mutating history or rebuilding visible movies', () => {
+  const f = fixture(search, { first: 0, count: 3 });
+  f.view.mode = 'search'; f.view.recentSearches = ['Lighthouse']; f.update(movies(12));
+  const history = () => [...f.view.lists.values()].some(keys => keys.some(key => String(key).endsWith('-Lighthouse')));
+  assert.equal(history(), false);
+  f.view.searchExpanded = true; f.view.rerender();
+  assert.equal(history(), true);
+  f.view.searchExpanded = false; f.view.rerender();
+  assert.equal(history(), false);
+  assert.deepEqual(Array.from(f.view.recentSearches), ['Lighthouse']);
+  assert.equal(f.created.length, 3);
+}]);
 tests.push(['a broad40000-result search creates only its visible movie window without truncating results', () => {
   const f = fixture(search, { first: 0, count: 12 }); f.view.mode = 'search'; f.view.rerender();
   const data = movies(40000); f.update(data);
