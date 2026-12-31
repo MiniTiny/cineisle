@@ -73,6 +73,13 @@ platform.set('@ohos.multimedia.media', {
     const entry = nativeQueue.shift(); const player = entry ? await entry : new NativePlayer(); nativePlayers.push(player); return player;
   }
 });
+// Real Node timers should not keep a test process alive after its synthetic AVPlayer is abandoned.
+// Resolve the current scheduler at call time so the virtual clock still observes every arm and cancel.
+function playbackTimeout(...args) {
+  const timer = global.setTimeout(...args);
+  timer.unref?.();
+  return timer;
+}
 function load(relative) {
   const file = path.resolve(root, relative); if (cache.has(file)) return cache.get(file).exports;
   let source = fs.readFileSync(file, 'utf8');
@@ -83,7 +90,8 @@ function load(relative) {
   const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true, target: ts.ScriptTarget.ES2020 } }).outputText;
   const module = { exports: {} }; cache.set(file, module);
   const localRequire = id => { if (platform.has(id)) return platform.get(id); const base = path.resolve(path.dirname(file), id); return load(fs.existsSync(base + '.ts') ? base + '.ts' : base + '.ets'); };
-  vm.runInThisContext('(function(require,module,exports,XComponentController,getContext,canIUse,wrapBuilder,$r){' + js + '\n})', { filename: file })(localRequire, module, module.exports, class {}, () => systemPlatform.context, cap => systemPlatform.capabilities[cap] !== false, builder => ({ builder }), id => ({id}));
+  const timerParam = file.endsWith('/service/PlaybackController.ets') ? ',setTimeout' : '';
+  vm.runInThisContext('(function(require,module,exports,XComponentController,getContext,canIUse,wrapBuilder,$r' + timerParam + '){' + js + '\n})', { filename: file })(localRequire, module, module.exports, class {}, () => systemPlatform.context, cap => systemPlatform.capabilities[cap] !== false, builder => ({ builder }), id => ({id}), playbackTimeout);
   return module.exports;
 }
 const { PlaybackRoute, LibrarySnapshot } = load('model/Models.ts');

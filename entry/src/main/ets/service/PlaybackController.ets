@@ -187,6 +187,9 @@ export class PlaybackController {
   private preparation: Promise<void> | undefined;
   private hidden: boolean = false;
   private lastReport: number = 0;
+  private lastClockEvent: number = 0;
+  private clockTimer: number = -1;
+  private clockRevision: number = 0;
   private downloadStarted: boolean = false;
   private progressRevision: number | undefined = undefined;
   private savedPosition: number | undefined = undefined;
@@ -301,7 +304,45 @@ export class PlaybackController {
     });
   }
 
+  private stopClockWatch(): void {
+    ++this.clockRevision;
+    if (this.clockTimer >= 0) { clearTimeout(this.clockTimer); this.clockTimer = -1; }
+  }
+
+  private watchClock(player: PlaybackEngine, generation: number): void {
+    this.stopClockWatch();
+    if (!(player instanceof NativePlaybackEngine)) { return; }
+    const revision = this.clockRevision;
+    const interval = PlaybackController.progressReportIntervalMs;
+    this.lastClockEvent = Date.now();
+    const check = (): void => {
+      if (revision !== this.clockRevision || !this.active(player, generation)) { return; }
+      this.clockTimer = -1;
+      if (!this.started || this.view.progressAllowed?.() === false) { return; }
+      // Avoid restarting a timer on every frame. Only sample after a full interval of silence.
+      const elapsed = Date.now() - this.lastClockEvent;
+      if (elapsed < 0) { this.lastClockEvent = Date.now(); }
+      const remaining = interval - Math.max(0, elapsed);
+      this.clockTimer = setTimeout(check, remaining > 0 ? remaining : interval);
+      if (remaining > 0) { return; }
+      if (this.paused || player.state !== 'playing' || !this.captureProgress(player)) { return; }
+      this.publishTime(player.duration);
+    };
+    this.clockTimer = setTimeout(check, interval);
+  }
+
+  private publishTime(duration: number): void {
+    this.lastClockEvent = Date.now();
+    this.view.time(this.position, duration);
+    this.renderSubtitle();
+    if (!this.seeking && this.started && !this.paused && Date.now() - this.lastReport >= PlaybackController.progressReportIntervalMs) {
+      this.lastReport = Date.now();
+      this.send('Progress');
+    }
+  }
+
   private stopReport(): void {
+    this.stopClockWatch();
     this.progressAfterSeek = false;
     if (this.started) {
       this.paused = true; this.send('Stopped'); this.started = false;
@@ -352,6 +393,7 @@ export class PlaybackController {
   }
 
   private beginItemClose(finalize: boolean): void {
+    this.stopClockWatch();
     this.requestPlayback(false);
     this.pendingPause = undefined;
     this.starting = undefined;
@@ -523,9 +565,11 @@ export class PlaybackController {
           this.prepared(player, generation);
         } else if (state === 'playing') {
           this.paused = false;
+          this.watchClock(player, generation);
           if (!this.started) { this.started = true; this.send(''); } else { this.send('Progress'); }
           this.syncStyled();
         } else if (state === 'paused') {
+          this.stopClockWatch();
           this.paused = true; if (this.started) { this.send('Progress'); }
           this.syncStyled();
         } else if (state === 'completed') {
@@ -545,12 +589,12 @@ export class PlaybackController {
           this.confirmPosition(position, player.duration);
           this.retryPosition = position;
         }
-        this.view.time(position, player.duration); this.renderSubtitle();
-        if (!this.seeking && this.started && !this.paused && Date.now() - this.lastReport >= PlaybackController.progressReportIntervalMs) { this.lastReport = Date.now(); this.send('Progress'); }
+        this.publishTime(player.duration);
       }, seek: (position: number) => {
         if (!this.active(player, generation) || !Number.isFinite(position) || position < 0) { return; }
         const publish = this.seeking && this.started && !this.route.offline && (this.paused || this.progressAfterSeek);
         this.progressAfterSeek = false;
+        this.lastClockEvent = Date.now();
         this.setSeeking(false); this.position = position; this.retryPosition = position; this.confirmPosition(position, player.duration);
         if (publish) { this.send('Progress'); }
         this.view.time(position, player.duration); this.renderSubtitle();

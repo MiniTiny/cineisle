@@ -327,6 +327,157 @@ test('failed recovery commit remains recoverable without resetting a blocked acc
   assert.equal(state.syncBlocked, true); assert.equal(state.syncAttempts, 2);
   assert.deepEqual(state.pending, [{id: f.item.Id, field: 'favorite', revision: 91, value: false}]);
 });
+// Advance wall time independently of the AVPlayer clock. A queued callback can outlive cancellation.
+async function withProgressClock(run) {
+  const schedule = global.setTimeout, cancel = global.clearTimeout;
+  const pending = new Map();
+  let sequence = 0;
+  global.setTimeout = (fn, ms, ...args) => {
+    const id = ++sequence;
+    pending.set(id, { at: now + ms, fire: () => fn(...args) });
+    return id;
+  };
+  global.clearTimeout = id => pending.delete(id);
+  const advance = async ms => {
+    const target = now + ms;
+    for (let i = 0; i < 100; ++i) {
+      const first = [...pending].sort((a, b) => a[1].at - b[1].at)[0];
+      if (!first || first[1].at > target) { now = target; return; }
+      const [id, task] = first;
+      pending.delete(id);
+      now = task.at;
+      task.fire();
+      await h.settle();
+    }
+    assert.fail('non-advancing clock');
+  };
+  const watches = () => [...pending.values()].filter(task => task.at === now + 5000);
+  try { await run(advance, watches); }
+  finally { global.setTimeout = schedule; global.clearTimeout = cancel; }
+}
+test('missing first time event reads the advancing native clock and saves before HTTP', () => withProgressClock(async advance => {
+  const f = setup(), calls = progressHttp(f, 204), { p, n } = await f.start();
+  const ticks = () => calls.filter(x => x.path.endsWith('/Progress')).map(x => x.body.PositionTicks);
+  n.currentTime = 6200;
+  await advance(4999);
+  assert.equal(p.playbackPosition, 0);
+  assert.deepEqual(ticks(), []);
+  await advance(1); await p.controller.reports;
+  assert.equal(p.playbackPosition, 6200);
+  checkpoint(6.2);
+  assert.deepEqual(ticks(), [62000000]);
+  n.currentTime = 12200;
+  await advance(5000); await p.controller.reports;
+  assert.equal(p.controller.snapshot().checkpoint, 12200);
+  assert.deepEqual(ticks(), [62000000, 122000000]);
+  checkpoint(12.2);
+}));
+test('regular time events postpone the read and resume without duplicate progress', () => withProgressClock(async advance => {
+  const f = setup(), { p, n } = await f.start();
+  await advance(3800);
+  n.emit('timeUpdate', 4000); n.currentTime = 8500;
+  await advance(4999);
+  assert.equal(p.playbackPosition, 4000);
+  await advance(1);
+  assert.equal(p.playbackPosition, 8500);
+  n.emit('timeUpdate', 8600);
+  await p.controller.reports;
+  assert.deepEqual(f.reports.filter(r => r.event === 'Progress').map(r => r.seconds), [4, 8.5]);
+  assert.equal(p.playbackPosition, 8600);
+  checkpoint(8.5);
+}));
+test('no position is invented for a stalled, regressing or unreadable clock', () => withProgressClock(async advance => {
+  const f = setup(), { p, n } = await f.start();
+  n.emit('timeUpdate', 8000);
+  for (const bad of [8000, 1, NaN, Infinity, -1, 120001]) {
+    n.currentTime = bad; await advance(5000);
+    assert.equal(p.playbackPosition, 8000);
+  }
+  Object.defineProperty(n, 'currentTime', { configurable: true, get() { throw Error('unavailable'); } });
+  await advance(5000); await p.controller.reports;
+  assert.equal(f.reports.filter(r => r.event === 'Progress').length, 1);
+  delete n.currentTime;
+  n.currentTime = 9400; await advance(5000);
+  checkpoint(9.4);
+}));
+test('a pending seek only accepts an engine acknowledgement', () => withProgressClock(async advance => {
+  const f = setup(), { p, n } = await f.start();
+  n.emit('timeUpdate', 25000);
+  n.seek = () => {};
+  p.controller.seek(2000);
+  n.currentTime = 37000;
+  await advance(10000);
+  assert.equal(p.controller.snapshot().checkpoint, 25000);
+  checkpoint(25);
+  n.completeSeek(2000, 1800);
+  assert.equal(p.playbackPosition, 1800);
+  n.currentTime = 5300;
+  await advance(5000);
+  checkpoint(5.3);
+}));
+test('paused and retired clock tasks cannot consume the resumed or replacement interval', () => withProgressClock(async (advance, watches) => {
+  const f = setup(), { p, n } = await f.start();
+  const [prior] = watches();
+  assert.ok(prior);
+  await p.controller.pausePlayback();
+  assert.equal(watches().length, 0);
+  n.currentTime = 2500;
+  await advance(6000);
+  assert.equal(p.playbackPosition, 0);
+  await p.controller.play();
+  await h.settle();
+  prior.fire();
+  assert.equal(p.playbackPosition, 0);
+  assert.equal(watches().length, 1);
+  const [stale] = watches();
+  await p.controller.open(f.play, 'replacement', 0);
+  await h.settle();
+  const newer = h.nativePlayers.at(-1);
+  newer.currentTime = 6700;
+  stale.fire();
+  assert.equal(p.playbackPosition, 0);
+  assert.equal(watches().length, 1);
+  await advance(5000);
+  assert.equal(p.playbackPosition, 6700);
+  await p.controller.close();
+  assert.equal(watches().length, 0);
+}));
+test('a failed player retires its read and retry gets a fresh one', () => withProgressClock(async (advance, watches) => {
+  const f = setup(), { p, n } = await f.start();
+  n.currentTime = 13000;
+  await advance(5000);
+  const [old] = watches();
+  n.change('error');
+  assert.equal(watches().length, 0);
+  await p.controller.retry('retry'); await h.settle();
+  const next = h.nativePlayers.at(-1);
+  assert.ok(next.calls.some(call => call[0] === 'seek' && call[1] === 13000));
+  next.currentTime = 18500; old.fire();
+  assert.equal(p.playbackPosition, 13000);
+  await advance(5000);
+  assert.equal(p.playbackPosition, 18500);
+  next.change('completed');
+  assert.equal(watches().length, 0);
+}));
+test('a different client cannot inherit a delayed sample', () => withProgressClock(async advance => {
+  const f = setup(), { p, n } = await f.start();
+  const before = fixture.ticks(f.client);
+  n.currentTime = 9300;
+  reopen(f);
+  await advance(5000); await p.controller.reports;
+  assert.equal(p.playbackPosition, 0);
+  assert.deepEqual(fixture.ticks(f.client), before);
+  assert.equal(f.reports.filter(r => r.event === 'Progress').length, 0);
+}));
+test('a missing time event advances the downloaded file and its pending record together', () => withProgressClock(async advance => {
+  const {route} = fixture.setup(0);
+  const {p, n} = await fixture.start(route);
+  players.push(p);
+  n.currentTime = 17500;
+  await advance(5000);
+  assert.equal(p.playbackPosition, 17500);
+  assert.deepEqual(fixture.ticks(), [175000000, 175000000, 175000000]);
+}));
 test('actual progress request observes the saved position and pause flag before any stop', async () => {
   const f = setup(), calls = [];
   delete f.client.report;
