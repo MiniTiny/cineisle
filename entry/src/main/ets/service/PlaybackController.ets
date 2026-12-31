@@ -6,7 +6,7 @@ import media from '@ohos.multimedia.media';
 import audio from '@ohos.multimedia.audio';
 import fs from '@ohos.file.fs';
 import { DownloadSubtitle, PlaybackRoute } from '../model/Models';
-import { subtitleContentAt, SubtitleCue, subtitleFormat, textSubtitle, TrackChoice, validAssDocument } from '../utils/Playback';
+import { subtitleFrameAt, SubtitleCue, subtitleFormat, textSubtitle, TrackChoice, validAssDocument } from '../utils/Playback';
 import { parseTextSubtitle } from '../utils/TextSubtitle';
 import { SubtitleContent, PositionedSubtitle } from '../utils/InlineSubtitle';
 import { displaySubtitleContent } from '../utils/SubtitlePresentation';
@@ -58,6 +58,13 @@ enum SubtitleWait { None, Local, All }
 
 interface ActiveSubtitleRead extends PlaybackSubtitleRead {
   revokedAt?: number;
+}
+
+interface TextCaptionWindow {
+  cues: SubtitleCue[];
+  selection: number;
+  start: number;
+  end: number;
 }
 
 interface NativeSubtitleCue {
@@ -145,6 +152,7 @@ export class PlaybackController {
   private initialSubtitlesHidden: boolean = false;
   private automaticSubtitleRestoreKey: string = '';
   private cues: SubtitleCue[] = [];
+  private textWindow?: TextCaptionWindow;
   private styled: StyledSubtitleSession | undefined;
   private styledTimer: number = -1;
   private styledVisible: boolean = true;
@@ -798,7 +806,9 @@ export class PlaybackController {
   }
 
   private emitTracks(): void { this.view.tracks(this.audio.slice(), this.subtitles.slice(), this.audioKey, this.subtitleKey); }
-  private publishCaption(value: SubtitleContent): void {
+  private publishCaption(value: SubtitleContent, interval?: TextCaptionWindow): void {
+    // A clear (including seek or release) must allow the same cue to be published again.
+    this.textWindow = interval;
     value = displaySubtitleContent(value);
     value.revision = `${this.generation}:${this.selection}`;
     value.positioned.forEach((cue: PositionedSubtitle) => { cue.revision = value.revision; });
@@ -812,10 +822,17 @@ export class PlaybackController {
   private renderSubtitle(): void {
     if (this.styled) { this.publishCaption(new SubtitleContent()); this.syncStyled(); return; }
     if (this.seeking || this.subtitleEnded || !this.player) { this.publishCaption(new SubtitleContent()); return; }
+    if (this.subtitleKey.startsWith('server:') || this.subtitleKey.startsWith('local:')) {
+      const previous = this.textWindow;
+      if (previous && previous.cues === this.cues && previous.selection === this.selection &&
+        this.position >= previous.start && this.position < previous.end) { return; }
+      const frame = subtitleFrameAt(this.cues, this.position);
+      this.publishCaption(frame.content, { cues: this.cues, selection: this.selection, start: this.position, end: frame.until });
+      return;
+    }
     const cue = this.nativeWindow.cue;
-    this.publishCaption((this.subtitleKey.startsWith('server:') || this.subtitleKey.startsWith('local:')) ? subtitleContentAt(this.cues, this.position) :
-      (!this.player.nativeSubtitles && this.subtitleKey.startsWith('native:') && this.nativeWindow.key === this.subtitleKey &&
-        cue && this.position >= cue.start && this.position < cue.end ? cue.content : new SubtitleContent()));
+    this.publishCaption(!this.player.nativeSubtitles && this.subtitleKey.startsWith('native:') && this.nativeWindow.key === this.subtitleKey &&
+      cue && this.position >= cue.start && this.position < cue.end ? cue.content : new SubtitleContent());
   }
 
   private closeStyled(): void {

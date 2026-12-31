@@ -209,10 +209,27 @@ export function prepareSubtitleCues(cues: SubtitleCue[]): SubtitleCue[] {
 export function subtitleAt(cues: SubtitleCue[], position: number): string { return subtitleContentAt(cues, position).text; }
 
 export function subtitleContentAt(cues: SubtitleCue[], position: number): SubtitleContent {
+  return subtitleFrameAt(cues, position).content;
+}
+
+export interface SubtitleFrame {
+  content: SubtitleContent;
+  until: number;
+}
+
+export function subtitleFrameAt(cues: SubtitleCue[], position: number): SubtitleFrame {
   let low = 0; let high = cues.length;
   while (low < high) { const mid = Math.floor((low + high) / 2); if (cues[mid].start <= position) { low = mid + 1; } else { high = mid; } }
   const active: SubtitleCue[] = [];
-  for (let i = low - 1; i >= 0 && cues[i].maxEnd > position; i--) { if (position < cues[i].end) { active.unshift(cues[i]); } }
+  // The active set changes at the next start or the earliest active end, even for identical text.
+  let until = low < cues.length ? cues[low].start : Number.POSITIVE_INFINITY;
+  for (let i = low - 1; i >= 0 && cues[i].maxEnd > position; i--) {
+    if (position < cues[i].end) {
+      active.push(cues[i]);
+      until = Math.min(until, cues[i].end);
+    }
+  }
+  active.reverse();
   if (active.some((cue: SubtitleCue): boolean => !!cue.placement?.webvtt)) {
     const explicit = active.filter((cue: SubtitleCue): boolean => !cue.placement?.webvtt || cue.placement.webvtt.line !== undefined)
       .sort((a: SubtitleCue, b: SubtitleCue): number => (a.placement?.id ?? 0) - (b.placement?.id ?? 0));
@@ -233,7 +250,7 @@ export function subtitleContentAt(cues: SubtitleCue[], position: number): Subtit
       resolved.webvtt.line = automaticLine--; return resolved;
     });
   }
-  return result;
+  return { content: result, until: until };
 }
 
 function cueContent(active: SubtitleCue[]): SubtitleContent {
