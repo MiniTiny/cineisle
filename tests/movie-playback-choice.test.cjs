@@ -118,7 +118,11 @@ for (const [stage, retire] of [
   assert.equal(p.routes().length, 0);
   data.choose(0); await settle();
   assert.equal(h.requests.length, 0);
+  await p.click('start_over');
+  assert.equal(p.events('customDialog').length, 1);
+  p.draw();
   const fresh = await p.open('start_over');
+  assert.equal(p.events('customDialog').length, 2);
   fresh.choose(2); await settle();
   assert.equal(p.routes().length, 1);
   assert.equal(p.routes()[0].filePath, p.record.path);
@@ -260,6 +264,9 @@ for (const mode of ['cancel', 'outside']) test(mode + ' leaves playback idle and
   if (mode === 'cancel') data.choose(-1); else data.release();
   await settle(); await opts.onSelect('0'); assert.equal(h.requests.length, 0);
   assert.equal(p.routes().length, 0); assert.equal(p.view.busy, false);
+  await p.click('continue_play');
+  assert.equal(p.events('customDialog').length, 1);
+  p.draw();
   const current = await p.open(); assert.equal(p.events('customDialog').length, 2);
   await opts.onSelect('1'); current.choose(2); await settle();
   assert.equal(p.routes().length, 1); assert.equal(p.routes()[0].filePath, p.record.path);
@@ -275,6 +282,9 @@ for (const config of [
 test('direct play remains available for the selected download path', async () => {
   const p = setup({props: {sourceId: 'b'}});
   p.view.downloadPath = p.record.path;
+  await p.click('continue_play'); await settle();
+  assert.equal(p.routes().length, 0); assert.equal(h.requests.length, 0);
+  p.draw();
   await p.click('continue_play'); await settle();
   assert.equal(p.events('customDialog').length, 0); assert.equal(p.routes().length, 1);
   assert.equal(p.routes()[0].filePath, p.record.path); assert.equal(h.requests.length, 0);
@@ -324,6 +334,7 @@ test('synchronous dialog failure releases the selection and allows a fresh attem
   await p.click('continue_play'); await settle();
   assert.equal(toasts.length, 1); assert.equal(h.requests.length, 0); assert.equal(p.routes().length, 0);
   p.view.getUIContext = getUIContext;
+  p.draw();
   const data = await p.open(); data.choose(2); await settle();
   assert.equal(p.routes()[0].filePath, p.record.path);
 });

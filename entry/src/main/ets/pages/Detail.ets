@@ -637,8 +637,22 @@ struct Detail {
       if (current() && unchanged(record)) { this.selectOfflineVersion(record); }
     };
   }
-  private playbackAccess(): () => boolean {
-    const current = this.versionAccess(true);
+  private detailActionKey(): string {
+    const data = this.item.UserData;
+    return `${this.selectionVisit}:${this.childrenRevision}:${this.playVisit}:${this.downloadRevision}:${this.offlineVersionRevision}:${this.busy}:` +
+      `${data?.IsFavorite ?? false}:${data?.Played ?? false}:${data?.PlaybackPositionTicks ?? 0}`;
+  }
+
+  private detailAction(key: string, action: () => Promise<void>): () => Promise<void> {
+    const current = this.playbackAccess(false);
+    const uri = trailerUrl(this.item);
+    return async (): Promise<void> => {
+      if (!this.busy && current() && key === this.detailActionKey() && uri === trailerUrl(this.item)) { await action(); }
+    };
+  }
+
+  private playbackAccess(allowFailover: boolean = true): () => boolean {
+    const current = this.versionAccess(allowFailover);
     const generation = this.generation; const visit = this.playVisit;
     const source = this.sourceId; const path = this.offlinePath;
     const file = this.downloadPath; const cached = this.usingCache;
@@ -749,22 +763,25 @@ struct Detail {
     const client = AppService.requireClient(); const token = this.generation; const original = this.item;
     const enabled = favorite ? !original.UserData?.IsFavorite : !original.UserData?.Played;
     this.beginAction();
+    const owner = this.detailOwner(client);
+    const current = this.playbackAccess();
     try {
       if (this.usingCache && (original.Type === 'Series' || original.Type === 'Season')) { localDetailRoute(original); }
       const queued = await AppService.edit(original, favorite, enabled, this.usingCache);
-      if (!this.current(token, client)) { return; }
+      if (!this.current(token, client) || !owner() || this.item !== original) { return; }
       const state = AppService.experience?.snapshot();
-      if (queued) { this.message = text(state?.syncBlocked ? 'change_queued_blocked' : 'change_queued'); }
+      if (queued && current()) { this.message = text(state?.syncBlocked ? 'change_queued_blocked' : 'change_queued'); }
       this.item = detailAfterFlag(original, favorite, enabled, state);
-    } catch (e) { if (this.current(token, client)) { this.message = errorText(e as Error); } }
+    } catch (e) { if (current()) { this.message = errorText(e as Error); } }
     finally { if (this.current(token, client)) { this.busy = false; } }
   }
   private async trailer(): Promise<void> {
     const uri = trailerUrl(this.item);
-    if (!uri || this.busy || !this.loaded || this.deleted) { return; }
+    if (!uri || this.busy || !this.loaded || this.deleted || !this.canAct()) { return; }
     const client = AppService.requireClient(); const token = this.generation; this.beginAction();
+    const current = this.playbackAccess();
     try { await (getContext(this) as common.UIAbilityContext).startAbility({ action: 'ohos.want.action.viewData', uri: uri }); }
-    catch (e) { if (this.current(token, client)) { this.message = text('trailer_failed'); } }
+    catch (e) { if (current() && uri === trailerUrl(this.item)) { this.message = text('trailer_failed'); } }
     finally { if (this.current(token, client)) { this.busy = false; } }
   }
   private actionLockChanged(): void {
@@ -1407,21 +1424,25 @@ struct Detail {
           if (this.busy) { BrandState({ label: $r('app.string.loading'), loading: true }) }
           Column({ space: 12 }) {
             BrandHeading({ label: $r('app.string.detail_actions'), icon: $r('app.media.detail_play') })
-            BrandButton({ label: this.nextUp && this.item.Type === 'Series' ? $r('app.string.play_next_episode') :
-              (this.item.UserData?.PlaybackPositionTicks ?? 0) > 0 ? $r('app.string.continue_play') : $r('app.string.play'), icon: $r('app.media.detail_play'), primary: true, available: this.canPlay(this.playbackDownloadAvailable), onSelect: () => this.requestPlayback() })
+            ForEach([this.detailActionKey()], (actionKey: string) => {
+              BrandButton({ label: this.nextUp && this.item.Type === 'Series' ? $r('app.string.play_next_episode') :
+                (this.item.UserData?.PlaybackPositionTicks ?? 0) > 0 ? $r('app.string.continue_play') : $r('app.string.play'), icon: $r('app.media.detail_play'), primary: true, available: this.canPlay(this.playbackDownloadAvailable), onSelect: this.detailAction(actionKey, () => this.requestPlayback()) })
+            }, (key: string) => key)
             Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
-              if ((this.item.Type === 'Movie' || this.item.Type === 'Episode') && (this.item.UserData?.PlaybackPositionTicks ?? 0) > 0) {
-                DetailAction({ label: $r('app.string.start_over'), icon: $r('app.media.menu_sync'), available: this.canPlay(this.playbackDownloadAvailable), onSelect: () => this.requestPlayback(true) }).width(this.actionWidth()).margin({ bottom: 8 })
-              }
-              if (trailerUrl(this.item)) {
-                DetailAction({ label: $r('app.string.trailer'), icon: $r('app.media.detail_film'), available: this.loaded && !this.busy && !this.deleted, onSelect: () => this.trailer() }).width(this.actionWidth()).margin({ bottom: 8 })
-              }
-              DetailAction({ label: this.item.UserData?.Played ? $r('app.string.mark_unplayed') : $r('app.string.mark_played'),
-                icon: this.item.UserData?.Played ? $r('app.media.nav_check_active') : $r('app.media.nav_check_muted'), primary: this.item.UserData?.Played ?? false,
-                available: this.loaded && !this.busy && !this.deleted, onSelect: () => this.setFlag(false) }).width(this.actionWidth()).margin({ bottom: 8 })
-              DetailAction({ label: this.item.UserData?.IsFavorite ? $r('app.string.unfavorite') : $r('app.string.favorite'),
-                icon: this.item.UserData?.IsFavorite ? $r('app.media.detail_heart_filled') : $r('app.media.detail_heart'), primary: this.item.UserData?.IsFavorite ?? false,
-                available: this.loaded && !this.busy && !this.deleted, onSelect: () => this.setFlag(true) }).width(this.actionWidth()).margin({ bottom: 8 })
+              ForEach([this.detailActionKey()], (actionKey: string) => {
+                if ((this.item.Type === 'Movie' || this.item.Type === 'Episode') && (this.item.UserData?.PlaybackPositionTicks ?? 0) > 0) {
+                  DetailAction({ label: $r('app.string.start_over'), icon: $r('app.media.menu_sync'), available: this.canPlay(this.playbackDownloadAvailable), onSelect: this.detailAction(actionKey, () => this.requestPlayback(true)) }).width(this.actionWidth()).margin({ bottom: 8 })
+                }
+                if (trailerUrl(this.item)) {
+                  DetailAction({ label: $r('app.string.trailer'), icon: $r('app.media.detail_film'), available: this.loaded && !this.busy && !this.deleted, onSelect: this.detailAction(actionKey, () => this.trailer()) }).width(this.actionWidth()).margin({ bottom: 8 })
+                }
+                DetailAction({ label: this.item.UserData?.Played ? $r('app.string.mark_unplayed') : $r('app.string.mark_played'),
+                  icon: this.item.UserData?.Played ? $r('app.media.nav_check_active') : $r('app.media.nav_check_muted'), primary: this.item.UserData?.Played ?? false,
+                  available: this.loaded && !this.busy && !this.deleted, onSelect: this.detailAction(actionKey, () => this.setFlag(false)) }).width(this.actionWidth()).margin({ bottom: 8 })
+                DetailAction({ label: this.item.UserData?.IsFavorite ? $r('app.string.unfavorite') : $r('app.string.favorite'),
+                  icon: this.item.UserData?.IsFavorite ? $r('app.media.detail_heart_filled') : $r('app.media.detail_heart'), primary: this.item.UserData?.IsFavorite ?? false,
+                  available: this.loaded && !this.busy && !this.deleted, onSelect: this.detailAction(actionKey, () => this.setFlag(true)) }).width(this.actionWidth()).margin({ bottom: 8 })
+              }, (key: string) => key)
               ForEach([`${this.selectionVisit}:${this.childrenRevision}:${this.downloadRevision}`], (_key: string) => {
                 if (this.canDownload()) {
                   DetailAction({ label: this.downloadRecord() ? (this.downloadActive || canStopDownload(this.downloadRecord()) ?
