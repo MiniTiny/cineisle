@@ -36,7 +36,7 @@ export struct RichCaption {
       }, (run: SubtitleRun, index: number): string => `${index}:${JSON.stringify(run)}`)
     }.id(overlay ? `${this.identifier}-decoration` : this.identifier).fontSize(this.captionStyle.system ? `${this.fontSize}vp` : this.fontSize)
       .fontColor(this.captionStyle.foreground).fontFamily(this.captionStyle.family).textAlign(TextAlign.Center)
-      .textShadow(captionShadows(overlay ? 'none' : this.captionStyle.edge)).maxLines(this.limit).textOverflow({ overflow: TextOverflow.Ellipsis })
+      .textShadow(captionShadows(overlay ? 'none' : this.captionStyle.edge, this.getUIContext())).maxLines(this.limit).textOverflow({ overflow: TextOverflow.Ellipsis })
       .backgroundColor(overlay ? Color.Transparent : this.captionStyle.background).borderRadius(this.radius)
       .padding({ left: this.padX, right: this.padX, top: this.padY, bottom: this.padY })
       .constraintSize({ maxWidth: '100%' }).width(this.stretch ? '100%' : undefined)

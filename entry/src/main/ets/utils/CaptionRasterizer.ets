@@ -49,9 +49,9 @@ export function captionRequest(runs: SubtitleRun[], style: CaptionRenderStyle, s
         family: run.family || style.family, size: run.sizePx ?? (style.system ? context.vp2px(size * (run.sizeScale ?? 1)) : fontScale === undefined ? context.fp2px(size * (run.sizeScale ?? 1)) : context.vp2px(size * (run.sizeScale ?? 1) * fontScale)),
       baseline: metrics.offset(run, style, size, context, fontScale), color: captionArgb(run.color || style.foreground), background: run.background ? captionArgb(run.background) : 0,
       bold: !!run.bold, italic: !!run.italic, underline: !!run.underline, strike: !!run.strike, image: run.image })),
-    shadows: captionShadows(style.edge).map((shadow: ShadowOptions): native.NativeCaptionShadow => ({ color: captionArgb(shadow.color as CaptionColor),
-      x: context.vp2px(Number(shadow.offsetX ?? 0)), y: context.vp2px(Number(shadow.offsetY ?? 0)),
-      radius: context.vp2px(Number(shadow.radius ?? 0)) })).filter((shadow: native.NativeCaptionShadow): boolean => (shadow.color >>> 24) !== 0) };
+    shadows: captionShadows(style.edge, context).map((shadow: ShadowOptions): native.NativeCaptionShadow => ({ color: captionArgb(shadow.color as CaptionColor),
+      x: Number(shadow.offsetX ?? 0), y: Number(shadow.offsetY ?? 0),
+      radius: Number(shadow.radius ?? 0) })).filter((shadow: native.NativeCaptionShadow): boolean => (shadow.color >>> 24) !== 0) };
   if (images) { request.imageSizePx = context.vp2px(InlineSubtitleImage.sizeVp); }
     if (alignment !== undefined) {
       if (!['start', 'center', 'end'].includes(alignment)) { throw new Error('subtitle_failed'); }

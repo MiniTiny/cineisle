@@ -12,6 +12,24 @@ test('retired account identity cannot render the previous account cue',()=>{cons
 for(const overrides of [{controlsVisible:false,state:'playing'},{immersive:false,viewportWidth:320,viewportHeight:700},{immersive:false,viewportWidth:760,viewportHeight:280}])test('caption remains bottom-aligned when controls are outside its video region '+JSON.stringify(overrides),()=>{const f=player(overrides),nodes=flat(f.roots);assert.equal(caption(f).length,1);const overlay=nodes.find(n=>n.type==='Column'&&n.attrs.justifyContent?.[0]===3&&flat(n.children).includes(caption(f)[0]));assert.ok(overlay);assert.equal(overlay.attrs.padding[0].bottom,16);assert.equal(overlay.attrs.hitTestBehavior[0],1)});
 test('control lock retains readable text and a separate unlock button',()=>{const f=player({controlsLocked:true});assert.equal(caption(f).length,1);assert.ok(button(f,'controls_unlock'));assert.equal(button(f,'play'),undefined)});
 test('system caption colors, family, scale and window remain attached to the single text node',()=>{const style={system:true,scale:1.5,foreground:'#FFFF0000',background:'#FF00FF00',window:'#800000FF',family:'serif',edge:'uniform'},f=player({captionStyle:style},2),text=caption(f)[0];assert.equal(text.attrs.fontSize[0],'30vp');assert.equal(text.attrs.fontColor[0],style.foreground);assert.equal(text.attrs.fontFamily[0],style.family);assert.equal(text.attrs.backgroundColor[0],style.background);assert.equal(text.attrs.textShadow[0].length,4);const window=flat(f.roots).filter(n=>n.type==='Column'&&flat(n.children).includes(text)).at(-1);assert.equal(window.attrs.backgroundColor[0],style.window);assert.equal(window.attrs.hitTestBehavior[0],1)});
+const physicalDrop = [{radius:7,color:'#FF000000',offsetX:7,offsetY:7}];
+const shadowValues = node => JSON.parse(JSON.stringify(node.attrs.textShadow[0]));
+const dropStyle = {system:true,scale:1.5,foreground:'#FFFFFFFF',background:'#FF000000',window:'#00000000',family:'serif',edge:'dropShadow'};
+test('player plain caption uses window pixels at enlarged font scale', () => {
+  const f = player({deviceDensity:3.5,captionStyle:dropStyle},2);
+  assert.deepEqual(shadowValues(caption(f)[0]),physicalDrop);
+});
+test('the preview uses its own display density', () => {
+  const f = render('CaptionSettings',{deviceDensity:3.5,preview:dropStyle,locked:false},2);
+  const label = flat(f.roots).find(n=>n.attrs.id?.[0]==='systemCaptionPreview');
+  assert.deepEqual(shadowValues(label),physicalDrop);
+});
+test('inline caption converts the edge once and leaves the duplicate decoration layer clear', () => {
+  const f = render('RichCaption',{deviceDensity:3.5,captionStyle:dropStyle,identifier:'rich',runs:[{text:'HI',underline:true,strike:true}]},2);
+  const nodes = flat(f.roots);
+  assert.deepEqual(shadowValues(nodes.find(n=>n.attrs.id?.[0]==='rich')),physicalDrop);
+  assert.deepEqual(shadowValues(nodes.find(n=>n.attrs.id?.[0]==='rich-decoration')),[{color:'#00000000',radius:0,offsetX:0,offsetY:0}]);
+});
 test('options keep the caption before their independently scrollable settings',()=>{const f=player({options:true},2);assert.equal(caption(f).length,1);const scroll=flat(f.roots).find(n=>n.type==='Scroll');assert.ok(!flat(scroll.children).includes(caption(f)[0]));assert.ok(flat(scroll.children).includes(button(f,'save_playback_preferences')))});
 test('empty subtitle creates no extra caption window or control height constraint',()=>{const f=player({subtitle:''});assert.equal(flat(f.roots).some(n=>n.attrs.id?.[0]==='playbackTextSubtitle'),false);assert.ok(button(f,'play'));assert.equal(flat(f.roots).filter(n=>n.type==='XComponent').length,1)});
 (async()=>{for(const[n,f]of tests){await f();console.log('PASS '+n)}console.log(`${tests.length} plain subtitle UI regressions passed. SDK trees do not prove native geometry or pixels.`)})().catch(e=>{console.error(e);process.exitCode=1});

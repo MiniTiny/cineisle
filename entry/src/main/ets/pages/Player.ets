@@ -1974,7 +1974,7 @@ struct Player {
       } else {
       Text(this.subtitle).id('playbackTextSubtitle')
         .fontSize(this.captionStyle.system ? `${20 * this.captionStyle.scale}vp` : 20).fontColor(this.captionStyle.foreground).textAlign(TextAlign.Center)
-        .fontFamily(this.captionStyle.family).textShadow(captionShadows(this.captionStyle.edge))
+        .fontFamily(this.captionStyle.family).textShadow(captionShadows(this.captionStyle.edge, this.getUIContext()))
         .backgroundColor(this.captionStyle.background).padding(8).width('100%')
       }
     }.width('94%').padding(4).backgroundColor(this.captionStyle.window).hitTestBehavior(HitTestMode.None)

@@ -27,6 +27,23 @@ test('missing caption capability exposes a real unavailable state and disables a
 test('a system caption preference survives a Jellyfin account change without becoming account-private data',async()=>{const page=editor();page.preset(true);await page.apply();f.activate('other');assert.equal(S.read().config.foreground,'#FFFFFF00');assert.equal(f.load('service/AppService.ets').AppService.experience.snapshot().captionStyle,undefined)});
 test('the actual Player follows global scale/colors while keeping media subtitle selection independent',()=>{const page=player();page.subtitle='Live cue';pf.external(true,nativeStyle());assert.equal(page.captionStyle.scale,1.5);assert.equal(page.captionStyle.foreground,'#FFFF0000');assert.equal(page.subtitle,'Live cue');pf.external(false,nativeStyle());assert.equal(page.captionStyle.system,false);assert.equal(page.captionStyle.foreground,'#FFFFFFFF');assert.equal(page.subtitle,'Live cue')});
 test('the hidden Player retires its watcher and rereads the current system style on return',()=>{const page=player();page.onPageHide();assert.equal(PS.listeners.size,0);pf.external(true,nativeStyle(175));assert.equal(page.captionStyle.system,false);page.onPageShow();assert.equal(page.captionStyle.scale,1.75)});
+test('PiP recomputes physical shadow geometry when the owning window changes', () => {
+  player().onPageHide();
+  const c = new PiPSubtitleController(()=>assert.fail('unexpected PiP failure'));
+  nodes.push(c);
+  c.setText('same');
+  const build = density => c.makeNode({...p.systemPlatform.uiContext(),vp2px:v=>density*v}).builderNode;
+  const first = build(1.5);
+  pf.external(true,{...nativeStyle(),fontEdgeType:'dropShadow'});
+  const shadows = node => JSON.parse(JSON.stringify(node.params.shadows));
+  assert.deepEqual(shadows(first),[{color:'#FF000000',radius:3,offsetX:3,offsetY:3}]);
+  const next = build(2.25);
+  assert.equal(first.disposed,1);
+  assert.deepEqual(shadows(next),[{color:'#FF000000',radius:5,offsetX:5,offsetY:5}]);
+  pf.external(true,{...nativeStyle(200),fontEdgeType:'depressed'});
+  assert.deepEqual(shadows(next),[{color:'#FF000000',radius:5,offsetX:-2.5,offsetY:-2.5},{color:'#FFFFFFFF',radius:5,offsetX:2.5,offsetY:2.5}]);
+  assert.equal(next.params.text,'same');
+});
 test('PiP uses its own UIContext and follows global style changes without replacing caption text',()=>{player().onPageHide();const c=new PiPSubtitleController(()=>{});nodes.push(c);c.setText('Two lines\n字幕');const frame=c.makeNode(p.systemPlatform.uiContext());c.aboutToResize({width:280,height:180});const baseline=frame.builderNode.params.fontSize;pf.external(true,nativeStyle());assert.equal(frame.builderNode.params.fontSize,baseline*1.5);assert.equal(frame.builderNode.params.style.foreground,'#FFFF0000');assert.equal(frame.builderNode.params.text,'Two lines\n字幕');assert.ok(frame.builderNode.params.maxLines<=4)});
 test('small PiP retains two enlarged lines when they fit inside its actual height',()=>{player().onPageHide();const c=new PiPSubtitleController(()=>{});nodes.push(c);c.setText('Native Bold Italic Green 字幕');const node=c.makeNode(p.systemPlatform.uiContext()).builderNode;c.aboutToResize({width:160,height:90});pf.external(true,nativeStyle(200));assert.equal(node.params.fontSize,20);assert.equal(node.params.maxLines,2);assert.equal(node.params.text,'Native Bold Italic Green 字幕');assert.ok(node.params.maxLines*node.params.fontSize*1.4+node.params.bottom+10<=90)});
 test('enlarged PiP captions still respect a genuinely shorter viewport and recover after resize',()=>{player().onPageHide();const c=new PiPSubtitleController(()=>{});nodes.push(c);c.setText('First\nSecond');const node=c.makeNode(p.systemPlatform.uiContext()).builderNode;pf.external(true,nativeStyle(200));c.aboutToResize({width:160,height:50});assert.equal(node.params.maxLines,1);c.aboutToResize({width:160,height:90});assert.equal(node.params.maxLines,2);pf.external(false,nativeStyle(200));assert.equal(node.params.fontSize,10);assert.equal(node.params.maxLines,2);assert.equal(node.params.text,'First\nSecond')});
