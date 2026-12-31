@@ -274,6 +274,91 @@ test('caption update failure reports once, leaves playback running, and a later 
   nativePlayers[0].emit('timeUpdate', 3500); assert.deepEqual(errors, ['pip_subtitle_failed']);
   sdk.failNodeUpdate = false; nativePlayers[0].emit('timeUpdate', 1500); assert.equal(textOf(window), '你好 & hello\n第二行');
 });
+test('a paused subtitle-off survives one failed PiP redraw without waiting for a time update', async () => {
+  const p = await page(); await serverCue(p); const win = await pip(p); await p.system.pause();
+  const node = win.captionNode.builderNode, update = node.update.bind(node);
+  let attempts = 0;
+  node.update = params => { if (++attempts === 1) throw new Error('lost update'); update(params); };
+  await p.controller.selectSubtitle('');
+  assert.equal(p.subtitle, ''); assert.equal(p.message, 'pip_subtitle_failed');
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(textOf(win), ''); assert.equal(attempts, 2); assert.equal(nativePlayers[0].state, 'paused');
+});
+function withRedrawQueue(run) {
+  const schedule = global.setTimeout, cancel = global.clearTimeout, pending = new Map();
+  let id = 0;
+  global.setTimeout = fn => { pending.set(++id, fn); return id; };
+  global.clearTimeout = key => pending.delete(key);
+  try {
+    run(pending, () => {
+      assert.equal(pending.size, 1);
+      const [key, callback] = pending.entries().next().value;
+      pending.delete(key); callback();
+    });
+  } finally { global.setTimeout = schedule; global.clearTimeout = cancel; }
+}
+test('PiP retries a failed resize once with current caption geometry and no new cue', () => {
+  const { c, errors } = caption(); c.setText('字幕'); const node = c.makeNode(sdk.uiContext()).builderNode;
+  withRedrawQueue((pending, flush) => {
+    sdk.failNodeUpdate = true; c.aboutToResize({ width: 360, height: 180 });
+    sdk.failNodeUpdate = false; flush();
+    assert.equal(node.params.text, '字幕'); assert.equal(node.params.width, 360); assert.equal(node.params.height, 180);
+    assert.equal(pending.size, 0); assert.equal(errors.length, 1);
+    c.aboutToResize({ width: 360, height: 180 }); assert.equal(node.updates.length, 1);
+  });
+});
+test('persistent PiP failures stop after one retry and recover on the next change', () => {
+  const { c, errors } = caption(); const context = sdk.uiContext(), node = c.makeNode(context).builderNode;
+  withRedrawQueue((pending, flush) => {
+    sdk.failNodeUpdate = true; c.setText('A'); flush();
+    assert.equal(context.scoped, 2); assert.equal(pending.size, 0); assert.equal(errors.length, 1);
+    sdk.failNodeUpdate = false; c.setText('B'); assert.equal(node.params.text, 'B');
+    sdk.failNodeUpdate = true; c.setText('C'); sdk.failNodeUpdate = false; flush();
+    assert.equal(errors.length, 2); assert.equal(node.params.text, 'C');
+  });
+});
+for (const action of ['replace', 'detach', 'dispose', 'rebuild']) {
+  test('a queued PiP redraw cannot target an obsolete node or caption after ' + action, () => {
+    const { c } = caption(); const first = c.makeNode(sdk.uiContext()).builderNode;
+    withRedrawQueue(pending => {
+      sdk.failNodeUpdate = true; c.setText('old'); sdk.failNodeUpdate = false;
+      assert.equal(pending.size, 1); const late = pending.values().next().value;
+      if (action === 'replace') c.setText('new');
+      if (action === 'detach') c.aboutToDisappear();
+      if (action === 'dispose') c.dispose();
+      const second = action === 'rebuild' ? c.makeNode(sdk.uiContext()).builderNode : undefined;
+      assert.equal(pending.size, 0);
+      const count = first.context.scoped; late();
+      assert.equal(first.context.scoped, count); assert.equal(pending.size, 0);
+      if (second) { assert.equal(second.params.text, 'old'); assert.equal(second.updates.length, 0); }
+      if (action === 'replace') assert.equal(first.params.text, 'new');
+    });
+  });
+}
+test('late PiP redraws cannot expose an old bitmap or displace a newer queued frame', () => {
+  const { c } = caption(); c.aboutToResize({ width: 320, height: 180 });
+  const node = c.makeNode(sdk.uiContext()).builderNode;
+  const frame = { bitmap: {}, canvasWidth: 640, canvasHeight: 360, left: 12, top: 20, width: 160, height: 28 };
+  withRedrawQueue((pending, flush) => {
+    sdk.failNodeUpdate = true; c.setFrame(frame); const late = pending.values().next().value;
+    const next = { ...frame, bitmap: {}, top: 40 }; c.setFrame(next); sdk.failNodeUpdate = false;
+    late(); assert.equal(node.updates.length, 0); flush();
+    assert.equal(node.params.frame, next); assert.equal(node.params.bounds.top, 20);
+    sdk.failNodeUpdate = true; c.setFrame(undefined); sdk.failNodeUpdate = false; flush();
+    assert.equal(node.params.frame, undefined); assert.equal(node.params.bounds, undefined);
+  });
+});
+test('failed disposal keeps the detached node for cleanup only', () => {
+  const { c } = caption(); const first = c.makeNode(sdk.uiContext()).builderNode;
+  withRedrawQueue(pending => {
+    sdk.failNodeUpdate = true; c.setText('pending'); sdk.failNodeUpdate = false;
+    sdk.failNodeDispose = true; c.aboutToDisappear(); sdk.failNodeDispose = false;
+    assert.equal(pending.size, 0); assert.equal(c.isReleased, false);
+    c.setText('latest'); assert.equal(first.updates.length, 0);
+    const second = c.makeNode(sdk.uiContext()).builderNode;
+    assert.equal(first.disposed, 1); assert.equal(second.params.text, 'latest');
+  });
+});
 test('subtitle node release failure retains owner and retries cleanup successfully', async () => {
   const p = await page(); await serverCue(p); const window = await pip(p), owner = p.system, node = window.captionNode.builderNode;
   sdk.failNodeDispose = true; await owner.dispose(); assert.equal(SystemPlayback.current, owner); assert.equal(p.message, 'pip_subtitle_failed');
