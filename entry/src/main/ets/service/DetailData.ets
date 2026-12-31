@@ -2,6 +2,7 @@ import { CachedCatalog } from '../utils/CachedCatalog';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { CatalogPeople } from '../utils/CatalogPeople';
 import { DownloadRecord, MediaItem, MediaSource } from '../model/Models';
+import { PlaybackRead } from './ExperienceStore';
 import { AppService } from './AppService';
 import { DownloadedMedia } from './DownloadedMedia';
 import { ClientRead, JellyfinClient } from './JellyfinClient';
@@ -138,6 +139,17 @@ export async function loadDetail(client: JellyfinClient, id: string, downloadPat
     if (manual) { throw new Error('offline_detail_missing'); }
     // A cache miss keeps the ordinary transport error and retry path.
   }
+  const confirmations = new PlaybackRead();
+  const release = AppService.experience?.trackPlaybackRead(confirmations);
+  try {
+    const detail = await loadOnlineDetail(client, id, downloadPath, fromDownloads, read, allowAutomaticCache, confirmations);
+    assertDetailRead(client, read);
+    return detail;
+  } finally { release?.(); }
+}
+
+async function loadOnlineDetail(client: JellyfinClient, id: string, downloadPath: string, fromDownloads: boolean,
+  read: ClientRead | undefined, allowAutomaticCache: boolean, confirmations: PlaybackRead): Promise<DetailContent> {
   let item: MediaItem;
   try {
     item = await client.detail(id, undefined, read);
@@ -185,7 +197,7 @@ export async function loadDetail(client: JellyfinClient, id: string, downloadPat
     try {
       const next = await client.nextUp(item.Id, NextUpRequests.candidateLimit, read);
       assertDetailRead(client, read);
-      result.nextUp = firstSeriesNextUp(next, item.Id, AppService.experience?.snapshot('playback'));
+      result.nextUp = firstSeriesNextUp(next, item.Id, AppService.experience?.snapshot('playback', confirmations));
     } catch (e) {
       assertDetailRead(client, read);
       const error = e as Error;
@@ -201,7 +213,7 @@ export async function loadDetail(client: JellyfinClient, id: string, downloadPat
   // Re-read membership after Next Up. A local file may have finished or disappeared during the request.
   if (fromDownloads) { result.children = downloadedDetailChildren(item); }
   // Project one current account snapshot after child and Next Up reads have settled.
-  const state = AppService.experience?.snapshot('playback');
+  const state = AppService.experience?.snapshot('playback', confirmations);
   if (state) {
     const project = (items: MediaItem[]): MediaItem[] => projectAccountItems(items, state);
     result.item = project([item])[0];

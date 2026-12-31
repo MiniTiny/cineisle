@@ -9,6 +9,30 @@ import { AppFailure } from '../utils/Failures';
 import { CatalogEditTracking, CatalogEditStamp, validCatalogEditTracking, rememberCatalogEdit } from '../utils/CatalogEdits';
 import { validCatalogRequestId } from '../utils/CatalogSync';
 
+// A response may describe the server before an acknowledgement removed the local
+// intent. Keep just the latest confirmed fields for the lifetime of this read.
+export class PlaybackRead {
+  private edits: Map<string, PendingEdit> = new Map();
+  private points: Map<string, PendingPosition> = new Map();
+
+  remember(pending: PendingEdit[], positions: PendingPosition[]): void {
+    for (const edit of pending) {
+      const key = edit.field + ':' + MediaIdentity.key(edit.id);
+      if ((this.edits.get(key)?.revision ?? -1) <= edit.revision) { this.edits.set(key, edit); }
+    }
+    for (const point of positions) {
+      const key = MediaIdentity.key(point.id);
+      if ((this.points.get(key)?.revision ?? -1) <= point.revision) { this.points.set(key, point); }
+    }
+  }
+
+  project(state: ExperienceState): void {
+    // PendingWork resolves revisions and aliases. Live checkpoints still take priority.
+    state.pending = Array.from(this.edits.values()).concat(state.pending);
+    state.positions = Array.from(this.points.values()).concat(state.positions);
+  }
+}
+
 // Account-scoped, atomic metadata. Mutations publish only after the disk write succeeds.
 export class ExperienceStore {
   private local: LocalStore;
@@ -17,11 +41,19 @@ export class ExperienceStore {
   constructor(local: LocalStore) { this.local = local; }
   private stopPreviews: Map<string, (state: ExperienceState) => void> = new Map();
 
+  private playbackReads: Set<PlaybackRead> = new Set();
+
+  trackPlaybackRead(read: PlaybackRead): () => void {
+    this.playbackReads.add(read);
+    return (): void => { this.playbackReads.delete(read); };
+  }
+
   // LocalStore returns a fresh account snapshot. Only presentation and playback
   // selection see queued stops. Sync, writes and pending counts use stored state.
-  snapshot(view: 'stored' | 'playback' = 'stored'): ExperienceState {
+  snapshot(view: 'stored' | 'playback' = 'stored', read?: PlaybackRead): ExperienceState {
     const state = this.local.experience();
     if (view === 'playback') {
+      if (read && this.playbackReads.has(read)) { read.project(state); }
       this.stopPreviews.forEach((project: (state: ExperienceState) => void) => project(state));
     }
     return state;
@@ -217,6 +249,12 @@ export class ExperienceStore {
       });
     } catch (e) { throw new AppFailure('sync_cache_write_failed', 'storage'); }
     if (pending.length || positions.length) {
+      if (acknowledge && this.playbackReads.size) {
+        // A field-only ACK also updates other mirrors but leaves their intents pending.
+        const edits = field === undefined ? pending : pending.filter((p: PendingEdit) => p.field === field);
+        const points = field === undefined || playback ? positions : [];
+        this.playbackReads.forEach((read: PlaybackRead) => read.remember(edits, points));
+      }
       try { this.acknowledged?.(pending, positions); } catch (e) { /* All mirrors are already durable; a UI refresh cannot undo acknowledgement. */ }
     }
   }

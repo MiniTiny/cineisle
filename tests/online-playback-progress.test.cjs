@@ -256,6 +256,97 @@ test('newer stop survives retirement of the first queued UUID alias', async () =
   assert.deepEqual(f.store.snapshot('playback'), f.store.snapshot());
 });
 
+const {loadDetail: delayedDetail} = h.load('service/DetailData.ets');
+for (const [ms, ticks, played] of [[11999, 0, false], [12000, 120000000, false],
+  [109199, 1091990000, false], [109200, 0, true]]) {
+  test('a detail opened before the stop ACK keeps its result at ' + ms, async () => {
+    const f = setup(), ack = hold(), sent = hold(), gate = hold();
+    const stop = A.reportPlaybackStop(f.client, f.item, ms, 120000, async () => { sent.resolve(); await ack.promise; });
+    await sent.promise;
+    const raw = {...f.item, Name: 'Recent metadata', PlayAccess: 'None',
+      UserData: {Played: false, PlaybackPositionTicks: 350000000, IsFavorite: false}};
+    f.client.detail = () => gate.promise;
+    const loading = delayedDetail(f.client, f.item.Id);
+    ack.resolve(); await stop;
+    assert.deepEqual(f.store.snapshot().positions, []); assert.deepEqual(f.store.snapshot().pending, []);
+    const before = file(f.local, 'experience');
+    const later = delayedDetail(f.client, f.item.Id);
+    gate.resolve(raw);
+    const result = (await loading).item;
+    assert.equal(result.UserData.PlaybackPositionTicks, ticks);
+    assert.equal(result.UserData.Played, played);
+    assert.equal(result.UserData.IsFavorite, false);
+    assert.equal(result.Name, raw.Name); assert.equal(result.PlayAccess, 'None');
+    assert.equal(raw.UserData.PlaybackPositionTicks, 350000000);
+    assert.deepEqual((await later).item, raw);
+    assert.deepEqual(file(f.local, 'experience'), before);
+  });
+}
+
+for (const newer of ['none', 'live', 'local', 'stop']) {
+  test('detail reads keep the newest playback when a stop starts after the GET: ' + newer, async () => {
+    const f = setup(), gate = hold();
+    f.client.detail = () => gate.promise;
+    const loading = delayedDetail(f.client, f.item.Id);
+    await A.reportPlaybackStop(f.client, f.item, 31000, 120000, async () => {});
+    if (newer === 'live') A.recordOnlineProgress(f.client, f.item, 42000);
+    if (newer === 'local') A.recordOfflinePosition(f.item, 42000);
+    if (newer === 'stop') await A.reportPlaybackStop(f.client, f.item, 42000, 120000, async () => {});
+    gate.resolve(f.item);
+    const item = (await loading).item;
+    const ticks = newer === 'none' ? 310000000 : 420000000;
+    assert.equal(item.UserData.PlaybackPositionTicks, ticks);
+    assert.equal((await A.detailPlayback(item)).item.UserData.PlaybackPositionTicks, ticks);
+  });
+}
+
+for (const kind of ['Season', 'Series']) test('episode completion during ' + kind + ' read honors aliases', async () => {
+  const f = setup(), gate = hold(), requested = hold();
+  const parent = {Id: kind, Type: kind, SeriesId: 'Series', Name: 'Parent'};
+  const episode = {...f.item, Id: '12345678-9012-3456-7890-123456789012', Type: 'Episode', SeriesId: 'Series', SeasonId: 'Season'};
+  const delayed = () => { requested.resolve(); return gate.promise; };
+  f.client.detail = async () => parent;
+  f.client.children = kind === 'Season' ? delayed : async () => [];
+  f.client.nextUp = delayed;
+  const loading = delayedDetail(f.client, parent.Id);
+  await requested.promise;
+  await A.reportPlaybackStop(f.client, episode, 115000, 120000, async () => {});
+  gate.resolve([{...episode, Id: episode.Id.replaceAll('-', '')}, {...episode, Id: 'second'}]);
+  const result = await loading;
+  assert.equal(result.warning, '');
+  if (kind === 'Series') assert.equal(result.nextUp.Id, 'second');
+  else assert.equal(result.children.find(row => row.Id !== 'second').UserData.Played, true);
+});
+
+for (const favorite of [true, false]) test('manual flag ACK after completion wins only its field, favorite=' + favorite, async () => {
+  const f = setup(), gate = hold();
+  f.client.detail = () => gate.promise;
+  f.client.played = f.client.favorite = async (id, value, admit) => { await admit(); };
+  const loading = delayedDetail(f.client, f.item.Id);
+  await A.reportPlaybackStop(f.client, f.item, 115000, 120000, async () => {});
+  await A.edit(f.item, favorite, false);
+  assert.deepEqual(f.store.snapshot().pending, []);
+  gate.resolve({...f.item, UserData: {Played: true, IsFavorite: true, PlaybackPositionTicks: 350000000}});
+  const result = (await loading).item;
+  assert.equal(result.UserData.Played, favorite);
+  assert.equal(result.UserData.IsFavorite, !favorite);
+  assert.equal(result.UserData.PlaybackPositionTicks, 0);
+  assert.equal(f.store.playbackReads.size, 0);
+});
+
+for (const mode of ['cancel', 'logout', 'failed']) test('release a delayed detail after ' + mode, async () => {
+  const f = setup(), gate = hold();
+  let active = true;
+  f.client.detail = async () => { await gate.promise; if (mode === 'failed') throw Error('api_response_invalid'); return f.item; };
+  const loading = delayedDetail(f.client, f.item.Id, '', false, {current: () => active});
+  await A.reportPlaybackStop(f.client, f.item, 31000, 120000, async () => {});
+  if (mode === 'cancel') active = false;
+  if (mode === 'logout') A.client = undefined;
+  gate.resolve();
+  await assert.rejects(loading, {message: {cancel:'detail_cancelled', logout:'login_required', failed:'api_response_invalid'}[mode]});
+  assert.equal(f.store.playbackReads.size, 0);
+});
+
 test('favorite refresh preserves current playback from preview to the final catalog', async () => {
   const f = setup(), previews = [];
   A.recordOfflinePosition(f.item, 70000); A.recordOnlineProgress(f.client, f.item, 23000);
