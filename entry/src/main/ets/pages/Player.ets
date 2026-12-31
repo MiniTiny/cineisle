@@ -567,10 +567,34 @@ struct Player {
     } finally { if (this.alive) { this.settingsBusy = false; this.syncMediaVolume(); } }
   }
 
+  private systemStateChanged(state: SystemPlayerState): void {
+    if (!this.alive) { return; }
+    this.systemReady = state.ready;
+    this.backgroundEnabled = state.backgroundEnabled;
+    this.pipSupported = state.pipSupported;
+    if (this.pipActive !== state.pipActive) {
+      this.pipActive = state.pipActive;
+      this.invalidateMenus();
+      if (this.pipActive) {
+        ++this.playbackVisit;
+        this.clearHide();
+        this.cancelGesture();
+        this.clearIntro();
+        this.clearTrickplay();
+      } else if (this.visible) {
+        // The page can appear before STOPPED, while the timer is still ineligible.
+        if (this.controlsVisible && this.ownsVisiblePlayer()) { this.showControls(); }
+        this.restoreIntro();
+        this.restoreTrickplay();
+      }
+    }
+    this.syncWindow();
+  }
+
   private connectSystem(): void {
     if (!this.controller) { return; }
     this.system = new SystemPlayback(getContext(this) as common.UIAbilityContext, this.controller, this.surface, this.route, {
-      changed: (state: SystemPlayerState) => { if (this.alive) { this.systemReady = state.ready; this.backgroundEnabled = state.backgroundEnabled; this.pipSupported = state.pipSupported; const changedPiP = this.pipActive !== state.pipActive; this.pipActive = state.pipActive; if (changedPiP) { this.invalidateMenus(); if (this.pipActive) { ++this.playbackVisit; this.cancelGesture(); this.clearIntro(); this.clearTrickplay(); } else if (this.visible) { this.restoreIntro(); this.restoreTrickplay(); } } this.syncWindow(); } },
+      changed: (state: SystemPlayerState) => this.systemStateChanged(state),
       error: (message: string) => { if (this.alive) { this.setMessage(message); } },
       speedRejected: () => this.selectionResult('speed', text('speed_failed')),
       speedChanged: (speed: number) => {

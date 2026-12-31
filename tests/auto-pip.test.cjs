@@ -319,6 +319,70 @@ test('gesture options change only matching commands and keep boundaries',async()
  const calls=[],p=new h.Player();Object.assign(p,{alive:true,ownerClient:h.AppService.client,visible:true,locked:false,busy:false,state:'playing',surfaceWidth:400,surfaceHeight:300,duration:60000,playbackPosition:20000,controller:{seek:v=>calls.push(v),setSpeed(){}}});
  p.ui.back=12000;p.ui.forward=30000;p.doubleTap(60,100);p.doubleTap(350,100);assert.deepEqual(calls,[8000,50000]);p.ui.gestures=false;p.doubleTap(60,100);p.beginSeek(150,100);p.holdSpeed(150,100);assert.equal(calls.length,2);assert.equal(p.seekAnchor,-1);p.ui.gestures=true;p.ui.seek=false;p.beginSeek(150,100);assert.equal(p.seekAnchor,-1);p.ui.zoom=false;p.pinch(2);assert.equal(p.zoomed,false);p.ui.zoom=true;p.pinch(2);assert.equal(p.zoomed,true);
 });
+for (const prior of ['idle', 'restored']) {
+  test('page disposal while only waiting for automatic entry releases the next player ' + prior, async () => {
+    const { s, flags } = await rig();
+    const win = sdk.windows[0];
+    if (prior === 'restored') {
+      await win.autoEnter();
+      await win.emit('stateChange', 5);
+      await win.emit('stateChange', 4);
+      await h.settle();
+    }
+    assert.equal(win.auto, true);
+    let stops = 0;
+    win.stopPiP = async () => {
+      stops++;
+      throw Object.assign(Error('no native window'), { code: 1300012 });
+    };
+    const hide = s.background();
+    await Promise.all([s.dispose(), hide]);
+    assert.equal(stops, 0, 'an armed controller has no window to stop');
+    assert.equal(win.auto, false);
+    assert.equal(SystemPlayback.current, undefined);
+    assert.equal(sdk.taskActive, false);
+    assert.deepEqual(flags.errors, []);
+    const next = await rig();
+    assert.equal(SystemPlayback.current, next.s);
+    assert.equal(next.flags.state.ready, true);
+    assert.equal(sdk.windows.at(-1).auto, true);
+  });
+}
+for (const phase of [1, 2]) {
+  for (const late of [false, true]) {
+    test('native auto entry during page teardown still needs stop confirmation ' + [phase, late], async () => {
+      const { s, flags } = await rig();
+      const win = sdk.windows[0];
+      const gate = h.deferred();
+      s.pipWork = s.pipWork.then(() => gate.promise);
+      const hide = s.background();
+      if (!late) await win.emit('stateChange', phase);
+      const exit = s.dispose();
+      if (late) await win.emit('stateChange', phase);
+      gate.resolve();
+      await Promise.all([hide, exit]);
+      assert.equal(win.stopped, 1);
+      assert.equal(SystemPlayback.current, undefined);
+      assert.equal(sdk.taskActive, false);
+      assert.deepEqual(flags.errors, []);
+    });
+  }
+}
+test('a real automatic window stop failure retains ownership until a successful retry', async () => {
+  const { s, flags } = await rig();
+  const win = sdk.windows[0];
+  await win.autoEnter();
+  const stop = win.stopPiP.bind(win);
+  win.stopPiP = async () => { throw Object.assign(Error('abnormal active window'), { code: 1300012 }); };
+  await s.dispose();
+  assert.equal(SystemPlayback.current, s);
+  assert.ok(flags.errors.includes('system_playback_cleanup_failed'));
+  win.stopPiP = stop;
+  await s.dispose();
+  assert.equal(win.stopped, 1);
+  assert.equal(SystemPlayback.current, undefined);
+});
+
 test('PiP control groups match episode/movie policy and never combine exclusive groups',async()=>{await rig();assert.deepEqual(sdk.windows.at(-1).config.controlGroups,[101]);await rig(true,'Movie');assert.deepEqual(sdk.windows.at(-1).config.controlGroups,[102])});
 test('failed automatic precreation backs off instead of retrying on every time update',async()=>{sdk.failCreatePiP=true;const r=await rig();const count=()=>sdk.calls.filter(c=>c[0]==='pipCreate').length;assert.equal(count(),1);for(let i=0;i<20;i++)r.s.sync(true);await h.settle();assert.equal(count(),1);assert.equal(sdk.taskActive,false)});
 test('player construction applies persisted default crop and the account auto PiP preference',async()=>{
