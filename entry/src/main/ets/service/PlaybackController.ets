@@ -308,9 +308,13 @@ export class PlaybackController {
     return true;
   }
 
-  private beginClose(finalize: boolean): void {
-    // Paused playback already captured its clock before notifying the page.
+  private captureRunningProgress(): void {
+    // Pauses already captured their clock. AVPlayer cannot be queried in error state.
     if (this.player?.state === 'playing') { this.captureProgress(this.player); }
+  }
+
+  private beginClose(finalize: boolean): void {
+    this.captureRunningProgress();
     if (finalize) {
       this.clearManualTracks();
       this.audioDisabled = false; this.audioOffRequested = false;
@@ -362,6 +366,7 @@ export class PlaybackController {
 
   private fail(generation: number, message: string = 'play_error'): void {
     if (generation !== this.generation || this.closed || this.failed) { return; }
+    this.captureRunningProgress();
     this.requestPlayback(false);
     this.pendingPause = undefined;
     this.failed = true; this.paused = true; this.subtitleEnded = true; this.position = this.retryPosition;
@@ -382,14 +387,15 @@ export class PlaybackController {
   // next source, while the departing source stops at its confirmed clock.
   captureSourceState(): PlaybackStart | undefined {
     if (this.finalized || this.failed) { return undefined; }
-    if (this.player?.state === 'playing') { this.captureProgress(this.player); }
+    this.captureRunningProgress();
+    return { position: this.pendingSeekTarget ?? this.position, paused: this.pauseOnReload() };
+  }
+
+  private pauseOnReload(): boolean {
     // Play can be queued behind a native pause. A focus interruption still
     // requires its own resume, even when playback had previously been requested.
     const queuedPlay = this.pendingPause !== undefined && !this.resumePending;
-    return {
-      position: this.pendingSeekTarget ?? this.position,
-      paused: !this.playRequested || (this.paused && !queuedPlay)
-    };
+    return !this.playRequested || (this.paused && !queuedPlay);
   }
 
   openSurface(route: PlaybackRoute, surface: string): Promise<void> {
@@ -399,11 +405,11 @@ export class PlaybackController {
     let paused = false;
     let completed = false;
     if (sameRoute) {
-      // A Surface replacement belongs to the live route, not its old server/cache start position.
-      position = this.pendingSeekTarget ?? this.checkpoint ?? this.retryPosition;
-      paused = this.paused || !this.playRequested;
+      this.captureRunningProgress();
+      paused = this.pauseOnReload();
       completed = this.checkpointCompleted;
-      if (completed) { position = 0; }
+      // Keep a rewind from the end independent of the last confirmed completion.
+      position = this.pendingSeekTarget ?? (completed ? 0 : (this.checkpoint ?? this.retryPosition));
     }
     return this.load(route, surface, { position, paused, completed }, sameRoute);
   }
@@ -427,7 +433,7 @@ export class PlaybackController {
     this.rate = this.selectedRate;
     this.position = 0;
     this.retryPosition = Number.isFinite(resume) && resume >= 0 ? resume : 0;
-    this.openingPosition = state.completed ? undefined : this.retryPosition;
+    this.openingPosition = state.completed && this.retryPosition === 0 ? undefined : this.retryPosition;
     // Publish the pending request before release yields; a newer pause or Surface must own the latest intent.
     this.paused = state.paused;
     this.requestPlayback(!state.paused);
