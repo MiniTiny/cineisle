@@ -1925,7 +1925,8 @@ export class AppService {
   private static mutationKey(client: JellyfinClient, id: string, field: string): string { return `${client.session.serverId ?? client.session.server}/${client.session.userId}/${MediaIdentity.key(id)}/${field}`; }
   static async edit(item: MediaItem, favorite: boolean, value: boolean, offline: boolean = false): Promise<boolean> {
     const client = AppService.requireClient(); const local = AppService.local; const store = AppService.experience;
-    offline = offline || (store?.snapshot().offline ?? false); if (offline && !store) { throw new Error('cache_write_failed'); }
+    offline = offline || (store?.snapshot().offline ?? false) || NetworkPolicy.cacheRequired();
+    if (offline && !store) { throw new Error('cache_write_failed'); }
     const field = favorite ? 'favorite' : 'played'; const key = AppService.mutationKey(client, item.Id, field);
     const revision = AppService.nextEditRevision(); AppService.latestEdits.set(key, revision);
     // Only an online watched change follows earlier stops. Never wait under the transfer lock.
@@ -1937,6 +1938,12 @@ export class AppService {
       if (AppService.latestEdits.get(key) !== revision) { queued = true; return; }
       store?.settleLocalEdits();
       const state = store?.snapshot();
+      // A queued edit can outlive the connection that was available when it was requested.
+      if (!offline && (state?.offline || NetworkPolicy.cacheRequired())) {
+        if (!store) { throw new Error('cache_write_failed'); }
+        offline = true;
+        queued = true;
+      }
       const latestItem = AppService.snapshot.items.find((i: MediaItem) => MediaIdentity.same(i.Id, item.Id)) ?? item;
       const copy = applyPending([JSON.parse(JSON.stringify(latestItem)) as MediaItem], state?.pending ?? [], state?.positions ?? [])[0];
       const targetId = copy.Id;
@@ -1963,7 +1970,7 @@ export class AppService {
             if (!store || client !== AppService.client || local !== AppService.local ||
               store !== AppService.experience || !AppLock.permit() || AppService.latestEdits.get(key) !== revision) { return false; }
             const latest = store.snapshot();
-            return !latest.offline && latest.pending.some((p: PendingEdit) => p.id === targetId &&
+            return !latest.offline && !NetworkPolicy.cacheRequired() && latest.pending.some((p: PendingEdit) => p.id === targetId &&
               p.field === field && p.revision === revision && p.value === value && !p.localOnly);
           };
           if (!current()) {
@@ -2373,12 +2380,14 @@ export class AppService {
     const current = (): boolean => client === AppService.client && store === AppService.experience &&
       local === AppService.local && AppLock.permit();
     const key = 'sync/' + sessionKey(client.session);
+    const disconnected = new Error('network_failed');
     const finishReplay = PendingSync.beginReplay(store);
     await AppService.mutation(key, async () => {
       try {
         await local.transfer(async () => {
           // A queued retry must not wake the worker before it owns this account's transfer lock.
           if (!current()) { return; }
+          if (NetworkPolicy.cacheRequired()) { throw disconnected; }
           const state = store.update((next: ExperienceState) => {
             next.syncAttempts = 0;
             next.syncNextAt = 0;
@@ -2387,7 +2396,7 @@ export class AppService {
           if (state.offline) { return; }
           await PendingSync.flush(client, store, async (): Promise<boolean> => current() && !store.snapshot().offline);
         });
-      } catch (e) { if (!connectionFailure(e as Error)) { throw e as Error; } }
+      } catch (e) { if (e === disconnected || !connectionFailure(e as Error)) { throw e as Error; } }
     }).finally(finishReplay);
     PendingSync.wake();
   }

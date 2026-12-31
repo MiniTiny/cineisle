@@ -155,6 +155,33 @@ for (const change of ['label removed', 'list shrunk', 'type changed', 'lock cycl
     assert.equal(p.genre, current.choices[1]); assert.equal(A.experience.snapshot().favoriteGenre, current.choices[1]);
   });
 }
+test('disconnected removal and undo retain only the latest intent per favorite', async () => {
+  const { NetworkPolicy, NetworkOptions } = h.load('utils/NetworkOptions.ts');
+  const f = form(), p = f.view, client = A.client;
+  const original = NetworkPolicy.networkAvailable, previous = NetworkPolicy.snapshot();
+  const writes = [];
+  try {
+    NetworkPolicy.publish(new NetworkOptions());
+    NetworkPolicy.networkAvailable = () => false;
+    A.experience.update(s => { s.offline = false; });
+    client.favorite = async (id, value, admit) => { await admit(); writes.push([id, value]); };
+    await p.batch(p.all.slice(0, 2), false);
+    assert.deepEqual(writes, []);
+    assert.deepEqual(plain(p.all.map(v => v.Id)), ['c']);
+    const pending = () => A.local.experience().pending.map(v => [v.id, v.value]);
+    assert.deepEqual(pending(), [['a', false], ['b', false]]);
+    undoControl(f).click(); await finishEdits();
+    assert.deepEqual(writes, []);
+    assert.deepEqual(pending(), [['a', true], ['b', true]]);
+    assert.equal(A.local.experience().offline, false);
+    NetworkPolicy.networkAvailable = () => true;
+    await A.flushPending(); await A.flushPending();
+    assert.deepEqual(writes, [['a', true], ['b', true]]);
+    assert.deepEqual(pending(), []);
+  } finally {
+    NetworkPolicy.networkAvailable = original; NetworkPolicy.publish(previous);
+  }
+});
 test('undo after a UUID spelling change keeps refreshed metadata and permits durable removal', async () => {
   const old = title(compactMovie, 'Old');
   const f = form({ all: [old], selected: [compactMovie] }), p = f.view;
