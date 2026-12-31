@@ -234,6 +234,112 @@ for (const mode of ['hidden', 'paused', 'options', 'ordinary', 'locked']) {
   }));
 }
 
+const native = require('./window-platform.cjs');
+function brightnessCase(name, run) {
+  test('PiP brightness ' + name, async () => {
+    native.reset();
+    native.systemBrightness = '51';
+    await withOverlay(async p => {
+      const main = native.main, w = p.window;
+      const enter = async () => { await p.system.startPiP(); await h.settle(); assert.equal(p.pipActive, true); };
+      const leave = async () => {
+        const win = sdk.windows.at(-1);
+        await win.emit('stateChange', 5);
+        await win.emit('stateChange', 4);
+        await h.settle();
+        assert.equal(p.pipActive, false);
+      };
+      p.options = true;
+      p.night = true;
+      p.zoomed = true;
+      await run({ p, w, main, enter, leave });
+      assert.equal(p.night, true);
+      assert.equal(p.zoomed, true);
+    });
+  });
+}
+
+for (const order of ['page last', 'ability last', 'visible']) {
+  brightnessCase('drops a transient override and shows the latest system level, ' + order, async ({ p, w, main, enter, leave }) => {
+    p.ui.rememberBrightness = false;
+    p.ui.brightness = .65;
+    await p.changeBrightness(.73);
+    near(main.props.brightness, .73);
+    await enter();
+    assert.equal(main.props.brightness, -1);
+    if (order !== 'visible') { p.onPageHide(); await w.background(); }
+    native.systemBrightness = '204';
+    await leave();
+    if (order === 'page last') { await w.foreground(); p.onPageShow(); }
+    if (order === 'ability last') { p.onPageShow(); await w.foreground(); }
+    await h.settle();
+    assert.equal(main.props.brightness, -1);
+    near(p.windowBrightness, .8);
+    assert.equal(p.ui.brightness, .65);
+    assert.deepEqual(native.calls.filter(c => c[0] === 'brightness'), [['brightness', .73], ['brightness', -1]]);
+  });
+}
+for (const saved of [0, .44, 1, -1, 1.1, NaN]) {
+  brightnessCase('uses confirmed memory or follows system, saved=' + saved, async ({ p, main, enter, leave }) => {
+    p.ui.rememberBrightness = true;
+    p.ui.brightness = saved;
+    await p.changeBrightness(.67);
+    await enter();
+    assert.equal(main.props.brightness, -1);
+    await leave();
+    const expected = saved >= 0 && saved <= 1 ? saved : -1;
+    assert.equal(main.props.brightness, expected);
+    near(p.windowBrightness, expected === -1 ? .2 : expected);
+  });
+}
+brightnessCase('failed startup and ordinary Home keep a temporary override', async ({ p, w, main }) => {
+  await p.changeBrightness(.7);
+  sdk.failPiP = true;
+  await p.system.startPiP();
+  assert.equal(p.pipActive, false);
+  await w.background(); await w.foreground();
+  near(main.props.brightness, .7);
+});
+brightnessCase('a write spanning the entire transition cannot restore an unconfirmed gesture', async ({ p, main, enter, leave }) => {
+  const gate = h.deferred();
+  native.waits.set('brightness', gate.promise);
+  const request = p.changeBrightness(.94, true);
+  await h.settle();
+  try { await enter(); await leave(); }
+  finally { gate.resolve(); }
+  await request; await h.settle();
+  assert.equal(main.props.brightness, -1);
+  near(p.windowBrightness, .2);
+});
+brightnessCase('a late read cannot update another account', async ({ p, main, enter, leave }) => {
+  await p.changeBrightness(.63);
+  await enter();
+  const client = h.AppService.client;
+  h.AppService.client = {};
+  try {
+    await leave();
+    near(p.windowBrightness, .63);
+    assert.equal(main.props.brightness, -1);
+  } finally { h.AppService.client = client; }
+});
+brightnessCase('failed remembered write displays only the actual window level', async ({ p, main, enter, leave }) => {
+  p.ui.rememberBrightness = true;
+  p.ui.brightness = .81;
+  await p.changeBrightness(.81);
+  await enter();
+  native.failures.add('brightness');
+  try {
+    await leave();
+    assert.equal(main.props.brightness, -1);
+    near(p.windowBrightness, .2);
+    assert.match(p.message, /brightness_failed/);
+  } finally { native.failures.clear(); }
+  p.syncWindow();
+  await h.settle();
+  near(main.props.brightness, .81);
+  near(p.windowBrightness, .81);
+});
+
 (async () => {
   for (const [name, run] of tests) {
     h.reset();

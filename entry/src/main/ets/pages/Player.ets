@@ -259,7 +259,8 @@ struct Player {
     this.dimOpacity = this.ui.dimOpacity ?? PlayerOptionRules.defaultDimOpacity;
     this.window = new PlaybackWindow(getContext(this) as common.UIAbilityContext,
       (code: string) => { if (this.alive) { this.setMessage(text(code)); this.showControls(); } },
-      (insets: PlaybackCutout) => { if (this.alive) { this.cutout = insets; } });
+      (insets: PlaybackCutout) => { if (this.alive) { this.cutout = insets; } },
+      (value: number) => { if (this.ownsVisiblePlayer()) { this.windowBrightness = value; } });
     if (this.ui.rememberBrightness && (this.ui.brightness ?? PlayerOptionRules.systemBrightness) >= 0) { this.windowBrightness = this.ui.brightness!; this.window.setBrightness(this.windowBrightness); }
     this.syncWindow();
     this.showPreferences(AppService.playbackPreferences.snapshot());
@@ -1429,7 +1430,8 @@ struct Player {
   private syncWindow(): void {
     this.syncMediaVolume();
     this.controller?.setStyledSubtitleVisible(this.alive && !this.locked && AppLock.permit() && this.ownerClient === AppService.client && (this.visible || this.pipActive));
-    this.window?.update({ visible: this.visible && this.alive, playing: this.state === 'playing', immersive: this.immersive, locked: this.locked || !AppLock.permit(), pip: this.pipActive, controlsLocked: this.controlsLocked });
+    this.window?.update({ visible: this.visible && this.alive, playing: this.state === 'playing', immersive: this.immersive, locked: this.locked || !AppLock.permit(), pip: this.pipActive,
+      controlsLocked: this.controlsLocked, rememberedBrightness: this.ui.rememberBrightness ? this.ui.brightness : undefined });
   }
   private volumeScene(): boolean {
     return this.alive && this.visible && !this.locked && AppLock.permit() && !this.controlsLocked &&
