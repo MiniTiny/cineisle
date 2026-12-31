@@ -9,6 +9,10 @@ import { EMPTY_SUBTITLE_PARAGRAPHS, SubtitleParagraphSpan } from '../utils/Subti
 import { PositionedCaption } from './PositionedCaption';
 import { RichCaption } from './RichCaption';
 
+// PiP can scale its content independently of the system corner mask. Reserve
+// 5% of the short edge on each side so the inset scales with the visible window.
+const webVttCornerInsetFraction: number = 0.05;
+
 export class PiPSubtitleParams {
   text: string;
   revision: string = '';
@@ -21,6 +25,7 @@ export class PiPSubtitleParams {
   runs: SubtitleRun[] = EMPTY_SUBTITLE_RUNS;
   paragraphs: SubtitleParagraphSpan[] = EMPTY_SUBTITLE_PARAGRAPHS;
   positioned: PositionedSubtitle[] = EMPTY_POSITIONED_SUBTITLES;
+  inset: number = 0;
   width: number = 0;
   height: number = 0;
   constructor(text: string, fontSize: number, maxLines: number, bottom: number, style: CaptionRenderStyle) {
@@ -56,7 +61,7 @@ function pipSubtitleBuilder(params: PiPSubtitleParams) {
           PositionedCaption({ cue: cue, captionStyle: params.style, fontSize: params.fontSize,
             canvasWidth: params.width, canvasHeight: params.height, identifier: `pipPositionedSubtitle-${cue.id}` })
         }, (cue: PositionedSubtitle): string => JSON.stringify(cue))
-      }.width('100%').height('100%').clip(true)
+      }.width(params.width).height(params.height).position({ x: params.inset, y: params.inset }).clip(true)
     }
   }.width('100%').height('100%').hitTestBehavior(HitTestMode.None)
 }
@@ -93,7 +98,14 @@ export class PiPSubtitleController extends NodeController {
     const available = this.height - this.bottom - 10; // Column padding and text padding.
     const lines = this.height > 0 ? Math.max(1, Math.min(this.maxLines, Math.floor(available / (size * 1.4)))) : this.maxLines;
     const params = new PiPSubtitleParams(this.value, size, lines, this.bottom, this.style);
-    params.revision = this.revision; params.runs = this.runs; params.positioned = this.positioned; params.width = this.width; params.height = this.height;
+    params.revision = this.revision; params.runs = this.runs; params.positioned = this.positioned;
+    // All cues of a WebVTT track share one viewport, including numbered and auto lines.
+    // Recompute from the window on each update, never from the last inset dimensions.
+    if (this.positioned.length && this.positioned.every((cue: PositionedSubtitle): boolean => cue.webvtt !== undefined)) {
+      params.inset = Math.min(this.width, this.height) * webVttCornerInsetFraction;
+    }
+    params.width = this.width - 2 * params.inset;
+    params.height = this.height - 2 * params.inset;
     params.paragraphs = this.paragraphs;
     params.frame = this.frame;
     params.bounds = this.frame ? styledSubtitleBounds(this.frame, this.width, this.height, false) : undefined;
