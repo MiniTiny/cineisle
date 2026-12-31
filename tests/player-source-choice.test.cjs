@@ -52,6 +52,103 @@ async function play(f, action) {
     A.recordOfflinePosition = position;
   }
 }
+for (const single of [true, false]) for (const paused of [false, true]) {
+  test('movie starts locally and can switch to the same server ID, single=' + single + ', paused=' + paused, async () => {
+    const f = setup();
+    const sources = single ? f.route.sources.slice(1) : f.route.sources;
+    const target = { ...f.item, MediaSources: sources };
+    f.route = await A.detailPlayback(target, single ? '' : 'source-b');
+    assert.equal(f.route.filePath, f.record.path);
+    assert.equal(f.route.offline, true);
+    assert.notEqual(f.route.onlineEpisodeQueue, true);
+    assert.deepEqual(f.reads, []);
+    await play(f, async ({ p, select, record, reads, stops }) => {
+      assert.equal(p.hasSourceChoices(), true);
+      assert.equal(p.sourceIndex(), sources.length);
+      assert.deepEqual(p.sourceOptions().map(o => o.value), [...sources.map(s => s.Name), 'downloads · B']);
+      assert.deepEqual(p.subtitles.map(t => t.key).filter(k => !k.startsWith('native:')), ['local:20']);
+      await p.track('local:20', false);
+      p.controller.seek(18000);
+      await settle();
+      assert.equal(p.subtitle, 'local caption');
+      if (paused) await p.system.pause();
+      await select(sources.length - 1);
+      assert.deepEqual(reads, ['movie']);
+      assert.equal(p.route.mediaSourceId, 'source-b');
+      assert.equal(p.route.playSessionId, 'server-1');
+      assert.equal(p.route.offline, false);
+      assert.equal(p.route.filePath, '');
+      assert.equal(p.subtitle, '');
+      assert.equal(p.state, paused ? 'prepared' : 'playing');
+      assert.deepEqual(stops, [['movie', 18000, record.path]]);
+      assert.ok(h.nativePlayers[1].calls.some(c => c[0] === 'seek' && c[1] === 18000));
+      await select(2);
+      assert.equal(p.route.filePath, record.path);
+      assert.equal(p.state, paused ? 'prepared' : 'playing');
+      assert.equal(p.route.subtitles[0].path, record.subtitles[0].path);
+      assert.deepEqual(reads, ['movie']);
+    });
+  });
+}
+for (const origin of ['download', 'file path', 'cached', 'manual', 'disconnected', 'no alternatives']) {
+  test('movie local entry has no server choices from ' + origin, async () => {
+    const f = setup(), network = NetworkPolicy.networkAvailable;
+    const target = { ...f.item, MediaSources: origin === 'no alternatives' ? [] : f.route.sources };
+    f.record.item.MediaSources = f.route.sources;
+    const previous = A.experience;
+    try {
+      if (origin === 'manual') {
+        const { ExperienceState } = h.load('utils/Experience.ts');
+        const state = new ExperienceState();
+        state.offline = true;
+        A.experience = { snapshot: () => state };
+      }
+      if (origin === 'disconnected') NetworkPolicy.networkAvailable = () => false;
+      const route = origin === 'download' ? A.downloadPlayback(f.record) :
+        await A.detailPlayback(target, '', origin === 'cached', false, origin === 'file path' ? f.record.path : '');
+      assert.equal(route.filePath, f.record.path);
+      assert.deepEqual(route.sources, []);
+      assert.equal(route.subtitles[0].path, f.record.subtitles[0].path);
+      assert.deepEqual(f.reads, []);
+    } finally { A.experience = previous; NetworkPolicy.networkAvailable = network; }
+  });
+}
+for (const reason of ['removed', 'ambiguous', 'disconnected']) {
+  test('automatic movie keeps playing the file when the server source is ' + reason, async () => {
+    const f = setup(), network = NetworkPolicy.networkAvailable;
+    const server = f.route.sources[1];
+    f.route = await A.detailPlayback({ ...f.item, MediaSources: [server] });
+    try {
+      await play(f, async ({ p, select, reads, client }) => {
+        client.playbackInfo = async id => {
+          reads.push(id);
+          return { MediaSources: reason === 'removed' ? [] : [server, server] };
+        };
+        if (reason === 'disconnected') NetworkPolicy.networkAvailable = () => false;
+        await select(0);
+        assert.equal(p.message, 'source_switch_failed');
+        assert.equal(p.route.filePath, f.record.path);
+        assert.equal(h.nativePlayers.length, 1);
+        assert.deepEqual(reads, reason === 'disconnected' ? [] : ['movie']);
+      });
+    } finally { NetworkPolicy.networkAvailable = network; }
+  });
+}
+test('SDK picker exposes one online movie version beside its automatic local copy', async () => {
+  const f = setup();
+  const route = await A.detailPlayback({ ...f.item, MediaSources: [f.route.sources[1]] });
+  const calls = [];
+  const ui = render('Player', {
+    records: [f.record], route, alive: true, visible: true, locked: false, state: 'playing', options: true,
+    introEnabled: false, trickplayEnabled: false, source: (row, record) => calls.push([row, record?.path])
+  });
+  const picker = flat(ui.roots).find(n => n.type === 'Select' && n.attrs.accessibilityText[0] === 'app.string.media_source');
+  assert.ok(picker);
+  assert.deepEqual(Array.from(picker.args[0], o => o.value), ['B', 'downloads · B']);
+  assert.equal(picker.attrs.selected[0], 1);
+  picker.attrs.onSelect[0](0, 'B');
+  assert.deepEqual(calls, [[0, undefined]]);
+});
 test('only usable local files appear alongside the two server sources', () =>
   play(setup(), async ({ p, record, reads }) => {
     const { DownloadedMedia } = h.load('service/DownloadedMedia.ets');
