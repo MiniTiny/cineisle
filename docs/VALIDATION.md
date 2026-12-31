@@ -1823,6 +1823,8 @@ MPV 初始字幕可见性采用可选布尔字段，省略时保留开启默认�
 
 ### 进度条拖动预览
 
+运行 `node tests/player-interaction-contract.test.cjs`。拖动中快进、取消或通过系统会话再次跳转，随后送达旧移动和结束事件，核对播放器只收到最新操作。覆盖未确认的连续跳转、拒绝定位、重复松手、切集前的触摸回调，以及下一次点击和拖动。
+
 运行 `node tests/player-scrub-preview.test.cjs`、`node tests/player-clock-ui.test.cjs`、`node tests/bif-trickplay-ui.test.cjs` 和 `node tests/trickplay-target-contract.test.cjs`。检查拖动目标、缓存帧、实际播放时间各自独立，拖动期间控制层保持可见，松手仅提交一次，取消或旧片源回调不能提交。模拟器和真机分别在横屏侧栏、竖屏及全屏连续拖动，检查同帧内移动、左右边缘、横竖切换、大字号、RTL、无缓存及暂停跳转。另行验证真实 Jellyscrub 服务。
 
 ### 横滑跳转预览

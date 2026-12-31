@@ -34,6 +34,45 @@ for (const layer of ['lower', 'sdk']) {
     const result = await f.invoke(layer, r => { r.sliderChange(1001, 3); return r.snapshot(); });
     verify(check, result, value => { assert.deepEqual(value.attempts, [1001]); assert.deepEqual(value.seeks, [1001]); assert.deepEqual(value.errors, []); });
   });
+  for (const action of ['forward', 'system', 'second system seek', 'interrupt']) {
+    test(layer + ' interrupted slider cannot overwrite ' + action, async check => {
+      const result = await f.invoke(layer, r => {
+        if (action === 'second system seek') {
+          r.n.seek = ms => r.n.calls.push(['seek', ms]);
+          r.r.c.seek(15000);
+        }
+        r.sliderChange(15000, 0); r.sliderChange(75000, 1);
+        if (action === 'forward') {
+          if (r.form) require('./brand-forms.test.cjs').button(r.form, 'player_forward_step').attrs.onClick[0]();
+          else r.p.transportClick('forward', r.p.menuRevision)();
+        } else if (action === 'interrupt') r.p.cancelGesture();
+        else r.r.c.seek(31000);
+        r.sliderChange(84000, 1); const stale = r.snapshot();
+        r.sliderChange(87000, 2); const end = r.snapshot();
+        r.sliderChange(33000, 0); r.sliderChange(34567, 2);
+        return { stale, end, fresh: r.snapshot() };
+      });
+      verify(check, result, ({ stale, end, fresh }) => {
+        const expected = { forward: [25000], system: [31000], 'second system seek': [15000, 31000], interrupt: [] }[action];
+        assert.deepEqual(end.attempts, expected); assert.deepEqual(end.seeks, expected);
+        assert.equal(stale.sliderPreview, -1); assert.equal(end.sliderPreview, -1);
+        assert.deepEqual(fresh.seeks, [...expected, 34567]);
+      });
+    });
+  }
+  test(layer + ' rejected external seek leaves the drag in control', async check => {
+    const result = await f.invoke(layer, r => {
+      r.sliderChange(8000, 0);
+      const seek = r.n.seek;
+      r.n.seek = () => { throw Error('rejected'); };
+      try { r.r.c.seek(50000); } finally { r.n.seek = seek; }
+      r.sliderChange(8400, 1); r.sliderChange(8750, 2);
+      return r.snapshot();
+    });
+    verify(check, result, value => {
+      assert.deepEqual(value.attempts, [50000, 8750]); assert.deepEqual(value.seeks, [8750]);
+    });
+  });
   test(`${layer} slider PIN during drag blocks commit`, async check => {
     const result = await f.invoke(layer, r => { r.sliderChange(1000, 0); f.AppLock.locked = true; r.sliderChange(1000, 2); return r.snapshot(); });
     verify(check, result, value => { assert.deepEqual(value.attempts, []); assert.deepEqual(value.seeks, []); assert.equal(value.sliderPreview, -1); assert.deepEqual(value.errors, []); });
