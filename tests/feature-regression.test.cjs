@@ -199,9 +199,9 @@ test('F1 blocked logout preserves the active account and its page state', async 
   assert.match(p.message, /tasks_active/);
 });
 for (const fail of [false, true]) test('F1 stale ' + (fail ? 'failed' : 'successful') + ' request cannot restore old account libraries', async () => {
-  const old = activate(); const request = deferred(); old.libraries = () => request.promise;
+  const old = activate(); const request = deferred(); old.rootLibraries = () => request.promise;
   const p = page({ tab: 2, libraries: [library('private-a')] }); const pending = p.load();
-  const current = activate('b'); current.libraries = async () => { throw new Error('offline-b'); };
+  const current = activate('b'); current.rootLibraries = async () => { throw new Error('offline-b'); };
   p.resetAccountState(); p.tab = 2; await p.load();
   const message = p.message;
   if (fail) request.reject(new Error('offline-a')); else request.resolve([library('private-a')]);
@@ -245,7 +245,7 @@ test('F3 sync persists library membership and a cold offline session can navigat
 test('F3 old snapshots stay readable and expose a flat offline collection without invented library membership', async () => {
   const local = new LocalStore(context, session('a'));
   fs.writeFileSync(path.join(local.directory, 'library.json'), JSON.stringify({ syncedAt: 1, items: [film('legacy')], actors: [] }));
-  const client = activate(); client.libraries = async () => { throw new Error('offline'); };
+  const client = activate(); client.rootLibraries = async () => { throw new Error('offline'); };
   const p = page({ tab: 2 }); await p.load();
   assert.equal(p.mode, 'offline-library'); assert.deepEqual(ids(p.items), ['legacy']); assert.equal(p.usingCache, true);
   assert.equal(AppService.cacheRecovered, false); assert.deepEqual(AppService.snapshot.memberships, []);

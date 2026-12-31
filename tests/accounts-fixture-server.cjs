@@ -47,7 +47,8 @@ const server=http.createServer(async(req,res)=>{
  if(p==='/Users/Me')return reply(res,200,authentication(key,username).User);
  const movie={Id:id(key==='a'?301:302),Name:`${names[username]} · ${key==='a'?'岛 A':'岛 B'}专属电影`,Type:'Movie',ProductionYear:2026,UserData:{IsFavorite:false,Played:false}};
  const page=Items=>({Items,TotalRecordCount:Items.length,StartIndex:0});
- if(p.endsWith('/Views')||p==='/UserViews')return reply(res,200,page([{Id:id(400),Name:`${key.toUpperCase()} · 测试电影库`,Type:'CollectionFolder',CollectionType:'movies'}]));
+ if(p.endsWith('/Views')||p==='/UserViews'||
+   (p==='/Items'&&url.searchParams.has('userId')&&[...url.searchParams].length===1))return reply(res,200,page([{Id:id(400),Name:`${key.toUpperCase()} · 测试电影库`,Type:'CollectionFolder',CollectionType:'movies'}]));
  if(p.endsWith('/Latest'))return reply(res,200,[movie]);
  if(p.includes('/Images/'))return reply(res,404,{});
  if(p.endsWith('/Resume')||p==='/Shows/NextUp'||p==='/Persons')return reply(res,200,page([]));

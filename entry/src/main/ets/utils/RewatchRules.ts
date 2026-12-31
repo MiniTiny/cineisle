@@ -25,11 +25,6 @@ export class RewatchRules {
     });
   }
 
-  static supportedLibraries(items: MediaItem[]): MediaItem[] {
-    // The fixed rewatch source excludes unknown collection types; the home feed is more permissive.
-    return items.filter((item: MediaItem) => ['movies', 'tvshows', 'boxsets'].includes(item.CollectionType ?? ''));
-  }
-
   static select(groups: MediaItem[], fallback: MediaItem[], random: () => number = () => Math.random()): MediaItem[] {
     return RewatchRules.selectWithIndex(groups, fallback, (until: number): number => Math.floor(random() * until));
   }

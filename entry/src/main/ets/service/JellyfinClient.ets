@@ -15,7 +15,7 @@ import { AppFailure } from '../utils/Failures';
 import { deviceNameValue } from '../utils/DeviceOptions';
 import { normalizeServer, secondsToTicks } from '../utils/Protocol';
 import { RewatchRecommendations } from './RewatchRecommendations';
-import { RewatchRules } from '../utils/RewatchRules';
+import { supportedRootLibrary } from '../utils/Browse';
 import { HomeFeedRequests, NextUpRequests, EpisodeQueueRequests } from '../utils/FeedRequests';
 import { verifiedServerVersion } from '../api/ServerIdentity';
 import { NativeHttpTransport, validateNumbers } from '../api/NativeHttpTransport';
@@ -245,6 +245,21 @@ export class JellyfinClient {
       { key: 'Limit', value: String(limit) }, { key: 'SortBy', value: 'DateCreated' }, { key: 'SortOrder', value: 'Descending' }], read)).Items;
   }
 
+  // The directory and rewatch fallback use the user's root, without recursive browsing defaults.
+  async rootLibraries(read?: ClientRead): Promise<MediaItem[]> {
+    await this.ready();
+    return this.readRootLibraries(read, 'libraries_cancelled');
+  }
+
+  private async readRootLibraries(read: ClientRead | undefined, cancellation: string): Promise<MediaItem[]> {
+    const request = async (api: JellyfinApi): Promise<MediaItem[]> =>
+      listItems(await api.getItems({ userId: this.session.userId }));
+    const rows = read ? await this.isolatedRead<MediaItem[]>(read, cancellation, request) : await request(this.api);
+    if (read && !read.current()) { throw new Error(cancellation); }
+    return rows.filter(supportedRootLibrary);
+  }
+
+  // Home shelves and catalog synchronization follow the server's grouped user views.
   async libraries(read?: ClientRead): Promise<MediaItem[]> {
     await this.ready();
     const views = async (api: JellyfinApi): Promise<MediaItem[]> =>
@@ -359,12 +374,10 @@ export class JellyfinClient {
       },
       watchedMovies: async (limit: number, startIndex: number): Promise<MediaItem[]> => {
         assertCurrent();
-        const request = async (api: JellyfinApi): Promise<MediaItem[]> =>
-          listItems(await api.getItems({ userId: this.session.userId }));
-        const libraries = read ? await this.isolatedRead<MediaItem[]>(read, 'items_cancelled', request) : await request(this.api);
+        const libraries = await this.readRootLibraries(read, 'items_cancelled');
         assertCurrent();
         const fallback: MediaItem[] = [];
-        for (const library of RewatchRules.supportedLibraries(libraries)) {
+        for (const library of libraries) {
           const page = await this.items([{ key: 'ParentId', value: library.Id }, { key: 'IncludeItemTypes', value: 'Movie' },
             { key: 'SortBy', value: 'DatePlayed' }, { key: 'SortOrder', value: 'Descending' },
             { key: 'StartIndex', value: String(startIndex) }, { key: 'Limit', value: String(limit) }], read);

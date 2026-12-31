@@ -45,7 +45,7 @@ test('home and directory can suspend different libraries and Back pops the corre
   const f = await switchAway(true);
   f.tap('tab_more');
   assert.equal(f.p.tab, 4);
-  f.c.libraries = async () => [{ ...library('tvshows'), Id: 'other', Name: 'Second' }];
+  f.c.rootLibraries = async () => [{ ...library('tvshows'), Id: 'other', Name: 'Second' }];
   f.tap('tab_library'); await settlePage();
   h.queue.push(h.response(records(slice(0, 8, 'Series'))));
   f.p.libraryAction('other')(); await settlePage();
@@ -319,6 +319,45 @@ const visible = ['tvshows', 'movies', 'boxsets', 'legacy', 'blank'];
 const mixedViews = [...directoryRows, h.library('legacy'), { ...h.library('blank'), CollectionType: '' }];
 const hiddenViews = directoryRows.filter(item => !visible.includes(item.Id));
 
+for (const version of ['10.8.13', '10.10.0']) {
+  test(version + ' directory and grouped user views can differ on the same account', async () => {
+    const client = h.activate(); client.useServerVersion(version);
+    h.queue.push(h.response(records([{ ...library('movies'), Id: 'group' }])),
+      h.response(records([...mixedViews, { ...h.library('other'), CollectionType: 'Movies' }])));
+    const views = await client.libraries();
+    const p = h.page({ tab: 2, locked: false });
+    await p.load();
+    assert.deepEqual(Array.from(views, item => item.Id), ['group']);
+    assert.deepEqual(Array.from(p.libraries, item => item.Id), ['tvshows', 'movies', 'boxsets']);
+    assert.deepEqual(h.requests.map(r => new URL(r.url).pathname),
+      [version === '10.8.13' ? '/jellyfin/Users/a/Views' : '/jellyfin/UserViews', '/jellyfin/Items']);
+  });
+
+  for (const [kind, type] of [['movies', 'Movie'], ['tvshows', 'Series'], ['boxsets', 'BoxSet']]) {
+    test(version + ' directory opens the selected root as ' + type, async () => {
+      const client = h.activate(); client.useServerVersion(version);
+      const p = h.page({ tab: 2, locked: false, discoveryVisible: true });
+      h.queue.push(h.response(records(mixedViews)), h.response(records([row('child', type)])));
+      await p.load();
+      p.libraryAction(kind)(); await settlePage();
+      assert.equal(p.collectionType, kind); assert.equal(p.parentId, kind);
+      assert.deepEqual(ids(p), ['child']); assert.equal(h.requests.length, 2);
+      const q = new URL(h.requests[1].url).searchParams;
+      assert.deepEqual(q.getAll('includeItemTypes'), [type]);
+      assert.equal(q.get('parentId'), kind); assert.equal(q.get('recursive'), 'true');
+    });
+  }
+}
+
+for (const body of [{ Items: {} }, records([library('movies'), null])]) {
+  test('directory rejects invalid ' + (Array.isArray(body.Items) ? 'root entry' : 'root list'), async () => {
+    const client = h.activate();
+    h.queue.push(h.response(body));
+    await assert.rejects(client.rootLibraries(), /api_response_invalid/);
+    assert.equal(h.requests.length, 1);
+  });
+}
+
 for (const source of ['10.8.13', '10.10.0', 'offline', '503']) {
   for (const empty of [false, true]) test('directory filters unsupported libraries from ' + source + ', empty=' + empty, async () => {
     const client = h.activate();
@@ -336,7 +375,13 @@ for (const source of ['10.8.13', '10.10.0', 'offline', '503']) {
     }
     const p = h.page({ tab: 2, locked: false, libraries: [h.library('stale')] });
     await p.load();
-    assert.deepEqual(Array.from(p.libraries, item => item.Id), empty ? [] : visible);
+    assert.deepEqual(Array.from(p.libraries, item => item.Id), empty ? [] :
+      online ? ['tvshows', 'movies', 'boxsets'] : visible);
+    if (online) {
+      const url = new URL(h.requests[0].url);
+      assert.equal(url.pathname, '/jellyfin/Items');
+      assert.deepEqual([...url.searchParams], [['userId', 'a']]);
+    }
     assert.equal(p.mode, ''); assert.equal(p.usingCache, !online);
     assert.deepEqual(ids(p), []); assert.equal(p.total, 0);
     const { render, flat } = require('./brand-forms.test.cjs');
