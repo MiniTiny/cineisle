@@ -149,6 +149,26 @@ function subripTiming(lines: string[]): SubripTiming | undefined {
   return undefined;
 }
 
+export function subripCue(lines: string[], start: number, end: number, id: number): SubtitleCue | undefined {
+  const body: string[] = [];
+  let hasText = false; let alignment = 0;
+  for (const line of lines) {
+    const processed = processSubripLine(line);
+    if (!alignment) { alignment = processed.alignment; }
+    if (hasText) { body.push('<br>'); }
+    if (processed.text) { body.push(processed.text); hasText = true; }
+  }
+  const content = inlineSubtitle(body.join(''));
+  if (/[^\u0000-\u0020]/.test(content.text)) {
+    const cue: SubtitleCue = { start: start, end: end, text: content.text, maxEnd: end };
+    if (content.runs.length) { cue.runs = content.runs; }
+    if (content.paragraphs.length) { cue.paragraphs = content.paragraphs; }
+    if (alignment) { cue.placement = new PositionedSubtitle(id, content.text, content.runs, alignment, content.paragraphs); }
+    return cue;
+  }
+  return undefined;
+}
+
 // Decode SubRip text; never execute HTML. WebVTT has its own parser.
 export function parseSubtitles(source: string): SubtitleCue[] {
   const cues: SubtitleCue[] = [];
@@ -159,22 +179,8 @@ export function parseSubtitles(source: string): SubtitleCue[] {
     if (lines[lines.length - 1] === '') { lines.pop(); }
     const timing = subripTiming(lines);
     if (!timing) { continue; }
-    const body: string[] = [];
-    let hasText = false; let alignment = 0;
-    for (const line of lines.slice(timing.line + 1)) {
-      const processed = processSubripLine(line);
-      if (!alignment) { alignment = processed.alignment; }
-      if (hasText) { body.push('<br>'); }
-      if (processed.text) { body.push(processed.text); hasText = true; }
-    }
-    const content = inlineSubtitle(body.join(''));
-    if (/[^\u0000-\u0020]/.test(content.text)) {
-      const cue: SubtitleCue = { start: timing.start, end: timing.end, text: content.text, maxEnd: timing.end };
-      if (content.runs.length) { cue.runs = content.runs; }
-        if (content.paragraphs.length) { cue.paragraphs = content.paragraphs; }
-        if (alignment) { cue.placement = new PositionedSubtitle(cues.length, content.text, content.runs, alignment, content.paragraphs); }
-      cues.push(cue);
-    }
+    const cue = subripCue(lines.slice(timing.line + 1), timing.start, timing.end, cues.length);
+    if (cue) { cues.push(cue); }
   }
   return prepareSubtitleCues(cues);
 }

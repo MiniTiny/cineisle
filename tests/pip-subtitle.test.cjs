@@ -380,6 +380,108 @@ test('resuming before acknowledgement leaves delivery to the active decoder', as
   n.completeSeek(21000, 21000); both('');
 });
 
+function embeddedSample(start = 20000, end = 37500, text = 'River') {
+  return { startMs: start, endMs: end, bytes: new TextEncoder().encode(text).buffer };
+}
+async function localPausedTrack(run) {
+  const file = path.join(directory, 'paused.mkv');
+  fs.writeFileSync(file, 'fixture');
+  const p = await page(Object.assign(route(), { offline: true, filePath: file, url: 'file://' + file }));
+  const n = nativePlayers[0], bridge = h.platform.get('libcineisle_ass.so'), calls = [];
+  await p.controller.selectSubtitle('native:12');
+  const window = await pip(p);
+  n.emit('timeUpdate', 2000);
+  n.emit('subtitleUpdate', cue);
+  await p.controller.pausePlayback();
+  const both = text => { assert.equal(p.subtitle, text); assert.equal(textOf(window), text); };
+  both('设备字幕');
+  n.seek = () => {};
+  bridge.readEmbeddedSubtitle = async (fd, index, ms) => {
+    assert.equal(fs.fstatSync(fd).ino, fs.statSync(file).ino);
+    calls.push([index, ms]);
+    return embeddedSample();
+  };
+  const jump = (ms = 21000) => { p.controller.seek(ms); n.completeSeek(ms, ms); };
+  try { await run({ p, n, bridge, calls, both, jump }); }
+  finally { delete bridge.readEmbeddedSubtitle; }
+}
+test('paused local seek reads only the confirmed new frame from the active file and track', () =>
+  localPausedTrack(async ({ p, n, both, calls }) => {
+    p.controller.seek(19500); await settle(); both('');
+    assert.deepEqual(calls, []);
+    n.completeSeek(19500, 21000); await settle(); both('River');
+    assert.deepEqual(calls, [[12, 21000]]);
+    assert.equal(n.state, 'paused');
+    assert.equal(p.controller.snapshot().checkpoint, 21000);
+    n.emit('timeUpdate', 37500); both('');
+  }));
+test('a known visible cue or an engine clear during seek needs no file read', () =>
+  localPausedTrack(async ({ p, n, both, calls, jump }) => {
+    jump(1500); await settle(); both('设备字幕');
+    p.controller.seek(21000);
+    n.emit('subtitleUpdate', { text: '', duration: 0 });
+    n.completeSeek(21000, 21000); await settle(); both('');
+    assert.deepEqual(calls, []);
+  }));
+for (const action of ['off', 'clear', 'replace', 'resume', 'lock', 'new player', 'clock']) {
+  test('pending local read cannot outlive ' + action, () =>
+    localPausedTrack(async ({ p, n, bridge, both, jump }) => {
+      const wait = deferred();
+      let started = 0;
+      bridge.readEmbeddedSubtitle = () => { started++; return wait.promise; };
+      jump(); await settle(); assert.equal(started, 1);
+      if (action === 'off') await p.controller.selectSubtitle('');
+      if (action === 'clear') n.emit('subtitleUpdate', { text: '', duration: 0 });
+      if (action === 'replace') n.emit('subtitleUpdate', { text: 'Decoder', startTime: 20500, duration: 1500 });
+      if (action === 'resume') await p.controller.play();
+      if (action === 'lock') { p.controller.view.subtitleAllowed = () => false; p.controller.revokeSubtitleRead(); }
+      if (action === 'new player') await p.controller.open(route(), 'new-surface');
+      if (action === 'clock') n.emit('timeUpdate', 22000);
+      wait.resolve(embeddedSample()); await settle();
+      both(action === 'replace' ? 'Decoder' : '');
+    }));
+}
+test('rapid local seeks run one lookup and retain only the last destination', () =>
+  localPausedTrack(async ({ bridge, both, jump }) => {
+    const first = deferred(), requests = [];
+    bridge.readEmbeddedSubtitle = async (_fd, index, ms) => {
+      requests.push(ms);
+      return requests.length === 1 ? first.promise : embeddedSample(11000, 19500, 'Forest');
+    };
+    jump(); await settle(); jump(31000); jump(12000); await settle();
+    assert.deepEqual(requests, [21000]); both('');
+    first.resolve(embeddedSample()); await settle();
+    assert.deepEqual(requests, [21000, 12000]); both('Forest');
+  }));
+for (const bad of ['early', 'expired', 'invalid time', 'invalid UTF-8', 'empty', 'oversize', 'missing', 'error']) {
+  test('local subtitle fallback rejects ' + bad + ' and accepts later decoder text', () =>
+    localPausedTrack(async ({ p, n, bridge, both, jump }) => {
+      bridge.readEmbeddedSubtitle = async () => {
+        if (bad === 'early') return embeddedSample(21001);
+        if (bad === 'expired') return embeddedSample(500, 21000);
+        if (bad === 'invalid time') return embeddedSample(-1);
+        if (bad === 'invalid UTF-8') return { ...embeddedSample(), bytes: new Uint8Array([0xff]).buffer };
+        if (bad === 'empty') return embeddedSample(0, 40000, '');
+        if (bad === 'oversize') return { ...embeddedSample(), bytes: new Uint8Array(65537).fill(65).buffer };
+        if (bad === 'error') throw Error('unsupported');
+        return undefined;
+      };
+      jump(); await settle(); both('');
+      n.emit('subtitleUpdate', { text: 'Recovered', startTime: 21000, duration: 1000 });
+      both('Recovered'); assert.equal(p.state, 'paused');
+    }));
+}
+test('a paused online native track never opens a local file or guesses a server index', async () => {
+  const { p, n, both } = await pausedNativeCaption();
+  const bridge = h.platform.get('libcineisle_ass.so');
+  let calls = 0;
+  bridge.readEmbeddedSubtitle = async () => { calls++; return embeddedSample(); };
+  try {
+    p.controller.seek(6000); n.completeSeek(6000, 6000); await settle();
+    both(''); assert.equal(calls, 0);
+  } finally { delete bridge.readEmbeddedSubtitle; }
+});
+
 test('late buffering ticks after a paused seek cannot replace the visible native cue', async () => {
   const { p, n, at, send, both } = await nativeCaptions();
   at(1200); send('Before', 1000, 1000);
