@@ -6,6 +6,13 @@ class Session {
   constructor() { this.handlers = {}; this.metadata = []; this.states = []; this.destroyed = 0; this.activations = 0; }
   on(event, fn) { this.handlers[event] = fn; }
   async emit(event, value) { return this.handlers[event]?.(value); }
+  async getController() {
+    return {
+      on: (kind, callback) => { assert.equal(kind, 'sessionDestroy'); this.ended = callback; },
+      off: (kind, callback) => { assert.equal(kind, 'sessionDestroy'); if (callback === this.ended) this.ended = undefined; }
+    };
+  }
+  lost() { this.active = false; this.destroyed++; this.ended?.(); }
   async setAVMetadata(value) { this.metadata.push(value); if (state.metadataWait) await state.metadataWait; }
   async setAVPlaybackState(value) { this.states.push(value); }
   async setLaunchAbility(agent) { this.agent = agent; }

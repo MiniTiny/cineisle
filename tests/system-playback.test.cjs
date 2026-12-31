@@ -849,6 +849,132 @@ test('new owner disposes previous player and session before activating replaceme
   const old = await rig(); await old.s.setBackground(true); const replacement = await rig(route(episode('e2', 1, 2)));
   assert.equal(old.n.state, 'released'); assert.equal(old.session.destroyed, 1); assert.equal(SystemPlayback.current, replacement.s); assert.equal(sdk.taskActive, false);
 });
+test('a vanished system session is replaced without replaying or reopening the paused video', async () => {
+  const { s, c, n, session, v } = await rig();
+  await s.pause(); c.seek(21000); await settle();
+  const oldPlay = session.handlers.play, oldStop = session.handlers.stop;
+  const before = n.calls.length;
+  session.lost(); await settle();
+  assert.equal(sdk.sessions.length, 2);
+  const replacement = sdk.sessions[1];
+  assert.equal(replacement.active, true);
+  assert.equal(v.flags.ready, true);
+  assert.equal(replacement.metadata.at(-1).assetId, 'e1');
+  assert.equal(replacement.states.at(-1).position.elapsedTime, 21000);
+  assert.equal(replacement.states.at(-1).state, session.states.at(-1).state);
+  oldPlay(); oldStop(); await settle();
+  assert.equal(n.calls.length, before);
+  assert.equal(n.state, 'paused');
+  await command(replacement, 'play');
+  assert.equal(n.state, 'playing'); assert.equal(nativePlayers.length, 1);
+});
+for (const stage of ['setAVMetadata', 'setAVPlaybackState']) {
+  test('missing session during ' + stage + ' repairs only the system controls', async () => {
+    const { s, c, n, session, v } = await rig();
+    session[stage] = async () => { throw { code: 6600102 }; };
+    c.seek(6200); s.sync(true); await settle();
+    assert.equal(sdk.sessions.length, 2);
+    assert.equal(sdk.sessions[1].states.at(-1).position.elapsedTime, 6200);
+    assert.equal(v.flags.ready, true); assert.equal(n.state, 'playing');
+    assert.deepEqual(v.errors, []);
+  });
+}
+for (const code of [6600101, 401, '6600102', undefined]) {
+  test('publication error ' + code + ' does not imply a destroyed session', async () => {
+    const { s, session, v } = await rig();
+    session.setAVMetadata = async () => { throw { code, message: '6600102' }; };
+    s.sync(true); await settle();
+    assert.equal(sdk.sessions.length, 1); assert.equal(v.flags.ready, true);
+    assert.ok(v.errors.includes('session_update_failed'));
+  });
+}
+test('a delayed update of a lost session cannot publish to the replacement or block its controls', async () => {
+  const { s, c, session, v } = await rig();
+  const wait = deferred(), before = session.states.length;
+  session.setAVMetadata = () => wait.promise;
+  s.sync(true); await settle(); session.lost(); await settle();
+  c.seek(8600); s.sync(true); await settle();
+  assert.equal(sdk.sessions[1].states.at(-1).position.elapsedTime, 8600);
+  wait.resolve(); await settle();
+  assert.equal(session.states.length, before); assert.deepEqual(v.errors, []);
+});
+test('duplicate and late loss notifications cannot revive the previous owner', async () => {
+  const { s, session } = await rig();
+  const late = session.ended;
+  session.lost(); late(); await settle(); late(); await settle();
+  assert.equal(sdk.sessions.length, 2);
+  await s.dispose(); late(); await settle();
+  assert.equal(sdk.sessions.length, 2); assert.equal(SystemPlayback.current, undefined);
+  assert.equal(sdk.sessions[1].ended, undefined);
+});
+test('loss during switch to a new page cannot deadlock the handoff or leave an extra session', async () => {
+  const old = await rig(), wait = deferred();
+  sdk.sessionWait = wait.promise;
+  old.session.lost(); await settle();
+  const creating = rig(route(episode('e2', 2, 1)));
+  await settle(); wait.resolve();
+  const current = await creating; await settle();
+  assert.equal(SystemPlayback.current, current.s);
+  assert.equal(current.v.flags.ready, true);
+  assert.equal(sdk.sessions.filter(item => item.active).length, 1);
+  assert.equal(current.session.metadata.at(-1).assetId, 'e2');
+});
+test('dispose before the queued replacement cannot create an orphan session', async () => {
+  const { s, session } = await rig();
+  session.lost(); await s.dispose(); await settle();
+  assert.equal(sdk.sessions.length, 1); assert.equal(SystemPlayback.current, undefined);
+});
+test('a lost session while locked does not recreate controls or resume playback', async () => {
+  const { s, n, session, v } = await rig();
+  s.view.canControl = () => false;
+  await s.pause();
+  session.lost(); await settle();
+  assert.equal(sdk.sessions.length, 1); assert.equal(v.flags.ready, false);
+  assert.equal(n.state, 'paused');
+});
+test('revocation while a replacement is being created destroys the unpublished session', async () => {
+  const { s, session, v } = await rig(), wait = deferred();
+  sdk.sessionWait = wait.promise; session.lost(); await settle();
+  s.view.canControl = () => false;
+  wait.resolve(); await s.initialize(); await settle();
+  assert.equal(v.flags.ready, false);
+  assert.equal(sdk.sessions.length, 2);
+  assert.equal(sdk.sessions[1].activations, 0);
+  assert.equal(sdk.sessions[1].destroyed, 1);
+});
+test('a replacement adopts the newest frame while creation is pending', async () => {
+  const { s, c, session } = await rig(), wait = deferred();
+  sdk.sessionWait = wait.promise; session.lost(); await settle();
+  c.seek(13500); await s.pause(); wait.resolve(); await s.initialize(); await settle();
+  assert.equal(sdk.sessions[1].states.at(-1).position.elapsedTime, 13500);
+  assert.equal(sdk.sessions[1].states.at(-1).state, h.platform.get('@ohos.multimedia.avsession').PlaybackState.PLAYBACK_STATE_PAUSE);
+});
+test('repeated loss stops retrying and leaves foreground playback available', async () => {
+  const { s, session, v, n } = await rig();
+  session.lost(); await settle();
+  sdk.sessions[1].lost(); await settle();
+  s.sync(true); await s.initialize(); await settle();
+  assert.equal(sdk.sessions.length, 2); assert.equal(v.flags.ready, false);
+  assert.equal(n.state, 'playing'); assert.ok(v.errors.includes('session_unavailable'));
+});
+test('failed recovery releases hidden playback and its background task', async () => {
+  const { s, session, v, n } = await rig();
+  await s.setBackground(true); s.background(); await settle();
+  assert.equal(sdk.taskActive, true);
+  sdk.failSession = true;
+  session.lost(); await settle();
+  assert.equal(sdk.sessions.length, 2);
+  assert.equal(n.state, 'paused'); assert.equal(v.flags.backgroundEnabled, false);
+  assert.equal(sdk.taskActive, false); assert.equal(v.flags.ready, false);
+});
+test('an already missing session cannot block the next player during cleanup', async () => {
+  const old = await rig();
+  old.session.destroy = async () => { throw { code: 6600102 }; };
+  const next = await rig(route(episode('e2', 2, 1)));
+  assert.equal(next.v.flags.ready, true);
+  assert.equal(SystemPlayback.current, next.s);
+  assert.ok(!old.v.errors.includes('system_playback_cleanup_failed'));
+});
 test('metadata publication coalesces slow requests and finishes with new route identity', async () => {
   const { s, c, session } = await rig(); const wait = deferred(); sdk.metadataWait = wait.promise;
   c.seek(1000); s.sync(true); await settle(); await c.open(route(episode('e2', 1, 2), 'source-b'), 'surface-main'); await settle();
