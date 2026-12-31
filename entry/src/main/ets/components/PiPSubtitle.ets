@@ -77,6 +77,7 @@ export class PiPSubtitleController extends NodeController {
   private bottom: number = 8;
   private closed: boolean = false;
   private failed: boolean = false;
+  private redrawTimer: number | undefined = undefined;
   private stopCaptions: (() => void) | undefined = undefined;
   private style: CaptionRenderStyle = captionRenderStyle(SystemCaptions.snapshot().config, '#AA000000');
   private height: number = 0;
@@ -136,18 +137,42 @@ export class PiPSubtitleController extends NodeController {
     this.fontSize = fontSize; this.maxLines = maxLines; this.bottom = bottom; this.update();
   }
 
-  private update(): void {
+  private cancelRedraw(): void {
+    if (this.redrawTimer !== undefined) {
+      clearTimeout(this.redrawTimer);
+      this.redrawTimer = undefined;
+    }
+  }
+
+  private update(allowRetry: boolean = true): void {
+    this.cancelRedraw();
     const node = this.node; const context = this.context;
-    if (!node || !context) { return; }
-    try { context.runScopedTask(() => { node.update(this.params()); }); this.failed = false; }
-    catch (e) { this.reportFailure(); }
+    if (!node || !context || this.closed) { return; }
+    try {
+      context.runScopedTask(() => { node.update(this.params()); });
+      this.failed = false;
+    } catch (e) {
+      // A paused player may never publish another cue. Retry once on the next
+      // event turn, reading current parameters without retaining the old bitmap.
+      if (allowRetry && !this.closed && this.node === node && this.context === context) {
+        const timer: number = setTimeout(() => {
+          if (this.redrawTimer !== timer || this.node !== node || this.context !== context || this.closed) { return; }
+          this.redrawTimer = undefined;
+          this.update(false);
+        }, 0);
+        this.redrawTimer = timer;
+      }
+      this.reportFailure();
+    }
   }
 
   aboutToDisappear(): void { this.releaseNode(); }
 
   private releaseNode(): boolean {
+    this.cancelRedraw();
+    this.context = undefined;
     this.stopCaptions?.(); this.stopCaptions = undefined;
-    try { this.node?.dispose(); this.node = undefined; this.context = undefined; return true; }
+    try { this.node?.dispose(); this.node = undefined; return true; }
     catch (e) { this.reportFailure(); return false; }
   }
 
