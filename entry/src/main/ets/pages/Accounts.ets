@@ -724,6 +724,19 @@ struct Accounts {
     return (!this.serversOnly && !this.usersOnly) || (visit === this.pickerVisit && this.scopeCurrent() &&
       this.visible && !this.locked && AppLock.permit());
   }
+  private submitAddress(visit: number): void {
+    if (this.registeringServer) {
+      this.connectRegistration(visit);
+      return;
+    }
+    if (!this.adding || this.busy || this.quickCode || !this.server.trim() || !this.canLogin()) { return; }
+    if (this.quickEntry && !needsServerLookup(this.server)) {
+      this.startQuick(visit);
+      return;
+    }
+    this.manualSubmit.connect?.();
+  }
+
   private connectRegistration(visit: number): void {
     if (!this.pickerCurrent(visit) || !this.serversOnly || !this.adding || !this.registeringServer ||
       this.busy || !this.server.trim()) { return; }
@@ -795,10 +808,10 @@ struct Accounts {
   private serverEndpoint(visit: number) {
     TextInput({ text: this.server, placeholder: $r('app.string.server_placeholder') }).height(UiLayout.buttonHeight(this.fontScale)).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).enabled(!this.busy && !this.quickCode)
       .onChange((v: string) => { if (this.pickerCurrent(visit) && !this.busy) { this.changeServer(v); } })
-      .enterKeyType(this.registeringServer ? EnterKeyType.Go : EnterKeyType.Done)
-      .onSubmit((key: EnterKeyType) => { if (key === EnterKeyType.Go) { this.connectRegistration(visit); } })
+      .enterKeyType(EnterKeyType.Go)
+      .onSubmit((key: EnterKeyType) => { if (key === EnterKeyType.Go) { this.submitAddress(visit); } })
     if (needsServerLookup(this.server)) {
-      ManualServerConnect({ address: this.server, submit: this.registeringServer ? this.manualSubmit : undefined, active: this.visible && this.adding && !this.busy && !this.locked,
+      ManualServerConnect({ address: this.server, submit: this.manualSubmit, active: this.visible && this.adding && !this.busy && !this.locked,
         current: (input: string) => this.pickerCurrent(visit) && this.visible && this.adding && !this.quickCode &&
           !this.busy && this.addressClient === AppService.client && this.server === input && !this.discoveredId,
         onSelect: (server: DiscoveredServer) => { if (this.pickerCurrent(visit)) { this.selectDiscovered(server); } } })
@@ -834,7 +847,7 @@ struct Accounts {
         BrandButton({ label: $r('app.string.quick_connect_login'), icon: $r('app.media.menu_quick'), primary: true, available: !this.busy && !!this.server.trim(), onSelect: () => this.startQuick(visit) })
         BrandButton({ label: $r('app.string.login'), icon: $r('app.media.menu_login'), available: !this.busy, onSelect: () => { this.quickEntry = false; this.message = ''; this.top(); } })
       } else {
-        PublicUserPicker({ server: this.server, expectedServerId: this.discoveredId, active: this.visible && this.adding,
+        PublicUserPicker({ server: this.server, expectedServerId: this.discoveredId, submit: this.manualSubmit, active: this.visible && this.adding,
           available: !this.busy && !this.locked,
           current: (address: string, id: string) => this.pickerCurrent(visit) && this.canLogin() && this.adding && !this.quickCode && !this.quickEntry &&
             !this.busy && this.server === address && this.discoveredId === id,
