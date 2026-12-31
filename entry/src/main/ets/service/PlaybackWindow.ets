@@ -4,7 +4,7 @@ import settings from '@ohos.settings';
 import common from '@ohos.app.ability.common';
 import { PlayerOptionRules } from '../utils/PlayerOptions';
 
-export interface PlaybackWindowState { visible: boolean; playing: boolean; immersive: boolean; locked: boolean; pip: boolean; controlsLocked?: boolean }
+export interface PlaybackWindowState { visible: boolean; playing: boolean; immersive: boolean; locked: boolean; pip: boolean; controlsLocked?: boolean; rememberedBrightness?: number }
 
 export interface PlaybackCutout { left: number; top: number; right: number; bottom: number }
 
@@ -39,6 +39,8 @@ export class PlaybackWindow {
   private appliedBars: boolean | undefined;
   private appliedKeep: boolean | undefined;
   private appliedBrightness: number | undefined;
+  private brightnessRestored?: (value: number) => void;
+  private refreshAfterPiP: boolean = false;
   private requestedBrightness: number = PlayerOptionRules.systemBrightness;
   private state: PlaybackWindowState = { visible: false, playing: false, immersive: false, locked: false, pip: false };
   private hidden: boolean = false;
@@ -56,7 +58,9 @@ export class PlaybackWindow {
     if (event.type === window.AvoidAreaType.TYPE_CUTOUT) { this.refreshCutout(); }
   };
 
-  constructor(context: common.UIAbilityContext, error: (code: string) => void, cutoutChanged?: (value: PlaybackCutout) => void) {
+  constructor(context: common.UIAbilityContext, error: (code: string) => void, cutoutChanged?: (value: PlaybackCutout) => void,
+    brightnessRestored?: (value: number) => void) {
+    this.brightnessRestored = brightnessRestored;
     this.cutoutChanged = cutoutChanged;
     this.context = context; this.error = error;
     this.previous = PlaybackWindow.current; PlaybackWindow.current = this;
@@ -137,6 +141,13 @@ export class PlaybackWindow {
 
   update(state: PlaybackWindowState): Promise<void> {
     if (!this.closed) {
+      if (state.pip && !this.state.pip) {
+        // Only an activated PiP replaces the transient gesture target. Home and PIN keep it.
+        const saved = state.rememberedBrightness;
+        this.requestedBrightness = saved !== undefined && PlayerOptionRules.validBrightness(saved) ?
+          saved : PlayerOptionRules.systemBrightness;
+        this.refreshAfterPiP = true;
+      }
       this.state = state;
       if (!state.controlsLocked) {
         this.lockDirection = undefined;
@@ -159,6 +170,7 @@ export class PlaybackWindow {
   dispose(): Promise<void> {
     this.closed = true;
     this.cutoutChanged = undefined;
+    this.brightnessRestored = undefined;
     if (this.main && this.observingCutout) {
       this.observingCutout = false;
       try { this.main.off('avoidAreaChange', this.onAvoidArea); } catch (_) { /* The window may already be gone. */ }
@@ -221,6 +233,12 @@ export class PlaybackWindow {
       if (this.dirty) { continue; }
       if (this.appliedBrightness !== brightness && await this.attempt(() => main.setWindowBrightness(brightness), 'brightness_failed')) { this.appliedBrightness = brightness; }
       if (this.dirty) { continue; }
+      // STOPPED, page show and ability foreground may arrive in any order.
+      if (visible && this.refreshAfterPiP && PlaybackWindow.current === this) {
+        // A rejected write may succeed on a later window update.
+        this.refreshAfterPiP = this.appliedBrightness !== brightness;
+        this.brightnessRestored?.(this.brightness);
+      }
       if (this.appliedOrientation !== orientation && await this.attempt(() => main.setPreferredOrientation(orientation), 'window_unavailable')) { this.appliedOrientation = orientation; }
       if (this.dirty) { continue; }
       if (this.appliedLayout !== layout && await this.attempt(() => main.setWindowLayoutFullScreen(layout), 'window_unavailable')) { this.appliedLayout = layout; }
