@@ -48,4 +48,88 @@ test('night opacity native callback saves the bounded per-account preference',()
 test('control lock retains an undimmed unlock target and hides settings',()=>{const f=player({controlsLocked:true,options:true,night:true});assert.ok(button(f,'controls_unlock'));assert.equal(button(f,'playback_options'),undefined);assert.equal(button(f,'previous_episode'),undefined);button(f,'controls_unlock').attrs.onClick[0]();assert.equal(f.view.controlsLocked,false);assert.equal(f.view.controlsVisible,true)});
 test('PIN replaces the private video and all viewing controls',()=>{const f=player({locked:true,options:true,night:true});assert.equal(flat(f.roots).some(n=>n.type==='XComponent'),false);assert.equal(button(f,'player_exit_fullscreen'),undefined)});
 test('vertical and brightness-memory settings have native, persisted account bindings',()=>{const f=render('Settings');f.view.ownerClient=f.AppService.client;const checkbox=key=>flat(f.roots).find(n=>n.type==='Checkbox'&&n.attrs.accessibilityText?.[0]==='app.string.'+key);checkbox('player_vertical_gesture').attrs.onChange[0](false);checkbox('player_remember_brightness').attrs.onChange[0](true);assert.equal(f.settings.playerUi.vertical,false);assert.equal(f.settings.playerUi.rememberBrightness,true);f.settings.playerUi.brightness=.3;checkbox('player_remember_brightness').attrs.onChange[0](false);assert.equal(f.settings.playerUi.brightness,-1)});
+function speedHold(overrides = {}, scale = 1) {
+  const writes = [];
+  const f = player({ controlsVisible: false, speed: 1.5, controller: {
+    setSpeed(rate, temporary) { writes.push([rate, temporary]); return true; }
+  }, ...overrides }, scale);
+  const press = f.gestures.find(g => g.type === 'LongPressGesture').callbacks;
+  const finger = { localX: 150, localY: 80 };
+  const touch = (type, count) => {
+    const layer = flat(f.roots).find(n => n.attrs.id?.[0] === 'playerGestureSurface');
+    layer.attrs.onTouch[0]({ type, touches: Array(count).fill(finger) });
+  };
+  const renderAgain = () => {
+    const before = new Set(flat(f.roots));
+    f.view.initialRender();
+    return flat(f.roots).filter(n => !before.has(n));
+  };
+  return { ...f, writes, touch, press, renderAgain, start: (count = 1) => press.onAction({ fingerList: Array(count).fill(finger) }) };
+}
+test('two participating fingers never start the long press boost', () => {
+  const r = speedHold();
+  r.start(2);
+  assert.deepEqual(r.writes, []);
+  assert.equal(r.view.gestureHint, '');
+});
+test('a recognizer reporting one finger cannot boost after a second contact until the next touch', () => {
+  const r = speedHold();
+  r.touch(0, 1); r.touch(0, 2); r.start();
+  r.touch(1, 1); r.start();
+  assert.deepEqual(r.writes, []);
+  r.touch(1, 0); r.touch(0, 1); r.start();
+  assert.deepEqual(r.writes, [[2, true]]);
+  r.press.onActionEnd();
+  assert.deepEqual(r.writes, [[2, true], [1.5, false]]);
+});
+for (const [reason, type, count] of [['another finger', 0, 2], ['touch cancellation', 3, 0], ['release', 1, 0]]) {
+  test('active boost restores the selected rate exactly once on ' + reason, () => {
+    const r = speedHold({ speed: 1.25 });
+    r.touch(0, 1); r.start(); r.touch(type, count);
+    assert.equal(r.view.speed, 1.25);
+    assert.equal(r.view.gestureHint, '');
+    r.press.onActionCancel(); r.press.onActionEnd();
+    assert.deepEqual(r.writes, [[2, true], [1.25, false]]);
+    assert.ok(!r.renderAgain().some(n => n.attrs.id?.[0] === 'playerSpeedHold'));
+  });
+}
+test('a late long press cancellation cannot discard a newer horizontal gesture', () => {
+  const r = speedHold();
+  r.start();
+  const pan = r.gestures.find(g => g.type === 'PanGesture').callbacks;
+  const event = { fingerList: [{ localX: 180, localY: 100 }], offsetX: 60, offsetY: 0 };
+  pan.onActionStart(event); pan.onActionUpdate(event);
+  const target = r.view.seekPreview;
+  assert.ok(target > 0);
+  r.press.onActionCancel();
+  assert.equal(r.view.seekPreview, target);
+  assert.deepEqual(r.writes, [[2, true], [1.5, false]]);
+  pan.onActionCancel();
+});
+for (const immersive of [true, false]) {
+  test('the top speed indicator is accessible and transparent to touch, immersive=' + immersive, () => {
+    const r = speedHold({ immersive, surfaceHeight: 120, cutout: { left: 35, top: 10, right: 0, bottom: 8 } }, 2);
+    r.start();
+    const nodes = r.renderAgain();
+    const panel = nodes.find(n => n.attrs.id?.[0] === 'playerSpeedHold');
+    const area = nodes.find(n => n.attrs.id?.[0] === 'playerSpeedHoldLayer');
+    assert.equal(area.attrs.hitTestBehavior[0], 1);
+    assert.equal(area.attrs.padding[0].left, immersive ? 35 : 0);
+    assert.equal(area.attrs.padding[0].top, immersive ? 26 : 16);
+    assert.equal(panel.attrs.height[0], 64);
+    assert.equal(panel.attrs.accessibilityText[0], 'gesture_speed_hold');
+    const content = flat(panel.children);
+    assert.ok(content.some(n => n.type === 'Text' && n.args[0] === '2×'));
+    assert.ok(content.some(n => n.type === 'Image' && n.args[0] === 'app.media.player_speed'));
+    assert.ok(!nodes.some(n => n.type === 'Text' && n.args[0] === 'gesture_speed_hold'));
+    r.press.onActionEnd();
+    assert.equal(r.view.speed, 1.5);
+  });
+}
+test('refusing a boost leaves both the original speed and indicator unchanged', () => {
+  const r = speedHold({ controller: { setSpeed() { return false; } } });
+  r.start(); r.press.onActionEnd();
+  assert.equal(r.view.speed, 1.5);
+  assert.ok(!r.renderAgain().some(n => n.attrs.id?.[0] === 'playerSpeedHold'));
+});
 if(require.main===module)(async()=>{for(const[n,f]of tests){await f();console.log('PASS '+n)}console.log(`${tests.length} immersive player UI regressions passed. Real SDK builders with explicit callback fixtures do not prove physical gestures or native geometry.`)})().catch(e=>{console.error(e);process.exitCode=1});
