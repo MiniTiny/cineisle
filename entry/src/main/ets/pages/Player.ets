@@ -1595,15 +1595,25 @@ struct Player {
     return this.surfaceHeight - insets.top - insets.bottom;
   }
 
-  private panPreviewTop(): number {
-    const room = this.feedbackHeight() - UiLayout.scrubClockHeightVp - UiLayout.scrubClockGapVp;
-    // On very short surfaces leave at least a third of the remaining space for the image.
-    return Math.min(this.immersive ? 64 : 16, Math.max(0, room * 2 / 3));
+  private panHintHeight(): number {
+    return Math.max(0, Math.min(48, this.feedbackHeight()));
   }
 
   private panPreviewHeight(): number {
-    const room = this.feedbackHeight() - this.panPreviewTop() - UiLayout.scrubClockHeightVp - UiLayout.scrubClockGapVp;
-    return Math.max(1, Math.min(90, this.feedbackWidth() * 9 / 16, room));
+    const room = this.feedbackHeight() - this.panHintHeight() - UiLayout.scrubClockHeightVp -
+      2 * UiLayout.scrubClockGapVp - 16;
+    return Math.max(0, Math.min(90, this.feedbackWidth() * 9 / 16, room));
+  }
+
+  private panHasFrame(): boolean {
+    return this.thumbnail !== undefined && this.seekPreview >= 0 && this.panPreviewHeight() > 0;
+  }
+
+  private panPreviewTop(): number {
+    // Center the target unless the frame and its own timestamp need more room above it.
+    const above = this.panHasFrame() ?
+      this.panPreviewHeight() + UiLayout.scrubClockHeightVp + 2 * UiLayout.scrubClockGapVp : 0;
+    return Math.max(0, (this.feedbackHeight() - this.panHintHeight()) / 2 - above);
   }
 
   // Match the phone's integer percentage without rounding a near-maximum level up.
@@ -1669,11 +1679,6 @@ struct Player {
                 .position({ x: 0, y: this.webVttWithControls() ? this.webVttTop : 0 })
                 .clip(true).hitTestBehavior(HitTestMode.None)
             }
-            if (this.gestureHint && this.heldSpeed === 0) {
-              Text(this.gestureHint).fontSize(16).fontColor('#FFFFFF').textAlign(TextAlign.Center)
-                .backgroundColor('#BB0D1924').padding(12).borderRadius(12).hitTestBehavior(HitTestMode.None)
-                .accessibilityText(this.seekPreview >= 0 ? text('gesture_seek_preview', playerPanTimestamp(this.seekPreview)) : this.gestureHint)
-            }
             Column() {}.id('playerGestureSurface').width('100%').height('100%')
             .onTouch((event: TouchEvent) => this.speedHoldTouch(event))
             .gesture(GestureGroup(GestureMode.Exclusive,
@@ -1734,13 +1739,18 @@ struct Player {
             if (this.displayIndicator && this.canGesture() && this.feedbackHeight() >= 80 && this.feedbackWidth() >= 96) {
               this.displayMeter()
             }
-            if (this.thumbnail && this.canScrub() && this.sliderPreview < 0 && this.seekPreview >= 0) {
+            if (this.gestureHint && this.canGesture() && this.heldSpeed === 0 && this.sliderPreview < 0) {
               Column({ space: UiLayout.scrubClockGapVp }) {
-                this.previewContent(false)
-              }.width('100%').height('100%').justifyContent(FlexAlign.Start).alignItems(HorizontalAlign.Center)
+                if (this.panHasFrame()) { this.previewContent(false) }
+                Text(this.gestureHint).id('playerPanTarget').width('100%').height(this.panHintHeight())
+                  .fontSize(20).minFontSize(12).maxFontSize(22).maxLines(2).textAlign(TextAlign.Center)
+                  .fontColor('#FFFFFF').hitTestBehavior(HitTestMode.None)
+                  .accessibilityText(this.seekPreview >= 0 ? text('gesture_seek_preview', playerPanTimestamp(this.seekPreview)) : this.gestureHint)
+              }.id('playerPanOverlay').width('100%').height('100%')
+                .justifyContent(FlexAlign.Start).alignItems(HorizontalAlign.Center)
                 .padding({ left: this.controlInsets().left, right: this.controlInsets().right,
                   top: this.controlInsets().top + this.panPreviewTop(), bottom: this.controlInsets().bottom })
-                .hitTestBehavior(HitTestMode.None)
+                .backgroundColor('#CC000000').borderRadius(10).hitTestBehavior(HitTestMode.None)
             }
           }.layoutWeight(1).backgroundColor('#000000')
             .clip(true)

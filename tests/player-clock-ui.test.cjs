@@ -51,6 +51,42 @@ for (const [width, height, scale] of [[320, 640, 2], [760, 280, 1]]) {
     assert.deepEqual(f.seeks, []);
   });
 }
+for (const [width, height, scale] of [[809, 366, 1], [320, 190, 2], [360, 640, 2]]) {
+  test('surface swipe stacks the frame clock above the target at ' + width, () => {
+    const hint = '+00:00:10 [01:30:25]';
+    const f = player({ surfaceWidth: width, surfaceHeight: height, gestureHint: hint,
+      seekPreview: 5425800, thumbnail: {}, thumbnailTime: 5400000 }, scale);
+    const nodes = flat(f.roots);
+    const layer = nodes.find(n => n.attrs.id?.[0] === 'playerPanOverlay');
+    assert.ok(layer && layer.type === 'Column');
+    assert.equal(layer.attrs.hitTestBehavior[0], 1);
+    assert.ok(nodes.indexOf(layer) > nodes.findIndex(n => n.type === 'Slider'));
+    const items = flat(layer.children);
+    assert.deepEqual(items.filter(n => n.type === 'Text').map(n => n.args[0]), ['1:30:00', hint]);
+    const target = items.find(n => n.attrs.id?.[0] === 'playerPanTarget');
+    const image = items.find(n => n.type === 'Image');
+    const top = layer.attrs.padding[0].top + image.attrs.height[0] + 28 + 2 * layer.args[0].space;
+    assert.ok(top + target.attrs.height[0] <= height);
+    if (height >= 360) assert.equal(top + target.attrs.height[0] / 2, height / 2);
+    assert.equal(target.attrs.accessibilityText[0], 'gesture_seek_preview:01:30:25');
+    assert.deepEqual(f.seeks, []);
+  });
+}
+for (const [height, target] of [[72, 5425800], [320, -1]]) {
+  test('a short surface or released swipe keeps only the target at ' + height, () => {
+    const hint = '+00:00:10 [01:30:25]';
+    const f = player({ surfaceHeight: height, gestureHint: hint, seekPreview: target,
+      thumbnail: {}, thumbnailTime: 5400000 }, 2);
+    const layer = flat(f.roots).find(n => n.attrs.id?.[0] === 'playerPanOverlay');
+    assert.ok(layer);
+    const items = flat(layer.children);
+    assert.equal(items.some(n => n.type === 'Image'), false);
+    const label = items.find(n => n.type === 'Text');
+    assert.equal(label.args[0], hint);
+    assert.equal(layer.attrs.padding[0].top + label.attrs.height[0] / 2, height / 2);
+    assert.equal(label.attrs.accessibilityText[0], target < 0 ? hint : 'gesture_seek_preview:01:30:25');
+  });
+}
 test('surface gesture preview formats hours but commits the exact millisecond target once', () => {
   const f = player({ surfaceWidth: 360, surfaceHeight: 300, trickplayEnabled: false });
   try {
