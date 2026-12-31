@@ -1208,6 +1208,91 @@ test('an old pause confirmation cannot check a session after control was revoked
   });
 });
 
+async function autoWindow() {
+  const r = await rig();
+  r.s.autoPiP = () => true;
+  r.s.refreshAutoPiP(); await settle();
+  const win = sdk.windows[0];
+  await win.autoEnter();
+  await r.s.background(true);
+  return { ...r, win, ability: new EntryAbility() };
+}
+for (const pageFirst of [false, true]) {
+  test('reopening the app restores the same playing surface after both owners return, page first ' + pageFirst, async () => {
+    const { s, n, win, v, ability } = await autoWindow();
+    await s.background();
+    ability.onNewWant();
+    s.foreground(!pageFirst); await settle();
+    assert.equal(win.stopped, 0);
+    s.foreground(pageFirst); await settle();
+    assert.equal(win.stopped, 1);
+    assert.equal(v.flags.pipActive, false);
+    assert.equal(n.state, 'playing');
+    assert.equal(win.auto, true);
+    assert.equal(sdk.taskActive, true);
+    await win.autoEnter(); await s.background(true);
+    assert.equal(v.flags.pipActive, true);
+    ability.onForeground(); await settle();
+    assert.equal(win.stopped, 1);
+    ability.onNewWant(); ability.onNewWant(); await settle();
+    assert.equal(win.stopped, 2);
+    assert.deepEqual(v.errors, []);
+  });
+}
+test('return via the singleton entry keeps a paused small window paused', async () => {
+  const { s, n, win, ability } = await autoWindow();
+  await s.pause(); ability.onNewWant(); ability.onForeground(); await settle();
+  assert.equal(n.state, 'paused');
+  assert.equal(win.stopped, 1);
+  assert.equal(win.auto, false);
+  assert.equal(sdk.taskActive, false);
+});
+test('an entry request before manual PiP cannot close a later window', async () => {
+  const { s, v } = await rig();
+  const ability = new EntryAbility();
+  ability.onNewWant(); await s.startPiP(); await s.background(true);
+  ability.onForeground(); await settle();
+  assert.equal(v.flags.pipActive, true);
+  ability.onNewWant(); await settle();
+  assert.equal(v.flags.pipActive, false);
+});
+test('a system restore already underway owns its native stop', async () => {
+  const { win, ability, v } = await autoWindow();
+  ability.onNewWant(); await win.emit('stateChange', 5);
+  ability.onForeground(); await settle();
+  assert.equal(win.stopped, 0);
+  await win.emit('stateChange', 4); await settle();
+  assert.equal(win.auto, true);
+  assert.equal(v.flags.pipActive, false);
+});
+for (const cause of ['hide', 'restore', 'dispose', 'denied']) {
+  test('queued app return cannot close a stale window after ' + cause, async () => {
+    const { s, win, ability } = await autoWindow();
+    const wait = deferred();
+    s.pipWork = s.pipWork.then(() => wait.promise);
+    ability.onNewWant(); ability.onForeground(); await settle();
+    if (cause === 'hide') { await s.background(true); ability.onForeground(); }
+    if (cause === 'restore') await win.emit('stateChange', 5);
+    if (cause === 'denied') s.view.canControl = () => false;
+    const closing = cause === 'dispose' ? s.dispose() : undefined;
+    wait.resolve(); await closing; await settle();
+    assert.equal(win.stopped, cause === 'dispose' ? 1 : 0);
+    if (cause === 'denied') s.view.canControl = () => true;
+    if (cause === 'restore') await win.emit('stateChange', 4);
+  });
+}
+test('native close failure keeps the window available for a new return request', async () => {
+  const { ability, v, win } = await autoWindow();
+  sdk.failStopPiP = true;
+  try { ability.onNewWant(); ability.onForeground(); await settle(); }
+  finally { sdk.failStopPiP = false; }
+  assert.equal(v.flags.pipActive, true);
+  assert.deepEqual(v.errors, ['pip_failed']);
+  ability.onNewWant(); await settle();
+  assert.equal(win.stopped, 1);
+  assert.equal(win.auto, true);
+});
+
 for (const paused of [true, false]) {
   test('foreground detects missed destruction after both visibility notifications, paused=' + paused, async () => {
     const { s, n, session, c, v } = await rig();

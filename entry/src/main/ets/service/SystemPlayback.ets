@@ -105,6 +105,7 @@ export class SystemPlayback {
   private pipRevision: number = 0;
   private pendingPiP: (() => boolean) | undefined = undefined;
   private restoring: boolean = false;
+  private playerReturnPending: boolean = false;
   private preferenceRevision: number = 0;
   private commandRevision: number = 0;
   private sessionRevision: number = 0;
@@ -642,6 +643,7 @@ export class SystemPlayback {
 
   async background(fromAbility: boolean = false): Promise<void> {
     if (this.disposed) { return; }
+    this.playerReturnPending = false;
     const alreadyHidden = this.hidden;
     if (fromAbility) { this.abilityHidden = true; } else { this.pageHidden = true; }
     if (alreadyHidden) { return; }
@@ -685,12 +687,38 @@ export class SystemPlayback {
       this.pipStarting = false;
     }
     this.controller.show();
+    this.restorePlayerSurface();
     this.controller.setStyledSubtitleVisible(this.controlAllowed());
     this.refreshAutoPiP();
     // A missing session invalidates pending play commands. Finish the permitted
     // foreground resume first so a late observation cannot cancel it.
     if (this.controller.resumeOnReturn) { this.restorePlayback(this.visibilityRevision); }
     else if (this.ready) { this.checkSession(); }
+  }
+
+  // A new launch of the singleton can precede either foreground callback.
+  // A plain page show must leave a manually opened PiP alone.
+  requestPlayerReturn(): void {
+    if (this.disposed || !this.pipActive || this.restoring || this.playerReturnPending) { return; }
+    this.playerReturnPending = true;
+    this.restorePlayerSurface();
+  }
+
+  private restorePlayerSurface(): void {
+    if (!this.playerReturnPending || this.hidden) { return; }
+    const visibility = this.visibilityRevision;
+    this.pipWork = this.pipWork.then(async () => {
+      if (visibility !== this.visibilityRevision || !this.playerReturnPending) { return; }
+      if (this.restoring || !this.pipActive || SystemPlayback.current !== this || !this.controlAllowed()) {
+        this.playerReturnPending = false;
+        return;
+      }
+      try { await this.stopPiPWindow(); }
+      catch (e) {
+        if (this.playerReturnPending && !this.disposed) { this.view.error(text('pip_failed')); }
+        this.playerReturnPending = false;
+      }
+    });
   }
 
   private async restorePlayback(visibility: number): Promise<void> {
@@ -879,14 +907,19 @@ export class SystemPlayback {
     this.pipControl = undefined; this.pipSizeApplied = undefined;
     this.autoWait?.();
     this.captions?.aboutToDisappear();
-    const restoring = this.restoring; this.restoring = false; this.emit();
+    const restoring = this.restoring;
+    const rearm = restoring || this.playerReturnPending;
+    this.restoring = false;
+    this.playerReturnPending = false;
+    this.emit();
     if (failed) { this.view.error(text('pip_failed')); }
     if (this.hidden && !restoring) { await this.pause(); }
-    else if (restoring && !failed && this.canPrepareAutoPiP() && Date.now() >= this.autoRetryAt) { this.refreshAutoPiP(); }
+    else if (rearm && !failed && this.canPrepareAutoPiP() && Date.now() >= this.autoRetryAt) { this.refreshAutoPiP(); }
     else { await this.setTask(this.backgroundEnabled && this.controller.snapshot().state === 'playing'); }
   }
 
   stopPiP(): Promise<void> {
+    this.playerReturnPending = false;
     ++this.pipRevision;
     this.setAutoStart(false);
     const operation = this.pipWork.then(async () => {
