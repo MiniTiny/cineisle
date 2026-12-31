@@ -121,5 +121,53 @@ test('series includes season shelf and branded next episode group without movie 
 test('season batch selection starts/cancels and excludes non-downloadable episodes',()=>{const f=page({item:season,children:[episode,{...episode,Id:'blocked',CanDownload:false}]});button(f,'batch_download').attrs.onClick[0]();assert.equal(f.view.selectingEpisodes,true);const selected=page({item:season,children:f.view.children,selectingEpisodes:true});button(selected,'select_all').attrs.onClick[0]();assert.deepEqual(clone(selected.view.selectedEpisodes),['episode']);button(selected,'cancel').attrs.onClick[0]();assert.equal(selected.view.selectingEpisodes,false);assert.equal(selected.view.selectedEpisodes.length,0)});
 test('batch download and checkboxes keep busy/cache restrictions and confirmation',async()=>{const f=page({item:season,children:[episode],selectingEpisodes:true,selectedEpisodes:['episode']},2);const checkbox=flat(f.roots).find(n=>n.type==='Checkbox');checkbox.attrs.onChange[0](false);assert.equal(f.view.selectedEpisodes.length,0);checkbox.attrs.onChange[0](true);button(f,'download').attrs.onClick[0]();assert.ok(!f.events.some(e=>e[0]==='batchDownload'));assert.equal(f.events.at(-1)[0],'customDialog');await f.events.at(-1)[1].data.actions[1].action();assert.deepEqual(clone(f.events.find(e=>e[0]==='batchDownload')),['batchDownload',['episode']]);const busy=page({item:season,children:[episode],selectingEpisodes:true,busy:true});assert.equal(button(busy,'cancel').attrs.enabled[0],false);assert.equal(flat(busy.roots).find(n=>n.type==='Checkbox').attrs.enabled[0],false);assert.equal(button(page({item:season,children:[episode],usingCache:true}),'batch_download'),undefined)});
 test('empty metadata emits no false story/technical/cast panels',()=>{const f=render('DetailMetadataPanel',{item:{Id:'empty',Name:'Empty',Type:'Movie'}});assert.equal(flat(f.roots).filter(n=>n.type==='Text').length,0)});
+for (const key of ['unfavorite', 'mark_unplayed']) {
+  test('retired ' + key + ' cannot reverse a completed edit', async () => {
+    const f = page(), click = button(f, key).attrs.onClick[0];
+    await click(); await click();
+    assert.equal(f.events.filter(e => e[0] === 'edit').length, 1);
+    assert.equal(f.view.item.UserData[key === 'unfavorite' ? 'IsFavorite' : 'Played'], false);
+  });
+}
+for (const change of ['refresh', 'unlock', 'account', 'renewal', 'target']) {
+  test('old detail actions cannot act after ' + change, async () => {
+    const f = page({ sourceId: 'first' }), v = f.view;
+    const keys = ['continue_play', 'start_over', 'trailer', 'mark_unplayed', 'unfavorite'];
+    const clicks = keys.map(key => [key, button(f, key).attrs.onClick[0]]);
+    if (change === 'refresh') v.replaceChildren([]);
+    if (change === 'unlock') {
+      v.locked = true; v.actionLockChanged();
+      v.locked = false; v.actionLockChanged();
+    }
+    if (change === 'account') f.AppService.client = { session: require('./feature-regression.test.cjs').session('b') };
+    if (change === 'renewal') f.AppService.client.session.token = 'replacement';
+    if (change === 'target') v.item = { ...clone(movie), Id: 'new' };
+    const before = f.events.length;
+    for (const [key, click] of clicks) {
+      await click();
+      assert.deepEqual(f.events.slice(before), [], key); assert.equal(v.busy, false, key);
+    }
+  });
+}
+for (const key of ['continue_play', 'start_over']) {
+  test(key + ' cannot follow a newer source switch', async () => {
+    const f = page({ sourceId: 'first' }), click = button(f, key).attrs.onClick[0];
+    const select = name => flat(f.roots).find(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === name);
+    select('兼容版本').attrs.onClick[0](); assert.equal(f.view.sourceId, 'second');
+    await click();
+    select('原始版本').attrs.onClick[0](); assert.equal(f.view.sourceId, 'first');
+    await click();
+    assert.ok(!f.events.some(e => e[0] === 'detailPlayback' || e[0] === 'route'));
+  });
+}
+for (const mode of ['link', 'hidden', 'pin', 'authorization']) test('trailer rechecks ' + mode, async () => {
+  const f = page(), click = button(f, 'trailer').attrs.onClick[0];
+  if (mode === 'link') f.view.item.RemoteTrailers[0].Url = 'https://example.invalid/other';
+  if (mode === 'hidden') f.view.visible = false;
+  if (mode === 'pin') f.AppLock.permit = () => false;
+  if (mode === 'authorization') f.view.authorizationFailed = true;
+  await click();
+  assert.ok(!f.events.some(e => e[0] === 'startAbility'));
+});
 test('trailer retains external native ability entry',async()=>{const f=page();await button(f,'trailer').attrs.onClick[0]();assert.equal(f.events.find(e=>e[0]==='startAbility')[1].uri,'https://example.invalid/trailer')});
 (async()=>{for(const [n,f]of tests){await f();console.log('PASS '+n)}console.log(`${tests.length} brand media detail regressions passed. SDK trees and fixture callbacks do not prove native geometry or real-server writes.`)})().catch(e=>{console.error(e);process.exitCode=1});

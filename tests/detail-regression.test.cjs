@@ -369,6 +369,37 @@ test('late mutation response cannot update another account or a hidden page', as
 });
 for (const url of ['javascript:alert(1)', 'file:///private/video', 'https://user:pass@example.invalid/', 'https://example.invalid/?api_key=secret', 'https://example.invalid/?access_token=secret', 'https://example.invalid/ bad'])
   test('trailer blocks credential or unsupported URI: ' + url.replace(/secret/g, 'fixture'), () => assert.equal(trailerUrl(movie({ RemoteTrailers: [{ Url: url }] })), ''));
+for (const state of ['hidden', 'locked', 'account', 'denied']) test('trailer refuses unavailable page ' + state, async () => {
+  const { p } = await detail(movie({ RemoteTrailers: [{ Url: 'https://example.invalid/trailer' }] }));
+  if (state === 'hidden') p.onPageHide();
+  if (state === 'locked') p.locked = true;
+  if (state === 'account') AppService.client = undefined;
+  if (state === 'denied') p.authorizationFailed = true;
+  await p.trailer();
+  assert.deepEqual(abilities, []); assert.equal(p.busy, false);
+});
+for (const action of ['trailer', 'favorite', 'played']) for (const renew of [false, true])
+test('late ' + action + ' after unlock reconciles only same-owner edits, renewal=' + renew, async () => {
+  const { p, client } = await detail(movie({ UserData: { IsFavorite: false, Played: false },
+    RemoteTrailers: [{ Url: 'https://example.invalid/trailer' }] }));
+  const held = deferred(), entered = deferred(), start = context.startAbility;
+  const wait = () => { entered.resolve(); return held.promise; };
+  if (action === 'trailer') context.startAbility = wait;
+  else client[action] = wait;
+  try {
+    const pending = action === 'trailer' ? p.trailer() : p.setFlag(action === 'favorite');
+    await entered.promise;
+    p.locked = true; p.actionLockChanged(); p.locked = false; p.actionLockChanged();
+    if (renew) client.session.token = 'replacement';
+    const original = JSON.stringify(p.item), message = p.message;
+    if (action === 'trailer') held.reject(Error('late')); else held.resolve();
+    await pending;
+    if (renew || action === 'trailer') assert.equal(JSON.stringify(p.item), original);
+    else assert.equal(p.item.UserData[action === 'favorite' ? 'IsFavorite' : 'Played'], true);
+    assert.equal(p.message, message);
+    assert.equal(p.busy, false);
+  } finally { context.startAbility = start; held.resolve(); }
+});
 test('trailer selects a valid web link and invokes native viewData action', async () => {
   const { p } = await detail(movie({ RemoteTrailers: [{ Url: 'bad' }, { Url: 'https://example.invalid/trailer' }] })); await p.trailer();
   assert.deepEqual(abilities[0], { action: 'ohos.want.action.viewData', uri: 'https://example.invalid/trailer' });
