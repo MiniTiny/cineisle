@@ -19,6 +19,84 @@ const source = (name, props = {}) => {
   return { ...ui.render(name, { client, visible: true, ...props, appService }), AppService: appService };
 };
 const click = (f, key) => { const button = ui.button(f, key); assert.ok(button, key); return button.attrs.onClick[0](); };
+function focusProbe(f) {
+  const requests = [], context = f.view.getUIContext();
+  const controller = { ...context.getFocusController(), requestFocus(id) { requests.push(id); } };
+  f.view.getUIContext = () => ({ ...context, getFocusController: () => controller });
+  const draw = () => {
+    f.roots.length = 0; f.view.initialRender();
+    const input = ui.flat(f.roots).find(n => n.type === 'TextInput').attrs;
+    assert.ok(input.id?.[0] && input.enableKeyboardOnFocus?.[0], 'search input must enable keyboard focus');
+    return { id: input.id[0], layout: input.onAreaChange[0], focus: input.onFocus[0], blur: input.onBlur[0],
+      preferred: input.defaultFocus[0] };
+  };
+  return { requests, draw, controller };
+}
+for (const entry of ['main', 'standalone', 'results', 'standalone results']) {
+  test('explicit search opening requests keyboard focus once, without submitting or stealing focus after Back: ' + entry, async () => {
+    const { store, before } = seeded(), standalone = entry.startsWith('standalone'), results = entry.endsWith('results');
+    const f = index({ appService: A, tab: 4, searchOnly: standalone, searchExpanded: false,
+      router: { getParams: () => ({ searchOnly: standalone }) }, mode: results ? 'search' : '',
+      search: results ? 'Draft' : '', searchQuery: results ? 'Ocean' : '', load() { assert.fail('unexpected search'); } });
+    const p = f.view, { draw, requests } = focusProbe(f);
+    if (entry === 'standalone') {
+      const init = A.initialize;
+      A.initialize = async () => {};
+      p.load = async () => {};
+      try { await p.aboutToAppear(); } finally { A.initialize = init; }
+    } else click(f, 'search_hint');
+    const field = draw();
+    assert.equal(field.preferred, standalone);
+    field.layout(); field.layout();
+    assert.deepEqual(requests, [field.id]);
+    assert.equal(p.searchFocused, false, 'only native focus can confirm keyboard ownership');
+    field.focus(); assert.equal(p.searchFocused, true);
+    assert.equal(p.onBackPress(), true); field.blur(); field.layout();
+    assert.equal(p.searchFocused, false); assert.deepEqual(requests, [field.id]);
+    assert.equal(p.search, results ? 'Draft' : ''); assert.equal(p.searchQuery, results ? 'Ocean' : '');
+    assert.deepEqual(store.snapshot(), before); assert.equal(h.requests.length, 0);
+  });
+}
+for (const loss of ['hide', 'account']) {
+  test('standalone search loses initial focus intent during startup on ' + loss, async () => {
+    seeded();
+    const gate = h.deferred(), init = A.initialize;
+    const f = index({ appService: A, router: { getParams: () => ({ searchOnly: true }) }, load() {} });
+    const { draw, requests } = focusProbe(f);
+    A.initialize = () => gate.promise;
+    try {
+      const startup = f.view.aboutToAppear();
+      if (loss === 'account') h.activate('b');
+      else { f.view.onPageHide(); f.view.onPageShow(); }
+      gate.resolve(); await startup;
+      const field = draw();
+      assert.equal(field.preferred, false); field.layout(); assert.deepEqual(requests, []);
+    } finally { A.initialize = init; f.view.onPageHide(); }
+  });
+}
+for (const loss of ['reopen', 'hide', 'lock', 'account', 'permission', 'submit', 'manual focus', 'dispose', 'failure']) {
+  test('late search focus cannot override ' + loss, () => {
+    seeded();
+    const f = index({ appService: A, tab: 4, searchExpanded: false, search: 'Ocean', load() {} });
+    const p = f.view, { draw, requests, controller } = focusProbe(f);
+    click(f, 'search_hint'); const field = draw();
+    if (loss === 'reopen') { p.toggleSearch(); p.toggleSearch(); }
+    if (loss === 'hide') { p.onPageHide(); p.onPageShow(); }
+    if (loss === 'lock') { p.locked = true; p.catalogUpdated(); p.locked = false; }
+    if (loss === 'account') h.activate('b');
+    if (loss === 'permission') f.AppLock.permit = () => false;
+    if (loss === 'submit') p.performSearch();
+    if (loss === 'manual focus') { field.focus(); field.blur(); }
+    if (loss === 'dispose') p.aboutToDisappear();
+    if (loss === 'failure') controller.requestFocus = id => { requests.push(id); throw Error('not on tree'); };
+    field.layout(); field.layout();
+    assert.deepEqual(requests, loss === 'failure' ? [field.id] : []);
+    assert.equal(p.searchFocused, false);
+    if (loss === 'reopen') {
+      const fresh = draw(); fresh.layout(); assert.deepEqual(requests, [fresh.id]);
+    }
+  });
+}
 for (const [width, height, scale] of [[320, 700, 1], [320, 700, 2], [760, 360, 1], [760, 360, 2]]) {
   test(`More ${width}x${height}/${scale} exposes existing global search and keeps main tabs`, () => {
     const f = ui.render('Index', { ready: true, signedIn: true, tab: 4, viewportWidth: width, viewportHeight: height }, scale);

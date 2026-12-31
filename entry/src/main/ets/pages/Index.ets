@@ -173,6 +173,8 @@ struct Index {
   private searchErrorReport: SearchErrorReport | undefined = undefined;
   @State private libraryReport: ReadErrorReport | undefined = undefined;
   @State searchFocused: boolean = false;
+  private openingSearch: boolean = false;
+  private searchFocusVisit?: number;
   @State @Watch('librariesChanged') libraries: MediaItem[] = [];
   private directorySource: MediaGridDataSource = new MediaGridDataSource();
   private directoryScroller: Scroller = new Scroller();
@@ -313,11 +315,17 @@ struct Index {
   async aboutToAppear(): Promise<void> {
     const params = router.getParams();
     this.searchOnly = (params as SearchRoute | undefined)?.searchOnly === true;
+    const entryClient = AppService.client;
+    this.openingSearch = this.searchOnly;
     this.syncOnly = !this.searchOnly && (params as SyncRoute | undefined)?.syncOnly === true;
     try {
       await AppService.initialize(getContext(this) as common.UIAbilityContext);
       this.resetAccountState();
       this.ready = true;
+      if (this.openingSearch && this.signedIn && entryClient === this.sessionClient && !this.locked) {
+        this.searchFocusVisit = this.searchRevision;
+      }
+      this.openingSearch = false;
       if (this.signedIn) {
         const route = params as PersonRoute;
         if (!this.syncOnly && route?.personId) { router.replaceUrl({ url: AppRoutes.actor, params: route }); return; }
@@ -330,6 +338,7 @@ struct Index {
   }
 
   onPageHide(): void {
+    this.cancelSearchFocus();
     this.cancelHomeRestore();
     if (this.homeReturn) { this.homeReturn.hidden = true; }
     if (this.actorReturn) { this.actorReturn.hidden = true; }
@@ -389,6 +398,7 @@ struct Index {
   }
 
   aboutToDisappear(): void {
+    this.cancelSearchFocus();
     ++this.browseVisit;
     this.cancelHomeRead();
     this.cancelBrowseRead();
@@ -777,6 +787,24 @@ struct Index {
     const allowed = client ? this.browseAction(this.generation, client) : () => false;
     return () => { if (allowed() && this.browseError && !this.busy) { this.load(); } };
   }
+  private cancelSearchFocus(): void {
+    this.openingSearch = false;
+    this.searchFocusVisit = undefined;
+    this.searchFocused = false;
+  }
+
+  private focusSearchInput(visit: number): void {
+    // Consume once before requesting focus. Showing or dismissing the keyboard triggers another layout.
+    if (visit !== this.searchFocusVisit) { return; }
+    this.searchFocusVisit = undefined;
+    if (!this.searchExpanded || this.searchFocused || !this.searchFormCurrent(visit)) { return; }
+    try {
+      this.getUIContext().getFocusController().requestFocus('index-search-' + visit);
+    } catch (_) {
+      // A detached or unfocusable field can still be focused manually once it is visible.
+    }
+  }
+
   private searchAllowed(): boolean {
     return this.discoveryVisible && this.signedIn && !this.locked && AppLock.permit() &&
       this.sessionClient !== undefined && this.sessionClient === AppService.client;
@@ -1674,7 +1702,10 @@ struct Index {
       this.pulling = false; this.clearQuickPlay();
       this.invalidateRemoval(); ++this.logoutRevision; this.cancelLogin();
     }
-    if (this.locked && (this.searchOnly || this.searchExpanded || this.mode === 'search')) { ++this.searchRevision; }
+    if (this.locked && (this.searchOnly || this.searchExpanded || this.mode === 'search')) {
+      this.cancelSearchFocus();
+      ++this.searchRevision;
+    }
     if (!this.discoveryVisible || !this.ready || this.locked || !AppLock.permit() || this.sessionClient !== AppService.client) { return; }
     const resume = this.resumeBrowse;
     this.resumeBrowse = undefined;
@@ -1919,8 +1950,15 @@ struct Index {
             Row({ space: 8 }) {
               TextInput({ text: this.search, placeholder: $r('app.string.search_hint') }).layoutWeight(1).height(UiLayout.buttonHeight(this.fontScale)).fontSize(14).fontColor(this.palette.foreground)
                 .placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12)
-                .enterKeyType(EnterKeyType.Search)
-                .onFocus(() => { if (this.searchFormCurrent(visit)) { this.editSearch(visit); this.searchFocused = true; } })
+                .id('index-search-' + visit).enableKeyboardOnFocus(true).enterKeyType(EnterKeyType.Search)
+                .defaultFocus(this.searchOnly && this.searchFocusVisit === visit && this.searchFormCurrent(visit))
+                .onAreaChange(() => { this.focusSearchInput(visit); })
+                .onFocus(() => {
+                  if (!this.searchFormCurrent(visit)) { return; }
+                  this.searchFocusVisit = undefined;
+                  this.editSearch(visit);
+                  this.searchFocused = true;
+                })
                 .onBlur(() => { if (this.searchFormCurrent(visit)) { this.searchFocused = false; } })
                 .onChange((value: string) => { if (this.searchFormCurrent(visit)) { this.search = value; } })
                 .onSubmit(() => { if (this.searchFormCurrent(visit)) { this.performSearch(); } })
@@ -2529,8 +2567,13 @@ struct Index {
     this.clearQuickPlay();
     this.pulling = false;
     this.searchExpanded = !this.searchExpanded;
-    if (this.searchExpanded) { this.refreshSearchHistory(); }
-    else { ++this.searchRevision; }
+    if (this.searchExpanded) {
+      this.searchFocusVisit = this.searchRevision;
+      this.refreshSearchHistory();
+    } else {
+      this.cancelSearchFocus();
+      ++this.searchRevision;
+    }
   }
   private editSearch(visit: number): void {
     if (!this.searchFormCurrent(visit) || this.mode !== 'search') { return; }
@@ -2540,7 +2583,12 @@ struct Index {
   }
   private searchEditorAction(): () => void {
     const visit = this.searchRevision;
-    return () => { this.editSearch(visit); };
+    return () => {
+      if (!this.searchFormCurrent(visit) || this.mode !== 'search' || this.searchFocused) { return; }
+      this.editSearch(visit);
+      // The results grid may have recycled the input. Request focus when the new field is laid out.
+      this.searchFocusVisit = ++this.searchRevision;
+    };
   }
   private closeSearch(): void {
     if (!this.searchAllowed()) { return; }
@@ -3016,7 +3064,7 @@ struct Index {
           Column() {
             ForEach([this.searchRevision], (visit: number) => {
               BrandHeader({ label: $r('app.string.search_group'), searchable: this.mode === 'search' && !this.browseError && !this.libraryReport,
-                onSearch: () => { this.editSearch(visit); },
+                onSearch: this.searchEditorAction(),
                 onBack: () => { if (visit === this.searchRevision) { this.closeSearch(); } } })
             }, (visit: number) => String(visit))
           }.width('100%').padding({ left: 16, right: 16, top: 8, bottom: 8 })
