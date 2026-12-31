@@ -104,6 +104,7 @@ export class SystemPlayback {
   private pipStarting: boolean = false;
   private pipStartObserved: boolean = false;
   private pipRevision: number = 0;
+  private movingPiP?: () => boolean;
   private pendingPiP: (() => boolean) | undefined = undefined;
   private restoring: boolean = false;
   private playerReturnPending: boolean = false;
@@ -852,7 +853,24 @@ export class SystemPlayback {
     if (!this.disposed) { this.emit(); }
   }
 
-  startPiP(automatic: boolean = false): Promise<void> {
+  // Keep stop and disposal independent of an outstanding ability transition.
+  private async backgroundForPiP(current: () => boolean): Promise<void> {
+    this.movingPiP = current;
+    try {
+      await this.context.moveAbilityToBackground();
+    } catch (e) {
+      // If Home already won, the user still owns the floating window.
+      if (this.movingPiP === current && current()) {
+        this.view.error(text('pip_failed'));
+        this.stopPiP();
+      }
+    } finally {
+      if (this.movingPiP === current) { this.movingPiP = undefined; }
+    }
+  }
+
+  startPiP(automatic: boolean = false, canLeave?: () => boolean): Promise<void> {
+    const visibility = this.visibilityRevision;
     const revision = this.pipRevision;
     const current = (): boolean => revision === this.pipRevision && this.controlAllowed() &&
       (!automatic || this.wantsAutoPiP());
@@ -890,11 +908,17 @@ export class SystemPlayback {
       }
       this.pendingPiP = undefined;
       this.pipActive = true; this.pipStarting = false; this.sync(true); this.emit();
+      if (automatic || !canLeave || this.hidden || this.restoring || this.playerReturnPending) { return; }
+      const ownsWindow = (): boolean => current() && SystemPlayback.current === this && this.pipActive &&
+        !this.hidden && !this.restoring && !this.playerReturnPending && visibility === this.visibilityRevision && canLeave();
+      if (ownsWindow()) { this.backgroundForPiP(ownsWindow); }
+      else { this.stopPiP(); }
     });
     this.pipWork = operation; return operation;
   }
 
   private async pipStopped(failed: boolean): Promise<void> {
+    this.movingPiP = undefined;
     if (!this.pipActive && this.autoWait) {
       // No window was opened. Let the pending background transition retain
       // independent audio or remember the current play intent for foreground.
