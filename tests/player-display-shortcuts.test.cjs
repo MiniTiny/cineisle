@@ -314,6 +314,84 @@ test('Home with automatic entry never moves the ability a second time', () =>
   }));
 
 
+async function dismissWindow(run) {
+  const router = h.platform.get('@ohos.router');
+  const previous = router.back, original = router.getState;
+  const calls = [];
+  router.back = () => calls.push('back');
+  router.getState = () => ({ index: 2, name: 'Player' });
+  try {
+    await manualWindow(async context => {
+      const { p, sdk, system, hit } = context;
+      hit(); await h.settle();
+      assert.equal(p.pipActive, true);
+      await system.background(true); p.onPageHide(); await h.settle();
+      await run({ ...context, router, calls, win: sdk.windows[0] });
+    });
+  } finally {
+    router.back = previous;
+    if (original) router.getState = original;
+    else delete router.getState;
+  }
+}
+
+for (const reason of ['panelActionDelete', 'dragDelete', '0']) {
+  test('confirmed user dismissal releases the session before the next foreground visit, ' + reason, () =>
+    dismissWindow(async ({ p, system, sdk, win, calls }) => {
+      if (reason === 'dragDelete') await system.pause();
+      if (reason === 'panelActionDelete') await system.setBackground(true);
+      await win.emit('stateChange', 3, reason);
+      await h.settle();
+      assert.deepEqual(calls, []);
+      assert.equal(system.isClosed, false);
+      await win.emit('stateChange', 4, reason);
+      await win.emit('stateChange', 4, reason);
+      await h.settle();
+      assert.deepEqual(calls, ['back']);
+      assert.equal(system.isClosed, true);
+      assert.equal(sdk.sessions[0].destroyed, 1);
+      assert.equal(sdk.taskActive, false);
+      assert.equal(win.stopped, 0);
+      assert.equal(p.returning, true);
+    }));
+}
+
+for (const cause of ['restore', 'relaunch', 'program', 'other', 'error', 'missing', 'legacyWithoutStart',
+  'newPage', 'anotherAccount', 'lock', 'foreground', 'reHide', 'mismatch', 'dispose', 'queuedStop']) {
+  test('PiP stop cannot dismiss another page or consume non-user events after ' + cause, () =>
+    dismissWindow(async ({ p, sdk, system, win, calls, router }) => {
+      const reason = { program: 'requestDelete', other: 'other', missing: undefined, legacyWithoutStart: '0',
+        restore: 'panelActionRestore', queuedStop: '0' };
+      const value = Object.hasOwn(reason, cause) ? reason[cause] : 'panelActionDelete';
+      if (cause !== 'legacyWithoutStart') await win.emit('stateChange', 3, value);
+      if (cause === 'restore') await win.emit('stateChange', 5, value);
+      if (cause === 'relaunch') system.requestPlayerReturn();
+      if (cause === 'newPage') router.getState = () => ({ index: 3, name: 'Detail' });
+      if (cause === 'anotherAccount') h.AppService.client = {};
+      if (cause === 'lock') h.load('service/AppLock.ets').AppLock.locked = true;
+      if (cause === 'foreground') system.foreground(true);
+      if (cause === 'reHide') { system.foreground(true); await system.background(true); }
+      if (cause === 'dispose') system.dispose();
+      if (cause === 'queuedStop') system.stopPiP();
+      await win.emit('stateChange', cause === 'error' ? 6 : 4, cause === 'mismatch' ? 'other' : value);
+      await h.settle();
+      assert.deepEqual(calls, []);
+      if (cause !== 'dispose') assert.equal(system.isClosed, false);
+    }));
+}
+
+test('synchronous legacy STOPPED from an explicit stop is never a user dismissal', () =>
+  dismissWindow(async ({ system, win, calls }) => {
+    win.stopPiP = async () => {
+      await win.emit('stateChange', 3, '0');
+      await win.emit('stateChange', 4, '0');
+    };
+    await system.stopPiP(); await h.settle();
+    assert.deepEqual(calls, []);
+    assert.equal(system.isClosed, false);
+  }));
+
+
 let done = 0;
 process.on('beforeExit', () => { if (done !== tests.length) process.exitCode = 1; });
 (async () => {

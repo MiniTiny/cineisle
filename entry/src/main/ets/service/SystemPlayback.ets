@@ -43,6 +43,7 @@ export interface SystemPlayerView {
   previous?: (request?: SystemQueueRequest) => Promise<void>;
   canControl?: () => boolean;
   canNavigate?: (fromSession?: boolean) => boolean;
+  dismissPlayer?: () => boolean;
   stopped: () => void;
 }
 
@@ -104,6 +105,7 @@ export class SystemPlayback {
   private pipStarting: boolean = false;
   private pipStartObserved: boolean = false;
   private pipRevision: number = 0;
+  private pendingDismissal?: (reason: string) => boolean;
   private movingPiP?: () => boolean;
   private pendingPiP: (() => boolean) | undefined = undefined;
   private restoring: boolean = false;
@@ -679,6 +681,8 @@ export class SystemPlayback {
 
   foreground(fromAbility: boolean = false): void {
     if (this.disposed) { return; }
+    // Even a partial foreground transition ends this dismissal attempt.
+    this.pendingDismissal = undefined;
     const wasHidden = this.hidden;
     if (fromAbility) { this.abilityHidden = false; } else { this.pageHidden = false; }
     if (this.hidden || !wasHidden) { return; }
@@ -784,8 +788,14 @@ export class SystemPlayback {
     const pip = await PiPWindow.create(config);
     this.pip = pip; pip.setAutoStartEnabled(false);
     if (this.disposed) { return; }
-    pip.on('stateChange', (state: PiPWindow.PiPState) => {
+    pip.on('stateChange', (state: PiPWindow.PiPState, reason: string) => {
       if (this.pip !== pip) { return; }
+      if (state === PiPWindow.PiPState.ABOUT_TO_STOP) {
+        this.trackPiPStop(reason);
+        return;
+      }
+      const dismissed = state === PiPWindow.PiPState.STOPPED && this.pendingDismissal?.(reason) === true;
+      this.pendingDismissal = undefined;
       // Entry can overlap disposal. Record native ownership even after controls are revoked.
       if (state === PiPWindow.PiPState.ABOUT_TO_START || state === PiPWindow.PiPState.STARTED) {
         this.pipStartObserved = true;
@@ -796,7 +806,7 @@ export class SystemPlayback {
         // Native stop completion and STOPPED delivery can arrive in either order.
         // Cleanup must keep listening even after this owner is marked disposed.
         if (this.disposed) { this.pipActive = false; this.pipStarting = false; }
-        else if (this.pipActive || this.pipStarting) { this.pipStopped(false); }
+        else if (this.pipActive || this.pipStarting) { this.pipStopped(false, dismissed); }
         this.pipStopSignal?.();
         return;
       }
@@ -917,7 +927,21 @@ export class SystemPlayback {
     this.pipWork = operation; return operation;
   }
 
-  private async pipStopped(failed: boolean): Promise<void> {
+  private trackPiPStop(reason: string): void {
+    this.pendingDismissal = undefined;
+    // Older systems only send "0". Require a matching external stop pair while
+    // backgrounded, without an application stop, restore or intervening visit.
+    if (reason !== 'panelActionDelete' && reason !== 'dragDelete' && reason !== '0') { return; }
+    const revision = this.pipRevision;
+    const visibility = this.visibilityRevision;
+    const current = (): boolean => this.pipActive && this.abilityHidden && !this.restoring &&
+      !this.playerReturnPending && !this.pipStopSignal && !this.pipStopRequest &&
+      revision === this.pipRevision && visibility === this.visibilityRevision &&
+      SystemPlayback.current === this && this.controlAllowed();
+    if (current()) { this.pendingDismissal = (end: string): boolean => end === reason && current(); }
+  }
+
+  private async pipStopped(failed: boolean, dismissed: boolean = false): Promise<void> {
     this.movingPiP = undefined;
     if (!this.pipActive && this.autoWait) {
       // No window was opened. Let the pending background transition retain
@@ -944,6 +968,9 @@ export class SystemPlayback {
     this.playerReturnPending = false;
     this.emit();
     if (failed) { this.view.error(text('pip_failed')); }
+    // A hidden page may not disappear until the next foreground visit. Release
+    // the session immediately once that page accepts the confirmed dismissal.
+    if (dismissed && this.view.dismissPlayer?.()) { await this.dispose(); return; }
     if (this.hidden && !restoring) { await this.pause(); }
     else if (rearm && !failed && this.canPrepareAutoPiP() && Date.now() >= this.autoRetryAt) { this.refreshAutoPiP(); }
     else { await this.setTask(this.backgroundEnabled && this.controller.snapshot().state === 'playing'); }
