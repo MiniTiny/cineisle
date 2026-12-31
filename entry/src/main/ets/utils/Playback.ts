@@ -139,7 +139,11 @@ function subripTiming(lines: string[]): SubripTiming | undefined {
     const arrow = line.indexOf('-->');
     if (arrow < 0) { continue; }
     // Preserve unnumbered cues and existing timing extensions on the first candidate only.
-    if (recovering && line.includes('.')) { continue; }
+    // JS trim treats a residual BOM as space, unlike the SubRip timing grammar.
+    if (line.includes('\uFEFF') || (recovering && line.includes('.'))) {
+      recovering = true;
+      continue;
+    }
     const start = cueTime(line.slice(0, arrow));
     const right = line.slice(arrow + 3);
     const end = cueTime(recovering ? right : right.split('-->', 1)[0].trim().split(/\s/, 1)[0]);
@@ -173,7 +177,10 @@ export function subripCue(lines: string[], start: number, end: number, id: numbe
 export function parseSubtitles(source: string): SubtitleCue[] {
   const cues: SubtitleCue[] = [];
   // SubRip ends a cue at an empty physical line, not a line containing whitespace.
-  for (const block of source.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n\n')) {
+  // Media3 reads one BOM at each physical line start. A mark alone is a
+  // separator, so consume it before splitting cues, never inside HTML text.
+  const document = source.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/\n\uFEFF/g, '\n');
+  for (const block of document.split('\n\n')) {
     const lines = block.split('\n');
     // readLine consumes the final terminator without inventing another empty line.
     if (lines[lines.length - 1] === '') { lines.pop(); }

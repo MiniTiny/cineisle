@@ -962,6 +962,8 @@ node tests/ass-ui.test.cjs
 
 运行 `node tests/srt-timecodes.test.cjs` 和 `node tests/webvtt-numeric.test.cjs`，核对 Android API 34 的 37 组十进制数字、混写时间码、累计毫秒、非法字符、超长字段、播放器时钟和离线原文冷读。用同一批 UTF-8（有无 BOM）和带 BOM 的 UTF-16LE、UTF-16BE 文档对比 Media3 的起止毫秒和原文。单独 CR 分行保留现有兼容性，参考端异常单列。WebVTT 另核对带符号整数。
 
+另以 Android Media3 1.2.1 的 SubripParser 对照行首 U+FEFF。分别标记序号、时间行、样式正文、第二行和空分隔行，混合检查重复标记、空格后的标记、坏时间行后的恢复以及空正文。比较可见对白与起止时间，空正文不生成可见字幕。用播放器时钟验证句间空档和回跳；检查离线缓存原文不变、断网重读仍分为两句。
+
 在同一段内给正确字幕添加损坏的箭头行，核对后续编号的正负边界、前导零、混写数字、空白和连续编号。确认错误编号不能让无编号的时间行进入索引，已正确读取的正文保留后续编号和箭头。另测长串错误行、缺失空行、跨段跳转、在线时钟和离线冷读。
 
 `node tests/srt-text.test.cjs`执行实际解析、在线控制器与离线缓存，覆盖数字及命名字符引用、多语言/补充平面、真实与编码换行标签、引号属性、单次解码、未知/无效引用、可选小时/毫秒、非法时间码、重叠对白和seek边界。离线保留原文，冷读无需HTTP；字幕关闭后的迟到响应不得重新显示。先检查固定基线在相同目标断言失败，再运行修复后的回归。
@@ -1074,7 +1076,7 @@ MPV 配置运行 `node tests/mpv-options.test.cjs`、`node tests/mpv-options-ui.
 
 另用 API 34 上实际执行的 Media3 1.2.1 SubripParser 核对正文开头相邻实体的分段。比较普通空格、全角空格、不可断空格、数字引用和未知引用，保留同段文字与标签内空白。长串空白实体不消耗可见样式片段，后续字幕的时间和文字独立。
 
-运行`node tests/srt-whitespace.test.cjs`及原有SRT专项、协议、完整回归与`./scripts/build.sh`。参考夹具独立采集Android API34的实际`Html.fromHtml`结果；SRT部分使用固定SubripParser的逐行trim与文本循环合约，明确BufferedReader适配边界，不声称完整Media3解码器执行。覆盖不换行/数字/窄不换行空格、其他Unicode空白、文首BOM、全部ASCII控制字符、首个元素前后差别、空行和裁剪空行、LF/CRLF/CR、文件尾无换行、样式与定位。检查原始离线文件冷读零HTTP、在线控制器跨空行的完整对白与清空、时间码兼容及深度/并发预算。预期不得由被测实现重新生成。
+运行`node tests/srt-whitespace.test.cjs`及原有SRT专项、协议、完整回归与`./scripts/build.sh`。参考夹具独立采集Android API34的实际`Html.fromHtml`结果；原夹具以 BufferedReader 分行，保留其中的 HTML 输入和文本预期。行首带 U+FEFF 时，整份 SRT 的预期以 Android API 34 实际运行 Media3 1.2.1 SubripParser 的结果为准，同时检查首句和后续对白。覆盖不换行/数字/窄不换行空格、其他Unicode空白、文首BOM、全部ASCII控制字符、首个元素前后差别、空行和裁剪空行、LF/CRLF/CR、文件尾无换行、样式与定位。检查原始离线文件冷读零HTTP、在线控制器跨空行的完整对白与清空、时间码兼容及深度/并发预算。预期不得由被测实现重新生成。
 
 协议和控制器夹具证明解析文字与时序，不代替Harmony实际字形、主窗口/PiP布局、实体API12/15设备、真实Jellyfin或长时播放验收；这些仍分别记证。其余HTML/TagSoup恢复与布局差距继续保留。
 
