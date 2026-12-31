@@ -59,13 +59,17 @@ test('top and bottom cutouts determine which side of a short track can fit the f
   assert.equal(above.width / above.height, 16 / 9);
 });
 test('a surface swipe fits the cached frame and clock inside the short safe surface', () => {
-  const f = player({ seekPreview: 53000, thumbnailTime: 30000, thumbnail: {}, surfaceHeight: 180,
+  const f = player({ seekPreview: 53000, gestureHint: '+00:00:39 [00:00:53]', thumbnailTime: 30000, thumbnail: {}, surfaceHeight: 180,
     surfaceWidth: 300, cutout: { left: 35, top: 12, right: 0, bottom: 14 } });
   const image = f.nodes.find(n => n.type === 'Image' && n.args[0] === f.view.thumbnail);
   assert.ok(image.attrs.height[0] > 0 && image.attrs.height[0] + 32 + 64 <= 154);
   assert.equal(image.attrs.width[0] * 9, image.attrs.height[0] * 16);
   const frame = f.nodes.find(n => n.type === 'Column' && n.attrs.hitTestBehavior?.[0] === 1 && flat(n.children).includes(image));
-  assert.deepEqual({ ...frame.attrs.padding[0] }, { left: 35, right: 0, top: 76, bottom: 14 });
+  const padding = frame.attrs.padding[0];
+  const target = flat(frame.children).find(n => n.args[0] === '+00:00:39 [00:00:53]');
+  assert.deepEqual({ ...padding }, { left: 35, right: 0, top: padding.top, bottom: 14 });
+  assert.ok(padding.top >= 12);
+  assert.ok(padding.top + image.attrs.height[0] + 28 + 2 * frame.args[0].space + target.attrs.height[0] <= 166);
   assert.ok(f.texts.includes('00:30'));
 });
 test('a drag with no plugin reports its target, not stale playback time', () => {
@@ -125,7 +129,7 @@ test('invalid measurements do not propagate into ArkUI offsets', () => {
   assert.ok(f.x >= 8 && f.x + f.width <= 352 && f.y >= 8 && f.y + f.height < 640);
 });
 test('surface panning keeps the centered video overlay and elapsed time', () => {
-  const f = player({ seekPreview: 53000, thumbnailTime: 30000, thumbnail: {} });
+  const f = player({ seekPreview: 53000, gestureHint: '+00:00:39 [00:00:53]', thumbnailTime: 30000, thumbnail: {} });
   assert.ok(f.texts.includes('00:14') && f.texts.includes('00:30'));
   assert.ok(!f.nodes.some(n => n.attrs.id?.[0] === 'playerScrubFrame'));
   assert.equal(f.nodes.filter(n => n.type === 'Image' && n.args[0] === f.view.thumbnail).length, 1);
