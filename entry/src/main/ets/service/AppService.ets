@@ -697,6 +697,13 @@ export class AppService {
       MediaIdentity.same(record.item.Id, item.Id);
   }
 
+  private static playbackFile(item: MediaItem, sourceId: string = '', sourceName: string = ''): DownloadRecord | undefined {
+    return AppService.downloads.find((record: DownloadRecord) =>
+      record.state === 'complete' && AppService.matchesDownload(record, item) &&
+      (!sourceId || record.mediaSourceId === sourceId) && (!sourceName || record.sourceName === sourceName) &&
+      DownloadedMedia.hasFile(record));
+  }
+
   static async playback(item: MediaItem, sourceId: string = '', offlineOnly: boolean = false, serverChoices?: MediaSource[],
     visit?: ClientRead): Promise<PlaybackRoute> {
     if (item.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
@@ -714,9 +721,7 @@ export class AppService {
     }
     offlineOnly = offlineOnly || (AppService.experience?.snapshot().offline ?? false) ||
       (item.Type === 'Episode' && NetworkPolicy.cacheRequired());
-    const record = AppService.downloads.find((record: DownloadRecord) =>
-      record.state === 'complete' && AppService.matchesDownload(record, item) &&
-      (!sourceId || record.mediaSourceId === sourceId) && DownloadedMedia.hasFile(record));
+    const record = AppService.playbackFile(item, sourceId);
     if (record) {
       const route = AppService.filePlayback(record, item);
       if (!offlineOnly && item.Type === 'Episode') {
@@ -1002,7 +1007,8 @@ export class AppService {
         read.checkRead();
         // Do not discard a partially read catalog, which may already contain a denial.
         const error = e as Error;
-        if (!route.offline || catalog.length || !NetworkPolicy.cacheAllowed() || !mediaReadConnectionFailure(error)) { throw error; }
+        if (catalog.length || !NetworkPolicy.cacheAllowed() || !mediaReadConnectionFailure(error)) { throw error; }
+        if (!AppService.onlineQueueSelected(route)) { throw new Error('offline_mode_enabled'); }
         failure = error;
         localOnly = true;
       }
@@ -1018,10 +1024,15 @@ export class AppService {
     if (!next && failure) { throw failure; }
     if (!next) { return undefined; }
     if (next.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
-    const current = AppService.downloads.find((record: DownloadRecord) => record.path === route.filePath);
-    const matching = route.offline && current?.sourceName ? AppService.downloads.find((record: DownloadRecord) =>
-      record.state === 'complete' && AppService.matchesDownload(record, next) &&
-      record.sourceName === current.sourceName && DownloadedMedia.hasFile(record)) : undefined;
+    let matching: DownloadRecord | undefined = undefined;
+    if (route.offline) {
+      const current = AppService.downloads.find((record: DownloadRecord) => record.path === route.filePath);
+      if (current?.sourceName) { matching = AppService.playbackFile(next, '', current.sourceName); }
+    } else if (failure) {
+      // Preserve the stream's connection error unless the actual neighbor is available locally.
+      matching = AppService.playbackFile(next);
+      if (!matching) { throw failure; }
+    }
     const result = matching ? AppService.filePlayback(matching, next) : await AppService.playback(next, '', localOnly, undefined, read);
     read.checkRead();
     if (!result.offline && AppService.offlinePlaybackRequired()) { throw new Error('offline_mode_enabled'); }

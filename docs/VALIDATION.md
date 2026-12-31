@@ -735,6 +735,8 @@ node tests/poster-cache-ui.test.cjs
 
 运行 `node tests/episode-mixed-queue.test.cjs`，核对两版协议下前后切集、下载版本与字幕、连播偏好、连接故障、权限和账号切换。另跑 episode-contract、offline-download-queue 和 player-queue-finish。设备验收时只下载第二集，在线从第一集自然播至第三集再返回，核对实际片源、字幕、进度回传与片尾行为。从下载页直接播放第二集时检查不会联网补播。
 
+播放在线流时让切集的首个目录请求返回 503。分别验证向前、向后跨季接续已完成下载，当前文件与字幕来自同一记录，恢复联网后下一次切集重新查询在线目录。检查自动缓存关闭、401、403、408、无效响应、第二页失败、目标禁播、文件丢失、已知中间集未下载和查询期间换号、取消或切换手动离线。失败时不得跳到更远的集数或发起额外取流请求。
+
 ## 在线剧集的下一集候选
 
 运行 `node tests/cached-series-next-up.test.cjs`、`node tests/home-contract.test.cjs`、`node tests/series-resume-queue.test.cjs` 和 `node tests/openapi-regression.test.cjs`。两版接口均检查剧集范围和 9 条请求上限。让第 3 或第 9 条才有完整归属，核对详情目标、单集列表起点和实际播放条目；混入其他剧集、类型错误或禁播条目时检查未向错误目标取流。另测归属全缺、权限失败、网络回退和账户切换。
