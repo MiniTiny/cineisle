@@ -429,26 +429,38 @@ for (const loss of ['lock', 'visit', 'session', 'refresh']) test('an automatic p
 });
 
 // Exercise the compiled grid, the card navigation callback, page lifecycle and real query adapter.
-async function leaveLibrary(version = '10.10.0', type = 'Movie', selected = 78) {
+async function leaveLibrary(version = '10.10.0', type = 'Movie', selected = 78, y) {
+  const layouts = new Set(), rects = [];
   const c = h.activate(), jumps = [], routes = [];
   c.useServerVersion(version);
   const collectionType = type === 'Movie' ? 'movies' : type === 'Series' ? 'tvshows' : 'boxsets';
-  const grid = onlineGrid(c, { collectionType, libraryScroller: { scrollToIndex: (...args) => jumps.push(args) },
+  const grid = onlineGrid(c, { collectionType, libraryScroller: {
+    getItemRect(index) { rects.push(index); return { y, height: y === undefined ? 0 : 215 }; },
+    scrollToIndex: (...args) => jumps.push(args)
+  },
     router: { pushUrl: async route => { routes.push(route); } } });
   const { p, scroll, redraw } = grid;
+  const context = p.getUIContext();
+  p.getUIContext = () => ({ ...context, getUIObserver: () => ({
+    on(name, fn) { assert.equal(name, 'didLayout'); layouts.add(fn); },
+    off(name, fn) { assert.equal(name, 'didLayout'); assert.ok(layouts.delete(fn)); }
+  }) });
+  const layout = () => [...layouts].forEach(fn => fn());
+  const start = () => flat(grid.ui.roots).find(n => n.type === 'Grid').attrs.onScrollStart[0];
   h.queue.push(h.response(records(slice(0, 60, type), 140)), h.response(records(slice(60, 60, type), 140)));
   await p.load(); await p.load(true); redraw();
-  const previous = scroll(); previous(73, 81);
+  const previous = scroll(), oldStart = start();
+  if (selected >= 60) previous(73, 81);
   const old = p.browseCard(p.items[selected]);
   old(); await settlePage(); assert.equal(routes.length, 1);
   assert.equal(routes[0].params.item.Id, 'work-' + selected);
   p.onPageHide();
-  return { ...grid, c, jumps, routes, previous, old };
+  return { ...grid, c, jumps, routes, previous, old, oldStart, start, layout, layouts, rects };
 }
 const offsets = () => h.requests.map(x => Number(new URL(x.url).searchParams.get('startIndex')));
 for (const [version, type] of [['10.8.13', 'Movie'], ['10.10.0', 'Series'], ['10.10.0', 'BoxSet']]) {
   test('detail return rechecks the selected library page and resumes the grid once for ' + type, async () => {
-    const { p, scroll, redraw, previous, old, routes, jumps } = await leaveLibrary(version, type);
+    const { p, scroll, redraw, previous, old, routes, jumps, layout } = await leaveLibrary(version, type);
     const changed = slice(60, 60, type); changed[18].Name = 'Rechecked';
     const gate = h.deferred(); h.queue.push(gate.promise, h.response(records(slice(120, 20, type), 140)));
     p.onPageShow(); await settlePage();
@@ -459,13 +471,74 @@ for (const [version, type] of [['10.8.13', 'Movie'], ['10.10.0', 'Series'], ['10
     assert.equal(p.message, ''); assert.equal(p.items.length, 120); assert.equal(p.total, 140);
     assert.equal(p.items[78].Name, 'Rechecked');
     previous(0, 6); assert.deepEqual(jumps, []);
-    scroll()(0, 6); scroll()(73, 81); assert.deepEqual(jumps, [[73, false, 'start']]);
+    scroll()(0, 6); layout(); scroll()(73, 81); assert.deepEqual(jumps, [[73, false, 'start']]);
     scroll()(114, 120); await settlePage();
     assert.deepEqual(offsets(), [0, 60, 60, 120]); assert.deepEqual(ids(p), slice(0, 140, type).map(m => m.Id));
     const queries = h.requests.map(r => Object.fromEntries(new URL(r.url).searchParams));
     assert.deepEqual(queries[2], queries[1]); p.onPageHide();
   });
 }
+
+for (const [version, type] of [['10.8.13', 'Movie'], ['10.10.0', 'Series'], ['10.10.0', 'BoxSet']]) {
+  for (const y of [-31, 0, 237]) test('online anchor preserves ' + type + ' at ' + y, async () => {
+    const f = await leaveLibrary(version, type, 78, y);
+    const page = slice(60, 60, type);
+    page[18].Name = 'Updated';
+    h.queue.push(h.response(records(page, 140)));
+    f.p.onPageShow(); await settlePage(); f.redraw();
+    f.previous(0, 7); f.oldStart(); f.scroll()(0, 7);
+    assert.deepEqual(f.jumps, [], 'wait for the new grid layout');
+    f.layout(); f.layout();
+    assert.deepEqual(f.rects, [79]);
+    assert.equal(f.p.items[78].Name, 'Updated');
+    assert.equal(f.jumps.length, 1);
+    assert.deepEqual(f.jumps[0].slice(0, 3), [79, false, 'start']);
+    assert.equal(f.jumps[0][3].extraOffset.value, y === 0 ? 0 : -y);
+    assert.equal(f.layouts.size, 0); assert.deepEqual(offsets(), [0, 60, 60]);
+    f.p.onPageHide();
+  });
+}
+for (const change of ['width', 'height', 'font']) test('online anchor adapts to ' + change, async () => {
+  const f = await leaveLibrary('10.10.0', 'Movie', 78, 320);
+  h.queue.push(h.response(records(slice(60, 60), 140)));
+  f.p.onPageShow(); await settlePage();
+  if (change === 'font') f.p.fontScale = 2;
+  if (change === 'width') f.p.viewportWidth += 100;
+  if (change === 'height') f.p.viewportHeight += 100;
+  f.layout();
+  assert.deepEqual(f.jumps, [[79, false, 'start']]);
+  f.p.onPageHide();
+});
+for (const change of ['loading scroll', 'scroll', 'sort', 'lock', 'token', 'hide', 'account', 'refresh']) {
+  test('online anchor drops the jump after ' + change, async () => {
+    const f = await leaveLibrary('10.10.0', 'Movie', 78, 227);
+    const gate = h.deferred(); h.queue.push(gate.promise);
+    f.p.onPageShow(); await settlePage(); f.redraw();
+    if (change === 'loading scroll') f.start()();
+    gate.resolve(h.response(records(slice(60, 60), 140))); await settlePage(); f.redraw();
+    const [late] = f.layouts;
+    if (change === 'scroll') f.start()();
+    if (change === 'sort') f.p.libraryDescending = false;
+    if (change === 'lock') f.p.locked = true;
+    if (change === 'token') f.c.session.token = 'renewed';
+    if (change === 'hide') f.p.onPageHide();
+    if (change === 'account') h.activate('other');
+    if (change === 'refresh') {
+      h.queue.push(h.response(records([row('fresh')]))); await f.p.load();
+    }
+    late?.(); f.scroll()(0, 6);
+    assert.deepEqual(f.jumps, []); assert.equal(f.layouts.size, 0);
+    f.p.onPageHide();
+  });
+}
+test('online anchor restores a first-page card without a grid scroll notification', async () => {
+  const f = await leaveLibrary('10.10.0', 'Movie', 3, 107);
+  h.queue.push(h.response(records(slice(0, 60), 140)));
+  f.p.onPageShow(); await settlePage(); f.layout();
+  assert.deepEqual(offsets(), [0, 60, 0]); assert.equal(f.jumps.length, 1);
+  assert.equal(f.jumps[0][0], 4); assert.equal(f.jumps[0][3].extraOffset.value, -107);
+  f.p.onPageHide();
+});
 
 for (const change of ['order', 'total', 'short']) test('library return discards a changed window and restarts once after ' + change, async () => {
   const { p, scroll, redraw, jumps } = await leaveLibrary();
@@ -812,8 +885,18 @@ for (const area of ['library', 'search']) {
 
 for (const area of ['library', 'search']) {
   test(area + ' keeps the saved detail return through verified recovery', async () => {
-    const client = withBackup(), p = area === 'library' ? view() : searchPage();
+    const client = withBackup(), p = area === 'library' ? onlineGrid(client).p : searchPage();
     p.discoveryVisible = true;
+    const layouts = new Set(), jumps = [];
+    const context = p.getUIContext?.();
+    p.getUIContext = () => ({ ...context, getUIObserver: () => ({
+      on(name, fn) { assert.equal(name, 'didLayout'); layouts.add(fn); },
+      off(name, fn) { assert.equal(name, 'didLayout'); assert.ok(layouts.delete(fn)); }
+    }) });
+    p.libraryScroller = {
+      getItemRect: () => ({ y: 102, height: 212 }),
+      scrollToIndex: (...args) => jumps.push(args)
+    };
     const reply = h.response(records([row('one'), row('two')]));
     h.queue.push(reply, unavailable, identity('server'), reply);
     await p.load();
@@ -822,6 +905,13 @@ for (const area of ['library', 'search']) {
     await p.load(false, false, saved);
     assert.equal(saved.current(), true); assert.deepEqual(ids(p), ['one', 'two']);
     assert.equal(h.requests.length, 4);
+    [...layouts].forEach(fn => fn());
+    assert.equal(layouts.size, 0);
+    if (area === 'library') {
+      assert.equal(jumps.length, 1);
+      assert.deepEqual(jumps[0].slice(0, 3), [2, false, 'start']);
+      assert.equal(jumps[0][3].extraOffset.value, -102);
+    }
   });
 
   test(area + ' applies a source change made while locked on unlock', async () => {
