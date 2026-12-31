@@ -17,6 +17,8 @@ import { EMPTY_SUBTITLE_PARAGRAPHS, SubtitleParagraphSpan } from '../utils/Subti
 import { PiPSubtitleController } from '../components/PiPSubtitle';
 import { StyledSubtitleFrame } from '../utils/StyledSubtitle';
 
+interface PiPContentSize { width: number; height: number }
+
 export interface SystemPlayerState { ready: boolean; backgroundEnabled: boolean; pipSupported: boolean; pipActive: boolean }
 export interface SystemQueueRequest {
   readonly paused: boolean;
@@ -42,6 +44,7 @@ export class SystemPlayback {
   private static readonly autoPiPWaitMs: number = 1200;
   private static readonly autoPiPRetryMs: number = 30000;
   private static readonly pipStopConfirmationMs: number = 3000;
+  private static readonly pipAspectLimit: number = Math.fround(2.39);
   private readonly skipBackMs: number;
   private readonly skipForwardMs: number;
   // Fixed Media3 1.2.1 generic previous command restarts after three seconds.
@@ -81,6 +84,8 @@ export class SystemPlayback {
   private taskWanted: boolean = false;
   private pipSupported: boolean = false;
   private pipActive: boolean = false;
+  private pipControl?: PiPWindow.PiPControlStatus;
+  private pipSizeApplied?: PiPContentSize;
   private pipStarting: boolean = false;
   private pipRevision: number = 0;
   private pendingPiP: (() => boolean) | undefined = undefined;
@@ -240,13 +245,7 @@ export class SystemPlayback {
       if (status.state !== 'paused') { ++this.commandRevision; }
       this.setTask(false);
     }
-    if (this.pip && this.pipActive) {
-      try {
-        this.pip.updatePiPControlStatus(PiPWindow.PiPControlType.VIDEO_PLAY_PAUSE,
-          status.state === 'playing' ? PiPWindow.PiPControlStatus.PLAY : PiPWindow.PiPControlStatus.PAUSE);
-        if (status.width > 0 && status.height > 0) { this.pip.updateContentSize(status.width, status.height); }
-      } catch (e) { this.view.error(text('pip_failed')); }
-    }
+    this.syncPiP(status);
     this.refreshAutoPiP();
     if (!this.ready || (!force && !changed && !positionChangedWithoutPlayback && Date.now() - this.lastPublication < SystemPlayback.publicationIntervalMs)) { return; }
     this.lastPublication = Date.now(); this.pending = status;
@@ -563,6 +562,38 @@ export class SystemPlayback {
 
   async queueEnded(): Promise<void> { this.playIntent = false; this.setAutoStart(false); await this.setTask(false); this.sync(true); }
 
+  private pipSize(width: number, height: number): PiPContentSize | undefined {
+    if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width <= 0 || height <= 0) { return undefined; }
+    if (!this.controller.preservesSurfaceAspect) { return { width: width, height: height }; }
+    // Android phone PlayerActivity.pipParams uses Float multiplication and truncates to pixels.
+    const limit = SystemPlayback.pipAspectLimit;
+    return {
+      width: Math.min(width, Math.trunc(Math.fround(height * limit))),
+      height: Math.min(height, Math.trunc(Math.fround(width * limit)))
+    };
+  }
+
+  private syncPiP(status: PlaybackStatus): void {
+    const pip = this.pip;
+    if (!pip || this.disposed || !this.pipActive) { return; }
+    const control = status.state === 'playing' ? PiPWindow.PiPControlStatus.PLAY : PiPWindow.PiPControlStatus.PAUSE;
+    let failed = false;
+    if (control !== this.pipControl) {
+      try {
+        pip.updatePiPControlStatus(PiPWindow.PiPControlType.VIDEO_PLAY_PAUSE, control);
+        this.pipControl = control;
+      } catch (e) { failed = true; }
+    }
+    const size = this.pipSize(status.width, status.height);
+    if (size && (size.width !== this.pipSizeApplied?.width || size.height !== this.pipSizeApplied?.height)) {
+      try {
+        pip.updateContentSize(size.width, size.height);
+        this.pipSizeApplied = size;
+      } catch (e) { failed = true; }
+    }
+    if (failed) { this.view.error(text('pip_failed')); }
+  }
+
   private async ensurePiP(): Promise<void> {
     if (this.pip || this.disposed) { return; }
     const status = this.controller.snapshot();
@@ -570,10 +601,13 @@ export class SystemPlayback {
     this.captions = new PiPSubtitleController(() => { this.view.error(text('pip_subtitle_failed')); });
     this.captions.setText(this.subtitleText, this.subtitleRuns, this.positionedSubtitles, this.subtitleRevision, this.subtitleParagraphs);
     this.captions.setFrame(this.styledFrame);
-    const pip = await PiPWindow.create({ context: this.context, componentController: this.surface,
-      templateType: PiPWindow.PiPTemplateType.VIDEO_PLAY, contentWidth: Math.max(1, status.width), contentHeight: Math.max(1, status.height),
+    const size = this.pipSize(status.width, status.height);
+    const config: PiPWindow.PiPConfiguration = { context: this.context, componentController: this.surface,
+      templateType: PiPWindow.PiPTemplateType.VIDEO_PLAY,
       customUIController: this.captions,
-      controlGroups: [status.route.item.Type === 'Episode' ? PiPWindow.VideoPlayControlGroup.VIDEO_PREVIOUS_NEXT : PiPWindow.VideoPlayControlGroup.FAST_FORWARD_BACKWARD] });
+      controlGroups: [status.route.item.Type === 'Episode' ? PiPWindow.VideoPlayControlGroup.VIDEO_PREVIOUS_NEXT : PiPWindow.VideoPlayControlGroup.FAST_FORWARD_BACKWARD] };
+    if (size) { config.contentWidth = size.width; config.contentHeight = size.height; }
+    const pip = await PiPWindow.create(config);
     this.pip = pip; pip.setAutoStartEnabled(false);
     if (this.disposed) { return; }
     pip.on('stateChange', (state: PiPWindow.PiPState) => {
@@ -597,7 +631,10 @@ export class SystemPlayback {
           pip.stopPiP().catch(() => { if (!this.disposed) { this.view.error(text('pip_failed')); } });
           return;
         }
-        this.pipActive = true; this.pipStarting = false; this.emit();
+        this.pipActive = true; this.pipStarting = false;
+        // Automatic entry may use a controller prepared for a previous video.
+        this.syncPiP(this.controller.snapshot());
+        this.emit();
         this.autoWait?.();
         if (!this.controlAllowed()) { this.pause().then(() => this.stopPiP()); }
         else if (this.controller.snapshot().state === 'playing') {
@@ -608,7 +645,14 @@ export class SystemPlayback {
     });
     pip.on('controlPanelActionEvent', (event: PiPWindow.PiPActionEventType, status?: number) => {
       if (this.disposed || this.pip !== pip || !this.pipActive || (this.pendingPiP && !this.pendingPiP())) { return; }
-      if (event === 'playbackStateChanged') { if (status === PiPWindow.PiPControlStatus.PLAY) { this.play(); } else { this.pause(); } }
+      if (event === 'playbackStateChanged') {
+        // The system button can change optimistically even when playback is denied.
+        this.pipControl = undefined;
+        const command = status === PiPWindow.PiPControlStatus.PLAY ? this.play() : this.pause();
+        command.then(() => {
+          if (!this.disposed && this.pip === pip && this.pipActive) { this.syncPiP(this.controller.snapshot()); }
+        });
+      }
       else if (event === 'nextVideo') { this.next(); }
       else if (event === 'previousVideo') { this.previous(); }
       else if (event === 'fastForward') { this.skip(this.skipForwardMs); }
@@ -678,6 +722,7 @@ export class SystemPlayback {
     }
     this.pendingPiP = undefined;
     this.pipActive = false; this.pipStarting = false;
+    this.pipControl = undefined; this.pipSizeApplied = undefined;
     this.autoWait?.();
     this.captions?.aboutToDisappear();
     const restoring = this.restoring; this.restoring = false; this.emit();

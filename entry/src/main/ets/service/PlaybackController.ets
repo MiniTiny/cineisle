@@ -1232,6 +1232,8 @@ export class PlaybackController {
     }
   }
 
+  get preservesSurfaceAspect(): boolean { return this.player?.preservesSurfaceAspect === true; }
+
   snapshot(): PlaybackStatus {
     return { route: this.route, state: this.closed ? 'released' : this.failed ? 'error' : this.player?.state ?? 'loading', position: this.position,
         duration: this.player?.duration ?? this.duration, speed: this.rate, width: this.player?.width ?? 0, height: this.player?.height ?? 0, checkpoint: this.checkpoint, checkpointCompleted: this.checkpointCompleted, backend: this.player?.backend };

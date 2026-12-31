@@ -15,7 +15,9 @@ const test = (name, fn) => tests.push([name, fn]);
 const srt = '1\n00:00:01,000 --> 00:00:03,000\n<b>你好</b> &amp; hello\n第二行\n\n2\n00:00:04,000 --> 00:00:06,000\nSecond\n';
 const cue = { text: '设备字幕', startTime: 1000, duration: 2000 };
 async function page(item = route(), subtitle = async () => srt) {
-  h.setRoute(item); AppService.client = { report: async () => {}, subtitle };
+  h.setRoute(item);
+  // Keep the session from reset() so the real playback owner can authorize source and queue changes.
+  Object.assign(AppService.client, { report: async () => {}, subtitle });
   const p = new Player(); p.aboutToAppear(); owners.push(p.system); await p.system.initialize();
   p.surfaceId = 'surface'; await p.controller.open(item, 'surface'); await settle(); return p;
 }
@@ -236,7 +238,9 @@ test('exit during PiP start rejects its late makeNode callback', async () => {
 test('media source change clears PiP caption and ignores old native subtitle callbacks', async () => {
   const p = await page(); await p.controller.selectSubtitle('native:12'); nativePlayers[0].emit('timeUpdate', 1500); nativePlayers[0].emit('subtitleUpdate', cue);
   const window = await pip(p), old = nativePlayers[0], original = AppService.playback; AppService.playback = async () => route(episode('e1', 1, 1), 'source-b');
-  try { await p.source(1); await settle(); assert.equal(textOf(window), ''); old.emit('subtitleUpdate', { ...cue, text: '旧字幕' }); assert.equal(textOf(window), '');
+  try {
+    assert.equal(textOf(window), '设备字幕'); assert.equal(p.reportCurrent(), true);
+    await p.source(1); await settle(); assert.equal(textOf(window), ''); old.emit('subtitleUpdate', { ...cue, text: '旧字幕' }); assert.equal(textOf(window), '');
     assert.equal(p.route.mediaSourceId, 'source-b'); assert.equal(p.subtitleKey, '');
   } finally { AppService.playback = original; }
 });

@@ -305,6 +305,86 @@ test('PiP uses same surface and player, reports native controls and video dimens
   s.background(); await settle(); assert.equal(n.state, 'playing'); assert.equal(s.canContinue, true);
   assert.ok(window.controls.some(c => c[0] === 0 && c[1] === 1));
 });
+test('PiP publishes once on entry, then changes controls and video size independently of clock ticks', async () => {
+  const { s, n, session } = await rig(); await s.startPiP();
+  const win = sdk.windows[0]; const before = win.dimensions.length;
+  for (let i = 1; i <= 100; ++i) n.emit('timeUpdate', i * 100);
+  assert.equal(win.dimensions.length - before, 0);
+  assert.deepEqual(win.dimensions, [[1920, 1080]]); assert.deepEqual(win.controls, [[0, 1]]);
+  await command(session, 'pause'); assert.deepEqual(win.controls, [[0, 1], [0, 0]]);
+  n.width = 600; n.height = 2000; s.sync(true);
+  assert.deepEqual(win.dimensions, [[1920, 1080], [600, 1434]]); assert.equal(win.controls.length, 2);
+  await command(session, 'play'); assert.deepEqual(win.controls.at(-1), [0, 1]); assert.equal(win.dimensions.length, 2);
+  await s.stopPiP(); await settle(); s.sync(true); assert.equal(win.dimensions.length, 2);
+  await s.startPiP(); assert.deepEqual(win.dimensions[2], [600, 1434]); assert.equal(win.controls.length, 4);
+});
+test('PiP uses Android phone aspect limits at creation and resize without modifying the player', async () => {
+  const { s, n, c } = await rig(); n.width = 3840; n.height = 1080; await s.startPiP();
+  const win = sdk.windows[0];
+  assert.equal(win.config.contentWidth, 2581); assert.equal(win.config.contentHeight, 1080);
+  assert.equal(c.snapshot().width, 3840); assert.equal(c.snapshot().height, 1080);
+  for (const [width, height] of [[238, 100], [239, 100], [240, 100], [100, 240], [100, 239], [100, 238], [1080, 3840]]) {
+    n.width = width; n.height = height; s.sync();
+  }
+  assert.deepEqual(win.dimensions, [[2581, 1080], [238, 100], [239, 100], [100, 239], [100, 238], [1080, 2581]]);
+});
+for (const [api, reject] of [[12, false], [19, false], [20, false], [26, true]]) {
+  test('PiP only requests a bounded ratio when the engine preserves aspect, API ' + api + ', reject=' + reject, async () => {
+    const info = h.platform.get('@ohos.deviceInfo'), previous = info.sdkApiVersion;
+    const player = new h.NativePlayer(); player.width = 720; player.height = 240;
+    const writes = [];
+    Object.defineProperty(player, 'videoScaleType', { set(value) {
+      writes.push([player.state, value]); if (reject) throw new Error('unsupported');
+    } });
+    h.nativeQueue.push(player); info.sdkApiVersion = api;
+    try {
+      const { s, n } = await rig(); assert.equal(n, player); assert.equal(n.state, 'playing');
+      assert.deepEqual(writes, api >= 20 ? [['prepared', 2]] : []);
+      await s.startPiP(); const win = sdk.windows[0];
+      const expected = api === 20 ? [573, 240] : [720, 240];
+      assert.deepEqual([win.config.contentWidth, win.config.contentHeight], expected);
+      assert.deepEqual(win.dimensions, [expected]);
+    } finally { info.sdkApiVersion = previous; }
+  });
+}
+test('PiP ignores incomplete and invalid pixel pairs until both source dimensions are known', async () => {
+  const { s, n } = await rig(); n.height = 0; await s.startPiP(); const win = sdk.windows[0];
+  assert.equal(win.config.contentWidth, undefined); assert.equal(win.config.contentHeight, undefined);
+  for (const [width, height] of [[0, 1080], [640, -1], [NaN, 480], [Infinity, 480], [640, 480.5]]) {
+    n.width = width; n.height = height; s.sync(true);
+  }
+  assert.deepEqual(win.dimensions, []);
+  n.width = 640; n.height = 480; s.sync(true); assert.deepEqual(win.dimensions, [[640, 480]]);
+});
+test('automatic PiP starts with the current frame size even before another time event arrives', async () => {
+  const { s, n } = await rig(); s.autoPiP = () => true; s.refreshAutoPiP(); await settle();
+  const win = sdk.windows[0]; assert.equal(win.auto, true); assert.deepEqual(win.dimensions, []);
+  n.width = 720; n.height = 1280;
+  await win.autoEnter();
+  assert.deepEqual(win.dimensions, [[720, 1280]]); assert.deepEqual(win.controls, [[0, 1]]);
+  s.sync(); assert.equal(win.dimensions.length, 1); assert.equal(win.controls.length, 1);
+});
+test('PiP retries only the failed native update, leaving the other property current', async () => {
+  const { s, n, v } = await rig(); await s.startPiP(); const win = sdk.windows[0];
+  const resize = win.updateContentSize.bind(win), control = win.updatePiPControlStatus.bind(win);
+  win.updateContentSize = () => { throw new Error('resize'); };
+  n.width = 800; n.height = 600; s.sync(); assert.equal(v.errors.at(-1), 'pip_failed');
+  win.updateContentSize = resize; s.sync(); s.sync();
+  assert.deepEqual(win.dimensions, [[1920, 1080], [800, 600]]); assert.equal(win.controls.length, 1);
+  win.updatePiPControlStatus = () => { throw new Error('control'); };
+  n.width = 640; n.height = 360; await s.pause();
+  assert.deepEqual(win.dimensions.at(-1), [640, 360]); assert.equal(win.controls.length, 1);
+  win.updatePiPControlStatus = control; s.sync(); s.sync();
+  assert.deepEqual(win.controls, [[0, 1], [0, 0]]); assert.equal(win.dimensions.length, 3);
+});
+test('a denied PiP play action restores the paused button without a later clock tick', async () => {
+  const { s, n } = await rig(); await s.pause(); await s.startPiP(); const win = sdk.windows[0];
+  assert.deepEqual(win.controls, [[0, 0]]);
+  sdk.failTask = true;
+  await win.emit('controlPanelActionEvent', 'playbackStateChanged', 1); await settle();
+  assert.equal(n.state, 'paused'); assert.deepEqual(win.controls, [[0, 0], [0, 0]]);
+  assert.equal(win.dimensions.length, 1);
+});
 test('repeated PiP start creates and starts only one window', async () => {
   const { s } = await rig(); await Promise.all([s.startPiP(), s.startPiP()]); assert.equal(sdk.windows.length, 1); assert.equal(sdk.windows[0].started, 1);
 });

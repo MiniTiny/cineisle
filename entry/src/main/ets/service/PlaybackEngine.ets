@@ -22,6 +22,7 @@ export interface PlaybackEvents {
 // The controller retains queue, reports, subtitle caches and progress ownership across engines.
 export interface PlaybackEngine {
   readonly nativeSubtitles: boolean;
+  readonly preservesSurfaceAspect?: boolean;
   readonly backend: PlaybackBackendInfo | undefined;
   readonly state: string;
   readonly duration: number;
@@ -58,6 +59,9 @@ export type PlaybackEngineFactory = () => Promise<PlaybackEngine>;
 export class NativePlaybackEngine implements PlaybackEngine {
   // PlaybackStrategy.showFirstFrameOnPrepare was added in API 17.
   private static readonly pausedFirstFrameMinApi: number = 17;
+  private static readonly aspectFitMinApi: number = 20;
+  private aspectFit: boolean = false;
+  get preservesSurfaceAspect(): boolean { return this.aspectFit; }
   readonly nativeSubtitles: boolean = false;
   get backend(): PlaybackBackendInfo | undefined { return undefined; }
   private player: media.AVPlayer;
@@ -91,7 +95,16 @@ export class NativePlaybackEngine implements PlaybackEngine {
   set audioRendererInfo(value: audio.AudioRendererInfo | undefined) { this.player.audioRendererInfo = value; }
   bind(events: PlaybackEvents): void {
     this.preparedFrame = events.frame;
-    this.player.on('stateChange', events.state);
+    this.player.on('stateChange', (state: string) => {
+      if (!this.released && state === 'prepared' && deviceInfo.sdkApiVersion >= NativePlaybackEngine.aspectFitMinApi) {
+        // PiP can resize the surface independently of the page. Default FIT stretches the video.
+        try {
+          this.player.videoScaleType = media.VideoScaleType.VIDEO_SCALE_TYPE_SCALED_ASPECT;
+          this.aspectFit = true;
+        } catch (e) { this.aspectFit = false; }
+      }
+      events.state(state);
+    });
     this.player.on('timeUpdate', (position: number) => this.updateTime(position, events));
     this.player.on('seekDone', (request: number) => this.confirmSeek(request, events));
     this.player.on('subtitleUpdate', events.subtitle);
