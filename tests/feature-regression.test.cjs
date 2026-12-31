@@ -37,6 +37,7 @@ const context = { filesDir: directory, resourceManager: {
 platform.set('@ohos.file.fs', fileApi);
 require('./sync-platform.cjs').files(fileApi);
 platform.set('@ohos.app.ability.common', {});
+platform.set('@ohos.url', { URL });
 platform.set('@ohos.request', {});
 platform.set('@ohos.file.fileuri', { getUriFromPath: p => 'file://' + p });
 platform.set('@ohos.resourceManager', {});

@@ -13,7 +13,7 @@ import { UserPortrait } from '../components/UserPortrait';
 import { UserPortraits } from '../service/UserPortraits';
 import { PublicUserPicker } from '../components/PublicUserPicker';
 import { needsServerLookup } from '../utils/ManualServerAddress';
-import { ManualServerConnect } from '../components/ManualServerConnect';
+import { ManualServerConnect, ManualServerSubmit } from '../components/ManualServerConnect';
 import { ServerDiscoveryPicker } from '../components/ServerDiscoveryPicker';
 import { DiscoveredServer } from '../utils/ServerDiscovery';
 import { AppService } from '../service/AppService';
@@ -37,6 +37,8 @@ struct Accounts {
   @StorageLink('cineIsleLocked') @Watch('removalLockChanged') locked: boolean = true;
   @State private serversOnly: boolean = false;
   @State private registeringServer: boolean = false;
+  private registeredEndpoint?: DiscoveredServer;
+  private readonly manualSubmit: ManualServerSubmit = {};
   @State private pickerVisit: number = 0;
   @State private pickerLoading: boolean = false;
   @State private usersOnly: boolean = false;
@@ -220,7 +222,13 @@ struct Accounts {
     if (this.busy) { return false; }
     if (this.addressesOnly) { this.addressForm(this.addressVisit, false); }
     else if (this.usersOnly) { this.toggleAdding(); }
-    else { this.returnToServers(this.pickerVisit); }
+    else if (this.registeredEndpoint) {
+      // Only a fresh registration has an address form below the login screen.
+      const endpoint = this.registeredEndpoint;
+      this.beginServerLogin();
+      this.server = endpoint.address;
+      this.discoveredId = endpoint.id;
+    } else { this.returnToServers(this.pickerVisit); }
     return true;
   }
   private async reload(allowed: () => boolean = (): boolean => true): Promise<void> {
@@ -274,6 +282,7 @@ struct Accounts {
   private resetLoginForm(): void {
     this.quickAvailable = undefined;
     this.registeringServer = false;
+    this.registeredEndpoint = undefined;
     this.adding = false;
     this.quickEntry = false;
     this.reauthenticating = false;
@@ -632,7 +641,10 @@ struct Accounts {
       } else {
         const endpoint = await AppService.addServerAddress(address, expected, allowed);
         if (this.serversOnly) {
-          if (allowed()) { this.beginServerLogin(endpoint); }
+          if (allowed()) {
+            this.beginServerLogin(endpoint);
+            this.registeredEndpoint = endpoint;
+          }
           return;
         }
       }
@@ -712,6 +724,15 @@ struct Accounts {
     return (!this.serversOnly && !this.usersOnly) || (visit === this.pickerVisit && this.scopeCurrent() &&
       this.visible && !this.locked && AppLock.permit());
   }
+  private connectRegistration(visit: number): void {
+    if (!this.pickerCurrent(visit) || !this.serversOnly || !this.adding || !this.registeringServer ||
+      this.busy || !this.server.trim()) { return; }
+    if (needsServerLookup(this.server)) {
+      this.manualSubmit.connect?.();
+      return;
+    }
+    this.saveServer();
+  }
   private beginServerLogin(endpoint?: DiscoveredServer): void {
     this.removalRevision++;
     this.pickerVisit++;
@@ -772,15 +793,22 @@ struct Accounts {
 
   @Builder
   private serverEndpoint(visit: number) {
-    TextInput({ text: this.server, placeholder: $r('app.string.server_placeholder') }).height(UiLayout.buttonHeight(this.fontScale)).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).enabled(!this.busy && !this.quickCode).onChange((v: string) => { if (this.pickerCurrent(visit)) { this.changeServer(v); } })
+    TextInput({ text: this.server, placeholder: $r('app.string.server_placeholder') }).height(UiLayout.buttonHeight(this.fontScale)).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12).enabled(!this.busy && !this.quickCode)
+      .onChange((v: string) => { if (this.pickerCurrent(visit) && !this.busy) { this.changeServer(v); } })
+      .enterKeyType(this.registeringServer ? EnterKeyType.Go : EnterKeyType.Done)
+      .onSubmit((key: EnterKeyType) => { if (key === EnterKeyType.Go) { this.connectRegistration(visit); } })
     if (needsServerLookup(this.server)) {
-      ManualServerConnect({ address: this.server, active: this.visible && this.adding && !this.busy && !this.locked,
+      ManualServerConnect({ address: this.server, submit: this.registeringServer ? this.manualSubmit : undefined, active: this.visible && this.adding && !this.busy && !this.locked,
         current: (input: string) => this.pickerCurrent(visit) && this.visible && this.adding && !this.quickCode &&
           !this.busy && this.addressClient === AppService.client && this.server === input && !this.discoveredId,
-        onSelect: (server: DiscoveredServer) => this.selectDiscovered(server) })
+        onSelect: (server: DiscoveredServer) => { if (this.pickerCurrent(visit)) { this.selectDiscovered(server); } } })
     } else {
       ServerDiscoveryPicker({ address: this.server, active: this.visible && this.adding && !this.quickCode,
-        available: !this.busy && !this.locked, onSelect: (server: DiscoveredServer) => { if (this.pickerCurrent(visit)) { this.selectDiscovered(server); } } })
+        available: !this.busy && !this.locked, onSelect: (server: DiscoveredServer) => {
+          if (!this.pickerCurrent(visit) || !this.adding || this.busy || this.quickCode) { return; }
+          this.selectDiscovered(server);
+          if (this.registeringServer) { this.connectRegistration(visit); }
+        } })
     }
   }
 
@@ -1023,9 +1051,7 @@ struct Accounts {
         this.serverEndpoint(visit)
         if (!needsServerLookup(this.server)) {
           BrandButton({ label: $r('app.string.connect_server'), icon: $r('app.media.menu_server'),
-            primary: true, available: !this.busy && !!this.server.trim(), onSelect: () => {
-              if (this.pickerCurrent(visit) && this.registeringServer) { this.saveServer(); }
-            } })
+            primary: true, available: !this.busy && !!this.server.trim(), onSelect: () => this.connectRegistration(visit) })
         }
       } else { this.loginForm(visit) }
       BrandButton({ label: $r('app.string.saved_servers'), icon: $r('app.media.menu_server'),

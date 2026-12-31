@@ -576,6 +576,133 @@ for (const event of ['lock', 'hide', 'replace']) {
   });
 }
 
+for (const back of ['system', 'header']) test('new server login returns to its editable address via ' + back, async () => {
+  const { ui, view, owner, routes } = await chooser({ scale: back === 'header' ? 2 : 1 });
+  h.queue.push(southInfo());
+  await click(await connectForm(ui));
+  repaint(ui);
+  const oldPassword = field(ui, 1);
+  field(ui).attrs.onChange[0]('Bee'); oldPassword.attrs.onChange[0]('fixture');
+  if (back === 'header') await click(action(ui, 'back'));
+  else assert.equal(view.onBackPress(), true);
+  await waitPage(); repaint(ui);
+  assert.equal(view.registeringServer, true);
+  assert.equal(view.server, south);
+  assert.equal(view.discoveredId, 'south');
+  assert.equal(view.password + view.username, '');
+  assert.ok(action(ui, 'connect_server'));
+  assert.equal(action(ui, 'login'), undefined);
+  oldPassword.attrs.onChange[0]('stale');
+  assert.equal(view.password, '');
+  field(ui).attrs.onChange[0]('https://edited.invalid');
+  assert.equal(view.discoveredId, '');
+  assert.equal(view.onBackPress(), true);
+  await waitPage(); repaint(ui);
+  assert.equal(view.adding, false);
+  assert.ok(view.servers.some(s => s.id === 'south' && s.preferred === south));
+  assert.equal(view.onBackPress(), false);
+  assert.equal(h.requests.length, 1);
+  assert.equal(app.client, owner);
+  assert.deepEqual(routes, []);
+});
+test('Go on a full address and Connect share one anonymous save, even on repeated submit', async () => {
+  const { ui, view, owner } = await chooser();
+  const connect = await connectForm(ui), input = field(ui);
+  assert.equal(input.attrs.enterKeyType[0], 2);
+  const submit = input.attrs.onSubmit[0];
+  submit(1); assert.equal(view.busy, false);
+  const gate = h.deferred();
+  h.queue.push(gate.promise);
+  submit(2); submit(2); await click(connect);
+  try { assert.equal(h.requests.length, 1); }
+  finally { gate.resolve(southInfo()); await waitPage(); }
+  assert.equal(view.registeringServer, false);
+  assert.equal(view.discoveredId, 'south');
+  assert.ok(!h.requests[0].options.header.Authorization.includes('Token='));
+  assert.equal(app.client, owner);
+  view.onBackPress(); repaint(ui);
+  submit(2); await waitPage();
+  assert.equal(h.requests.length, 1);
+  assert.equal(view.registeringServer, true);
+});
+test('Go on shorthand only resolves it, then Go confirms the full address', async () => {
+  const { ui, view, owner, before } = await chooser();
+  await click(action(ui, 'add_server')); repaint(ui);
+  field(ui).attrs.onChange[0]('south.invalid:9000/sea'); repaint(ui);
+  const manual = ui.childViews.findLast(c => c.constructor.name === 'ManualServerConnect');
+  manual.aboutToAppear();
+  h.queue.push(southInfo());
+  field(ui).attrs.onSubmit[0](2); await waitPage();
+  assert.equal(view.server, 'https://south.invalid:9000/sea');
+  assert.equal(view.discoveredId, 'south');
+  assert.equal(view.registeringServer, true);
+  assert.deepEqual(signature(), before);
+  manual.aboutToDisappear(); repaint(ui);
+  h.queue.push(southInfo());
+  field(ui).attrs.onSubmit[0](2); await waitPage();
+  assert.equal(view.registeringServer, false);
+  assert.equal(h.requests.length, 2);
+  assert.deepEqual(h.requests[0].options.header, { Accept: 'application/json' });
+  assert.ok(!h.requests[1].options.header.Authorization.includes('Token='));
+  assert.equal(app.client, owner);
+});
+const lanChoice = { id: 'south', address: south, name: 'South' };
+async function discoveryForm(ui) {
+  await click(action(ui, 'add_server')); repaint(ui);
+  const picker = ui.childViews.findLast(c => c.constructor.name === 'ServerDiscoveryPicker');
+  picker.aboutToAppear(); await waitPage(); picker.servers = [lanChoice];
+  return picker;
+}
+for (const match of [true, false]) test('selected LAN server rechecks identity before opening login, match ' + match, async () => {
+  const { ui, view, owner, before } = await chooser();
+  const picker = await discoveryForm(ui);
+  h.queue.push(match ? southInfo() : info());
+  await picker.choose(lanChoice); await waitPage(); repaint(ui);
+  assert.equal(ui.events.filter(e => e[0] === 'discoveryVerify').length, 1);
+  assert.equal(h.requests.length, 1);
+  assert.ok(!h.requests[0].options.header.Authorization.includes('Token='));
+  assert.equal(view.registeringServer, !match);
+  assert.equal(view.discoveredId, 'south');
+  assert.equal(view.server, south);
+  if (match) {
+    assert.equal(flat(ui.roots).filter(t => t.type === 'TextInput').length, 2);
+    assert.equal((await store.servers()).find(p => p.id === 'south').preferred, south);
+    assert.equal(view.onBackPress(), true);
+    assert.equal(view.registeringServer, true);
+  } else {
+    assert.equal(view.message, 'server_identity_mismatch');
+    assert.deepEqual(signature(), before);
+  }
+  assert.equal(app.client, owner);
+});
+test('leaving discovery while the second identity check is pending invalidates the save and selection', async () => {
+  const { ui, view, before } = await chooser();
+  const picker = await discoveryForm(ui), gate = h.deferred();
+  h.queue.push(gate.promise);
+  const pending = picker.choose(lanChoice);
+  await waitPage();
+  try {
+    assert.equal(h.requests.length, 1);
+    assert.equal(view.onBackPress(), true);
+    await waitPage(); repaint(ui);
+    await click(action(ui, 'add_server'));
+    picker.onSelect(lanChoice);
+  } finally { gate.resolve(southInfo()); await pending; await waitPage(); }
+  assert.equal(view.server, '');
+  assert.equal(view.registeringServer, true);
+  assert.equal(h.requests.length, 1);
+  assert.deepEqual(signature(), before);
+});
+test('an existing server login returns straight to its saved list', async () => {
+  const { ui, view, before } = await chooser({ empty: true });
+  await click(action(ui, 'login')); repaint(ui);
+  assert.equal(view.onBackPress(), true);
+  await waitPage(); repaint(ui);
+  assert.equal(view.adding, false);
+  assert.ok(action(ui, 'add_server'));
+  assert.deepEqual(signature(), before);
+});
+
 async function main() {
   for (const { name, check } of tests) {
     h.reset();
