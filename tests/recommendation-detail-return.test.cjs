@@ -49,7 +49,23 @@ async function fixture(discover = false) {
     p.initialRender();
     flat(ui.roots).find(node => node.type === 'Grid').attrs.onScrollStart[0]();
   }
-  return { p, calls, layouts, routes, client, data, open, back, layout, scroll };
+  function draw() {
+    ui.roots.length = 0;
+    p.initialRender();
+    return flat(ui.roots);
+  }
+  function tab(name) {
+    const button = draw().find(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === 'app.string.tab_' + name);
+    assert.ok(button, name);
+    button.attrs.onClick[0]();
+    return loading;
+  }
+  function visible(first) {
+    const attrs = draw().find(n => n.type === 'Grid').attrs;
+    attrs.onScrollIndex[0](first, Math.max(first, p.items.length));
+    return attrs;
+  }
+  return { p, calls, layouts, routes, client, data, open, back, layout, scroll, tab, visible };
 }
 
 for (const discover of [false, true]) {
@@ -180,6 +196,101 @@ test('no restoration on route rejection or authorization failure', async () => {
   await f.back();
   assert.equal(f.layouts.size, 0);
   assert.equal(f.p.items.length, 0);
+});
+for (const discover of [false, true]) {
+  test((discover ? 'discover' : 'rewatch') + ' bottom navigation reloads and locates the first visible work', async () => {
+    const f = await fixture(discover);
+    const cell = f.p.items.findIndex(row => row.Id === id) + 1;
+    f.visible(cell);
+    await f.tab('more');
+    f.data.rows = [movie('other'), { ...movie(alias), Name: 'Updated' }, movie('last')];
+    await f.tab('recommend');
+    f.layout(); f.layout();
+    assert.equal(f.data.reads, 2);
+    assert.equal(f.p.discover, discover);
+    assert.deepEqual(f.calls[0], ['rect', cell]);
+    const index = f.p.items.findIndex(row => row.Id === alias);
+    assert.ok(index >= 0);
+    assert.deepEqual(f.calls[1].slice(0, 4), ['row', index + 1, false, 'start']);
+    assert.equal(f.calls[1][4].extraOffset.value, -48);
+    assert.equal(f.calls.length, 2);
+    f.open(alias);
+    assert.equal(f.routes[0].params.item.Name, 'Updated');
+  });
+}
+test('return to recommendations skips a type change, using the next surviving work', async () => {
+  const f = await fixture();
+  f.p.usingCache = true;
+  f.visible(6);
+  await f.tab('more');
+  f.data.rows = [movie('d'), { ...movie(alias), Type: 'Series' }, movie('f')];
+  await f.tab('recommend');
+  f.layout();
+  assert.deepEqual(f.calls[0], ['rect', 6]);
+  assert.deepEqual(f.calls[1].slice(0, 2), ['row', 3]);
+});
+test('return to recommendations keeps the target across a second departure during a read', async () => {
+  const f = await fixture(), gate = h.deferred();
+  f.visible(5);
+  await f.tab('more');
+  f.client.recommend = () => gate.promise;
+  const stale = f.tab('recommend');
+  await f.tab('more');
+  f.client.recommend = async () => [movie(alias), movie('new')];
+  await f.tab('recommend');
+  gate.resolve([movie('old')]);
+  await stale;
+  f.layout();
+  assert.deepEqual(f.calls.map(c => c.slice(0, 2)), [['rect', 5], ['row', 1]]);
+  assert.equal(f.p.items[0].Id, alias);
+});
+test('active scrolling during a tab return cancels restoration even before results arrive', async () => {
+  const f = await fixture(), gate = h.deferred();
+  f.visible(5);
+  await f.tab('more');
+  f.client.recommend = () => gate.promise;
+  const pending = f.tab('recommend');
+  f.scroll();
+  gate.resolve(f.data.rows);
+  await pending;
+  f.layout();
+  assert.deepEqual(f.calls, [['rect', 5]]);
+});
+test('old grid callbacks cannot displace a queued return and reselecting the active tab resets it', async () => {
+  const f = await fixture();
+  const old = f.visible(5);
+  await f.tab('more');
+  await f.tab('recommend');
+  old.onScrollStart[0]();
+  f.layout();
+  assert.deepEqual(f.calls.at(-1).slice(0, 2), ['row', 5]);
+  f.visible(4);
+  await f.tab('more');
+  await f.tab('recommend');
+  const [late] = f.layouts;
+  await f.tab('recommend');
+  late();
+  assert.equal(f.calls.length, 3);
+});
+test('the header stays visible when it was the first cell', async () => {
+  const f = await fixture();
+  f.visible(0);
+  await f.tab('more');
+  await f.tab('recommend');
+  f.layout();
+  assert.deepEqual(f.calls, []);
+});
+for (const change of ['mode', 'account', 'lock', 'dispose']) test('reject the suspended recommendation after ' + change, async () => {
+  const f = await fixture();
+  f.visible(5);
+  await f.tab('more');
+  if (change === 'mode') f.p.discover = true;
+  if (change === 'account') f.client.session.userId = 'new';
+  if (change === 'lock') { f.p.locked = true; f.p.catalogUpdated(); f.p.locked = false; }
+  if (change === 'dispose') f.p.aboutToDisappear();
+  await f.tab('recommend');
+  f.layout();
+  assert.deepEqual(f.calls, [['rect', 5]]);
 });
 (async () => {
   for (const { name, run } of tests) {

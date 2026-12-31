@@ -255,6 +255,8 @@ CINEISLE_UI_CAPTURE_DIR=.local/ui-captures python3 tests/brand-player-emulator.t
 
 ## 推荐页返回与删除
 
+从推荐列表后段切换到演员，滚动后切到更多，再分别返回。核对两页独立恢复，发现与重温各测一次。另测关闭搜索、快速往返、手动刷新、锁屏、换账号、缓存提示、演员筛选变化和同名人物替换。手动滚动后不应再被旧回调拉回。
+
 运行 `node tests/recommendation-detail-return.test.cjs`。检查发现、重温在延迟加载、服务端重排、UUID 写法变化、移除、窗口旋转、字号变化及缓存提示出现时的定位。覆盖手动刷新、触摸滚动、模式与账户切换、锁屏和离页。模拟器对照详情返回前后的标题、坐标和再次打开的作品身份。
 
 运行 `node tests/recommendation-removals.test.cjs`。宿主夹具执行 SDK 转换后的首页与本地目录读写，用受控请求覆盖发现和重温两种列表。检查从详情返回时列表响应和删除确认的两种顺序、删除成功与失败、同一影片的不同 UUID 写法、缓存回退、旧卡片点击及长按、切换时清空理由。配合 `recommendation-reason-ownership` 和 `cached-recommendations-page` 检查跨账号及离线行为。真机操作和真实服务端删除需单独验收。

@@ -164,6 +164,7 @@ struct Index {
   private libraryScroller: Scroller = new Scroller();
   private searchScroller: Scroller = new Scroller();
   private browseFirst: number = 0;
+  private readonly tabPositions: Map<number, () => void> = new Map<number, () => void>();
   private stopBrowseRestore?: () => void;
   private browseReturn: BrowseReturn | undefined = undefined;
   @State private browseAppendFailed: boolean = false;
@@ -406,6 +407,7 @@ struct Index {
     this.cancelHomeRead();
     this.cancelBrowseRead();
     this.actorReturn = undefined;
+    this.tabPositions.clear();
     this.clearHomePosition();
     this.takeBrowseReturn();
   }
@@ -569,7 +571,8 @@ struct Index {
     const client = this.sessionClient;
     const visit = this.browseVisit;
     return (first: number, last: number): void => {
-      const count = this.items.length;
+      const actors = this.tab === MainTab.Actors && !this.mode;
+      const count = actors ? this.profiles.length : this.items.length;
       if (!client || !count || visit !== this.browseVisit || !this.pageActionCurrent(version, client) ||
         !Number.isInteger(first) || !Number.isInteger(last) || first < 0 || last < first) { return; }
       if (search) {
@@ -577,6 +580,10 @@ struct Index {
         if (this.mode === 'search') {
           this.browseFirst = Math.max(0, first - (this.showSearchHistory() ? 1 : 0));
         }
+        return;
+      }
+      if (!this.searchExpanded && (actors || this.recommendationFeed())) {
+        this.browseFirst = first;
         return;
       }
       if (this.tab !== MainTab.Library || this.searchExpanded || last > count + 1 ||
@@ -648,6 +655,7 @@ struct Index {
 
   private resetAccountState(): void {
     this.actorReturn = undefined;
+    this.tabPositions.clear();
     this.clearHomePosition();
     this.takeBrowseReturn();
     this.actorFilterSource = undefined;
@@ -1051,7 +1059,9 @@ struct Index {
 
   private browseScrollStart(visit: number): () => void {
     return (): void => {
-      if (visit === this.browseVisit) { this.stopBrowseRestore?.(); }
+      if (visit !== this.browseVisit) { return; }
+      if (!this.mode && !this.searchExpanded) { this.tabPositions.delete(this.tab); }
+      this.stopBrowseRestore?.();
     };
   }
 
@@ -1151,7 +1161,9 @@ struct Index {
     };
   }
 
-  private async load(more: boolean = false, pulled: boolean = false, saved?: BrowseReturn, home?: HomeReturn): Promise<void> {
+  private async load(more: boolean = false, pulled: boolean = false, saved?: BrowseReturn, home?: HomeReturn,
+    resumeTab: boolean = false): Promise<void> {
+    if (!resumeTab && !this.mode && !this.searchExpanded) { this.tabPositions.delete(this.tab); }
     const actor = this.actorReturn;
     this.actorReturn = undefined;
     if (home && home.current()) {
@@ -1340,18 +1352,62 @@ struct Index {
             });
           }
         }
+        if (resumeTab) { this.restoreTabAfterLayout(); }
         if (home && client && this.restoringHome === home) { this.restoreHomeAfterLayout(home, version, client); }
       }
     }
   }
 
+  private saveTabPosition(): void {
+    this.saveHomeTab();
+    const client = this.sessionClient;
+    const tab = this.tab;
+    // Keep an outstanding target when another tab is selected before data or layout arrives.
+    if (!client || this.mode || this.searchOnly || this.searchExpanded || this.tabPositions.has(tab) ||
+      !this.pageActionCurrent(this.generation, client)) { return; }
+    if (tab === MainTab.Actors) {
+      const actor = this.profiles[this.browseFirst - this.actorRow(0)];
+      if (!actor) { return; }
+      const saved = this.actorPosition(actor.person.Id, this.browseFirst, client);
+      this.tabPositions.set(tab, () => this.restoreActorRow(saved));
+    } else if (this.recommendationFeed()) {
+      const index = this.browseFirst - this.gridCardCell(0);
+      if (!this.items[index]) { return; }
+      const anchor = this.browseAnchor(this.libraryScroller, this.browseFirst);
+      const order = this.mediaReturnOrder(this.items, index);
+      const discover = this.discover;
+      const matches = captureSessionIdentity(client.session, true);
+      const store = AppService.experience;
+      this.tabPositions.set(tab, () => {
+        if (this.recommendationFeed() && this.discover === discover && store === AppService.experience &&
+          this.pageActionCurrent(this.generation, client) && matches(client.session)) {
+          this.restoreMediaPosition(order, anchor);
+        }
+      });
+    }
+  }
+
+  private restoreTabAfterLayout(): void {
+    const tab = this.tab;
+    const restore = this.tabPositions.get(tab);
+    if (!restore || this.mode || this.searchExpanded) { return; }
+    const visit = this.browseVisit;
+    this.afterBrowseLayout(() => {
+      if (visit !== this.browseVisit || tab !== this.tab || this.mode || this.searchExpanded ||
+        this.tabPositions.get(tab) !== restore) { return; }
+      this.tabPositions.delete(tab);
+      restore();
+    });
+  }
+
   private switchTab(index: number): void {
+    const resumeTab = index !== this.tab || this.searchExpanded || this.mode === 'search';
     const returning = index === MainTab.Library && this.tab === MainTab.Library && this.mode === 'library' &&
       !this.searchExpanded && this.sessionClient === AppService.client && !this.locked &&
       this.libraries.some((library: MediaItem) => library.Id === this.parentId);
     const directoryId = returning ? this.parentId : '';
     if (index !== this.tab) {
-      this.saveHomeTab();
+      this.saveTabPosition();
       this.logoutDialog.dismiss?.();
       ++this.logoutRevision;
     }
@@ -1361,7 +1417,7 @@ struct Index {
     this.collectionType = '';
     this.items = []; this.resume = []; this.homeSections = []; this.libraries = []; this.actors = []; this.downloads = [];
     this.sectionTitle = ''; this.total = 0; this.usingCache = false;
-    this.load(false, false, undefined, index === MainTab.Home ? this.takeHomeTab() : undefined);
+    this.load(false, false, undefined, index === MainTab.Home ? this.takeHomeTab() : undefined, resumeTab);
     // A new read cancels prior scroll requests. Bind this return to the new directory visit.
     this.directoryTarget = directoryId;
   }
@@ -1487,13 +1543,20 @@ struct Index {
         return;
       }
     }
-    // Resolve against the new list, preferring the next surviving neighbour after a removal.
+    this.restoreMediaPosition(this.mediaReturnOrder(saved.items, saved.index), anchor);
+  }
+
+  private mediaReturnOrder(items: MediaItem[], index: number): string[] {
+    // Retain identities only, preferring the next surviving neighbour after a removal.
+    return items.slice(index).concat(items.slice(0, index).reverse()).map((item: MediaItem) => this.mediaPositionKey(item));
+  }
+
+  private restoreMediaPosition(order: string[], anchor: BrowseAnchor): void {
     const positions = new Map<string, number>();
     const rows = this.mode === 'search' ? this.groupedSearchCards() : this.items;
     rows.forEach((item: MediaItem, index: number) => positions.set(this.mediaPositionKey(item), index));
-    const order = saved.items.slice(saved.index).concat(saved.items.slice(0, saved.index).reverse());
-    for (const item of order) {
-      const index = positions.get(this.mediaPositionKey(item));
+    for (const key of order) {
+      const index = positions.get(key);
       if (index === undefined) { continue; }
       if (this.mode === 'search') {
         this.restoreAnchor(this.searchScroller, this.searchCardCell(rows, index), anchor);
@@ -1758,6 +1821,7 @@ struct Index {
   private catalogUpdated(): void {
     if (this.locked) {
       this.actorReturn = undefined;
+      this.tabPositions.clear();
       this.clearHomePosition();
       this.directoryTarget = '';
       this.actorFilterSource = undefined;
@@ -2356,15 +2420,7 @@ struct Index {
     const index = this.profiles.findIndex((row: ActorProfile) => row.person.Id === id);
     if (index < 0) { return; }
     this.stopBrowseRestore?.();
-    const matches = captureSessionIdentity(client.session);
-    const store = AppService.experience;
-    const filters = this.actorFilterKey();
-    const saved: ActorReturn = {
-      personId: id, anchor: this.browseAnchor(this.actorScroller, this.actorRow(index)), hidden: false,
-      current: () => this.pageActionCurrent(this.generation, client) && matches(client.session) &&
-        store === AppService.experience && this.tab === MainTab.Actors && !this.mode && !this.searchExpanded &&
-        filters === this.actorFilterKey()
-    };
+    const saved = this.actorPosition(id, this.actorRow(index), client);
     this.actorReturn = saved;
     try {
       await router.pushUrl({ url: AppRoutes.actor, params: { personId: id, personName: actor.person.Name } });
@@ -2375,12 +2431,28 @@ struct Index {
     }
   }
 
+  private actorPosition(id: string, row: number, client: JellyfinClient): ActorReturn {
+    const matches = captureSessionIdentity(client.session);
+    const store = AppService.experience;
+    const filters = this.actorFilterKey();
+    return {
+      personId: id, anchor: this.browseAnchor(this.actorScroller, row), hidden: false,
+      current: () => this.pageActionCurrent(this.generation, client) && matches(client.session) &&
+        store === AppService.experience && this.tab === MainTab.Actors && !this.mode && !this.searchExpanded &&
+        filters === this.actorFilterKey()
+    };
+  }
+
+  private restoreActorRow(saved: ActorReturn): void {
+    if (!saved.current()) { return; }
+    const index = this.profiles.findIndex((row: ActorProfile) => MediaIdentity.same(row.person.Id, saved.personId));
+    if (index >= 0) { this.restoreAnchor(this.actorScroller, this.actorRow(index), saved.anchor); }
+  }
+
   private restoreActorAfterLayout(saved: ActorReturn): void {
     const visit = this.browseVisit;
     this.afterBrowseLayout(() => {
-      if (visit !== this.browseVisit || !saved.current()) { return; }
-      const index = this.profiles.findIndex((row: ActorProfile) => MediaIdentity.same(row.person.Id, saved.personId));
-      if (index >= 0) { this.restoreAnchor(this.actorScroller, this.actorRow(index), saved.anchor); }
+      if (visit === this.browseVisit) { this.restoreActorRow(saved); }
     });
   }
 
@@ -2520,7 +2592,10 @@ struct Index {
   private refreshActors(filterOnly: boolean = false, loaded?: ExperienceState): void {
     if (this.tab === MainTab.Actors) {
       this.catalogDialog.dismiss?.();
-      if (!this.mode) { this.stopBrowseRestore?.(); }
+      if (!this.mode) {
+        if (filterOnly) { this.tabPositions.delete(MainTab.Actors); }
+        this.stopBrowseRestore?.();
+      }
     }
     const source = filterOnly ? this.actorFilterSource : undefined;
     const local = AppService.local;
@@ -2640,7 +2715,10 @@ struct Index {
   }
   private toggleSearch(): void {
     if (!this.searchAllowed()) { return; }
-    if (!this.searchExpanded) { this.saveHomeTab(); }
+    if (!this.searchExpanded) {
+      this.saveTabPosition();
+      this.stopBrowseRestore?.();
+    }
     this.clearQuickPlay();
     this.pulling = false;
     this.searchExpanded = !this.searchExpanded;
@@ -2650,6 +2728,7 @@ struct Index {
     } else {
       this.cancelSearchFocus();
       ++this.searchRevision;
+      this.restoreTabAfterLayout();
       if (this.tab === MainTab.Home && this.sessionClient) {
         const saved = this.takeHomeTab();
         if (saved) { this.restoreHomeAfterLayout(saved, this.generation, this.sessionClient); }
@@ -2778,7 +2857,15 @@ struct Index {
       BrandHeading({ label: $r('app.string.actor_filters'), icon: $r('app.media.menu_settings') })
       Text($r('app.string.actor_search')).fontSize(14).fontColor(this.palette.muted).width('100%')
       TextInput({ text: this.actorQuery, placeholder: $r('app.string.actor_search') }).height(UiLayout.buttonHeight(this.fontScale)).fontColor(this.palette.foreground).placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(14).width('100%')
-        .onChange((value: string) => { this.actorQuery = value; this.refreshActors(true); })
+        .onChange((value: string) => {
+          // Remounting the filter can echo the current query before the list has finished layout.
+          const source = this.actorFilterSource;
+          if (value === this.actorQuery && source?.current() && source.revision === AppService.local?.experienceRevision) {
+            return;
+          }
+          this.actorQuery = value;
+          this.refreshActors(true);
+        })
       BrandChoice({ label: $r('app.string.actor_sort'), icon: $r('app.media.menu_settings'),
         choices: actorOrders.map((choice: ActorOrderChoice): SelectOption => ({ value: text(choice.caption) })),
         selected: Math.max(0, actorOrders.findIndex((choice: ActorOrderChoice) => choice.value === this.actorOrder)),
@@ -2875,7 +2962,8 @@ struct Index {
       }, (actor: ActorProfile) => `${this.browseVisit}|${JSON.stringify(actor.person)}|${actor.watched}:${actor.unplayed}:${actor.playCount}:${actor.followed}:${actor.newCount}:${JSON.stringify(actor.tags)}`)
       if (this.hasActorProfiles && this.profiles.length === 0 && !this.busy) { ListItem() { BrandState({ label: $r('app.string.no_filter_matches'), icon: $r('app.media.nav_user_active') }) } }
     }.height('100%').width('100%')
-      .onScrollStart(() => this.stopBrowseRestore?.())
+      .onScrollIndex(this.browseScroll(this.generation))
+      .onScrollStart(this.browseScrollStart(this.browseVisit))
   }
 
   private removalAction(record: DownloadRecord): () => void {

@@ -49,7 +49,10 @@ async function setup() {
   }
   async function back() { p.onPageHide(); p.onPageShow(); await tick(); }
   function layout() { [...layouts].forEach(fn => fn()); }
-  return { p, client, routes, data, draw, calls, tap, layouts, back, layout };
+  function visible(first) {
+    draw().find(n => n.type === 'List').attrs.onScrollIndex[0](first, p.profiles.length);
+  }
+  return { p, client, routes, data, draw, calls, tap, layouts, back, layout, visible };
 }
 
 test('after a rank and name change only the matching person is restored and can reopen', async () => {
@@ -164,6 +167,104 @@ test('a failed push is cleared, and its late rejection cannot cancel a later vis
   assert.equal(f.p.actorReturn, undefined);
   await f.back();
   assert.equal(f.layouts.size, 0);
+});
+test('tab return restores the same person after rank, name and UUID spelling change', async () => {
+  const f = await setup();
+  f.visible(4);
+  f.tap('app.string.tab_more');
+  service.snapshot = h.snapshot([credit('other', 'Indigo', 10), credit(alias, 'Violet', 9), credit('s', 'Silver', 5)]);
+  f.tap('app.string.tab_actors');
+  f.layout(); f.layout();
+  assert.deepEqual(f.calls.map(c => c.slice(0, 2)), [['rect', 4], ['row', 2]]);
+  assert.equal(f.calls[1][4].extraOffset.value, -52);
+  f.tap('Violet');
+  assert.equal(f.routes[0].params.personId, alias);
+});
+test('actor query and followed only filter survive navigation without a same-name replacement', async () => {
+  const f = await setup();
+  service.experience.update(s => { s.follows = [{ id, acknowledged: [] }, { id: 's', acknowledged: [] }]; });
+  f.p.actorQuery = 'i'; f.p.followedOnly = true;
+  await f.p.load();
+  f.visible(1);
+  f.tap('app.string.tab_more');
+  service.snapshot = h.snapshot([credit('other', 'Indigo', 10), credit('s', 'Silver', 4)]);
+  f.tap('app.string.tab_actors');
+  f.layout();
+  assert.equal(f.p.actorQuery, 'i');
+  assert.equal(f.p.followedOnly, true);
+  assert.deepEqual(Array.from(f.p.profiles, row => row.person.Id), ['s']);
+  assert.deepEqual(f.calls, [['rect', 1]]);
+});
+for (const query of ['i', 'indigo']) test('rebuilding an actor query only cancels positioning for a real edit: ' + query, async () => {
+  const f = await setup();
+  f.p.actorQuery = 'i';
+  await f.p.load();
+  f.visible(1);
+  f.tap('app.string.tab_more');
+  f.tap('app.string.tab_actors');
+  const input = f.draw().find(n => n.type === 'TextInput');
+  assert.equal(input.args[0].text, 'i');
+  input.attrs.onChange[0](query);
+  f.layout();
+  assert.equal(f.p.actorQuery, query);
+  assert.deepEqual(f.calls.map(c => c.slice(0, 2)), query === 'i' ? [['rect', 1], ['row', 1]] : [['rect', 1]]);
+});
+test('an echoed query still refreshes a replaced catalog before positioning', async () => {
+  const f = await setup();
+  f.p.actorQuery = 'i';
+  await f.p.load();
+  f.visible(1);
+  f.tap('app.string.tab_more');
+  f.tap('app.string.tab_actors');
+  const input = f.draw().find(n => n.type === 'TextInput');
+  service.snapshot = h.snapshot([credit('x', 'Iris', 8)]);
+  input.attrs.onChange[0]('i');
+  f.layout();
+  assert.deepEqual(Array.from(f.p.profiles, row => row.person.Id), ['x']);
+  assert.deepEqual(f.calls, [['rect', 1]]);
+});
+test('actor navigation and recommendation navigation preserve distinct anchors', async () => {
+  const f = await setup();
+  f.client.recommend = async () => [h.film('first'), h.film('second')];
+  f.p.discover = false;
+  f.p.libraryScroller = {
+    getItemRect(i) { f.calls.push(['card', i]); return { y: 7, height: 108 }; },
+    scrollToIndex(i) { f.calls.push(['grid', i]); }
+  };
+  f.visible(4);
+  f.tap('app.string.tab_recommend');
+  await tick();
+  f.draw().find(n => n.type === 'Grid').attrs.onScrollIndex[0](2, 2);
+  f.tap('app.string.tab_actors');
+  f.layout();
+  f.tap('app.string.tab_recommend');
+  await tick();
+  f.layout();
+  assert.deepEqual(f.calls.map(c => c.slice(0, 2)), [['rect', 4], ['card', 2], ['row', 4], ['grid', 2]]);
+});
+test('actor search can close via the header without reloading or losing position', async () => {
+  const f = await setup();
+  f.visible(4);
+  const generation = f.p.generation;
+  f.p.toggleSearch(); f.p.toggleSearch();
+  f.layout();
+  assert.equal(f.p.generation, generation);
+  assert.deepEqual(f.calls.map(c => c.slice(0, 2)), [['rect', 4], ['row', 4]]);
+});
+for (const change of ['query', 'tag', 'order', 'account', 'lock', 'gesture', 'reload']) test('actor tab restoration expires on ' + change, async () => {
+  const f = await setup();
+  f.visible(4);
+  f.tap('app.string.tab_more');
+  if (change === 'account') f.client.session.userId = 'other';
+  if (change === 'query') f.p.actorQuery = 'i';
+  if (change === 'tag') f.p.actorTag = 'genre:comedy';
+  if (change === 'order') f.p.actorOrder = 'name';
+  if (change === 'lock') { f.p.locked = true; f.p.catalogUpdated(); f.p.locked = false; }
+  f.tap('app.string.tab_actors');
+  if (change === 'gesture') f.draw().find(n => n.type === 'List').attrs.onScrollStart[0]();
+  if (change === 'reload') await f.p.load();
+  f.layout();
+  assert.deepEqual(f.calls, [['rect', 4]]);
 });
 (async () => {
   for (const [name, run] of tests) {
