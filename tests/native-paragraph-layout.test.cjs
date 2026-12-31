@@ -53,5 +53,43 @@ for (const [name, start, end, width, units, expected] of [
   ['body content before terminal separator', 0, 2, 0, 2, false],
   ['Unicode final separator', 2, 3, 0, 3, true]
 ]) test(name, () => assert.equal(native.inspectTerminalParagraphRow({ start, end, width, units }), expected));
+const cue = (runs, alignment, maxLines = 20, intrinsic = false) => native.inspectCaptionParagraphs({
+  width: 720, alignment, maxLines, intrinsic, runs, shadows: []
+});
+for (const alignment of ['start', 'end', 'center']) {
+  test('WebVTT line fragments inherit relative alignment ' + alignment, () => {
+    const parts = cue([run('AB'), run('C\n'), { ...run('שלום'), underline: true }], alignment);
+    assert.deepEqual(texts(parts), ['ABC\n', 'שלום']);
+    assert.deepEqual(parts.map(p => p.alignment), [alignment, alignment]);
+    assert.equal(parts[0].separate, true);
+    assert.equal(parts[1].runs[0].underline, true);
+    assert.equal(parts[1].start, 4);
+  });
+}
+test('styled runs and soft wrapping do not create new base directions', () => {
+  const parts = cue([run('中文'), run('مرحبا'), run('long '.repeat(600))], 'start');
+  assert.equal(parts.length, 1); assert.equal(parts[0].separate, false);
+});
+test('legacy centered requests and authored SRT paragraphs retain their layout paths', () => {
+  const runs = [run('ABC\nשלום')];
+  assert.equal(cue(runs, undefined)[0].separate, false);
+  assert.equal(cue(runs, 'start', 20, true)[0].separate, false);
+  assert.equal(inspect(runs)[0].separate, false);
+});
+test('WebVTT keeps the global line cap and counts hidden UTF16 content for ellipses', () => {
+  const parts = cue([run('😀\n'), run('שלום\n'), run('\n')], 'end', 1);
+  assert.deepEqual(texts(parts), ['😀\n']);
+  assert.equal(parts[0].visibleEnd, 7);
+});
+test('trailing blank rows never force an ellipsis for a hidden newline alone', () => {
+  const parts = cue([run('שלום'), run('\n\n'), run(''), run('\n')], 'start', 1);
+  assert.equal(parts[0].visibleEnd, 4);
+  assert.equal(cue([run('\n\n')], 'end')[0].visibleEnd, 0);
+});
+test('a long WebVTT cue cannot allocate more than the visible paragraph limit', () => {
+  const parts = cue([run('a\nא\n'.repeat(5000))], 'start', 1000);
+  assert.equal(parts.length, 1000); assert.equal(parts.at(-1).start, 1998);
+  assert.equal(parts[0].visibleEnd, 19999);
+});
 for (const [name, fn] of tests) { fn(); console.log('PASS ' + name); }
 console.log(`${tests.length} native paragraph splitting/range tests passed. Production code executed;host Drawing is blocked and does not prove geometry or pixels.`);

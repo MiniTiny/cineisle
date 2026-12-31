@@ -48,6 +48,7 @@ struct Request {
     double imageSizePx = 0;
     // Absent alignment/paragraph metadata keeps the original centered path.
     int alignment = TEXT_ALIGN_CENTER, direction = -1;
+    bool explicitAlignment = false;
 };
 struct Frame {
     uint32_t width = 0, height = 0, layoutWidth = 0, layoutHeight = 0, halo = 0;
@@ -115,6 +116,7 @@ Request Read(napi_env env, napi_value value) {
     const auto alignment = Field(env, value, "alignment"); napi_valuetype alignmentType;
     Check(napi_typeof(env, alignment, &alignmentType));
     if (alignmentType != napi_undefined) {
+        out.explicitAlignment = true;
         const auto name = String(env, alignment, 6);
         if (name == "start") { out.alignment = TEXT_ALIGN_START; }
         else if (name == "center") { out.alignment = TEXT_ALIGN_CENTER; }
@@ -338,15 +340,24 @@ void Line(OH_Drawing_Canvas *canvas, const Underline &line, const Shadow &shadow
     OH_Drawing_CanvasDrawLine(canvas, line.left + shadow.x, line.y + shadow.y, line.right + shadow.x, line.y + shadow.y);
     OH_Drawing_CanvasDetachPen(canvas);
 }
-void KeepVisibleTail(const Request &request, int orientation, double width, std::unique_ptr<Paragraph> &paragraph) {
-    if (!OH_Drawing_TypographyDidExceedMaxLines(paragraph->text.get())) { return; }
-    size_t total = 0; for (const auto &run : request.runs) { total += run.units; }
+size_t TextUnits(const Request &request) {
+    size_t total = 0;
+    for (const auto &run : request.runs) { total += run.units; }
+    return total;
+}
+size_t VisibleEnd(const Request &request, size_t total) {
     size_t visible = total;
     for (auto run = request.runs.rbegin(); run != request.runs.rend(); ++run) {
         auto character = run->text.rbegin();
         while (character != run->text.rend() && *character == '\n') { --visible; ++character; }
         if (character != run->text.rend()) { break; }
     }
+    return visible;
+}
+void KeepVisibleTail(const Request &request, int orientation, double width, std::unique_ptr<Paragraph> &paragraph) {
+    if (!OH_Drawing_TypographyDidExceedMaxLines(paragraph->text.get())) { return; }
+    const size_t total = TextUnits(request);
+    const size_t visible = VisibleEnd(request, total);
     if (visible == total) { return; }
     // One extra line, without ellipsis, exposes the full ranges of the original visible lines.
     // The painted paragraph retains the original limit; only terminal empty lines may be clipped silently.
@@ -377,9 +388,18 @@ size_t Utf16Units(const std::string &text, size_t start, size_t end) {
     }
     return units;
 }
+// WebVTT supplies its own box and alignment, without Android HTML paragraph spans.
+// Each hard break resets the base writing direction. Soft wraps stay in the same paragraph.
+bool SeparateCueLines(const Request &source) {
+    return source.explicitAlignment && !source.intrinsic && source.paragraphs.empty() &&
+        std::any_of(source.runs.begin(), source.runs.end(), [](const Run &run) {
+            return run.text.find('\n') != std::string::npos;
+        });
+}
 Request Fragment(const Request &source) {
     Request out; out.width = source.width; out.lines = source.lines; out.shadows = source.shadows;
     out.imageSizePx = source.imageSizePx;
+    if (source.paragraphs.empty()) { out.alignment = source.alignment; }
     return out;
 }
 Run RunStyle(const Run &source) {
@@ -444,12 +464,14 @@ OH_Drawing_LineMetrics ParagraphLine(Paragraph &paragraph, size_t index) {
     }
     return line;
 }
+double LongestLine(Paragraph &paragraph) {
+    const double width = OH_Drawing_TypographyGetLongestLine(paragraph.text.get());
+    if (!std::isfinite(width) || width < 0) { throw std::runtime_error("caption_layout_failed"); }
+    return width;
+}
 void SetLayoutMetrics(Frame &frame, Paragraph &paragraph) {
     frame.firstLineHeight = ParagraphLine(paragraph, 0).height;
-    frame.longestLineWidth = OH_Drawing_TypographyGetLongestLine(paragraph.text.get());
-    if (!std::isfinite(frame.longestLineWidth) || frame.longestLineWidth < 0) {
-        throw std::runtime_error("caption_layout_failed");
-    }
+    frame.longestLineWidth = LongestLine(paragraph);
 }
 bool TerminalParagraphRow(const OH_Drawing_LineMetrics &line, size_t units) {
     return line.width == 0 && line.endIndex == units && (line.startIndex == units || (units && line.startIndex == units - 1));
@@ -550,17 +572,25 @@ void PaintImages(OH_Drawing_Canvas *canvas, const std::vector<ImageBox> &images)
         OH_Drawing_CanvasDrawBitmapRect(canvas, bitmap.get(), nullptr, target.get(), sampling.get());
     }
 }
+bool MinimumSizeText(const Request &request) {
+    return std::all_of(request.runs.begin(), request.runs.end(), [](const Run &run) {
+        return !run.image && run.size == kMinCaptionFontSizePx;
+    });
+}
 Frame RasterizeParagraphs(const Request &request, int orientation) {
     auto parts = SplitParagraphs(request);
     const double padding = std::floor(request.paragraphSize * kCuePaddingFraction + 0.5);
-    double blockWidth = 1;
+    // Keep both WebVTT measurement and final paint at the requested width. Shrinking to
+    // the widest run here would recenter a short start/end-aligned line inside the cue.
+    const bool fixedBox = request.paragraphs.empty();
+    double blockWidth = fixedBox ? request.width : 1;
     for (auto &part : parts) {
         ConfigureParagraph(request, part);
+        if (fixedBox) { continue; }
         part.request.width = std::max(1.0, request.width - padding * 2 - part.margin);
         part.request.lines = request.lines + 1;
         Paragraph probe(part.request, orientation, false);
-        const double longest = OH_Drawing_TypographyGetLongestLine(probe.text.get());
-        if (!std::isfinite(longest) || longest < 0) { throw std::runtime_error("caption_layout_failed"); }
+        const double longest = LongestLine(probe);
         blockWidth = std::max(blockWidth, std::ceil(longest) + part.margin + padding * 2);
     }
     blockWidth = std::min(request.width, blockWidth);
@@ -568,8 +598,7 @@ Frame RasterizeParagraphs(const Request &request, int orientation) {
     const double blockLeft = (width - blockWidth) / 2;
     size_t remaining = request.lines, painted = 0;
     double height = 0;
-    const size_t visibleEnd = request.paragraphText.find_last_not_of(u'\n') == std::u16string::npos ? 0 :
-        request.paragraphText.find_last_not_of(u'\n') + 1;
+    const size_t visibleEnd = VisibleEnd(request, TextUnits(request));
     for (auto &part : parts) {
         part.request.width = std::max(1.0, blockWidth - part.margin); part.request.lines = uint32_t(remaining + 1);
         part.owner = std::make_unique<Paragraph>(part.request, orientation, false);
@@ -587,6 +616,7 @@ Frame RasterizeParagraphs(const Request &request, int orientation) {
         }
         part.x = blockLeft + (part.request.direction == TEXT_DIRECTION_RTL ? 0 : part.margin); part.y = height;
         part.height = std::ceil(OH_Drawing_TypographyGetHeight(part.owner->text.get()));
+        if (fixedBox && part.height == 0 && MinimumSizeText(part.request)) { part.height = 1; }
         if (!std::isfinite(part.height) || part.height < 1) { throw std::runtime_error("caption_layout_failed"); }
         height += part.height;
         if (height > limits::kMaxCaptionFrameHeightPx) { throw std::runtime_error("caption_frame_too_large"); }
@@ -597,6 +627,11 @@ Frame RasterizeParagraphs(const Request &request, int orientation) {
     for (const auto &shadow : request.shadows) { halo = std::max(halo, std::ceil(shadow.radius * 3 + std::max(std::abs(shadow.x), std::abs(shadow.y))) + 2); }
     Frame out; out.layoutWidth = uint32_t(std::ceil(width)); out.layoutHeight = uint32_t(height); out.halo = uint32_t(halo);
     if (!parts.empty()) { SetLayoutMetrics(out, *parts.front().owner); }
+    if (fixedBox) {
+        for (size_t i = 1; i < parts.size(); ++i) {
+            out.longestLineWidth = std::max(out.longestLineWidth, LongestLine(*parts[i].owner));
+        }
+    }
     out.width = out.layoutWidth + out.halo * 2; out.height = out.layoutHeight + out.halo * 2;
     if (uint64_t(out.width) * out.height > MAX_PIXELS) { throw std::runtime_error("caption_frame_too_large"); }
     std::vector<Underline> lines; std::vector<ParagraphMarker> markers; std::vector<ImageBox> images;
@@ -658,7 +693,7 @@ Frame RasterizeParagraphs(const Request &request, int orientation) {
 }
 Frame Rasterize(const Request &request) {
     const int orientation = Orientation();
-    if (!request.paragraphs.empty()) { return RasterizeParagraphs(request, orientation); }
+    if (!request.paragraphs.empty() || SeparateCueLines(request)) { return RasterizeParagraphs(request, orientation); }
     auto owner = std::make_unique<Paragraph>(request, orientation);
     double width = request.width;
     if (request.intrinsic) {
@@ -671,9 +706,7 @@ Frame Rasterize(const Request &request) {
     double halo = 2;
     for (const auto &shadow : request.shadows) { halo = std::max(halo, std::ceil(shadow.radius * 3 + std::max(std::abs(shadow.x), std::abs(shadow.y))) + 2); }
     // Drawing can round a paragraph of minimum-size glyphs to zero height.
-    const bool blank = height == 0 && std::all_of(request.runs.begin(), request.runs.end(), [](const Run &run) {
-        return !run.image && run.size == kMinCaptionFontSizePx;
-    });
+    const bool blank = height == 0 && MinimumSizeText(request);
     if (!std::isfinite(height) || (height < 1 && !blank) || height > limits::kMaxCaptionFrameHeightPx) {
         throw std::runtime_error("caption_frame_too_large");
     }
