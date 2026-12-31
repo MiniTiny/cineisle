@@ -16,6 +16,13 @@ export const render: (handle: NativeAssHandle, milliseconds: number, width: numb
   videoWidth: number, videoHeight: number) => Promise<NativeAssFrame>;
 export const close: (handle: NativeAssHandle) => void;
 
+export interface NativeSubtitleSample {
+  startMs: number;
+  endMs: number;
+  bytes: ArrayBuffer;
+}
+export const readEmbeddedSubtitle: (fd: number, track: number, positionMs: number) => Promise<NativeSubtitleSample | undefined>;
+
 export interface NativeCaptionRun {
   text: string; family: string; size: number; baseline: number; color: number; background?: number;
   bold: boolean; italic: boolean; underline: boolean; strike: boolean;

@@ -23,7 +23,8 @@ if(NOT EXISTS "${CINEISLE_ASS_DEPS}/include/ass/ass.h")
     message(FATAL_ERROR "The native ASS dependency headers are missing")
 endif()
 
-add_library(cineisle_ass SHARED ass/AssRenderer.cpp ass/NapiAssRenderer.cpp caption/NapiCaptionRenderer.cpp)
+add_library(cineisle_ass SHARED ass/AssRenderer.cpp ass/NapiAssRenderer.cpp caption/NapiCaptionRenderer.cpp
+    caption/NapiEmbeddedSubtitle.cpp)
 target_include_directories(cineisle_ass PRIVATE "${CINEISLE_ASS_DEPS}/include")
 target_compile_options(cineisle_ass PRIVATE -Wall -Wextra)
 # Keep bundled font/PNG/zlib symbols private to the N-API bridge.
@@ -37,7 +38,7 @@ target_link_libraries(cineisle_ass PRIVATE
     "${CINEISLE_ASS_DEPS}/lib/libexpat.a"
     "${CINEISLE_ASS_DEPS}/lib/libpng16.a"
     "${CINEISLE_ASS_DEPS}/lib/libz.a"
-    ace_napi.z native_drawing m)
+    ace_napi.z native_drawing native_media_avdemuxer native_media_avsource native_media_codecbase native_media_core m)
 
 # This API12-safe shim resolves the optional API15+ backend only after explicit capability checks.
 # Do not link libmpv here: startup on API12 must not resolve its newer platform imports.
