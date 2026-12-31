@@ -60,9 +60,9 @@ export struct WebVttCaption {
       const runs = webVttRenderRuns(this.cue.runs.length ? this.cue.runs : [new SubtitleRun(this.cue.text)], fontPx);
       const request = captionRequest(runs, this.captionStyle, this.fontSize, context.px2vp(available), CaptionRenderLimits.maxLines,
         false, context, this.metrics, this.fontScale, this.cue.revision, [], webVttAlignment(layout));
-      // Numbered-line reflow and height-only resizes can leave glyphs/width unchanged.
-      // Include geometry so the raster deduplicator still publishes the new placement.
-      request.revision = JSON.stringify([this.cue.revision, layout, width, height]);
+      // Reflow and resize can leave glyphs and raster width unchanged. Even with
+      // fixed CSS glyph sizes, the base font determines the cue window padding.
+      request.revision = JSON.stringify([this.cue.revision, layout, width, height, fontPx]);
       request.runs.forEach((run: native.NativeCaptionRun, index: number): void => {
         if (!runs[index].background) { run.background = captionArgb(this.captionStyle.background); }
       });
