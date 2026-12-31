@@ -718,10 +718,8 @@ struct Player {
     this.returning = true;
     this.invalidateMenus();
     this.cancelPlaybackReads();
-    if (this.route?.offline) {
-      ++this.loadRevision;
-      this.controller?.settleOfflineExit();
-    }
+    ++this.loadRevision;
+    this.controller?.settlePageExit();
   }
 
   private watchCaptions(): void { this.stopCaptions?.(); this.stopCaptions = undefined; if (!this.alive || !this.visible) { return; } this.stopCaptions = SystemCaptions.observe((state) => { if (this.alive && this.visible) { this.captionStyle = captionRenderStyle(state.config); } }); }
@@ -731,7 +729,7 @@ struct Player {
     this.stopCaptions?.(); this.stopCaptions = undefined;
     this.clearIntro(); this.clearTrickplay(); this.cancelGesture(); this.clearHide();
     if (this.loadingSubtitle) { this.controller?.cancelSubtitleRead(); }
-    if (this.route?.offline) { this.controller?.settleOfflineExit(); }
+    this.controller?.settlePageExit();
     this.alive = false;
     ++this.loadRevision;
     this.stopMediaVolume(); this.styledFrame = undefined;
