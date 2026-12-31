@@ -877,8 +877,8 @@ export class AppService {
       return current;
     }
     if (!allowAdvance) { return undefined; }
-    if (AppService.offlinePlaybackRequired()) { throw new Error('offline_mode_enabled'); }
-    const advance = await AppService.loadAutoNext(false, read);
+    if (AppService.experience?.snapshot().offline) { throw new Error('offline_mode_enabled'); }
+    const advance = await AppService.loadAutoNext(NetworkPolicy.cacheRequired(), read);
     read.checkRead();
     return advance ? first : undefined;
   }
@@ -935,14 +935,15 @@ export class AppService {
     const read = PlaybackLookup.begin(visit);
     if (item.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
     let target = item;
+    let onlineCatalog = false;
     if (item.Type === 'Episode' && item.MissingEpisode === true && !downloadPath &&
       !offline && !AppService.offlinePlaybackRequired()) {
       // A stale source can survive on a virtual episode. Recheck its season before opening any stream.
       if (!item.SeriesId || !item.SeasonId) { throw new Error('episode_order_unknown'); }
       const episode = await AppService.resumeEpisode(item.SeriesId, item, read, !sourceId);
       read.checkRead();
-      if (AppService.offlinePlaybackRequired()) { throw new Error('offline_mode_enabled'); }
       if (!episode) { throw new Error('no_playable_episode'); }
+      onlineCatalog = true;
       target = episode;
     } else if (item.Type === 'Series' || item.Type === 'Season') {
       const seriesId = item.Type === 'Series' ? item.Id : item.SeriesId ?? '';
@@ -967,11 +968,13 @@ export class AppService {
       if (offline) {
         episode = AppService.offlineStart(item, seriesId, seasonId);
       } else {
+        if (AppService.experience?.snapshot().offline) { throw new Error('offline_mode_enabled'); }
         const catalog: MediaItem[] = [];
         try {
           const start = item.Type === 'Season' ? item : undefined;
           episode = episode ? await AppService.resumeEpisode(seriesId, episode, read, true, catalog) :
             firstEpisode(await AppService.seriesEpisodes(seriesId, start, catalog, read), seriesId, seasonId);
+          onlineCatalog = true;
         } catch (e) {
           read.checkRead();
           const error = e as Error;
@@ -986,11 +989,15 @@ export class AppService {
       target = episode;
     }
     read.checkRead();
+    if (onlineCatalog && AppService.experience?.snapshot().offline) { throw new Error('offline_mode_enabled'); }
     if (target.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
     const chosen = downloadPath ? AppService.downloads.find((record: DownloadRecord) => record.path === downloadPath && AppService.matchesDownload(record, target)) : undefined;
     if (downloadPath && !chosen) { throw new Error('next_not_downloaded'); }
     const result = chosen ? AppService.filePlayback(chosen, target) : await AppService.playback(target, sourceId, offline, undefined, read);
     read.checkRead();
+    if (onlineCatalog && !result.offline && AppService.offlinePlaybackRequired()) { throw new Error('offline_mode_enabled'); }
+    // A downloaded episode chosen from a verified server page can rejoin that queue on reconnect.
+    if (onlineCatalog && !chosen && result.offline) { result.onlineEpisodeQueue = true; }
     return AppService.playbackStart(result, restart);
   }
 
@@ -1046,7 +1053,7 @@ export class AppService {
         localOnly = true;
       }
       read.checkRead();
-      if (!localOnly && AppService.offlinePlaybackRequired()) { throw new Error('offline_mode_enabled'); }
+      if (!localOnly && !AppService.onlineQueueSelected(route)) { throw new Error('offline_mode_enabled'); }
     }
     if (localOnly) { episodes = AppService.offlinePlaybackEpisodes(CachedCatalog.items(AppService.snapshot), item.Id); }
     // Resolve the current episode before filtering by series. A sync can move a downloaded episode.
@@ -1066,13 +1073,16 @@ export class AppService {
       matching = AppService.playbackFile(next);
       if (!matching) { throw failure; }
     }
-    const result = matching ? AppService.filePlayback(matching, next) : await AppService.playback(next, '', localOnly, undefined, read);
+    // If the final page arrived as the network dropped, keep its order and permissions.
+    // Only media selection becomes local. Never replace a complete server page with stale neighbors.
+    const filesOnly = localOnly || NetworkPolicy.cacheRequired();
+    const result = matching ? AppService.filePlayback(matching, next) : await AppService.playback(next, '', filesOnly, undefined, read);
     read.checkRead();
     if (!result.offline && AppService.offlinePlaybackRequired()) { throw new Error('offline_mode_enabled'); }
     // Temporary loss of connectivity does not change how the queue was started.
     if (result.offline && AppService.onlineQueueSelected(route)) {
       result.onlineEpisodeQueue = true;
-      if (!localOnly) { result.sources = next.MediaSources ?? []; }
+      if (!filesOnly) { result.sources = next.MediaSources ?? []; }
     }
     return AppService.playbackStart(result, false);
   }
