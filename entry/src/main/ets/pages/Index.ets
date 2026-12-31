@@ -1,7 +1,7 @@
 import { LengthMetrics } from '@ohos.arkui.node';
 import { UIContext } from '@ohos.arkui.UIContext';
 import { PosterImagePolicy } from '../utils/PosterOptions';
-import { AccountHomeRoute, AppRoutes, MainTab, SearchRoute, SyncRoute, storedTab, PersonalRoute, personalReturn, DetailNavigation, CollectionBookmark } from '../utils/Navigation';
+import { AccountHomeRoute, AppRoutes, MainTab, SearchRoute, SyncRoute, storedTab, PersonalRoute, personalReturn, DetailNavigation, CollectionBookmark, SeriesStep } from '../utils/Navigation';
 import { MainNavigation } from '../components/MainNavigation';
 import { BrowseChoice, librarySortChoices, searchTypeChoices } from '../utils/Browse';
 import { actorOrders, ActorOrderChoice, defaultActorOrder } from '../utils/ActorOrder';
@@ -350,7 +350,7 @@ struct Index {
     const store = AppService.experience;
     const matches = captureSessionIdentity(client.session, true);
     const route: PersonalRoute = { origin: this.tab, visit: ++this.personalVisit,
-      anchor: previous?.anchor, steps: previous?.steps, offset: previous?.offset };
+      anchor: previous?.anchor, steps: previous?.steps, offset: previous?.offset, series: previous?.series };
     const page: PersonalPage = { url: url, route: route, current: () => client === this.sessionClient &&
       client === AppService.client && matches(client.session) && store === AppService.experience };
     this.personalPage = page;
@@ -373,6 +373,7 @@ struct Index {
     page.route.anchor = result.anchor;
     page.route.steps = result.steps;
     page.route.offset = result.offset;
+    page.route.series = result.series;
     this.personalTabs.set(this.tab, page);
     this.switchTab(result.target);
     return true;
@@ -1645,7 +1646,7 @@ struct Index {
       this.homeError = '';
       this.tabPositions.delete(index);
       if (saved) { saved.stop = undefined; }
-      this.pushMedia(detail.item, saved, home, detail.route.offset, true, detail.route.collection);
+      this.pushMedia(detail.item, saved, home, detail.route.offset, true, detail.route.collection, detail.route.series);
       return;
     }
     if (destination && destination.current()) {
@@ -1947,6 +1948,7 @@ struct Index {
       else { this.restoringPage = saved; }
     }
     page.route.offset = result.offset;
+    page.route.series = result.series;
     if (page.item.Type === 'BoxSet') { page.route.collection = result.collection; }
     const origin = page.route.origin;
     page.stop = AppService.observeMediaRemovals((id: string) => {
@@ -1970,7 +1972,7 @@ struct Index {
   }
 
   private async pushMedia(item: MediaItem, saved?: BrowseReturn, home?: HomeReturn, offset?: number,
-    resuming: boolean = false, collection?: CollectionBookmark): Promise<void> {
+    resuming: boolean = false, collection?: CollectionBookmark, series?: SeriesStep[]): Promise<void> {
     const client = this.sessionClient;
     const visit = this.browseVisit;
     if (this.detailPage?.current()) { return; }
@@ -1979,10 +1981,11 @@ struct Index {
     this.homeReturn = home;
     let page: DetailPage | undefined = undefined;
     if (client && !this.searchOnly && !this.syncOnly && this.mode !== 'offline-library' &&
-      ['Movie', 'Series', 'Episode', 'BoxSet'].includes(item.Type)) {
+      ['Movie', 'Series', 'Season', 'Episode', 'BoxSet'].includes(item.Type)) {
       const matches = captureSessionIdentity(client.session, true);
       const store = AppService.experience;
-      const route: DetailNavigation = { origin: this.detailOrigin(), visit: ++this.personalVisit, offset: offset, collection: collection };
+      const route: DetailNavigation = { origin: this.detailOrigin(), visit: ++this.personalVisit, offset: offset,
+        collection: collection, series: series };
       page = { item: { Id: item.Id, Type: item.Type, Name: item.Name }, route: route,
         current: () => this.ready && this.signedIn && store === AppService.experience &&
           client === this.sessionClient && matches(client.session) && this.pageActionCurrent(this.generation, client) };
@@ -2730,6 +2733,7 @@ struct Index {
     if (!result?.actor || result.target === MainTab.Actors) { return false; }
     saved.navigation.actor = result.actor;
     saved.navigation.offset = result.offset;
+    saved.navigation.series = result.series;
     this.actorReturn = undefined;
     this.actorTab = saved;
     this.switchTab(result.target);
@@ -2756,7 +2760,7 @@ struct Index {
     this.stopBrowseRestore?.();
     const saved = previous ?? this.actorPosition(id, this.actorRow(index), client);
     const navigation: DetailNavigation = { origin: MainTab.Actors, visit: ++this.personalVisit,
-      actor: previous?.navigation?.actor, offset: previous?.navigation?.offset };
+      actor: previous?.navigation?.actor, offset: previous?.navigation?.offset, series: previous?.navigation?.series };
     saved.hidden = false;
     saved.navigation = navigation;
     this.actorReturn = saved;
