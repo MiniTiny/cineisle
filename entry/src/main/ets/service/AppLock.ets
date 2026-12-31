@@ -2,6 +2,7 @@ import { LockSecret, LockSecretV1, AppLockPolicy } from '../utils/LockPolicy';
 import asset from '@ohos.security.asset';
 import crypto from '@ohos.security.cryptoFramework';
 import util from '@ohos.util';
+import systemDateTime from '@ohos.systemDateTime';
 import { BusinessError } from '@ohos.base';
 
 // Device-wide private gate. The Asset contains a random salt and PBKDF2 hash; never the PIN.
@@ -15,7 +16,7 @@ export class AppLock {
   private static initialized: boolean = false;
   private static initialization: Promise<void> | undefined = undefined;
   private static secret: LockSecret | undefined = undefined;
-  private static backgroundAt: number = 0;
+  private static backgroundAt: number | undefined = undefined;
   private static blockedUntil: number = 0;
   private static failures: number = 0;
   static changed: (() => void) | undefined = undefined;
@@ -23,7 +24,7 @@ export class AppLock {
 
   // Transient content must disappear on background even during the unlock grace period.
   static canPresentPrivateContent(): boolean {
-    return !AppLock.fault && (!AppLock.enabled || (!AppLock.locked && !AppLock.backgroundAt));
+    return !AppLock.fault && (!AppLock.enabled || (!AppLock.locked && AppLock.backgroundAt === undefined));
   }
 
   static onConceal(listener: () => void): () => void {
@@ -111,13 +112,32 @@ export class AppLock {
     AppLock.publish(false);
   }
   static lock(): void { if (AppLock.enabled || AppLock.fault) { AppLock.publish(true); } }
+  // Like Android elapsedRealtime, STARTUP includes sleep and ignores wall clock adjustments.
+  private static uptimeMs(): number {
+    try {
+      const now = systemDateTime.getUptime(systemDateTime.TimeType.STARTUP);
+      return Number.isSafeInteger(now) && now >= 0 ? now : -1;
+    } catch (_) { return -1; }
+  }
+
+  private static checkBackgroundGrace(): void {
+    const start = AppLock.backgroundAt;
+    if (start === undefined || !AppLock.enabled || AppLock.locked) { return; }
+    const now = AppLock.uptimeMs();
+    // An unavailable or inconsistent clock cannot establish an unexpired session.
+    if (start < 0 || now < start || now - start >= AppLockPolicy.backgroundGraceMs) { AppLock.lock(); }
+  }
+
   static background(): void {
-    AppLock.backgroundAt = Date.now();
+    if (AppLock.backgroundAt === undefined) { AppLock.backgroundAt = AppLock.uptimeMs(); }
     AppLock.conceal();
   }
-  static foreground(): void { if (AppLock.backgroundAt && Date.now() - AppLock.backgroundAt >= AppLockPolicy.backgroundGraceMs) { AppLock.lock(); } AppLock.backgroundAt = 0; }
+  static foreground(): void {
+    AppLock.checkBackgroundGrace();
+    AppLock.backgroundAt = undefined;
+  }
   static permit(): boolean {
-    if (AppLock.enabled && !AppLock.locked && AppLock.backgroundAt && Date.now() - AppLock.backgroundAt >= AppLockPolicy.backgroundGraceMs) { AppLock.lock(); }
+    AppLock.checkBackgroundGrace();
     return AppLock.initialized && !AppLock.locked && !AppLock.fault;
   }
 }

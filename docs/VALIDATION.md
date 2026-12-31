@@ -946,6 +946,8 @@ node tests/ass-ui.test.cjs
 
 ### 系统播放控制的账号与应用锁
 
+运行 `node tests/storage-contract.test.cjs`、`node tests/actor-baseline.test.cjs` 和 `node tests/playback-foreground.test.cjs`。分别控制日历时间和含深度休眠的开机毫秒数，对照 Android AppLockSession 的 15 分钟边界。后台经过 899999、900000、900001 毫秒时，分别检查前台返回和后台操作。重复退后台保留首次时间，正常返回后独立计算下一次。开机时刻零有效，时间读取异常或倒退时，已启用的应用锁要求重新解锁。设备上区分实际等待、模拟计时、休眠和冷启动。验证到期后后台音频与小窗停止，解锁不会自动播放。
+
 运行 `node tests/system-queue-controls.test.cjs`。通过已注册的会话和画中画回调，在应用上锁、页面锁状态延迟、切换账号、触摸控件锁和获准后台播放时验证实际引擎调用、播放位置、倍速和任务次数。阻塞后台授权及原生播放确认，交错执行权限撤销和新命令，检查暂停、停止及释放。真实锁屏控制卡片、PiP 和后台任务生命周期另行验收。
 
 ### 切集查询期间重新定位
