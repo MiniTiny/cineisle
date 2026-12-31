@@ -888,6 +888,246 @@ for (const code of [6600101, 401, '6600102', undefined]) {
     assert.ok(v.errors.includes('session_update_failed'));
   });
 }
+async function sessionQuery(apiLevel, lookup, action) {
+  const api = h.platform.get('@ohos.multimedia.avsession');
+  const device = h.platform.get('@ohos.deviceInfo');
+  const level = device.sdkApiVersion, original = api.getAVSession;
+  let calls = 0;
+  device.sdkApiVersion = apiLevel;
+  api.getAVSession = async context => {
+    ++calls;
+    assert.equal(context, sdk.context);
+    return lookup();
+  };
+  try { await action(() => calls); }
+  finally {
+    device.sdkApiVersion = level;
+    if (original) api.getAVSession = original; else delete api.getAVSession;
+  }
+}
+for (const paused of [true, false]) {
+  test('foreground detects missed destruction after both visibility notifications, paused=' + paused, async () => {
+    const { s, n, session, c, v } = await rig();
+    if (paused) await s.pause();
+    c.seek(12600);
+    await s.background(); await s.background(true);
+    session.active = false;
+    await sessionQuery(22, () => { throw { code: 6600102 }; }, async calls => {
+      s.foreground(true); await settle();
+      assert.equal(calls(), 0);
+      s.foreground(); s.foreground(); await settle();
+      assert.equal(sdk.sessions.length, 2);
+      assert.equal(calls(), 1);
+      assert.equal(sdk.sessions[1].active, true);
+      assert.equal(sdk.sessions[1].states.at(-1).position.elapsedTime, 12600);
+      assert.equal(n.state, paused ? 'paused' : 'playing');
+      assert.equal(nativePlayers.length, 1);
+      assert.deepEqual(v.errors, []);
+    });
+  });
+}
+for (const [level, code] of [[12, 6600102], [21, 6600102], [22, 6600101], [26, '6600102'], [26, 0]]) {
+  test('session presence check respects API and error identity ' + [level, typeof code, code], async () => {
+    const { s, session, n, v } = await rig();
+    await s.pause();
+    await sessionQuery(level, () => { if (code) throw { code }; return session; }, async calls => {
+      await s.background(); s.foreground(); await settle();
+      assert.equal(calls(), level < 22 ? 0 : 1);
+      assert.equal(sdk.sessions.length, 1);
+      assert.equal(session.active, true);
+      assert.equal(n.state, 'paused');
+      assert.deepEqual(v.errors, []);
+    });
+  });
+}
+test('slow presence read is shared and cannot invalidate a newer owner', async () => {
+  const { s } = await rig();
+  const gate = deferred();
+  await sessionQuery(26, async () => { await gate.promise; throw { code: 6600102 }; }, async calls => {
+    try {
+      for (let i = 0; i < 3; ++i) {
+        await s.background(); s.foreground(); await settle();
+      }
+      assert.equal(calls(), 1);
+      const opening = rig(route(episode('e2', 2, 1))); await settle();
+      assert.equal(sdk.sessions.length, 2);
+      const next = await opening;
+      gate.resolve(); await settle();
+      assert.equal(SystemPlayback.current, next.s);
+      assert.equal(next.session.active, true);
+      assert.equal(next.session.metadata.at(-1).assetId, 'e2');
+      assert.equal(sdk.sessions.length, 2);
+    } finally { gate.resolve(); }
+  });
+});
+test('presence check on exit releases a blocked publication only for a confirmed missing session', async () => {
+  const { s, session } = await rig();
+  const gate = deferred();
+  session.setAVMetadata = () => gate.promise;
+  s.sync(true); await settle();
+  await sessionQuery(26, () => { throw { code: 6600102 }; }, async calls => {
+    const closed = s.dispose();
+    try {
+      await settle();
+      assert.equal(calls(), 1);
+      assert.equal(SystemPlayback.current, undefined);
+      assert.equal(session.destroyed, 0);
+      assert.equal(sdk.sessions.length, 1);
+    } finally { gate.resolve(); await closed; }
+  });
+});
+// Observer setup is optional after activation. Delay only that read, never the
+// creation, activation or release of the actual media session.
+function holdObserver(code) {
+  const api = h.platform.get('@ohos.multimedia.avsession');
+  const create = api.createAVSession;
+  const gate = deferred();
+  let calls = 0;
+  api.createAVSession = async (...args) => {
+    const session = await create(...args);
+    const get = session.getController.bind(session);
+    session.getController = async () => {
+      ++calls;
+      await gate.promise;
+      if (code) throw { code };
+      return get();
+    };
+    return session;
+  };
+  return {
+    restore() { api.createAVSession = create; },
+    release() { gate.resolve(); },
+    requested() { assert.equal(calls, 1); }
+  };
+}
+for (const replacement of [false, true]) {
+  for (const code of [0, 6600102, 6600101]) {
+    test('late controller lookup cannot block or retake the next page ' + [replacement, code], async () => {
+      const first = replacement ? await rig() : undefined;
+      const observer = holdObserver(code);
+      let starting, next;
+      try {
+        if (first) first.session.lost();
+        else starting = rig();
+        await settle();
+        observer.requested();
+        observer.restore();
+        const old = sdk.sessions.at(-1);
+        assert.equal(old.active, true);
+        next = rig(route(episode('e2', 2, 1)));
+        await settle();
+        assert.equal(old.destroyed, 1);
+        assert.equal(sdk.sessions.at(-1).metadata.at(-1).assetId, 'e2');
+        const newer = await next;
+        observer.release(); await settle();
+        assert.equal(old.ended, undefined);
+        assert.equal(SystemPlayback.current, newer.s);
+        assert.equal(sdk.sessions.filter(s => s.active).length, 1);
+        assert.equal(sdk.sessions.length, replacement ? 3 : 2);
+        assert.deepEqual(newer.v.errors, []);
+        await command(newer.session, 'pause');
+        assert.equal(newer.n.state, 'paused');
+      } finally {
+        observer.restore(); observer.release(); await starting; await next;
+      }
+    });
+  }
+}
+for (const code of [0, 6600101, 6600102]) {
+  test('foreground playback starts before controller lookup completes ' + code, async () => {
+    const observer = holdObserver(code);
+    const opening = rig();
+    try {
+      await settle(); observer.requested(); observer.restore();
+      assert.equal(nativePlayers.length, 1);
+      assert.equal(nativePlayers[0].state, 'playing');
+      observer.release();
+      const { s, v } = await opening; await settle();
+      assert.equal(v.flags.ready, true);
+      assert.equal(sdk.sessions.length, code === 6600102 ? 2 : 1);
+      if (code !== 6600101) assert.equal(typeof sdk.sessions.at(-1).ended, 'function');
+      await s.pause();
+      assert.equal(nativePlayers[0].state, 'paused');
+      assert.deepEqual(v.errors, []);
+    } finally { observer.restore(); observer.release(); await opening; }
+  });
+}
+for (const stage of ['setAVMetadata', 'setAVPlaybackState']) {
+  for (const loss of ['before-wait', 'during-wait', 'none']) {
+    test('handoff with pending ' + stage + ' and loss ' + loss, async () => {
+      const { s, n, session, v } = await rig();
+      await s.startPiP(); await s.setBackground(true); await settle();
+      const gate = deferred();
+      let submitted = 0;
+      session[stage] = async () => { ++submitted; await gate.promise; if (loss !== 'none') throw { code: 6600102 }; };
+      const late = session.ended;
+      s.sync(true); await settle();
+      assert.equal(submitted, 1);
+      const close = s.dispose();
+      if (loss === 'before-wait') session.lost();
+      const successor = rig(route(episode('e2', 2, 1)));
+      try {
+        await settle();
+        assert.equal(n.state, 'released');
+        assert.equal(sdk.windows[0].stopped, 1);
+        assert.equal(sdk.taskActive, false);
+        if (loss !== 'before-wait') {
+          assert.equal(sdk.sessions.length, 1);
+          assert.equal(session.destroyed, 0);
+        }
+        if (loss === 'during-wait') session.lost();
+        if (loss === 'none') gate.resolve();
+        await settle();
+        assert.equal(sdk.sessions.length, 2);
+        assert.equal(sdk.sessions[1].active, true);
+        assert.equal(session.destroyed, 1);
+        assert.equal(session.ended, undefined);
+        const current = await successor;
+        gate.resolve(); late(); await settle();
+        assert.equal(SystemPlayback.current, current.s);
+        assert.equal(current.session.metadata.at(-1).assetId, 'e2');
+        assert.equal(current.n.state, 'playing');
+        assert.deepEqual(v.errors, []);
+        assert.equal(sdk.sessions.length, 2);
+      } finally { gate.resolve(); await close; await successor; }
+    });
+  }
+}
+for (const code of [6600102, 6600101, '6600102']) {
+  test('publication rejected during exit, missing session requires numeric code ' + typeof code + ' ' + code, async () => {
+    const { s, session, v } = await rig();
+    const wait = deferred();
+    let called = false;
+    const destroy = session.destroy.bind(session);
+    session.destroy = async () => { called = true; await destroy(); };
+    session.setAVMetadata = async () => { await wait.promise; throw { code }; };
+    s.sync(true); await settle();
+    const closing = s.dispose(); await settle();
+    wait.resolve(); await closing;
+    assert.equal(called, code !== 6600102);
+    assert.equal(session.ended, undefined);
+    assert.equal(SystemPlayback.current, undefined);
+    assert.equal(sdk.sessions.length, 1);
+    assert.deepEqual(v.errors, []);
+  });
+}
+test('queued destruction during deactivation prevents another destroy without reviving the owner', async () => {
+  const { s, session, v } = await rig();
+  const ended = session.ended;
+  const wait = deferred();
+  let deactivating = false;
+  session.deactivate = async () => { deactivating = true; await wait.promise; };
+  const closing = s.dispose(); await settle();
+  try {
+    assert.equal(deactivating, true);
+    assert.equal(session.ended, undefined);
+    session.lost(); ended();
+  } finally { wait.resolve(); await closing; }
+  assert.equal(session.destroyed, 1);
+  assert.equal(sdk.sessions.length, 1);
+  assert.equal(SystemPlayback.current, undefined);
+  assert.deepEqual(v.errors, []);
+});
 test('a delayed update of a lost session cannot publish to the replacement or block its controls', async () => {
   const { s, c, session, v } = await rig();
   const wait = deferred(), before = session.states.length;
