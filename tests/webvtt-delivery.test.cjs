@@ -90,6 +90,46 @@ test('ready VTT is reused, a missing file is refetched and removal cleans all de
   const other = path.join(A.local.directory, 'other.subtitle-8.vtt'); fs.writeFileSync(other, 'unrelated');
   await A.removeDownload(record); for (const file of files) assert.equal(fs.existsSync(file), false); assert.equal(fs.existsSync(other), true);
 });
+test('steady VTT updates the clock on every tick but only publishes cue changes, including auto-line reflow', async () => {
+  const document = 'WEBVTT\n\n00:00:01.000 --> 00:00:12.000\n甲\n\n00:00:11.000 --> 00:00:13.000\n乙\n\n00:00:14.000 --> 00:00:15.000\n丙\n\n';
+  p.reset(); const { c } = p.rig({ subtitle: async () => document }), captions = [], times = [];
+  c.view.caption = value => captions.push(value);
+  try {
+    await c.open(route(), 'surface'); await p.settle(); await c.selectSubtitle('server:20');
+    captions.length = 0; c.view.time = ms => times.push(ms);
+    const tick = ms => p.nativePlayers[0].emit('timeUpdate', ms);
+    for (let i = 0; i < 100; ++i) tick(1000 + i * 100);
+    assert.deepEqual(times, Array.from({ length: 100 }, (_, i) => 1000 + i * 100));
+    assert.equal(captions.length, 1); assert.equal(captions[0].text, '甲');
+    tick(11000); tick(11999); tick(12000); tick(12999); tick(13000); tick(13999); tick(14000); tick(15000); tick(20000);
+    assert.deepEqual(captions.map(value => value.text), ['甲', '甲\n乙', '乙', '', '丙', '']);
+    assert.deepEqual(Array.from(captions[1].positioned, cue => cue.webvtt.line), [-1, -2]);
+    assert.equal(captions[2].positioned[0].webvtt.line, -1);
+    tick(11999); assert.equal(captions.at(-1).text, '甲\n乙');
+    tick(10999); assert.equal(captions.at(-1).text, '甲');
+  } finally { await c.close(); }
+});
+test('SRT restores the same interval after a rejected or confirmed seek and replaces a pending track', async () => {
+  p.reset(); const wait = p.deferred(), captions = [];
+  const { c, values } = p.rig({ subtitle: async (_id, _source, index) => index === 20 ? legacy : wait.promise });
+  c.view.caption = value => captions.push(value);
+  const video = p.route(); video.sources = structuredClone(video.sources);
+  video.sources[0].MediaStreams.push({ Type: 'Subtitle', Index: 23, Codec: 'srt', IsExternal: true });
+  try {
+    await c.open(video, 'surface'); await p.settle(); await c.selectSubtitle('server:20');
+    const player = p.nativePlayers[0], seek = player.seek;
+    player.emit('timeUpdate', 1000); captions.length = 0;
+    player.seek = () => { throw new Error('rejected'); }; c.seek(1500);
+    assert.equal(values.errors.length, 1); assert.deepEqual(captions.map(v => v.text), ['', 'legacy subtitle']);
+    player.seek = seek; c.seek(2000); assert.equal(captions.at(-1).text, 'legacy subtitle');
+    const pending = c.selectSubtitle('server:23'); await p.settle();
+    player.emit('timeUpdate', 2100); assert.equal(captions.at(-1).text, 'legacy subtitle');
+    wait.resolve(legacy.replace('legacy subtitle', 'new')); await pending;
+    assert.equal(captions.at(-1).text, 'new'); const count = captions.length;
+    player.emit('timeUpdate', 3999); assert.equal(captions.length, count);
+    player.emit('timeUpdate', 4000); assert.equal(captions.at(-1).text, '');
+  } finally { await c.close(); }
+});
 test('actual controller publishes same-text VTT color/position/size changes and clears native/off/seek state', async () => {
   p.reset(); const { c, values } = p.rig({ subtitle: async (...args) => { assert.equal(args[4], 'vtt'); return raw; } }), captions = []; c.view.caption = value => captions.push(value);
   try {
@@ -112,6 +152,8 @@ test('offline controller reads raw VTT and publishes its authoring with no subti
   const value = Object.assign(route(), { offline: true, filePath: video, subtitles: [{ index: 8, title: 'VTT', language: 'swe', format: 'vtt', path: file, state: 'ready' }] });
   try { await c.open(value, 'surface'); await p.settle(); await c.selectSubtitle('local:8'); p.nativePlayers[0].emit('timeUpdate', 1000);
     assert.equal(captions.at(-1).positioned[0].runs[0].color, '#FFFF0000'); assert.equal(fs.readFileSync(file, 'utf8'), raw);
+    const count = captions.length; p.nativePlayers[0].emit('timeUpdate', 1999); assert.equal(captions.length, count);
+    p.nativePlayers[0].emit('timeUpdate', 2000); assert.equal(captions.at(-1).positioned[0].runs[0].color, '#FF0000FF');
   } finally { await c.close(); }
 });
 (async () => { for (const [name, run] of tests) { await run(); console.log('PASS ' + name); }
