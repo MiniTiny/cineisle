@@ -7,6 +7,18 @@ const run=()=>({text:'a',family:'',size:20,baseline:0,color:0xffffffff,bold:fals
 const caption=()=>({width:100,maxLines:2,intrinsic:false,runs:[run()],shadows:[]});
 const admitted=q=>assert.rejects(n.renderCaption(q),/caption_native_unavailable/);
 const denied=q=>assert.throws(()=>n.renderCaption(q),/caption_argument_invalid/);
+test('embedded subtitle entry rejects invalid arguments before using the descriptor',()=>{
+  for(const args of [[],[0,0],[0,0,0,0],[-1,0,0],[0,2147483648,0],[0,0,-1],[0,0,1.5],[0,0,NaN],[0,0,9007199254741]]){
+    assert.throws(()=>n.readEmbeddedSubtitle(...args),/subtitle_sample_invalid/);
+  }
+});
+test('embedded subtitle lookup on an empty file returns no sample and leaves the caller descriptor open',async()=>{
+  const fd=fs.openSync(path.join(directory,'empty.mkv'),'w+');
+  try {
+    assert.equal(await n.readEmbeddedSubtitle(fd,0,0),undefined);
+    assert.equal(fs.fstatSync(fd).size,0);
+  } finally { fs.closeSync(fd); }
+});
 function utf8(size){return '中😀'.repeat(Math.floor(size/7))+'x'.repeat(size%7);}
 for(const size of [4194303,4194304,4194305])test('ASS create UTF-8 bytes '+size,async()=>{
   const text=utf8(size);assert.equal(Buffer.byteLength(text),size);assert.ok(text.length<size);

@@ -22,6 +22,77 @@ for (const fixture of reference.cases) test(`Android link style ${fixture.id}`, 
   assert.equal(actual.text, fixture.text);
   assert.deepEqual(units(actual), fixture.units);
 });
+// Media3 1.2.1 SubripParser on Android API 34, CharacterStyle applied in span order.
+// One character per UTF-16 unit. A dot is the unchanged paint, L is transparent link ink.
+const ink = { '#00000000': 'L', '#FFFF0000': 'R', '#FF00FF00': 'G' };
+for (const [name, source, text, colors, underlines, strikes] of [
+  ['direct del', '<a href="x">A<del>B</del>C</a>D', 'ABCD', 'L...', 'u...', '.s..'],
+  ['direct ins', '<a href="x">A<ins>B</ins>C</a>D', 'ABCD', 'L...', 'u...', '....'],
+  ['bold ins', '<a href="x">A<b><ins>B</ins>C</b>D</a>E', 'ABCDE', 'LLLL.', 'uuuu.', '.....'],
+  ['div del', '<div><a href="x">A<del>B</del>C</a>D</div>', 'ABCD\n\n', 'L.....', 'u.....', '.s....'],
+  ['list del', '<ul><li><a href="x">A<del>B</del>C</a>D</li></ul>', 'ABCD\n\n', 'L.....', 'u.....', '.s....'],
+  ['styled del', '<span style="color:lime; background:red"><a href="x">A<del>B</del>C</a>D</span>', 'ABCD', 'GGGG', 'u...', '.s..'],
+  ['styled ins', '<span style="color:lime; background:red"><a href="x">A<ins>B</ins>C</a>D</span>', 'ABCD', 'GGGG', 'u...', '....'],
+  ['closed font del', '<a href="x">A<font color="red">B</font><del>C</del>D</a>E', 'ABCDE', 'LL...', 'uu...', '..s..'],
+  ['inner font del', '<a href="x">A<font color="red">B<del>C</del>D</font></a>E', 'ABCDE', 'LLLL.', 'uuuu.', '..s..'],
+  ['qualified edit', '<a href="x">A<z:del>B</z:del>C</a>D', 'ABCD', 'LLL.', 'uuu.', '.s..'],
+  ['style', '<a href="x">A<style>B</style>C</a>D', 'ABCD', 'L...', 'u...', '....'],
+  ['style within emphasis', '<a href="x">A<i><style>B</style>C</i>D</a>E', 'ABCDE', 'LLLL.', 'uuuu.', '.....'],
+  ['style within color', '<a href="x">A<span style="color:red"><style>B</style>C</span>D</a>E', 'ABCDE', 'LLLL.', 'uuuu.', '.....'],
+  ['style within generic', '<a href="x">A<foo><style>B</style>C</foo>D</a>E', 'ABCDE', 'LLLL.', 'uuuu.', '.....'],
+  ['empty anchor', '<a href="x">A<b><a></a>B</b>C</a>D', 'ABCD', '....', '....', '....'],
+  ['nested anchor', '<a href="x">A<b><a>B</a>C</b>D</a>E', 'ABCDE', '.....', '.....', '.....'],
+  ['inner color', '<a href="x">A<span style="color:red"><a>B</a>C</span>D</a>E', 'ABCDE', '.RR..', '.....', '.....'],
+  ['restored after nested anchor', '<a href="x">A<b><a>B</a>C</b>D</a><a href="y">E</a>F', 'ABCDEF', '....L.', '....u.', '......'],
+  ['nested empty href', '<a href="x">A<b><a href="">B</a>C</b>D</a>E', 'ABCDE', 'LLLL.', 'uuuu.', '.....'],
+  ['nested bare href', '<a href="x">A<b><a href>B</a>C</b>D</a>E', 'ABCDE', 'LLLL.', 'uuuu.', '.....'],
+  ['inner qualified', '<a href="x">A<i><x:a>B</x:a>C</i>D</a>E', 'ABCDE', '.....', '.....', '.....'],
+  ['outer qualified', '<q:a href="x">A<b><a>B</a>C</b>D</q:a>E', 'ABCDE', '.....', '.....', '.....'],
+  ['deeper', '<a href="x">A<i><a href="y">B<b><a>C</a></b>D</a>E</i>F</a>G', 'ABCDEFG', '.......', '.......', '.......'],
+  ['new marker', '<a href="x">A<i><a>B<b><a href="y">C</a></b>D</a>E</i>F</a>G', 'ABCDEFG', '..L....', '..u....', '.......'],
+  ['plain sibling', '<a href="x">A</a><a>B</a><a href="y">C</a>', 'ABC', 'L.L', 'u.u', '...'],
+  ['no restart', '<a href="x">A<b><a/>B</b>C</a>D', 'ABCD', '....', '....', '....'],
+  ['line break', '<a href="x">A<br><ins>字幕</ins>可见</a>D', 'A\n字幕可见D', 'LL.....', 'uu.....', '.......'],
+  ['direct empty', '<a href="x">A<del/>B</a>C', 'ABC', 'L..', 'u..', '...'],
+  ['strike', '<a href="x">A<strike>B</strike>C</a>D', 'ABCD', 'LLL.', 'uuu.', '.s..'],
+  ['s', '<a href="x">A<s>B</s>C</a>D', 'ABCD', 'LLL.', 'uuu.', '.s..'],
+  ['closed anchor', '<a href="x">A<a>B</a>C</a>D', 'ABCD', 'L...', 'u...', '....'],
+  ['astral', '<a href="x">A<ins>🌍</ins>雪</a>D', 'A🌍雪D', 'L....', 'u....', '.....'],
+  ['plain no href', '<a>A<b>B</b>C</a>D', 'ABCD', '....', '....', '....'],
+  ['entity href', '<a href="x">A<b><a href="&amp;">B</a>C</b>D</a>E', 'ABCDE', 'LLLL.', 'uuuu.', '.....'],
+  ['qualified anchor edit', '<q:a href="x">A<ins>B</ins>C</q:a>D', 'ABCD', 'LLLL', 'uuuu', '....'],
+  ['style underlined', '<a href="x">A<u>B<style>C</style>D</u>E</a>F', 'ABCDEF', 'LLLLL.', 'uuuuu.', '......'],
+]) test('Android anchor boundary ' + name, () => {
+  const cue = parseSubtitles(doc(source))[0];
+  assert.equal(cue.text, text);
+  const runs = cue.runs?.length ? cue.runs : [{ text }];
+  const mask = fn => Array.from(runs, run => fn(run).repeat(run.text.length)).join('');
+  assert.equal(mask(run => run.color ? ink[run.color] ?? '?' : '.'), colors);
+  assert.equal(mask(run => run.underline ? 'u' : '.'), underlines);
+  assert.equal(mask(run => run.strike ? 's' : '.'), strikes);
+});
+test('closing a link retains the enclosing background, strike and unrelated later links', () => {
+  const source = '<span style="color:lime; background:red"><a href="x">A<del>B</del>C</a></span><a href="y">D</a>';
+  const cue = parseSubtitles(doc(source))[0];
+  assert.deepEqual(Array.from(cue.runs, r => [r.text, r.background, r.underline, r.strike]), [
+    ['A', '#FFFF0000', true, false], ['B', '#FFFF0000', false, true],
+    ['C', '#FFFF0000', false, false], ['D', '', true, false]
+  ]);
+});
+test('direct edit tags end a link before nesting depth is charged', () => {
+  const prefix = '<b>'.repeat(63) + '<a href="x">A';
+  assert.equal(inlineSubtitle(prefix + '<del>B</del>').text, 'AB');
+  assert.throws(() => inlineSubtitle(prefix + '<strike>B</strike>'), /subtitle_failed/);
+});
+test('same-text SRT change makes an inserted phrase visible and clears at the end', () => {
+  const cues = parseSubtitles(doc('<a href="x">AB</a>', '00:00', '00:02') +
+    doc('<a href="x">A<ins>B</ins></a>', '00:02', '00:04'));
+  assert.equal(subtitleContentAt(cues, 1999).runs[0].text, 'AB');
+  const current = subtitleContentAt(cues, 2000);
+  assert.equal(current.text, 'AB');
+  assert.deepEqual(Array.from(current.runs, r => [r.text, r.color]), [['A', '#00000000'], ['B', '']]);
+  assert.equal(subtitleContentAt(cues, 4000).text, '');
+});
 test('overlap,positioning and end boundaries retain transparent and colored anchor runs', () => {
   const cues = parseSubtitles(doc('{\\an7}<a href="x">😀</a>', '00:00', '00:03') +
     doc('<font color="red"><a href="y">B</a></font>', '00:01', '00:04'));
