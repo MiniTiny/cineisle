@@ -15,6 +15,7 @@ import { ScrubRect, UiLayout } from '../utils/UiLayout';
 import { AppLock } from '../service/AppLock';
 import { PinGate } from '../components/PinGate';
 import router from '@ohos.router';
+import { AppRoutes } from '../utils/Navigation';
 import common from '@ohos.app.ability.common';
 import { DownloadRecord, DownloadSubtitle, PlaybackRoute, MediaSource } from '../model/Models';
 import { downloadVersion } from '../utils/DownloadIdentity';
@@ -595,6 +596,7 @@ struct Player {
     if (!this.controller) { return; }
     this.system = new SystemPlayback(getContext(this) as common.UIAbilityContext, this.controller, this.surface, this.route, {
       changed: (state: SystemPlayerState) => this.systemStateChanged(state),
+      dismissPlayer: () => this.dismissPlayerFromPiP(),
       error: (message: string) => { if (this.alive) { this.setMessage(message); } },
       speedRejected: () => this.selectionResult('speed', text('speed_failed')),
       speedChanged: (speed: number) => {
@@ -693,9 +695,25 @@ struct Player {
       if (this.ownsVisiblePlayer()) { this.showControls(); }
       return true;
     }
-    ++this.playbackVisit;
     // System Back leaves full-screen first. The title arrow exits the player directly.
-    if (!fromHeader && this.immersive) { this.toggleImmersive(); return true; }
+    if (!fromHeader && this.immersive) { ++this.playbackVisit; this.toggleImmersive(); return true; }
+    this.prepareExit();
+    return false;
+  }
+
+  private dismissPlayerFromPiP(): boolean {
+    if (!this.ownsPlayback() || this.returning || this.locked || !this.reportCurrent() ||
+      !this.system || this.system !== SystemPlayback.current) { return false; }
+    // The ability can be hidden with a different page on top of this player.
+    const top = router.getState();
+    if (!top || top.index <= 1 || !AppRoutes.player.endsWith('/' + top.name)) { return false; }
+    this.prepareExit();
+    router.back();
+    return true;
+  }
+
+  private prepareExit(): void {
+    ++this.playbackVisit;
     this.returning = true;
     this.invalidateMenus();
     this.cancelPlaybackReads();
@@ -703,8 +721,8 @@ struct Player {
       ++this.loadRevision;
       this.controller?.settleOfflineExit();
     }
-    return false;
   }
+
   private watchCaptions(): void { this.stopCaptions?.(); this.stopCaptions = undefined; if (!this.alive || !this.visible) { return; } this.stopCaptions = SystemCaptions.observe((state) => { if (this.alive && this.visible) { this.captionStyle = captionRenderStyle(state.config); } }); }
   aboutToDisappear(): void {
     this.stopOfflineSubtitles?.(); this.stopOfflineSubtitles = undefined;
