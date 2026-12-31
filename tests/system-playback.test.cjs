@@ -314,6 +314,76 @@ test('recovering from a rejected hold does not leave the speed error over the ne
   assert.equal(p.speed, 1);
   p.clearHide();
 });
+for (const audio of [false, true]) {
+  test('confirmed track callbacks keep unchanged choices interactive, audio=' + audio, async () => {
+    const { p } = await speedPage();
+    const view = p.controller.view;
+    const sound = [{ key:'a', label:'Stereo' }, { key:'b', label:'Stereo' }];
+    const subs = [{ key:'c', label:'Caption', remote:true }, { key:'d', label:'Caption', remote:true }];
+    view.tracks(sound, subs, 'a', 'c');
+    const requested = [];
+    p.controller.selectAudio = async key => requested.push(key);
+    p.controller.selectSubtitle = async key => requested.push(key);
+    p.openPicker(audio ? 'audio' : 'subtitle');
+    const menu = p.picker;
+    view.tracks(sound.slice(), subs.slice(), 'b', 'd');
+    assert.equal(p.picker, menu);
+    assert.equal(p.audioKey, 'b');
+    assert.equal(p.subtitleKey, 'd');
+    assert.deepEqual(requested, []);
+    menu.select(1);
+    await settle();
+    assert.deepEqual(requested, [audio ? 'a' : 'c']);
+    assert.equal(p.picker, undefined);
+    p.clearHide();
+  });
+}
+for (const change of ['replaced','reordered','removed','unrelated']) {
+  test('subtitle menu ownership on track refresh ' + change, async () => {
+    const { p } = await speedPage();
+    const view = p.controller.view;
+    const sound = [{ key:'a', label:'Stereo' }];
+    const subs = [{ key:'c', label:'Same' }, { key:'d', label:'Same' }];
+    view.tracks(sound, subs, 'a', 'c');
+    const requested = [];
+    p.controller.selectSubtitle = async key => requested.push(key);
+    p.openPicker('subtitle');
+    const menu = p.picker;
+    const next = change === 'removed' ? subs.slice(1) : change === 'reordered' ? subs.slice().reverse() :
+      change === 'replaced' ? subs.map(t => ({ ...t })) : subs.slice();
+    view.tracks([], next, '', 'd');
+    if (change === 'unrelated') {
+      assert.equal(p.picker, menu);
+      menu.select(0);
+      assert.deepEqual(requested, ['']);
+    } else {
+      assert.equal(p.picker, undefined);
+      p.openPicker('subtitle');
+      const newer = p.picker;
+      menu.select(1); menu.close();
+      assert.equal(p.picker, newer);
+      assert.deepEqual(requested, []);
+      newer.close();
+    }
+    p.clearHide();
+  });
+}
+test('session speed changes keep the open picker and do not replay a page selection', async () => {
+  const { p, n, session, published } = await speedPage();
+  p.openPicker('speed');
+  const menu = p.picker;
+  await command(session, 'setSpeed', 1.5);
+  assert.deepEqual(published(), [1.5, 1.5, 1.5]);
+  assert.equal(p.picker, menu);
+  n.setSpeed = () => { throw Error('refused'); };
+  await command(session, 'setSpeed', 2);
+  assert.equal(p.picker, menu);
+  assert.equal(p.speed, 1.5);
+  menu.close();
+  assert.equal(p.picker, undefined);
+  assert.equal(p.speed, 1.5);
+  p.clearHide();
+});
 test('rejected page, system and hold commands retain the selected rate through source replacement', async () => {
   const { p, n, session, published } = await speedPage();
   p.changeSpeed(1.25);

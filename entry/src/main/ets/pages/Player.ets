@@ -72,7 +72,8 @@ type QuickAction = QuickSetting | 'night' | 'pip';
 interface PlaybackPicker {
   kind: QuickSetting;
   values: string[];
-  selected: number;
+  selected: number; // Initial scroll position only.
+  checked: (index: number) => boolean;
   select: (index: number) => void;
   close: () => void;
 }
@@ -330,8 +331,14 @@ struct Player {
       },
       tracks: (audio: TrackChoice[], subtitles: TrackChoice[], audioKey: string, subtitleKey: string) => {
         if (!this.alive) { return; }
-        if (this.picker && this.picker.kind !== 'speed') { this.picker.close(); }
-        this.audio = audio; this.subtitles = subtitles; this.audioKey = audioKey; this.subtitleKey = subtitleKey;
+        const kind = this.picker?.kind;
+        // Track callbacks copy the arrays. Keep trackMenu's captured array only for the same ordered objects.
+        const keepAudio = kind === 'audio' && this.samePickerTracks(this.audio, audio);
+        const keepSubtitles = kind === 'subtitle' && this.samePickerTracks(this.subtitles, subtitles);
+        if (kind && kind !== 'speed' && !keepAudio && !keepSubtitles) { this.picker?.close(); }
+        if (!keepAudio) { this.audio = audio; }
+        if (!keepSubtitles) { this.subtitles = subtitles; }
+        this.audioKey = audioKey; this.subtitleKey = subtitleKey;
       },
         subtitle: (value: string) => { if (this.alive) { this.subtitle = value; this.subtitleRevision = ''; this.subtitleRuns = EMPTY_SUBTITLE_RUNS; this.subtitleParagraphs = EMPTY_SUBTITLE_PARAGRAPHS; this.positionedSubtitles = EMPTY_POSITIONED_SUBTITLES; this.system?.updateSubtitle(value); } },
       caption: (value: SubtitleContent) => {
@@ -1133,6 +1140,10 @@ struct Player {
       (kind !== 'subtitle' || !this.applyingSubtitle);
   }
 
+  private samePickerTracks(previous: TrackChoice[], next: TrackChoice[]): boolean {
+    return previous.length === next.length && previous.every((track: TrackChoice, index: number) => track === next[index]);
+  }
+
   private trackLabels(audio: boolean): string[] {
     const tracks = audio ? this.audio : this.subtitles;
     return [audio ? text('audio_off') : text('subtitles_off'), ...tracks.map((track: TrackChoice) => track.label)];
@@ -1172,6 +1183,12 @@ struct Player {
     const rates = playbackRates();
     const values = kind === 'speed' ? rates.map((rate: number) => `${rate}×`) : this.trackLabels(audio);
     const selected = kind === 'speed' ? rates.indexOf(this.speed) : this.trackIndex(audio);
+    const checked = (index: number): boolean => {
+      if (kind === 'speed') { return rates[index] === this.speed; }
+      if (index === 0) { return this.trackIndex(audio) === 0; }
+      const track = (audio ? this.audio : this.subtitles)[index - 1];
+      return track !== undefined && track.key === (audio ? this.audioKey : this.subtitleKey);
+    };
     // Keep the exact track keys shown at open, including duplicate display names and the off row.
     const chooseTrack = this.trackMenu(this.menuRevision, audio, false);
     const select = (index: number): void => {
@@ -1180,7 +1197,7 @@ struct Player {
       else { chooseTrack(index); }
       close();
     };
-    this.picker = { kind: kind, values: values, selected: selected, select: select, close: close };
+    this.picker = { kind: kind, values: values, selected: selected, checked: checked, select: select, close: close };
     this.showControls();
   }
 
@@ -1928,15 +1945,15 @@ struct Player {
               Button({ type: ButtonType.Normal }) {
                 Row({ space: 8 }) {
                   Text(value).fontSize(16).fontColor(this.palette.foreground).layoutWeight(1).wordBreak(WordBreak.BREAK_ALL)
-                  if (menu.selected === index) {
+                  if (menu.checked(index)) {
                     Image($r('app.media.nav_check_active')).width(22).height(22).colorFilter(this.palette.filter(this.palette.accent))
                       .accessibilityLevel('no')
                   }
                 }.width('100%')
               }.id('playerChoice-' + index).width('100%').constraintSize({ minHeight: 48 }).padding(12).borderRadius(12)
-                .backgroundColor(menu.selected === index ? this.palette.selected :
+                .backgroundColor(menu.checked(index) ? this.palette.selected :
                   (this.amoled ? this.palette.amoledBackground : this.palette.surface))
-                .accessibilityText(menu.selected === index ? text('player_selected_choice', value) : value)
+                .accessibilityText(menu.checked(index) ? text('player_selected_choice', value) : value)
                 .onClick(() => menu.select(index))
             }.width('100%')
           }, (_value: string, index: number) => index.toString())

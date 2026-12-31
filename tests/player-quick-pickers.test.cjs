@@ -142,6 +142,32 @@ for (const kind of ['speed','audio','subtitle']) {
     assert.deepEqual(f.calls, []);
   });
 }
+for (const [kind, prop, next, initial, target] of [
+  ['speed', 'speed', 1.75, 3, 5], ['audio', 'audioKey', 'a', 2, 1],
+  ['subtitle', 'subtitleKey', 'sdh', 1, 2], ['subtitle', 'subtitleKey', '', 1, 0]
+]) {
+  test('an open picker follows the active ' + prop + ' without resetting the list to ' + target, () => {
+    const f = screen({ viewportWidth:760, viewportHeight:280 }, 2);
+    f.open(kind);
+    const original = f.p.picker;
+    const at = index => f.byId('playerChoice-' + index);
+    const checked = index => flat(at(index).children).some(n => n.type === 'Image');
+    assert.equal(checked(initial), true);
+    const selectedColor = at(initial).attrs.backgroundColor[0];
+    const previous = at(target).attrs.accessibilityText[0];
+    f.p[prop] = next;
+    f.draw();
+    assert.equal(f.p.picker, original);
+    assert.equal(choices(f).args[0].initialIndex, initial);
+    assert.equal(checked(initial), false);
+    assert.equal(checked(target), true);
+    assert.equal(at(target).attrs.backgroundColor[0], selectedColor);
+    assert.notEqual(at(target).attrs.accessibilityText[0], previous);
+    assert.equal(at(initial).attrs.accessibilityText[0], original.values[initial]);
+    assert.deepEqual(f.calls, []);
+    f.action('playerPickerCancel')();
+  });
+}
 test('unsupported speed leaves confirmed speed unchanged', () => {
   const f = screen({ controller: { setSpeed: () => false } });
   f.open('speed'); f.row(6)();
