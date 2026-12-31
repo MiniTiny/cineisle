@@ -100,6 +100,8 @@ struct Player {
   @State controlWidth: number = 360;
   @State surfaceWidth: number = 360;
   @State surfaceHeight: number = 200;
+  @State webVttTop: number = 0;
+  @State webVttHeight: number = 0;
   @State videoAspect: number = 16 / 9;
   @StorageLink('cineIsleLocked') @Watch('windowStateChanged') locked: boolean = true;
   @State route: PlaybackRoute = new PlaybackRoute();
@@ -1351,6 +1353,23 @@ struct Player {
     return this.styledFrame ? styledSubtitleBounds(this.styledFrame, this.surfaceWidth, this.surfaceHeight, this.cropVideo()) ??
       { left: 0, top: 0, width: 0, height: 0 } : { left: 0, top: 0, width: 0, height: 0 };
   }
+  private webVttWithControls(): boolean {
+    return this.immersive && this.controlsVisible && !this.controlsLocked && this.canShowMainSubtitle() &&
+      this.positionedSubtitles.length > 0 && this.positionedSubtitles[0].webvtt !== undefined;
+  }
+  private webVttMinimumHeight(): number {
+    // Leave room for two typical lines without pushing controls out of a short viewport.
+    const scale = this.captionStyle.system ? this.captionStyle.scale : this.fontScale;
+    return Math.min(this.surfaceHeight * 0.4, 20 * scale * 3);
+  }
+  private measureWebVttSpace(area: Area): void {
+    if (!this.webVttWithControls()) { return; }
+    const top = Number.parseFloat(String(area.position.y));
+    const height = Number.parseFloat(String(area.height));
+    if (!Number.isFinite(top) || top < 0 || !Number.isFinite(height) || height < 0) { return; }
+    this.webVttTop = top;
+    this.webVttHeight = height;
+  }
   private canShowMainSubtitle(): boolean {
     return this.alive && this.visible && this.frameReady && this.state !== 'error' && !this.pipActive &&
       !this.locked && AppLock.permit() && this.ownerClient === AppService.client;
@@ -1588,9 +1607,12 @@ struct Player {
                 ForEach(this.positionedSubtitles, (cue: PositionedSubtitle) => {
                   PositionedCaption({ cue: cue, captionStyle: this.captionStyle,
                     fontSize: 20 * (this.captionStyle.system ? this.captionStyle.scale : 1),
-                    canvasWidth: this.surfaceWidth, canvasHeight: this.surfaceHeight, identifier: `playbackPositionedSubtitle-${cue.id}` })
+                    canvasWidth: this.surfaceWidth, canvasHeight: this.webVttWithControls() ? this.webVttHeight : this.surfaceHeight,
+                    identifier: `playbackPositionedSubtitle-${cue.id}` })
                 }, (cue: PositionedSubtitle): string => JSON.stringify(cue))
-              }.width('100%').height('100%').clip(true).hitTestBehavior(HitTestMode.None)
+              }.width('100%').height(this.webVttWithControls() ? this.webVttHeight : '100%')
+                .position({ x: 0, y: this.webVttWithControls() ? this.webVttTop : 0 })
+                .clip(true).hitTestBehavior(HitTestMode.None)
             }
             if (this.gestureHint) {
               Text(this.gestureHint).fontSize(16).fontColor('#FFFFFF').textAlign(TextAlign.Center)
@@ -1623,7 +1645,14 @@ struct Player {
             } else if (this.immersive && this.controlsVisible && !this.pipActive) {
               Flex({ direction: FlexDirection.Column, alignItems: ItemAlign.Center }) {
                 Column() { this.playerHeader() }.width('100%').flexShrink(0)
-                Blank().flexGrow(1).flexShrink(1).hitTestBehavior(HitTestMode.None)
+                if (this.webVttWithControls()) {
+                  // Measure the actual gap. Keep the subtitle layer below gestures and outside the scroll view.
+                  Column() {}.id('playerWebVttSpace').width('100%').height(this.webVttMinimumHeight())
+                    .flexGrow(1).flexShrink(0).hitTestBehavior(HitTestMode.None)
+                    .onAreaChange((_old: Area, area: Area) => this.measureWebVttSpace(area))
+                } else {
+                  Blank().flexGrow(1).flexShrink(1).hitTestBehavior(HitTestMode.None)
+                }
                 if (this.subtitle && this.canShowMainSubtitle()) {
                   Column() { this.plainSubtitle() }.width('100%').alignItems(HorizontalAlign.Center)
                     .padding({ bottom: 8 }).flexShrink(0).hitTestBehavior(HitTestMode.None)
