@@ -228,10 +228,98 @@ for (const phase of ['page', 'stream']) for (const mode of ['account', 'offline'
   });
 }
 
+for (const version of ['10.8.9', '10.10.0']) for (const direction of ['nextPlayback', 'previousPlayback']) {
+  test('stream crosses a season boundary via a download on 503 and rejoins online ' + direction + ' ' + version, async check => {
+    client(version);
+    const forward = direction === 'nextPlayback';
+    const group = { SeasonId: 'season-2', ParentIndexNumber: 2 };
+    const items = [episode(1), episode(2, forward ? group : {}), episode(3, group)];
+    const local = save(2, 'B');
+    local.item = items[1];
+    supply(items);
+    const start = await A.detailPlayback(items[forward ? 0 : 2]);
+    f.provider(() => response({}, 503));
+    const middle = await A[direction](start);
+    const beforeRecovery = requests();
+    supply(items);
+    const last = await A[direction](middle);
+    check(() => {
+      assert.equal(start.offline, false);
+      assert.equal(middle.onlineEpisodeQueue, true);
+      assert.equal(middle.filePath, local.path);
+      assert.equal(middle.offline, true);
+      assert.equal(middle.subtitles[0].path, local.subtitles[0].path);
+      assert.deepEqual(middle.sources, []);
+      assert.equal(middle.playSessionId, '');
+      assert.equal(beforeRecovery.length, 2);
+      assert.ok(beforeRecovery[1].endsWith('/Episodes'));
+      assert.equal(last.offline, false);
+      assert.equal(last.item.Id, forward ? 'e3' : 'e1');
+      assert.deepEqual(streams(), forward ? ['e1', 'e3'] : ['e3', 'e1']);
+    });
+  });
+}
+for (const [mode, reason] of [
+  [401, 'login_expired'], [403, 'permission_denied'], [408, 'http_failed:408'],
+  ['disabled', 'http_failed:503'], ['partial', 'http_failed:503'], ['invalid', 'episode_queue_failed'],
+  ['denied', 'play_not_allowed'], ['file denied', 'play_not_allowed'], ['missing', 'http_failed:503'],
+  ['unavailable', 'http_failed:503'], ['no neighbor', 'http_failed:503']
+]) test('stream fallback respects ' + mode, async check => {
+  client();
+  const route = { item: episode(1), offline: false };
+  const cached = episode(2, mode === 'denied' ? { PlayAccess: 'None' } : {});
+  if (mode !== 'no neighbor') {
+    A.snapshot = h.snapshot([episode(1), cached, episode(3)]);
+    save(3);
+    if (mode !== 'unavailable') {
+      const local = save(2);
+      if (mode === 'missing') fs.unlinkSync(local.path);
+      if (mode === 'file denied') local.item.PlayAccess = 'None';
+    }
+  }
+  f.provider(url => {
+    if (mode === 'invalid') return response(page([episode(1), episode(1)]));
+    if (mode === 'partial' && url.searchParams.get('startIndex') === '0') {
+      return response(page([episode(1), episode(2, { PlayAccess: 'None' })], 3));
+    }
+    return response({}, typeof mode === 'number' ? mode : 503);
+  });
+  const policy = NetworkPolicy.snapshot();
+  if (mode === 'disabled') NetworkPolicy.publish({ ...policy, autoCache: false });
+  try {
+    const result = await observed(A.nextPlayback(route));
+    check(() => {
+      assert.equal(result.error?.message, reason);
+      assert.equal(requests().length, mode === 'partial' ? 2 : 1);
+      assert.deepEqual(streams(), []);
+    });
+  } finally { NetworkPolicy.publish(policy); }
+});
+for (const [mode, reason] of [['account', 'login_required'], ['cancel', 'playback_cancelled'], ['manual', 'offline_mode_enabled']]) {
+  test('obsolete stream lookup cannot open a saved episode after ' + mode, async check => {
+    client();
+    save(2);
+    const pending = h.deferred();
+    f.provider(() => pending.promise);
+    let active = true;
+    const task = observed(A.nextPlayback({ item: episode(1), offline: false }, { current: () => active }));
+    await f.settle();
+    if (mode === 'account') h.activate('other');
+    if (mode === 'cancel') active = false;
+    if (mode === 'manual') A.experience.update(s => { s.offline = true; });
+    pending.resolve(response({}, 503));
+    const result = await task;
+    check(() => {
+      assert.equal(result.error?.message, reason);
+      assert.equal(requests().length, 1);
+    });
+  });
+}
+
 // Use the player fixture's separate SDK runtime. Restore the real preference reader after reset.
 const player = require('./player-regression.test.cjs');
 const service = player.AppService, loadAutoNext = service.loadAutoNext;
-for (const mode of ['server on', 'server off', 'download', 'stream first']) test('completion through local file via ' + mode, async check => {
+for (const mode of ['server on', 'server off', 'download', 'stream first', 'stream outage']) test('completion through local file via ' + mode, async check => {
   player.reset();
   service.loadAutoNext = loadAutoNext;
   const file = path.join(player.directory, 'second.mp4');
@@ -240,12 +328,18 @@ for (const mode of ['server on', 'server off', 'download', 'stream first']) test
   const record = { id: item.Id, item, state: 'complete', path: file, mediaSourceId: 'saved' };
   service.downloads = [record];
   const calls = [];
-  service.client.autoNextEnabled = async () => { calls.push('preference'); return mode === 'server on' || mode === 'stream first'; };
-  service.client.episodePage = async () => { calls.push('episodes'); return page([player.episode('e1', 1, 1), item, player.episode('e3', 1, 3)]); };
+  const streamFirst = mode === 'stream first' || mode === 'stream outage';
+  service.client.autoNextEnabled = async () => { calls.push('preference'); return mode === 'server on' || streamFirst; };
+  let outage = mode === 'stream outage';
+  service.client.episodePage = async () => {
+    calls.push('episodes');
+    if (outage) { outage = false; throw Error('http_503'); }
+    return page([player.episode('e1', 1, 1), item, player.episode('e3', 1, 3)]);
+  };
   service.client.playbackInfo = async id => { calls.push(id); return { MediaSources: [{ Id: 'third' }] }; };
   service.client.report = async () => {};
   const route = mode === 'download' ? service.downloadPlayback(record) :
-    mode === 'stream first' ? player.route() : await service.detailPlayback(item);
+    streamFirst ? player.route() : await service.detailPlayback(item);
   const stop = service.recordOfflineStop, savePosition = service.recordOfflinePosition;
   const router = player.platform.get('@ohos.router'), back = router.back;
   let exits = 0;
@@ -264,15 +358,15 @@ for (const mode of ['server on', 'server off', 'download', 'stream first']) test
     player.nativePlayers[0].change('completed');
     await f.settle();
     const middle = view.route.filePath;
-    if (mode === 'stream first') {
-      player.nativePlayers[1].change('completed');
+    if (streamFirst) {
+      player.nativePlayers[1]?.change('completed');
       await f.settle();
     }
     const actual = calls.slice(), id = view.route.item.Id, state = view.state, count = exits;
     check(() => {
-      if (mode === 'server on' || mode === 'stream first') {
-        if (mode === 'stream first') assert.equal(middle, file);
-        assert.deepEqual(actual, mode === 'stream first' ?
+      if (mode === 'server on' || streamFirst) {
+        if (streamFirst) assert.equal(middle, file);
+        assert.deepEqual(actual, streamFirst ?
           ['preference', 'episodes', 'stop-e2', 'episodes', 'e3'] : ['preference', 'stop-e2', 'episodes', 'e3']);
         assert.equal(id, 'e3');
         assert.equal(state, 'playing');
