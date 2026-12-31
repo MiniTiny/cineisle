@@ -35,6 +35,101 @@ test('a pause requested before its native acknowledgement still prevents playbac
     await r.c.openSurface(r.route, 'new'); await h.settle(); assert.equal(plays(h.nativePlayers.at(-1)), 0);
   } finally { gate.resolve(); await pausing; }
 });
+for (const recovery of ['surface', 'retry']) {
+  for (const clock of [33500, -1, NaN, Infinity, 29000, 60001, 'unavailable', 'paused', 'pending seek']) {
+    test('live recovery clock ' + recovery + ' ' + clock, async () => {
+      const r = await loaded();
+      r.native.emit('timeUpdate', 31000);
+      if (clock === 'paused') await r.c.pausePlayback();
+      if (clock === 'pending seek') {
+        r.native.seek = ms => r.native.calls.push(['seek', ms]);
+        r.c.seek(43000);
+      }
+      if (clock === 'unavailable') {
+        Object.defineProperty(r.native, 'currentTime', { get() { throw Error('not ready'); } });
+      } else {
+        r.native.currentTime = typeof clock === 'number' ? clock : 35000;
+      }
+      if (recovery === 'retry') {
+        r.native.emit('error');
+        await h.settle();
+        assert.equal(r.c.snapshot().state, 'error');
+        await r.c.retry('replacement');
+      } else {
+        const f = render('Player', { alive: true, locked: false, state: r.values.state, route: r.route, controller: r.c });
+        f.view.surface.getXComponentSurfaceId = () => 'replacement';
+        flat(f.roots).find(n => n.type === 'XComponent').attrs.onLoad[0]();
+      }
+      await h.settle();
+      const next = h.nativePlayers.at(-1);
+      const confirmed = clock === 33500 ? 33500 : 31000;
+      assert.equal(next.surfaceId, 'replacement');
+      assert.deepEqual(seeks(next), [clock === 'pending seek' ? 43000 : confirmed]);
+      assert.equal(plays(next), recovery === 'surface' && clock === 'paused' ? 0 : 1);
+      await r.c.reports;
+      assert.deepEqual(r.values.reports.filter(x => x[0] === 'Stopped').map(x => x[4]), [confirmed / 1000]);
+    });
+  }
+}
+test('live recovery clock skips a player already in native error', async () => {
+  const r = await loaded();
+  r.native.emit('timeUpdate', 31000);
+  let reads = 0;
+  Object.defineProperty(r.native, 'currentTime', { get() { ++reads; return 35000; } });
+  r.native.change('error');
+  await r.c.retry('replacement');
+  await h.settle();
+  assert.equal(reads, 0);
+  assert.deepEqual(seeks(h.nativePlayers.at(-1)), [31000]);
+});
+for (const action of ['pause', 'play', 'pause again']) {
+  test('live recovery clock with pending pause then ' + action, async () => {
+    const r = await loaded(), gate = h.deferred();
+    r.native.emit('timeUpdate', 31000);
+    r.native.pause = async () => { await gate.promise; r.native.change('paused'); };
+    const commands = [r.c.pausePlayback()];
+    if (action !== 'pause') commands.push(r.c.play());
+    if (action === 'pause again') commands.push(r.c.pausePlayback());
+    r.native.currentTime = 33800;
+    try {
+      await r.c.openSurface(r.route, 'replacement');
+      await h.settle();
+      const next = h.nativePlayers.at(-1);
+      assert.equal(plays(next), action === 'play' ? 1 : 0);
+      assert.deepEqual(seeks(next), [33800]);
+      gate.resolve();
+      await Promise.all(commands);
+      assert.equal(next.state, action === 'play' ? 'playing' : 'prepared');
+    } finally { gate.resolve(); }
+  });
+}
+for (const repeat of [false, true]) {
+  test('live recovery clock keeps a rewind after completion until confirmed, repeat=' + repeat, async () => {
+    const r = await loaded();
+    r.native.change('completed');
+    r.native.seek = ms => r.native.calls.push(['seek', ms]);
+    r.c.seek(30000);
+    r.c.seek(24000);
+    r.native.emit('timeUpdate', 59900);
+    const next = new h.NativePlayer();
+    next.seek = ms => next.calls.push(['seek', ms]);
+    h.nativeQueue.push(next);
+    await r.c.openSurface(r.route, 'replacement');
+    await h.settle();
+    assert.deepEqual(seeks(next), [24000]);
+    assert.equal(plays(next), 0);
+    assert.equal(r.c.snapshot().checkpointCompleted, true);
+    assert.equal(r.c.snapshot().checkpoint, 60000);
+    if (repeat) {
+      await r.c.openSurface(r.route, 'latest');
+      await h.settle();
+      assert.deepEqual(seeks(h.nativePlayers.at(-1)), [24000]);
+    }
+    next.completeSeek(24000, 23800);
+    assert.equal(r.c.snapshot().checkpoint, repeat ? 24000 : 23800);
+    assert.equal(r.c.snapshot().checkpointCompleted, false);
+  });
+}
 test('a pending seek remains the requested target while a new Surface is prepared', async () => {
   const r = await loaded(); r.native.emit('timeUpdate', 31000);
   r.native.seek = ms => r.native.calls.push(['seek', ms]); r.c.seek(44000);
