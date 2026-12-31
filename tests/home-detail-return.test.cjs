@@ -17,6 +17,7 @@ async function fixture() {
   client.resume = async () => data.resume;
   client.nextUp = async () => [];
   client.libraries = async () => data.order.map(library);
+  client.rootLibraries = async () => [library('b')];
   client.latest = async id => data[id];
   const ui = render('Index', { appService: service, appLock: AppLock, strings,
     router: { async pushUrl(route) { if (data.error) throw data.error; routes.push(route); } },
