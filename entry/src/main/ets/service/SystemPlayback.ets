@@ -235,16 +235,16 @@ export class SystemPlayback {
 
   // A destroy notification can be missed even when writes to the old object
   // still succeed. Only inspect our own ability, without acquiring a controller.
-  private async checkSession(afterPause: boolean = false): Promise<void> {
+  private async checkSession(): Promise<void> {
     const session = this.session;
     if (!session || this.checkingSession === session || SystemPlayback.current !== this ||
       deviceInfo.sdkApiVersion < SystemPlayback.sessionLookupApi || typeof avSession.getAVSession !== 'function') { return; }
-    // Paused playback may have no more ticks or foreground transitions.
-    // Reuse the observer. An inactive or invalid controller alone does not
-    // prove that the ability lost its session.
-    if (afterPause && this.sessionWatch) {
+    // Reacquiring a live AVSession on every return can disrupt background
+    // playback on the next hide. Only a positive observer check is sufficient.
+    // Shutdown still needs the ability lookup to unblock a pending publication.
+    if (!this.disposed && this.sessionWatch) {
       try {
-        if (this.sessionWatch.controller.isActiveSync()) { return; }
+        if (this.sessionWatch.controller.isActiveSync() === true) { return; }
       } catch (e) { /* Confirm absence through the ability lookup below. */ }
     }
     this.checkingSession = session;
@@ -372,7 +372,7 @@ export class SystemPlayback {
     // An audio interruption can pause the engine without a pause command.
     // A temporary suspension is checked on return, after playback is restored.
     if (paused && this.ready && !this.controller.resumeOnReturn && this.controlAllowed()) {
-      this.checkSession(true);
+      this.checkSession();
     }
     this.syncPiP(status);
     this.refreshAutoPiP();

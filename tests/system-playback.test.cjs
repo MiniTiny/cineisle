@@ -1061,39 +1061,119 @@ test('a transient hide without explicit pause checks the session only on return'
     assert.equal(n.state, 'playing');
   });
 });
+async function withSessionObserver(active, action) {
+  const api = h.platform.get('@ohos.multimedia.avsession'), create = api.createAVSession;
+  const calls = { checks: 0, reads: 0 };
+  api.createAVSession = async (...args) => {
+    const session = await create(...args);
+    const original = session.getController.bind(session);
+    session.getController = async () => {
+      ++calls.reads;
+      const observer = await original();
+      observer.isActiveSync = () => {
+        ++calls.checks;
+        return active(session);
+      };
+      return observer;
+    };
+    return session;
+  };
+  try { await action(calls); }
+  finally { api.createAVSession = create; }
+}
 for (const result of [true, false, 6600103, 6600102]) {
   test('pause reuses the session observer and only trusts a positive active state ' + result, async () => {
-    const api = h.platform.get('@ohos.multimedia.avsession'), create = api.createAVSession;
-    let checks = 0, reads = 0;
-    api.createAVSession = async (...args) => {
-      const session = await create(...args);
-      const original = session.getController.bind(session);
-      session.getController = async () => {
-        ++reads;
-        const observer = await original();
-        observer.isActiveSync = () => {
-          ++checks;
-          if (typeof result === 'number') throw { code: result };
-          return result;
-        };
-        return observer;
-      };
-      return session;
-    };
-    try {
+    await withSessionObserver(() => {
+      if (typeof result === 'number') throw { code: result };
+      return result;
+    }, async observer => {
       const { s, session, n, v } = await rig();
       await sessionQuery(26, () => session, async calls => {
         await s.pause(); await settle();
-        assert.equal(checks, 1);
+        assert.equal(observer.checks, 1);
         assert.equal(calls(), result === true ? 0 : 1);
-        assert.equal(reads, 1);
+        assert.equal(observer.reads, 1);
         assert.equal(n.state, 'paused');
         assert.equal(sdk.sessions.length, 1);
         assert.deepEqual(v.errors, []);
       });
-    } finally { api.createAVSession = create; }
+    });
   });
 }
+for (const mode of ['resume', 'paused', 'audio', 'pip']) {
+  for (const pageFirst of [true, false]) {
+    test('foreground keeps the observed session during repeated returns ' + [mode, pageFirst], async () => {
+      await withSessionObserver(session => session.active, async observer => {
+        const { s, n, session, v } = await rig();
+        if (mode === 'paused') await s.pause();
+        if (mode === 'audio') await s.setBackground(true);
+        if (mode === 'pip') await s.startPiP();
+        await sessionQuery(22, () => session, async calls => {
+          for (let i = 1; i <= 8; ++i) {
+            await s.background(!pageFirst); await s.background(pageFirst);
+            assert.equal(n.state, ['resume', 'paused'].includes(mode) ? 'paused' : 'playing');
+            s.foreground(pageFirst); await settle();
+            assert.equal(observer.checks, i - 1);
+            s.foreground(!pageFirst); s.foreground(!pageFirst); await settle();
+            assert.equal(calls(), 0);
+            assert.equal(observer.checks, i);
+            assert.equal(observer.reads, 1);
+            assert.equal(n.state, mode === 'paused' ? 'paused' : 'playing');
+            assert.equal(!!sdk.taskActive, mode === 'audio' || mode === 'pip');
+            assert.equal(v.flags.ready, true);
+            assert.equal(session.destroyed, 0);
+          }
+          assert.deepEqual(v.errors, []);
+          assert.equal(nativePlayers.length, 1);
+          assert.equal(sdk.sessions.length, 1);
+        });
+      });
+    });
+  }
+}
+for (const result of [false, 6600103, 6600102]) {
+  for (const missing of [false, true]) {
+    test('foreground confirms loss separately from observer status ' + [result, missing], async () => {
+      await withSessionObserver(() => {
+        if (typeof result === 'number') throw { code: result };
+        return result;
+      }, async observer => {
+        const { s, session, n, v } = await rig();
+        await s.setBackground(true); await s.background();
+        await sessionQuery(26, () => {
+          if (missing) throw { code: 6600102 };
+          return session;
+        }, async calls => {
+          s.foreground(); await settle();
+          assert.equal(calls(), 1);
+          assert.equal(observer.checks, 1);
+          assert.equal(sdk.sessions.length, missing ? 2 : 1);
+          assert.equal(sdk.sessions.at(-1).active, true);
+          assert.equal(n.state, 'playing');
+          assert.equal(sdk.taskActive, true);
+          assert.deepEqual(v.errors, []);
+        });
+      });
+    });
+  }
+}
+test('an active observer cannot skip the shutdown check while publication is blocked', async () => {
+  await withSessionObserver(() => true, async observer => {
+    const { s, session } = await rig(), gate = deferred();
+    session.setAVMetadata = () => gate.promise;
+    s.sync(true); await settle();
+    await sessionQuery(26, () => { throw { code: 6600102 }; }, async calls => {
+      const closed = s.dispose();
+      try {
+        await settle();
+        assert.equal(calls(), 1);
+        assert.equal(observer.checks, 0);
+        assert.equal(SystemPlayback.current, undefined);
+        assert.equal(sdk.sessions.length, 1);
+      } finally { gate.resolve(); await closed; }
+    });
+  });
+});
 
 for (const mode of ['foreground', 'audio', 'pip']) {
   test('native pause without a command detects missed session loss in ' + mode, async () => {
