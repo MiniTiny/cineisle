@@ -50,7 +50,31 @@ function personalSteps(value?: PersonalStep[]): PersonalStep[] | undefined {
   return steps;
 }
 
+// In-memory state for a visit through the Actors tab. Resolve the person and credits again on return.
+export interface ActorBookmark {
+  unwatched: boolean;
+  tag: string;
+  expanded: boolean;
+  firstId: string;
+  offset?: number;
+  workId?: string;
+  workType?: string;
+}
+
+function actorBookmark(value?: ActorBookmark): ActorBookmark | undefined {
+  if (!value || typeof value.unwatched !== 'boolean' || typeof value.tag !== 'string' ||
+    typeof value.expanded !== 'boolean' || typeof value.firstId !== 'string' ||
+    (value.offset !== undefined && !Number.isFinite(value.offset))) { return undefined; }
+  if (value.workId !== undefined || value.workType !== undefined) {
+    if (typeof value.workId !== 'string' || !value.workId ||
+      (value.workType !== 'Movie' && value.workType !== 'Series')) { return undefined; }
+  }
+  return { unwatched: value.unwatched, tag: value.tag, expanded: value.expanded, firstId: value.firstId,
+    offset: value.offset, workId: value.workId, workType: value.workType };
+}
+
 export interface DetailNavigation {
+  actor?: ActorBookmark;
   steps?: PersonalStep[];
   origin: number;
   visit: number;
@@ -63,7 +87,9 @@ export function detailNavigation(value?: DetailNavigation): DetailNavigation | u
   const steps = personalSteps(value.steps);
   if (value.steps !== undefined && (!steps || steps[steps.length - 1].folder ||
     (value.origin !== MainTab.Home && value.origin !== MainTab.More))) { return undefined; }
-  return { origin: value.origin, visit: value.visit, offset: detailOffset(value.offset), steps: steps };
+  const actor = actorBookmark(value.actor);
+  if (value.actor !== undefined && (!actor || value.origin !== MainTab.Actors)) { return undefined; }
+  return { origin: value.origin, visit: value.visit, offset: detailOffset(value.offset), steps: steps, actor: actor };
 }
 
 function detailOffset(offset?: number): number | undefined {
@@ -79,6 +105,7 @@ export interface PersonalRoute {
 }
 
 export interface PersonalReturn {
+  actor?: ActorBookmark;
   steps?: PersonalStep[];
   visit: number;
   target: number;
@@ -106,7 +133,7 @@ export function personalReturn(params: Object, visit: number, offline: boolean):
   if (!result || result.visit !== visit || !persistedTabs.includes(result.target) ||
     (offline && result.target === MainTab.Discover)) { return undefined; }
   return { visit: visit, target: result.target, anchor: listAnchor(result.anchor),
-    steps: personalSteps(result.steps), offset: detailOffset(result.offset) };
+    steps: personalSteps(result.steps), offset: detailOffset(result.offset), actor: actorBookmark(result.actor) };
 }
 
 export enum MainTab { Discover = 0, Home = 1, Library = 2, Actors = 3, More = 4 }
