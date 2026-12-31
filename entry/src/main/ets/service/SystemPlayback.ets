@@ -19,6 +19,11 @@ import { EMPTY_SUBTITLE_PARAGRAPHS, SubtitleParagraphSpan } from '../utils/Subti
 import { PiPSubtitleController } from '../components/PiPSubtitle';
 import { StyledSubtitleFrame } from '../utils/StyledSubtitle';
 
+interface SessionWatch {
+  controller: avSession.AVSessionController;
+  stop: () => void;
+}
+
 interface PiPContentSize { width: number; height: number }
 
 export interface SystemPlayerState { ready: boolean; backgroundEnabled: boolean; pipSupported: boolean; pipActive: boolean }
@@ -78,7 +83,7 @@ export class SystemPlayback {
   private positionedSubtitles: PositionedSubtitle[] = EMPTY_POSITIONED_SUBTITLES;
   private styledFrame: StyledSubtitleFrame | undefined;
   private ready: boolean = false;
-  private stopSessionWatch?: () => void;
+  private sessionWatch?: SessionWatch;
   private publicationLost?: () => void;
   private checkingSession?: avSession.AVSession;
   private sessionRecoveryUsed: boolean = false;
@@ -221,7 +226,7 @@ export class SystemPlayback {
         catch (e) { /* A destroyed session also invalidates its controller. */ }
       };
       if (this.disposed || this.session !== session) { stop(); return; }
-      this.stopSessionWatch = stop;
+      this.sessionWatch = { controller: controller, stop: stop };
     } catch (e) {
       // Publication can still detect loss if the controller cannot be observed.
       if ((e as BusinessError)?.code === SystemPlayback.missingSessionCode) { this.sessionLost(session); }
@@ -230,10 +235,18 @@ export class SystemPlayback {
 
   // A destroy notification can be missed even when writes to the old object
   // still succeed. Only inspect our own ability, without acquiring a controller.
-  private async checkSession(): Promise<void> {
+  private async checkSession(afterPause: boolean = false): Promise<void> {
     const session = this.session;
     if (!session || this.checkingSession === session || SystemPlayback.current !== this ||
       deviceInfo.sdkApiVersion < SystemPlayback.sessionLookupApi || typeof avSession.getAVSession !== 'function') { return; }
+    // Paused playback may have no more ticks or foreground transitions.
+    // Reuse the observer. An inactive or invalid controller alone does not
+    // prove that the ability lost its session.
+    if (afterPause && this.sessionWatch) {
+      try {
+        if (this.sessionWatch.controller.isActiveSync()) { return; }
+      } catch (e) { /* Confirm absence through the ability lookup below. */ }
+    }
     this.checkingSession = session;
     try {
       await avSession.getAVSession(this.context);
@@ -248,8 +261,8 @@ export class SystemPlayback {
     if (this.session !== session || SystemPlayback.current !== this || (!this.disposed && !this.ready)) { return; }
     this.ready = false;
     this.session = undefined;
-    this.stopSessionWatch?.();
-    this.stopSessionWatch = undefined;
+    this.sessionWatch?.stop();
+    this.sessionWatch = undefined;
     this.pending = undefined;
     this.publication = undefined;
     if (this.disposed) {
@@ -344,6 +357,7 @@ export class SystemPlayback {
     // Keep the requested media identity used to initialize this system session.
     if (!status.route.item.Id) { return; }
     const changed = status.state !== this.latest.state || status.route.item.Id !== this.latest.route.item.Id || status.route.mediaSourceId !== this.latest.route.mediaSourceId;
+    const paused = this.latest.state === 'playing' && status.state === 'paused';
     // Paused/completed playback may have no later tick to publish a confirmed seek.
     const positionChangedWithoutPlayback = status.state !== 'playing' && status.position !== this.latest.position;
     this.latest = status;
@@ -354,6 +368,11 @@ export class SystemPlayback {
       // newer explicit play is waiting. Only commands revoke command ownership.
       if (status.state !== 'paused') { ++this.commandRevision; }
       this.setTask(false);
+    }
+    // An audio interruption can pause the engine without a pause command.
+    // A temporary suspension is checked on return, after playback is restored.
+    if (paused && this.ready && !this.controller.resumeOnReturn && this.controlAllowed()) {
+      this.checkSession(true);
     }
     this.syncPiP(status);
     this.refreshAutoPiP();
@@ -947,8 +966,8 @@ export class SystemPlayback {
   }
 
   private async releaseSession(): Promise<void> {
-    this.stopSessionWatch?.();
-    this.stopSessionWatch = undefined;
+    this.sessionWatch?.stop();
+    this.sessionWatch = undefined;
     const session = this.session;
     if (session) {
       try { await session.deactivate(); } catch (e) { /* It may never have reached activate. */ }
