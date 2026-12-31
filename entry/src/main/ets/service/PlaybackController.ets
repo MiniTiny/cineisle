@@ -52,6 +52,22 @@ interface PlaybackTrack extends TrackChoice {
   sourceTitle?: string;
   sourceCodec?: string;
   nativeEngine?: boolean;
+  repeatedKey?: boolean;
+}
+
+// Selection resolves a key to its first eligible track. Rank and display that same
+// track, but never let a repeated key qualify for manual recovery across loads.
+function distinctPreparedTracks(tracks: PlaybackTrack[]): PlaybackTrack[] {
+  const first = new Map<string, PlaybackTrack>();
+  for (const track of tracks) {
+    const prior = first.get(track.key);
+    if (prior) {
+      prior.repeatedKey = true;
+    } else {
+      first.set(track.key, track);
+    }
+  }
+  return Array.from(first.values());
 }
 
 enum SubtitleWait { None, Local, All }
@@ -671,7 +687,7 @@ export class PlaybackController {
       for (const info of descriptions) {
         const index = info[media.MediaDescriptionKey.MD_KEY_TRACK_INDEX] as number;
         const type = info[media.MediaDescriptionKey.MD_KEY_TRACK_TYPE] as number;
-        if (!Number.isSafeInteger(index) || (type !== media.MediaType.MEDIA_TYPE_AUD && type !== media.MediaType.MEDIA_TYPE_SUBTITLE)) { continue; }
+        if (!Number.isSafeInteger(index) || index < 0 || (type !== media.MediaType.MEDIA_TYPE_AUD && type !== media.MediaType.MEDIA_TYPE_SUBTITLE)) { continue; }
         const codec = player.getTrackCodecName?.(index) ?? '';
         const label = nativeTrackLabel(info, type, index, codec);
         const language = info[media.MediaDescriptionKey.MD_KEY_LANGUAGE];
@@ -698,6 +714,8 @@ export class PlaybackController {
           }
         }
       }
+      this.audio = distinctPreparedTracks(this.audio);
+      this.subtitles = distinctPreparedTracks(this.subtitles);
       if (this.audioOffRequested && this.audio.length > 0) {
         // A replacement engine confirms the latest session intent itself; an
         // obsolete engine's pending result is never its confirmation.
@@ -859,7 +877,7 @@ export class PlaybackController {
   setStyledSubtitleVisible(visible: boolean): void { this.styledVisible = visible; this.syncStyled(); }
 
   private manualChoice(track: PlaybackTrack | undefined): ManualTrack | undefined {
-    if (!track) { return undefined; }
+    if (!track || track.repeatedKey) { return undefined; }
     const audio = track.type === media.MediaType.MEDIA_TYPE_AUD;
     const tracks = audio ? this.audio : this.subtitles;
     if (tracks.filter((candidate: PlaybackTrack) => candidate.key === track.key).length !== 1) { return undefined; }
@@ -882,7 +900,7 @@ export class PlaybackController {
     const matches = tracks.filter((track: PlaybackTrack) => track.key === old.key);
     if (matches.length !== 1) { return undefined; }
     const next = matches[0];
-    if (next.type !== old.type || next.language !== old.language || next.nativeEngine !== old.nativeEngine ||
+    if (next.repeatedKey || next.type !== old.type || next.language !== old.language || next.nativeEngine !== old.nativeEngine ||
       next.sourceTitle !== old.sourceTitle || next.sourceCodec !== old.sourceCodec ||
       next.path !== old.path || next.format !== old.format) { return undefined; }
     return saved;
