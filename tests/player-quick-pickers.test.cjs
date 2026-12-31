@@ -48,7 +48,9 @@ for (const [w, height, scale, immersive] of [[320, 640, 2, false], [360, 740, 1,
     f.open('audio');
     assert.equal(f.p.options, false);
     assert.equal(f.nodes().filter(n => n.type === 'XComponent').length, 1);
-    assert.ok(flat(f.byId('playerPicker').children).some(n => n.type === 'Scroll'));
+    const list = choices(f);
+    assert.equal(list.attrs.layoutWeight[0], 1);
+    assert.equal(list.args[0].initialIndex, 2);
     assert.equal(f.p.canGesture(), false);
   });
 }
@@ -66,6 +68,52 @@ test('playback icon and accessibility action match the confirmed state when retu
     const image = flat(toggle.children).find(n => n.type === 'Image');
     assert.equal(image.args[0], 'app.media.' + icon);
   }
+});
+
+function choices(f) {
+  const list = flat(f.byId('playerPicker').children).find(n => n.type === 'List');
+  assert.ok(list, 'indexed, scrollable choice list');
+  return list;
+}
+
+for (const kind of ['audio', 'subtitle']) {
+  test(kind + ' opens at the confirmed key among duplicate labels and follows a later selection', async () => {
+    const tracks = Array.from({ length: 18 }, (_, i) => ({ key: 'key' + i, label: 'Same label', remote: kind === 'subtitle' }));
+    const prop = kind === 'audio' ? 'audio' : 'subtitles';
+    const key = kind + 'Key';
+    const f = screen({ [prop]: tracks, [key]: 'key15', viewportHeight: 280, viewportWidth: 760,
+      loadingSubtitle: kind === 'subtitle' ? 'key16' : '' }, 2);
+    f.open(kind);
+    const list = choices(f);
+    assert.equal(list.args[0].initialIndex, 16);
+    assert.equal(flat(list.children).filter(n => n.type === 'ListItem').length, 19);
+    assert.equal(flat(f.byId('playerChoice-16').children).filter(n => n.type === 'Image').length, 1);
+    assert.ok(f.byId('playerChoice-0')); assert.deepEqual(f.calls, []);
+    f.action('playerPickerCancel')();
+    f.p[key] = 'key17'; f.draw(); f.open(kind);
+    assert.equal(choices(f).args[0].initialIndex, 18);
+    f.row(15)(); await h.settle();
+    assert.deepEqual(f.calls, [[kind, 'key14']]);
+  });
+  test(kind + ' opens on off when the previous track is no longer present', () => {
+    const f = screen({ [kind + 'Key']: 'removed' }); f.open(kind);
+    assert.equal(choices(f).args[0].initialIndex, 0);
+    assert.equal(flat(f.byId('playerChoice-0').children).filter(n => n.type === 'Image').length, 1);
+    assert.deepEqual(f.calls, []);
+  });
+}
+test('speed picker starts at the last confirmed rate even on a short screen', () => {
+  const f = screen({ speed: 2, viewportWidth: 760, viewportHeight: 280 }, 2);
+  f.open('speed');
+  assert.equal(choices(f).args[0].initialIndex, 6);
+  assert.equal(flat(choices(f).children).filter(n => n.type === 'ListItem').length, 7);
+  f.action('playerPickerCancel')(); assert.deepEqual(f.calls, []);
+});
+test('unlisted playback rate still shows the first choices without a false check', () => {
+  const f = screen({ speed: 1.1 }); f.open('speed');
+  assert.equal(choices(f).args[0].initialIndex, 0);
+  assert.equal(flat(choices(f).children).filter(n => n.type === 'Image').length, 0);
+  assert.deepEqual(f.calls, []);
 });
 
 test('all seven Android rates, actual selected row and session update', () => {

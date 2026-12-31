@@ -1791,12 +1791,15 @@ struct Player {
           menu.kind === 'audio' ? $r('app.string.audio_track') : $r('app.string.subtitle_track'))
           .fontSize(18).fontWeight(FontWeight.Medium).fontColor(this.palette.foreground)
           .width('100%').maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
-        Scroll() {
-          Column({ space: 4 }) {
-            if (menu.kind === 'audio' && menu.values.length === 1) {
+        // Position once on open. Variable-height labels and duplicate names rule out pixel or text lookup.
+        List({ space: 4, initialIndex: Math.max(0, menu.selected) }) {
+          if (menu.kind === 'audio' && menu.values.length === 1) {
+            ListItem() {
               Text($r('app.string.no_audio_tracks')).fontColor(this.palette.muted).fontSize(14).width('100%')
             }
-            ForEach(menu.values, (value: string, index: number) => {
+          }
+          ForEach(menu.values, (value: string, index: number) => {
+            ListItem() {
               Button({ type: ButtonType.Normal }) {
                 Row({ space: 8 }) {
                   Text(value).fontSize(16).fontColor(this.palette.foreground).layoutWeight(1).wordBreak(WordBreak.BREAK_ALL)
@@ -1810,9 +1813,9 @@ struct Player {
                   (this.amoled ? this.palette.amoledBackground : this.palette.surface))
                 .accessibilityText(menu.selected === index ? text('player_selected_choice', value) : value)
                 .onClick(() => menu.select(index))
-            }, (_value: string, index: number) => index.toString())
-          }.width('100%')
-        }.width('100%').layoutWeight(1).align(Alignment.TopStart)
+            }.width('100%')
+          }, (_value: string, index: number) => index.toString())
+        }.width('100%').layoutWeight(1)
         Button($r('app.string.cancel')).id('playerPickerCancel').width('100%').constraintSize({ minHeight: 44 })
           .fontSize(16).fontColor(this.palette.accent).backgroundColor(Color.Transparent)
           .accessibilityText($r('app.string.cancel')).onClick(menu.close)
