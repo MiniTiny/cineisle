@@ -128,6 +128,7 @@ struct Player {
   @State thumbnail: image.PixelMap | undefined = undefined;
   @State thumbnailTime: number = 0;
   @State sliderPreview: number = -1;
+  @State private sliderGeneration: number = 0;
   @State private seekBar: ScrubRect = { x: 0, y: 0, width: 0, height: 0 };
   @State private pageLeft: number = 0;
   @State private pageTop: number = 0;
@@ -281,6 +282,16 @@ struct Player {
         this.system?.sync(true); this.syncWindow(); this.showControls();
       },
       seekPending: (pending: boolean) => { if (this.alive) { this.seekPending = pending; } },
+      seekAccepted: () => {
+        if (!this.alive) { return; }
+        const releasedSeek = this.panHintTimer !== undefined && this.gestureHint !== '';
+        if (this.seekAnchor >= 0 || this.sliderPreview >= 0 || releasedSeek) {
+          // ArkUI keeps the thumb under the finger even after its bound value changes.
+          if (this.sliderPreview >= 0) { ++this.sliderGeneration; }
+          this.cancelSingleFingerGesture();
+          this.showControls();
+        }
+      },
       frame: (ready: boolean) => { if (this.alive) { this.frameReady = ready; } },
       closed: (status: PlaybackStatus) => { this.finishOffline(status); },
       progressAllowed: reports.active,
@@ -375,8 +386,14 @@ struct Player {
       width: Number.parseFloat(String(area.width)), height: Number.parseFloat(String(area.height)) };
   }
 
-  private sliderAction(revision: number, expanded: boolean): (value: number, mode: SliderChangeMode) => void {
+  private sliderOwner(revision: number, expanded: boolean): () => boolean {
     const current = this.menuOwner(revision, expanded);
+    const generation = this.sliderGeneration;
+    return (): boolean => generation === this.sliderGeneration && current();
+  }
+
+  private sliderAction(revision: number, expanded: boolean): (value: number, mode: SliderChangeMode) => void {
+    const current = this.sliderOwner(revision, expanded);
     return (value: number, mode: SliderChangeMode): void => {
       if (!current() || this.picker || (this.immersive && !this.controlsVisible)) { return; }
       this.sliderSeek(value, mode);
@@ -384,7 +401,7 @@ struct Player {
   }
 
   private sliderTouch(revision: number, expanded: boolean): (event: TouchEvent) => void {
-    const current = this.menuOwner(revision, expanded);
+    const current = this.sliderOwner(revision, expanded);
     return (event: TouchEvent): void => {
       if (!current() || this.picker || !this.canControlPlayback() || this.pipActive) { return; }
       if (event.type === TouchType.Down) { this.sliderCancelled = false; }
@@ -1888,14 +1905,16 @@ struct Player {
           if (this.state !== 'error') {
             Row({ space: 8 }) {
               Text(this.clock(this.sliderPreview >= 0 ? this.sliderPreview : this.playbackPosition)).fontColor(this.palette.muted).fontSize(12).flexShrink(0)
-              Slider({ value: this.sliderPreview >= 0 ? this.sliderPreview : this.playbackPosition, min: 0, max: Math.max(1, this.duration), step: seekSliderStepMs })
-                // Fixed Media3 DefaultTimeBar keeps media time increasing left-to-right in RTL too.
-                .direction(Direction.Ltr).layoutWeight(1).selectedColor(this.palette.accent).trackColor((this.amoled ? this.palette.amoledBackground : this.palette.surface))
-                .blockColor(this.palette.accent).enabled(!this.busy && this.duration > 0)
-                .accessibilityText($r('app.string.player_seek'))
-                .onAreaChange((_old: Area, area: Area) => this.measureSeekBar(area))
-                .onTouch(this.sliderTouch(this.menuRevision, this.options))
-                .onChange(this.sliderAction(this.menuRevision, this.options))
+              ForEach([this.sliderGeneration], (generation: number) => {
+                Slider({ value: this.sliderPreview >= 0 ? this.sliderPreview : this.playbackPosition, min: 0, max: Math.max(1, this.duration), step: seekSliderStepMs })
+                  // Fixed Media3 DefaultTimeBar keeps media time increasing left-to-right in RTL too.
+                  .direction(Direction.Ltr).layoutWeight(1).selectedColor(this.palette.accent).trackColor((this.amoled ? this.palette.amoledBackground : this.palette.surface))
+                  .blockColor(this.palette.accent).enabled(!this.busy && this.duration > 0)
+                  .accessibilityText($r('app.string.player_seek'))
+                  .onAreaChange((_old: Area, area: Area) => this.measureSeekBar(area))
+                  .onTouch(this.sliderTouch(this.menuRevision, this.options))
+                  .onChange(this.sliderAction(this.menuRevision, this.options))
+              }, (generation: number) => generation.toString())
               Text(this.clock(this.duration)).fontColor(this.palette.muted).fontSize(12).flexShrink(0)
             }.width('100%')
           }
