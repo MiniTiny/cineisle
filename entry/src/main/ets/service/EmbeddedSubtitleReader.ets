@@ -8,6 +8,7 @@ interface EmbeddedRead {
   index: number;
   position: number;
   current: () => boolean;
+  finished: () => void;
   publish: (start: number, end: number, content: SubtitleContent) => void;
 }
 
@@ -28,17 +29,22 @@ export class EmbeddedSubtitleReader {
       while (this.pending) {
         const request = this.pending;
         this.pending = undefined;
-        if (!request.current()) { continue; }
-        let sample: NativeSubtitleSample | undefined;
         try {
-          sample = await subtitles.readEmbeddedSubtitle(request.fd, request.index, request.position);
-        } catch (e) {
-          // The ordinary decoder still owns delivery if the optional local read fails.
-          continue;
+          if (!request.current()) { continue; }
+          let sample: NativeSubtitleSample | undefined;
+          try {
+            sample = await subtitles.readEmbeddedSubtitle(request.fd, request.index, request.position);
+          } catch (e) {
+            // The ordinary decoder still owns delivery if the optional local read fails.
+            continue;
+          }
+          if (!sample || !request.current()) { continue; }
+          const content = this.decode(sample, request.position);
+          if (content) { request.publish(sample.startMs, sample.endMs, content); }
+        } finally {
+          // Empty intervals and failed reads are settled too. A later pause must not retry them.
+          request.finished();
         }
-        if (!sample || !request.current()) { continue; }
-        const content = this.decode(sample, request.position);
-        if (content) { request.publish(sample.startMs, sample.endMs, content); }
       }
     } finally {
       this.busy = false;
