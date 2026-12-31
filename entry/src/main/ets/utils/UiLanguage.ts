@@ -34,9 +34,35 @@ export function uiLanguageCaption(choice: UiLanguage, systemLabel: string): stri
   if (choice === 'fr-FR') { return 'Français'; }
   return choice === 'zh-TW' ? '繁體中文' : 'English';
 }
-export function effectiveUiLanguage(choice: UiLanguage, system: string): string {
+// In the Android phone resource probe, Tibetan and Uyghur have no matching
+// app or library locale. Other locales such as ja and ar can select the
+// default English string even when a translated language follows them.
+function skippedUiLanguage(tag: string): string {
+  const match = /^(bo|ug)(?:[-_][a-z0-9]{1,8})*$/i.exec(tag.trim());
+  return match ? match[1].toLowerCase() : '';
+}
+
+function orderedUiLocale(system: string, readPreferred: () => string[]): string {
+  const primary = skippedUiLanguage(system);
+  if (!primary) { return system; }
+  const languages = readPreferred();
+  // Configuration can change between the two native reads.
+  if (!Array.isArray(languages) || typeof languages[0] !== 'string' ||
+    skippedUiLanguage(languages[0]) !== primary) {
+    return system;
+  }
+  for (let i = 1; i < languages.length; i++) {
+    const tag = languages[i];
+    if (typeof tag !== 'string' || tag.trim() === '') { return system; }
+    if (!skippedUiLanguage(tag)) { return tag; }
+  }
+  return system;
+}
+
+export function effectiveUiLanguage(choice: UiLanguage, system: string, readPreferred?: () => string[]): string {
   if (choice !== 'system') { return choice; }
-  const parts = system.trim().replace(/_/g, '-').toLowerCase().split('-');
+  const locale = readPreferred ? orderedUiLocale(system, readPreferred) : system;
+  const parts = locale.trim().replace(/_/g, '-').toLowerCase().split('-');
   const cantoneseStart = parts[0] === 'zh' && parts[1] === 'yue' ? 1 : 0;
   if (parts[cantoneseStart] === 'yue') {
     if (parts.some(part => !/^[a-z0-9]{1,8}$/.test(part))) { return 'en-US'; }

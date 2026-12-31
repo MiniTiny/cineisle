@@ -43,7 +43,10 @@ export class LanguagePreferences {
     const context = LanguagePreferences.context; if (!context) { throw new Error('ui_language_load_failed'); }
     // A regional pack needs the full locale. This API is available since API 9 and
     // remains compatible with API 12; getSystemLocaleInstance requires API 20.
-    const target = effectiveUiLanguage(choice, i18n.System.getSystemLocale());
+    const target = choice === 'system' ? effectiveUiLanguage(choice, i18n.System.getSystemLocale(), () => {
+      // The optional list must not prevent the existing single-locale fallback.
+      try { return i18n.System.getPreferredLanguageList(); } catch (e) { return []; }
+    }) : choice;
     if (target !== LanguagePreferences.applied) {
       const updating = LanguagePreferences.updatingNative; LanguagePreferences.updatingNative = true;
       try { context.getApplicationContext().setLanguage(target); LanguagePreferences.applied = target; }
