@@ -31,6 +31,60 @@ test('invalid identity, owner refusal and known unavailable network do zero HTTP
 test('cancelling binary transfer destroys both connections once and ignores late results',async()=>{const gate=h.deferred(),f=wire([manifest(),gate.promise]),request=client.trickplay('movie',()=>true);await immediate();request.cancel();assert.equal(await request.result,undefined);gate.resolve({responseCode:200,result:bif()});await immediate();request.cancel();assert.equal(f.destroyed(),2)});
 test('shorter configured deadline cancels manifest and discards late response',async()=>{const nativeSet=global.setTimeout,nativeClear=global.clearTimeout,gate=h.deferred(),f=wire([gate.promise]);let timer;global.setTimeout=(fn,ms)=>{timer={fn,ms};return 77};global.clearTimeout=()=>{};try{NetworkPolicy.publish({...new NetworkOptions(),requestMs:1000});const request=client.trickplay('movie',()=>true);assert.equal(timer.ms,1000);timer.fn();assert.equal(await request.result,undefined);gate.resolve(manifest());await immediate();assert.equal(f.calls.length,1);assert.equal(f.destroyed(),1)}finally{global.setTimeout=nativeSet;global.clearTimeout=nativeClear}});
 test('account or endpoint mutation invalidates a late manifest',async()=>{const gate=h.deferred(),f=wire([gate.promise]),request=client.trickplay('movie',()=>true);client.session.server='https://other.invalid';gate.resolve(manifest());assert.equal(await request.result,undefined);assert.equal(f.calls.length,1)});
+const compactId = 'deadbeef000040008000000000000001';
+const dashedId = 'deadbeef-0000-4000-8000-000000000001';
+const shortId = 'DEADBEEF-0-4000-8000-1';
+test('offline BIF finds a legacy UUID after a cold start without network or extra copies', async () => {
+  const root = path.join(A.local.directory, 'trickplay-v1');
+  fs.mkdirSync(root);
+  fs.writeFileSync(path.join(root, shortId + '.bif'), Buffer.from(bif()));
+  client = h.activate(); repo = new TrickplayRepository();
+  const calls = [];
+  client.trickplay = id => { calls.push(id); return ticket(undefined); };
+  assert.equal((await load(true, () => true, compactId).result)?.frames.length, 3);
+  assert.ok(await load(false, () => true, dashedId.toUpperCase()).result);
+  assert.deepEqual(calls, []);
+  assert.deepEqual(fs.readdirSync(root), [shortId + '.bif']);
+  await repo.remove(A.local, compactId, () => true);
+  assert.deepEqual(fs.readdirSync(root), []);
+});
+test('BIF caches one UUID spelling but keeps the original server request and account', async () => {
+  const calls = [];
+  client.trickplay = id => { calls.push(id); return ticket(bif()); };
+  assert.ok(await load(false, () => true, compactId).result);
+  assert.ok(await load(false, () => true, shortId).result);
+  assert.deepEqual(calls, [compactId]);
+  assert.deepEqual(fs.readdirSync(path.join(A.local.directory, 'trickplay-v1')), [dashedId + '.bif']);
+  client = h.activate('another');
+  assert.equal(await load(true, () => true, dashedId).result, undefined);
+});
+test('broken canonical BIF falls back to a valid alias and ignores partial and unrelated files', async () => {
+  const root = path.join(A.local.directory, 'trickplay-v1');
+  fs.mkdirSync(root);
+  fs.writeFileSync(path.join(root, dashedId + '.bif'), 'bad');
+  for (const name of [compactId + '.bif', shortId + '.part', 'other.bif']) {
+    fs.writeFileSync(path.join(root, name), Buffer.from(bif()));
+  }
+  assert.ok(await load(true, () => true, dashedId).result);
+  assert.equal(fs.existsSync(path.join(root, dashedId + '.bif')), false);
+  await repo.remove(A.local, dashedId, () => true);
+  assert.deepEqual(fs.readdirSync(root), ['other.bif']);
+});
+test('BIF owner lost during alias discovery cannot delete the old file or trigger a fetch', async () => {
+  const root = path.join(A.local.directory, 'trickplay-v1');
+  fs.mkdirSync(root);
+  const file = path.join(root, shortId + '.bif');
+  fs.writeFileSync(file, 'invalid');
+  const api = h.platform.get('@ohos.file.fs'), list = api.listFile;
+  let active = true, calls = 0;
+  api.listFile = async dir => { const names = await list(dir); active = false; return names; };
+  client.trickplay = () => { calls++; return ticket(bif()); };
+  try {
+    assert.equal(await load(false, () => active, compactId).result, undefined);
+    assert.equal(active, false); assert.equal(calls, 0);
+    assert.equal(fs.readFileSync(file, 'utf8'), 'invalid');
+  } finally { api.listFile = list; }
+});
 test('disk survives repository reconstruction and offline never calls plugin',async()=>{let calls=0;client.trickplay=()=>{calls++;return ticket(bif())};adapter.state.partial=3;assert.ok(await load().result);repo=new TrickplayRepository();client.trickplay=()=>{throw Error('offline request')};assert.ok(await load(true).result);assert.equal(calls,1);assert.deepEqual(fs.readdirSync(path.join(A.local.directory,'trickplay-v1')),['movie.bif'])});
 test('account cache isolation and missing offline preview return no frame',async()=>{client.trickplay=()=>ticket(bif());await load().result;client=h.activate('another');assert.equal(await load(true).result,undefined)});
 test('corrupt cached file is removed and can be fetched again online',async()=>{client.trickplay=()=>ticket(bif());await load().result;const file=path.join(A.local.directory,'trickplay-v1/movie.bif');fs.writeFileSync(file,'bad');assert.equal(await load(true).result,undefined);assert.equal(fs.existsSync(file),false);assert.ok(await load().result)});
