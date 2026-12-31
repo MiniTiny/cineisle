@@ -186,7 +186,7 @@ const recipes=[
   {
     "id": "selected-consumer-bypass",
     "file": "entry/src/main/ets/pages/Index.ets",
-    "old": "Image(tabSelected(this.tab, index) ? active : muted)",
+    "old": "Image(this.navSelected(index) ? active : muted)",
     "replacement": "Image(this.tab === index ? active : muted)",
     "name": "navigation nested library highlights More independently",
     "suite": "navigation-contract.test.cjs"

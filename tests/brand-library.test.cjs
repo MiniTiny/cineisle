@@ -152,6 +152,33 @@ test('short landscape library cards reduce vertical padding while retaining the 
 test('library directory back returns to More and keeps search/refresh available',()=>{const f=render('Index',{signedIn:true,ready:true,tab:2,libraries:[],load:()=>{}});assert.equal(button(f,'back').attrs.width[0],44);button(f,'search_hint').attrs.onClick[0]();assert.equal(f.view.searchExpanded,true);assert.ok(button(f,'refresh'));button(f,'back').attrs.onClick[0]();assert.equal(f.view.tab,4);assert.equal(f.view.mode,'');assert.equal(f.view.searchExpanded,false);assert.equal(f.settings.tab,4)});
 test('native Back follows library content to directory to More without intercepting other pages or PIN',()=>{const f=render('Index',{signedIn:true,ready:true,tab:2,mode:'library',sectionTitle:'Library',parentId:'a',load:()=>{}});assert.equal(f.view.onBackPress(),true);assert.equal(f.view.tab,2);assert.equal(f.view.mode,'');assert.equal(f.view.parentId,'');assert.equal(f.view.onBackPress(),true);assert.equal(f.view.tab,4);assert.equal(f.view.onBackPress(),false);f.view.tab=2;f.view.locked=true;assert.equal(f.view.onBackPress(),false)});
 
+for (const method of ['header', 'system']) test('flat legacy cache returns to More without reopening itself via ' + method, () => {
+  let loads = 0;
+  const f = render('Index', { signedIn: true, ready: true, tab: 2, mode: 'offline-library',
+    sectionTitle: 'Local', usingCache: true, load: () => { ++loads; } });
+  if (method === 'header') button(f, 'back').attrs.onClick[0]();
+  else assert.equal(f.view.onBackPress(), true);
+  assert.equal(f.view.tab, 4);
+  assert.equal(f.view.mode, '');
+  assert.equal(f.settings.tab, 4);
+  assert.equal(loads, 1);
+  assert.equal(f.view.onBackPress(), false);
+});
+for (const loss of ['visit', 'hidden', 'session', 'client', 'page']) test('library back rejects an expired header after ' + loss, () => {
+  let loads = 0;
+  const f = render('Index', { signedIn: true, ready: true, tab: 2, mode: 'library',
+    parentId: 'a', load: () => { ++loads; } });
+  const back = button(f, 'back').attrs.onClick[0];
+  if (loss === 'visit') ++f.view.browseVisit;
+  if (loss === 'hidden') f.view.discoveryVisible = false;
+  if (loss === 'session') f.view.sessionClient.session.userId = 'changed';
+  if (loss === 'client') f.AppService.client = undefined;
+  if (loss === 'page') f.view.parentId = 'other';
+  back();
+  assert.equal(loads, 0);
+  assert.equal(f.view.mode, 'library');
+});
+
 function sortControls(props = {}) {
   let loads = 0;
   const f = render('Index', { signedIn: true, ready: true, tab: 2, mode: 'library', parentId: 'lib',
