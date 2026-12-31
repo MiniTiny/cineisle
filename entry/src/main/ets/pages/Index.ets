@@ -14,6 +14,7 @@ import { canStopDownload, downloadRemovalGuard, downloadVersion } from '../utils
 import { downloadFailureMessage } from '../utils/DownloadFailureText';
 import { unfinishedDownloadCount } from '../utils/DownloadOverview';
 import { SearchErrorReport } from '../utils/SearchErrorReport';
+import { searchSuggestions } from '../utils/SearchHistory';
 import { PlaybackPreparationReport, ReadArea, ReadErrorReport } from '../utils/ReadErrorReport';
 import { ReadErrorActions } from '../components/ReadErrorActions';
 import { BrandDialogOwner, showBrandDialog } from '../components/CompactDialog';
@@ -1916,6 +1917,26 @@ struct Index {
               .onBlur(() => { if (this.searchFormCurrent(visit)) { this.searchFocused = false; } })
               .onChange((value: string) => { if (this.searchFormCurrent(visit)) { this.search = value; } })
               .onSubmit(() => { if (this.searchFormCurrent(visit)) { this.performSearch(); } })
+            if (this.searchFocused && searchSuggestions(this.recentSearches, this.search).length > 0) {
+              Scroll() {
+                Row({ space: 8 }) {
+                  ForEach(searchSuggestions(this.recentSearches, this.search), (value: string, index: number) => {
+                    Button({ type: ButtonType.Normal }) {
+                      Row({ space: 6 }) {
+                        Image($r('app.media.menu_sync')).width(16).height(16).accessibilityLevel('no')
+                          .colorFilter(this.palette.filter(this.palette.accent))
+                        Text(value).fontSize(14).fontColor(this.palette.foreground).maxLines(1)
+                          .constraintSize({ maxWidth: Math.max(110, this.viewportWidth - 128) })
+                          .textOverflow({ overflow: TextOverflow.Ellipsis })
+                      }
+                    }.id('searchCompletion-' + index).height(UiLayout.buttonHeight(this.fontScale))
+                      .padding({ left: 12, right: 12 }).borderRadius(12).backgroundColor(this.palette.selected)
+                      .focusOnTouch(false).accessibilityText(value).accessibilityDescription($r('app.string.search_history'))
+                      .onClick(this.searchCompletionAction(value))
+                  }, (value: string) => JSON.stringify([this.searchRevision, this.historyRevision, this.search, value]))
+                }
+              }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).width('100%')
+            }
             BrandButton({ label: $r('app.string.search_action'), icon: $r('app.media.nav_search_active'), primary: true,
               available: this.canSubmitSearch(), onSelect: () => { if (this.searchFormCurrent(visit)) { this.performSearch(); } } })
             BrandButton({ label: $r('app.string.close_search'), icon: $r('app.media.menu_cancel'),
@@ -2497,6 +2518,16 @@ struct Index {
     this.getUIContext().getFocusController().clearFocus(); this.searchFocused = false;
     if (this.searchOnly) { ++this.searchRevision; router.back(); }
     else { this.switchTab(this.tab); }
+  }
+  private searchCompletionAction(value: string): () => void {
+    const current = this.searchHistoryAccess();
+    const visit = this.searchRevision;
+    const draft = this.search;
+    return () => {
+      if (!current() || !this.searchFocused || !this.searchFormCurrent(visit) || this.search !== draft ||
+        !searchSuggestions(this.recentSearches, draft).includes(value)) { return; }
+      this.search = value;
+    };
   }
   private searchHistoryAction(value?: string): () => void {
     const current = this.searchHistoryAccess();
