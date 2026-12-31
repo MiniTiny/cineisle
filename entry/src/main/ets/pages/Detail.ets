@@ -305,7 +305,8 @@ struct Detail {
       this.pageClient = client;
       read = this.beginDetailRead(client, token);
       if (!AppLock.permit()) { this.cancelDetailRead(true); return; }
-      const result = await loadDetail(client, this.item.Id, this.downloadPath, this.fromDownloads, read);
+      // Only a successful server read may restore access automatically after a denial.
+      const result = await loadDetail(client, this.item.Id, this.downloadPath, this.fromDownloads, read, !this.authorizationFailed);
       if (!read.current()) { return; }
       if (this.fromDownloads && result.item.Type !== this.item.Type) { throw new Error('api_response_invalid'); }
       let sources: MediaSource[] | undefined = undefined;

@@ -129,12 +129,14 @@ function cachedDetail(id: string, warning: string, downloadPath: string, fromDow
     defaultDownloadPath: downloadPath ? undefined : defaultDetailDownload(item)?.path, offline: true, warning: warning };
 }
 export async function loadDetail(client: JellyfinClient, id: string, downloadPath: string = '',
-  fromDownloads: boolean = false, read?: ClientRead): Promise<DetailContent> {
+  fromDownloads: boolean = false, read?: ClientRead, allowAutomaticCache: boolean = true): Promise<DetailContent> {
   assertDetailRead(client, read);
-  if (AppService.experience?.snapshot().offline) {
+  const manual = AppService.experience?.snapshot().offline ?? false;
+  if (manual || (allowAutomaticCache && NetworkPolicy.cacheRequired())) {
     const cached = cachedDetail(id, '', downloadPath, fromDownloads);
-    if (!cached) { throw new Error('offline_detail_missing'); }
-    return cached;
+    if (cached) { return cached; }
+    if (manual) { throw new Error('offline_detail_missing'); }
+    // A cache miss keeps the ordinary transport error and retry path.
   }
   let item: MediaItem;
   try {
@@ -142,7 +144,7 @@ export async function loadDetail(client: JellyfinClient, id: string, downloadPat
     if (!MediaIdentity.same(item.Id, id)) { throw new Error('api_response_invalid'); }
   } catch (e) {
     assertDetailRead(client, read);
-    if (!NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false) || !mediaReadConnectionFailure(e as Error)) { throw e as Error; }
+    if (!allowAutomaticCache || !NetworkPolicy.cacheAllowed(AppService.experience?.snapshot().offline ?? false) || !mediaReadConnectionFailure(e as Error)) { throw e as Error; }
     const cached = cachedDetail(id, errorText(e as Error), downloadPath, fromDownloads);
     if (!cached) { throw e as Error; }
     return cached;
