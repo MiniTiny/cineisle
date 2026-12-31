@@ -102,6 +102,7 @@ export class SystemPlayback {
   private pipControl?: PiPWindow.PiPControlStatus;
   private pipSizeApplied?: PiPContentSize;
   private pipStarting: boolean = false;
+  private pipStartObserved: boolean = false;
   private pipRevision: number = 0;
   private pendingPiP: (() => boolean) | undefined = undefined;
   private restoring: boolean = false;
@@ -784,6 +785,12 @@ export class SystemPlayback {
     if (this.disposed) { return; }
     pip.on('stateChange', (state: PiPWindow.PiPState) => {
       if (this.pip !== pip) { return; }
+      // Entry can overlap disposal. Record native ownership even after controls are revoked.
+      if (state === PiPWindow.PiPState.ABOUT_TO_START || state === PiPWindow.PiPState.STARTED) {
+        this.pipStartObserved = true;
+      } else if (state === PiPWindow.PiPState.STOPPED || state === PiPWindow.PiPState.ERROR) {
+        this.pipStartObserved = false;
+      }
       if (state === PiPWindow.PiPState.STOPPED) {
         // Native stop completion and STOPPED delivery can arrive in either order.
         // Cleanup must keep listening even after this owner is marked disposed.
@@ -932,11 +939,14 @@ export class SystemPlayback {
 
   private async stopPiPWindow(): Promise<void> {
     const pip = this.pip;
-    if (!pip || (!this.pipActive && !this.pipStarting && !this.pipStopRequest)) { return; }
+    // Page hide can be followed by disposal instead of Home. Waiting for automatic
+    // entry alone does not create a window. A submitted manual start still needs a stop.
+    const needsStop = this.pipActive || this.pipStartObserved || (this.pipStarting && this.pendingPiP !== undefined);
+    if (!pip || (!needsStop && !this.pipStopRequest)) { return; }
     let signal: () => void = () => {};
     const stopped = new Promise<void>((resolve) => {
       signal = resolve; this.pipStopSignal = signal;
-      if (!this.pipActive && !this.pipStarting) { resolve(); }
+      if (!needsStop) { resolve(); }
     });
     let timer: number | undefined = undefined;
     try {
@@ -966,7 +976,11 @@ export class SystemPlayback {
       this.clearOwner();
     }); return this.closing; }
     this.disposed = true; this.ready = false; this.backgroundEnabled = false; this.taskWanted = false; ++this.preferenceRevision; ++this.commandRevision;
-    this.autoWait?.();
+    if (this.autoWait) {
+      this.autoWait();
+      this.autoWait = undefined;
+      this.pipStarting = false;
+    }
     this.controller.pausePlayback();
     this.subtitleText = ''; this.subtitleRevision = ''; this.subtitleRuns = EMPTY_SUBTITLE_RUNS; this.subtitleParagraphs = EMPTY_SUBTITLE_PARAGRAPHS; this.positionedSubtitles = EMPTY_POSITIONED_SUBTITLES; this.styledFrame = undefined; this.captions?.dispose();
     this.emit(); this.closing = this.cleanup(); return this.closing;

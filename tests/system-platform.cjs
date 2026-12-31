@@ -63,7 +63,7 @@ state.install = platform => {
   platform.set('@ohos.PiPWindow', { isPiPEnabled: () => state.enabled, PiPTemplateType: { VIDEO_PLAY: 0 },
     VideoPlayControlGroup: { VIDEO_PREVIOUS_NEXT: 101, FAST_FORWARD_BACKWARD: 102 },
     PiPControlType: { VIDEO_PLAY_PAUSE: 0, VIDEO_PREVIOUS: 1, VIDEO_NEXT: 2 }, PiPControlStatus: { PLAY: 1, PAUSE: 0 },
-    PiPState: { STARTED: 2, STOPPED: 4, ABOUT_TO_RESTORE: 5, ERROR: 6 },
+    PiPState: { ABOUT_TO_START: 1, STARTED: 2, STOPPED: 4, ABOUT_TO_RESTORE: 5, ERROR: 6 },
     async create(config) { state.calls.push(['pipCreate']); assert.ok(!(config.controlGroups?.includes(101)&&config.controlGroups?.includes(102)), 'SDK PiP groups are mutually exclusive'); if(state.failCreatePiP)throw Object.assign(Error('invalid PiP configuration'),{code:401}); if (state.createPiPWait) await state.createPiPWait; const window = new Window(config); state.windows.push(window); return window; } });
   platform.set('@ohos.app.ability.UIAbility', class {});
   platform.set('@ohos.app.ability.ConfigurationConstant', { ColorMode: { COLOR_MODE_DARK: 0 }, Direction: { DIRECTION_VERTICAL:0,DIRECTION_HORIZONTAL:1,DIRECTION_NOT_SET:-1 } });

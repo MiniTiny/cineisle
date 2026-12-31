@@ -146,6 +146,94 @@ for (const mode of ['manual', 'automatic', 'rejected', 'error']) {
     }
   });
 }
+// Capture the overlay timeout while letting the actual player and PiP callbacks run.
+async function withOverlay(run) {
+  h.setRoute(h.route());
+  h.AppService.client.report = async () => {};
+  const page = new h.Player();
+  const schedule = global.setTimeout;
+  const clear = global.clearTimeout;
+  const timers = new Map();
+  let id = 0;
+  global.setTimeout = (fn, ms, ...args) => {
+    if (ms !== 3000) return schedule(fn, ms, ...args);
+    timers.set(++id, fn);
+    return id;
+  };
+  global.clearTimeout = timer => {
+    if (!timers.delete(timer)) clear(timer);
+  };
+  try {
+    page.aboutToAppear();
+    await page.system.initialize();
+    page.surfaceId = 'video';
+    await page.controller.open(page.route, page.surfaceId);
+    await h.settle();
+    assert.equal(page.state, 'playing');
+    await run(page, timers);
+  } finally {
+    page.aboutToDisappear();
+    await page.system.dispose();
+    global.setTimeout = schedule;
+    global.clearTimeout = clear;
+  }
+}
+for (const route of ['app', 'button', 'page-last']) {
+  test('restored video hides controls after a fresh timeout via ' + route, () => withOverlay(async (page, timers) => {
+    const system = page.system;
+    page.ui.autoPiP = true;
+    system.refreshAutoPiP(); await h.settle();
+    const win = sdk.windows.at(-1);
+    await win.autoEnter();
+    page.onPageHide(); await system.background(true);
+    if (route === 'app') system.requestPlayerReturn();
+    else await win.emit('stateChange', 5);
+    if (route !== 'page-last') page.onPageShow();
+    system.foreground(true);
+    if (route !== 'app') await win.emit('stateChange', 4);
+    if (route === 'page-last') page.onPageShow();
+    await h.settle();
+    assert.equal(page.pipActive, false);
+    assert.equal(page.controlsVisible, true);
+    assert.equal(timers.size, 1, 'visible restored controls need one fresh timer');
+    const expire = [...timers.values()][0];
+    system.sync(true);
+    assert.deepEqual([...timers.values()], [expire], 'metadata must not restart the timeout');
+    expire();
+    assert.equal(page.controlsVisible, false);
+    page.singleTap();
+    assert.equal(page.controlsVisible, true);
+  }));
+}
+test('a timeout queued before manual PiP cannot dismiss the restored controls', () => withOverlay(async (page, timers) => {
+  page.showControls();
+  const stale = [...timers.values()][0];
+  await page.system.startPiP();
+  assert.equal(timers.size, 0);
+  await page.system.stopPiP();
+  assert.equal(timers.size, 1);
+  stale();
+  assert.equal(page.controlsVisible, true);
+  [...timers.values()][0]();
+  assert.equal(page.controlsVisible, false);
+}));
+for (const mode of ['hidden', 'paused', 'options', 'ordinary', 'locked']) {
+  test('manual PiP return respects ' + mode, () => withOverlay(async (page, timers) => {
+    if (mode === 'hidden') page.singleTap();
+    if (mode === 'paused') await page.system.pause();
+    if (mode === 'ordinary') page.toggleImmersive();
+    await page.system.startPiP();
+    assert.equal(page.pipActive, true);
+    if (mode === 'options') page.options = true;
+    if (mode === 'locked') page.locked = true;
+    await page.system.stopPiP();
+    await h.settle();
+    assert.equal(page.controlsVisible, mode !== 'hidden');
+    assert.equal(timers.size, 0);
+    assert.equal(page.state, mode === 'paused' ? 'paused' : 'playing');
+  }));
+}
+
 (async () => {
   for (const [name, run] of tests) {
     h.reset();
