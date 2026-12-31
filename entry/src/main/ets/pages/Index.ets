@@ -562,7 +562,7 @@ struct Index {
       if (search) {
         // The user can scroll back while an append is pending. Track the latest row, excluding history.
         if (this.mode === 'search') {
-          this.browseFirst = Math.max(0, first - (this.recentSearches.length ? 1 : 0));
+          this.browseFirst = Math.max(0, first - (this.showSearchHistory() ? 1 : 0));
         }
         return;
       }
@@ -1352,8 +1352,12 @@ struct Index {
     return searchTypes.slice(1).flatMap((type: string) => this.items.filter((item: MediaItem) => item.Type === type));
   }
 
+  private showSearchHistory(): boolean {
+    return this.searchExpanded && this.recentSearches.length > 0;
+  }
+
   private searchCell(first: number): number {
-    return first + (this.recentSearches.length ? 1 : 0);
+    return first + (this.showSearchHistory() ? 1 : 0);
   }
 
   private searchCardCell(rows: MediaItem[], index: number): number {
@@ -1907,16 +1911,29 @@ struct Index {
     Grid(this.searchScroller) {
       GridItem() {
         Column({ space: 12 }) {
-          BrandHeading({ label: $r('app.string.search_group'), icon: $r('app.media.nav_search_active') })
-          Text($r('app.string.search_hint')).fontSize(12).fontColor(this.palette.muted).width('100%')
+          if (this.mode !== 'search') {
+            BrandHeading({ label: $r('app.string.search_group'), icon: $r('app.media.nav_search_active') })
+            Text($r('app.string.search_hint')).fontSize(12).fontColor(this.palette.muted).width('100%')
+          }
           ForEach([this.searchRevision], (visit: number) => {
-            TextInput({ text: this.search, placeholder: $r('app.string.search_hint') }).height(UiLayout.buttonHeight(this.fontScale)).fontSize(14).fontColor(this.palette.foreground)
-              .placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12)
-              .enterKeyType(EnterKeyType.Search)
-              .onFocus(() => { if (this.searchFormCurrent(visit)) { this.searchFocused = true; } })
-              .onBlur(() => { if (this.searchFormCurrent(visit)) { this.searchFocused = false; } })
-              .onChange((value: string) => { if (this.searchFormCurrent(visit)) { this.search = value; } })
-              .onSubmit(() => { if (this.searchFormCurrent(visit)) { this.performSearch(); } })
+            Row({ space: 8 }) {
+              TextInput({ text: this.search, placeholder: $r('app.string.search_hint') }).layoutWeight(1).height(UiLayout.buttonHeight(this.fontScale)).fontSize(14).fontColor(this.palette.foreground)
+                .placeholderColor(this.palette.muted).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface)).borderRadius(12)
+                .enterKeyType(EnterKeyType.Search)
+                .onFocus(() => { if (this.searchFormCurrent(visit)) { this.editSearch(visit); this.searchFocused = true; } })
+                .onBlur(() => { if (this.searchFormCurrent(visit)) { this.searchFocused = false; } })
+                .onChange((value: string) => { if (this.searchFormCurrent(visit)) { this.search = value; } })
+                .onSubmit(() => { if (this.searchFormCurrent(visit)) { this.performSearch(); } })
+              if (!this.searchExpanded) {
+                Button({ type: ButtonType.Normal }) {
+                  Image($r('app.media.nav_search_active')).width(22).height(22).accessibilityLevel('no')
+                    .colorFilter(this.palette.filter(this.palette.accent))
+                }.width(44).height(44).padding(0).borderRadius(12).backgroundColor(this.palette.selected)
+                  .enabled(this.canSubmitSearch()).opacity(this.canSubmitSearch() ? 1 : 0.5)
+                  .accessibilityText($r('app.string.search_action'))
+                  .onClick(() => { if (this.searchFormCurrent(visit)) { this.performSearch(); } })
+              }
+            }.width('100%')
             if (this.searchFocused && searchSuggestions(this.recentSearches, this.search).length > 0) {
               Scroll() {
                 Row({ space: 8 }) {
@@ -1937,15 +1954,17 @@ struct Index {
                 }
               }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).width('100%')
             }
-            BrandButton({ label: $r('app.string.search_action'), icon: $r('app.media.nav_search_active'), primary: true,
-              available: this.canSubmitSearch(), onSelect: () => { if (this.searchFormCurrent(visit)) { this.performSearch(); } } })
-            BrandButton({ label: $r('app.string.close_search'), icon: $r('app.media.menu_cancel'),
-              onSelect: () => { if (this.searchFormCurrent(visit)) { this.closeSearch(); } } })
-            // Clearing history renews only history callbacks, so the draft keeps its input and focus.
-            ForEach([this.historyRevision], (_revision: number) => {
-              BrandButton({ label: $r('app.string.search_clear_history'), icon: $r('app.media.menu_cancel'),
-                available: !this.busy && this.recentSearches.length > 0, onSelect: this.searchHistoryAction() })
-            }, (revision: number) => String(revision))
+            if (this.searchExpanded) {
+              BrandButton({ label: $r('app.string.search_action'), icon: $r('app.media.nav_search_active'), primary: true,
+                available: this.canSubmitSearch(), onSelect: () => { if (this.searchFormCurrent(visit)) { this.performSearch(); } } })
+              BrandButton({ label: $r('app.string.close_search'), icon: $r('app.media.menu_cancel'),
+                onSelect: () => { if (this.searchFormCurrent(visit)) { this.closeSearch(); } } })
+              // Clearing history renews only history callbacks, so the draft keeps its input and focus.
+              ForEach([this.historyRevision], (_revision: number) => {
+                BrandButton({ label: $r('app.string.search_clear_history'), icon: $r('app.media.menu_cancel'),
+                  available: !this.busy && this.recentSearches.length > 0, onSelect: this.searchHistoryAction() })
+              }, (revision: number) => String(revision))
+            }
             if (this.searchHistoryError) { Text(this.searchHistoryError).fontSize(12).fontColor(this.palette.danger).width('100%') }
             BrandChoice({ label: $r('app.string.search_type'), icon: $r('app.media.nav_library_active'), available: !this.busy,
               choices: searchTypeChoices.map((choice: BrowseChoice): SelectOption => ({ value: text(choice.caption) })),
@@ -1969,7 +1988,7 @@ struct Index {
           if (this.cacheMessage) { Text(this.cacheMessage).fontSize(12).fontColor(this.palette.warm).width('100%') }
         }.width('100%').padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
       }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
-      if (this.recentSearches.length > 0) {
+      if (this.showSearchHistory()) {
         GridItem() {
           Column({ space: 12 }) {
             BrandHeading({ label: $r('app.string.search_history'), icon: $r('app.media.menu_sync') })
@@ -2513,6 +2532,16 @@ struct Index {
     if (this.searchExpanded) { this.refreshSearchHistory(); }
     else { ++this.searchRevision; }
   }
+  private editSearch(visit: number): void {
+    if (!this.searchFormCurrent(visit) || this.mode !== 'search') { return; }
+    this.stopBrowseRestore?.();
+    this.searchExpanded = true;
+    this.searchScroller.scrollTo({ xOffset: 0, yOffset: 0 });
+  }
+  private searchEditorAction(): () => void {
+    const visit = this.searchRevision;
+    return () => { this.editSearch(visit); };
+  }
   private closeSearch(): void {
     if (!this.searchAllowed()) { return; }
     this.getUIContext().getFocusController().clearFocus(); this.searchFocused = false;
@@ -2570,6 +2599,10 @@ struct Index {
       if (allowed()) { this.searchHistoryError = errorText(e as Error); }
     }
     if (!allowed()) { return; }
+    // The result grid starts with a compact editor. Retire actions from the previous history list.
+    ++this.historyRevision;
+    this.searchExpanded = false;
+    this.searchScroller.scrollTo({ xOffset: 0, yOffset: 0 });
     this.searchQuery = this.search.trim();
     this.mode = 'search'; this.sectionTitle = ''; this.parentId = ''; this.personId = '';
     this.load();
@@ -2982,7 +3015,8 @@ struct Index {
         if (this.searchOnly) {
           Column() {
             ForEach([this.searchRevision], (visit: number) => {
-              BrandHeader({ label: $r('app.string.search_group'),
+              BrandHeader({ label: $r('app.string.search_group'), searchable: this.mode === 'search' && !this.browseError && !this.libraryReport,
+                onSearch: () => { this.editSearch(visit); },
                 onBack: () => { if (visit === this.searchRevision) { this.closeSearch(); } } })
             }, (visit: number) => String(visit))
           }.width('100%').padding({ left: 16, right: 16, top: 8, bottom: 8 })
@@ -3024,6 +3058,7 @@ struct Index {
               // Header refresh and inline retry share the submitted query and the same request lifetime.
               ForEach([this.generation], (version: number) => {
                 BrandHeader({ label: $r('app.string.search_results'), refreshable: true, available: !this.busy,
+                  searchable: !this.browseError && !this.libraryReport, onSearch: this.searchEditorAction(),
                   onRefresh: this.searchRefreshAction(version), onBack: () => this.switchTab(this.tab) })
               }, (version: number) => String(version) + '-' + String(this.searchRevision))
             } else {
