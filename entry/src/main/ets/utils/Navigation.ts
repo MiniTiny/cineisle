@@ -22,6 +22,48 @@ export interface SyncRoute { syncOnly: boolean }
 // Returning from a server selection opens Home once. It does not change the saved tab.
 export interface AccountHomeRoute { openHome: boolean }
 
+
+// Only the two list pages opened directly from a root tab participate in tab restoration.
+// Pass a small scroll anchor, never the records, transfer paths or account credentials.
+export interface ListAnchor {
+  ids: string[];
+  filter: string;
+  offset?: number;
+}
+
+export interface PersonalRoute {
+  origin: number;
+  visit: number;
+  anchor?: ListAnchor;
+}
+
+export interface PersonalReturn {
+  visit: number;
+  target: number;
+  anchor?: ListAnchor;
+}
+
+function listAnchor(value?: ListAnchor): ListAnchor | undefined {
+  if (!value || typeof value.filter !== 'string' || !Array.isArray(value.ids) || value.ids.length > 3 ||
+    !value.ids.every((id: string) => typeof id === 'string' && id.length > 0) ||
+    (value.offset !== undefined && !Number.isFinite(value.offset))) { return undefined; }
+  return { ids: value.ids.slice(), filter: value.filter, offset: value.offset };
+}
+
+export function personalRoute(params?: Object): PersonalRoute | undefined {
+  const route = params as PersonalRoute;
+  if (!route || (route.origin !== MainTab.Home && route.origin !== MainTab.More) ||
+    !Number.isSafeInteger(route.visit) || route.visit < 1) { return undefined; }
+  return { origin: route.origin, visit: route.visit, anchor: listAnchor(route.anchor) };
+}
+
+export function personalReturn(params: Object, visit: number, offline: boolean): PersonalReturn | undefined {
+  const result = params as PersonalReturn;
+  if (!result || result.visit !== visit || !persistedTabs.includes(result.target) ||
+    (offline && result.target === MainTab.Discover)) { return undefined; }
+  return { visit: visit, target: result.target, anchor: listAnchor(result.anchor) };
+}
+
 export enum MainTab { Discover = 0, Home = 1, Library = 2, Actors = 3, More = 4 }
 // Library is transient; reopening it restores More, matching the existing stored format.
 export const persistedTabs: number[] = [MainTab.Discover, MainTab.Home, MainTab.Actors, MainTab.More];

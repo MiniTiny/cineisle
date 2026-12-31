@@ -1,7 +1,8 @@
 import { LengthMetrics } from '@ohos.arkui.node';
 import { UIContext } from '@ohos.arkui.UIContext';
 import { PosterImagePolicy } from '../utils/PosterOptions';
-import { AccountHomeRoute, AppRoutes, MainTab, SearchRoute, SyncRoute, storedTab, tabSelected } from '../utils/Navigation';
+import { AccountHomeRoute, AppRoutes, MainTab, SearchRoute, SyncRoute, storedTab, ListAnchor, PersonalRoute, personalReturn } from '../utils/Navigation';
+import { MainNavigation } from '../components/MainNavigation';
 import { BrowseChoice, librarySortChoices, searchTypeChoices } from '../utils/Browse';
 import { actorOrders, ActorOrderChoice, defaultActorOrder } from '../utils/ActorOrder';
 import { actorTagTitle, actorTagEvidence } from '../utils/ActorTagEvidence';
@@ -84,6 +85,12 @@ interface ActorReturn {
 interface TabPosition {
   current: () => boolean;
   restore: () => void;
+}
+
+interface PersonalPage {
+  route: PersonalRoute;
+  url: string;
+  current: () => boolean;
 }
 
 interface BrowseTab extends TabPosition {
@@ -319,12 +326,49 @@ struct Index {
     return this.homeDownloadCount > 0 ? text('download_tab_count', text('downloads'), this.homeDownloadCount) : $r('app.string.downloads');
   }
 
+  private personalVisit: number = 0;
+  private personalPage?: PersonalPage;
+  private readonly personalTabs: Map<number, PersonalPage> = new Map<number, PersonalPage>();
+
+  private async openPersonal(url: string, anchor?: ListAnchor): Promise<void> {
+    const client = this.sessionClient;
+    if (!client || client !== AppService.client || !this.discoveryVisible || this.locked || !AppLock.permit() ||
+      (this.tab !== MainTab.Home && this.tab !== MainTab.More) || this.mode || this.searchExpanded ||
+      this.personalPage?.current()) { return; }
+    const store = AppService.experience;
+    const matches = captureSessionIdentity(client.session, true);
+    const route: PersonalRoute = { origin: this.tab, visit: ++this.personalVisit, anchor: anchor };
+    const page: PersonalPage = { url: url, route: route, current: () => client === this.sessionClient &&
+      client === AppService.client && matches(client.session) && store === AppService.experience };
+    this.personalPage = page;
+    try { await router.pushUrl({ url: url, params: route }); }
+    catch (e) {
+      if (this.personalPage !== page) { return; }
+      this.personalPage = undefined;
+      if (page.current() && this.discoveryVisible && !this.locked && AppLock.permit()) { this.message = errorText(e as Error); }
+    }
+  }
+
+  private returnFromPersonal(): boolean {
+    const page = this.personalPage;
+    this.personalPage = undefined;
+    if (!page || !page.current() || this.locked || !AppLock.permit() || !this.ready || !this.signedIn ||
+      page.route.origin !== this.tab) { return false; }
+    const result = personalReturn(router.getParams(), page.route.visit, AppService.experience?.snapshot().offline ?? this.offline);
+    // System Back, the header and reselecting the current tab all pop the list.
+    if (!result || result.target === this.tab) { return false; }
+    page.route.anchor = result.anchor;
+    this.personalTabs.set(this.tab, page);
+    this.switchTab(result.target);
+    return true;
+  }
+
   private homeDownloadAction(): () => void {
     const client = this.sessionClient;
     const revision = this.homeDownloadRevision;
     return (): void => {
       if (revision !== this.homeDownloadRevision || !this.discoveryVisible || this.locked || !AppLock.permit() || !client || client !== this.sessionClient || client !== AppService.client) { return; }
-      router.pushUrl({ url: AppRoutes.downloads });
+      this.openPersonal(AppRoutes.downloads);
     };
   }
 
@@ -462,6 +506,7 @@ struct Index {
       if (this.searchExpanded || this.mode === 'search') { this.refreshSearchHistory(); }
     }
     this.refreshCatalog();
+    if (this.returnFromPersonal()) { return; }
     if (this.ready && this.signedIn && !this.busy) {
       this.load(false, false, saved?.stop && saved.current() ? saved : undefined,
         home?.hidden && home.current() ? home : undefined);
@@ -1450,6 +1495,8 @@ struct Index {
     this.tabPositions.clear();
     this.browseTabs.forEach((tab: BrowseTab) => { tab.page?.stop?.(); });
     this.browseTabs.clear();
+    this.personalPage = undefined;
+    this.personalTabs.clear();
     this.restoringPage = undefined;
   }
 
@@ -1569,6 +1616,9 @@ struct Index {
     this.load(false, false, undefined, index === MainTab.Home ? this.takeHomeTab() : undefined, resumeTab);
     // A new read cancels prior scroll requests. Bind this return to the new directory visit.
     this.directoryTarget = directoryId;
+    const personal = this.personalTabs.get(index);
+    this.personalTabs.delete(index);
+    if (personal?.current()) { this.openPersonal(personal.url, personal.route.anchor); }
   }
 
   private leaveLibrary(): void {
@@ -3297,8 +3347,8 @@ struct Index {
         }.width('100%').padding(16).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised)).borderRadius(20)
         Column({ space: 8 }) {
           this.menuHeading($r('app.string.menu_collection'))
-          this.menuAction($r('app.string.favorites'), $r('app.media.detail_heart'), () => router.pushUrl({ url: AppRoutes.favorites }))
-          this.menuAction($r('app.string.downloads'), $r('app.media.detail_download'), () => router.pushUrl({ url: AppRoutes.downloads }))
+          this.menuAction($r('app.string.favorites'), $r('app.media.detail_heart'), () => this.openPersonal(AppRoutes.favorites))
+          this.menuAction($r('app.string.downloads'), $r('app.media.detail_download'), () => this.openPersonal(AppRoutes.downloads))
           this.menuAction($r('app.string.tab_library'), $r('app.media.nav_library_active'), () => { this.tab = MainTab.Library; this.mode = ''; this.load(); })
         }.width('100%')
         Column({ space: 8 }) {
@@ -3342,9 +3392,9 @@ struct Index {
       }
       ListItem() { Column({ space: 8 }) {
     Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
-      Column() { this.menuAction($r('app.string.favorites'), $r('app.media.detail_heart'), () => router.pushUrl({ url: AppRoutes.favorites }), true, false, true) }
+      Column() { this.menuAction($r('app.string.favorites'), $r('app.media.detail_heart'), () => this.openPersonal(AppRoutes.favorites), true, false, true) }
         .width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
-      Column() { this.menuAction($r('app.string.downloads'), $r('app.media.detail_download'), () => router.pushUrl({ url: AppRoutes.downloads }), true, false, true, true) }
+      Column() { this.menuAction($r('app.string.downloads'), $r('app.media.detail_download'), () => this.openPersonal(AppRoutes.downloads), true, false, true, true) }
         .width(this.viewportWidth < 360 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
     }.width('100%').padding({ left: 20, right: 20 })
       if (this.homeError) {
@@ -3373,24 +3423,6 @@ struct Index {
     }.width('100%').height('100%').padding({ top: homeListTopPadding, bottom: 16 }).scrollBar(BarState.Off)
       .onScrollIndex(this.homeIndex(this.generation))
       .onScrollStart(() => this.cancelHomeRestore())
-  }
-
-  private navSelected(index: number): boolean {
-    return tabSelected(this.tab === MainTab.Library && this.libraryFromHome ? MainTab.Home : this.tab, index);
-  }
-
-  @Builder
-  navItem(index: number, label: Resource, active: Resource, muted: Resource) {
-    Button({ type: ButtonType.Normal }) {
-      Column({ space: 4 }) {
-        Stack() {
-          Image(this.navSelected(index) ? active : muted).colorFilter(this.palette.filter(this.palette.dynamic ? (this.navSelected(index) ? this.palette.accent : this.palette.muted) : undefined)).width(24).height(24)
-        }.width(56).height(30).borderRadius(15).backgroundColor(this.navSelected(index) ? this.palette.selected : Color.Transparent)
-        Text(label).fontSize(12).fontWeight(this.navSelected(index) ? FontWeight.Medium : FontWeight.Regular)
-          .fontColor(this.navSelected(index) ? this.palette.accent : this.palette.muted).maxLines(1)
-      }.width('100%')
-    }.layoutWeight(1).height(34 + 16 * this.fontScale).padding(0).backgroundColor(Color.Transparent)
-      .accessibilityText(label).onClick(() => this.switchTab(index))
   }
 
   build() {
@@ -3504,12 +3536,8 @@ struct Index {
         }
         }
         if (!this.searchOnly) {
-          Row() {
-            this.navItem(MainTab.Home, $r('app.string.tab_home'), $r('app.media.nav_home_active'), $r('app.media.nav_home_muted'))
-            if (!this.offline) { this.navItem(MainTab.Discover, $r('app.string.tab_recommend'), $r('app.media.nav_star_active'), $r('app.media.nav_star_muted')) }
-            this.navItem(MainTab.Actors, $r('app.string.tab_actors'), $r('app.media.nav_user_active'), $r('app.media.nav_user_muted'))
-            this.navItem(MainTab.More, $r('app.string.tab_more'), $r('app.media.nav_more_active'), $r('app.media.nav_more_muted'))
-          }.width('100%').height(UiLayout.navHeight(this.fontScale)).padding({ left: 4, right: 4 }).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
+          MainNavigation({ tab: this.tab === MainTab.Library && this.libraryFromHome ? MainTab.Home : this.tab,
+            offline: this.offline, onSelect: (index: number) => this.switchTab(index) })
         }
       }
     }.width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))

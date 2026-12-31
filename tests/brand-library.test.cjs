@@ -237,4 +237,133 @@ test('completed download exposes partial subtitle status and a subtitle-only ret
  await button(f,'retry_subtitles').attrs.onClick[0]();assert.deepEqual(f.events.find(e=>e[0]==='retrySubtitles'),['retrySubtitles','complete']);
 });
 
+
+// Follow the production buttons through both router callbacks. Each UI context has its own page instance.
+function personalList(name, origin, options = {}) {
+  const backs = [];
+  const f = render(name, { personal: { origin, visit: 7 }, viewportHeight: 360, landscape: true,
+    router: { back: route => backs.push(route) }, ...options }, 2);
+  f.roots.length = 0; f.view.initialRender();
+  return { ...f, backs };
+}
+for (const name of ['Favorites', 'Downloads']) {
+  for (const origin of [1, 4]) test(name + ' returns from the highlighted tab ' + origin + ' without stacking roots', () => {
+    const f = personalList(name, origin);
+    const selected = button(f, origin === 1 ? 'tab_home' : 'tab_more');
+    assert.equal(flat(selected.children).find(n => n.type === 'Image').args[0],
+      origin === 1 ? 'app.media.nav_home_active' : 'app.media.nav_more_active');
+    const tap = button(f, 'tab_actors').attrs.onClick[0];
+    tap(); tap();
+    assert.equal(f.backs.length, 1); assert.equal(f.backs[0].url, 'pages/Index');
+    assert.equal(f.backs[0].params.visit, 7); assert.equal(f.backs[0].params.target, 3);
+  });
+  test(name + ' hides recommendation offline and omits main navigation outside a root visit', () => {
+    const f = personalList(name, 4, { offlineTab: true });
+    assert.ok(button(f, 'tab_home')); assert.equal(button(f, 'tab_recommend'), undefined);
+    assert.equal(button(render(name), 'tab_home'), undefined);
+  });
+  for (const loss of ['account', 'hide', 'pin', 'offline']) test(name + ' rejects captured navigation after ' + loss, () => {
+    const f = personalList(name, 1);
+    const tap = button(f, 'tab_recommend').attrs.onClick[0];
+    if (loss === 'account') f.AppService.client.session.token = 'replaced';
+    if (loss === 'hide') f.view.onPageHide();
+    if (loss === 'pin') { f.view.locked = true; f.view.lockChanged(); f.view.locked = false; }
+    if (loss === 'offline') f.AppService.experience.update(s => { s.offline = true; });
+    tap(); assert.deepEqual(f.backs, []);
+  });
+}
+for (const change of ['same', 'changed filter']) {
+  test('recreated favorite grid respects first filter application with ' + change, async () => {
+    const h = require('./feature-regression.test.cjs');
+    const { AppService: A } = h.load('service/AppService.ets');
+    const { AppLock } = h.load('service/AppLock.ets');
+    h.reset(); const client = h.activate('visitor');
+    const filter = JSON.stringify({ category: '', genre: '', query: change === 'same' ? '' : 'old', unwatched: false, order: 'name' });
+    const anchor = { ids: ['film-12', 'film-13'], filter, offset: 18 };
+    const rows = Array.from({ length: 20 }, (_, i) => ({ ...h.film('film-' + i),
+      Name: 'Film ' + String(i).padStart(2, '0'), UserData: { IsFavorite: true } }));
+    const listeners = new Set(), jumps = [];
+    const ui = sdkRender('Favorites', { appService: A, appLock: AppLock, client, locked: false,
+      router: { getParams: () => ({ origin: 4, visit: 2, anchor }) },
+      scroller: { scrollTo() {}, scrollToIndex: (cell, smooth, align, options) => jumps.push([cell, options.extraOffset.value]) } });
+    const p = ui.view, context = p.getUIContext();
+    p.getUIContext = () => ({ ...context, getUIObserver: () => ({
+      on: (name, fn) => listeners.add(fn), off: (name, fn) => listeners.delete(fn)
+    }) });
+    p.visible = false;
+    h.queue.push(h.response({ Items: rows, TotalRecordCount: rows.length }));
+    p.aboutToAppear(); p.onPageShow();
+    for (let i = 0; i < 8; ++i) await new Promise(setImmediate);
+    assert.equal(p.visibleItems.length, 20);
+    for (const fn of [...listeners]) fn();
+    assert.deepEqual(jumps, change === 'same' ? [[12, 18]] : []);
+    assert.equal(listeners.size, 0); p.onPageHide(); p.aboutToDisappear();
+  });
+}
+test('favorites transmit a measured anchor and nearby works in filter order', () => {
+  const f = personalList('Favorites', 1, { visibleItems: items, appliedFilter: 'current', firstCell: 2,
+    preview: false, scroller: { getItemRect: i => ({ height: 250, y: i - 26 }) } });
+  button(f, 'tab_more').attrs.onClick[0]();
+  assert.deepEqual(JSON.parse(JSON.stringify(f.backs[0].params.anchor)), { filter: 'current', ids: ['b', 'a'], offset: 24 });
+});
+const transfers = ['one', 'two', 'three'].map(id => ({ ...record('failed'), id, mediaSourceId: id, path: '/private/' + id }));
+for (const change of ['delete', 'reorder', 'drag', 'category', 'hide']) {
+  test('download return uses source identity after ' + change, () => {
+    const f = personalList('Downloads', 1, { records: transfers, category: 'failed', firstRow: 2,
+      scroller: { getItemRect: () => ({ y: -15, height: 80 }) } });
+    button(f, 'tab_more').attrs.onClick[0]();
+    const anchor = f.backs[0].params.anchor;
+    assert.equal(anchor.filter, 'failed'); assert.equal(anchor.ids.length, 3);
+    assert.ok(!JSON.stringify(anchor).includes('/private/'));
+    const records = change === 'delete' ? [transfers[2], transfers[0]] : transfers.slice().reverse().slice(1);
+    const jumps = [], listeners = new Set();
+    const g = personalList('Downloads', 1, { records, category: 'failed', personal: { origin: 1, visit: 8, anchor },
+      scroller: { scrollTo() {}, scrollToIndex: (i, smooth, align, options) => jumps.push([i, options.extraOffset.value]) } });
+    g.view.getUIContext = () => ({ getUIObserver: () => ({
+      on: (name, fn) => listeners.add(fn), off: (name, fn) => listeners.delete(fn)
+    }) });
+    g.view.restoreTab();
+    const [layout] = listeners;
+    if (change === 'drag') flat(g.roots).find(n => n.type === 'List').attrs.onScrollStart[0]();
+    if (change === 'category') g.view.selectCategory('active');
+    if (change === 'hide') g.view.onPageHide();
+    layout(); layout(); assert.equal(listeners.size, 0);
+    assert.deepEqual(jumps, ['delete', 'reorder'].includes(change) ? [[1, 15]] : []);
+  });
+}
+function personalRoot() {
+  const pushed = []; let result;
+  const f = render('Index', { ready: true, signedIn: true, tab: 1, load() {},
+    router: { pushUrl: async route => { pushed.push(route); }, getParams: () => result } });
+  return { ...f, pushed, back: (target, visit = pushed.at(-1).params.visit) => {
+    result = { target, visit, anchor: { filter: 'failed', ids: ['first'], offset: 11 } };
+    return f.view.returnFromPersonal();
+  } };
+}
+test('alternating two lists keeps independent visits and consumes a child return once', () => {
+  const f = personalRoot();
+  const tap = button(f, 'favorites').attrs.onClick[0];
+  tap(); tap(); assert.equal(f.pushed.length, 1);
+  assert.equal(f.back(4), true); assert.equal(f.view.tab, 4);
+  f.roots.length = 0; f.view.initialRender();
+  button(f, 'downloads').attrs.onClick[0]();
+  assert.equal(f.back(1), true); assert.equal(f.view.tab, 1);
+  assert.deepEqual(f.pushed.map(r => [r.url, r.params.origin]), [['pages/Favorites', 1], ['pages/Downloads', 4], ['pages/Favorites', 1]]);
+  assert.equal(f.pushed[2].params.anchor.offset, 11);
+  assert.equal(f.back(4), true); assert.equal(f.pushed.at(-1).url, 'pages/Downloads');
+  assert.equal(f.back(4), false); assert.equal(f.back(1), false);
+  assert.equal(f.view.tab, 4); assert.equal(f.pushed.length, 4);
+});
+for (const loss of ['session', 'pin', 'visit', 'invalid', 'offline', 'store']) {
+  test('root rejects a returned list after ' + loss, () => {
+    const f = personalRoot(); button(f, 'favorites').attrs.onClick[0]();
+    if (loss === 'session') f.AppService.client.session.token = 'new';
+    if (loss === 'pin') f.view.clearTabPositions();
+    if (loss === 'offline') f.AppService.experience.update(s => { s.offline = true; });
+    if (loss === 'store') f.AppService.experience = Object.create(f.AppService.experience);
+    assert.equal(f.back(loss === 'invalid' ? 2 : 0, loss === 'visit' ? 0 : undefined), false);
+    assert.equal(f.view.tab, 1); assert.equal(f.view.personalTabs.size, 0);
+  });
+}
+
 (async()=>{for(const [n,fn]of tests){await fn();console.log('PASS '+n)}console.log(`${tests.length} brand library regressions passed. SDK callbacks do not prove native geometry or media decoding.`)})().catch(e=>{console.error(e);process.exitCode=1});
