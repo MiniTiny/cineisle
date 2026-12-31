@@ -172,6 +172,130 @@ for (const audio of [false, true]) {
     assert.deepEqual(r.flags.errors, []);
   });
 }
+// SDK STOPPED (4) and ERROR (6) can arrive before automatic entry ever reaches STARTED.
+for (const terminal of [4, 6]) {
+  for (const audio of [false, true]) {
+    test('automatic entry ends before STARTED, event ' + terminal + ', independent audio ' + audio, async () => {
+      const { s, c, n, flags } = await rig();
+      if (audio) await s.setBackground(true);
+      const win = sdk.windows[0];
+      const leaving = s.background(true);
+      await s.background();
+      await win.emit('stateChange', terminal);
+      await leaving;
+      await h.settle();
+      assert.equal(n.state, audio ? 'playing' : 'paused');
+      assert.equal(c.resumeOnReturn, !audio);
+      assert.equal(sdk.taskActive, audio);
+      assert.equal(flags.state.pipActive, false);
+      assert.equal(win.auto, false);
+      assert.deepEqual(flags.errors, terminal === 6 ? ['auto_pip_failed'] : []);
+      const errors = flags.errors.slice();
+      // A repeated terminal notification and a delayed start must not consume the return.
+      await win.emit('stateChange', 6);
+      await win.emit('stateChange', 2);
+      await h.settle();
+      assert.equal(win.stopped, 1);
+      assert.equal(flags.state.pipActive, false);
+      assert.deepEqual(flags.errors, errors);
+      assert.equal(n.state, audio ? 'playing' : 'paused');
+      s.foreground();
+      await h.settle();
+      assert.equal(n.state, audio ? 'playing' : 'paused');
+      s.foreground(true);
+      await h.settle();
+      assert.equal(n.state, 'playing');
+      assert.equal(n.calls.filter(x => x[0] === 'play').length, audio ? 1 : 2);
+      assert.equal(win.auto, true);
+      assert.deepEqual(taskEvents(), audio ? ['taskStart'] : ['taskStart', 'taskStop', 'taskStart']);
+    });
+  }
+  test('fast return after automatic terminal event preserves the visible player ' + terminal, async () => {
+    const { s, n } = await rig();
+    const leaving = s.background();
+    const event = sdk.windows[0].emit('stateChange', terminal);
+    s.foreground();
+    await Promise.all([leaving, event]);
+    await h.settle();
+    assert.equal(n.state, 'playing');
+    assert.equal(n.calls.some(x => x[0] === 'pause'), false);
+    assert.equal(sdk.windows[0].auto, true);
+    assert.equal(sdk.taskActive, true);
+  });
+  test('closing a confirmed automatic window still pauses and never restores ' + terminal, async () => {
+    const { s, n, c } = await rig();
+    await s.setBackground(true);
+    const leaving = s.background();
+    await sdk.windows[0].autoEnter();
+    await leaving;
+    await sdk.windows[0].emit('stateChange', terminal);
+    await h.settle();
+    s.foreground();
+    await h.settle();
+    assert.equal(c.resumeOnReturn, false);
+    assert.equal(n.state, 'paused');
+    assert.equal(sdk.taskActive, false);
+  });
+}
+for (const action of ['pause', 'lock', 'focus', 'exit']) {
+  test('a failed auto entry cannot restore after ' + action, async () => {
+    const { s, c, n } = await rig();
+    const leaving = s.background();
+    await sdk.windows[0].emit('stateChange', 6);
+    await leaving;
+    await h.settle();
+    assert.equal(c.resumeOnReturn, true);
+    try {
+      if (action === 'pause') await s.pause();
+      if (action === 'lock') AppLock.locked = true;
+      if (action === 'focus') n.emit('audioInterrupt', { eventType: 1, forceType: 0, hintType: 2 });
+      if (action === 'exit') await s.dispose();
+      s.foreground();
+      await h.settle();
+      assert.equal(n.calls.filter(x => x[0] === 'play').length, 1);
+      assert.equal(n.state, action === 'exit' ? 'released' : 'paused');
+      assert.equal(sdk.taskActive, false);
+    } finally { AppLock.locked = false; }
+  });
+}
+test('automatic error during cancellation cannot override background audio or report a failure', async () => {
+  const { s, flags, n } = await rig();
+  await s.setBackground(true);
+  const leaving = s.background();
+  flags.enabled = false;
+  s.refreshAutoPiP();
+  await sdk.windows[0].emit('stateChange', 6);
+  await leaving;
+  await h.settle();
+  assert.deepEqual(flags.errors, []);
+  assert.equal(n.state, 'playing');
+  assert.equal(s.canContinue, true);
+});
+test('early automatic STARTED must recheck eligibility even before the page hides', async () => {
+  const { flags, n } = await rig();
+  flags.enabled = false;
+  const win = sdk.windows[0];
+  await win.emit('stateChange', 2);
+  await h.settle();
+  assert.equal(flags.state.pipActive, false);
+  assert.equal(win.stopped, 1);
+  assert.equal(win.auto, false);
+  assert.equal(sdk.taskActive, false);
+  assert.equal(n.state, 'playing');
+});
+test('an abandoned window error cannot pause audio after the main window has returned', async () => {
+  const { s, n, flags } = await rig();
+  const leaving = s.background();
+  s.foreground();
+  await leaving;
+  await sdk.windows[0].emit('stateChange', 6);
+  await h.settle();
+  assert.deepEqual(flags.errors, []);
+  assert.deepEqual(taskEvents(), ['taskStart']);
+  assert.equal(n.state, 'playing');
+  assert.equal(sdk.windows[0].auto, true);
+});
+
 test('returning to the main window prepares the next transition without another playback tick', async () => {
   const r = await rig();
   const window = sdk.windows[0];
