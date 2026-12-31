@@ -116,6 +116,28 @@ for (const kind of ['source', 'episode', 'page', 'picker', 'account']) {
     assert.deepEqual(f.seeks, []);
   });
 }
+for (const reason of ['source', 'episode', 'page', 'options']) {
+  test('discarded slider touches cannot cancel or revive a fresh drag after ' + reason, () => {
+    const f = player(), touch = f.bar.attrs.onTouch[0];
+    if (reason === 'source') f.view.route.mediaSourceId = 'v2';
+    if (reason === 'episode') f.view.route.item.Id = 'other';
+    if (reason === 'page') f.view.invalidateMenus();
+    if (reason === 'options') f.view.options = true;
+    const change = f.view.sliderAction(f.view.menuRevision, f.view.options);
+    change(40000, 0); touch({ type: 3 });
+    assert.equal(f.view.sliderPreview, 40000);
+    f.view.cancelGesture(); touch({ type: 0 }); change(60000, 2);
+    assert.deepEqual(f.seeks, []);
+    change(32123, 3); assert.deepEqual(f.seeks, [32123]);
+  });
+}
+test('duplicate release and late motion do not commit a completed drag twice', () => {
+  const f = player();
+  f.change(10000, 0); f.change(9999, 2); f.change(9998, 1); f.change(9997, 2);
+  assert.deepEqual(f.seeks, [9999]); assert.equal(f.view.sliderPreview, -1);
+  f.bar.attrs.onTouch[0]({ type: 0 }); f.change(45000, 1); f.change(45000, 2);
+  assert.deepEqual(f.seeks, [9999, 45000]);
+});
 test('touch bubbles do not rearm the immersive timeout during dragging', () => {
   const f = player({ state: 'playing' });
   try {

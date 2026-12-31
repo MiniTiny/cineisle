@@ -131,6 +131,7 @@ struct Player {
   @State private seekBar: ScrubRect = { x: 0, y: 0, width: 0, height: 0 };
   @State private pageLeft: number = 0;
   @State private pageTop: number = 0;
+  private sliderSeekRevision?: number;
   private sliderCancelled: boolean = false;
   @State trickplayEnabled: boolean = true;
   private trickplayRevision: number = 0;
@@ -382,20 +383,34 @@ struct Player {
     };
   }
 
-  private sliderTouch(event: TouchEvent): void {
-    if (event.type === TouchType.Down) { this.sliderCancelled = false; }
-    if (event.type === TouchType.Cancel && this.sliderPreview >= 0) {
-      this.sliderCancelled = true;
-      this.cancelGesture();
-      this.showControls();
-    }
+  private sliderTouch(revision: number, expanded: boolean): (event: TouchEvent) => void {
+    const current = this.menuOwner(revision, expanded);
+    return (event: TouchEvent): void => {
+      if (!current() || this.picker || !this.canControlPlayback() || this.pipActive) { return; }
+      if (event.type === TouchType.Down) { this.sliderCancelled = false; }
+      if (event.type === TouchType.Cancel && this.sliderPreview >= 0) {
+        this.cancelGesture();
+        this.showControls();
+      }
+    };
   }
 
   private sliderSeek(value: number, mode: SliderChangeMode): void {
+    const start = mode === SliderChangeMode.Begin;
+    const continuing = mode === SliderChangeMode.Moving || mode === SliderChangeMode.End;
+    if (continuing && this.sliderCancelled) { return; }
     if (!this.canScrub() || !Number.isFinite(value) || value < 0 || value > this.duration) { this.cancelGesture(); return; }
-    if (mode === SliderChangeMode.Begin) { this.sliderCancelled = false; }
-    if (this.sliderCancelled && mode !== SliderChangeMode.Click) { return; }
-    if (mode === SliderChangeMode.Begin || mode === SliderChangeMode.Moving) {
+    // A newer accepted system seek supersedes the drag, even before the engine confirms it.
+    if (continuing && this.sliderPreview >= 0 && this.sliderSeekRevision !== this.controller?.seekRevision) {
+      this.cancelGesture();
+      this.showControls();
+      return;
+    }
+    if (start) { this.sliderCancelled = false; }
+    if (start || (mode === SliderChangeMode.Moving && this.sliderPreview < 0)) {
+      this.sliderSeekRevision = this.controller?.seekRevision;
+    }
+    if (start || mode === SliderChangeMode.Moving) {
       this.sliderPreview = value;
       this.clearHide();
       this.showThumbnail(value);
@@ -1007,6 +1022,8 @@ struct Player {
       clearTimeout(this.panHintTimer);
       this.panHintTimer = undefined;
     }
+    if (this.sliderPreview >= 0) { this.sliderCancelled = true; }
+    this.sliderSeekRevision = undefined;
     this.sliderPreview = -1; this.preview.hide();
     this.displayGesture.clear();
     this.displayIndicator = '';
@@ -1877,7 +1894,7 @@ struct Player {
                 .blockColor(this.palette.accent).enabled(!this.busy && this.duration > 0)
                 .accessibilityText($r('app.string.player_seek'))
                 .onAreaChange((_old: Area, area: Area) => this.measureSeekBar(area))
-                .onTouch((event: TouchEvent) => this.sliderTouch(event))
+                .onTouch(this.sliderTouch(this.menuRevision, this.options))
                 .onChange(this.sliderAction(this.menuRevision, this.options))
               Text(this.clock(this.duration)).fontColor(this.palette.muted).fontSize(12).flexShrink(0)
             }.width('100%')
