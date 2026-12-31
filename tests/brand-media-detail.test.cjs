@@ -170,4 +170,116 @@ for (const mode of ['link', 'hidden', 'pin', 'authorization']) test('trailer rec
   assert.ok(!f.events.some(e => e[0] === 'startAbility'));
 });
 test('trailer retains external native ability entry',async()=>{const f=page();await button(f,'trailer').attrs.onClick[0]();assert.equal(f.events.find(e=>e[0]==='startAbility')[1].uri,'https://example.invalid/trailer')});
+function detailTabs(item = movie, props = {}) {
+  const backs = [];
+  const f = page({ item: clone(item), navigation: { origin: 1, visit: 8 },
+    detailScroller: { currentOffset: () => ({ yOffset: 153 }) },
+    router: { back: route => backs.push(route) }, ...props });
+  return { ...f, backs };
+}
+for (const item of [movie, series, episode]) test(item.Type + ' returns its reading position once', () => {
+  const f = detailTabs(item);
+  const tap = button(f, 'tab_more').attrs.onClick[0];
+  tap(); tap();
+  assert.deepEqual(clone(f.backs), [{ url: 'pages/Index', params: { visit: 8, target: 4, offset: 153 } }]);
+});
+test('nested details have no root controls and offline detail hides recommendations', () => {
+  assert.equal(button(page(), 'tab_home'), undefined);
+  const f = detailTabs(movie, { offlineTab: true });
+  assert.ok(button(f, 'tab_home')); assert.equal(button(f, 'tab_recommend'), undefined);
+});
+for (const loss of ['pin', 'account', 'visit', 'offline', 'store', 'deleted', 'hide']) {
+  test('detail tab callback retires on ' + loss, () => {
+    const f = detailTabs(), tap = button(f, 'tab_recommend').attrs.onClick[0];
+    if (loss === 'pin') { f.view.locked = true; f.view.actionLockChanged(); f.view.locked = false; }
+    if (loss === 'visit') f.view.readVisit++;
+    if (loss === 'account') f.AppService.client.session.token = 'new';
+    if (loss === 'offline') f.AppService.experience.update(s => { s.offline = true; });
+    if (loss === 'store') f.AppService.experience = Object.create(f.AppService.experience);
+    if (loss === 'deleted') f.view.deleted = true;
+    if (loss === 'hide') f.view.onPageHide();
+    tap(); assert.deepEqual(f.backs, []);
+  });
+}
+for (const change of ['ready', 'gesture', 'hide', 'pin', 'account', 'refresh']) {
+  test('detail layout restores only its own visit after ' + change, () => {
+    const f = detailTabs(movie, { navigation: { origin: 0, visit: 9, offset: 203 } });
+    const p = f.view, jumps = [], observers = new Set();
+    p.detailScroller = { scrollTo: opts => jumps.push(opts.yOffset) };
+    p.getUIContext = () => ({ getUIObserver: () => ({
+      on: (event, cb) => { assert.equal(event, 'didLayout'); observers.add(cb); },
+      off: (event, cb) => assert.ok(observers.delete(cb))
+    }) });
+    p.restoreDetailPosition(p.generation);
+    const [layout] = observers;
+    if (change === 'gesture') flat(f.roots).find(n => n.type === 'Scroll').attrs.onScrollStart[0]();
+    if (change === 'pin') { p.locked = true; p.actionLockChanged(); p.locked = false; }
+    if (change === 'hide') p.onPageHide();
+    if (change === 'account') f.AppService.client.session.token = 'different';
+    if (change === 'refresh') p.generation++;
+    layout(); layout();
+    assert.equal(observers.size, 0); assert.equal(p.navigation.offset, undefined);
+    assert.deepEqual(jumps, change === 'ready' ? [203] : []);
+  });
+}
+function rootDetail(tab, extra = {}) {
+  const pushed = [], listeners = new Set(), loads = [];
+  let result;
+  const f = render('Index', { ready: true, signedIn: true, tab, fixtureSession: require('./feature-regression.test.cjs').session('a'),
+    load(...args) { loads.push(args); },
+    router: { pushUrl: async route => { pushed.push(route); }, getParams: () => result }, ...extra });
+  f.AppService.observeMediaRemovals = cb => { listeners.add(cb); return () => listeners.delete(cb); };
+  return { ...f, pushed, loads, listeners, back(target, visit = pushed.at(-1).params.navigation.visit, offset = 180) {
+    result = { target, visit, offset };
+    return f.view.returnFromDetail(f.view.homeReturn, f.view.browseReturn);
+  } };
+}
+test('switching between movies in different tabs does not retain metadata or replay visits', async () => {
+  const f = rootDetail(1), p = f.view;
+  await p.open(movie); await p.open(movie); assert.equal(f.pushed.length, 1);
+  assert.equal(f.back(0), true);
+  await p.open(series); assert.equal(f.back(1), true);
+  assert.deepEqual(clone(f.pushed[2].params), { item: { Id: movie.Id, Name: movie.Name, Type: movie.Type },
+    navigation: { origin: 1, visit: 3, offset: 180 } });
+  assert.equal(f.back(0), true);
+  assert.equal(f.pushed[3].params.item.Id, series.Id);
+  assert.equal(f.back(1, 2), false); assert.equal(f.back(1), false);
+  p.clearTabPositions(); assert.equal(f.listeners.size, 0);
+});
+for (const mode of ['search', 'library', 'home library']) test('restore parent of ' + mode + ' detail', async () => {
+  const search = mode === 'search', origin = mode === 'library' ? 4 : 1;
+  const f = rootDetail(search ? 1 : 2), p = f.view;
+  Object.assign(p, search ? { mode, searchQuery: 'blue', search: 'draft' } :
+    { mode: 'library', parentId: 'archive', libraryFromHome: origin === 1 });
+  await p.open(movie); assert.equal(f.pushed[0].params.navigation.origin, origin);
+  assert.equal(f.back(3), true);
+  p.switchTab(origin);
+  assert.equal(f.pushed.length, 2); assert.equal(f.pushed[1].params.item.Id, movie.Id);
+  assert.equal(p.mode, search ? 'search' : 'library');
+  if (search) { assert.equal(p.search, 'draft'); assert.equal(p.searchQuery, 'blue'); }
+  else { assert.equal(p.parentId, 'archive'); assert.equal(p.libraryFromHome, origin === 1); }
+  assert.equal(f.back(origin), false);
+  p.switchTab(3); p.switchTab(origin); assert.equal(f.pushed.length, 2);
+});
+for (const change of ['removed', 'account', 'pin', 'invalid offset']) test('suspended work after ' + change, async () => {
+  const f = rootDetail(1), p = f.view;
+  await p.open(movie); assert.equal(f.back(4, undefined, Infinity), true);
+  if (change === 'removed') f.listeners.forEach(cb => cb(movie.Id));
+  if (change === 'pin') p.clearTabPositions();
+  if (change === 'account') f.AppService.client.session.token = 'new';
+  p.switchTab(1);
+  assert.equal(f.pushed.length, change === 'invalid offset' ? 2 : 1);
+  assert.equal(f.pushed.at(-1).params.navigation.offset, undefined);
+  assert.equal(f.listeners.size, 0);
+});
+test('standalone search, offline directory and collections keep their own route', async () => {
+  for (const options of [{ searchOnly: true }, { mode: 'offline-library' }, {}]) {
+    const f = rootDetail(1);
+    Object.assign(f.view, options);
+    await f.view.open(Object.keys(options).length ? movie : { ...movie, Type: 'BoxSet' });
+    assert.equal(f.pushed[0].params.navigation, undefined);
+    assert.equal(f.pushed[0].url, Object.keys(options).length ? 'pages/Detail' : 'pages/Collection');
+  }
+});
+
 (async()=>{for(const [n,f]of tests){await f();console.log('PASS '+n)}console.log(`${tests.length} brand media detail regressions passed. SDK trees and fixture callbacks do not prove native geometry or real-server writes.`)})().catch(e=>{console.error(e);process.exitCode=1});

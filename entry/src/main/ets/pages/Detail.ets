@@ -4,7 +4,8 @@ import { ReadErrorActions } from '../components/ReadErrorActions';
 import { PlaybackPreparationReport, ReadErrorReport } from '../utils/ReadErrorReport';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { PosterImagePolicy } from '../utils/PosterOptions';
-import { AppRoutes } from '../utils/Navigation';
+import { AppRoutes, MainTab, PersonalReturn, DetailNavigation, detailNavigation } from '../utils/Navigation';
+import { MainNavigation } from '../components/MainNavigation';
 import { UiPalette } from '../utils/UiPalette';
 import { downloadNetwork, DownloadNetwork } from '../utils/Downloads';
 import { canRetryDownload, canStopDownload, downloadRemovalGuard, downloadVersion } from '../utils/DownloadIdentity';
@@ -46,6 +47,10 @@ interface DetailRead extends ClientRead {
   owns: () => boolean;
 }
 
+interface RootDetailRoute extends DetailRoute {
+  navigation?: DetailNavigation;
+}
+
 interface ChildReturn {
   rows: MediaItem[];
   index: number;
@@ -77,6 +82,11 @@ struct Detail {
   @State message: string = '';
   @State private readReport: ReadErrorReport | undefined = undefined;
   @State private readVisit: number = 0;
+  @State private navigation: DetailNavigation | undefined = undefined;
+  @State private offlineTab: boolean = false;
+  private leavingTab: boolean = false;
+  private detailScroller: Scroller = new Scroller();
+  private stopDetailRestore?: () => void;
   private offlinePlaybackMessage?: string;
   @State private playReport: PlaybackPreparationReport | undefined = undefined;
   @State private playVisit: number = 0;
@@ -147,6 +157,8 @@ struct Detail {
 
   onPageShow(): void {
     this.visible = true;
+    this.leavingTab = false;
+    if (this.navigation) { this.offlineTab = AppService.experience?.snapshot().offline ?? false; }
     if (this.pageClient && this.pageClient !== AppService.client) { this.clearPage(); router.back(); return; }
     this.downloadRefreshVisible = true;
     AppService.subscribeDownloads(this.downloadChanged); this.updateDownload();
@@ -156,6 +168,7 @@ struct Detail {
     else if (this.loaded && !this.busy && !this.deleted) { this.refresh(saved); }
   }
   onPageHide(): void {
+    this.cancelDetailPosition();
     this.stopChildRestore?.();
     this.cancelDetailRead(true); this.retireActionPrompts(); ++this.readVisit; ++this.selectionVisit;
     this.visible = false; this.batchStatus = undefined; this.downloadRefreshVisible = false;
@@ -164,7 +177,7 @@ struct Detail {
   aboutToDisappear(): void { this.onPageHide(); this.resumeDetail = undefined; this.childReturn = undefined; }
 
   async aboutToAppear(): Promise<void> {
-    const params = router.getParams() as DetailRoute;
+    const params = router.getParams() as RootDetailRoute;
     if (!params?.item?.Id || (params.downloadPath !== undefined && typeof params.downloadPath !== 'string')) { router.back(); return; }
     const group = params.downloadGroup;
     if (group !== undefined) {
@@ -175,6 +188,10 @@ struct Detail {
       }
     }
     this.fromDownloads = group !== undefined;
+    if (!group && params.downloadPath === undefined && ['Movie', 'Series', 'Episode'].includes(params.item.Type)) {
+      this.navigation = detailNavigation(params.navigation);
+      if (this.navigation) { this.offlineTab = AppService.experience?.snapshot().offline ?? false; }
+    }
     this.item = params.item; this.pageClient = AppService.client; this.visible = true;
     this.downloadPath = params.downloadPath ?? '';
     if (this.downloadPath) {
@@ -183,6 +200,56 @@ struct Detail {
     }
     await this.refresh();
   }
+  private tabAction(): (target: number) => void {
+    const route = this.navigation;
+    const client = this.pageClient;
+    const matches = captureSessionIdentity(client?.session, true);
+    const store = AppService.experience;
+    const visit = this.readVisit;
+    return (target: number): void => {
+      if (!route || route !== this.navigation || visit !== this.readVisit || this.leavingTab ||
+        !client || !this.canRecover(this.generation, client) || !matches(client.session) ||
+        store !== AppService.experience || (target === MainTab.Discover && store?.snapshot().offline)) { return; }
+      let offset = route.offset;
+      if (!offset && this.loaded && this.canAct()) {
+        try { offset = this.detailScroller.currentOffset().yOffset; } catch (_) { /* Scroll is detached. */ }
+      }
+      const result: PersonalReturn = { visit: route.visit, target: target, offset: offset };
+      this.leavingTab = true;
+      try { router.back({ url: AppRoutes.index, params: result }); }
+      catch (e) { this.leavingTab = false; this.message = errorText(e as Error); }
+    };
+  }
+
+  private cancelDetailPosition(): void {
+    this.stopDetailRestore?.();
+    if (this.navigation) { this.navigation.offset = undefined; }
+  }
+
+  private detailScrollStart(visit: number): () => void {
+    return () => { if (this.visible && visit === this.readVisit) { this.cancelDetailPosition(); } };
+  }
+
+  private restoreDetailPosition(token: number): void {
+    const offset = this.navigation?.offset;
+    const client = this.pageClient;
+    if (!offset || !client || this.leavingTab) { return; }
+    const matches = captureSessionIdentity(client.session, true);
+    const observer = this.getUIContext().getUIObserver();
+    const restore = (): void => {
+      if (this.stopDetailRestore !== stop) { return; }
+      this.cancelDetailPosition();
+      if (this.current(token, client) && matches(client.session) && this.canAct() && !this.leavingTab &&
+        !this.busy && !this.deleted) { this.detailScroller.scrollTo({ xOffset: 0, yOffset: offset }); }
+    };
+    const stop = (): void => {
+      this.stopDetailRestore = undefined;
+      observer.off('didLayout', restore);
+    };
+    this.stopDetailRestore = stop;
+    observer.on('didLayout', restore);
+  }
+
   private replaceChildren(items: MediaItem[]): void {
     this.childrenRevision++;
     this.children = items;
@@ -193,6 +260,8 @@ struct Detail {
     return AppService.downloads.filter((record: DownloadRecord) => record.state === 'complete' && record.item.Type === 'Episode');
   }
   private clearPage(): void {
+    this.cancelDetailPosition();
+    this.navigation = undefined;
     this.childReturn = undefined;
     this.stopChildRestore?.();
     this.cancelDetailRead();
@@ -289,6 +358,7 @@ struct Detail {
     if (!this.visible || this.deleted || !this.item.Id) { return; }
     this.stopChildRestore?.();
     this.childReturn = undefined;
+    if (this.readVisit > 0) { this.cancelDetailPosition(); }
     this.readVisit++;
     let refreshed = false;
     this.retireActionPrompts();
@@ -372,7 +442,10 @@ struct Detail {
       }
       if (this.detailRead === read) { this.detailRead = undefined; }
     }
-    if (saved && refreshed && this.visible && token === this.generation) { this.restoreChild(saved, token); }
+    if (refreshed && this.visible && token === this.generation) {
+      if (saved) { this.restoreChild(saved, token); }
+      else { this.restoreDetailPosition(token); }
+    }
   }
   private matchingRecords(): DownloadRecord[] {
     const cachedVideo = this.usingCache && (this.item.Type === 'Movie' || this.item.Type === 'Episode');
@@ -786,6 +859,7 @@ struct Detail {
   }
   private actionLockChanged(): void {
     if (this.locked) {
+      this.cancelDetailPosition();
       this.stopChildRestore?.();
       this.childReturn = undefined;
       this.cancelDetailRead(true);
@@ -1558,7 +1632,7 @@ struct Detail {
           Column() {
             BrandHeader({ label: $r('app.string.media_detail'), refreshable: true, available: !this.busy && !this.deleted, onRefresh: () => this.refresh(), onBack: () => router.back() }).padding({ left: 16, right: 16, top: 8, bottom: 8 })
             this.readFailurePanel()
-          }.width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
+          }.width('100%').layoutWeight(1).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
         }
       else {
     Column() {
@@ -1566,9 +1640,15 @@ struct Detail {
       if (this.item.Type === 'Season') {
         this.seasonList()
       } else {
-        Scroll() { this.detailContent() }.layoutWeight(1).width('100%').align(Alignment.TopStart)
+        Scroll(this.detailScroller) { this.detailContent() }.layoutWeight(1).width('100%').align(Alignment.TopStart)
+          .onScrollStart(this.detailScrollStart(this.readVisit))
       }
-    }.width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
+    }.width('100%').layoutWeight(1).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
+      }
+      if (!this.locked && this.navigation) {
+        ForEach([this.readVisit], (_visit: number) => {
+          MainNavigation({ tab: this.navigation!.origin, offline: this.offlineTab, onSelect: this.tabAction() })
+        }, (visit: number) => 'tabs-' + visit)
       }
     }.width('100%').height('100%').onAreaChange((_old: Area, area: Area) => { this.viewportWidth = Number.parseFloat(String(area.width)); this.viewportHeight = Number.parseFloat(String(area.height)); })
   }
