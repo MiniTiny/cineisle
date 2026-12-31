@@ -1,3 +1,4 @@
+import { ExperienceState, PendingWork } from './Experience';
 import { MediaIdentity } from './MediaIdentity';
 import { DownloadRecord, MediaItem, MediaLink, MediaSource, MediaStream, Person } from '../model/Models';
 import { text } from './Strings';
@@ -137,14 +138,24 @@ export function orderedChildren(items: MediaItem[]): MediaItem[] {
   return [...items].sort((a: MediaItem, b: MediaItem) => (a.IndexNumber ?? Number.MAX_SAFE_INTEGER) - (b.IndexNumber ?? Number.MAX_SAFE_INTEGER) || a.Name.localeCompare(b.Name));
 }
 
+// A later replay can have a live checkpoint while the previous completion still awaits sync.
+export function seriesCompletionPending(id: string, state?: ExperienceState): boolean {
+  if (!state || !state.pending.length) { return false; }
+  const work = PendingWork.read(state, id);
+  if (!work?.played?.value || PendingWork.playingOnline(state, id)) { return false; }
+  return !work.position || work.position.revision <= work.played.revision || work.position.ticks === 0;
+}
+
 // Keep server priority. An incomplete episode cannot anchor a season, and a foreign row invalidates the response.
-export function firstSeriesNextUp(items: MediaItem[], seriesId: string): MediaItem | undefined {
+export function firstSeriesNextUp(items: MediaItem[], seriesId: string, state?: ExperienceState): MediaItem | undefined {
   let first: MediaItem | undefined = undefined;
   for (const item of items) {
     if (item.Type !== 'Episode' || (item.SeriesId && !MediaIdentity.same(item.SeriesId, seriesId))) {
       throw new Error('episode_queue_failed');
     }
-    if (!first && MediaIdentity.hasEpisodeParents(item.Id, item.SeriesId, item.SeasonId)) { first = item; }
+    if (first || !MediaIdentity.hasEpisodeParents(item.Id, item.SeriesId, item.SeasonId)) { continue; }
+    // A denied anchor must still reach the playback permission check.
+    if (item.PlayAccess === 'None' || !seriesCompletionPending(item.Id, state)) { first = item; }
   }
   return first;
 }

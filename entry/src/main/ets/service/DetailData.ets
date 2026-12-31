@@ -184,7 +184,8 @@ export async function loadDetail(client: JellyfinClient, id: string, downloadPat
   if (item.Type === 'Series') {
     try {
       const next = await client.nextUp(item.Id, NextUpRequests.candidateLimit, read);
-      result.nextUp = firstSeriesNextUp(next, item.Id);
+      assertDetailRead(client, read);
+      result.nextUp = firstSeriesNextUp(next, item.Id, AppService.experience?.snapshot());
     } catch (e) {
       assertDetailRead(client, read);
       const error = e as Error;

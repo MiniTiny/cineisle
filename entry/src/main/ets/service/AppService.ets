@@ -45,7 +45,7 @@ import { SyncRetryPolicy } from '../utils/SyncPolicy';
 import { initializeStrings, text } from '../utils/Strings';
 import { validDownloads, validMediaItem } from '../utils/Cache';
 import { followingEpisode, precedingEpisode } from '../utils/Playback';
-import { firstEpisode, firstSeriesNextUp } from '../utils/DetailPresentation';
+import { firstEpisode, firstSeriesNextUp, seriesCompletionPending } from '../utils/DetailPresentation';
 import { offlineEpisodes } from '../utils/OfflineEpisodes';
 import { DownloadViewing, offlineCatalogItem } from '../utils/OfflineDetails';
 
@@ -942,6 +942,12 @@ export class AppService {
     if (item.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
     let target = item;
     let onlineQueue = false;
+    let fromNextUp = false;
+    const checkNextUp = (episode: MediaItem): void => {
+      if (fromNextUp && seriesCompletionPending(episode.Id, AppService.experience?.snapshot())) {
+        throw new Error('no_playable_episode');
+      }
+    };
     if (item.Type === 'Episode' && item.MissingEpisode === true && !downloadPath &&
       !offline && !AppService.offlinePlaybackRequired()) {
       // A stale source can survive on a virtual episode. Recheck its season before opening any stream.
@@ -961,7 +967,8 @@ export class AppService {
         try {
           const next = await AppService.requireClient().nextUp(seriesId, NextUpRequests.candidateLimit, read);
           read.checkRead();
-          episode = firstSeriesNextUp(next, seriesId);
+          episode = firstSeriesNextUp(next, seriesId, AppService.experience?.snapshot());
+          fromNextUp = episode !== undefined;
           // Only an empty server result permits a fresh start from the full series.
           if (!episode && next.length > 0) { throw new Error('no_playable_episode'); }
         } catch (e) {
@@ -986,6 +993,7 @@ export class AppService {
           const error = e as Error;
           if (downloadPath || catalog.length || !NetworkPolicy.cacheAllowed() || !mediaReadConnectionFailure(error)) { throw error; }
           if (AppService.experience?.snapshot().offline) { throw new Error('offline_mode_enabled'); }
+          if (episode) { checkNextUp(episode); }
           const route = AppService.downloadedStart(item, seriesId, seasonId, episode, sourceId, error);
           return AppService.playbackStart(route, restart);
         }
@@ -997,6 +1005,8 @@ export class AppService {
     read.checkRead();
     if (onlineQueue && AppService.experience?.snapshot().offline) { throw new Error('offline_mode_enabled'); }
     if (target.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
+    // A stop may settle while the season or playback source is loading.
+    checkNextUp(target);
     const chosen = downloadPath ? AppService.downloads.find((record: DownloadRecord) => record.path === downloadPath && AppService.matchesDownload(record, target)) : undefined;
     if (downloadPath && !chosen) { throw new Error('next_not_downloaded'); }
     const result = chosen ? AppService.filePlayback(chosen, target) : await AppService.playback(target, sourceId, offline, undefined, read);
@@ -1004,6 +1014,7 @@ export class AppService {
     if (!result.offline && AppService.offlinePlaybackRequired()) { throw new Error('offline_mode_enabled'); }
     // A temporary NextUp or catalog fallback changes the file, not the queue chosen at entry.
     if (onlineQueue && !chosen && result.offline) { result.onlineEpisodeQueue = true; }
+    checkNextUp(result.item);
     return AppService.playbackStart(result, restart);
   }
 
