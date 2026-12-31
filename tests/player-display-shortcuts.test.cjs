@@ -159,6 +159,61 @@ for (const failure of [false, true]) test('real controller, delayed native PiP '
   }
 });
 
+for (const immersive of [true, false]) {
+  test('title arrow leaves playback once without changing layout, immersive=' + immersive, () => {
+    const f = screen({ immersive });
+    const back = button(f.ui, 'back').attrs.onClick[0];
+    back();
+    assert.equal(f.p.immersive, immersive);
+    assert.deepEqual(f.ui.events.filter(e => e[0] === 'back'), [['back']]);
+    back();
+    assert.equal(f.p.onBackPress(), true);
+    assert.deepEqual(f.ui.events.filter(e => e[0] === 'back'), [['back']]);
+  });
+}
+test('the full-screen action and system Back only leave full-screen', () => {
+  const f = screen();
+  const staleBack = button(f.ui, 'back').attrs.onClick[0];
+  button(f.ui, 'player_exit_fullscreen').attrs.onClick[0]();
+  staleBack();
+  assert.equal(f.p.immersive, false);
+  assert.equal(f.p.returning, false);
+  assert.deepEqual(f.ui.events.filter(e => e[0] === 'back'), []);
+  const g = screen();
+  assert.equal(g.p.onBackPress(), true);
+  assert.equal(g.p.immersive, false);
+  assert.equal(g.p.returning, false);
+});
+test('stale title arrow cannot dismiss the next video or bypass a modal or a lock', () => {
+  const f = screen();
+  const p = f.p;
+  const back = button(f.ui, 'back').attrs.onClick[0];
+  for (const [target, key, value] of [
+    [p, 'locked', true], [p, 'controlsLocked', true], [p, 'controlsVisible', false],
+    [p, 'visible', false], [p, 'alive', false], [p, 'ownerClient', {}], [p, 'pipActive', true],
+    [p, 'route', h.route()], [p.route, 'playSessionId', 'changed'], [p.route.item, 'Id', 'next']
+  ]) {
+    const old = target[key];
+    target[key] = value; back(); target[key] = old;
+    assert.equal(p.returning, false, key);
+    assert.equal(p.immersive, true, key);
+  }
+  f.action('speed')();
+  back();
+  assert.equal(p.picker.kind, 'speed');
+  assert.equal(p.onBackPress(), true);
+  back();
+  assert.equal(p.returning, false);
+  assert.deepEqual(f.ui.events.filter(e => e[0] === 'back'), []);
+});
+for (const extra of [{ state: 'error' }, { busy: true }, { options: true }]) {
+  test('arrow remains available during ' + Object.keys(extra)[0], () => {
+    const f = screen(extra);
+    button(f.ui, 'back').attrs.onClick[0]();
+    assert.deepEqual(f.ui.events.filter(e => e[0] === 'back'), [['back']]);
+  });
+}
+
 let done = 0;
 process.on('beforeExit', () => { if (done !== tests.length) process.exitCode = 1; });
 (async () => {

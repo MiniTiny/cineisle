@@ -296,6 +296,49 @@ for (const mode of ['switched', 'failed', 'revision', 'replay']) {
     } });
   });
 }
+test('title back cancels a pending autoplay read and rejects the late episode', () => {
+  const gate = h.deferred();
+  return playback(async ({ p, calls, finish }) => {
+    let cancelled = 0;
+    service.nextPlayback = async (_, read) => {
+      read.cancel = () => { cancelled++; };
+      return gate.promise;
+    };
+    await finish();
+    assert.equal(p.busy, true);
+    assert.equal(p.immersive, true);
+    p.goBack();
+    assert.deepEqual(calls, ['back']);
+    p.goBack();
+    gate.resolve(h.route(h.episode('e2', 1, 2)));
+    await settle();
+    assert.equal(cancelled, 1);
+    assert.deepEqual(calls, ['back']);
+    assert.equal(p.route.item.Id, 'e1');
+    assert.equal(h.nativePlayers.length, 1);
+  }, { episode: true });
+});
+test('title back commits the offline position before navigation and teardown cannot overwrite it', async () => {
+  const local = require('./offline-progress.test.cjs');
+  const { route } = local.setup(), { p, n } = await local.start(route);
+  const back = router.back, seen = [];
+  try {
+    router.back = () => seen.push(local.ticks());
+    n.emit('timeUpdate', 23000);
+    n.currentTime = 24300;
+    assert.equal(p.immersive, true);
+    p.goBack();
+    assert.equal(seen.length, 1);
+    p.goBack();
+    assert.deepEqual(seen, [[243000000, 243000000, 243000000]]);
+    n.emit('timeUpdate', 57000);
+  } finally {
+    router.back = back;
+    await local.leave(p);
+  }
+  assert.deepEqual(local.ticks(), [243000000, 243000000, 243000000]);
+});
+
 test('offline completion is durable before navigation, including an observed route wrapper', async () => {
   const local = require('./offline-progress.test.cjs');
   const { route } = local.setup();

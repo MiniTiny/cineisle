@@ -683,6 +683,10 @@ struct Player {
     catch (e) { this.setProgressError(true); }
   }
   onBackPress(): boolean {
+    return this.handleBack(false);
+  }
+
+  private handleBack(fromHeader: boolean): boolean {
     if (this.picker) { this.picker.close(); return true; }
     if (this.returning) { return true; }
     if (this.controlsLocked) {
@@ -690,8 +694,10 @@ struct Player {
       return true;
     }
     ++this.playbackVisit;
-    if (this.immersive) { this.toggleImmersive(); return true; }
+    // System Back leaves full-screen first. The title arrow exits the player directly.
+    if (!fromHeader && this.immersive) { this.toggleImmersive(); return true; }
     this.returning = true;
+    this.invalidateMenus();
     this.cancelPlaybackReads();
     if (this.route?.offline) {
       ++this.loadRevision;
@@ -1554,7 +1560,15 @@ struct Player {
     if (waitingForSource) { this.restoreIntro(); this.restoreTrickplay(); }
     this.syncWindow(); this.system?.refreshAutoPiP(); this.showControls();
   }
-  private goBack(): void { if (!this.onBackPress()) { router.back(); } }
+  private headerBackClick(revision: number): () => void {
+    const current = this.menuOwner(revision, this.options);
+    return (): void => {
+      if (!current() || this.picker || this.controlsLocked || !this.ownsVisiblePlayer()) { return; }
+      if (this.immersive && !this.controlsVisible) { return; }
+      this.goBack();
+    };
+  }
+  private goBack(): void { if (!this.handleBack(true)) { router.back(); } }
   private pixelsPerVp(): number {
     try {
       const scale = this.getUIContext().vp2px(1);
@@ -2047,7 +2061,8 @@ struct Player {
         Button({ type: ButtonType.Normal }) {
           Image($r('app.media.menu_back')).matchTextDirection(true).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined)).width(24).height(24).accessibilityLevel('no')
         }.width(44).height(44).padding(0).borderRadius(14).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface))
-          .enabled(!this.controlsLocked).accessibilityText($r('app.string.back')).onClick(() => this.goBack())
+          .enabled(!this.controlsLocked && !this.pipActive).accessibilityText($r('app.string.back'))
+          .onClick(this.headerBackClick(this.menuRevision))
         Text(episodeTitle(this.route.item, text)).fontColor(this.palette.foreground).fontSize(18).fontWeight(FontWeight.Medium)
           .maxLines(this.route.item.Type === 'Episode' ? 2 : 1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
         if (this.inlineQuickButtons() && this.transportReady() && !this.controlsLocked && !this.pipActive) {
