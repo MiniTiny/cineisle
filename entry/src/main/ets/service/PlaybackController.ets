@@ -93,7 +93,8 @@ interface NativeSubtitleCue {
 }
 
 interface NativeCaptionRequest {
-  playing?: boolean;
+  // Seek recovery belongs to the paused frame. Only a switch can follow a state change.
+  switchState?: string;
   track: PlaybackTrack;
   cue?: NativeSubtitleCue;
 }
@@ -551,13 +552,14 @@ export class PlaybackController {
       if (this.surfacePixelWidth > 0 && this.surfacePixelHeight > 0) { player.setSurfaceSize(this.surfacePixelWidth, this.surfacePixelHeight); }
       player.bind({ state: (state: string) => {
         if (!this.active(player, generation)) { return; }
-        if (state === 'playing') { this.starting = undefined; this.nativeCaptionRequest = undefined; }
+        if (state === 'playing') { this.starting = undefined; }
         if (state === 'playing' && this.paused) { this.pausePlayback(this.suspended); return; }
         if (state === 'error') { this.fail(generation); return; }
         if (state === 'paused' && this.captureProgress(player)) {
           this.view.time(this.position, player.duration);
           this.renderSubtitle();
         }
+        if (state === 'playing' || state === 'paused') { this.followCaptionSwitch(player, state); }
         this.view.state(state);
         if (state === 'initialized') {
           try {
@@ -618,7 +620,6 @@ export class PlaybackController {
         // and visibility change succeed, without replacing the confirmed cue.
         const target = this.incomingWindow ?? this.nativeWindow;
         const start = info.startTime ?? this.position;
-        this.nativeCaptionRequest = undefined;
         this.receiveNativeCue(target, { explicitStart: info.startTime !== undefined && start >= 0,
           start: start, end: start + (info.duration ?? 0),
           content: info.content ?? new SubtitleContent(info.text ?? '') });
@@ -905,9 +906,16 @@ export class PlaybackController {
   private receiveNativeCue(target: NativeSubtitleWindow, cue: NativeSubtitleCue): void {
     if (!Number.isFinite(cue.start) || !Number.isFinite(cue.end) || cue.end <= cue.start ||
       (!cue.content.text && !cue.content.positioned.length)) {
+      this.nativeCaptionRequest = undefined;
       target.cue = undefined;
       target.next = undefined;
       return;
+    }
+    // A future decoder update cannot fill the current frame. Keep the lookup
+    // until the successor becomes due, or a current cue or clear supersedes it.
+    if (target !== this.nativeWindow || this.seeking || !this.nativeCaptionRequest?.switchState ||
+      !cue.explicitStart || cue.start <= this.position) {
+      this.nativeCaptionRequest = undefined;
     }
     // Only a confirmed track can associate two updates with the same selection.
     if (target === this.nativeWindow) {
@@ -947,13 +955,25 @@ export class PlaybackController {
     return request;
   }
 
+  private followCaptionSwitch(player: PlaybackEngine, state: string): void {
+    const request = this.nativeCaptionRequest;
+    if (!request || request.switchState === state) { return; }
+    if (!request.switchState) {
+      if (state === 'playing') { this.nativeCaptionRequest = undefined; }
+      return;
+    }
+    // Retire the old read even when a rapid toggle returns to the same state.
+    this.nativeCaptionRequest = undefined;
+    this.restoreSelectedTrack(player, request.track);
+  }
+
   // AVPlayer can acknowledge a track switch without sending any text.
   // A concurrent seek owns the clock until its actual landing is known.
   private restoreSelectedTrack(player: PlaybackEngine, track: PlaybackTrack): void {
     if (!(player instanceof NativePlaybackEngine) || (player.state !== 'paused' && player.state !== 'playing') || !this.route.offline ||
       !this.file || this.subtitleEnded || this.incomingWindow || track.repeatedKey ||
       track.key !== this.nativeWindow.key || !track.key.startsWith('native:')) { return; }
-    this.nativeCaptionRequest = { track: track, playing: player.state === 'playing' };
+    this.nativeCaptionRequest = { track: track, switchState: player.state };
     if (!this.seeking) { this.restoreNativeCue(player, this.position); }
   }
 
@@ -961,7 +981,7 @@ export class PlaybackController {
     const request = this.nativeCaptionRequest;
     if (!request || this.incomingWindow || this.subtitleKey !== request.track.key ||
       this.nativeWindow.key !== request.track.key) { return; }
-    const expectedState = request.playing ? 'playing' : 'paused';
+    const expectedState = request.switchState ?? 'paused';
     if (player.state !== expectedState) { return; }
     const current = this.nativeWindow.cue;
     if (current && position >= current.start && position < current.end) {
@@ -981,14 +1001,20 @@ export class PlaybackController {
     this.embeddedReader.read({
       fd: file.fd, index: request.track.index, position: position,
       current: (): boolean => this.active(player, generation) && this.file === file && !this.seeking &&
-        (request.playing === true || this.position === position) && player.state === expectedState && !this.subtitleEnded && !this.incomingWindow &&
+        (expectedState === 'playing' || this.position === position) && player.state === expectedState && !this.subtitleEnded && !this.incomingWindow &&
         this.subtitleKey === request.track.key && this.view.subtitleAllowed?.() !== false && this.nativeCaptionRequest === request,
+      finished: () => {
+        if (this.nativeCaptionRequest === request) { this.nativeCaptionRequest = undefined; }
+      },
       publish: (start: number, end: number, content: SubtitleContent) => {
         this.nativeCaptionRequest = undefined;
         // The clock can advance during a playing switch. Never publish an expired sample.
         if (this.position < start || this.position >= end) { return; }
-        // Preserve the next line if the decoder preloaded it during the switch.
-        if (current && current.start > position) { this.nativeWindow.next = current; }
+        const successor = this.nativeWindow.cue;
+        if (successor && successor.start > position) {
+          if (successor.start <= this.position) { return; }
+          this.nativeWindow.next = successor;
+        }
         this.nativeWindow.cue = { start: start, end: end, explicitStart: true, content: content };
         this.renderSubtitle();
       }

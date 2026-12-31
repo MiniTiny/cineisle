@@ -486,6 +486,84 @@ for (const order of ['seek first', 'track first']) {
       await settle(); both('Amber'); assert.deepEqual(calls, [[42, 2500]]);
     }));
 }
+for (const transition of ['resume', 'pause', 'toggle twice', 'toggle repeatedly']) {
+  test('a pending track switch follows the confirmed playback state on ' + transition, () =>
+    pausedTracks(async ({ p, n, bridge, both }) => {
+      if (transition === 'pause') await p.controller.play();
+      const first = deferred(), latest = deferred(), reads = [];
+      bridge.readEmbeddedSubtitle = async (_fd, index, ms) => {
+        reads.push([index, ms]);
+        return reads.length === 1 ? first.promise : latest.promise;
+      };
+      await p.controller.selectSubtitle('native:42'); await settle(); both('');
+      if (transition !== 'pause') await p.controller.play();
+      if (transition !== 'resume') {
+        n.currentTime = 2350;
+        await p.controller.pausePlayback();
+      }
+      if (transition === 'toggle repeatedly') {
+        await p.controller.play(); n.currentTime = 2700; await p.controller.pausePlayback();
+      }
+      const position = transition === 'resume' ? 2000 : transition === 'toggle repeatedly' ? 2700 : 2350;
+      assert.deepEqual(reads, [[42, 2000]]);
+      first.resolve(embeddedSample(1000, 3000, 'Stale')); await settle(); both('');
+      assert.deepEqual(reads, [[42, 2000], [42, position]]);
+      latest.resolve(embeddedSample(1000, 3000, 'Fresh')); await settle(); both('Fresh');
+      assert.equal(n.state, transition === 'resume' ? 'playing' : 'paused');
+      assert.equal(p.controller.snapshot().position, position);
+    }));
+}
+for (const outcome of ['gap', 'unsupported', 'malformed', 'ready']) {
+  test('a settled switch does not trigger another file read on play and pause after ' + outcome, () =>
+    pausedTracks(async ({ p, bridge, both }) => {
+      let reads = 0;
+      bridge.readEmbeddedSubtitle = async () => {
+        reads++;
+        if (outcome === 'unsupported') throw Error('unsupported');
+        if (outcome === 'gap') return undefined;
+        return embeddedSample(1000, 3000, outcome === 'ready' ? 'Current' : '');
+      };
+      await p.controller.selectSubtitle('native:42'); await settle();
+      await p.controller.play(); await p.controller.pausePlayback(); await settle();
+      both(outcome === 'ready' ? 'Current' : ''); assert.equal(reads, 1);
+    }));
+}
+for (const interrupt of ['decoder', 'clear', 'off', 'revoke', 'seek', 'close']) {
+  test('a queued switch handoff yields to ' + interrupt, () =>
+    pausedTracks(async ({ p, n, bridge, both }) => {
+      const wait = deferred();
+      let reads = 0;
+      bridge.readEmbeddedSubtitle = async () => { reads++; return wait.promise; };
+      await p.controller.selectSubtitle('native:42'); await settle();
+      await p.controller.play();
+      if (interrupt === 'decoder') n.emit('subtitleUpdate', cue);
+      if (interrupt === 'clear') n.emit('subtitleUpdate', { text: '', duration: 0 });
+      if (interrupt === 'off') await p.controller.selectSubtitle('');
+      if (interrupt === 'revoke') p.controller.revokeSubtitleRead();
+      if (interrupt === 'seek') { p.controller.seek(2400); n.completeSeek(2400, 2400); }
+      if (interrupt === 'close') await p.controller.close();
+      wait.resolve(embeddedSample(1000, 3000, 'Stale')); await settle();
+      assert.equal(reads, 1); both(interrupt === 'decoder' ? '设备字幕' : '');
+    }));
+}
+for (const mode of ['paused', 'playing', 'advanced', 'clear', 'corrected']) {
+  test('a preloaded successor during a pending switch preserves the current frame when ' + mode, () =>
+    pausedTracks(async ({ p, n, bridge, both }) => {
+      if (mode !== 'paused') await p.controller.play();
+      const pending = deferred();
+      bridge.readEmbeddedSubtitle = async () => pending.promise;
+      await p.controller.selectSubtitle('native:42'); await settle(); both('');
+      n.emit('subtitleUpdate', { text: 'Next', startTime: 3000, duration: 1200 });
+      if (mode === 'advanced') n.emit('timeUpdate', 3050);
+      if (mode === 'clear') n.emit('subtitleUpdate', { text: '', duration: 0 });
+      if (mode === 'corrected') n.emit('subtitleUpdate', { text: 'New', startTime: 3000, duration: 1200 });
+      pending.resolve(embeddedSample(1000, 3500, 'Now')); await settle();
+      both(mode === 'clear' ? '' : mode === 'advanced' ? 'Next' : 'Now');
+      n.emit('timeUpdate', 3250);
+      both(mode === 'clear' ? '' : mode === 'corrected' ? 'New' : 'Next');
+      n.emit('timeUpdate', 4200); both('');
+    }));
+}
 for (const action of ['replace', 'disable', 'decoder', 'resume', 'revoke', 'close']) {
   test('a paused switch lookup cannot overwrite a later ' + action, () =>
     pausedTracks(async ({ p, n, both, bridge, calls }) => {
@@ -494,7 +572,8 @@ for (const action of ['replace', 'disable', 'decoder', 'resume', 'revoke', 'clos
       bridge.readEmbeddedSubtitle = async (...args) => {
         if (args[1] !== 42) return lookup(...args);
         pending++;
-        return wait.promise;
+        // Only the original read returns the stale payload. A fresh lookup can miss.
+        return pending === 1 ? wait.promise : undefined;
       };
       await p.controller.selectSubtitle('native:42'); await settle(); both('');
       assert.equal(pending, 1);
@@ -506,6 +585,7 @@ for (const action of ['replace', 'disable', 'decoder', 'resume', 'revoke', 'clos
       if (action === 'close') await p.controller.close();
       wait.resolve(embeddedSample(1000, 3000, 'Wrong'));
       await settle();
+      if (action === 'resume') assert.equal(pending, 2);
       both(action === 'replace' ? 'Ocean' : action === 'decoder' ? '设备字幕' : '');
       assert.deepEqual(calls, action === 'replace' ? [[12, 2000]] : []);
     }));
