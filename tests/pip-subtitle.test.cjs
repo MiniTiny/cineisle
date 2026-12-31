@@ -405,6 +405,134 @@ async function localPausedTrack(run) {
   try { await run({ p, n, bridge, calls, both, jump }); }
   finally { delete bridge.readEmbeddedSubtitle; }
 }
+function pausedTracks(run, duplicate = false) {
+  const player = new h.NativePlayer();
+  const alternate = { track_index: 42, track_type: 2, language: 'eng' };
+  player.tracks.push(alternate);
+  if (duplicate) player.tracks.push({ ...alternate });
+  h.nativeQueue.push(player);
+  return localPausedTrack(async context => {
+    context.bridge.readEmbeddedSubtitle = async (_fd, index, ms) => {
+      context.calls.push([index, ms]);
+      return embeddedSample(1000, 3000, index === 42 ? 'Amber' : 'Ocean');
+    };
+    await run(context);
+  });
+}
+test('a paused local switch uses the selected index even when both languages match', () =>
+  pausedTracks(async ({ p, n, both, calls }) => {
+    const previous = n.calls.length;
+    await p.controller.selectSubtitle('native:42'); await settle();
+    both('Amber');
+    assert.equal(p.subtitleKey, 'native:42');
+    assert.deepEqual(n.selected, [5, 42]);
+    await p.controller.selectSubtitle('native:12'); await settle();
+    both('Ocean');
+    assert.deepEqual(calls, [[42, 2000], [12, 2000]]);
+    assert.equal(n.state, 'paused');
+    assert.ok(!n.calls.slice(previous).some(([op]) => op === 'play' || op === 'seek'));
+    n.emit('timeUpdate', 3000); both('');
+  }));
+test('switching off, seeking while hidden and showing the same native track reads the paused frame', () =>
+  pausedTracks(async ({ p, both, calls, jump }) => {
+    await p.controller.selectSubtitle(''); both('');
+    await p.controller.selectSubtitle('native:12'); await settle();
+    both('设备字幕'); assert.deepEqual(calls, []);
+    await p.controller.selectSubtitle(''); jump(1900);
+    await p.controller.selectSubtitle('native:12'); await settle();
+    both('Ocean'); assert.deepEqual(calls, [[12, 1900]]);
+  }));
+test('a failed paused switch leaves both views on the confirmed native cue', () =>
+  pausedTracks(async ({ p, n, both, calls }) => {
+    n.failSelect = true;
+    await p.controller.selectSubtitle('native:42'); await settle();
+    both('设备字幕'); assert.equal(p.subtitleKey, 'native:12'); assert.deepEqual(calls, []);
+  }));
+test('a duplicate native index never authorizes a local subtitle read', () =>
+  pausedTracks(async ({ p, both, calls }) => {
+    await p.controller.selectSubtitle('native:42'); await settle();
+    both(''); assert.deepEqual(calls, []);
+  }, true));
+for (const incoming of ['current', 'future', 'untimed']) {
+  test('decoder cue during paused selection remains authoritative when ' + incoming, () =>
+    pausedTracks(async ({ p, n, both, calls }) => {
+      const select = n.selectTrack.bind(n);
+      n.selectTrack = async index => {
+        await select(index);
+        const startTime = incoming === 'future' ? 3000 : incoming === 'current' ? 1000 : undefined;
+        n.emit('subtitleUpdate', { text: 'Native', startTime, duration: 2000 });
+      };
+      await p.controller.selectSubtitle('native:42'); await settle();
+      if (incoming === 'future') {
+        both('Amber'); assert.deepEqual(calls, [[42, 2000]]);
+        n.emit('timeUpdate', 3000); both('Native');
+      } else {
+        both('Native'); assert.deepEqual(calls, []);
+      }
+    }));
+}
+for (const order of ['seek first', 'track first']) {
+  test('paused switch during a seek waits for both confirmations, ' + order, () =>
+    pausedTracks(async ({ p, n, both, calls }) => {
+      const wait = deferred(), select = n.selectTrack.bind(n);
+      n.selectTrack = async index => { await wait.promise; await select(index); };
+      const task = p.controller.selectSubtitle('native:42'); await settle();
+      p.controller.seek(3900);
+      if (order === 'seek first') n.completeSeek(3900, 2500);
+      else { wait.resolve(); await task; }
+      await settle(); both(''); assert.deepEqual(calls, []);
+      if (order === 'seek first') { wait.resolve(); await task; }
+      else n.completeSeek(3900, 2500);
+      await settle(); both('Amber'); assert.deepEqual(calls, [[42, 2500]]);
+    }));
+}
+for (const action of ['replace', 'disable', 'decoder', 'resume', 'revoke', 'close']) {
+  test('a paused switch lookup cannot overwrite a later ' + action, () =>
+    pausedTracks(async ({ p, n, both, bridge, calls }) => {
+      const wait = deferred(), lookup = bridge.readEmbeddedSubtitle;
+      let pending = 0;
+      bridge.readEmbeddedSubtitle = async (...args) => {
+        if (args[1] !== 42) return lookup(...args);
+        pending++;
+        return wait.promise;
+      };
+      await p.controller.selectSubtitle('native:42'); await settle(); both('');
+      assert.equal(pending, 1);
+      if (action === 'replace') await p.controller.selectSubtitle('native:12');
+      if (action === 'disable') await p.controller.selectSubtitle('');
+      if (action === 'decoder') n.emit('subtitleUpdate', cue);
+      if (action === 'resume') await p.controller.play();
+      if (action === 'revoke') p.controller.revokeSubtitleRead();
+      if (action === 'close') await p.controller.close();
+      wait.resolve(embeddedSample(1000, 3000, 'Wrong'));
+      await settle();
+      both(action === 'replace' ? 'Ocean' : action === 'decoder' ? '设备字幕' : '');
+      assert.deepEqual(calls, action === 'replace' ? [[12, 2000]] : []);
+    }));
+}
+for (const during of ['advance', 'expired', 'seek', 'replacement', 'off']) {
+  test('a playing local switch checks the current frame after ' + during, () =>
+    pausedTracks(async ({ p, n, both, bridge }) => {
+      await p.controller.play(); await settle();
+      const wait = deferred(), reads = [];
+      bridge.readEmbeddedSubtitle = async (_fd, index, ms) => {
+        reads.push([index, ms]);
+        return wait.promise;
+      };
+      await p.controller.selectSubtitle('native:42'); await settle();
+      assert.deepEqual(reads, [[42, 2000]]);
+      both('');
+      if (during === 'advance') n.emit('timeUpdate', 2500);
+      if (during === 'expired') n.emit('timeUpdate', 3000);
+      if (during === 'seek') { p.controller.seek(2300); n.completeSeek(2300, 2300); }
+      if (during === 'replacement') n.emit('subtitleUpdate', cue);
+      if (during === 'off') await p.controller.selectSubtitle('');
+      wait.resolve(embeddedSample(1000, 3000, 'Amber')); await settle();
+      both(during === 'advance' ? 'Amber' : during === 'replacement' ? '设备字幕' : '');
+      assert.equal(n.state, 'playing');
+      n.emit('timeUpdate', 3000); both('');
+    }));
+}
 test('paused local seek reads only the confirmed new frame from the active file and track', () =>
   localPausedTrack(async ({ p, n, both, calls }) => {
     p.controller.seek(19500); await settle(); both('');
