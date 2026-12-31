@@ -109,6 +109,7 @@ export class PlaybackController {
   private closed: boolean = true;
   private retryPosition: number = 0;
   private openingPosition: number | undefined;
+  private deferredSeek: boolean = false;
   private checkpoint: number | undefined = undefined;
   private seeking: boolean = false;
   private progressAfterSeek: boolean = false;
@@ -433,7 +434,10 @@ export class PlaybackController {
     this.rate = this.selectedRate;
     this.position = 0;
     this.retryPosition = Number.isFinite(resume) && resume >= 0 ? resume : 0;
-    this.openingPosition = state.completed && this.retryPosition === 0 ? undefined : this.retryPosition;
+    // An explicit seek (including zero) needs a native acknowledgement even
+    // after a Surface replacement. A saved resume outside the video still starts at zero.
+    if (!recovering) { this.deferredSeek = false; }
+    this.openingPosition = this.retryPosition;
     // Publish the pending request before release yields; a newer pause or Surface must own the latest intent.
     this.paused = state.paused;
     this.requestPlayback(!state.paused);
@@ -712,10 +716,13 @@ export class PlaybackController {
       this.emitTracks(); this.view.time(this.position, player.duration);
       await this.applyTrackPreferences(preferences, SubtitleWait.None, undefined, this.manualAudio?.track.key, this.manualSubtitle);
       if (!this.active(player, generation)) { return; }
-      // A seek accepted during preparation already owns the target, including zero.
+      // A seek already sent during track discovery clears the opening target.
       const resume = this.openingPosition;
       this.openingPosition = undefined;
-      if (resume !== undefined && resume > 0 && resume < player.duration) {
+      if (resume !== undefined && this.deferredSeek) {
+        this.submitSeek(player, this.seekTarget(player, resume));
+        this.deferredSeek = false;
+      } else if (resume !== undefined && resume > 0 && resume < player.duration) {
         this.submitSeek(player, resume);
       }
       player.setSpeed(nativePlaybackSpeed(this.rate)!);
@@ -1241,17 +1248,35 @@ export class PlaybackController {
     return this.pendingSeekTarget ?? this.currentPosition();
   }
 
-  // Only a submitted user seek supersedes an episode lookup. Clock events,
+  // Only an accepted user seek supersedes an episode lookup. Clock events,
   // restored progress and native seek acknowledgements do not express intent.
   get seekRevision(): number { return this.acceptedSeeks; }
 
   seek(position: number): void {
-    if (!Number.isFinite(position) || !this.player || !['prepared', 'playing', 'paused', 'completed'].includes(this.player.state)) { return; }
+    if (!Number.isFinite(position) || this.finalized) { return; }
+    const player = this.player;
+    const state = player?.state;
+    if (!player || state === 'idle' || state === 'initialized') {
+      // AVPlayer cannot seek or report duration yet. The latest command replaces
+      // the opening target without publishing an unconfirmed history checkpoint.
+      if (this.openingPosition === undefined) { return; }
+      this.openingPosition = Math.max(0, position);
+      this.retryPosition = this.openingPosition;
+      this.deferredSeek = true;
+      ++this.acceptedSeeks;
+      return;
+    }
+    if (!state || !['prepared', 'playing', 'paused', 'completed'].includes(state)) { return; }
     try {
-      this.submitSeek(this.player, Math.max(0, Math.min(position, this.player.duration)));
+      this.submitSeek(player, this.seekTarget(player, position));
+      this.deferredSeek = false;
       this.openingPosition = undefined;
       ++this.acceptedSeeks;
     } catch (e) { this.view.error(text('play_error')); }
+  }
+
+  private seekTarget(player: PlaybackEngine, position: number): number {
+    return Math.max(0, Math.min(position, player.duration));
   }
 
   private submitSeek(player: PlaybackEngine, target: number): void {

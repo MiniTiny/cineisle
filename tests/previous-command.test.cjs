@@ -166,6 +166,141 @@ for (const origin of ['system', 'touch']) for (const guard of ['pause', 'play', 
     });
   });
 }
+async function opening(stage, paused, run) {
+  h.reset();
+  h.setRoute(h.route(h.episode('e2', 1, 2)));
+  const reports = [];
+  h.AppService.client.report = async (...args) => { reports.push(args); };
+  const original = h.AppService.previousPlayback;
+  let lookups = 0;
+  h.AppService.previousPlayback = async () => { ++lookups; return h.route(h.episode('e1', 1, 1)); };
+  const p = new h.Player();
+  p.aboutToAppear(); await h.settle();
+  const system = p.system;
+  await system.initialize();
+  const session = h.systemPlatform.sessions[0], gate = h.deferred(), first = new h.NativePlayer();
+  if (stage === 'initialized') {
+    first.prepare = async () => {
+      await gate.promise;
+      if (first.state === 'released') first.emit('stateChange', 'prepared');
+      else first.change('prepared');
+    };
+  }
+  h.nativeQueue.push(stage === 'factory' ? gate.promise : first);
+  p.surfaceId = 'surface';
+  const load = p.controller.open(p.route, p.surfaceId, 12000, paused);
+  const finish = async () => { gate.resolve(first); await load; await h.settle(); };
+  try {
+    await h.settle();
+    if (paused) await system.pause();
+    assert.equal(first.state, stage === 'factory' ? 'idle' : 'initialized');
+    const command = async (...args) => { await session.emit(...args); await h.settle(); };
+    await run({ p, c: p.controller, first, system, command, finish, reports, calls: () => lookups });
+  } finally {
+    h.AppService.previousPlayback = original;
+    await finish();
+    if (p.alive) p.aboutToDisappear();
+    await system.dispose(); await h.settle();
+  }
+}
+const seeks = player => player.calls.filter(call => call[0] === 'seek').map(call => call[1]);
+for (const stage of ['factory', 'initialized']) for (const paused of [false, true]) {
+  for (const action of ['touch', 'system', 'skips', 'end', 'invalid']) {
+    test('opening seek ' + stage + ' ' + action + ' paused=' + paused, () => opening(stage, paused, async r => {
+      if (action === 'touch') await r.system.previous();
+      if (action === 'system') await r.command('playPrevious');
+      if (action === 'skips') {
+        await r.command('fastForward', 5000);
+        await r.command('rewind', 1500);
+        await r.command('fastForward', 500);
+      }
+      if (action === 'end') await r.command('seek', 93000);
+      if (action === 'invalid') { r.c.seek(NaN); r.c.seek(Infinity); }
+      const target = { touch: 0, system: 0, skips: 16000, end: 60000, invalid: 12000 }[action];
+      assert.equal(r.calls(), 0);
+      assert.deepEqual(seeks(r.first), []);
+      assert.equal(r.c.snapshot().checkpoint, undefined);
+      assert.deepEqual(r.reports, []);
+      await r.finish();
+      assert.deepEqual(seeks(r.first), [target]);
+      assert.equal(r.c.seekRevision, action === 'invalid' ? 0 : action === 'skips' ? 3 : 1);
+      assert.equal(r.c.snapshot().checkpoint, target);
+      assert.equal(r.first.state, paused ? 'prepared' : 'playing');
+      assert.equal(r.p.route.item.Id, 'e2');
+    }));
+  }
+}
+for (const direction of ['playNext', 'playPrevious']) {
+  test('opening seek supersedes pending ' + direction, () => opening('factory', false, async r => {
+    const lookup = h.deferred();
+    const key = direction === 'playNext' ? 'nextPlayback' : 'previousPlayback';
+    const original = h.AppService[key];
+    let reads = 0;
+    h.AppService[key] = async () => { ++reads; return lookup.promise; };
+    try {
+      await r.command('seek', 2000);
+      await r.command(direction);
+      await r.command('seek', 19000);
+      lookup.resolve(h.route(h.episode('other', 1, 3)));
+      await h.settle(); await r.finish();
+      assert.equal(reads, 1);
+      assert.equal(r.p.route.item.Id, 'e2');
+      assert.equal(r.p.busy, false);
+      assert.deepEqual(seeks(r.first), [19000]);
+    } finally { lookup.resolve(); h.AppService[key] = original; }
+  }));
+}
+for (const target of [3000, 3001]) {
+  test('opening seek previous boundary ' + target, () => opening('factory', true, async r => {
+    await r.command('seek', target);
+    await r.command('playPrevious');
+    await r.finish();
+    assert.equal(r.calls(), target === 3000 ? 1 : 0);
+    assert.equal(r.p.route.item.Id, target === 3000 ? 'e1' : 'e2');
+    assert.deepEqual(seeks(r.first), target === 3000 ? [] : [0]);
+    if (target === 3000) {
+      assert.equal(r.first.state, 'released');
+      assert.deepEqual(seeks(h.nativePlayers.find(n => n !== r.first)), []);
+    }
+  }));
+}
+for (const action of ['replace', 'surface', 'close', 'ack', 'rejected', 'newer']) {
+  test('opening seek ' + action, () => opening('initialized', true, async r => {
+    await r.command('seek', 45000);
+    if (action === 'replace') await r.c.open(h.route(h.episode('e1', 1, 1)), 'other', 8500, true);
+    if (action === 'surface') await r.c.openSurface(r.p.route, 'new');
+    if (action === 'close') await r.c.close();
+    if (action === 'ack') r.first.seek = ms => r.first.calls.push(['seek', ms]);
+    if (action === 'rejected') r.first.seek = () => { throw Error('engine refused'); };
+    if (action === 'newer') {
+      const tracks = h.deferred();
+      r.first.getTrackDescription = async () => { await tracks.promise; return r.first.tracks; };
+      await r.finish(); r.c.seek(17500); tracks.resolve();
+    }
+    await r.finish();
+    if (action === 'ack') {
+      assert.equal(r.c.pendingSeekTarget, 45000);
+      assert.equal(r.c.snapshot().checkpoint, undefined);
+      r.first.completeSeek(45000, 44800);
+      assert.equal(r.c.snapshot().checkpoint, 44800);
+    } else if (action === 'rejected') {
+      assert.equal(r.p.state, 'error');
+      assert.equal(r.c.snapshot().checkpoint, undefined);
+      await r.c.retry('new'); await h.settle();
+      assert.deepEqual(seeks(h.nativePlayers.at(-1)), [45000]);
+    } else if (action === 'newer') {
+      assert.deepEqual(seeks(r.first), [17500]);
+    } else {
+      assert.deepEqual(seeks(r.first), []);
+      assert.equal(r.first.state, 'released');
+      if (action === 'close') {
+        const revision = r.c.seekRevision;
+        r.c.seek(1000); assert.equal(r.c.seekRevision, revision);
+      } else assert.deepEqual(seeks(h.nativePlayers.at(-1)), [action === 'surface' ? 45000 : 8500]);
+    }
+  }));
+}
+
 (async () => {
   for (const [name, run] of tests) { await run(); console.log('PASS ' + name); }
   console.log(`${tests.length} previous-command regressions passed. Explicit engine/network fixtures do not prove native UI or real Jellyfin.`);
