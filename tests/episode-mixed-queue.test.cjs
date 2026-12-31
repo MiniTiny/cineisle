@@ -184,6 +184,109 @@ for (const version of ['10.8.9', '10.10.0']) test('local fallback repositions a 
     assert.equal(online.item.Id, 'e4'); assert.deepEqual(streams(), ['e4']);
   });
 });
+// Drop connectivity while the last page is in flight. The previous cache contains a different neighbor.
+for (const version of ['10.8.9', '10.10.0']) for (const direction of ['nextPlayback', 'previousPlayback']) {
+  for (const source of ['stream', 'file']) test('complete page survives disconnect ' + version + ' ' + direction + ' ' + source, async check => {
+    client(version);
+    const forward = direction === 'nextPlayback', from = forward ? 1 : 4, to = forward ? 4 : 1;
+    if (source === 'file') save(from, 'B');
+    supply([episode(from)]);
+    const start = await A.detailPlayback(episode(from));
+    save(2);
+    const first = save(3), second = save(3, 'B');
+    const selected = source === 'file' ? second : first;
+    A.snapshot = h.snapshot([episode(1), episode(2), episode(4)]);
+    const fresh = episode(3, { Name: 'Fresh', MediaSources: [{ Id: 'remote' }] });
+    const items = [episode(1), fresh, episode(4)];
+    const gate = h.deferred(), probe = NetworkPolicy.networkAvailable;
+    f.provider(url => url.searchParams.get('startIndex') === '0' ? response(page(items.slice(0, 2), 3)) : gate.promise);
+    try {
+      const pending = observed(A[direction](start)); await f.settle();
+      NetworkPolicy.networkAvailable = () => false;
+      gate.resolve(response(page([items[2]], 3)));
+      const result = await pending, local = result.value;
+      const before = requests();
+      NetworkPolicy.networkAvailable = () => true;
+      supply(items);
+      const last = local && await A[direction](local);
+      check(() => {
+        assert.ifError(result.error);
+        assert.equal(before.filter(p => p.endsWith('/Episodes')).length, 2);
+        assert.equal(local.item.Name, 'Fresh');
+        assert.equal(local.filePath, selected.path);
+        assert.equal(local.subtitles[0].path, selected.subtitles[0].path);
+        assert.equal(local.onlineEpisodeQueue, true);
+        assert.deepEqual(local.sources, []);
+        assert.equal(last.item.Id, 'e' + to); assert.equal(last.offline, false);
+        assert.deepEqual(streams(), source === 'file' ? ['e' + to] : ['e' + from, 'e' + to]);
+      });
+    } finally { NetworkPolicy.networkAvailable = probe; }
+  });
+}
+for (const [mode, reason] of [
+  ['manual', 'offline_mode_enabled'], ['partial', 'offline_mode_enabled'], ['denied', 'play_not_allowed'],
+  ['file denied', 'play_not_allowed'], ['missing', 'next_not_downloaded'], ['deleted', 'next_not_downloaded'],
+  ['duplicate', 'episode_queue_failed'], ['account', 'login_required'], ['cancel', 'playback_cancelled'],
+  ['end', undefined]
+]) test('final episode page enforces ' + mode + ' on disconnect', async check => {
+  client();
+  const file = mode === 'missing' ? undefined : save(2);
+  if (mode === 'file denied') file.item.PlayAccess = 'None';
+  save(3);
+  A.snapshot = h.snapshot([episode(1), episode(2), episode(3)]);
+  const gate = h.deferred(), probe = NetworkPolicy.networkAvailable;
+  f.provider(() => gate.promise);
+  let current = true;
+  const job = observed(A.nextPlayback({ item: episode(1), offline: false }, { current: () => current }));
+  await f.settle();
+  try {
+    if (mode === 'manual') A.experience.update(s => { s.offline = true; });
+    if (mode === 'account') h.activate('replacement');
+    if (mode === 'cancel') current = false;
+    if (mode === 'deleted') fs.unlinkSync(file.path);
+    NetworkPolicy.networkAvailable = () => false;
+    const target = mode === 'duplicate' ? episode(1) : episode(2, mode === 'denied' ? { PlayAccess: 'None' } : {});
+    const items = mode === 'end' ? [episode(1)] : [episode(1), target, episode(3)];
+    gate.resolve(response(page(items, mode === 'partial' ? 4 : items.length)));
+    const result = await job;
+    check(() => {
+      assert.equal(result.error?.message, reason); assert.equal(result.value, undefined);
+      assert.equal(requests().length, 1); assert.deepEqual(streams(), []);
+    });
+  } finally { NetworkPolicy.networkAvailable = probe; }
+});
+for (const type of ['Series', 'Season', 'virtual']) for (const mode of ['disconnect', 'manual']) {
+  test('complete initial catalog ' + type + ' ' + mode, async check => {
+    client();
+    const local = save(2);
+    const start = type === 'Series' ? movie('show', { Type: type }) : type === 'Season' ?
+      movie('season', { Type: type, SeriesId: 'show' }) : episode(1, { MissingEpisode: true });
+    const gate = h.deferred(), probe = NetworkPolicy.networkAvailable;
+    f.provider(url => url.pathname.endsWith('/NextUp') ? response(page([episode(2)])) : gate.promise);
+    const pending = observed(A.detailPlayback(start));
+    await f.settle();
+    try {
+      if (mode === 'manual') A.experience.update(s => { s.offline = true; });
+      else NetworkPolicy.networkAvailable = () => false;
+      const items = [episode(2), episode(3)];
+      gate.resolve(response(page(type === 'virtual' ? [episode(1, { LocationType: 'Virtual' }), ...items] : items)));
+      const result = await pending, before = requests();
+      NetworkPolicy.networkAvailable = () => true;
+      supply(items);
+      const last = result.value && mode !== 'manual' && await A.nextPlayback(result.value);
+      check(() => {
+        assert.equal(before.length, type === 'Series' ? 2 : 1);
+        if (mode === 'manual') { assert.equal(result.error?.message, 'offline_mode_enabled'); return; }
+        assert.ifError(result.error);
+        assert.equal(result.value.filePath, local.path);
+        assert.equal(result.value.onlineEpisodeQueue, true);
+        assert.deepEqual(result.value.sources, []);
+        assert.equal(last.mediaSourceId, 'source-e3');
+        assert.deepEqual(streams(), ['e3']);
+      });
+    } finally { NetworkPolicy.networkAvailable = probe; }
+  });
+}
 for (const mode of ['503', 'disconnected']) test('online queue resumes after ' + mode, async check => {
   client();
   save(1);
@@ -316,10 +419,47 @@ for (const [mode, reason] of [['account', 'login_required'], ['cancel', 'playbac
   });
 }
 
+for (const mode of ['off', 'server off', 'on']) test('virtual episode on disconnect respects ' + mode, async check => {
+  const active = client();
+  const local = save(2), probe = NetworkPolicy.networkAvailable;
+  A.experience.update(s => { s.autoNextMode = mode === 'server off' ? 'server' : mode; s.serverAutoNext = false; });
+  let reads = 0;
+  active.autoNextEnabled = async () => { reads++; return true; };
+  f.provider(() => {
+    NetworkPolicy.networkAvailable = () => false;
+    return response(page([episode(1, { LocationType: 'Virtual' }), episode(2)]));
+  });
+  try {
+    const result = await observed(A.detailPlayback(episode(1, { MissingEpisode: true })));
+    check(() => {
+      assert.equal(reads, 0); assert.equal(requests().length, 1);
+      if (mode === 'on') assert.equal(result.value?.filePath, local.path);
+      else assert.equal(result.error?.message, 'no_playable_episode');
+    });
+  } finally { NetworkPolicy.networkAvailable = probe; }
+});
+for (const mode of ['manual', 'disconnected']) test('initial queue cannot start a late stream after ' + mode, async check => {
+  client();
+  const gate = h.deferred(), probe = NetworkPolicy.networkAvailable;
+  f.provider(url => url.pathname.endsWith('/Episodes') ? response(page([episode(1)])) : gate.promise);
+  const task = observed(A.detailPlayback(movie('season', { Type: 'Season', SeriesId: 'show' })));
+  await f.settle();
+  try {
+    if (mode === 'manual') A.experience.update(s => { s.offline = true; });
+    else NetworkPolicy.networkAvailable = () => false;
+    gate.resolve(response({ MediaSources: [{ Id: 'remote' }] }));
+    const result = await task;
+    check(() => {
+      assert.deepEqual(streams(), ['e1']);
+      assert.equal(result.value, undefined); assert.equal(result.error?.message, 'offline_mode_enabled');
+    });
+  } finally { NetworkPolicy.networkAvailable = probe; }
+});
+
 // Use the player fixture's separate SDK runtime. Restore the real preference reader after reset.
 const player = require('./player-regression.test.cjs');
 const service = player.AppService, loadAutoNext = service.loadAutoNext;
-for (const mode of ['server on', 'server off', 'download', 'stream first', 'stream outage']) test('completion through local file via ' + mode, async check => {
+for (const mode of ['server on', 'server off', 'download', 'stream first', 'stream outage', 'final page disconnect']) test('completion through local file via ' + mode, async check => {
   player.reset();
   service.loadAutoNext = loadAutoNext;
   const file = path.join(player.directory, 'second.mp4');
@@ -328,12 +468,14 @@ for (const mode of ['server on', 'server off', 'download', 'stream first', 'stre
   const record = { id: item.Id, item, state: 'complete', path: file, mediaSourceId: 'saved' };
   service.downloads = [record];
   const calls = [];
-  const streamFirst = mode === 'stream first' || mode === 'stream outage';
+  const policy = player.load('utils/NetworkOptions.ts').NetworkPolicy, probe = policy.networkAvailable;
+  const streamFirst = mode === 'stream first' || mode === 'stream outage' || mode === 'final page disconnect';
   service.client.autoNextEnabled = async () => { calls.push('preference'); return mode === 'server on' || streamFirst; };
   let outage = mode === 'stream outage';
   service.client.episodePage = async () => {
     calls.push('episodes');
     if (outage) { outage = false; throw Error('http_503'); }
+    if (mode === 'final page disconnect' && calls.length === 2) policy.networkAvailable = () => false;
     return page([player.episode('e1', 1, 1), item, player.episode('e3', 1, 3)]);
   };
   service.client.playbackInfo = async id => { calls.push(id); return { MediaSources: [{ Id: 'third' }] }; };
@@ -358,6 +500,7 @@ for (const mode of ['server on', 'server off', 'download', 'stream first', 'stre
     player.nativePlayers[0].change('completed');
     await f.settle();
     const middle = view.route.filePath;
+    policy.networkAvailable = probe;
     if (streamFirst) {
       player.nativePlayers[1]?.change('completed');
       await f.settle();
@@ -378,6 +521,7 @@ for (const mode of ['server on', 'server off', 'download', 'stream first', 'stre
       }
     });
   } finally {
+    policy.networkAvailable = probe;
     view.aboutToDisappear();
     await system.dispose();
     await player.settle();
