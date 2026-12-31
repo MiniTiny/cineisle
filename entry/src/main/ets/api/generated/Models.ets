@@ -1307,6 +1307,14 @@ export interface PlayerStateInfo {
   LiveStreamId?: string | null;
 }
 
+export interface PostCapabilitiesRequest {
+  id?: string;
+  playableMediaTypes?: Array<MediaType>;
+  supportedCommands?: Array<GeneralCommandType>;
+  supportsMediaControl?: boolean;
+  supportsPersistentIdentifier?: boolean;
+}
+
 export interface ProfileCondition {
   Condition?: ProfileConditionType;
   Property?: ProfileConditionValue;

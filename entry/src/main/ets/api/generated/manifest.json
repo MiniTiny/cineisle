@@ -290,6 +290,19 @@
       ]
     },
     {
+      "operationId": "PostCapabilities",
+      "method": "POST",
+      "path": "/Sessions/Capabilities",
+      "response": "void",
+      "compatibility": [
+        {
+          "serverVersionPrefix": "10.8.",
+          "path": "/Sessions/Capabilities",
+          "method": "POST"
+        }
+      ]
+    },
+    {
       "operationId": "ReportPlaybackStart",
       "method": "POST",
       "path": "/Sessions/Playing",
@@ -433,7 +446,7 @@
       ]
     }
   ],
-  "modelAndRequestDefinitions": 119,
+  "modelAndRequestDefinitions": 120,
   "modelDefinitions": 91,
   "limitations": [
     "Selected application operations only; not a full Jellyfin SDK",

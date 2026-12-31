@@ -1214,6 +1214,7 @@ struct Index {
             if (this.homeError === 'login_expired') { this.reauthenticateHome(version, client); }
           } else if (!value.localChange && !value.busy && !value.cached && !value.failures.length) {
             try { AppService.local?.saveHome(this.homeSections); } catch (e) { this.cacheMessage = errorText(e as Error); }
+            if (ownsHome() && state && !state.offline) { client.registerVideoPlayback(); }
           }
         }, ownsHome);
         await this.homeLoader.start(preview);
