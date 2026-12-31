@@ -76,6 +76,7 @@ interface BrowseAnchor {
 }
 
 interface ActorReturn {
+  navigation?: DetailNavigation;
   personId: string;
   anchor: BrowseAnchor;
   hidden: boolean;
@@ -209,6 +210,7 @@ struct Index {
   @State @Watch('actorProfilesChanged') profiles: ActorProfile[] = [];
   private actorScroller: Scroller = new Scroller();
   private actorReturn?: ActorReturn;
+  private actorTab?: ActorReturn;
   private actorSource: ListDataSource<ActorProfile> = new ListDataSource<ActorProfile>();
   private actorFilterSource: ActorFilterSource | undefined = undefined;
   @State actorQuery: string = '';
@@ -519,7 +521,7 @@ struct Index {
       if (this.searchExpanded || this.mode === 'search') { this.refreshSearchHistory(); }
     }
     this.refreshCatalog();
-    if (this.returnFromPersonal() || this.returnFromDetail(home, saved)) { return; }
+    if (this.returnFromPersonal() || this.returnFromDetail(home, saved) || this.returnFromActor()) { return; }
     if (this.ready && this.signedIn && !this.busy) {
       this.load(false, false, saved?.stop && saved.current() ? saved : undefined,
         home?.hidden && home.current() ? home : undefined);
@@ -1308,6 +1310,7 @@ struct Index {
       if (this.tab === MainTab.Actors && !this.mode) {
         this.refreshActors(false, state);
         if (actor?.hidden && actor.current()) { this.restoreActorAfterLayout(actor); }
+        else if (resumeTab) { this.resumeActorTab(); }
         return;
       }
       this.offline = state?.offline ?? false;
@@ -1506,6 +1509,7 @@ struct Index {
 
   private clearTabPositions(): void {
     this.tabPositions.clear();
+    this.actorTab = undefined;
     this.browseTabs.forEach((tab: BrowseTab) => { tab.page?.stop?.(); });
     this.browseTabs.clear();
     this.personalPage = undefined;
@@ -2716,21 +2720,52 @@ struct Index {
     return JSON.stringify([this.actorOrder, this.actorQuery, this.actorTag, this.followedOnly, this.showTags]);
   }
 
-  private async openActor(actor: ActorProfile): Promise<void> {
+  private returnFromActor(): boolean {
+    const saved = this.actorReturn;
+    if (!saved?.hidden || !saved.navigation || !saved.current() || !this.ready || !this.signedIn) { return false; }
+    const result = personalReturn(router.getParams?.(), saved.navigation.visit, AppService.experience?.snapshot().offline ?? this.offline);
+    if (!result?.actor || result.target === MainTab.Actors) { return false; }
+    saved.navigation.actor = result.actor;
+    saved.navigation.offset = result.offset;
+    this.actorReturn = undefined;
+    this.actorTab = saved;
+    this.switchTab(result.target);
+    return true;
+  }
+
+  private resumeActorTab(): void {
+    const saved = this.actorTab;
+    this.actorTab = undefined;
+    if (!saved?.current() || !this.ready || !this.signedIn) { return; }
+    const actor = this.profiles.find((row: ActorProfile) => MediaIdentity.same(row.person.Id, saved.personId));
+    if (!actor) { return; }
+    // The selected person's row, not the first visible list row, owns the eventual Back.
+    this.tabPositions.delete(MainTab.Actors);
+    this.openActor(actor, saved);
+  }
+
+  private async openActor(actor: ActorProfile, previous?: ActorReturn): Promise<void> {
     const client = this.sessionClient;
     if (!client) { return; }
     const id = actor.person.Id;
     const index = this.profiles.findIndex((row: ActorProfile) => row.person.Id === id);
     if (index < 0) { return; }
     this.stopBrowseRestore?.();
-    const saved = this.actorPosition(id, this.actorRow(index), client);
+    const saved = previous ?? this.actorPosition(id, this.actorRow(index), client);
+    const navigation: DetailNavigation = { origin: MainTab.Actors, visit: ++this.personalVisit,
+      actor: previous?.navigation?.actor, offset: previous?.navigation?.offset };
+    saved.hidden = false;
+    saved.navigation = navigation;
     this.actorReturn = saved;
     try {
-      await router.pushUrl({ url: AppRoutes.actor, params: { personId: id, personName: actor.person.Name } });
+      await router.pushUrl({ url: AppRoutes.actor, params: { personId: id, personName: actor.person.Name, navigation: navigation } });
     } catch (e) {
-      if (this.actorReturn !== saved) { return; }
+      if (this.actorReturn !== saved || saved.navigation !== navigation) { return; }
       this.actorReturn = undefined;
-      if (saved.current()) { this.message = errorText(e as Error); }
+      if (saved.current()) {
+        this.message = errorText(e as Error);
+        if (previous) { this.restoreActorAfterLayout(saved); }
+      }
     }
   }
 

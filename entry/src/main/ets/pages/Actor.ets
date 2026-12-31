@@ -2,7 +2,10 @@ import { ReadErrorActions } from '../components/ReadErrorActions';
 import { ReadArea, ReadErrorReport } from '../utils/ReadErrorReport';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { CatalogPeople } from '../utils/CatalogPeople';
-import { AppRoutes } from '../utils/Navigation';
+import { LengthMetrics } from '@ohos.arkui.node';
+import { AppRoutes, MainTab, ActorBookmark, DetailNavigation, PersonalReturn, detailNavigation } from '../utils/Navigation';
+import { captureSessionIdentity } from '../utils/Accounts';
+import { MainNavigation } from '../components/MainNavigation';
 import { UiPalette } from '../utils/UiPalette';
 import { BrandState } from '../components/BrandState';
 import { BrandHeader } from '../components/BrandHeader';
@@ -25,7 +28,7 @@ import { CachedImage } from '../components/CachedImage';
 import { MediaGridDataSource } from '../components/MediaGridDataSource';
 import { MediaCard } from '../components/MediaCard';
 
-interface ActorRoute { personId: string; personName: string }
+interface ActorRoute { personId: string; personName: string; navigation?: DetailNavigation }
 @Entry
 @Component
 struct Actor {
@@ -73,12 +76,34 @@ struct Actor {
   private returnCredit: string = '';
   private stopRestore: (() => void) | undefined = undefined;
   private removedWorks: Set<string> = new Set<string>();
+  @State private navigation: DetailNavigation | undefined = undefined;
+  @State private offlineTab: boolean = false;
+  private leaving: boolean = false;
+  private pendingPosition?: ActorBookmark;
+  private workParent?: ActorBookmark;
+  private ownsTab?: () => boolean;
   aboutToAppear(): void {
     const route = router.getParams() as ActorRoute; if (!route?.personId) { router.back(); return; }
-    this.person = { Id: route.personId, Name: route.personName ?? '' }; this.client = AppService.client; this.refresh();
+    this.person = { Id: route.personId, Name: route.personName ?? '' };
+    const client = AppService.client;
+    this.client = client;
+    const navigation = detailNavigation(route.navigation);
+    if (client && navigation?.origin === MainTab.Actors) {
+      const store = AppService.experience;
+      const matches = captureSessionIdentity(client.session, true);
+      this.ownsTab = () => this.client === client && client === AppService.client &&
+        store === AppService.experience && matches(client.session);
+      this.navigation = navigation;
+      this.pendingPosition = navigation.actor;
+      this.unwatched = navigation.actor?.unwatched ?? false;
+      this.tag = navigation.actor?.tag ?? '';
+    }
+    this.refresh();
   }
   onPageShow(): void {
     this.visible = true;
+    this.leaving = false;
+    if (this.navigation) { this.offlineTab = AppService.experience?.snapshot().offline ?? false; }
     if (this.client && this.client !== AppService.client) { this.release(); router.back(); return; }
     if (this.client && !this.stopRemovals) {
       // Keep listening while a work's detail page is on top of this actor.
@@ -91,12 +116,15 @@ struct Actor {
         this.works = refreshActorWorkData(this.works, AppService.snapshot.items);
       }
       this.describe(state); this.acknowledgeWorks();
+      this.resumePosition();
     }
   }
   onPageHide(): void {
     this.stopRestore?.();
+    this.pendingPosition = this.workParent;
+    this.workParent = undefined;
     this.returnCredit = '';
-    if (this.firstCredit > 0 && this.firstCredit <= this.creditCount && this.canAct()) {
+    if (!this.pendingPosition && this.firstCredit > 0 && this.firstCredit <= this.creditCount && this.canAct()) {
       this.returnCredit = this.creditSource.getData(this.firstCredit - 1).Id;
     }
     this.firstCredit = 0;
@@ -119,6 +147,7 @@ struct Actor {
     this.stopRemovals?.();
     this.stopRemovals = undefined;
     this.removedWorks.clear();
+    this.ownsTab = undefined;
     this.client = undefined;
     this.clear();
   }
@@ -143,7 +172,7 @@ struct Actor {
   }
   private clearContent(): void {
     ++this.actionRevision; ++this.tagEvidenceRevision;
-    this.stopRestore?.();
+    this.cancelPosition();
     this.returnCredit = '';
     this.firstCredit = 0;
     this.detailLoaded = false;
@@ -191,7 +220,7 @@ struct Actor {
   private lockChanged(): void {
     // Invalidate controls from before the lock without restarting either in-flight read.
     if (this.locked) {
-      this.stopRestore?.();
+      this.cancelPosition();
       ++this.readVisit;
       ++this.actionRevision;
       ++this.tagEvidenceRevision;
@@ -276,7 +305,9 @@ struct Actor {
       this.overview = ''; this.overviewExpanded = false;
       this.detailLoaded = false;
       this.authorizationFailed = false; this.readFailed = false; this.message = ''; this.worksReady = true;
-      this.busy = false; this.biographyLoading = false; this.acknowledgeWorks(); return;
+      this.busy = false; this.biographyLoading = false; this.acknowledgeWorks();
+      this.resumePosition();
+      return;
     }
     // An in-flight response can still report an authorization error after the other read fails.
     let failure: Error | undefined = undefined;
@@ -329,6 +360,7 @@ struct Actor {
     await Promise.all([biography(), credits()]);
     if (!this.current(revision)) { return; }
     if (failure) {
+      this.cancelPosition();
       if (!this.authorizationFailed && !authorizationFailure(failure)) {
         this.readReport = new ReadErrorReport(new ReadFailure(failure), ReadArea.Actor);
       }
@@ -337,6 +369,7 @@ struct Actor {
     }
     this.authorizationFailed = false; this.readFailed = false; this.message = '';
     if (recovering) { this.acknowledgeWorks(); }
+    this.resumePosition();
   }
   private follow(): void {
     if (!this.canAct()) { return; }
@@ -351,13 +384,97 @@ struct Actor {
       if (allowed()) { this.describe(); }
     } catch (e) { if (allowed()) { this.message = errorText(e as Error); } }
   }
-  private async openWork(item: MediaItem): Promise<void> {
-    if (!this.canAct()) { return; }
-    const current = this.shown().find((value: MediaItem) => MediaIdentity.same(value.Id, item.Id));
+  private bookmark(): ActorBookmark {
+    const index = this.firstCredit;
+    const first = index > 0 && index <= this.creditCount ? this.creditSource.getData(index - 1).Id : '';
+    let offset: number | undefined = undefined;
+    try {
+      const rect = this.creditScroller.getItemRect(index);
+      if (rect.height > 0 && Number.isFinite(rect.y)) { offset = -rect.y; }
+    } catch (_) { /* A detached list can still restore by identity. */ }
+    return { tag: this.tag, unwatched: this.unwatched, expanded: this.overviewExpanded, firstId: first, offset: offset };
+  }
+
+  private tabAction(): (target: number) => void {
+    const route = this.navigation;
+    const visit = this.readVisit;
+    return (target: number): void => {
+      if (!route || this.navigation !== route || !this.ownsTab?.() || visit !== this.readVisit ||
+        this.leaving || !this.visible || this.locked || !AppLock.permit() ||
+        (target === MainTab.Discover && AppService.experience?.snapshot().offline)) { return; }
+      const result: PersonalReturn = { visit: route.visit, target: target, actor: this.pendingPosition ?? this.bookmark(),
+        offset: this.pendingPosition?.workId ? route.offset : undefined };
+      this.leaving = true;
+      try { router.back({ url: AppRoutes.index, params: result }); }
+      catch (e) { this.leaving = false; this.message = errorText(e as Error); }
+    };
+  }
+
+  private cancelPosition(): void {
+    this.pendingPosition = undefined;
+    this.workParent = undefined;
+    this.stopRestore?.();
+  }
+
+  private resumePosition(): void {
+    const saved = this.pendingPosition;
+    if (!saved || !this.visible || this.busy || this.biographyLoading || !this.worksReady || this.leaving) { return; }
+    this.pendingPosition = undefined;
+    if (!this.ownsTab?.() || !this.canAct() || this.readReport ||
+      this.tag !== saved.tag || this.unwatched !== saved.unwatched) { return; }
+    this.overviewExpanded = saved.expanded && !!this.overview.trim();
+    if (saved.workId && (!this.tag || this.selectedTag())) {
+      const work = this.shown().find((item: MediaItem) =>
+        item.Type === saved.workType && MediaIdentity.same(item.Id, saved.workId));
+      if (work) {
+        this.openWork(work, saved);
+        return;
+      }
+    }
+    this.restoreBookmark(saved);
+  }
+
+  private restoreBookmark(saved: ActorBookmark): void {
+    if (!saved.firstId) {
+      if (saved.offset) { this.restoreCredit(0, '', saved.offset); }
+      return;
+    }
+    for (let i = 0; i < this.creditCount; ++i) {
+      const id = this.creditSource.getData(i).Id;
+      if (MediaIdentity.same(id, saved.firstId)) { this.restoreCredit(i + 1, id, saved.offset); return; }
+    }
+  }
+
+  private async openWork(item: MediaItem, saved?: ActorBookmark): Promise<void> {
+    if (!this.canAct() || this.leaving) { return; }
+    const current = this.shown().find((value: MediaItem) => MediaIdentity.same(value.Id, item.Id) && value.Type === item.Type);
     if (!current) { return; }
     const revision = this.revision;
-    try { await router.pushUrl({ url: AppRoutes.detail, params: { item: current } }); }
-    catch (e) { if (this.current(revision) && this.canAct()) { this.message = errorText(e as Error); } }
+    const visit = this.readVisit;
+    const route = this.navigation;
+    if (route && !this.ownsTab?.()) { return; }
+    try {
+      if (route) {
+        const parent = saved ?? this.bookmark();
+        this.workParent = { tag: parent.tag, unwatched: parent.unwatched, expanded: parent.expanded,
+          firstId: parent.firstId, offset: parent.offset };
+        const actor: ActorBookmark = { tag: parent.tag, unwatched: parent.unwatched, expanded: parent.expanded,
+          firstId: parent.firstId, offset: parent.offset, workId: current.Id, workType: current.Type };
+        const navigation: DetailNavigation = { origin: MainTab.Actors, visit: route.visit,
+          actor: actor, offset: saved ? route.offset : undefined };
+        this.leaving = true;
+        await router.pushUrl({ url: AppRoutes.detail, params: { item: current, navigation: navigation } });
+      } else {
+        await router.pushUrl({ url: AppRoutes.detail, params: { item: current } });
+      }
+    } catch (e) {
+      if (this.current(revision) && visit === this.readVisit && this.canAct()) {
+        this.leaving = false;
+        this.workParent = undefined;
+        this.message = errorText(e as Error);
+        if (saved) { this.restoreBookmark(saved); }
+      }
+    }
   }
   private selectedTag(): ActorTag | undefined {
     return this.profile?.tags.find((tag: ActorTag) => tag.key === this.tag);
@@ -389,17 +506,18 @@ struct Actor {
       if (index >= 0) { this.restoreCredit(index + 1, rows[index].Id); }
     }
   }
-  private restoreCredit(index: number, id: string): void {
+  private restoreCredit(index: number, id: string, offset?: number): void {
     // A fresh online read can remount the list with just the profile before the credits arrive.
     const observer = this.getUIContext().getUIObserver();
     const revision = this.revision;
     const restore = (): void => {
       if (this.stopRestore !== stop) { return; }
       stop();
-      if (this.current(revision) && this.canAct() && index <= this.creditCount &&
-        MediaIdentity.same(this.creditSource.getData(index - 1).Id, id)) {
-        this.creditScroller.scrollToIndex(index, false, ScrollAlign.START);
-      }
+      if (!this.current(revision) || !this.canAct() || this.leaving || (this.navigation && !this.ownsTab?.()) ||
+        index > this.creditCount || (index > 0 && !MediaIdentity.same(this.creditSource.getData(index - 1).Id, id))) { return; }
+      if (offset !== undefined) {
+        this.creditScroller.scrollToIndex(index, false, ScrollAlign.START, { extraOffset: LengthMetrics.vp(offset) });
+      } else { this.creditScroller.scrollToIndex(index, false, ScrollAlign.START); }
     };
     const stop = (): void => {
       this.stopRestore = undefined;
@@ -416,6 +534,7 @@ struct Actor {
   private tagName(tag: ActorTag): string { return actorTagTitle(tag); }
   private clearTag(): void {
     if (!this.visible || this.unavailable() || this.locked || !this.client || !this.current(this.revision)) { return; }
+    this.cancelPosition();
     ++this.tagEvidenceRevision; this.tag = '';
     this.publishCredits();
   }
@@ -436,6 +555,7 @@ struct Actor {
         { value: $r('app.string.actor_filter_tag'), fontColor: this.palette.accent, action: () => {
           if (!this.visible || this.locked || !this.current(revision) || evidenceRevision !== this.tagEvidenceRevision ||
             profile !== this.profile || works !== this.works) { return; }
+          this.cancelPosition();
           this.tag = tag.key;
           this.publishCredits();
         } }
@@ -480,7 +600,7 @@ struct Actor {
     }
     BrandButton({ label: this.overviewExpanded ? $r('app.string.actor_overview_collapse') : $r('app.string.actor_overview_expand'),
       icon: $r('app.media.nav_more_active'), compact: true, onSelect: this.ownedAction(() => {
-        if (this.overview.trim()) { this.overviewExpanded = !this.overviewExpanded; }
+        if (this.overview.trim()) { this.cancelPosition(); this.overviewExpanded = !this.overviewExpanded; }
       }) })
   }
   private hasPortrait(): boolean {
@@ -556,6 +676,7 @@ struct Actor {
       BrandHeading({ label: $r('app.string.actor_credits'), icon: $r('app.media.nav_library_active') })
       Row({ space: 8 }) {
         Checkbox().select(this.unwatched).selectedColor(this.palette.action).onChange((value: boolean) => {
+          if (this.unwatched !== value) { this.cancelPosition(); }
           this.unwatched = value;
           this.publishCredits();
         })
@@ -624,6 +745,7 @@ struct Actor {
       }, (item: MediaItem, index: number) => this.creditKey(item, index))
     }.layoutWeight(1).width('100%')
       .onScrollIndex((first: number) => { if (this.visible) { this.firstCredit = first; } })
+      .onScrollStart(() => { if (this.visible && !this.leaving) { this.cancelPosition(); } })
   }
   build() {
     Column() {
@@ -632,13 +754,18 @@ struct Actor {
         Column({ space: 10 }) {
           BrandHeader({ label: this.person.Name, onBack: () => router.back() })
           this.failurePanel()
-        }.padding(16).width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
+        }.padding(16).width('100%').layoutWeight(1).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
       }
       else {
     Column({ space: 10 }) {
       BrandHeader({ label: this.person.Name, onBack: () => router.back() })
       this.credits()
-    }.padding(16).width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
+    }.padding(16).width('100%').layoutWeight(1).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
+      }
+      if (!this.locked && this.navigation) {
+        ForEach([this.readVisit], (_visit: number) => {
+          MainNavigation({ tab: MainTab.Actors, offline: this.offlineTab, onSelect: this.tabAction() })
+        }, (visit: number) => 'tabs-' + visit)
       }
     }.width('100%').height('100%').onAreaChange((_old: Area, area: Area) => { this.viewportWidth = Number.parseFloat(String(area.width)); this.viewportHeight = Number.parseFloat(String(area.height)); })
   }

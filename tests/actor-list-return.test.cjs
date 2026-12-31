@@ -23,7 +23,7 @@ async function setup() {
   service.snapshot = h.snapshot([credit('a', 'Amber', 6), credit('b', 'Bronze', 5),
     credit('j', 'Jade', 4), credit(id, 'Indigo', 2), credit('s', 'Silver', 1)]);
   const ui = render('Index', { appService: service, appLock: AppLock, strings, sessionClient: client,
-    router: { async pushUrl(route) { routes.push(route); await data.gate; } },
+    router: { getParams: () => data.result, async pushUrl(route) { routes.push(route); await data.gate; } },
     tab: 3, signedIn: true, ready: true, discoveryVisible: true, locked: false });
   const p = ui.view, context = p.getUIContext();
   p.getUIContext = () => ({ ...context, getUIObserver: () => ({
@@ -266,6 +266,159 @@ for (const change of ['query', 'tag', 'order', 'account', 'lock', 'gesture', 're
   f.layout();
   assert.deepEqual(f.calls, [['rect', 4]]);
 });
+const copy = v => JSON.parse(JSON.stringify(v));
+const bookmark = { firstId: 'work-2', offset: 19, tag: '', unwatched: true, expanded: true };
+const person = { Id: id, Type: 'Actor', Name: 'Indigo' };
+const works = () => Array.from({ length: 10 }, (_, i) => ({
+  Id: 'work-' + i, Name: 'Film ' + i, Type: i < 7 ? 'Movie' : 'Series', People: [person],
+  Genres: ['Crime'], UserData: { Played: i === 0 }
+}));
+function profile(params, rows = works(), delay) {
+  h.reset(); strings.initializeStrings(h.context.resourceManager);
+  const client = h.activate(), pushed = [], backs = [], jumps = [], layouts = new Set();
+  client.detail = async () => {
+    if (delay) await delay;
+    return { Id: id, Name: 'Indigo', Type: 'Person', Overview: 'Biography '.repeat(55) };
+  };
+  service.snapshot = h.snapshot(rows);
+  const ui = render('Actor', { appService: service, appLock: AppLock, strings, client, locked: false,
+    router: { getParams: () => copy(params), pushUrl: async r => pushed.push(copy(r)), back: r => backs.push(r) } });
+  const p = ui.view, context = p.getUIContext();
+  p.visible = false;
+  p.getUIContext = () => ({ ...context, getUIObserver: () => ({
+    on: (name, fn) => layouts.add(fn), off: (name, fn) => layouts.delete(fn)
+  }) });
+  p.creditScroller = {
+    getItemRect: () => ({ y: -19, height: 160 }),
+    scrollToIndex: (i, smooth, align, extra) => jumps.push([i, extra?.extraOffset.value])
+  };
+  p.aboutToAppear(); p.onPageShow();
+  function draw() { ui.roots.length = 0; p.initialRender(); return flat(ui.roots); }
+  function control(label) {
+    return draw().find(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === 'app.string.' + label)?.attrs.onClick[0];
+  }
+  return { p, client, draw, control, backs, pushed, jumps, layouts, layout() { [...layouts].forEach(fn => fn()); } };
+}
+function actorRoute(actor, offset) {
+  return { personId: id, personName: person.Name, navigation: { origin: 3, visit: 9, actor, offset } };
+}
+test('profile tab reads the actual filter, biography and visible credit once', async () => {
+  const f = profile(actorRoute()); await tick();
+  const checkbox = f.draw().find(n => n.type === 'Checkbox');
+  checkbox.attrs.onChange[0](true);
+  f.control('actor_overview_expand')();
+  f.draw().find(n => n.type === 'List').attrs.onScrollIndex[0](2);
+  const leave = f.control('tab_home');
+  leave(); leave();
+  assert.deepEqual(copy(f.backs), [{ url: 'pages/Index', params: { target: 1, visit: 9, actor: bookmark } }]);
+  f.p.aboutToDisappear();
+});
+test('a fresh profile resolves credit identity after reorder and keeps only unwatched items', async () => {
+  const rows = works(); rows.splice(5, 0, rows.splice(2, 1)[0]);
+  const f = profile(actorRoute(bookmark), rows); await tick();
+  assert.equal(f.p.overviewExpanded, true);
+  assert.equal(f.p.unwatched, true);
+  assert.equal(f.p.creditCount, 9);
+  f.layout(); f.layout();
+  assert.deepEqual(f.jumps, [[5, 19]]);
+  f.p.aboutToDisappear();
+});
+test('a nested work restores its own offset, then Back restores the filtered credits once', async () => {
+  const saved = { ...bookmark, tag: 'genre:crime', workId: 'work-8', workType: 'Series' };
+  const f = profile(actorRoute(saved, 220)); await tick();
+  assert.equal(f.pushed.length, 1);
+  const d = f.pushed[0];
+  assert.equal(d.url, 'pages/Detail'); assert.equal(d.params.item.Id, 'work-8');
+  assert.equal(d.params.navigation.offset, 220);
+  assert.deepEqual(d.params.navigation.actor, saved);
+  f.p.onPageHide(); f.p.onPageShow(); await tick(); f.layout();
+  assert.equal(f.pushed.length, 1); assert.equal(f.p.tag, 'genre:crime');
+  assert.deepEqual(f.jumps, [[2, 19]]);
+  f.p.aboutToDisappear();
+});
+for (const change of ['missing', 'type', 'watched', 'missing tag', 'drag', 'pin', 'hide', 'session', 'store']) {
+  test('a delayed profile cannot reopen an invalid work after ' + change, async () => {
+    const rows = works(), gate = h.deferred();
+    const saved = { ...bookmark, workId: 'work-3', workType: 'Movie' };
+    if (change === 'missing') rows.splice(3, 1);
+    if (change === 'type') rows[3].Type = 'Series';
+    if (change === 'watched') rows[3].UserData.Played = true;
+    if (change === 'missing tag') saved.tag = 'genre:missing';
+    const f = profile(actorRoute(saved, 35), rows, gate.promise);
+    if (change === 'drag') f.draw().find(n => n.type === 'List').attrs.onScrollStart[0]();
+    if (change === 'pin') { f.p.locked = true; f.p.lockChanged(); f.p.locked = false; }
+    if (change === 'hide') f.p.onPageHide();
+    if (change === 'session') f.client.session.token = 'changed';
+    if (change === 'store') service.experience = Object.create(service.experience);
+    gate.resolve(); await tick(); f.layout();
+    assert.deepEqual(f.pushed, []);
+    if (['drag', 'pin', 'hide', 'session', 'store'].includes(change)) assert.deepEqual(f.jumps, []);
+    f.p.aboutToDisappear();
+  });
+}
+for (const loss of ['lock', 'hidden', 'session', 'offline', 'released']) {
+  test('actor navigation ignores a captured control on ' + loss, async () => {
+    const f = profile(actorRoute()); await tick();
+    const leave = f.control('tab_recommend');
+    if (loss === 'lock') { f.p.locked = true; f.p.lockChanged(); f.p.locked = false; }
+    if (loss === 'hidden') f.p.onPageHide();
+    if (loss === 'session') f.client.session.token = 'changed';
+    if (loss === 'offline') service.experience.update(s => { s.offline = true; });
+    if (loss === 'released') f.p.aboutToDisappear();
+    leave(); assert.equal(f.backs.length, 0); f.p.aboutToDisappear();
+  });
+}
+for (const loss of ['valid', 'removed', 'query', 'account', 'lock', 'stale', 'malformed']) {
+  test('actors tab resolves the current person on return after ' + loss, async () => {
+    const f = await setup(); f.tap();
+    const first = f.routes[0].params.navigation;
+    assert.equal(first.origin, 3);
+    f.data.result = { target: 4, visit: first.visit, actor: bookmark };
+    if (loss === 'stale') f.data.result.visit++;
+    if (loss === 'malformed') f.data.result.actor = { ...bookmark, offset: Infinity };
+    await f.back();
+    if (loss === 'stale' || loss === 'malformed') {
+      assert.equal(f.p.tab, 3); assert.equal(f.routes.length, 1); return;
+    }
+    assert.equal(f.p.tab, 4);
+    service.snapshot = h.snapshot([credit('other', 'Indigo', 8),
+      credit(loss === 'removed' ? 'new' : alias, 'Violet', 6)]);
+    if (loss === 'query') f.p.actorQuery = 'violet';
+    if (loss === 'account') f.client.session.token = 'new';
+    if (loss === 'lock') f.p.clearTabPositions();
+    f.tap('app.string.tab_actors');
+    await tick();
+    if (loss !== 'valid') { assert.equal(f.routes.length, 1); return; }
+    const second = f.routes[1].params;
+    assert.equal(second.personId, alias); assert.equal(second.personName, 'Violet');
+    assert.notEqual(first.visit, second.navigation.visit);
+    assert.deepEqual(copy(second.navigation.actor), bookmark);
+    await f.back(); f.layout();
+    assert.equal(f.p.tab, 3); assert.equal(f.routes.length, 2);
+    assert.equal(f.calls.at(-1)[4].extraOffset.value, -52);
+  });
+}
+test('cast links and invalid roots preserve their caller without actor-tab controls', async () => {
+  for (const navigation of [undefined, { origin: 1, visit: 2 }, { origin: 3, visit: 0 }]) {
+    const f = profile({ personId: id, personName: 'Indigo', navigation }); await tick();
+    assert.equal(f.control('tab_home'), undefined); f.p.aboutToDisappear();
+  }
+});
+for (const target of ['tab_actors', 'tab_more']) test('a work opened from a profile handles ' + target, async () => {
+  const f = profile(actorRoute()); await tick(); await f.p.openWork(f.p.works[1]);
+  const backs = [], params = f.pushed[0].params;
+  const ui = render('Detail', { ...params, loaded: true, busy: false, appService: service, appLock: AppLock, strings,
+    router: { back: r => backs.push(r) }, detailScroller: { currentOffset: () => ({ yOffset: 301 }) } });
+  const tap = flat(ui.roots).find(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === 'app.string.' + target).attrs.onClick[0];
+  tap(); tap(); assert.equal(backs.length, 1);
+  if (target === 'tab_actors') assert.equal(backs[0], undefined);
+  else {
+    assert.equal(backs[0].params.actor.workId, 'work-1');
+    assert.equal(backs[0].params.offset, 301); assert.equal(backs[0].params.target, 4);
+  }
+  f.p.aboutToDisappear();
+});
+
 (async () => {
   for (const [name, run] of tests) {
     await run();
