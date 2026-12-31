@@ -736,8 +736,8 @@ export class SystemPlayback {
     this.pip = pip; pip.setAutoStartEnabled(false);
     if (this.disposed) { return; }
     pip.on('stateChange', (state: PiPWindow.PiPState) => {
+      if (this.pip !== pip) { return; }
       if (state === PiPWindow.PiPState.STOPPED) {
-        if (this.pip !== pip) { return; }
         // Native stop completion and STOPPED delivery can arrive in either order.
         // Cleanup must keep listening even after this owner is marked disposed.
         if (this.disposed) { this.pipActive = false; this.pipStarting = false; }
@@ -749,10 +749,9 @@ export class SystemPlayback {
       if (state === PiPWindow.PiPState.STARTED) {
         // A cancelled native start still needs STOPPED confirmation, but owns no controls.
         if (this.pendingPiP && !this.pendingPiP()) { return; }
-        if (!this.pipActive && this.autoWait && !this.wantsAutoPiP()) {
-          this.pipStarting = false; this.autoWait(); this.setAutoStart(false);
-        }
-        if (!this.pipStarting && !this.pipActive && !this.autoArmed) {
+        // Automatic STARTED can precede both page and ability background notifications.
+        if (!this.pipActive && !this.pendingPiP && (!this.autoArmed || !this.wantsAutoPiP())) {
+          this.refreshAutoPiP();
           pip.stopPiP().catch(() => { if (!this.disposed) { this.view.error(text('pip_failed')); } });
           return;
         }
@@ -766,7 +765,7 @@ export class SystemPlayback {
           this.setTask(true).then(async (granted: boolean) => { if (!granted && !this.disposed) { await this.pause(); await this.stopPiP(); } });
         }
       } else if (state === PiPWindow.PiPState.ABOUT_TO_RESTORE && this.pipActive) { this.restoring = true; this.foreground(); }
-      else if (state === PiPWindow.PiPState.ERROR) { this.pipStopped(true); }
+      else if (state === PiPWindow.PiPState.ERROR && (this.pipActive || this.pipStarting)) { this.pipStopped(true); }
     });
     pip.on('controlPanelActionEvent', (event: PiPWindow.PiPActionEventType, status?: number) => {
       if (this.disposed || this.pip !== pip || !this.pipActive || (this.pendingPiP && !this.pendingPiP())) { return; }
@@ -842,6 +841,17 @@ export class SystemPlayback {
   }
 
   private async pipStopped(failed: boolean): Promise<void> {
+    if (!this.pipActive && this.autoWait) {
+      // No window was opened. Let the pending background transition retain
+      // independent audio or remember the current play intent for foreground.
+      const report = failed && this.wantsAutoPiP();
+      this.pipStarting = false;
+      this.setAutoStart(false);
+      this.captions?.aboutToDisappear();
+      this.autoWait();
+      if (report) { this.view.error(text('auto_pip_failed')); }
+      return;
+    }
     if (!this.pipActive && this.pendingPiP && !this.pendingPiP()) {
       await this.abandonPiPStart(false); return;
     }
