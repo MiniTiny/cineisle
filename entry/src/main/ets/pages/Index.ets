@@ -710,14 +710,30 @@ struct Index {
     };
   }
 
+  private librarySortMenu(visit: number): MenuElement[] {
+    const field = this.librarySortAction(visit, false);
+    const order = this.librarySortAction(visit, true);
+    const entries = librarySortChoices.map((choice: BrowseChoice, index: number): MenuElement => ({
+      value: text(choice.caption),
+      icon: this.librarySort === choice.value ? $r('app.media.nav_check_active') : undefined,
+      action: () => field(index)
+    }));
+    entries.push({ value: text('sort_ascending'),
+      icon: !this.libraryDescending ? $r('app.media.nav_check_active') : undefined, action: () => order(0) });
+    entries.push({ value: text('sort_descending'),
+      icon: this.libraryDescending ? $r('app.media.nav_check_active') : undefined, action: () => order(1) });
+    return entries;
+  }
+
   private librarySortAction(visit: number, order: boolean): (index: number) => void {
     const client = this.sessionClient;
     const store = AppService.experience;
     const mode = this.mode;
     const parent = this.parentId;
     const type = this.collectionType;
+    const matches = captureSessionIdentity(client?.session, true);
     return (index: number): void => {
-      if (!client || !this.signedIn || visit !== this.browseVisit || !this.pageActionCurrent(this.generation, client) ||
+      if (!client || !matches(client.session) || !this.signedIn || visit !== this.browseVisit || !this.pageActionCurrent(this.generation, client) ||
         store !== AppService.experience || this.tab !== MainTab.Library || this.searchExpanded || this.browseError ||
         this.libraryReport || this.mode !== mode || this.parentId !== parent || this.collectionType !== type ||
         (mode !== 'library' && mode !== 'offline-library')) { return; }
@@ -731,8 +747,19 @@ struct Index {
     try {
       if (!AppService.experience) { throw new Error('cache_write_failed'); }
       AppService.experience.update((state: ExperienceState) => { state.librarySort = sort; state.libraryDescending = descending; });
-      this.librarySort = sort; this.libraryDescending = descending; await this.load();
-    } catch (e) { this.message = errorText(e as Error); }
+    } catch (e) {
+      this.message = errorText(e as Error);
+      return;
+    }
+    this.librarySort = sort;
+    this.libraryDescending = descending;
+    if (this.browseFirst > 0) {
+      // Jump before replacing the rows, including when the cache reloads synchronously.
+      try { this.libraryScroller.scrollToIndex(0, false, ScrollAlign.START); } catch (e) {
+        // A detached grid must not prevent the new first page from loading.
+      }
+    }
+    try { await this.load(); } catch (e) { this.message = errorText(e as Error); }
   }
 
   private resetAccountState(): void {
@@ -2583,10 +2610,10 @@ struct Index {
     Column({ space: 12 }) {
       // BrandChoice owns its callback for the lifetime of the child. Recreate both on a new visit.
       ForEach([this.browseVisit], (visit: number) => {
-        BrandChoice({ label: $r('app.string.library_sort'), icon: $r('app.media.menu_sync'), available: !this.busy,
+        BrandChoice({ label: $r('app.string.library_sort'), icon: $r('app.media.menu_sort'), available: !this.busy,
           choices: librarySortChoices.map((choice: BrowseChoice): SelectOption => ({ value: text(choice.caption) })),
           selected: Math.max(0, librarySortFields.indexOf(this.librarySort)), onSelect: this.librarySortAction(visit, false) })
-        BrandChoice({ label: $r('app.string.library_order'), icon: $r('app.media.menu_sync'), available: !this.busy,
+        BrandChoice({ label: $r('app.string.library_order'), icon: $r('app.media.menu_sort'), available: !this.busy,
           choices: [{ value: text('sort_ascending') }, { value: text('sort_descending') }], selected: this.libraryDescending ? 1 : 0,
           onSelect: this.librarySortAction(visit, true) })
       }, (visit: number) => 'library-sort-' + visit.toString())
@@ -3620,6 +3647,7 @@ struct Index {
             } else if (this.mode === 'library' || this.mode === 'offline-library') {
               ForEach([this.browseVisit], (visit: number) => {
                 BrandHeader({ label: this.sectionTitle, searchable: true, onSearch: this.librarySearchAction(visit),
+                  sortMenu: this.librarySortMenu(visit), sortAvailable: !this.browseError && !this.libraryReport && !this.searchExpanded,
                   refreshable: true, available: !this.busy, onRefresh: () => this.load(), onBack: this.libraryBackAction(visit) })
               }, (visit: number) => 'library-header-' + visit.toString())
             } else {

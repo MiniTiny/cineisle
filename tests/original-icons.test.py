@@ -44,12 +44,17 @@ def contrast(first, second):
     return (light + 0.05) / (dark + 0.05)
 
 
+# These existing transport controls are authored separately from the generated 24-unit family.
+PLAYER_ASSETS = {'player_brightness.svg': 24, 'player_rewind.svg': 32, 'player_forward.svg': 32}
+
+
 class OriginalIconsTest(unittest.TestCase):
     def test_complete_family_matches_current_resource_files(self):
         expected = set(icons.outputs())
-        self.assertEqual(len(expected), 49)
+        self.assertEqual(len(expected), 50)
         actual = {p.name for p in MEDIA.glob('*.svg') if p.name.startswith(('nav_', 'detail_', 'menu_', 'player_'))}
-        self.assertEqual(actual, expected)
+        self.assertTrue(expected.isdisjoint(PLAYER_ASSETS))
+        self.assertEqual(actual, expected | PLAYER_ASSETS.keys())
 
     def test_generator_drift_gate_passes(self):
         result = subprocess.run([sys.executable, ROOT / 'scripts/generate-icons.py', '--check'], capture_output=True, text=True)
@@ -57,12 +62,13 @@ class OriginalIconsTest(unittest.TestCase):
         self.assertIn('generate-icons.py" --check', (ROOT / 'scripts/build.sh').read_text())
 
     def test_vectors_are_safe_self_contained_native_resources(self):
-        for name in icons.outputs():
+        for name in set(icons.outputs()) | PLAYER_ASSETS.keys():
             with self.subTest(icon=name):
                 root = ET.fromstring((MEDIA / name).read_text())
-                self.assertEqual(root.attrib['viewBox'], '0 0 24 24')
-                self.assertEqual(root.attrib['width'], '24')
-                self.assertEqual(root.attrib['height'], '24')
+                size = str(PLAYER_ASSETS.get(name, 24))
+                self.assertEqual(root.attrib['viewBox'], f'0 0 {size} {size}')
+                self.assertEqual(root.attrib['width'], size)
+                self.assertEqual(root.attrib['height'], size)
                 for node in root.iter():
                     self.assertIn(node.tag, {NS + s for s in ['svg', 'g', 'path', 'circle', 'rect']})
                     for key, value in node.attrib.items():
@@ -160,11 +166,12 @@ class OriginalIconsTest(unittest.TestCase):
             self.assertIn(f"app.media.menu_{name}", source)
 
     def test_playback_symbols_are_distinct_and_bound_to_native_controls(self):
-        shapes = [geometry((MEDIA / f'player_{name}.svg').read_text()) for name in icons.PLAYER]
-        self.assertEqual(len(set(shapes)), len(icons.PLAYER))
+        names = [f'player_{name}.svg' for name in icons.PLAYER] + list(PLAYER_ASSETS)
+        shapes = [geometry((MEDIA / name).read_text()) for name in names]
+        self.assertEqual(len(set(shapes)), len(names))
         source = (ROOT / 'entry/src/main/ets/pages/Player.ets').read_text()
-        for name in icons.PLAYER:
-            self.assertIn(f'app.media.player_{name}', source)
+        for name in names:
+            self.assertIn(f'app.media.{Path(name).stem}', source)
 
     def test_departure_and_chevron_use_the_existing_brand_palette(self):
         for name, color in [('logout', 'brand_warm'), ('chevron', 'brand_muted')]:
