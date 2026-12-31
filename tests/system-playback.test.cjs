@@ -938,6 +938,196 @@ async function sessionQuery(apiLevel, lookup, action) {
     if (original) api.getAVSession = original; else delete api.getAVSession;
   }
 }
+for (const mode of ['foreground', 'audio', 'pip']) {
+  test('pause repairs an unreported session loss without leaving ' + mode, async () => {
+    const { s, c, session, n, v } = await rig();
+    if (mode === 'audio') await s.setBackground(true);
+    if (mode === 'pip') await s.startPiP();
+    if (mode !== 'foreground') await s.background();
+    c.seek(12300);
+    await settle();
+    session.active = false;
+    await sessionQuery(22, () => { throw { code: 6600102 }; }, async calls => {
+      await s.pause(); await settle();
+      assert.equal(calls(), 1);
+      assert.equal(sdk.sessions.length, 2);
+      const replacement = sdk.sessions[1];
+      assert.equal(replacement.active, true);
+      assert.equal(replacement.states.at(-1).position.elapsedTime, 12300);
+      assert.equal(replacement.states.at(-1).state, 3);
+      assert.equal(replacement.metadata.at(-1).assetId, session.metadata.at(-1).assetId);
+      assert.equal(n.state, 'paused');
+      assert.equal(c.resumeOnReturn, false);
+      assert.equal(!!sdk.taskActive, false);
+      assert.equal(v.flags.pipActive, mode === 'pip');
+      await command(session, 'play');
+      assert.equal(n.state, 'paused');
+      await command(replacement, 'play');
+      assert.equal(n.state, 'playing');
+      assert.equal(!!sdk.taskActive, mode !== 'foreground');
+      assert.equal(nativePlayers.length, 1);
+      assert.deepEqual(v.errors, []);
+    });
+  });
+}
+for (const [level, code] of [[12, 6600102], [21, 6600102], [22, 6600101], [26, '6600102'], [26, 0]]) {
+  test('a pause keeps a live or unconfirmed session ' + [level, typeof code, code], async () => {
+    const { s, session, n, v } = await rig();
+    await sessionQuery(level, () => { if (code) throw { code }; return session; }, async calls => {
+      await command(session, 'pause');
+      for (let i = 0; i < 20; i++) s.sync(true);
+      await settle();
+      assert.equal(calls(), level < 22 ? 0 : 1);
+      assert.equal(n.state, 'paused');
+      assert.equal(sdk.sessions.length, 1);
+      assert.deepEqual(v.errors, []);
+    });
+  });
+}
+test('task release and a later explicit play do not wait on the pause lookup', async () => {
+  const { s, n } = await rig(), gate = deferred();
+  await s.setBackground(true);
+  await s.background();
+  await sessionQuery(26, async () => { await gate.promise; throw { code: 6600102 }; }, async calls => {
+    try {
+      let done = false;
+      s.pause().then(() => { done = true; });
+      await settle();
+      assert.equal(done, true);
+      assert.equal(calls(), 1);
+      assert.equal(sdk.taskActive, false);
+      assert.equal(n.state, 'paused');
+      await s.play(); await settle();
+      assert.equal(n.state, 'playing');
+      assert.equal(sdk.taskActive, true);
+      gate.resolve(); await settle();
+      assert.equal(sdk.sessions.length, 2);
+      assert.equal(sdk.sessions[1].states.at(-1).state, 2);
+      assert.equal(n.state, 'playing');
+      assert.equal(sdk.taskActive, true);
+    } finally { gate.resolve(); }
+  });
+});
+test('a late pause lookup does not replace the session already repaired by its observer', async () => {
+  const { s, session, n, v } = await rig(), gate = deferred();
+  await sessionQuery(26, async () => { await gate.promise; throw { code: 6600102 }; }, async calls => {
+    try {
+      await s.pause(); await settle();
+      assert.equal(calls(), 1);
+      session.lost(); await settle();
+      await command(sdk.sessions[1], 'play');
+      gate.resolve(); await settle();
+      assert.equal(sdk.sessions.length, 2);
+      assert.equal(v.flags.ready, true);
+      assert.equal(n.state, 'playing');
+      assert.deepEqual(v.errors, []);
+    } finally { gate.resolve(); }
+  });
+});
+test('a pause query overlapping foreground return and shutdown never recreates a closed owner', async () => {
+  const { s, session } = await rig(), gate = deferred();
+  await sessionQuery(26, async () => { await gate.promise; throw { code: 6600102 }; }, async calls => {
+    try {
+      await s.pause(); await settle();
+      assert.equal(calls(), 1);
+      await s.background(); s.foreground(); await settle();
+      assert.equal(calls(), 1);
+      await s.dispose();
+      gate.resolve(); await settle();
+      assert.equal(session.destroyed, 1);
+      assert.equal(SystemPlayback.current, undefined);
+      assert.equal(sdk.sessions.length, 1);
+    } finally { gate.resolve(); }
+  });
+});
+test('pause under revoked control does not try to restore access', async () => {
+  const { s, n } = await rig();
+  s.view.canControl = () => false;
+  await sessionQuery(26, () => { throw { code: 6600102 }; }, async calls => {
+    await s.pause(); await settle();
+    assert.equal(n.state, 'paused');
+    assert.equal(calls(), 0);
+    assert.equal(sdk.sessions.length, 1);
+  });
+});
+test('a transient hide without explicit pause checks the session only on return', async () => {
+  const { s, session, n } = await rig();
+  await sessionQuery(26, () => session, async calls => {
+    await s.background(); await settle();
+    assert.equal(calls(), 0);
+    assert.equal(n.state, 'paused');
+    s.foreground(); await settle();
+    assert.equal(calls(), 1);
+    assert.equal(n.state, 'playing');
+  });
+});
+for (const result of [true, false, 6600103, 6600102]) {
+  test('pause reuses the session observer and only trusts a positive active state ' + result, async () => {
+    const api = h.platform.get('@ohos.multimedia.avsession'), create = api.createAVSession;
+    let checks = 0, reads = 0;
+    api.createAVSession = async (...args) => {
+      const session = await create(...args);
+      const original = session.getController.bind(session);
+      session.getController = async () => {
+        ++reads;
+        const observer = await original();
+        observer.isActiveSync = () => {
+          ++checks;
+          if (typeof result === 'number') throw { code: result };
+          return result;
+        };
+        return observer;
+      };
+      return session;
+    };
+    try {
+      const { s, session, n, v } = await rig();
+      await sessionQuery(26, () => session, async calls => {
+        await s.pause(); await settle();
+        assert.equal(checks, 1);
+        assert.equal(calls(), result === true ? 0 : 1);
+        assert.equal(reads, 1);
+        assert.equal(n.state, 'paused');
+        assert.equal(sdk.sessions.length, 1);
+        assert.deepEqual(v.errors, []);
+      });
+    } finally { api.createAVSession = create; }
+  });
+}
+
+for (const mode of ['foreground', 'audio', 'pip']) {
+  test('native pause without a command detects missed session loss in ' + mode, async () => {
+    const { s, session, n, v } = await rig();
+    if (mode === 'audio') await s.setBackground(true);
+    if (mode === 'pip') await s.startPiP();
+    if (mode !== 'foreground') await s.background();
+    session.active = false;
+    await sessionQuery(26, () => { throw { code: 6600102 }; }, async calls => {
+      n.change('paused'); await settle();
+      n.change('paused'); s.sync(true); await settle();
+      assert.equal(calls(), 1);
+      assert.equal(sdk.sessions.length, 2);
+      assert.equal(sdk.sessions[1].states.at(-1).state, 3);
+      assert.equal(n.state, 'paused');
+      assert.equal(!!sdk.taskActive, false);
+      assert.equal(v.flags.pipActive, mode === 'pip');
+      assert.deepEqual(v.errors, []);
+    });
+  });
+}
+test('an old pause confirmation cannot check a session after control was revoked', async () => {
+  const { s, n } = await rig(), gate = deferred();
+  n.pause = async () => { await gate.promise; n.change('paused'); };
+  await sessionQuery(26, () => { throw { code: 6600102 }; }, async calls => {
+    const pending = s.pause();
+    s.view.canControl = () => false;
+    gate.resolve(); await pending; await settle();
+    assert.equal(calls(), 0);
+    assert.equal(n.state, 'paused');
+    assert.equal(sdk.sessions.length, 1);
+  });
+});
+
 for (const paused of [true, false]) {
   test('foreground detects missed destruction after both visibility notifications, paused=' + paused, async () => {
     const { s, n, session, c, v } = await rig();
