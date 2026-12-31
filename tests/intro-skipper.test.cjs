@@ -24,6 +24,45 @@ test('invalid identity, cancelled ownership and known no-network do zero HTTP',a
 test('cancellation destroys once and discards late successful responses',async()=>{const gate=h.deferred(),f=mockHttp(gate.promise),request=client.intro('episode',()=>true);request.cancel();assert.equal(await request.result,undefined);gate.resolve({responseCode:200,result:wire()});await new Promise(setImmediate);request.cancel();assert.equal(f.destroyed(),1);});
 test('optional total deadline respects a shorter user timeout, destroys once and ignores late success',async()=>{const gate=h.deferred(),f=mockHttp(gate.promise),nativeSet=global.setTimeout,nativeClear=global.clearTimeout;let timer;global.setTimeout=(fn,ms)=>{timer={fn,ms};return 77};global.clearTimeout=()=>{};try{NetworkPolicy.publish({...new NetworkOptions(),requestMs:1000});const request=client.intro('episode',()=>true);assert.equal(timer.ms,1000);timer.fn();assert.equal(await request.result,undefined);gate.resolve({responseCode:200,result:wire()});await new Promise(setImmediate);assert.equal(f.destroyed(),1);}finally{global.setTimeout=nativeSet;global.clearTimeout=nativeClear;}});
 test('a changed token or account identity cannot publish the old endpoint response',async()=>{const gate=h.deferred(),f=mockHttp(gate.promise),request=client.intro('episode',()=>true);client.session.token='changed';gate.resolve({responseCode:200,result:wire()});assert.equal(await request.result,undefined);assert.equal(f.destroyed(),1);});
+const compactId = 'deadbeef000040008000000000000001';
+const dashedId = 'deadbeef-0000-4000-8000-000000000001';
+const shortId = 'DEADBEEF-0-4000-8000-1';
+test('offline intro finds the same UUID after a cold start and merges only its aliases', async () => {
+  const recent = { ...segment, end: 35000 };
+  A.local.saveIntros([{ id: compactId, segment, touched: 9 },
+    { id: shortId, segment: recent, touched: 12 }, { id: 'movie', segment, touched: 10 }]);
+  client = h.activate();
+  const calls = [];
+  client.intro = id => { calls.push(id); return ticket(undefined); };
+  assert.deepEqual(await load(true, () => true, dashedId).result, recent);
+  assert.deepEqual(await load(false, () => true, compactId.toUpperCase()).result, recent);
+  assert.deepEqual(calls, []);
+  assert.deepEqual(A.local.intros().map(row => row.id), [dashedId, 'movie']);
+  assert.deepEqual(A.local.intros()[1], { id: 'movie', segment, touched: 10 });
+  repo.remove(A.local, shortId);
+  assert.deepEqual(A.local.intros().map(row => row.id), ['movie']);
+});
+test('intro lookup keeps the original server spelling, isolates accounts and distinguishes opaque IDs', async () => {
+  const calls = [];
+  client.intro = id => { calls.push(id); return ticket(segment); };
+  assert.deepEqual(await load(false, () => true, compactId).result, segment);
+  assert.deepEqual(await load(false, () => true, dashedId.toUpperCase()).result, segment);
+  assert.deepEqual(calls, [compactId]);
+  assert.equal(A.local.intros()[0].id, dashedId);
+  await load(false, () => true, 'Movie').result;
+  assert.equal(await load(true, () => true, 'movie').result, undefined);
+  client = h.activate('another');
+  assert.equal(await load(true, () => true, shortId).result, undefined);
+});
+test('retired intro reads cannot touch the matching legacy UUID', async () => {
+  const original = [{ id: compactId, segment, touched: 123 }];
+  A.local.saveIntros(original);
+  const read = A.local.intros.bind(A.local);
+  let active = true;
+  A.local.intros = () => { active = false; return read(); };
+  assert.equal(await load(true, () => active, dashedId).result, undefined);
+  assert.deepEqual(read(), original);
+});
 test('successful timestamps survive cold LocalStore reconstruction and offline does zero requests',async()=>{let calls=0;client.intro=()=>{calls++;return ticket(segment)};assert.deepEqual(await load().result,segment);const file=path.join(A.local.directory,'intros.json');assert.ok(!fs.readFileSync(file,'utf8').includes('token'));const next=h.activate();assert.deepEqual(await repo.load(next,A.local,'episode',true,()=>true).result,segment);assert.equal(calls,1);});
 test('another account cannot read or reuse this account intro cache',async()=>{client.intro=()=>ticket(segment);await load().result;const other=h.activate('other');assert.equal(await repo.load(other,A.local,'episode',true,()=>true).result,undefined);});
 test('a late response after account switch cannot save to either account',async()=>{const gate=h.deferred(),local=A.local;client.intro=()=>({result:gate.promise,cancel(){}});const request=load(false,()=>client===A.client);h.activate('other');gate.resolve(segment);assert.equal(await request.result,undefined);assert.deepEqual(local.intros(),[]);assert.deepEqual(A.local.intros(),[]);});

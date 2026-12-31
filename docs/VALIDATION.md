@@ -846,6 +846,8 @@ node tests/poster-cache-ui.test.cjs
 
 ## Intro Skipper片头跳过
 
+运行 `node tests/intro-skipper.test.cjs`、`node tests/bif-trickplay.test.cjs` 和 `node tests/multi-version.test.cjs`。用不同 UUID 写法存储和播放同一媒体，冷启动后断网核对片头提示、跳转和拖动预览。联网命中缓存时不再访问插件。覆盖重复时间段、损坏的规范 BIF、旧文件、取消读取、切换账户和末版清理，检查其他媒体及下载文件未受影响。
+
 暂停和播放中分别拖到零点、提示区间内与片头之后，延迟原生确认并回调旧位置。确认前普通控件和全屏浮层都不能覆盖跳转。再测连续跳转、原生拒绝、确认落回原位置、播放时钟已经越过提示区间，以及切集或重新加载片头数据后点击旧按钮。
 
 `node tests/intro-skipper.test.cjs`验证固定插件路由/认证与网络边界、秒到毫秒转换、畸形与超大数据、真实时长/提示窗口、超时/取消/迟到响应、账户缓存隔离/坏数据保留/512项淘汰、下载时预取及旧偏好兼容；执行实际播放器方法，验证暂停时只seek、PIN/控制锁/PiP/后台/忙碌和切源等门禁。`node tests/intro-skipper-ui.test.cjs`用SDK构建树检查窄屏、短横屏及1/2倍字体，覆盖滚动控件与自动隐藏后的独立入口、隐藏条件、实际回调和偏好保存失败。夹具不等于实际插件或原生seek验收。

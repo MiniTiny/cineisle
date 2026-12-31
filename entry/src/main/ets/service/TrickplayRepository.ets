@@ -43,15 +43,16 @@ export class TrickplayRepository {
       try {
         if (!live() || !/^[a-zA-Z0-9-]{1,128}$/.test(id)) { return; }
         const root = local ? local.directory + '/trickplay-v1' : '';
+        const key = MediaIdentity.key(id);
         let data: BifData | undefined;
-        if (root) { try { data = await this.disk(() => live() ? this.read(root + '/' + id + '.bif', live) : Promise.resolve(undefined)); } catch (e) {} }
+        if (root) { try { data = await this.disk(() => this.cached(root, key, live)); } catch (e) {} }
         if (!live()) { return; }
         if (data) { finish(data); return; }
         if (offline) { return; }
         transfer = client.trickplay(id, live); const bytes = await transfer.result;
         if (!live() || !bytes) { return; }
         data = parseBif(bytes); if (!data) { return; }
-        if (root) { try { await admit(() => this.disk(() => this.save(root, id, bytes, live))); } catch (e) { /* Preview remains available in memory when optional cache cannot be admitted. */ } }
+        if (root) { try { await admit(() => this.disk(() => this.save(root, key, bytes, live))); } catch (e) { /* Preview remains available in memory when optional cache cannot be admitted. */ } }
         if (live()) { finish(data); }
       } catch (e) { /* Optional plugin/cache errors never fail playback or a video download. */ }
       finally { finish(); }
@@ -65,6 +66,26 @@ export class TrickplayRepository {
       const job = this.waiting.shift()!; if (!job.live()) { job.done(); continue; }
       ++this.active; job.run().finally(() => { --this.active; this.drain(); });
     }
+  }
+  private async cached(root: string, key: string, allowed: () => boolean): Promise<BifData | undefined> {
+    if (!allowed()) { return undefined; }
+    const name = key + '.bif';
+    const current = await this.read(root + '/' + name, allowed);
+    if (current || !allowed() || !MediaIdentity.canonical(key) || !fs.accessSync(root)) { return current; }
+
+    // Legacy files used the original server spelling. Read them in place under the same disk queue.
+    const files = await fs.listFile(root);
+    if (!allowed()) { return undefined; }
+    const aliases = files.filter((file: string) => {
+      const match = /^([a-zA-Z0-9-]{1,128})\.bif$/.exec(file);
+      return file !== name && !!match && MediaIdentity.same(match[1], key);
+    }).sort().slice(0, TrickplayRepository.maxCacheFiles);
+    for (const alias of aliases) {
+      if (!allowed()) { return undefined; }
+      const data = await this.read(root + '/' + alias, allowed);
+      if (data) { return data; }
+    }
+    return undefined;
   }
   private async read(path: string, allowed: () => boolean): Promise<BifData | undefined> {
     try {
