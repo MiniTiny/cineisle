@@ -8,6 +8,11 @@ import { errorText } from '../utils/Strings';
 import { BrandButton } from './BrandButton';
 import { BrandState } from './BrandState';
 
+// The address field can submit the same cancellable lookup as the visible button.
+export interface ManualServerSubmit {
+  connect?: () => void;
+}
+
 @Component
 export struct ManualServerConnect {
   @StorageLink('cineIslePalette') palette: UiPalette = new UiPalette();
@@ -24,8 +29,19 @@ export struct ManualServerConnect {
   private alive: boolean = false;
   private revision: number = 0;
 
-  aboutToAppear(): void { this.owner = AppService.client; this.alive = true; }
-  aboutToDisappear(): void { this.alive = false; this.reset(); }
+  submit?: ManualServerSubmit;
+  private readonly submitLookup: () => void = () => { this.connect(); };
+
+  aboutToAppear(): void {
+    this.owner = AppService.client;
+    this.alive = true;
+    if (this.submit) { this.submit.connect = this.submitLookup; }
+  }
+  aboutToDisappear(): void {
+    if (this.submit && this.submit.connect === this.submitLookup) { this.submit.connect = undefined; }
+    this.alive = false;
+    this.reset();
+  }
   private reset(): void {
     ++this.revision;
     this.lookup.cancel();
