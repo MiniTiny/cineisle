@@ -1,6 +1,6 @@
 import { HomeSection, MediaItem } from '../model/Models';
 import { ClientRead, JellyfinClient } from './JellyfinClient';
-import { ReadFailure } from '../utils/Failures';
+import { mediaReadConnectionFailure, ReadFailure } from '../utils/Failures';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { NetworkPolicy } from '../utils/NetworkOptions';
 import { authorizationFailure } from '../utils/Experience';
@@ -88,8 +88,15 @@ export class ProgressiveHome {
     });
   }
 
+  private discardPreview(id: string): void {
+    if (this.cachedIds.delete(id)) { this.sections.delete(id); }
+  }
+
   private emit(localChange: boolean = false): void {
     if (!this.alive) { return; }
+    if (this.cachedIds.size && !NetworkPolicy.cacheAllowed()) {
+      this.cachedIds.forEach((id: string) => this.discardPreview(id));
+    }
     const update: HomeUpdate = { sections: this.requests.map((r: HomeRequest) => this.sections.get(r.id)).filter((s: HomeSection | undefined) => !!s) as HomeSection[],
       failures: Array.from(this.errors.values()), busy: this.pending.size > 0, cached: this.cachedIds.size > 0 };
     if (localChange) { update.localChange = true; }
@@ -168,6 +175,16 @@ export class ProgressiveHome {
           // Authorization ends this loader; a section retry cannot revive it.
           this.publish({ sections: [], failures: [], busy: false, cached: false, error: error });
           return;
+      }
+      if (!mediaReadConnectionFailure(error)) {
+        if (request.id === 'libraries') {
+          // A failed views read invalidates the library previews, including the legacy flat shelf.
+          this.cachedIds.forEach((id: string) => {
+            if (id === 'cached' || this.sections.get(id)?.libraryId) { this.discardPreview(id); }
+          });
+        } else {
+          this.discardPreview(request.id);
+        }
       }
       this.errors.set(request.id, { id: request.id, name: request.name, message: error.message,
         reason: new ReadFailure(error), attempt: ++this.failureAttempt });
