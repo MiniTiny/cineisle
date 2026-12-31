@@ -27,6 +27,7 @@
     "GetUserImage",
     "GetItemImage",
     "GetItemImageByIndex",
+    "PostCapabilities",
     "ReportPlaybackStart",
     "ReportPlaybackProgress",
     "ReportPlaybackStopped",

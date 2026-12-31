@@ -94,7 +94,8 @@ for (const version of ['10.8.13', '10.10.0']) for (const entry of ['batch', 'pro
       assert.equal(sections[1].items[0].PlayAccess, 'None');
       assert.equal(sections[1].items[1].MissingEpisode, true);
       if (entry === 'Index') assert.deepEqual(ids(A.local.home()), expected);
-      assert.equal(f.requests().length, 5);
+      assert.equal(f.requests().filter(r => r.phase !== 'capabilities').length, 5);
+      assert.equal(f.requests().filter(r => r.phase === 'capabilities').length, entry === 'Index' ? 1 : 0);
     });
   });
 }
@@ -135,7 +136,8 @@ for (const phase of ['resume', 'nextup', 'views', 'latest']) {
         assert.deepEqual(before, live.flatMap((row, i) => !affected[i] ? [row] : keep ? [ids(saved)[i]] : []));
         assert.deepEqual(flags, [keep, ...affected.map(hit => hit && keep)]);
         assert.deepEqual(disk, saved);
-        assert.deepEqual(f.requests().slice(start).map(r => r.phase), phase === 'views' ? ['views', 'latest', 'latest'] : [phase]);
+        const retry = phase === 'views' ? ['views', 'latest', 'latest'] : [phase];
+        assert.deepEqual(f.requests().slice(start).map(r => r.phase), [...retry, 'capabilities']);
         assert.deepEqual(ids(p.homeSections), live);
         assert.deepEqual(ids(A.local.home()), live);
         assert.equal(p.usingCache, false); assert.deepEqual(p.homeFailures, []);

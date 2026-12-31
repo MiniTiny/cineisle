@@ -73,6 +73,35 @@ test('login uses generated public/auth operations and updates the same transport
   queue.push(response(page([film]))); await client.libraries();
   assert.ok(last().options.header.Authorization.includes('Token="fixture-token"'));
 });
+for (const version of ['10.8.9', '10.10.0']) test(version + ' registers only video playback once per client', async () => {
+  const client = new JellyfinClient(session(), version);
+  queue.push(response('', 204));
+  assert.deepEqual(await Promise.all([client.registerVideoPlayback(), client.registerVideoPlayback()]), [true, true]);
+  assert.equal(await client.registerVideoPlayback(), true);
+  assert.equal(requests.length, 1); route('PostCapabilities', '/Sessions/Capabilities', 'POST');
+  assert.deepEqual([...url().searchParams].sort(), [['playableMediaTypes', 'Video'], ['supportsMediaControl', 'false']]);
+  assert.equal(Object.hasOwn(last().options, 'extraData'), false);
+});
+for (const status of [401, 403, 503, 0]) test('optional capability failure is contained without replay ' + status, async () => {
+  const client = new JellyfinClient(session(), '10.10.0');
+  queue.push(status ? response({}, status) : Error('offline'));
+  assert.equal(await client.registerVideoPlayback(), false);
+  assert.equal(await client.registerVideoPlayback(), false);
+  assert.equal(requests.length, 1);
+});
+test('capability registration requires an authenticated negotiated session and connectivity', async () => {
+  const { NetworkPolicy } = load('utils/NetworkOptions.ts');
+  for (const key of ['token', 'serverId', 'userId', 'deviceId']) {
+    assert.equal(await new JellyfinClient({ ...session(), [key]: '' }, '10.10.0').registerVideoPlayback(), false);
+  }
+  assert.equal(await new JellyfinClient(session()).registerVideoPlayback(), false);
+  const client = new JellyfinClient(session(), '10.10.0');
+  NetworkPolicy.networkAvailable = () => false;
+  try { assert.equal(await client.registerVideoPlayback(), false); }
+  finally { NetworkPolicy.networkAvailable = undefined; }
+  assert.equal(requests.length, 0);
+  queue.push(response('', 204)); assert.equal(await client.registerVideoPlayback(), true);
+});
 test('libraries preserve nullable DTO fields and use explicit user context', async () => {
   const client = new JellyfinClient(session(), '10.10.0');
   queue.push(response(page([{ ...film, Overview: null, UserData: { Played: false, PlayCount: 0 }, ImageTags: { Primary: 'tag' }, People: null }])));

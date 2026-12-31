@@ -48,7 +48,7 @@ for (const status of [401, 403]) for (const target of ['resume', 'nextup', 'view
       assert.ok(result.saved.length > 0, 'fatal failure must not replace durable Home cache with an empty result');
       assert.equal(result.routes.length, status === 401 ? 1 : 0);
       if (status === 401) assert.deepEqual(result.routes[0], { url: 'pages/Accounts', params: { expectedServerId: 'server', reauthenticateUserId: 'a' } });
-      assert.deepEqual(phases, ['resume', 'nextup', 'views', 'latest']); assert.notEqual(p.homeLoader, stopped);
+      assert.deepEqual(phases, ['resume', 'nextup', 'views', 'latest', 'capabilities']); assert.notEqual(p.homeLoader, stopped);
       assert.equal(p.homeError, ''); assert.equal(p.message, ''); assert.equal(p.busy, false);
       assert.deepEqual(p.homeSections.map(s => s.id), ['resume', 'nextup', 'library-movies']);
       assert.ok(saved.size > 0);

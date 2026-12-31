@@ -80,7 +80,8 @@ for (const late of [true, false]) {
         assert.deepEqual(after, [['resume', keep.Id]]); assert.deepEqual(saved, after);
         assert.deepEqual(rows(p), [['resume', alias.Id, keep.Id]]);
         assert.deepEqual(rows({ homeSections: A.local.home() }), rows(p));
-        assert.equal(f.requests().length, 8);
+        assert.equal(f.requests().filter(r => r.phase !== 'capabilities').length, 8);
+        assert.equal(f.requests().filter(r => r.phase === 'capabilities').length, 1);
       });
     } finally { p.onPageHide(); }
   });
@@ -232,7 +233,7 @@ test('SDK home settings ignores stale buttons after PIN, refresh, hide, session 
   saved(); await settle(); p.onPageHide();
   check(() => {
     assert.deepEqual(routes, []); assert.equal(beforeSwitch, 0);
-    assert.deepEqual(refreshed, ['resume', 'nextup', 'views']);
+    assert.deepEqual(refreshed, ['resume', 'nextup', 'views', 'capabilities']);
     assert.deepEqual(f.requests().map(r => r.phase), refreshed);
   });
 });
@@ -268,6 +269,19 @@ function onlineControl(tree) {
   assert.ok(control, 'manual offline home must offer a return to online mode');
   return control.attrs.onClick[0];
 }
+test('live home and refresh stay usable during a slow and rejected capability POST', async check => {
+  client(); const gate = h.deferred(), p = h.page({ tab: 1 });
+  f.provider(phase => phase === 'capabilities' ? gate.promise :
+    response(page(phase === 'resume' ? [item('live', 10, 42)] : [])));
+  const pending = p.load(); await settle();
+  const during = [p.busy, rows(p), f.requests().map(r => r.phase)];
+  gate.resolve(fail()); await pending; await settle(); await p.load();
+  check(() => {
+    assert.deepEqual(during, [false, [['resume', 'live']], ['resume', 'nextup', 'views', 'capabilities']]);
+    assert.deepEqual(f.requests().filter(r => r.phase === 'capabilities').map(r => r.options.method), ['POST']);
+    assert.deepEqual(rows(p), [['resume', 'live']]); assert.equal(p.homeError, ''); assert.equal(p.message, '');
+  });
+});
 test('SDK empty offline home saves the account preference before refreshing once', async check => {
   const c = client(), disk = new LocalStore(h.context, c.session);
   A.experience.update(s => { s.offline = true; });
@@ -280,8 +294,8 @@ test('SDK empty offline home saves the account preference before refreshing once
   const go = onlineControl(tree);
   go(); go(); await settle(); redraw(tree);
   check(() => {
-    assert.deepEqual(offlineAtRequest, [false, false, false]);
-    assert.deepEqual(f.requests().map(r => r.phase), ['resume', 'nextup', 'views']);
+    assert.deepEqual(offlineAtRequest, [false, false, false, false]);
+    assert.deepEqual(f.requests().map(r => r.phase), ['resume', 'nextup', 'views', 'capabilities']);
     assert.deepEqual(rows(p), [['resume', 'fresh']]); assert.equal(p.offline, false);
     assert.equal(p.tab, 1); assert.equal(p.busy, false); assert.equal(button(tree, 'home_go_online'), undefined);
   });
@@ -309,7 +323,7 @@ test('SDK write failure keeps the offline home usable and retryable', async chec
   onlineControl(tree)(); await settle();
   check(() => {
     assert.deepEqual(failed, [true, true, expected, true, 0]);
-    assert.equal(A.local.experience().offline, false); assert.equal(p.message, ''); assert.equal(f.requests().length, 3);
+    assert.equal(A.local.experience().offline, false); assert.equal(p.message, ''); assert.deepEqual(f.requests().map(r => r.phase), ['resume', 'nextup', 'views', 'capabilities']);
   });
 });
 test('SDK only a current, visible and unlocked home can leave manual offline mode', async check => {

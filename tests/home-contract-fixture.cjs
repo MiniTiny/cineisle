@@ -14,7 +14,8 @@ const shelfItem = (phase, id = phase) => phase === 'nextup'
 const view = (id, type) => ({ ...h.library(id), CollectionType: type });
 const response = (value, status = 200) => ({ responseCode: status, result: JSON.stringify(value) });
 const page = items => ({ Items: items, TotalRecordCount: items.length });
-const phaseOf = pathname => pathname.endsWith('/System/Info/Public') ? 'version' : pathname.endsWith('/Resume') ? 'resume' : pathname.endsWith('/NextUp') ? 'nextup' : pathname.endsWith('/Latest') ? 'latest' : 'views';
+const phaseOf = pathname => pathname.endsWith('/Sessions/Capabilities') ? 'capabilities' :
+  pathname.endsWith('/System/Info/Public') ? 'version' : pathname.endsWith('/Resume') ? 'resume' : pathname.endsWith('/NextUp') ? 'nextup' : pathname.endsWith('/Latest') ? 'latest' : 'views';
 async function before() {
   h.reset(); strings.initializeStrings(h.context.resourceManager);
   const fault = (process.argv.find(arg => arg.startsWith('--fault=')) || '').slice(8);

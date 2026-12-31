@@ -2,6 +2,8 @@
 
 ## 可复现检查
 
+运行 `node tests/openapi-regression.test.cjs` 和 `node tests/cached-home-page.test.cjs`。在 10.8 和 10.10 夹具上核对首页成功后发出的 `POST /Sessions/Capabilities`，仅声明视频播放，关闭远程控制。检查缓存预览、手动离线、断网与账号切换。延迟或拒绝登记请求，确认首页仍可用且刷新不重复登记。
+
 在配置 DevEco Studio SDK 与 Node.js、Python 3.12+及主机gperf后执行：
 
 ```bash

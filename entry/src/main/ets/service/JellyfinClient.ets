@@ -23,7 +23,7 @@ import { HttpRequestBudget } from '../api/HttpRequestBudget';
 import { PosterTransport } from '../api/PosterTransport';
 import { PosterTarget, PosterTransfer } from '../utils/PosterOptions';
 import { ApiTransport, JellyfinApi, getItemsFromQuery } from '../api/generated/JellyfinApi';
-import { BaseItemKind, GetSubtitleRequest, ImageType, ItemFields, PlayMethod, RecommendationDto, AuthenticationResult, PublicSystemInfo, UserDto, QuickConnectResult } from '../api/generated/Models';
+import { BaseItemKind, GetSubtitleRequest, ImageType, ItemFields, MediaType, PlayMethod, RecommendationDto, AuthenticationResult, PublicSystemInfo, UserDto, QuickConnectResult } from '../api/generated/Models';
 import { episodeQueuePage, itemPage, listItems, mediaItem, mediaItems, playbackInfo } from '../api/DomainMapping';
 
 export interface ClientRead {
@@ -59,6 +59,7 @@ export class JellyfinClient {
   private api: JellyfinApi;
   private versionResolved: boolean = false;
   private negotiatedVersion: string = '';
+  private capabilityRegistration?: Promise<boolean>;
   private versionRequest?: Promise<void>;
   constructor(session: Session, serverVersion: string = '', budget?: HttpRequestBudget) {
     this.session = session;
@@ -94,6 +95,21 @@ export class JellyfinClient {
     const request = this.versionRequest;
     try { await request; }
     catch (e) { if (this.versionRequest === request) { this.versionRequest = undefined; } throw e as Error; }
+  }
+
+  // Local AVSession controls do not imply support for incoming Jellyfin commands.
+  async registerVideoPlayback(): Promise<boolean> {
+    if (!this.versionResolved || !this.session.token || !this.session.userId ||
+      !this.session.serverId || !this.session.deviceId) { return false; }
+    try {
+      if (NetworkPolicy.networkAvailable?.() === false) { return false; }
+      if (!this.capabilityRegistration) {
+        this.capabilityRegistration = this.api.postCapabilities({
+          playableMediaTypes: [MediaType.Video], supportsMediaControl: false
+        }).then((): boolean => true).catch((): boolean => false);
+      }
+      return this.capabilityRegistration;
+    } catch (e) { return false; }
   }
 
   private deviceAdmission(id: string, permit: () => boolean): void {
