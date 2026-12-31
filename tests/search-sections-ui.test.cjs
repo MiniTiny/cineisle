@@ -2,6 +2,161 @@
 const assert = require('node:assert/strict');
 const { render, flat, button } = require('./brand-forms.test.cjs');
 const tests = [], test = (name, fn) => tests.push([name, fn]);
+async function tabResults({ tab = 1, first = 31, type = '', expanded = false } = {}) {
+  const jumps = [], measured = [];
+  const grid = await resultGrid(false, type, {
+    tab, searchExpanded: expanded, searchScroller: {
+      getItemRect(index) { measured.push(index); return { y: -19, height: 210 }; },
+      scrollToIndex(index, smooth, align, options) { jumps.push([index, smooth, align, options?.extraOffset.value]); },
+      scrollTo() {}
+    }
+  });
+  const { p, ui, redraw } = grid;
+  const events = observeSearchGrid(p, ui);
+  searchService.experience.update(s => { s.searches = ['Previous']; });
+  p.refreshSearchHistory();
+  searchHost.queue.push(resultPage(60, 60, 121, type));
+  await p.load(true); redraw();
+  const old = events.scroll(), oldFooter = grid.footer();
+  old(first, first + 5);
+  const tap = label => { redraw(); button(ui, label).attrs.onClick[0](); };
+  const resume = () => tap(['tab_recommend', 'tab_home', 'tab_more', 'tab_actors', 'tab_more'][tab]);
+  tap(tab === 3 ? 'tab_more' : 'tab_actors');
+  assert.equal(p.mode, '');
+  assert.equal(p.search, '');
+  return { ...grid, ...events, jumps, measured, tap, resume, old, oldFooter };
+}
+
+for (const [tab, first, raw, type] of [[1, 31, 84, ''], [2, 47, 10, ''], [4, 112, 83, ''],
+  [0, 78, 75, 'Series'], [3, 69, 66, 'Episode'], [1, 43, 1, '']]) {
+  test('tab ' + tab + ' restores the submitted search at grouped cell ' + first, async () => {
+    const f = await tabResults({ tab, first, type });
+    const start = raw < 60 ? 0 : 60;
+    const page = resultPage(start, 60, 121, type), data = JSON.parse(page.result);
+    data.Items[raw - start].Name = 'Updated';
+    searchHost.queue.push(searchHost.response(data), resultPage(120, 1, 121, type));
+    f.resume(); await settleSearch();
+    assert.equal(f.p.mode, 'search');
+    assert.equal(f.p.tab, tab); assert.equal(f.p.searchQuery, 'Island'); assert.equal(f.p.searchType, type);
+    assert.equal(f.p.search, 'Draft'); assert.equal(f.p.searchExpanded, false);
+    assert.deepEqual(offsets(), [0, 60, start]);
+    assert.equal(searchHost.requests[2].url, searchHost.requests[start === 60 ? 1 : 0].url);
+    assert.equal(f.p.items[raw].Name, 'Updated');
+    f.old(0, 1); f.oldFooter.tap(); f.layout(); f.layout();
+    assert.deepEqual(f.jumps, [[first, false, 'start', 27]]);
+    f.redraw(); f.footer().tap(); await settleSearch();
+    assert.deepEqual(offsets(), [0, 60, start, 120]);
+    assert.deepEqual(Array.from(searchService.experience.snapshot().searches), ['Previous']);
+    f.p.aboutToDisappear();
+  });
+}
+test('one header tap brings the recycled editor back to the top of resumed results', async () => {
+  const f = await tabResults({ tab: 2 });
+  searchHost.queue.push(resultPage(60, 60, 121));
+  f.resume(); await settleSearch(); f.layout();
+  f.tap('search_hint');
+  assert.deepEqual(f.jumps, [[31, false, 'start', 27], [0, false, 'start', undefined]]);
+  assert.equal(f.p.searchExpanded, true);
+  assert.equal(f.p.searchFocusVisit, f.p.searchRevision);
+  assert.equal(f.p.search, 'Draft'); assert.equal(f.p.searchQuery, 'Island');
+  assert.deepEqual(offsets(), [0, 60, 60]); f.p.aboutToDisappear();
+});
+test('an open draft follows the submitted query without replaying history or focusing the field', async () => {
+  const f = await tabResults({ first: 32, expanded: true });
+  searchService.experience.update(s => { s.searches = []; });
+  searchHost.queue.push(resultPage(60, 60, 121));
+  f.resume(); await settleSearch(); f.layout(); f.redraw();
+  assert.equal(f.p.searchExpanded, true); assert.equal(f.p.search, 'Draft');
+  assert.equal(f.p.searchQuery, 'Island'); assert.equal(f.p.searchFocusVisit, undefined);
+  assert.deepEqual(f.measured, [32]); assert.deepEqual(f.jumps, [[31, false, 'start', 27]]);
+  assert.equal(new URL(searchHost.requests.at(-1).url).searchParams.get('searchTerm'), 'Island');
+  assert.deepEqual(Array.from(searchService.experience.snapshot().searches), []);
+  searchHost.queue.push(resultPage(0, 2, 2));
+  button(f.ui, 'search_action').attrs.onClick[0](); await settleSearch();
+  assert.equal(new URL(searchHost.requests.at(-1).url).searchParams.get('searchTerm'), 'Draft');
+  assert.deepEqual(Array.from(searchService.experience.snapshot().searches), ['Draft']);
+  assert.equal(f.p.items.length, 2); f.p.aboutToDisappear();
+});
+for (const loss of ['lock', 'session', 'account', 'dispose', 'store']) {
+  test('suspended search expires on ' + loss, async () => {
+    const f = await tabResults({ tab: 4 });
+    if (loss === 'lock') { f.p.locked = true; f.p.catalogUpdated(); f.p.locked = false; }
+    if (loss === 'session') f.c.session.token = 'renewed';
+    if (loss === 'account') { searchHost.activate('next'); f.p.resetAccountState(); }
+    if (loss === 'dispose') f.p.aboutToDisappear();
+    if (loss === 'store') searchService.experience = Object.create(searchService.experience);
+    f.resume(); await settleSearch(); f.layout();
+    assert.equal(f.p.tab, 4); assert.equal(f.p.mode, ''); assert.equal(f.p.searchQuery, '');
+    assert.deepEqual(offsets(), [0, 60]); assert.deepEqual(f.jumps, []);
+  });
+}
+for (const phase of ['read', 'layout', 'drag']) {
+  test('a returning tab handles another departure or gesture during ' + phase, async () => {
+    const f = await tabResults(), gate = searchHost.deferred();
+    searchHost.queue.push(phase === 'layout' ? resultPage(60, 60, 121) : gate.promise);
+    f.resume(); await settleSearch();
+    if (phase === 'drag') { f.redraw(); dragGrid(f.ui)(); }
+    else {
+      f.tap('tab_actors');
+      searchHost.queue.push(resultPage(60, 60, 121));
+      f.resume(); await settleSearch();
+    }
+    gate.resolve(phase === 'drag' ? resultPage(60, 60, 121) : { responseCode: 401, result: '' });
+    await settleSearch(); f.layout();
+    assert.equal(f.p.items.length, 120); assert.equal(f.p.browseError, '');
+    assert.deepEqual(offsets(), phase === 'drag' ? [0, 60, 60] : [0, 60, 60, 60]);
+    assert.deepEqual(f.jumps, phase === 'drag' ? [] : [[31, false, 'start', 27]]);
+    f.p.aboutToDisappear();
+  });
+}
+for (const change of ['shift', 'delete', 'forbidden']) {
+  test('tab search drops an invalid prefix after ' + change, async () => {
+    const f = await tabResults();
+    if (change === 'delete') {
+      const removed = { ...searchHost.film('hit-3'), CanDelete: true };
+      f.c.detail = async () => removed; f.c.removeItem = async () => {};
+      await searchService.deleteMedia(removed);
+    }
+    if (change === 'shift') searchHost.queue.push(resultPage(60, 1, 61));
+    searchHost.queue.push(change === 'forbidden' ? { responseCode: 403, result: '' } : resultPage(0, 8, 8, 'Movie'));
+    f.resume(); await settleSearch(); f.layout();
+    assert.deepEqual(offsets(), change === 'shift' ? [0, 60, 60, 0] : [0, 60, change === 'delete' ? 0 : 60]);
+    assert.equal(f.p.items.length, change === 'delete' ? 7 : change === 'shift' ? 8 : 0);
+    if (change === 'forbidden') assert.ok(f.p.browseError);
+    assert.deepEqual(f.jumps, []); f.p.aboutToDisappear();
+  });
+}
+test('explicitly exiting the resumed directory search leaves the directory, then More', async () => {
+  const f = await tabResults({ tab: 2 });
+  f.c.libraries = async () => [searchHost.library('coast')];
+  searchHost.queue.push(resultPage(60, 60, 121));
+  f.resume(); await settleSearch(); f.layout();
+  assert.equal(f.p.onBackPress(), true); await settleSearch();
+  assert.equal(f.p.mode, ''); assert.equal(f.p.tab, 2);
+  assert.equal(f.p.libraries[0].Id, 'coast');
+  f.p.onBackPress(); f.tap('tab_actors'); f.tap('tab_more'); await settleSearch();
+  assert.equal(f.p.tab, 4); assert.equal(f.p.mode, '');
+  assert.deepEqual(offsets(), [0, 60, 60]); f.p.aboutToDisappear();
+});
+test('a cached search tab follows a renamed work across group changes', async () => {
+  const jumps = [];
+  const f = await resultGrid(false, '', { searchExpanded: false, searchScroller: {
+    getItemRect: () => ({ y: 23, height: 190 }),
+    scrollToIndex: (index, smooth, align, options) => jumps.push([index, options.extraOffset.value])
+  } });
+  const events = observeSearchGrid(f.p, f.ui);
+  searchService.experience.update(s => { s.offline = true; });
+  searchService.snapshot = searchHost.snapshot(cacheRows);
+  await f.p.load(); f.redraw();
+  events.scroll()(6, 8);
+  f.p.switchTab(3);
+  searchService.snapshot = searchHost.snapshot([hit('first', 'A', 'Series'), hit(aliasId, 'Z', 'Series')]);
+  f.p.switchTab(1); await settleSearch(); events.layout();
+  assert.equal(f.p.mode, 'search'); assert.equal(f.p.usingCache, true);
+  assert.deepEqual(jumps, [[4, -15]]); assert.deepEqual(offsets(), [0]);
+  f.p.aboutToDisappear();
+});
+
 const items = [{ Id: 'e', Name: 'Island', Type: 'Episode' }, { Id: 'm', Name: 'Island', Type: 'Movie' }, { Id: 's', Name: 'Island', Type: 'Series' }];
 const page = (props = {}, scale = 1) => render('Index', { ready: true, signedIn: true, mode: 'search', searchExpanded: true, searchQuery: 'Island', items, total: 80, ...props }, scale);
 for (const [searchOnly, width, height, scale, via] of [

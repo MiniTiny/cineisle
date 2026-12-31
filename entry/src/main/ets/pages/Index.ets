@@ -86,11 +86,7 @@ interface TabPosition {
   restore: () => void;
 }
 
-interface LibraryTab {
-  id: string;
-  title: string;
-  type: string;
-  current: () => boolean;
+interface BrowseTab extends TabPosition {
   page?: BrowseReturn;
 }
 
@@ -262,8 +258,8 @@ struct Index {
   @State private browseVisit: number = 0;
   private librarySearchVisit?: number;
   @State private libraryFromHome: boolean = false;
-  private readonly libraryTabs: Map<number, LibraryTab> = new Map<number, LibraryTab>();
-  private restoringLibrary?: BrowseReturn;
+  private readonly browseTabs: Map<number, BrowseTab> = new Map<number, BrowseTab>();
+  private restoringPage?: BrowseReturn;
   private sessionClient: JellyfinClient | undefined = undefined;
   private accountChanged: () => void = () => { if (this.discoveryVisible && this.ready) { this.resetAccountState(); if (this.signedIn) { this.load(); } } };
   private downloadChanged: () => void = () => {};
@@ -1074,7 +1070,7 @@ struct Index {
   private cancelBrowseRead(): void {
     this.resumeBrowse = undefined;
     this.directoryTarget = '';
-    this.restoringLibrary = undefined;
+    this.restoringPage = undefined;
     this.stopBrowseRestore?.();
     this.cancelLibraryRead();
     this.cancelRecommendationRead();
@@ -1087,7 +1083,7 @@ struct Index {
     return (): void => {
       if (visit !== this.browseVisit) { return; }
       if (!this.mode && !this.searchExpanded) { this.tabPositions.delete(this.tab); }
-      this.restoringLibrary = undefined;
+      this.restoringPage = undefined;
       this.stopBrowseRestore?.();
     };
   }
@@ -1096,6 +1092,7 @@ struct Index {
     if (first <= 0) { return; }
     // When the form fills the viewport, adding results below it need not fire onScrollIndex.
     this.afterBrowseLayout(() => {
+      this.restoringPage = undefined;
       if (!owner.current() || !this.searchAllowed() || this.mode !== 'search' || !this.items.length) { return; }
       this.browseFirst = first;
       this.restoreAnchor(this.searchScroller, this.searchCell(first), anchor);
@@ -1230,7 +1227,7 @@ struct Index {
     if (returning) {
       // A second departure during revalidation or before layout must keep the original target.
       returning.verifiedPage = false;
-      if (this.mode === 'library') { this.restoringLibrary = returning; }
+      if (this.mode === 'library' || this.mode === 'search') { this.restoringPage = returning; }
       // A gesture on the loading grid also takes precedence over a late result.
       this.stopBrowseRestore = (): void => {
         returning = undefined;
@@ -1371,16 +1368,17 @@ struct Index {
         this.busy = false;
         if (returning) {
           const target = returning;
-          this.restoringLibrary = undefined;
+          this.restoringPage = undefined;
           this.stopBrowseRestore?.();
           // Only reuse an online grid position after the selected page passed revalidation.
           if (target.verifiedPage && this.mode === 'search' && pageRead && target.gridAnchor) {
+            if (target.first > 0) { this.restoringPage = target; }
             this.restoreSearchAfterLayout(target.first, pageRead, target.gridAnchor);
           } else if ((target.verifiedPage || this.recommendationFeed() || this.usingCache) && this.items.length &&
             (this.mode !== 'search' || target.cachedGrid) && browseAllowed() && target.current()) {
-            if (this.mode === 'library') { this.restoringLibrary = target; }
+            if (this.mode === 'library' || this.mode === 'search') { this.restoringPage = target; }
             this.afterBrowseLayout(() => {
-              this.restoringLibrary = undefined;
+              this.restoringPage = undefined;
               if (browseAllowed() && target.current()) { this.restoreGridCard(target); }
             });
           }
@@ -1450,38 +1448,86 @@ struct Index {
 
   private clearTabPositions(): void {
     this.tabPositions.clear();
-    this.libraryTabs.forEach((tab: LibraryTab) => { tab.page?.stop?.(); });
-    this.libraryTabs.clear();
-    this.restoringLibrary = undefined;
+    this.browseTabs.forEach((tab: BrowseTab) => { tab.page?.stop?.(); });
+    this.browseTabs.clear();
+    this.restoringPage = undefined;
   }
 
-  private saveLibraryTab(requested: number): void {
+  private libraryDestination(): () => void {
+    const id = this.parentId;
+    const title = this.sectionTitle;
+    const type = this.collectionType;
+    const fromHome = this.libraryFromHome;
+    return () => {
+      this.tab = MainTab.Library;
+      this.libraryFromHome = fromHome;
+      this.mode = 'library';
+      this.parentId = id;
+      this.sectionTitle = title;
+      this.collectionType = type;
+    };
+  }
+
+  private searchDestination(): () => void {
+    const tab = this.tab;
+    const query = this.searchQuery;
+    const draft = this.search;
+    const type = this.searchType;
+    const expanded = this.searchExpanded;
+    return () => {
+      this.tab = tab;
+      this.mode = 'search';
+      ++this.searchRevision;
+      this.cancelSearchFocus();
+      this.searchQuery = query;
+      this.search = draft;
+      this.searchType = type;
+      this.searchExpanded = expanded;
+      this.refreshSearchHistory();
+    };
+  }
+
+  private saveBrowseTab(requested: number): void {
     const client = this.sessionClient;
-    const origin = this.libraryFromHome ? MainTab.Home : MainTab.More;
-    // Back to the directory and reselecting the active bottom tab both pop the library.
-    if (!client || this.tab !== MainTab.Library || this.mode !== 'library' || !this.parentId ||
-      requested === MainTab.Library || requested === origin || this.searchOnly || this.searchExpanded ||
-      !this.ready || !this.signedIn || !this.pageActionCurrent(this.generation, client)) { return; }
+    const search = this.mode === 'search' && !!this.searchQuery && !this.browseError;
+    const library = this.tab === MainTab.Library && this.mode === 'library' && !!this.parentId && !this.searchExpanded;
+    const origin = this.libraryFromHome ? MainTab.Home : storedTab(this.tab);
+    // Going back or reselecting the active tab pops the current destination.
+    if (!client || (!library && !search) || requested === MainTab.Library || requested === origin ||
+      this.searchOnly || !this.ready || !this.signedIn || !this.pageActionCurrent(this.generation, client)) { return; }
     const store = AppService.experience;
     const matches = captureSessionIdentity(client.session, true);
-    const page = this.restoringLibrary ?? this.visibleLibraryPage(client);
-    this.libraryTabs.get(origin)?.page?.stop?.();
+    const page = this.restoringPage ?? (search ? this.visibleSearchPage(client) : this.visibleLibraryPage(client));
+    this.browseTabs.get(origin)?.page?.stop?.();
     if (page) {
       page.stop = AppService.observeMediaRemovals((id: string) => { page.removed.add(MediaIdentity.key(id)); });
     }
-    this.libraryTabs.set(origin, {
-      id: this.parentId, title: this.sectionTitle, type: this.collectionType, page: page,
+    this.browseTabs.set(origin, {
+      restore: search ? this.searchDestination() : this.libraryDestination(), page: page,
       current: () => this.ready && this.signedIn && store === AppService.experience &&
         this.pageActionCurrent(this.generation, client) && matches(client.session)
     });
   }
 
-  private takeLibraryTab(requested: number): LibraryTab | undefined {
-    const saved = this.libraryTabs.get(requested);
+  private takeBrowseTab(requested: number): BrowseTab | undefined {
+    const saved = this.browseTabs.get(requested);
     if (!saved) { return undefined; }
-    this.libraryTabs.delete(requested);
+    this.browseTabs.delete(requested);
     saved.page?.stop?.();
     return saved.current() ? saved : undefined;
+  }
+
+  private visibleSearchPage(client: JellyfinClient): BrowseReturn | undefined {
+    // The form and summary precede one heading per nonempty group. A heading targets its first card.
+    let cell = this.browseFirst - 2;
+    if (cell < 0) { return undefined; }
+    for (const type of searchTypes.slice(1)) {
+      const rows = this.items.filter((item: MediaItem) => item.Type === type);
+      if (!rows.length) { continue; }
+      if (cell <= rows.length) { return this.rememberBrowse(rows[Math.max(0, cell - 1)], client); }
+      cell -= rows.length + 1;
+    }
+    return undefined;
   }
 
   private visibleLibraryPage(client: JellyfinClient): BrowseReturn | undefined {
@@ -1490,11 +1536,11 @@ struct Index {
   }
 
   private switchTab(requested: number): void {
-    this.saveLibraryTab(requested);
-    const library = this.takeLibraryTab(requested);
+    this.saveBrowseTab(requested);
+    const destination = this.takeBrowseTab(requested);
     // Back from the directory pops it. Returning to More from another tab resumes it.
     const leaveDirectory = this.tab === MainTab.Library && !this.libraryFromHome && requested === MainTab.More;
-    const resumeDirectory = !library && requested === MainTab.More && !leaveDirectory &&
+    const resumeDirectory = !destination && requested === MainTab.More && !leaveDirectory &&
       this.tabPositions.get(MainTab.Library)?.current() === true;
     const index = resumeDirectory ? MainTab.Library : requested;
     const resumeTab = resumeDirectory || index !== this.tab || this.searchExpanded || this.mode === 'search';
@@ -1503,7 +1549,7 @@ struct Index {
     const directoryId = returning ? this.parentId : '';
     if (index !== this.tab) {
       if (!leaveDirectory) { this.saveTabPosition(); }
-      if (index === MainTab.More) { this.tabPositions.delete(MainTab.Library); }
+      if (!destination && index === MainTab.More) { this.tabPositions.delete(MainTab.Library); }
       this.logoutDialog.dismiss?.();
       ++this.logoutRevision;
     }
@@ -1514,15 +1560,10 @@ struct Index {
     this.collectionType = '';
     this.items = []; this.resume = []; this.homeSections = []; this.libraries = []; this.actors = []; this.downloads = [];
     this.sectionTitle = ''; this.total = 0; this.usingCache = false;
-    if (library && library.current()) {
-      this.tab = MainTab.Library;
-      this.libraryFromHome = requested === MainTab.Home;
-      this.mode = 'library';
-      this.parentId = library.id;
-      this.sectionTitle = library.title;
-      this.collectionType = library.type;
-      // A changed sort invalidates the page, but the library remains the selected destination.
-      this.load(false, false, library.page?.current() ? library.page : undefined);
+    if (destination && destination.current()) {
+      destination.restore();
+      // Restore the route before checking its page context. Never submit the draft or rewrite history.
+      this.load(false, false, destination.page?.current() ? destination.page : undefined);
       return;
     }
     this.load(false, false, undefined, index === MainTab.Home ? this.takeHomeTab() : undefined, resumeTab);
@@ -2860,9 +2901,12 @@ struct Index {
   }
   private editSearch(visit: number): void {
     if (!this.searchFormCurrent(visit) || this.mode !== 'search') { return; }
+    this.restoringPage = undefined;
     this.stopBrowseRestore?.();
     this.searchExpanded = true;
-    this.searchScroller.scrollTo({ xOffset: 0, yOffset: 0 });
+    // A lazy grid with mixed row heights can estimate offset zero below the recycled editor.
+    if (this.browseFirst > 0) { this.searchScroller.scrollToIndex(0, false, ScrollAlign.START); }
+    else { this.searchScroller.scrollTo({ xOffset: 0, yOffset: 0 }); }
   }
   private searchEditorAction(): () => void {
     const visit = this.searchRevision;
@@ -3419,7 +3463,12 @@ struct Index {
           }.width('100%').padding({ left: 16, right: 16, bottom: 8 })
         }
         if ((this.browseError || this.libraryReport) && (!this.searchExpanded || this.mode === 'search')) { this.browseFailurePanel() }
-        else if (this.searchExpanded || this.mode === 'search') { this.searchPanel() }
+        else if (this.searchExpanded || this.mode === 'search') {
+          // A direct switch between two searches must not reuse the other tab's scroll offset.
+          ForEach([this.tab], (_tab: number) => {
+            this.searchPanel()
+          }, (tab: number) => 'search-tab-' + String(tab))
+        }
         else {
         if (this.tab === MainTab.Home && !this.mode) {
           if (this.preparingPlayback) {
