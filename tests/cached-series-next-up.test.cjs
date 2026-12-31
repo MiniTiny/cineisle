@@ -47,6 +47,113 @@ function online(next) {
 }
 const nextId = async c => (await loadDetail(c, show.Id)).nextUp?.Id;
 const requests = () => f.requests().map(r => r.url.pathname.split('/').pop());
+test('detail suppresses a just-finished series card before a stale response is acknowledged', async check => {
+  const c = catalog(initial(), false);
+  A.recordOfflineStop(ep(6), 118000, 120000);
+  online(() => response(page([ep(6), ep(7)])));
+  const detail = await loadDetail(c, show.Id);
+  check(() => {
+    assert.equal(detail.nextUp?.Id, 'e7'); assert.equal(detail.warning, '');
+    assert.deepEqual(requests(), ['show', 'Seasons', 'NextUp']);
+  });
+});
+for (const version of ['10.8.13', '10.10.0']) {
+  test(version + ' skips a completed local stop before choosing a series card and queue anchor', async check => {
+    const c = catalog(initial(), false, version);
+    const done = ep(6, { Id: '000000000000000000000000000000ab' });
+    A.recordOfflineStop(done, 119000, 120000);
+    const before = A.experience.snapshot();
+    online(() => response(page([ep(6, { Id: '00000000-0000-0000-0000-0000000000AB' }), ep(7), ep(2)])));
+    const detail = await loadDetail(c, show.Id);
+    const route = await observed(A.detailPlayback(show));
+    check(() => {
+      assert.equal(detail.nextUp?.Id, 'e7'); assert.equal(detail.warning, '');
+      assert.ifError(route.error); assert.equal(route.value.item.Id, 'e7');
+      assert.deepEqual(requests(), ['show', 'Seasons', 'NextUp', 'NextUp', 'Episodes', 'PlaybackInfo']);
+      assert.deepEqual(A.experience.snapshot().pending, before.pending);
+      assert.deepEqual(A.experience.snapshot().positions, before.positions);
+    });
+  });
+  test(version + ' a completed-only list cannot replay the first episode or a cached download', async check => {
+    const c = catalog(initial(), false, version);
+    local(ep(3)); local(ep(7)); A.recordOfflineStop(ep(7), 120000, 120000);
+    online(() => response(page([ep(7)])));
+    const detail = await loadDetail(c, show.Id), route = await observed(A.detailPlayback(show));
+    const calls = requests();
+    const explicit = await A.detailPlayback(ep(7), '', false, true);
+    check(() => {
+      assert.equal(detail.nextUp, undefined); assert.equal(detail.warning, '');
+      assert.equal(route.error?.message, 'no_playable_episode');
+      assert.deepEqual(calls, ['show', 'Seasons', 'NextUp', 'NextUp']);
+      assert.equal(explicit.item.Id, 'e7'); assert.equal(explicit.item.UserData.PlaybackPositionTicks, 0);
+    });
+  });
+}
+for (const kind of ['live replay', 'download replay', 'partly watched', 'unplayed', 'favorite only']) {
+  test('series keeps a resumable candidate with ' + kind, async check => {
+    const c = catalog(initial(), false);
+    const row = ep(7);
+    if (kind === 'partly watched') A.recordOfflineStop(row, 50000, 120000);
+    else if (kind === 'favorite only') {
+      A.experience.update(s => s.pending.push({ id: row.Id, item: row, field: 'favorite', value: true, revision: 1 }));
+    } else {
+      A.recordOfflineStop(row, 119000, 120000);
+      if (kind === 'live replay') A.recordOnlineProgress(c, row, 50000);
+      else if (kind === 'download replay') A.recordOfflinePosition(row, 50000, false, true);
+      else A.recordOfflineStop(row, 0, 120000);
+    }
+    online(() => response(page([row, ep(2)])));
+    const detail = await loadDetail(c, show.Id), route = await A.detailPlayback(show);
+    check(() => {
+      assert.equal(detail.nextUp.Id, row.Id); assert.equal(route.item.Id, row.Id);
+      const ticks = ['unplayed', 'favorite only'].includes(kind) ? 0 : 500000000;
+      assert.equal(detail.nextUp.UserData.PlaybackPositionTicks, ticks);
+      assert.equal(route.item.UserData.PlaybackPositionTicks, ticks);
+    });
+  });
+}
+test('a local completion never bypasses a denied anchor or masks a later foreign candidate', async check => {
+  const c = catalog(initial(), false); A.recordOfflineStop(ep(6), 119000, 120000);
+  online(() => response(page([ep(6, { PlayAccess: 'None' }), ep(7)])));
+  const denied = await observed(A.detailPlayback(show));
+  online(() => response(page([ep(6), ep(7), ep(8, { SeriesId: 'another' })])));
+  const detail = await loadDetail(c, show.Id), invalid = await observed(A.detailPlayback(show));
+  check(() => {
+    assert.equal(denied.error?.message, 'play_not_allowed'); assert.ok(detail.warning);
+    assert.equal(detail.nextUp, undefined); assert.equal(invalid.error?.message, 'episode_queue_failed');
+    assert.deepEqual(requests(), ['NextUp', 'show', 'Seasons', 'NextUp', 'NextUp']);
+  });
+});
+for (const phase of ['detail', 'NextUp', 'Episodes', 'PlaybackInfo', 'fallback']) {
+  test('same account finishes the series anchor while waiting for ' + phase, async check => {
+    const c = catalog(initial(), false), gate = h.deferred(), entered = h.deferred();
+    if (phase === 'fallback') local(ep(7));
+    const wait = phase === 'detail' ? 'NextUp' : phase === 'fallback' ? 'Episodes' : phase;
+    const early = wait === 'NextUp';
+    f.provider(url => {
+      const endpoint = url.pathname.split('/').pop();
+      if (endpoint === wait) { entered.resolve(); return gate.promise; }
+      if (endpoint === 'show') return response(show);
+      if (endpoint === 'Seasons') return response(page([season]));
+      if (endpoint === 'NextUp' || endpoint === 'Episodes') return response(page([ep(7)]));
+      if (endpoint === 'PlaybackInfo') return response({ MediaSources: [{ Id: 'live' }] });
+      assert.fail('unexpected request ' + endpoint);
+    });
+    const task = observed(phase === 'detail' ? loadDetail(c, show.Id) : A.detailPlayback(show));
+    await entered.promise;
+    A.recordOfflineStop(ep(7), 119000, 120000);
+    gate.resolve(phase === 'fallback' ? response({}, 503) : phase === 'PlaybackInfo' ?
+      response({ MediaSources: [{ Id: 'live' }] }) : response(page([ep(7)])));
+    const outcome = await task;
+    check(() => {
+      if (phase === 'detail') {
+        assert.ifError(outcome.error); assert.equal(outcome.value.nextUp, undefined);
+      } else assert.equal(outcome.error?.message, 'no_playable_episode');
+      assert.equal(requests().includes('Episodes'), !early);
+      assert.equal(requests().includes('PlaybackInfo'), phase === 'PlaybackInfo');
+    });
+  });
+}
 test('unusable episode parents cannot win cached home, series or first playback', async check => {
   const rows = [ep(1, { SeasonId: 'show' }), ep(2, { SeasonId: 'e2' }), ep(3, { SeasonId: 'bad/path' }), ep(4)];
   const c = catalog(rows);
