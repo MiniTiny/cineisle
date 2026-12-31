@@ -85,6 +85,7 @@ interface TextCaptionWindow {
 }
 
 interface NativeSubtitleCue {
+  explicitStart: boolean;
   start: number;
   end: number;
   content: SubtitleContent;
@@ -127,6 +128,7 @@ export class PlaybackController {
   private player: PlaybackEngine | undefined = undefined;
   private nativeWindow: NativeSubtitleWindow = { key: '' };
   private incomingWindow: NativeSubtitleWindow | undefined;
+  private pausedSeekCue?: NativeSubtitleCue;
   private nativeSelections: Promise<void> = Promise.resolve();
   private surfacePixelWidth: number = 0;
   private surfacePixelHeight: number = 0;
@@ -541,7 +543,7 @@ export class PlaybackController {
       if (this.surfacePixelWidth > 0 && this.surfacePixelHeight > 0) { player.setSurfaceSize(this.surfacePixelWidth, this.surfacePixelHeight); }
       player.bind({ state: (state: string) => {
         if (!this.active(player, generation)) { return; }
-        if (state === 'playing') { this.starting = undefined; }
+        if (state === 'playing') { this.starting = undefined; this.pausedSeekCue = undefined; }
         if (state === 'playing' && this.paused) { this.pausePlayback(this.suspended); return; }
         if (state === 'error') { this.fail(generation); return; }
         if (state === 'paused' && this.captureProgress(player)) {
@@ -598,6 +600,7 @@ export class PlaybackController {
         const publish = this.seeking && this.started && !this.route.offline && (this.paused || this.progressAfterSeek);
         this.progressAfterSeek = false;
         this.lastClockEvent = Date.now();
+        this.restorePausedCue(player, position);
         this.setSeeking(false); this.position = position; this.retryPosition = position; this.confirmPosition(position, player.duration);
         if (publish) { this.send('Progress'); }
         this.view.time(position, player.duration); this.renderSubtitle();
@@ -607,7 +610,9 @@ export class PlaybackController {
         // and visibility change succeed, without replacing the confirmed cue.
         const target = this.incomingWindow ?? this.nativeWindow;
         const start = info.startTime ?? this.position;
-        this.receiveNativeCue(target, { start: start, end: start + (info.duration ?? 0),
+        this.pausedSeekCue = undefined;
+        this.receiveNativeCue(target, { explicitStart: info.startTime !== undefined && start >= 0,
+          start: start, end: start + (info.duration ?? 0),
           content: info.content ?? new SubtitleContent(info.text ?? '') });
         if (!this.incomingWindow) { this.renderSubtitle(); }
         }, frame: () => { if (this.active(player, generation) && this.view.beforeFrame?.() !== false) { this.view.frame?.(true); } }, error: () => { if (this.active(player, generation)) { this.fail(generation); } },
@@ -915,7 +920,28 @@ export class PlaybackController {
     target.next = undefined;
   }
 
+  // A paused AVPlayer may defer subtitle callbacks until playback resumes.
+  // Only the displayed cue has proven ownership. Never extend it past a known replacement.
+  private pausedCueForSeek(player: PlaybackEngine): NativeSubtitleCue | undefined {
+    if (!(player instanceof NativePlaybackEngine) || player.state !== 'paused' || this.incomingWindow) { return undefined; }
+    if (this.seeking) { return this.pausedSeekCue; }
+    const cue = this.publishedCue;
+    if (!cue?.explicitStart || cue !== this.nativeWindow.cue || this.publishedSelection !== this.selection) { return undefined; }
+    const end = Math.min(cue.end, this.nativeWindow.next?.start ?? cue.end);
+    return { start: cue.start, end: end, explicitStart: true, content: cue.content };
+  }
+
+  private restorePausedCue(player: PlaybackEngine, position: number): void {
+    const cue = this.pausedSeekCue;
+    this.pausedSeekCue = undefined;
+    if (cue && player.state === 'paused' && !this.incomingWindow && this.subtitleKey === this.nativeWindow.key &&
+      position >= cue.start && position < cue.end) {
+      this.nativeWindow.cue = cue;
+    }
+  }
+
   private clearNativeCues(): void {
+    this.pausedSeekCue = undefined;
     this.nativeWindow.cue = undefined;
     this.nativeWindow.next = undefined;
     if (this.incomingWindow) { this.incomingWindow.cue = undefined; }
@@ -1122,6 +1148,7 @@ export class PlaybackController {
   }
 
   private advanceSubtitleSelection(): number {
+    this.pausedSeekCue = undefined;
     const revision = ++this.selection;
     const previous = this.subtitleRead;
     this.subtitleRead = undefined;
@@ -1426,6 +1453,8 @@ export class PlaybackController {
 
   private submitSeek(player: PlaybackEngine, target: number): void {
     const priorSeeking = this.seeking;
+    const priorPausedCue = this.pausedSeekCue;
+    const pausedCue = this.pausedCueForSeek(player);
     const priorCue = this.nativeWindow.cue;
     const priorNext = this.nativeWindow.next;
     const incomingCue = this.incomingWindow?.cue;
@@ -1433,11 +1462,13 @@ export class PlaybackController {
     // the landing position inside seek(), before control returns here.
     this.setSeeking(true);
     this.clearNativeCues();
+    this.pausedSeekCue = pausedCue;
     this.renderSubtitle();
     try {
       player.seek(target, media.SeekMode.SEEK_CLOSEST);
     } catch (e) {
       this.setSeeking(priorSeeking);
+      this.pausedSeekCue = priorPausedCue;
       this.nativeWindow.cue = priorCue;
       this.nativeWindow.next = priorNext;
       if (this.incomingWindow) { this.incomingWindow.cue = incomingCue; }

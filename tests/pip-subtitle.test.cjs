@@ -307,6 +307,79 @@ test('native caption reappears after a confirmed seek and after leaving external
   assert.notEqual(seen.values[1].revision, seen.values.at(-1).revision);
 });
 
+async function pausedNativeCaption() {
+  const r = await nativeCaptions();
+  r.at(24076);
+  r.send('River', 20000, 17500);
+  await r.p.controller.pausePlayback();
+  r.both('River');
+  r.n.seek = () => {};
+  return r;
+}
+for (const [landing, expected] of [[21000, 'River'], [19999, ''], [20000, 'River'], [37499, 'River'], [37500, '']]) {
+  test('paused native caption follows confirmed position ' + landing + ' without another cue', async () => {
+    const { p, n, at, both } = await pausedNativeCaption();
+    p.controller.seek(21000);
+    both(''); at(24076); both('');
+    n.completeSeek(21000, landing); both(expected);
+    assert.equal(n.state, 'paused');
+    at(37500); both('');
+  });
+}
+test('paused inline seek can complete synchronously or after an unavailable clock', async () => {
+  const { p, n, at, both } = await pausedNativeCaption();
+  n.seek = ms => n.completeSeek(ms, 22000);
+  p.controller.seek(19000); both('River');
+  n.seek = ms => n.completeSeek(ms, -1);
+  p.controller.seek(29000); both('');
+  at(30000); both('River');
+});
+test('back-to-back paused seeks reuse only a previously displayed cue, including after refusal', async () => {
+  const { p, n, both } = await pausedNativeCaption();
+  p.controller.seek(0); p.controller.seek(23000);
+  n.completeSeek(0, 0); both('');
+  n.seek = () => { throw Error('refused'); };
+  p.controller.seek(31000); both('');
+  n.completeSeek(23000, 23500); both('River');
+});
+for (const replacement of ['', 'Corrected']) {
+  test('paused seek gives priority to a native clear or correction: ' + replacement, async () => {
+    const { p, n, send, both } = await pausedNativeCaption();
+    p.controller.seek(22000);
+    send(replacement, 20000, 17500);
+    n.completeSeek(22000, 22000); both(replacement);
+  });
+}
+test('paused seek clips overlapping dialogue at the already known successor', async () => {
+  const { p, n, send, at, both } = await pausedNativeCaption();
+  send('Future', 26000, 2000);
+  p.controller.seek(23000);
+  n.completeSeek(23000, 23000); both('River');
+  at(26000); both('');
+});
+test('a pending paused seek cannot restore text after a track change', async () => {
+  const { p, n, both } = await pausedNativeCaption();
+  p.controller.seek(23000);
+  await p.controller.selectSubtitle('');
+  await p.controller.selectSubtitle('native:12');
+  n.completeSeek(23000, 23000); both('');
+});
+test('a cue with an inferred start is never copied across a paused seek', async () => {
+  const { p, n, both } = await pausedNativeCaption();
+  n.emit('subtitleUpdate', { text: '', duration: 0 });
+  n.emit('subtitleUpdate', { text: 'No timestamp', duration: 8000 });
+  both('No timestamp');
+  p.controller.seek(25000);
+  n.completeSeek(25000, 25000); both('');
+});
+test('resuming before acknowledgement leaves delivery to the active decoder', async () => {
+  const { p, n, both } = await pausedNativeCaption();
+  p.controller.seek(21000);
+  await p.controller.play();
+  assert.equal(n.state, 'playing');
+  n.completeSeek(21000, 21000); both('');
+});
+
 test('late buffering ticks after a paused seek cannot replace the visible native cue', async () => {
   const { p, n, at, send, both } = await nativeCaptions();
   at(1200); send('Before', 1000, 1000);
