@@ -5,11 +5,21 @@ napi_value InspectCaptionParagraphs(napi_env env, napi_callback_info info) {
         size_t count = 1; napi_value value, out;
         Check(napi_get_cb_info(env, info, &count, &value, nullptr, nullptr));
         const auto request = Read(env, value); auto parts = SplitParagraphs(request);
+        const auto visible = VisibleEnd(request, TextUnits(request));
+        const bool separate = SeparateCueLines(request);
         Check(napi_create_array_with_length(env, parts.size(), &out));
         for (size_t i = 0; i < parts.size(); ++i) {
             const auto &part = parts[i]; napi_value object, runs;
             Check(napi_create_object(env, &object)); SetNumber(env, object, "start", uint32_t(part.start));
             SetNumber(env, object, "run", uint32_t(part.run)); SetNumber(env, object, "byte", uint32_t(part.byte));
+            SetNumber(env, object, "visibleEnd", uint32_t(visible));
+            napi_value flag, alignment;
+            Check(napi_get_boolean(env, separate, &flag));
+            Check(napi_set_named_property(env, object, "separate", flag));
+            const char *name = part.request.alignment == TEXT_ALIGN_START ? "start" :
+                part.request.alignment == TEXT_ALIGN_END ? "end" : "center";
+            Check(napi_create_string_utf8(env, name, NAPI_AUTO_LENGTH, &alignment));
+            Check(napi_set_named_property(env, object, "alignment", alignment));
             Check(napi_create_array_with_length(env, part.request.runs.size(), &runs));
             for (size_t j = 0; j < part.request.runs.size(); ++j) {
                 const auto &run = part.request.runs[j]; napi_value r, text, size, color, flag;
