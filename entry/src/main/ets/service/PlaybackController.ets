@@ -21,6 +21,7 @@ import { PlaybackEngine, PlaybackEngineFactory, NativePlaybackEngine, EngineSubt
 export interface PlayerView {
   state: (state: string) => void;
   time: (position: number, duration: number) => void;
+  seekPending?: (pending: boolean) => void;
   tracks: (audio: TrackChoice[], subtitles: TrackChoice[], audioKey: string, subtitleKey: string) => void;
   subtitle: (value: string) => void;
   localSubtitles?: (route: PlaybackRoute) => DownloadSubtitle[];
@@ -444,7 +445,7 @@ export class PlaybackController {
     this.suspended = suspended;
     this.checkpoint = state.completed ? this.finalCheckpoint : undefined;
     this.progressRevision = undefined; this.savedPosition = undefined;
-    this.seeking = false;
+    this.setSeeking(false);
     this.duration = state.completed ? this.finalDuration : 0;
     this.checkpointCompleted = state.completed;
     if (!sameSession) { this.finalCheckpoint = undefined; this.finalDuration = 0; }
@@ -506,7 +507,7 @@ export class PlaybackController {
           this.requestPlayback(false);
           this.subtitleEnded = true; this.clearNativeCues(); this.publishCaption(new SubtitleContent());
           this.syncStyled();
-          this.confirmPosition(player.duration, player.duration, true); this.seeking = false;
+          this.confirmPosition(player.duration, player.duration, true); this.setSeeking(false);
           this.position = player.duration; this.view.time(this.position, player.duration); this.stopReport(); this.view.complete();
         }
       }, time: (position: number) => {
@@ -524,7 +525,7 @@ export class PlaybackController {
         if (!this.active(player, generation) || !Number.isFinite(position) || position < 0) { return; }
         const publish = this.seeking && this.started && !this.route.offline && (this.paused || this.progressAfterSeek);
         this.progressAfterSeek = false;
-        this.seeking = false; this.position = position; this.retryPosition = position; this.confirmPosition(position, player.duration);
+        this.setSeeking(false); this.position = position; this.retryPosition = position; this.confirmPosition(position, player.duration);
         if (publish) { this.send('Progress'); }
         this.view.time(position, player.duration); this.renderSubtitle();
       }, subtitle: (info: EngineSubtitle) => {
@@ -1178,7 +1179,7 @@ export class PlaybackController {
       }
       if (player.state === 'playing') { this.paused = false; return true; }
       if (!['prepared', 'paused', 'completed'].includes(player.state)) { return false; }
-      if (player.state === 'completed') { this.checkpoint = undefined; this.seeking = false; this.checkpointCompleted = false; }
+      if (player.state === 'completed') { this.checkpoint = undefined; this.setSeeking(false); this.checkpointCompleted = false; }
       this.paused = false; this.subtitleEnded = false;
       await this.playWithVolume(player); return this.player === player && !this.paused && this.snapshot().state === 'playing';
     }
@@ -1279,19 +1280,25 @@ export class PlaybackController {
     return Math.max(0, Math.min(position, player.duration));
   }
 
+  private setSeeking(pending: boolean): void {
+    if (pending === this.seeking) { return; }
+    this.seeking = pending;
+    this.view.seekPending?.(pending);
+  }
+
   private submitSeek(player: PlaybackEngine, target: number): void {
     const priorSeeking = this.seeking;
     const priorCue = this.nativeWindow.cue;
     const incomingCue = this.incomingWindow?.cue;
     // Reset before dispatch. The engine may deliver a new cue or even confirm
     // the landing position inside seek(), before control returns here.
-    this.seeking = true;
+    this.setSeeking(true);
     this.clearNativeCues();
     this.renderSubtitle();
     try {
       player.seek(target, media.SeekMode.SEEK_CLOSEST);
     } catch (e) {
-      this.seeking = priorSeeking;
+      this.setSeeking(priorSeeking);
       this.nativeWindow.cue = priorCue;
       if (this.incomingWindow) { this.incomingWindow.cue = incomingCue; }
       this.renderSubtitle();

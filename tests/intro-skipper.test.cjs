@@ -34,6 +34,83 @@ test('cache is bounded to 512 and recently read timestamps are retained',async()
 for(const type of ['Episode','Movie'])test('download admission starts video before optional lookup and caches '+type+' even when prompting is disabled',async()=>{A.intros=repo;A.experience.update(s=>{s.playerUi=playerOptions();s.playerUi.introSkipper=false});const gate=h.deferred();client.intro=()=>({result:gate.promise,cancel(){}});client.playbackInfo=async()=>({MediaSources:[{Id:'source',Container:'mp4'}]});h.platform.get('@ohos.request').downloadFile=async()=>({on(){},async delete(){return true}});const item={...h.film('episode'),Type:type,CanDownload:true};const pending=A.download(item);await new Promise(setImmediate);assert.equal(A.downloads[0].state,'downloading');gate.resolve(segment);await pending;assert.equal(A.local.intros()[0].id,'episode');});
 test('older player preferences default to enabled and the account toggle survives storage',()=>{assert.equal(playerOptions().introSkipper,true);assert.equal(validPlayerOptions({...playerOptions(),introSkipper:'yes'}),false);A.experience.update(s=>{s.playerUi={...playerOptions(),introSkipper:false}});h.activate();assert.equal(playerOptions(A.experience.snapshot().playerUi).introSkipper,false);});
 test('a movie also uses valid plugin timestamps rather than being excluded by the endpoint name',async()=>{const view=await page(segment,'Movie');assert.equal(view.canSkipIntro(),true);await close(view);});
+for (const paused of [false, true]) for (const target of [0, 12000, 48000]) {
+  test('pending jump cannot be replaced by the old intro, paused=' + paused + ', target=' + target, async () => {
+    const view = await page(), native = p.nativePlayers.at(-1), requests = [];
+    try {
+      if (paused) await view.controller.pausePlayback();
+      native.seek = ms => requests.push(ms);
+      view.controller.seek(target);
+      assert.equal(view.canSkipIntro(), false, 'prompt active during a pending jump');
+      assert.equal(view.seekPending, true);
+      native.emit('timeUpdate', 6500);
+      view.skipIntro();
+      assert.deepEqual(requests, [target]);
+      assert.equal(view.controller.pendingSeekTarget, target);
+      assert.equal(view.controller.snapshot().checkpoint, 6000);
+      native.completeSeek(target, target);
+      assert.equal(view.seekPending, false);
+      assert.equal(view.canSkipIntro(), target === 12000);
+      assert.equal(native.state, paused ? 'paused' : 'playing');
+    } finally { await close(view); }
+  });
+}
+for (const clock of [0, 5000, 25000, 31000, 59999]) {
+  test('intro cannot jump from a stale page time when the live clock is ' + clock, async () => {
+    const view = await page(), native = p.nativePlayers.at(-1), requests = [];
+    try {
+      native.seek = ms => requests.push(ms);
+      native.currentTime = clock;
+      assert.equal(view.playbackPosition, 6000);
+      view.skipIntro();
+      assert.deepEqual(requests, []);
+    } finally { await close(view); }
+  });
+}
+test('only the latest accepted seek can restore a prompt after stale frames and a rejected jump', async () => {
+  const view = await page(), native = p.nativePlayers.at(-1), requests = [];
+  try {
+    native.seek = ms => requests.push(ms);
+    view.controller.seek(43000);
+    view.controller.seek(8000);
+    native.completeSeek(43000, 43000);
+    native.emit('timeUpdate', 6000);
+    native.seek = () => { throw Error('seek rejected'); };
+    view.controller.seek(30000);
+    assert.equal(view.canSkipIntro(), false);
+    assert.equal(view.seekPending, true);
+    native.completeSeek(8000, 6000);
+    assert.equal(view.canSkipIntro(), true);
+    view.skipIntro();
+    assert.equal(view.seekPending, false);
+    assert.equal(view.canSkipIntro(), true);
+    native.seek = ms => requests.push(ms);
+    view.skipIntro();
+    native.emit('timeUpdate', 6200);
+    view.skipIntro();
+    assert.deepEqual(requests, [43000, 8000, 30000]);
+    native.completeSeek(30000, 30000);
+    assert.equal(view.canSkipIntro(), false);
+  } finally { await close(view); }
+});
+test('an expired seek and its late confirmation do not hide the next episode prompt', async () => {
+  const view = await page(), old = p.nativePlayers.at(-1), original = p.AppService.nextPlayback;
+  try {
+    old.seek = () => {};
+    view.controller.seek(50000);
+    p.AppService.nextPlayback = async () => p.route(p.episode('e2', 1, 2));
+    await view.next();
+    await p.settle();
+    const next = p.nativePlayers.at(-1);
+    assert.notEqual(next, old);
+    next.emit('timeUpdate', 6000);
+    old.completeSeek(50000, 50000);
+    assert.equal(view.seekPending, false);
+    assert.equal(view.canSkipIntro(), true);
+    view.skipIntro();
+    assert.equal(next.currentTime, 30000);
+  } finally { p.AppService.nextPlayback = original; await close(view); }
+});
 test('manual skip seeks to the validated end and a paused player stays paused',async()=>{const view=await page();const native=p.nativePlayers.at(-1);await native.pause();const plays=native.calls.filter(c=>c[0]==='play').length;assert.equal(view.canSkipIntro(),true);view.skipIntro();assert.ok(native.calls.some(c=>c[0]==='seek'&&c[1]===30000));assert.equal(view.playbackPosition,30000);assert.equal(native.state,'paused');assert.equal(native.calls.filter(c=>c[0]==='play').length,plays);assert.equal(view.canSkipIntro(),false);await close(view);});
 for(const [key,value]of [['locked',true],['controlsLocked',true],['busy',true],['settingsBusy',true],['options',true],['pipActive',true],['visible',false],['introEnabled',false]])test('skip cannot seek while '+key+'='+value,async()=>{const view=await page();view[key]=value;const native=p.nativePlayers.at(-1),before=native.calls.length;view.skipIntro();assert.equal(native.calls.slice(before).some(c=>c[0]==='seek'),false);await close(view);});
 for(const kind of ['hide','exit','PIN','account','PiP'])test('late intro data is discarded after '+kind,async()=>{const gate=p.deferred();p.AppService.intros={load:()=>({result:gate.promise,cancel(){}})};const view=new p.Player();view.locked=false;p.setRoute(p.route());view.aboutToAppear();await p.settle();if(kind==='hide')view.onPageHide();if(kind==='exit')view.aboutToDisappear();if(kind==='PIN'){view.locked=true;view.windowStateChanged()}if(kind==='account')p.AppService.client={};if(kind==='PiP')view.pipActive=true;gate.resolve(segment);await p.settle();assert.equal(view.intro,undefined);if(kind!=='exit')await close(view);});

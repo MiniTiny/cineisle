@@ -138,6 +138,7 @@ struct Player {
   private preview: TrickplayPreview = new TrickplayPreview((bitmap?: image.PixelMap, time?: number) => { this.thumbnail = bitmap; this.thumbnailTime = time ?? 0; });
   @State intro: IntroSegment | undefined = undefined;
   @State introEnabled: boolean = true;
+  @State private seekPending: boolean = false;
   private introRevision: number = 0;
   private introTicket: IntroTicket | undefined;
   @State autoNext: boolean = false;
@@ -278,6 +279,7 @@ struct Player {
         if (!['playing', 'prepared'].includes(state)) { this.cancelGesture(state !== 'paused'); }
         this.system?.sync(true); this.syncWindow(); this.showControls();
       },
+      seekPending: (pending: boolean) => { if (this.alive) { this.seekPending = pending; } },
       frame: (ready: boolean) => { if (this.alive) { this.frameReady = ready; } },
       closed: (status: PlaybackStatus) => { this.finishOffline(status); },
       progressAllowed: reports.active,
@@ -423,11 +425,22 @@ struct Player {
   }
   private canSkipIntro(): boolean {
     return this.introEnabled && this.alive && this.visible && !this.locked && AppLock.permit() && !this.controlsLocked && !this.busy && !this.settingsBusy && !this.options && !this.pipActive &&
-      this.ownerClient === AppService.client && !!this.controller && ['playing', 'paused', 'prepared'].includes(this.state) && this.seekAnchor < 0 && this.sliderPreview < 0 && this.heldSpeed === 0 && introTarget(this.intro, this.playbackPosition, this.duration) !== undefined;
+      this.ownerClient === AppService.client && !!this.controller && ['playing', 'paused', 'prepared'].includes(this.state) &&
+      this.seekAnchor < 0 && this.sliderPreview < 0 && this.heldSpeed === 0 && !this.seekPending &&
+      introTarget(this.intro, this.playbackPosition, this.duration) !== undefined && this.controller.pendingSeekTarget === undefined;
+  }
+  private introAction(): () => void {
+    const revision = this.introRevision;
+    const route = this.route;
+    return (): void => {
+      if (revision === this.introRevision && route === this.route) { this.skipIntro(); }
+    };
   }
   private skipIntro(): void {
     if (!this.canSkipIntro()) { return; }
-    const target = introTarget(this.intro, this.playbackPosition, this.duration);
+    // The clock can advance past the prompt between rendering the button and tapping it.
+    const position = this.controller?.relativeSeekPosition ?? this.playbackPosition;
+    const target = introTarget(this.intro, position, this.duration);
     if (target === undefined) { return; }
     this.cancelGesture(); this.controller?.seek(target); this.playbackPosition = this.controller?.snapshot().position ?? this.playbackPosition; this.showControls();
   }
@@ -1566,7 +1579,7 @@ struct Player {
             if (this.immersive && !this.controlsVisible && this.canSkipIntro()) {
               Column() { Blank().layoutWeight(1).hitTestBehavior(HitTestMode.None)
                 Row() { Blank().layoutWeight(1).hitTestBehavior(HitTestMode.None)
-                  BrandButton({ label: $r('app.string.player_skip_intro'), icon: $r('app.media.player_next'), compact: true, onSelect: () => this.skipIntro() })
+                  BrandButton({ label: $r('app.string.player_skip_intro'), icon: $r('app.media.player_next'), compact: true, onSelect: this.introAction() })
                     .width(this.fontScale > 1.2 || this.viewportWidth < 400 ? '100%' : 220)
                 }.width('100%')
               }.width('100%').height('100%').padding(16).hitTestBehavior(HitTestMode.Transparent)
@@ -1853,7 +1866,7 @@ struct Player {
   private playbackControls() {
     Scroll() {
       Column({ space: 12 }) {
-        if (this.canSkipIntro()) { BrandButton({ label: $r('app.string.player_skip_intro'), icon: $r('app.media.player_next'), onSelect: () => this.skipIntro() }) }
+        if (this.canSkipIntro()) { BrandButton({ label: $r('app.string.player_skip_intro'), icon: $r('app.media.player_next'), onSelect: this.introAction() }) }
         Column({ space: 12 }) {
           if (this.state !== 'error') {
             Row({ space: 8 }) {
