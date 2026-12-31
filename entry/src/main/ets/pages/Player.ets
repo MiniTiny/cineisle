@@ -346,7 +346,7 @@ struct Player {
       createStyledSubtitle: (document: string, publish: (frame: StyledSubtitleFrame | undefined) => void, failure: () => void) =>
         AssSubtitle.create(document, (getContext(this) as common.UIAbilityContext).cacheDir, publish, failure),
       error: (message: string) => { if (this.alive) { this.setMessage(message); this.showControls(); } },
-      reportError: (failed: boolean) => { if (this.alive && reports.active()) { this.reportMessage = failed ? text('progress_not_saved') : ''; } },
+      reportError: (failed: boolean) => { if (this.alive && reports.active()) { this.setProgressError(failed); } },
       complete: () => { this.completed(); },
       beforePlay: async () => { if (!this.alive || this.ownerClient !== AppService.client || !AppLock.permit()) { return false; } return this.system ? this.system.permitPlay() : this.visible; },
         beforeFrame: () => this.alive && !this.locked && this.ownerClient === AppService.client && AppLock.permit(),
@@ -629,7 +629,7 @@ struct Player {
       this.savedCompletion = confirmedEnd;
       this.lastOfflinePosition = position; this.lastOfflineSave = Date.now();
       this.reportMessage = '';
-    } catch (e) { this.reportMessage = text('progress_not_saved'); }
+    } catch (e) { this.setProgressError(true); }
   }
   private commitDownloadStop(status: PlaybackStatus, position: number): void {
     const owner = this.ownerClient;
@@ -637,14 +637,14 @@ struct Player {
     const result = AppService.recordOfflineStop(status.route.item, position, status.duration, status.route);
     result?.catch(() => {
       if (this.alive && this.reportCurrent() && owner === AppService.client && revision === this.loadRevision && !this.returning &&
-        this.route.filePath === status.route.filePath) { this.reportMessage = text('progress_not_saved'); }
+        this.route.filePath === status.route.filePath) { this.setProgressError(true); }
     });
   }
   private finishOffline(status: PlaybackStatus): void {
     if (!this.reportCurrent() || !status.route.offline || status.checkpoint === undefined) { return; }
     if (this.savedCompletion && status.checkpointCompleted) { return; }
     try { this.commitDownloadStop(status, status.checkpoint); }
-    catch (e) { this.reportMessage = text('progress_not_saved'); }
+    catch (e) { this.setProgressError(true); }
   }
   onBackPress(): boolean {
     if (this.picker) { this.picker.close(); return true; }
@@ -720,7 +720,7 @@ struct Player {
     // completion needs the separate edit. Never clear a permission block or mask an atomic write failure.
     if (route.offline && !this.savedCompletion && !this.reportMessage) {
       try { await AppService.edit(route.item, false, true, true); }
-      catch (_) { if (current()) { this.reportMessage = text('progress_not_saved'); } }
+      catch (_) { if (current()) { this.setProgressError(true); } }
       if (!current()) { return; }
     }
     if (episode && this.autoNextReady && this.autoNext && (this.visible || system?.canContinue)) {
@@ -1425,11 +1425,22 @@ struct Player {
   private ownsVisiblePlayer(): boolean {
     return this.ownsPlayback() && this.visible && !this.locked && AppLock.permit() && !this.pipActive;
   }
+  private setProgressError(failed: boolean): void {
+    this.reportMessage = failed ? text('progress_not_saved') : '';
+    if (failed && this.state === 'paused' && !this.controlsVisible && this.ownsVisiblePlayer()) {
+      this.showControls();
+    }
+  }
   private hasPlaybackNotice(): boolean {
     return this.busy || !!this.message || this.systemVolumeIssue || this.state === 'error' || !!this.reportMessage;
   }
   private canHideControls(manual: boolean = false): boolean {
-    if (!this.ownsVisiblePlayer() || this.state !== 'playing' || this.options || this.picker || this.sliderPreview >= 0) { return false; }
+    if (!this.ownsVisiblePlayer() || this.options || this.picker || this.sliderPreview >= 0) { return false; }
+    // Pause keeps the controls up indefinitely, but a tap can reveal the still frame.
+    if (this.state === 'paused') {
+      return manual && (this.immersive || this.controlsLocked) && !this.settingsBusy && !this.hasPlaybackNotice();
+    }
+    if (this.state !== 'playing') { return false; }
     if (this.controlsLocked) { return !this.hasPlaybackNotice(); }
     return this.immersive && (manual || (!this.busy && !this.message && !this.systemVolumeIssue));
   }
@@ -2038,10 +2049,15 @@ struct Player {
     }.id('playerTransport').direction(Direction.Ltr).width('100%').constraintSize({ maxWidth: 480 })
   }
 
+  private prioritizePausedNotice(): boolean {
+    return this.immersive && this.state === 'paused' && !this.options && this.hasPlaybackNotice();
+  }
+
   @Builder
   private playbackControls() {
     Scroll() {
       Column({ space: 12 }) {
+        if (this.prioritizePausedNotice()) { this.playbackNotices() }
         if (this.canSkipIntro()) { BrandButton({ label: $r('app.string.player_skip_intro'), icon: $r('app.media.player_next'), onSelect: this.introAction() }) }
         Column({ space: 12 }) {
           if (this.state !== 'error') {
@@ -2084,7 +2100,7 @@ struct Player {
           this.languageOptions()
           this.queueOptions()
         }
-        this.playbackNotices()
+        if (!this.prioritizePausedNotice()) { this.playbackNotices() }
         Text(this.route.offline ? $r('app.string.offline_playback') : $r('app.string.direct_play_hint'))
           .fontColor(this.palette.muted).fontSize(12).width('100%')
       }.padding({ left: 12, right: 12, bottom: 12 }).width('100%').alignItems(HorizontalAlign.Start)
