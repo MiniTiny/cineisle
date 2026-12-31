@@ -244,6 +244,7 @@ struct Index {
   @State libraryDescending: boolean = false;
   @State @Watch('homeSectionsChanged') private generation: number = 0;
   @State private browseVisit: number = 0;
+  private librarySearchVisit?: number;
   private sessionClient: JellyfinClient | undefined = undefined;
   private accountChanged: () => void = () => { if (this.discoveryVisible && this.ready) { this.resetAccountState(); if (this.signedIn) { this.load(); } } };
   private downloadChanged: () => void = () => {};
@@ -576,12 +577,45 @@ struct Index {
         }
         return;
       }
-      if (this.busy || !next || this.mode !== 'library' || this.searchExpanded || last > count + 1) { return; }
+      if (this.tab !== MainTab.Library || this.searchExpanded || last > count + 1 ||
+        (this.mode !== 'library' && this.mode !== 'offline-library')) { return; }
+      // Cached grids also need the first visible cell when opening global search.
       this.browseFirst = first;
-      if (this.browseAppendFailed || count >= this.total) { return; }
+      if (this.busy || !next || this.browseAppendFailed || count >= this.total) { return; }
       // Sort controls occupy index zero. The last card is at count and the manual footer at count + 1.
       const columns = UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length;
       if (last >= count - columns) { next(); }
+    };
+  }
+
+  private librarySearchAction(visit: number): () => void {
+    const client = this.sessionClient;
+    const context = this.browseContext();
+    const store = AppService.experience;
+    const matches = captureSessionIdentity(client?.session, true);
+    const current = (): boolean => !!client && this.ready && this.signedIn && this.tab === MainTab.Library &&
+      !this.searchOnly && !this.searchExpanded && (this.mode === 'library' || this.mode === 'offline-library') &&
+      visit === this.browseVisit && this.pageActionCurrent(this.generation, client) && context === this.browseContext() &&
+      store === AppService.experience && matches(client.session);
+    return async () => {
+      if (!client || !current() || this.librarySearchVisit === visit) { return; }
+      this.takeBrowseReturn();
+      // A search has no selected card. Revalidate the first visible work just as on a detail return.
+      const index = this.browseFirst - this.gridCardCell(0);
+      const item = this.items[index];
+      const saved = item ? this.rememberBrowse(item, client) : undefined;
+      this.browseReturn = saved;
+      this.librarySearchVisit = visit;
+      const params: SearchRoute = { searchOnly: true };
+      try {
+        await router.pushUrl({ url: AppRoutes.index, params: params });
+      } catch (e) {
+        if (this.librarySearchVisit !== visit) { return; }
+        this.librarySearchVisit = undefined;
+        if (!current() || this.browseReturn !== saved) { return; }
+        this.takeBrowseReturn();
+        this.message = errorText(e as Error);
+      }
     };
   }
 
@@ -3109,6 +3143,11 @@ struct Index {
                   searchable: !this.browseError && !this.libraryReport, onSearch: this.searchEditorAction(),
                   onRefresh: this.searchRefreshAction(version), onBack: () => this.switchTab(this.tab) })
               }, (version: number) => String(version) + '-' + String(this.searchRevision))
+            } else if (this.mode === 'library' || this.mode === 'offline-library') {
+              ForEach([this.browseVisit], (visit: number) => {
+                BrandHeader({ label: this.sectionTitle, searchable: true, onSearch: this.librarySearchAction(visit),
+                  refreshable: true, available: !this.busy, onRefresh: () => this.load(), onBack: () => this.switchTab(this.tab) })
+              }, (visit: number) => 'library-header-' + visit.toString())
             } else {
               BrandHeader({ label: this.sectionTitle || (this.mode === 'favorites' ? $r('app.string.favorites') : this.mode === 'downloads' ? $r('app.string.downloads') : $r('app.string.search_results')),
                 searchable: this.mode !== 'downloads', onSearch: () => { this.toggleSearch(); },
