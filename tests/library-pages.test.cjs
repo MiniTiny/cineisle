@@ -3,6 +3,139 @@ const assert = require('node:assert/strict');
 const h = require('./feature-regression.test.cjs');
 const { AppService: A } = h.load('service/AppService.ets');
 const tests = [], test = (name, fn) => tests.push([name, fn]);
+async function switchAway(fromHome = false, type = 'Movie') {
+  const f = await pagedGrid('10.10.0', type, 78, -31);
+  f.p.sectionTitle = 'Coast';
+  f.p.libraryFromHome = fromHome;
+  const tap = label => {
+    f.redraw();
+    button(f.ui, label).attrs.onClick[0]();
+  };
+  tap('tab_actors');
+  assert.equal(f.p.tab, 3);
+  return { ...f, tap, resume: () => tap(fromHome ? 'tab_home' : 'tab_more') };
+}
+
+for (const home of [true, false]) for (const type of ['Movie', 'Series', 'BoxSet']) {
+  test('library tab rechecks the visible page for ' + type + ' via ' + (home ? 'Home' : 'More'), async () => {
+    const f = await switchAway(home, type);
+    const updated = slice(60, 60, type);
+    updated[12].Name = 'Refreshed';
+    h.queue.push(h.response(records(updated, 140)), h.response(records(slice(120, 20, type), 140)));
+    f.resume(); await settlePage();
+    assert.equal(f.p.parentId, 'lib');
+    assert.equal(f.p.sectionTitle, 'Coast');
+    assert.equal(f.p.libraryFromHome, home);
+    assert.equal(A.experience.snapshot().tab, home ? 1 : 4);
+    assert.deepEqual(offsets(), [0, 60, 60]);
+    assert.equal(h.requests[1].url, h.requests[2].url);
+    assert.equal(f.p.items[72].Name, 'Refreshed');
+    f.oldStart(); f.previous(0, 2); f.layout(); f.layout();
+    assert.equal(f.jumps.length, 1);
+    assert.deepEqual(f.jumps[0].slice(0, 3), [73, false, 'start']);
+    assert.equal(f.jumps[0][3].extraOffset.value, 31);
+    f.redraw(); f.scroll()(114, 120); await settlePage();
+    assert.deepEqual(offsets(), [0, 60, 60, 120]);
+    assert.equal(f.p.items.length, 140);
+    f.p.aboutToDisappear();
+  });
+}
+
+test('home and directory can suspend different libraries and Back pops the correct one', async () => {
+  const f = await switchAway(true);
+  f.tap('tab_more');
+  assert.equal(f.p.tab, 4);
+  f.c.libraries = async () => [{ ...library('tvshows'), Id: 'other', Name: 'Second' }];
+  f.tap('tab_library'); await settlePage();
+  h.queue.push(h.response(records(slice(0, 8, 'Series'))));
+  f.p.libraryAction('other')(); await settlePage();
+  assert.equal(f.p.parentId, 'other');
+  h.queue.push(h.response(records(slice(60, 60), 140)));
+  f.resume(); await settlePage(); f.layout();
+  assert.equal(f.p.parentId, 'lib');
+  assert.equal(f.jumps[0][0], 73);
+  h.queue.push(h.response(records(slice(0, 8, 'Series'))));
+  f.tap('tab_more'); await settlePage();
+  assert.equal(f.p.parentId, 'other'); assert.equal(f.p.collectionType, 'tvshows');
+  assert.equal(f.p.onBackPress(), true); await settlePage();
+  assert.equal(f.p.tab, 2); assert.equal(f.p.mode, ''); assert.equal(f.p.directoryTarget, 'other');
+  assert.equal(f.p.onBackPress(), true);
+  f.tap('tab_actors'); f.tap('tab_more');
+  assert.equal(f.p.tab, 4);
+  f.p.aboutToDisappear();
+});
+
+for (const loss of ['token', 'store', 'lock', 'dispose', 'account']) {
+  test('parked library does not reopen after ' + loss, async () => {
+    const f = await switchAway();
+    if (loss === 'token') f.c.session.token = 'rotated';
+    if (loss === 'store') A.experience = Object.create(A.experience);
+    if (loss === 'lock') { f.p.locked = true; f.p.catalogUpdated(); f.p.locked = false; }
+    if (loss === 'dispose') f.p.aboutToDisappear();
+    if (loss === 'account') { h.activate('other'); f.p.resetAccountState(); }
+    f.resume(); await settlePage(); f.layout();
+    assert.equal(f.p.tab, 4);
+    assert.equal(f.p.parentId, '');
+    assert.deepEqual(offsets(), [0, 60]); assert.deepEqual(f.jumps, []);
+    f.p.aboutToDisappear();
+  });
+}
+for (const reason of ['sort', 'changed page', 'delete', 'forbidden']) {
+  test('library tab does not replay an invalid prefix after ' + reason, async () => {
+    const f = await switchAway();
+    const removed = { ...row('work-4'), CanDelete: true };
+    if (reason === 'sort') f.p.libraryDescending = false;
+    if (reason === 'changed page') h.queue.push(h.response(records([row('different')], 61)));
+    if (reason === 'delete') {
+      f.c.detail = async () => removed; f.c.removeItem = async () => {};
+      await A.deleteMedia(removed);
+    }
+    if (reason === 'forbidden') h.queue.push({ responseCode: 403, result: '' });
+    else h.queue.push(h.response(records(reason === 'delete' ? [removed, row('fresh')] : [row('fresh')])));
+    f.resume(); await settlePage(); f.layout();
+    assert.equal(f.p.mode, 'library');
+    assert.deepEqual(offsets(), reason === 'changed page' ? [0, 60, 60, 0] : [0, 60, reason === 'forbidden' ? 60 : 0]);
+    if (reason === 'forbidden') { assert.ok(f.p.browseError); assert.equal(f.p.usingCache, false); }
+    assert.deepEqual(ids(f.p), reason === 'forbidden' ? [] : ['fresh']);
+    assert.deepEqual(f.jumps, []);
+    f.p.aboutToDisappear();
+  });
+}
+for (const phase of ['read', 'layout']) {
+  test('rapid library tab departure during ' + phase + ' retains only the original return', async () => {
+    const f = await switchAway(), gate = h.deferred();
+    const page = h.response(records(slice(60, 60), 140));
+    h.queue.push(phase === 'read' ? gate.promise : page, page);
+    f.resume(); await settlePage();
+    f.tap('tab_actors');
+    f.resume(); await settlePage();
+    gate.resolve(h.response(records([row('late')]))); await settlePage();
+    f.layout();
+    assert.deepEqual(offsets(), [0, 60, 60, 60]);
+    assert.equal(f.p.items.length, 120);
+    assert.deepEqual(f.jumps.map(j => j[0]), [73]);
+    f.p.aboutToDisappear();
+  });
+}
+test('scrolling before the library tab finishes suppresses the jump', async () => {
+  const f = await switchAway(), gate = h.deferred();
+  h.queue.push(gate.promise);
+  f.resume(); await settlePage(); f.redraw(); f.start()();
+  gate.resolve(h.response(records(slice(60, 60), 140))); await settlePage(); f.layout();
+  assert.equal(f.p.items.length, 120); assert.deepEqual(f.jumps, []);
+  f.p.aboutToDisappear();
+});
+test('offline library tab finds the same visible work after the catalog changes order', async () => {
+  const f = await cachedVisit('offline', 'Movie', 18, false, true);
+  f.p.switchTab(3);
+  f.catalog(['new', alias, 'tail'], 'Reordered');
+  f.p.switchTab(4); await settlePage(); f.layout();
+  assert.equal(f.p.parentId, 'lib'); assert.equal(f.p.usingCache, true);
+  assert.deepEqual(f.jumps.map(j => j[0]), [3]);
+  assert.equal(h.requests.length, 0);
+  f.p.aboutToDisappear();
+});
+
 for (const type of ['Movie', 'Series', 'BoxSet']) test('library search revalidates the visible page and keeps sort and position for ' + type, async () => {
   const f = await leaveLibrary('10.10.0', type, 78, -26, true);
   h.queue.push(h.response(records(slice(60, 60, type), 140)));
@@ -479,7 +612,7 @@ for (const loss of ['lock', 'visit', 'session', 'refresh']) test('an automatic p
 });
 
 // Exercise the compiled grid, the card navigation callback, page lifecycle and real query adapter.
-async function leaveLibrary(version = '10.10.0', type = 'Movie', selected = 78, y, search = false) {
+async function pagedGrid(version, type, selected, y) {
   const layouts = new Set(), rects = [];
   const c = h.activate(), jumps = [], routes = [];
   c.useServerVersion(version);
@@ -501,12 +634,17 @@ async function leaveLibrary(version = '10.10.0', type = 'Movie', selected = 78, 
   await p.load(); await p.load(true); redraw();
   const previous = scroll(), oldStart = start();
   if (selected >= 60) previous(73, 81);
+  return { ...grid, c, jumps, routes, previous, oldStart, start, layout, layouts, rects };
+}
+async function leaveLibrary(version = '10.10.0', type = 'Movie', selected = 78, y, search = false) {
+  const grid = await pagedGrid(version, type, selected, y);
+  const { p, routes } = grid;
   const old = search ? button(grid.ui, 'search_hint').attrs.onClick[0] : p.browseCard(p.items[selected]);
   old(); await settlePage(); assert.equal(routes.length, 1);
   if (search) assert.deepEqual(JSON.parse(JSON.stringify(routes[0])), { url: 'pages/Index', params: { searchOnly: true } });
   else assert.equal(routes[0].params.item.Id, 'work-' + selected);
   p.onPageHide();
-  return { ...grid, c, jumps, routes, previous, old, oldStart, start, layout, layouts, rects };
+  return { ...grid, old };
 }
 const offsets = () => h.requests.map(x => Number(new URL(x.url).searchParams.get('startIndex')));
 for (const [version, type] of [['10.8.13', 'Movie'], ['10.10.0', 'Series'], ['10.10.0', 'BoxSet']]) {
@@ -645,7 +783,7 @@ test('a confirmed delete while away is excluded even if the library still return
 });
 
 // The compiled grid has two full-width rows in cache mode, for sorting and cache status.
-async function cachedVisit(source = 'offline', type = 'Movie', selected = 18, search = false) {
+async function cachedVisit(source = 'offline', type = 'Movie', selected = 18, search = false, stay = false) {
   const c = h.activate(), jumps = [], rects = [], layouts = new Set(), routes = [];
   const legacy = source === 'legacy', scope = type === 'Movie' ? 'movies' : 'tvshows';
   const catalog = (keys, name = 'Original') => {
@@ -672,6 +810,10 @@ async function cachedVisit(source = 'offline', type = 'Movie', selected = 18, se
   }) });
   await p.load(); redraw();
   assert.equal(p.usingCache, true); assert.equal(p.items[selected]?.Id, movieId);
+  if (stay) {
+    grid.scroll()(20, 28);
+    return { p, catalog, layout, jumps };
+  }
   if (search) {
     grid.scroll()(20, 28);
     await button(ui, 'search_hint').attrs.onClick[0]();

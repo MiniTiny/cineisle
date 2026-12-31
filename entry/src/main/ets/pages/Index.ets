@@ -86,6 +86,14 @@ interface TabPosition {
   restore: () => void;
 }
 
+interface LibraryTab {
+  id: string;
+  title: string;
+  type: string;
+  current: () => boolean;
+  page?: BrowseReturn;
+}
+
 interface BrowseReturn {
   current: () => boolean;
   items: MediaItem[];
@@ -254,6 +262,8 @@ struct Index {
   @State private browseVisit: number = 0;
   private librarySearchVisit?: number;
   @State private libraryFromHome: boolean = false;
+  private readonly libraryTabs: Map<number, LibraryTab> = new Map<number, LibraryTab>();
+  private restoringLibrary?: BrowseReturn;
   private sessionClient: JellyfinClient | undefined = undefined;
   private accountChanged: () => void = () => { if (this.discoveryVisible && this.ready) { this.resetAccountState(); if (this.signedIn) { this.load(); } } };
   private downloadChanged: () => void = () => {};
@@ -413,7 +423,7 @@ struct Index {
     this.cancelHomeRead();
     this.cancelBrowseRead();
     this.actorReturn = undefined;
-    this.tabPositions.clear();
+    this.clearTabPositions();
     this.clearHomePosition();
     this.takeBrowseReturn();
   }
@@ -626,9 +636,7 @@ struct Index {
       if (!client || !current() || this.librarySearchVisit === visit) { return; }
       this.takeBrowseReturn();
       // A search has no selected card. Revalidate the first visible work just as on a detail return.
-      const index = this.browseFirst - this.gridCardCell(0);
-      const item = this.items[index];
-      const saved = item ? this.rememberBrowse(item, client) : undefined;
+      const saved = this.visibleLibraryPage(client);
       this.browseReturn = saved;
       this.librarySearchVisit = visit;
       const params: SearchRoute = { searchOnly: true };
@@ -672,7 +680,7 @@ struct Index {
   private resetAccountState(): void {
     this.libraryFromHome = false;
     this.actorReturn = undefined;
-    this.tabPositions.clear();
+    this.clearTabPositions();
     this.clearHomePosition();
     this.takeBrowseReturn();
     this.actorFilterSource = undefined;
@@ -1066,6 +1074,7 @@ struct Index {
   private cancelBrowseRead(): void {
     this.resumeBrowse = undefined;
     this.directoryTarget = '';
+    this.restoringLibrary = undefined;
     this.stopBrowseRestore?.();
     this.cancelLibraryRead();
     this.cancelRecommendationRead();
@@ -1078,6 +1087,7 @@ struct Index {
     return (): void => {
       if (visit !== this.browseVisit) { return; }
       if (!this.mode && !this.searchExpanded) { this.tabPositions.delete(this.tab); }
+      this.restoringLibrary = undefined;
       this.stopBrowseRestore?.();
     };
   }
@@ -1218,6 +1228,9 @@ struct Index {
     const browseAllowed = client ? this.browseAction(version, client) : () => false;
     let returning = saved?.gridAnchor ? saved : undefined;
     if (returning) {
+      // A second departure during revalidation or before layout must keep the original target.
+      returning.verifiedPage = false;
+      if (this.mode === 'library') { this.restoringLibrary = returning; }
       // A gesture on the loading grid also takes precedence over a late result.
       this.stopBrowseRestore = (): void => {
         returning = undefined;
@@ -1358,13 +1371,16 @@ struct Index {
         this.busy = false;
         if (returning) {
           const target = returning;
+          this.restoringLibrary = undefined;
           this.stopBrowseRestore?.();
           // Only reuse an online grid position after the selected page passed revalidation.
           if (target.verifiedPage && this.mode === 'search' && pageRead && target.gridAnchor) {
             this.restoreSearchAfterLayout(target.first, pageRead, target.gridAnchor);
           } else if ((target.verifiedPage || this.recommendationFeed() || this.usingCache) && this.items.length &&
             (this.mode !== 'search' || target.cachedGrid) && browseAllowed() && target.current()) {
+            if (this.mode === 'library') { this.restoringLibrary = target; }
             this.afterBrowseLayout(() => {
+              this.restoringLibrary = undefined;
               if (browseAllowed() && target.current()) { this.restoreGridCard(target); }
             });
           }
@@ -1432,16 +1448,58 @@ struct Index {
     });
   }
 
+  private clearTabPositions(): void {
+    this.tabPositions.clear();
+    this.libraryTabs.forEach((tab: LibraryTab) => { tab.page?.stop?.(); });
+    this.libraryTabs.clear();
+    this.restoringLibrary = undefined;
+  }
+
+  private saveLibraryTab(requested: number): void {
+    const client = this.sessionClient;
+    const origin = this.libraryFromHome ? MainTab.Home : MainTab.More;
+    // Back to the directory and reselecting the active bottom tab both pop the library.
+    if (!client || this.tab !== MainTab.Library || this.mode !== 'library' || !this.parentId ||
+      requested === MainTab.Library || requested === origin || this.searchOnly || this.searchExpanded ||
+      !this.ready || !this.signedIn || !this.pageActionCurrent(this.generation, client)) { return; }
+    const store = AppService.experience;
+    const matches = captureSessionIdentity(client.session, true);
+    const page = this.restoringLibrary ?? this.visibleLibraryPage(client);
+    this.libraryTabs.get(origin)?.page?.stop?.();
+    if (page) {
+      page.stop = AppService.observeMediaRemovals((id: string) => { page.removed.add(MediaIdentity.key(id)); });
+    }
+    this.libraryTabs.set(origin, {
+      id: this.parentId, title: this.sectionTitle, type: this.collectionType, page: page,
+      current: () => this.ready && this.signedIn && store === AppService.experience &&
+        this.pageActionCurrent(this.generation, client) && matches(client.session)
+    });
+  }
+
+  private takeLibraryTab(requested: number): LibraryTab | undefined {
+    const saved = this.libraryTabs.get(requested);
+    if (!saved) { return undefined; }
+    this.libraryTabs.delete(requested);
+    saved.page?.stop?.();
+    return saved.current() ? saved : undefined;
+  }
+
+  private visibleLibraryPage(client: JellyfinClient): BrowseReturn | undefined {
+    const item = this.items[this.browseFirst - this.gridCardCell(0)];
+    return item ? this.rememberBrowse(item, client) : undefined;
+  }
+
   private switchTab(requested: number): void {
+    this.saveLibraryTab(requested);
+    const library = this.takeLibraryTab(requested);
     // Back from the directory pops it. Returning to More from another tab resumes it.
     const leaveDirectory = this.tab === MainTab.Library && !this.libraryFromHome && requested === MainTab.More;
-    const resumeDirectory = requested === MainTab.More && !leaveDirectory &&
+    const resumeDirectory = !library && requested === MainTab.More && !leaveDirectory &&
       this.tabPositions.get(MainTab.Library)?.current() === true;
     const index = resumeDirectory ? MainTab.Library : requested;
     const resumeTab = resumeDirectory || index !== this.tab || this.searchExpanded || this.mode === 'search';
     const returning = !resumeDirectory && index === MainTab.Library && this.tab === MainTab.Library && this.mode === 'library' &&
-      !this.searchExpanded && this.sessionClient === AppService.client && !this.locked &&
-      this.libraries.some((library: MediaItem) => library.Id === this.parentId);
+      !this.searchExpanded && this.sessionClient === AppService.client && !this.locked && !this.libraryFromHome;
     const directoryId = returning ? this.parentId : '';
     if (index !== this.tab) {
       if (!leaveDirectory) { this.saveTabPosition(); }
@@ -1456,6 +1514,17 @@ struct Index {
     this.collectionType = '';
     this.items = []; this.resume = []; this.homeSections = []; this.libraries = []; this.actors = []; this.downloads = [];
     this.sectionTitle = ''; this.total = 0; this.usingCache = false;
+    if (library && library.current()) {
+      this.tab = MainTab.Library;
+      this.libraryFromHome = requested === MainTab.Home;
+      this.mode = 'library';
+      this.parentId = library.id;
+      this.sectionTitle = library.title;
+      this.collectionType = library.type;
+      // A changed sort invalidates the page, but the library remains the selected destination.
+      this.load(false, false, library.page?.current() ? library.page : undefined);
+      return;
+    }
     this.load(false, false, undefined, index === MainTab.Home ? this.takeHomeTab() : undefined, resumeTab);
     // A new read cancels prior scroll requests. Bind this return to the new directory visit.
     this.directoryTarget = directoryId;
@@ -1869,7 +1938,7 @@ struct Index {
   private catalogUpdated(): void {
     if (this.locked) {
       this.actorReturn = undefined;
-      this.tabPositions.clear();
+      this.clearTabPositions();
       this.clearHomePosition();
       this.directoryTarget = '';
       this.actorFilterSource = undefined;
@@ -2025,6 +2094,7 @@ struct Index {
   }
 
   private enterLibrary(id: string, name: string, type: string, fromHome: boolean = false): void {
+    if (!fromHome) { this.tabPositions.delete(MainTab.Library); }
     this.libraryFromHome = fromHome;
     this.collectionType = type;
     this.tab = MainTab.Library; this.mode = 'library'; this.parentId = id; this.personId = '';
