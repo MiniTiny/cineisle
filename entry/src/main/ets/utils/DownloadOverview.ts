@@ -111,7 +111,7 @@ export function downloadRows(records: DownloadRecord[], category: DownloadCatego
     if (key) { groups.set(key, row); }
     rows.push(row);
   }
-  return category === 'complete' ? orderNamedRows(orderNamedRows(rows, 'movie:'), 'series:') : rows;
+  return category === 'complete' ? orderCompletedWorks(rows) : rows;
 }
 
 export function downloadedSeasons(records: DownloadRecord[], seriesId: string, hierarchy?: DownloadHierarchy): DownloadRow[] {
@@ -153,17 +153,20 @@ export function seasonIndex(row: DownloadRow): number {
   return parent?.IndexNumber ?? (row.episode ?? first.item).ParentIndexNumber ?? Number.MAX_SAFE_INTEGER;
 }
 
-function orderNamedRows(rows: DownloadRow[], prefix: string): DownloadRow[] {
-  const ordered = rows.filter((row: DownloadRow) => row.key.startsWith(prefix))
+// Android appends shows after movies. Standalone files without a valid group keep their slots.
+function orderCompletedWorks(rows: DownloadRow[]): DownloadRow[] {
+  const grouped = (row: DownloadRow): boolean => row.key.startsWith('movie:') || row.key.startsWith('series:');
+  const ordered = rows.filter(grouped)
     .map((row: DownloadRow, index: number): OrderedDownload => ({ row: row, key: sqliteNameKey(downloadRowName(row)), index: index }));
   ordered.sort((left: OrderedDownload, right: OrderedDownload): number => {
+    if (!!left.row.seriesId !== !!right.row.seriesId) { return left.row.seriesId ? 1 : -1; }
     for (let index = 0; index < Math.min(left.key.length, right.key.length); index++) {
       if (left.key[index] !== right.key[index]) { return left.key[index] - right.key[index]; }
     }
     return left.key.length - right.key.length || left.index - right.index;
   });
   let next = 0;
-  return rows.map((row: DownloadRow): DownloadRow => row.key.startsWith(prefix) ? ordered[next++].row : row);
+  return rows.map((row: DownloadRow): DownloadRow => grouped(row) ? ordered[next++].row : row);
 }
 
 interface OrderedDownload { row: DownloadRow; key: number[]; index: number }
