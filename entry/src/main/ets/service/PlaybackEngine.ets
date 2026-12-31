@@ -69,7 +69,16 @@ export class NativePlaybackEngine implements PlaybackEngine {
   static async create(): Promise<PlaybackEngine> { return new NativePlaybackEngine(await media.createAVPlayer()); }
   get state(): string { return this.player.state; }
   get duration(): number { return this.player.duration; }
-  get currentTime(): number { return this.player.currentTime; }
+  get currentTime(): number {
+    const position = this.player.currentTime;
+    return this.validTime(position) ? position : -1;
+  }
+  private validTime(position: number): boolean {
+    if (!Number.isFinite(position) || position < 0) { return false; }
+    // An unknown duration cannot bound the clock. Never turn an overshoot into completion.
+    const duration = this.player.duration;
+    return !(duration > 0 && position > duration);
+  }
   get width(): number { return this.player.width; }
   get height(): number { return this.player.height; }
   get url(): string | undefined { return this.player.url; }
@@ -94,7 +103,7 @@ export class NativePlaybackEngine implements PlaybackEngine {
     if (this.released || this.seekRequestMs === undefined || request !== this.seekRequestMs) { return; }
     this.seekRequestMs = undefined;
     let position: number = -1;
-    try { position = this.player.currentTime; } catch (e) {
+    try { position = this.currentTime; } catch (e) {
       // The player can be between states. Wait for its next valid time update.
     }
     if (Number.isFinite(position) && position >= 0) {
@@ -105,7 +114,7 @@ export class NativePlaybackEngine implements PlaybackEngine {
   }
 
   private updateTime(position: number, events: PlaybackEvents): void {
-    if (this.released || !Number.isFinite(position) || position < 0) { return; }
+    if (this.released || !this.validTime(position)) { return; }
     if (this.awaitingSeekClock) {
       this.awaitingSeekClock = false;
       events.seek(position);
