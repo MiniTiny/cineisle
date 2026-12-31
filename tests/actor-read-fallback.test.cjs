@@ -31,6 +31,43 @@ function restored(p) {
   assert.equal(p.overview, 'New');
   assert.deepEqual(Array.from(p.shown(), item => item.Id), [work.Id]);
 }
+for (const mode of ['automatic', 'manual']) {
+  test(mode + ' offline actor keeps local works without stale biography or read error', async check => {
+    const p = setup(true);
+    f.provider(url => ok(url, 'Prior')); await p.refresh();
+    p.overviewExpanded = true;
+    if (mode === 'manual') A.experience.update(s => { s.offline = true; });
+    network.NetworkPolicy.networkAvailable = () => false;
+    try {
+      await p.refresh();
+      const local = [p.message, p.overview, p.overviewExpanded, p.detailLoaded, p.worksReady,
+        p.canAct(), p.readReport, p.shown().length, f.requests().length];
+      network.NetworkPolicy.networkAvailable = () => true;
+      A.experience.update(s => { s.offline = false; });
+      f.provider(url => ok(url)); p.onPageHide(); p.onPageShow(); await f.settle();
+      check(() => {
+        assert.deepEqual(local, ['', '', false, false, true, true, undefined, 1, 1]);
+        restored(p); assert.equal(f.requests().length, 2);
+      });
+    } finally { network.NetworkPolicy.networkAvailable = undefined; }
+  });
+}
+for (const prior of ['route only', 403, 408]) {
+  test('disconnected actor cannot promote ' + prior + ' to an available profile', async check => {
+    const p = setup(prior !== 'route only');
+    if (prior !== 'route only') {
+      f.provider(() => response({}, prior)); await p.refresh();
+    }
+    network.NetworkPolicy.networkAvailable = () => false;
+    try {
+      await p.refresh();
+      check(() => {
+        unavailable(p); assert.equal(f.requests().length, prior === 'route only' ? 0 : 1);
+        assert.equal(p.authorizationFailed, prior === 403);
+      });
+    } finally { network.NetworkPolicy.networkAvailable = undefined; }
+  });
+}
 for (const status of [404, 408, 429]) {
   test('cached works and prior biography withdrawn on ' + status + ' without erasing the snapshot', async check => {
     const p = setup(true), before = JSON.stringify(A.snapshot);

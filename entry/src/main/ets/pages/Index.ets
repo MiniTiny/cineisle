@@ -1150,9 +1150,14 @@ struct Index {
       if (this.tab === MainTab.More && !this.mode) { return; }
       const directory = this.tab === MainTab.Library && (!this.mode || this.mode === 'offline-library') && !this.parentId;
       const home = this.tab === MainTab.Home && !this.mode;
-      if ((home || directory || this.recommendationFeed() || this.mode === 'library' || this.mode === 'search') &&
-        !AppLock.permit()) {
+      const catalogBrowse = home || directory || this.recommendationFeed() || this.mode === 'library' || this.mode === 'search';
+      if (catalogBrowse && !AppLock.permit()) {
         if (!more) { this.resumeBrowse = this.browseRouteOwner(version, client); }
+        return;
+      }
+      // A confirmed disconnection can start from the catalog, but cannot replace an online page being extended.
+      if (catalogBrowse && !more && AppService.snapshot.syncedAt && NetworkPolicy.cacheRequired()) {
+        this.useCache(state);
         return;
       }
       if (directory) {
@@ -1187,7 +1192,6 @@ struct Index {
           state?.follows ?? [], AppService.snapshot.actors.map((actor: ActorSummary) => actor.person), AppService.snapshot.personCache);
         this.showRecommendations(reasons.map((d: Discovery) => d.item), reasons);
       } else {
-        if (NetworkPolicy.cacheRequired() && AppService.snapshot.syncedAt) { this.useCache(); return; }
         // A completed catalog, including an empty one, supersedes an older saved online feed.
         const preview = NetworkPolicy.cacheAllowed() ? (AppService.snapshot.syncedAt ?
           cachedHome(AppService.snapshot, AppService.experience?.snapshot()) :
