@@ -35,4 +35,67 @@ test('Traditional selection persists the global token and survives cold reconstr
 test('system-follow mode crosses Traditional and Simplified without changing the saved choice',async()=>{system='zh-Hant-TW';await ready();assert.deepEqual(calls.at(-1),['apply','zh-TW']);system='zh-Hans';L.systemChanged();assert.deepEqual(calls.at(-1),['apply','zh-CN']);system='zh-HK';L.systemChanged();assert.deepEqual(calls.at(-1),['apply','zh-TW']);system='ja-JP';L.systemChanged();assert.deepEqual(calls.at(-1),['apply','en-US']);assert.equal(L.snapshot(),'system');assert.equal(preferred,'default');assert.equal(prefs.state.calls.some(x=>x[0]==='put'),false)});
 test('failed Traditional selection restores the original explicit language and durable record',async()=>{await ready();await L.save('en-US',()=>true);failApply=1;await assert.rejects(()=>L.save('zh-TW',()=>true),/ui_language_save_failed/);assert.equal(L.snapshot(),'en-US');assert.equal(disk().choice_v1,'en-US');assert.equal(preferred,'en-US');assert.deepEqual(calls.at(-1),['apply','en-US'])});
 test('explicit Traditional choice ignores later system changes',async()=>{await ready();await L.save('zh-TW',()=>true);const count=calls.length;system='zh-Hans';L.systemChanged();assert.equal(calls.length,count);assert.equal(L.snapshot(),'zh-TW')});
+// Android API 34 resource lookup with the fixed phone qualifiers and library locales.
+const platform = h.platform.get('@ohos.i18n').System;
+function order(...tags) {
+  system = tags[0];
+  platform.getPreferredLanguageList = () => tags;
+}
+for (const [tags, target] of [
+  [['bo', 'zh-Hans'], 'zh-CN'], [['ug-CN', 'zh-Hans'], 'zh-CN'],
+  [['bo-CN', 'zh-Hant', 'fr'], 'zh-TW'], [['bo', 'sv-SE', 'fr'], 'sv-SE'],
+  [['bo', 'ug', 'es-MX'], 'es-MX'], [['bo', 'ug', 'es-AR'], 'es-419'],
+  [['bo', 'ug'], 'en-US'], [['bo', 'en-US', 'fr'], 'en-US'],
+  [['bo', 'ja', 'fr'], 'en-US'], [['ja-JP', 'fr-FR'], 'en-US'],
+  [['ar', 'zh-Hans'], 'en-US'], [['pt-BR', 'es'], 'pt-BR']
+]) {
+  test('system language order ' + tags.join(',') + ' selects ' + target, async () => {
+    order(...tags);
+    await ready();
+    assert.deepEqual(calls, [['apply', target]]);
+    assert.equal(L.snapshot(), 'system');
+    assert.equal(prefs.state.calls.some(x => x[0] === 'put'), false);
+  });
+}
+test('refresh rechecks secondary languages without replacing the full primary locale', async () => {
+  order('bo', 'zh-Hans');
+  system = 'bo-Tibt-CN';
+  await ready();
+  order('bo', 'fr', 'zh-Hans');
+  L.systemChanged();
+  L.systemChanged();
+  order('pt', 'fr');
+  system = 'pt-Latn-BR';
+  L.systemChanged();
+  assert.deepEqual(calls, [['apply', 'zh-CN'], ['apply', 'fr-FR'], ['apply', 'pt-BR']]);
+});
+test('unavailable or inconsistent preference lists fall back until the next update', async () => {
+  order('ug', 'fr');
+  platform.getPreferredLanguageList = () => { throw Error('list unavailable'); };
+  await ready();
+  for (const list of [undefined, [], ['zh-Hans', 'fr'], ['ug', null], ['ug', '']]) {
+    platform.getPreferredLanguageList = () => list;
+    L.systemChanged();
+    assert.equal(L.issue, '');
+    assert.deepEqual(calls, [['apply', 'en-US']]);
+  }
+  order('ug', 'fr');
+  L.systemChanged();
+  assert.deepEqual(calls.at(-1), ['apply', 'fr-FR']);
+});
+test('explicit language ignores locale read failures and returning to system restores order', async () => {
+  order('bo', 'zh-Hans');
+  await ready();
+  const get = platform.getSystemLocale;
+  platform.getSystemLocale = () => { throw Error('OS unavailable'); };
+  try {
+    await L.save('fr-FR', () => true);
+    assert.deepEqual(calls.at(-1), ['apply', 'fr-FR']);
+    assert.equal(disk().choice_v1, 'fr-FR');
+  } finally { platform.getSystemLocale = get; }
+  await L.save('system', () => true);
+  assert.deepEqual(calls.at(-1), ['apply', 'zh-CN']);
+  assert.equal(disk().choice_v1, 'system');
+  assert.equal(preferred, 'default');
+});
 (async()=>{for(const[n,f]of tests){reset();await f();console.log('PASS '+n)}console.log(`${tests.length} app language regressions passed. Preference/configuration fixtures are not native locale acceptance.`)})().catch(e=>{console.error(e);process.exitCode=1});
