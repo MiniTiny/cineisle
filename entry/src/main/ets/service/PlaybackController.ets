@@ -171,6 +171,8 @@ export class PlaybackController {
   private automaticSubtitleRestoreKey: string = '';
   private cues: SubtitleCue[] = [];
   private textWindow?: TextCaptionWindow;
+  private publishedCue?: NativeSubtitleCue;
+  private publishedSelection: number = -1;
   private styled: StyledSubtitleSession | undefined;
   private styledTimer: number = -1;
   private styledVisible: boolean = true;
@@ -872,8 +874,15 @@ export class PlaybackController {
   }
 
   private emitTracks(): void { this.view.tracks(this.audio.slice(), this.subtitles.slice(), this.audioKey, this.subtitleKey); }
-  private publishCaption(value: SubtitleContent, interval?: TextCaptionWindow): void {
-    // A clear (including seek or release) must allow the same cue to be published again.
+  private publishNativeCaption(cue?: NativeSubtitleCue): void {
+    // Each engine event creates a new cue, even when only styling or position changed.
+    if (!this.textWindow && this.publishedSelection === this.selection && this.publishedCue === cue) { return; }
+    this.publishCaption(cue?.content ?? new SubtitleContent(), undefined, cue);
+  }
+
+  private publishCaption(value: SubtitleContent, interval?: TextCaptionWindow, cue?: NativeSubtitleCue): void {
+    this.publishedCue = cue;
+    this.publishedSelection = this.selection;
     this.textWindow = interval;
     value = displaySubtitleContent(value);
     value.revision = `${this.generation}:${this.selection}`;
@@ -918,8 +927,8 @@ export class PlaybackController {
       this.nativeWindow.cue = next;
       this.nativeWindow.next = undefined;
     }
-    if (this.styled) { this.publishCaption(new SubtitleContent()); this.syncStyled(); return; }
-    if (this.seeking || this.subtitleEnded || !this.player) { this.publishCaption(new SubtitleContent()); return; }
+    if (this.styled) { this.publishNativeCaption(); this.syncStyled(); return; }
+    if (this.seeking || this.subtitleEnded || !this.player) { this.publishNativeCaption(); return; }
     if (this.subtitleKey.startsWith('server:') || this.subtitleKey.startsWith('local:')) {
       const previous = this.textWindow;
       if (previous && previous.cues === this.cues && previous.selection === this.selection &&
@@ -929,21 +938,32 @@ export class PlaybackController {
       return;
     }
     const cue = this.nativeWindow.cue;
-    this.publishCaption(!this.player.nativeSubtitles && this.subtitleKey.startsWith('native:') && this.nativeWindow.key === this.subtitleKey &&
-      cue && this.position >= cue.start && this.position < cue.end ? cue.content : new SubtitleContent());
+    this.publishNativeCaption(!this.player.nativeSubtitles && this.subtitleKey.startsWith('native:') && this.nativeWindow.key === this.subtitleKey &&
+      cue && this.position >= cue.start && this.position < cue.end ? cue : undefined);
+  }
+
+  private stopStyledTimer(): void {
+    if (this.styledTimer === -1) { return; }
+    clearInterval(this.styledTimer); this.styledTimer = -1;
   }
 
   private closeStyled(): void {
-    clearInterval(this.styledTimer); this.styledTimer = -1;
+    this.stopStyledTimer();
     const old = this.styled; this.styled = undefined; old?.close(); this.view.styledSubtitle?.(undefined);
   }
 
   private syncStyled(): void {
-    clearInterval(this.styledTimer); this.styledTimer = -1;
-    if (!this.styled) { return; }
-    if (!this.styledVisible || this.closed || this.failed || this.subtitleEnded || this.seeking || !this.player) { this.styled.clear(); return; }
+    if (!this.styled || !this.styledVisible || this.closed || this.failed || this.subtitleEnded || this.seeking || !this.player) {
+      this.stopStyledTimer();
+      this.styled?.clear();
+      return;
+    }
     this.renderStyled();
-    if (this.player.state === 'playing' && !this.paused) { this.styledTimer = setInterval(() => { this.renderStyled(); }, PlaybackController.styledRenderIntervalMs); }
+    if (this.player.state !== 'playing' || this.paused) {
+      this.stopStyledTimer();
+    } else if (this.styledTimer === -1) {
+      this.styledTimer = setInterval(() => { this.renderStyled(); }, PlaybackController.styledRenderIntervalMs);
+    }
   }
 
   private renderStyled(): void {
@@ -1231,7 +1251,7 @@ export class PlaybackController {
       this.initialSubtitlesHidden = false;
       if (key) { this.automaticSubtitleRestoreKey = ''; }
       // External captions use the shared view. The engine chooses shared text or native authoring for embedded tracks.
-      clearInterval(this.styledTimer); this.styledTimer = -1;
+      this.stopStyledTimer();
       const old = this.styled; this.styled = candidate; old?.close(); this.view.styledSubtitle?.(undefined);
       if (explicit || this.manualSubtitle?.track.key !== key) { this.manualSubtitle = manual; }
       this.cues = cues; this.subtitleKey = key;

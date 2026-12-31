@@ -18,6 +18,32 @@ async function rig() {
   await r.c.open(h.route(),'surface'); await h.settle(); active.add(r.c);
   return {...r,engines,pictures,player:h.nativePlayers[0]};
 }
+test('ASS keeps one animation timer across clock callbacks and stops when hidden or paused', async () => {
+  const r = await rig();
+  await r.c.selectSubtitle('server:21');
+  const timer = r.c.styledTimer;
+  assert.notEqual(timer, -1);
+  r.player.emit('timeUpdate', 1300);
+  r.player.emit('timeUpdate', 1500);
+  assert.ok(timer === r.c.styledTimer, 'stable animation timer');
+  assert.equal(r.engines[0].calls.at(-1)[0], 1500);
+  r.c.setStyledSubtitleVisible(false);
+  assert.equal(r.c.styledTimer, -1);
+  r.c.setStyledSubtitleVisible(true);
+  assert.notEqual(r.c.styledTimer, -1);
+  await r.c.pausePlayback();
+  assert.equal(r.c.styledTimer, -1);
+});
+test('ASS advances the renderer without repeatedly clearing the text overlay', async () => {
+  const r = await rig();
+  await r.c.selectSubtitle('server:21');
+  const values = [];
+  r.c.view.subtitle = text => values.push(text);
+  for (let ms = 100; ms < 1000; ms += 10) r.player.emit('timeUpdate', ms);
+  assert.equal(r.engines[0].calls.at(-1)[0], 990);
+  assert.deepEqual(values, []);
+});
+
 test('online ASS asks for raw format, keeps intrinsic styling, and renders using the native clock', async () => {
   const r=await rig(), calls=[]; r.c.client.subtitle=async(...args)=>{calls.push(args);return ass;};
   r.player.currentTime=1234; await r.c.selectSubtitle('server:21');

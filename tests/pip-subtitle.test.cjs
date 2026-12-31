@@ -244,6 +244,69 @@ test('switching away from a buffered native pair keeps server captions authorita
   at(2200); both('');
 });
 
+function countCaptions(p) {
+  const view = p.controller.view, caption = view.caption, time = view.time;
+  const seen = { ticks: 0, values: [] };
+  view.caption = value => { seen.values.push({ text: value.text, revision: value.revision }); caption(value); };
+  view.time = (...args) => { seen.ticks++; time(...args); };
+  return seen;
+}
+test('steady native text, early delivery and gaps publish only visible transitions', async () => {
+  const { p, at, send, both } = await nativeCaptions();
+  at(1000);
+  const seen = countCaptions(p);
+  send('Coast', 1000, 1000);
+  send('Beacon', 3000, 1000);
+  for (let ms = 1000; ms < 5000; ms += 10) at(ms);
+  both('');
+  assert.equal(seen.ticks, 400);
+  assert.equal(seen.values.length, 4);
+  assert.deepEqual(seen.values.map(v => v.text), ['Coast', '', 'Beacon', '']);
+});
+test('off keeps the playback clock live without blank page or PiP deliveries', async () => {
+  const { p, at, send, both } = await nativeCaptions();
+  await p.controller.selectSubtitle('');
+  const seen = countCaptions(p);
+  send('Hidden', 1000, 1000);
+  for (let ms = 1000; ms < 2000; ms += 10) at(ms);
+  assert.equal(seen.ticks, 100);
+  assert.equal(seen.values.length, 0);
+  both('');
+});
+test('new native events can move and restyle identical text without clock churn', async () => {
+  const { p, n, at } = await nativeCaptions();
+  at(1000);
+  const seen = countCaptions(p), node = sdk.windows.at(-1).captionNode.builderNode;
+  const { mpvTextSubtitle } = load('utils/MpvTextSubtitle.ts');
+  function emit(style) {
+    const content = mpvTextSubtitle('subrip', 'Dialogue: 0,0:00:00.50,0:00:03.50,Default,,0,0,0,,' + style + 'Same', 55, false);
+    n.emit('subtitleUpdate', { text: content.text, startTime: 500, duration: 3000, content });
+  }
+  emit('{\\an9}{\\b1}');
+  assert.equal(p.positionedSubtitles[0].alignment, 9);
+  const before = node.updates.length;
+  at(1100); at(1200);
+  assert.equal(node.updates.length, before);
+  emit('{\\an3}{\\i1}');
+  assert.equal(p.positionedSubtitles[0].alignment, 3);
+  assert.equal(node.params.positioned[0].runs[0].italic, true);
+  assert.equal(seen.values.length, 2);
+});
+test('native caption reappears after a confirmed seek and after leaving external text', async () => {
+  const { p, n, at, send, both } = await nativeCaptions();
+  at(1000); send('Same', 500, 3000);
+  const seen = countCaptions(p);
+  n.seek = () => {};
+  p.controller.seek(1500);
+  at(1200); send('Same', 500, 3000); both('');
+  n.completeSeek(1500, 1600); at(1700); both('Same');
+  assert.deepEqual(seen.values.map(v => v.text), ['', 'Same']);
+  await serverCue(p); both('你好 & hello\n第二行');
+  // The engine still has the original track selected and its cue spans this position.
+  await p.controller.selectSubtitle('native:12'); both('Same');
+  assert.notEqual(seen.values[1].revision, seen.values.at(-1).revision);
+});
+
 test('a native cue delivered inside seek survives only at its confirmed landing position', async () => {
   const p = await page(), n = nativePlayers[0];
   await p.controller.selectSubtitle('native:12');
