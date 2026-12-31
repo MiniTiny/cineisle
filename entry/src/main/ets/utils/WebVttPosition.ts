@@ -1,5 +1,6 @@
 /* WebVTT Canvas positioning adapted from AndroidX Media3 1.2.1 (Apache-2.0).
  * See rawfile/third_party/webvtt/notice.txt. All dimensions here are window pixels. */
+import { captionHorizontalPaddingPx } from './CaptionStyle';
 import { WebVttLayout } from './WebVttLayout';
 import { SubtitleRun } from './InlineSubtitle';
 import { CaptionRenderLimits } from './SubtitleLimits';
@@ -8,14 +9,11 @@ export interface WebVttBox { left: number; top: number; width: number }
 export function webVttAlignment(layout: WebVttLayout): 'start' | 'center' | 'end' {
   return layout.verticalType === WebVttLayout.unset ? layout.alignment : 'center';
 }
-function horizontalPadding(fontPx: number): number {
-  return Math.trunc(Math.fround(Math.fround(fontPx * 0.125) + 0.5));
-}
 export function webVttAvailableWidth(layout: WebVttLayout, canvasWidthPx: number, fontPx: number): number {
   if (!Number.isFinite(canvasWidthPx) || canvasWidthPx <= 0 || !Number.isFinite(fontPx) || fontPx <= 0) {
     throw new Error('subtitle_failed');
   }
-  return Math.trunc(Math.fround((Math.trunc(canvasWidthPx) - horizontalPadding(fontPx) * 2) * layout.size));
+  return Math.trunc(Math.fround((Math.trunc(canvasWidthPx) - captionHorizontalPaddingPx(fontPx) * 2) * layout.size));
 }
 // StaticLayout first measures at availableWidth, then paints at the padded/clamped width.
 // Its measured height and first line remain the inputs for vertical placement.
@@ -27,7 +25,7 @@ export function webVttBox(layout: WebVttLayout, canvasWidthPx: number, canvasHei
   if (available <= 0) { return undefined; }
   const canvasWidth = Math.trunc(canvasWidthPx); const canvasHeight = Math.trunc(canvasHeightPx);
   const height = Math.ceil(measuredHeightPx); const firstLine = Math.ceil(firstLineHeightPx);
-  let width = Math.max(available, Math.ceil(longestLineWidthPx)) + horizontalPadding(fontPx) * 2;
+  let width = Math.max(available, Math.ceil(longestLineWidthPx)) + captionHorizontalPaddingPx(fontPx) * 2;
   const vertical = layout.verticalType !== WebVttLayout.unset;
   let left: number;
   if (vertical) { left = Math.trunc((canvasWidth - width) / 2); }
@@ -61,7 +59,7 @@ export function webVttBox(layout: WebVttLayout, canvasWidthPx: number, canvasHei
 // Media3 SubtitlePainter draws the window beyond both edges of the final layout.
 // Clip to this window's caption canvas without changing the text or raster width.
 export function webVttWindowBox(box: WebVttBox, canvasWidthPx: number, fontPx: number): WebVttBox {
-  const padding = horizontalPadding(fontPx);
+  const padding = captionHorizontalPaddingPx(fontPx);
   const left = Math.max(0, box.left - padding);
   const right = Math.min(canvasWidthPx, box.left + box.width + padding);
   return { left: left, top: box.top, width: right - left };

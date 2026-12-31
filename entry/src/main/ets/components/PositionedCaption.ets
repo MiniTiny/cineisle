@@ -25,7 +25,7 @@ export struct PositionedCaption {
           captionStyle: this.captionStyle, fontSize: this.fontSize, identifier: this.identifier, revision: this.cue.revision,
           stretch: false, padX: 3, padY: 1, availableWidth: Math.max(1, this.canvasWidth * (subtitleColumn(this.cue.alignment) === 1 ? 1 : 0.92) - 4) })
       }.constraintSize({ maxWidth: Math.max(1, this.canvasWidth * (subtitleColumn(this.cue.alignment) === 1 ? 1 : 0.92)),
-        maxHeight: Math.max(1, this.canvasHeight) }).padding(2).backgroundColor(this.captionStyle.window)
+        maxHeight: Math.max(1, this.canvasHeight) }).padding(2)
         .position({ x: `${subtitleFraction(subtitleColumn(this.cue.alignment)) * 100}%`,
           y: subtitleTop(this.cue.alignment, this.canvasHeight, this.measuredHeight) })
         .markAnchor({ x: `${subtitleColumn(this.cue.alignment) * 50}%`, y: 0 })

@@ -11,7 +11,7 @@ test('runtime PIN denial hides caption even before the storage-linked lock flag 
 test('retired account identity cannot render the previous account cue',()=>{const f=player();f.AppService.client={session:{userId:'other'}};f.roots.length=0;f.view.initialRender();assert.equal(caption(f).length,0)});
 for(const overrides of [{controlsVisible:false,state:'playing'},{immersive:false,viewportWidth:320,viewportHeight:700},{immersive:false,viewportWidth:760,viewportHeight:280}])test('caption remains bottom-aligned when controls are outside its video region '+JSON.stringify(overrides),()=>{const f=player(overrides),nodes=flat(f.roots);assert.equal(caption(f).length,1);const overlay=nodes.find(n=>n.type==='Column'&&n.attrs.justifyContent?.[0]===3&&flat(n.children).includes(caption(f)[0]));assert.ok(overlay);assert.equal(overlay.attrs.padding[0].bottom,16);assert.equal(overlay.attrs.hitTestBehavior[0],1)});
 test('control lock retains readable text and a separate unlock button',()=>{const f=player({controlsLocked:true});assert.equal(caption(f).length,1);assert.ok(button(f,'controls_unlock'));assert.equal(button(f,'play'),undefined)});
-test('system caption colors, family, scale and window remain attached to the single text node',()=>{const style={system:true,scale:1.5,foreground:'#FFFF0000',background:'#0000FF00',window:'#800000FF',family:'serif',edge:'raised'},f=player({captionStyle:style},2),text=caption(f)[0];assert.equal(text.attrs.fontSize[0],'30vp');assert.equal(text.attrs.fontColor[0],style.foreground);assert.equal(text.attrs.fontFamily[0],style.family);assert.equal(text.attrs.backgroundColor[0],style.background);assert.equal(text.attrs.textShadow[0].length,2);const window=flat(f.roots).filter(n=>n.type==='Column'&&flat(n.children).includes(text)).at(-1);assert.equal(window.attrs.backgroundColor[0],style.window);assert.equal(window.attrs.hitTestBehavior[0],1)});
+test('system caption colors, family, scale and window remain attached to the single text node',()=>{const style={system:true,scale:1.5,foreground:'#FFFF0000',background:'#0000FF00',window:'#000000FF',family:'serif',edge:'raised'},f=player({captionStyle:style},2),text=caption(f)[0];assert.equal(text.attrs.fontSize[0],'30vp');assert.equal(text.attrs.fontColor[0],style.foreground);assert.equal(text.attrs.fontFamily[0],style.family);assert.equal(text.attrs.backgroundColor[0],style.background);assert.equal(text.attrs.textShadow[0].length,2);const window=flat(f.roots).filter(n=>n.type==='Column'&&flat(n.children).includes(text)).at(-1);assert.equal(window.attrs.backgroundColor,undefined);assert.equal(window.attrs.hitTestBehavior[0],1)});
 test('uniform main caption and preview use one native fill with the original scale and colors', () => {
   const style = {system:true,scale:1.5,foreground:'#FFFF0000',background:'#FF00FF00',window:'#800000FF',family:'serif',edge:'uniform'};
   for (const [f,id] of [[player({captionStyle:style},2),'playbackTextSubtitle'],
@@ -27,7 +27,7 @@ test('uniform main caption and preview use one native fill with the original sca
     if (id==='playbackTextSubtitle') {
       assert.equal(native[0].runs[0].text,cue);
       assert.equal(caption(f).length,0);
-      assert.ok(flat(f.roots).some(n=>n.type==='Column' && n.attrs.backgroundColor?.[0]===style.window));
+      assert.equal(native[0].captionStyle.window,style.window);
     }
   }
 });
@@ -40,16 +40,73 @@ for(const edge of ['none','dropShadow','raised','depressed','uniform'])test('sys
     const root=flat(f.roots).find(n=>n.attrs.id?.[0]===id);
     assert.ok(native);
     assert.equal(root.attrs.backgroundColor[0],'#00000000');
-    assert.ok(flat(f.roots).some(n=>n.type==='Column'&&n.attrs.backgroundColor?.[0]===style.window));
+    assert.equal(native.captionStyle.window,style.window);
+    assert.ok(!flat(f.roots).some(n=>n.attrs.backgroundColor?.[0]===style.window));
     try{
       native.aboutToAppear();
       root.attrs.onAreaChange[0]({}, {width:300,height:0});
+      assert.equal(calls[0].intrinsic,true);
       assert.equal(calls[0].runs[0].background,0x800000ff);
       assert.equal(calls[0].runs[0].size,30);
       assert.equal(calls[0].shadows.length,edge==='dropShadow'?1:['raised','depressed'].includes(edge)?2:0);
       if(edge==='uniform')assert.equal(calls[0].outlineWidthPx,2);
     }finally{native.aboutToDisappear()}
   }
+});
+const windowStyle={system:true,scale:1,foreground:'#FFFFFFFF',background:'#00000000',window:'#5500FF00',family:'serif',edge:'none'};
+test('window alone uses the native cue bounds in the player and preview',()=>{
+ for(const f of [player({captionStyle:windowStyle}),render('CaptionSettings',{preview:windowStyle,locked:false})]){
+  assert.equal(f.childViews.filter(v=>v.constructor.name==='NativeCaption').length,1);
+  assert.ok(!flat(f.roots).some(n=>n.attrs.backgroundColor?.[0]===windowStyle.window));
+ }
+});
+const rasterProps={identifier:'frame',measuredWidth:200,deviceDensity:2,fontSize:20,captionStyle:windowStyle,
+ picture:{bitmap:{},width:112,height:72,layoutWidth:100,layoutHeight:60,halo:6},runs:[{text:'Hi'}]};
+test('window and image share a center without counting the stroke halo or vertical padding',()=>{
+ const nodes=flat(render('NativeCaption',rasterProps).roots);
+ const image=nodes.find(n=>n.type==='Image'),windows=nodes.filter(n=>n.attrs.backgroundColor?.[0]===windowStyle.window);
+ assert.equal(windows.length,1);
+ const box=windows[0];
+ assert.ok(nodes.indexOf(box)<nodes.indexOf(image));
+ assert.equal(box.attrs.width[0],'120px');
+ assert.equal(box.attrs.height[0],'60px');
+ assert.equal(box.attrs.position[0].x,62);
+ assert.equal(box.attrs.position[0].y,0);
+ assert.equal(image.attrs.position[0].x,64);
+ assert.equal(image.attrs.position[0].y,-3);
+});
+test('an intrinsic anchored cue uses its own inset and never centers against the full canvas',()=>{
+ const nodes=flat(render('NativeCaption',{...rasterProps,stretch:false,availableWidth:280,padX:3}).roots);
+ const box=nodes.find(n=>n.attrs.backgroundColor?.[0]===windowStyle.window);
+ assert.equal(box.attrs.width[0],'120px');
+ assert.equal(box.attrs.position[0].x,-5);
+ assert.equal(nodes.find(n=>n.type==='Image').attrs.position[0].x,-3);
+ assert.equal(nodes.find(n=>n.attrs.id?.[0]==='frame').attrs.width[0],60);
+});
+test('removing the window restores a full-width request and resizing to zero drops an inflight frame',async()=>{
+ const calls=[],pending=[];
+ const f=render('NativeCaption',{...rasterProps,picture:undefined,captionRaster:{render:q=>{
+  calls.push(q);return new Promise(resolve=>pending.push(resolve));
+ }}});
+ const v=f.view;
+ try{
+  v.aboutToAppear();
+  assert.equal(calls[0].intrinsic,true);
+  v.captionStyle={...windowStyle,window:'#FFFF0000'};
+  v.schedule();
+  assert.equal(calls.length,1);
+  v.captionStyle={...windowStyle,window:'#00000000',background:'#FF0000FF'};
+  v.schedule();
+  pending[0](require('./caption-raster-fixture.cjs').frame());
+  await new Promise(setImmediate);
+  assert.equal(calls[1].intrinsic,false);
+  v.measuredWidth=0;v.schedule();
+  pending[1](require('./caption-raster-fixture.cjs').frame());
+  await new Promise(setImmediate);
+  assert.equal(v.picture,undefined);
+  v.measuredWidth=200;v.schedule();
+  assert.equal(calls.length,3);
+ }finally{v.aboutToDisappear()}
 });
 const physicalDrop = [{radius:7,color:'#FF000000',offsetX:7,offsetY:7}];
 const shadowValues = node => JSON.parse(JSON.stringify(node.attrs.textShadow[0]));

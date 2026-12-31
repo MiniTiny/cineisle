@@ -119,7 +119,7 @@ struct CaptionSettings {
                       .fontColor(this.preview.foreground).textShadow(captionShadows(this.preview.edge, this.getUIContext())).textAlign(TextAlign.Center)
                       .backgroundColor(this.preview.background).padding(8).width('100%')
                   }
-                }.width('94%').padding(4).backgroundColor(this.preview.window)
+                }.width('94%').padding(4)
               }.width('100%').constraintSize({ minHeight: 100 }).justifyContent(FlexAlign.Center).backgroundColor('#000000').borderRadius(12).padding(8)
               BrandButton({ label: $r('app.string.caption_preset_light'), icon: $r('app.media.player_subtitle'), available: this.state.available && !this.busy, onSelect: () => this.preset(false) })
               BrandButton({ label: $r('app.string.caption_preset_yellow'), icon: $r('app.media.player_subtitle'), available: this.state.available && !this.busy, onSelect: () => this.preset(true) })

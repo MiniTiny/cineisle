@@ -78,8 +78,24 @@ export function captionTextBackground(style: CaptionRenderStyle): number {
   return style.system && style.background !== undefined ? captionArgb(style.background) : 0;
 }
 
+export function captionWindowVisible(style: CaptionRenderStyle): boolean {
+  return style.system && style.window !== undefined && (captionArgb(style.window) >>> 24) !== 0;
+}
+
+// Media3 SubtitlePainter rounds this padding before measuring and painting.
+export function captionHorizontalPaddingPx(fontPx: number): number {
+  return Math.trunc(Math.fround(Math.fround(fontPx * 0.125) + 0.5));
+}
+
+// An unsized cue has one inset in the layout and another outside it.
+// Native intrinsic width excludes both, and excludes the bitmap's shadow halo.
+export function captionWindowInsetPx(fontPx: number, layoutPx: number, availablePx: number): number {
+  const room = Math.max(0, Math.floor((availablePx - layoutPx) / 2));
+  return Math.min(room, captionHorizontalPaddingPx(fontPx) * 2);
+}
+
 export function needsCaptionRaster(style: CaptionRenderStyle): boolean {
-  return style.edge === 'uniform' || (captionTextBackground(style) >>> 24) !== 0;
+  return style.edge === 'uniform' || (captionTextBackground(style) >>> 24) !== 0 || captionWindowVisible(style);
 }
 
 export function validCaptionConfig(value: CaptionConfig): boolean {

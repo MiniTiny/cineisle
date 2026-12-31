@@ -54,7 +54,7 @@ function pipSubtitleBuilder(params: PiPSubtitleParams) {
           .maxLines(params.maxLines).textOverflow({ overflow: TextOverflow.Ellipsis })
           .backgroundColor(params.style.background).borderRadius(4).padding({ left: 6, right: 6, top: 3, bottom: 3 }).width('100%')
         }
-      }.padding(2).backgroundColor(params.style.window).margin({ bottom: params.bottom }).width('94%')
+      }.padding(2).margin({ bottom: params.bottom }).width('94%')
     }
     if (params.positioned.length) {
       Stack({ alignContent: Alignment.TopStart }) {

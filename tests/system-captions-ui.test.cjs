@@ -66,6 +66,20 @@ test('PiP background-only change switches paths on a paused cue and survives a n
   assert.equal(second.params.runs.length,0);
   assert.equal(second.params.text,'Current');
 });
+test('PiP updates window-only styling without replacing the paused cue',()=>{
+ player().onPageHide();
+ const c=new PiPSubtitleController(()=>assert.fail('unexpected PiP failure'));
+ nodes.push(c);
+ c.setText('Hi');
+ const n=c.makeNode(p.systemPlatform.uiContext()).builderNode;
+ const style={...nativeStyle(),fontEdgeType:'none',backgroundColor:'#00000000',windowColor:'#FFFF0000'};
+ pf.external(true,style);
+ assert.equal(n.params.runs[0].text,'Hi');
+ assert.equal(n.params.style.window,'#FFFF0000');
+ pf.external(true,{...style,windowColor:'#00000000'});
+ assert.equal(n.params.runs.length,0);
+ assert.equal(n.params.text,'Hi');
+});
 test('PiP recomputes physical shadow geometry when the owning window changes', () => {
   player().onPageHide();
   const c = new PiPSubtitleController(()=>assert.fail('unexpected PiP failure'));

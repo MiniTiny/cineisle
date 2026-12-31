@@ -4,6 +4,28 @@ const {SystemCaptions:S}=h.load('service/SystemCaptions.ets');
 const {CaptionConfig,CaptionSnapshot,captionColor,validCaptionConfig,copyCaptionConfig,sameCaptionConfig,captionRenderStyle,CAPTION_EDGES,CAPTION_FAMILIES}=h.load('utils/CaptionStyle.ts');
 const fixture=h.platform.get('@ohos.accessibility').fixture;
 const tests=[],test=(name,fn)=>tests.push([name,fn]),handles=[];
+test('window-only colors require measured captions, transparent ARGB retains the plain path',()=>{
+ const {needsCaptionRaster} = h.load('utils/CaptionStyle.ts');
+ const c = target(); c.edge='none'; c.background='#00000000';
+ for(const color of ['#01000000','#1ABC','#FFF',-65536,0x01000000]){
+  c.window=color;
+  assert.equal(needsCaptionRaster(captionRenderStyle(c)),true);
+ }
+ for(const color of ['#00FFFFFF','#0FFF',0]){
+  c.window=color;
+  assert.equal(needsCaptionRaster(captionRenderStyle(c)),false);
+ }
+ c.enabled=false;c.window='#FF0000FF';
+ assert.equal(needsCaptionRaster(captionRenderStyle(c)),false);
+});
+test('unsized cue windows round each Media3 inset before doubling and stay inside the viewport',()=>{
+ const {captionWindowInsetPx} = h.load('utils/CaptionStyle.ts');
+ assert.equal(captionWindowInsetPx(20,80,200),6);
+ assert.equal(captionWindowInsetPx(19.9,80,200),4);
+ assert.equal(captionWindowInsetPx(60,80,200),16);
+ assert.equal(captionWindowInsetPx(60,80,85),2);
+ assert.equal(captionWindowInsetPx(60,81,80),0);
+});
 function observe(cb){const off=S.observe(cb);handles.push(off);return off}
 function target(){return Object.assign(new CaptionConfig(),{enabled:true,fontScale:150,family:'sansSerif',foreground:'#FFFF0000',background:'#FF00FF00',window:'#00000000',edge:'uniform'})}
 for(const [input,result]of [[0xffff0000,'#FFFF0000'],[-65536,'#FFFF0000'],[0,'#00000000'],['#ff0000ff','#FF0000FF'],['#f00','#F00'],['#f00f','#F00F'],['#aBcDeF','#ABCDEF']])test('native color retains channel order '+input,()=>assert.equal(captionColor(input),result));
