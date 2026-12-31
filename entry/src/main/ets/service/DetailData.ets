@@ -84,7 +84,7 @@ function belongsToParent(parent: MediaItem, child: MediaItem): boolean {
 }
 
 function cachedChildren(item: MediaItem, localItems: MediaItem[] = localCatalogItems()): MediaItem[] {
-  const state = AppService.experience?.snapshot();
+  const state = AppService.experience?.snapshot('playback');
   const items = projectAccountItems(localItems, state);
   return orderedChildren(items.filter((value: MediaItem) => belongsToParent(item, value)));
 }
@@ -108,13 +108,13 @@ export function downloadedDetailChildren(parent: MediaItem, localItems?: MediaIt
     }
   }
   const children = items.filter((item: MediaItem) => belongsToParent(parent, item) && members.has(MediaIdentity.key(item.Id)));
-  const state = AppService.experience?.snapshot();
+  const state = AppService.experience?.snapshot('playback');
   return orderedChildren(projectAccountItems(children, state));
 }
 
 function cachedDetail(id: string, warning: string, downloadPath: string, fromDownloads: boolean): DetailContent | undefined {
   const people = AppService.snapshot.personCache === undefined ? undefined : new CatalogPeople(AppService.snapshot.personCache);
-  const state = AppService.experience?.snapshot();
+  const state = AppService.experience?.snapshot('playback');
   const items = CachedCatalog.items(AppService.snapshot, state, people);
   const cached = offlineCatalogItem(items, id);
   const parent = !cached ? offlineDetailItems([], AppService.downloads).find((value: MediaItem) => MediaIdentity.same(value.Id, id) && (value.Type === 'Series' || value.Type === 'Season')) : undefined;
@@ -185,14 +185,14 @@ export async function loadDetail(client: JellyfinClient, id: string, downloadPat
     try {
       const next = await client.nextUp(item.Id, NextUpRequests.candidateLimit, read);
       assertDetailRead(client, read);
-      result.nextUp = firstSeriesNextUp(next, item.Id, AppService.experience?.snapshot());
+      result.nextUp = firstSeriesNextUp(next, item.Id, AppService.experience?.snapshot('playback'));
     } catch (e) {
       assertDetailRead(client, read);
       const error = e as Error;
       if (authorizationFailure(error)) { throw error; }
       result.warning = [result.warning, errorText(error)].filter((value: string) => !!value).join(' · ');
       if (AppService.canUseCachedNextUp(error)) {
-        const items = CachedCatalog.items(AppService.snapshot, AppService.experience?.snapshot());
+        const items = CachedCatalog.items(AppService.snapshot, AppService.experience?.snapshot('playback'));
         result.nextUp = CachedCatalog.seriesNextUp(items, item.Id);
       }
     }
@@ -201,7 +201,7 @@ export async function loadDetail(client: JellyfinClient, id: string, downloadPat
   // Re-read membership after Next Up. A local file may have finished or disappeared during the request.
   if (fromDownloads) { result.children = downloadedDetailChildren(item); }
   // Project one current account snapshot after child and Next Up reads have settled.
-  const state = AppService.experience?.snapshot();
+  const state = AppService.experience?.snapshot('playback');
   if (state) {
     const project = (items: MediaItem[]): MediaItem[] => projectAccountItems(items, state);
     result.item = project([item])[0];

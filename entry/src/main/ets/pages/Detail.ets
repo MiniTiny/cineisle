@@ -571,7 +571,7 @@ struct Detail {
         } else if (read && this.loaded && this.downloadPath && !this.authorizationFailed) {
           // Download detail stays visible on read failure. Keep its version and permissions.
           try {
-            const state = AppService.experience?.snapshot();
+            const state = AppService.experience?.snapshot('playback');
             this.item = projectAccountItems([this.item], state)[0];
           } catch (_) { /* Keep the original read error if local progress is unavailable. */ }
         }
@@ -991,7 +991,7 @@ struct Detail {
       if (this.usingCache && (original.Type === 'Series' || original.Type === 'Season')) { localDetailRoute(original); }
       const queued = await AppService.edit(original, favorite, enabled, this.usingCache);
       if (!this.current(token, client) || !owner() || this.item !== original) { return; }
-      const state = AppService.experience?.snapshot();
+      const state = AppService.experience?.snapshot('playback');
       if (queued && current()) { this.message = text(state?.syncBlocked ? 'change_queued_blocked' : 'change_queued'); }
       this.item = detailAfterFlag(original, favorite, enabled, state);
     } catch (e) { if (current()) { this.message = errorText(e as Error); } }
