@@ -170,6 +170,55 @@ function searchForm(f) {
     type: choice.onSelect[0], submit: ui.button(f, 'search_action').attrs.onClick[0],
     close: ui.button(f, 'close_search').attrs.onClick[0] };
 }
+function completions(f) {
+  return ui.flat(f.roots).filter(n => n.type === 'Button' && n.attrs.id?.[0]?.startsWith('searchCompletion-'));
+}
+test('history completion edits the focused draft without changing results or writing the account until submit', () => {
+  const { before, store } = seeded(), loads = [];
+  const f = index({ appService: A, searchFocused: true, recentSearches: before.searches, search: 'isl',
+    searchOnly: true, searchType: 'Movie', mode: 'search', searchQuery: 'Ocean',
+    load() { loads.push([this.searchQuery, this.searchType]); } });
+  const options = completions(f);
+  assert.deepEqual(options.map(n => n.attrs.accessibilityText[0]), ['Island']);
+  options[0].attrs.onClick[0]();
+  assert.equal(f.view.search, 'Island'); assert.equal(f.view.searchFocused, true);
+  assert.equal(f.view.searchQuery, 'Ocean'); assert.deepEqual(loads, []);
+  assert.deepEqual(store.snapshot(), before); assert.equal(h.requests.length, 0);
+  const form = searchForm(f);
+  form.change('Island Light'); form.enter();
+  assert.deepEqual(loads, [['Island Light', 'Movie']]); assert.equal(f.view.searchFocused, false);
+  assert.deepEqual(Array.from(store.snapshot().searches), ['Island Light', 'Ocean', 'Island']);
+});
+test('history suggestions match the whole prefix or a space-delimited word prefix in recent order', () => {
+  const { searchSuggestions } = h.load('utils/SearchHistory.ts');
+  const terms = ['Blue Island Light', 'Island Light', 'Isle', 'Mist', 'ISLE', '深海 天空', 'På ÖN', '  '];
+  assert.deepEqual(Array.from(searchSuggestions(terms, 'iS')), terms.slice(0, 3));
+  assert.deepEqual(Array.from(searchSuggestions(terms, 'island l')), ['Island Light']);
+  assert.deepEqual(Array.from(searchSuggestions(terms, 'land')), []);
+  assert.deepEqual(Array.from(searchSuggestions(terms, '天')), ['深海 天空']);
+  assert.deepEqual(Array.from(searchSuggestions(terms, 'ö')), ['På ÖN']);
+  const many = Array.from({ length: 20 }, (_, i) => 'Movie ' + i);
+  assert.deepEqual(Array.from(searchSuggestions(many, '')), many.slice(0, 10));
+  assert.deepEqual(Array.from(searchSuggestions(many, '19')), ['Movie 19']);
+  assert.deepEqual(Array.from(searchSuggestions(terms, '')), [...terms.slice(0, 4), ...terms.slice(5, 7)]);
+});
+for (const loss of ['blur', 'typing', 'clear', 'account', 'lock', 'reopen', 'removal']) {
+  test('history completion discards stale action after ' + loss, () => {
+    const { before } = seeded();
+    const f = index({ appService: A, recentSearches: before.searches, searchFocused: true, search: 'o' });
+    const item = completions(f)[0], form = searchForm(f), p = f.view;
+    if (loss === 'blur') form.blur();
+    if (loss === 'typing') form.change('oc');
+    if (loss === 'clear') { click(f, 'search_clear_history'); p.recentSearches = before.searches; }
+    if (loss === 'account') h.activate('b');
+    if (loss === 'lock') f.AppLock.permit = () => false;
+    if (loss === 'reopen') { p.toggleSearch(); p.toggleSearch(); p.searchFocused = true; }
+    if (loss === 'removal') p.recentSearches = ['Island'];
+    const draft = p.search;
+    item.attrs.onClick[0]();
+    assert.equal(p.search, draft); assert.equal(h.requests.length, 0);
+  });
+}
 for (const loss of ['account', 'PIN cycle', 'reopened', 'returned', 'permission', 'authorization']) {
   test('old search controls cannot write, submit, refocus or dismiss after ' + loss, () => {
     const { before, store } = seeded(), loads = [];

@@ -515,6 +515,9 @@ node tests/immersive-player-ui.test.cjs
 
 ### 搜索历史与页面切换
 
+- 在同一账号依次搜索 Ocean、Blue Island、Island Light。聚焦后输入 isl，候选按最近顺序显示 Island Light 和 Blue Island，输入 land 时两项均不出现。选词后可以继续编辑，确认提交之前不发起搜索、不改历史、已提交结果和类型保持原样。
+- 清空历史、锁屏、切换账号或退出搜索后，旧联想不可再改写输入。检查窄屏和大字号下横向滚动、长词省略与完整选词，历史列表仍可直接搜索。
+
 `node tests/global-search-entry.test.cjs` 用隔离账号文件执行新旧搜索控件回调，核对键盘和按钮提交、焦点、类型、退出及翻页。覆盖账号切换、离页返回、PIN 锁定解锁、无权访问和旧结果替换。清空历史后当前输入框仍应可用，旧历史按钮不能改写草稿。输入法与系统焦点另在设备验证。
 
 运行 `node tests/global-search-entry.test.cjs` 和 `node tests/search-history-contract.test.cjs`。在主搜索提交一个词，再从收藏或下载页打开独立搜索并清空历史。返回主搜索后检查旧词已经消失，输入草稿与当前结果不受历史刷新影响。独立搜索中新增的词应能在主搜索重新打开时使用。读取失败时隐藏旧历史，重新打开可重试。
