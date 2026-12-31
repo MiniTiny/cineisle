@@ -18,7 +18,8 @@ function cache() { const value = new PosterCache(h.context); caches.push(value);
 function ui() { return f.trace().call('ui-compile', () => require('./brand-forms.test.cjs')); }
 function producer(id) {
   const item = { ...h.film('one'), ImageTags: { Primary: 'primary-tag' }, BackdropImageTags: ['backdrop-tag'], People: [{ Id: 'person', Name: 'Actor', Type: 'Actor', PrimaryImageTag: 'person-tag' }] };
-  const common = { appService: A, posterDecode: decodePoster, realMediaCard: true };
+  const common = { appService: A, posterDecode: decodePoster, realMediaCard: true,
+    networkOptionsModule: h.load('utils/NetworkOptions.ts') };
   const options = {
     default: ['CachedImage', { imageId: 'one', tag: 'primary-tag' }],
     card: ['MediaCard', { item, wide: false }],

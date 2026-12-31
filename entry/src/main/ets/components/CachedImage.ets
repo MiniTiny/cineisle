@@ -5,6 +5,7 @@ import { AppLock } from '../service/AppLock';
 import { JellyfinClient } from '../service/JellyfinClient';
 import { decodePoster } from '../service/PosterBitmap';
 import { MediaIdentity } from '../utils/MediaIdentity';
+import { NetworkPolicy } from '../utils/NetworkOptions';
 import { PosterTicket, PosterTarget, PosterData, PosterImagePolicy } from '../utils/PosterOptions';
 
 @Component
@@ -47,6 +48,10 @@ export struct CachedImage {
     this.reload();
   }
   private reload(): void { this.reset(); const revision = this.revision; if (this.allowed(revision)) { this.load(revision); } }
+  private cacheOnly(): boolean {
+    return (AppService.experience?.snapshot().offline ?? false) || NetworkPolicy.cacheRequired();
+  }
+
   private async load(revision: number, thumbnail: boolean = false): Promise<void> {
     const client = this.owner; const cache = AppService.posters;
     if (!client || !cache || !this.imageId || !this.allowed(revision)) { return; }
@@ -56,7 +61,7 @@ export struct CachedImage {
     try {
       this.activeImageId = target.id;
       const ticket = cache.request(client.session.serverId + '\u0000' + client.session.userId, target,
-        (allowed: () => boolean) => client.poster(target, allowed), () => !thumbnail && !(AppService.experience?.snapshot().offline ?? false), () => this.allowed(revision));
+        (allowed: () => boolean) => client.poster(target, allowed), () => !thumbnail && !this.cacheOnly(), () => this.allowed(revision));
       this.ticket = ticket; data = await ticket.result;
       const bitmap = await decodePoster(data.bytes, this.pixelWidth, () => this.allowed(revision));
       if (!this.allowed(revision)) { await bitmap.release(); return; }
@@ -64,7 +69,7 @@ export struct CachedImage {
     } catch (e) {
       // A missing offline portrait can reuse the list thumbnail. Never fetch it over the network.
       if (!thumbnail && this.reuseOfflineThumbnail && this.pixelWidth > PosterImagePolicy.smallWidthPx &&
-        !data && (e as Error).message === 'poster_missing' && this.allowed(revision) && AppService.experience?.snapshot().offline) {
+        !data && (e as Error).message === 'poster_missing' && this.allowed(revision) && this.cacheOnly()) {
         await this.load(revision, true);
         return;
       }

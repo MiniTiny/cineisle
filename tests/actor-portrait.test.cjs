@@ -191,5 +191,31 @@ for (const reason of ['hidden', 'lock', 'account', 'replaced']) test('late bitma
     check(() => { assert.equal(loaded, reason === 'replaced'); assert.equal(releases, 1); });
   } finally { gate.resolve(); entry.view.aboutToDisappear(); }
 });
+for (const scenario of ['list', 'detail', 'miss', 'other tag']) {
+  test('automatic offline portrait ' + scenario, async check => {
+    const ui = form({ items: [work(scenario === 'other tag' ? 'changed' : 'person-tag')] });
+    if (scenario === 'detail') {
+      await ui.view.refresh();
+      const full = portrait(ui); await f.load(full); full.view.aboutToDisappear();
+    } else if (scenario !== 'miss') {
+      await f.load(f.producer('actor'));
+    }
+    const before = f.requests().length;
+    const previous = network.NetworkPolicy.networkAvailable;
+    try {
+      A.posters = f.cache();
+      network.NetworkPolicy.networkAvailable = () => false;
+      await ui.view.refresh();
+      const entry = portrait(ui); await f.load(entry); await f.settle();
+      const loaded = !!entry.view.bitmap;
+      entry.view.aboutToDisappear();
+      check(() => {
+        assert.equal(f.requests().length, before);
+        assert.equal(loaded, scenario === 'list' || scenario === 'detail');
+        assert.equal(A.experience.snapshot().offline, false);
+      });
+    } finally { network.NetworkPolicy.networkAvailable = previous; }
+  });
+}
 if (require.main === module) f.run(tests).catch(error => { console.error(error); process.exitCode = 1; });
 module.exports = tests;
