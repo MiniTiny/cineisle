@@ -262,6 +262,113 @@ for (const scale of [1, 2]) {
     button(f, 'controls_unlock').attrs.onClick[0](); await h.settle(); assert.equal(n.orientation, 7); f.view.clearHide();
   });
 }
+// TYPE_CUTOUT is 1. The window reports physical pixels, including space between
+// a camera island and the edge, even with system bars hidden (visible=false).
+function cutoutWindow() {
+  h.platform.get('@ohos.window').AvoidAreaType = { TYPE_CUTOUT: 1 };
+  const n = native.main, changes = [], events = new Map(), errors = [];
+  const empty = { left: 0, top: 0, width: 0, height: 0 };
+  n.props.windowRect = { left: 0, top: 0, width: 2832, height: 1280 };
+  n.area = { visible: false, leftRect: { left: 38, top: 464, width: 84, height: 352 },
+    topRect: empty, bottomRect: empty, rightRect: empty };
+  n.density = 3.5;
+  n.getUIContext = () => ({ px2vp: px => px / n.density });
+  n.getWindowAvoidArea = type => { assert.equal(type, 1); return n.area; };
+  n.on = (key, fn) => { assert.equal(key, 'avoidAreaChange'); events.set(key, fn); };
+  n.off = (key, fn) => { if (events.get(key) === fn) events.delete(key); };
+  const w = new PlaybackWindow(h.systemPlatform.context, e => errors.push(e),
+    value => changes.push([value.left, value.top, value.right, value.bottom]));
+  owners.push(w);
+  return { w, n, changes, events, errors, empty };
+}
+test('a detached camera island reserves its full depth and changes edges on rotation', async () => {
+  const { w, n, changes, events, empty } = cutoutWindow();
+  await w.update(visible);
+  assert.deepEqual(changes, [[35, 0, 0, 0]]);
+  const fire = events.get('avoidAreaChange');
+  n.area = { ...n.area, leftRect: empty, rightRect: { left: 2710, top: 464, width: 84, height: 352 } };
+  fire({ type: 3, area: n.area });
+  assert.equal(changes.length, 1);
+  fire({ type: 1, area: n.area });
+  assert.deepEqual(changes.at(-1), [0, 0, 35, 0]);
+  n.props.windowRect = { left: 0, top: 0, width: 1280, height: 2832 };
+  n.area = { ...n.area, rightRect: empty, topRect: { left: 464, top: 38, width: 352, height: 84 },
+    bottomRect: { left: 600, top: 2762, width: 80, height: 50 } };
+  fire({ type: 1, area: n.area });
+  assert.deepEqual(changes.at(-1), [0, 35, 0, 20]);
+  await w.dispose();
+  assert.equal(events.size, 0);
+  const prior = changes.length;
+  fire({ type: 1, area: { ...n.area, topRect: empty } });
+  assert.equal(changes.length, prior);
+});
+test('return from Home refreshes cutout density and removal without an event', async () => {
+  const { w, n, changes, empty } = cutoutWindow();
+  await w.update(visible);
+  await w.background();
+  n.density = 2;
+  await w.foreground();
+  assert.deepEqual(changes.at(-1), [61, 0, 0, 0]);
+  n.area.leftRect = empty;
+  await w.update(visible);
+  assert.deepEqual(changes.at(-1), [0, 0, 0, 0]);
+});
+test('malformed or stale geometry cannot displace the whole control panel', async () => {
+  const { w, n, changes } = cutoutWindow();
+  n.area.topRect = { left: 0, top: 0, width: 40, height: NaN };
+  n.area.rightRect = { left: 0, top: 20, width: 30, height: 20 };
+  n.area.bottomRect = { left: 400, top: 1350, width: 30, height: 40 };
+  await w.update(visible);
+  assert.deepEqual(changes.at(-1), [35, 0, 0, 0]);
+});
+test('unavailable avoidance APIs do not block playback, restore or later successful reads', async () => {
+  const { w, n, errors, changes } = cutoutWindow();
+  const read = n.getWindowAvoidArea;
+  n.on = n.getWindowAvoidArea = () => { throw new Error('unsupported'); };
+  await w.update(visible);
+  assert.equal(n.props.isKeepScreenOn, true);
+  n.getWindowAvoidArea = read;
+  await w.update(visible);
+  assert.deepEqual(changes.at(-1), [35, 0, 0, 0]);
+  await w.dispose();
+  assert.deepEqual(errors, []);
+  assert.equal(n.orientation, 0);
+});
+test('late window acquisition after exit cannot attach an avoidance listener', async () => {
+  const { w, events, changes } = cutoutWindow(), gate = h.deferred();
+  native.getWait = gate.promise;
+  const starting = w.update(visible); await h.settle();
+  const closing = w.dispose(); gate.resolve(); await Promise.all([starting, closing]);
+  assert.equal(events.size, 0);
+  assert.deepEqual(changes, []);
+});
+test('the locked button and failure message stay inside the safe rectangle', async () => {
+  const { w } = await win();
+  const f = player(w, { controlsLocked: true, message: 'Retry', surfaceWidth: 760, surfaceHeight: 320,
+    cutout: { left: 18, top: 24, right: 35, bottom: 7 } });
+  const unlock = button(f, 'controls_unlock'), notice = flat(f.roots).find(n => n.type === 'Scroll');
+  assert.equal(unlock.attrs.position[0].x, 657);
+  assert.equal(unlock.attrs.position[0].y, 36);
+  assert.equal(notice.attrs.position[0].x, 30);
+  assert.equal(notice.attrs.position[0].y, 36);
+  assert.equal(notice.attrs.width[0], 615);
+  assert.equal(notice.attrs.constraintSize[0].maxHeight, 265);
+});
+test('immersive actions wrap using safe width without reducing video or double-padding normal layout', async () => {
+  const { w } = await win();
+  const values = { viewportWidth: 570, viewportHeight: 290, surfaceWidth: 570, surfaceHeight: 290,
+    pipSupported: true, cutout: { left: 35, top: 0, right: 0, bottom: 0 } };
+  const f = player(w, values, 2);
+  assert.equal(f.view.inlineQuickButtons(), false);
+  assert.ok(flat(f.roots).some(n => n.type === 'Flex' && n.attrs.padding?.[0].left === 35));
+  const plain = player(w, { ...values, immersive: false });
+  assert.equal(plain.view.inlineQuickButtons(), true);
+  const before = player(w, { ...values, cutout: { left: 0, top: 0, right: 0, bottom: 0 } });
+  for (const attr of ['width', 'height']) {
+    const video = page => flat(page.roots).find(n => n.type === 'XComponent').attrs[attr][0];
+    assert.equal(video(f), video(before));
+  }
+});
 async function cleanup() {
   native.failures.clear(); native.waits.clear();
   for (const w of owners.splice(0)) await w.dispose(); PlaybackWindow.current = undefined;
